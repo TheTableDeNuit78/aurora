@@ -28,17 +28,18 @@ function block(scss: string, selector: string): string {
 
 describe('Aurora — one surface under the bar: Direct, Downloads, Accounts', () => {
     const palettes = read('apps/web/src/_theme-palettes.scss');
-    // The last mixin since the other presets left (4 b): its block, up to its
-    // closing brace.
-    const aurora = block(palettes, '@mixin aurora()');
+    const aurora = palettes.slice(
+        palettes.indexOf('@mixin aurora('),
+        palettes.indexOf('@mixin black-oled(')
+    );
     /** Every declaration of a custom property, across all the themes. */
     const declared = (name: string): string[] =>
         palettes.match(new RegExp(`(?<![\\w-])${name}: [^;]+;`, 'g')) ?? [];
 
-    it('finds the Aurora theme, and only it', () => {
+    it('finds the Aurora theme between its neighbours', () => {
         expect(aurora).toMatch(/^@mixin aurora\(/);
         expect(aurora).toMatch(/--app-shell-gradient:/);
-        expect(aurora).not.toMatch(/@mixin (?!aurora\()/);
+        expect(aurora).not.toMatch(/@mixin black-oled\(/);
     });
 
     it('drops the Downloads page’s ground in Aurora, keeps it elsewhere', () => {
@@ -82,8 +83,10 @@ describe('Aurora — one surface under the bar: Direct, Downloads, Accounts', ()
     });
 
     it('fades Direct’s own halos in under the bar: no edge where they start', () => {
-        const live = read('libs/ui/styles/_live-tiles-page.scss');
-        const halos = block(live, '        &::before');
+        const live = read(
+            'libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.component.scss'
+        );
+        const halos = block(live, '    &::before');
         // They start 40px above the page's top, under the bar's band…
         expect(halos).toMatch(
             /inset: calc\(var\(--workspace-under-bar, 0px\) - 40px\) -40px auto;/

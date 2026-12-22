@@ -51,7 +51,6 @@ import {
     XtreamPendingRestoreState,
     createRandomId,
     XtreamBackupHiddenCategory,
-    type FirebaseBackupFileRestore,
 } from '@iptvnator/shared/interfaces';
 
 export interface PlaylistBackupExportPayload {
@@ -66,12 +65,6 @@ export interface PlaylistBackupImportSummary {
     skipped: number;
     failed: number;
     errors: string[];
-    /**
-     * 3R-FIREBASE-COMPTE-ENVOI-AUTO-F1 (C549 A): what Electron did with the
-     * file's Firebase connection; absent when the file had none (or there is
-     * no Electron). The card of a PC not connected yet says why it still is.
-     */
-    firebase?: FirebaseBackupFileRestore;
 }
 
 export class PlaylistBackupError extends Error {
@@ -303,8 +296,7 @@ export class PlaylistBackupService {
 
         // 3R-SAUVEGARDE-FICHIER-FIREBASE: last, once the accounts are here —
         // the backup's start reads Firebase back into them.
-        const firebase = await restoreFirebaseConnection(manifest.firebase);
-        if (firebase !== undefined) summary.firebase = firebase;
+        await restoreFirebaseConnection(manifest.firebase);
 
         return summary;
     }

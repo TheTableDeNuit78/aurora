@@ -23,25 +23,123 @@
     --library-kind: var(--library-replays);
 }
 
-// The air between the bar and the groups is each group's own (`.groupe`).
 .download-library {
     display: grid;
+    gap: 12px;
+}
+
+.download-library__header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 12px;
+
+    h2 {
+        display: inline-flex;
+        align-items: baseline;
+        gap: 8px;
+        margin: 0;
+        padding: 0 2px;
+        color: var(--app-heading-color);
+        font-size: 1.125rem;
+        font-weight: 600;
+        letter-spacing: -0.012em;
+        line-height: 1.2;
+    }
+}
+
+.download-library__filter {
+    display: inline-flex;
+    width: min(100%, 240px);
+    height: 38px;
+    margin-left: auto;
+    align-items: center;
+    gap: 8px;
+    padding: 0 14px;
+    border-radius: 999px;
+    background: var(--app-widget-bg);
+    color: var(--app-muted-color);
+
+    mat-icon {
+        width: 17px;
+        height: 17px;
+        flex-shrink: 0;
+        font-size: 17px;
+    }
+
+    input {
+        min-width: 0;
+        flex: 1;
+        padding: 0;
+        border: 0;
+        outline: 0;
+        background: transparent;
+        color: var(--app-heading-color);
+        font: inherit;
+        font-size: 0.8125rem;
+    }
+
+    &:focus-within {
+        @include focus-ring.focus-ring-declarations;
+    }
+}
+
+.download-library__tools {
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+}
+
+.download-library__rescanned {
+    color: var(--app-muted-color);
+    font-size: 0.78rem;
+
+    &:empty {
+        display: none;
+    }
+}
+
+.download-library__rescan {
+    display: inline-flex;
+    height: 38px;
+    align-items: center;
+    gap: 8px;
+    padding: 0 16px;
+    border: 0;
+    border-radius: 999px;
+    background: var(--app-widget-bg);
+    color: var(--app-heading-color);
+    font: inherit;
+    font-size: 0.8125rem;
+    cursor: pointer;
+
+    mat-icon {
+        width: 16px;
+        height: 16px;
+        font-size: 16px;
+    }
+
+    &:hover:not(:disabled) {
+        background: color-mix(
+            in srgb,
+            var(--app-heading-color) 6%,
+            var(--app-widget-bg)
+        );
+    }
 }
 
 // The space taken, in one bar: what the gigabytes are made of, at a glance.
 // Its widths are set once per list; nothing here moves on its own.
-// Its legend beside it (the mock-up's `.place`), under it when there is no
-// room.
 .download-library__space {
-    display: flex;
-    flex-wrap: wrap;
+    display: grid;
+    grid-template-columns: minmax(0, 420px) auto;
     align-items: center;
-    gap: 9px 18px;
+    justify-content: start;
+    gap: 9px 14px;
 }
 
 .download-library__space-bar {
     display: flex;
-    flex: 0 1 420px;
     height: 6px;
     overflow: hidden;
     border-radius: 999px;
@@ -52,23 +150,26 @@
     background: var(--library-kind);
 }
 
-// The mock-up's `.legende` (`notes/maquettes-validees/telechargements.html`,
-// frame 2): 12 px, 16 px apart, each dot 6 px before its words.
+.download-library__space-total {
+    color: var(--app-muted-color);
+    font-size: 0.8125rem;
+    font-variant-numeric: tabular-nums;
+}
+
+// The old Aurora's « Ma bibliothèque » (`notes/ecrans-ancien/bibliotheque.md`
+// l. 149-225): legend in 12 px 18 px apart, « Séries (N) » in 15 px, one
+// framed row per series (radius 9, poster 44 × 66 radius 5).
 .download-library__legend {
     display: flex;
     flex-wrap: wrap;
-    gap: 6px 16px;
+    grid-column: 1 / -1;
+    gap: 6px 18px;
     margin: 0;
     padding: 0;
-    color: var(--app-library-pill-ink, var(--app-muted-color));
+    color: var(--app-muted-color);
     font-size: 0.75rem;
     font-variant-numeric: tabular-nums;
     list-style: none;
-
-    li {
-        display: inline-flex;
-        align-items: center;
-    }
 }
 
 .download-library__dot {
@@ -80,9 +181,6 @@
     background: var(--library-kind);
 }
 
-// The old Aurora's « Ma bibliothèque » (`notes/ecrans-ancien/bibliotheque.md`
-// l. 149-225): « Séries (N) » in 15 px, one framed row per series (radius 9,
-// poster 44 × 66 radius 5).
 .download-library__group {
     display: grid;
     gap: 12px;
@@ -122,6 +220,12 @@
     &::after {
         content: ')';
     }
+}
+
+.download-library__no-match {
+    margin: 8px 2px 0;
+    color: var(--app-muted-color);
+    font-size: 0.875rem;
 }
 
 .download-library__rows {
@@ -177,7 +281,7 @@
     aspect-ratio: 2 / 3;
     overflow: hidden;
     border: 1px solid var(--app-separator);
-    border-radius: 12px;
+    border-radius: 14px;
     background: var(--app-widget-header-bg);
     transition:
         border-color 160ms ease,
@@ -240,31 +344,29 @@
     }
 }
 
-// The file's size on the poster, the mock-up's `.taille` (« 2,8 Go »); the
-// kind is the group's heading now.
+// The file's size on the poster, as in the mock-up (« 2,8 Go »); the kind
+// is the group's heading now.
 .download-library__size {
     position: absolute;
     top: 8px;
     left: 8px;
-    padding: 2px 7px;
+    padding: 2px 6px;
     border-radius: 6px;
-    background: rgba(14, 14, 18, 0.82);
+    background: color-mix(in srgb, var(--mat-sys-scrim, #000) 74%, transparent);
     color: #eeeef2;
-    font-size: 0.65625rem;
-    font-weight: 600;
+    font-size: 0.66rem;
     font-variant-numeric: tabular-nums;
     line-height: 1.3;
     white-space: nowrap;
     pointer-events: none;
 }
 
-// Always visible on the poster's top-right corner: the mock-up's
-// `.menuRond`, a 24 px round 7 px from each edge, its dots 13 px. The target
-// stays 32 px.
+// Same contract as the dashboard rail action trigger: small, always
+// visible, sitting on the poster's top-right corner.
 .download-library__more {
     position: absolute;
-    top: 3px;
-    right: 3px;
+    top: 4px;
+    right: 4px;
     width: 32px;
     height: 32px;
     padding: 4px;
@@ -277,28 +379,32 @@
 
     &::before {
         position: absolute;
-        inset: 4px;
+        inset: 3px;
         border-radius: 50%;
-        background: rgba(14, 14, 18, 0.82);
+        background: color-mix(
+            in srgb,
+            var(--mat-sys-scrim, #000) 55%,
+            transparent
+        );
         content: '';
     }
 
     mat-icon {
         position: relative;
-        width: 13px;
-        height: 13px;
-        font-size: 13px;
-        line-height: 13px;
+        width: 20px;
+        height: 20px;
+        font-size: 20px;
+        line-height: 20px;
     }
 }
 
-// The mock-up's `.titre`, 8 px under the poster, 13 px; on two lines at most
-// (one in the mock-up), so a long title is read. The old `.cardSub` under it.
+// The old `.mediaTitle` / `.cardSub`: 6 px under the poster and between
+// them, the title 13 px on two lines at most, the size 12 px.
 .download-library__body {
     display: grid;
     grid-template-columns: minmax(0, 1fr);
     gap: 6px;
-    padding: 8px 0 0;
+    padding: 6px 0 0;
 }
 
 .download-library__title-button {
@@ -327,30 +433,15 @@
     line-height: 1.3;
 }
 
-// « 2 épisodes » opens them, drawn as the words around it (the mock-up's
-// `.meta`): it lights up under the mouse. Its target is larger than its line,
-// which it never makes taller; a finger's on a touch screen.
 .download-library__episodes-button {
-    --episodes-target: 26px;
-
     display: inline-flex;
-    min-height: var(--episodes-target);
+    min-height: 44px;
     align-items: center;
-    margin: calc((1.5em - var(--episodes-target)) / 2) -4px;
-    padding: 0 4px;
+    margin: -8px -4px;
+    padding: 8px 4px;
     background: transparent;
-    transition: color 140ms ease;
-
-    &:hover,
-    &:focus-visible {
-        color: var(--app-heading-color);
-        text-decoration: underline;
-        text-underline-offset: 3px;
-    }
-
-    @media (pointer: coarse) {
-        --episodes-target: 44px;
-    }
+    color: var(--mat-sys-primary);
+    font-weight: 600;
 }
 
 .download-library__episode-label {
@@ -393,22 +484,19 @@
         );
     }
 
-    // The mock-up's `.serie .nomS` (14 px, 600, 3 px over its line) and
-    // `.meta` (12.5 px, the dots a space away).
     .download-library__body {
-        gap: 3px;
+        gap: 2px;
         padding: 0;
     }
 
     .download-library__title-button {
         font-size: 0.875rem;
-        font-weight: 600;
-        line-height: 1.3;
+        font-weight: 700;
+        line-height: 1.5;
     }
 
     .download-library__facts {
-        gap: 0.25em;
-        font-size: 0.78125rem;
+        font-size: 0.75rem;
         line-height: 1.5;
     }
 
@@ -420,14 +508,6 @@
 
         &::before {
             content: none;
-        }
-
-        // The row's own dots, `.ic.m`.
-        mat-icon {
-            width: 15px;
-            height: 15px;
-            font-size: 15px;
-            line-height: 15px;
         }
     }
 }
@@ -500,8 +580,7 @@ button:disabled {
     .download-library__card,
     .download-library__card--row,
     .download-library__artwork,
-    .download-library__artwork-button img,
-    .download-library__episodes-button {
+    .download-library__artwork-button img {
         transition: none;
     }
 

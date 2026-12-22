@@ -45,13 +45,16 @@
         [diagnostic]="issue"
         [recommendations]="recommendations()"
         [playback]="resolvedPlayback()"
-        [isDesktop]="runtime.isElectron"
+        [supportsManagedExternalPlayers]="
+            runtime.supportsManagedExternalPlayers
+        "
         [playbackExternallyTransferable]="playbackExternallyTransferable()"
         [alternativeSources]="alternativeSources()"
         [accountInUse]="accountInUse()"
         [providerSilent]="providerSilent()"
         [pending]="recoveryPending()"
         (retryRequested)="retryPlayback()"
+        (playerRequested)="requestRecommendedPlayer($event)"
         (alternativeSourceRequested)="alternativeSourceRequested.emit($event)"
         (sourceCheckRequested)="sourceCheckRequested.emit($event)"
     />

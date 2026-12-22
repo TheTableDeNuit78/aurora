@@ -2,10 +2,26 @@ import { Signal } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, convertToParamMap } from '@angular/router';
 import { combineLatest, map, of } from 'rxjs';
-import { PortalProvider, PortalRailSection } from './portal-rail-links';
+import {
+    PortalProvider,
+    PortalRailSection,
+} from './portal-rail-links';
 
 type QueryParamNormalizer<T> = (value: string | null) => T;
 type RouteParamNormalizer<T> = (value: string | null) => T;
+
+const PORTAL_SECTIONS = new Set<PortalRailSection>([
+    'all',
+    'downloads',
+    'favorites',
+    'groups',
+    'itv',
+    'live',
+    'recent',
+    'search',
+    'series',
+    'vod',
+]);
 
 export function queryParamSignal<T = string>(
     route: ActivatedRoute,
@@ -14,8 +30,9 @@ export function queryParamSignal<T = string>(
 ): Signal<T> {
     const normalize =
         normalizer ??
-        (((value: string | null) =>
-            (value ?? '') as T) as QueryParamNormalizer<T>);
+        (((
+            value: string | null
+        ) => (value ?? '') as T) as QueryParamNormalizer<T>);
 
     return toSignal(
         route.queryParamMap.pipe(map((params) => normalize(params.get(key)))),
@@ -32,8 +49,9 @@ export function routeParamSignal<T = string>(
 ): Signal<T> {
     const normalize =
         normalizer ??
-        (((value: string | null) =>
-            (value ?? '') as T) as RouteParamNormalizer<T>);
+        (((
+            value: string | null
+        ) => (value ?? '') as T) as RouteParamNormalizer<T>);
     const routeChain =
         Array.isArray(route.pathFromRoot) && route.pathFromRoot.length > 0
             ? route.pathFromRoot
@@ -41,21 +59,49 @@ export function routeParamSignal<T = string>(
 
     return toSignal(
         combineLatest(
-            routeChain.map(
-                (currentRoute) =>
-                    currentRoute.paramMap ??
-                    of(
-                        currentRoute.snapshot.paramMap ??
-                            convertToParamMap(
-                                currentRoute.snapshot.params ?? {}
-                            )
-                    )
+            routeChain.map((currentRoute) =>
+                currentRoute.paramMap ??
+                of(
+                    currentRoute.snapshot.paramMap ??
+                        convertToParamMap(currentRoute.snapshot.params ?? {})
+                )
             )
         ).pipe(map(() => normalize(resolveCurrentRouteParam(route, key)))),
         {
             initialValue: normalize(resolveCurrentRouteParam(route, key)),
         }
     );
+}
+
+export function extractPortalSection(
+    url: string,
+    provider: PortalProvider
+): PortalRailSection | null {
+    const match = url.match(
+        new RegExp(`^/(?:workspace/)?${provider}/[^/?]+/([^/?]+)`)
+    );
+    return (match?.[1] as PortalRailSection | undefined) ?? null;
+}
+
+export function extractPortalPlaylistId(
+    url: string,
+    provider: PortalProvider
+): string | null {
+    const match = url.match(new RegExp(`^/(?:workspace/)?${provider}/([^/?]+)`));
+    return match?.[1] ?? null;
+}
+
+export function resolveCurrentPortalPlaylistId(
+    route: ActivatedRoute,
+    routerUrl: string,
+    provider: PortalProvider
+): string | null {
+    const resolved = resolveCurrentRouteParam(route, 'id');
+    if (resolved) {
+        return resolved;
+    }
+
+    return extractPortalPlaylistId(routerUrl, provider);
 }
 
 /**
@@ -99,4 +145,25 @@ function resolveCurrentRouteParam(
     }
 
     return null;
+}
+
+export function resolveCurrentPortalSection(
+    route: ActivatedRoute,
+    routerUrl: string,
+    provider: PortalProvider
+): PortalRailSection | null {
+    let currentRoute: ActivatedRoute | null = route;
+    while (currentRoute) {
+        const currentSegment = currentRoute.snapshot.url?.[0]?.path;
+        if (
+            currentSegment &&
+            PORTAL_SECTIONS.has(currentSegment as PortalRailSection)
+        ) {
+            return currentSegment as PortalRailSection;
+        }
+
+        currentRoute = currentRoute.firstChild;
+    }
+
+    return extractPortalSection(routerUrl, provider);
 }

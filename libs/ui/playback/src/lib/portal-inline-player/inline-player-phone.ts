@@ -11,8 +11,7 @@ export const PHONE_TURNED_MEDIA =
     '(hover: none) and (pointer: coarse) and (max-height: 499px)';
 /**
  * Either. Never `(hover: none) and (pointer: coarse)` alone (the controls'
- * `TOUCH_PHONE_QUERY`): it matches a larger touch screen too, which keeps
- * the PC's layout.
+ * `TOUCH_PHONE_QUERY`): it matches the tablet too, which keeps its layout.
  */
 export const INLINE_PLAYER_PHONE_MEDIA = `${PHONE_UPRIGHT_MEDIA}, ${PHONE_TURNED_MEDIA}`;
 
@@ -20,9 +19,11 @@ export const INLINE_PLAYER_PHONE_MEDIA = `${PHONE_UPRIGHT_MEDIA}, ${PHONE_TURNED
 export interface PhoneChrome {
     /** The controls show — or there is no dock to show (loading, error). */
     readonly visible: boolean;
-    /** Buttons in the controls' top-right corner (the previous channel…):
-     * the row's corner sits to their left. */
+    /** Buttons in the controls' top-right corner (ⓘ…): the row's corner
+     * sits to their left. */
     readonly cornerButtons: number;
+    /** ⓘ's panel is open: the title steps aside so it does not cover it. */
+    readonly statsOpen: boolean;
     /** The error card is up: the top row takes its own place above it
      * (3R-TEL-ERREUR-LECTEUR-CHEVAUCHE-F5). */
     readonly diagnostic: boolean;
@@ -31,13 +32,14 @@ export interface PhoneChrome {
 const SHOWN: PhoneChrome = {
     visible: true,
     cornerButtons: 0,
+    statsOpen: false,
     diagnostic: false,
 };
 
 /**
  * Reads the controls' own state from their DOM: the dock's `--visible`
- * class, the corner's buttons and the error card. The phone's top row (‹,
- * the title, the player's corner) lives in the inline player,
+ * class, the corner's buttons, ⓘ's panel and the error card. The phone's
+ * top row (‹, the title, the player's corner) lives in the inline player,
  * outside the controls, and fades with them as the mock-up's does
  * (`lecteur.html:90`).
  */
@@ -52,6 +54,8 @@ export function readPhoneChrome(root: ParentNode): PhoneChrome {
             bar.classList.contains('player-controls__bar--visible') ||
             diagnostic,
         cornerButtons: corner ? corner.querySelectorAll('button').length : 0,
+        statsOpen:
+            root.querySelector('.player-controls__stats-popover') !== null,
         diagnostic,
     };
 }
@@ -60,6 +64,7 @@ function sameChrome(a: PhoneChrome, b: PhoneChrome): boolean {
     return (
         a.visible === b.visible &&
         a.cornerButtons === b.cornerButtons &&
+        a.statsOpen === b.statsOpen &&
         a.diagnostic === b.diagnostic
     );
 }

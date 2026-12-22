@@ -133,21 +133,15 @@ async function exportJson(page: Page) {
     return result;
 }
 const result = (page: Page) => page.locator('#backup .backup-result');
+// macOS WebKit's default Tab mode skips buttons; Option+Tab includes them.
+const nextControlKey = (browserName: string) =>
+    process.platform === 'darwin' && browserName === 'webkit'
+        ? 'Alt+Tab'
+        : 'Tab';
 
 test.beforeEach(async ({ page }) => {
     await page.goto('/workspace/settings/backup');
     await expect(page.locator('#backup')).toBeVisible({ timeout: 15_000 });
-});
-
-// Its note on the TV guide, in the browser only, linked to IPTVnator's
-// downloads (3R-LIEN-IPTVNATOR-SAUVEGARDE-TEL-F4).
-test('@settings @pwa backup leads to no other site', async ({ page }) => {
-    await expect(
-        page
-            .locator('#backup')
-            .getByRole('button', { name: 'Export', exact: true })
-    ).toBeVisible();
-    await expect(page.locator('#backup a')).toHaveCount(0);
 });
 
 test('@critical @persistence @settings @pwa backup round-trip preserves supported data through repeat import and reload', async ({
@@ -297,6 +291,7 @@ test('@persistence @pwa backup keeps unknown-origin enabled guides through expor
 
 test('@settings @pwa cancelled chooser and a slow file read release busy and prevent conflicting actions', async ({
     page,
+    browserName,
 }) => {
     await importJson(page, archive);
     await expect(result(page)).toContainText('3 imported');
@@ -341,7 +336,7 @@ test('@settings @pwa cancelled chooser and a slow file read release busy and pre
     await expect(result(page)).toContainText('3 merged');
     await expect(importButton).toBeEnabled();
     await expect(importButton).toBeFocused();
-    await page.keyboard.press('Tab');
+    await page.keyboard.press(nextControlKey(browserName));
     await expect(
         page
             .locator('#backup')
@@ -361,6 +356,7 @@ for (const theme of ['aurora']) {
     ]) {
         test(`@settings @pwa backup result fits ${theme} ${variant.locale} at ${variant.width}px`, async ({
             page,
+            browserName,
         }, testInfo) => {
             // Set real preferences through the settings controls, then use the shipped translations.
             await page.goto('/workspace/settings/appearance');
@@ -405,7 +401,9 @@ for (const theme of ['aurora']) {
             const geometry = await page
                 .locator('#backup')
                 .evaluate((section) => {
-                    const pane = section.parentElement!;
+                    const pane =
+                        section.closest('.settings-main') ??
+                        section.parentElement!;
                     return {
                         width: pane.clientWidth,
                         scrollWidth: pane.scrollWidth,
@@ -433,7 +431,7 @@ for (const theme of ['aurora']) {
                 );
             }
             await importButton.focus();
-            await page.keyboard.press('Tab');
+            await page.keyboard.press(nextControlKey(browserName));
             await expect(
                 page.locator('#backup .inline-actions__button').nth(1)
             ).toBeFocused();

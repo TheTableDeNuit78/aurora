@@ -200,6 +200,8 @@ describe('XtreamDailyRefreshService — what waits (C219 b, R5-historique)', () 
             present = [7];
             return movies({ added: 1 });
         });
+        const told = jest.fn();
+        service.observeUpdates(told);
 
         const result = await service.updateAccount(account);
 
@@ -216,7 +218,9 @@ describe('XtreamDailyRefreshService — what waits (C219 b, R5-historique)', () 
         expect(result).toEqual(
             expect.objectContaining({ status: 'done', changed: true })
         );
-        expect(service.changed()?.playlistId).toBe('p');
+        expect(told).toHaveBeenCalledWith(
+            expect.objectContaining({ playlistId: 'p', changed: true })
+        );
         // Written before the day: a failure here would have kept the day open.
         expect(
             db.restoreXtreamUserData.mock.invocationCallOrder[0]

@@ -2,6 +2,7 @@ import { WritableSignal, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { buildCatchupTimelineSegments } from './catchup-timeline-segments';
+import { buildChapterTimelineSegments } from './chapter-timeline-segments';
 import { formatEndTime } from './controls-end-time';
 import {
     DEFAULT_PLAYER_CAPABILITIES,
@@ -311,6 +312,30 @@ describe('PlayerControlsComponent timeline value text', () => {
 
         step(1801);
         expect(valueText()).toBe('Weather · 30:01');
+    });
+
+    it('names file chapters and reads plain time in an untitled one', () => {
+        // Embedded MPV's chapters: each runs to the next one's start.
+        fixture.componentRef.setInput(
+            'timelineSegments',
+            buildChapterTimelineSegments(
+                [
+                    { startSeconds: 0, title: 'Opening' },
+                    { startSeconds: 240, title: null },
+                    { startSeconds: 3300, title: 'Credits' },
+                ],
+                3600
+            )
+        );
+        fixture.detectChanges();
+
+        expect(valueText()).toBe('5:00');
+
+        step(120);
+        expect(valueText()).toBe('Opening · 2:00');
+
+        step(3600);
+        expect(valueText()).toBe('Credits · 1:00:00');
     });
 
     it('follows the locale template', () => {

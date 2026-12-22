@@ -62,7 +62,6 @@ export type GlobalFavoritesListMode = 'favorites' | 'recent';
     selector: 'app-global-favorites-list',
     templateUrl: './global-favorites-list.component.html',
     styleUrl: './global-favorites-list.component.scss',
-    host: { class: 'channel-scroll-frame' },
     changeDetection: ChangeDetectionStrategy.OnPush,
     imports: [
         ChannelContextMenuComponent,
@@ -87,6 +86,9 @@ export class GlobalFavoritesListComponent {
 
     readonly channelContextMenu = viewChild.required(
         ChannelContextMenuComponent
+    );
+    readonly openStreamOnDoubleClick = computed(() =>
+        this.settingsStore.openStreamOnDoubleClick()
     );
 
     readonly channels = input.required<UnifiedFavoriteChannel[]>();
@@ -203,6 +205,12 @@ export class GlobalFavoritesListComponent {
     onChannelClick(channel: UnifiedFavoriteChannel): void {
         if (isCatalogUnavailable(channel)) return;
         this.channelSelected.emit(channel);
+    }
+
+    onChannelActivate(channel: UnifiedFavoriteChannel): void {
+        if (this.openStreamOnDoubleClick() && !isCatalogUnavailable(channel)) {
+            this.playbackRequested.emit(channel);
+        }
     }
 
     onFavoriteToggled(channel: UnifiedFavoriteChannel): void {

@@ -484,30 +484,26 @@ describe('playlist.operations', () => {
             await upsertAppPlaylist(db, stale('own-clock', { serverTimezone: 'UTC+03:00' }));
             await upsertAppPlaylists(db, [stale('batch', { favorites: ['9'] })]);
             const rows = Object.fromEntries(
-                sqlite.prepare('SELECT id, serverUrl, favorites, payload FROM playlists').all()
-                    .map((row) => [row.id, { serverUrl: row.serverUrl, favorites: JSON.parse(row.favorites), payload: JSON.parse(row.payload) }])
+                sqlite.prepare('SELECT id, serverUrl, payload FROM playlists').all()
+                    .map((row) => [row.id, { serverUrl: row.serverUrl, payload: JSON.parse(row.payload) }])
             );
             process.stdout.write(JSON.stringify(rows));
         `) as Record<
             string,
-            {
-                serverUrl: string;
-                favorites: unknown;
-                payload: Record<string, unknown>;
-            }
+            { serverUrl: string; payload: Record<string, unknown> }
         >;
 
-        // The favourites live in their column, never in the payload
-        // (3R-FIREBASE-M3U-FAVORI-RENVOIE-LISTE-F4): the write landed, the
-        // clock stayed.
-        expect(result['kept'].favorites).toEqual(['1', '2']);
         expect(result['kept'].payload).toEqual(
-            expect.objectContaining({ serverTimezone: 'Europe/London' })
+            expect.objectContaining({
+                favorites: ['1', '2'],
+                serverTimezone: 'Europe/London',
+            })
         );
-        expect(result['kept'].payload).not.toHaveProperty('favorites');
-        expect(result['batch'].favorites).toEqual(['9']);
         expect(result['batch'].payload).toEqual(
-            expect.objectContaining({ serverTimezone: 'Europe/London' })
+            expect.objectContaining({
+                favorites: ['9'],
+                serverTimezone: 'Europe/London',
+            })
         );
         expect(result['own-clock'].payload.serverTimezone).toBe('UTC+03:00');
         expect(result['moved'].serverUrl).toBe('http://other.example');

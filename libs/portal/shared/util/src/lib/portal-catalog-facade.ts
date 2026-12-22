@@ -61,6 +61,20 @@ export interface PortalCatalogMergeDuplicates {
     setEnabled(value: boolean): void;
 }
 
+/**
+ * Optional « Masquer ceux qui ne répondent pas » (C72 A): the films whose
+ * provider answered without a byte, 404 or 410 when their page was opened,
+ * for the account shown. The toolbar shows it once `count` is above 0.
+ */
+export interface PortalCatalogMutedTitles {
+    readonly supported: Signal<boolean>;
+    readonly count: Signal<number>;
+    /** Muted ids (grid id, `String(xtream_id)`) of the account shown. */
+    readonly ids: Signal<ReadonlySet<string>>;
+    readonly enabled: Signal<boolean>;
+    setEnabled(value: boolean): void;
+}
+
 /** A title hidden by hand: its screen and its name as the provider lists it. */
 export interface PortalCatalogHiddenTitle {
     readonly type: 'vod' | 'series';
@@ -141,11 +155,6 @@ export interface PortalCatalogFacade<
      * item; the view shows its own translated "All items" title then.
      */
     readonly selectedCategoryTitle: Signal<string | null>;
-    /**
-     * Optional: the term the list is filtered by, where the list follows each
-     * letter typed, ahead of the `q` in the address.
-     */
-    readonly searchQuery?: Signal<string>;
     readonly categoryItemCount: Signal<number>;
     readonly contentSortMode: Signal<PortalCatalogSortMode | null>;
     readonly playlist: Signal<PortalCatalogPlaylistMeta | null>;
@@ -189,6 +198,7 @@ export interface PortalCatalogFacade<
     retryWatchFilterPositions?(): void;
     readonly positionsLoad?: PortalCatalogPositionsLoad;
     readonly mergeDuplicates?: PortalCatalogMergeDuplicates;
+    readonly mutedTitles?: PortalCatalogMutedTitles;
     /** Where else an empty search in a category finds its words. */
     readonly searchElsewhere?: Signal<
         readonly PortalCatalogSearchElsewhere[] | null
@@ -256,6 +266,11 @@ export interface StalkerPortalCatalogFacade<
 > extends PortalCatalogFacade<TCategory, TItem, TSelectedItem> {
     readonly provider: 'stalker';
 
+    createLinkToPlayVod(
+        cmd?: string,
+        title?: string,
+        thumbnail?: string
+    ): Promise<void>;
     addToFavorites(item: Record<string, unknown>, onDone?: () => void): void;
     removeFromFavorites(favoriteId: string, onDone?: () => void): void;
     fetchMovieFileId(itemId: string): Promise<string | null>;
@@ -290,3 +305,9 @@ export interface StalkerPortalCatalogFacade<
 export const PORTAL_CATALOG_FACADE = new InjectionToken<PortalCatalogFacade>(
     'PORTAL_CATALOG_FACADE'
 );
+
+export function isStalkerPortalCatalogFacade(
+    facade: PortalCatalogFacade
+): facade is StalkerPortalCatalogFacade {
+    return facade.provider === 'stalker';
+}

@@ -1,65 +1,114 @@
 import {
     PlaybackRecommendationReason,
     type PlaybackRecommendation,
+    type PlaybackRecommendationPriority,
+    type PlaybackRecommendationTarget,
 } from '@iptvnator/playback/util';
-import * as view from './playback-recommendation-view.util';
-
-const {
+import {
     getRecommendationIcon,
+    getRecommendationKey,
     getRecommendationLabelKey,
+    getRecommendationParams,
     getRecommendationReasonKey,
     getRecommendationTestId,
-} = view;
+    isTemporaryBuiltInRecommendation,
+} from './playback-recommendation-view.util';
 
-const RETRY: PlaybackRecommendation = {
-    action: 'retry',
-    reason: PlaybackRecommendationReason.RetryTransientFailure,
-    priority: 'primary',
-};
-const ALTERNATIVE: PlaybackRecommendation = {
-    action: 'alternative-source',
-    reason: PlaybackRecommendationReason.AlternativeSourceAvailable,
-    priority: 'secondary',
-};
+function player(
+    target: PlaybackRecommendationTarget,
+    priority: PlaybackRecommendationPriority = 'secondary'
+): PlaybackRecommendation {
+    return {
+        action: 'player',
+        target,
+        reason: PlaybackRecommendationReason.DifferentEngineFamily,
+        priority,
+    };
+}
+
+function retry(): PlaybackRecommendation {
+    return {
+        action: 'retry',
+        reason: PlaybackRecommendationReason.RetryTransientFailure,
+        priority: 'primary',
+    };
+}
+
+function alternative(): PlaybackRecommendation {
+    return {
+        action: 'alternative-source',
+        reason: PlaybackRecommendationReason.AlternativeSourceAvailable,
+        priority: 'secondary',
+    };
+}
 
 describe('playback recommendation view mappings', () => {
-    it('keeps stable test ids, labels and icons for the two offers', () => {
-        expect(getRecommendationTestId(RETRY)).toBe('playback-retry');
-        expect(getRecommendationLabelKey(RETRY)).toBe(
-            'PLAYBACK_DIAGNOSTICS.ACTION_RETRY'
-        );
-        expect(getRecommendationIcon(RETRY)).toBe('refresh');
-
-        expect(getRecommendationTestId(ALTERNATIVE)).toBe(
-            'playback-alternative-sources'
-        );
-        expect(getRecommendationLabelKey(ALTERNATIVE)).toBe(
-            'PORTALS.MULTI_SOURCE.TRY_ANOTHER_SOURCE'
-        );
-        expect(getRecommendationIcon(ALTERNATIVE)).toBe('swap_horiz');
+    it.each([
+        ['html5', 'playback-recommendation-html5'],
+        ['mpv', 'playback-fallback-mpv'],
+        ['vlc', 'playback-fallback-vlc'],
+    ] as const)('maps %s to its stable test id', (target, testId) => {
+        expect(getRecommendationTestId(player(target))).toBe(testId);
     });
 
-    // 3R-LECTEUR-UNIQUE-MACHINERIE-MORTE-F4: HTML5 is the one player, so an
-    // offer of another one — « player », from a stray caller — has no test
-    // id, no label and no icon, and nothing here names a player any more.
-    it('has no words for another player, not even for a stray offer', () => {
-        for (const target of ['html5', 'mpv', 'vlc']) {
-            const stray = {
-                action: 'player',
-                target,
-                priority: 'primary',
-            } as unknown as PlaybackRecommendation;
+    it('keeps stable retry and alternative-source test ids', () => {
+        expect(getRecommendationTestId(retry())).toBe('playback-retry');
+        expect(getRecommendationTestId(alternative())).toBe(
+            'playback-alternative-sources'
+        );
+    });
 
-            expect(getRecommendationTestId(stray)).toBeUndefined();
-            expect(getRecommendationLabelKey(stray)).toBeUndefined();
-            expect(getRecommendationIcon(stray)).toBeUndefined();
+    it.each([['html5', 'HTML5']] as const)(
+        'maps built-in target %s to translated player copy',
+        (target, name) => {
+            const recommendation = player(target);
+
+            expect(getRecommendationLabelKey(recommendation)).toBe(
+                'PLAYBACK_DIAGNOSTICS.ACTION_TRY_PLAYER'
+            );
+            expect(getRecommendationParams(recommendation)).toEqual({
+                player: name,
+            });
+            expect(getRecommendationIcon(recommendation)).toBe('play_circle');
+            expect(isTemporaryBuiltInRecommendation(recommendation)).toBe(true);
         }
-        expect(Object.keys(view).sort()).toEqual([
-            'getRecommendationIcon',
-            'getRecommendationLabelKey',
-            'getRecommendationReasonKey',
-            'getRecommendationTestId',
-        ]);
+    );
+
+    it.each([
+        ['mpv', 'MPV', 'PLAYBACK_DIAGNOSTICS.ACTION_OPEN_MPV'],
+        ['vlc', 'VLC', 'PLAYBACK_DIAGNOSTICS.ACTION_OPEN_VLC'],
+    ] as const)(
+        'maps external target %s without a temporary-player hint',
+        (target, name, labelKey) => {
+            const recommendation = player(target);
+
+            expect(getRecommendationLabelKey(recommendation)).toBe(labelKey);
+            expect(getRecommendationParams(recommendation)).toEqual({
+                player: name,
+            });
+            expect(getRecommendationIcon(recommendation)).toBe('open_in_new');
+            expect(isTemporaryBuiltInRecommendation(recommendation)).toBe(
+                false
+            );
+        }
+    );
+
+    it('maps non-player actions exhaustively', () => {
+        expect(getRecommendationLabelKey(retry())).toBe(
+            'PLAYBACK_DIAGNOSTICS.ACTION_RETRY'
+        );
+        expect(getRecommendationParams(retry())).toEqual({});
+        expect(getRecommendationIcon(retry())).toBe('refresh');
+        expect(getRecommendationKey(retry())).toBe('retry');
+        expect(isTemporaryBuiltInRecommendation(retry())).toBe(false);
+
+        expect(getRecommendationLabelKey(alternative())).toBe(
+            'PORTALS.MULTI_SOURCE.TRY_ANOTHER_SOURCE'
+        );
+        expect(getRecommendationParams(alternative())).toEqual({});
+        expect(getRecommendationIcon(alternative())).toBe('swap_horiz');
+        expect(getRecommendationKey(alternative())).toBe('alternative-source');
+        expect(isTemporaryBuiltInRecommendation(alternative())).toBe(false);
     });
 
     it.each([
@@ -75,28 +124,33 @@ describe('playback recommendation view mappings', () => {
             PlaybackRecommendationReason.AlternativeSourceAvailable,
             'PLAYBACK_DIAGNOSTICS.REASON_ALTERNATIVE_SOURCE_AVAILABLE',
         ],
+        [
+            PlaybackRecommendationReason.DifferentEngineFamily,
+            'PLAYBACK_DIAGNOSTICS.REASON_DIFFERENT_ENGINE_FAMILY',
+        ],
+        [
+            PlaybackRecommendationReason.ExternalCodecOrContainerSupport,
+            'PLAYBACK_DIAGNOSTICS.REASON_EXTERNAL_CODEC_OR_CONTAINER_SUPPORT',
+        ],
+        [
+            PlaybackRecommendationReason.ExternalBrowserAccess,
+            'PLAYBACK_DIAGNOSTICS.REASON_EXTERNAL_BROWSER_ACCESS',
+        ],
+        [
+            PlaybackRecommendationReason.CompatibleDrmPath,
+            'PLAYBACK_DIAGNOSTICS.REASON_COMPATIBLE_DRM_PATH',
+        ],
+        [
+            PlaybackRecommendationReason.ExternalOwnConnection,
+            'PLAYBACK_DIAGNOSTICS.REASON_EXTERNAL_OWN_CONNECTION',
+        ],
     ] as const)('maps reason %s to its translation key', (reason, key) => {
         expect(getRecommendationReasonKey(reason)).toBe(key);
     });
 
-    it('maps every reason left, and none that named another player', () => {
-        expect(Object.values(PlaybackRecommendationReason).sort()).toEqual([
-            'alternative-source-available',
-            'retry-transient-failure',
-            'retry-unknown-failure',
-        ]);
-        for (const old of [
-            'different-engine-family',
-            'compatible-drm-path',
-            'external-codec-or-container-support',
-            'external-browser-access',
-            'external-own-connection',
-        ]) {
-            expect(
-                getRecommendationReasonKey(
-                    old as unknown as PlaybackRecommendationReason
-                )
-            ).toBeUndefined();
-        }
+    it('keeps player recommendation keys stable and target-specific', () => {
+        expect(getRecommendationKey(player('html5'))).toBe('player-html5');
+        expect(getRecommendationKey(player('mpv'))).toBe('player-mpv');
+        expect(getRecommendationKey(player('vlc'))).toBe('player-vlc');
     });
 });

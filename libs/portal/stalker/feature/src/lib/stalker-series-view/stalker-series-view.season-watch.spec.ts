@@ -3,7 +3,11 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { Router } from '@angular/router';
 import { TranslateService } from '@ngx-translate/core';
-import { PORTAL_PLAYBACK_POSITIONS } from '@iptvnator/portal/shared/util';
+import {
+    PORTAL_EXTERNAL_PLAYBACK,
+    PORTAL_PLAYBACK_POSITIONS,
+    PORTAL_PLAYER,
+} from '@iptvnator/portal/shared/util';
 import {
     StalkerStore,
     StalkerEpisodeResolver,
@@ -257,6 +261,18 @@ describe('StalkerSeriesViewComponent season watched toggle', () => {
                     },
                 },
                 {
+                    provide: PORTAL_EXTERNAL_PLAYBACK,
+                    useValue: { activeSession: signal(null) },
+                },
+                {
+                    provide: PORTAL_PLAYER,
+                    useValue: {
+                        isEmbeddedPlayer: jest.fn().mockReturnValue(true),
+                        openResolvedPlayback: jest.fn(),
+                        openExternalPlayback: jest.fn(),
+                    },
+                },
+                {
                     provide: CrossPortalSimilarService,
                     useValue: {
                         isAvailable: false,
@@ -280,6 +296,7 @@ describe('StalkerSeriesViewComponent season watched toggle', () => {
                     useValue: {
                         isEnabled: () => false,
                         getSeason: jest.fn(),
+                        getSeasonEpisodes: jest.fn(),
                     },
                 },
                 {
@@ -443,9 +460,7 @@ describe('StalkerSeriesViewComponent season watched toggle', () => {
         expect(resolvePlayback).not.toHaveBeenCalled();
     });
 
-    it('plays a VOD-series episode in the app, never in MPV/VLC', async () => {
-        // 3R-LECTEURS-P18F-2-3: the forced MPV/VLC launch is gone (a start
-        // the viewer left behind: the playback-session-key spec).
+    it('closes the player a forced launch opened after the viewer left the series', async () => {
         await startWithTwoLoadedEpisodes();
         const store = TestBed.inject(StalkerStore);
         jest.spyOn(store, 'resolveVodPlayback').mockResolvedValue({
@@ -458,14 +473,36 @@ describe('StalkerSeriesViewComponent season watched toggle', () => {
                 seriesXtreamId: SERIES_A_ID,
             },
         } as never);
+        const player = TestBed.inject(PORTAL_PLAYER) as unknown as {
+            openExternalPlayback: jest.Mock;
+        };
+        const external = TestBed.inject(
+            PORTAL_EXTERNAL_PLAYBACK
+        ) as unknown as { closeSession?: jest.Mock };
+        external.closeSession = jest.fn().mockResolvedValue(undefined);
+        const opened = { id: 'mpv-9', status: 'launching' };
+        let finishLaunch: () => void = () => undefined;
+        player.openExternalPlayback.mockImplementationOnce(
+            () =>
+                new Promise((resolve) => {
+                    finishLaunch = () => resolve(opened);
+                })
+        );
         const [first] = fixture.componentInstance.mappedSeasons()['1'];
-        fixture.componentInstance.onEpisodeClicked(first);
+        fixture.componentInstance.onEpisodeClicked(first, undefined, 'mpv');
+        await settle();
+        await new Promise((resolve) => setTimeout(resolve));
+        expect(player.openExternalPlayback).toHaveBeenCalledTimes(1);
+
+        // The viewer opens another series while the launch sits inside the
+        // player IPC: the player it opens must not stay beside that one.
+        selectedItem.set(createVodItem(SERIES_B_ID));
+        await settle();
+        finishLaunch();
         await settle();
         await new Promise((resolve) => setTimeout(resolve));
 
-        expect(fixture.componentInstance.inlinePlayback()?.streamUrl).toBe(
-            'http://stalker.example/episode.mpg'
-        );
+        expect(external.closeSession).toHaveBeenCalledWith(opened);
     });
 
     it('keeps surviving clears and reports a partial season unwatch failure', async () => {

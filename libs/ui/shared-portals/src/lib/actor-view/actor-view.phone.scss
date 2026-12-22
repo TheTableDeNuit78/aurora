@@ -4,13 +4,10 @@
 // mock-up `notes/maquettes-appareils/maquettes/fiche-acteur.html` (Hugo, 7 Dec
 // 2026 at 19:53, #2170: « fait les autres ecrans de telephone »).
 
-@use '../../../../styles/tight-lines';
-
 // ============================================================================
 // A phone held upright — the shell's `TOUCH_PHONE_MEDIA`
 // ============================================================================
-// Turned to landscape, the app asks to stand the phone up again
-// (3R-TEL-VERTICAL-F5, `app-phone-turn-back`); under it, the PC's page.
+// Turned to landscape (wider than 699 px), the PC's page alone comes back.
 @media (hover: none) and (pointer: coarse) and (max-width: 699px) {
     // `.acteur-corps`: the portrait (104 px) and, beside it, the way back,
     // the career and the name; then the rest across the width, on the
@@ -147,11 +144,11 @@
         grid-column: 2;
         grid-row: 4;
         margin: 4px 0 0;
-        @include tight-lines.whole-tails(1.08);
         overflow: hidden;
         overflow-wrap: anywhere;
         font-size: 28px;
         letter-spacing: -0.02em;
+        line-height: 1.08;
         -webkit-line-clamp: 2;
         -webkit-box-orient: vertical;
     }
@@ -397,7 +394,7 @@
         overflow: hidden;
         overflow-wrap: anywhere;
         font-size: 14px;
-        @include tight-lines.whole-tails(1.15);
+        line-height: 1.15;
         -webkit-line-clamp: 3;
         -webkit-box-orient: vertical;
     }

@@ -1,7 +1,6 @@
 import { sql } from 'drizzle-orm';
 import {
     CatalogTitleMatch,
-    foldSearchIndexLetters,
     normalizeTitleKeys,
 } from '@iptvnator/shared/interfaces';
 import { frenchContentSql } from '../content-language-filter';
@@ -35,8 +34,6 @@ function buildFtsMatchQuery(normalizedTitle: string): string {
         .split(' ')
         // The trigram tokenizer cannot match tokens shorter than 3 chars
         .filter((token) => token.length >= 3)
-        // As the index holds it: « cœur » → « coeur » (content-title-fold).
-        .map(foldSearchIndexLetters)
         .map((token) => `"${token.replace(/"/g, '""')}"`);
     return tokens.join(' AND ');
 }

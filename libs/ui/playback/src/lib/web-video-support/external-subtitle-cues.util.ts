@@ -4,7 +4,8 @@
  * The web engines render external subtitles through native `TextTrack`s, so
  * only start/end/text are needed — positioning and styling blocks are
  * intentionally dropped. ASS/SSA is NOT handled here: rendering it faithfully
- * needs libass, so those files are simply not accepted.
+ * needs libass, so the web engines simply do not accept those files (the
+ * Embedded MPV engine plays them natively instead).
  */
 
 export interface ParsedSubtitleCue {
@@ -116,7 +117,8 @@ function chooseLegacySingleByteDecode(buffer: ArrayBuffer): string {
 
 // SRT uses "00:00:01,500"; VTT uses "00:00:01.500" and allows a missing hour
 // part ("01:23.456"). One pattern covers both.
-const TIMESTAMP_PATTERN = /(?:(\d{1,3}):)?(\d{1,2}):(\d{1,2})[.,](\d{1,3})/;
+const TIMESTAMP_PATTERN =
+    /(?:(\d{1,3}):)?(\d{1,2}):(\d{1,2})[.,](\d{1,3})/;
 const TIMING_LINE_PATTERN = new RegExp(
     `^\\s*(${TIMESTAMP_PATTERN.source})\\s*-->\\s*(${TIMESTAMP_PATTERN.source})`
 );

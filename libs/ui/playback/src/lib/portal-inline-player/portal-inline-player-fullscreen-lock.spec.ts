@@ -53,6 +53,7 @@ class StubWebPlayerViewComponent {
     readonly upNext = input<unknown>();
     readonly playback = input<unknown>();
     readonly volume = input<unknown>();
+    readonly playerOverride = input<unknown>();
     readonly startTime = input<unknown>();
     readonly seriesNavigation = input<unknown>();
     readonly alternativeSources = input<unknown>();
@@ -64,6 +65,7 @@ class StubWebPlayerViewComponent {
     readonly playbackEnded = output<void>();
     readonly previousEpisodeRequested = output<void>();
     readonly nextEpisodeRequested = output<void>();
+    readonly externalFallbackRequested = output<unknown>();
 }
 
 const PLAYBACK: ResolvedPortalPlayback = {

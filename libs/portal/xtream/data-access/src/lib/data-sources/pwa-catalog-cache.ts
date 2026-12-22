@@ -10,9 +10,7 @@ import {
 import { firstValueFrom, timeout } from 'rxjs';
 import type { XtreamCachedContentItem } from './pwa-cached-content';
 import {
-    isLeftOutPcRow,
     listsPcRow,
-    noteHeardFrenchRows,
     pcCatalogFrenchOnly,
     pcCatalogFrenchOnlyUnder,
     pcRowUnderBox,
@@ -295,11 +293,6 @@ export interface PwaCatalogLists {
     readonly categories: XtreamCategory[];
     readonly items: XtreamContentItem[];
     /**
-     * The titles out of `items` beside their French copy, for the favorites
-     * and the history that name one; absent without any.
-     */
-    readonly leftOut?: XtreamContentItem[];
-    /**
      * 3R-TEL-CATEGORIES-GERER-F5: the PC's whole list, hidden ones too, for
      * the phone's « Gérer les catégories »; only from a PC's own rows.
      */
@@ -367,7 +360,6 @@ export function toPwaCatalogLists(
         box === undefined
             ? pcCatalogFrenchOnly(catalog, owner, playlistId)
             : pcCatalogFrenchOnlyUnder(catalog, box);
-    noteHeardFrenchRows(catalog, frenchOnly, playlistId);
     const categories: XtreamCategory[] = [];
     const providerIds = new Map<string, string>();
     const pcCategories: XtreamPcCategory[] = [];
@@ -414,13 +406,14 @@ export function toPwaCatalogLists(
     }
 
     const rows: XtreamCachedContentItem[] = [];
-    const leftOutRows: XtreamCachedContentItem[] = [];
     for (const row of catalog.items) {
-        if (!isCatalogRow(row) || hiddenIds.has(String(row['category_id'])))
+        if (
+            !isCatalogRow(row) ||
+            hiddenIds.has(String(row['category_id'])) ||
+            !listsPcRow(row, frenchOnly)
+        )
             continue;
-        const listed = listsPcRow(row, frenchOnly);
-        if (!listed && !isLeftOutPcRow(row, frenchOnly)) continue;
-        (listed ? rows : leftOutRows).push(
+        rows.push(
             toProviderRow(
                 pcRowUnderBox(row, frenchOnly, catalog.type),
                 catalog.type,
@@ -438,9 +431,6 @@ export function toPwaCatalogLists(
     const lists: PwaCatalogLists = {
         categories,
         items,
-        ...(leftOutRows.length > 0
-            ? { leftOut: normalizePwaCatalogContent(leftOutRows, catalog.type) }
-            : {}),
         ...(databaseShape ? { pcCategories } : {}),
         version: catalog.version,
     };

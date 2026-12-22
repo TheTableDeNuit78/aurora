@@ -164,17 +164,12 @@ export function backupBaseOf(
                 .filter((id): id is string => typeof id === 'string'),
         localKeys: (kind) =>
             readBackupKeys(sqlite, [kind]).map((item) => item.key),
-        apply: (items, localClockOffsetMs) =>
-            applyBackupItems(
-                sqlite,
-                items,
-                (kinds) => {
-                    tellSettings(sqlite, kinds, onSettingsRestored);
-                    tellHeard(kinds, onHeardRestored, tookHeardBack(sqlite));
-                    tellApplied(kinds, onApplied);
-                },
-                localClockOffsetMs
-            ),
+        apply: (items) =>
+            applyBackupItems(sqlite, items, (kinds) => {
+                tellSettings(sqlite, kinds, onSettingsRestored);
+                tellHeard(kinds, onHeardRestored, tookHeardBack(sqlite));
+                tellApplied(kinds, onApplied);
+            }),
         verify: (places, skipped) => verifyOn(sqlite, places, skipped),
         readBackSkip: (now) => backupKindsNotDue(sqlite, now),
     };

@@ -260,11 +260,7 @@ export class AudioRelayHls {
         return film;
     }
 
-    /**
-     * A run nobody asks anything of stops; the segments made stay. Counted
-     * from the last request or, when it had to wait, from its answer: the
-     * receiver asks for the next segment only once it has this one.
-     */
+    /** A run nobody asks anything of stops; the segments made stay. */
     private touch(film: Film): void {
         if (film.idle) clearTimeout(film.idle);
         film.idle = setTimeout(() => {
@@ -436,7 +432,6 @@ export class AudioRelayHls {
             if (waiter.k !== -1) continue;
             film.waiters.delete(waiter);
             send(waiter.response, false, init, MP4_TYPE);
-            this.touch(film);
         }
     }
 
@@ -448,7 +443,6 @@ export class AudioRelayHls {
             film.waiters.delete(waiter);
             const bytes = hlsSegmentBytes(segment, waiter.alone);
             send(waiter.response, false, bytes, MP4_TYPE);
-            this.touch(film);
         }
         const cursor = run.cutter.cursor;
         if (!run.paused && cursor > film.furthest + this.readAhead) {

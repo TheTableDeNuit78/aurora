@@ -1,6 +1,14 @@
+import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
+import { MatDialog, MatDialogConfig } from '@angular/material/dialog';
+import { Observable, Subject } from 'rxjs';
+import { currentPlayerKeyBindings } from '@iptvnator/portal/shared/util';
+import { RuntimeCapabilitiesService, SettingsStore } from '@iptvnator/services';
+import type { PlayerKeyBindings } from '@iptvnator/shared/interfaces';
 import { WorkspaceBackGesturesService } from '../workspace-back-gestures/workspace-back-gestures.service';
+import { WorkspaceKeyboardShortcutsDialogData } from './workspace-keyboard-shortcuts-dialog.component';
 import { WorkspaceKeyboardShortcutsService } from './workspace-keyboard-shortcuts.service';
+import { WorkspacePlayerKeysSheetComponent } from './workspace-player-keys-sheet.component';
 import {
     provideStartupIntro,
     WorkspaceModalCoverService,
@@ -8,10 +16,33 @@ import {
 } from '@iptvnator/workspace/shell/util';
 
 describe('WorkspaceKeyboardShortcutsService', () => {
+    let afterClosed$: Subject<void>;
+    let dialog: {
+        open: jest.Mock<
+            { afterClosed: () => Observable<void> },
+            [unknown, MatDialogConfig<WorkspaceKeyboardShortcutsDialogData>]
+        >;
+    };
+    let runtime: { isElectron: boolean };
     let backGestures: { goBack: jest.Mock };
     let service: WorkspaceKeyboardShortcutsService;
 
+    function openedDialogData(): WorkspaceKeyboardShortcutsDialogData {
+        const data = dialog.open.mock.calls[0][1].data;
+        if (!data) {
+            throw new Error('Expected the shortcuts dialog to receive data');
+        }
+        return data;
+    }
+
     beforeEach(() => {
+        afterClosed$ = new Subject<void>();
+        dialog = {
+            open: jest.fn().mockReturnValue({
+                afterClosed: () => afterClosed$.asObservable(),
+            }),
+        };
+        runtime = { isElectron: true };
         backGestures = {
             goBack: jest.fn(() => 'back'),
         };
@@ -19,6 +50,8 @@ describe('WorkspaceKeyboardShortcutsService', () => {
         TestBed.configureTestingModule({
             providers: [
                 WorkspaceKeyboardShortcutsService,
+                { provide: MatDialog, useValue: dialog },
+                { provide: RuntimeCapabilitiesService, useValue: runtime },
                 {
                     provide: WorkspaceBackGesturesService,
                     useValue: backGestures,
@@ -37,25 +70,73 @@ describe('WorkspaceKeyboardShortcutsService', () => {
         TestBed.resetTestingModule();
     });
 
-    // The keyboard list « ? » opened left the app (Hugo, 18 Dec 2026 at
-    // 23:19; 3R-ENLEVER-RACCOURCIS-ET-TOUCHES-F4).
-    it.each<[string, KeyboardEventInit]>([
-        ['?', { key: '?' }],
-        ['Shift+/', { key: '/', shiftKey: true }],
-    ])('leaves %s to the page: it opens nothing any more', (_name, init) => {
-        const pageListener = jest.fn();
-        document.body.addEventListener('keydown', pageListener);
+    it('opens the shortcuts dialog when question mark is pressed', () => {
+        document.dispatchEvent(new KeyboardEvent('keydown', { key: '?' }));
 
-        const event = new KeyboardEvent('keydown', {
-            bubbles: true,
-            cancelable: true,
-            ...init,
+        expect(dialog.open).toHaveBeenCalledTimes(1);
+    });
+
+    it('opens the shortcuts dialog for Shift+/', () => {
+        document.dispatchEvent(
+            new KeyboardEvent('keydown', { key: '/', shiftKey: true })
+        );
+
+        expect(dialog.open).toHaveBeenCalledTimes(1);
+    });
+
+    it('does not open the dialog over the modal phone context drawer', () => {
+        TestBed.resetTestingModule();
+        const gatedDialog = { open: jest.fn() };
+        TestBed.configureTestingModule({
+            providers: [
+                WorkspaceKeyboardShortcutsService,
+                { provide: MatDialog, useValue: gatedDialog },
+                {
+                    provide: RuntimeCapabilitiesService,
+                    useValue: { isElectron: true },
+                },
+                {
+                    provide: WorkspaceShellContextDrawerService,
+                    useValue: { isOpen: () => true },
+                },
+                {
+                    provide: WorkspaceBackGesturesService,
+                    useValue: backGestures,
+                },
+            ],
         });
-        document.body.dispatchEvent(event);
+        TestBed.inject(WorkspaceKeyboardShortcutsService);
 
-        expect(event.defaultPrevented).toBe(false);
-        expect(pageListener).toHaveBeenCalledTimes(1);
-        document.body.removeEventListener('keydown', pageListener);
+        document.dispatchEvent(new KeyboardEvent('keydown', { key: '?' }));
+
+        expect(gatedDialog.open).not.toHaveBeenCalled();
+    });
+
+    // The loading screen covers the window; « Annuler » is its way out.
+    it('does not open the dialog over the loading screen', () => {
+        const release = TestBed.inject(WorkspaceModalCoverService).hold();
+
+        document.dispatchEvent(new KeyboardEvent('keydown', { key: '?' }));
+        expect(dialog.open).not.toHaveBeenCalled();
+
+        release();
+        document.dispatchEvent(new KeyboardEvent('keydown', { key: '?' }));
+        expect(dialog.open).toHaveBeenCalledTimes(1);
+    });
+
+    it('does not open while typing in an input', () => {
+        const input = document.createElement('input');
+        document.body.appendChild(input);
+
+        input.dispatchEvent(
+            new KeyboardEvent('keydown', {
+                key: '?',
+                bubbles: true,
+            })
+        );
+
+        expect(dialog.open).not.toHaveBeenCalled();
+        input.remove();
     });
 
     describe('Back chord', () => {
@@ -225,6 +306,7 @@ describe('WorkspaceKeyboardShortcutsService', () => {
             document.body.dispatchEvent(consumed);
 
             expect(backGestures.goBack).not.toHaveBeenCalled();
+            expect(dialog.open).not.toHaveBeenCalled();
         });
     });
 
@@ -274,6 +356,7 @@ describe('WorkspaceKeyboardShortcutsService', () => {
 
             expect(toggleFullScreenWindow).toHaveBeenCalledTimes(1);
             expect(event.defaultPrevented).toBe(true);
+            expect(dialog.open).not.toHaveBeenCalled();
         });
 
         it('works while typing in an input — it is the exit from a fullscreen launch', () => {
@@ -351,6 +434,7 @@ describe('WorkspaceKeyboardShortcutsService', () => {
 
             expect(reloadPage).toHaveBeenCalledTimes(1);
             expect(event.defaultPrevented).toBe(true);
+            expect(dialog.open).not.toHaveBeenCalled();
         });
 
         it('reloads from a text field too, as browsers do', () => {
@@ -394,6 +478,8 @@ describe('WorkspaceKeyboardShortcutsService', () => {
             TestBed.configureTestingModule({
                 providers: [
                     WorkspaceKeyboardShortcutsService,
+                    { provide: MatDialog, useValue: dialog },
+                    { provide: RuntimeCapabilitiesService, useValue: runtime },
                     {
                         provide: WorkspaceBackGesturesService,
                         useValue: backGestures,
@@ -440,30 +526,239 @@ describe('WorkspaceKeyboardShortcutsService', () => {
         });
     });
 
-    // The app's zoom left (3R-ENLEVER-ZOOM-APP-F4): the chords are nobody's.
-    it.each(['=', '+', '-', '_', '0'])(
-        'leaves Ctrl and Cmd with %s alone',
-        (key) => {
-            const testWindow = window as unknown as {
-                electron?: Record<string, unknown>;
-            };
-            const bridge = { adjustZoomLevel: jest.fn(), platform: 'win32' };
-            testWindow.electron = bridge;
-            try {
-                for (const modifier of [{ ctrlKey: true }, { metaKey: true }]) {
-                    const event = new KeyboardEvent('keydown', {
-                        key,
-                        bubbles: true,
-                        cancelable: true,
-                        ...modifier,
-                    });
-                    document.dispatchEvent(event);
-                    expect(event.defaultPrevented).toBe(false);
-                }
-                expect(bridge.adjustZoomLevel).not.toHaveBeenCalled();
-            } finally {
-                delete testWindow.electron;
-            }
+    describe('zoom shortcuts', () => {
+        const testWindow = window as unknown as {
+            electron?: Record<string, unknown>;
+        };
+        let adjustZoomLevel: jest.Mock;
+
+        function press(
+            init: KeyboardEventInit,
+            target: EventTarget = document
+        ): KeyboardEvent {
+            const event = new KeyboardEvent('keydown', {
+                bubbles: true,
+                cancelable: true,
+                ...init,
+            });
+            target.dispatchEvent(event);
+            return event;
         }
-    );
+
+        beforeEach(() => {
+            adjustZoomLevel = jest.fn().mockReturnValue(0.5);
+            testWindow.electron = { adjustZoomLevel, platform: 'linux' };
+        });
+
+        afterEach(() => {
+            delete testWindow.electron;
+        });
+
+        it('zooms in, out and resets through the bridge with Ctrl on Linux/Windows', () => {
+            const zoomIn = press({ key: '=', ctrlKey: true });
+            const zoomOut = press({ key: '-', ctrlKey: true });
+            const reset = press({ key: '0', ctrlKey: true });
+
+            expect(adjustZoomLevel.mock.calls).toEqual([
+                ['in'],
+                ['out'],
+                ['reset'],
+            ]);
+            expect(zoomIn.defaultPrevented).toBe(true);
+            expect(zoomOut.defaultPrevented).toBe(true);
+            expect(reset.defaultPrevented).toBe(true);
+            expect(dialog.open).not.toHaveBeenCalled();
+        });
+
+        it('takes the numpad keys and Ctrl+Shift+=', () => {
+            press({ key: '+', code: 'NumpadAdd', ctrlKey: true });
+            press({ key: '+', ctrlKey: true, shiftKey: true });
+
+            expect(adjustZoomLevel.mock.calls).toEqual([['in'], ['in']]);
+        });
+
+        it('follows the bridge platform: Cmd on macOS, and swallows the key so the menu role cannot step twice', () => {
+            testWindow.electron = { adjustZoomLevel, platform: 'darwin' };
+
+            const ctrl = press({ key: '=', ctrlKey: true });
+            const cmd = press({ key: '=', metaKey: true });
+
+            expect(adjustZoomLevel.mock.calls).toEqual([['in']]);
+            expect(ctrl.defaultPrevented).toBe(false);
+            expect(cmd.defaultPrevented).toBe(true);
+        });
+
+        it('works while typing in an input, like the browser zoom it replaces', () => {
+            const input = document.createElement('input');
+            document.body.appendChild(input);
+
+            press({ key: '=', ctrlKey: true }, input);
+
+            expect(adjustZoomLevel).toHaveBeenCalledWith('in');
+            input.remove();
+        });
+
+        it('leaves a key another handler already consumed alone', () => {
+            const event = new KeyboardEvent('keydown', {
+                key: '=',
+                ctrlKey: true,
+                bubbles: true,
+                cancelable: true,
+            });
+            event.preventDefault();
+            document.dispatchEvent(event);
+
+            expect(adjustZoomLevel).not.toHaveBeenCalled();
+        });
+
+        it('ignores unrelated Ctrl combinations and unmodified keys', () => {
+            press({ key: 'k', ctrlKey: true });
+            press({ key: '=' });
+            press({ key: '=', ctrlKey: true, altKey: true });
+
+            expect(adjustZoomLevel).not.toHaveBeenCalled();
+        });
+
+        it('leaves zoom to the browser without a bridge', () => {
+            delete testWindow.electron;
+
+            const event = press({ key: '=', ctrlKey: true });
+
+            expect(event.defaultPrevented).toBe(false);
+        });
+
+        it('swallows a bridge failure', () => {
+            adjustZoomLevel.mockImplementation(() => {
+                throw new Error('frame gone');
+            });
+
+            expect(() => press({ key: '=', ctrlKey: true })).not.toThrow();
+        });
+    });
+
+    it('does not open duplicate dialogs while one is active', () => {
+        service.openShortcutsDialog();
+        service.openShortcutsDialog();
+
+        expect(dialog.open).toHaveBeenCalledTimes(1);
+
+        afterClosed$.next();
+        service.openShortcutsDialog();
+
+        expect(dialog.open).toHaveBeenCalledTimes(2);
+    });
+
+    it('uses userAgentData platform when resolving shortcut modifier labels', () => {
+        Object.defineProperty(navigator, 'userAgentData', {
+            configurable: true,
+            value: { platform: 'Windows' },
+        });
+
+        service.openShortcutsDialog();
+
+        const dialogData = openedDialogData();
+        const commandPaletteShortcut = dialogData.groups
+            .flatMap((group) => group.items)
+            .find((item) => item.id === 'open-command-palette');
+
+        expect(dialogData.platformLabelKey).toBe(
+            'WORKSPACE.SHORTCUTS.PLATFORM.OTHER'
+        );
+        expect(commandPaletteShortcut?.chords[0].keys[0].label).toBe('Ctrl');
+    });
+
+    it('includes Electron-only shortcuts when runtime supports Electron', () => {
+        service.openShortcutsDialog();
+
+        const dialogData = openedDialogData();
+        const itemIds = dialogData.groups.flatMap((group) =>
+            group.items.map((item) => item.id)
+        );
+
+        expect(itemIds).toContain('focus-shell-search');
+    });
+
+    it('uses runtime capabilities for Electron-only shortcuts', () => {
+        runtime.isElectron = false;
+
+        service.openShortcutsDialog();
+
+        const dialogData = openedDialogData();
+        const itemIds = dialogData.groups.flatMap((group) =>
+            group.items.map((item) => item.id)
+        );
+
+        expect(itemIds).not.toContain('focus-shell-search');
+    });
+
+    describe('« Tes touches » (idea 6)', () => {
+        let stored: ReturnType<typeof signal<PlayerKeyBindings>>;
+
+        beforeEach(() => {
+            TestBed.resetTestingModule();
+            stored = signal<PlayerKeyBindings>({ 'mute-audio': 'N' });
+            TestBed.configureTestingModule({
+                providers: [
+                    WorkspaceKeyboardShortcutsService,
+                    { provide: MatDialog, useValue: dialog },
+                    { provide: RuntimeCapabilitiesService, useValue: runtime },
+                    {
+                        provide: WorkspaceBackGesturesService,
+                        useValue: backGestures,
+                    },
+                    {
+                        provide: SettingsStore,
+                        useValue: { playerKeyBindings: stored },
+                    },
+                ],
+            });
+            service = TestBed.inject(WorkspaceKeyboardShortcutsService);
+        });
+
+        const muteKeys = (
+            groups: WorkspaceKeyboardShortcutsDialogData['groups']
+        ) =>
+            groups
+                .flatMap((group) => group.items)
+                .find((item) => item.id === 'mute-audio')
+                ?.chords.map((chord) => chord.keys[0].label);
+
+        it('shows the chosen keys in the help, and follows them while it is open', () => {
+            service.openShortcutsDialog();
+
+            const data = openedDialogData();
+            expect(muteKeys(data.groups)).toEqual(['N']);
+
+            stored.set({ 'mute-audio': 'B' });
+            expect(muteKeys(data.liveGroups?.() ?? [])).toEqual(['B']);
+        });
+
+        it('opens the sheet over the help from « Choisir mes touches », once', () => {
+            service.openShortcutsDialog();
+            openedDialogData().chooseKeys?.();
+            openedDialogData().chooseKeys?.();
+
+            expect(dialog.open).toHaveBeenCalledTimes(2);
+            const [component, config] = dialog.open.mock.calls[1];
+            expect(component).toBe(WorkspacePlayerKeysSheetComponent);
+            expect(config).toEqual(
+                expect.objectContaining({
+                    width: '900px',
+                    height: '700px',
+                    panelClass: 'player-keys-sheet-panel',
+                    backdropClass: 'player-keys-sheet-backdrop',
+                })
+            );
+        });
+
+        it('gives the players the stored keys while the shell is up, and their own keys after', () => {
+            expect(currentPlayerKeyBindings()).toEqual({ 'mute-audio': 'N' });
+            stored.set({ 'seek-back': 'J' });
+            expect(currentPlayerKeyBindings()).toEqual({ 'seek-back': 'J' });
+
+            TestBed.resetTestingModule();
+
+            expect(currentPlayerKeyBindings()).toBeNull();
+        });
+    });
 });

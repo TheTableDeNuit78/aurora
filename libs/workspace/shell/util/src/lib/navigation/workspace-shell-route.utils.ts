@@ -15,7 +15,8 @@ export type WorkspaceShellPageKind =
     | 'sources'
     | 'unknown';
 
-export type WorkspaceShellContextPanel = 'none' | 'category';
+export type WorkspaceShellContextPanel =
+    'none' | 'sources' | 'settings' | 'category' | 'collection';
 
 export interface WorkspacePortalContext {
     provider: PortalProvider;
@@ -198,9 +199,14 @@ function resolveRouteSearchMode(
 }
 
 function resolveContextPanel(
+    kind: WorkspaceShellPageKind,
     context: WorkspacePortalContext | null,
     section: PortalRailSection | null
 ): WorkspaceShellContextPanel {
+    if (kind === 'sources') {
+        return 'sources';
+    }
+
     // The settings have no side panel: their summary and the pills over
     // each page lead to every section (mock-up reglages.html, ideas 2 and 3,
     // validated by Hugo on 17 Nov 2026 at 13:22).
@@ -279,7 +285,7 @@ export function parseWorkspaceShellRoute(url: string): WorkspaceShellRoute {
                 : usesWorkspaceRouteQuerySearch(context, section),
             contextPanel: isFocusedDownloadDetail
                 ? 'none'
-                : resolveContextPanel(context, section),
+                : resolveContextPanel('portal', context, section),
             hidesContextPanel: isXtreamSheet,
         };
     }
@@ -322,8 +328,9 @@ export function parseWorkspaceShellRoute(url: string): WorkspaceShellRoute {
         searchMode,
         usesQuerySearch:
             searchMode === 'local-filter' || searchMode === 'remote-search',
-        // Only a portal's catalog has a side column: its categories.
-        contextPanel: 'none',
+        contextPanel: isFocusedDownloadDetail
+            ? 'none'
+            : resolveContextPanel(kind, null, null),
         hidesContextPanel: false,
     };
 }

@@ -1,7 +1,4 @@
-import type {
-    AuroraRecentLists,
-    XtreamFavoriteCatalogStatus,
-} from '@iptvnator/shared/interfaces';
+import type { XtreamFavoriteCatalogStatus } from '@iptvnator/shared/interfaces';
 import { InjectionToken } from '@angular/core';
 import {
     ContentMetadataPatch,
@@ -43,13 +40,8 @@ export interface TypedXtreamCollectionRef {
     readonly providerId?: number;
     readonly id: number;
     readonly type: XtreamContentType;
-    /**
-     * Expected identity of the rendered collection row, independent of catalog
-     * hydration (`tmdbId`, `releaseYear`). A detail view passes its whole
-     * metadata patch: a cold PWA Favorite save applies it as its backfill
-     * would (3R-E2E-XTREAM-FAVORITES-RESTORE-INSTABLE-F4).
-     */
-    readonly identity?: Readonly<ContentMetadataPatch>;
+    /** Expected identity of the rendered collection row, independent of catalog hydration. */
+    readonly identity?: Pick<ContentMetadataPatch, 'tmdbId' | 'releaseYear'>;
 }
 export type XtreamCollectionRef = number | TypedXtreamCollectionRef;
 
@@ -228,6 +220,11 @@ export interface XtreamOperationOptions {
  * Allows different implementations for Electron (DB-first) and PWA (API-only).
  */
 export interface IXtreamDataSource {
+    /** Verified source history accepts provider IDs without a local catalog row. */
+    supportsPortableHistory?(playlistId: string): boolean | Promise<boolean>;
+    /** Only the consent-aware adapter may handle provider references without SQLite rows. */
+    supportsPortableFavorites?(playlistId: string): boolean | Promise<boolean>;
+
     // =========================================================================
     // Playlist Operations
     // =========================================================================
@@ -294,14 +291,12 @@ export interface IXtreamDataSource {
 
     /**
      * Get persisted categories without contacting the Xtream API.
-     * Electron reads SQLite; the PWA gives this session's lists — the PC's
-     * catalog, or the provider's answer — in `getCategories`' shape
-     * (3R-DIRECT-VIDE-PORTAIL-INDISPO-F5).
+     * Electron reads SQLite; PWA has no persisted DB cache and returns [].
      */
     getCachedCategories(
         playlistId: string,
         type: CategoryType
-    ): Promise<XtreamCategory[] | XtreamCategoryFromDb[]>;
+    ): Promise<XtreamCategoryFromDb[]>;
 
     /**
      * Get all categories including hidden (for management)
@@ -352,8 +347,7 @@ export interface IXtreamDataSource {
 
     /**
      * Get persisted content without contacting the Xtream API.
-     * Electron reads SQLite; the PWA gives this session's lists, as
-     * `getContent` (3R-DIRECT-VIDE-PORTAIL-INDISPO-F5).
+     * Electron reads SQLite; PWA has no persisted DB cache and returns [].
      */
     getCachedContent(
         playlistId: string,
@@ -415,13 +409,6 @@ export interface IXtreamDataSource {
         playlistId: string
     ): Promise<boolean>;
 
-    /**
-     * 3R-TEL-ACCUEIL-NOUVEAUTES-F5: the phone's only — the newest films and
-     * series its PC's Home reads, « French only » ticked (`french`) or not;
-     * `null` without a PC to ask, or none put. Never throws.
-     */
-    getPcRecentlyAdded?(french: boolean): Promise<AuroraRecentLists | null>;
-
     // =========================================================================
     // Recently Viewed Operations
     // =========================================================================
@@ -429,7 +416,10 @@ export interface IXtreamDataSource {
     /**
      * Get recently viewed items for a playlist
      */
-    getRecentItems(playlistId: string): Promise<XtreamRecentItem[]>;
+    getRecentItems(
+        playlistId: string,
+        options?: { all: true }
+    ): Promise<XtreamRecentItem[]>;
 
     /**
      * Add item to recently viewed. See `addFavorite` for `backdropUrl`.

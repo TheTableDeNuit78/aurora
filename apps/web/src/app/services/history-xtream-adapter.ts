@@ -21,41 +21,56 @@ export class HistoryXtreamAdapter {
     private readonly catalogs = new XtreamCollectionCatalog(
         (id) => this.client.contexts.get(id)?.sourceIncarnation
     );
-    constructor(private readonly client: HistorySyncClient) {}
+    constructor(
+        private readonly client: HistorySyncClient,
+        private readonly sqlite: boolean
+    ) {}
     async project(
         raw: IXtreamDataSource,
         id: string
     ): Promise<XtreamRecentItem[]> {
         const scope = this.client.contexts.get(id);
-        const local = (await raw.getRecentItems(id)).map((item) =>
+        const local = (
+            await raw.getRecentItems(
+                id,
+                this.sqlite ? { all: true } : undefined
+            )
+        ).map((item) =>
             item.viewed_at
                 ? { ...item, viewed_at: normalizeStalkerDate(item.viewed_at) }
                 : item
         );
         let state = await this.client.state(id);
-        if (!state) return local;
-        const missing = new Set<'live' | 'movie' | 'series'>();
-        const checked = new Set<'live' | 'movie' | 'series'>();
-        for (const { reference } of visibleHistory(state)) {
-            if (reference.provider !== 'xtream' || checked.has(reference.kind))
-                continue;
-            checked.add(reference.kind);
-            if (
-                !(await raw.getContentByXtreamId(
-                    Number(reference.id),
-                    id,
-                    reference.kind
-                ))
-            )
-                missing.add(reference.kind);
-        }
-        if (missing.size) {
-            await Promise.all(
-                [...missing].map((kind) => this.catalogs.load(raw, id, kind))
-            );
-            this.client.current(scope);
-            state = await this.client.state(id);
-            if (!state) return local;
+        if (!state) return this.sqlite ? local.slice(0, 100) : local;
+        if (!this.sqlite) {
+            const missing = new Set<'live' | 'movie' | 'series'>();
+            const checked = new Set<'live' | 'movie' | 'series'>();
+            for (const { reference } of visibleHistory(state)) {
+                if (
+                    reference.provider !== 'xtream' ||
+                    checked.has(reference.kind)
+                )
+                    continue;
+                checked.add(reference.kind);
+                if (
+                    !(await raw.getContentByXtreamId(
+                        Number(reference.id),
+                        id,
+                        reference.kind
+                    ))
+                )
+                    missing.add(reference.kind);
+            }
+            if (missing.size) {
+                await Promise.all(
+                    [...missing].map((kind) =>
+                        this.catalogs.load(raw, id, kind)
+                    )
+                );
+                this.client.current(scope);
+                state = await this.client.state(id);
+                if (!state) return local;
+            }
         }
         const mapped = new Map(
             state.hideArchive
@@ -118,7 +133,7 @@ export class HistoryXtreamAdapter {
             );
             mapped.set(key, {
                 ...(candidate ?? {
-                    id: Number(ref.id),
+                    id: this.sqlite ? null : Number(ref.id),
                     category_id: '',
                     title: item.snapshot?.title ?? '',
                     rating: '',
@@ -162,25 +177,32 @@ export class HistoryXtreamAdapter {
         id: string,
         target: XtreamCollectionRef
     ): Promise<Extract<HistoryReference, { provider: 'xtream' }>> {
-        if (typeof target !== 'number')
+        if (
+            typeof target !== 'number' &&
+            (target.providerId != null || !this.sqlite)
+        )
             return xtreamFavoriteReference({
                 type: target.type,
                 xtream_id: target.providerId ?? target.id,
             });
+        const rowId = typeof target === 'number' ? target : target.id;
         const candidates = (await raw.getRecentItems(id)).filter(
-            (row) => row.id === target
+            (row) =>
+                row.id === rowId &&
+                (typeof target === 'number' || row.type === target.type)
         );
         if (candidates.length === 1)
             return xtreamFavoriteReference(candidates[0]);
         const rows = (
             await Promise.all(
-                (['live', 'movie', 'series'] as const).map((type) =>
-                    raw.getCachedContent(id, type)
-                )
+                (typeof target === 'number'
+                    ? (['live', 'movie', 'series'] as const)
+                    : [target.type]
+                ).map((type) => raw.getCachedContent(id, type))
             )
         )
             .reduce<XtreamRecentItem[]>((all, rows) => all.concat(rows), [])
-            .filter((row) => row.id === target);
+            .filter((row) => row.id === rowId);
         if (rows.length !== 1) throw new Error('History identity unavailable');
         return xtreamFavoriteReference(rows[0]);
     }
@@ -191,12 +213,23 @@ export class HistoryXtreamAdapter {
     ): Promise<unknown> {
         const id = String(
             args[
-                method === 'getRecentItems' || method === 'clearRecentItems'
+                method === 'getRecentItems' ||
+                method === 'clearRecentItems' ||
+                method === 'supportsPortableHistory'
                     ? 0
                     : 1
             ]
         );
         if (method === 'getRecentItems') return this.project(raw, id);
+        if (method === 'supportsPortableHistory') {
+            try {
+                await this.client.scope(id);
+                return true;
+            } catch {
+                this.client.current();
+                return false;
+            }
+        }
         const generation = this.client.options.consent();
         let scope;
         try {

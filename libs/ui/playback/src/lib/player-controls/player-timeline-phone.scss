@@ -5,8 +5,8 @@
 //
 // Only inside the phone's two queries — the ones of
 // `player-controls-phone.scss` — and only under the inline player's phone
-// class (`.player-shell--phone`): the other players and the PC (neither
-// query) keep their timeline. `:host-context()` adds a class and
+// class (`.player-shell--phone`): the other players, the tablet (neither
+// query) and the PC keep their timeline. `:host-context()` adds a class and
 // an attribute to each selector, so these rules outweigh the compact dock's
 // (`@container player-controls (max-width: 719px)`, which a phone held
 // upright always matches: it hides « fini à » and shrinks the knob).
@@ -24,12 +24,14 @@ $phone-turned: '(hover: none) and (pointer: coarse) and (max-height: 499px)';
         height: 44px;
     }
 
-    // The PC's 14 px knob, which the compact dock drew at 11
+    // The PC's 14 px knob and its ring, which the compact dock drew at 11
     // (lecteur.html:128).
     :host-context(.player-shell--phone) .player-controls__timeline-knob {
         width: 14px;
         height: 14px;
         margin: -7px 0 0 -7px;
+        box-shadow: 0 0 0 5px
+            color-mix(in srgb, var(--pc-progress) 30%, transparent);
     }
 }
 
@@ -54,14 +56,6 @@ $phone-turned: '(hover: none) and (pointer: coarse) and (max-height: 499px)';
     :host-context(.player-shell--phone) .player-controls__time--end,
     :host-context(.player-shell--phone) .player-controls__live-badge {
         margin-left: auto;
-    }
-
-    // On a live channel, the programme's end goes there: LIVE beside it
-    // (5-BARRE-PROGRAMME-F5).
-    :host-context(.player-shell--phone)
-        .player-controls__time--end
-        + .player-controls__live-badge {
-        margin-left: 0;
     }
 
     // « fini à » shown again, 10 px after the time left (lecteur.html:129),

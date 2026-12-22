@@ -6,7 +6,7 @@ import { MatIcon } from '@angular/material/icon';
 import { MatTooltip } from '@angular/material/tooltip';
 import { NoopAnimationsModule } from '@angular/platform-browser/animations';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
-import { NEVER, of } from 'rxjs';
+import { of } from 'rxjs';
 import { LayoutSlideDirective } from '../../layout-slide.directive';
 import { TOUCH_PHONE_MEDIA } from '../../services/helpers/touch-phone';
 import { WorkspaceShellHeaderComponent } from './workspace-shell-header.component';
@@ -139,9 +139,8 @@ describe('the top bar on a phone held upright', () => {
     });
 
     // The search page takes its query from the bar's field (it has none of
-    // its own): there the field is open across the bar — its palette
-    // button gone with the command palette (3R-PALETTE-CTRL-K-SUPPRIMER-F1).
-    it("opens the field across the search page's bar, without a palette button", () => {
+    // its own): there the field is open across the bar, its palette inside.
+    it("opens the field across the search page's bar, with its palette", () => {
         const screen = '.search-field.search-field--screen';
         expect(declarations(header.phone, screen)).toContain('flex: 1 1 0;');
         const box = declarations(header.phone, `${screen} .search-box`);
@@ -152,7 +151,9 @@ describe('the top bar on a phone held upright', () => {
         expect(declarations(header.phone, `${screen} .search-loupe`)).toContain(
             'display: none;'
         );
-        expect(header.phone + header.rest).not.toContain('command-trigger');
+        expect(
+            declarations(header.phone, `${screen} .search-box .command-trigger`)
+        ).toContain('display: inline-flex;');
     });
 
     it('puts Back first, as a round, the history one included', () => {
@@ -231,9 +232,9 @@ describe('the magnifier on a phone held upright', () => {
                         instant: (key: string) => key,
                         get: (key: string) => of(key),
                         stream: (key: string) => of(key),
-                        onLangChange: NEVER,
-                        onTranslationChange: NEVER,
-                        onDefaultLangChange: NEVER,
+                        onLangChange: of(null),
+                        onTranslationChange: of(null),
+                        onDefaultLangChange: of(null),
                         currentLang: 'fr',
                         defaultLang: 'fr',
                     },
@@ -309,12 +310,13 @@ describe('the magnifier on a phone held upright', () => {
         expect(follows(loupe as Element, actions as Element)).toBe(true);
 
         const opened = jest.fn();
-        const typed = jest.fn();
+        const palette = jest.fn();
         fixture.componentInstance.searchPageRequested.subscribe(opened);
-        fixture.componentInstance.searchChanged.subscribe(typed);
+        fixture.componentInstance.commandPaletteRequested.subscribe(palette);
+        fixture.componentInstance.searchChanged.subscribe(palette);
         loupe?.click();
         expect(opened).toHaveBeenCalledTimes(1);
-        expect(typed).not.toHaveBeenCalled();
+        expect(palette).not.toHaveBeenCalled();
     });
 
     it('keeps the field in its magnifier where no page searches (an M3U list)', async () => {
@@ -376,9 +378,7 @@ describe('the magnifier on a phone held upright', () => {
         expect(host.querySelector('.search-loupe')).toBeNull();
     });
 
-    // Its ⚡ opened the command palette, gone from the app
-    // (3R-PALETTE-CTRL-K-SUPPRIMER-F1): the field holds its input alone.
-    it("opens the field on the search page's bar, with no button inside", async () => {
+    it("opens the field on the search page's bar, the palette inside", async () => {
         onDevice(true);
         const host = await render({ phoneSearchScreen: true });
 
@@ -388,7 +388,16 @@ describe('the magnifier on a phone held upright', () => {
             field?.querySelector('#workspace-shell-search-input')
         ).not.toBeNull();
         expect(host.querySelector('button.search-loupe')).toBeNull();
-        expect(field?.querySelectorAll('button')).toHaveLength(0);
-        expect(host.querySelector('.command-trigger')).toBeNull();
+        const bolt = field?.querySelector<HTMLButtonElement>(
+            'button.command-trigger'
+        );
+        expect(bolt?.getAttribute('aria-label')).toBe(
+            'WORKSPACE.SHELL.OPEN_COMMAND_PALETTE'
+        );
+
+        const palette = jest.fn();
+        fixture.componentInstance.commandPaletteRequested.subscribe(palette);
+        bolt?.click();
+        expect(palette).toHaveBeenCalledTimes(1);
     });
 });

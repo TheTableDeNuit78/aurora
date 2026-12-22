@@ -15,12 +15,13 @@ describe('app menu preload listener', () => {
         const listener = jest.fn();
         const unsubscribe = subscribe(listener);
         expect(listener).toHaveBeenCalledWith('settings');
-        receive({}, 'settings');
-        // IPTVnator's « check-for-updates » left with its updater (C531 A).
         receive({}, 'check-for-updates');
         receive({}, { action: 'settings' });
         receive({}, '/arbitrary/route');
-        expect(listener.mock.calls).toEqual([['settings'], ['settings']]);
+        expect(listener.mock.calls).toEqual([
+            ['settings'],
+            ['check-for-updates'],
+        ]);
         unsubscribe();
         receive({}, 'settings');
         expect(listener).toHaveBeenCalledTimes(2);

@@ -49,7 +49,6 @@ interface MiniGesture {
     host: {
         class: 'inline-player-mini',
         '[class.inline-player-mini--shown]': 'shown()',
-        '[class.inline-player-mini--live]': 'live()',
         '(pointerdown)': 'onPointerDown($event)',
         '(pointermove)': 'onPointerMove($event)',
         '(pointerup)': 'onPointerUp($event, true)',
@@ -60,18 +59,6 @@ export class InlinePlayerMiniComponent {
     readonly paused = input(false);
     /** 0 → 1. */
     readonly progress = input(0);
-    /**
-     * 3R-TEL-MINI-DIRECT-F5 — a channel of Direct: the « Direct » pill, and
-     * neither −10 s nor +10 s, as Direct's big player (`mini-lecteur.html:151`).
-     */
-    readonly live = input(false);
-    /**
-     * 3R-TEL-MINI-ERREUR-DEBORDE-F5 — the player's error card is up (its
-     * host reads it, `readPhoneChrome`): the big card does not fit the mini,
-     * which says so in one short line instead; « en grand » shows the card
-     * whole, and neither pause nor ±10 s is offered for a stream that failed.
-     */
-    readonly failed = input(false);
 
     private readonly service = inject(MiniPlayerService);
     private readonly document = inject(DOCUMENT);

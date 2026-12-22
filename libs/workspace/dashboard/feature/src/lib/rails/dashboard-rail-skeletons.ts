@@ -15,6 +15,7 @@ export interface DashboardRailSkeletonHost {
     readonly liveFavoriteCards: Count;
     readonly recentLiveCards: Count;
     readonly favoriteMoviesAndSeriesCards: Count;
+    readonly sourceCards: Count;
     readonly xtreamRecentlyAddedCards: Count;
     readonly recommendationCards: Count;
     readonly trendingCards: Count;
@@ -22,6 +23,7 @@ export interface DashboardRailSkeletonHost {
     readonly showRecentContentSkeleton: () => boolean;
     readonly xtreamPlaylistCount: () => number;
     readonly data: {
+        readonly playlistsLoaded: () => boolean;
         readonly xtreamRecentlyAddedLoading: () => boolean;
     };
     readonly recommendationsService: { readonly loading: () => boolean };
@@ -34,6 +36,7 @@ export type DashboardRailSkeletonKey =
     | 'recentLive'
     | 'favoriteVod'
     | 'recentContent'
+    | 'sources'
     | 'xtreamRecentlyAdded'
     | 'tmdbRecommendations'
     | 'tmdbTrending';
@@ -92,6 +95,15 @@ export function createDashboardRailSkeletons(
         [
             'recentContent',
             { loading: () => host.showRecentContentSkeleton(), rendered: none },
+        ],
+        [
+            'sources',
+            {
+                loading: () =>
+                    rails().recentSources && !host.data.playlistsLoaded(),
+                rendered: () =>
+                    rails().recentSources && host.sourceCards().length > 0,
+            },
         ],
         [
             'xtreamRecentlyAdded',

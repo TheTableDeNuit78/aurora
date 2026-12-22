@@ -1,6 +1,6 @@
-import { mkdir, mkdtemp, rm, stat, writeFile } from 'node:fs/promises';
+import { lstat, mkdir, mkdtemp, rm, stat, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { join, relative } from 'node:path';
 import {
     createDownloadRow,
     getHandler,
@@ -9,6 +9,7 @@ import {
     mockRemoveDownloadFromRuntime,
     mockIsDownloadCommitting,
     mockHasRuntimeDownload,
+    mockLstat,
     mockPrepareArchiveRemoval,
     mockRemoveJournaledPartial,
     mockArchiveProofs,
@@ -441,6 +442,9 @@ describe('downloads events: a backup download folder on this PC', () => {
 
     beforeEach(async () => {
         await setupDownloadsEventsHarness();
+        // The harness empties `lstat` (downloads.test-helpers.ts); off Windows
+        // the probe walks the folder with it: these tests need the real one.
+        mockLstat.mockImplementation(lstat);
         root = await mkdtemp(join(tmpdir(), 'backup-download-folder-'));
     });
 
@@ -469,10 +473,14 @@ describe('downloads events: a backup download folder on this PC', () => {
         const handler = getHandler('DOWNLOADS_FOLDER_EXISTS');
         const existingFolder = join(root, 'Films');
         await mkdir(existingFolder);
-        // `\Users\…\Films` (drive letter dropped) reaches the same folder
-        // through the current drive: path.isAbsolute takes it, the probe must
-        // not.
-        const withoutDrive = existingFolder.slice(2);
+        // Under Windows, `\Users\…\Films` (drive letter dropped) reaches the same
+        // folder through the current drive: path.isAbsolute takes it, the probe
+        // must not. Elsewhere, a relative path to it, which posix.isAbsolute
+        // refuses.
+        const withoutDrive =
+            process.platform === 'win32'
+                ? existingFolder.slice(2)
+                : relative(process.cwd(), existingFolder);
         // The premise: this path really reaches the folder, so `false` can only
         // come from the probe's refusal.
         expect((await stat(withoutDrive)).isDirectory()).toBe(true);
@@ -496,13 +504,18 @@ describe('downloads events: a backup download folder on this PC', () => {
         const handler = getHandler('DOWNLOADS_FOLDER_EXISTS');
         const existingFolder = join(root, 'Films');
         await mkdir(existingFolder);
-        // The probe takes a `stat` and a delay of its own, for its tests: none
-        // of them crosses the channel.
-        const fakeStat = jest.fn(async () => ({ isDirectory: () => false }));
-        expect(await handler(null, existingFolder, { stat: fakeStat })).toBe(
-            true
-        );
-        expect(fakeStat).not.toHaveBeenCalled();
+        // A renderer naming another platform must not change which paths are
+        // probed: under Windows `/Users/…/Films` stays refused (Linux would take
+        // it), elsewhere `/tmp/…/Films` stays taken (Windows would refuse it).
+        const onWindows = process.platform === 'win32';
+        const folder = onWindows
+            ? existingFolder.slice(2).split('\\').join('/')
+            : existingFolder;
+        const options = { platform: onWindows ? 'linux' : 'win32' };
+        // The premise: this path really reaches the folder, so the answer can
+        // only come from the probe's rule.
+        expect((await stat(folder)).isDirectory()).toBe(true);
+        expect(await handler(null, folder, options)).toBe(!onWindows);
     });
 
     it('never authorizes the folder it finds', async () => {
@@ -539,6 +552,9 @@ describe('downloads events: the folder dialog opens on a backup folder', () => {
 
     beforeEach(async () => {
         await setupDownloadsEventsHarness();
+        // The harness empties `lstat` (downloads.test-helpers.ts); off Windows
+        // the probe walks the folder with it: these tests need the real one.
+        mockLstat.mockImplementation(lstat);
         root = await mkdtemp(join(tmpdir(), 'aurora-choisir-'));
     });
 
@@ -608,8 +624,11 @@ describe('downloads events: the folder dialog opens on a backup folder', () => {
             async (dir) => {
                 const films = join(dir, 'Films');
                 await mkdir(films);
-                // As in « refuses a path without its drive letter ».
-                const withoutDrive = films.slice(2);
+                // As in « refuses a path without its drive letter » (l.474-491).
+                const withoutDrive =
+                    process.platform === 'win32'
+                        ? films.slice(2)
+                        : relative(process.cwd(), films);
                 expect((await stat(withoutDrive)).isDirectory()).toBe(true);
                 return withoutDrive;
             },

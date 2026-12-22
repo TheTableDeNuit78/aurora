@@ -4,12 +4,10 @@ import {
     type XtreamSerieEpisode,
 } from '@iptvnator/shared/interfaces';
 import type { XtreamSerieDetailsView } from './serial-details-playback.service';
-import { buildSerialTvRun } from './serial-episode-tv-queue';
-
-const buildSerialTvQueue = (...args: Parameters<typeof buildSerialTvRun>) => {
-    const run = buildSerialTvRun(...args);
-    return run.queue.slice(run.index);
-};
+import {
+    buildSerialTvQueue,
+    buildSerialTvRun,
+} from './serial-episode-tv-queue';
 
 const SERIES = 'NF - Lost in Space';
 
@@ -172,8 +170,7 @@ describe('buildSerialTvRun (C272 a — « voir les saisons et choisir lequel je 
             selectedItem,
             episode: from,
             positions: new Map(positions.map((p) => [p.contentXtreamId, p])),
-            streamUrlOf: (item) =>
-                `http://provider.test/series/u/p/${item.id}.mkv`,
+            streamUrlOf: (item) => `http://provider.test/series/u/p/${item.id}.mkv`,
         });
     }
 
@@ -191,11 +188,7 @@ describe('buildSerialTvRun (C272 a — « voir les saisons et choisir lequel je 
             position(102, 600), // commencé
         ]);
         expect(queue.map((item) => item.seen)).toEqual([
-            true,
-            false,
-            false,
-            false,
-            false,
+            true, false, false, false, false,
         ]);
         // An earlier episode in progress resumes where it was left.
         expect(run(s2e1, [position(102, 600)]).queue[1].startSeconds).toBe(600);

@@ -28,13 +28,6 @@ export interface TmdbTrendingEntry {
     tmdbId: number;
     mediaType: 'movie' | 'tv';
     title: string;
-    /**
-     * TMDB's original title, when it differs from `title`: a provider often
-     * names a film in its original language (« The Odyssey » for the French
-     * « L'Odyssée » — Hugo, 10 Dec 2026 at 15:00), so the library is searched
-     * under both.
-     */
-    originalTitle?: string;
     year: number | null;
     posterUrl: string | null;
     /** vote_average rounded to one decimal, null without votes */
@@ -303,6 +296,4 @@ export interface TmdbEnrichmentQuery {
     providerSheet?: unknown;
     /** C204 c: the poster the provider's list shows, the last tie-breaker. */
     providerPoster?: string | null;
-    /** The item as its list names it: its label tells the title's language. */
-    matchIdentity?: { title?: string | null };
 }

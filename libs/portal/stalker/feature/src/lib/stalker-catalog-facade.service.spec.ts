@@ -100,6 +100,7 @@ describe('StalkerCatalogFacadeService', () => {
             saveCatalogSimilarReturn: jest.fn(() => false),
             restoreCatalogSimilarReturn: jest.fn(),
             setSelectedItem: jest.fn(),
+            createLinkToPlayVod: jest.fn(),
             addToFavorites: jest.fn(),
             removeFromFavorites: jest.fn(),
             fetchMovieFileId: jest.fn(),

@@ -120,10 +120,11 @@ export async function prepareSourceConnection(
     selected = null;
     invalidateSourceVerification();
     readFailed = false;
-    // The desktop app reads its own base: only a page its server serves (the
-    // phone's) is linked to a server (C572 A).
-    if (window.electron) return;
     try {
+        if (window.electron?.sourceSyncConnection) {
+            selected = window.electron.sourceSyncConnection();
+            return;
+        }
         const saved = localStorage.getItem(CONNECTION_KEY);
         if (saved) {
             selected = parseSourceConnection(saved);
@@ -187,7 +188,7 @@ export function invalidateSourceVerification(): void {
 }
 
 export function isSourceBackendRequest(url: string): boolean {
-    if (!selected) return false;
+    if (!selected || window.electron?.sourceSyncConnection) return false;
     const target = new URL(url, location.href);
     const backend = new URL(selected.apiUrl);
     return (

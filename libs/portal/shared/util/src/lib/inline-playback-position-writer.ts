@@ -49,23 +49,11 @@ const SEEK_MIN_GAP_MS = 1000;
  * the page can still reach the main process, so the write leaves as early as
  * possible; `pagehide` covers a teardown that skips `beforeunload` (a
  * `webContents.close()` that does not wait for it). Whichever fires first
- * writes; the second finds nothing pending.
+ * writes; the second finds nothing pending. `visibilitychange` is left out:
+ * it also fires on a plain minimize, and the app has no hide-to-tray path
+ * where it would be the only signal.
  */
 const PAGE_EXIT_EVENTS = ['beforeunload', 'pagehide'] as const;
-
-/**
- * 3R-TEL-REPRISE-APRES-AUTRE-APPLI-F4 (Hugo, 10 Dec 2026, 03:03 and 03:08:
- * back from another app on his phone, playback was not where he left it;
- * 13:35, his choice B: write the position as soon as the page goes hidden).
- * On a phone, the page going hidden is the last event it can count on: Chrome
- * may then freeze and discard the tab — the app switcher closing it, memory —
- * with no `beforeunload` or `pagehide` (Chrome's Page Lifecycle guide), and up
- * to the throttle's 15s were lost. Heard on `window` in the capture phase, so
- * it writes before the server session, listening on `document`, sends what
- * is queued. A minimized desktop window writes once more: one SQLite write.
- */
-const PAGE_HIDDEN_EVENT = 'visibilitychange';
-const PAGE_HIDDEN_OPTIONS = { capture: true } as const;
 
 export interface InlinePlaybackPositionWriterConfig {
     /** The playback currently mounted in the inline player. */
@@ -139,19 +127,6 @@ export function createInlinePlaybackPositionWriter(
                 page.removeEventListener(type, writeHeld);
             }
         }
-        if (wanted) {
-            page.addEventListener(
-                PAGE_HIDDEN_EVENT,
-                writeHeldWhenHidden,
-                PAGE_HIDDEN_OPTIONS
-            );
-        } else {
-            page.removeEventListener(
-                PAGE_HIDDEN_EVENT,
-                writeHeldWhenHidden,
-                PAGE_HIDDEN_OPTIONS
-            );
-        }
     };
 
     const write = (playlistId: string, position: PlaybackPositionData) => {
@@ -164,14 +139,6 @@ export function createInlinePlaybackPositionWriter(
     /** The page-exit listener, and `flush()`. */
     const writeHeld = () => {
         if (pending) write(pending.playlistId, pending.position);
-    };
-
-    /**
-     * The page-hidden listener: coming back to the page writes nothing. Only
-     * ever on `page`, so `document` exists whenever it runs.
-     */
-    const writeHeldWhenHidden = () => {
-        if (document.visibilityState === 'hidden') writeHeld();
     };
 
     return {

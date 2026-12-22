@@ -17,18 +17,31 @@
         <p class="sources-empty__message">
             {{ 'WORKSPACE.SOURCES.NO_MATCHES' | translate }}
         </p>
+        @if (hasFilters()) {
+            <button
+                mat-button
+                type="button"
+                class="sources-empty__reset"
+                (click)="resetFilters()"
+            >
+                <mat-icon svgIcon="filter_alt_off" />
+                {{ 'WORKSPACE.SOURCES.RESET_FILTERS' | translate }}
+            </button>
+        }
     </div>
 } @else {
     <div
         class="sources-list"
+        [class.sources-list--cards]="cards()"
         cdkDropList
-        cdkDropListOrientation="mixed"
+        [cdkDropListOrientation]="cards() ? 'mixed' : 'vertical'"
         [cdkDropListDisabled]="!isCustomSort()"
         (cdkDropListDropped)="drop($event)"
     >
         @for (item of visiblePlaylists(); track item._id) {
             <app-source-row
                 [playlist]="item"
+                [look]="cards() ? 'card' : 'row'"
                 [current]="activePlaylistId() === item._id"
                 [draggable]="isCustomSort()"
                 [canRefresh]="canRefresh(item)"

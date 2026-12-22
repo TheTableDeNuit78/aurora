@@ -6,22 +6,7 @@ import {
     withoutDirectionMarks,
     type TmdbMediaType,
 } from '@iptvnator/shared/interfaces';
-import type { TmdbApiClient } from './tmdb-api-client';
-import {
-    confidentAbroad,
-    namedInLanguage,
-    posterOwnerAbroad,
-    titleLanguagesAbroad,
-    type SearchAbroad,
-} from './tmdb-card-title-abroad';
-import {
-    pageByNumber,
-    posterOwner,
-    searchedOnce,
-    searchIn,
-    type CardSearch,
-    type NumberApi,
-} from './tmdb-card-title-search';
+import { isTmdbNotFound, type TmdbApiClient } from './tmdb-api-client';
 import {
     MAX_NAMESAKES_ASKED,
     sheetParting,
@@ -98,19 +83,10 @@ export interface CardTitleVerdict {
  * C204 c: a film's namesakes tied in the best year tier are first parted by
  * its provider's sheet (`providerSheet`, asked then and once: `sheetParting`),
  * before any poster; the posters part them only when the sheet does not.
- *
- * 3R-AUSSI-EN-FRANCAIS-TITRE-TMDB (20 Dec 2026): a title labelled in another
- * language, once all of this missed, is asked in its own language
- * (`confidentAbroad`), then by the provider's poster (`posterOwnerAbroad`);
- * and one whose match gives no name to wear is checked by that poster:
- * « AR - The Bureau (2015) (FR) » is « Le Bureau des légendes », not its
- * British namesake. A film TMDB has no page of in the card's language gives
- * such a title no name (`namedInLanguage`): the card keeps its provider's.
  */
 export async function resolveCardTitle(
     api: Pick<TmdbApiClient, 'searchMovie' | 'searchTv' | 'getPosterFiles'> &
-        NamesakeFileApi &
-        NumberApi,
+        NamesakeFileApi,
     apiKey: string,
     language: string,
     mediaType: TmdbMediaType,
@@ -118,9 +94,8 @@ export async function resolveCardTitle(
     providerPoster?: string | null,
     providerSheet?: ProviderSheetRead
 ): Promise<CardTitleVerdict> {
-    const matcher = await loadTmdbMatcher();
     const { buildSearchTitleVariants, pickConfidentMatch, tmdbPosterFile } =
-        matcher;
+        await loadTmdbMatcher();
     const year = releaseTagYear(providerTitle);
     const posterFile = tmdbPosterFile(providerPoster);
     const bySheet =
@@ -128,31 +103,32 @@ export async function resolveCardTitle(
             ? sheetParting(api, apiKey, providerSheet, providerPoster)
             : null;
     const missed: Missed[] = [];
+    const tmdbName = (match: TmdbSearchResult) =>
+        mediaType === 'movie' ? match.title : match.name;
     const found = (match: TmdbSearchResult) =>
-        verdictOf(match, mediaType, language, providerTitle);
-    const search = searchedOnce(api, apiKey, mediaType);
-    const languages = titleLanguagesAbroad(providerTitle);
-    const abroad: SearchAbroad | null = languages && {
-        languages,
-        cardLanguage: language,
-        mediaType,
-        search,
-        pageOf: async ({ id }, answered) =>
-            answered.find((candidate) => candidate.id === id) ??
-            pageByNumber(api, apiKey, language, mediaType, id),
-        posterOwner: (candidates) =>
-            posterOwner(api, apiKey, mediaType, candidates, posterFile ?? ''),
-        matcher,
-    };
+        matched(
+            match.id,
+            tmdbName(match),
+            match.poster_path,
+            providerTitle,
+            mediaType === 'movie' ? match.original_title : match.original_name
+        );
     for (const variant of buildSearchTitleVariants(providerTitle)) {
-        const results = await search(variant.query, language);
+        const results = await searchIn(
+            api,
+            apiKey,
+            mediaType,
+            variant.query,
+            language
+        );
         const query = { title: variant.normalized, year, posterFile };
         const match =
             pickConfidentMatch(results, query, mediaType) ??
             (bySheet ? await bySheet(results, query) : null) ??
             (posterFile
                 ? await partedByPosterElsewhere(
-                      search,
+                      api,
+                      apiKey,
                       mediaType,
                       variant.query,
                       results,
@@ -160,17 +136,7 @@ export async function resolveCardTitle(
                       pickConfidentMatch
                   )
                 : null);
-        if (match) {
-            const verdict = found(match);
-            const owner =
-                abroad && posterFile && verdict.title === null
-                    ? await posterOwnerAbroad(abroad, variant.query, results, {
-                          ...query,
-                          posterFile,
-                      })
-                    : null;
-            return owner && owner.id !== match.id ? found(owner) : verdict;
-        }
+        if (match) return found(match);
         missed.push({ searched: variant.query, results, query });
     }
     if (posterFile) {
@@ -188,7 +154,8 @@ export async function resolveCardTitle(
     }
     for (const miss of missed) {
         const match = await foundInEnglish(
-            search,
+            api,
+            apiKey,
             mediaType,
             miss,
             pickConfidentMatch
@@ -206,38 +173,11 @@ export async function resolveCardTitle(
             { buildSearchTitleVariants, pickConfidentMatch }
         );
         if (byHead) {
-            const { owner, head } = byHead;
-            const named = tmdbNames(owner, mediaType).name;
-            return named && sameTitleLetters(named, head)
-                ? {
-                      ...verdictOf(
-                          owner,
-                          mediaType,
-                          language,
-                          providerTitle,
-                          true
-                      ),
-                      title: null,
-                  }
-                : found(owner);
-        }
-    }
-    if (abroad) {
-        for (const { searched, results, query } of missed) {
-            const match = await confidentAbroad(
-                abroad,
-                searched,
-                results,
-                query
-            );
-            if (match) return found(match);
-        }
-        for (const { searched, results, query } of posterFile ? missed : []) {
-            const owner = await posterOwnerAbroad(abroad, searched, results, {
-                ...query,
-                posterFile: posterFile ?? '',
-            });
-            if (owner) return found(owner);
+            const verdict = found(byHead.owner);
+            const named = tmdbName(byHead.owner);
+            return named && sameTitleLetters(named, byHead.head)
+                ? { ...verdict, title: null }
+                : verdict;
         }
     }
     return { tmdbId: null, title: null };
@@ -252,6 +192,18 @@ interface Missed {
         year: number | null;
         posterFile: string | null;
     };
+}
+
+function searchIn(
+    api: Pick<TmdbApiClient, 'searchMovie' | 'searchTv'>,
+    apiKey: string,
+    mediaType: TmdbMediaType,
+    searched: string,
+    language: string
+): Promise<TmdbSearchResult[]> {
+    return mediaType === 'movie'
+        ? api.searchMovie(searched, null, language, apiKey)
+        : api.searchTv(searched, null, language, apiKey);
 }
 
 /**
@@ -303,6 +255,32 @@ async function partedByEveryPoster(
 }
 
 /**
+ * The candidate that keeps the provider's poster file among every poster TMDB
+ * keeps for it — each asked once —, and it alone; null otherwise. A candidate
+ * TMDB no longer knows (404) keeps none; any other error goes up.
+ */
+async function posterOwner(
+    api: Pick<TmdbApiClient, 'getPosterFiles'>,
+    apiKey: string,
+    mediaType: TmdbMediaType,
+    candidates: TmdbSearchResult[],
+    posterFile: string
+): Promise<TmdbSearchResult | null> {
+    const owners: TmdbSearchResult[] = [];
+    for (const candidate of candidates) {
+        let files: string[];
+        try {
+            files = await api.getPosterFiles(mediaType, candidate.id, apiKey);
+        } catch (error) {
+            if (isTmdbNotFound(error)) continue;
+            throw error;
+        }
+        if (files.includes(posterFile)) owners.push(candidate);
+    }
+    return owners.length === 1 ? owners[0] : null;
+}
+
+/**
  * 3B-TITRES-TMDB (871 of the 1 988 names, 41 read by hand, all right): a
  * name no French candidate spells — TMDB answers in
  * French with its French title and an original in another language
@@ -312,7 +290,8 @@ async function partedByEveryPoster(
  * lacks is not taken (never an English name on a French card).
  */
 async function foundInEnglish(
-    search: CardSearch,
+    api: Pick<TmdbApiClient, 'searchMovie' | 'searchTv'>,
+    apiKey: string,
     mediaType: TmdbMediaType,
     miss: Missed,
     pickConfidentMatch: TmdbMatcher['pickConfidentMatch']
@@ -324,7 +303,13 @@ async function foundInEnglish(
         pickConfidentMatch
     );
     if (spelled.length > 0) return null;
-    const english = await search(miss.searched, CARD_TITLE_POSTER_LANGUAGE);
+    const english = await searchIn(
+        api,
+        apiKey,
+        mediaType,
+        miss.searched,
+        CARD_TITLE_POSTER_LANGUAGE
+    );
     const match = pickConfidentMatch(english, miss.query, mediaType);
     return match
         ? (miss.results.find((candidate) => candidate.id === match.id) ?? null)
@@ -402,7 +387,8 @@ export const CARD_TITLE_POSTER_LANGUAGE = 'en-US';
  * match, its French name and poster kept. Never otherwise: no request more.
  */
 async function partedByPosterElsewhere(
-    search: CardSearch,
+    api: Pick<TmdbApiClient, 'searchMovie' | 'searchTv'>,
+    apiKey: string,
     mediaType: TmdbMediaType,
     searched: string,
     results: TmdbSearchResult[],
@@ -412,7 +398,13 @@ async function partedByPosterElsewhere(
     // A tie a poster would part, whatever posters TMDB gave in this language.
     if (namesakes(results, query, mediaType, pickConfidentMatch).length === 0)
         return null;
-    const elsewhere = await search(searched, CARD_TITLE_POSTER_LANGUAGE);
+    const elsewhere = await searchIn(
+        api,
+        apiKey,
+        mediaType,
+        searched,
+        CARD_TITLE_POSTER_LANGUAGE
+    );
     const posterById = new Map(
         elsewhere.map((candidate) => [candidate.id, candidate.poster_path])
     );
@@ -430,8 +422,7 @@ async function partedByPosterElsewhere(
  * C161 c (Hugo, 28 Nov 2026 at 01:30: « 161 C »): a title matched before its
  * poster was kept is asked once by its TMDB number — its name and its poster
  * in that language, nothing appended. A number TMDB no longer knows (404) is
- * a miss; any other error goes up to the caller, as a search's. `chosen`: the
- * number Hugo picked himself (« Choisir dans TMDB »), worn whatever its name.
+ * a miss; any other error goes up to the caller, as a search's.
  */
 export async function resolveCardTitleById(
     api: Pick<TmdbApiClient, 'getMovieSummary' | 'getTvAiring'>,
@@ -439,46 +430,31 @@ export async function resolveCardTitleById(
     language: string,
     mediaType: TmdbMediaType,
     tmdbId: number,
-    providerTitle: string,
-    chosen = false
+    providerTitle: string
 ): Promise<CardTitleVerdict> {
-    const page = await pageByNumber(api, apiKey, language, mediaType, tmdbId);
-    return page
-        ? verdictOf(page, mediaType, language, providerTitle, chosen)
-        : { tmdbId: null, title: null };
-}
-
-/** TMDB's name of a film or a show, and its original one. */
-function tmdbNames(page: TmdbSearchResult, mediaType: TmdbMediaType) {
-    return mediaType === 'movie'
-        ? { name: page.title, original: page.original_title }
-        : { name: page.name, original: page.original_name };
-}
-
-/**
- * The card's verdict from TMDB's page of its match in `language`. A title of
- * another language wears no name TMDB does not have in that one
- * (`namedInLanguage`), unless `anyName` is asked: its film chosen by hand.
- */
-function verdictOf(
-    page: TmdbSearchResult,
-    mediaType: TmdbMediaType,
-    language: string,
-    providerTitle: string,
-    anyName = false
-): CardTitleVerdict {
-    const { name, original } = tmdbNames(page, mediaType);
-    const worn =
-        anyName ||
-        titleLanguagesAbroad(providerTitle) === null ||
-        namedInLanguage(page, mediaType, language);
-    return matched(
-        page.id,
-        worn ? name : undefined,
-        page.poster_path,
-        providerTitle,
-        original
-    );
+    try {
+        if (mediaType === 'movie') {
+            const movie = await api.getMovieSummary(tmdbId, language, apiKey);
+            return matched(
+                tmdbId,
+                movie.title,
+                movie.poster_path,
+                providerTitle,
+                movie.original_title
+            );
+        }
+        const show = await api.getTvAiring(tmdbId, language, apiKey);
+        return matched(
+            tmdbId,
+            show.name,
+            show.poster_path,
+            providerTitle,
+            show.original_name
+        );
+    } catch (error) {
+        if (isTmdbNotFound(error)) return { tmdbId: null, title: null };
+        throw error;
+    }
 }
 
 /**

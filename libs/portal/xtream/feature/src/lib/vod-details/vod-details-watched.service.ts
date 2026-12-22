@@ -42,11 +42,13 @@ export class VodDetailsWatchedService {
             this.playback.routePlaybackPosition.set(position);
             this.playback.vodPlaybackPosition.set(position);
         },
-        // The player mounted, or a start under way: its next position tick
-        // would overwrite the written row.
+        // Inline mounted, or an external session live/launching for this
+        // movie: its next position tick would overwrite the written row.
         playingNow: computed(
             () =>
                 this.playback.inlinePlayback() !== null ||
+                this.playback.matchedExternalPlayback() !== null ||
+                this.playback.isExternalLaunchPending() ||
                 this.playback.playbackStartPending()
         ),
         positionReady: this.playback.positionLoaded,

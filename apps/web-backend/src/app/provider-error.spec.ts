@@ -1,16 +1,8 @@
-import { classifyHostRequestFailure } from '@iptvnator/shared/host-health';
-import { isProxyHostUnreachable } from '@iptvnator/shared/interfaces/host-unreachable';
 import {
     collectProviderErrorCodes,
     logProviderRequestFailure,
     normalizeProviderError,
 } from './provider-error';
-import { ProviderRequestError } from './provider-request-error';
-import {
-    providerUrlErrorBody,
-    validateProviderUrl,
-    type ProviderUrlError,
-} from './provider-url-policy';
 
 function errorWithCode(message: string, code: string): Error {
     return Object.assign(new Error(message), { code });
@@ -107,128 +99,6 @@ describe('normalizeProviderError', () => {
         expect(normalizeProviderError(new Error('boom'))).toEqual({
             message: 'Bad Gateway',
             status: 502,
-        });
-    });
-
-    // 3R-TEL-BANDEAU-STALKER-F4 (the 4th window, 10 Dec 2026): the phone
-    // says « your provider is not answering » in plain words when this body
-    // says the portal let no connection in — the very failures the
-    // connectivity guard counts against the host, timeouts aside (a slow
-    // portal keeps its own wording). A code added to the guard, or a body
-    // worded otherwise, fails here rather than on the phone.
-    it.each([
-        'ECONNABORTED',
-        'ECONNREFUSED',
-        'EAI_AGAIN',
-        'EHOSTUNREACH',
-        'ENETUNREACH',
-        'ENOTFOUND',
-        'ETIMEDOUT',
-        'ECONNRESET',
-        'EPIPE',
-        'EPROTO',
-        'ERR_BAD_RESPONSE',
-        'ERR_CANCELED',
-        'CERT_HAS_EXPIRED',
-        'DEPTH_ZERO_SELF_SIGNED_CERT',
-    ])(
-        'tells the phone a portal let no connection in exactly when the guard counts it (%s)',
-        (code) => {
-            const failure = errorWithCode(`failed ${code}`, code);
-            const { message } = normalizeProviderError(failure);
-            const noConnection =
-                classifyHostRequestFailure(failure) === 'host-level' &&
-                code !== 'ECONNABORTED' &&
-                code !== 'ETIMEDOUT';
-
-            expect(isProxyHostUnreachable(message)).toBe(noConnection);
-            // As the phone throws it (pwa.service.ts).
-            expect(isProxyHostUnreachable(`HTTP Error 502: ${message}`)).toBe(
-                noConnection
-            );
-        }
-    );
-
-    it('never tells the phone so for a portal that answered', () => {
-        const answered = Object.assign(new Error('Bad Gateway'), {
-            code: 'ENOTFOUND',
-            response: { status: 502, statusText: 'Bad Gateway' },
-        });
-
-        expect(
-            isProxyHostUnreachable(normalizeProviderError(answered).message)
-        ).toBe(false);
-    });
-
-    /**
-     * A portal whose name the PC cannot resolve (its Internet down, or the
-     * domain gone) never reaches the transport: the URL policy stops it
-     * first, on a /stalker request and on the phone's registration of the
-     * address alike (`POST /provider-targets`).
-     */
-    describe('a portal name the PC cannot resolve', () => {
-        async function refusal(
-            resolveHostname: () => Promise<readonly string[]>,
-            url = 'http://portal.example/portal.php'
-        ): Promise<ProviderUrlError> {
-            const target = await validateProviderUrl(url, {
-                allowPrivateNetworkTargets: false,
-                resolveHostname,
-            });
-            if (!('message' in target)) throw new Error('expected a refusal');
-            return target;
-        }
-        const notFound = () =>
-            Promise.reject(
-                errorWithCode(
-                    'getaddrinfo ENOTFOUND portal.example',
-                    'ENOTFOUND'
-                )
-            );
-
-        it.each([
-            ['the lookup failing', notFound],
-            ['no usable address', () => Promise.resolve(['not-an-ip'])],
-        ])(
-            'tells the phone the portal let no connection in (%s)',
-            async (_label, resolveHostname) => {
-                const policyError = await refusal(resolveHostname);
-                // On /stalker, as the phone throws it (pwa.service.ts).
-                const body = normalizeProviderError(
-                    new ProviderRequestError(false, undefined, policyError)
-                );
-                expect(
-                    isProxyHostUnreachable(
-                        new Error(`HTTP Error ${body.status}: ${body.message}`)
-                    )
-                ).toBe(true);
-                // The registration, as Angular rejects it: its own message,
-                // the PC's body in `error`.
-                expect(
-                    isProxyHostUnreachable({
-                        message:
-                            'Http failure response for http://pc.local:3000/provider-targets: 400 Bad Request',
-                        status: policyError.status,
-                        error: providerUrlErrorBody(policyError),
-                    })
-                ).toBe(true);
-            }
-        );
-
-        it.each([
-            ['a private address', 'http://192.168.1.10/portal.php'],
-            ['a local name', 'http://localhost/portal.php'],
-            ['no URL at all', 'not a url'],
-            ['another scheme', 'ftp://portal.example/portal.php'],
-        ])('says nothing of the kind for %s', async (_label, url) => {
-            const policyError = await refusal(notFound, url);
-
-            expect(
-                isProxyHostUnreachable({
-                    message: `HTTP Error ${policyError.status}: ${policyError.message}`,
-                    error: providerUrlErrorBody(policyError),
-                })
-            ).toBe(false);
         });
     });
 });

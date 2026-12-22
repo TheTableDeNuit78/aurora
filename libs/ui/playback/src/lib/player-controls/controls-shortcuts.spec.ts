@@ -1,3 +1,4 @@
+import { setPlayerKeyBindingsSource } from '@iptvnator/portal/shared/util';
 import { ControlsShortcuts } from './controls-shortcuts';
 
 describe('ControlsShortcuts', () => {
@@ -14,8 +15,6 @@ describe('ControlsShortcuts', () => {
         seekBy: jest.Mock;
         adjustVolume: jest.Mock;
         toggleMute: jest.Mock;
-        canChangePictureFormat: jest.Mock<boolean, []>;
-        nextPictureFormat: jest.Mock;
     };
 
     beforeEach(() => {
@@ -32,8 +31,6 @@ describe('ControlsShortcuts', () => {
             seekBy: jest.fn(),
             adjustVolume: jest.fn(),
             toggleMute: jest.fn(),
-            canChangePictureFormat: jest.fn(() => true),
-            nextPictureFormat: jest.fn(),
         };
         shortcuts.attach(handlers);
     });
@@ -42,7 +39,7 @@ describe('ControlsShortcuts', () => {
         shortcuts.detach();
     });
 
-    it('forwards playback, seek, volume, fullscreen, and picture format shortcuts', () => {
+    it('forwards playback, seek, volume, and fullscreen shortcuts', () => {
         expect(dispatchKey(' ')).toBe(true);
         expect(dispatchKey('ArrowLeft')).toBe(true);
         expect(dispatchKey('ArrowRight')).toBe(true);
@@ -50,7 +47,6 @@ describe('ControlsShortcuts', () => {
         expect(dispatchKey('ArrowDown')).toBe(true);
         expect(dispatchKey('f')).toBe(true);
         expect(dispatchKey('M')).toBe(true);
-        expect(dispatchKey('z')).toBe(true);
 
         expect(handlers.togglePaused).toHaveBeenCalledTimes(1);
         expect(handlers.seekBy).toHaveBeenCalledWith(-5);
@@ -59,7 +55,6 @@ describe('ControlsShortcuts', () => {
         expect(handlers.adjustVolume).toHaveBeenCalledWith(-0.05);
         expect(handlers.toggleFullscreen).toHaveBeenCalledTimes(1);
         expect(handlers.toggleMute).toHaveBeenCalledTimes(1);
-        expect(handlers.nextPictureFormat).toHaveBeenCalledTimes(1);
     });
 
     it('ignores every shortcut while the host sits inside an inert region', () => {
@@ -135,10 +130,7 @@ describe('ControlsShortcuts', () => {
         handlers.canSeek.mockReturnValue(false);
         handlers.canAdjustVolume.mockReturnValue(false);
         handlers.canToggleFullscreen.mockReturnValue(false);
-        handlers.canChangePictureFormat.mockReturnValue(false);
 
-        expect(dispatchKey('z')).toBe(false);
-        expect(handlers.nextPictureFormat).not.toHaveBeenCalled();
         expect(dispatchKey('ArrowLeft')).toBe(false);
         expect(dispatchKey('ArrowRight')).toBe(false);
         expect(dispatchKey('ArrowUp')).toBe(false);
@@ -520,6 +512,46 @@ describe('ControlsShortcuts', () => {
             expect(dispatchKey(' ')).toBe(false);
             expect(dispatchKey('k')).toBe(false);
             expect(handlers.togglePaused).not.toHaveBeenCalled();
+        });
+    });
+
+    describe('with the keys chosen in « Tes touches »', () => {
+        let restore: () => void;
+
+        afterEach(() => restore());
+
+        it('runs each action on its chosen key and no longer on its original one', () => {
+            restore = setPlayerKeyBindingsSource(() => ({
+                'mute-audio': 'N',
+                'seek-back': 'J',
+                'seek-forward': 'L',
+                'play-pause-alt': 'Enter',
+            }));
+
+            expect(dispatchKey('m')).toBe(false);
+            expect(dispatchKey('ArrowLeft')).toBe(false);
+            expect(dispatchKey('k')).toBe(false);
+            expect(handlers.toggleMute).not.toHaveBeenCalled();
+            expect(handlers.seekBy).not.toHaveBeenCalled();
+            expect(handlers.togglePaused).not.toHaveBeenCalled();
+
+            expect(dispatchKey('n')).toBe(true);
+            expect(dispatchKey('j')).toBe(true);
+            expect(dispatchKey('L')).toBe(true);
+            expect(dispatchKey('Enter')).toBe(true);
+            expect(dispatchKey(' ')).toBe(true);
+            expect(handlers.toggleMute).toHaveBeenCalledTimes(1);
+            expect(handlers.seekBy.mock.calls).toEqual([[-5], [5]]);
+            expect(handlers.togglePaused).toHaveBeenCalledTimes(2);
+        });
+
+        it('keeps its guards on a chosen key: modifiers and unsupported actions', () => {
+            restore = setPlayerKeyBindingsSource(() => ({ 'seek-back': 'J' }));
+            handlers.canSeek.mockReturnValue(false);
+
+            expect(dispatchKey('j')).toBe(false);
+            expect(dispatchKey('j', { ctrlKey: true })).toBe(false);
+            expect(handlers.seekBy).not.toHaveBeenCalled();
         });
     });
 });

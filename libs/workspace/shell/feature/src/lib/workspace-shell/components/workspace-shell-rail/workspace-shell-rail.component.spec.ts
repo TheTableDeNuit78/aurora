@@ -1,7 +1,8 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { TranslateService } from '@ngx-translate/core';
-import { NEVER, of } from 'rxjs';
+import { of } from 'rxjs';
+import { ServerStorageStatusService } from '@iptvnator/services';
 import { TOUCH_PHONE_MEDIA } from '../../services/helpers/touch-phone';
 import type {
     WorkspaceBarTab,
@@ -43,9 +44,9 @@ describe('WorkspaceShellRailComponent', () => {
                         instant: (key: string) => key,
                         get: (key: string) => of(key),
                         stream: (key: string) => of(key),
-                        onLangChange: NEVER,
-                        onTranslationChange: NEVER,
-                        onDefaultLangChange: NEVER,
+                        onLangChange: of(null),
+                        onTranslationChange: of(null),
+                        onDefaultLangChange: of(null),
                         currentLang: 'en',
                         defaultLang: 'en',
                     },
@@ -128,6 +129,51 @@ describe('WorkspaceShellRailComponent', () => {
         downloads.click();
         expect(emit).toHaveBeenCalledTimes(1);
         expect(emit).toHaveBeenCalledWith('downloads');
+    });
+
+    describe('server status', () => {
+        const instance = {
+            service: 'iptvnator',
+            apiVersion: 1,
+            instanceId: 'i',
+            storage: 'server',
+            auth: 'none',
+        } as const;
+        const indicator = (): HTMLElement | null =>
+            fixture.nativeElement.querySelector(
+                '[data-test-id="rail-server-status"]'
+            );
+
+        it('hides the indicator without server storage', () => {
+            fixture.detectChanges();
+
+            expect(indicator()).toBeNull();
+        });
+
+        it('shows the connection state and links to Settings → Server', () => {
+            const status = TestBed.inject(ServerStorageStatusService);
+            status.activate(instance, () => undefined);
+            fixture.detectChanges();
+
+            expect(indicator()?.dataset['state']).toBe('online');
+            expect(indicator()?.getAttribute('href')).toBe(
+                '/workspace/settings/server'
+            );
+
+            status.reportOffline();
+            fixture.detectChanges();
+
+            expect(indicator()?.dataset['state']).toBe('offline');
+            // C82 C: the registry draws it (svgIcon), so its name, not a ligature.
+            expect(
+                indicator()
+                    ?.querySelector('mat-icon')
+                    ?.getAttribute('data-mat-icon-name')
+            ).toBe('cloud_off');
+            expect(indicator()?.getAttribute('aria-label')).toBe(
+                'SERVER_STORAGE.STATUS_OFFLINE'
+            );
+        });
     });
 
     // M0: on a phone held upright, Accueil, Direct, Films and Séries are in
@@ -274,8 +320,8 @@ describe('WorkspaceShellRailComponent', () => {
         });
 
         // The phone's mock-ups (Hugo, 7 Dec 2026 at 19:53, #2170): no « ⋯ »
-        // while it would hold only « Playlists M3U » (a filter of Comptes);
-        // an account's own pages keep it.
+        // while it would hold only « Playlists M3U » (a filter of Comptes)
+        // and the keyboard list; an account's own pages keep it.
         it('draws no « ⋯ » on a phone unless it holds an account page', () => {
             const m3u: WorkspaceBarTab = {
                 ...topTab('m3u'),
@@ -353,53 +399,6 @@ describe('WorkspaceShellRailComponent', () => {
             expect(zone(titled)?.hasAttribute('hidden')).toBe(true);
             expect(cog(titled)).toBeNull();
             expect(star(titled)).toBeNull();
-        });
-
-        // 3R-LECTEUR-RETOUR-COUVRE-TITRE-DEFILE-F4 (seen by the 4 on 12 Dec
-        // 2026 at 23:46: « Retour » over « En lecture » and the title): the
-        // band where Back hangs takes the bar's background while a page runs
-        // under them, clear as the bar over the image; on a phone, Back is in
-        // the bar's own line — no band.
-        it('lends the band under the bar its background on a PC page with Back that runs under it, clear over the image', () => {
-            const state = {
-                overContent: true,
-                hasPageBack: true,
-                overShowcase: false,
-            };
-            const bandOf = (phone: boolean, inputs: typeof state) => {
-                const rail = railFixture(phone);
-                rail.componentRef.setInput('overContent', inputs.overContent);
-                rail.componentRef.setInput('hasPageBack', inputs.hasPageBack);
-                rail.componentRef.setInput('overShowcase', inputs.overShowcase);
-                rail.detectChanges();
-                const host = rail.nativeElement as HTMLElement;
-                return [
-                    host.classList.contains('back-band'),
-                    host.classList.contains('back-band--clear'),
-                ];
-            };
-
-            expect(bandOf(false, state)).toEqual([true, false]);
-            expect(bandOf(false, { ...state, overShowcase: true })).toEqual([
-                true,
-                true,
-            ]);
-            expect(bandOf(false, { ...state, hasPageBack: false })).toEqual([
-                false,
-                false,
-            ]);
-            expect(bandOf(false, { ...state, overContent: false })).toEqual([
-                false,
-                false,
-            ]);
-            expect(
-                bandOf(false, {
-                    ...state,
-                    overContent: false,
-                    overShowcase: true,
-                })
-            ).toEqual([false, false]);
-            expect(bandOf(true, state)).toEqual([false, false]);
         });
     });
 });

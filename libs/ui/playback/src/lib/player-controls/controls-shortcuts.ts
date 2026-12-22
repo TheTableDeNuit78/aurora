@@ -1,5 +1,7 @@
-import { onEscapeUnderTooltip } from '@iptvnator/services';
-import { playerKeyAction } from '@iptvnator/portal/shared/util';
+import {
+    currentPlayerKeyBindings,
+    playerKeyAction,
+} from '@iptvnator/portal/shared/util';
 
 export interface ControlsShortcutHandlers {
     isAvailable: () => boolean;
@@ -17,16 +19,12 @@ export interface ControlsShortcutHandlers {
     canSeek: () => boolean;
     canAdjustVolume: () => boolean;
     canToggleFullscreen: () => boolean;
-    /** `true` when it closed something: the key is then used up. */
-    onEscape: () => boolean | void;
+    onEscape: () => void;
     togglePaused: () => void;
     toggleFullscreen: () => void;
     seekBy: (deltaSeconds: number) => void;
     adjustVolume: (delta: number) => void;
     toggleMute: () => void;
-    /** Missing: a player without picture formats (the old controls). */
-    canChangePictureFormat?: () => boolean;
-    nextPictureFormat?: () => void;
 }
 
 export const PLAYER_SHORTCUTS_SUSPENDED_SELECTOR =
@@ -61,7 +59,6 @@ export class ControlsShortcuts {
 
     private handlers: ControlsShortcutHandlers | null = null;
     private readonly listener = (event: KeyboardEvent) => this.handle(event);
-    private stopEscapeUnderTooltip: (() => void) | null = null;
 
     attach(handlers: ControlsShortcutHandlers): void {
         this.handlers = handlers;
@@ -69,9 +66,6 @@ export class ControlsShortcuts {
         ControlsShortcuts.active ??= this;
         if (typeof document !== 'undefined') {
             document.addEventListener('keydown', this.listener);
-            this.stopEscapeUnderTooltip ??= onEscapeUnderTooltip(() =>
-                this.closeUnderTooltip()
-            );
         }
     }
 
@@ -85,28 +79,11 @@ export class ControlsShortcuts {
         if (typeof document !== 'undefined') {
             document.removeEventListener('keydown', this.listener);
         }
-        this.stopEscapeUnderTooltip?.();
-        this.stopEscapeUnderTooltip = null;
         this.handlers = null;
         ControlsShortcuts.instances.delete(this);
         if (ControlsShortcuts.active === this) {
             ControlsShortcuts.active = ControlsShortcuts.lastAttachedInstance();
         }
-    }
-
-    /**
-     * With the mouse resting on a button, its tooltip took the first Escape
-     * and left the player's panel open. A player set aside has no say.
-     */
-    private closeUnderTooltip(): boolean {
-        const handlers = this.handlers;
-        return (
-            handlers !== null &&
-            !handlers
-                .hostElement?.()
-                ?.closest(PLAYER_SHORTCUTS_SUSPENDED_SELECTOR) &&
-            handlers.onEscape() === true
-        );
     }
 
     private handle(event: KeyboardEvent): void {
@@ -145,8 +122,9 @@ export class ControlsShortcuts {
             return;
         }
 
-        // Space/K, F, ← →, ↑ ↓, M, Z.
-        const action = playerKeyAction(event);
+        // The keys are the user's (« Tes touches »), IPTVnator's by default:
+        // Space/K, F, ← →, ↑ ↓, M.
+        const action = playerKeyAction(event, currentPlayerKeyBindings());
         const owner = ControlsShortcuts.resolvePlaybackOwner();
         if (action === 'play-pause') {
             this.holdPlayPause(event, handlers, owner);
@@ -198,13 +176,6 @@ export class ControlsShortcuts {
                 }
                 event.preventDefault();
                 handlers.toggleMute();
-                return;
-            case 'picture-format':
-                if (!handlers.canChangePictureFormat?.()) {
-                    return;
-                }
-                event.preventDefault();
-                handlers.nextPictureFormat?.();
                 return;
         }
     }

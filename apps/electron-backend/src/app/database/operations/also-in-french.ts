@@ -52,16 +52,14 @@ export async function alsoInFrenchCategory(
     // not shown by hand, the French filter is false but for a heard title:
     // `heardFrenchCondition` alone, without the filter's second id list and
     // its rule: 2.6 → 1.6 ms on 2,000 titles heard, same row (25 Nov 2026,
-    // `notes/fenetre-1-25nov/s1-6-diag-categories.txt`). The type behind a
-    // `+`: the bare column makes SQLite walk `idx_content_type`, every film of
-    // the base, when no heard title is found early (25 ms instead of 2.8).
+    // `notes/fenetre-1-25nov/s1-6-diag-categories.txt`).
     const heard = sqlIdList(heardFrenchXtreamIds(playlistId, contentType));
     if (!heard) return null;
     const conditions = and(
         eq(schema.categories.playlistId, playlistId),
         eq(schema.categories.type, type),
         eq(schema.categories.hidden, false),
-        sql`+${schema.content.type} = ${contentType}`,
+        eq(schema.content.type, contentType),
         enabledXtreamCatalogCondition(),
         movedToAlsoInFrenchCondition(),
         heardFrenchCondition()

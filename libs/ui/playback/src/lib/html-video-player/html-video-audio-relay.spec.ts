@@ -1172,29 +1172,6 @@ describe('HtmlVideoAudioRelay film subtitles', () => {
             expect(noFilm.relay.filmSubtitlesState()).toBeNull();
         });
 
-        it('says « loading » while a relay the film needs opens, and offers them once refused: the menu is told (3R-TEL-LANGUES-SOUS-TITRES-DIRECT-F5)', async () => {
-            const bridge = createSubtitleBridge(FRENCH);
-            bridge.openAudioRelay.mockResolvedValueOnce({
-                ok: false,
-                reason: 'no-audio',
-            });
-            const { video } = createVideo({ audioTracks: 0 });
-            const { relay, onChange } = createRelay(video, bridge);
-            relay.watch({ url: FILM, audioCodec: 'ac3' });
-            expect(relay.openBeforeLoad()).toBe(true);
-            // A touch would do nothing while it opens: no line to touch.
-            expect(relay.filmSubtitlesState()).toBe('loading');
-
-            const told: unknown[] = [];
-            onChange.mockImplementation(() =>
-                told.push(relay.filmSubtitlesState())
-            );
-            await flush();
-            expect(relay.isActive).toBe(false);
-            expect(told).toEqual(['offer']);
-            relay.destroy();
-        });
-
         it('offers them again once the relay broke and the film went back as it was', async () => {
             const bridge = createSubtitleBridge(FRENCH);
             const { relay, video } = playAsIs(bridge);

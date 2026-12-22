@@ -149,15 +149,17 @@ describe('withEpg', () => {
         expect(xtreamApiService.getFullEpg).not.toHaveBeenCalled();
     });
 
-    it('forwards the playlist User-Agent for the selected guide', async () => {
+    it('forwards the playlist User-Agent for selected and row guides', async () => {
         const { store, xtreamApiService } = configureStore({
             selectedItem: { xtream_id: 101 },
             userAgent:
                 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36',
         });
         xtreamApiService.getFullEpg.mockResolvedValue([]);
+        xtreamApiService.getShortEpg.mockResolvedValue([]);
 
         await store.loadEpg();
+        await store.loadChannelEpg(102);
 
         expect(xtreamApiService.getFullEpg).toHaveBeenCalledWith(
             expect.objectContaining({
@@ -165,6 +167,15 @@ describe('withEpg', () => {
                     'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36',
             }),
             101,
+            { suppressErrorLog: true }
+        );
+        expect(xtreamApiService.getShortEpg).toHaveBeenCalledWith(
+            expect.objectContaining({
+                userAgent:
+                    'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36',
+            }),
+            102,
+            1,
             { suppressErrorLog: true }
         );
     });
@@ -276,6 +287,24 @@ describe('withEpg', () => {
         expect(store.isLoadingEpg()).toBe(false);
     });
 
+    it('loads a channel preview from get_short_epg in browser/PWA mode', async () => {
+        const { store, xtreamApiService } = configureStore({
+            appEnvironment: 'pwa',
+            selectedItem: { xtream_id: 101 },
+        });
+        const now = Math.floor(Date.now() / 1000);
+        const preview = [buildProgram('Preview Show', now - 60, now + 60)];
+        xtreamApiService.getShortEpg.mockResolvedValue(preview);
+
+        await expect(store.loadChannelEpg(202, null)).resolves.toEqual(preview);
+        expect(xtreamApiService.getShortEpg).toHaveBeenCalledWith(
+            expect.objectContaining({ serverUrl: 'http://demo.example' }),
+            202,
+            1,
+            { suppressErrorLog: true }
+        );
+    });
+
     it('loads no EPG at all without a portal transport', async () => {
         const { store, xtreamApiService, fallbackService } = configureStore({
             providerEpg: false,
@@ -283,8 +312,10 @@ describe('withEpg', () => {
         });
 
         const result = await store.loadEpg();
+        const preview = await store.loadChannelEpg(101, 'rtl.de');
 
         expect(result).toEqual([]);
+        expect(preview).toEqual([]);
         expect(store.epgItems()).toEqual([]);
         expect(store.isLoadingEpg()).toBe(false);
         expect(xtreamApiService.getFullEpg).not.toHaveBeenCalled();

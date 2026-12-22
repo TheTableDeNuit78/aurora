@@ -122,12 +122,6 @@
             "reason": "Aurora keeps this focus colour (C445 a)"
         },
         {
-            "file": "libs/portal/xtream/feature/src/lib/detail-fallback-line.scss",
-            "value": "var(--text-primary, #eeeef2)",
-            "count": 1,
-            "reason": "Aurora keeps this focus colour (C445 a)"
-        },
-        {
             "file": "libs/portal/xtream/feature/src/lib/search-results/search-results-phone.scss",
             "value": "$violet",
             "count": 2,
@@ -140,16 +134,10 @@
             "reason": "Aurora keeps this focus colour (C445 a)"
         },
         {
-            "file": "libs/ui/components/src/lib/season-container/season-container.component.scss",
-            "value": "#7c5cff",
+            "file": "libs/portal/xtream/feature/src/lib/vod-details/vod-details-route.component.scss",
+            "value": "var(--text-primary, #eeeef2)",
             "count": 1,
-            "reason": "Aurora keeps this focus colour (C445 a): the phone's episode search border, as its mock-up"
-        },
-        {
-            "file": "libs/ui/playback/src/lib/live-player-phone/live-player-phone.scss",
-            "value": "#eeeef2",
-            "count": 1,
-            "reason": "Aurora keeps this focus colour (C445 a): Direct's ‹ on a phone, as the fiches' (portal-inline-player-phone.scss)"
+            "reason": "Aurora keeps this focus colour (C445 a)"
         },
         {
             "file": "libs/ui/playback/src/lib/player-controls/player-resume-offer.component.scss",
@@ -158,26 +146,20 @@
             "reason": "Aurora keeps this focus colour (C445 a)"
         },
         {
-            "file": "libs/ui/playback/src/lib/portal-inline-player/inline-player-mini-desktop.component.scss",
-            "value": "#957bff",
-            "count": 2,
-            "reason": "Aurora keeps this focus colour (C445 a): the PC mini player's round buttons ring in the old app's violet, border and outline (4b-1 a)"
-        },
-        {
             "file": "libs/ui/playback/src/lib/portal-inline-player/inline-player-mini.component.scss",
             "value": "#b3a1ff",
             "count": 1,
             "reason": "Aurora keeps this focus colour (C445 a)"
         },
         {
-            "file": "libs/ui/playback/src/lib/portal-inline-player/_player-lock.scss",
+            "file": "libs/ui/playback/src/lib/portal-inline-player/portal-inline-player-lock.scss",
             "value": "#ffffff",
             "count": 1,
             "reason": "Aurora keeps this focus colour (C445 a)"
         },
         {
             "file": "libs/ui/playback/src/lib/portal-inline-player/portal-inline-player-phone.scss",
-            "value": "#eeeef2",
+            "value": "#e7ecf3",
             "count": 1,
             "reason": "Aurora keeps this focus colour (C445 a)"
         },
@@ -224,8 +206,26 @@
             "reason": "Aurora keeps this focus colour (C445 a)"
         },
         {
+            "file": "libs/workspace/shell/feature/src/lib/workspace-keyboard-shortcuts/workspace-keyboard-shortcuts-dialog.component.scss",
+            "value": "var(--shortcut-accent)",
+            "count": 2,
+            "reason": "Aurora keeps this focus colour (C445 a)"
+        },
+        {
+            "file": "libs/workspace/shell/feature/src/lib/workspace-keyboard-shortcuts/workspace-player-keys-sheet.component.scss",
+            "value": "var(--pk-accent)",
+            "count": 1,
+            "reason": "Aurora keeps this focus colour (C445 a)"
+        },
+        {
             "file": "libs/workspace/shell/feature/src/lib/workspace-shell/components/workspace-shell-bottom-bar/workspace-shell-bottom-bar.component.scss",
             "value": "var(--app-iris-focus-ring, var(--app-focus-ring, #7c5cff))",
+            "count": 1,
+            "reason": "Aurora keeps this focus colour (C445 a)"
+        },
+        {
+            "file": "libs/workspace/shell/feature/src/lib/workspace-shell/components/workspace-shell-header/workspace-shell-header.component.scss",
+            "value": "var(--app-line-strong, #3a3a47)",
             "count": 1,
             "reason": "Aurora keeps this focus colour (C445 a)"
         },
@@ -238,7 +238,7 @@
         {
             "file": "libs/workspace/shell/feature/src/lib/workspace-shell/components/workspace-shell-rail/workspace-shell-rail.component.scss",
             "value": "var(--bar-focus)",
-            "count": 4,
+            "count": 3,
             "reason": "Aurora keeps this focus colour (C445 a)"
         }
     ]

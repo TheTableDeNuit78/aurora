@@ -1,4 +1,7 @@
-import { buildStandardCollectionCategories } from './portal-collection-items';
+import {
+    buildStandardCollectionCategories,
+    filterCollectionBucket,
+} from './portal-collection-items';
 
 describe('portal-collection-items', () => {
     it('builds 4-category collections when live content is included', () => {
@@ -70,5 +73,87 @@ describe('portal-collection-items', () => {
             'series',
         ]);
         expect(categories[2]?.id).toBe(3);
+    });
+
+    it('filters items by selected category', () => {
+        const items = [
+            { title: 'Movie 1' },
+            { title: 'Series 1' },
+            { title: 'Live 1' },
+        ];
+
+        const filtered = filterCollectionBucket({
+            selectedCategoryId: 'series',
+            allItems: items,
+            buckets: {
+                movie: [items[0]],
+                live: [items[2]],
+                series: [items[1]],
+            },
+            searchTerm: '',
+            textOf: (item) => item.title,
+        });
+
+        expect(filtered).toEqual([items[1]]);
+    });
+
+    it('filters alternate live buckets without changing stalker category ids', () => {
+        const items = [
+            { name: 'Movie' },
+            { name: 'Live' },
+        ];
+
+        const filtered = filterCollectionBucket({
+            selectedCategoryId: 'itv',
+            allItems: items,
+            buckets: {
+                movie: [items[0]],
+                live: [items[1]],
+            },
+            liveCategoryId: 'itv',
+            textOf: (item) => item.name,
+        });
+
+        expect(filtered).toEqual([items[1]]);
+    });
+
+    it('filters items by search term using the provided text selector', () => {
+        const items = [
+            { name: 'Alien', o_name: 'Extended Cut' },
+            { name: 'Matrix', o_name: 'Neo' },
+        ];
+
+        const filtered = filterCollectionBucket({
+            selectedCategoryId: 'all',
+            allItems: items,
+            buckets: {
+                movie: items,
+            },
+            searchTerm: 'neo',
+            textOf: (item) => `${item.name} ${item.o_name}`,
+        });
+
+        expect(filtered).toEqual([items[1]]);
+    });
+
+    it('folds the Turkish dotted capital İ so upper and lower case terms agree (issue #609)', () => {
+        const items = [
+            { name: 'İnşaat Kanalı', o_name: '' },
+            { name: 'Matrix', o_name: 'Neo' },
+        ];
+        const filter = (searchTerm: string) =>
+            filterCollectionBucket({
+                selectedCategoryId: 'all',
+                allItems: items,
+                buckets: {
+                    movie: items,
+                },
+                searchTerm,
+                textOf: (item) => `${item.name} ${item.o_name}`,
+            });
+
+        expect(filter('inş')).toEqual([items[0]]);
+        expect(filter('İnş')).toEqual([items[0]]);
+        expect(filter('İNŞ')).toEqual([items[0]]);
     });
 });

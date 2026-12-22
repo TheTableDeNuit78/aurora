@@ -7,7 +7,7 @@
     />
 } @else if (isDetailPending()) {
     <app-portal-detail-shell [isLoading]="true" [backAvailable]="false" />
-} @else if (isLoading() && isFirstLoad()) {
+} @else if (isLoading()) {
     <div
         class="collection-header"
         [class.collection-header--favorites]="favorites.isAurora()"
@@ -81,7 +81,35 @@
             [ngTemplateOutletContext]="{ $implicit: true }"
         />
     }
-    <ng-container [ngTemplateOutlet]="loadingRows" />
+    @if (favorites.isHistory() && favorites.pill() === 'all') {
+        <app-unified-history-days [items]="[]" [skeleton]="true" />
+    } @else if (selectedContentType() === 'live') {
+        <div class="skeleton-list">
+            <app-channel-list-skeleton
+                [count]="12"
+                [showEpg]="skeletonShowsEpg()"
+                [actionCount]="1"
+            />
+        </div>
+    } @else {
+        <div class="skeleton-grid">
+            @for (card of skeletonCards; track card) {
+                <div class="grid-skeleton-card" aria-hidden="true">
+                    <div class="grid-skeleton-thumb">
+                        <span class="grid-skeleton-badge"></span>
+                    </div>
+                    <div class="grid-skeleton-title">
+                        <span
+                            class="grid-skeleton-line grid-skeleton-line--primary"
+                        ></span>
+                        <span
+                            class="grid-skeleton-line grid-skeleton-line--secondary"
+                        ></span>
+                    </div>
+                </div>
+            }
+        </div>
+    }
 } @else {
     <div
         class="collection-header"
@@ -353,13 +381,9 @@
     <div
         class="collection-content"
         [class.collection-content--reloading]="showReloadIndicator()"
-        [attr.aria-busy]="isReloading() || isLoading() ? 'true' : null"
+        [attr.aria-busy]="isReloading() ? 'true' : null"
     >
-        @if (isLoading()) {
-            <!-- An empty list loading again: the header above stays, with the
-                 field being typed in; never « nothing here » meanwhile. -->
-            <ng-container [ngTemplateOutlet]="loadingRows" />
-        } @else if (favorites.historyRows(); as rows) {
+        @if (favorites.historyRows(); as rows) {
             <app-unified-history-days
                 [items]="rows"
                 [allItems]="visibleItems()"
@@ -434,7 +458,6 @@
 
         <!-- The history says its own empty states (`app-unified-history-days`). -->
         @if (
-            !isLoading() &&
             !favorites.isHistory() &&
             ((!hasLive() && !hasMovies() && !hasSeries()) ||
                 favorites.chosenKindEmpty())
@@ -604,39 +627,6 @@
         }
     </div>
 }
-
-<!-- The rows to come, in the place of each kind's own. -->
-<ng-template #loadingRows>
-    @if (favorites.isHistory() && favorites.pill() === 'all') {
-        <app-unified-history-days [items]="[]" [skeleton]="true" />
-    } @else if (selectedContentType() === 'live') {
-        <div class="skeleton-list">
-            <app-channel-list-skeleton
-                [count]="12"
-                [showEpg]="skeletonShowsEpg()"
-                [actionCount]="1"
-            />
-        </div>
-    } @else {
-        <div class="skeleton-grid">
-            @for (card of skeletonCards; track card) {
-                <div class="grid-skeleton-card" aria-hidden="true">
-                    <div class="grid-skeleton-thumb">
-                        <span class="grid-skeleton-badge"></span>
-                    </div>
-                    <div class="grid-skeleton-title">
-                        <span
-                            class="grid-skeleton-line grid-skeleton-line--primary"
-                        ></span>
-                        <span
-                            class="grid-skeleton-line grid-skeleton-line--secondary"
-                        ></span>
-                    </div>
-                </div>
-            }
-        </div>
-    }
-</ng-template>
 
 <!-- The history's bar (`div.catToolbar`, `historique.md` § 3): « Filtrer… »,
      which writes IPTVnator's `?q=`, then « Tout · Films · Séries · Chaînes ».

@@ -4,7 +4,6 @@ import type {
     BackupRestoreResult,
     RemoteBackupItem,
 } from '@iptvnator/shared/database';
-import { createHash } from 'node:crypto';
 import { newKeyParams } from '../backup-crypto';
 import type { BackupKeyParams, SecretBox } from '../backup-crypto';
 import type { BackupBase } from '../backup-service';
@@ -21,23 +20,6 @@ export const ACCOUNT_ID = 'acc-1';
 export const EMAIL = 'hugo@example.test';
 export const PASSWORD = 'Tres-Secret-42';
 export const quick = (): BackupKeyParams => ({ ...newKeyParams(), n: 16384 });
-
-/**
- * The backup key without scrypt, for the specs whose subject is what the
- * service says and sends, not the derivation (backup-crypto.spec.ts proves
- * that one): the same password and salt give the same key, another password
- * another key. Real scrypt starts a worker thread per sign-in; ten of them
- * made a spec miss jest's 5 s while all of jest was running.
- */
-export const quickKey = async (
-    password: string,
-    params: BackupKeyParams
-): Promise<Buffer> =>
-    createHash('sha256')
-        .update(params.salt)
-        .update(SEP)
-        .update(password)
-        .digest();
 
 export const NONE: BackupRestoreResult = {
     applied: 0,

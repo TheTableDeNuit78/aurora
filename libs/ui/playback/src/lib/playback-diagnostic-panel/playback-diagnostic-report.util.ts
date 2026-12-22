@@ -10,11 +10,6 @@ import {
     type PlaybackDiagnostic,
 } from '@iptvnator/playback/util';
 import { getDiagnosticEvidence } from './playback-diagnostic-summary.util';
-import {
-    BROWSER_SUPPORT_PROBES,
-    type BrowserMediaSupport,
-    type BrowserTypeSupport,
-} from './playback-diagnostic-browser-support.util';
 
 /**
  * 3R-DIAG-SANS-CAUSE-F5 (Hugo, 10 Dec 2026 at 02:07: his copied diagnostic
@@ -28,15 +23,10 @@ export interface DiagnosticProviderFacts {
     readonly probe: 'unavailable' | 'none' | 'unreachable' | 'answered';
     readonly httpStatus?: number;
     readonly emptyBody?: boolean;
-    /** The provider sends nothing for this title (C425 B). */
+    /** The ⚠: the provider sends nothing for this title (C425 B). */
     readonly silent?: boolean;
     /** Somebody else on the account (C179). */
     readonly accountInUse?: boolean;
-    /**
-     * 4-27: the device said it was offline, and nothing answered since —
-     * the cause the panel tells first.
-     */
-    readonly deviceOffline?: boolean;
 }
 
 /** The containers a report names, once each (an extension or a MIME subtype). */
@@ -109,9 +99,11 @@ function integer(value: unknown, min: number, max: number): number | undefined {
         ? value
         : undefined;
 }
-/** NaN and ±Infinity fall outside the bounds: no `Number.isFinite` needed. */
 function seconds(value: unknown): number | undefined {
-    return typeof value === 'number' && value >= 0 && value <= MAX_SECONDS
+    return typeof value === 'number' &&
+        Number.isFinite(value) &&
+        value >= 0 &&
+        value <= MAX_SECONDS
         ? Math.floor(value)
         : undefined;
 }
@@ -122,33 +114,6 @@ function nativeErrorKind(message: unknown): string | undefined {
     if (typeof message !== 'string') return undefined;
     const kind = NATIVE_ERROR_KIND.exec(message)?.[1];
     return kind && kind.length <= 64 ? kind : undefined;
-}
-function booleanOnly(value: unknown): boolean | undefined {
-    return typeof value === 'boolean' ? value : undefined;
-}
-/**
- * 3R-DIAG-NATIF-CANPLAYTYPE-F4: the browser's answers for the fixed probe
- * types, each value from its closed set; nothing when nothing was asked.
- */
-function browserSupportReport(
-    support: BrowserMediaSupport | undefined
-): Record<string, BrowserTypeSupport> | undefined {
-    if (!support) return undefined;
-    const report: Record<string, BrowserTypeSupport> = {};
-    for (const probe of BROWSER_SUPPORT_PROBES) {
-        const answer = support[probe.id];
-        if (!answer) continue;
-        const kept: BrowserTypeSupport = {
-            file: allowed(answer.file, ['probably', 'maybe', 'no']),
-            mediaSource: booleanOnly(answer.mediaSource),
-            decodingFile: booleanOnly(answer.decodingFile),
-            decodingMediaSource: booleanOnly(answer.decodingMediaSource),
-        };
-        if (Object.values(kept).some((value) => value !== undefined)) {
-            report[probe.id] = kept;
-        }
-    }
-    return Object.keys(report).length > 0 ? report : undefined;
 }
 function operatingSystem(agent: string): string {
     if (/Android/i.test(agent)) return 'Android';
@@ -165,8 +130,7 @@ export function createDiagnosticReport(
     issue: PlaybackDiagnostic,
     appVersion: string,
     userAgent: string,
-    provider?: DiagnosticProviderFacts,
-    browserSupport?: BrowserMediaSupport
+    provider?: DiagnosticProviderFacts
 ): string {
     const evidence = getDiagnosticEvidence(issue);
     const moment = issue.moment;
@@ -254,8 +218,6 @@ export function createDiagnosticReport(
                     : undefined,
             providerSilent: onlyTrue(provider?.silent),
             accountInUse: onlyTrue(provider?.accountInUse),
-            deviceOffline: onlyTrue(provider?.deviceOffline),
-            browserSupport: browserSupportReport(browserSupport),
         },
         null,
         2

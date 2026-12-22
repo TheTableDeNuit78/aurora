@@ -67,6 +67,8 @@ export class FakeXtreamScenarioPage {
                     this,
                     `page.role(${role};${roleOptions(options)})`
                 ),
+            // The palette (Ctrl+K) opens « Add new source » since R3 took
+            // "+" out of the bar (runPaletteCommand, workspace-bar.helpers).
             keyboard: {
                 press: async (key: string) => {
                     this.log.push(`press:${key}`);
@@ -100,10 +102,6 @@ class FakeLocator {
         return new FakeLocator(this.page, `(${this.path} | ${other.path})`);
     }
 
-    and(other: FakeLocator): FakeLocator {
-        return new FakeLocator(this.page, `(${this.path} & ${other.path})`);
-    }
-
     async textContent(): Promise<string | null> {
         return this.path.endsWith('.poster__name')
             ? this.page.posterTitle
@@ -135,19 +133,6 @@ class FakeLocator {
 
     async focus(): Promise<void> {
         this.page.log.push(`focus:${this.path}`);
-    }
-
-    /**
-     * No attribute is set: the welcome's kind and the add dialog's method
-     * are chosen by a click (openAddPlaylist).
-     * The fake bar's links carry neither a key nor an address: openBarTab
-     * then returns on the click, as it does for such a link. Its wait for
-     * the page it opens (3R-E2E-OPENBARTAB-SANS-ROUTE-F4) is proven in the
-     * real app (workspace-bar-landing.e2e.ts), not by this fake, which only
-     * records what the driver clicks.
-     */
-    async getAttribute(): Promise<string | null> {
-        return null;
     }
 
     getByRole(role: string, options?: unknown): FakeLocator {
@@ -191,22 +176,10 @@ class FakeLocator {
         return false;
     }
 
-    /**
-     * The bar's tabs are on screen; its "More" panel opens on its button; the
-     * add dialog, on one of its doors (the welcome's « or a file on this
-     * PC » link, or « M3U playlists »' « Add a playlist » card:
-     * openAddPlaylist).
-     */
+    /** The bar's tabs are on screen; its "More" panel opens on its button. */
     async isVisible(): Promise<boolean> {
         if (this.page.posterMode && this.path.includes('app-source-row')) {
             return false;
-        }
-        if (this.path.startsWith('mat-dialog-container app-add-playlist')) {
-            return (
-                this.page.clicksMatching('[data-test-id="welcome-m3u-file"]') +
-                    this.page.clicksMatching('[data-test-id="m3u-add-card"]') >
-                0
-            );
         }
         return (
             this.path !== '#rail-more-panel' ||

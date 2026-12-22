@@ -38,8 +38,6 @@ import { MiniPlayerService } from './mini-player.service';
             <app-inline-player-mini
                 [paused]="link.paused()"
                 [progress]="link.progress()"
-                [live]="live()"
-                [failed]="failed()"
             />
         }
     `,
@@ -47,8 +45,6 @@ import { MiniPlayerService } from './mini-player.service';
 class MiniHostComponent {
     readonly hasVideo = signal(true);
     readonly dock = signal(false);
-    readonly live = signal(false);
-    readonly failed = signal(false);
     readonly stream = signal('http://fournisseur/film-1');
     readonly closed = jest.fn();
     readonly docked = jest.fn();
@@ -392,123 +388,5 @@ describe('InlinePlayerMiniComponent (T-TEL-MINI-LECTEUR)', () => {
         host.stream.set('http://fournisseur/episode-2');
         fixture.detectChanges();
         expect(service.state()).toBe('full');
-    });
-
-    it('a film or an episode has no « Direct » pill', () => {
-        shrink();
-        expect(button('mini-live')).toBeNull();
-        tap();
-        expect(button('mini-live')).toBeNull();
-        expect(mini().classList).not.toContain('inline-player-mini--live');
-    });
-
-    it('a channel of Direct: its « Direct » pill always, play and pause, never −10 s nor +10 s (3R-TEL-MINI-DIRECT-F5)', () => {
-        jest.useFakeTimers();
-        host.live.set(true);
-        shrink();
-        expect(mini().classList).toContain('inline-player-mini--live');
-        // Shown with or without the buttons, as `mini-lecteur.html:161`.
-        expect(button('mini-live')?.textContent).toContain(
-            'WORKSPACE.DASHBOARD.TYPE_LIVE'
-        );
-        tap();
-        for (const id of [
-            'mini-live',
-            'mini-expand',
-            'mini-close',
-            'mini-toggle',
-            'mini-resize',
-        ]) {
-            expect(button(id)).not.toBeNull();
-        }
-        expect(button('mini-back-10')).toBeNull();
-        expect(button('mini-forward-10')).toBeNull();
-        jest.advanceTimersByTime(MINI_CONTROLS_HIDE_MS);
-        fixture.detectChanges();
-        expect(button('mini-toggle')).toBeNull();
-        expect(button('mini-live')).not.toBeNull();
-    });
-
-    describe('a stream that failed (3R-TEL-MINI-ERREUR-DEBORDE-F5)', () => {
-        function failure(): HTMLElement | null {
-            return button('mini-failure');
-        }
-
-        it('says so in one short line, with or without its buttons, and no more once it plays again', () => {
-            jest.useFakeTimers();
-            host.failed.set(true);
-            shrink();
-            expect(failure()?.textContent?.trim()).toBe(
-                'PLAYBACK_DIAGNOSTICS.MINI_FAILURE'
-            );
-            expect(failure()?.querySelector('svg')).not.toBeNull();
-            expect(failure()?.closest('[role="status"]')?.classList).toContain(
-                'mini__failure'
-            );
-
-            tap();
-            expect(failure()).not.toBeNull();
-            jest.advanceTimersByTime(MINI_CONTROLS_HIDE_MS);
-            fixture.detectChanges();
-            expect(failure()).not.toBeNull();
-
-            host.failed.set(false);
-            fixture.detectChanges();
-            expect(failure()).toBeNull();
-            expect(document.querySelector('.mini__failure')).toBeNull();
-        });
-
-        it('keeps « en grand », ✕ and the grip, but neither pause nor ±10 s, and they come back with the picture', () => {
-            host.failed.set(true);
-            shrink();
-            tap();
-            for (const id of ['mini-expand', 'mini-close', 'mini-resize']) {
-                expect(button(id)).not.toBeNull();
-            }
-            expect(document.querySelector('.mini__center')).toBeNull();
-            for (const id of [
-                'mini-toggle',
-                'mini-back-10',
-                'mini-forward-10',
-            ]) {
-                expect(button(id)).toBeNull();
-            }
-
-            button('mini-expand')?.click();
-            fixture.detectChanges();
-            expect(service.state()).toBe('full');
-            expect(host.link.shrink()).toBe(true);
-            fixture.detectChanges();
-
-            host.failed.set(false);
-            fixture.detectChanges();
-            tap();
-            for (const id of [
-                'mini-toggle',
-                'mini-back-10',
-                'mini-forward-10',
-            ]) {
-                expect(button(id)).not.toBeNull();
-            }
-        });
-
-        it('a channel of Direct keeps its « Direct » pill next to the line', () => {
-            host.live.set(true);
-            host.failed.set(true);
-            shrink();
-            expect(button('mini-live')).not.toBeNull();
-            expect(failure()).not.toBeNull();
-            tap();
-            expect(button('mini-toggle')).toBeNull();
-            expect(button('mini-expand')).not.toBeNull();
-        });
-
-        it('nothing of it while the stream plays', () => {
-            shrink();
-            expect(failure()).toBeNull();
-            tap();
-            expect(failure()).toBeNull();
-            expect(button('mini-toggle')).not.toBeNull();
-        });
     });
 });

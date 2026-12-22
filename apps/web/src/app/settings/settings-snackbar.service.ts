@@ -18,6 +18,10 @@ export class SettingsSnackbarService {
         });
     }
 
+    tmdbKeySaved(): void {
+        this.open(this.translate.instant('SETTINGS.TMDB_TRANSFER.SAVED'));
+    }
+
     /**
      * C414 A: the save switched "Show French content only" and showed the
      * hidden categories it now keeps; « Annuler » hides them again.

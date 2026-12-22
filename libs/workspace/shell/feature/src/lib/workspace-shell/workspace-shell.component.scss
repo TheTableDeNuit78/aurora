@@ -11,8 +11,11 @@
 // "tu fais vraiment comme avant"), its search and the page's buttons inside
 // it, then the content at full width. IPTVnator had a second bar under it.
 .workspace-shell {
-    // The bar's band: 90px (barre.md § 1.5).
-    --workspace-bar-band: 90px;
+    // The bar's band: 90px (barre.md § 1.5). On macOS it also holds the
+    // traffic lights, which app zoom does not scale: zoomed out, it stays
+    // tall enough to contain them (`TrafficLightsClearanceDirective`
+    // publishes the clearance), and the bar starts after them.
+    --workspace-bar-band: max(90px, var(--traffic-lights-clear-y, 0px));
     // The band the "Back" pill takes under the bar (`has-back`).
     --workspace-back-band: 38px;
     display: grid;
@@ -223,10 +226,15 @@ app-workspace-shell-context-sidebar {
     display: none;
 }
 
-// The phone's bottom bar (M0), under the page. Off a phone it is not there:
-// its `auto` row takes no room. Row 3 (`auto`) stays empty: it held the
-// MPV/VLC now-playing footer, gone with external players; empty, it takes no
-// room either.
+.workspace-now-playing {
+    grid-column: 1;
+    grid-row: 3;
+    padding: 0;
+    background: var(--app-content-bg, var(--mat-sys-surface));
+}
+
+// The phone's bottom bar (M0), under the page and the now-playing footer.
+// Off a phone it is not there: its `auto` row takes no room.
 app-workspace-shell-bottom-bar {
     grid-column: 1;
     grid-row: 4;
@@ -253,8 +261,8 @@ app-workspace-shell-bottom-bar {
 
     position: relative;
     display: grid;
-    // One row per child: the offline banner (4-29, empty but in its outage),
-    // then the scroller, the only one that takes what is left.
+    // Server banner (empty unless the self-hosted server is offline), then
+    // the scroller.
     grid-template-rows: auto minmax(0, 1fr);
     grid-template-columns: minmax(0, 1fr);
     min-width: 0;
@@ -314,10 +322,10 @@ app-workspace-shell-bottom-bar {
     @include scrollbar.page(var(--workspace-under-bar, 0px));
 }
 
-// The offline banner (4-29) has no stylesheet of its own: a component
-// stylesheet adds a <style> to every launch, which the launch journey counts.
-// Its elements are the banner's, hence ::ng-deep under this host.
-:host ::ng-deep app-workspace-shell-offline-banner {
+// The offline banner has no stylesheet of its own: a component stylesheet
+// adds a <style> to every launch, which the launch journey counts. Its
+// elements are the banner's, hence ::ng-deep under this host.
+:host ::ng-deep app-workspace-shell-server-banner {
     display: block;
     min-width: 0;
 
@@ -340,8 +348,7 @@ app-workspace-shell-bottom-bar {
             min-width: 0;
         }
 
-        button,
-        a {
+        button {
             flex-shrink: 0;
             margin-left: auto;
         }

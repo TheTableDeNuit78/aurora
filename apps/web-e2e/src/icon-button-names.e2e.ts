@@ -11,8 +11,6 @@ import {
     sourceRowByTitle,
     XTREAM_MOCK_SERVER,
 } from './sources-pwa.helpers';
-import { m3uChannel } from './m3u-channels.helpers';
-import { importFini } from './telephone-import.fixture';
 
 /**
  * Every icon-only button on the main surfaces has an accessible name: axe's
@@ -78,9 +76,8 @@ test('@a11y icon-only buttons are named in a channel list and its details', asyn
 }) => {
     await importPlaylist(page);
 
-    // Channel list in the player sidebar, beside the channel that plays: the
-    // favorite toggle and the row actions.
-    await m3uChannel(page, CLIP_TITLE).click();
+    // Channel list in the player sidebar: the favorite toggle and the row
+    // actions.
     const channel = page
         .locator('app-sidebar app-channel-list-item')
         .filter({ hasText: CLIP_TITLE });
@@ -144,15 +141,7 @@ test('@a11y icon-only buttons are named in an Xtream catalog search', async ({
     request,
     pwaMocks,
 }) => {
-    // The account's import, then the search page: on a loaded machine the
-    // two outlasted the default 30 s (14 Dec 2026, 8 workers: still on
-    // Movies, the term typed, when time ran out).
-    test.setTimeout(90_000);
     await addXtreamPortal(page, XTREAM_TITLE, pwaMocks);
-    // The import's loading screen traps the focus until the import ends: a
-    // term typed under it was lost, and its Enter pressed the screen's own
-    // button. Type only once the screen has been gone 2 s.
-    await importFini(page);
 
     // Search for a word from a movie the portal serves, so the results grid
     // renders cards. The PWA searches the catalog it holds in memory, so stay

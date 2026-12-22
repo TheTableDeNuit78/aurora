@@ -43,6 +43,7 @@ describe('PlayerUpNextCardComponent', () => {
             EMBEDDED_MPV: {
                 PLAYER: {
                     UP_NEXT: 'Up next',
+                    UP_NEXT_IN: 'in {{minutes}} min',
                     UP_NEXT_IN_SECONDS: 'in {{seconds}} s',
                     UP_NEXT_DISMISS: 'Hide up next',
                     NEXT_EPISODE: 'Next episode',
@@ -57,7 +58,7 @@ describe('PlayerUpNextCardComponent', () => {
             thumbnailUrl: 'https://img.example/still.jpg',
             progressPercent: 40,
         });
-        fixture.componentRef.setInput('remainingSeconds', 30);
+        fixture.componentRef.setInput('remainingSeconds', 6 * 60 + 40);
         fixture.detectChanges();
     });
 
@@ -73,9 +74,9 @@ describe('PlayerUpNextCardComponent', () => {
         expect(query('.player-up-next__progress-bar')?.style.width).toBe('40%');
         expect(
             query('.player-up-next__eyebrow')?.textContent?.replace(/\s+/g, ' ')
-        ).toContain('Up next · in 30 s');
+        ).toContain('Up next · in 7 min');
         expect(query('.player-up-next__title')?.textContent?.trim()).toBe(
-            'S01E03 · The Third One'
+            'The Third One'
         );
         expect(
             query('[data-test-id="player-controls-up-next"]')?.getAttribute(
@@ -138,13 +139,13 @@ describe('PlayerUpNextCardComponent', () => {
         expect(selected).toHaveBeenCalledTimes(1);
     });
 
-    it('counts whole seconds', () => {
-        fixture.componentRef.setInput('remainingSeconds', 24.2);
+    it('counts whole seconds in the last minute', () => {
+        fixture.componentRef.setInput('remainingSeconds', 44.2);
         fixture.detectChanges();
 
         expect(
             query('.player-up-next__eyebrow')?.textContent?.replace(/\s+/g, ' ')
-        ).toContain('Up next · in 25 s');
+        ).toContain('Up next · in 45 s');
     });
 
     it('dismisses from the close button and from Escape without reaching the player', () => {
@@ -185,7 +186,7 @@ describe('PlayerUpNextCardComponent', () => {
             thumbnailUrl: null,
             progressPercent: null,
         });
-        fixture.componentRef.setInput('remainingSeconds', 30);
+        fixture.componentRef.setInput('remainingSeconds', 100);
         fixture.detectChanges();
         const collapse = jest.fn();
         fixture.componentInstance.collapseRequested.subscribe(collapse);
@@ -216,7 +217,7 @@ describe('PlayerUpNextCardComponent', () => {
         expect(query('.player-up-next__title')).toBeNull();
         expect(
             query('.player-up-next__eyebrow')?.textContent?.replace(/\s+/g, ' ')
-        ).toContain('Up next · S01E03 · in 30 s');
+        ).toContain('Up next · S01E03 · in 7 min');
     });
 
     it('gives a new next episode the full collapse delay', () => {
@@ -230,7 +231,7 @@ describe('PlayerUpNextCardComponent', () => {
             progressPercent: null,
         };
         fixture.componentRef.setInput('item', item);
-        fixture.componentRef.setInput('remainingSeconds', 30);
+        fixture.componentRef.setInput('remainingSeconds', 100);
         fixture.detectChanges();
         const collapse = jest.fn();
         fixture.componentInstance.collapseRequested.subscribe(collapse);
@@ -294,6 +295,13 @@ describe('PlayerUpNextCardComponent', () => {
             expect(query('.player-up-next__image')).toBeNull();
             expect(query('.player-up-next__title')).toBeNull();
             expect(query('.player-up-next__eyebrow')).toBeNull();
+        });
+
+        it('counts long credits in minutes', () => {
+            remake(150);
+            expect(
+                query('.player-up-next__phone-count')?.textContent?.trim()
+            ).toBe('· 3 min');
         });
 
         it('hides the count when the host asks for no countdown', () => {
@@ -361,7 +369,7 @@ describe('PlayerUpNextCardComponent', () => {
                 'player-up-next--phone'
             );
             expect(query('.player-up-next__title')?.textContent?.trim()).toBe(
-                'S01E03 · The Third One'
+                'The Third One'
             );
 
             setMatchMedia(undefined);

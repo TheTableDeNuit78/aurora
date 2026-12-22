@@ -64,12 +64,18 @@ describe('WorkspaceShellSearchService — the bar searches the whole account', (
                 {
                     provide: XtreamStore,
                     useValue: {
+                        getSelectedCategory: () => null,
+                        selectedCategoryId: () => null,
                         setSearchTerm,
                     },
                 },
                 {
                     provide: StalkerStore,
                     useValue: {
+                        getSelectedCategoryLabel: () => ({
+                            name: '',
+                            labelKey: null,
+                        }),
                         itvFullListActive: signal(false),
                     },
                 },
@@ -114,7 +120,7 @@ describe('WorkspaceShellSearchService — the bar searches the whole account', (
         // filters the channels.
         '/workspace/xtreams/pl-1/live',
         '/workspace/xtreams/pl-1/live/3',
-    ])('on %s the bar opens the account search', (path) => {
+    ])('on %s the bar opens the account search, with no scope', (path) => {
         goTo(path);
 
         expect(service.searchesWholeAccount()).toBe(true);
@@ -122,6 +128,7 @@ describe('WorkspaceShellSearchService — the bar searches the whole account', (
             enabled: true,
             behavior: 'advanced-only',
             placeholderKey: 'WORKSPACE.SHELL.SEARCH_PLAYLIST_PLACEHOLDER',
+            scopeLabel: '',
             advancedRouteTarget: ['/workspace', 'xtreams', 'pl-1', 'search'],
         });
     });
@@ -228,6 +235,7 @@ describe('WorkspaceShellSearchService — the bar searches the whole account', (
                 enabled: true,
                 behavior: 'advanced-only',
                 placeholderKey: 'WORKSPACE.SHELL.SEARCH_PLAYLIST_PLACEHOLDER',
+                scopeLabel: '',
                 advancedRouteTarget: [
                     '/workspace',
                     'xtreams',

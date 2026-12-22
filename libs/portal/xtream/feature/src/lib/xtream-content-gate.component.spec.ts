@@ -6,10 +6,11 @@ import {
     ChangeDetectionStrategy,
 } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 import { provideRouter, RouterOutlet } from '@angular/router';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
-import { NEVER, of } from 'rxjs';
+import { of } from 'rxjs';
 import { DataService } from '@iptvnator/services';
 import {
     XtreamContentInitBlockReason,
@@ -27,7 +28,6 @@ import { XtreamContentGateComponent } from './xtream-content-gate.component';
             <span class="mock-error__title">{{ title() }}</span>
             <span class="mock-error__description">{{ description() }}</span>
         </div>
-        <ng-content />
     `,
 })
 class MockPlaylistErrorViewComponent {
@@ -44,15 +44,11 @@ describe('XtreamContentGateComponent', () => {
     const activeImportSessionId = signal<string | null>(null);
     const isPendingRestoreBlocked = signal(false);
     const contentLoadStateByType = signal<
-        Record<
-            'live' | 'vod' | 'series',
-            'idle' | 'loading' | 'ready' | 'error'
-        >
+        Record<'live' | 'vod' | 'series', 'idle' | 'loading' | 'ready' | 'error'>
     >({ live: 'idle', vod: 'idle', series: 'idle' });
     const portalStatus = signal<
         'active' | 'inactive' | 'expired' | 'unavailable'
     >('active');
-    const selectedContentType = signal<'live' | 'vod' | 'series'>('vod');
     const retryContentInitialization = jest.fn().mockResolvedValue(undefined);
 
     beforeEach(async () => {
@@ -60,12 +56,7 @@ describe('XtreamContentGateComponent', () => {
         isContentInitialized.set(false);
         activeImportSessionId.set(null);
         isPendingRestoreBlocked.set(false);
-        contentLoadStateByType.set({
-            live: 'idle',
-            vod: 'idle',
-            series: 'idle',
-        });
-        selectedContentType.set('vod');
+        contentLoadStateByType.set({ live: 'idle', vod: 'idle', series: 'idle' });
         portalStatus.set('active');
         retryContentInitialization.mockClear();
 
@@ -80,9 +71,9 @@ describe('XtreamContentGateComponent', () => {
                         instant: (key: string) => key,
                         get: (key: string) => of(key),
                         stream: (key: string) => of(key),
-                        onLangChange: NEVER,
-                        onTranslationChange: NEVER,
-                        onDefaultLangChange: NEVER,
+                        onLangChange: of(null),
+                        onTranslationChange: of(null),
+                        onDefaultLangChange: of(null),
                         currentLang: 'en',
                         defaultLang: 'en',
                     },
@@ -100,7 +91,6 @@ describe('XtreamContentGateComponent', () => {
                         activeImportSessionId,
                         isPendingRestoreBlocked,
                         contentLoadStateByType,
-                        selectedContentType,
                         portalStatus,
                         retryContentInitialization,
                     },
@@ -110,6 +100,7 @@ describe('XtreamContentGateComponent', () => {
             .overrideComponent(XtreamContentGateComponent, {
                 set: {
                     imports: [
+                        MatButtonModule,
                         MatIconModule,
                         MockPlaylistErrorViewComponent,
                         RouterOutlet,
@@ -194,11 +185,7 @@ describe('XtreamContentGateComponent', () => {
     it('shows no error while a parked restore waits for the section it is loading', () => {
         contentInitBlockReason.set('error');
         isPendingRestoreBlocked.set(true);
-        contentLoadStateByType.set({
-            live: 'idle',
-            vod: 'loading',
-            series: 'idle',
-        });
+        contentLoadStateByType.set({ live: 'idle', vod: 'loading', series: 'idle' });
         fixture.detectChanges();
 
         expect(fixture.nativeElement.querySelector('.mock-error')).toBeNull();
@@ -213,16 +200,10 @@ describe('XtreamContentGateComponent', () => {
     it('keeps the error of a parked restore once its section load failed', () => {
         contentInitBlockReason.set('error');
         isPendingRestoreBlocked.set(true);
-        contentLoadStateByType.set({
-            live: 'idle',
-            vod: 'error',
-            series: 'idle',
-        });
+        contentLoadStateByType.set({ live: 'idle', vod: 'error', series: 'idle' });
         fixture.detectChanges();
 
-        expect(
-            fixture.nativeElement.querySelector('.mock-error')
-        ).not.toBeNull();
+        expect(fixture.nativeElement.querySelector('.mock-error')).not.toBeNull();
         expect(fixture.nativeElement.querySelector('button')).not.toBeNull();
     });
 
@@ -237,11 +218,7 @@ describe('XtreamContentGateComponent', () => {
         (reason) => {
             contentInitBlockReason.set(reason);
             isPendingRestoreBlocked.set(true);
-            contentLoadStateByType.set({
-                live: 'idle',
-                vod: 'loading',
-                series: 'idle',
-            });
+            contentLoadStateByType.set({ live: 'idle', vod: 'loading', series: 'idle' });
             fixture.detectChanges();
 
             expect(
@@ -265,89 +242,6 @@ describe('XtreamContentGateComponent', () => {
         expect(
             fixture.nativeElement.querySelector('router-outlet')
         ).not.toBeNull();
-    });
-
-    // 3R-HORS-LIGNE-PENDANT-LE-CHARGEMENT-F1 (fenêtre 1, 14 Dec 2026): the
-    // network dropped after the films loaded; the series request failed and
-    // its generic 'error' hid Films. Only the section that did not load shows
-    // the error now.
-    describe('a load that failed after some sections loaded', () => {
-        const outlet = () =>
-            fixture.nativeElement.querySelector('router-outlet');
-        const error = () => fixture.nativeElement.querySelector('.mock-error');
-
-        beforeEach(() => {
-            contentInitBlockReason.set('error');
-            contentLoadStateByType.set({
-                live: 'ready',
-                vod: 'ready',
-                series: 'error',
-            });
-        });
-
-        it('keeps a section already loaded on screen', () => {
-            selectedContentType.set('vod');
-            fixture.detectChanges();
-
-            expect(error()).toBeNull();
-            expect(outlet()).not.toBeNull();
-        });
-
-        it('shows the error and « Réessayer » on the section that failed', () => {
-            selectedContentType.set('series');
-            fixture.detectChanges();
-
-            expect(error()).not.toBeNull();
-            expect(outlet()).toBeNull();
-            expect(
-                fixture.nativeElement.querySelector('button')
-            ).not.toBeNull();
-        });
-
-        it.each([
-            'cancelled',
-            'expired',
-            'inactive',
-            'unavailable',
-            'response-too-large',
-        ] as const)(
-            'still blocks a loaded section for the %s verdict',
-            (reason) => {
-                contentInitBlockReason.set(reason);
-                selectedContentType.set('vod');
-                fixture.detectChanges();
-
-                expect(error()).not.toBeNull();
-                expect(outlet()).toBeNull();
-            }
-        );
-
-        it('still blocks a loaded section while a restore is parked', () => {
-            isPendingRestoreBlocked.set(true);
-            selectedContentType.set('vod');
-            fixture.detectChanges();
-
-            expect(error()).not.toBeNull();
-            expect(outlet()).toBeNull();
-        });
-    });
-
-    // 3R-HORS-LIGNE-RETOUR-AUTRE-PAGE-F1: the network back is heard by the
-    // store, from every page (with-content.feature.retry-kept.spec.ts); the
-    // gate asking too would send the status request twice.
-    it('leaves the network back to the store', () => {
-        contentInitBlockReason.set('error');
-        contentLoadStateByType.set({
-            live: 'ready',
-            vod: 'ready',
-            series: 'error',
-        });
-        selectedContentType.set('series');
-        fixture.detectChanges();
-
-        window.dispatchEvent(new Event('online'));
-
-        expect(retryContentInitialization).not.toHaveBeenCalled();
     });
 
     it('retries content initialization from the blocked state', () => {

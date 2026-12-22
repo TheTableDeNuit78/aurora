@@ -36,7 +36,6 @@ const NEW = 'Nouveau-Secret-42';
 const UID = 'u-1';
 /** Each live sealed place of the backup (`<branch>/<segment>`). */
 const LIVE = [
-    'account-lists/%hA1',
     'accounts/acc-1',
     'accounts/acc-2',
     'epg-links/%hE1',
@@ -370,7 +369,6 @@ describe('changeBackupPassword (3R-FIREBASE-CHANGER-MDP)', () => {
         expect(branches[0]).toBe('backupKey');
         expect(branches[1]).toBe('accounts');
         expect(branches.slice(2).sort()).toEqual([
-            'account-lists',
             'epg-links',
             'heard-links',
             'pins',

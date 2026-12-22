@@ -4,6 +4,7 @@ import { MatSnackBar } from '@angular/material/snack-bar';
 import { patchState, signalStore, withMethods, withState } from '@ngrx/signals';
 import { Store } from '@ngrx/store';
 import { TranslateService } from '@ngx-translate/core';
+import { PORTAL_PLAYER } from '@iptvnator/portal/shared/util';
 import { DataService, PlaylistsService } from '@iptvnator/services';
 import { PlaybackHistoryGate } from '@iptvnator/playback/data-access';
 import { of } from 'rxjs';
@@ -121,6 +122,12 @@ describe('withStalkerPlayer', () => {
                 {
                     provide: PlaylistsService,
                     useValue: playlistService,
+                },
+                {
+                    provide: PORTAL_PLAYER,
+                    useValue: {
+                        openResolvedPlayback: jest.fn(),
+                    },
                 },
                 {
                     provide: StalkerSessionService,

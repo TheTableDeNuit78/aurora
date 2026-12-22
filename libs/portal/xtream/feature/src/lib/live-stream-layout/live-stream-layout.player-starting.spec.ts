@@ -2,13 +2,11 @@ import { createRequire } from 'node:module';
 import { resolve } from 'node:path';
 import { TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
-import { PLAYER_START_ROUND } from '@iptvnator/ui/playback';
 import { LiveStreamLayoutComponent } from './live-stream-layout.component';
 import { setupLiveStreamLayoutNativeFixture } from './live-stream-layout-native.test-fixture';
 import {
     sampleChannel,
     StubGridListComponent,
-    StubWebPlayerViewComponent,
 } from './live-stream-layout-stubs.spec-data';
 
 const ROOT = resolve(__dirname, '../../../../../../..');
@@ -31,7 +29,7 @@ const settle = async () => {
 // turns (`liveStartingIds`), as long as that player is on the page and the
 // guide is closed.
 describe('Direct shows its starting spinner in the middle of the player (3R-ROND-LECTEUR)', () => {
-    const { accountFull, emptyList, restoreElectron } =
+    const { accountFull, emptyList, portalPlayer, restoreElectron } =
         setupLiveStreamLayoutNativeFixture();
 
     afterEach(restoreElectron);
@@ -284,18 +282,20 @@ describe('Direct shows its starting spinner in the middle of the player (3R-ROND
         expect(player()?.getAttribute('aria-busy')).toBeNull();
     });
 
-    it("shows it in Direct's own player, the only one left (3R-LECTEURS-P18F-2-3)", async () => {
+    it('shows none with an outside player', async () => {
         accountFull.holds.mockReturnValue(false);
         const { component, fixture, all, player } = open();
+        // mpv or VLC: Direct has no player of its own to show the spinner in.
+        portalPlayer.isEmbeddedPlayer.set(false);
         component.playLive(sampleChannel, true);
         await settle();
         fixture.detectChanges();
-        expect(all().length).toBe(1);
+        expect(all().length).toBe(0);
         expect(accountFull.confirmStart).toHaveBeenCalledTimes(1);
-        expect(component['liveStartingIds']().size).toBe(1);
+        expect(component['liveStartingIds']().size).toBe(0);
         expect(component.activePlayback()?.streamUrl).toBeTruthy();
         expect(component['activeLiveItemId']()).toBe(sampleChannel.xtream_id);
-        expect(player()).not.toBeNull();
+        expect(player()).toBeNull();
     });
 
     it('shows none while the guide is open, the start still marked', async () => {
@@ -319,34 +319,6 @@ describe('Direct shows its starting spinner in the middle of the player (3R-ROND
         expect(component.guide.isOpen()).toBe(false);
         expect(all().length).toBe(1);
         expect(player()?.getAttribute('aria-busy')).toBe('true');
-    });
-
-    // 3R-ROND-LECTEUR-COMMUN-F4 (C515 C — Hugo, 11 Dec 2026 at 18:26:
-    // « 515C »): the player's own waiting round keeps quiet while this one
-    // shows — never two rounds one over the other.
-    it('tells its player when its round shows, so the player’s own keeps quiet', async () => {
-        accountFull.holds.mockReturnValue(false);
-        const { component, fixture, all } = open();
-        component.playLive(sampleChannel, true);
-        await settle();
-        fixture.detectChanges();
-        const host = fixture.debugElement
-            .query(By.directive(StubWebPlayerViewComponent))
-            .injector.get(PLAYER_START_ROUND);
-        const step = (shown: boolean) => {
-            fixture.detectChanges();
-            expect(all().length).toBe(shown ? 1 : 0);
-            expect(host.showsStartRound()).toBe(shown);
-        };
-        step(true);
-        component.guide.open();
-        step(false);
-        component.guide.close();
-        step(true);
-        const playback = component.activePlayback();
-        expect(playback).not.toBeNull();
-        if (playback) component.onInlinePlaybackStarted(playback);
-        step(false);
     });
 
     it('shows none once the guide closes if the picture came while it was open', async () => {
@@ -413,10 +385,8 @@ describe('Direct draws its player spinner as the row’s (3R-ROND-LECTEUR)', () 
         // One rule only draws the round: a second one (a media query, a
         // later override) would escape the block read above.
         expect(css.split('.live-player-starting').length - 1).toBe(2);
-        // Never on a phone, where the player is fixed and already the round's
-        // box (3R-TEL-LECTEUR-DIRECT-F5).
         expect(css).toContain(
-            '.video-player:not(.live-player-phone):has(> .live-player-starting) { position: relative; }'
+            '.video-player:has(> .live-player-starting) { position: relative; }'
         );
         expect(css).toContain(
             '@keyframes live-player-starting-in { to { opacity: 1; } }'

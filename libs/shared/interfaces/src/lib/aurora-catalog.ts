@@ -53,15 +53,11 @@ export interface AuroraCatalog {
  * (`0`), kept (`1`), or kept under « Aussi en français » (`2`: a row moved
  * there, or that category itself, listed only with the box ticked). A
  * catalog put by an older PC has no `fr`: it was filtered by the PC's box.
- * `leftOut` (`3`, Hugo, 20 Dec 2026 at 01:25): heard in French, but its French
- * copy is listed — out of the lists with the box ticked, as hidden, yet a
- * favorite or a history row of it still finds its title there.
  */
 export const PC_CATALOG_FRENCH = {
     hidden: 0,
     kept: 1,
     alsoInFrench: 2,
-    leftOut: 3,
 } as const;
 export type PcCatalogFrench =
     (typeof PC_CATALOG_FRENCH)[keyof typeof PC_CATALOG_FRENCH];

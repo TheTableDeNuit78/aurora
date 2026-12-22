@@ -1,4 +1,3 @@
-import { m3uChannel } from './m3u-channels.helpers';
 import type { Page } from '@playwright/test';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -89,7 +88,10 @@ export async function importPlaylist(page: Page): Promise<string> {
  * found by test id, so this works in every app language.
  */
 export async function startClip(page: Page) {
-    await m3uChannel(page, CLIP_TITLE).click();
+    await page
+        .locator('[data-test-id="channel-item"]')
+        .filter({ hasText: CLIP_TITLE })
+        .click();
     const view = page.locator('app-web-player-view');
     const video = view.locator('video');
     await expect

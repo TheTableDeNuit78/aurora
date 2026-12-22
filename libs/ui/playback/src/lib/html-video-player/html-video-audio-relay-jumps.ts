@@ -1,5 +1,5 @@
 import { clearNativeVideoSources } from '../web-video-support/web-video-native-source.util';
-import { loadElement, loadRelayStream } from './html-video-audio-relay-element';
+import { loadRelayStream } from './html-video-audio-relay-element';
 
 /**
  * The audio relay's stream on the <video> element: each load, the new tries
@@ -83,9 +83,6 @@ export class AudioRelayStream {
     /**
      * The relay's stream from `start`. `attempt`: the try of a jump (0 for
      * the jump itself); none for the relay's opening, which never retries.
-     * Not playing is asked too: each load() lets the element's `autoplay`
-     * start the film again, and only pause() takes that back, even on an
-     * element already paused (3R-SAUT-EN-PAUSE-RELANCE-FILM-RELAYE-F4).
      */
     load(
         relay: AudioRelayStreamTarget,
@@ -103,7 +100,6 @@ export class AudioRelayStream {
                 this.onFail();
         });
         if (play) this.config.play();
-        else this.config.video.pause();
     }
 
     /**
@@ -217,7 +213,7 @@ export class AudioRelayStream {
         // load() puts the rate back to its default.
         const rate = video.playbackRate;
         clearNativeVideoSources(video);
-        loadElement(video);
+        video.load();
         video.playbackRate = rate;
     }
 }

@@ -109,8 +109,8 @@ export interface LoadedCatalogSource {
  * chaînes », `FavoritesPage.tsx:195-202`), only from what is already in
  * memory: the session loaded for this very account, both lists fully read.
  * Otherwise `null`, and the sentence keeps « tout le catalogue »; nothing is
- * fetched for it. The account dialog's counts kept the same rule until
- * C531 took the dialog out for the Comptes page.
+ * fetched for it. Same rule as the account dialog's counts
+ * (`workspace-shell-header.service.ts`, `openAccountInfoFor`).
  */
 export function loadedCatalogSizes(
     source: LoadedCatalogSource,

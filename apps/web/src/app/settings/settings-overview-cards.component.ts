@@ -12,7 +12,6 @@ import { MatIconModule } from '@angular/material/icon';
 import { RouterLink } from '@angular/router';
 import { selectAllPlaylistsMeta } from '@iptvnator/m3u-state';
 import { SourceSyncService } from '@iptvnator/services/source-sync';
-import { MiniPlayerKeepClearDirective } from '@iptvnator/ui/components/mini-player-keep-clear';
 import { touchPhone } from '@iptvnator/workspace/shell/util';
 import { Store } from '@ngrx/store';
 import {
@@ -21,11 +20,7 @@ import {
 } from '@iptvnator/workspace/shell/util/settings-search';
 import { TranslateModule } from '@ngx-translate/core';
 import { SettingsNavigationFacade } from './settings-navigation.facade';
-import {
-    SettingsOverviewCard,
-    settingsCountKey,
-    settingsPhoneIcon,
-} from './settings-overview';
+import { SettingsOverviewCard, settingsCountKey } from './settings-overview';
 
 /** A titled box of lines on the phone; no title for the ungrouped ones. */
 export interface SettingsOverviewPhoneGroup {
@@ -52,9 +47,12 @@ const PHONE_GROUP_ORDER: readonly SettingsNavGroup[] = [
  * On the phone, « Connexion au PC » (the server's section) is a device: the
  * mock-up puts it under « Appareils », drawn as a PC and a phone
  * (reglages.html:91-97, T-REGLAGES-APPAREILS). The PC's navigation keeps it
- * under « Données », with its arrows (its icon: `settingsPhoneIcon`).
+ * under « Données », with its arrows.
  */
 const PHONE_SECTION_GROUP: Readonly<Record<string, SettingsNavGroup>> = {
+    server: 'devices',
+};
+const PHONE_SECTION_ICONS: Readonly<Record<string, string>> = {
     server: 'devices',
 };
 
@@ -81,12 +79,7 @@ const PHONE_SECTION_GROUP: Readonly<Record<string, SettingsNavGroup>> = {
     encapsulation: ViewEncapsulation.None,
     changeDetection: ChangeDetectionStrategy.OnPush,
     host: { class: 'settings-overview-cards' },
-    imports: [
-        MatIconModule,
-        MiniPlayerKeepClearDirective,
-        RouterLink,
-        TranslateModule,
-    ],
+    imports: [MatIconModule, RouterLink, TranslateModule],
 })
 export class SettingsOverviewCardsComponent {
     private readonly navigation = inject(SettingsNavigationFacade);
@@ -104,7 +97,7 @@ export class SettingsOverviewCardsComponent {
     readonly groups = computed<readonly SettingsOverviewPhoneGroup[]>(() => {
         const cards = this.cards().map((card) => ({
             ...card,
-            icon: settingsPhoneIcon(card),
+            icon: PHONE_SECTION_ICONS[card.id] ?? card.icon,
             group: PHONE_SECTION_GROUP[card.id] ?? card.group,
         }));
         const groups: SettingsOverviewPhoneGroup[] = [];

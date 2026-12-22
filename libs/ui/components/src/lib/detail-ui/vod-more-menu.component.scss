@@ -4,12 +4,6 @@
     display: inline-flex;
 }
 
-// C475 B: with no row, hidden — `display: inline-flex` above would otherwise
-// win over the `hidden` attribute.
-:host([hidden]) {
-    display: none;
-}
-
 // The old sheet's « ⋯ » (`.btn.ghost`, fiche-film.md « Le menu « ⋯ » »): no
 // surface and a transparent line, 8px 10px around a 16 px glyph — 38 × 34 —,
 // radius 9, the text ink; hovered or open, the hover grey.

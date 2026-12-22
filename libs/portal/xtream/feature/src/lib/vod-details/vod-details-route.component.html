@@ -5,9 +5,6 @@
          waits for the detail (greyed « Ouverture… » once pressed), Télécharger
          and « ⋯ » greyed, the star kept. -->
     @let previewing = !selectedItem();
-    <!-- C487 C: the detail did not come — « Lire » greyed until it does (it
-         is asked again by itself), but a downloaded film plays its file. -->
-    @let previewFailed = previewing && !!detailFailure.cause();
     @if (selectedItem() || shownVodInfo()) {
         @let primary = hero.primaryAction();
         <app-detail-action-button
@@ -23,12 +20,11 @@
             [disabled]="
                 awaitingDetail() ||
                 startBlocked() ||
-                (!previewing && !playableItem && !isDownloaded()) ||
-                (previewFailed && !isDownloaded())
+                (!previewing && !playableItem && !isDownloaded())
             "
             testId="vod-primary-action"
             (pressed)="
-                previewing && !previewFailed
+                previewing && !isExternalStopAction()
                     ? playWhenDetailArrives()
                     : onPrimaryAction(playableItem)
             "
@@ -79,15 +75,17 @@
                          when another playlist also carries the film. Without
                          this, a downloaded movie in a single-playlist library
                          offers no way to stream the provider's copy at all. -->
-                <app-detail-icon-button
-                    [label]="
-                        'PORTALS.MULTI_SOURCE.PLAY_FROM_SOURCE' | translate
-                    "
-                    icon="play_arrow"
-                    [disabled]="previewing || startBlocked()"
-                    testId="vod-play-provider"
-                    (pressed)="playFromProviderSource(playableItem)"
-                />
+                @if (externalPrimaryButtonState() === 'idle') {
+                    <app-detail-icon-button
+                        [label]="
+                            'PORTALS.MULTI_SOURCE.PLAY_FROM_SOURCE' | translate
+                        "
+                        icon="play_arrow"
+                        [disabled]="previewing || startBlocked()"
+                        testId="vod-play-provider"
+                        (pressed)="playFromProviderSource(playableItem)"
+                    />
+                }
             } @else if (isDownloading()) {
                 <!-- Covers downloading, queued and paused: the ring holds
                          the real percent, spins when the size is unknown, and
@@ -213,6 +211,7 @@
         [sourcesTitle]="multiSourceTitle()"
         [matchKind]="multiSource.matchKind()"
         [autoFailoverEnabled]="multiSource.autoFailoverEnabled()"
+        [autoFailoverSupported]="autoFailoverSupported()"
         [playbackLive]="playbackLive()"
         (selected)="menu.run($event)"
         (sourcePlayRequested)="playFromSource($event)"
@@ -253,33 +252,6 @@
             <span class="value">{{ kinopoisk }}</span>
         </div>
     }
-    <ng-container [ngTemplateOutlet]="subtitlesDownloadNote" />
-</ng-template>
-
-<!-- 4-14 (F7 and idea 19): the old sheet's small line under the buttons
-     (MovieDetailPage.tsx:628-632), said only where it is true: on the PC, for
-     a film it can download and has not yet. In both sheets that offer
-     « Télécharger » — the full one and the list's fallback — as the button. -->
-<ng-template #subtitlesDownloadNote>
-    @if (
-        isElectron() &&
-            !providerOnly() &&
-            !!playableVodItem() &&
-            !isDownloaded() &&
-            hero.subtitleDownloadCount();
-        as count
-    ) {
-        <p
-            class="subtitles-download-note"
-            data-test-id="vod-subtitles-download-note"
-        >
-            @if (count === 1) {
-                {{ 'DOWNLOADS.SUBTITLES_WITH_FILM_ONE' | translate }}
-            } @else {
-                {{ 'DOWNLOADS.SUBTITLES_WITH_FILM' | translate: { count } }}
-            }
-        </p>
-    }
 </ng-template>
 
 <ng-template #inlinePlayer>
@@ -295,6 +267,7 @@
                 [allSources]="multiSource.sources()"
                 [sourcesMatchKind]="multiSource.matchKind()"
                 [sourcesAutoFailoverEnabled]="multiSource.autoFailoverEnabled()"
+                [sourcesAutoFailoverSupported]="autoFailoverSupported()"
                 [sourcesPlaybackLive]="playbackLive()"
                 (sourcesAutoFailoverToggled)="setAutoFailover($event)"
                 (alternativeSourceRequested)="playFromSource($event)"
@@ -308,6 +281,9 @@
                 [castAvailable]="tvCast.available"
                 [castBusy]="tvCast.busy()"
                 (castRequested)="sendToTv(playableVodItem())"
+                (externalFallbackRequested)="
+                    handleExternalFallbackRequest($event)
+                "
             />
         }
     }
@@ -343,7 +319,7 @@
         [progress]="hero.progress()"
         [trailerBackdropUrl]="trailerBackdropUrl()"
         [contentKey]="contentKey()"
-        [pending]="!item && !detailFailure.cause()"
+        [pending]="!item"
         [playbackActive]="!!inlinePlayback()"
         (backClicked)="goBack()"
         (closePlayerRequested)="closeInlinePlayer()"
@@ -465,38 +441,12 @@
         <!-- « Réalisation : … » / « Avec : … » under the summary, as on the
              old sheet; the source caption and Kinopoisk stay after the
              buttons. -->
-        <!-- C487 C (Hugo, 10 Dec 2026 at 20:54: « impossible de charger
-             cette fiche. C'est quand je n'ai pas de connexion »): the detail
-             did not come — the head the sheet knows stays, and the fallback's
-             own line says why, with « Réessayer » at its end. -->
         <ng-template appDetailCredits>
-            @if (!selectedItem() && detailFailure.key(); as failureKey) {
-                <p
-                    class="details__fallback-note"
-                    role="status"
-                    data-testid="vod-detail-failure"
-                >
-                    <mat-icon svgIcon="warning" aria-hidden="true" />
-                    <span data-testid="vod-detail-failure-text">{{
-                        failureKey | translate
-                    }}</span>
-                    <button
-                        type="button"
-                        class="details__fallback-retry"
-                        data-testid="vod-detail-failure-retry"
-                        [disabled]="detailRetry.pending()"
-                        (click)="detailRetry.retry()"
-                    >
-                        {{ 'RETRY' | translate }}
-                    </button>
-                </p>
-            } @else {
-                <app-detail-credits
-                    [cast]="hero.castNames()"
-                    [directors]="hero.directorNames()"
-                    (moreRequested)="scrollToCast()"
-                />
-            }
+            <app-detail-credits
+                [cast]="hero.castNames()"
+                [directors]="hero.directorNames()"
+                (moreRequested)="scrollToCast()"
+            />
         </ng-template>
 
         <ng-template appDetailMeta>
@@ -631,7 +581,6 @@
                     </span>
                 </div>
             }
-            <ng-container [ngTemplateOutlet]="subtitlesDownloadNote" />
         </ng-template>
 
         <ng-template appDetailActions>
@@ -643,26 +592,11 @@
     <!-- detailsError holds the engine's message, in English and read by
          code (« HTTP Error NNN »); logger.error keeps it in the log. The page
          says Aurora's own sentence (Hugo, 17 Nov 2026 at 01:28: « qu'il
-         manque pas des mots ») — and why, with « Réessayer », when nothing of
-         the film is known to show (C487 C). -->
+         manque pas des mots »). -->
     <app-portal-detail-shell
-        [errorMessage]="
-            detailFailure.key() ?? 'PORTALS.DETAIL.LOAD_FAILED' | translate
-        "
+        [errorMessage]="'PORTALS.DETAIL.LOAD_FAILED' | translate"
         (backClicked)="goBack()"
-    >
-        <div hero-error-actions>
-            <button
-                type="button"
-                class="details__fallback-retry"
-                data-testid="vod-detail-failure-retry"
-                [disabled]="detailRetry.pending()"
-                (click)="detailRetry.retry()"
-            >
-                {{ 'RETRY' | translate }}
-            </button>
-        </div>
-    </app-portal-detail-shell>
+    />
 } @else {
     <app-portal-detail-shell [isLoading]="true" (backClicked)="goBack()" />
 }

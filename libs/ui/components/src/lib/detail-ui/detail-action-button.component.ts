@@ -60,10 +60,6 @@ export class DetailActionButtonComponent {
      */
     readonly ariaLabel = input<string | null>(null);
     readonly pulsing = input(false);
-    /** Its answer is on its way (the launch says it by itself). */
-    readonly busy = input(false);
-    /** The id of the sentence saying why it is greyed. */
-    readonly describedBy = input<string | null>(null);
 
     readonly pressed = output<void>();
 }

@@ -158,27 +158,18 @@ describe('EpgGuideComponent', () => {
         component = fixture.componentInstance;
     });
 
-    // 3R-LECTEURS-P18F-2-3: the guide no longer asks its host to replay the
-    // playing row (retryActive, for an MPV/VLC launch the app could not
-    // verify). Every host plays in the app: committing the playing row leaves
-    // its playback alone and closes the guide, like Enter on it.
-    it('commits the playing row without replaying it, and the guide closes', async () => {
+    it('offers explicit replay without replaying an active channel on click', async () => {
         await settle(fixture);
-        const close = jest.fn();
-        component.close.subscribe(close);
         const row = component.rows()[0];
-        // A host that still offered the old replay hook is never asked.
+        const source = fixture.debugElement.injector.get(EPG_GUIDE_SOURCE);
         const retry = jest.fn(() => true);
-        Object.assign(fixture.debugElement.injector.get(EPG_GUIDE_SOURCE), {
-            retryActive: retry,
-        });
+        source.retryActive = retry;
 
         component.activateRow(row);
-        expect(close).not.toHaveBeenCalled();
-        component.commitRow(row);
         expect(retry).not.toHaveBeenCalled();
+        component.commitRow(row);
+        expect(retry).toHaveBeenCalledWith(row, component.rows());
         expect(activate).not.toHaveBeenCalled();
-        expect(close).toHaveBeenCalledTimes(1);
     });
 
     it('retunes the active channel on click while its previous stream is stopping', async () => {
@@ -248,8 +239,8 @@ describe('EpgGuideComponent', () => {
     });
 
     // 3R-GUIDE-TOUCHES-FR (8 Dec 2026): the keys under the guide are named in
-    // the app's language (« Entrée », « Échap »), not « Enter », « PgUp »,
-    // « Esc » in French.
+    // the app's language, with the names of « Tes touches » (« Entrée »,
+    // « Échap »), not « Enter », « PgUp », « Esc » in French.
     it.each([
         ['fr', ['Entrée', 'Page préc.', 'Page suiv.', 'Échap']],
         ['en', ['Enter', 'Page Up', 'Page Down', 'Esc']],
@@ -340,7 +331,7 @@ describe('EpgGuideComponent', () => {
         );
         expect(close).not.toHaveBeenCalled();
         // The row reports the first click and then the double-click commit.
-        component.pointerCommitRow(component.rows()[2]);
+        component.pointerRow(component.rows()[2], false);
         expect(activate).toHaveBeenCalledTimes(1);
         expect(close).toHaveBeenCalledTimes(1);
         // Enter plays the active row ('c' by now): it is already playing, so
@@ -348,33 +339,6 @@ describe('EpgGuideComponent', () => {
         component.onKeydown(new KeyboardEvent('keydown', { key: 'Enter' }));
         expect(activate).toHaveBeenCalledTimes(1);
         expect(close).toHaveBeenCalledTimes(2);
-    });
-
-    // 3R-LECTEURS-P18F-2-3: the row's double-click reaches the guide through
-    // its template — `channelCommitted` carries no value any more and lands on
-    // `pointerCommitRow` — so a real click pair on a row that was not playing
-    // plays it once and closes the guide.
-    it('plays a row once and closes the guide on a real double-click', async () => {
-        await settle(fixture);
-        const close = jest.fn();
-        component.close.subscribe(close);
-        activate.mockImplementation((id: string) => activeChannelId.set(id));
-        const cell = fixture.nativeElement
-            .querySelectorAll('app-epg-guide-row')[2]
-            .querySelector('.epg-guide-row__channel') as HTMLElement;
-        for (const detail of [1, 2])
-            cell.dispatchEvent(
-                new MouseEvent('click', { detail, bubbles: true })
-            );
-        expect(close).not.toHaveBeenCalled();
-        cell.dispatchEvent(new MouseEvent('dblclick', { bubbles: true }));
-        expect(activate).toHaveBeenCalledTimes(1);
-        expect(activate).toHaveBeenCalledWith(
-            'c',
-            component.rows()[2].epgKey,
-            component.rows()
-        );
-        expect(close).toHaveBeenCalledTimes(1);
     });
 
     it.each([0, 2])(
@@ -411,7 +375,7 @@ describe('EpgGuideComponent', () => {
             )[3] as () => void;
             if (early) confirm();
             expect(close).not.toHaveBeenCalled();
-            component.pointerCommitRow(row);
+            component.pointerRow(row, false);
             expect(activate).toHaveBeenCalledTimes(1);
             if (!early) {
                 expect(close).not.toHaveBeenCalled();
@@ -629,9 +593,9 @@ describe('EpgGuideComponent', () => {
         await settle(fixture);
         const close = jest.fn();
         component.close.subscribe(close);
-        const before = component.view.dayKey();
+        const before = component.dayKey();
         component.onKeydown(new KeyboardEvent('keydown', { key: 'PageDown' }));
-        expect(component.view.dayKey()).not.toBe(before);
+        expect(component.dayKey()).not.toBe(before);
         component.onKeydown(new KeyboardEvent('keydown', { key: 'Escape' }));
         expect(close).toHaveBeenCalled();
         expect(
@@ -1166,55 +1130,6 @@ describe('EpgGuideComponent', () => {
             expect(closed).not.toHaveBeenCalled();
             expect(escape.defaultPrevented).toBe(true);
             component.onKeydown(keydown('Escape'));
-            expect(closed).toHaveBeenCalledTimes(1);
-        });
-
-        // 3R-ECHAP-BULLE-FICHE-GUIDE-F4: a shown tooltip (« Maintenant », the
-        // title of a short programme) takes Escape on <body> (Material).
-        it('closes the sheet, then the guide, one Escape each although a tooltip shows', async () => {
-            await settle(fixture);
-            const sheet = TestBed.inject(EpgGuideSheetService);
-            sheet.attach();
-            const closed = jest.fn();
-            component.close.subscribe(closed);
-            component.openDetails(component.rows()[2], laterCard('c'));
-            const pressEscape = (from: Element = document.body): void => {
-                from.dispatchEvent(
-                    new KeyboardEvent('keydown', {
-                        key: 'Escape',
-                        keyCode: 27,
-                        bubbles: true,
-                        cancelable: true,
-                    })
-                );
-            };
-            const hover = async (): Promise<void> => {
-                for (const button of fixture.nativeElement.querySelectorAll(
-                    'app-epg-guide-toolbar .mat-mdc-tooltip-trigger'
-                )) {
-                    button.dispatchEvent(new MouseEvent('mouseenter'));
-                }
-                await new Promise((resolve) => setTimeout(resolve, 20));
-                expect(
-                    document.querySelector('.mat-mdc-tooltip-show')
-                ).not.toBeNull();
-            };
-
-            // Typed in the strip beside the image, the key is the strip's.
-            await hover();
-            const strip = document.createElement('app-epg-guide-now-playing');
-            document.body.append(strip);
-            pressEscape(strip);
-            strip.remove();
-            expect(sheet.entry()).not.toBeNull();
-
-            await new Promise((resolve) => setTimeout(resolve, 20));
-            await hover();
-            pressEscape();
-            expect(sheet.entry()).toBeNull();
-            expect(closed).not.toHaveBeenCalled();
-
-            pressEscape();
             expect(closed).toHaveBeenCalledTimes(1);
         });
 

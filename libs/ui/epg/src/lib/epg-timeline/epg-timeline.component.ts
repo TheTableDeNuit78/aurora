@@ -64,6 +64,8 @@ import {
     TIMELINE_GROUP_EXPAND_ZOOM,
     TIMELINE_GROUP_ZOOM_MAX,
     TIMELINE_MINUTE_MS,
+    TIMELINE_ZOOM_MAX,
+    TIMELINE_ZOOM_MIN,
     TimelineBlock,
     TimelineRenderGroup,
     timelineTickStepForScale,
@@ -92,8 +94,7 @@ export class EpgTimelineComponent {
     readonly programs = input<EpgProgram[]>([]);
     readonly channelName = input('');
     readonly channelLogo = input('');
-    /** What feeds the guide; without it, « Guide des programmes ». */
-    readonly sourceLabel = input('');
+    readonly sourceLabel = input('Timeline');
     readonly archivePlaybackAvailable = input(false);
     /** Source/channel identity captured by programme details, independent of playback. */
     readonly archiveDownloadAvailable = input(false);
@@ -126,6 +127,8 @@ export class EpgTimelineComponent {
     readonly ribbon = viewChild<ElementRef<HTMLElement>>('ribbon');
     /** px-per-minute zoom (D). */
     readonly scale = signal(TIMELINE_DEFAULT_SCALE);
+    readonly zoomMin = TIMELINE_ZOOM_MIN;
+    readonly zoomMax = TIMELINE_ZOOM_MAX;
     readonly skeletonWidths = [120, 170, 150, 200, 140, 180];
 
     readonly nowMs = signal(Date.now());
@@ -316,17 +319,15 @@ export class EpgTimelineComponent {
             const programs = this.programs();
             untracked(() => this.scroll.maybeAutoFocus(scroller, programs));
         });
-
-        effect((onCleanup) => {
-            const scroller = this.ribbon()?.nativeElement;
-            if (scroller) {
-                onCleanup(this.scroll.observeReturn(scroller));
-            }
-        });
     }
 
     toggleCollapsed(): void {
         this.collapsedChange.emit(!this.collapsed());
+    }
+
+    /** Clamp + apply a scale, keeping the viewport centre stable. */
+    onZoom(value: number): void {
+        this.zoom.zoomTo(value);
     }
 
     /** Toolbar zoom button: next preset (day → hours → detail → day). */

@@ -19,7 +19,6 @@ import {
     EMAIL,
     PASSWORD,
     quick,
-    quickKey,
     box,
     MemoryBase,
     waitFor,
@@ -75,9 +74,6 @@ describe('a password changed on another PC, said on this one (3R-FIREBASE-MDP-CH
                 filePath: join(folder, 'firebase-backup.json'),
                 box: box(),
             }),
-            // Each PATCH counted here: the clock's (3R-FIREBASE-HORLOGE)
-            // has its own essays (backup-runner.clock.spec.ts).
-            clockFromFirebase: false,
             createClient: (signedIn: FirebaseProjectConfig) =>
                 new FirebaseRestClient({
                     ...signedIn,
@@ -86,10 +82,6 @@ describe('a password changed on another PC, said on this one (3R-FIREBASE-MDP-CH
                 }),
             base: async () => base,
             newParams: quick,
-            // What is said and sent is the subject here, not scrypt: real
-            // derivations (a worker thread each) made this spec miss jest's
-            // 5 s while all of jest was running.
-            deriveKey: quickKey,
             newDeviceId: () => `pc-${name}`,
             runner: {
                 intervalMs: 60_000,

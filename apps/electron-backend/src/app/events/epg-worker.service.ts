@@ -82,6 +82,10 @@ export class EpgWorkerService {
         if (!this.globalClear) this.fetchedUrls.add(url);
     }
 
+    deleteFetchedUrl(url: string): void {
+        this.fetchedUrls.delete(url);
+    }
+
     sendProgressToRenderer(
         url: string,
         status: EpgProgressStatus,
@@ -258,23 +262,6 @@ export class EpgWorkerService {
             }
             if (this.cancelIfRetired(url, generation)) return;
             shutdown = this.runtime.drainTerminations();
-        }
-        // 4-24 a2: the worker opens the base only once the app has.
-        const opening = this.runtime.waitForDatabase();
-        if (opening) {
-            try {
-                await opening;
-            } catch (error) {
-                if (this.cancelIfRetired(url, generation)) return;
-                this.sendProgressToRenderer(
-                    url,
-                    'error',
-                    undefined,
-                    error instanceof Error ? error.message : String(error)
-                );
-                throw error;
-            }
-            if (this.cancelIfRetired(url, generation)) return;
         }
         const workerFetch = runEpgFetch(url, workerOptions, {
             runtime: this.runtime,

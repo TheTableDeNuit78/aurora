@@ -1,5 +1,4 @@
 import { EventEmitter } from 'node:events';
-import { createServer } from 'node:net';
 
 const mockHandlers = new Map<string, (...args: unknown[]) => unknown>();
 jest.mock('electron', () => ({
@@ -426,32 +425,5 @@ describe('registerAudioRelayEvents', () => {
             .deps;
         expect(deps.everyAudioTrack).toBe(true);
         expect(deps.filmSubtitles).toBe(true);
-    });
-
-    it("3R-SAUT-BLOQUE-RELAIS-F4: the player's relay asks the source's server, for real", async () => {
-        const deps = (audioRelay as unknown as { deps: AudioRelayServerDeps })
-            .deps;
-        const proxy = process.env['http_proxy'];
-        delete process.env['http_proxy'];
-        try {
-            // A port that was just let go: nothing listens there.
-            const server = createServer();
-            const port = await new Promise<number>((resolve) =>
-                server.listen(0, '127.0.0.1', () => {
-                    const address = server.address();
-                    resolve(
-                        typeof address === 'object' && address
-                            ? address.port
-                            : 0
-                    );
-                })
-            );
-            await new Promise<void>((resolve) => server.close(() => resolve()));
-            await expect(
-                deps.reach?.(`http://127.0.0.1:${port}/movie/u/p/1.mkv`)
-            ).resolves.toBe('never');
-        } finally {
-            if (proxy !== undefined) process.env['http_proxy'] = proxy;
-        }
     });
 });

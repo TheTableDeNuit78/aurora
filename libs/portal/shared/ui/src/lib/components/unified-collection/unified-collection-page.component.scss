@@ -311,7 +311,7 @@ app-unified-grid-tab {
     transition: background 130ms ease;
 
     &:hover {
-        background: var(--app-favorites-hover);
+        background: var(--app-favorites-hover, var(--app-hover-bg));
         color: var(--app-favorites-ink, var(--mat-sys-on-surface));
     }
 
@@ -425,7 +425,7 @@ app-unified-grid-tab {
     padding: 18px 20px;
     border: 0;
     border-radius: 14px;
-    background: var(--app-favorites-card-bg);
+    background: var(--app-favorites-card-bg, var(--app-hover-bg));
     color: var(--app-favorites-ink, var(--mat-sys-on-surface));
     font: inherit;
     text-align: left;
@@ -436,7 +436,7 @@ app-unified-grid-tab {
 
     &:hover:not(:disabled) {
         transform: translateY(-3px);
-        background: var(--app-favorites-hover);
+        background: var(--app-favorites-hover, var(--app-hover-bg));
     }
 
     &:disabled {

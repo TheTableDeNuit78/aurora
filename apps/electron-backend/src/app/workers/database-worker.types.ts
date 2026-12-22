@@ -2,6 +2,9 @@ import type { WorkerPerformanceCaptureResult } from './worker-performance-captur
 import type { DbWorkerSqlStatementsMessage } from './database-worker-sql-statement-count';
 
 export const DB_WORKER_OPERATIONS = [
+    'DB_ACTIVITY_LOCAL',
+    'DB_FAVORITES_LOCAL',
+    'DB_HISTORY_LOCAL',
     'DB_HAS_CATEGORIES',
     'DB_GET_CATEGORIES',
     'DB_SAVE_CATEGORIES',
@@ -22,6 +25,7 @@ export const DB_WORKER_OPERATIONS = [
     'DB_UPSERT_APP_PLAYLISTS',
     'DB_MIGRATE_APP_PLAYLISTS',
     'DB_GET_APP_PLAYLISTS',
+    'DB_GET_STANDALONE_SOURCES',
     'DB_GET_APP_PLAYLIST_METAS',
     'DB_GET_APP_PLAYLIST',
     'DB_GET_APP_PLAYLIST_FAVORITE_CHANNELS',
@@ -41,6 +45,7 @@ export const DB_WORKER_OPERATIONS = [
     'DB_IS_FAVORITE',
     'DB_GET_FAVORITES',
     'DB_GET_FAVORITES_FOR_BACKUP',
+    'DB_GET_GLOBAL_FAVORITES',
     'DB_GET_ALL_GLOBAL_FAVORITES',
     'DB_REORDER_GLOBAL_FAVORITES',
     'DB_GET_RECENTLY_VIEWED',
@@ -55,6 +60,7 @@ export const DB_WORKER_OPERATIONS = [
     'DB_GET_SERIES_PLAYBACK_POSITIONS',
     'DB_GET_RECENT_PLAYBACK_POSITIONS',
     'DB_GET_ALL_PLAYBACK_POSITIONS',
+    'DB_CLEAR_ALL_PLAYBACK_POSITIONS',
     'DB_REPLACE_ALL_PLAYBACK_POSITIONS',
     'DB_CLEAR_PLAYBACK_POSITION',
     'DB_SAVE_PLAYBACK_POSITIONS_BATCH',
@@ -63,8 +69,6 @@ export const DB_WORKER_OPERATIONS = [
     'DB_SET_TMDB_METADATA',
     'DB_GET_TMDB_CACHE_STATS',
     'DB_CLEAR_TMDB_METADATA',
-    'DB_GET_HEARD_FRENCH_TITLES',
-    'DB_NOTE_SOUND_TRACKS',
     'DB_GET_TMDB_CARD_TITLES',
     'DB_GET_TMDB_CARD_TITLE_CANDIDATES',
     'DB_SET_TMDB_CARD_TITLES',
@@ -90,35 +94,19 @@ export type DbWorkerOperation = (typeof DB_WORKER_OPERATIONS)[number];
 /**
  * Worker operations only the main process asks for, with no renderer channel:
  * the French-sound listening's candidates carry each source's credentials,
- * which never travel to the renderer (C142 a); so do the titles whose sound
- * tracks are read in their files (Hugo, 20 Dec 2026); so do the accounts whose
+ * which never travel to the renderer (C142 a); so do the accounts whose
  * series wait for their list's backdrops, and the list itself (C158 a); so do
  * the provider's lists of a catalog update by difference (R5, C207 b); so does
- * the Firebase read-back that wrote titles heard (3R-ECOUTE-TOUT); so do the
- * two checks of the base (4-24 c, `DB_CHECK_OPERATIONS`).
+ * the Firebase read-back that wrote titles heard (3R-ECOUTE-TOUT).
  */
 export const DB_MAIN_PROCESS_WORKER_OPERATIONS = [
     'DB_FRENCH_AUDIO_CANDIDATES',
-    'DB_SOUND_TRACKS_TO_READ',
     'DB_WRITE_HEARD_FRENCH',
     'DB_RELOAD_HEARD_FRENCH',
     'DB_SERIES_BACKDROP_FILL_ACCOUNTS',
     'DB_FILL_SERIES_BACKDROPS',
     'DB_SYNC_XTREAM_CATALOG',
-    'DB_CHECK_MARKED_DATABASE',
-    'DB_QUICK_CHECK',
 ] as const;
-
-/**
- * 4-24 c: the checks of the base, answered by the worker BEFORE it opens its
- * own connection (`database-check.worker-ops.ts`).
- */
-export const DB_CHECK_OPERATIONS = [
-    'DB_CHECK_MARKED_DATABASE',
-    'DB_QUICK_CHECK',
-] as const satisfies readonly DbMainProcessWorkerOperation[];
-
-export type DbCheckOperation = (typeof DB_CHECK_OPERATIONS)[number];
 
 export type DbMainProcessWorkerOperation =
     (typeof DB_MAIN_PROCESS_WORKER_OPERATIONS)[number];
@@ -171,8 +159,6 @@ export interface SerializedWorkerError {
     name?: string;
     message: string;
     stack?: string;
-    /** 4-24 c: SQLite's error code, when the error had one. */
-    code?: string;
 }
 
 export interface DbWorkerRequestMessage<TPayload = unknown> {

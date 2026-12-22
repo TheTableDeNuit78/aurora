@@ -13,7 +13,7 @@ type ProbeFn = jest.Mock<
         string,
         ('GET' | 'HEAD')?,
         StreamProbeHeaders?,
-        { detectEmptyBody?: boolean }?,
+        { detectEmptyBody?: boolean; waitMs?: number }?,
     ]
 >;
 
@@ -108,6 +108,43 @@ describe('StreamProbeService', () => {
         ]);
         expect(probe).toHaveBeenCalledTimes(2);
         expect(checked.emptyBody).toBe(true);
+    });
+
+    it('hands the ⚠ probe’s wait to the main process, and never joins a 25 s probe from a 10 s one (C361 a)', async () => {
+        let answer: (value: { status: number; url: string }) => void = () =>
+            undefined;
+        const probe = jest
+            .fn()
+            .mockReturnValueOnce(
+                new Promise((resolve) => {
+                    answer = resolve;
+                })
+            )
+            .mockResolvedValueOnce({ status: 200, url: 'u', emptyBody: true })
+            .mockResolvedValueOnce({ status: 200, url: 'u' });
+        const service = withBridge(probe as ProbeFn);
+        const long = { detectEmptyBody: true, waitMs: 25_000 };
+
+        const slow = service.probe('http://x/1.ts', 'GET', {}, long);
+        const quick = await service.probe(
+            'http://x/1.ts',
+            'GET',
+            {},
+            {
+                detectEmptyBody: true,
+            }
+        );
+        // The wait alone still reaches the main process.
+        await service.probe('http://x/2.ts', 'GET', {}, { waitMs: 25_000 });
+        answer({ status: 200, url: 'u' });
+        await slow;
+
+        expect(probe.mock.calls).toEqual([
+            ['http://x/1.ts', 'GET', {}, long],
+            ['http://x/1.ts', 'GET', {}, { detectEmptyBody: true }],
+            ['http://x/2.ts', 'GET', {}, { waitMs: 25_000 }],
+        ]);
+        expect(quick.emptyBody).toBe(true);
     });
 
     it('does not answer one playlist with another’s probe result', async () => {
@@ -221,6 +258,122 @@ describe('StreamProbeService', () => {
         expect(probe).toHaveBeenCalledTimes(1);
     });
 
+    // 3R-T1, add (4): the ⚠'s background probe is cut in the main process as
+    // soon as a playback starts, and says nothing.
+    describe('a probe its caller cuts', () => {
+        type Answer = { status: number; url: string; emptyBody?: boolean };
+        function withCut() {
+            const answers: ((answer: Answer) => void)[] = [];
+            const probe = jest.fn(
+                () =>
+                    new Promise<Answer>((resolve) => {
+                        answers.push(resolve);
+                    })
+            ) as unknown as ProbeFn;
+            const cancelStreamProbe = jest.fn().mockResolvedValue(undefined);
+            const service = withBridge(probe);
+            Object.assign(
+                (window as unknown as { electron: object }).electron,
+                { cancelStreamProbe }
+            );
+            return { probe, cancelStreamProbe, service, answers };
+        }
+        const body = { detectEmptyBody: true };
+
+        it.each([
+            ['nothing', { status: 0, url: 'u' }],
+            [
+                'a 200 come too late',
+                { status: 200, url: 'u', emptyBody: false },
+            ],
+        ])(
+            'names it for the main process, cuts it there, and keeps %s',
+            async (_name, late) => {
+                const { probe, cancelStreamProbe, service, answers } =
+                    withCut();
+                const cut = new AbortController();
+
+                const answer = service.probe(
+                    'http://x/1.ts',
+                    'GET',
+                    {},
+                    body,
+                    cut.signal
+                );
+                const options = probe.mock.calls[0]?.[3] as {
+                    probeId?: string;
+                };
+                expect(options).toEqual({
+                    detectEmptyBody: true,
+                    probeId: expect.stringMatching(/^probe-\d+$/u),
+                });
+                expect(cancelStreamProbe).not.toHaveBeenCalled();
+
+                cut.abort();
+                expect(cancelStreamProbe).toHaveBeenCalledWith(options.probeId);
+                answers[0]?.(late);
+
+                await expect(answer).resolves.toEqual({ status: 'unknown' });
+                expect(service.peek('http://x/1.ts', 'GET', {}, body)).toBe(
+                    null
+                );
+                expect(service.openedWithin(60_000, Date.now())).toEqual([]);
+            }
+        );
+
+        it('answers as before when never cut, and is never cut once over', async () => {
+            const { probe, cancelStreamProbe, service, answers } = withCut();
+            const cut = new AbortController();
+
+            const answer = service.probe(
+                'http://x/2.ts',
+                'GET',
+                {},
+                body,
+                cut.signal
+            );
+            answers[0]?.({ status: 200, url: 'u', emptyBody: true });
+            await expect(answer).resolves.toEqual(
+                expect.objectContaining({ status: 'ok', emptyBody: true })
+            );
+            cut.abort();
+
+            expect(cancelStreamProbe).not.toHaveBeenCalled();
+            expect(probe).toHaveBeenCalledTimes(1);
+            expect(service.openedWithin(60_000, Date.now())).toEqual([
+                'http://x/2.ts',
+            ]);
+        });
+
+        it('asks nothing once cut, and never lends itself to another caller', async () => {
+            const { probe, service, answers } = withCut();
+            const gone = new AbortController();
+            gone.abort();
+            await expect(
+                service.probe('http://x/3.ts', 'GET', {}, body, gone.signal)
+            ).resolves.toEqual({ status: 'unknown' });
+            expect(probe).not.toHaveBeenCalled();
+
+            const cut = new AbortController();
+            const cuttable = service.probe(
+                'http://x/3.ts',
+                'GET',
+                {},
+                body,
+                cut.signal
+            );
+            const plain = service.probe('http://x/3.ts', 'GET', {}, body);
+            cut.abort();
+            answers.forEach((settle) => settle({ status: 206, url: 'u' }));
+
+            await expect(cuttable).resolves.toEqual({ status: 'unknown' });
+            await expect(plain).resolves.toEqual(
+                expect.objectContaining({ status: 'ok' })
+            );
+            expect(probe).toHaveBeenCalledTimes(2);
+        });
+    });
+
     it('serves a repeat probe from cache', async () => {
         const probe = ok(200);
         const service = withBridge(probe);
@@ -297,51 +450,6 @@ describe('StreamProbeService', () => {
             expect(
                 service.openedWithin(Number.POSITIVE_INFINITY, Date.now())
             ).toEqual(['http://x/live/u/p/7.ts']);
-        } finally {
-            now.mockRestore();
-        }
-    });
-
-    it('tells when each stream opened, and changes its signal at each one (C407 D, the PC tells its phone)', async () => {
-        const now = jest.spyOn(Date, 'now').mockReturnValue(2_000_000);
-        try {
-            const statusOf: Record<string, number> = {
-                'http://x/live/u/p/1.ts': 200,
-                'http://x/live/u/p/2.ts': 407,
-                'http://x/live/u/p/3.ts': 200,
-            };
-            const service = withBridge(
-                jest.fn(async (url: string) => ({
-                    status: statusOf[url],
-                    url,
-                })) as unknown as ProbeFn
-            );
-            const body = { detectEmptyBody: true };
-            expect(service.streamsOpened()).toBe(0);
-            await service.probe('http://x/live/u/p/1.ts', 'GET', {}, body);
-            expect(service.streamsOpened()).toBe(1);
-            // Refused: nothing opened, the signal stays.
-            await service.probe('http://x/live/u/p/2.ts', 'GET', {}, body);
-            expect(service.streamsOpened()).toBe(1);
-            now.mockReturnValue(2_000_500);
-            await service.probe('http://x/live/u/p/3.ts', 'GET', {}, body);
-            expect(service.streamsOpened()).toBe(2);
-            // From the cache: asks nobody, opens nothing.
-            await service.probe('http://x/live/u/p/1.ts', 'GET', {}, body);
-            expect(service.streamsOpened()).toBe(2);
-
-            expect(service.openedSince(60_000, 2_000_500)).toEqual([
-                { url: 'http://x/live/u/p/1.ts', at: 2_000_000 },
-                { url: 'http://x/live/u/p/3.ts', at: 2_000_500 },
-            ]);
-            // The same window as openedWithin, its edge included.
-            expect(service.openedSince(60_000, 2_059_999)).toHaveLength(2);
-            expect(service.openedSince(60_000, 2_060_000)).toEqual([
-                { url: 'http://x/live/u/p/3.ts', at: 2_000_500 },
-            ]);
-            expect(service.openedWithin(60_000, 2_060_000)).toEqual([
-                'http://x/live/u/p/3.ts',
-            ]);
         } finally {
             now.mockRestore();
         }
@@ -438,7 +546,7 @@ describe('StreamProbeService', () => {
             ).toBe(true);
         });
 
-        it('reads nothing into a timeout, a bridge failure or a stray flag', async () => {
+        it('reads nothing into a timeout, a bridge failure, a cut probe or a stray flag', async () => {
             const timeout = withBridge(ok(0));
             await timeout.probe(episode);
             expect(timeout.isUnreachable(episode, 5_000_000)).toBe(false);
@@ -451,6 +559,18 @@ describe('StreamProbeService', () => {
                 status: 'unknown',
             });
             expect(broken.isUnreachable(episode, 5_000_000)).toBe(false);
+
+            const cut = new AbortController();
+            const cutProbe = withBridge(
+                jest.fn(async () => {
+                    cut.abort();
+                    return refused;
+                }) as unknown as ProbeFn
+            );
+            await expect(
+                cutProbe.probe(episode, 'GET', {}, {}, cut.signal)
+            ).resolves.toEqual({ status: 'unknown' });
+            expect(cutProbe.isUnreachable(episode, 5_000_000)).toBe(false);
 
             // An answer is never « unreachable », whatever the bridge adds.
             const stray = withBridge(
@@ -592,15 +712,13 @@ describe('StreamProbeService', () => {
 
             now.mockReturnValue(5_010_000);
             await service.probe(episode);
-            // 3R-STRYKER-C-D-OUBLIE-F4: no `emptyBody` key when the probe
-            // did not tell (strict: never one set to undefined).
-            expect(heard()).toStrictEqual({
+            expect(heard()).toEqual({
                 httpStatus: 0,
                 unreachable: true,
                 at: 5_010_000,
             });
             await service.probe(episode, 'GET');
-            expect(heard()).toStrictEqual({ httpStatus: 407, at: 5_010_000 });
+            expect(heard()).toEqual({ httpStatus: 407, at: 5_010_000 });
 
             expect(service.lastAnswer(episode, 5_010_000 + 119_999)).toEqual(
                 expect.objectContaining({ httpStatus: 407 })
@@ -610,7 +728,7 @@ describe('StreamProbeService', () => {
             expect(service.lastAnswer('')).toBeNull();
         });
 
-        it('keeps nothing from a timeout or a bridge failure', async () => {
+        it('keeps nothing from a timeout, a bridge failure or a cut probe', async () => {
             const timeout = withBridge(ok(0));
             await timeout.probe(episode);
             expect(timeout.lastAnswer(episode)).toBeNull();
@@ -621,6 +739,16 @@ describe('StreamProbeService', () => {
             jest.spyOn(console, 'warn').mockImplementation(() => undefined);
             await broken.probe(episode);
             expect(broken.lastAnswer(episode)).toBeNull();
+
+            const cut = new AbortController();
+            const cutProbe = withBridge(
+                jest.fn(async () => {
+                    cut.abort();
+                    return { status: 200, url: 'u' };
+                }) as unknown as ProbeFn
+            );
+            await cutProbe.probe(episode, 'GET', {}, {}, cut.signal);
+            expect(cutProbe.lastAnswer(episode)).toBeNull();
         });
 
         it('wakes its readers for their address alone: a catalogue wakes none', async () => {
@@ -670,28 +798,6 @@ describe('StreamProbeService', () => {
             // Asked again, it is among the last 50.
             asked.lastAnswer(address(0));
             await asked.probe(address(0), 'GET');
-            expect(first()).toEqual(
-                expect.objectContaining({ httpStatus: 200 })
-            );
-            expect(runs).toBe(2);
-        });
-
-        // 3R-STRYKER-C-D-OUBLIE-F4 (the 4th window, 10 Dec 2026): exactly 50
-        // asked keep the first; an address that is none takes no place.
-        it('keeps exactly its readers’ last 50, and an empty address takes none of them', async () => {
-            const asked = withBridge(ok(200));
-            const address = (i: number) =>
-                `http://provider.test:8080/movie/u/p/${i}.mp4`;
-            let runs = 0;
-            const first = computed(() => {
-                runs += 1;
-                return asked.lastAnswer(address(0));
-            });
-            first();
-            for (let i = 1; i < 50; i += 1) asked.lastAnswer(address(i));
-            expect(asked.lastAnswer(undefined)).toBeNull();
-            expect(asked.lastAnswer('')).toBeNull();
-            await asked.probe(address(0));
             expect(first()).toEqual(
                 expect.objectContaining({ httpStatus: 200 })
             );

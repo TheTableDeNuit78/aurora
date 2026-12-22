@@ -1,7 +1,6 @@
 import type { GridListItem } from '@iptvnator/portal/shared/ui';
 import type {
     XtreamNewTitleShown,
-    XtreamNewTitlesAccount,
     XtreamNewTitlesList,
 } from '@iptvnator/services';
 
@@ -54,10 +53,7 @@ export interface XtreamNewTitlesSource {
 export async function loadXtreamNewTitles(
     db: XtreamNewTitlesSource,
     list: XtreamNewTitlesList | null,
-    language?: (
-        playlistId: string,
-        titles: XtreamNewTitlesAccount
-    ) => Promise<XtreamNewTitleShown | null>
+    language?: (playlistId: string) => Promise<XtreamNewTitleShown | null>
 ): Promise<XtreamNewTitlesShown> {
     const movies: XtreamNewTitleCard[] = [];
     const series: XtreamNewTitleCard[] = [];
@@ -66,7 +62,7 @@ export async function loadXtreamNewTitles(
         // « Français seul » on: only what Films shows, as the message counted
         // (C372); off, every title. The list itself keeps them all.
         const shown = language
-            ? await language(account.playlistId, account).catch(() => null)
+            ? await language(account.playlistId).catch(() => null)
             : null;
         const read = (ids: readonly number[], type: 'movie' | 'series') =>
             Promise.all(

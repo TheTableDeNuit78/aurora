@@ -1,5 +1,6 @@
 import type { Signal } from '@angular/core';
 import type { PlayerSubtitleStyle } from '@iptvnator/shared/interfaces';
+import type { PlayerStreamStatsSource } from './player-stream-stats.model';
 
 export type PlayerStatus =
     'idle' | 'loading' | 'playing' | 'paused' | 'ended' | 'error';
@@ -10,7 +11,7 @@ export interface PlayerControlsCapabilities {
     volume: boolean;
     audioTracks: boolean;
     subtitles: boolean;
-    /** Loading an external subtitle file (.srt/.vtt). */
+    /** Loading an external subtitle file (.srt/.vtt, mpv also .ass). */
     externalSubtitles: boolean;
     /** Adjusting the subtitle timing offset for the current playback. */
     subtitleDelay: boolean;
@@ -23,6 +24,8 @@ export interface PlayerControlsCapabilities {
     pictureInPicture: boolean;
     fullscreen: boolean;
     seriesNavigation: boolean;
+    /** Engine can report live stream data (resolution, frame rate, bitrate). */
+    streamStats: boolean;
 }
 
 // Canonical shape lives in @iptvnator/shared/interfaces so the Electron main
@@ -77,9 +80,9 @@ export interface PlayerPauseDetails {
 }
 
 /**
- * One stretch of the timeline the track draws as its own segment: a programme
- * of a catch-up recording. Hosts pass display-ready titles; the controls
- * clamp, order and gap-fill the list themselves.
+ * One stretch of the timeline the track draws as its own segment — a chapter
+ * of a film, a programme of a catch-up recording. Hosts pass display-ready
+ * titles; the controls clamp, order and gap-fill the list themselves.
  */
 export interface PlayerTimelineSegment {
     startSeconds: number;
@@ -95,7 +98,6 @@ export interface PlayerTimelineSegment {
 export interface PlayerUpNextItem {
     /** `S01E03`. */
     label: string;
-    /** The episode's own name, without the series' nor the code; may be empty. */
     title: string;
     thumbnailUrl: string | null;
     /** Whether playback will advance automatically at the end of the episode. */
@@ -126,15 +128,7 @@ export interface PlayerControlsState {
     positionSeconds: number;
     durationSeconds: number | null;
     isLive: boolean;
-    /** A finite timeline: its time left and end time show, its jumps go. */
     canSeek: boolean;
-    /**
-     * C491 A (3R-SAUT-SANS-RANGE-RETOUR-A-0-F4): the timeline stands, but the
-     * stream lets it jump nowhere — a film its server serves without `Range`,
-     * whose every jump lands on 0. Its jumps are refused, with a word why.
-     * Missing: false.
-     */
-    jumpsBlocked?: boolean;
     volume: number; // 0..1
     audioTracks: PlayerTrack[];
     subtitleTracks: PlayerTrack[];
@@ -164,8 +158,6 @@ export interface PlayerControlsState {
     speedPresets: ReadonlyArray<PlayerPreset<number>>;
     aspectRatio: string;
     aspectPresets: ReadonlyArray<PlayerPreset<string>>;
-    /** Width / height of the picture; missing until the engine knows it. */
-    pictureRatio?: number;
     pictureInPictureActive: boolean;
     canPictureInPicture: boolean;
     canPreviousEpisode: boolean;
@@ -218,4 +210,10 @@ export interface PlayerController {
     readonly capabilities: Signal<PlayerControlsCapabilities>;
     readonly state: Signal<PlayerControlsState>;
     readonly commands: PlayerControlsCommands;
+    /**
+     * Optional live stream diagnostics behind the controls' info popover.
+     * Absent (or paired with a false `streamStats` capability) means the
+     * engine reports nothing and the info button is not rendered.
+     */
+    readonly streamStats?: PlayerStreamStatsSource;
 }

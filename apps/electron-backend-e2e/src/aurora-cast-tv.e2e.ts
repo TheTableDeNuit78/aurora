@@ -26,7 +26,6 @@ import {
     type AuroraTvAnswer,
     type AuroraTvStatusState,
 } from '@iptvnator/shared/interfaces';
-import { HOSTED_SERVER_PORT_LOCK } from './e2e-locks';
 import {
     addXtreamPortal,
     closeElectronApp,
@@ -41,9 +40,6 @@ import {
     xtreamMockServer,
 } from './electron-test-fixtures';
 import { xtreamPlaylistIdFromUrl } from './xtream-import-wait';
-
-// The phone server's fixed port: never two such e2e at once (e2e-locks.ts).
-test.describe.configure({ lock: HOSTED_SERVER_PORT_LOCK });
 
 /** 30 s of 320×240 H.264 with AAC sound, in MP4. */
 function makeFilm(): Buffer {
@@ -331,9 +327,8 @@ test.describe('Aurora: a film or an episode on the TV (C228 d)', () => {
         await portal?.close();
     });
 
-    /** The app, the fake TV handed to it as its one device. */
-    const launchWithTv = (dataDir: string) =>
-        launchElectronApp(dataDir, {
+    async function openApp(dataDir: string) {
+        const app = await launchElectronApp(dataDir, {
             env: {
                 AURORA_CAST_TEST_DEVICES: JSON.stringify([
                     {
@@ -344,9 +339,8 @@ test.describe('Aurora: a film or an episode on the TV (C228 d)', () => {
                 ]),
             },
         });
-
-    /** The account whose films and episodes the portal serves; its id. */
-    async function addCastPortal(page: Page): Promise<string> {
+        const page = app.mainWindow;
+        await page.setViewportSize({ width: 1600, height: 900 });
         await addXtreamPortal(page, {
             name: 'Cast portal',
             serverUrl: portal.origin,
@@ -356,25 +350,281 @@ test.describe('Aurora: a film or an episode on the TV (C228 d)', () => {
         await waitForXtreamWorkspaceReady(page);
         const playlistId = xtreamPlaylistIdFromUrl(page.url());
         if (!playlistId) throw new Error('Xtream playlist route is missing');
-        return playlistId;
+        return { app, page, playlistId };
     }
 
-    test('the phone sends a film to the TV through the PC, sees what it plays, pauses and stops it; from the PC, a film keeps its place when stopped, resumes there and counts as seen at its end, and an episode hands over to the next one, each keeping its place', async ({
+    test('a film goes to the TV, keeps its place when stopped, resumes there and counts as seen at its end', async ({
         dataDir,
         request,
     }) => {
         test.setTimeout(300_000);
         await resetMockServers(request, ['xtream']);
-        let before = (await tv.state()).loads.length;
-        const app = await launchWithTv(dataDir);
+        const before = (await tv.state()).loads.length;
+        const { app, page, playlistId } = await openApp(dataDir);
+        try {
+            await page.getByTestId('bar-tab-movies').click();
+            await page
+                .locator('app-workspace-context-panel .category-item:visible')
+                .first()
+                .click();
+            const card = page
+                .locator('.category-content-layout mat-card')
+                .first();
+            await expect(card).toBeVisible({ timeout: 20_000 });
+            await card.click();
+            const title = page.locator('.details__title');
+            await expect(title).not.toBeEmpty({ timeout: 20_000 });
+            const filmTitle = ((await title.textContent()) ?? '').trim();
+
+            // One click: the TV gets the film through the relay, as an HLS list.
+            const send = testid(page, 'vod-send-to-tv');
+            await expect(send).toBeVisible({ timeout: 20_000 });
+            await send.click();
+            // The list of TVs, even with one on (Hugo, 1 Dec. 2026 at 15:07).
+            await pickTv(page);
+            await expect
+                .poll(() => lastLoad(tv), { timeout: 60_000 })
+                .toEqual({
+                    count: before + 1,
+                    relay: true,
+                    hls: true,
+                    seconds: 30,
+                    head: 'ftyp',
+                    playerState: 'PLAYING',
+                });
+            const bar = testid(page, 'tv-cast-bar');
+            await expect(bar).toBeVisible({ timeout: 10_000 });
+            await expect(testid(page, 'tv-cast-device-name')).toContainText(
+                'Fausse télé'
+            );
+            // The bar names what the TV got, and that is this film (the
+            // page's heading adds the year).
+            const sentTitle = (await tv.state()).loads.at(-1)?.title ?? '';
+            expect(sentTitle).not.toBe('');
+            expect(filmTitle.startsWith(sentTitle)).toBe(true);
+            await expect(testid(page, 'tv-cast-title')).toHaveText(sentTitle);
+
+            // 12 s watched on the TV, then « Arrêter »: the place is written.
+            await tv.post('/advance?seconds=12');
+            await expect(testid(page, 'tv-cast-time')).toContainText('0:12', {
+                timeout: 10_000,
+            });
+            await testid(page, 'tv-cast-stop').click();
+            await expect(bar).toHaveCount(0, { timeout: 10_000 });
+            await expect
+                .poll(
+                    async () =>
+                        (await savedPositions(page, playlistId, 'vod')).map(
+                            (row) => row.at
+                        ),
+                    { timeout: 15_000 }
+                )
+                .toEqual([12]);
+
+            // Sent again: it starts where it was left.
+            await send.click();
+            await pickTv(page);
+            await expect
+                .poll(() => lastLoad(tv), { timeout: 60_000 })
+                .toEqual({
+                    count: before + 2,
+                    relay: true,
+                    hls: true,
+                    seconds: 30,
+                    head: 'ftyp',
+                    playerState: 'PLAYING',
+                });
+            const second = (await tv.state()).loads.at(-1);
+            // The list holds the whole film: the TV starts at 12 s itself.
+            expect(second?.contentId).toMatch(/\/hls\/index\.m3u8$/);
+            expect(second?.currentTime).toBe(12);
+
+            // The film bar (Hugo, 1 Dec. 2026 at 19:17: « la barre du film et
+            // le mettre où exactement où je veux »), in Chromium itself: → on
+            // it is one jump of a step (12 s sits at 10: 20), a click at its
+            // start another; each a SEEK, nothing loads again.
+            const seek = testid(page, 'tv-cast-seek');
+            await expect(seek).toBeVisible({ timeout: 10_000 });
+            await seek.focus();
+            await page.keyboard.press('ArrowRight');
+            await expect
+                .poll(async () => (await tv.state()).time, { timeout: 10_000 })
+                .toBe(20);
+            await expect(testid(page, 'tv-cast-time')).toContainText('0:20', {
+                timeout: 10_000,
+            });
+            const track = await seek.boundingBox();
+            if (!track) throw new Error('no film bar on screen');
+            await page.mouse.click(track.x + 2, track.y + track.height / 2);
+            await expect
+                .poll(async () => (await tv.state()).time, { timeout: 10_000 })
+                .toBe(0);
+            await expect(testid(page, 'tv-cast-time')).toContainText('0:00', {
+                timeout: 10_000,
+            });
+            expect((await tv.state()).loads.length).toBe(before + 2);
+
+            // Played to its end: written at its whole length, so seen.
+            await tv.post('/finish');
+            await expect(bar).toHaveCount(0, { timeout: 15_000 });
+            await expect
+                .poll(
+                    async () => {
+                        const [row] = await savedPositions(
+                            page,
+                            playlistId,
+                            'vod'
+                        );
+                        return row && row.duration !== null
+                            ? row.at >= row.duration - 1
+                            : false;
+                    },
+                    { timeout: 15_000 }
+                )
+                .toBe(true);
+            expect((await tv.state()).loads.length).toBe(before + 2);
+        } finally {
+            await closeElectronApp(app);
+        }
+    });
+
+    test('an episode sent to the TV hands over to the next one, and each keeps its place', async ({
+        dataDir,
+        request,
+    }) => {
+        test.setTimeout(300_000);
+        await resetMockServers(request, ['xtream']);
+        const before = (await tv.state()).loads.length;
+        const { app, page, playlistId } = await openApp(dataDir);
+        try {
+            await page.getByTestId('bar-tab-series').click();
+            await page
+                .locator('app-workspace-context-panel .category-item:visible')
+                .first()
+                .click();
+            const card = page
+                .locator('.category-content-layout mat-card')
+                .first();
+            await expect(card).toBeVisible({ timeout: 20_000 });
+            await card.click();
+            const firstEpisode = page.locator('.episode-item').first();
+            await expect(firstEpisode).toBeVisible({ timeout: 20_000 });
+
+            await testid(firstEpisode, 'episode-more-button').click();
+            await testid(page, 'episode-send-to-tv').click();
+            await pickTv(page);
+            await expect
+                .poll(() => lastLoad(tv), { timeout: 60_000 })
+                .toEqual({
+                    count: before + 1,
+                    relay: true,
+                    hls: true,
+                    seconds: 30,
+                    head: 'ftyp',
+                    playerState: 'PLAYING',
+                });
+            const bar = testid(page, 'tv-cast-bar');
+            await expect(bar).toBeVisible({ timeout: 10_000 });
+            const next = testid(page, 'tv-cast-next');
+            await expect(next).toBeVisible();
+
+            // The 1st episode ends: the 2nd starts by itself, the 1st is seen.
+            await tv.post('/finish');
+            await expect
+                .poll(() => lastLoad(tv), { timeout: 60_000 })
+                .toEqual({
+                    count: before + 2,
+                    relay: true,
+                    hls: true,
+                    seconds: 30,
+                    head: 'ftyp',
+                    playerState: 'PLAYING',
+                });
+            await expect(bar).toBeVisible();
+            await expect
+                .poll(
+                    async () =>
+                        (
+                            await savedPositions(page, playlistId, 'episode')
+                        ).filter(
+                            (row) =>
+                                row.duration !== null &&
+                                row.at >= row.duration - 1
+                        ).length,
+                    { timeout: 15_000 }
+                )
+                .toBe(1);
+
+            // « Suivant » on the 2nd, 5 s in: the 3rd starts, the 2nd keeps 5 s.
+            await tv.post('/advance?seconds=5');
+            await expect(testid(page, 'tv-cast-time')).toContainText('0:05', {
+                timeout: 10_000,
+            });
+            await next.click();
+            await expect
+                .poll(() => lastLoad(tv), { timeout: 60_000 })
+                .toEqual({
+                    count: before + 3,
+                    relay: true,
+                    hls: true,
+                    seconds: 30,
+                    head: 'ftyp',
+                    playerState: 'PLAYING',
+                });
+            const loads = (await tv.state()).loads.slice(before);
+            expect(
+                new Set(loads.map((load) => `${load.title}|${load.subtitle}`))
+                    .size
+            ).toBe(3);
+
+            // Stopped from the TV's remote, 7 s into the 3rd: the bar goes,
+            // the 3rd keeps 7 s.
+            await tv.post('/advance?seconds=7');
+            await expect(testid(page, 'tv-cast-time')).toContainText('0:07', {
+                timeout: 10_000,
+            });
+            await tv.post('/remote-stop');
+            await expect(bar).toHaveCount(0, { timeout: 15_000 });
+            await expect
+                .poll(
+                    async () =>
+                        (await savedPositions(page, playlistId, 'episode'))
+                            .map((row) => row.at)
+                            .filter((at) => at === 5 || at === 7)
+                            .sort((a, b) => a - b),
+                    { timeout: 15_000 }
+                )
+                .toEqual([5, 7]);
+        } finally {
+            await closeElectronApp(app);
+        }
+    });
+
+    /**
+     * C249 b — Hugo, 30 Nov 2026 at 22:06: « si on peut lancer la télé
+     * depuis le téléphone, ouais pourquoi pas, je suis chaud ». The phone
+     * here is its requests, sent exactly as `tv-cast-remote.ts` sends them,
+     * to the PC's own server (on 127.0.0.1 only: « share on the network »
+     * stays off); the PC takes them, sends to the fake TV, and answers.
+     */
+    test('the phone sends a film to the TV through the PC, sees what it plays, pauses and stops it', async ({
+        dataDir,
+    }) => {
+        test.setTimeout(300_000);
+        const before = (await tv.state()).loads.length;
+        const app = await launchElectronApp(dataDir, {
+            env: {
+                AURORA_CAST_TEST_DEVICES: JSON.stringify([
+                    {
+                        name: 'Fausse télé',
+                        host: '127.0.0.1',
+                        port: tv.tlsPort,
+                    },
+                ]),
+            },
+        });
         const page = app.mainWindow;
         try {
-            // C249 b — Hugo, 30 Nov 2026 at 22:06: « si on peut lancer la télé
-            // depuis le téléphone, ouais pourquoi pas, je suis chaud ». The
-            // phone here is its requests, sent exactly as `tv-cast-remote.ts`
-            // sends them, to the PC's own server (on 127.0.0.1 only: « share
-            // on the network » stays off); the PC takes them, sends to the
-            // fake TV, and answers. First: no TV has played yet.
             await openSettings(page);
             await openSettingsSection(page, 'server');
             await expect(
@@ -546,240 +796,6 @@ test.describe('Aurora: a film or an episode on the TV (C228 d)', () => {
             });
             // One film sent, once: nothing reached the TV without a request.
             expect((await tv.state()).loads.length).toBe(before + 1);
-
-            // The server stopped: the PC alone from here on.
-            await page.getByTestId('hosted-server-stop').click();
-            await expect(page.getByTestId('hosted-server-status')).toHaveText(
-                'Server stopped',
-                { timeout: 30_000 }
-            );
-
-            // A film sent from its page.
-            await page.setViewportSize({ width: 1600, height: 900 });
-            const playlistId = await addCastPortal(page);
-            before = (await tv.state()).loads.length;
-            await page.getByTestId('bar-tab-movies').click();
-            await page
-                .locator('app-workspace-context-panel .category-item:visible')
-                .first()
-                .click();
-            const card = page
-                .locator('.category-content-layout mat-card')
-                .first();
-            await expect(card).toBeVisible({ timeout: 20_000 });
-            await card.click();
-            const title = page.locator('.details__title');
-            await expect(title).not.toBeEmpty({ timeout: 20_000 });
-            const filmTitle = ((await title.textContent()) ?? '').trim();
-
-            // One click: the TV gets the film through the relay, as an HLS list.
-            const send = testid(page, 'vod-send-to-tv');
-            await expect(send).toBeVisible({ timeout: 20_000 });
-            await send.click();
-            // The list of TVs, even with one on (Hugo, 1 Dec. 2026 at 15:07).
-            await pickTv(page);
-            await expect
-                .poll(() => lastLoad(tv), { timeout: 60_000 })
-                .toEqual({
-                    count: before + 1,
-                    relay: true,
-                    hls: true,
-                    seconds: 30,
-                    head: 'ftyp',
-                    playerState: 'PLAYING',
-                });
-            const bar = testid(page, 'tv-cast-bar');
-            await expect(bar).toBeVisible({ timeout: 10_000 });
-            await expect(testid(page, 'tv-cast-device-name')).toContainText(
-                'Fausse télé'
-            );
-            // The bar names what the TV got, and that is this film (the
-            // page's heading adds the year).
-            const sentTitle = (await tv.state()).loads.at(-1)?.title ?? '';
-            expect(sentTitle).not.toBe('');
-            expect(filmTitle.startsWith(sentTitle)).toBe(true);
-            await expect(testid(page, 'tv-cast-title')).toHaveText(sentTitle);
-
-            // 12 s watched on the TV, then « Arrêter »: the place is written.
-            await tv.post('/advance?seconds=12');
-            await expect(testid(page, 'tv-cast-time')).toContainText('0:12', {
-                timeout: 10_000,
-            });
-            await testid(page, 'tv-cast-stop').click();
-            await expect(bar).toHaveCount(0, { timeout: 10_000 });
-            await expect
-                .poll(
-                    async () =>
-                        (await savedPositions(page, playlistId, 'vod')).map(
-                            (row) => row.at
-                        ),
-                    { timeout: 15_000 }
-                )
-                .toEqual([12]);
-
-            // Sent again: it starts where it was left.
-            await send.click();
-            await pickTv(page);
-            await expect
-                .poll(() => lastLoad(tv), { timeout: 60_000 })
-                .toEqual({
-                    count: before + 2,
-                    relay: true,
-                    hls: true,
-                    seconds: 30,
-                    head: 'ftyp',
-                    playerState: 'PLAYING',
-                });
-            const second = (await tv.state()).loads.at(-1);
-            // The list holds the whole film: the TV starts at 12 s itself.
-            expect(second?.contentId).toMatch(/\/hls\/index\.m3u8$/);
-            expect(second?.currentTime).toBe(12);
-
-            // The film bar (Hugo, 1 Dec. 2026 at 19:17: « la barre du film et
-            // le mettre où exactement où je veux »), in Chromium itself: → on
-            // it is one jump of a step (12 s sits at 10: 20), a click at its
-            // start another; each a SEEK, nothing loads again.
-            const seek = testid(page, 'tv-cast-seek');
-            await expect(seek).toBeVisible({ timeout: 10_000 });
-            await seek.focus();
-            await page.keyboard.press('ArrowRight');
-            await expect
-                .poll(async () => (await tv.state()).time, { timeout: 10_000 })
-                .toBe(20);
-            await expect(testid(page, 'tv-cast-time')).toContainText('0:20', {
-                timeout: 10_000,
-            });
-            const track = await seek.boundingBox();
-            if (!track) throw new Error('no film bar on screen');
-            await page.mouse.click(track.x + 2, track.y + track.height / 2);
-            await expect
-                .poll(async () => (await tv.state()).time, { timeout: 10_000 })
-                .toBe(0);
-            await expect(testid(page, 'tv-cast-time')).toContainText('0:00', {
-                timeout: 10_000,
-            });
-            expect((await tv.state()).loads.length).toBe(before + 2);
-
-            // Played to its end: written at its whole length, so seen.
-            await tv.post('/finish');
-            await expect(bar).toHaveCount(0, { timeout: 15_000 });
-            await expect
-                .poll(
-                    async () => {
-                        const [row] = await savedPositions(
-                            page,
-                            playlistId,
-                            'vod'
-                        );
-                        return row && row.duration !== null
-                            ? row.at >= row.duration - 1
-                            : false;
-                    },
-                    { timeout: 15_000 }
-                )
-                .toBe(true);
-            expect((await tv.state()).loads.length).toBe(before + 2);
-
-            // An episode sent from its page.
-            before = (await tv.state()).loads.length;
-            await page.getByTestId('bar-tab-series').click();
-            await expect(page).toHaveURL(/\/series(?:\/|$)/);
-            await page
-                .locator('app-workspace-context-panel .category-item:visible')
-                .first()
-                .click();
-            const seriesCard = page
-                .locator('.category-content-layout mat-card')
-                .first();
-            await expect(seriesCard).toBeVisible({ timeout: 20_000 });
-            await seriesCard.click();
-            const firstEpisode = page.locator('.episode-item').first();
-            await expect(firstEpisode).toBeVisible({ timeout: 20_000 });
-
-            await testid(firstEpisode, 'episode-more-button').click();
-            await testid(page, 'episode-send-to-tv').click();
-            await pickTv(page);
-            await expect
-                .poll(() => lastLoad(tv), { timeout: 60_000 })
-                .toEqual({
-                    count: before + 1,
-                    relay: true,
-                    hls: true,
-                    seconds: 30,
-                    head: 'ftyp',
-                    playerState: 'PLAYING',
-                });
-            await expect(bar).toBeVisible({ timeout: 10_000 });
-            const next = testid(page, 'tv-cast-next');
-            await expect(next).toBeVisible();
-
-            // The 1st episode ends: the 2nd starts by itself, the 1st is seen.
-            await tv.post('/finish');
-            await expect
-                .poll(() => lastLoad(tv), { timeout: 60_000 })
-                .toEqual({
-                    count: before + 2,
-                    relay: true,
-                    hls: true,
-                    seconds: 30,
-                    head: 'ftyp',
-                    playerState: 'PLAYING',
-                });
-            await expect(bar).toBeVisible();
-            await expect
-                .poll(
-                    async () =>
-                        (
-                            await savedPositions(page, playlistId, 'episode')
-                        ).filter(
-                            (row) =>
-                                row.duration !== null &&
-                                row.at >= row.duration - 1
-                        ).length,
-                    { timeout: 15_000 }
-                )
-                .toBe(1);
-
-            // « Suivant » on the 2nd, 5 s in: the 3rd starts, the 2nd keeps 5 s.
-            await tv.post('/advance?seconds=5');
-            await expect(testid(page, 'tv-cast-time')).toContainText('0:05', {
-                timeout: 10_000,
-            });
-            await next.click();
-            await expect
-                .poll(() => lastLoad(tv), { timeout: 60_000 })
-                .toEqual({
-                    count: before + 3,
-                    relay: true,
-                    hls: true,
-                    seconds: 30,
-                    head: 'ftyp',
-                    playerState: 'PLAYING',
-                });
-            const loads = (await tv.state()).loads.slice(before);
-            expect(
-                new Set(loads.map((load) => `${load.title}|${load.subtitle}`))
-                    .size
-            ).toBe(3);
-
-            // Stopped from the TV's remote, 7 s into the 3rd: the bar goes,
-            // the 3rd keeps 7 s.
-            await tv.post('/advance?seconds=7');
-            await expect(testid(page, 'tv-cast-time')).toContainText('0:07', {
-                timeout: 10_000,
-            });
-            await tv.post('/remote-stop');
-            await expect(bar).toHaveCount(0, { timeout: 15_000 });
-            await expect
-                .poll(
-                    async () =>
-                        (await savedPositions(page, playlistId, 'episode'))
-                            .map((row) => row.at)
-                            .filter((at) => at === 5 || at === 7)
-                            .sort((a, b) => a - b),
-                    { timeout: 15_000 }
-                )
-                .toEqual([5, 7]);
         } finally {
             await closeElectronApp(app);
         }

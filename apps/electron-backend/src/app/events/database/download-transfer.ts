@@ -18,7 +18,6 @@ import {
     readPartialTail,
 } from './download-overlap';
 import {
-    acceptsByteRanges,
     getIndeterminateRangeEnd,
     getResponseValidator,
     getTotalBytes,
@@ -178,12 +177,9 @@ export async function transferToPartialFile(
     }
 
     const readable = response.data;
-    // 4-22: may it step aside for a download put first? Only if this
-    // server resumes it where it is.
-    task.rangeResumable = acceptsByteRanges(response.status, response.headers);
-    let effectiveOffset: number;
+    let effectiveOffset = resumeOffset;
     let expectedOverlap: Buffer | null = null;
-    let verifyOverlap: boolean;
+    let verifyOverlap = false;
     try {
         effectiveOffset = validateResumeResponse(
             reservation,

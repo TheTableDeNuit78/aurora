@@ -22,27 +22,29 @@ export interface XtreamRecentItemRequest {
 
 /**
  * Records Xtream content as recently viewed once `streamUrl` has really
- * played inline for a couple of seconds, so a source that fails straight
- * away never reaches history or the dashboard hero. The playlist is
- * captured when playback starts, so navigating to another one meanwhile
- * cannot misfile the item.
+ * played — inline for a couple of seconds, or launched in MPV/VLC — so a
+ * source that fails straight away never reaches history or the dashboard
+ * hero. The playlist is captured when playback starts, so navigating to
+ * another one meanwhile cannot misfile the item.
  *
  * A confirmation that arrives after the user switched to another playlist
- * is saved to the captured playlist without touching the store, whose
- * recent list belongs to the other playlist by then.
+ * (only a slow MPV/VLC launch can: the inline player goes with the page) is
+ * saved to the captured playlist without touching the store, whose recent
+ * list belongs to the other playlist by then.
  *
  * Must run in an injection context.
  */
 export function injectXtreamRecentHistory(): (
     streamUrl: string,
     request: XtreamRecentItemRequest,
-    sessionKey?: string
+    sessionKey?: string,
+    launchId?: string
 ) => void {
     const gate = inject(PlaybackHistoryGate);
     const store = inject(XtreamStore);
     const injector = inject(Injector);
 
-    return (streamUrl, request, sessionKey) => {
+    return (streamUrl, request, sessionKey, launchId) => {
         const playlist = signal(store.currentPlaylist()).asReadonly();
         const captured = {
             ...request,
@@ -54,6 +56,7 @@ export function injectXtreamRecentHistory(): (
             {
                 sourceId: playlist()?.id,
                 sessionKey,
+                launchId,
                 streamUrls: [streamUrl],
             },
             () => {
@@ -115,7 +118,12 @@ async function saveWithoutListRefresh(
         contentType,
         ...(!keysByXtreamId && identity ? [identity] : [])
     );
-    const contentId = content?.id ?? (keysByXtreamId ? id : null);
+    const contentId =
+        content?.id ??
+        (keysByXtreamId ||
+        (await dataSource.supportsPortableHistory?.(playlistId))
+            ? id
+            : null);
     if (!current()) return;
     if (contentId != null) {
         await dataSource.addRecentItem(

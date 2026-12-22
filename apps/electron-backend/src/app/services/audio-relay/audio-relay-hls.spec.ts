@@ -16,7 +16,6 @@ import {
 import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { PassThrough } from 'node:stream';
 import ffmpegPath from 'ffmpeg-static';
 import { AudioRelayHls, type AudioRelayHlsDeps } from './audio-relay-hls';
 import {
@@ -77,18 +76,6 @@ const spawnCounted: SpawnRelayProcess = (binary, args) => {
     child.once('error', () => live.delete(child));
     return child;
 };
-
-/** The real ffmpeg, what it writes held back for `ms`: a slow provider. */
-const spawnHeldBack =
-    (ms: number): SpawnRelayProcess =>
-    (binary, args) => {
-        const child = spawnCounted(binary, args) as ChildProcess;
-        const written = child.stdout;
-        const heard = new PassThrough();
-        Object.defineProperty(child, 'stdout', { value: heard });
-        setTimeout(() => written?.pipe(heard), ms);
-        return child;
-    };
 
 function makeRelay(deps: Partial<AudioRelayHlsDeps> = {}): AudioRelayHls {
     relay?.shutdown();
@@ -520,12 +507,8 @@ describe('AudioRelayHls with the real ffmpeg', () => {
     it(
         'stops a run nobody asks anything of, and keeps its segments',
         async () => {
-            // The first answer takes almost twice the idle time. Counted from
-            // the request, the run stopped 100 ms after it, and the segment
-            // asked next started another one (a slow machine, 22 Dec 2026).
-            makeRelay({ idleStopMs: 1000, spawnProcess: spawnHeldBack(1900) });
+            makeRelay({ idleStopMs: 300 });
             await ask('film/init.mp4');
-            await new Promise((resolve) => setTimeout(resolve, 400));
             expect((await ask('film/0.m4s')).status).toBe(200);
             const one = await ask('film/1.m4s');
             expect(one.status).toBe(200);

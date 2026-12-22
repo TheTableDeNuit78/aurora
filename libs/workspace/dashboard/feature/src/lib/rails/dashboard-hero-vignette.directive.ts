@@ -15,7 +15,7 @@ import { dashboardHeroVignetteUrl } from './dashboard-image-quality';
  * A showcase thumbnail's picture at the size it is drawn: a title's wide TMDB
  * image asks for TMDB's small rendition of the same file — w300, sharp up to
  * 300 / 116 ≈ 2.586 device pixels per CSS pixel, w780 on a denser screen,
- * followed live (Windows' scale and another monitor change it) —, not
+ * followed live (the app's zoom and another monitor change it) —, not
  * the `original` (2880 to 3840 px, 29 Nov 2026,
  * `notes/fenetre-5-travail/s2-14/sonde-2.json`) or `w1280` its backdrop draws.
  * A poster, a channel's logo or a provider's address is drawn as it is, only
@@ -71,7 +71,7 @@ export class DashboardHeroVignetteDirective {
     }
 
     /**
-     * Ends when the screen leaves its current density (Windows' scale, another
+     * Ends when the screen leaves its current density (a zoom, another
      * monitor), then watches the new one: a query matches one density.
      */
     private watchDensity(): void {

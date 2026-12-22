@@ -252,6 +252,38 @@ describe('WindowCloseGuard', () => {
         expect(win.close).not.toHaveBeenCalled();
     });
 
+    it('lets exactly one close through after allowNextClose', () => {
+        const { guard, win } = createArmedGuard();
+
+        guard.allowNextClose();
+
+        expect(win.fireClose()).toBe(false);
+        // The bypass is consumed: the guard is back for the next attempt.
+        expect(win.fireClose()).toBe(true);
+    });
+
+    it('replaces a pending native close with the updater quit without replaying it', () => {
+        const { app, guard, win } = createArmedGuard();
+        // The notification can still be in flight when installation reaches main.
+        expect(win.fireClose()).toBe(true);
+        guard.allowNextClose();
+        guard.setGuardActive(false);
+        expect(win.close).not.toHaveBeenCalled();
+        expect(app.quit).not.toHaveBeenCalled();
+        expect(win.fireClose()).toBe(false);
+    });
+
+    it('revokes an unused close bypass when the prepared quit never starts', () => {
+        const { guard, win } = createArmedGuard();
+
+        guard.allowNextClose();
+        guard.revokeAllowedClose();
+
+        // The stale bypass must not let the next genuine close skip the
+        // guard.
+        expect(win.fireClose()).toBe(true);
+    });
+
     it('confirms as a plain close when nothing was intercepted', () => {
         const { app, guard, win } = createArmedGuard();
 

@@ -1,5 +1,6 @@
 import { signal } from '@angular/core';
 import { buildCatchupTimelineSegments } from './catchup-timeline-segments';
+import { buildChapterTimelineSegments } from './chapter-timeline-segments';
 import {
     ControlsTimelineLabel,
     TIMELINE_LABEL_EDGE_PX,
@@ -290,6 +291,30 @@ describe('ControlsTimelineLabel', () => {
             });
             value.set(1800);
             expect(label.text()?.title).toBe('Weather');
+        });
+
+        it('names file chapters and leaves untitled ones to the time', () => {
+            // Embedded MPV's chapters: each runs to the next one's start,
+            // the last to the end; an untitled one has no name.
+            const { label, value } = createLabel({
+                duration: 600,
+                segments: buildChapterTimelineSegments(
+                    [
+                        { startSeconds: 0, title: 'Opening' },
+                        { startSeconds: 90 },
+                        { startSeconds: 480, title: 'Credits' },
+                    ],
+                    600
+                ),
+            });
+            label.keydown(key('Home'));
+
+            value.set(30);
+            expect(label.text()).toEqual({ title: 'Opening', time: '0:30' });
+            value.set(200);
+            expect(label.text()).toEqual({ title: null, time: '3:20' });
+            value.set(600);
+            expect(label.text()?.title).toBe('Credits');
         });
     });
 });

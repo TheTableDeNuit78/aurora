@@ -12,7 +12,6 @@ import {
     onFrenchContentOnlySettingChange,
 } from './french-content-only-setting';
 import { FrenchAudioListening } from './french-audio-listening.service';
-import { tmdbOriginalLanguage } from './tmdb-original-language';
 
 /** The app's French-sound listening (C142 a): its timers, worker, network and window. */
 const EVERY_MS = 60 * 60 * 1000;
@@ -36,18 +35,13 @@ export function firstPassDelayMs(
     return env['IPTVNATOR_E2E_DATA_DIR']?.trim() ? null : 60_000;
 }
 
-export async function readSheet(
-    url: string,
-    userAgent: string,
-    signal?: AbortSignal
-): Promise<unknown> {
+async function readSheet(url: string, userAgent: string): Promise<unknown> {
     const response = await requestWithValidatedRedirects<unknown>(
         url,
         {
             method: 'GET',
             headers: { 'User-Agent': userAgent, Accept: 'application/json' },
             timeout: SHEET_TIMEOUT_MS,
-            signal,
             validateStatus: (status) => status < 500,
         },
         { allowPrivateNetworks: true }
@@ -78,8 +72,7 @@ export function startFrenchAudioListening(): void {
                 playlistId,
                 entries,
             }),
-        readSheet: (url, userAgent) => readSheet(url, userAgent),
-        originalLanguage: (type, tmdbId) => tmdbOriginalLanguage(type, tmdbId),
+        readSheet,
         accountExists: async (playlistId) =>
             (await databaseWorkerClient.request<unknown>('DB_GET_PLAYLIST', {
                 playlistId,

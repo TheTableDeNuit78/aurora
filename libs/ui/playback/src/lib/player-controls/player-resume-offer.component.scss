@@ -1,6 +1,4 @@
-@use 'phone-above-dock';
-
-// « Tu reprends à … — Recommencer à 0:00 » (C143 a): the old player's
+// « Reprise à … — Recommencer depuis le début » (C143 a): the old player's
 // `.phResume` (`styles.css:6922-6937`) with its dark theme's values
 // (`--border-strong` #3a3a47, `--r-md` 14px, `--shadow-2`, `--motion` 220ms).
 // The old one sat at 24 px from the left and 96 px from the bottom, above its
@@ -30,24 +28,8 @@
     bottom: 92px;
 }
 
-@include phone-above-dock.place;
-
 .player-resume-offer__text {
     white-space: nowrap;
-}
-
-// C491 A: why the film cannot jump, a sentence — on two lines if it must,
-// never past the player's right edge (the phone held upright).
-:host(.player-resume-offer--refused) {
-    max-width: min(560px, calc(100% - 64px));
-}
-
-:host(.player-resume-offer--refused.player-resume-offer--compact) {
-    max-width: calc(100% - 28px);
-}
-
-:host(.player-resume-offer--refused) .player-resume-offer__text {
-    white-space: normal;
 }
 
 // The old `.btn.small` (`styles.css:1709-1731`, `:1762-1765`).

@@ -154,6 +154,16 @@ export class PlaybackPositionService {
         );
     }
 
+    async clearAllPlaybackPositions(playlistId: string): Promise<void> {
+        try {
+            await this.playbackPositionBridge.clearAllPlaybackPositions(
+                playlistId
+            );
+        } catch (error) {
+            console.error('Error clearing all playback positions:', error);
+        }
+    }
+
     async clearPlaybackPosition(
         playlistId: string,
         contentXtreamId: number,

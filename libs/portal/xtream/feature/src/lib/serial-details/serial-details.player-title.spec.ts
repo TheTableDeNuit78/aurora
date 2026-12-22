@@ -78,36 +78,6 @@ describe('SerialDetailsComponent — the player says the sheet’s name', () => 
         expect(player().seriesProviderName()).toBe('FR - Money Heist');
     });
 
-    it('takes both names off the episodes of its « Up next » list', async () => {
-        const base = stubs.selectedItem() as { info: Record<string, unknown> };
-        const episode = (id: string, episode_num: number, title: string) => ({
-            id,
-            episode_num,
-            title,
-            season: 1,
-        });
-        stubs.selectedItem.set({
-            ...base,
-            info: {
-                ...base.info,
-                name: 'FR - Money Heist',
-                tmdb_title: 'La casa de papel',
-            },
-            episodes: {
-                '1': [
-                    episode('1001', 1, 'FR - Money Heist - S01E01 - Le plan'),
-                    episode('1002', 2, 'La casa de papel - S01E02'),
-                ],
-            },
-        });
-        fixture.detectChanges();
-        await fixture.whenStable();
-        play();
-
-        const list = player().upNextEpisodes() as { name: string }[];
-        expect(list.map(({ name }) => name)).toEqual(['Le plan', '']);
-    });
-
     it('follows the h1 while TMDB’s title is on its way, then once it came', async () => {
         nameSeries({ name: 'FR - Money Heist' });
         fixture.detectChanges();

@@ -33,6 +33,14 @@
             'HOME.XTREAM_PLAYLIST.URL_VALIDATION_ERROR' | translate
         }}</mat-error>
     </mat-form-field>
+    @if (connectionTest.messageKey()) {
+        <p role="status" aria-live="polite">
+            {{
+                connectionTest.messageKey()
+                    | translate: connectionTest.messageParams()
+            }}
+        </p>
+    }
     <mat-form-field class="w-full">
         <mat-label for="username">{{
             'HOME.XTREAM_PLAYLIST.USERNAME' | translate

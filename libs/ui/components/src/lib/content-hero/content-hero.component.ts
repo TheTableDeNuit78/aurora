@@ -17,7 +17,6 @@ import { MatIconModule } from '@angular/material/icon';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { TranslateModule } from '@ngx-translate/core';
 import { HeroTrailerBackdropComponent } from '../detail-ui/hero-trailer-backdrop.component';
-import { MiniPlayerKeepClearDirective } from '../mini-player-keep-clear/mini-player-keep-clear.directive';
 import { HeadGlide } from './head-glide';
 import { PosterArrivalDirective } from './poster-arrival.directive';
 import { PosterFlight } from './poster-flight.service';
@@ -84,7 +83,6 @@ function sameAddresses(a: readonly string[], b: readonly string[]): boolean {
         MatIconModule,
         MatButtonModule,
         MatTooltipModule,
-        MiniPlayerKeepClearDirective,
         PosterArrivalDirective,
         TranslateModule,
     ],
@@ -262,6 +260,20 @@ export class ContentHeroComponent {
     readonly backdropError = computed(() => {
         const source = this.backdropSourceUrl();
         return !!source && this.failedBackdropUrl() === source;
+    });
+    /**
+     * IPTVnator's: no 16:9 backdrop, or the provider sent the poster twice,
+     * and the poster, blurred and scaled, became the backdrop. The sheet no
+     * longer draws it (see `backdropImageUrl`); kept, as IPTVnator's code.
+     */
+    readonly usesPosterBackdrop = computed(() => {
+        const poster = this.shownPosterUrl();
+        const backdrop = this.backdropUrl();
+        return (
+            !!poster &&
+            (!backdrop || backdrop === poster) &&
+            !this.backdropError()
+        );
     });
     private readonly hasRealBackdrop = computed(() => {
         const backdrop = this.backdropUrl();
@@ -457,6 +469,28 @@ export class ContentHeroComponent {
         if (!t) return '';
         // Replace underscores with spaces for cleaner UX on slug/filename style titles
         return t.replace(/_/g, ' ').replace(/\s+/g, ' ').trim();
+    });
+
+    private calculateHue(text: string): number {
+        if (!text) return 0;
+        let hash = 0;
+        for (let i = 0; i < text.length; i++) {
+            hash = text.charCodeAt(i) + ((hash << 5) - hash);
+            hash = hash & hash;
+        }
+        return Math.abs(hash) % 360;
+    }
+
+    readonly fallbackPosterBackground = computed(() => {
+        const hue = this.calculateHue(this.title() || 'placeholder');
+        const h2 = (hue + 40) % 360;
+        return `linear-gradient(135deg, hsl(${hue}, 40%, 25%) 0%, hsl(${h2}, 50%, 15%) 100%)`;
+    });
+
+    readonly fallbackBackdropBackground = computed(() => {
+        const hue = this.calculateHue(this.title() || 'placeholder');
+        const h2 = (hue + 60) % 360;
+        return `linear-gradient(135deg, hsl(${hue}, 50%, 15%) 0%, hsl(${h2}, 80%, 5%) 100%)`;
     });
 
     toggleDescription(): void {

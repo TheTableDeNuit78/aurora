@@ -263,25 +263,8 @@
         padding: 0 var(--catalog-gutter) 20px var(--catalog-aside);
         // The shell's column follows this scroll (`timeline-scope`).
         scroll-timeline: --catalog-scroll block;
-        // Focus scrolling stops under the bar only. The sticky header lives
-        // in this scroller, under the bar: padded out with it, its own size
-        // buttons counted as hidden and Tab scrolled the grid 421px to reach
-        // them (4-FILMS-TAB-EN-TETE-SAUTE-F4). What scrolls under the header
-        // stops below it by its own margin.
-        scroll-padding-top: var(--workspace-bar-band, 0px);
-        // The cards' margin: the header's real height, set on this scroller
-        // (`catalog-header-line.ts`, 4-12), which grows a row when its
-        // toolbar wraps; 72px only until it is read. The cards are the
-        // grid's own: its stylesheet applies the margin
-        // (`grid-list.component.scss`), where no selector of this one reaches.
-        --grid-list-card-scroll-margin: var(--catalog-header-block, 72px);
-    }
-
-    // Without the grid (a filter's state), the page scrolls under the same
-    // sticky header: its buttons stop below it too, as they did when the
-    // header was the scroller's padding.
-    .category-content-layout--showcase > .watch-filter-state button {
-        scroll-margin-top: var(--catalog-header-block, 72px);
+        // Focus scrolling stops under the bar and the header, not behind.
+        scroll-padding-top: calc(var(--workspace-bar-band, 0px) + 72px);
     }
 
     .catalog-showcase-lead {

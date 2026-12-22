@@ -10,8 +10,8 @@ import { fileURLToPath } from 'node:url';
  *   fallback, or to nothing, without an error: a renamed or removed token
  *   quietly changes what users see.
  * - A `prefers-color-scheme` query follows the OS, while the app theme is the
- *   `.dark-theme` class, the only one. On a light OS such a rule paints light
- *   colours into it. No file may ask, the settings service included.
+ *   `.dark-theme` class set from Settings. With the app set to dark on a light
+ *   OS such a rule paints light-theme colours into the dark theme.
  */
 
 /** Source files whose styles or templates can read custom properties. */
@@ -35,6 +35,12 @@ const EXTERNAL_PREFIX = /^--(mat|mdc|cdk)-/;
  */
 const EXTERNAL_PROPERTIES = new Map();
 
+/**
+ * Resolves the "system" theme setting to the app class; the one place that
+ * may ask for the OS colour scheme.
+ */
+const COLOR_SCHEME_RESOLVER = 'apps/web/src/app/services/settings.service.ts';
+
 const NAME = '--[A-Za-z0-9_-]+';
 const READ = new RegExp(`var\\(\\s*(${NAME})`, 'g');
 const DECLARATIONS = [
@@ -50,11 +56,6 @@ const DECLARATIONS = [
     // `{ '--name': value }` style objects.
     new RegExp(`['"](${NAME})['"]\\s*:`, 'g'),
 ];
-/** `const NAME = '--x'` (or `let`, `var`, exported or not): a property name held in a constant. */
-const NAME_CONSTANT = new RegExp(
-    `\\b(?:const|let|var)\\s+([A-Za-z_][\\w]*)\\s*=\\s*['"\`](${NAME})['"\`]`,
-    'g'
-);
 const COLOR_SCHEME_QUERY = /prefers-color-scheme/g;
 
 /**
@@ -145,13 +146,6 @@ export function collectReferences(file, source) {
             declared.add(match[1]);
         }
     }
-    // `setProperty(NAME, …)` through a string constant of the same file
-    // (`const LIFT = '--player-captions-lift'; … setProperty(LIFT, …)`): the
-    // constant alone declares nothing, only its use by a setter does.
-    for (const [, constant, name] of code.matchAll(NAME_CONSTANT)) {
-        const setter = new RegExp(`setProperty\\(\\s*${constant}\\b`);
-        if (setter.test(code)) declared.add(name);
-    }
     return { reads, declared };
 }
 
@@ -173,6 +167,7 @@ export function findUndeclaredReads(sources) {
 }
 
 export function findColorSchemeQueries(file, source) {
+    if (file === COLOR_SCHEME_RESOLVER) return [];
     const code = stripComments(source);
     const lineAt = lineLocator(code);
     return [...code.matchAll(COLOR_SCHEME_QUERY)].map((match) => ({

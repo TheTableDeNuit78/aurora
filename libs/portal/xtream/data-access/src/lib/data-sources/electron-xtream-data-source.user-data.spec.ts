@@ -398,6 +398,9 @@ describe('ElectronXtreamDataSource (user data delegation)', () => {
                 harness.dataSource.restoreUserData(playlistId, restoreState)
             ).rejects.toThrow('SQLITE_BUSY');
             expect(
+                harness.playbackService.clearAllPlaybackPositions
+            ).not.toHaveBeenCalled();
+            expect(
                 harness.playbackService.savePlaybackPosition
             ).not.toHaveBeenCalled();
             expect(
@@ -458,6 +461,9 @@ describe('ElectronXtreamDataSource (user data delegation)', () => {
             expect(
                 harness.playbackService.replaceAllPlaybackPositions
             ).toHaveBeenCalledWith(playlistId, [positionA, positionB]);
+            expect(
+                harness.playbackService.clearAllPlaybackPositions
+            ).not.toHaveBeenCalled();
             expect(
                 harness.playbackService.savePlaybackPosition
             ).not.toHaveBeenCalled();

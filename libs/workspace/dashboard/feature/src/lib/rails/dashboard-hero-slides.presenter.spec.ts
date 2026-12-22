@@ -9,22 +9,13 @@ import {
     XtreamHiddenTitlesService,
 } from '@iptvnator/portal/xtream/data-access';
 import type { DashboardHeroTmdbExtras } from './dashboard-hero-tmdb.service';
-import {
-    dashboardHeroActionsFor,
-    type DashboardHeroActionData,
-} from './dashboard-hero-actions';
-import {
-    dashboardHeroItemKey,
-    type DashboardHeroSource,
-} from './dashboard-hero-slides.utils';
+import { dashboardHeroItemKey } from './dashboard-hero-slides.utils';
 import {
     addedItems,
     addedLoading,
-    apart,
     beta,
     channel,
     create,
-    dashboardReady,
     decodeImage,
     drawOrder,
     favoriteFilm,
@@ -304,31 +295,6 @@ describe('DashboardHeroSlidesPresenter', () => {
         }
     );
 
-    // 3R-DEMARRAGE-PAYS-APRES-ACCUEIL-F1: on the home page, the index of the
-    // countries is asked only once the home page's own rows are in (the
-    // database runs one query at a time); the slide is written again as soon
-    // as they are.
-    it('asks for the countries only once the home page’s rows are in', () => {
-        recentItems.set([]);
-        favorites.set([favoriteFilm]);
-        addedItems.set([]);
-        dashboardReady.set(false);
-        const presenter = create();
-
-        expect(presenter.slides()).toHaveLength(1);
-        expect(apart).toHaveBeenCalled();
-        expect(apart.mock.calls.every((call) => call[3] === false)).toBe(true);
-
-        dashboardReady.set(true);
-        presenter.slides();
-        expect(apart).toHaveBeenLastCalledWith(
-            'p2',
-            expect.any(String),
-            'series',
-            true
-        );
-    });
-
     it('resumes an unfinished series and offers a detail-only way in', () => {
         const resume = slideOfKind(create(), 'continue');
 
@@ -399,70 +365,6 @@ describe('DashboardHeroSlidesPresenter', () => {
             state: { fav: true },
         });
         expect(slide.primaryAction.state).not.toHaveProperty('playOnArrival');
-    });
-
-    // Hugo's choice C120 1 (24 Nov 2026): « Un clic sur le titre ouvre la
-    // fiche » — the page « Lire » opens, without ever playing there.
-    it('links every title to its own page, never asking it to play', () => {
-        const presenter = create();
-
-        expect(slideOfKind(presenter, 'continue').detailLink).toEqual({
-            link: ['/recent', '1'],
-            state: { resume: false },
-        });
-        expect(slideOfKind(presenter, 'favorite').detailLink).toEqual({
-            link: ['/favorite', '4'],
-            state: { fav: true },
-        });
-        const added = slideOfKind(presenter, 'added');
-        expect(added.primaryAction.state).toMatchObject({
-            playOnArrival: true,
-        });
-        expect(added.detailLink).toEqual({
-            link: ['/added', '5'],
-            state: { added: true },
-        });
-    });
-
-    it('opens a finished fallback title on its page from its title too', () => {
-        recentItems.set([watchedMovie]);
-        favorites.set([]);
-        addedItems.set([]);
-        const [fallback] = create().slides();
-
-        expect(fallback.detailLink).toEqual({
-            link: ['/recent', '2'],
-            state: { resume: false },
-        });
-    });
-
-    it('leaves a channel title without a link: a channel has no page', () => {
-        const live = {
-            kind: 'recent',
-            item: { ...watchedMovie, type: 'live' },
-        };
-        const data: DashboardHeroActionData = {
-            getGlobalFavoriteLink: () => ['/favorite'],
-            getGlobalFavoriteNavigationState: () => ({}),
-            getRecentlyAddedLink: () => ['/added'],
-            getRecentlyAddedNavigationState: () => ({}),
-            getRecentItemLink: () => ['/recent', 'live'],
-            getRecentItemNavigationState: () => ({ live: true }),
-            getRecentItemDetailNavigationState: () => ({ resume: false }),
-            getRecentItemResumeNavigation: () => null,
-        };
-
-        expect(
-            dashboardHeroActionsFor(
-                data,
-                live as DashboardHeroSource,
-                null,
-                'live'
-            )
-        ).toMatchObject({
-            primaryAction: { labelKey: 'WORKSPACE.DASHBOARD.HERO_WATCH_LIVE' },
-            detailLink: null,
-        });
     });
 
     // The old showcase's plate (`.heroLigneHaut`, BandeauVitrine.tsx:805-813)
@@ -602,20 +504,13 @@ describe('DashboardHeroSlidesPresenter', () => {
             year: 2024,
         });
 
-        // TMDB off: the series has no wide image left, so the wide images
-        // no longer fill every place — the showcase keeps its three titles,
-        // in posters, never one beside a wide image (C529 B, 12 Dec 2026).
+        // TMDB off: no wide image left, so the series leaves the showcase
+        // rather than standing its poster upright; the others stay.
         tmdbEnabled.set(false);
         expect(presenter.slides().map((slide) => slide.title)).toEqual([
             'Parallel Stories',
-            'Synthetic Series Beta',
             'Synthetic Film Gamma',
         ]);
-        expect(
-            presenter
-                .slides()
-                .some((slide) => slide.backdropSource === 'backdrop')
-        ).toBe(false);
         expect(presenter.slides().every((slide) => slide.rating === null)).toBe(
             true
         );
@@ -812,56 +707,17 @@ describe('DashboardHeroSlidesPresenter', () => {
         });
     });
 
-    // C529 B (Hugo, 12 Dec 2026 at 13:35): the posters stay until the wide
-    // images fill every place — never fewer titles, and never a poster
-    // beside a wide image (17 Nov 2026 at 22:12).
-    it('keeps the posters until the wide images fill every place', () => {
+    it('drops the posters as soon as one title has a wide image', () => {
         recentItems.set([{ ...series, backdrop_url: undefined }]);
         favorites.set([favoriteFilm]);
         addedItems.set([]);
         const presenter = create();
 
-        // Gamma's wide image stays off: it has no poster, so its stage.
         expect(
             presenter
                 .slides()
                 .map((slide) => [slide.title, slide.backdropSource])
-        ).toEqual([
-            ['Synthetic Series Beta', 'poster'],
-            ['Synthetic Film Gamma', 'fallback'],
-        ]);
-    });
-
-    // 4-VITRINE-RETOUR-UNE-DIAPO-F4: back from a title's sheet, that title
-    // alone had a wide image, and five slides fell to one.
-    it('keeps its five posters when one title gains a wide image, then turns wide once all have one', () => {
-        recentItems.set([]);
-        favorites.set([]);
-        const wide = (id: PortalAddedItem['id']) =>
-            `https://images.example.test/${id}-wide.jpg`;
-        const titles = [film(1), show(2), film(3), show(4), film(5)].map(
-            (item): PortalAddedItem => ({
-                ...item,
-                backdrop_url: undefined,
-                poster_url: `https://images.example.test/${item.id}-poster.jpg`,
-            })
-        );
-        addedItems.set(titles);
-        const presenter = create();
-        const shown = () =>
-            presenter.slides().map((slide) => slide.backdropSource);
-        expect(shown()).toEqual(Array(5).fill('poster'));
-
-        addedItems.set([
-            { ...titles[0], backdrop_url: wide(1) },
-            ...titles.slice(1),
-        ]);
-        expect(shown()).toEqual(Array(5).fill('poster'));
-
-        addedItems.set(
-            titles.map((item) => ({ ...item, backdrop_url: wide(item.id) }))
-        );
-        expect(shown()).toEqual(Array(5).fill('backdrop'));
+        ).toEqual([['Synthetic Film Gamma', 'backdrop']]);
     });
 
     // Hugo, 17 Nov 2026 at 22:12: « il y a certaines affiches où ils sont en
@@ -1002,85 +858,11 @@ describe('DashboardHeroSlidesPresenter', () => {
         expect(presenter.slides()).toEqual([]);
     });
 
-    it('shows a slide without waiting for the slower favourites', () => {
-        recentItems.set([]);
-        favorites.set([]);
-        recentLoading.set(true);
+    it('shows a slide without waiting for the slower sources', () => {
         favoritesLoading.set(true);
+        addedLoading.set(true);
 
-        const presenter = create();
-        expect(presenter.slides().map((slide) => slide.kind)).toEqual([
-            'added',
-        ]);
-        expect(presenter.loading()).toBe(false);
-    });
-
-    // 3R-ACCUEIL-VITRINE-FAVORI-AVANT-NOUVEAUTES-F4 (Hugo, 20 Dec 2026 at
-    // 12:34 and 12:50): a favourite stood on the hero at launch, then changed.
-    describe('the newest titles still on their first read', () => {
-        const newest = [film(1), show(2), film(3), show(4), film(5)];
-        const titles = (presenter: ReturnType<typeof create>) =>
-            presenter.slides().map((slide) => slide.title);
-
-        beforeEach(() => {
-            addedItems.set([]);
-            addedLoading.set(true);
-        });
-
-        it('never shows a title of his own that the newest ones replace', () => {
-            const presenter = create();
-            TestBed.tick();
-            expect(presenter.slides()).toEqual([]);
-            expect(presenter.loading()).toBe(true);
-
-            // As the service does: the titles first, then the end of the read.
-            addedItems.set(newest);
-            expect(titles(presenter)).toEqual([
-                'Film 1',
-                'Show 2',
-                'Film 3',
-                'Show 4',
-                'Film 5',
-            ]);
-            addedLoading.set(false);
-            expect(titles(presenter)).toEqual([
-                'Film 1',
-                'Show 2',
-                'Film 3',
-                'Show 4',
-                'Film 5',
-            ]);
-            expect(presenter.loading()).toBe(false);
-        });
-
-        it('keeps the history fallback back too', () => {
-            recentItems.set([watchedMovie]);
-            favorites.set([]);
-            const presenter = create();
-            expect(presenter.slides()).toEqual([]);
-
-            addedLoading.set(false);
-            expect(presenter.slides().map((slide) => slide.kind)).toEqual([
-                'recent',
-            ]);
-        });
-
-        it('shows his own titles once the read ends with nothing new', () => {
-            const presenter = create();
-            addedLoading.set(false);
-            expect(presenter.slides().map((slide) => slide.kind)).toEqual([
-                'continue',
-                'favorite',
-            ]);
-            expect(presenter.loading()).toBe(false);
-        });
-
-        it('asks TMDB for none of his titles meanwhile', () => {
-            tmdbEnabled.set(true);
-            create();
-            TestBed.tick();
-            expect(getExtras).not.toHaveBeenCalled();
-        });
+        expect(create().loading()).toBe(false);
     });
 
     it('keeps the skeleton until playback positions tell finished titles apart', () => {

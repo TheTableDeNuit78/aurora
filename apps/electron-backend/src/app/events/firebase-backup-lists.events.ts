@@ -1,9 +1,10 @@
 /**
  * 3R-FIREBASE-TOUT-PETIT (Hugo, 2 Dec 2026 at 21:43: « Tout ce qui prend peu
- * de place dans Firebase, sauf les téléchargements »): the titles taken off
- * the window's Home page, handed to the base for the backup, and read from it
- * by a window that has none (a new PC). Kept even with no backup yet, so one
- * connected later finds them; never an error back to the window.
+ * de place dans Firebase, sauf les téléchargements »): the window's ⚠ titles
+ * and the titles taken off its Home page, handed to the base for the backup,
+ * and read from it by a window that has none (a new PC). Kept even with no
+ * backup yet, so one connected later finds them; never an error back to the
+ * window.
  *
  * Outside Electron (the startup's tests), `ipcMain` is missing: nothing is
  * registered, nothing throws.

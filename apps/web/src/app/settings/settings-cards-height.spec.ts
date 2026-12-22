@@ -223,9 +223,7 @@ function declarationsOf(file: string): StyleDeclaration[] {
     try {
         return declarationsIn(readStyle(file));
     } catch (error) {
-        throw new Error(`${file}: ${(error as Error).message}`, {
-            cause: error,
-        });
+        throw new Error(`${file}: ${(error as Error).message}`);
     }
 }
 
@@ -378,9 +376,7 @@ function inlineDeclarations(file: string, text: string): StyleDeclaration[] {
             text.slice(0, start).split('\n').length
         );
     } catch (error) {
-        throw new Error(`${file}: ${(error as Error).message}`, {
-            cause: error,
-        });
+        throw new Error(`${file}: ${(error as Error).message}`);
     }
 }
 

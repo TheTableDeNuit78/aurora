@@ -58,9 +58,6 @@ describe('FirebaseBackupService', () => {
     ): FirebaseBackupServiceWithPasswordChange => {
         const service = new FirebaseBackupServiceWithPasswordChange({
             store: new BackupConfigStore({ filePath: file(), box: sealing }),
-            // Each request counted here: the clock's (3R-FIREBASE-HORLOGE)
-            // has its own essays (backup-runner.clock.spec.ts).
-            clockFromFirebase: false,
             createClient: (project: FirebaseProjectConfig) => {
                 clients++;
                 return new FirebaseRestClient({

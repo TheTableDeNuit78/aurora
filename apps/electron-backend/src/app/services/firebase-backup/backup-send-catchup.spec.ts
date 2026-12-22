@@ -46,7 +46,6 @@ const BRANCHES = [
     'categories',
     'pins',
     'epg-links',
-    'account-lists',
 ];
 
 const settle = async (): Promise<void> => {

@@ -3,17 +3,34 @@
 // si je balaye sur le lecteur »; the mock-up
 // `notes/maquettes-appareils/maquettes/lecteur.html:103-111`, `:397-409`).
 // The lock lives in `inline-player-lock.ts`; these rules only in the phone's
-// two queries, as `portal-inline-player-phone.scss`, loaded after it. Its
-// looks are shared with Direct's player (`_player-lock.scss`,
-// 3R-TEL-LECTEUR-DIRECT-CADENAS-F5).
-@use './player-lock' as lock;
+// two queries, as `portal-inline-player-phone.scss`, loaded after it.
 
 $phone-upright: '(hover: none) and (pointer: coarse) and (max-width: 699px)';
 $phone-turned: '(hover: none) and (pointer: coarse) and (max-height: 499px)';
 
 @media #{$phone-upright}, #{$phone-turned} {
-    @include lock.lock-fade(player-shell-lock-in);
-    @include lock.lock-looks(player-shell-lock-in);
+    @keyframes player-shell-lock-in {
+        from {
+            opacity: 0;
+        }
+        to {
+            opacity: 1;
+        }
+    }
+
+    // The mock-up's two padlocks: strokes in the text's colour
+    // (`appareils.css:86`).
+    .player-shell__lock-icon {
+        display: block;
+        flex: none;
+        width: 24px;
+        height: 24px;
+        fill: none;
+        stroke: currentColor;
+        stroke-width: 1.8;
+        stroke-linecap: round;
+        stroke-linejoin: round;
+    }
 
     // Locked: no control shows, whatever the controls decide on their own
     // (a pause, the end, the next episode's card); hidden, not removed, so
@@ -23,5 +40,83 @@ $phone-turned: '(hover: none) and (pointer: coarse) and (max-height: 499px)';
     .player-shell--locked .player-shell__rail {
         visibility: hidden;
         pointer-events: none;
+    }
+
+    // Over the whole player (its stack is z 1, the top row z 2): every
+    // touch and swipe lands here — no scroll, no zoom, no tap flash.
+    .player-shell__lock-layer {
+        position: absolute;
+        inset: 0;
+        z-index: 3;
+        touch-action: none;
+        user-select: none;
+        -webkit-user-select: none;
+        -webkit-tap-highlight-color: transparent;
+        -webkit-touch-callout: none;
+    }
+
+    // The round, centred low, its words under it (lecteur.html:105-111);
+    // only the round itself takes a touch, the rest goes to the layer.
+    .player-shell__lock-hint {
+        position: absolute;
+        left: 50%;
+        bottom: 12%;
+        z-index: 4;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 6px;
+        transform: translateX(-50%);
+        text-align: center;
+        white-space: nowrap;
+        pointer-events: none;
+        animation: player-shell-lock-in 150ms ease-out both;
+    }
+
+    .player-shell__lock-round {
+        box-sizing: border-box;
+        display: grid;
+        place-items: center;
+        width: 56px;
+        height: 56px;
+        margin: 0;
+        padding: 0;
+        border: 0;
+        border-radius: 50%;
+        color: #ffffff;
+        background: rgba(4, 7, 11, 0.62);
+        box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.2);
+        cursor: pointer;
+        pointer-events: auto;
+        touch-action: manipulation;
+        -webkit-tap-highlight-color: transparent;
+    }
+
+    .player-shell__lock-round:active {
+        background: rgba(255, 255, 255, 0.1);
+    }
+
+    .player-shell__lock-round:focus-visible {
+        outline: 2px solid #ffffff;
+        outline-offset: 3px;
+    }
+
+    .player-shell__lock-round .player-shell__lock-icon {
+        width: 26px;
+        height: 26px;
+    }
+
+    .player-shell__lock-word {
+        margin-top: 4px;
+        color: #e7ecf3;
+        font-size: 15px;
+        font-weight: 650;
+        text-shadow: 0 1px 4px rgba(0, 0, 0, 0.6);
+    }
+
+    .player-shell__lock-help {
+        color: #9aa3b2;
+        font-size: 12.5px;
+        text-shadow: 0 1px 4px rgba(0, 0, 0, 0.6);
     }
 }

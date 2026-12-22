@@ -152,24 +152,6 @@ function compareQueued(
     );
 }
 
-/**
- * 4-22 (C553 A, question 3): « En cours » in the order they start — the
- * running one first, then the queue's places (`queue_position`, a row older
- * than the order read as 0), then the date added, as Electron starts them
- * (`download-queue-order.ts`).
- */
-function compareActive(
-    left: DownloadListItemViewModel,
-    right: DownloadListItemViewModel
-): number {
-    return (
-        Number(right.item.status === 'downloading') -
-            Number(left.item.status === 'downloading') ||
-        (left.item.queuePosition ?? 0) - (right.item.queuePosition ?? 0) ||
-        compareQueued(left, right)
-    );
-}
-
 function matchesSearch(
     row: DownloadListItemViewModel,
     searchTerm: string
@@ -267,7 +249,7 @@ export function buildDownloadManagerViewModel({
         .filter((row) => matchesFilter(row, activeFilter));
     const active = displayed
         .filter(({ item }) => isActive(item))
-        .sort(compareActive);
+        .sort(compareQueued);
     const attention = displayed
         .filter(
             ({ item }) => needsAttention(item) || isMissingCompletedFile(item)

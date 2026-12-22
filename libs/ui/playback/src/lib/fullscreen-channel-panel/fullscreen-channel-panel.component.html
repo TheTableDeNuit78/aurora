@@ -43,7 +43,7 @@
 
     <aside
         #panel
-        class="fullscreen-channel-panel"
+        class="fullscreen-channel-panel dark-theme"
         [class.fullscreen-channel-panel--open]="state.open()"
         role="dialog"
         tabindex="-1"
@@ -66,12 +66,13 @@
             } @else {
                 <label class="fullscreen-channel-panel__search">
                     <mat-icon
-                        class="fullscreen-channel-panel__search__icon"
+                        class="fullscreen-channel-panel__search-icon"
                         aria-hidden="true"
                         svgIcon="search"
                     />
                     <input
                         #searchInput
+                        class="fullscreen-channel-panel__search-input"
                         type="search"
                         autocomplete="off"
                         spellcheck="false"
@@ -110,12 +111,7 @@
                 class="fullscreen-channel-panel__close"
                 data-test-id="fullscreen-channel-panel-close"
                 [attr.aria-label]="hideLabelKey | translate"
-                [matTooltip]="
-                    (hideLabelKey | translate) +
-                    ' (' +
-                    ('WORKSPACE.SHORTCUTS.KEY_NAMES.ESCAPE' | translate) +
-                    ')'
-                "
+                [matTooltip]="(hideLabelKey | translate) + ' (Esc)'"
                 (click)="state.hide()"
             >
                 <mat-icon svgIcon="close" />

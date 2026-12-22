@@ -1,6 +1,7 @@
 import { Component, inject, ChangeDetectionStrategy } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { MAT_DIALOG_DATA, MatDialogModule } from '@angular/material/dialog';
+import { MatIconModule } from '@angular/material/icon';
 import { TranslateModule } from '@ngx-translate/core';
 import {
     DialogFooterDirective,
@@ -27,6 +28,7 @@ export interface SettingsUnsavedChangesDialogData {
         DialogShellComponent,
         MatButtonModule,
         MatDialogModule,
+        MatIconModule,
         TranslateModule,
     ],
     styles: [
@@ -36,8 +38,18 @@ export interface SettingsUnsavedChangesDialogData {
             }
 
             .unsaved-dialog__invalid-hint {
-                margin: 8px 0 0;
-                color: var(--app-danger-text);
+                display: flex;
+                align-items: center;
+                gap: 8px;
+                margin: 12px 0 0;
+                color: var(--mat-sys-error);
+                font-size: 0.86rem;
+
+                mat-icon {
+                    font-size: 18px;
+                    width: 18px;
+                    height: 18px;
+                }
             }
         `,
     ],
@@ -54,7 +66,10 @@ export interface SettingsUnsavedChangesDialogData {
             </p>
             @if (!data.canSave) {
                 <p class="unsaved-dialog__invalid-hint">
-                    {{ 'SETTINGS.UNSAVED_DIALOG_INVALID_HINT' | translate }}
+                    <mat-icon svgIcon="error_outline" />
+                    <span>{{
+                        'SETTINGS.UNSAVED_DIALOG_INVALID_HINT' | translate
+                    }}</span>
                 </p>
             }
             <div appDialogFooter class="unsaved-dialog__actions">

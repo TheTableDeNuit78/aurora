@@ -59,7 +59,7 @@ test.describe('@telephone les chaînes du Direct, téléphone tenu debout', () =
     );
     test.use({ viewport: TELEPHONE, hasTouch: true, isMobile: true });
 
-    test('une ligne par chaîne, d’un bord à l’autre, 71 px, un trait entre deux, le haut à 16 px ; toucher l’étoile la bascule sans ouvrir la chaîne ; la liste masquée, « Direct » commence après le bouton de retour, et la page des catégories reste la sienne', async ({
+    test('une ligne par chaîne, d’un bord à l’autre, 71 px, un trait entre deux, le haut à 16 px', async ({
         page,
     }) => {
         const grille = await ouvrirLeDirect(page);
@@ -136,41 +136,78 @@ test.describe('@telephone les chaînes du Direct, téléphone tenu debout', () =
             grille.locator('> app-live-showcase-toolbar')
         );
         expect(Math.round(outils.x)).toBe(16);
+    });
 
-        // Toucher l'étoile la bascule sans ouvrir la chaîne.
+    test('toucher l’étoile la bascule sans ouvrir la chaîne', async ({
+        page,
+    }) => {
+        const grille = await ouvrirLeDirect(page);
         const adresse = page.url();
+        const etoile = grille
+            .locator('mat-card.grid-card--tile')
+            .first()
+            .getByTestId('grid-card-fav');
         await expect(etoile).toHaveAttribute('aria-pressed', 'false');
         await etoile.tap();
         await expect(etoile).toHaveAttribute('aria-pressed', 'true');
         expect(page.url()).toBe(adresse);
         await etoile.tap();
         await expect(etoile).toHaveAttribute('aria-pressed', 'false');
-
-        // 3R-TEL-RETOUR-COUVRE-DIRECT-F5 : la liste d'un portail Stalker se
-        // masque au téléphone, et cet état vaut pour le Direct de tous les
-        // comptes ; le bouton qui la ramène flottait sur « Direct ».
-        await page.evaluate(() =>
-            localStorage.setItem('live-sidebar-state:portal', 'collapsed')
-        );
-        await page.reload();
-        const retour = page.locator('.content-container > .sidebar-restore');
-        await expect(retour).toBeVisible();
-        await expect(
-            page.locator('app-grid-list mat-card.grid-card--tile').first()
-        ).toBeVisible();
-        await expect(
-            page.locator('app-workspace-shell-context-sidebar')
-        ).toHaveClass(/category-page/);
-
-        const bouton = await boite(retour);
-        const titre = await boite(page.getByTestId('live-page-title'));
-        expect(titre.x).toBeGreaterThanOrEqual(bouton.x + bouton.width);
-        expect(Math.round(titre.x)).toBe(56);
-
-        await retour.tap();
-        await expect(retour).toHaveCount(0);
-        expect(
-            Math.round((await boite(page.getByTestId('live-page-title'))).x)
-        ).toBe(16);
     });
+});
+
+test.describe('@telephone le PC et le téléphone couché gardent leurs tuiles', () => {
+    for (const [nom, ecran] of [
+        ['le PC', { viewport: { width: 1280, height: 800 } }],
+        [
+            'le téléphone couché',
+            {
+                viewport: { width: 844, height: 390 },
+                hasTouch: true,
+                isMobile: true,
+            },
+        ],
+    ] as const) {
+        test.describe(`${nom}`, () => {
+            test.use(ecran);
+
+            test(`${nom} : des tuiles de 78 px à coins de 14 px, pas des lignes`, async ({
+                page,
+                browserName,
+            }) => {
+                test.skip(
+                    'hasTouch' in ecran && browserName !== 'chromium',
+                    'Touch-screen emulation (isMobile) targets Chromium'
+                );
+                const grille = await ouvrirLeDirect(page);
+                const tuiles = grille.locator('mat-card.grid-card--tile');
+                const x = new Set<number>();
+                for (let i = 0; i < 4; i++) {
+                    const b = await boite(tuiles.nth(i));
+                    expect(Math.round(b.height)).toBe(78);
+                    x.add(Math.round(b.x));
+                }
+                // Plusieurs colonnes au PC ; au téléphone couché, la place
+                // laissée par la liste des catégories n'en tient qu'une (vu
+                // le 8 déc. à 02:18), mais une tuile, jamais une ligne d'un
+                // bord à l'autre.
+                if ('hasTouch' in ecran) {
+                    const t = await boite(tuiles.first());
+                    expect(Math.round(t.x)).toBeGreaterThan(0);
+                    expect(Math.round(t.x + t.width)).toBeLessThan(
+                        ecran.viewport.width
+                    );
+                } else {
+                    expect(x.size).toBeGreaterThan(1);
+                }
+                expect(
+                    await tuiles
+                        .first()
+                        .evaluate(
+                            (t) => getComputedStyle(t).borderTopLeftRadius
+                        )
+                ).toBe('14px');
+            });
+        });
+    }
 });

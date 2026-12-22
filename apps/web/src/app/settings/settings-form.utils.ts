@@ -6,15 +6,17 @@ import {
     Validators,
 } from '@angular/forms';
 import {
-    BAR_SCREEN_DEFAULT_ORDER,
-    type BarScreenKey,
+    AppUpdateChannel,
     CoverSize,
     DEFAULT_APP_LANGUAGE,
+    DEFAULT_APP_UPDATE_CHANNEL,
     DEFAULT_DASHBOARD_RAILS_SETTINGS,
+    DEFAULT_THEME,
     DEFAULT_TMDB_SETTINGS,
     EpgViewMode,
-    normalizeBarOrder,
+    normalizeAppUpdateChannel,
     normalizeDashboardRailsSettings,
+    normalizeExternalPlayerArguments,
     normalizeEpgOffsetMinutes,
     normalizePreferredTrackLanguage,
     normalizeStartupWindowMode,
@@ -43,6 +45,7 @@ export function createSettingsForm(
     const form = formBuilder.group({
         player: [VideoPlayer.Html5Player],
         webPlayerSharedControls: true,
+        playerAmbientMode: false,
         detailTrailerBackdrop: false,
         seriesAutoplay: true,
         playerUpNextRail: true,
@@ -58,6 +61,7 @@ export function createSettingsForm(
             ? { epgUrl: new FormArray<FormControl<string | null>>([]) }
             : {}),
         streamFormat: StreamFormat.AutoStreamFormat,
+        openStreamOnDoubleClick: false,
         language: DEFAULT_APP_LANGUAGE,
         showCaptions: false,
         showDashboard: true,
@@ -69,6 +73,7 @@ export function createSettingsForm(
                 DEFAULT_DASHBOARD_RAILS_SETTINGS.recentlyWatchedLive,
             favoriteMoviesAndSeries:
                 DEFAULT_DASHBOARD_RAILS_SETTINGS.favoriteMoviesAndSeries,
+            recentSources: DEFAULT_DASHBOARD_RAILS_SETTINGS.recentSources,
             xtreamRecentlyAdded:
                 DEFAULT_DASHBOARD_RAILS_SETTINGS.xtreamRecentlyAdded,
             tmdbTrending: DEFAULT_DASHBOARD_RAILS_SETTINGS.tmdbTrending,
@@ -77,19 +82,31 @@ export function createSettingsForm(
         }),
         startupBehavior: StartupBehavior.FirstView,
         startupWindowMode: 'normal' as StartupWindowMode,
+        updateChannel: DEFAULT_APP_UPDATE_CHANNEL as AppUpdateChannel,
+        showExternalPlaybackBar: true,
         stripCountryPrefix: false,
         showLiveSectionTitles: false,
-        showStalkerPortals: false,
+        theme: DEFAULT_THEME,
+        mpvPlayerPath: '',
+        mpvPlayerArguments: '',
+        mpvReuseInstance: false,
+        vlcPlayerPath: '',
+        vlcPlayerArguments: '',
+        vlcReuseInstance: false,
+        remoteControl: false,
+        remoteControlPort: [
+            8765,
+            [
+                Validators.required,
+                Validators.min(1),
+                Validators.max(65535),
+                Validators.pattern(/^\d+$/),
+            ],
+        ],
         portalConnectivityGuard: true,
         showFrenchContentOnly: true,
         coverSize: 'medium' as CoverSize,
         showCoverTitles: true,
-        // Idea 4 (4-20): a control of its own — a bare array here would be
-        // read as [value, validators].
-        barOrder: new FormControl<BarScreenKey[]>(
-            [...BAR_SCREEN_DEFAULT_ORDER],
-            { nonNullable: true }
-        ),
         ...(supportsEpg ? { preferUploadedEpgOverXtream: false } : {}),
         // View mode and offset shape every guide, a portal's own included.
         ...(supportsEpgDisplay
@@ -158,6 +175,7 @@ export function createSettingsFromFormValue(
     return {
         player: value.player ?? VideoPlayer.Html5Player,
         webPlayerSharedControls: value.webPlayerSharedControls ?? true,
+        playerAmbientMode: value.playerAmbientMode ?? false,
         detailTrailerBackdrop: value.detailTrailerBackdrop ?? false,
         seriesAutoplay: value.seriesAutoplay !== false,
         playerUpNextRail: value.playerUpNextRail ?? true,
@@ -173,20 +191,34 @@ export function createSettingsFromFormValue(
         m3uVodDetails: value.m3uVodDetails ?? true,
         ageRatingCountry: normalizeAgeRatingCountry(value.ageRatingCountry),
         streamFormat: value.streamFormat ?? StreamFormat.AutoStreamFormat,
+        openStreamOnDoubleClick: value.openStreamOnDoubleClick ?? false,
         language: value.language ?? DEFAULT_APP_LANGUAGE,
         showCaptions: value.showCaptions ?? false,
         showDashboard: value.showDashboard ?? true,
         dashboardRails: normalizeDashboardRailsSettings(value.dashboardRails),
         startupBehavior: value.startupBehavior ?? StartupBehavior.FirstView,
         startupWindowMode: normalizeStartupWindowMode(value.startupWindowMode),
+        updateChannel: normalizeAppUpdateChannel(value.updateChannel),
+        showExternalPlaybackBar: value.showExternalPlaybackBar ?? true,
         stripCountryPrefix: value.stripCountryPrefix ?? false,
         showLiveSectionTitles: value.showLiveSectionTitles === true,
-        showStalkerPortals: value.showStalkerPortals === true,
+        theme: value.theme ?? DEFAULT_THEME,
+        mpvPlayerPath: normalizeExternalPlayerPath(value.mpvPlayerPath),
+        mpvPlayerArguments: normalizeExternalPlayerArguments(
+            value.mpvPlayerArguments
+        ),
+        mpvReuseInstance: value.mpvReuseInstance ?? false,
+        vlcPlayerPath: normalizeExternalPlayerPath(value.vlcPlayerPath),
+        vlcPlayerArguments: normalizeExternalPlayerArguments(
+            value.vlcPlayerArguments
+        ),
+        vlcReuseInstance: value.vlcReuseInstance ?? false,
+        remoteControl: value.remoteControl ?? false,
+        remoteControlPort: Number(value.remoteControlPort ?? 8765),
         portalConnectivityGuard: value.portalConnectivityGuard !== false,
         showFrenchContentOnly: value.showFrenchContentOnly !== false,
         coverSize: value.coverSize ?? 'medium',
         showCoverTitles: value.showCoverTitles !== false,
-        barOrder: normalizeBarOrder(value.barOrder),
         epgEnabled: value.epgEnabled ?? currentSettings.epgEnabled ?? true,
         epgUrl,
         preferUploadedEpgOverXtream:
@@ -206,4 +238,10 @@ export function createSettingsFromFormValue(
             apiKey: value.tmdb?.apiKey?.trim() ?? '',
         },
     };
+}
+
+function normalizeExternalPlayerPath(
+    playerPath: string | null | undefined
+): string {
+    return playerPath?.trim() ?? '';
 }

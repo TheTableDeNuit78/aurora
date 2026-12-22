@@ -1,5 +1,5 @@
 /**
- * The media query of a phone: a touch screen as the main pointer,
+ * The media query of a phone or tablet: a touch screen as the main pointer,
  * nothing that hovers. A desktop with a mouse or a touchpad never matches,
  * even with a touch screen beside it, so the PC keeps its own layout.
  */

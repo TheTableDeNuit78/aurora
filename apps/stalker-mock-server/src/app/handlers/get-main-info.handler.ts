@@ -3,8 +3,8 @@ import { Request, Response } from 'express';
 /**
  * Stalker `account_info/get_main_info` — subscription facts for the
  * account-info dialog. Uses the nested `js.account_info` envelope that
- * Ministra-style portals answer with, plus flat aliases some panels emit
- * alongside it.
+ * Ministra-style portals answer with (the shape `fetchStalkerExpireDate()`
+ * already consumes), plus flat aliases some panels emit alongside it.
  */
 export function handleGetMainInfo(req: Request, res: Response): void {
     const expiry = new Date();

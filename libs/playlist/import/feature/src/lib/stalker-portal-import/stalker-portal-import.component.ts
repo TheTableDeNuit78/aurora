@@ -26,7 +26,6 @@ import { MatSnackBar } from '@angular/material/snack-bar';
 import { Store } from '@ngrx/store';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { PlaylistActions } from '@iptvnator/m3u-state';
-import { formatWithIntl } from '@iptvnator/pipes/date-format';
 import {
     legacyTransformStalkerPortalUrl,
     normalizeStalkerPortalInputUrl,
@@ -474,18 +473,11 @@ export class StalkerPortalImportComponent {
                     stalkerAccountInfo?.expireDate
                 );
                 if (expiresAt) {
-                    // 3R-INFOS-COMPTE-DATES-LANGUE-SYSTEME-F4: the date in
-                    // the app's language, like the sentence around it — not
-                    // the system's (`toLocaleDateString()` followed Windows).
-                    const date = formatWithIntl(new Date(expiresAt * 1000), {
-                        locale:
-                            this.translate.currentLang ||
-                            this.translate.defaultLang,
-                    });
+                    const expireDate = new Date(expiresAt * 1000);
                     this.snackBar.open(
                         this.translate.instant(
                             'HOME.STALKER_PORTAL.VALIDATED_EXPIRES',
-                            { date }
+                            { date: expireDate.toLocaleDateString() }
                         ),
                         undefined,
                         { duration: 3000 }

@@ -10,6 +10,7 @@ import { of } from 'rxjs';
 import { By } from '@angular/platform-browser';
 import { EpgService } from '@iptvnator/epg/data-access';
 import { PlaylistContextFacade } from '@iptvnator/playlist/shared/util';
+import { PORTAL_EXTERNAL_PLAYBACK } from '@iptvnator/portal/shared/util';
 import {
     DataService,
     PlaylistsService,
@@ -31,6 +32,7 @@ import {
     epgServiceMock,
     epgUrlSetting,
     epgViewMode,
+    externalSession,
     player,
     playlistId,
     playlistsServiceMock,
@@ -93,6 +95,7 @@ describe('VideoPlayerComponent — catch-up timeline segments', () => {
         player.set(VideoPlayer.Html5Player);
         showCaptions.set(false);
         stripCountryPrefix.set(false);
+        externalSession.set(null);
         storeMock.dispatch.mockClear();
 
         await TestBed.configureTestingModule({
@@ -118,6 +121,7 @@ describe('VideoPlayerComponent — catch-up timeline segments', () => {
                     useValue: {
                         supportsEpg: true,
                         isElectron: false,
+                        supportsRemoteControl: false,
                     },
                 },
                 { provide: PlaylistsService, useValue: playlistsServiceMock },
@@ -149,6 +153,10 @@ describe('VideoPlayerComponent — catch-up timeline segments', () => {
                             of({ player: player() } as Partial<Settings>)
                         ),
                     },
+                },
+                {
+                    provide: PORTAL_EXTERNAL_PLAYBACK,
+                    useValue: { activeSession: externalSession },
                 },
             ],
         })

@@ -9,7 +9,6 @@
  * routinely holds Xtream credentials.
  */
 
-import { providerHttpErrorMessage } from '@iptvnator/shared/interfaces/provider-http-error';
 import { ProviderRequestError } from './provider-request-error';
 import { providerUrlErrorBody } from './provider-url-policy';
 import { ProviderResponseTooLargeError } from './provider-response';
@@ -108,40 +107,6 @@ export function normalizeProviderError(
         status: 502,
         ...(code ? { code } : {}),
     };
-}
-
-/**
- * 3R-TEL-XTREAM-ERREUR-FOURNISSEUR-MUETTE-F5 (the 5th window, 11 Dec 2026):
- * the `/xtream` route's error body. A panel that ANSWERED with an error status
- * (a 503, a 404…) said its own reason phrase, which the phone could not tell
- * from the PC's refusal of an address (a 400 too) — it showed no toast, where
- * the desktop says the provider could not answer. Its message is now the
- * desktop's (`providerHttpErrorMessage`, as `toXtreamRendererError` says it),
- * its status kept. Not for a 401/403 (the account: the desktop resolves them
- * apart), a refused address, a body too large, nor a broken body after a 2xx
- * — none of them is an error answer of the provider.
- */
-export function xtreamProviderErrorBody(
-    error: unknown
-): NormalizedProviderError {
-    const body = normalizeProviderError(error);
-    const answered = providerErrorStatus(error);
-    return answered === undefined || answered === 401 || answered === 403
-        ? body
-        : { ...body, message: providerHttpErrorMessage(answered) };
-}
-
-/**
- * The error status (400 or more) the provider answered, if it did. The PC's
- * refusal of an address goes first, as in `normalizeProviderError`, whatever
- * its cause. A body too large carries no answer (`ProviderResponseTooLargeError`).
- */
-function providerErrorStatus(error: unknown): number | undefined {
-    if (error instanceof ProviderRequestError)
-        return error.policyError ? undefined : providerErrorStatus(error.cause);
-    const status =
-        (error as ProviderError | null | undefined)?.response?.status ?? 0;
-    return status >= 400 ? status : undefined;
 }
 
 export function logProviderRequestFailure(options: {

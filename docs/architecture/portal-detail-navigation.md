@@ -41,8 +41,8 @@ which emits `backClicked`. The newest registration wins and each release
 removes only its own target, so a loading shell replaced by the loaded one
 cannot clear its successor, whichever is destroyed first. The header shows the
 target as an `arrow_back` icon button in its leading slot
-(`data-test-id="workspace-header-back"`), where desktop apps and Material's
-top app bar keep navigation.
+(`data-test-id="workspace-header-back"`), to the right of the macOS traffic
+lights. That is where desktop apps and Material's top app bar keep navigation.
 The header never scrolls, so the control stays visible over long episode
 lists, and nothing floats over the scroll owner: detail columns keep symmetric
 insets and their full width. In browse its tooltip and `aria-keyshortcuts`
@@ -58,8 +58,8 @@ and the history fallback on the list Back returns to.
 The header Back is route-level in both states: it emits `backClicked`
 whether or not inline playback is active, so the arrow keeps one meaning and
 the list is one click away while watching. The platform Back gestures (the
-mouse Back button, Alt+←, and Electron's `app-command`; see
-"Platform gestures" in
+mouse Back button, Alt+← / Cmd+[, and Electron's `app-command` and trackpad
+swipe; see "Platform gestures" in
 [Header Back](./workspace-shell.md#header-back)) run the same target, so they
 leave the page in watch too, except while the player is fullscreen, where
 they do nothing. Only Escape unwinds one level: watch
@@ -192,12 +192,7 @@ recordings (C125).
   detail live in `window.history.state` (`collectionViewState` /
   `openCollectionDetailItem`); packaged renderer reload recovery carries only
   the validated tab/scope into the new document (see
-  [Workspace Shell](./workspace-shell.md)). A click on the collection's own tab
-  while that detail is open gives the list back
-  (`unified-collection-tab-return.ts`): one step back when the entry says the
-  list is right behind it (`collectionDetailOverList`), in place otherwise. A
-  page the mini-player keeps aside answers neither the router nor `popstate`:
-  the entry is another page's, and closing its detail would stop the picture.
+  [Workspace Shell](./workspace-shell.md)).
   Re-navigating starts a stateless entry, which
   reopened the collection on its default `live` tab and left the portal page
   one browser Back away. The marker carries the handed-off item's identity

@@ -14,7 +14,6 @@ import { TranslatePipe } from '@ngx-translate/core';
 import { MockPipe } from 'ng-mocks';
 import { BehaviorSubject, of } from 'rxjs';
 import {
-    ChannelActions,
     selectActive,
     selectActiveEpgProgram,
     selectActivePlaybackUrl,
@@ -27,6 +26,7 @@ import { PlaylistContextFacade } from '@iptvnator/playlist/shared/util';
 import {
     LiveLayoutSidebarStateService,
     liveSidebarStateStorageKey,
+    PORTAL_EXTERNAL_PLAYBACK,
 } from '@iptvnator/portal/shared/util';
 import {
     DataService,
@@ -43,10 +43,7 @@ import {
 } from '@iptvnator/shared/interfaces';
 import type { VideoPlayerComponent as VideoPlayerComponentInstance } from './video-player.component';
 import { translateServiceProvider } from './video-player.spec-harness';
-import {
-    StubM3uLiveTilesComponent,
-    StubSidebarComponent,
-} from './video-player.spec-stubs';
+import { StubSidebarComponent } from './video-player.spec-stubs';
 
 @Component({
     selector: 'app-channel-list-hidden-state',
@@ -82,7 +79,6 @@ describe('VideoPlayerComponent — collapsible channels rail', () => {
         id: 'playlist-1',
         view: 'all',
     });
-    const queryParams$ = new BehaviorSubject<Record<string, string>>({});
     const channels$ = new BehaviorSubject<Channel[]>([]);
     const activeChannel$ = new BehaviorSubject<Channel | null>(null);
     const currentEpgProgram$ = new BehaviorSubject<EpgProgram | null>(null);
@@ -154,8 +150,6 @@ describe('VideoPlayerComponent — collapsible channels rail', () => {
         activeChannel$.next(null);
         channels.set([]);
         channels$.next([]);
-        channelsLoading.set(false);
-        queryParams$.next({});
         routeParams$.next({ id: playlistId(), view: 'all' });
 
         await TestBed.configureTestingModule({
@@ -165,7 +159,7 @@ describe('VideoPlayerComponent — collapsible channels rail', () => {
                     provide: ActivatedRoute,
                     useValue: {
                         params: routeParams$.asObservable(),
-                        queryParams: queryParams$.asObservable(),
+                        queryParams: of({}),
                         snapshot: {
                             queryParams: {},
                         },
@@ -191,6 +185,7 @@ describe('VideoPlayerComponent — collapsible channels rail', () => {
                     useValue: {
                         supportsEpg: true,
                         isElectron: false,
+                        supportsRemoteControl: false,
                     },
                 },
                 {
@@ -242,6 +237,10 @@ describe('VideoPlayerComponent — collapsible channels rail', () => {
                     },
                 },
                 {
+                    provide: PORTAL_EXTERNAL_PLAYBACK,
+                    useValue: { activeSession: signal(null) },
+                },
+                {
                     provide: TmdbEnrichmentService,
                     useValue: { isEnabled: () => true },
                 },
@@ -254,7 +253,6 @@ describe('VideoPlayerComponent — collapsible channels rail', () => {
                     imports: [
                         AsyncPipe,
                         StubChannelListHiddenStateComponent,
-                        StubM3uLiveTilesComponent,
                         StubSidebarComponent,
                         MockPipe(
                             TranslatePipe,
@@ -395,192 +393,5 @@ describe('VideoPlayerComponent — collapsible channels rail', () => {
         );
         expect(component.guideOpen()).toBe(true);
         expect(guideSource.scopeId()).toBe('group:Sports');
-    });
-
-    // Hugo, 19 Dec 2026 at 01:12: « Poir tout les écrans que IPTVnator a soit
-    // fait les supprimer, ou e les refaire ect ».
-    describe('« Toutes les chaînes » while nothing plays', () => {
-        const [first, second] = ['one', 'two'].map(
-            (id) =>
-                ({
-                    id,
-                    url: `http://localhost/${id}.m3u8`,
-                    name: id,
-                    epgParams: '',
-                    radio: 'false',
-                    tvg: { id: '', logo: '', name: id },
-                }) as Channel
-        );
-        const tiles = (): StubM3uLiveTilesComponent | undefined =>
-            fixture.debugElement.query(By.directive(StubM3uLiveTilesComponent))
-                ?.componentInstance;
-        const show = (playing: Channel | null): void => {
-            activeChannel.set(playing);
-            activeChannel$.next(playing);
-            fixture.detectChanges();
-        };
-
-        beforeEach(() => {
-            channels.set([first, second]);
-            channels$.next([first, second]);
-            storeMock.dispatch.mockClear();
-        });
-
-        it('shows the tiles on the whole page, no list and no way back to one', () => {
-            sidebarState.setState('m3u', 'collapsed');
-            fixture.detectChanges();
-
-            expect(tiles()?.channels()).toEqual([first, second]);
-            expect(query('.content-container')?.classList).toContain(
-                'content-container--tiles'
-            );
-            expect(query('.sidebar')).toBeNull();
-            expect(query('.sidebar-restore')).toBeNull();
-            expect(query('app-portal-empty-state')).toBeNull();
-            expect(hiddenState()).toBeNull();
-        });
-
-        it('plays the chosen tile beside the list, and shows the tiles again once it leaves', () => {
-            fixture.detectChanges();
-            tiles()?.channelActivated.emit(second);
-            expect(storeMock.dispatch).toHaveBeenCalledWith(
-                ChannelActions.setActiveChannel({
-                    channel: second,
-                    startPlayback: true,
-                })
-            );
-
-            show(second);
-            expect(tiles()).toBeUndefined();
-            expect(query('.sidebar')).not.toBeNull();
-            expect(query('.content-container')?.classList).not.toContain(
-                'content-container--tiles'
-            );
-
-            show(null);
-            expect(tiles()).toBeDefined();
-            expect(query('.sidebar')).toBeNull();
-        });
-
-        it('takes « hide the list » and its shortcut away with the list', () => {
-            const press = () =>
-                document.dispatchEvent(
-                    new KeyboardEvent('keydown', {
-                        key: 'b',
-                        ctrlKey: true,
-                        bubbles: true,
-                    })
-                );
-            const collapsed = sidebarState.isCollapsedFor('m3u');
-            fixture.detectChanges();
-            expect(sidebarState.withoutList()).toBe('m3u');
-            press();
-            expect(collapsed()).toBe(false);
-
-            show(second);
-            expect(sidebarState.withoutList()).toBeNull();
-            press();
-            expect(collapsed()).toBe(true);
-
-            show(null);
-            expect(sidebarState.withoutList()).toBe('m3u');
-            fixture.destroy();
-            expect(sidebarState.withoutList()).toBeNull();
-        });
-
-        it('hands the tiles the bar’s search', () => {
-            fixture.detectChanges();
-            expect(tiles()?.searchTerm()).toBe('');
-
-            queryParams$.next({ q: 'news' });
-            fixture.detectChanges();
-            expect(tiles()?.searchTerm()).toBe('news');
-        });
-
-        it('waits with the tiles while the playlist is read', () => {
-            channels.set([]);
-            channelsLoading.set(true);
-            fixture.detectChanges();
-            expect(tiles()?.loading()).toBe(true);
-            expect(query('.sidebar')).toBeNull();
-        });
-
-        describe('of « Groupes »', () => {
-            const rail = (): StubSidebarComponent =>
-                fixture.debugElement.query(By.directive(StubSidebarComponent))
-                    .componentInstance;
-            const open = async (): Promise<void> => {
-                fixture.detectChanges();
-                const [list] = await fixture.getDeferBlocks();
-                await list.render(DeferBlockState.Complete);
-                fixture.detectChanges();
-            };
-
-            beforeEach(() =>
-                routeParams$.next({ id: playlistId(), view: 'groups' })
-            );
-
-            it('shows the selected group’s beside the groups alone', async () => {
-                await open();
-                expect(query('.sidebar')?.classList).toContain('sidebar--rail');
-                expect(query('.content-container')?.classList).not.toContain(
-                    'content-container--tiles'
-                );
-                expect(query('app-portal-empty-state')).toBeNull();
-                expect(rail().railOnly()).toBe(true);
-                // No group told yet: on their way, never « none ».
-                expect(tiles()?.group()).toBeNull();
-                expect(tiles()?.loading()).toBe(true);
-
-                rail().selectedGroupChange.emit('Sports');
-                fixture.detectChanges();
-                expect(tiles()?.group()).toBe('Sports');
-                expect(tiles()?.loading()).toBe(false);
-            });
-
-            it('brings the group’s list back beside the one that plays', async () => {
-                await open();
-                show(second);
-                expect(tiles()).toBeUndefined();
-                expect(rail().railOnly()).toBe(false);
-                expect(query('.sidebar')?.classList).not.toContain(
-                    'sidebar--rail'
-                );
-
-                // The width the column ends at, which its list takes at once
-                // while the column slides (m3u-group-header.e2e.ts).
-                rail().sidebarWidthRequested.emit(520);
-                fixture.detectChanges();
-                const { style } = query('.sidebar') as HTMLElement;
-                expect(style.width).toBe('520px');
-                expect(style.getPropertyValue('--resizable-width')).toBe(
-                    '520px'
-                );
-            });
-
-            it('can still hide the groups, with a way back over the tiles', () => {
-                fixture.detectChanges();
-                expect(sidebarState.withoutList()).toBeNull();
-                component.toggleSidebar();
-                fixture.detectChanges();
-                expect(query('.sidebar-restore')).not.toBeNull();
-                expect(hiddenState()).toBeNull();
-                expect(tiles()?.besideRestore()).toBe(true);
-            });
-        });
-
-        it('shows every channel outside « Groupes »', () => {
-            fixture.detectChanges();
-            expect(tiles()?.group()).toBeUndefined();
-            expect(tiles()?.loading()).toBe(false);
-        });
-
-        it('keeps the list for a playlist without channels', () => {
-            channels.set([]);
-            fixture.detectChanges();
-            expect(tiles()).toBeUndefined();
-            expect(query('.sidebar')).not.toBeNull();
-            expect(query('app-portal-empty-state')).not.toBeNull();
-        });
     });
 });

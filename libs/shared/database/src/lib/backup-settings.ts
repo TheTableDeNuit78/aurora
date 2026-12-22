@@ -11,16 +11,18 @@ import { SHARED_APP_SETTINGS } from '@iptvnator/shared/interfaces';
  * changed — one place per setting in the backup, never the whole object again
  * for one toggle.
  *
- * Left out: what belongs to this PC alone (its downloads' folder) — a path
- * of this PC means nothing on another one. The MPV/VLC paths left with those
- * players (3R-LECTEURS-P18F-2-3): the window no longer has them, and no base
- * ever kept one.
+ * Left out: what belongs to this PC alone (its players' and downloads'
+ * folders) — a path of this PC means nothing on another one.
  */
 export const BACKUP_SETTING_PREFIX = 'aurora:settings:';
 /** The window's settings, under `BACKUP_SETTING_PREFIX`. */
 export const APP_SETTING_SCOPE = 'app.';
 /** This PC's own paths: never kept for the backup, never read back. */
-export const LOCAL_ONLY_SETTINGS: readonly string[] = ['downloadFolder'];
+export const LOCAL_ONLY_SETTINGS: readonly string[] = [
+    'mpvPlayerPath',
+    'vlcPlayerPath',
+    'downloadFolder',
+];
 
 const APP_PREFIX = BACKUP_SETTING_PREFIX + APP_SETTING_SCOPE;
 /** `LIKE` has no wildcard in the prefix: `_` and `%` are absent from it. */
@@ -56,7 +58,9 @@ export function mirrorAppSettings(
     const texts = settingTexts(settings);
     if (texts.size === 0) return 0;
     const upsert = sqliteDb.prepare(UPSERT_SQL);
-    const kept = sqliteDb.prepare('SELECT key FROM app_state WHERE key LIKE ?');
+    const kept = sqliteDb.prepare(
+        'SELECT key FROM app_state WHERE key LIKE ?'
+    );
     const remove = sqliteDb.prepare('DELETE FROM app_state WHERE key = ?');
     return sqliteDb.transaction(() => {
         let changed = 0;
@@ -97,6 +101,15 @@ export function mirrorAppSettingsAtStart(
         mirrorAppSettings(sqliteDb, { ...mine, ...taken });
         return taken;
     })();
+}
+
+/** Whether this PC ever kept its settings for the backup. */
+export function hasMirroredAppSettings(sqliteDb: Database.Database): boolean {
+    return (
+        sqliteDb
+            .prepare('SELECT 1 FROM app_state WHERE key LIKE ? LIMIT 1')
+            .get(APP_LIKE) !== undefined
+    );
 }
 
 /** The kept settings, as the window gave them; a row it cannot read is left out. */

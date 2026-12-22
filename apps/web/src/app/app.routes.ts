@@ -17,7 +17,10 @@ import {
     WORKSPACE_KEEP_SCROLL_ON_BACK,
     WorkspaceStartupPreferencesService,
 } from '@iptvnator/workspace/shell/util';
-import { CODE_FIELD_URL } from './code-field-redirect';
+import {
+    serverAccessGuard,
+    serverSignInGuard,
+} from './server-storage/server-access.guard';
 import { settingsUnsavedChangesGuard } from './settings/settings-unsaved-changes.guard';
 
 // The workspace activates only once the settings are known.
@@ -133,6 +136,7 @@ export const routes: Routes = [
     },
     {
         path: 'workspace',
+        canActivate: [serverAccessGuard],
         providers: [
             {
                 provide: CATALOG_SHOWCASE,
@@ -286,13 +290,13 @@ export const routes: Routes = [
             },
         ],
     },
-    // C531 (Hugo, 16 Dec 2026: « Jeton d'accès requis » → « Remplacer par
-    // la case du code »): IPTVnator's sign-in page gives way to the code
-    // field of Settings → Server, the one the phone already types its code in.
     {
         path: 'server-sign-in',
-        redirectTo: CODE_FIELD_URL,
-        pathMatch: 'full',
+        canActivate: [serverSignInGuard],
+        loadComponent: () =>
+            import('./server-storage/server-sign-in.component').then(
+                (c) => c.ServerSignInComponent
+            ),
     },
     {
         path: 'settings',

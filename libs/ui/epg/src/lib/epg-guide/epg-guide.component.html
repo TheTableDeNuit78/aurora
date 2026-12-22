@@ -11,6 +11,7 @@
         [coverageLoaded]="coverageFilterAvailable()"
         [coverageStatus]="coverageStatus()"
         [density]="density()"
+        [zoom]="zoom()"
         [spanHours]="spanHours()"
         [filter]="filter()"
         [searchEnabled]="searchEnabled"
@@ -177,7 +178,7 @@
             [style.height.px]="rowHeightPx()"
             (focusRequested)="focusCell(index, $event)"
             (channelActivated)="pointerRow(channel)"
-            (channelCommitted)="pointerCommitRow(channel)"
+            (channelCommitted)="pointerRow(channel, $event)"
             (detailsRequested)="openDetails(channel, $event)"
             (watchRequested)="watch(channel, $event)"
         />
@@ -218,7 +219,7 @@
         ><kbd>&larr;</kbd><kbd>&rarr;</kbd
         >{{ 'EPG.GUIDE.KEYS.PROGRAMME' | translate }}</span
     >
-    <!-- 3R-GUIDE-TOUCHES-FR: the key names in the app's language. -->
+    <!-- 3R-GUIDE-TOUCHES-FR: the key names of « Tes touches ». -->
     <span
         ><kbd>{{ 'WORKSPACE.SHORTCUTS.KEY_NAMES.ENTER' | translate }}</kbd
         >{{ 'EPG.GUIDE.KEYS.PLAY' | translate }}</span

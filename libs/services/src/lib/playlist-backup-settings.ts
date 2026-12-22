@@ -18,6 +18,7 @@ import {
  */
 
 type Values = Record<string, unknown>;
+type PlayerPaths = { mpv?: string; vlc?: string };
 
 const isRecord = (value: unknown): value is Values =>
     value !== null && typeof value === 'object' && !Array.isArray(value);
@@ -25,12 +26,14 @@ const isRecord = (value: unknown): value is Values =>
 /**
  * This PC's own paths, the `LOCAL_ONLY_SETTINGS` of the settings store, which
  * a Firebase restore never sets. A backup file sets them only when Electron
- * finds them here: the download folder (3R-SAUVEGARDE-DOSSIER-TELECHARGEMENT,
- * Hugo, 7 Dec 2026 at 03:14) — that setting only: downloads still go to the
- * folder authorized in Electron. The MPV/VLC paths left with those players
- * (3R-LECTEURS-P18F-2-3): a file that still holds them sets nothing, as any
- * setting the store no longer saves.
+ * finds them here: the players, and the download folder
+ * (3R-SAUVEGARDE-DOSSIER-TELECHARGEMENT, Hugo, 7 Dec 2026 at 03:14) — that
+ * setting only: downloads still go to the folder authorized in Electron.
  */
+const PLAYER_PATHS = [
+    ['mpvPlayerPath', 'mpv'],
+    ['vlcPlayerPath', 'vlc'],
+] as const;
 const FOLDER_PATHS = ['downloadFolder'] as const;
 
 /** The file's settings: the EPG addresses apart, every other one in `values`. */
@@ -69,11 +72,10 @@ export async function restorableSettings(
         if (value !== undefined) patch[key] = value;
     }
     // C316 b, C318 c, 3R-LECTEURS-HTML5-SEUL-F5, as a Firebase restore: a
-    // removed player (MPV, VLC too) plays in HTML5. A retired setting (the
-    // double-click, C514 A) is no key of DEFAULT_SETTINGS: never taken.
+    // removed player (MPV, VLC too) plays in HTML5, the double-click off.
     retireRemovedPlayer(patch);
     keepTmdbKeyUnlessGiven(patch, values);
-    await keepFoldersThisPcLacks(patch, here);
+    await keepPathsThisPcLacks(patch, here);
     return patch as Partial<Settings>;
 }
 
@@ -157,14 +159,17 @@ function joinLists(value: unknown[], here: unknown): unknown[] {
 }
 
 /**
- * A group (rails, TMDB): the file's entries it knows, of the right type, over
- * this PC's.
+ * A group (rails, TMDB, keys): the file's entries of the right type over this
+ * PC's. A group with fixed entries takes only those it knows; an open one,
+ * empty by default (`playerKeyBindings`), takes text entries.
  */
 function mergeGroup(value: Values, model: Values, here: unknown): Values {
+    const known = Object.keys(model);
     const merged: Values = isRecord(here) ? { ...here } : {};
-    for (const key of Object.keys(model)) {
+    for (const key of known.length > 0 ? known : Object.keys(value)) {
         if (!(key in value)) continue;
-        const entry = restorable(value[key], model[key], merged[key]);
+        const type = known.length > 0 ? model[key] : '';
+        const entry = restorable(value[key], type, merged[key]);
         if (entry !== undefined) merged[key] = entry;
     }
     return merged;
@@ -180,16 +185,40 @@ function keepTmdbKeyUnlessGiven(patch: Values, values: Values): void {
     }
 }
 
-async function keepFoldersThisPcLacks(
+async function keepPathsThisPcLacks(
     patch: Values,
     here: Values
 ): Promise<void> {
-    const foldersHere = await Promise.all(
-        FOLDER_PATHS.map((name) => folderHere(patch[name], here[name]))
-    );
+    const asked: PlayerPaths = {};
+    for (const [name, player] of PLAYER_PATHS) {
+        const path = patch[name];
+        if (
+            typeof path === 'string' &&
+            path.trim() !== '' &&
+            path !== here[name]
+        ) {
+            asked[player] = path;
+        } else {
+            delete patch[name];
+        }
+    }
+    const noPlayerToAsk = Object.keys(asked).length === 0;
+    // The folder and the players are asked at the same time: the restore
+    // waits for the slower answer, not for one after the other.
+    const [foldersHere, found] = await Promise.all([
+        Promise.all(
+            FOLDER_PATHS.map((name) => folderHere(patch[name], here[name]))
+        ),
+        noPlayerToAsk ? Promise.resolve(undefined) : playersFound(asked),
+    ]);
     FOLDER_PATHS.forEach((name, index) => {
         if (!foldersHere[index]) delete patch[name];
     });
+    if (noPlayerToAsk) return;
+    for (const [name, player] of PLAYER_PATHS) {
+        // `false` is a proven absence, `null` an unknown: only `true` counts.
+        if (found?.[player] !== true) delete patch[name];
+    }
 }
 
 /** Only a text naming another folder than this PC's, that Electron finds. */
@@ -200,6 +229,14 @@ async function folderHere(path: unknown, thisPc: unknown): Promise<boolean> {
         path !== thisPc &&
         (await folderFound(path)) === true
     );
+}
+
+async function playersFound(paths: PlayerPaths) {
+    try {
+        return await window.electron?.getExternalPlayerAvailability?.(paths);
+    } catch {
+        return undefined;
+    }
 }
 
 /** No bridge (web, an older Electron) or a failure: unknown, so this PC's stays. */

@@ -9,7 +9,7 @@ import type {
     PlayerControlsState,
 } from './player-controls.model';
 
-const CONTROL_MENUS = ['volume', 'settings'] as const;
+const CONTROL_MENUS = ['volume', 'settings', 'stats'] as const;
 
 export type ControlsMenu = (typeof CONTROL_MENUS)[number];
 export type ControlsMenuAvailability = Readonly<Record<ControlsMenu, boolean>>;
@@ -26,6 +26,7 @@ function getControlsMenuAvailability(
             anySettingsGroupAvailable(
                 getSettingsGroupAvailability(capabilities, state)
             ),
+        stats: showControls && capabilities.streamStats,
     };
 }
 
@@ -39,9 +40,12 @@ function getControlsMenuAvailability(
 export class ControlsMenuState {
     readonly volumeOpen = signal(false);
     readonly settingsOpen = signal(false);
+    readonly statsOpen = signal(false);
     readonly settingsFocus = signal<SettingsGroup | null>(null);
 
-    readonly anyOpen = computed(() => this.volumeOpen() || this.settingsOpen());
+    readonly anyOpen = computed(
+        () => this.volumeOpen() || this.settingsOpen() || this.statsOpen()
+    );
 
     toggle(menu: ControlsMenu): void {
         const target = this.signalFor(menu);
@@ -74,6 +78,7 @@ export class ControlsMenuState {
     closeAll(): void {
         this.volumeOpen.set(false);
         this.settingsOpen.set(false);
+        this.statsOpen.set(false);
         this.settingsFocus.set(null);
     }
 
@@ -105,6 +110,8 @@ export class ControlsMenuState {
                 return this.volumeOpen;
             case 'settings':
                 return this.settingsOpen;
+            case 'stats':
+                return this.statsOpen;
         }
     }
 }

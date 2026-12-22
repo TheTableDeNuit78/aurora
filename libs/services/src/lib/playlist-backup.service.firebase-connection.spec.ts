@@ -160,31 +160,6 @@ describe('PlaylistBackupService — the Firebase connection in the file', () => 
         expect(importPort).not.toHaveBeenCalled();
     });
 
-    it("3R-FIREBASE-COMPTE-ENVOI-AUTO-F1: the summary says what Electron did with the file's connection; nothing when the file had none", async () => {
-        for (const answer of [
-            'restored',
-            'kept',
-            'invalid',
-            'failed',
-        ] as const) {
-            importPort.mockResolvedValueOnce(answer);
-            const summary = await service().importBackup(
-                fileWith({ firebase: CONNECTION })
-            );
-            expect(summary.firebase).toBe(answer);
-        }
-        // Electron's call broke: nothing written on this PC.
-        importPort.mockRejectedValueOnce(new Error('ipc closed'));
-        expect(
-            (await service().importBackup(fileWith({ firebase: CONNECTION })))
-                .firebase
-        ).toBe('failed');
-        // No connection in the file: the summary has no such field.
-        expect(await service().importBackup(fileWith({}))).not.toHaveProperty(
-            'firebase'
-        );
-    });
-
     it('a failure of Electron leaves the rest of the restore as it is', async () => {
         importPort.mockRejectedValueOnce(new Error('ipc closed'));
         const summary = await service().importBackup(

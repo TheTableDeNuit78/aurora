@@ -66,7 +66,7 @@ describe('WebPlayerViewComponent shared web controls metadata', () => {
                 },
                 {
                     provide: RuntimeCapabilitiesService,
-                    useValue: { isElectron: false },
+                    useValue: { supportsManagedExternalPlayers: false },
                 },
                 {
                     provide: SettingsStore,
@@ -479,6 +479,10 @@ describe('WebPlayerViewComponent shared web controls metadata', () => {
     async function renderHtmlPlayer(
         metadata: Partial<ResolvedPortalPlayback> = {}
     ): Promise<StubHtmlVideoPlayerComponent> {
+        fixture.componentRef.setInput(
+            'playerOverride',
+            VideoPlayer.Html5Player
+        );
         setPlayback(metadata);
         fixture.detectChanges();
         await fixture.whenStable();

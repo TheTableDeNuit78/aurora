@@ -174,11 +174,10 @@ test.describe('@telephone la barre du haut, téléphone tenu debout', () => {
         isMobile: true,
     });
 
-    test('transparente en haut de page, voilée quand on défile : l’Accueil, puis Films ; le Direct et Favoris partent transparents', async ({
+    test('transparente en haut de page, voilée quand on défile : l’Accueil, puis Films', async ({
         page,
         request,
     }) => {
-        test.setTimeout(60_000);
         await preparer(page, request);
         await page.goto('/workspace/dashboard');
 
@@ -213,8 +212,11 @@ test.describe('@telephone la barre du haut, téléphone tenu debout', () => {
         await page.getByTestId('bottom-tab-live').tap();
         await expect(page).toHaveURL(/\/live/);
         await claire(page);
+    });
 
-        // Le Direct, ses chaînes là, puis Favoris : transparents.
+    test('le Direct et Favoris partent transparents', async ({ page }) => {
+        await addXtreamPortal(page, COMPTE);
+        await page.getByTestId('bottom-tab-live').tap();
         await expect(
             page.locator('app-grid-list#live-channel-tiles mat-card').first()
         ).toBeVisible();
@@ -222,5 +224,20 @@ test.describe('@telephone la barre du haut, téléphone tenu debout', () => {
         await page.getByTestId('bar-favorites').tap();
         await expect(page).toHaveURL(/\/workspace\/global-favorites/);
         await claire(page);
+    });
+});
+
+test.describe('@telephone le PC garde sa barre', () => {
+    test.use({ viewport: { width: 1280, height: 800 } });
+
+    test('sur l’Accueil, la barre garde son fond dès le haut', async ({
+        page,
+    }) => {
+        await addXtreamPortal(page, COMPTE);
+        await page.goto('/workspace/dashboard');
+        await expect(page.locator('.workspace-shell')).toHaveClass(
+            /content-under-bar/
+        );
+        await voilee(page);
     });
 });

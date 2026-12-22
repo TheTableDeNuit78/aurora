@@ -134,6 +134,12 @@ export interface EpgGuideSource {
         displayed?: readonly EpgGuideChannel[],
         onConfirmed?: () => void
     ): void;
+    /** Explicitly replay a channel whose external playback cannot be verified. */
+    retryActive?(
+        channel: EpgGuideChannel,
+        displayed?: readonly EpgGuideChannel[],
+        onConfirmed?: () => void
+    ): boolean;
     /** Results identify catalogue entries independently of the selected scope. */
     readonly searchAcrossScopes?: boolean;
     /** Optional programme search; the toolbar hides its field when absent. */

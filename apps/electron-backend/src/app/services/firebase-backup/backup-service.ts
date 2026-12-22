@@ -12,7 +12,11 @@
  * given back; only the key, sealed by Windows, is kept.
  */
 import { randomUUID } from 'node:crypto';
-import type { BackupMark } from '@iptvnator/shared/database';
+import type {
+    BackupMark,
+    BackupRestoreResult,
+    RemoteBackupItem,
+} from '@iptvnator/shared/database';
 import type {
     FirebaseBackupAnswer,
     FirebaseBackupSignIn,
@@ -23,7 +27,6 @@ import type { BackupConfig, BackupConfigWrite } from './backup-config';
 import type { BackupKeyParams } from './backup-crypto';
 import { obtainBackupKey } from './backup-key';
 import { BACKUP_FLUSH_LIMIT_MS, FirebaseBackupRunner } from './backup-runner';
-import type { BackupRunnerDeps } from './backup-runner';
 import type { BackupRunnerTunables } from './backup-runner-types';
 import {
     BACKUP_RESTORE_ANSWER_LIMIT_MS,
@@ -54,11 +57,7 @@ export interface BackupBase {
     localAccountIds(): readonly string[];
     /** A `sealed` kind's keys on this PC (`readBackupKeys`). */
     localKeys?(kind: string): readonly string[];
-    /**
-     * The engine's (`localClockOffsetMs`: `applyBackupItems`'s,
-     * 3R-FIREBASE-HORLOGE).
-     */
-    apply: BackupRunnerDeps['apply'];
+    apply(items: readonly RemoteBackupItem[]): BackupRestoreResult;
     /**
      * The check after each read-back (`backup-verify.ts`), the branches not
      * read this time left out, then the date of the others: marks added.
@@ -103,12 +102,6 @@ export interface FirebaseBackupServiceDeps {
      * engine while it runs (`backup-network.ts`; stopped with it).
      */
     readonly isOnline?: () => boolean;
-    /**
-     * 3R-FIREBASE-HORLOGE: the engines read this PC's dates as Firebase's
-     * (`BackupRunnerDeps.clockFromFirebase`); on unless `false` (the essays
-     * that count each request).
-     */
-    readonly clockFromFirebase?: boolean;
     /**
      * Given to each engine (tests: short times; the app: its stream client,
      * 3R-FIREBASE-ECOUTE-DIRECT).
@@ -492,11 +485,10 @@ export class FirebaseBackupService {
             clearMark: (mark) => base.clearMark(mark),
             localAccountIds: () => base.localAccountIds(),
             localKeys: (kind) => base.localKeys?.(kind) ?? [],
-            apply: (items, offsetMs) => base.apply(items, offsetMs),
+            apply: (items) => base.apply(items),
             verify: (places, skipped) => base.verify?.(places, skipped) ?? 0,
             readBackSkip: (now) => base.readBackSkip?.(now) ?? [],
             isOnline: this.deps.isOnline,
-            clockFromFirebase: this.deps.clockFromFirebase ?? true,
             log: this.deps.log,
             onStatus: () => {
                 if (runner === this.runner) this.publish();

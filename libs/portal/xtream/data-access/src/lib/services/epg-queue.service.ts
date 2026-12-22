@@ -55,35 +55,20 @@ export class EpgQueueService implements OnDestroy {
     private readonly fallbackService = inject(XtreamXmltvFallbackService);
     private readonly settingsStore = inject(SettingsStore);
     private readonly epgPreferences = inject(EpgPreferencesService);
-    private readonly sources = inject(EpgSourceSettingsService);
-    private readonly sourceSubscription = this.sources.changed$.subscribe(
-        () => {
-            this.enqueueGeneration++;
-            this.queue = [];
-            for (const id of new Set([
-                ...this.cache.keys(),
-                ...this.inFlight,
-                ...this.visibleSet,
-            ])) {
-                this.invalidate(id);
-                this.epgResult$.next({ streamId: id, items: [] });
-            }
+    private readonly sourceSubscription = inject(
+        EpgSourceSettingsService
+    ).changed$.subscribe(() => {
+        this.enqueueGeneration++;
+        this.queue = [];
+        for (const id of new Set([
+            ...this.cache.keys(),
+            ...this.inFlight,
+            ...this.visibleSet,
+        ])) {
+            this.invalidate(id);
+            this.epgResult$.next({ streamId: id, items: [] });
         }
-    );
-    /**
-     * A source's programmes are in: « nothing on this channel », answered or
-     * on its way, may be wrong now. The programmes known stay.
-     */
-    private readonly importSubscription = this.sources.imported$.subscribe(
-        () => {
-            for (const id of new Set([
-                ...this.cache.keys(),
-                ...this.inFlight,
-            ])) {
-                if (!this.cache.get(id)?.data.length) this.invalidate(id);
-            }
-        }
-    );
+    });
     private readonly logger = createLogger('EpgQueueService');
     private readonly previewLimit = 3;
 
@@ -548,7 +533,6 @@ export class EpgQueueService implements OnDestroy {
 
     ngOnDestroy(): void {
         this.sourceSubscription.unsubscribe();
-        this.importSubscription.unsubscribe();
         this.epgResult$.complete();
     }
 }

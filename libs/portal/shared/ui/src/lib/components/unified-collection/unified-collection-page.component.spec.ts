@@ -2,11 +2,6 @@ import { ChangeDetectionStrategy, Component, ViewChild } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import {
-    NavigationEnd,
-    NavigationSkipped,
-    NavigationSkippedCode,
-} from '@angular/router';
-import {
     COLLECTION_VIEW_STATE_KEY,
     CollectionScope,
     OPEN_COLLECTION_DETAIL_STATE_KEY,
@@ -64,8 +59,8 @@ describe('UnifiedCollectionPageComponent', () => {
         recentData,
         dialogService,
         snackBar,
+        workspaceViewCommands,
         router,
-        routerSays,
         setRouteParams,
         setRouteQueryParams,
     } = bed;
@@ -628,6 +623,62 @@ describe('UnifiedCollectionPageComponent', () => {
         expect(favoritesData.removeFavorite).not.toHaveBeenCalled();
     });
 
+    it('registers a workspace command when the current view has actionable items', async () => {
+        fixture.detectChanges();
+        await fixture.whenStable();
+
+        fixture.componentInstance.allItems.set([
+            {
+                uid: 'm3u::playlist-1::one',
+                name: 'Favorite One',
+                contentType: 'live',
+                sourceType: 'm3u',
+                playlistId: 'playlist-1',
+                playlistName: 'Playlist One',
+                streamUrl: 'https://example.com/one.m3u8',
+            },
+        ]);
+        TestBed.flushEffects();
+
+        expect(workspaceViewCommands.registerCommand).toHaveBeenCalledWith(
+            expect.objectContaining({
+                id: 'unified-collection-clear-current-favorites',
+                group: 'view',
+                icon: 'delete_sweep',
+                labelKey: 'WORKSPACE.SHELL.CLEAR_FAVORITES_TYPE',
+                descriptionKey:
+                    'WORKSPACE.SHELL.COMMANDS.CLEAR_CURRENT_VIEW_DESCRIPTION',
+            })
+        );
+    });
+
+    it('unregisters the workspace command when the current view becomes empty', async () => {
+        const unregister = jest.fn();
+        workspaceViewCommands.registerCommand.mockReturnValue(unregister);
+
+        fixture.detectChanges();
+        await fixture.whenStable();
+
+        fixture.componentInstance.allItems.set([
+            {
+                uid: 'm3u::playlist-1::one',
+                name: 'Favorite One',
+                contentType: 'live',
+                sourceType: 'm3u',
+                playlistId: 'playlist-1',
+                playlistName: 'Playlist One',
+                streamUrl: 'https://example.com/one.m3u8',
+            },
+        ]);
+        TestBed.flushEffects();
+
+        fixture.componentInstance.allItems.set([]);
+        TestBed.flushEffects();
+        fixture.detectChanges();
+
+        expect(unregister).toHaveBeenCalled();
+    });
+
     it('reloads favorites when bulk clear persistence fails', async () => {
         const liveItems = [
             {
@@ -741,9 +792,8 @@ describe('UnifiedCollectionPageComponent', () => {
                 ?.textContent
         ).toContain('2001');
         expect(
-            hostFixture.componentInstance.pageComponent?.[
-                'detailState'
-            ].seriesResume()?.episodeNumber
+            hostFixture.componentInstance.pageComponent?.selectedDetailSeriesResume()
+                ?.episodeNumber
         ).toBe(1);
         hostFixture.destroy();
     });
@@ -762,7 +812,7 @@ describe('UnifiedCollectionPageComponent', () => {
                 seasonNumber: 2,
                 episodeNumber: 1,
             };
-            fixture.componentInstance['detailState'].seriesResume.set(
+            fixture.componentInstance.selectedDetailSeriesResume.set(
                 seriesResume
             );
             fixture.componentInstance.selectedDetailItem.set({
@@ -864,147 +914,6 @@ describe('UnifiedCollectionPageComponent', () => {
         expect(
             hostFixture.nativeElement.querySelector('.detail-probe')
         ).toBeNull();
-    });
-
-    describe('its own tab clicked while a title is open in place of the list', () => {
-        const LIST = '/workspace/global-favorites';
-        const title: UnifiedCollectionItem = {
-            uid: 'xtream::xtream-1::series:103',
-            name: 'Open Series',
-            contentType: 'series',
-            sourceType: 'xtream',
-            playlistId: 'xtream-1',
-            playlistName: 'Xtream One',
-            xtreamId: 103,
-            categoryId: 3,
-        };
-        const skipped = () =>
-            new NavigationSkipped(
-                2,
-                LIST,
-                '',
-                NavigationSkippedCode.IgnoredSameUrlNavigation
-            );
-        let host: ComponentFixture<HostUnifiedCollectionPageComponent>;
-        let back: jest.SpyInstance;
-
-        const shown = () => {
-            host.detectChanges();
-            return !!host.nativeElement.querySelector('.detail-probe');
-        };
-
-        beforeEach(async () => {
-            back = jest
-                .spyOn(window.history, 'back')
-                .mockImplementation(() => undefined);
-            host = TestBed.createComponent(HostUnifiedCollectionPageComponent);
-            host.detectChanges();
-            await host.whenStable();
-        });
-
-        afterEach(() => {
-            back.mockRestore();
-            window.history.replaceState({}, document.title);
-        });
-
-        it('steps back to the list it was opened from', () => {
-            host.componentInstance.pageComponent?.onGridItemSelected(title);
-            expect(shown()).toBe(true);
-
-            routerSays(skipped(), { trigger: 'imperative' });
-
-            expect(back).toHaveBeenCalledTimes(1);
-        });
-
-        it('shows the list in place when the title came from elsewhere', () => {
-            window.history.replaceState(
-                { [OPEN_COLLECTION_DETAIL_STATE_KEY]: { item: title } },
-                document.title
-            );
-            window.dispatchEvent(new PopStateEvent('popstate'));
-            expect(shown()).toBe(true);
-
-            routerSays(skipped(), { trigger: 'imperative' });
-
-            expect(back).not.toHaveBeenCalled();
-            expect(shown()).toBe(false);
-        });
-
-        it('shows the list when the tab only drops the typed filter, never as it is typed', () => {
-            const page = host.componentInstance.pageComponent;
-            page?.onGridItemSelected(title);
-            const end = new NavigationEnd(2, LIST, LIST);
-
-            routerSays(end, {
-                trigger: 'imperative',
-                extras: { replaceUrl: true },
-            });
-            expect(shown()).toBe(true);
-
-            routerSays(end, { trigger: 'imperative' });
-            expect(shown()).toBe(false);
-            expect(back).not.toHaveBeenCalled();
-        });
-
-        it('keeps the title on Back or Forward, and when the navigation brings one', () => {
-            host.componentInstance.pageComponent?.onGridItemSelected(title);
-
-            routerSays(skipped(), { trigger: 'popstate' });
-            routerSays(skipped(), {
-                trigger: 'imperative',
-                extras: {
-                    state: {
-                        [OPEN_COLLECTION_DETAIL_STATE_KEY]: { item: title },
-                    },
-                },
-            });
-
-            expect(back).not.toHaveBeenCalled();
-            expect(shown()).toBe(true);
-        });
-
-        it('keeps the title, and its player, while the mini-player holds the page aside', async () => {
-            const page = host.componentInstance.pageComponent;
-            page?.onGridItemSelected(title);
-            expect(shown()).toBe(true);
-            const aside = host.nativeElement as HTMLElement;
-            const home = aside.parentNode;
-            // What the route strategy does: out of the document, alive.
-            aside.remove();
-
-            // Back between two other pages, a row added to the history
-            // meanwhile, then a click on the tab of the page on screen.
-            window.history.replaceState({}, document.title);
-            window.dispatchEvent(new PopStateEvent('popstate'));
-            expect(shown()).toBe(true);
-            window.dispatchEvent(new Event('iptvnator-history-changed'));
-            await host.whenStable();
-            expect(shown()).toBe(true);
-            routerSays(skipped(), { trigger: 'imperative' });
-            expect(shown()).toBe(true);
-            expect(back).not.toHaveBeenCalled();
-
-            // « Agrandir »: back by its address alone, with its title; a
-            // heart clicked then reads the rows again.
-            const films = '/workspace/xtreams/1/vod';
-            routerSays(new NavigationEnd(3, films, films), {
-                trigger: 'imperative',
-            });
-            home?.appendChild(aside);
-            routerSays(new NavigationEnd(4, LIST, LIST), {
-                trigger: 'imperative',
-            });
-            window.dispatchEvent(new Event('iptvnator-favorites-changed'));
-            await host.whenStable();
-            expect(shown()).toBe(true);
-
-            // Back, then, to an entry without a title, while the rows are
-            // being read: the list.
-            window.dispatchEvent(new Event('iptvnator-favorites-changed'));
-            window.dispatchEvent(new PopStateEvent('popstate'));
-            await host.whenStable();
-            expect(shown()).toBe(false);
-        });
     });
 
     it('routes cross-provider collection detail opens through the global collection route', async () => {

@@ -34,8 +34,8 @@ const RELEASE_EVENTS = ['pause', 'ended', 'emptied', 'error'] as const;
  * In Electron the lock is a main-process `powerSaveBlocker` behind
  * `window.electron.setPlaybackKeepAwake` (Chromium's own video wake lock is
  * unreliable on Linux — DE-dependent D-Bus inhibitors, see the issue). In the
- * PWA it is the standard Screen Wake Lock API. Since MPV and VLC left the
- * app (P18f), no video plays here outside a `<video>` element.
+ * PWA it is the standard Screen Wake Lock API. Embedded MPV and external
+ * MPV/VLC render no `<video>` here and manage display sleep themselves.
  *
  * Visibility gates the lock in both modes: a minimized window streaming
  * audio in the background should not pin the display on. The exception is a
@@ -71,6 +71,11 @@ export class PlaybackKeepAwakeService {
     private readonly onPictureInPictureChange = () => {
         this.sync();
     };
+
+    /** Whether any tracked `<video>` is currently playing. */
+    hasPlayingVideo(): boolean {
+        return this.playingVideos.size > 0;
+    }
 
     start(): void {
         if (this.started) {

@@ -3,13 +3,14 @@ import {
     ChangeDetectionStrategy,
     Component,
     computed,
+    DestroyRef,
     effect,
     inject,
     Injector,
     linkedSignal,
     signal,
+    type Type,
     untracked,
-    viewChild,
 } from '@angular/core';
 import { NgComponentOutlet, NgTemplateOutlet } from '@angular/common';
 import { FormsModule } from '@angular/forms';
@@ -39,10 +40,11 @@ import {
     WorkspaceBackNavigationService,
 } from '@iptvnator/portal/shared/data-access';
 import {
+    ACCOUNT_SEARCH_INITIAL,
     buildXtreamNavigationTarget,
-    injectAccountSearchStart,
     PORTAL_SHEET_PREFETCH,
     queryParamSignal,
+    RecentSearchesService,
     type UnifiedCollectionItem,
     workspacePortalCommands,
 } from '@iptvnator/portal/shared/util';
@@ -58,9 +60,8 @@ import { withoutForeignLanguageTitles } from '@iptvnator/shared/interfaces';
 import { phoneUpright } from '@iptvnator/ui/components';
 
 import { type SearchCard, type SearchExtraCard } from './search-card';
-import { injectHeldAnswer } from './search-held-answer';
+import { injectSearchLiveCheck } from './search-live-check';
 import { orderedForPhone, searchPhoneGroups } from './search-phone';
-import { SearchWaitComponent } from './search-wait.component';
 
 import {
     accountKindLabel,
@@ -124,7 +125,6 @@ const IN_PORTAL_RESULTS_CHUNK = 60;
         NgComponentOutlet,
         NgTemplateOutlet,
         SearchLayoutComponent,
-        SearchWaitComponent,
         TranslatePipe,
     ],
     providers: [],
@@ -195,14 +195,25 @@ export class SearchResultsComponent implements AfterViewInit {
         },
     ];
 
-    /** C218 a: « Avant même de taper » (Idée 3) while nothing is typed. */
-    private readonly accountStart = injectAccountSearchStart(
-        () => this.routeSearchTerm(),
-        this.logger
+    /**
+     * C218 a (Hugo, 29 Nov 2026 at 23:20: « choix 218. A »): the account's
+     * search — the loupe's page — shows « Avant même de taper » (Idée 3)
+     * while nothing is typed: the app lends it (`ACCOUNT_SEARCH_INITIAL`),
+     * loaded with the page.
+     */
+    private readonly loadAccountInitial = inject(ACCOUNT_SEARCH_INITIAL);
+    readonly accountInitial = signal<Type<unknown> | null>(null);
+    /** It could not load: the generic message comes back. */
+    private readonly accountInitialFailed = signal(false);
+    /** Its click on a last search types it in the bar's loupe. */
+    protected readonly accountInitialInputs = { typesInBar: true };
+    /**
+     * The layout gives its « nothing searched » place to the page's own,
+     * from the first frame: no generic message flashes while it loads.
+     */
+    readonly hasOwnInitialState = computed(
+        () => this.loadAccountInitial !== null && !this.accountInitialFailed()
     );
-    readonly accountInitial = this.accountStart.component;
-    protected readonly accountInitialInputs = this.accountStart.inputs;
-    readonly hasOwnInitialState = this.accountStart.owned;
 
     /** Loads its list on its own and follows each change (Electron only). */
     private readonly downloadsService = inject(DownloadsService);
@@ -330,36 +341,6 @@ export class SearchResultsComponent implements AfterViewInit {
         return kept.length === rows.length ? rows : kept;
     });
 
-    /** The catalog a search reads is still loading, and gave nothing yet. */
-    private readonly waitsForCatalog = computed(
-        () =>
-            this.xtreamStore.isLoadingContent() &&
-            this.searchTerm().length >= this.minSearchLength &&
-            this.shownSearchResults().length === 0
-    );
-
-    /**
-     * A search runs, or the catalog it reads is still being loaded and gave
-     * nothing yet: the page waits then, never « Aucun résultat » for a title
-     * about to come (the search runs again once the catalog is in).
-     */
-    readonly isSearchPending = computed(
-        () => this.xtreamStore.isSearching() || this.waitsForCatalog()
-    );
-
-    /** The last answer stays on screen while the next one is read. */
-    private readonly heldAnswer = injectHeldAnswer(
-        this.xtreamStore,
-        this.waitsForCatalog
-    );
-    /** The term the screen answers (`searchTerm` is the one asked). */
-    readonly shownTerm = this.heldAnswer.term;
-    /** The page has no answer to show: it waits. */
-    readonly isWaitShown = computed(
-        () => this.isSearchPending() && !this.heldAnswer.holds()
-    );
-    private readonly layout = viewChild(SearchLayoutComponent);
-
     /** Resets to the first chunk whenever a new result set replaces the old. */
     private readonly inPortalVisibleCount = linkedSignal({
         source: () => this.shownSearchResults(),
@@ -411,6 +392,15 @@ export class SearchResultsComponent implements AfterViewInit {
     );
 
     /**
+     * C239 g: the channels drawn, told to the app's one checker; their
+     * cards wear its ⚠ or hourglass, as on Direct.
+     */
+    private readonly liveCheck = injectSearchLiveCheck(
+        this.visibleInPortalResults,
+        this.searchTerm
+    );
+
+    /**
      * Result-set identity for the layout's near-end latch and auto-fill
      * budget. Type filters and the hidden-categories toggle replace the
      * result set without changing the term, so they are part of the identity.
@@ -418,7 +408,7 @@ export class SearchResultsComponent implements AfterViewInit {
     readonly searchResetIdentity = computed(() => {
         const filters = this.filters();
         return [
-            this.shownTerm(),
+            this.searchTerm(),
             String(filters.live),
             String(filters.movie),
             String(filters.series),
@@ -439,33 +429,22 @@ export class SearchResultsComponent implements AfterViewInit {
         // Created first so a route `q` reaches the store before the search
         // effect's first run: a term left in the store by an earlier visit
         // must not be queried on the way to the route's term.
-        // Once, as the page opens: from then on the shell gives the store
-        // every term, the URL's own included (Back, a link: its
-        // `setSearchState`). It searches at each letter and writes `q` once
-        // the typing pauses: a `q` that lands a letter late must not bring
-        // the older term back.
-        effect(() =>
-            untracked(() => {
-                const opened = this.routeSearchTerm();
-                if (opened !== this.searchTerm()) {
-                    this.xtreamStore.setSearchTerm(opened);
-                }
-                // What an earlier visit found shows at once for the same
-                // term (Back from a sheet), never under another.
-                if (opened !== this.xtreamStore.searchResultsTerm()) {
-                    this.xtreamStore.forgetSearchAnswer();
-                }
-            })
-        );
+        effect(() => {
+            const queryTerm = this.routeSearchTerm();
+            if (queryTerm === untracked(this.searchTerm)) {
+                return;
+            }
+
+            this.xtreamStore.setSearchTerm(queryTerm);
+        });
 
         // One effect for both triggers, so a term and the end of catalog
         // loading arriving in the same flush run one search, not two.
-        // - A new term runs at once: the workspace shell decides when a
-        //   typed one is searched (each letter on the PC, whose database
-        //   answers; after SEARCH_INPUT_DEBOUNCE_MS elsewhere), and a term
-        //   from the URL or a filter change is a single deliberate change. A
-        //   newer term supersedes an older query still in flight (the
-        //   store's request versions).
+        // - A new term runs at once: typed terms arrive already debounced by
+        //   the workspace shell (SEARCH_INPUT_DEBOUNCE_MS), and a term from
+        //   the URL or a filter change is a single deliberate change. A newer
+        //   term supersedes an older query still in flight (the store's
+        //   request versions).
         // - A prefilled search (a reload or deep link with `q`) can run while
         //   the portal's catalog is still loading, and the search reads that
         //   catalog: it runs again once loading has finished.
@@ -483,23 +462,11 @@ export class SearchResultsComponent implements AfterViewInit {
             }
             untracked(() => {
                 if (term.length >= this.minSearchLength) {
-                    // Nothing found while the catalog was loading says
-                    // nothing: the page waits, never « Aucun résultat ».
-                    if (becameReady && this.shownSearchResults().length === 0) {
-                        this.xtreamStore.forgetSearchAnswer();
-                    }
                     this.executeSearch();
                 } else if (termChanged) {
                     this.clearResultsOnly();
                 }
             });
-        });
-
-        // Another answer starts at the top: the list no longer empties in
-        // between, which used to bring it back there.
-        effect(() => {
-            this.searchResetIdentity();
-            untracked(() => this.layout()?.restoreResultsScrollTop(0));
         });
 
         // "Show French content only" changed: the results on screen were
@@ -518,6 +485,34 @@ export class SearchResultsComponent implements AfterViewInit {
             const origin = this.searchOrigin();
             untracked(() => void this.loadCollectionRows(origin));
         });
+
+        // C218 a: « Avant même de taper » on the loupe's page, and the last
+        // searches it shows kept — the applied term (`q`, after the shell's
+        // pause) once it stays two seconds, or at once when the page closes.
+        const loadAccountInitial = this.loadAccountInitial;
+        if (loadAccountInitial) {
+            const destroyRef = inject(DestroyRef);
+            let destroyed = false;
+            destroyRef.onDestroy(() => (destroyed = true));
+            loadAccountInitial().then(
+                (component) => {
+                    if (!destroyed) this.accountInitial.set(component);
+                },
+                (error: unknown) => {
+                    this.logger.error(
+                        'Failed to load the account search start',
+                        error
+                    );
+                    if (!destroyed) this.accountInitialFailed.set(true);
+                }
+            );
+            const recent = inject(RecentSearchesService);
+            effect(() => {
+                const term = this.routeSearchTerm();
+                untracked(() => recent.settle(term));
+            });
+            destroyRef.onDestroy(() => recent.flush());
+        }
     }
 
     /**
@@ -793,5 +788,10 @@ export class SearchResultsComponent implements AfterViewInit {
 
     cardCategory(item: SearchCard): string | number | null {
         return 'open' in item ? null : (item.category_id ?? null);
+    }
+
+    /** C239 g: a channel's ⚠ or hourglass; null on any other card. */
+    channelMark(item: SearchCard): 'muted' | 'unchecked' | null {
+        return this.liveCheck.mark(item);
     }
 }

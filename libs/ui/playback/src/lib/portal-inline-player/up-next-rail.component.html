@@ -12,29 +12,22 @@
                 (click)="onSelect(item)"
             >
                 <span class="up-next__thumb" aria-hidden="true">
-                    @if (hasStill(item)) {
+                    @if (item.thumbnailUrl) {
                         <img
-                            class="up-next__still"
+                            class="up-next__thumb-image"
                             [src]="item.thumbnailUrl"
                             alt=""
                             loading="lazy"
-                            (error)="onStillError(item)"
                         />
                     } @else {
-                        <span class="up-next__number">{{
-                            twoDigits(item.episodeNumber)
-                        }}</span>
+                        <mat-icon
+                            class="up-next__thumb-fallback"
+                            svgIcon="smart_display"
+                        />
                     }
-                    <span class="up-next__play">
-                        @if (item.isPlaying) {
+                    @if (item.isPlaying) {
+                        <span class="up-next__playing-badge">
                             <mat-icon svgIcon="equalizer" />
-                        } @else {
-                            <span class="up-next__play-glyph"></span>
-                        }
-                    </span>
-                    @if (item.watched && !item.isPlaying) {
-                        <span class="up-next__watched">
-                            <mat-icon svgIcon="check" />
                         </span>
                     }
                     @if (item.progressPercent !== null) {
@@ -55,19 +48,8 @@
                             </span>
                         }
                     </span>
-                    <!-- The episode's own name, else « Épisode 2 », as on
-                         the sheet and in the fullscreen list. -->
-                    <span class="up-next__title">{{
-                        item.name ||
-                            ('PORTALS.DETAIL.EPISODE_NUMBER'
-                                | translate: { episode: item.episodeNumber })
-                    }}</span>
-                    @if (item.watched && !item.isPlaying) {
-                        <!-- The check sits on the picture, which a screen
-                             reader skips. -->
-                        <span class="cdk-visually-hidden">
-                            {{ 'XTREAM.WATCHED' | translate }}
-                        </span>
+                    @if (item.title) {
+                        <span class="up-next__title">{{ item.title }}</span>
                     }
                 </span>
             </button>

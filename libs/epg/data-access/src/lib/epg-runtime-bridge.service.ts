@@ -1,10 +1,13 @@
 import { inject, Injectable } from '@angular/core';
 import {
+    ELECTRON_BRIDGE_EPG_PROGRESS_STATUSES,
     ElectronBridgeApi,
     ElectronBridgeCurrentProgramsOptions,
     ElectronBridgeEpgFetchResult,
     ElectronBridgeEpgMapping,
     ElectronBridgeEpgProgress,
+    ElectronBridgeEpgProgressStats,
+    ElectronBridgeEpgProgressStatus,
     ElectronBridgeEpgSearchProgram,
     ElectronBridgeEpgSearchResult,
     ElectronBridgeEpgGuideWindow,
@@ -20,6 +23,9 @@ import {
     RuntimeCapabilitiesService,
 } from '@iptvnator/services';
 
+export const EPG_IMPORT_STATUS = ELECTRON_BRIDGE_EPG_PROGRESS_STATUSES;
+export type EpgImportStatus = ElectronBridgeEpgProgressStatus;
+export type EpgImportStats = ElectronBridgeEpgProgressStats;
 export type EpgImportProgress = ElectronBridgeEpgProgress;
 export type EpgFetchResult = ElectronBridgeEpgFetchResult;
 export type EpgFreshnessResult = ElectronBridgeEpgFreshnessResult;

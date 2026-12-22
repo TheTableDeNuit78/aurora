@@ -25,7 +25,10 @@ import {
 } from '@angular/core';
 import { Store } from '@ngrx/store';
 import { firstValueFrom } from 'rxjs';
-import { PlaylistsService } from '@iptvnator/services';
+import {
+    PlaylistsService,
+    RuntimeCapabilitiesService,
+} from '@iptvnator/services';
 import {
     requestSourceServer,
     SourceSyncService,
@@ -38,6 +41,7 @@ import {
     observeFavoriteSourceRetirement,
 } from '@iptvnator/services/favorites-sync';
 import {
+    ElectronXtreamDataSource,
     PwaXtreamDataSource,
     type IXtreamDataSource,
 } from '@iptvnator/portal/xtream/data-access';
@@ -55,11 +59,14 @@ import { FavoritesPlaylistAdapter } from './favorites-playlist-adapter';
 import type { FavoritesXtreamAdapter } from './favorites-xtream-adapter';
 @Injectable({ providedIn: 'root' })
 export class FavoritesSyncRuntime {
+    private readonly capabilities = inject(RuntimeCapabilitiesService);
     private readonly playlists = inject(PlaylistsService);
     private readonly sources = inject(SourceSyncService);
     private readonly store = inject(Store);
     private readonly router = inject(Router);
-    private readonly raw = inject(PwaXtreamDataSource);
+    private readonly raw = this.capabilities.supportsXtreamSqliteDataSource
+        ? inject(ElectronXtreamDataSource)
+        : inject(PwaXtreamDataSource);
     private client?: FavoritesSyncClient;
     private playlistAdapter?: FavoritesPlaylistAdapter;
     private xtreamAdapter?: FavoritesXtreamAdapter;
@@ -103,6 +110,7 @@ export class FavoritesSyncRuntime {
         ) {
             this.sourceNames.clear();
             const created = createFavoritesRuntimeClient(
+                this.capabilities,
                 (id) => firstValueFrom(this.playlists.getPlaylistById(id)),
                 () =>
                     window.dispatchEvent(
@@ -132,7 +140,8 @@ export class FavoritesSyncRuntime {
         this.error.set(false);
         try {
             const key = favoritesConsentKey();
-            if (!key) throw new Error('Favorite profile unavailable');
+            if (!key || !this.capabilities.supportsFavoritesStorage)
+                throw new Error('Favorite profile unavailable');
             const previous = readFavoritesConsent();
             if (enabled) {
                 await prepareFavoriteHash();
@@ -273,6 +282,8 @@ export class FavoritesSyncRuntime {
     async invoke(raw: IXtreamDataSource, method: string, args: unknown[]) {
         this.error.set(false);
         const client = this.ensureClient();
+        if (method === 'supportsPortableFavorites')
+            return favoritesEnabled() || client.contexts.has(String(args[0]));
         const sourceId = String(args[method === 'getFavorites' ? 0 : 1]);
         if (!favoritesEnabled() && !client.contexts.has(sourceId))
             return Reflect.apply(Reflect.get(raw, method), raw, args);

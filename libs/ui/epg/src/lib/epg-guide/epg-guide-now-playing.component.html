@@ -169,10 +169,7 @@
                 class="now-playing__close-sheet"
                 (click)="closeSheet()"
             >
-                {{ 'EPG.GUIDE.CLOSE_DETAILS' | translate }}
-                <kbd>{{
-                    'WORKSPACE.SHORTCUTS.KEY_NAMES.ESCAPE' | translate
-                }}</kbd>
+                {{ 'EPG.GUIDE.CLOSE_DETAILS' | translate }} <kbd>Esc</kbd>
             </button>
         } @else {
             <button
@@ -181,10 +178,7 @@
                 mat-stroked-button
                 (click)="closeRequested.emit()"
             >
-                {{ 'EPG.GUIDE.CLOSE' | translate }}
-                <kbd>{{
-                    'WORKSPACE.SHORTCUTS.KEY_NAMES.ESCAPE' | translate
-                }}</kbd>
+                {{ 'EPG.GUIDE.CLOSE' | translate }} <kbd>Esc</kbd>
             </button>
             <!-- #27: what plays, on air, from its start — as the I key's
                  sheet offers it (idea 17), after a click on its card. -->

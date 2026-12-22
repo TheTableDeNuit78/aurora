@@ -37,20 +37,14 @@ describe('marketing movie subtitles', () => {
         expect(subtitled).toBeDefined();
         expect(subtitled.name).not.toBe('Black Harbor');
         const { movie_data } = buildMarketingVodDetails(subtitled);
-        // 4-14: on this server itself (subtitle-fixtures.ts), so a download
-        // fetches them without Internet.
         expect(movie_data?.subtitles).toEqual([
             {
                 language: 'fr',
-                url: expect.stringMatching(
-                    /^http:\/\/localhost:\d+\/subtitles\/[a-z0-9-]+\.fr\.srt$/
-                ),
+                url: expect.stringMatching(/^https?:\/\/.+\.srt$/),
             },
             {
                 language: 'en',
-                url: expect.stringMatching(
-                    /^http:\/\/localhost:\d+\/subtitles\/[a-z0-9-]+\.en\.srt$/
-                ),
+                url: expect.stringMatching(/^https?:\/\/.+\.srt$/),
             },
         ]);
     });

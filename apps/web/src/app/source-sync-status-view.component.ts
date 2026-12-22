@@ -117,33 +117,17 @@ export class SourceSyncStatusViewComponent {
             this.sync.errorKey() === 'SOURCE_SYNC.OFFLINE'
     );
     /**
-     * 3R-TEL-AVIS-HAUT-SERVEUR-MOT-F5: on a page the PC's own server serves
-     * (the phone; `hosted-web-app.ts` marks it), that server is the PC. Its
-     * outage is said « Ton PC ne répond pas », as the toast below says it
-     * (`PORTALS.REQUEST_ERRORS.PC_UNREACHABLE`), not « Serveur indisponible »:
-     * two words for one outage. The desktop and the dev server keep theirs
-     * (Docker is gone: C315 a).
-     */
-    private readonly servedByPc =
-        !window.electron && window.__IPTVNATOR_CONFIG__?.SERVED_BY_PC === true;
-    /**
      * A phone the PC refuses is told to scan the PC's QR, not to type a token
      * (Hugo, 1 Dec. 2026 at 13:18, « Sur mon tel toujours le même problème »;
      * the QR joins on its own since C237 a). The desktop keeps the old text.
      */
     readonly messageKey = computed(() => {
-        if (this.canDismiss())
-            return this.servedByPc
-                ? 'SOURCE_SYNC.CACHED_OFFLINE_PC'
-                : 'SOURCE_SYNC.CACHED_OFFLINE';
+        if (this.canDismiss()) return 'SOURCE_SYNC.CACHED_OFFLINE';
         const state = this.sync.state();
         if (state === 'connecting') return this.sync.stateKey();
         if (state === 'locked' && !window.electron)
             return 'SOURCE_SYNC.LOCKED_SCAN_QR';
-        const key = this.sync.errorKey() || this.sync.stateKey();
-        return this.servedByPc && key === 'SOURCE_SYNC.OFFLINE'
-            ? 'SOURCE_SYNC.OFFLINE_PC'
-            : key;
+        return this.sync.errorKey() || this.sync.stateKey();
     });
 
     constructor() {

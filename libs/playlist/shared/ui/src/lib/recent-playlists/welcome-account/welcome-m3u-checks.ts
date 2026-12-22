@@ -22,10 +22,9 @@ const listUrl: ValidatorFn = ({ value }) =>
 /**
  * The M3U card's checks (3B-BIENVENUE-MAQUETTE): 600 ms after the last key
  * in the address, its first bytes only (`DataService.probePlaylistUrl`);
- * « Se connecter » is the URL import of the add dialog; `added` runs once the
- * list is sent to the store.
+ * « Se connecter » is the URL import of the add dialog.
  */
-export function createWelcomeM3uChecks(added: () => void) {
+export function createWelcomeM3uChecks() {
     const data = inject(DataService);
     const destroyRef = inject(DestroyRef);
     const form = new FormGroup({
@@ -83,7 +82,8 @@ export function createWelcomeM3uChecks(added: () => void) {
 
     const error = computed<WelcomeTextPart[] | null>(() => {
         const key = importer.errorKey();
-        if (key) return [{ key }];
+        const code = importer.errorCode();
+        if (key) return [{ key }, ...(code ? [{ text: `(${code})` }] : [])];
         return m3uProbeError(probe());
     });
 
@@ -94,7 +94,7 @@ export function createWelcomeM3uChecks(added: () => void) {
         try {
             await importer.submit(
                 { playlistUrl: draft.url, playlistName: draft.title },
-                added,
+                () => undefined,
                 () => void connect()
             );
         } finally {
@@ -134,3 +134,5 @@ export function createWelcomeM3uChecks(added: () => void) {
         },
     };
 }
+
+export type WelcomeM3uChecks = ReturnType<typeof createWelcomeM3uChecks>;

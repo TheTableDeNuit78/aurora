@@ -61,7 +61,6 @@ const slide = (id: string, backdropUrl: string): DashboardHeroSlide => ({
         testId: 'dashboard-hero-primary-action',
     },
     secondaryAction: null,
-    detailLink: null,
     download: null,
 });
 

@@ -168,7 +168,7 @@ describe('SettingsFirebaseBackupComponent', () => {
     });
 
     it('a PC app without the backup commands: no card either', async () => {
-        await mount({ focusAppWindow: jest.fn() });
+        await mount({ getAppUpdateStatus: jest.fn() });
         expect(el().querySelector('#firebase-backup')).toBeNull();
     });
 

@@ -4,17 +4,17 @@
 // the PC's showcase: light text over the artwork in every theme.
 
 @use '../../../../../../ui/styles/focus-ring';
-@use '../../../../../../ui/styles/showcase-phone-geometry' as geometry;
-@use '../../../../../../ui/styles/tight-lines';
 
 :host {
     display: block;
 }
 
 .hero-phone__track {
-    @include geometry.track;
     // The cards' offsets are read against it (`offsetLeft`).
     position: relative;
+    display: flex;
+    gap: 10px;
+    padding: 0 16px;
     overflow-x: auto;
     overscroll-behavior-x: contain;
     scroll-snap-type: x mandatory;
@@ -27,12 +27,15 @@
 }
 
 .hero-phone__card {
-    @include geometry.card;
     position: relative;
     isolation: isolate;
+    flex: 0 0 86%;
+    aspect-ratio: 4 / 5;
+    max-height: 70vh;
     display: flex;
     align-items: flex-end;
     overflow: hidden;
+    border-radius: 22px;
     scroll-snap-align: center;
     color: #eeeef2;
     // No image, or one that failed: the PC showcase's own ground (`.hero`).
@@ -143,10 +146,10 @@
 
 .hero-phone__title {
     margin: 0;
-    @include tight-lines.whole-tails(1.15);
     font-size: 30px;
     font-weight: 700;
     letter-spacing: -0.025em;
+    line-height: 1.15;
     color: #eeeef2;
     overflow: hidden;
     display: -webkit-box;
@@ -237,11 +240,13 @@
 
 // ── The bars ───────────────────────────────────────────────────────────────
 .hero-phone__points {
-    @include geometry.points;
     position: relative;
     display: flex;
     align-items: center;
     justify-content: center;
+    height: 30px;
+    margin-top: 10px;
+    padding: 0 16px;
 }
 
 .hero-phone__round {

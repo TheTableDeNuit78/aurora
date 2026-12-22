@@ -1,10 +1,16 @@
 import { TestBed } from '@angular/core/testing';
 import { Store } from '@ngrx/store';
 import { of } from 'rxjs';
-import { PlaylistsService } from '@iptvnator/services';
+import {
+    PlaylistsService,
+    RuntimeCapabilitiesService,
+} from '@iptvnator/services';
 import { SourceSyncService } from '@iptvnator/services/source-sync';
 import { prepareSourceConnection } from '@iptvnator/services/source-sync/connection';
-import { PwaXtreamDataSource } from '@iptvnator/portal/xtream/data-access';
+import {
+    ElectronXtreamDataSource,
+    PwaXtreamDataSource,
+} from '@iptvnator/portal/xtream/data-access';
 import { IndexedDbHistoryStore } from '@iptvnator/services/history-sync';
 import {
     historyScopeKey,
@@ -13,6 +19,7 @@ import {
     assertHistoryRecord,
     type HistoryRecord,
     type HistoryScope,
+    type HistoryLocalRequest,
 } from '@iptvnator/shared/interfaces/history-sync';
 import type {
     Playlist,
@@ -20,17 +27,12 @@ import type {
     SourceServerResponse,
 } from '@iptvnator/shared/interfaces';
 import { HistorySyncRuntime } from '../history-sync-runtime';
-import {
-    answerSourceServer,
-    checkSourceServer,
-} from './source-server-fetch.stub';
 
 export const historyInstance = 'synthetic-history-runtime';
 export const historyConsent = `iptvnator-server:${historyInstance}:history-consent-v1`;
 const copy = <T>(value: T): T => JSON.parse(JSON.stringify(value));
 
-/** The phone’s history: its own store, and the PC’s server by `fetch`. */
-export async function historyRuntimeFixture(enabled = false) {
+export async function historyRuntimeFixture(native = true, enabled = false) {
     const recent = {
         source: 'm3u' as const,
         id: 'synthetic-channel',
@@ -104,21 +106,33 @@ export async function historyRuntimeFixture(enabled = false) {
     );
     const read = async (scope: HistoryScope) =>
         copy(records.get(historyScopeKey(scope)) ?? null);
-    const store = {
-        read: jest
-            .spyOn(IndexedDbHistoryStore.prototype, 'read')
-            .mockImplementation(read),
-        mutate: jest
-            .spyOn(IndexedDbHistoryStore.prototype, 'mutate')
-            .mockImplementation(async (scope, update) => {
-                const next = update(await read(scope));
-                assertHistoryRecord(scope, next);
-                records.set(historyScopeKey(scope), copy(next));
-                return copy(next);
-            }),
+    const mutate = async (
+        scope: HistoryScope,
+        update: (record: HistoryRecord | null) => HistoryRecord
+    ) => {
+        const next = update(await read(scope));
+        assertHistoryRecord(scope, next);
+        records.set(historyScopeKey(scope), copy(next));
+        return copy(next);
     };
-    window.electron = undefined as unknown as typeof window.electron;
-    answerSourceServer(request);
+    jest.spyOn(IndexedDbHistoryStore.prototype, 'read').mockImplementation(
+        read
+    );
+    jest.spyOn(IndexedDbHistoryStore.prototype, 'mutate').mockImplementation(
+        mutate
+    );
+    const local = jest.fn(async (input: HistoryLocalRequest) => {
+        if (input.operation === 'read') return read(input.scope);
+        const current = await read(input.scope);
+        if ((current ? JSON.stringify(current) : null) !== input.expected)
+            return { conflict: true };
+        return { value: await mutate(input.scope, () => input.value) };
+    });
+    Object.defineProperty(window, 'electron', {
+        configurable: true,
+        writable: true,
+        value: { sourceSyncRequest: request, historyLocalRequest: local },
+    });
     localStorage.setItem(
         'iptvnator:source-server',
         JSON.stringify({
@@ -135,7 +149,6 @@ export async function historyRuntimeFixture(enabled = false) {
         })
     );
     await prepareSourceConnection();
-    checkSourceServer(historyInstance);
     const raw = {
         getRecentItems: jest.fn(async () => [
             {
@@ -156,13 +169,17 @@ export async function historyRuntimeFixture(enabled = false) {
         })),
         getAllCategories: jest.fn(async () => [{ id: 7 }]),
     };
-    const refresh = jest.fn(async (): Promise<void> => {
-        if (!offline) checkSourceServer(historyInstance);
-    });
+    const refresh = jest.fn(async (): Promise<void> => undefined);
     const dispatch = jest.fn();
+    const capabilities = {
+        isElectron: native,
+        supportsHistoryStorage: true,
+        supportsXtreamSqliteDataSource: native,
+    };
     TestBed.configureTestingModule({
         providers: [
             HistorySyncRuntime,
+            { provide: RuntimeCapabilitiesService, useValue: capabilities },
             {
                 provide: PlaylistsService,
                 useValue: {
@@ -173,6 +190,7 @@ export async function historyRuntimeFixture(enabled = false) {
             },
             { provide: SourceSyncService, useValue: { refresh } },
             { provide: Store, useValue: { dispatch } },
+            { provide: ElectronXtreamDataSource, useValue: raw },
             { provide: PwaXtreamDataSource, useValue: raw },
         ],
     });
@@ -180,7 +198,7 @@ export async function historyRuntimeFixture(enabled = false) {
     return {
         runtime,
         request,
-        store,
+        local,
         records,
         scopes,
         raw,
@@ -189,6 +207,7 @@ export async function historyRuntimeFixture(enabled = false) {
         recent,
         refresh,
         dispatch,
+        capabilities,
         offline: (value: boolean) => {
             offline = value;
         },

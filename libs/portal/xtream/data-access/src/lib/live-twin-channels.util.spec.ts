@@ -2,6 +2,7 @@ import {
     groupLiveTwins,
     indexLiveVersions,
     isHevcName,
+    liveMutedStillShown,
     liveTwinKey,
     liveTwinsOf,
     liveVersionName,
@@ -312,6 +313,48 @@ describe('live channel versions', () => {
         expect(
             liveWorkingVersion(muted, index, (row) => row.xtream_id === 4)
         ).toBeNull();
+    });
+
+    it('lifts the ⚠ of a channel only when its own country, or France on its French-speaking guide, has one that plays', () => {
+        const beFrance2 = version(1, 'BE - FRANCE 2 HD', 'France2.fr');
+        const frFrance2 = version(2, 'FR - FRANCE 2 FHD ◉', 'France2.fr');
+        const frFrance2Hevc = version(3, 'FR - FRANCE 2 HEVC');
+        const tf1 = version(4, 'FR - TF1 HD');
+        const beFrance3 = version(5, 'BE - FRANCE 3 HD', 'France3.fr');
+        const afFrance2 = version(6, 'AF - FRANCE 2', 'France2.fr');
+        const index = indexLiveVersions([
+            beFrance2,
+            frFrance2,
+            frFrance2Hevc,
+            tf1,
+            beFrance3,
+            afFrance2,
+        ]);
+        // « 9 »: a muted id the list no longer has.
+        const muted = new Set(['1', '3', '4', '5', '6', '9']);
+        const works = (row: { xtream_id: number }) =>
+            !muted.has(String(row.xtream_id));
+
+        // C330 b: Belgium's France 2 plays France's on its guide — no ⚠;
+        // Belgium's France 3 has no French row that plays on its guide, and
+        // « AF » is no French-speaking country the app knows: theirs stay.
+        expect(liveMutedStillShown(muted, index, works)).toEqual(
+            new Set(['4', '5', '6', '9'])
+        );
+        expect(muted).toEqual(new Set(['1', '3', '4', '5', '6', '9']));
+    });
+
+    it('hands the same set back when no ⚠ is lifted', () => {
+        const index = indexLiveVersions([
+            version(1, 'FR - TF1 HD'),
+            version(2, 'FR - M6 HD'),
+        ]);
+        const muted = new Set(['1']);
+        const none = new Set<string>();
+
+        expect(liveMutedStillShown(muted, index, () => false)).toBe(muted);
+        expect(liveMutedStillShown(none, index, () => true)).toBe(none);
+        expect(liveMutedStillShown(null, index, () => true)).toBeNull();
     });
 
     it('never takes a section title for a channel’s version', () => {

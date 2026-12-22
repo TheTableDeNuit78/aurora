@@ -6,6 +6,7 @@ import { DownloadListLoadState } from './download-list-load-state';
 import { DownloadThroughputTracker } from './download-throughput-tracker';
 import { updateDownloadMetadata } from './downloads-metadata-update';
 import type { DownloadItem, DownloadStartInput } from './downloads.models';
+import { formatDownloadBytes } from './downloads.utils';
 import { RuntimeCapabilitiesService } from './runtime-capabilities.service';
 
 export type {
@@ -36,11 +37,27 @@ export class DownloadsService implements OnDestroy {
     /** Whether the download feature is available (Electron only) */
     readonly isAvailable = computed(() => this.runtime.supportsDownloads);
 
+    /** Whether there are any downloads */
+    readonly hasDownloads = computed(() => this.downloads().length > 0);
+
     /** Active downloads count */
     readonly activeCount = computed(
         () =>
             this.downloads().filter(
                 (d) => d.status === 'queued' || d.status === 'downloading'
+            ).length
+    );
+
+    /** Completed downloads count */
+    readonly completedCount = computed(
+        () => this.downloads().filter((d) => d.status === 'completed').length
+    );
+
+    /** Failed downloads count */
+    readonly failedCount = computed(
+        () =>
+            this.downloads().filter(
+                (d) => d.status === 'failed' || d.status === 'canceled'
             ).length
     );
 
@@ -406,6 +423,13 @@ export class DownloadsService implements OnDestroy {
     }
 
     /**
+     * Get a download item by managed id
+     */
+    getDownload(downloadId: number): DownloadItem | undefined {
+        return this.downloads().find(({ id }) => id === downloadId);
+    }
+
+    /**
      * Get download item by xtreamId and playlistId
      */
     getDownloadByContent(
@@ -519,5 +543,12 @@ export class DownloadsService implements OnDestroy {
             !!item.filePath &&
             item.fileAvailability !== 'missing'
         );
+    }
+
+    /**
+     * Format bytes to human readable string
+     */
+    formatBytes(bytes: number): string {
+        return formatDownloadBytes(bytes);
     }
 }

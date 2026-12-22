@@ -1,6 +1,7 @@
 export * from './with-content.feature';
 export * from './with-epg.feature';
 export * from './with-hidden-titles.feature';
+export * from './with-muted-titles.feature';
 export * from './with-playback-positions.feature';
 export * from './with-player.feature';
 export * from './with-portal.feature';

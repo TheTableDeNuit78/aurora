@@ -29,7 +29,7 @@ const EN = JSON.parse(
 function readTemplateRows(): TemplateRow[] {
     const rows: TemplateRow[] = [];
     const files = readdirSync(SETTINGS_DIR).filter((file) =>
-        /^settings-(?:.+-section|hosted-server)\.component\.html$/.test(file)
+        /^settings-.+-section\.component\.html$/.test(file)
     );
 
     for (const file of files) {
@@ -94,9 +94,7 @@ describe('settings search registry', () => {
     it('reads the Appearance rows, whose titles are h3 (T20 R2b)', () => {
         // An untitled row drops out of every check below without a sound.
         // No theme row: Aurora is the only theme (C99 A, Hugo, 20 Nov 2026
-        // at 20:49: « c99 A »). The order of the top bar's screens has its
-        // own row (4-20, idea 4, Hugo, 9 Dec 2026 at 20:29: « Numéro 4. Je
-        // le veux. »).
+        // at 20:49: « c99 A »).
         expect(
             titledRows
                 .filter(
@@ -108,7 +106,6 @@ describe('settings search registry', () => {
         ).toEqual([
             'cover-size: SETTINGS.COVER_SIZE',
             'cover-titles: SETTINGS.COVER_TITLES',
-            'bar-order: SETTINGS.BAR_ORDER',
         ]);
     });
 

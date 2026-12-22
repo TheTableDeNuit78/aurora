@@ -1,13 +1,11 @@
 import { inject, Injectable } from '@angular/core';
 import {
-    HEARD_FRENCH_COPIES_PREFIX,
     HEARD_FRENCH_PREFIX,
     heardAsFrench,
     heardFrenchKey,
     isAlsoInFrenchCategory,
     isForeignLanguageTitle,
     parseHeardFrench,
-    parseHeardFrenchCopies,
     type XtreamCatalogUpdateOutcome,
 } from '@iptvnator/shared/interfaces';
 import { DatabaseService } from './database-electron.service';
@@ -16,10 +14,7 @@ import {
     countXtreamNewTitles,
     type XtreamNewTitles,
 } from './xtream-new-titles';
-import {
-    xtreamNewTitleIds,
-    type XtreamNewTitleIds,
-} from './xtream-new-titles-list';
+import { xtreamNewTitleIds } from './xtream-new-titles-list';
 
 /**
  * C372 (Hugo, 5 Dec 2026 at 22:19: « si loption francaisest coche que les
@@ -35,8 +30,6 @@ import {
  * foreign ones but those shown again by hand); a title passes when neither
  * its category nor its name is foreign, or when the listening heard it in
  * French — the same app-state row, the same title (`HeardFrenchTitles`). A
- * title heard whose French copy the catalog shows is left out, as there
- * (`heard-french-left-out.ts`, Hugo, 20 Dec 2026 at 01:25). A
  * category he hid himself never counts nor shows, « Français seul » on or
  * off (C372 B; Hugo, 22:37: « B et go »): the catalog's `hidden = 0`. The
  * list kept keeps every title: shown again, its new titles come back.
@@ -70,11 +63,6 @@ export interface XtreamNewTitlesLanguageSource {
         type: 'live' | 'movies' | 'series'
     ): Promise<readonly { id: number; hidden: boolean }[]>;
     getAppState(key: string): Promise<string | null>;
-    getContentByXtreamId(
-        xtreamId: number,
-        playlistId: string,
-        contentType: XtreamNewTitleKind
-    ): Promise<XtreamNewTitleRow | null>;
 }
 
 /** One account's categories he hid himself, and those of another language. */
@@ -115,65 +103,15 @@ async function categoryIds(
 }
 
 /**
- * The titles heard in French (`heard`: their key → their title) that have a
- * French copy there now, under its name, in a category he did not hide. Only
- * the titles asked about (`among`) are looked up.
- */
-async function leftOutBesideFrenchCopy(
-    db: XtreamNewTitlesLanguageSource,
-    playlistId: string,
-    heard: ReadonlyMap<string, string>,
-    hiddenOf: (type: XtreamNewTitleKind) => ReadonlySet<number>,
-    among: XtreamNewTitleIds | undefined
-): Promise<ReadonlySet<string>> {
-    const leftOut = new Set<string>();
-    if (heard.size === 0) return leftOut;
-    const raw = await db
-        .getAppState(`${HEARD_FRENCH_COPIES_PREFIX}${playlistId}`)
-        .catch(() => null);
-    const asked = among && {
-        movie: new Set(among.movies),
-        series: new Set(among.series),
-    };
-    await Promise.all(
-        Object.entries(parseHeardFrenchCopies(raw)).map(
-            async ([key, { n, c }]) => {
-                const [type, id] = key.split(':') as [
-                    XtreamNewTitleKind,
-                    string,
-                ];
-                if (heard.get(key) !== n) return;
-                if (asked && !asked[type].has(Number(id))) return;
-                for (const [copyId, title] of c) {
-                    const copy = await db
-                        .getContentByXtreamId(copyId, playlistId, type)
-                        .catch(() => null);
-                    if (
-                        copy?.title === title &&
-                        !hiddenOf(type).has(copy.category_id)
-                    ) {
-                        leftOut.add(key);
-                        return;
-                    }
-                }
-            }
-        )
-    );
-    return leftOut;
-}
-
-/**
  * The catalog's rule for one account's titles. A category he hid himself
  * never shows, as in the catalog, even a title heard in French (C372 B, Hugo,
  * 22:37: « B et go »); « Français seul » on, the language too. Null when it
- * keeps every title: « Français seul » off and no category hidden. `among`:
- * the titles that will be asked about, when they are known.
+ * keeps every title: « Français seul » off and no category hidden.
  */
 export async function xtreamNewTitlesLanguageRule(
     db: XtreamNewTitlesLanguageSource,
     playlistId: string,
-    frenchOnly = true,
-    among?: XtreamNewTitleIds
+    frenchOnly = true
 ): Promise<XtreamNewTitleShown | null> {
     const [heardRaw, movies, series] = await Promise.all([
         frenchOnly
@@ -193,20 +131,9 @@ export async function xtreamNewTitlesLanguageRule(
     const heard = new Map<string, string>();
     for (const [key, entry] of Object.entries(parseHeardFrench(heardRaw)))
         if (heardAsFrench(entry)) heard.set(key, entry.n);
-    const leftOut = await leftOutBesideFrenchCopy(
-        db,
-        playlistId,
-        heard,
-        hiddenOf,
-        among
-    );
-    const isHeard = (type: XtreamNewTitleKind, row: XtreamNewTitleRow) => {
-        const key = heardFrenchKey(type, Number(row.xtream_id));
-        return heard.get(key) === row.title && !leftOut.has(key);
-    };
     return (type, row) =>
         !hiddenOf(type).has(row.category_id) &&
-        (isHeard(type, row) ||
+        (heard.get(heardFrenchKey(type, Number(row.xtream_id))) === row.title ||
             isAlsoInFrenchCategory(type, row.category_id) ||
             (!(type === 'movie' ? movies : series).foreign.has(
                 row.category_id
@@ -221,15 +148,11 @@ export class XtreamNewTitlesLanguage {
     private readonly settings = inject(SettingsStore);
 
     /** Null when every new title shows: « Français seul » off, nothing hidden. */
-    async rule(
-        playlistId: string,
-        among?: XtreamNewTitleIds
-    ): Promise<XtreamNewTitleShown | null> {
+    async rule(playlistId: string): Promise<XtreamNewTitleShown | null> {
         return xtreamNewTitlesLanguageRule(
             this.db,
             playlistId,
-            this.settings.showFrenchContentOnly?.() !== false,
-            among
+            this.settings.showFrenchContentOnly?.() !== false
         );
     }
 
@@ -246,7 +169,7 @@ export class XtreamNewTitlesLanguage {
         const all = countXtreamNewTitles(outcome);
         const ids = xtreamNewTitleIds(outcome);
         if (ids.movies.length + ids.series.length === 0) return all;
-        const shown = await this.rule(playlistId, ids);
+        const shown = await this.rule(playlistId);
         if (!shown) return all;
         const kept = async (
             list: readonly number[],

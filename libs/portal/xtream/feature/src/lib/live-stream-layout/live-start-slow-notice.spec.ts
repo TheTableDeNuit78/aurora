@@ -6,9 +6,7 @@ import {
     TextOnlySnackBar,
 } from '@angular/material/snack-bar';
 import { TranslateModule } from '@ngx-translate/core';
-import { NetworkStatusService } from '@iptvnator/services';
 import {
-    LIVE_START_OFFLINE_KEY,
     LIVE_START_OTHER_SOURCE_KEY,
     LIVE_START_SLOW_KEY,
     LIVE_START_SLOW_NOTICE_AFTER_MS,
@@ -29,10 +27,7 @@ interface NoticeBar {
     open(...args: Parameters<MatSnackBar['open']>): SlowNoticeRef;
 }
 
-function setup(
-    stillStarting: () => boolean = () => true,
-    isOffline?: () => boolean
-) {
+function setup(stillStarting: () => boolean = () => true) {
     // Each word its own ref; every close counted in one place.
     const dismiss = jest.fn<void, []>();
     const snackOpen = jest.fn<SlowNoticeRef, Parameters<MatSnackBar['open']>>(
@@ -45,8 +40,7 @@ function setup(
     });
     const notice = new LiveStartSlowNotice(
         stillStarting,
-        TestBed.inject(Injector),
-        isOffline
+        TestBed.inject(Injector)
     );
     return { notice, snackOpen, dismiss };
 }
@@ -214,80 +208,5 @@ describe('LiveStartSlowNotice — a word while a channel of Direct turns without
         starting = false;
         await jest.advanceTimersByTimeAsync(60_000);
         expect(snackOpen).not.toHaveBeenCalled();
-    });
-});
-
-// 4-27 (idea 57, Hugo, 9 Dec 2026 at 20:50: « 57. »): offline, a channel of
-// Direct waited behind « La chaîne met du temps à répondre… » then « j’essaie
-// une autre source… » — words that blame the channel when the network is
-// gone. The word now names the cause; its 5 s stay (`onLine` is a hint).
-describe('LiveStartSlowNotice — offline, the word says there is no connection (4-27)', () => {
-    beforeEach(() => jest.useFakeTimers());
-
-    afterEach(() => {
-        jest.useRealTimers();
-        jest.restoreAllMocks();
-        TestBed.resetTestingModule();
-    });
-
-    it('past 5 s offline, « no Internet connection » in place of « slow to answer » — still not before', async () => {
-        const { notice, snackOpen } = setup(undefined, () => true);
-        notice.begin();
-        await jest.advanceTimersByTimeAsync(4_999);
-        expect(snackOpen).not.toHaveBeenCalled();
-        await jest.advanceTimersByTimeAsync(1);
-        expect(snackOpen).toHaveBeenCalledTimes(1);
-        expect(snackOpen.mock.calls[0][0]).toBe('XTREAM.LIVE_START.OFFLINE');
-        expect(LIVE_START_OFFLINE_KEY).toBe('XTREAM.LIVE_START.OFFLINE');
-    });
-
-    it('offline, another source tried keeps the same word, never « trying another source »', async () => {
-        const { notice, snackOpen, dismiss } = setup(undefined, () => true);
-        notice.begin();
-        await jest.advanceTimersByTimeAsync(5_000);
-        notice.tryingAnotherSource();
-        notice.tryingAnotherSource();
-        expect(snackOpen).toHaveBeenCalledTimes(1);
-        expect(snackOpen.mock.calls[0][0]).toBe('XTREAM.LIVE_START.OFFLINE');
-        expect(dismiss).not.toHaveBeenCalled();
-    });
-
-    it('the network back: the next word names the channel again', async () => {
-        let offline = true;
-        const { notice, snackOpen } = setup(undefined, () => offline);
-        notice.begin();
-        await jest.advanceTimersByTimeAsync(5_000);
-        offline = false;
-        notice.tryingAnotherSource();
-        expect(snackOpen).toHaveBeenCalledTimes(2);
-        expect(snackOpen.mock.calls[1][0]).toBe(
-            'XTREAM.LIVE_START.TRYING_ANOTHER_SOURCE'
-        );
-    });
-
-    it('by default it reads the device: navigator.onLine false gives the offline word', async () => {
-        jest.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
-        const { notice, snackOpen } = setup();
-        notice.begin();
-        await jest.advanceTimersByTimeAsync(5_000);
-        expect(snackOpen.mock.calls[0][0]).toBe('XTREAM.LIVE_START.OFFLINE');
-    });
-
-    // 4-27-RESEAU-UN-SEUL-SERVICE-F1: the app's one follower of the network,
-    // asked for the device as it is (Chromium does not always send « online »).
-    it('by default it asks the network service, which catches up an « online » never sent', async () => {
-        const onLine = jest
-            .spyOn(navigator, 'onLine', 'get')
-            .mockReturnValue(false);
-        const { notice, snackOpen } = setup();
-        const network = TestBed.inject(NetworkStatusService);
-        expect(network.online()).toBe(false);
-
-        // The network is back; the window says nothing.
-        onLine.mockReturnValue(true);
-        notice.begin();
-        await jest.advanceTimersByTimeAsync(5_000);
-        expect(snackOpen.mock.calls[0][0]).toBe('XTREAM.LIVE_START.SLOW');
-        expect(network.online()).toBe(true);
     });
 });

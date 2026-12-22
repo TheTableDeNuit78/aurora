@@ -3,11 +3,15 @@
         <header class="settings-group__header server-header">
             <h2>{{ 'HOSTED_SERVER.TITLE' | translate }}</h2>
             <p>{{ 'HOSTED_SERVER.DESCRIPTION' | translate }}</p>
+            <a
+                class="server-help"
+                [href]="guides.desktop"
+                target="_blank"
+                rel="noopener noreferrer"
+                >{{ 'HOSTED_SERVER.SETUP_GUIDE' | translate }}</a
+            >
         </header>
-        <div
-            class="settings-card server-fields"
-            data-setting-id="hosted-server"
-        >
+        <div class="settings-card server-fields">
             <app-settings-sync-status
                 [state]="status().state"
                 [stateKey]="stateKeys[status().state]"

@@ -370,7 +370,7 @@ test('@epg @stalker @electron invalidates a loaded manual XMLTV mapping after so
 });
 
 for (const timeZone of ['UTC', 'Europe/Berlin'] as const) {
-    test(`@epg @xtream @electron renders Xtream EPG previews and the timeline schedule in ${timeZone}, and keeps EPG context and actions at narrow channel-row widths`, async ({
+    test(`@epg @xtream @electron renders Xtream EPG previews and the timeline schedule in ${timeZone}`, async ({
         dataDir,
         request,
     }) => {
@@ -488,90 +488,13 @@ for (const timeZone of ['UTC', 'Europe/Berlin'] as const) {
             await expect
                 .poll(async () => (await dayLabel.textContent())?.trim())
                 .not.toBe(beforeLabel);
-
-            // Narrow channel rows keep the programme context and the actions
-            // (once its own test, « keeps EPG context and actions at narrow
-            // channel-row widths »: the same portal, category and playing
-            // channel; the stepped day only moves the guide panel, never the
-            // rows' « now » line).
-            const noProgramRow = channelItemByTitle(
-                app.mainWindow,
-                'Night Sports'
-            ).first();
-            await expect(channelRow).toBeVisible({ timeout: 20000 });
-            await expect(noProgramRow).toBeVisible({ timeout: 20000 });
-
-            const currentTitle = channelRow.locator('.epg-title');
-            const progressTrack = channelRow.locator('.epg-progress-track');
-            const favoriteAction = channelRow.locator('.favorite-button');
-            const placeholder = noProgramRow.locator('.epg-placeholder');
-            const logo = channelRow.locator('.channel-logo-shell');
-            const timeLabels = channelRow.locator('.epg-time');
-
-            await setPortalChannelItemWidth(app.mainWindow, 300);
-
-            await expect(currentTitle).toHaveText(currentProgram.title);
-            await expect(currentTitle).toBeVisible();
-            await expect(progressTrack).toBeVisible();
-            await expect(favoriteAction).toBeVisible();
-            await expect(placeholder).toBeVisible();
-            await expect(logo).toBeVisible();
-            await expect(timeLabels).toHaveCount(2);
-            await expect(timeLabels.first()).toBeVisible();
-            await expect(timeLabels.last()).toBeHidden();
-            await expectPortalRowHeightAndStride(channelRow, 'Night Sports');
-            await expectPortalRowHeightAndStride(
-                noProgramRow,
-                'Archive Cinema'
-            );
-            await expectTimelineStartAndProgressAligned(channelRow);
-            await expectNarrowRowContentFits(channelRow);
-            await expectNarrowRowContentFits(noProgramRow);
-
-            await setPortalChannelItemWidth(app.mainWindow, 232);
-
-            await expect(currentTitle).toHaveText(currentProgram.title);
-            await expect(currentTitle).toBeVisible();
-            await expect(progressTrack).toBeVisible();
-            await expect(favoriteAction).toBeVisible();
-            await expect(placeholder).toBeVisible();
-            await expect(logo).toBeHidden();
-            await expect(timeLabels).toHaveCount(2);
-            await expect(timeLabels.first()).toBeVisible();
-            await expect(timeLabels.last()).toBeHidden();
-            await expectPortalRowHeightAndStride(channelRow, 'Night Sports');
-            await expectPortalRowHeightAndStride(
-                noProgramRow,
-                'Archive Cinema'
-            );
-            await expectTimelineStartAndProgressAligned(channelRow);
-            await expectNarrowRowContentFits(channelRow);
-            await expectNarrowRowContentFits(noProgramRow);
-
-            await setPortalChannelItemWidth(app.mainWindow, 200);
-
-            await expect(currentTitle).toHaveText(currentProgram.title);
-            await expect(currentTitle).toBeVisible();
-            await expect(progressTrack).toBeVisible();
-            await expect(favoriteAction).toBeVisible();
-            await expect(placeholder).toBeVisible();
-            await expect(logo).toBeHidden();
-            await expect(timeLabels.first()).toBeHidden();
-            await expect(timeLabels.last()).toBeHidden();
-            await expectPortalRowHeightAndStride(channelRow, 'Night Sports');
-            await expectPortalRowHeightAndStride(
-                noProgramRow,
-                'Archive Cinema'
-            );
-            await expectNarrowRowContentFits(channelRow);
-            await expectNarrowRowContentFits(noProgramRow);
         } finally {
             await closeElectronApp(app);
         }
     });
 }
 
-test('@epg @xtream @electron shifts the sidebar preview and the timeline "now" block by the EPG display offset, then renders the vertical list view when the setting is "list"', async ({
+test('@epg @xtream @electron keeps EPG context and actions at narrow channel-row widths', async ({
     dataDir,
     request,
 }) => {
@@ -583,6 +506,98 @@ test('@epg @xtream @electron shifts the sidebar preview and the timeline "now" b
             'Expected the Xtream EPG fixture to include a current program.'
         );
     }
+    const app = await launchElectronApp(dataDir, {
+        env: { TZ: 'UTC' },
+    });
+
+    try {
+        await addXtreamPortal(app.mainWindow, {
+            name: `${epgPortalName} Narrow`,
+            username: epgCredentials.username,
+            password: epgCredentials.password,
+        });
+        await waitForXtreamWorkspaceReady(app.mainWindow);
+        await openWorkspaceSection(app.mainWindow, 'Live TV');
+        await clickCategoryByNameExact(app.mainWindow, fixture.categoryName);
+        await playFromCategoryTiles(app.mainWindow, fixture.stream.name ?? '');
+
+        const currentProgramRow = channelItemByTitle(
+            app.mainWindow,
+            fixture.stream.name ?? ''
+        ).first();
+        const noProgramRow = channelItemByTitle(
+            app.mainWindow,
+            'Night Sports'
+        ).first();
+        await expect(currentProgramRow).toBeVisible({ timeout: 20000 });
+        await expect(noProgramRow).toBeVisible({ timeout: 20000 });
+
+        const currentTitle = currentProgramRow.locator('.epg-title');
+        const progressTrack = currentProgramRow.locator('.epg-progress-track');
+        const favoriteAction = currentProgramRow.locator('.favorite-button');
+        const placeholder = noProgramRow.locator('.epg-placeholder');
+        const logo = currentProgramRow.locator('.channel-logo-shell');
+        const timeLabels = currentProgramRow.locator('.epg-time');
+
+        await setPortalChannelItemWidth(app.mainWindow, 300);
+
+        await expect(currentTitle).toHaveText(currentProgram.title);
+        await expect(currentTitle).toBeVisible();
+        await expect(progressTrack).toBeVisible();
+        await expect(favoriteAction).toBeVisible();
+        await expect(placeholder).toBeVisible();
+        await expect(logo).toBeVisible();
+        await expect(timeLabels).toHaveCount(2);
+        await expect(timeLabels.first()).toBeVisible();
+        await expect(timeLabels.last()).toBeHidden();
+        await expectPortalRowHeightAndStride(currentProgramRow, 'Night Sports');
+        await expectPortalRowHeightAndStride(noProgramRow, 'Archive Cinema');
+        await expectTimelineStartAndProgressAligned(currentProgramRow);
+        await expectNarrowRowContentFits(currentProgramRow);
+        await expectNarrowRowContentFits(noProgramRow);
+
+        await setPortalChannelItemWidth(app.mainWindow, 232);
+
+        await expect(currentTitle).toHaveText(currentProgram.title);
+        await expect(currentTitle).toBeVisible();
+        await expect(progressTrack).toBeVisible();
+        await expect(favoriteAction).toBeVisible();
+        await expect(placeholder).toBeVisible();
+        await expect(logo).toBeHidden();
+        await expect(timeLabels).toHaveCount(2);
+        await expect(timeLabels.first()).toBeVisible();
+        await expect(timeLabels.last()).toBeHidden();
+        await expectPortalRowHeightAndStride(currentProgramRow, 'Night Sports');
+        await expectPortalRowHeightAndStride(noProgramRow, 'Archive Cinema');
+        await expectTimelineStartAndProgressAligned(currentProgramRow);
+        await expectNarrowRowContentFits(currentProgramRow);
+        await expectNarrowRowContentFits(noProgramRow);
+
+        await setPortalChannelItemWidth(app.mainWindow, 200);
+
+        await expect(currentTitle).toHaveText(currentProgram.title);
+        await expect(currentTitle).toBeVisible();
+        await expect(progressTrack).toBeVisible();
+        await expect(favoriteAction).toBeVisible();
+        await expect(placeholder).toBeVisible();
+        await expect(logo).toBeHidden();
+        await expect(timeLabels.first()).toBeHidden();
+        await expect(timeLabels.last()).toBeHidden();
+        await expectPortalRowHeightAndStride(currentProgramRow, 'Night Sports');
+        await expectPortalRowHeightAndStride(noProgramRow, 'Archive Cinema');
+        await expectNarrowRowContentFits(currentProgramRow);
+        await expectNarrowRowContentFits(noProgramRow);
+    } finally {
+        await closeElectronApp(app);
+    }
+});
+
+test('@epg @xtream @electron shifts the sidebar preview and the timeline "now" block by the EPG display offset', async ({
+    dataDir,
+    request,
+}) => {
+    await resetMockServers(request, ['xtream']);
+    const fixture = await fetchXtreamEpgFixture(request, epgCredentials);
     const offsetMinutes = 60;
     // The guide runs an hour ahead of the real schedule, so the programme
     // actually on air is the one the provider files under "an hour ago" —
@@ -662,21 +677,48 @@ test('@epg @xtream @electron shifts the sidebar preview and the timeline "now" b
                 )
                 .first()
         ).toHaveText(expectedProgram.title);
+    } finally {
+        await closeElectronApp(app);
+    }
+});
 
-        // The list view, once its own test (« renders the vertical list view
-        // when the setting is "list" »: the same portal, category and
-        // channel). The offset goes back to 0 first, so the "now" row is the
-        // programme on air.
+test('@epg @xtream @electron renders the vertical list view when the setting is "list"', async ({
+    dataDir,
+    request,
+}) => {
+    await resetMockServers(request, ['xtream']);
+    const fixture = await fetchXtreamEpgFixture(request, epgCredentials);
+    const currentProgram = fixture.shortEpg[0];
+    if (!currentProgram) {
+        throw new Error(
+            'Expected the Xtream EPG fixture to include a current program.'
+        );
+    }
+    const app = await launchElectronApp(dataDir);
+
+    try {
+        // Opt into the list view first (from the fresh workspace) so the portal
+        // → Live TV → channel flow afterwards mirrors the timeline test exactly.
         await openSettings(app.mainWindow);
         await openSettingsSection(app.mainWindow, 'epg');
-        await app.mainWindow
-            .locator('[data-test-id="epg-offset-minutes"]')
-            .fill('0');
         await app.mainWindow
             .locator('[data-test-id="epg-view-mode-list"]')
             .click();
         await saveSettings(app.mainWindow);
+        await goToDashboard(app.mainWindow);
+
+        await addXtreamPortal(app.mainWindow, {
+            name: `${epgPortalName} List`,
+            username: epgCredentials.username,
+            password: epgCredentials.password,
+        });
+        await waitForXtreamWorkspaceReady(app.mainWindow);
         await openWorkspaceSection(app.mainWindow, 'Live TV');
+        await clickCategoryByNameExact(app.mainWindow, fixture.categoryName);
+        const channelRow = channelItemByTitle(
+            app.mainWindow,
+            fixture.stream.name ?? ''
+        ).first();
         await expect(channelRow).toBeVisible({ timeout: 20000 });
         await channelRow.click();
 
@@ -942,78 +984,38 @@ async function timelineBlockTitles(
 /**
  * Scroll the ribbon from its start to its end in half-viewport steps and
  * collect every programme title rendered on the way.
- *
- * Clicking the channel that is already playing reloads its guide: the ribbon
- * gives way to its loading skeleton (which shares its class), then remounts
- * and re-centres on "now". A sweep caught by that reload read the skeleton
- * or the new ribbon's first window and missed programmes. So the sweep
- * scrolls the real ribbon only, tags the element it scrolls, and starts over
- * whenever that element is replaced or its position moves without it.
  */
 async function sweepTimelineTitles(
     page: Parameters<typeof channelItemByTitle>[0]
 ): Promise<Set<string>> {
-    const ribbon = page.locator(
-        'app-epg-timeline .epg-timeline__ribbon:not(.epg-timeline__ribbon--skeleton)'
-    );
-    const maxSweeps = 5;
-    for (let sweep = 1; sweep <= maxSweeps; sweep++) {
-        const mark = String(sweep);
-        const seen = new Set<string>();
-        let left = 0;
-        let first = true;
-        for (;;) {
-            const scrolled = await ribbon.evaluate(
-                (element, args) => {
-                    if (args.first) {
-                        element.setAttribute('data-e2e-sweep', args.mark);
-                    } else if (
-                        element.getAttribute('data-e2e-sweep') !== args.mark
-                    ) {
-                        return null;
-                    }
-                    element.scrollLeft = args.target;
-                    return {
-                        scrollLeft: element.scrollLeft,
-                        maxLeft: element.scrollWidth - element.clientWidth,
-                        step: Math.max(1, element.clientWidth / 2),
-                    };
-                },
-                { first, mark, target: left }
-            );
-            first = false;
-            if (!scrolled) {
-                break;
-            }
-            // Two frames: the scroll's measure, then the re-rendered blocks.
-            await page.evaluate(
-                () =>
-                    new Promise((resolve) =>
-                        requestAnimationFrame(() =>
-                            requestAnimationFrame(resolve)
-                        )
-                    )
-            );
-            const titles = await timelineBlockTitles(page);
-            const undisturbed = await ribbon.evaluate(
-                (element, args) =>
-                    element.getAttribute('data-e2e-sweep') === args.mark &&
-                    element.scrollLeft === args.scrollLeft,
-                { mark, scrollLeft: scrolled.scrollLeft }
-            );
-            if (!undisturbed) {
-                break;
-            }
-            titles.forEach((title) => seen.add(title));
-            if (scrolled.scrollLeft >= scrolled.maxLeft) {
-                return seen;
-            }
-            left = scrolled.scrollLeft + scrolled.step;
+    const ribbon = page.locator('app-epg-timeline .epg-timeline__ribbon');
+    const seen = new Set<string>();
+    let left = 0;
+    for (;;) {
+        const { scrollLeft, maxLeft, step } = await ribbon.evaluate(
+            (element, target) => {
+                element.scrollLeft = target;
+                return {
+                    scrollLeft: element.scrollLeft,
+                    maxLeft: element.scrollWidth - element.clientWidth,
+                    step: Math.max(1, element.clientWidth / 2),
+                };
+            },
+            left
+        );
+        // Two frames: the scroll's measure, then the re-rendered blocks.
+        await page.evaluate(
+            () =>
+                new Promise((resolve) =>
+                    requestAnimationFrame(() => requestAnimationFrame(resolve))
+                )
+        );
+        (await timelineBlockTitles(page)).forEach((title) => seen.add(title));
+        if (scrollLeft >= maxLeft) {
+            return seen;
         }
+        left = scrollLeft + step;
     }
-    throw new Error(
-        `The EPG ribbon was replaced or moved during each of ${maxSweeps} sweeps.`
-    );
 }
 
 /** Whether `run` is a non-empty, in-order slice of `all`. */

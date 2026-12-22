@@ -1,4 +1,3 @@
-import { m3uChannel } from './m3u-channels.helpers';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { Page } from '@playwright/test';
@@ -121,7 +120,7 @@ test('@web @m3u @playback a fatal HLS error offers no other inline player (C318 
     await page.waitForURL(/\/workspace\/dashboard$/);
 
     await importFatalHlsPlaylist(page);
-    await m3uChannel(page, 'Fatal HLS').click();
+    await page.getByText('1. Fatal HLS', { exact: true }).click();
 
     const banner = page.locator('[data-test-id="playback-diagnostic-banner"]');
     await expect(banner).toBeVisible({ timeout: 15_000 });

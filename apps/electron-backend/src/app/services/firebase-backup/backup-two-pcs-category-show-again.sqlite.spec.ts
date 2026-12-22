@@ -32,7 +32,6 @@ import {
     witness,
 } from './testing/backup-two-pcs-category-show-again-catalog';
 import { startFakeFirebase, type FakeFirebase } from './testing/fake-firebase';
-import { stepsInOrder } from './testing/steps-in-order.test-helpers';
 import {
     startFakeFirebaseStream,
     type FakeFirebaseStream,
@@ -102,9 +101,6 @@ const categoryMarks = (view: View): string[] =>
     view.marks.filter((kind) => kind === 'category');
 
 describe('A category shown again stays shown on both PCs (3R-CATEGORIES-FR-CACHEES, part B)', () => {
-    // `step(pc, name)` below is one PC's session: the numbered steps go by
-    // `scenario`.
-    const scenario = stepsInOrder();
     let fake: FakeFirebase;
     const relays = {} as Record<PcName, FakeFirebaseStream>;
     const dirs = {} as Record<PcName, string>;
@@ -272,7 +268,7 @@ describe('A category shown again stays shown on both PCs (3R-CATEGORIES-FR-CACHE
         await fake?.close();
     });
 
-    scenario(
+    it(
         '0. A keeps its account; B, « Français seul », joins with its own account of the provider: nothing hidden',
         async () => {
             const a = await step<View & { connect: unknown; sent: unknown }>(
@@ -297,7 +293,7 @@ describe('A category shown again stays shown on both PCs (3R-CATEGORIES-FR-CACHE
         ESSAY_LIMIT_MS
     );
 
-    scenario(
+    it(
         '1. (acceptance 1) A hides the 45 and shows them again in less than 30 s, B listens: only the last state leaves, nothing hidden anywhere',
         async () => {
             const b = await listening<Listened>('b', 'b-listen-1');
@@ -328,7 +324,7 @@ describe('A category shown again stays shown on both PCs (3R-CATEGORIES-FR-CACHE
         ESSAY_LIMIT_MS
     );
 
-    scenario(
+    it(
         '2. (acceptance 2) A hides the 45, B applies it while listening, then A shows them again: B shows them again live, no echo of B over A',
         async () => {
             const b = await listening<Listened>('b', 'b-listen-2');
@@ -365,7 +361,7 @@ describe('A category shown again stays shown on both PCs (3R-CATEGORIES-FR-CACHE
         ESSAY_LIMIT_MS
     );
 
-    scenario(
+    it(
         '3. (acceptance 4) A hides the 45, then B shows them again later: the newer wins on both PCs',
         async () => {
             const a = await listening<Listened>('a', 'a-hides-then-listens');
@@ -402,7 +398,7 @@ describe('A category shown again stays shown on both PCs (3R-CATEGORIES-FR-CACHE
         ESSAY_LIMIT_MS
     );
 
-    scenario(
+    it(
         '4. A hid the 45 offline a day before B showed them again: A takes B’s newer choice, its older one never leaves',
         async () => {
             const before = placesOf(ACCOUNT);
@@ -426,7 +422,7 @@ describe('A category shown again stays shown on both PCs (3R-CATEGORIES-FR-CACHE
         ESSAY_LIMIT_MS
     );
 
-    scenario(
+    it(
         '5. A quits right after hiding, then right after showing again: nothing waiting is lost, B started reads them shown',
         async () => {
             const hid = await step<View>('a', 'a-quits-hidden');
@@ -453,7 +449,7 @@ describe('A category shown again stays shown on both PCs (3R-CATEGORIES-FR-CACHE
         ESSAY_LIMIT_MS
     );
 
-    scenario(
+    it(
         '6. A hides and shows the 45 four times, each sent, B listening: shown on both at the end',
         async () => {
             const b = await listening<Listened>('b', 'b-listen-4');
@@ -478,7 +474,7 @@ describe('A category shown again stays shown on both PCs (3R-CATEGORIES-FR-CACHE
         ESSAY_LIMIT_MS
     );
 
-    scenario(
+    it(
         '7. (acceptance 3) the account deleted then added again on A, its 45 hidden then shown in the backup: the account added again never ends hidden',
         async () => {
             // The 45 were hidden, then shown again, under the old account.
@@ -523,9 +519,5 @@ describe('A category shown again stays shown on both PCs (3R-CATEGORIES-FR-CACHE
             expect(hiddenInFirebase(READDED_ACCOUNT)).toEqual([]);
         },
         ESSAY_LIMIT_MS
-    );
-
-    scenario.inOneCase(
-        'plays its steps in order, each from where the one before left the PCs'
     );
 });

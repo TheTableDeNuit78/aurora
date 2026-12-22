@@ -177,7 +177,7 @@ function regionNamesIn(
     language: string
 ): { long: RegionNames; short: RegionNames } | null {
     if (!regionNamesByLanguage.has(language)) {
-        let names: { long: RegionNames; short: RegionNames } | null;
+        let names: { long: RegionNames; short: RegionNames } | null = null;
         try {
             names = DisplayNamesCtor
                 ? {

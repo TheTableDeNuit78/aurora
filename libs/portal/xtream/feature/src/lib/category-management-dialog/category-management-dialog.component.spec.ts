@@ -239,9 +239,7 @@ describe('CategoryManagementDialogComponent', () => {
             db.setAppState.mockResolvedValue(false);
             await component.save();
             expect(db.updateCategoryVisibility).not.toHaveBeenCalled();
-            expect(saveFailure()).toBe(
-                'XTREAM.CATEGORY_MANAGEMENT.SAVE_FAILED'
-            );
+            expect(snackBar.open).toHaveBeenCalled();
             expect(dialogRef.close).not.toHaveBeenCalled();
         });
 
@@ -273,87 +271,7 @@ describe('CategoryManagementDialogComponent', () => {
             );
             expect(all().disabled).toBe(true);
         });
-
-        // 4-3 (C119 4; the old « Tout », CatalogBrowser.tsx:566-572), said
-        // in the dialog (4-3-TOAST-SUR-ENREGISTRER-F1: a snack-bar sat on
-        // « Save » on a phone for seven seconds).
-        it('says in the dialog how many of another language « All » leaves hidden', () => {
-            // The region is there, empty, before it says anything.
-            expect(foreignNote()).toBe('');
-            const note: HTMLElement = fixture.nativeElement.querySelector(
-                '.category-foreign-note'
-            );
-            expect(note.getAttribute('role')).toBe('status');
-
-            component.selectAll();
-            // DE and PL unchecked; IT is shown by hand.
-            expect(foreignNote()).toBe(
-                'XTREAM.CATEGORY_MANAGEMENT.FOREIGN_LEFT_MANY'
-            );
-            expect(component.foreignNote.left()).toBe(2);
-            // Never a snack-bar over « Save ».
-            expect(snackBar.open).not.toHaveBeenCalled();
-
-            // Its number follows the boxes: DE checked by hand, one left.
-            component.toggleCategory(component.categories()[1]);
-            expect(foreignNote()).toBe(
-                'XTREAM.CATEGORY_MANAGEMENT.FOREIGN_LEFT_ONE'
-            );
-            // PL too: none left, the note goes — and stays gone.
-            component.toggleCategory(component.categories()[3]);
-            expect(foreignNote()).toBe('');
-            component.toggleCategory(component.categories()[3]);
-            expect(foreignNote()).toBe('');
-        });
-
-        it('speaks of the listed ones only, and of nothing when none is left', () => {
-            // « Kino » alone listed: one left.
-            component.search('Kino');
-            component.selectAll();
-            expect(foreignNote()).toBe(
-                'XTREAM.CATEGORY_MANAGEMENT.FOREIGN_LEFT_ONE'
-            );
-            // All of them checked by hand: nothing to say.
-            component.search('');
-            component.toggleCategory(component.categories()[1]);
-            component.toggleCategory(component.categories()[3]);
-            component.selectAll();
-            expect(foreignNote()).toBe('');
-            expect(snackBar.open).not.toHaveBeenCalled();
-        });
-
-        it('« None » and another search take the note away', () => {
-            expect(foreignNote()).toBe('');
-            component.selectAll();
-            expect(foreignNote()).not.toBe('');
-            component.deselectAll();
-            expect(foreignNote()).toBe('');
-
-            component.selectAll();
-            expect(foreignNote()).not.toBe('');
-            component.search('Kino');
-            expect(foreignNote()).toBe('');
-            // Back to the same list: the old note does not come back.
-            component.clearSearch();
-            expect(foreignNote()).toBe('');
-        });
     });
-
-    function foreignNote(): string {
-        fixture.detectChanges();
-        return (
-            fixture.nativeElement.querySelector('.category-foreign-note')
-                ?.textContent ?? ''
-        ).trim();
-    }
-
-    function saveFailure(): string {
-        fixture.detectChanges();
-        return (
-            fixture.nativeElement.querySelector('.category-save-failure')
-                ?.textContent ?? ''
-        ).trim();
-    }
 
     function selectedIds() {
         return component
@@ -631,33 +549,18 @@ describe('CategoryManagementDialogComponent', () => {
         ]);
     });
 
-    // 4-3-TOAST-SUR-ENREGISTRER-F1: in the dialog, above « Save » — a
-    // snack-bar sat on it on a phone.
-    it('reports a failed visibility write in the dialog and stays open', async () => {
-        expect(saveFailure()).toBe('');
+    it('reports a failed visibility write and stays open', async () => {
         db.updateCategoryVisibility.mockRejectedValueOnce(new Error('db'));
 
         await component.save();
 
-        expect(saveFailure()).toBe('XTREAM.CATEGORY_MANAGEMENT.SAVE_FAILED');
-        expect(
-            fixture.nativeElement
-                .querySelector('.category-save-failure')
-                .getAttribute('role')
-        ).toBe('alert');
-        expect(snackBar.open).not.toHaveBeenCalled();
+        expect(snackBar.open).toHaveBeenCalledWith(
+            'XTREAM.CATEGORY_MANAGEMENT.SAVE_FAILED',
+            'CLOSE',
+            { duration: 3000 }
+        );
         expect(dialogRef.close).not.toHaveBeenCalled();
         expect(component.isSaving()).toBe(false);
-
-        // The next try takes it away as soon as it starts.
-        const seen: (string | null)[] = [];
-        db.updateCategoryVisibility.mockImplementationOnce(async () => {
-            seen.push(component.saveFailureKey());
-            return true;
-        });
-        await component.save();
-        expect(seen).toEqual([null]);
-        expect(dialogRef.close).toHaveBeenCalledWith(true);
     });
 
     it('labels the clear-search button', () => {
@@ -827,10 +730,11 @@ describe('CategoryManagementDialogComponent', () => {
 
             await component.save();
 
-            expect(saveFailure()).toBe(
-                'XTREAM.CATEGORY_MANAGEMENT.SAVE_FAILED'
+            expect(snackBar.open).toHaveBeenCalledWith(
+                'XTREAM.CATEGORY_MANAGEMENT.SAVE_FAILED',
+                'CLOSE',
+                { duration: 3000 }
             );
-            expect(snackBar.open).not.toHaveBeenCalled();
             expect(dialogRef.close).not.toHaveBeenCalled();
             expect(component.isSaving()).toBe(false);
         });

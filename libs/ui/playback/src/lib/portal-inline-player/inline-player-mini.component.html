@@ -4,35 +4,6 @@
         [style.transform]="'scaleX(' + progress() + ')'"
     ></span>
 </div>
-@if (live()) {
-    <!-- mini-lecteur.html:161: under the veil, as the picture is. -->
-    <span class="mini__live" data-testid="mini-live">
-        <i class="mini__live-dot" aria-hidden="true"></i>
-        {{ 'WORKSPACE.DASHBOARD.TYPE_LIVE' | translate }}
-    </span>
-}
-@if (failed()) {
-    <!-- 3R-TEL-MINI-ERREUR-DEBORDE-F5: the error card's badge, made short
-         (its title can run to 80 letters); over the veil, in the place of
-         the buttons a failed stream has no use for. The card: « en grand ». -->
-    <div class="mini__failure" role="status">
-        <span class="mini__failure-badge" data-testid="mini-failure">
-            <!-- The card's own « warning » (lucide-icon-bodies.ts). -->
-            <svg
-                class="mini__failure-icon"
-                viewBox="0 0 24 24"
-                aria-hidden="true"
-            >
-                <path
-                    d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"
-                />
-                <path d="M12 9v4" />
-                <path d="M12 17h.01" />
-            </svg>
-            {{ 'PLAYBACK_DIAGNOSTICS.MINI_FAILURE' | translate }}
-        </span>
-    </div>
-}
 @if (shown()) {
     <div class="mini__veil" aria-hidden="true"></div>
     <button
@@ -65,76 +36,62 @@
             <path d="M6 6l12 12M18 6L6 18" />
         </svg>
     </button>
-    @if (!failed()) {
-        <div class="mini__center">
-            @if (!live()) {
-                <button
-                    type="button"
-                    class="mini__button mini__jump"
-                    data-testid="mini-back-10"
-                    [attr.aria-label]="
-                        'EMBEDDED_MPV.PLAYER.BACK_10_SECONDS' | translate
-                    "
-                    (click)="seek(-10)"
-                >
-                    <svg
-                        class="mini__icon"
-                        viewBox="0 0 24 24"
-                        aria-hidden="true"
-                    >
-                        <path d="M5 12a7 7 0 1 0 2.05-4.95" />
-                        <path d="M6.5 3.5v4h4" />
-                        <text class="mini__ten" x="12.2" y="15">10</text>
-                    </svg>
-                </button>
-            }
-            <button
-                type="button"
-                class="mini__button mini__toggle"
-                data-testid="mini-toggle"
-                [attr.aria-label]="
-                    (paused()
-                        ? 'EMBEDDED_MPV.PLAYER.PLAY'
-                        : 'EMBEDDED_MPV.PLAYER.PAUSE'
-                    ) | translate
-                "
-                (click)="toggle()"
+    <div class="mini__center">
+        <button
+            type="button"
+            class="mini__button mini__jump"
+            data-testid="mini-back-10"
+            [attr.aria-label]="
+                'EMBEDDED_MPV.PLAYER.BACK_10_SECONDS' | translate
+            "
+            (click)="seek(-10)"
+        >
+            <svg class="mini__icon" viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M5 12a7 7 0 1 0 2.05-4.95" />
+                <path d="M6.5 3.5v4h4" />
+                <text class="mini__ten" x="12.2" y="15">10</text>
+            </svg>
+        </button>
+        <button
+            type="button"
+            class="mini__button mini__toggle"
+            data-testid="mini-toggle"
+            [attr.aria-label]="
+                (paused()
+                    ? 'EMBEDDED_MPV.PLAYER.PLAY'
+                    : 'EMBEDDED_MPV.PLAYER.PAUSE'
+                ) | translate
+            "
+            (click)="toggle()"
+        >
+            <svg
+                class="mini__icon mini__icon--full"
+                viewBox="0 0 24 24"
+                aria-hidden="true"
             >
-                <svg
-                    class="mini__icon mini__icon--full"
-                    viewBox="0 0 24 24"
-                    aria-hidden="true"
-                >
-                    @if (paused()) {
-                        <path d="M8 5v14l11-7z" />
-                    } @else {
-                        <path d="M7 5h3.5v14H7zM13.5 5H17v14h-3.5z" />
-                    }
-                </svg>
-            </button>
-            @if (!live()) {
-                <button
-                    type="button"
-                    class="mini__button mini__jump"
-                    data-testid="mini-forward-10"
-                    [attr.aria-label]="
-                        'EMBEDDED_MPV.PLAYER.FORWARD_10_SECONDS' | translate
-                    "
-                    (click)="seek(10)"
-                >
-                    <svg
-                        class="mini__icon"
-                        viewBox="0 0 24 24"
-                        aria-hidden="true"
-                    >
-                        <path d="M19 12a7 7 0 1 1-2.05-4.95" />
-                        <path d="M17.5 3.5v4h-4" />
-                        <text class="mini__ten" x="11.8" y="15">10</text>
-                    </svg>
-                </button>
-            }
-        </div>
-    }
+                @if (paused()) {
+                    <path d="M8 5v14l11-7z" />
+                } @else {
+                    <path d="M7 5h3.5v14H7zM13.5 5H17v14h-3.5z" />
+                }
+            </svg>
+        </button>
+        <button
+            type="button"
+            class="mini__button mini__jump"
+            data-testid="mini-forward-10"
+            [attr.aria-label]="
+                'EMBEDDED_MPV.PLAYER.FORWARD_10_SECONDS' | translate
+            "
+            (click)="seek(10)"
+        >
+            <svg class="mini__icon" viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M19 12a7 7 0 1 1-2.05-4.95" />
+                <path d="M17.5 3.5v4h-4" />
+                <text class="mini__ten" x="11.8" y="15">10</text>
+            </svg>
+        </button>
+    </div>
     <!-- The grip answers the finger only: sizing has no meaning for a key. -->
     <span class="mini__grip" data-testid="mini-resize" aria-hidden="true">
         <svg class="mini__icon mini__icon--grip" viewBox="0 0 24 24">

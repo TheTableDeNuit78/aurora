@@ -19,7 +19,7 @@ import { StorageRequestError } from './storage-route-errors';
  * and of its phone, one entry per account and title — the newest second
  * hidden — beside the account's user state, under a namespace the
  * user-state routes never serve (`allWithTags` keeps only theirs), deleted
- * with its account (`deleteForPlaylist`, `deleteAll`).
+ * with its account (`deleteForPlaylist`, `deleteAll`), as the ⚠ titles.
  */
 export const AURORA_HOME_HIDDEN_NAMESPACE = 'aurora-home-hidden';
 /** The server's revision of every account's marks, and the pruned one. */

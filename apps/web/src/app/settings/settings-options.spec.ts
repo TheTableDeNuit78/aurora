@@ -30,8 +30,9 @@ describe('SETTINGS_COVER_SIZE_OPTIONS', () => {
  * link routes to `/workspace/settings/:id` and renders the fallback general
  * page instead of the intended section.
  *
- * The id coupling bit a section once already in the scroll-anchor era — its
- * nav id was set to an Nx library name instead of the section's. The guard
+ * The id coupling bit the Remote section once already in the scroll-anchor
+ * era — its nav id was set to the Nx library name
+ * (`@iptvnator/ui/remote-control`) instead of `remote-control`. The guard
  * below catches future rename/copy-paste regressions before they ship.
  */
 describe('buildSettingsSectionNavItems', () => {
@@ -61,18 +62,26 @@ describe('buildSettingsSectionNavItems', () => {
     it('exposes feature-specific items only when their runtime capabilities are supported', () => {
         const supportedItems = buildSettingsSectionNavItems({
             supportsEpg: true,
+            supportsRemoteControl: true,
+            supportsServerStorage: true,
             supportsPcLayout: true,
         });
         const unsupportedItems = buildSettingsSectionNavItems({
             supportsEpg: false,
+            supportsRemoteControl: false,
+            supportsServerStorage: false,
             supportsPcLayout: true,
         });
 
         expect(supportedItems.map((item) => item.id)).toEqual(
-            expect.arrayContaining(['dashboard', 'epg'])
+            expect.arrayContaining(['dashboard', 'epg', 'remote-control'])
         );
         expect(
             unsupportedItems.find((item) => item.id === 'epg')?.visible
+        ).toBe(false);
+        expect(
+            unsupportedItems.find((item) => item.id === 'remote-control')
+                ?.visible
         ).toBe(false);
     });
 
@@ -80,6 +89,8 @@ describe('buildSettingsSectionNavItems', () => {
         const navIds = new Set(
             buildSettingsSectionNavItems({
                 supportsEpg: true,
+                supportsRemoteControl: true,
+                supportsServerStorage: true,
                 supportsPcLayout: true,
             }).map((item) => item.id)
         );
@@ -101,6 +112,8 @@ describe('buildSettingsSectionNavItems', () => {
         expect(
             buildSettingsSectionNavItems({
                 supportsEpg: true,
+                supportsRemoteControl: true,
+                supportsServerStorage: true,
                 supportsPcLayout: true,
             }).map((item) => item.id)
         ).toEqual([
@@ -110,28 +123,17 @@ describe('buildSettingsSectionNavItems', () => {
             'epg',
             'dashboard',
             'tmdb',
+            'remote-control',
             'server',
             'backup',
         ]);
     });
 
-    // The remote control left Aurora (3R-TELECOMMANDE-SUPPRIMER-F5; Hugo,
-    // 12 Dec 2026 at 16:09: « La télécommande, supprime-la. »): no page, on
-    // the PC or the phone, and no case for it in the page's template.
-    it('offers no remote-control page anywhere', () => {
-        for (const supportsPcLayout of [true, false]) {
-            const ids = buildSettingsSectionNavItems({
-                supportsEpg: true,
-                supportsPcLayout,
-            }).map((item) => item.id);
-            expect(ids).not.toContain('remote-control');
-        }
-        expect(collectRenderableSectionIds()).not.toContain('remote-control');
-    });
-
     it('groups every section and offers no About page (Hugo, 17 Nov 2026 at 02:42)', () => {
         const items = buildSettingsSectionNavItems({
             supportsEpg: true,
+            supportsRemoteControl: true,
+            supportsServerStorage: true,
             supportsPcLayout: true,
         });
         const groupOf = (id: string) =>
@@ -140,6 +142,7 @@ describe('buildSettingsSectionNavItems', () => {
         expect(groupOf('general')).toBe('app');
         expect(groupOf('appearance')).toBe('app');
         expect(groupOf('tmdb')).toBe('library');
+        expect(groupOf('remote-control')).toBe('devices');
         expect(groupOf('server')).toBe('data');
         expect(groupOf('backup')).toBe('data');
         // Nothing is left for the navigation footer: About was its only page.
@@ -147,15 +150,21 @@ describe('buildSettingsSectionNavItems', () => {
         expect(items.map((item) => item.id)).not.toContain('about');
     });
 
-    it('offers the server page, EPG or not', () => {
-        for (const supportsEpg of [true, false]) {
-            expect(
-                buildSettingsSectionNavItems({
-                    supportsEpg,
-                    supportsPcLayout: true,
-                }).find((item) => item.id === 'server')
-            ).toMatchObject({ visible: true, group: 'data', icon: 'dns' });
-        }
+    it('offers server connection before a server is selected', () => {
+        const build = (supportsServerStorage: boolean) =>
+            buildSettingsSectionNavItems({
+                supportsEpg: false,
+                supportsRemoteControl: false,
+                supportsServerStorage,
+                supportsPcLayout: true,
+            }).find((item) => item.id === 'server');
+
+        expect(build(true)).toMatchObject({
+            visible: true,
+            group: 'data',
+            icon: 'dns',
+        });
+        expect(build(false)?.visible).toBe(true);
     });
 
     // On a phone held upright, only what changes something there (Hugo,
@@ -165,10 +174,14 @@ describe('buildSettingsSectionNavItems', () => {
     it('hides Backup and names « Serveur » « Connexion au PC » on a phone held upright', () => {
         const phone = buildSettingsSectionNavItems({
             supportsEpg: true,
+            supportsRemoteControl: true,
+            supportsServerStorage: false,
             supportsPcLayout: false,
         });
         const pc = buildSettingsSectionNavItems({
             supportsEpg: true,
+            supportsRemoteControl: true,
+            supportsServerStorage: false,
             supportsPcLayout: true,
         });
 

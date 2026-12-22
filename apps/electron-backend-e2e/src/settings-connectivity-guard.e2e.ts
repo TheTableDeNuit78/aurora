@@ -1,6 +1,5 @@
 import { Page } from '@playwright/test';
 import { createServer } from 'node:net';
-import { HOST_UNREACHABLE_MESSAGE } from '@iptvnator/shared/interfaces/host-unreachable';
 import {
     closeElectronApp,
     expect,
@@ -13,11 +12,10 @@ import {
 } from './electron-test-fixtures';
 
 const pausedMessage = 'skipped after repeated connection failures';
-// A portal that let no connection in says so in one plain sentence, for both
-// protocols and without its address (3R-BANDEAU-XTREAM-TECHNIQUE-F4 and
-// 3R-BANDEAU-STALKER-AVANT-GARDE-F4, 10 Dec 2026): Xtream said
-// `[object Object]`, Stalker « connect ECONNREFUSED <address> ».
-const networkFailure = HOST_UNREACHABLE_MESSAGE;
+// Xtream currently rejects network failures with a plain object, whose fields
+// Electron discards. Stalker preserves the error code in its Error message.
+const xtreamNetworkFailure =
+    "Error invoking remote method 'XTREAM_REQUEST': [object Object]";
 
 async function unusedLocalOrigin(): Promise<string> {
     const server = createServer();
@@ -90,13 +88,9 @@ test('@settings @electron saves the portal cooldown preference and applies it wi
         );
         await saveSettings(app.mainWindow);
         for (const stalker of [false, true, false]) {
-            const failure = await requestFailure(
-                app.mainWindow,
-                origin,
-                stalker
-            );
-            expect(failure).toContain(networkFailure);
-            expect(failure).not.toContain(new URL(origin).host);
+            expect(
+                await requestFailure(app.mainWindow, origin, stalker)
+            ).toContain(stalker ? 'ECONNREFUSED' : xtreamNetworkFailure);
         }
         await expect(
             app.mainWindow.locator('mat-snack-bar-container')
@@ -114,7 +108,7 @@ test('@settings @electron saves the portal cooldown preference and applies it wi
         // Check the cold-start mirror before opening Settings or saving again.
         for (let index = 0; index < 3; index++) {
             expect(await requestFailure(app.mainWindow, origin)).toContain(
-                networkFailure
+                xtreamNetworkFailure
             );
         }
         await openSettings(app.mainWindow);
@@ -126,10 +120,10 @@ test('@settings @electron saves the portal cooldown preference and applies it wi
         await setSwitch(checkbox, true);
         await saveSettings(app.mainWindow);
         expect(await requestFailure(app.mainWindow, origin)).toContain(
-            networkFailure
+            xtreamNetworkFailure
         );
         expect(await requestFailure(app.mainWindow, origin, true)).toContain(
-            networkFailure
+            'ECONNREFUSED'
         );
         expect(await requestFailure(app.mainWindow, origin)).toContain(
             pausedMessage

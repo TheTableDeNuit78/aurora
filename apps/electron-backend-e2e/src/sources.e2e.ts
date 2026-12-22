@@ -34,7 +34,6 @@ import {
     waitForXtreamCatalog,
     waitForSourceRowIdle,
     writeTemporaryM3uFile,
-    m3uChannels,
 } from './electron-test-fixtures';
 
 import {
@@ -57,16 +56,13 @@ const urlSourceFileName = 'omega-url-source.m3u';
 const xtreamSourceName = 'Charlie Xtream Portal';
 const stalkerSourceName = 'Bravo Stalker Portal';
 const editableLocalSourceDisplayName = 'editable-local-source';
+const deletableLocalSourceDisplayName = 'deletable-local-source';
 const refreshLocalSourceDisplayName = 'refresh-local-source';
 const editedXtreamUrl = xtreamMockServer.replace('localhost', '127.0.0.1');
 const editedStalkerUrl = `${stalkerMockServer.replace('localhost', '127.0.0.1')}/portal.php`;
 
 test.describe('Electron Sources View', () => {
-    // 3R-ENLEVER-TESTER-HTTPS-HTTP-F4 (Hugo, 18 Dec 2026): « Tester HTTPS et
-    // HTTP » left both forms. It used to find the HTTP address here and write
-    // it into the field; the address is now typed, kept as typed, and a broken
-    // one is repaired by typing the right one in Edit.
-    test('keeps a typed HTTP address for refresh, EPG and playback', async ({
+    test('detects HTTP on Test connection and persists it for refresh, EPG and playback', async ({
         dataDir,
         request,
     }) => {
@@ -75,10 +71,8 @@ test.describe('Electron Sources View', () => {
         const app = await launchElectronApp(dataDir, {
             args: ['--autoplay-policy=no-user-gesture-required'],
         });
-        const title = 'Typed HTTP address';
+        const title = 'HTTP protocol discovery';
         const httpsUrl = liveFormatMock.replace('http:', 'https:');
-        const connectionTest =
-            '#xtream-http-test-notice, #xtream-edit-http-test-notice, [aria-describedby*="http-test"]';
         try {
             let page = app.mainWindow;
             await configureLiveFormat(page, 'html5', 'ts');
@@ -88,17 +82,24 @@ test.describe('Electron Sources View', () => {
                 .getByRole('radio', { name: /Xtream credentials/i })
                 .click();
             await dialog.locator('#title').fill(title);
-            await dialog.locator('#serverUrl').fill(liveFormatMock);
+            await dialog.locator('#serverUrl').fill(httpsUrl);
             await dialog.locator('#username').fill('live-fallback');
             await dialog.locator('#password').fill('live-fallback');
-            // No connection test to click, and the address stays as typed.
-            await expect(
-                dialog.getByRole('button', { name: /HTTPS/i })
-            ).toHaveCount(0);
-            await expect(dialog.locator(connectionTest)).toHaveCount(0);
+            await dialog
+                .getByRole('button', {
+                    name: 'Test HTTPS and HTTP',
+                    exact: true,
+                })
+                .click();
+            await expect(dialog.getByRole('status')).toContainText(
+                'Connected using HTTP'
+            );
             await expect(dialog.locator('#serverUrl')).toHaveValue(
                 liveFormatMock
             );
+            await dialog.screenshot({
+                path: test.info().outputPath('http-connection-add.png'),
+            });
             await dialog
                 .getByRole('button', { name: 'Add playlist', exact: true })
                 .click();
@@ -108,9 +109,11 @@ test.describe('Electron Sources View', () => {
             await dialog.locator('[formControlName="password"]').fill('');
             await dialog.locator('[formControlName="password"]').blur();
             await expect(
-                dialog.getByRole('button', { name: /HTTPS/i })
-            ).toHaveCount(0);
-            await expect(dialog.locator(connectionTest)).toHaveCount(0);
+                dialog.getByRole('button', {
+                    name: 'Test HTTPS and HTTP',
+                    exact: true,
+                })
+            ).toBeDisabled();
             await expect(
                 dialog.getByRole('button', { name: 'Save', exact: true })
             ).toBeDisabled();
@@ -120,11 +123,20 @@ test.describe('Electron Sources View', () => {
             await dialog
                 .locator('[formControlName="password"]')
                 .fill('live-fallback');
-            // Closing an edit must not persist its changes.
+            // Closing a tested edit must not persist unrelated changes.
             await updateSourceDialog(dialog, {
                 title: 'Discard this edit',
                 serverUrl: httpsUrl,
             });
+            await dialog
+                .getByRole('button', {
+                    name: 'Test HTTPS and HTTP',
+                    exact: true,
+                })
+                .click();
+            await expect(dialog.getByRole('status')).toContainText(
+                'Connected using HTTP'
+            );
             await dialog
                 .getByRole('button', { name: 'Close', exact: true })
                 .click();
@@ -134,13 +146,23 @@ test.describe('Electron Sources View', () => {
                 title,
                 serverUrl: liveFormatMock,
             });
-            // Persist a broken HTTPS source, then repair it through Edit, by
-            // typing the HTTP address back: nothing rewrites it on its own.
+            // Persist a broken HTTPS source, then repair it through Edit.
             await updateSourceDialog(dialog, { serverUrl: httpsUrl });
             await saveSourceDialog(page, dialog);
             dialog = await openSourceEditor(page, title);
             await expectSourceDialogValues(dialog, { serverUrl: httpsUrl });
-            await updateSourceDialog(dialog, { serverUrl: liveFormatMock });
+            await dialog
+                .getByRole('button', {
+                    name: 'Test HTTPS and HTTP',
+                    exact: true,
+                })
+                .click();
+            await expect(dialog.getByRole('status')).toContainText(
+                'Connected using HTTP'
+            );
+            await dialog.screenshot({
+                path: test.info().outputPath('http-connection-edit.png'),
+            });
             await saveSourceDialog(page, dialog);
             const restarted = await restartElectronApp(app, dataDir);
             app.electronApp = restarted.electronApp;
@@ -358,12 +380,7 @@ https://streams.example.test/url-omega.m3u8
         }
     });
 
-    // 3O-CHASSE-SOURCES-FONDUS-F4: « deletes M3U, Stalker, and Xtream sources
-    // from the sources view » started as this one does (one local M3U, an
-    // Xtream and a Stalker portal on the default mock accounts); it now
-    // deletes the three sources edited here, last — one launch fewer, every
-    // check kept.
-    test('edits M3U, Xtream, and Stalker source details and keeps them after restart, then deletes them from the sources view', async ({
+    test('edits M3U, Xtream, and Stalker source details and keeps them after restart', async ({
         dataDir,
         request,
     }) => {
@@ -382,184 +399,130 @@ https://streams.example.test/url-omega.m3u8
         const app = await launchElectronApp(dataDir);
 
         try {
-            await test.step('edits M3U, Xtream, and Stalker source details and keeps them after restart', async () => {
-                await importM3uPlaylistFromNativeDialog(app, localFilePath);
-                await addXtreamPortal(app.mainWindow, {
-                    name: 'Editable Xtream Source',
-                });
-                await addStalkerPortal(app.mainWindow, {
-                    name: 'Editable Stalker Source',
-                });
-                await openSources(app.mainWindow);
-
-                let dialog = await openSourceEditor(
-                    app.mainWindow,
-                    editableLocalSourceDisplayName
-                );
-                await updateSourceDialog(dialog, {
-                    autoRefresh: true,
-                    title: 'Edited Local Source',
-                    userAgent: 'Electron E2E Local/1.0',
-                });
-                await saveSourceDialog(app.mainWindow, dialog);
-
-                dialog = await openSourceEditor(
-                    app.mainWindow,
-                    'Editable Xtream Source'
-                );
-                await updateSourceDialog(dialog, {
-                    password: 'pass1',
-                    serverUrl: editedXtreamUrl,
-                    title: 'Edited Xtream Source',
-                    username: 'user1',
-                });
-                await saveSourceDialog(app.mainWindow, dialog);
-
-                dialog = await openSourceEditor(
-                    app.mainWindow,
-                    'Editable Stalker Source'
-                );
-                await updateSourceDialog(dialog, {
-                    macAddress: '00:1A:79:00:00:99',
-                    portalUrl: editedStalkerUrl,
-                    title: 'Edited Stalker Source',
-                });
-                await saveSourceDialog(app.mainWindow, dialog);
-
-                dialog = await openSourceEditor(
-                    app.mainWindow,
-                    'Edited Local Source'
-                );
-                await expectSourceDialogValues(dialog, {
-                    autoRefresh: true,
-                    title: 'Edited Local Source',
-                    userAgent: 'Electron E2E Local/1.0',
-                });
-                await dialog
-                    .getByRole('button', { name: 'Close', exact: true })
-                    .click();
-
-                dialog = await openSourceEditor(
-                    app.mainWindow,
-                    'Edited Xtream Source'
-                );
-                await expectSourceDialogValues(dialog, {
-                    password: 'pass1',
-                    serverUrl: editedXtreamUrl,
-                    title: 'Edited Xtream Source',
-                    username: 'user1',
-                });
-                await dialog
-                    .getByRole('button', { name: 'Close', exact: true })
-                    .click();
-
-                dialog = await openSourceEditor(
-                    app.mainWindow,
-                    'Edited Stalker Source'
-                );
-                await expectSourceDialogValues(dialog, {
-                    macAddress: '00:1A:79:00:00:99',
-                    portalUrl: editedStalkerUrl,
-                    title: 'Edited Stalker Source',
-                });
-                await dialog
-                    .getByRole('button', { name: 'Close', exact: true })
-                    .click();
-
-                const restarted = await restartElectronApp(app, dataDir);
-                app.electronApp = restarted.electronApp;
-                app.mainWindow = restarted.mainWindow;
-
-                await openSources(app.mainWindow);
-
-                dialog = await openSourceEditor(
-                    app.mainWindow,
-                    'Edited Local Source'
-                );
-                await expectSourceDialogValues(dialog, {
-                    autoRefresh: true,
-                    title: 'Edited Local Source',
-                    userAgent: 'Electron E2E Local/1.0',
-                });
-                await dialog
-                    .getByRole('button', { name: 'Close', exact: true })
-                    .click();
-
-                dialog = await openSourceEditor(
-                    app.mainWindow,
-                    'Edited Xtream Source'
-                );
-                await expectSourceDialogValues(dialog, {
-                    password: 'pass1',
-                    serverUrl: editedXtreamUrl,
-                    title: 'Edited Xtream Source',
-                    username: 'user1',
-                });
-                await dialog
-                    .getByRole('button', { name: 'Close', exact: true })
-                    .click();
-
-                dialog = await openSourceEditor(
-                    app.mainWindow,
-                    'Edited Stalker Source'
-                );
-                await expectSourceDialogValues(dialog, {
-                    macAddress: '00:1A:79:00:00:99',
-                    portalUrl: editedStalkerUrl,
-                    title: 'Edited Stalker Source',
-                });
-                await dialog
-                    .getByRole('button', { name: 'Close', exact: true })
-                    .click();
-                await dialog.waitFor({ state: 'detached' });
+            await importM3uPlaylistFromNativeDialog(app, localFilePath);
+            await addXtreamPortal(app.mainWindow, {
+                name: 'Editable Xtream Source',
             });
+            await addStalkerPortal(app.mainWindow, {
+                name: 'Editable Stalker Source',
+            });
+            await openSources(app.mainWindow);
 
-            await test.step('deletes M3U, Stalker, and Xtream sources from the sources view', async () => {
-                await openSources(app.mainWindow);
+            let dialog = await openSourceEditor(
+                app.mainWindow,
+                editableLocalSourceDisplayName
+            );
+            await updateSourceDialog(dialog, {
+                autoRefresh: true,
+                title: 'Edited Local Source',
+                userAgent: 'Electron E2E Local/1.0',
+            });
+            await saveSourceDialog(app.mainWindow, dialog);
 
-                // S2-6: the accounts are the poster and its card, each with
-                // its state (« responds ») where the row had its dot.
-                const accountState = (title: string) =>
-                    app.mainWindow
-                        .locator(
-                            '[data-test-id="account-poster"] .poster__head, [data-test-id="account-card"]'
-                        )
-                        .filter({
-                            hasText: new RegExp(
-                                title.split(' ').join('\\s+'),
-                                'i'
-                            ),
-                        })
-                        .locator('.state');
-                await expect(accountState('Edited Stalker Source')).toHaveClass(
-                    /state--ok/,
-                    { timeout: 20000 }
-                );
-                await expect(accountState('Edited Xtream Source')).toHaveClass(
-                    /state--ok/,
-                    { timeout: 20000 }
-                );
+            dialog = await openSourceEditor(
+                app.mainWindow,
+                'Editable Xtream Source'
+            );
+            await updateSourceDialog(dialog, {
+                password: 'pass1',
+                serverUrl: editedXtreamUrl,
+                title: 'Edited Xtream Source',
+                username: 'user1',
+            });
+            await saveSourceDialog(app.mainWindow, dialog);
 
-                await deleteSource(app.mainWindow, 'Edited Local Source');
-                await expect(
-                    sourceRowByTitle(app.mainWindow, 'Edited Local Source')
-                ).toHaveCount(0, {
-                    timeout: 20000,
-                });
+            dialog = await openSourceEditor(
+                app.mainWindow,
+                'Editable Stalker Source'
+            );
+            await updateSourceDialog(dialog, {
+                macAddress: '00:1A:79:00:00:99',
+                portalUrl: editedStalkerUrl,
+                title: 'Edited Stalker Source',
+            });
+            await saveSourceDialog(app.mainWindow, dialog);
 
-                await deleteSource(app.mainWindow, 'Edited Stalker Source');
-                await expect(
-                    sourceNamed(app.mainWindow, 'Edited Stalker Source')
-                ).toHaveCount(0, {
-                    timeout: 20000,
-                });
+            dialog = await openSourceEditor(
+                app.mainWindow,
+                'Edited Local Source'
+            );
+            await expectSourceDialogValues(dialog, {
+                autoRefresh: true,
+                title: 'Edited Local Source',
+                userAgent: 'Electron E2E Local/1.0',
+            });
+            await dialog
+                .getByRole('button', { name: 'Close', exact: true })
+                .click();
 
-                await deleteSource(app.mainWindow, 'Edited Xtream Source');
-                await expect(
-                    sourceNamed(app.mainWindow, 'Edited Xtream Source')
-                ).toHaveCount(0, {
-                    timeout: 60000,
-                });
+            dialog = await openSourceEditor(
+                app.mainWindow,
+                'Edited Xtream Source'
+            );
+            await expectSourceDialogValues(dialog, {
+                password: 'pass1',
+                serverUrl: editedXtreamUrl,
+                title: 'Edited Xtream Source',
+                username: 'user1',
+            });
+            await dialog
+                .getByRole('button', { name: 'Close', exact: true })
+                .click();
+
+            dialog = await openSourceEditor(
+                app.mainWindow,
+                'Edited Stalker Source'
+            );
+            await expectSourceDialogValues(dialog, {
+                macAddress: '00:1A:79:00:00:99',
+                portalUrl: editedStalkerUrl,
+                title: 'Edited Stalker Source',
+            });
+            await dialog
+                .getByRole('button', { name: 'Close', exact: true })
+                .click();
+
+            const restarted = await restartElectronApp(app, dataDir);
+            app.electronApp = restarted.electronApp;
+            app.mainWindow = restarted.mainWindow;
+
+            await openSources(app.mainWindow);
+
+            dialog = await openSourceEditor(
+                app.mainWindow,
+                'Edited Local Source'
+            );
+            await expectSourceDialogValues(dialog, {
+                autoRefresh: true,
+                title: 'Edited Local Source',
+                userAgent: 'Electron E2E Local/1.0',
+            });
+            await dialog
+                .getByRole('button', { name: 'Close', exact: true })
+                .click();
+
+            dialog = await openSourceEditor(
+                app.mainWindow,
+                'Edited Xtream Source'
+            );
+            await expectSourceDialogValues(dialog, {
+                password: 'pass1',
+                serverUrl: editedXtreamUrl,
+                title: 'Edited Xtream Source',
+                username: 'user1',
+            });
+            await dialog
+                .getByRole('button', { name: 'Close', exact: true })
+                .click();
+
+            dialog = await openSourceEditor(
+                app.mainWindow,
+                'Edited Stalker Source'
+            );
+            await expectSourceDialogValues(dialog, {
+                macAddress: '00:1A:79:00:00:99',
+                portalUrl: editedStalkerUrl,
+                title: 'Edited Stalker Source',
             });
         } finally {
             await closeElectronApp(app);
@@ -570,13 +533,11 @@ https://streams.example.test/url-omega.m3u8
         dataDir,
     }) => {
         let requests = 0;
-        let answered = 0;
         const server = createServer((_request, response) => {
             requests++;
             response.writeHead(200, { 'Content-Type': 'text/plain' });
             response.flushHeaders();
             const timer = setTimeout(() => {
-                answered++;
                 response.end(
                     '#EXTM3U\n#EXTINF:-1,Synthetic stream\nhttps://example.test/live\n'
                 );
@@ -609,22 +570,12 @@ https://streams.example.test/url-omega.m3u8
             );
             app = await restartElectronApp(app, dataDir);
             await openSources(app.mainWindow);
-            const card = sourceRowByTitle(app.mainWindow, title);
-            // A card writes « Not responding » and « Retry » of a source that
-            // is down, and nothing of one that works, however slow.
-            const quiet = async (): Promise<void> => {
-                await expect(card).toBeVisible();
-                await expect(card).not.toContainText(/not responding/i);
-                await expect(card.locator('.source-row__retry')).toHaveCount(0);
-            };
+            const dot = sourceRowByTitle(app.mainWindow, title).locator(
+                '.source-tile__dot'
+            );
             await expect.poll(() => requests).toBe(2);
-            await quiet();
-            // The first check is cut at its 5 s, before the answer; its one
-            // retry waits 15 s and gets it (`source-health.service.ts`).
-            await expect.poll(() => answered, { timeout: 20_000 }).toBe(1);
-            await app.mainWindow.waitForTimeout(1_000);
-            await quiet();
-            expect(answered).toBe(1);
+            await expect(dot).toHaveAttribute('data-state', 'unknown');
+            await expect(dot).toHaveAttribute('data-state', 'ok');
             expect(requests).toBe(2);
         } finally {
             await closeElectronApp(app);
@@ -767,7 +718,14 @@ https://streams.example.test/url-omega.m3u8
                 })
             ).toHaveCount(0);
             await app.mainWindow.screenshot({
-                path: test.info().outputPath('source-cleanup.png'),
+                path: '/tmp/iptvnator-source-cleanup-light.png',
+                animations: 'disabled',
+            });
+            await app.mainWindow.evaluate(() =>
+                document.body.classList.add('dark-theme')
+            );
+            await app.mainWindow.screenshot({
+                path: '/tmp/iptvnator-source-cleanup-dark.png',
                 animations: 'disabled',
             });
             await dialog
@@ -806,6 +764,82 @@ https://streams.example.test/url-omega.m3u8
         }
     });
 
+    test('deletes M3U, Stalker, and Xtream sources from the sources view', async ({
+        dataDir,
+        request,
+    }) => {
+        await resetMockServers(request, ['xtream', 'stalker']);
+        const localFilePath = writeTemporaryM3uFile(
+            dataDir,
+            'deletable-local-source.m3u',
+            [
+                {
+                    groupTitle: 'Live',
+                    name: 'Delete Me Local',
+                    url: 'https://streams.example.test/delete-local.m3u8',
+                },
+            ]
+        );
+        const app = await launchElectronApp(dataDir);
+
+        try {
+            await importM3uPlaylistFromNativeDialog(app, localFilePath);
+            await addXtreamPortal(app.mainWindow, {
+                name: 'Delete Me Xtream',
+            });
+            await addStalkerPortal(app.mainWindow, {
+                name: 'Delete Me Stalker',
+            });
+            await openSources(app.mainWindow);
+
+            // S2-6: the accounts are the poster and its card, each with its
+            // state (« responds ») where the row had its dot.
+            const accountState = (title: string) =>
+                app.mainWindow
+                    .locator(
+                        '[data-test-id="account-poster"] .poster__head, [data-test-id="account-card"]'
+                    )
+                    .filter({
+                        hasText: new RegExp(title.split(' ').join('\\s+'), 'i'),
+                    })
+                    .locator('.state');
+            await expect(accountState('Delete Me Stalker')).toHaveClass(
+                /state--ok/,
+                { timeout: 20000 }
+            );
+            await expect(accountState('Delete Me Xtream')).toHaveClass(
+                /state--ok/,
+                { timeout: 20000 }
+            );
+
+            await deleteSource(app.mainWindow, deletableLocalSourceDisplayName);
+            await expect(
+                sourceRowByTitle(
+                    app.mainWindow,
+                    deletableLocalSourceDisplayName
+                )
+            ).toHaveCount(0, {
+                timeout: 20000,
+            });
+
+            await deleteSource(app.mainWindow, 'Delete Me Stalker');
+            await expect(
+                sourceNamed(app.mainWindow, 'Delete Me Stalker')
+            ).toHaveCount(0, {
+                timeout: 20000,
+            });
+
+            await deleteSource(app.mainWindow, 'Delete Me Xtream');
+            await expect(
+                sourceNamed(app.mainWindow, 'Delete Me Xtream')
+            ).toHaveCount(0, {
+                timeout: 60000,
+            });
+        } finally {
+            await closeElectronApp(app);
+        }
+    });
+
     test('refreshes local-file M3U, URL M3U, and Xtream sources from the sources view', async ({
         dataDir,
         request,
@@ -837,12 +871,28 @@ https://streams.example.test/original-url.m3u8
         try {
             await dropM3uPlaylistOntoWorkspace(app.mainWindow, localFilePath);
             await waitForM3uCatalog(app.mainWindow);
+            // Refresh for the active source, from inside it: the palette's
+            // « Refresh playlist », since R3 took the switcher (and its row
+            // menu) out.
+            await app.mainWindow.locator('body').focus();
+            await app.mainWindow.keyboard.press(
+                process.platform === 'darwin' ? 'Meta+K' : 'Control+K'
+            );
+            const palette = app.mainWindow.locator(
+                'mat-dialog-container app-workspace-command-palette'
+            );
+            await expect(
+                palette.locator('.palette-command__label', {
+                    hasText: /^\s*Refresh playlist\s*$/,
+                })
+            ).toBeVisible();
+            await app.mainWindow.keyboard.press('Escape');
+            await expect(palette).toHaveCount(0);
 
             // The Home page has no source cards any more (Hugo, 17 Nov 2026
             // at 21:13: « dans accueil ne jamais montre les sources
-            // recement »): an M3U playlist refreshes from its row on « M3U
-            // playlists » (below), since the command palette, its other door
-            // from inside it, left the app (3R-PALETTE-CTRL-K-SUPPRIMER-F1).
+            // recement »): refresh stays in the palette (above) and in the
+            // sources view (below).
             await goToDashboard(app.mainWindow);
             await expect(
                 app.mainWindow.getByTestId('dashboard-page')
@@ -883,7 +933,7 @@ https://streams.example.test/original-url.m3u8
                 .click();
             await waitForM3uCatalog(app.mainWindow);
             await expect(
-                m3uChannels(app.mainWindow).filter({
+                app.mainWindow.getByTestId('channel-item').filter({
                     hasText: 'Refreshed Local Channel',
                 })
             ).toHaveCount(1);
@@ -927,7 +977,7 @@ https://streams.example.test/refreshed-url.m3u8
                 .click();
             await waitForM3uCatalog(app.mainWindow);
             await expect(
-                m3uChannels(app.mainWindow).filter({
+                app.mainWindow.getByTestId('channel-item').filter({
                     hasText: 'Refreshed URL Channel',
                 })
             ).toHaveCount(1);

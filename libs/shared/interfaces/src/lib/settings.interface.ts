@@ -1,5 +1,7 @@
+import type { AppUpdateChannel } from './app-update-channel.util';
 import { Language } from './language.enum';
 import { StreamFormat } from './stream-format.enum';
+import { Theme } from './theme.enum';
 import { TmdbSettings } from './tmdb.interface';
 
 /**
@@ -7,9 +9,26 @@ import { TmdbSettings } from './tmdb.interface';
  */
 export enum VideoPlayer {
     Html5Player = 'html5',
-    // C318 c (Hugo, 3 Dec 2026 at 14:18): every other player left (ArtPlayer,
-    // Video.js, MPV, VLC); a device that saved one plays in the HTML5 player
+    MPV = 'mpv',
+    VLC = 'vlc',
+    // C318 c (Hugo, 3 Dec 2026 at 14:18): ArtPlayer, Video.js and the
+    // embedded MPV removed; a device that saved one plays in the HTML5 player
     // (`isRemovedPlayer`, settings store).
+}
+
+/**
+ * Whether a failed stream on this player reaches the app at all.
+ *
+ * Only the built-in web player raises a playback diagnostic: MPV and VLC
+ * play outside the app entirely. On
+ * those, anything keyed off a playback failure — VOD auto-failover above all —
+ * can never fire, so offering the control there promises a feature that does
+ * nothing.
+ */
+export function reportsPlaybackFailures(
+    player: VideoPlayer | null | undefined
+): boolean {
+    return player === VideoPlayer.Html5Player;
 }
 
 export enum StartupBehavior {
@@ -69,62 +88,6 @@ export function normalizeXtreamUpdatePeriod(
         : '1h';
 }
 
-/**
- * Idea 4 (4-20; Hugo, 9 Dec 2026 at 20:29: « Numéro 4. Je le veux. »): the
- * screens of the top bar he can put in his own order, in Settings ▸
- * Appearance. « Comptes » is not one of them: it ends the bar, always (Hugo,
- * 3 Dec 2026 at 11:47), and « Playlists M3U » lives under « ⋯ ».
- */
-export type BarScreenKey =
-    | 'home'
-    | 'movies'
-    | 'series'
-    | 'live'
-    | 'favorites'
-    | 'downloads'
-    | 'history';
-
-/** The order of origin: the old Aurora's bar (`notes/ecrans-ancien/barre.md`). */
-export const BAR_SCREEN_DEFAULT_ORDER: readonly BarScreenKey[] = [
-    'home',
-    'movies',
-    'series',
-    'live',
-    'favorites',
-    'downloads',
-    'history',
-];
-
-/**
- * Any saved value as the seven screens, each once: unknown names and
- * repeats dropped; a missing screen (an older or hand-edited value, a screen
- * added later) back right after the one it follows in the order of origin,
- * wherever that one stands — at the start if none of those is there.
- */
-export function normalizeBarOrder(value: unknown): BarScreenKey[] {
-    const order: BarScreenKey[] = [];
-    if (Array.isArray(value)) {
-        for (const key of value) {
-            if (
-                BAR_SCREEN_DEFAULT_ORDER.includes(key as BarScreenKey) &&
-                !order.includes(key as BarScreenKey)
-            ) {
-                order.push(key as BarScreenKey);
-            }
-        }
-    }
-    BAR_SCREEN_DEFAULT_ORDER.forEach((key, index) => {
-        if (order.includes(key)) return;
-        let after = -1;
-        for (let previous = index - 1; previous >= 0; previous--) {
-            after = order.indexOf(BAR_SCREEN_DEFAULT_ORDER[previous]);
-            if (after !== -1) break;
-        }
-        order.splice(after + 1, 0, key);
-    });
-    return order;
-}
-
 /** `xsmall`: the old Aurora's « très petites » (C61 2 B). */
 export type CoverSize = 'xsmall' | 'small' | 'medium' | 'large';
 
@@ -137,6 +100,7 @@ export interface DashboardRailsSettings {
     liveFavorites: boolean;
     recentlyWatchedLive: boolean;
     favoriteMoviesAndSeries: boolean;
+    recentSources: boolean;
     xtreamRecentlyAdded: boolean;
     /** TMDB "Trending this week" rail (needs the TMDB opt-in; Electron) */
     tmdbTrending: boolean;
@@ -153,6 +117,7 @@ export const DEFAULT_DASHBOARD_RAILS_SETTINGS: DashboardRailsSettings = {
     liveFavorites: true,
     recentlyWatchedLive: true,
     favoriteMoviesAndSeries: true,
+    recentSources: true,
     xtreamRecentlyAdded: true,
     tmdbTrending: true,
     tmdbRecommendations: true,
@@ -194,6 +159,12 @@ export interface Settings {
      * shared controls; only an explicit false keeps the legacy vendor chrome.
      */
     webPlayerSharedControls?: boolean;
+    /**
+     * Fill the empty space around the inline VOD/series player with a blurred,
+     * dimmed copy of the poster (YouTube "Ambient mode" style) instead of plain
+     * black bars. Off by default; only affects the built-in web players.
+     */
+    playerAmbientMode?: boolean;
     /**
      * Play a title's trailer, muted, behind the movie or series details a
      * few seconds after the page opens. Off by default.
@@ -256,6 +227,7 @@ export interface Settings {
     epgEnabled?: boolean;
     epgUrl: string[];
     streamFormat: StreamFormat;
+    openStreamOnDoubleClick: boolean;
     language: Language;
     showCaptions: boolean;
     showDashboard: boolean;
@@ -266,15 +238,36 @@ export interface Settings {
      * value means `'normal'`. F11 leaves or re-enters fullscreen.
      */
     startupWindowMode?: StartupWindowMode;
+    /**
+     * Desktop update channel: `stable` (tagged releases) or `nightly`
+     * (prereleases published from every master merge). Electron only;
+     * a missing value means `stable`. Mirrored into the main-process config
+     * on Save so the startup update check already uses it. Forward-only:
+     * switching back to stable keeps the installed nightly until a newer
+     * stable release exists.
+     */
+    updateChannel?: AppUpdateChannel;
+    /** Show the desktop footer bar for external playback status */
+    showExternalPlaybackBar?: boolean;
     /** Strip country/group prefixes like "US | " or "UK - " from channel names */
     stripCountryPrefix?: boolean;
-    // The MPV/VLC paths, arguments and reuse switches left with the players
-    // outside the app (3R-LECTEURS-P18F-2-3): a value saved before stays on
-    // the PC, read by nothing, and the store's snapshot never carries it.
-    // The remote control's switch and port too (3R-TELECOMMANDE-SUPPRIMER-F5),
-    // and IPTVnator's update channel (3R-CODE-MORT-MAJ-DEBRANCHEES-F1). The
-    // theme (Aurora alone, C99 A) and the fill behind the player (C181 a)
-    // too: the store drops a value saved before (`RETIRED_SETTINGS`).
+    theme: Theme;
+    mpvPlayerPath: string;
+    /**
+     * Extra MPV CLI arguments entered one argument per line. Applied only when
+     * starting a new external MPV process.
+     */
+    mpvPlayerArguments: string;
+    mpvReuseInstance: boolean;
+    vlcPlayerPath: string;
+    /**
+     * Extra VLC CLI arguments entered one argument per line. Applied only when
+     * starting a new external VLC process.
+     */
+    vlcPlayerArguments: string;
+    vlcReuseInstance: boolean;
+    remoteControl: boolean;
+    remoteControlPort: number;
     /** Custom download folder path (uses system Downloads folder if not set) */
     downloadFolder?: string;
     /** Desktop Xtream/Stalker request cooldown. Default on; applies on Save. */
@@ -302,14 +295,6 @@ export interface Settings {
      * database.
      */
     showLiveSectionTitles?: boolean;
-    /**
-     * « Portails Stalker » (C546 D; Hugo, 14 Dec 2026 at 13:28 and 13:35:
-     * « juste le désactiver […] dans un paramètre », « Je valide pour
-     * Stalker »): Stalker shows where an account is added. Default off:
-     * hidden while no Stalker account exists (`stalkerPortalsShown`); its
-     * code stays, and an account already there always shows.
-     */
-    showStalkerPortals?: boolean;
     /** Cover/poster sizing preset applied across grids and rails */
     coverSize?: CoverSize;
     /**
@@ -321,12 +306,6 @@ export interface Settings {
      * carry meta rows the overlay cannot hold.
      */
     showCoverTitles?: boolean;
-    /**
-     * The order of the top bar's screens (idea 4), chosen in Settings ▸
-     * Appearance. Always the seven of `BAR_SCREEN_DEFAULT_ORDER` once read
-     * (`normalizeBarOrder`); absent, the order of origin.
-     */
-    barOrder?: BarScreenKey[];
     /** Live EPG panel layout: horizontal timeline (default) or vertical list */
     epgViewMode?: EpgViewMode;
     /**
@@ -367,4 +346,30 @@ export interface Settings {
     tmdb?: TmdbSettings;
     /** ISO country for age classifications; auto follows the UI language. */
     ageRatingCountry?: string;
+    /**
+     * The player keys chosen in « Tes touches » (mock-up raccourcis.html,
+     * idea 6, validated by Hugo on 17 Nov 2026): only the slots that differ
+     * from IPTVnator's own keys. Empty or missing, every player keeps its
+     * keys (Space/K, F, ← →, ↑ ↓, M). Read through
+     * `effectivePlayerKeys` (`@iptvnator/portal/shared/util`), which drops
+     * unknown slots and empty keys.
+     */
+    playerKeyBindings?: PlayerKeyBindings;
 }
+
+/**
+ * One player key. An action with two keys has two slots: Space and K both
+ * play or pause, ← steps back and → forward, ↑ and ↓ move the volume.
+ */
+export type PlayerKeySlot =
+    | 'play-pause'
+    | 'play-pause-alt'
+    | 'toggle-fullscreen'
+    | 'seek-back'
+    | 'seek-forward'
+    | 'volume-up'
+    | 'volume-down'
+    | 'mute-audio';
+
+/** A key per changed slot, as `KeyboardEvent.key` names it (one letter in capitals, `Space`, `ArrowLeft`…). */
+export type PlayerKeyBindings = Partial<Record<PlayerKeySlot, string>>;

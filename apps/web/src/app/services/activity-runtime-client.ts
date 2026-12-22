@@ -1,8 +1,13 @@
 import {
     ActivitySyncClient,
+    ElectronActivityLocalStore,
     IndexedDbActivityLocalStore,
     type ActivityClientOptions,
 } from '@iptvnator/services/activity-sync';
+import type {
+    RuntimeCapabilitiesService,
+    PlaybackPositionRuntimeBridgeService,
+} from '@iptvnator/services';
 import type { ActivitySourceContext } from '@iptvnator/shared/interfaces/activity-sync';
 import { requestSourceServer } from '@iptvnator/services/source-sync';
 import { sourceConnection } from '@iptvnator/services/source-sync/connection';
@@ -12,12 +17,14 @@ import { ActivityLocalOnlyPositions } from './activity-local-only-positions';
 
 /** Bind delivery and persistence to a verified server profile before any activity request. */
 export function createActivityRuntimeClient(
+    capabilities: RuntimeCapabilitiesService,
+    positionsBridge: PlaybackPositionRuntimeBridgeService,
     events: Pick<ActivityClientOptions, 'changed' | 'status'>,
     paused: () => boolean = () => false
 ) {
     const instanceId = sourceConnection()?.instanceId;
     const consent = readActivityConsent();
-    if (!instanceId || !consent)
+    if (!instanceId || !consent || !capabilities.supportsActivityStorage)
         throw new Error('Activity profile unavailable');
     const contextKey = `iptvnator-server:${instanceId}:activity-contexts-v1`;
     let contexts: ActivitySourceContext[] = [];
@@ -36,7 +43,11 @@ export function createActivityRuntimeClient(
     } catch {
         /* Recover contexts from the server. */
     }
-    const store = new IndexedDbActivityLocalStore(instanceId);
+    const store = capabilities.isElectron
+        ? new ElectronActivityLocalStore(instanceId, (request) =>
+              window.electron!.activityLocalRequest!(request)
+          )
+        : new IndexedDbActivityLocalStore(instanceId);
     const localOnly = new ActivityLocalOnlyPositions(
         instanceId,
         localStorage,
@@ -72,7 +83,25 @@ export function createActivityRuntimeClient(
         },
         ...events,
     });
-    const adapter = new ActivityPositionAdapter(client, localOnly);
+    const adapter = new ActivityPositionAdapter(
+        client,
+        capabilities.supportsXtreamSqliteDataSource
+            ? {
+                  save: (sourceId, data) =>
+                      positionsBridge.savePlaybackPositionOrThrow(
+                          sourceId,
+                          data
+                      ),
+                  clear: (sourceId, id, type) =>
+                      positionsBridge.clearPlaybackPositionOrThrow(
+                          sourceId,
+                          id,
+                          type
+                      ),
+              }
+            : undefined,
+        localOnly
+    );
 
     return { client, adapter };
 }

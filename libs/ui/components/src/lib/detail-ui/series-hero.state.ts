@@ -244,8 +244,7 @@ export const SERIES_MENU_ACTION = {
     SeriesWatched: 'series-watched',
     ResetProgress: 'reset-progress',
     Sources: 'sources',
-    // 3R-LECTEURS-P18F-2-3: 'external-player' (« lecteur externe ») is gone:
-    // no menu row has carried it since every episode plays in the app.
+    ExternalPlayer: 'external-player',
     CopyUrl: 'copy-url',
     DownloadSeason: 'download-season',
     /** C262: the season's disk rows (`series-season-disk-menu.ts`). */
@@ -305,7 +304,7 @@ export interface SeriesMenuInput {
     readonly seriesCountKnown: boolean;
     readonly seriesActionDisabled: boolean;
     readonly hasProgress: boolean;
-    /** An episode plays: its next position tick would undo a reset. */
+    /** An episode plays or launches: its next position tick would undo a reset. */
     readonly playbackActive: boolean;
     /** A season/series watched batch still persists: a reset request is refused meanwhile. */
     readonly watchBatchRunning: boolean;

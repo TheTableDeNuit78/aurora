@@ -3,9 +3,9 @@
     "entries": [
         {
             "file": "apps/web/src/app/global-collection-route.component.ts",
-            "value": "650",
+            "value": "550",
             "count": 1,
-            "reason": "Familjen Grotesk (Aurora theme, variable 400-700) renders 650 as written; 600 would be a visible change."
+            "reason": "Familjen Grotesk (Aurora theme, variable 400-700) renders 550 as written; 600 would be a visible change."
         },
         {
             "file": "apps/web/src/app/search-before-typing/search-before-typing-phone.scss",
@@ -14,19 +14,7 @@
             "reason": "Familjen Grotesk (Aurora theme, variable 400-700) renders 650 as written; 600 would be a visible change."
         },
         {
-            "file": "apps/web/src/app/settings/_phone-box.scss",
-            "value": "650",
-            "count": 1,
-            "reason": "Familjen Grotesk (Aurora theme, variable 400-700) renders 650 as written; 600 would be a visible change."
-        },
-        {
             "file": "apps/web/src/app/settings/settings-overview-cards.component.scss",
-            "value": "650",
-            "count": 1,
-            "reason": "Familjen Grotesk (Aurora theme, variable 400-700) renders 650 as written; 600 would be a visible change."
-        },
-        {
-            "file": "apps/web/src/app/settings/settings-phone.scss",
             "value": "650",
             "count": 1,
             "reason": "Familjen Grotesk (Aurora theme, variable 400-700) renders 650 as written; 600 would be a visible change."
@@ -46,14 +34,8 @@
         {
             "file": "libs/portal/shared/ui/src/lib/components/unified-collection/unified-collection-page-phone.scss",
             "value": "650",
-            "count": 2,
-            "reason": "Familjen Grotesk (Aurora theme, variable 400-700) renders 650 as written; 600 would be a visible change."
-        },
-        {
-            "file": "libs/portal/shared/ui/src/lib/components/unified-collection/unified-collection-page-phone.spec.ts",
-            "value": "650",
             "count": 1,
-            "reason": "The spec reads the 650 its stylesheet keeps (unified-collection-page-phone.scss, listed above)."
+            "reason": "Familjen Grotesk (Aurora theme, variable 400-700) renders 650 as written; 600 would be a visible change."
         },
         {
             "file": "libs/portal/xtream/feature/src/lib/search-results/search-results-phone.scss",
@@ -68,45 +50,9 @@
             "reason": "A regular expression in a spec (`font-weight: \\s*600`) that reads the compiled style, not a weight."
         },
         {
-            "file": "libs/ui/components/src/lib/season-container/episode-item.phone.scss",
+            "file": "libs/ui/playback/src/lib/portal-inline-player/portal-inline-player-lock.scss",
             "value": "650",
             "count": 1,
-            "reason": "Familjen Grotesk (Aurora theme, variable 400-700) renders 650 as written; 600 would be a visible change."
-        },
-        {
-            "file": "libs/ui/components/src/lib/season-container/episode-phone.spec.ts",
-            "value": "650",
-            "count": 1,
-            "reason": "The spec reads the 650 its stylesheet keeps (episode-item.phone.scss, listed above)."
-        },
-        {
-            "file": "libs/ui/components/src/lib/season-container/season-tabs.component.scss",
-            "value": "650",
-            "count": 1,
-            "reason": "Familjen Grotesk (Aurora theme, variable 400-700) renders 650 as written; 600 would be a visible change."
-        },
-        {
-            "file": "libs/ui/components/src/lib/season-container/season-tabs.phone.spec.ts",
-            "value": "650",
-            "count": 1,
-            "reason": "The spec reads the 650 its stylesheet keeps (season-tabs.component.scss, listed above)."
-        },
-        {
-            "file": "libs/ui/playback/src/lib/portal-inline-player/_player-lock.scss",
-            "value": "650",
-            "count": 1,
-            "reason": "Familjen Grotesk (Aurora theme, variable 400-700) renders 650 as written; 600 would be a visible change."
-        },
-        {
-            "file": "libs/ui/shared-portals/src/lib/actor-view/actor-view.phone.scss",
-            "value": "650",
-            "count": 1,
-            "reason": "Familjen Grotesk (Aurora theme, variable 400-700) renders 650 as written; 600 would be a visible change."
-        },
-        {
-            "file": "libs/workspace/dashboard/feature/src/lib/rails/dashboard-rail-phone.scss",
-            "value": "650",
-            "count": 2,
             "reason": "Familjen Grotesk (Aurora theme, variable 400-700) renders 650 as written; 600 would be a visible change."
         },
         {

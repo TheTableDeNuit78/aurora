@@ -1,8 +1,12 @@
+import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { Router } from '@angular/router';
 import { TranslateService } from '@ngx-translate/core';
 import { VodSourceDiscoveryService } from '@iptvnator/portal/shared/data-access';
-import { RuntimeCapabilitiesService } from '@iptvnator/services';
+import {
+    RuntimeCapabilitiesService,
+    ServerStorageStatusService,
+} from '@iptvnator/services';
 import { TOUCH_PHONE_MEDIA } from '../touch-phone';
 import { SETTINGS_SEARCH_ENTRIES } from './settings-search-entries';
 import { SETTINGS_SECTION_DEFINITIONS } from './settings-search-sections';
@@ -14,6 +18,7 @@ const TRANSLATIONS: Record<string, string> = {
     'SETTINGS.VIDEO_PLAYER_LABEL': 'Video player',
     'SETTINGS.VIDEO_PLAYER_DESCRIPTION': 'Engine used for playback',
     'SETTINGS.EPG_VIEW_MODE': 'Programme guide layout',
+    'SETTINGS.REMOTE_CONTROL': 'Remote control',
     'SETTINGS.NAV_GENERAL': 'General',
     'SETTINGS.CARD_APPEARANCE': 'Appearance',
     'SETTINGS.NAV_PLAYBACK': 'Playback',
@@ -26,12 +31,16 @@ type RuntimeStub = Pick<
     | 'supportsEpgDataManagement'
     | 'supportsEpg'
     | 'supportsProviderEpg'
+    | 'supportsRemoteControl'
     | 'supportsStartupWindowMode'
     | 'supportsPortalConnectivityGuard'
+    | 'supportsManagedExternalPlayers'
+    | 'supportsExternalPlayerPathSettings'
 >;
 
 function setup(
     runtime: Partial<RuntimeStub> = {},
+    serverStorage = false,
     translations: Record<string, string> = {}
 ) {
     const router = {
@@ -45,6 +54,12 @@ function setup(
     TestBed.configureTestingModule({
         providers: [
             {
+                provide: ServerStorageStatusService,
+                useValue: {
+                    isActive: signal(serverStorage).asReadonly(),
+                } satisfies Pick<ServerStorageStatusService, 'isActive'>,
+            },
+            {
                 provide: RuntimeCapabilitiesService,
                 useValue: {
                     isElectron: false,
@@ -52,8 +67,11 @@ function setup(
                     supportsEpgDataManagement: false,
                     supportsEpg: false,
                     supportsProviderEpg: false,
+                    supportsRemoteControl: false,
                     supportsStartupWindowMode: false,
                     supportsPortalConnectivityGuard: false,
+                    supportsManagedExternalPlayers: false,
+                    supportsExternalPlayerPathSettings: false,
                     ...runtime,
                 } satisfies RuntimeStub,
             },
@@ -81,8 +99,11 @@ const DESKTOP: Partial<RuntimeStub> = {
     isElectron: true,
     supportsEpgImport: true,
     supportsEpgDataManagement: true,
+    supportsRemoteControl: true,
     supportsStartupWindowMode: true,
     supportsPortalConnectivityGuard: true,
+    supportsManagedExternalPlayers: true,
+    supportsExternalPlayerPathSettings: true,
 };
 
 describe('SettingsSearchService', () => {
@@ -194,14 +215,14 @@ describe('SettingsSearchService', () => {
         });
 
         it('offers « Nouveautés » in the app on the PC only', () => {
-            const desktop = setup(DESKTOP, FRENCH).service;
+            const desktop = setup(DESKTOP, false, FRENCH).service;
             expect(desktop.capabilities().desktop).toBe(true);
             expect(ids(desktop.search('nouveautés'))).toContain(
                 'xtream-update-period'
             );
 
             TestBed.resetTestingModule();
-            const browser = setup({}, FRENCH).service;
+            const browser = setup({}, false, FRENCH).service;
             expect(browser.capabilities().desktop).toBe(false);
             expect(ids(browser.search('nouveautés'))).not.toContain(
                 'xtream-update-period'
@@ -213,7 +234,7 @@ describe('SettingsSearchService', () => {
 
         it('offers no Backup row on a phone held upright, and names « Serveur » « Connexion au PC »', () => {
             fakeDevice(true);
-            const { service } = setup({}, FRENCH);
+            const { service } = setup({}, true, FRENCH);
 
             expect(service.capabilities()['pc-layout']).toBe(false);
             expect(service.visibleSections().map(({ id }) => id)).toEqual(
@@ -237,22 +258,9 @@ describe('SettingsSearchService', () => {
             expect(server?.label).toBe('SETTINGS.NAV_SERVER_PHONE');
         });
 
-        it('finds « Connexion au PC » by « serveur » on a phone, whatever its texts say', () => {
-            fakeDevice(true);
-            const { service } = setup(
-                {},
-                {
-                    'SETTINGS.NAV_SERVER_PHONE': 'Connexion au PC',
-                    'SOURCE_SYNC.DESCRIPTION': 'Tes comptes, gardés sur ton PC',
-                }
-            );
-
-            expect(ids(service.search('serveur'))).toEqual(['source-server']);
-        });
-
         it('keeps Backup and « Serveur » off the phone: on the PC, even narrow', () => {
             fakeDevice(false);
-            const { service } = setup({}, FRENCH);
+            const { service } = setup({}, true, FRENCH);
 
             expect(service.capabilities()['pc-layout']).toBe(true);
             expect(service.visibleSections().map(({ id }) => id)).toContain(
@@ -273,7 +281,7 @@ describe('SettingsSearchService', () => {
 
         it('is the PC without matchMedia', () => {
             delete (globalThis as Partial<typeof globalThis>).matchMedia;
-            const { service } = setup({}, FRENCH);
+            const { service } = setup({}, false, FRENCH);
 
             expect(service.capabilities()['pc-layout']).toBe(true);
             expect(ids(service.search('supprimer'))).toContain(
@@ -283,7 +291,7 @@ describe('SettingsSearchService', () => {
 
         it('follows the phone when it turns', () => {
             fakeDevice(true);
-            const { service } = setup({}, FRENCH);
+            const { service } = setup({}, false, FRENCH);
             expect(ids(service.search('supprimer'))).not.toContain(
                 'remove-all-playlists'
             );
@@ -365,6 +373,7 @@ describe('SettingsSearchService', () => {
         const entries = service.visibleEntries().map(({ id }) => id);
 
         expect(sections).not.toContain('epg');
+        expect(sections).not.toContain('remote-control');
         expect(entries).not.toContain('epg-view-mode');
         expect(entries).not.toContain('recording-folder');
         expect(entries).not.toContain('startup-window-mode');
@@ -393,12 +402,12 @@ describe('SettingsSearchService', () => {
         const entries = service.visibleEntries().map(({ id }) => id);
 
         expect(entries).toContain('epg-view-mode');
+        expect(entries).toContain('remote-control-port');
         expect(entries).toContain('startup-window-mode');
         expect(entries).not.toContain('vod-auto-failover');
-        // The PC shares its library, it never joins another server (C572 A).
-        expect(entries).toContain('hosted-server');
-        expect(entries).not.toContain('source-server');
-        expect(entries.length).toBe(SETTINGS_SEARCH_ENTRIES.length - 2);
+        // Connecting a server is available before any connection exists.
+        expect(entries).toContain('source-server');
+        expect(entries.length).toBe(SETTINGS_SEARCH_ENTRIES.length - 1);
     });
 
     // C318 c (Hugo: the HTML5 player is the only built-in player): the
@@ -420,27 +429,8 @@ describe('SettingsSearchService', () => {
         }
     });
 
-    it('finds the PC’s own server under « server », never an address to join (C572 A)', () => {
-        const { service } = setup(DESKTOP);
-
-        const found = service.search('server').map(({ entry }) => entry);
-
-        expect(found.filter(({ section }) => section === 'server')).toEqual([
-            expect.objectContaining({ id: 'hosted-server' }),
-        ]);
-        expect(service.search('qr')[0]?.entry.id).toBe('hosted-server');
-    });
-
-    it('keeps the PC’s own server off the phone’s page', () => {
-        const { service } = setup();
-
-        expect(service.visibleEntries().map(({ id }) => id)).not.toContain(
-            'hosted-server'
-        );
-    });
-
-    it('offers the server section and its row on the phone’s page', () => {
-        const { service } = setup();
+    it('offers the server section and rows with server storage', () => {
+        const { service } = setup({}, true);
 
         expect(service.visibleSections().map(({ id }) => id)).toContain(
             'server'
@@ -490,9 +480,9 @@ describe('SettingsSearchService', () => {
     });
 
     // C125 (Hugo, 24 Nov 2026 at 18:32: « si on peut totalement la
-    // supprimer »): the recordings left Aurora. The page search reads
-    // `visibleEntries` and `search` of this service, so neither leads to a
-    // recording row.
+    // supprimer »): the recordings left Aurora. The command palette builds
+    // its settings rows from `visibleEntries` and `search` of this service
+    // (`buildSettingsPaletteCommands`), so neither leads to a recording row.
     it('offers no recording row on the desktop, whatever the words', () => {
         const { service } = setup(DESKTOP);
         // Every desktop row is offered: the check below covers them all.

@@ -10,7 +10,6 @@ import {
     test,
     waitForXtreamWorkspaceReady,
 } from './electron-test-fixtures';
-import { noonTimezone } from './epg-guide.helpers';
 import { fetchXtreamEpgFixture } from './portal-mock-fixtures';
 
 const CHANNEL = 'Timezone News';
@@ -29,11 +28,7 @@ test('@epg @xtream @electron draws the catch-up programme on the seek bar', asyn
     const credentials = { username: 'epg', password: 'epg' };
     await resetMockServers(request, ['xtream']);
     const fixture = await fetchXtreamEpgFixture(request, credentials);
-    // The guide shows one day: from 00:15 to 00:45 the middle of the past
-    // programme, where a click lands, lies under the channel column.
-    const app = await launchElectronApp(dataDir, {
-        env: { TZ: noonTimezone() },
-    });
+    const app = await launchElectronApp(dataDir);
     const page = app.mainWindow;
 
     try {
@@ -81,6 +76,19 @@ test('@epg @xtream @electron draws the catch-up programme on the seek bar', asyn
         await channelItemByTitle(page, 'Night Sports').first().click();
         await page.getByTestId('xtream-epg-guide').click();
         const guide = page.locator('app-epg-guide');
+        const past = fixture.fullEpg.find(
+            (programme) => programme.title === PAST_PROGRAM
+        )!;
+        if (
+            await page.evaluate(
+                (stop) =>
+                    new Date(stop * 1000).toDateString() !==
+                    new Date().toDateString(),
+                past.stopTimestamp
+            )
+        ) {
+            await guide.getByRole('button', { name: 'Previous day' }).click();
+        }
         const earlier = guide.getByRole('button', {
             name: PAST_PROGRAM,
             exact: true,

@@ -13,15 +13,9 @@ import {
 import { MatIconModule } from '@angular/material/icon';
 import { TranslateModule } from '@ngx-translate/core';
 import { RuntimeCapabilitiesService } from '@iptvnator/services';
-import { touchPhone } from '@iptvnator/workspace/shell/util';
 import { SettingsContextService } from '@iptvnator/workspace/shell/util/settings-context';
 import { SettingsNavigationFacade } from './settings-navigation.facade';
-import {
-    SETTINGS_SECTION_SUBTITLES,
-    SettingsOverview,
-    settingsCountKey,
-    settingsPhoneIcon,
-} from './settings-overview';
+import { SettingsOverview, settingsCountKey } from './settings-overview';
 import { SettingsSearchFacade } from './settings-search.facade';
 import { SettingsSection } from './settings.models';
 
@@ -70,43 +64,15 @@ export class SettingsPageHeadComponent {
 
     readonly countKey = settingsCountKey;
 
-    /** A phone held upright, following it when it turns. */
-    readonly phone = touchPhone();
-
-    /**
-     * The open section's line of the summary, for its head on a phone: its
-     * icon, its name and what changed there (the phone's mock-up,
-     * notes/maquettes-appareils/maquettes/reglages.html:114-166, `.sec-tete`).
-     * None for a section the summary does not offer.
-     */
-    readonly activeCard = computed(
-        () =>
-            this.overview().cards.find(
-                (card) => card.id === this.activeSection()
-            ) ?? null
-    );
-
-    /** The line under that head (`.sec-sous`), when the section has one. */
-    readonly subtitleKey = computed(
-        () => SETTINGS_SECTION_SUBTITLES[this.activeSection()] ?? null
-    );
-
-    readonly phoneIcon = settingsPhoneIcon;
-
     /** The summary's wide field: the cursor waits in it (frame 1). */
     private readonly overviewSearch =
         viewChild<ElementRef<HTMLInputElement>>('overviewSearch');
 
     constructor() {
         // Arriving on the summary, typing searches at once: « le curseur déjà
-        // dedans » (mock-up reglages.html, frame 1). Not on a phone held
-        // upright: there the field waits for a touch, its keyboard closed
-        // (the phone's mock-up, reglages.html:67-70).
+        // dedans » (mock-up reglages.html, frame 1).
         effect(() => {
-            const field = this.overviewSearch()?.nativeElement;
-            if (field && !this.phone()) {
-                field.focus({ preventScroll: true });
-            }
+            this.overviewSearch()?.nativeElement.focus({ preventScroll: true });
         });
     }
 

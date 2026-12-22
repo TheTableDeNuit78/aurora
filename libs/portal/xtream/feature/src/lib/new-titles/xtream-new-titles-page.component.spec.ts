@@ -178,10 +178,7 @@ describe('XtreamNewTitlesPageComponent (3R-NOUVEAUTES-ECRAN)', () => {
         const rows = { 3: row(3, 40), 1: row(1, 40), 21: row(21, 50) };
         const { find, grids } = await render(list, rows);
 
-        expect(rule).toHaveBeenCalledWith(
-            'acc',
-            expect.objectContaining({ playlistId: 'acc' })
-        );
+        expect(rule).toHaveBeenCalledWith('acc');
         const [movies, series] = grids();
         expect(movies.items().map((item) => item['xtream_id'])).toEqual([3]);
         expect(series.items().map((item) => item['xtream_id'])).toEqual([21]);

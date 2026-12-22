@@ -11,6 +11,7 @@ import {
     test,
     waitForXtreamWorkspaceReady,
 } from './electron-test-fixtures';
+import { quietLiveSweep } from './live-sweep-quiet.fixture';
 import { configureLiveFormat } from './xtream-live-format.fixture';
 
 // ---------------------------------------------------------------------------
@@ -23,7 +24,7 @@ import { configureLiveFormat } from './xtream-live-format.fixture';
 // nothing follows. The `mortes` portal sends « FR - BEIN SPORTS 1 HD » twice,
 // both without a byte (10000 and 10001, as aurora-live-dead-twins.e2e.ts);
 // each answer is held 8 s here, as slow as his provider's, so each word
-// stays long enough to be read.
+// stays long enough to be read. The background sweep is left quiet.
 // ---------------------------------------------------------------------------
 
 const SLOW = 'La chaîne met du temps à répondre…';
@@ -40,6 +41,19 @@ const tile = (page: Page, ...words: string[]) =>
 /** A request for the stream `id`, direct or through the app's proxy. */
 const streamOf = (id: number) =>
     new RegExp(`(\\/|%2F)${id}\\.(ts|m3u8)\\b`, 'i');
+
+/** The channels the app keeps as muted, all accounts together, sorted. */
+const mutedIds = () =>
+    Object.keys(localStorage)
+        .filter(
+            (key) =>
+                key.startsWith('aurora-muted-titles-') && key.endsWith('-live')
+        )
+        .flatMap(
+            (key) => JSON.parse(localStorage.getItem(key) ?? '[]') as unknown[]
+        )
+        .map(Number)
+        .sort((a, b) => a - b);
 
 const asked = (page: Page, id: number) =>
     page.waitForRequest((request) => streamOf(id).test(request.url()), {
@@ -64,6 +78,10 @@ test.describe('Aurora: a word while a channel of Direct is slow to start (3R-DIR
                 password: 'mortes',
             });
             await waitForXtreamWorkspaceReady(page);
+            await quietLiveSweep(page, request, {
+                username: 'mortes',
+                password: 'mortes',
+            });
             // The suite runs in English; Hugo reads Aurora in French.
             await openSettings(page);
             await openSettingsSection(page, 'general');
@@ -115,11 +133,10 @@ test.describe('Aurora: a word while a channel of Direct is slow to start (3R-DIR
                 path: testInfo.outputPath('direct-mot-autre-source.png'),
             });
 
-            // Nothing follows: the player says the channel does not load,
-            // and the word goes.
-            await expect(
-                page.getByTestId('playback-diagnostic-banner')
-            ).toBeVisible({ timeout: 90_000 });
+            // Nothing follows: each version takes its ⚠, and the word goes.
+            await expect
+                .poll(() => page.evaluate(mutedIds), { timeout: 90_000 })
+                .toEqual([10000, 10001]);
             await expect(page.getByText(OTHER_SOURCE)).toHaveCount(0, {
                 timeout: 30_000,
             });

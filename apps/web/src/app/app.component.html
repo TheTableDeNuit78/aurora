@@ -11,6 +11,10 @@
     <app-source-sync-status />
 }
 
+<app-epg-progress-panel />
+
+<app-update-notification-panel />
+
 @if (showsTvBar) {
     <!-- C228 d, C249 b: the TV's bar (the PC, or the phone through the PC),
          loaded once the app is idle, never at launch. -->
@@ -19,10 +23,6 @@
     }
 }
 
-<!-- 3R-TEL-VERTICAL-F5: a phone turned on its side is asked to stand up
-     again, over every screen, the start and the PC's sign-in page too (CSS
-     alone, its own sheet, where the phone's big player hides it). Only a
-     phone fetches it (`isPhone`), right after the start: the PC never does. -->
-@defer (when isPhone) {
-    <app-phone-turn-back />
+@if (usesCustomWindowControls) {
+    <app-window-controls />
 }

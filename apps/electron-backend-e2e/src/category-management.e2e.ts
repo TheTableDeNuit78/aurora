@@ -20,6 +20,7 @@ import {
     readVisibleSidebarCategories,
     readVisibleSidebarCategoryNames,
 } from './sidebar-categories.e2e-support';
+import { applyTheme } from './theme-contrast';
 import { expectVisibleCategoryStopsSmoothScroll } from './category-scroll.e2e-support';
 import { startSlowXtreamPortal } from './support/slow-xtream-portal';
 import { refreshOpenAccount } from './workspace-bar.helpers';
@@ -86,7 +87,11 @@ test.describe('Electron Xtream Category Management', () => {
 
             // Exercise collisions above and below the clicked row. Reading the
             // imported IDs avoids relying on SQLite allocation/import order.
-            for (const direction of [-1, 1]) {
+            for (const [theme, direction] of [
+                ['dark', -1],
+                ['light', 1],
+            ] as const) {
+                await applyTheme(app.mainWindow, theme);
                 const category = categories.find((candidate, index) => {
                     const wrongIndex = categories.findIndex(
                         (other) => other.xtream_id === candidate.id
@@ -111,26 +116,22 @@ test.describe('Electron Xtream Category Management', () => {
         }
     });
 
-    // One launch for the three sections: each has its own categories, all shown
-    // when its turn comes.
-    test('bulk edits only filtered categories and saves or discards the draft, in Live TV, Movies and Series', async ({
-        dataDir,
-        request,
-    }) => {
-        test.setTimeout(120_000);
-        await resetMockServers(request, ['xtream']);
-        const app = await launchElectronApp(dataDir);
-        try {
-            await addXtreamPortal(app.mainWindow, {
-                name: 'Filtered categories',
-            });
-            await waitForXtreamWorkspaceReady(app.mainWindow);
-            for (const section of ['Live TV', 'Movies', 'Series']) {
-                await test.step(`bulk edits only filtered ${section} categories`, async () => {
-                    await openWorkspaceSection(app.mainWindow, section);
-                    let dialog = await openManageCategoriesDialog(
-                        app.mainWindow
-                    );
+    for (const section of ['Live TV', 'Movies', 'Series']) {
+        test(`bulk edits only filtered ${section} categories and saves or discards the draft`, async ({
+            dataDir,
+            request,
+        }) => {
+            await resetMockServers(request, ['xtream']);
+            const app = await launchElectronApp(dataDir);
+            try {
+                await addXtreamPortal(app.mainWindow, {
+                    name: `Filtered ${section}`,
+                });
+                await waitForXtreamWorkspaceReady(app.mainWindow);
+                await openWorkspaceSection(app.mainWindow, section);
+                let dialog = await openManageCategoriesDialog(app.mainWindow);
+                for (const theme of ['light', 'dark'] as const) {
+                    await applyTheme(app.mainWindow, theme);
                     const bulk = dialog.locator('.bulk-actions button');
                     // The old `.btn.small.ghost` (films.md § 5 bis).
                     await expect(bulk.first()).toHaveCSS('font-size', '13px');
@@ -142,113 +143,219 @@ test.describe('Electron Xtream Category Management', () => {
                         'border-top-color',
                         'rgba(0, 0, 0, 0)'
                     );
-                    const rows = dialog.locator('.category-item');
-                    const names = (
-                        await rows.locator('.category-name').allTextContents()
-                    ).map((name) => name.trim());
-                    // Not the section before, whose draft left one hidden.
-                    await expect(
-                        rows.locator('mat-checkbox input:checked')
-                    ).toHaveCount(names.length);
-                    // The default mock catalog has several matches and nonmatches in every type.
-                    const matched = names.filter((name) =>
-                        name.toLowerCase().includes('a')
-                    );
-                    const outside = names.filter(
-                        (name) => !name.toLowerCase().includes('a')
-                    );
-                    expect(matched.length).toBeGreaterThan(1);
-                    expect(outside.length).toBeGreaterThan(1);
-                    const checkbox = (name: string) =>
-                        dialog.getByRole('checkbox', { name, exact: true });
-                    await checkbox(outside[0]).uncheck();
-                    await checkbox(matched[0]).uncheck();
-                    const search = () => dialog.locator('input[type="search"]');
-                    await search().fill('a');
-                    const select = () =>
-                        dialog.getByRole('button', {
-                            name: 'All',
-                            exact: true,
-                        });
-                    const deselect = () =>
-                        dialog.getByRole('button', {
-                            name: 'None',
-                            exact: true,
-                        });
-                    await expect(rows).toHaveCount(matched.length);
-                    await expect(select()).toBeEnabled();
-                    await expect(deselect()).toBeEnabled();
-                    await select().click();
-                    await expect(select()).toBeDisabled();
-                    await expect(dialog.locator('.selection-info')).toHaveText(
-                        `${names.length - 1}/${names.length} shown`
-                    );
-                    await deselect().click();
-                    await expect(deselect()).toBeDisabled();
-                    await expect(dialog.locator('.selection-info')).toHaveText(
-                        `${outside.length - 1}/${names.length} shown`
-                    );
-                    await search().fill('no matching mock category');
-                    await expect(select()).toBeDisabled();
-                    await expect(deselect()).toBeDisabled();
-                    await expect(dialog.locator('.empty-message')).toHaveText(
-                        'No categories.'
-                    );
-                    await search().fill('');
-                    await expect(checkbox(outside[0])).not.toBeChecked();
-                    await expect(checkbox(outside[1])).toBeChecked();
-                    for (const name of matched)
-                        await expect(checkbox(name)).not.toBeChecked();
-                    await dialog
-                        .getByRole('button', { name: 'Save', exact: true })
-                        .click();
-                    await expect(dialog).not.toBeVisible();
-                    dialog = await openManageCategoriesDialog(app.mainWindow);
-                    await expect(checkbox(outside[0])).not.toBeChecked();
-                    await expect(checkbox(outside[1])).toBeChecked();
-                    for (const name of matched)
-                        await expect(checkbox(name)).not.toBeChecked();
-                    await search().fill('A');
-                    await select().click();
-                    await dialog
-                        .getByRole('button', { name: 'Close', exact: true })
-                        .click();
-                    await expect(dialog).not.toBeVisible();
-                    dialog = await openManageCategoriesDialog(app.mainWindow);
-                    for (const name of matched)
-                        await expect(checkbox(name)).not.toBeChecked();
-                    await search().fill('a');
-                    await select().click();
-                    await dialog
-                        .getByRole('button', { name: 'Save', exact: true })
-                        .click();
-                    await expect(dialog).not.toBeVisible();
-                    dialog = await openManageCategoriesDialog(app.mainWindow);
-                    for (const name of matched)
-                        await expect(checkbox(name)).toBeChecked();
-                    await expect(checkbox(outside[0])).not.toBeChecked();
-                    await expect(checkbox(outside[1])).toBeChecked();
-                    await dialog
-                        .getByRole('button', { name: 'Close', exact: true })
-                        .click();
-                    await expect(dialog).not.toBeVisible();
-                });
+                }
+                const rows = dialog.locator('.category-item');
+                const names = (
+                    await rows.locator('.category-name').allTextContents()
+                ).map((name) => name.trim());
+                // The default mock catalog has several matches and nonmatches in every type.
+                const matched = names.filter((name) =>
+                    name.toLowerCase().includes('a')
+                );
+                const outside = names.filter(
+                    (name) => !name.toLowerCase().includes('a')
+                );
+                expect(matched.length).toBeGreaterThan(1);
+                expect(outside.length).toBeGreaterThan(1);
+                const checkbox = (name: string) =>
+                    dialog.getByRole('checkbox', { name, exact: true });
+                await checkbox(outside[0]).uncheck();
+                await checkbox(matched[0]).uncheck();
+                const search = () => dialog.locator('input[type="search"]');
+                await search().fill('a');
+                const select = () =>
+                    dialog.getByRole('button', {
+                        name: 'All',
+                        exact: true,
+                    });
+                const deselect = () =>
+                    dialog.getByRole('button', {
+                        name: 'None',
+                        exact: true,
+                    });
+                await expect(rows).toHaveCount(matched.length);
+                await expect(select()).toBeEnabled();
+                await expect(deselect()).toBeEnabled();
+                await select().click();
+                await expect(select()).toBeDisabled();
+                await expect(dialog.locator('.selection-info')).toHaveText(
+                    `${names.length - 1}/${names.length} shown`
+                );
+                await deselect().click();
+                await expect(deselect()).toBeDisabled();
+                await expect(dialog.locator('.selection-info')).toHaveText(
+                    `${outside.length - 1}/${names.length} shown`
+                );
+                await search().fill('no matching mock category');
+                await expect(select()).toBeDisabled();
+                await expect(deselect()).toBeDisabled();
+                await expect(dialog.locator('.empty-message')).toHaveText(
+                    'No categories.'
+                );
+                await search().fill('');
+                await expect(checkbox(outside[0])).not.toBeChecked();
+                await expect(checkbox(outside[1])).toBeChecked();
+                for (const name of matched)
+                    await expect(checkbox(name)).not.toBeChecked();
+                await dialog
+                    .getByRole('button', { name: 'Save', exact: true })
+                    .click();
+                await expect(dialog).not.toBeVisible();
+                dialog = await openManageCategoriesDialog(app.mainWindow);
+                await expect(checkbox(outside[0])).not.toBeChecked();
+                await expect(checkbox(outside[1])).toBeChecked();
+                for (const name of matched)
+                    await expect(checkbox(name)).not.toBeChecked();
+                await search().fill('A');
+                await select().click();
+                await dialog
+                    .getByRole('button', { name: 'Close', exact: true })
+                    .click();
+                await expect(dialog).not.toBeVisible();
+                dialog = await openManageCategoriesDialog(app.mainWindow);
+                for (const name of matched)
+                    await expect(checkbox(name)).not.toBeChecked();
+                await search().fill('a');
+                await select().click();
+                await dialog
+                    .getByRole('button', { name: 'Save', exact: true })
+                    .click();
+                await expect(dialog).not.toBeVisible();
+                dialog = await openManageCategoriesDialog(app.mainWindow);
+                for (const name of matched)
+                    await expect(checkbox(name)).toBeChecked();
+                await expect(checkbox(outside[0])).not.toBeChecked();
+                await expect(checkbox(outside[1])).toBeChecked();
+                await dialog
+                    .getByRole('button', { name: 'Close', exact: true })
+                    .click();
+            } finally {
+                await closeElectronApp(app);
             }
+        });
+    }
+
+    test('hides and restores categories, supports search and bulk actions, and persists hidden selections after refresh', async ({
+        dataDir,
+        request,
+    }) => {
+        await resetMockServers(request, ['xtream']);
+        const portalName = 'Category Managed Xtream';
+        const app = await launchElectronApp(dataDir);
+
+        try {
+            await addXtreamPortal(app.mainWindow, {
+                name: portalName,
+            });
+            await waitForXtreamWorkspaceReady(app.mainWindow);
+            await openWorkspaceSection(app.mainWindow, 'Live TV');
+            // Wait for the route to settle on the live TV section so that
+            // the sidebar shows live categories (not VOD/series from a
+            // previous section) before we read from it.
+            await app.mainWindow.waitForURL(
+                /\/workspace\/xtreams\/[^/]+\/live/
+            );
+
+            const targetCategory = await pickSidebarCategory(app.mainWindow);
+
+            let dialog = await openManageCategoriesDialog(app.mainWindow);
+
+            await dialog
+                .getByRole('button', {
+                    name: 'None',
+                    exact: true,
+                })
+                .click();
+            await expect(
+                dialog.locator('.category-item mat-checkbox input:checked')
+            ).toHaveCount(0);
+
+            await dialog
+                .getByRole('button', {
+                    name: 'All',
+                    exact: true,
+                })
+                .click();
+            await expect(
+                dialog
+                    .locator('.category-item mat-checkbox input:checked')
+                    .first()
+            ).toBeVisible();
+
+            await dialog
+                .locator('input[type="search"]')
+                .fill(targetCategory.name);
+            await toggleManagedCategory(dialog, targetCategory, false);
+            await dialog
+                .getByRole('button', { name: 'Save', exact: true })
+                .click();
+            await app.mainWindow.waitForSelector('mat-dialog-container', {
+                state: 'detached',
+            });
+
+            await expect(
+                sidebarCategoryById(app.mainWindow, targetCategory.id)
+            ).toHaveCount(0);
+
+            await openSources(app.mainWindow);
+            // Since R5 (C216 a, C219 b) the refresh updates the catalog in
+            // place, from Sources, and applies the hidden categories itself.
+            await expectRefreshInPlace(app.mainWindow, portalName, () =>
+                refreshSource(app.mainWindow, portalName)
+            );
+            await waitForSourceRowIdle(app.mainWindow, portalName);
+
+            const restarted = await restartElectronApp(app, dataDir);
+            app.electronApp = restarted.electronApp;
+            app.mainWindow = restarted.mainWindow;
+
+            await openAccountByTitle(app.mainWindow, portalName);
+            await openWorkspaceSection(app.mainWindow, 'Live TV');
+            await app.mainWindow.waitForURL(
+                /\/workspace\/xtreams\/[^/]+\/live/
+            );
+            await expect(
+                sidebarCategoryById(app.mainWindow, targetCategory.id)
+            ).toHaveCount(0);
+
+            dialog = await openManageCategoriesDialog(app.mainWindow);
+            await dialog
+                .locator('input[type="search"]')
+                .fill(targetCategory.name);
+            await toggleManagedCategory(dialog, targetCategory, true);
+            await dialog
+                .getByRole('button', { name: 'Save', exact: true })
+                .click();
+            await app.mainWindow.waitForSelector('mat-dialog-container', {
+                state: 'detached',
+            });
+
+            dialog = await openManageCategoriesDialog(app.mainWindow);
+            await dialog
+                .locator('input[type="search"]')
+                .fill(targetCategory.name);
+            const restoredRows = dialog.locator('.category-item');
+            await expect(restoredRows).toHaveCount(1, { timeout: 15000 });
+            await expect(
+                restoredRows.first().locator('mat-checkbox input')
+            ).toBeChecked();
+            await dialog
+                .getByRole('button', { name: 'Close', exact: true })
+                .click();
+            await app.mainWindow.waitForSelector('mat-dialog-container', {
+                state: 'detached',
+            });
         } finally {
             await closeElectronApp(app);
         }
     });
 
-    // One launch for the hidden categories of one account, each step leaving
-    // them all shown but the last. The first and the last were tests of their
-    // own, each with its account.
-    test('hides and restores categories, supports search and bulk actions, and persists hidden selections after a refresh from Sources or the workspace header', async ({
+    test('persists hidden selections after refreshing from the workspace header', async ({
         dataDir,
         request,
     }) => {
-        test.setTimeout(180_000);
         await resetMockServers(request, ['xtream']);
-        const portalName = 'Category Managed Xtream';
+        const portalName = 'Header Refresh Xtream';
         // Fast to add; slow to refresh, so that a loading screen would
         // show (the local mock answers within 450 ms) — none may since R5.
         const portal = await startSlowXtreamPortal();
@@ -261,235 +368,152 @@ test.describe('Electron Xtream Category Management', () => {
             });
             await waitForXtreamWorkspaceReady(app.mainWindow);
             await openWorkspaceSection(app.mainWindow, 'Live TV');
-            // Wait for the route to settle on the live TV section so that
-            // the sidebar shows live categories (not VOD/series from a
-            // previous section) before we read from it.
             await app.mainWindow.waitForURL(
                 /\/workspace\/xtreams\/[^/]+\/live/
             );
 
-            await test.step('restores live categories after every category is hidden', async () => {
-                await expect
-                    .poll(
-                        () => readVisibleSidebarCategoryNames(app.mainWindow),
-                        {
-                            timeout: 15000,
-                        }
-                    )
-                    .not.toEqual([]);
-                const initialCategoryNames =
-                    await readVisibleSidebarCategoryNames(app.mainWindow);
+            const targetCategory = await pickSidebarCategory(app.mainWindow);
+            const dialog = await openManageCategoriesDialog(app.mainWindow);
 
-                let dialog = await openManageCategoriesDialog(app.mainWindow);
-                await dialog
-                    .getByRole('button', {
-                        name: 'None',
-                        exact: true,
-                    })
-                    .click();
-                await expect(
-                    dialog.locator('.category-item mat-checkbox input:checked')
-                ).toHaveCount(0);
-                await dialog
-                    .getByRole('button', { name: 'Save', exact: true })
-                    .click();
-                await app.mainWindow.waitForSelector('mat-dialog-container', {
-                    state: 'detached',
-                });
+            await dialog
+                .getByRole('button', {
+                    name: 'None',
+                    exact: true,
+                })
+                .click();
+            await expect(
+                dialog.locator('.category-item mat-checkbox input:checked')
+            ).toHaveCount(0);
 
-                await expect(
-                    app.mainWindow.locator(
-                        'app-workspace-context-panel .category-item:visible'
-                    )
-                ).toHaveCount(0, { timeout: 15000 });
-                await expect(
-                    app.mainWindow.locator(
-                        'app-workspace-context-panel .category-empty-state'
-                    )
-                ).toContainText('No categories available');
-
-                await expect(
-                    app.mainWindow.getByRole('button', {
-                        name: 'Manage categories',
-                        exact: true,
-                    })
-                ).toBeEnabled();
-
-                dialog = await openManageCategoriesDialog(app.mainWindow);
-                await dialog
-                    .getByRole('button', { name: 'All', exact: true })
-                    .click();
-                await expect(
-                    dialog.locator('.category-item mat-checkbox input:checked')
-                ).toHaveCount(initialCategoryNames.length);
-                await dialog
-                    .getByRole('button', { name: 'Save', exact: true })
-                    .click();
-                await app.mainWindow.waitForSelector('mat-dialog-container', {
-                    state: 'detached',
-                });
-
-                await expectVisibleSidebarCategoryNames(
-                    app.mainWindow,
-                    initialCategoryNames
-                );
+            await dialog
+                .locator('input[type="search"]')
+                .fill(targetCategory.name);
+            await toggleManagedCategory(dialog, targetCategory, true);
+            await dialog
+                .getByRole('button', { name: 'Save', exact: true })
+                .click();
+            await app.mainWindow.waitForSelector('mat-dialog-container', {
+                state: 'detached',
             });
 
-            await test.step('one hidden category persists after a refresh from Sources and a restart, then is restored', async () => {
-                const targetCategory = await pickSidebarCategory(
-                    app.mainWindow
-                );
+            await expect(
+                sidebarCategoryById(app.mainWindow, targetCategory.id)
+            ).toBeVisible();
 
-                let dialog = await openManageCategoriesDialog(app.mainWindow);
-
-                await dialog
-                    .getByRole('button', {
-                        name: 'None',
-                        exact: true,
-                    })
-                    .click();
-                await expect(
-                    dialog.locator('.category-item mat-checkbox input:checked')
-                ).toHaveCount(0);
-
-                await dialog
-                    .getByRole('button', {
-                        name: 'All',
-                        exact: true,
-                    })
-                    .click();
-                await expect(
-                    dialog
-                        .locator('.category-item mat-checkbox input:checked')
-                        .first()
-                ).toBeVisible();
-
-                await dialog
-                    .locator('input[type="search"]')
-                    .fill(targetCategory.name);
-                await toggleManagedCategory(dialog, targetCategory, false);
-                await dialog
-                    .getByRole('button', { name: 'Save', exact: true })
-                    .click();
-                await app.mainWindow.waitForSelector('mat-dialog-container', {
-                    state: 'detached',
-                });
-
-                await expect(
-                    sidebarCategoryById(app.mainWindow, targetCategory.id)
-                ).toHaveCount(0);
-
-                await openSources(app.mainWindow);
-                // Since R5 (C216 a, C219 b) the refresh updates the catalog in
-                // place, from Sources, and applies the hidden categories itself.
-                await expectRefreshInPlace(app.mainWindow, portalName, () =>
-                    refreshSource(app.mainWindow, portalName)
-                );
-                await waitForSourceRowIdle(app.mainWindow, portalName);
-
-                const restarted = await restartElectronApp(app, dataDir);
-                app.electronApp = restarted.electronApp;
-                app.mainWindow = restarted.mainWindow;
-
-                await openAccountByTitle(app.mainWindow, portalName);
-                await openWorkspaceSection(app.mainWindow, 'Live TV');
-                await app.mainWindow.waitForURL(
-                    /\/workspace\/xtreams\/[^/]+\/live/
-                );
-                await expect(
-                    sidebarCategoryById(app.mainWindow, targetCategory.id)
-                ).toHaveCount(0);
-
-                dialog = await openManageCategoriesDialog(app.mainWindow);
-                await dialog
-                    .locator('input[type="search"]')
-                    .fill(targetCategory.name);
-                await toggleManagedCategory(dialog, targetCategory, true);
-                await dialog
-                    .getByRole('button', { name: 'Save', exact: true })
-                    .click();
-                await app.mainWindow.waitForSelector('mat-dialog-container', {
-                    state: 'detached',
-                });
-
-                dialog = await openManageCategoriesDialog(app.mainWindow);
-                await dialog
-                    .locator('input[type="search"]')
-                    .fill(targetCategory.name);
-                const restoredRows = dialog.locator('.category-item');
-                await expect(restoredRows).toHaveCount(1, { timeout: 15000 });
-                await expect(
-                    restoredRows.first().locator('mat-checkbox input')
-                ).toBeChecked();
-                await dialog
-                    .getByRole('button', { name: 'Close', exact: true })
-                    .click();
-                await app.mainWindow.waitForSelector('mat-dialog-container', {
-                    state: 'detached',
-                });
+            portal.setDelays({
+                get_live_streams: 1_500,
+                get_vod_streams: 1_500,
             });
+            await refreshFromWorkspaceHeader(app.mainWindow, portalName);
+            await waitForXtreamWorkspaceReady(app.mainWindow);
+            await openWorkspaceSection(app.mainWindow, 'Live TV');
+            await app.mainWindow.waitForURL(
+                /\/workspace\/xtreams\/[^/]+\/live/
+            );
+            await expectVisibleSidebarCategoryNames(app.mainWindow, [
+                targetCategory.name,
+            ]);
 
-            await test.step('hidden selections persist after refreshing from the workspace header and a restart', async () => {
-                const targetCategory = await pickSidebarCategory(
-                    app.mainWindow
-                );
-                const dialog = await openManageCategoriesDialog(app.mainWindow);
+            const restarted = await restartElectronApp(app, dataDir);
+            app.electronApp = restarted.electronApp;
+            app.mainWindow = restarted.mainWindow;
 
-                await dialog
-                    .getByRole('button', {
-                        name: 'None',
-                        exact: true,
-                    })
-                    .click();
-                await expect(
-                    dialog.locator('.category-item mat-checkbox input:checked')
-                ).toHaveCount(0);
-
-                await dialog
-                    .locator('input[type="search"]')
-                    .fill(targetCategory.name);
-                await toggleManagedCategory(dialog, targetCategory, true);
-                await dialog
-                    .getByRole('button', { name: 'Save', exact: true })
-                    .click();
-                await app.mainWindow.waitForSelector('mat-dialog-container', {
-                    state: 'detached',
-                });
-
-                await expect(
-                    sidebarCategoryById(app.mainWindow, targetCategory.id)
-                ).toBeVisible();
-
-                portal.setDelays({
-                    get_live_streams: 1_500,
-                    get_vod_streams: 1_500,
-                });
-                await refreshFromWorkspaceHeader(app.mainWindow, portalName);
-                await waitForXtreamWorkspaceReady(app.mainWindow);
-                await openWorkspaceSection(app.mainWindow, 'Live TV');
-                await app.mainWindow.waitForURL(
-                    /\/workspace\/xtreams\/[^/]+\/live/
-                );
-                await expectVisibleSidebarCategoryNames(app.mainWindow, [
-                    targetCategory.name,
-                ]);
-
-                const restarted = await restartElectronApp(app, dataDir);
-                app.electronApp = restarted.electronApp;
-                app.mainWindow = restarted.mainWindow;
-
-                await openAccountByTitle(app.mainWindow, portalName);
-                await openWorkspaceSection(app.mainWindow, 'Live TV');
-                await app.mainWindow.waitForURL(
-                    /\/workspace\/xtreams\/[^/]+\/live/
-                );
-                await expectVisibleSidebarCategoryNames(app.mainWindow, [
-                    targetCategory.name,
-                ]);
-            });
+            await openAccountByTitle(app.mainWindow, portalName);
+            await openWorkspaceSection(app.mainWindow, 'Live TV');
+            await app.mainWindow.waitForURL(
+                /\/workspace\/xtreams\/[^/]+\/live/
+            );
+            await expectVisibleSidebarCategoryNames(app.mainWindow, [
+                targetCategory.name,
+            ]);
         } finally {
             await closeElectronApp(app);
             await portal.close();
+        }
+    });
+
+    test('allows restoring live categories after every category is hidden', async ({
+        dataDir,
+        request,
+    }) => {
+        await resetMockServers(request, ['xtream']);
+        const portalName = 'All Hidden Categories Xtream';
+        const app = await launchElectronApp(dataDir);
+
+        try {
+            await addXtreamPortal(app.mainWindow, {
+                name: portalName,
+            });
+            await waitForXtreamWorkspaceReady(app.mainWindow);
+            await openWorkspaceSection(app.mainWindow, 'Live TV');
+            await app.mainWindow.waitForURL(
+                /\/workspace\/xtreams\/[^/]+\/live/
+            );
+
+            await expect
+                .poll(() => readVisibleSidebarCategoryNames(app.mainWindow), {
+                    timeout: 15000,
+                })
+                .not.toEqual([]);
+            const initialCategoryNames = await readVisibleSidebarCategoryNames(
+                app.mainWindow
+            );
+
+            let dialog = await openManageCategoriesDialog(app.mainWindow);
+            await dialog
+                .getByRole('button', {
+                    name: 'None',
+                    exact: true,
+                })
+                .click();
+            await expect(
+                dialog.locator('.category-item mat-checkbox input:checked')
+            ).toHaveCount(0);
+            await dialog
+                .getByRole('button', { name: 'Save', exact: true })
+                .click();
+            await app.mainWindow.waitForSelector('mat-dialog-container', {
+                state: 'detached',
+            });
+
+            await expect(
+                app.mainWindow.locator(
+                    'app-workspace-context-panel .category-item:visible'
+                )
+            ).toHaveCount(0, { timeout: 15000 });
+            await expect(
+                app.mainWindow.locator(
+                    'app-workspace-context-panel .category-empty-state'
+                )
+            ).toContainText('No categories available');
+
+            await expect(
+                app.mainWindow.getByRole('button', {
+                    name: 'Manage categories',
+                    exact: true,
+                })
+            ).toBeEnabled();
+
+            dialog = await openManageCategoriesDialog(app.mainWindow);
+            await dialog
+                .getByRole('button', { name: 'All', exact: true })
+                .click();
+            await expect(
+                dialog.locator('.category-item mat-checkbox input:checked')
+            ).toHaveCount(initialCategoryNames.length);
+            await dialog
+                .getByRole('button', { name: 'Save', exact: true })
+                .click();
+            await app.mainWindow.waitForSelector('mat-dialog-container', {
+                state: 'detached',
+            });
+
+            await expectVisibleSidebarCategoryNames(
+                app.mainWindow,
+                initialCategoryNames
+            );
+        } finally {
+            await closeElectronApp(app);
         }
     });
 });
@@ -544,12 +568,10 @@ async function refreshFromWorkspaceHeader(
     page: Page,
     portalName: string
 ): Promise<void> {
-    // Refresh for the active source, from inside it: « Refresh » of Live
-    // TV's toolbar, since R3 took the switcher (and its row menu) out and
-    // the palette left the app (3R-PALETTE-CTRL-K-SUPPRIMER-F1). Since R5
-    // (C216 a) a slow provider (1.5 s a list) no longer brings Aurora's
-    // loading screen: the catalog is updated in place while the open
-    // section stays on screen.
+    // Refresh for the active source, from inside it: the palette's, since R3
+    // took the switcher (and its row menu) out. Since R5 (C216 a) a slow
+    // provider (1.5 s a list) no longer brings Aurora's loading screen: the
+    // catalog is updated in place while the open section stays on screen.
     await expectRefreshInPlace(page, portalName, () =>
         refreshOpenAccount(page)
     );

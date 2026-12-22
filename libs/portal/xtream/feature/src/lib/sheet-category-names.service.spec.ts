@@ -5,7 +5,6 @@ import {
     type IXtreamDataSource,
     XTREAM_DATA_SOURCE,
     type XtreamCategoryFromDb,
-    XtreamCategoryRowsAhead,
     type XtreamPlaylistData,
     XtreamStore,
 } from '@iptvnator/portal/xtream/data-access';
@@ -224,57 +223,6 @@ describe('SheetCategoryNamesService', () => {
         expect(getAllCategories).toHaveBeenLastCalledWith('p1', 'series');
         expect(service.name('series', '444')).toBe('SÉRIES | QC');
         expect(service.name('movie', '444')).toBe('VOD | QC | Films');
-    });
-
-    // 3R-FICHE-ACCUEIL-LIGNE-CATEGORIE-SAUTE-F5 (the 5th window, 12 Dec 2026;
-    // Hugo, 18:32: « n'importe quel défaut qui donne des fausses choses ou
-    // ment sur des trucs, etc. Pour le choix 530, faut le corriger. »): from
-    // the home page after a start, no list in memory held the category, and
-    // the line came a frame after the sheet's first one.
-    it("names the category at its first demand from what its card's hover read, its own read still having the last word", async () => {
-        const own = deferred<XtreamCategoryFromDb[]>();
-        getAllCategories
-            .mockResolvedValueOnce([storedCategory(444, 'VOD | QC | Films')])
-            .mockReturnValueOnce(own.promise);
-        const service = setup(withoutLists());
-        TestBed.inject(XtreamCategoryRowsAhead).readAhead('p1', 'vod');
-        await flush();
-        expect(getAllCategories).toHaveBeenCalledTimes(1);
-
-        // The sheet's first frame: its own read not answered yet.
-        expect(service.name('movie', '444')).toBe('VOD | QC | Films');
-        // Another account's sheet takes nothing of it.
-        currentPlaylist.set({ id: 'p2' });
-        expect(service.name('movie', '444')).toBeNull();
-        currentPlaylist.set({ id: 'p1' });
-
-        await flush();
-        expect(getAllCategories).toHaveBeenCalledWith('p1', 'movies');
-        own.resolve([storedCategory(444, 'VOD | QC | Nouveaux')]);
-        await flush();
-        expect(service.name('movie', '444')).toBe('VOD | QC | Nouveaux');
-    });
-
-    it("a sheet opened while its card's read runs names the category as soon as it answers", async () => {
-        const hover = deferred<XtreamCategoryFromDb[]>();
-        const own = deferred<XtreamCategoryFromDb[]>();
-        getAllCategories
-            .mockReturnValueOnce(hover.promise)
-            .mockReturnValueOnce(own.promise);
-        setup(withoutLists());
-        TestBed.inject(XtreamCategoryRowsAhead).readAhead('p1', 'vod');
-        const name = TestBed.runInInjectionContext(() =>
-            injectSheetCategoryName(
-                () => 'movie',
-                () => '444'
-            )
-        );
-
-        expect(name()).toBeNull();
-        hover.resolve([storedCategory(444, 'VOD | QC | Films')]);
-        await flush();
-        expect(name()).toBe('VOD | QC | Films');
-        expect(getAllCategories).toHaveBeenCalledTimes(2);
     });
 
     it('reads the base again for another account, never answering with the first one', async () => {

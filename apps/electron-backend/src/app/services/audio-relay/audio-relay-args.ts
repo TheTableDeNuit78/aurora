@@ -32,7 +32,6 @@
  */
 
 import type { AudioRelaySubtitleTrack } from '@iptvnator/shared/interfaces';
-import { isInsecureTlsAllowed } from '../../util/secure-https';
 import { subtitleOutputArgs } from './audio-relay-subtitles';
 
 export interface AudioRelaySource {
@@ -67,26 +66,9 @@ export function normalizeRelayStart(seconds: unknown): number {
     return Math.round(value * 1000) / 1000;
 }
 
-/**
- * The certificate of an https source: checked, as ffmpeg does by itself since
- * 9.1 (the 6.1.1 took any), unless `IPTVNATOR_ALLOW_INSECURE_TLS` says
- * otherwise, as for the playlists. Never before an http address: ffmpeg then
- * stops on « Option tls_verify not found » without reading the film (read on
- * 20 Dec 2026, `notes/fenetre-5-travail/ffmpeg-source/tls-http.txt`).
- */
-function certificateArgs(source: AudioRelaySource): string[] {
-    return /^https:/i.test(source.url) && isInsecureTlsAllowed()
-        ? ['-tls_verify', '0']
-        : [];
-}
-
-/**
- * What ffmpeg needs to open the source, before `-i`: the playlist's
- * User-Agent, Referer and Origin, as the panel wants them, and
- * {@link certificateArgs}.
- */
-function sourceInputArgs(source: AudioRelaySource): string[] {
-    const args = certificateArgs(source);
+/** The playlist's User-Agent, Referer and Origin, as the panel wants them. */
+function sourceHeaderArgs(source: AudioRelaySource): string[] {
+    const args: string[] = [];
     const userAgent = headerValue(source.userAgent);
     if (userAgent) args.push('-user_agent', userAgent);
     const headers = [
@@ -110,7 +92,7 @@ export function buildAudioRelayProbeArgs(source: AudioRelaySource): string[] {
     return [
         '-hide_banner',
         '-nostdin',
-        ...sourceInputArgs(source),
+        ...sourceHeaderArgs(source),
         '-probesize',
         '1000000',
         '-analyzeduration',
@@ -216,7 +198,7 @@ function relayInputArgs(
         '-loglevel',
         'error',
         '-nostdin',
-        ...sourceInputArgs(source),
+        ...sourceHeaderArgs(source),
     ];
 
     // A dropped connection resumes where it stopped instead of ending the

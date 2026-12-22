@@ -46,14 +46,6 @@ export interface HtmlVideoAudioRelayConfig {
      * title, else the settings' language; null: none. Read on the phone only.
      */
     readonly wantedSound?: () => WantedSound | null;
-    /**
-     * 3R-SAUT-BLOQUE-RELAIS-F4: asked when the relay failed — whether the
-     * film's server lets no connection in. True: `onSourceUnreachable` says
-     * it, and the film is not given back mute (it would wait 10 s, then say
-     * « La lecture s'est coupée »). Both, or neither.
-     */
-    readonly sourceUnreachable?: (url: string) => Promise<boolean>;
-    readonly onSourceUnreachable?: (url: string) => void;
 }
 
 export interface ActiveRelay {

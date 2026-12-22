@@ -71,6 +71,12 @@ export interface StreamProbeOptions {
      * « muet »). Off by default: other callers answer at the headers.
      */
     detectEmptyBody?: boolean;
+    /**
+     * C361 a: how long the provider may take to answer, in ms — a channel's
+     * ⚠ probe asks 25 s (`LIVE_MUTED_PROBE_WAIT_MS`); without it, 10 s. The
+     * main process holds it within 1-30 s.
+     */
+    waitMs?: number;
 }
 
 /**

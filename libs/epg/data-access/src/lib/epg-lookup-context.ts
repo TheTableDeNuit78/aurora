@@ -8,6 +8,8 @@ export interface EpgLookupContext {
     readonly cache: EpgProgramCache;
     /** Retires work that a changed XMLTV source set has invalidated. */
     guard<T>(): MonoTypeOperatorFunction<T>;
+    /** Current EPG display offset, in minutes. */
+    offsetMinutes(): number;
     /** Wall-clock now, expressed in the provider's uncorrected EPG clock. */
     clockMs(): number;
     /** Settings-managed XMLTV URLs, optionally minus a caller's own scope. */

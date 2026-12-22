@@ -4,18 +4,15 @@ import {
     input,
     output,
 } from '@angular/core';
+import { MatButton } from '@angular/material/button';
 import { MatIcon } from '@angular/material/icon';
 
-/**
- * The common empty state of a pane (C531, RELEVE.md § E n° 3): the old
- * app's `Empty` (`_empty-state.scss`) — its icon, its words, the old `.btn`.
- */
 @Component({
     selector: 'app-portal-empty-state',
     templateUrl: './portal-empty-state.component.html',
     styleUrl: './portal-empty-state.component.scss',
     changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [MatIcon],
+    imports: [MatButton, MatIcon],
 })
 export class PortalEmptyStateComponent {
     readonly icon = input<string>('live_tv');

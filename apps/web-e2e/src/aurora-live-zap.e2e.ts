@@ -9,7 +9,6 @@ import {
     interceptStalkerRequests,
 } from './stalker-portal.fixture';
 import { expectActiveSource, openAddPlaylist } from './workspace-bar.helpers';
-import { m3uChannel } from './m3u-channels.helpers';
 
 // ---------------------------------------------------------------------------
 // 1-l (Hugo, 27 Nov 2026 at 02:21: « Quand j'appuie sur le bouton, oui, il
@@ -127,7 +126,7 @@ test('@m3u « suivant » and « précédent » walk the M3U list, round at its e
     const row = (name: string) =>
         page.locator('.channel-list-item').filter({ hasText: name });
 
-    await m3uChannel(page, M3U_NAMES[0]).click();
+    await row(M3U_NAMES[0]).locator('.channel-name').click();
     await expect(row(M3U_NAMES[0])).toHaveClass(/active/);
 
     await zapTo(page, 'nexttrack', row(M3U_NAMES[1]));

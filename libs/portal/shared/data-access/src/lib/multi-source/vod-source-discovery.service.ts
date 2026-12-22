@@ -29,11 +29,6 @@ export interface VodSourceDiscoveryRequest {
      * would silently ignore an explicit preference.
      */
     keepContentId?: number | null;
-    /**
-     * The film open in it: the copies « N'afficher que le français » hides
-     * beside it there are offered too (C614 A).
-     */
-    currentContentId?: number | null;
 }
 
 export interface VodSourceDiscoveryResult {
@@ -74,7 +69,6 @@ export class VodSourceDiscoveryService {
                 year: request.year ?? null,
                 excludePlaylistId: request.currentPlaylistId,
                 keepContentId: request.keepContentId ?? null,
-                currentContentId: request.currentContentId ?? null,
             });
 
             return {

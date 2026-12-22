@@ -214,7 +214,7 @@ all, and none inside the hero.
 2. Behavior: horizontal flex track with `scroll-snap-type: x mandatory`.
    The track scrolls back to the start and re-observes its cards only when
    the ids or order of `items` change. Hosts rebuild card objects on every
-   clock tick (live progress), and such a rebuild must not
+   clock tick (live progress, expiry badges), and such a rebuild must not
    move a rail the user scrolled.
 3. Chevron buttons fade in on hover (desktop only via `@media (hover: none)`).
    Edge fades follow the chevrons' visibility. The track bleeds
@@ -442,10 +442,9 @@ all, and none inside the hero.
           `nowPlayingState: 'pending'` only before its FIRST answer — the
           channel layout then shows a shimmer placeholder in the programme
           slot; a refresh keeps the previous answer on screen.
-    4. `xtreamRecentlyAddedCards` — maps `xtreamRecentlyAddedMovies()` and
-       `xtreamRecentlyAddedSeries()` to the two rails' cards. Aggregates
-       newly added VOD and series across *all* Xtream playlists via
-       `DashboardDataService.reloadXtreamRecentlyAddedItems()`,
+    4. `xtreamRecentlyAddedCards` — maps `xtreamRecentlyAddedItems()` to rail
+       cards. Aggregates newly added VOD and series across *all* Xtream
+       playlists via `DashboardDataService.reloadXtreamRecentlyAddedItems()`,
        which calls `getGlobalRecentlyAdded('all', limit, 'xtream')` with the
        DB-level `playlists.type = 'xtream'` filter. The rail is Electron-only
        (PWA returns `[]`) and auto-hides when empty, so users without Xtream
@@ -476,6 +475,10 @@ all, and none inside the hero.
        titles (the old global-search address, redirected since R3).
        Contracts: `docs/architecture/tmdb-metadata-enrichment.md`
        ("Dashboard Integration").
+    6. `sourceCards` — maps `recentPlaylists()` to rail cards. `recentPlaylists()`
+       ranks M3U, Xtream, and Stalker sources by their latest recent activity
+       from `globalRecentItems()`, then falls back to playlist
+       `updateDate` / `importDate` for sources that have never been used.
 3. `DashboardDataService` is passive on construction. The dashboard feature
    owns the initial reloads for recent items, favorites, and Xtream recently
    added rows on page entry.
@@ -484,8 +487,9 @@ all, and none inside the hero.
    global settings store (`Settings.dashboardRails`), not in a
    dashboard-owned layout blob.
 5. Navigation state + deep-link targets come from the existing
-   `getRecentItemLink()` / `getGlobalFavoriteLink()` helpers on
-   `DashboardDataService` and reuse the workspace navigation helpers in `@iptvnator/portal/shared/util`.
+   `getRecentItemLink()` / `getGlobalFavoriteLink()` / `getPlaylistLink()`
+   helpers on `DashboardDataService` and reuse the workspace navigation
+   helpers in `@iptvnator/portal/shared/util`.
 6. Xtream VOD and series detail pages opportunistically backfill
    `content.backdrop_url` when metadata exposes a backdrop, but that write
    must not refresh recently viewed ordering by itself.
@@ -519,10 +523,7 @@ The welcome state is rendered via the existing
 1. Illustration + headline + description from the existing M3U welcome
    strings (`HOME.PLAYLISTS.WELCOME_*`).
 2. Primary button emits `addPlaylistClicked`. The dashboard page wires this
-   to `WORKSPACE_SHELL_ACTIONS.openAddPlaylistDialog()`. Without a type, or
-   with `xtream`, that opens our own welcome in a box
-   (`AddAccountDialogComponent`, 3R-AJOUTER-COMPTE-NOTRE-ECRAN-F5); a file, a
-   text, a Stalker portal or a list address keeps the add-playlist dialog.
+   to `WORKSPACE_SHELL_ACTIONS.openAddPlaylistDialog()`.
 3. Feature chips (M3U / Xtream / Stalker) are provided by the component.
 
 ## UX Rules
@@ -536,7 +537,7 @@ The welcome state is rendered via the existing
    and no playlists, render the welcome state; otherwise render whatever
    rails have data.
 5. Navigation from a rail card must deep-link into the appropriate workspace
-   route without switching the active playlist.
+   route without switching the active playlist in the header switcher.
 6. Xtream and Stalker series hero/Continue Watching clicks with a saved episode
    position must resume that exact episode while preserving the
    collection-owned detail and Back behavior. Do not apply autoplay to
@@ -572,3 +573,20 @@ Intentionally out of scope:
 2. Freeform widget grid with collision management.
 3. External data rails such as RSS, sports, or news adapters.
 4. Per-user A/B variants of rail ordering.
+
+## Source subscription expiry
+
+Source cards show a passive subscription-expiry chip: amber within seven days,
+error-toned once expired. Account details stay behind the Account info menu.
+`DashboardSourceExpiryService` in `libs/workspace/dashboard/data-access` reads
+Xtream expiry from cached `PortalStatusService.checkPortalStatusDetails()`
+(`exp_date`). Stalker uses the persisted `stalkerAccountInfo` snapshot from the
+playlist payload, not the metadata row; each source therefore needs one memoized
+full-playlist read. The chip is not a separate account-refresh request.
+The badge only changes at day boundaries, so the rails do not poll the clock:
+`createSourceExpiryClock` arms one timer for the earliest boundary among the
+known facts (`nextSourceExpiryChangeMs`), capped at an hour because timers do
+not follow system sleep. It arms no timer while the page is hidden or the
+sources rail is disabled, and re-reads the clock when the page becomes visible. It schedules from the real
+time, so facts that arrive long after the last tick are not scheduled late.
+Facts whose badge can no longer change arm no timer.

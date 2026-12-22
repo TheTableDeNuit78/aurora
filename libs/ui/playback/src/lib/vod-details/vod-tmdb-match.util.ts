@@ -7,7 +7,7 @@ import {
 } from '@iptvnator/shared/interfaces';
 import type { TmdbMatchContext } from '@iptvnator/services';
 
-/** The title « Choisir la bonne fiche » is about; null without one. */
+/** The title « Corriger la correspondance TMDB » is about; null without one. */
 export function vodTmdbMatch(
     item: VodDetailsItem,
     title: string

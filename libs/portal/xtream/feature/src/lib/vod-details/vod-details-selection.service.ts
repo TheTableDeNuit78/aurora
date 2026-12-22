@@ -218,13 +218,10 @@ export class VodDetailsSelectionService {
             ? getXtreamVodInfo(item)
             : null;
     });
-    /**
-     * No detail on screen — still on its way, or failed: the head shows the
-     * list's preview. C487 C (3R-FICHE-HORS-LIGNE-F5; Hugo, 10 Dec 2026 at
-     * 20:54: « impossible de charger cette fiche. C'est quand je n'ai pas de
-     * connexion »): a failure keeps what the sheet knows of the film.
-     */
-    private readonly withoutDetail = computed(() => !this.selectedItem());
+    /** The detail is still on its way: the head shows the list's preview. */
+    private readonly awaitingDetail = computed(
+        () => !this.selectedItem() && !this.xtreamStore.detailsError()
+    );
     /**
      * The provider answered without a usable sheet and the loaded list lacks
      * the film: the fallback has nothing else to name it by.
@@ -248,7 +245,7 @@ export class VodDetailsSelectionService {
         return playlistId &&
             Number.isSafeInteger(xtreamId) &&
             xtreamId > 0 &&
-            (this.withoutDetail() || this.fallbackWithoutListItem())
+            (this.awaitingDetail() || this.fallbackWithoutListItem())
             ? { playlistId, xtreamId, type: 'movie' }
             : null;
     });
@@ -279,13 +276,12 @@ export class VodDetailsSelectionService {
     );
     /**
      * C141 a: the head the list knows, while the provider's detail is on its
-     * way — never once it answered; kept once it failed (C487 C).
-     * 3B-FICHE-ATTENTE-NOM: a sheet opened before the list loaded (a link,
-     * the search, Home) takes its row's name and poster meanwhile, not the
-     * loading screen.
+     * way — never once it answered, nor once it failed. 3B-FICHE-ATTENTE-NOM:
+     * a sheet opened before the list loaded (a link, the search, Home) takes
+     * its row's name and poster meanwhile, not the loading screen.
      */
     readonly catalogPreview = computed(() =>
-        this.withoutDetail()
+        this.awaitingDetail()
             ? vodCatalogPreview(this.catalogItemOrRow(), this.rowExtras())
             : null
     );

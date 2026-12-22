@@ -44,10 +44,10 @@ export class SettingsEpgFacade {
         if (!filePath) {
             return;
         }
+        control.setValue(filePath);
         control.markAsDirty();
         control.markAsTouched();
         this.formFacade.form.markAsDirty();
-        control.setValue(filePath);
     }
 
     /**
@@ -72,8 +72,8 @@ export class SettingsEpgFacade {
 
     /**
      * Force-fetch every configured EPG URL sequentially. Empty fields are
-     * skipped. Each URL's row says where it is, and a failed one is written
-     * above the sources with its cause.
+     * skipped. Each URL flows through the normal progress panel so the user
+     * gets visible per-URL feedback.
      */
     refreshAll(): void {
         if (

@@ -37,9 +37,11 @@ describe('recommendPlaybackRecovery: a stream cut mid-way (9b)', () => {
 
     it('offers « Réessayer » first, then another source, never MPV or VLC', () => {
         const summary = (recoveryContext: PlaybackRecommendationContext) =>
-            recommendPlaybackRecovery(recoveryContext).map((r) => r.action);
-        // Once « MPV and VLC available, a transferable source »: since U1 the
-        // context cannot name them any more.
+            recommendPlaybackRecovery(recoveryContext).map((r) =>
+                r.action === 'player' ? r.target : r.action
+            );
+        // MPV and VLC available, a transferable source: the context that
+        // offered MPV before.
         const truncated = context();
 
         expect(summary(truncated)).toEqual(['retry', 'alternative-source']);
@@ -55,9 +57,21 @@ describe('recommendPlaybackRecovery: a stream cut mid-way (9b)', () => {
         ).toEqual([retry()]);
     });
 
-    // U1 (3R-LECTEURS-HTML5-SEUL-F5): « no managed external player » and « a
-    // stream that cannot leave the app » left with the two fields they set —
-    // both were the case above again.
+    it.each([
+        [
+            'no managed external player',
+            { managedExternalPlayersAvailable: false },
+        ],
+        ['a stream that cannot leave the app', { externalTransferable: false }],
+    ] as const)(
+        'offers the same « Réessayer » and another source with %s',
+        (_name, options) => {
+            expect(recommendPlaybackRecovery(context(options))).toEqual([
+                retry(),
+                alternative(),
+            ]);
+        }
+    );
 
     // A cut stream is a NetworkError, not player evidence: an untrusted
     // matrix leaves its Retry transient, never RetryUnknownFailure.
@@ -83,6 +97,8 @@ describe('recommendPlaybackRecovery: a stream cut mid-way (9b)', () => {
 interface ContextOptions {
     readonly diagnostic?: PlaybackDiagnostic;
     readonly targetCapabilities?: readonly PlaybackTargetCapability[];
+    readonly managedExternalPlayersAvailable?: boolean;
+    readonly externalTransferable?: boolean;
     readonly alternativeSourceCount?: number;
 }
 
@@ -107,8 +123,15 @@ function context(options: ContextOptions = {}): PlaybackRecommendationContext {
             options.targetCapabilities ??
             createPlaybackTargetCapabilities({
                 sourceKind: PlaybackSourceKind.MpegTs,
+                managedExternalPlayersAvailable:
+                    options.managedExternalPlayersAvailable ?? true,
             }),
-        source: { kind: PlaybackSourceKind.MpegTs, isLive: true },
+        source: {
+            kind: PlaybackSourceKind.MpegTs,
+            isLive: true,
+            drm: 'none',
+            externalTransferable: options.externalTransferable ?? true,
+        },
         alternativeSourceCount: options.alternativeSourceCount ?? 1,
     };
 }

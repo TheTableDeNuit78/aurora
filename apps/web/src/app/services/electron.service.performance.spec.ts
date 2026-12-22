@@ -19,6 +19,7 @@ describe('ElectronService performance phases', () => {
     const hookSymbol = Symbol.for(RENDERER_PERFORMANCE_PHASE_HOOK_KEY);
     const electronBridge = {
         fetchPlaylistByUrl: jest.fn(),
+        onPlayerError: jest.fn(),
     };
     const store = { dispatch: jest.fn() };
     let service: ElectronService;
@@ -29,6 +30,7 @@ describe('ElectronService performance phases', () => {
             value: electronBridge,
         });
         electronBridge.fetchPlaylistByUrl.mockReset();
+        electronBridge.onPlayerError.mockReset();
         store.dispatch.mockReset();
 
         TestBed.configureTestingModule({

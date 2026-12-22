@@ -294,29 +294,7 @@
                         </div>
                     }
 
-                    <!-- A click on the title opens its page, never playing
-                     (Hugo's choice C120 1): a real link, so the keyboard
-                     reaches it too, which the old Aurora's clickable h2
-                     never did. A channel has no page: its title stays. -->
-                    <h2 class="hero__title">
-                        @if (slide.detailLink; as detail) {
-                            <a
-                                class="hero__title-link"
-                                [attr.data-test-id]="
-                                    current ? 'dashboard-hero-title-link' : null
-                                "
-                                [routerLink]="detail.link"
-                                [state]="detail.state ?? {}"
-                                appSheetPrefetch
-                                (sheetPrefetch)="
-                                    prefetchLink(detail.link, $event.urgent)
-                                "
-                                >{{ slide.title }}</a
-                            >
-                        } @else {
-                            <span>{{ slide.title }}</span>
-                        }
-                    </h2>
+                    <h2 class="hero__title">{{ slide.title }}</h2>
 
                     @if (slide.programmeTitle) {
                         <p
@@ -586,25 +564,14 @@
         aria-hidden="true"
         aria-busy="true"
         data-test-id="dashboard-hero-skeleton"
-        [class.hero--phone]="phone()"
         #heroBox
     >
         <span class="hero__top-mark" aria-hidden="true" #heroTopMark></span>
-        <!-- 3R-TEL-FILMS-SAUT-IMPORT-F5: on a phone, the cards' own box and
-             the row of bars under them, so nothing moves when they come. -->
-        @if (phone()) {
-            <div class="hero__phone-skeleton">
-                <span class="hero__phone-skeleton-card"></span>
-                <span class="hero__phone-skeleton-card"></span>
-            </div>
-            <div class="hero__phone-skeleton-points"></div>
-        } @else {
-            <div class="hero__content">
-                <span class="hero__skeleton hero__skeleton--eyebrow"></span>
-                <span class="hero__skeleton hero__skeleton--title"></span>
-                <span class="hero__skeleton hero__skeleton--meta"></span>
-                <span class="hero__skeleton hero__skeleton--button"></span>
-            </div>
-        }
+        <div class="hero__content">
+            <span class="hero__skeleton hero__skeleton--eyebrow"></span>
+            <span class="hero__skeleton hero__skeleton--title"></span>
+            <span class="hero__skeleton hero__skeleton--meta"></span>
+            <span class="hero__skeleton hero__skeleton--button"></span>
+        </div>
     </section>
 }

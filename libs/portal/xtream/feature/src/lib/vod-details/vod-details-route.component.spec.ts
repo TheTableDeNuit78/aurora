@@ -13,6 +13,7 @@ import {
     OpenedSheetsService,
     PORTAL_EXTERNAL_PLAYBACK,
     PORTAL_PLAYBACK_POSITIONS,
+    PORTAL_PLAYER,
 } from '@iptvnator/portal/shared/util';
 import { XtreamStore } from '@iptvnator/portal/xtream/data-access';
 import {
@@ -143,8 +144,6 @@ describe('VodDetailsRouteComponent', () => {
                         selectedItem,
                         isLoadingDetails,
                         detailsError,
-                        detailsErrorStatus: signal(null),
-                        detailsErrorCode: signal(null),
                         isFavorite,
                         currentPlaylist,
                         vodStreams,
@@ -167,6 +166,7 @@ describe('VodDetailsRouteComponent', () => {
                 {
                     provide: SettingsStore,
                     useValue: {
+                        theme: signal('dark'),
                         language: signal('en'),
                         ageRatingCountry: signal('auto'),
                         player: signal(VideoPlayer.Html5Player),
@@ -198,6 +198,13 @@ describe('VodDetailsRouteComponent', () => {
                         savePlaybackPosition: jest
                             .fn()
                             .mockResolvedValue(undefined),
+                    },
+                },
+                {
+                    provide: PORTAL_PLAYER,
+                    useValue: {
+                        isEmbeddedPlayer: jest.fn().mockReturnValue(false),
+                        openResolvedPlayback: jest.fn(),
                     },
                 },
                 {

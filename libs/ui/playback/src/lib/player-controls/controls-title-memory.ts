@@ -315,6 +315,7 @@ export class ControlsTitleMemory {
             capabilities: source.capabilities,
             state: source.state,
             commands,
+            streamStats: source.streamStats,
         };
     }
 
@@ -429,8 +430,7 @@ export class ControlsTitleMemory {
             return true;
         });
         this.once('aspect', title?.aspect, () => {
-            // Before the first picture, so it never shows in two sizes.
-            if (!capabilities.aspectRatio) {
+            if (!capabilities.aspectRatio || !running) {
                 return false;
             }
             const aspect = title?.aspect;

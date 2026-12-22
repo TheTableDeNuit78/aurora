@@ -43,17 +43,6 @@ describe('database worker French-only content', () => {
             dataDirectory = null;
         }
         jest.restoreAllMocks();
-        // resetModules() empties the module cache, not the doMock factories:
-        // without these, a test after startWorker() imports its fake
-        // connection (getWorkerSqlite missing) once jest shuffles the order.
-        for (const mocked of [
-            'worker_threads',
-            './database.worker-connection',
-            '../database/operations/phone-catalog.operations',
-            '../database/operations/content.operations',
-        ]) {
-            jest.dontMock(mocked);
-        }
         jest.resetModules();
     });
 
@@ -177,52 +166,5 @@ describe('database worker French-only content', () => {
                 result: true,
             })
         );
-    });
-
-    // 3R-TEL-ACCUEIL-NOUVEAUTES-F5: the PC's push asks the newest for the
-    // phone with the rule forced (`frenchRule`), whatever the PC's box; the
-    // PC's own Home asks without it, as before.
-    it('reads the newest for the phone under the rule it is given, else as the PC', async () => {
-        const phone = jest.fn().mockResolvedValue([{ title: 'phone' }]);
-        const pc = jest.fn().mockResolvedValue([{ title: 'pc' }]);
-        jest.doMock('../database/operations/phone-catalog.operations', () => ({
-            ...jest.requireActual(
-                '../database/operations/phone-catalog.operations'
-            ),
-            getPhoneRecentlyAdded: phone,
-        }));
-        jest.doMock('../database/operations/content.operations', () => ({
-            ...jest.requireActual('../database/operations/content.operations'),
-            getGlobalRecentlyAdded: pc,
-        }));
-        const { handle, port } = await startWorker({ frenchContentOnly: true });
-        const ask = async (requestId: string, payload: object) => {
-            await handle({
-                type: 'request',
-                requestId,
-                operation: 'DB_GET_GLOBAL_RECENTLY_ADDED',
-                payload,
-            });
-            return port.postMessage.mock.calls
-                .map(([message]) => message as { requestId?: string })
-                .find((message) => message.requestId === requestId);
-        };
-
-        expect(
-            await ask('unticked', { kind: 'vod', limit: 48, frenchRule: false })
-        ).toMatchObject({ success: true, result: [{ title: 'phone' }] });
-        expect(phone).toHaveBeenLastCalledWith({}, 'vod', 48, false);
-        await ask('ticked', { kind: 'series', limit: 48, frenchRule: true });
-        expect(phone).toHaveBeenLastCalledWith({}, 'series', 48, true);
-        expect(pc).not.toHaveBeenCalled();
-
-        expect(
-            await ask('pc', { kind: 'vod', limit: 24, playlistType: 'xtream' })
-        ).toMatchObject({ success: true, result: [{ title: 'pc' }] });
-        expect(pc).toHaveBeenLastCalledWith({}, 'vod', 24, 'xtream');
-        // Both kinds at once is the PC's own read, never the phone's.
-        await ask('all', { kind: 'all', limit: 24, frenchRule: true });
-        expect(pc).toHaveBeenLastCalledWith({}, 'all', 24, undefined);
-        expect(phone).toHaveBeenCalledTimes(2);
     });
 });

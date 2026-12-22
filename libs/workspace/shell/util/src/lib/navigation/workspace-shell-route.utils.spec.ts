@@ -18,7 +18,7 @@ describe('workspace-shell-route.utils', () => {
             expect.objectContaining({
                 kind: 'sources',
                 context: null,
-                contextPanel: 'none',
+                contextPanel: 'sources',
                 searchMode: 'local-filter',
                 usesQuerySearch: true,
             })

@@ -100,15 +100,16 @@ describe('TmdbEnrichmentService — provider tmdb_id handling', () => {
     it('loads one season client only when season metadata is requested', async () => {
         const season = {
             getSeason: jest.fn().mockResolvedValue(null),
+            getSeasonEpisodes: jest.fn().mockResolvedValue([]),
         };
         const factory = jest.fn(() => season);
         const service = createService(null, factory);
         expect(factory).not.toHaveBeenCalled();
         expect(await service.getSeason(100, 1)).toBeNull();
-        expect(await service.getSeason(100, 2)).toBeNull();
+        expect(await service.getSeasonEpisodes(100, 1)).toEqual([]);
         expect(factory).toHaveBeenCalledTimes(1);
         expect(season.getSeason).toHaveBeenCalledWith(100, 1);
-        expect(season.getSeason).toHaveBeenCalledWith(100, 2);
+        expect(season.getSeasonEpisodes).toHaveBeenCalledWith(100, 1);
     });
 
     it('uses a valid provider id without searching at all', async () => {

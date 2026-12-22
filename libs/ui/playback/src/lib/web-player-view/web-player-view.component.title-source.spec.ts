@@ -34,7 +34,7 @@ async function createView(settings: Record<string, unknown>) {
             },
             {
                 provide: RuntimeCapabilitiesService,
-                useValue: { isElectron: false },
+                useValue: { supportsManagedExternalPlayers: false },
             },
             {
                 provide: SettingsStore,

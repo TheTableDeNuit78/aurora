@@ -22,12 +22,9 @@ const { compile } = createRequire(
     ): { css: string };
 };
 
-/**
- * The shell's `TOUCH_PHONE_MEDIA`, as Sass writes it — with what Sass merges
- * into it (the skeleton shimmer's `prefers-reduced-motion`, still the phone's).
- */
+/** The shell's `TOUCH_PHONE_MEDIA`, as Sass writes it. */
 const PHONE_MEDIA =
-    /@media\s*\(hover:\s*none\)\s*and\s*\(pointer:\s*coarse\)\s*and\s*\(max-width:\s*699px\)(?:\s*and\s*\([^)]*\))*\s*\{/g;
+    /@media\s*\(hover:\s*none\)\s*and\s*\(pointer:\s*coarse\)\s*and\s*\(max-width:\s*699px\)\s*\{/g;
 
 /** The phone blocks' insides, and the rest of the sheet, by balanced braces. */
 function split(css: string): { phone: string; outside: string } {
@@ -88,46 +85,8 @@ describe('CategoryContentViewComponent — Films on a phone held upright', () =>
 
     it('draws no box of its own on the PC: the tools stay in the row, the lists without pills', () => {
         expect(sheet.outside.replace(/\s+/g, ' ').trim()).toBe(
-            '.catalog-toolbar__tools { display: contents; } .catalog-phone-menu { display: none; } .catalog-showcase-placeholder { display: none; }'
+            '.catalog-toolbar__tools { display: contents; } .catalog-phone-menu { display: none; }'
         );
-    });
-
-    // 3R-TEL-FILMS-SAUT-IMPORT-F5 (10 Dec 2026): the app opened on Films, the
-    // showcase's code lands after the page's first frame — its place kept
-    // meanwhile, the box of its skeleton (`lib-catalog-hero`'s bar band, the
-    // cards' geometry, 26px under them), so nothing below moves (+393 px
-    // measured before, at the showcase's landing).
-    it('keeps the showcase’s place while its code loads: its cards’ box, the bar’s band above', () => {
-        const place = phone('.catalog-showcase-placeholder');
-        expect(place).toContain('display: block;');
-        expect(place).toContain('padding-top: var(--workspace-bar-band, 0px);');
-        expect(place).toContain('margin-bottom: 26px;');
-        // The title no longer waits under the bar: the place is above it.
-        expect(
-            phone('.catalog-showcase-lead:has(> .catalog-showcase-placeholder)')
-        ).toBe('padding-top: 0;');
-        const track = phone('.catalog-showcase-placeholder__track');
-        for (const rule of [
-            'display: flex;',
-            'gap: 10px;',
-            'padding: 0 16px;',
-        ]) {
-            expect(track).toContain(rule);
-        }
-        const card = phone('.catalog-showcase-placeholder__card');
-        expect(card).toMatch(/aspect-ratio: 4 ?\/ ?5;/);
-        for (const rule of [
-            'flex: 0 0 86%;',
-            'max-height: 70vh;',
-            'border-radius: 22px;',
-            'animation: skeleton-shimmer',
-        ]) {
-            expect(card).toContain(rule);
-        }
-        const points = phone('.catalog-showcase-placeholder__points');
-        for (const rule of ['height: 30px;', 'margin-top: 10px;']) {
-            expect(points).toContain(rule);
-        }
     });
 
     // T-FEUILLES-OUTILS (Hugo, 7 Dec 2026 at 21:10, #2184): the sort and the

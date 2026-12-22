@@ -6,7 +6,7 @@ import type {
 import { vodTmdbMatch } from './vod-tmdb-match.util';
 
 // C204 d (C312 b; Hugo, C260 1: « son choix gardé, la carte et la fiche
-// suivent »): the shared movie sheet gives « Choisir la bonne fiche »
+// suivent »): the shared movie sheet gives « Corriger la correspondance TMDB »
 // the name its choice is kept under — the list's name for Xtream (the card's),
 // the provider's for Stalker (as its TMDB pass reads it).
 describe('vodTmdbMatch', () => {

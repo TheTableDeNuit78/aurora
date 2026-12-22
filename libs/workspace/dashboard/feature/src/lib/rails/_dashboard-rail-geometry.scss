@@ -174,7 +174,7 @@ $scrollbar-size: 16px;
 // The old Aurora's `.chaineCard`: one row, a filled card with no border.
 // IPTVnator's live progress row is not shown there. Its 224px held the
 // padding (`* { box-sizing: border-box }` there): without it, the card was
-// 252px (e2e dashboard-rail-focus, 21 Nov 2026).
+// 252px (e2e dashboard-channel-card, 21 Nov 2026).
 @mixin channel-card-box {
     padding: 12px 14px;
     border: 0;

@@ -234,16 +234,6 @@ describe('app routes', () => {
         }
     });
 
-    // C531 (Hugo, 16 Dec 2026 at 17:58: « 531 fait tes avis » — « Jeton
-    // d'accès requis » → « Remplacer par la case du code »).
-    it('leads IPTVnator’s sign-in address to the code field and loads no page for it', () => {
-        const route = topLevelRoutes.find((r) => r.path === 'server-sign-in');
-        expect(route?.redirectTo).toBe('/workspace/settings/server');
-        expect(route?.pathMatch).toBe('full');
-        expect(route?.loadComponent).toBeUndefined();
-        expect(route?.canActivate).toBeUndefined();
-    });
-
     // The old Aurora's Films showcase (Hugo, 17 Nov 2026 at 13:22: "films
     // on garde comme l'ancien avec la vitrine"): loaded with Films, from the
     // home page's chunk, only where the catalogue database can fill it.

@@ -5,17 +5,12 @@ import {
     MatDialogModule,
     MatDialogRef,
 } from '@angular/material/dialog';
-import { TranslateModule, TranslateService } from '@ngx-translate/core';
-import { ratingChipLabel } from '@iptvnator/portal/shared/util';
+import { MatIconModule } from '@angular/material/icon';
+import { TranslateModule } from '@ngx-translate/core';
 import { XtreamSerieEpisode } from '@iptvnator/shared/interfaces';
 import { episodeOwnName } from '@iptvnator/shared/m3u-utils';
 import { DialogShellComponent } from '../dialog-shell/dialog-shell.component';
 import { DialogFooterDirective } from '../dialog-shell/dialog-shell.directives';
-import {
-    episodeTimeLabel,
-    formatEpisodeAirDate,
-    type EpisodeTimeLabel,
-} from './episode-meta.util';
 
 export interface EpisodeInfoDialogData {
     /** e.g. "S01E05" */
@@ -29,12 +24,10 @@ export interface EpisodeInfoDialogData {
     /** The number of « Épisode 5 ». */
     episodeNumber?: number;
     plot?: string;
-    /** « 45 min », as on the row. */
-    duration?: EpisodeTimeLabel;
+    duration?: string;
     airDate?: string;
     thumbnailUrl?: string;
-    /** « 8.1 », as on the sheet; none for a zero or « N/A ». */
-    rating?: string;
+    rating?: string | number;
 }
 
 export function buildEpisodeInfoDialogData(
@@ -58,10 +51,10 @@ export function buildEpisodeInfoDialogData(
         ),
         episodeNumber,
         plot: info?.plot || undefined,
-        duration: episodeTimeLabel(info, undefined) ?? undefined,
+        duration: info?.duration || undefined,
         airDate: info?.releasedate || undefined,
         thumbnailUrl: info?.movie_image || undefined,
-        rating: ratingChipLabel(info?.rating) ?? undefined,
+        rating: info?.rating || undefined,
     };
 }
 
@@ -80,6 +73,7 @@ export const EPISODE_INFO_PLAY = 'play' as const;
         DialogShellComponent,
         MatButtonModule,
         MatDialogModule,
+        MatIconModule,
         TranslateModule,
     ],
     template: `
@@ -88,9 +82,7 @@ export const EPISODE_INFO_PLAY = 'play' as const;
             ('PORTALS.DETAIL.EPISODE_NUMBER'
                 | translate: { episode: data.episodeNumber });
         <app-dialog-shell [heading]="heading">
-            <!-- Around them: Material takes the top margin off a dialog's first
-                 element, and the still cancels the body's padding with it. -->
-            <div>
+            <div class="episode-info">
                 @if (data.thumbnailUrl) {
                     <img
                         class="episode-info__thumb"
@@ -100,21 +92,29 @@ export const EPISODE_INFO_PLAY = 'play' as const;
                         [style.display]="thumbError ? 'none' : ''"
                     />
                 }
-                <p class="episode-info__facts">
-                    <span>{{ data.episodeLabel }}</span>
-                    @if (data.duration; as time) {
-                        <span>{{ time.key | translate: time.params }}</span>
+                <div class="episode-info__body">
+                    <div class="episode-info__eyebrow">
+                        {{ data.episodeLabel }}
+                        @if (data.duration) {
+                            <span class="episode-info__chip">{{
+                                data.duration
+                            }}</span>
+                        }
+                        @if (data.airDate) {
+                            <span class="episode-info__chip">{{
+                                data.airDate
+                            }}</span>
+                        }
+                        @if (data.rating) {
+                            <span class="episode-info__chip"
+                                >⭐ {{ data.rating }}</span
+                            >
+                        }
+                    </div>
+                    @if (data.plot) {
+                        <p class="episode-info__plot">{{ data.plot }}</p>
                     }
-                    @if (airDate(); as date) {
-                        <span>{{ date }}</span>
-                    }
-                    @if (data.rating) {
-                        <span>★ {{ data.rating }}</span>
-                    }
-                </p>
-                @if (data.plot) {
-                    <p class="episode-info__plot">{{ data.plot }}</p>
-                }
+                </div>
             </div>
             <div appDialogFooter>
                 <button mat-button mat-dialog-close type="button">
@@ -126,29 +126,66 @@ export const EPISODE_INFO_PLAY = 'play' as const;
                     data-testid="episode-info-play"
                     (click)="play()"
                 >
+                    <mat-icon svgIcon="play_arrow" />
                     {{ 'XTREAM.PLAY' | translate }}
                 </button>
             </div>
         </app-dialog-shell>
     `,
     changeDetection: ChangeDetectionStrategy.OnPush,
-    styleUrl: './episode-info-dialog.component.scss',
+    styles: [
+        `
+            :host {
+                display: block;
+            }
+
+            // The still runs edge to edge under the header: it cancels the
+            // body's 20px padding on three sides.
+            .episode-info__thumb {
+                display: block;
+                width: calc(100% + 40px);
+                margin: -20px -20px 0;
+                aspect-ratio: 16 / 9;
+                object-fit: cover;
+            }
+
+            .episode-info__thumb + .episode-info__body {
+                padding-top: 16px;
+            }
+
+            .episode-info__eyebrow {
+                display: flex;
+                align-items: center;
+                flex-wrap: wrap;
+                gap: 8px;
+                font-size: 0.75rem;
+                font-weight: 700;
+                letter-spacing: 0.12em;
+                text-transform: uppercase;
+                opacity: 0.7;
+            }
+
+            .episode-info__chip {
+                font-weight: 500;
+                letter-spacing: normal;
+                text-transform: none;
+            }
+
+            .episode-info__plot {
+                margin: 10px 0 0;
+                font-size: 0.9375rem;
+                line-height: 1.6;
+                opacity: 0.85;
+            }
+        `,
+    ],
 })
 export class EpisodeInfoDialogComponent {
     readonly data: EpisodeInfoDialogData = inject(MAT_DIALOG_DATA);
     private readonly dialogRef = inject(
         MatDialogRef<EpisodeInfoDialogComponent>
     );
-    private readonly translate = inject(TranslateService);
     thumbError = false;
-
-    /** « 12 mars 2021 », as on the row; nothing for « 0000-00-00 ». */
-    protected airDate(): string {
-        return formatEpisodeAirDate(
-            this.data.airDate,
-            this.translate.currentLang || this.translate.defaultLang
-        );
-    }
 
     play(): void {
         this.dialogRef.close(EPISODE_INFO_PLAY);

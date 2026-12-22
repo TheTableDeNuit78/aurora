@@ -59,7 +59,7 @@
 .library-list__sep {
     height: 1px;
     margin-bottom: 6px;
-    background: var(--app-separator);
+    background: var(--app-library-line, var(--app-separator));
 }
 
 .library-list__line {

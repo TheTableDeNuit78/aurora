@@ -5,10 +5,6 @@ import { dirname, join } from 'node:path';
 import test from 'node:test';
 import { validateAgentGuidance } from './validate-agent-guidance.mjs';
 
-// Windows: a directory symlink needs the developer mode (EPERM), a junction
-// does not; and no file name holds a « ? » there.
-const onWindows = process.platform === 'win32';
-
 const map = 'docs/maintenance/agent-context-map.md';
 const migration = 'docs/maintenance/agent-guidance-migration.md';
 async function fixture(t, overrides = {}) {
@@ -293,8 +289,7 @@ test('rejects traversal and symlink escapes', async (t) => {
     const rootDir = await fixture(t, {
         'AGENTS.md': '[Escape](../outside.md) [Symlink](outside)',
     });
-    const linkType = onWindows ? 'junction' : 'dir';
-    await symlink(tmpdir(), join(rootDir, 'outside'), linkType);
+    await symlink(tmpdir(), join(rootDir, 'outside'));
     const errors = (await validateAgentGuidance({ rootDir })).diagnostics;
     assert.equal(errors.filter((error) => error.includes('escapes')).length, 2);
 });
@@ -463,9 +458,7 @@ for (const [encoded, filename] of [
     ['guide%23one.md', 'guide#one.md'],
     ['guide%3Fone.md', 'guide?one.md'],
 ]) {
-    const name = `encoded filename delimiters stay in path: ${encoded}`;
-    const skip = onWindows && filename.includes('?');
-    test(name, { skip }, async (t) => {
+    test(`encoded filename delimiters stay in path: ${encoded}`, async (t) => {
         assert.deepEqual(
             await diagnostics(t, {
                 'AGENTS.md': `[Doc](docs/${encoded}?view=1#hello%2Dworld)`,

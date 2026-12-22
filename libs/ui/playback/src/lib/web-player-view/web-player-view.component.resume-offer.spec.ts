@@ -55,7 +55,7 @@ describe('WebPlayerViewComponent — « Recommencer depuis le début » (C143 a)
                 },
                 {
                     provide: RuntimeCapabilitiesService,
-                    useValue: { isElectron: false },
+                    useValue: { supportsManagedExternalPlayers: false },
                 },
                 {
                     provide: SettingsStore,

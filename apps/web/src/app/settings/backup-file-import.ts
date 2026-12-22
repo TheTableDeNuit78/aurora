@@ -274,14 +274,9 @@ export async function openRestoredSource(
         );
         const xtream = sources.find((source) => Boolean(source.serverUrl));
         if (options.onlyToPrepare && !xtream) return;
-        // C536 A: a Live-only account opens on Live, not on an empty Movies
-        // page (its first enabled section, where the selection applies).
-        await injector.get(Router).navigate(
-            getPlaylistLink(xtream ?? sources[0], {
-                contentSelection: injector.get(RuntimeCapabilitiesService)
-                    .supportsXtreamSqliteDataSource,
-            })
-        );
+        await injector
+            .get(Router)
+            .navigate(getPlaylistLink(xtream ?? sources[0]));
     } catch {
         // The sources are back either way: they show on the dashboard.
     }

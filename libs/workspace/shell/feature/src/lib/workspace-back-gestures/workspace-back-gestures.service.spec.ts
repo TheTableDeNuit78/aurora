@@ -190,6 +190,7 @@ describe('WorkspaceBackGesturesService', () => {
         function expectIgnored(service: WorkspaceBackGesturesService): void {
             expect(service.peek()).toBe('blocked');
             expect(service.goBack('keyboard')).toBe('blocked');
+            windowGesture('swipe');
             windowGesture('app-command');
             expect(backNavigation.goBack).not.toHaveBeenCalled();
 
@@ -282,10 +283,8 @@ describe('WorkspaceBackGesturesService', () => {
 
             expect(service.peek()).toBe('back');
             expect(service.goBack('keyboard')).toBe('back');
-            windowGesture('app-command');
+            windowGesture('swipe');
             expect(backNavigation.goBack).toHaveBeenCalledTimes(2);
-            // Past the pairing: the press below is another one.
-            now += BACK_PRESS_TWIN_MS + 1;
             const { mouseup } = pressMouseBack();
             expect(mouseup.defaultPrevented).toBe(true);
             expect(backNavigation.goBack).toHaveBeenCalledTimes(3);
@@ -293,14 +292,15 @@ describe('WorkspaceBackGesturesService', () => {
 
         // 3R-LECTEURS-VIDEOJS-2B (the 5th window, 4 Dec 2026): no player
         // dialog is let through any more — Video.js's error was the one.
-        it("still by the player's own panels (its settings)", () => {
+        it("still by the player's own panels (the stream information)", () => {
             const service = createService();
-            const panel = document.createElement('app-player-settings-panel');
-            panel.className = 'player-controls__settings';
+            const panel = document.createElement('div');
+            panel.className =
+                'player-controls__panel player-controls__stats-popover';
             panel.setAttribute('role', 'dialog');
             panel.setAttribute(
                 'data-test-id',
-                'player-controls-settings-panel'
+                'player-controls-stream-info-panel'
             );
             document.body.appendChild(panel);
 
@@ -309,15 +309,16 @@ describe('WorkspaceBackGesturesService', () => {
     });
 
     describe('Electron window gestures', () => {
-        it('runs Back for the app command', () => {
+        it('runs Back for the swipe and the app command', () => {
             const service = createService();
 
+            windowGesture('swipe');
             windowGesture('app-command');
             now += BACK_PRESS_TWIN_MS + 1;
             target.set(null);
 
-            expect(backNavigation.goBack).toHaveBeenCalledTimes(1);
-            expect(service.goBack('app-command')).toBe('none');
+            expect(backNavigation.goBack).toHaveBeenCalledTimes(2);
+            expect(service.goBack('swipe')).toBe('none');
         });
 
         it('does not subscribe without the capability', () => {
@@ -399,9 +400,10 @@ describe('WorkspaceBackGesturesService', () => {
             const service = createService();
 
             pressMouseBack();
+            windowGesture('swipe');
             expect(service.goBack('keyboard')).toBe('back');
 
-            expect(backNavigation.goBack).toHaveBeenCalledTimes(2);
+            expect(backNavigation.goBack).toHaveBeenCalledTimes(3);
         });
 
         it('spends no pairing on a press that did not run Back', () => {

@@ -45,11 +45,6 @@ export interface BackupListeningHost {
     readonly deps: () => BackupRunnerDeps;
     readonly session: () => FirebaseSession;
     readonly keepSession: (session: FirebaseSession) => void;
-    /**
-     * 3R-FIREBASE-HORLOGE: the gap of this PC's clock to Firebase's
-     * (`backup-clock.ts`), read at each change heard; absent: 0.
-     */
-    readonly clockOffset?: () => number;
     /** The reads of the accounts new on this PC (`backup-account-reread.ts`). */
     readonly rereads: Pick<AccountRereads, 'removed' | 'check'>;
     /** A refusal only signing in again can end. */
@@ -202,7 +197,7 @@ export class BackupListening {
             key,
             localAccountIds: deps.localAccountIds,
             localKeys: deps.localKeys,
-            apply: (items) => deps.apply(items, this.host.clockOffset?.() ?? 0),
+            apply: deps.apply,
             accountsTaken: () => {
                 rereads.removed();
                 void rereads.check();

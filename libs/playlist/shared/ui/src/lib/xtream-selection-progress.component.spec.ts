@@ -1,7 +1,7 @@
-import { readFileSync } from 'node:fs';
-import { resolve } from 'node:path';
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
+import { MatProgressBar } from '@angular/material/progress-bar';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { firstValueFrom } from 'rxjs';
 import {
@@ -26,39 +26,6 @@ const translations = (movie: string, progress: string) => ({
             XTREAM_IMPORT_PROGRESS: progress,
         },
     },
-});
-
-// 3R-MODIFIER-ATTENTE-BOITE-GRANDIT-F4 (20 Dec 2026): the last step's sentence,
-// 78 letters, took two lines and the box grew by 23 px. « Récupération… »,
-// 57 letters, is the longest one measured on one line.
-describe('the sentences of the wait', () => {
-    it.each(['fr', 'en'])(
-        'each hold on one line of the box (%s)',
-        (language) => {
-            const { SHELL } = JSON.parse(
-                readFileSync(
-                    resolve(
-                        __dirname,
-                        `../../../../../../apps/web/src/assets/i18n/${language}.json`
-                    ),
-                    'utf8'
-                )
-            ).WORKSPACE as { SHELL: Record<string, string> };
-            const longest = 57;
-
-            for (const step of [
-                'LOADING',
-                'PREPARING',
-                'SAVING',
-                'RESTORING_FAVORITES',
-                'RESTORING_RECENT',
-            ]) {
-                const sentence = SHELL[`XTREAM_IMPORT_${step}`];
-                expect(sentence.length).toBeGreaterThan(0);
-                expect(sentence.length).toBeLessThanOrEqual(longest);
-            }
-        }
-    );
 });
 
 describe('catalog selection progress', () => {
@@ -102,28 +69,23 @@ describe('catalog selection progress', () => {
         );
         fixture.detectChanges();
         const bar = () =>
-            fixture.nativeElement.querySelector(
-                '[role="progressbar"]'
-            ) as HTMLElement;
-        const fill = () => bar().querySelector('i') as HTMLElement;
-        const badge = () =>
-            fixture.nativeElement.querySelector(
-                '.workspace-loading-overlay__badge'
-            ) as HTMLElement;
-        const unknown = 'workspace-loading-overlay__bar--unknown';
-        const remote = 'workspace-loading-overlay__badge--remote';
-        expect(bar().classList).toContain(unknown);
-        expect(bar().hasAttribute('aria-valuenow')).toBe(false);
-        expect(fill().style.transform).toBe('');
-        expect(badge().classList).toContain(remote);
+            fixture.debugElement.query(By.directive(MatProgressBar))
+                .componentInstance as MatProgressBar;
+        expect(bar().mode).toBe('indeterminate');
         expect(fixture.nativeElement.textContent).toContain('From provider');
         expect(
             fixture.nativeElement
                 .querySelector('[role="status"]')
                 .getAttribute('aria-live')
         ).toBe('polite');
-        // Neither a stop nor a cross: this save cannot be cancelled.
-        expect(fixture.nativeElement.querySelector('button')).toBeNull();
+        expect(
+            fixture.nativeElement.querySelector(
+                '.workspace-loading-overlay__action'
+            )
+        ).toBeNull();
+        expect(
+            fixture.nativeElement.querySelector('.app-dialog__close')
+        ).toBeNull();
         progress.set({
             playlistId: 'p',
             type: 'movie',
@@ -132,16 +94,14 @@ describe('catalog selection progress', () => {
             total: 100,
         });
         fixture.detectChanges();
-        expect(bar().classList).not.toContain(unknown);
-        expect(bar().getAttribute('aria-valuenow')).toBe('25');
-        expect(fill().style.transform).toBe('scaleX(0.25)');
-        expect(badge().classList).not.toContain(remote);
+        expect(bar().mode).toBe('determinate');
+        expect(bar().value).toBe(25);
         expect(fixture.nativeElement.textContent).toContain('On this device');
         expect(fixture.nativeElement.textContent).toContain('Movies: 25 / 100');
         progress.set(null);
         fixture.detectChanges();
         expect(fixture.nativeElement.textContent).toContain('Preparing');
-        expect(bar().classList).toContain(unknown);
+        expect(bar().mode).toBe('indeterminate');
     });
 
     it('updates catalog names and number formatting when language changes during the same scan', async () => {

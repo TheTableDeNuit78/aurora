@@ -5,6 +5,7 @@ import {
     signal,
     WritableSignal,
 } from '@angular/core';
+import { resolve } from 'node:path';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { ActivatedRoute, convertToParamMap, ParamMap } from '@angular/router';
@@ -19,25 +20,20 @@ import { registerCatalogPillCases } from './category-catalog-pills.cases';
 import { registerCountryScopeCases } from './category-country-scope.cases';
 import { registerHiddenTitlesCases } from './category-hidden-titles.cases';
 import { registerOldPageFinishCases } from './category-old-page-finish.cases';
-import { registerShowcaseLoadingCases } from './category-showcase-loading.cases';
 import { registerShowcaseToolbarCases } from './category-showcase-toolbar.cases';
 import { registerShowcaseTopCases } from './category-showcase-top.cases';
-
-/** The showcase's place, kept on a phone while its code loads. */
-const PLACE = '[data-test-id="catalog-showcase-placeholder"]';
 
 /** Stands in for the home page's showcase the app hands the page. */
 @Component({
     selector: 'lib-catalog-hero',
     changeDetection: ChangeDetectionStrategy.OnPush,
     template:
-        '<p class="test-showcase" [attr.data-revision]="revision()" [attr.data-importing]="importing()">{{ playlistId() }} {{ contentType() }}</p>',
+        '<p class="test-showcase" [attr.data-revision]="revision()">{{ playlistId() }} {{ contentType() }}</p>',
 })
 class TestShowcaseComponent {
     readonly playlistId = input('');
     readonly contentType = input('');
     readonly revision = input(0);
-    readonly importing = input(false);
 }
 
 /**
@@ -62,7 +58,6 @@ export function registerShowcaseCases({
         paginatedContent: WritableSignal<unknown[]>;
         selectedCategoryTitle: WritableSignal<string | null>;
     } & Parameters<typeof registerShowcaseToolbarCases>[0]['catalog'] &
-        Parameters<typeof registerShowcaseTopCases>[0]['catalog'] &
         Parameters<typeof registerOldPageFinishCases>[0]['catalog'];
     playlist: WritableSignal<{ id: string } | null>;
     isPaginatedContentLoading: WritableSignal<boolean>;
@@ -78,7 +73,6 @@ export function registerShowcaseCases({
         await getFixture().whenStable();
         getFixture().detectChanges();
     };
-    const page = { getFixture, render, query };
     // The old Films cards (T7a F5): the grid draws them in the showcase only.
     const auroraCards = () =>
         (
@@ -291,8 +285,6 @@ export function registerShowcaseCases({
                 await render();
 
                 expect(query('.test-showcase')).toBeNull();
-                // Nor its place: no showcase comes during a search.
-                expect(query(PLACE)).toBeNull();
                 expect(query('h1.catalog-page-title')).not.toBeNull();
                 expect(
                     query('app-grid-list .category-content-header')
@@ -393,16 +385,20 @@ export function registerShowcaseCases({
                 expect(loader).not.toHaveBeenCalled();
             });
 
-            registerShowcaseToolbarCases({ ...page, catalog });
+            registerShowcaseToolbarCases({
+                getFixture,
+                render,
+                query,
+                catalog,
+            });
             // C61 2 B: the grid / list pill, then the four sizes.
-            registerCatalogPillCases({ ...page, catalog });
+            registerCatalogPillCases({ getFixture, render, query, catalog });
             // C276 a: the title's top, watched while no showcase heads it.
-            registerShowcaseTopCases({ ...page, queryParamMap$, catalog });
-            // 3R-TEL-FILMS-SAUT-IMPORT-F5: its place while its code loads, and
-            // « still loading » told to it.
-            registerShowcaseLoadingCases({
-                ...page,
-                isPaginatedContentLoading,
+            registerShowcaseTopCases({
+                getFixture,
+                render,
+                query,
+                queryParamMap$,
             });
             // C73 B: « Masquer ce titre » and its chip.
             registerHiddenTitlesCases({ catalog });
@@ -447,8 +443,6 @@ export function registerShowcaseCases({
                         )
                 ).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
                 expect(loader).not.toHaveBeenCalled();
-                // No place kept for it: it is there already.
-                expect(query(PLACE)).toBeNull();
             });
         });
 

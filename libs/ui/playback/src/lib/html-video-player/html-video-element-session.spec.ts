@@ -194,56 +194,6 @@ describe('HtmlVideoElementSession', () => {
         expect(session.moment().phase).toBe('load');
     });
 
-    // 3R-STRYKER-C-D-OUBLIE-F4 (the 4th window, 10 Dec 2026): the edges of
-    // « downloaded », a film not yet played that left its resume point, and
-    // a player without the audio relay (no `timeline`).
-    it('says a second on a downloaded range’s edge is downloaded, and where a film not yet played stands', () => {
-        const video = document.createElement('video');
-        let readyState = 1;
-        let buffered: Array<[number, number]> | undefined = [[10, 20]];
-        Object.defineProperty(video, 'readyState', {
-            configurable: true,
-            get: () => readyState,
-        });
-        Object.defineProperty(video, 'buffered', {
-            configurable: true,
-            get: () =>
-                buffered && {
-                    length: buffered.length,
-                    start: (i: number) => (buffered ?? [])[i][0],
-                    end: (i: number) => (buffered ?? [])[i][1],
-                },
-        });
-        Object.defineProperty(video, 'duration', {
-            configurable: true,
-            value: 60,
-        });
-        const session = createSession(video, { getStartTime: () => 40 });
-        session.attach();
-
-        for (const [time, inside] of [
-            [10, true],
-            [20, true],
-            [9, false],
-            [21, false],
-        ] as const) {
-            video.currentTime = time;
-            expect(session.moment().positionBuffered).toBe(inside);
-        }
-        // Its metadata read, not played, the element elsewhere than its
-        // resume point: where it stands.
-        video.currentTime = 12;
-        expect(session.moment()).toEqual(
-            expect.objectContaining({ phase: 'load', positionSeconds: 12 })
-        );
-        // Nothing read yet: the resume point, with no relay to ask.
-        readyState = 0;
-        expect(session.moment().positionSeconds).toBe(40);
-        // An element without ranges: nothing downloaded.
-        buffered = undefined;
-        expect(session.moment().positionBuffered).toBe(false);
-    });
-
     // C316 b made HTML5 the default player: a file the browser cannot read
     // fails on its <source>, never on the element (its `error` stays null),
     // and showed a black frame at 0:00 without the notice nor MPV and VLC.
@@ -517,43 +467,6 @@ describe('HtmlVideoElementSession', () => {
         timeline = { offsetSeconds: 25.5, durationSeconds: 30 };
         session.announceJump();
         expect(timeUpdates).toHaveLength(2);
-    });
-
-    // 3R-RECOMMENCER-PAS-A-ZERO-F1: « Recommencer » pressed while the
-    // provider refuses the connection brings no `timeupdate`; the resume
-    // point stayed the last place known, where « Réessayer » went back.
-    it('tells a jump of the film as it is asked, never the resume’s own seek', () => {
-        const video = document.createElement('video');
-        const timeUpdates: unknown[] = [];
-        const session = createSession(video, {
-            getStartTime: () => 5025,
-            emitTimeUpdate: (value) => timeUpdates.push(value),
-        });
-        const setDuration = (value: number) =>
-            Object.defineProperty(video, 'duration', {
-                configurable: true,
-                value,
-            });
-        setDuration(5400);
-        session.attach();
-
-        // The resume point's seek, before the film plays.
-        video.dispatchEvent(new Event('loadedmetadata'));
-        video.dispatchEvent(new Event('seeking'));
-        expect(timeUpdates).toEqual([]);
-
-        video.dispatchEvent(new Event('playing'));
-        video.currentTime = 0;
-        video.dispatchEvent(new Event('seeking'));
-        expect(timeUpdates).toEqual([
-            { currentTime: 0, duration: 5400, playing: false },
-        ]);
-
-        // A live channel has no length: no place to tell.
-        setDuration(Number.POSITIVE_INFINITY);
-        video.dispatchEvent(new Event('seeking'));
-        expect(timeUpdates).toHaveLength(1);
-        session.destroy();
     });
 
     it('swallows autoplay rejections', async () => {

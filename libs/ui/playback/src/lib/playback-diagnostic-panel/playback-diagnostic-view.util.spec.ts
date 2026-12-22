@@ -7,6 +7,7 @@ import {
     getDiagnosticCodecHint,
     getDiagnosticDescriptionKey,
     getDiagnosticDetails,
+    getDiagnosticMeta,
     getDiagnosticTitleKey,
 } from './playback-diagnostic-view.util';
 
@@ -55,10 +56,11 @@ describe('playback diagnostic view formatters', () => {
         videoCodecs: ['hvc1.1.6.L93.B0'],
     };
 
-    it('preserves existing title, codec and detail formatting', () => {
+    it('preserves existing title, metadata, codec and detail formatting', () => {
         expect(getDiagnosticTitleKey(issue)).toBe(
             'PLAYBACK_DIAGNOSTICS.UNSUPPORTED_CODEC.TITLE'
         );
+        expect(getDiagnosticMeta(issue)).toBe('hvc1.1.6.L93.B0, ac-3');
         expect(getDiagnosticCodecHint(issue)).toBe('HEVC, AC-3');
         expect(getDiagnosticDetails(issue)).toEqual(
             expect.arrayContaining([
@@ -69,56 +71,9 @@ describe('playback diagnostic view formatters', () => {
                 {
                     labelKey: 'PLAYBACK_DIAGNOSTICS.DETAIL_SOURCE',
                     value: 'Native media element',
-                    valueKey: 'PLAYBACK_DIAGNOSTICS.ORIGIN_NATIVE',
                 },
             ])
         );
-    });
-
-    // 3R-DETAILS-TECHNIQUES-ANGLAIS-F4 (« Origine : Native media element »
-    // in English in his technical details): the two English phrases are
-    // shown in the app's language; an engine's own name stays as it is.
-    it.each([
-        [
-            PlaybackDiagnosticSource.Native,
-            'Native media element',
-            'PLAYBACK_DIAGNOSTICS.ORIGIN_NATIVE',
-        ],
-        [
-            PlaybackDiagnosticSource.Source,
-            'Stream metadata',
-            'PLAYBACK_DIAGNOSTICS.ORIGIN_STREAM_INFO',
-        ],
-    ])(
-        'shows the %s origin in the app language, its raw value kept',
-        (source, value, valueKey) => {
-            const origin = getDiagnosticDetails({ ...issue, source }).find(
-                ({ labelKey }) =>
-                    labelKey === 'PLAYBACK_DIAGNOSTICS.DETAIL_SOURCE'
-            );
-
-            expect(origin).toEqual({
-                labelKey: 'PLAYBACK_DIAGNOSTICS.DETAIL_SOURCE',
-                value,
-                valueKey,
-            });
-        }
-    );
-
-    it.each([
-        [PlaybackDiagnosticSource.Hls, 'HLS.js'],
-        [PlaybackDiagnosticSource.MpegTs, 'mpegts.js'],
-        [PlaybackDiagnosticSource.Shaka, 'Shaka Player'],
-    ])('keeps the engine name of a %s origin as it is', (source, value) => {
-        const origin = getDiagnosticDetails({ ...issue, source }).find(
-            ({ labelKey }) => labelKey === 'PLAYBACK_DIAGNOSTICS.DETAIL_SOURCE'
-        );
-
-        expect(origin).toEqual({
-            labelKey: 'PLAYBACK_DIAGNOSTICS.DETAIL_SOURCE',
-            value,
-        });
-        expect(origin).not.toHaveProperty('valueKey');
     });
 
     describe.each([
@@ -153,21 +108,21 @@ describe('playback diagnostic view formatters', () => {
         it.each([
             {
                 runtime: 'desktop',
-                isDesktop: true,
+                supportsManagedExternalPlayers: true,
                 expected: desktopKey,
             },
             {
                 runtime: 'PWA',
-                isDesktop: false,
+                supportsManagedExternalPlayers: false,
                 expected: pwaKey,
             },
         ])(
             'preserves transferable $runtime copy',
-            ({ isDesktop, expected }) => {
+            ({ supportsManagedExternalPlayers, expected }) => {
                 expect(
                     getDiagnosticDescriptionKey(
                         diagnosticIssue,
-                        isDesktop,
+                        supportsManagedExternalPlayers,
                         true
                     )
                 ).toBe(expected);
@@ -179,11 +134,11 @@ describe('playback diagnostic view formatters', () => {
             ['PWA', false],
         ])(
             'uses neutral protected copy in the %s runtime',
-            (_runtime, isDesktop) => {
+            (_runtime, supportsManagedExternalPlayers) => {
                 expect(
                     getDiagnosticDescriptionKey(
                         diagnosticIssue,
-                        isDesktop,
+                        supportsManagedExternalPlayers,
                         false
                     )
                 ).toBe('PLAYBACK_DIAGNOSTICS.UNTRANSFERABLE_DESCRIPTION');

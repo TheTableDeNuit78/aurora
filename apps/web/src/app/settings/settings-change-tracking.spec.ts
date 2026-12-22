@@ -23,20 +23,20 @@ function leafPaths(value: unknown, path = ''): string[] {
 describe('settings change tracking', () => {
     it('lists the leaf values that differ, nested groups per leaf', () => {
         const saved = {
-            coverSize: 'small',
+            theme: 'dark',
             dashboardRails: { hero: true, continueWatching: true },
             epgUrl: ['a'],
             tmdb: { enabled: false, apiKey: '' },
         };
         const current = {
-            coverSize: 'large',
+            theme: 'light',
             dashboardRails: { hero: false, continueWatching: false },
             epgUrl: ['a', 'b'],
             tmdb: { enabled: false, apiKey: '' },
         };
 
         expect(diffSettingsValues(current, saved)).toEqual([
-            'coverSize',
+            'theme',
             'dashboardRails.hero',
             'dashboardRails.continueWatching',
             'epgUrl',
@@ -54,7 +54,7 @@ describe('settings change tracking', () => {
         expect(sectionOfSettingsPath('dashboardRails.hero')).toBe('dashboard');
         expect(sectionOfSettingsPath('tmdb.apiKey')).toBe('tmdb');
         expect(sectionOfSettingsPath('showCaptions')).toBe('playback');
-        for (const control of ['coverSize', 'showCoverTitles', 'barOrder']) {
+        for (const control of ['theme', 'coverSize', 'showCoverTitles']) {
             expect(sectionOfSettingsPath(control)).toBe('appearance');
         }
         expect(sectionOfSettingsPath('language')).toBe('general');
@@ -64,42 +64,33 @@ describe('settings change tracking', () => {
         expect(Object.values(SETTINGS_CONTROL_SECTIONS)).not.toContain('about');
     });
 
-    // 4-20: a new order of the top bar is one change, on its own card.
-    it('counts a new top bar order once, on « Ordre des écrans en haut »', () => {
-        const order = [
-            'home',
-            'movies',
-            'series',
-            'live',
-            'favorites',
-            'downloads',
-            'history',
-        ];
-        const moved = ['movies', 'home', ...order.slice(2)];
-        expect(
-            diffSettingsValues({ barOrder: moved }, { barOrder: order })
-        ).toEqual(['barOrder']);
-        expect(
-            diffSettingsValues({ barOrder: order }, { barOrder: [...order] })
-        ).toEqual([]);
-        expect(settingRowOfPath('barOrder')).toBe('bar-order');
-    });
-
     it('maps every control of the settings form to a page', () => {
-        // The update channel, edited on no page since About left Aurora
-        // (Hugo, 17 Nov 2026 at 02:56 and 03:51), left the form with
-        // IPTVnator's updater (C531 A): every control has its page.
+        // Kept in the stored settings, edited on no page since About left
+        // Aurora (Hugo, 17 Nov 2026 at 02:56 and 03:51).
+        const withoutPage = ['updateChannel'];
         const form = createSettingsForm(new FormBuilder(), true);
         const unmapped = Object.keys(form.controls).filter(
             (control) => !(control in SETTINGS_CONTROL_SECTIONS)
         );
 
-        expect(unmapped).toEqual([]);
+        expect(unmapped).toEqual(withoutPage);
     });
 
-    // 3R-LECTEURS-P18F-2-3: the MPV/VLC settings left with those players.
-    it('has no MPV/VLC control, page or row any more', () => {
-        const removed = [
+    it('leads every value of the settings form to the row that edits it (T20 R2c)', () => {
+        // Stored, but shown by no row: the update channel (About left), the
+        // « Recently used sources » rail (Hugo, 17 Nov 2026 at 21:13), the
+        // theme (Aurora alone, C99 A, 20 Nov 2026 at 20:49) and the ambient
+        // background fill (C181 a, Hugo, 29 Nov 2026 at 00:35 and 02:27:
+        // « je ne veux plus du réglage mode ambiant »), the player choice and
+        // MPV/VLC (3R-LECTEURS-HTML5-SEUL-F5, Hugo, 3 Dec 2026 at 14:18:
+        // « garde HTML5 seul, par défaut, et supprime les autres »).
+        const withoutRow = [
+            'updateChannel',
+            'dashboardRails.recentSources',
+            'theme',
+            'playerAmbientMode',
+            'player',
+            'openStreamOnDoubleClick',
             'mpvPlayerPath',
             'mpvPlayerArguments',
             'mpvReuseInstance',
@@ -107,32 +98,9 @@ describe('settings change tracking', () => {
             'vlcPlayerArguments',
             'vlcReuseInstance',
         ];
-        const form = createSettingsForm(new FormBuilder(), true, true);
-        for (const control of removed) {
-            expect(form.get(control)).toBeNull();
-            expect(control in SETTINGS_CONTROL_SECTIONS).toBe(false);
-            expect(sectionOfSettingsPath(control)).toBeNull();
-        }
-    });
-
-    it('leads every value of the settings form to the row that edits it (T20 R2c)', () => {
-        // Stored, but shown by no row: the player choice
-        // (3R-LECTEURS-HTML5-SEUL-F5, Hugo, 3 Dec 2026 at 14:18: « garde HTML5
-        // seul, par défaut, et supprime les autres »).
-        const withoutRow = ['player'];
         const rowIds = new Set(SETTINGS_SEARCH_ENTRIES.map((e) => e.id));
         const form = createSettingsForm(new FormBuilder(), true, true);
         const paths = leafPaths(form.getRawValue());
-        // C514 A: the hidden double-click left the form, not only its row.
-        expect(paths).not.toContain('openStreamOnDoubleClick');
-        // C531 A: the update channel left with IPTVnator's updater.
-        expect(paths).not.toContain('updateChannel');
-        // 3R-THEMES-RESTE-MORT-F4: nor the theme (Aurora alone, C99 A, 20 Nov
-        // 2026 at 20:49) and the ambient fill behind the player (C181 a,
-        // Hugo, 29 Nov 2026 at 00:35 and 02:27: « je ne veux plus du réglage
-        // mode ambiant »).
-        expect(paths).not.toContain('theme');
-        expect(paths).not.toContain('playerAmbientMode');
         expect(paths).toContain('dashboardRails.hero');
         expect(paths).toContain('tmdb.apiKey');
 
@@ -165,7 +133,7 @@ describe('settings change tracking', () => {
                 'coverSize',
                 'tmdb.apiKey',
                 'tmdb.enabled',
-                'player',
+                'dashboardRails.recentSources',
                 'updateChannel',
             ]),
         ]).toEqual(['cover-size', 'tmdb-api-key', 'tmdb-enable']);

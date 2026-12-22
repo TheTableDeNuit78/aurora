@@ -252,6 +252,7 @@ describe('SerialDetailsCreatorService', () => {
             'Better Call Saul',
             'El Camino',
         ]);
+        expect(service.shownName()).toBe('Vince Gilligan');
         expect(service.title()).toEqual({
             key: 'XTREAM.SAME_CREATOR',
             params: { name: 'Vince Gilligan' },
@@ -339,7 +340,7 @@ describe('SerialDetailsCreatorService', () => {
         );
         await expect(settle()).resolves.toBeUndefined();
         expect(service.railItems()).toEqual([]);
-        expect(service.title().params).toEqual({ name: '' });
+        expect(service.shownName()).toBeNull();
 
         getPersonDetails.mockImplementation(() => Promise.resolve(null));
         selectedItem.set(serie({ creators: [creator('Inconnu', 4242)] }));
@@ -563,15 +564,7 @@ describe('creatorCredits', () => {
         const person = PEOPLE[GILLIGAN_FR];
 
         // A — creatorCredits keeps TMDB's original title
-        expect(creatorCredits(person, 'movie')).toEqual(
-            expect.arrayContaining([
-                expect.objectContaining({
-                    tmdbId: 559969,
-                    title: 'El Camino : Un film Breaking Bad',
-                    originalTitle: 'El Camino: A Breaking Bad Movie',
-                }),
-            ])
-        );
+        expect(creatorCredits(person, 'movie')).toEqual(expect.arrayContaining([expect.objectContaining({ tmdbId: 559969, title: 'El Camino : Un film Breaking Bad', originalTitle: 'El Camino: A Breaking Bad Movie' })]));
         // The same answer each time, from the same person.
         expect(creatorCredits(person, 'movie')).toEqual(
             creatorCredits(person, 'movie')
@@ -584,9 +577,7 @@ describe('creatorCredits', () => {
         ]);
 
         // B — no original title, no field
-        expect(
-            creatorCredits(personWithoutOriginal, 'movie')[0]
-        ).not.toHaveProperty('originalTitle');
+        expect(creatorCredits(personWithoutOriginal, 'movie')[0]).not.toHaveProperty('originalTitle');
         expect(creatorCredits(personWithoutOriginal, 'movie')).toEqual([
             {
                 tmdbId: 559969,

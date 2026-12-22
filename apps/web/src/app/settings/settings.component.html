@@ -82,13 +82,13 @@
                                 [form]="settingsForm"
                                 [coverSizeOptions]="coverSizeOptions"
                                 (selectCoverSize)="form.selectCoverSize($event)"
-                                (barOrderChange)="form.selectBarOrder($event)"
                             />
                             @if (showsTrial()) {
                                 <app-settings-trial-panel
                                     [paths]="form.changedPaths()"
                                     [form]="settingsForm"
                                     [saved]="form.savedLook()"
+                                    [themeOptions]="themeOptions"
                                     [coverSizeOptions]="coverSizeOptions"
                                     [canSave]="settingsForm.valid"
                                     (revert)="discardChanges()"
@@ -100,6 +100,7 @@
                         <app-settings-playback-section
                             [form]="settingsForm"
                             [streamFormatEnum]="streamFormatEnum"
+                            [isDesktop]="isDesktop"
                             [supportsVodMultiSource]="supportsVodMultiSource"
                         />
                     }
@@ -124,8 +125,21 @@
                     @case ('dashboard') {
                         <app-settings-dashboard-section [form]="settingsForm" />
                     }
+                    @case ('remote-control') {
+                        <app-settings-remote-control-section
+                            [form]="settingsForm"
+                            [localIpAddresses]="
+                                remoteControl.localIpAddresses()
+                            "
+                            [visibleQrCodeIp]="remoteControl.visibleQrCodeIp()"
+                            (toggleQrCode)="remoteControl.toggleQrCode($event)"
+                        />
+                    }
                     @case ('tmdb') {
-                        <app-settings-tmdb-section [form]="settingsForm" />
+                        <app-settings-tmdb-section
+                            [form]="settingsForm"
+                            (transferSaved)="form.applyTransferredTmdbKey()"
+                        />
                     }
                     @case ('server') {
                         <app-settings-server-section />
@@ -134,6 +148,7 @@
                         <!-- Backup & data: the former Reset page is this
                              page's last card, since it is one action. -->
                         <app-settings-backup-section
+                            [isPwa]="isPwa"
                             [unavailable]="!libraryReady()"
                             [isRemovingAllPlaylists]="
                                 playlistReset.isRemovingAllPlaylists()
@@ -199,14 +214,9 @@
              whichever section page — and vanishes once saved or discarded.
              It floats over the content column and counts the staged
              changes; the navigation marks the pages they are on. On
-             Appearance, a trial panel takes its place (`showsTrial`). The PC's
-             mini-player stands over it, never on « Enregistrer » (4b-1). -->
+             Appearance, a trial panel takes its place (`showsTrial`). -->
         @if (!settingsForm.pristine && !showsTrial()) {
-            <footer
-                class="unsaved-bar"
-                appMiniPlayerKeepClear
-                data-test-id="settings-unsaved-bar"
-            >
+            <footer class="unsaved-bar" data-test-id="settings-unsaved-bar">
                 <span class="unsaved-bar__dot" aria-hidden="true"></span>
                 <span
                     class="unsaved-bar__message"

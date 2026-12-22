@@ -1,9 +1,9 @@
 import type { Page } from '@playwright/test';
 import { expect, test } from './fixtures';
 import {
-    AURORA_STORAGE_BACKEND_URL,
-    newAuroraServerPage,
-} from './aurora-storage-backend.helpers';
+    STORAGE_BACKEND_URL,
+    newServerPage,
+} from './server-storage-pwa.helpers';
 
 /**
  * T3 (Hugo, 30 Nov 2026 — C237 a, C238 a): the phone scans the QR in the
@@ -24,25 +24,17 @@ test.describe('phone joins the PC by its QR @self-hosted', () => {
     }) => {
         const code = 'qr secret/+';
         const { instanceId } = await (
-            await request.get(`${AURORA_STORAGE_BACKEND_URL}/v1/instance`)
+            await request.get(`${STORAGE_BACKEND_URL}/v1/instance`)
         ).json();
-        const page = await newAuroraServerPage(browser);
+        const page = await newServerPage(browser);
         try {
             const sent: Array<string | undefined> = [];
-            await page.route(
-                `${AURORA_STORAGE_BACKEND_URL}/v1/sources*`,
-                (route) => {
-                    sent.push(route.request().headers()['authorization']);
-                    return route.continue();
-                }
-            );
-            // Every way of writing the code (« #C= », a last bar…):
-            // qr-pairing.spec.ts.
+            await page.route(`${STORAGE_BACKEND_URL}/v1/sources*`, (route) => {
+                sent.push(route.request().headers()['authorization']);
+                return route.continue();
+            });
             await page.goto(`/#c=${encodeURIComponent(code)}`);
             await expect.poll(() => new URL(page.url()).hash).toBe('');
-            await expect
-                .poll(() => new URL(page.url()).pathname, { timeout: 20_000 })
-                .toMatch(/^\/workspace\/(?!settings)/);
             await expect
                 .poll(
                     () =>
@@ -61,17 +53,6 @@ test.describe('phone joins the PC by its QR @self-hosted', () => {
                     { timeout: 20_000 }
                 )
                 .toEqual([true, true, true]);
-            // The mark goes once all three syncs are on: enableSyncAfterQr
-            // removes it after its loop, so the third consent lands first.
-            await expect
-                .poll(
-                    () =>
-                        page.evaluate(() =>
-                            localStorage.getItem('aurora:qr-sync-pending')
-                        ),
-                    { timeout: 20_000 }
-                )
-                .toBeNull();
             const kept = await page.evaluate(
                 ({ apiUrl, id }) => ({
                     token: localStorage.getItem(
@@ -84,11 +65,11 @@ test.describe('phone joins the PC by its QR @self-hosted', () => {
                     pending: localStorage.getItem('aurora:qr-sync-pending'),
                     history: history.length,
                 }),
-                { apiUrl: AURORA_STORAGE_BACKEND_URL, id: instanceId }
+                { apiUrl: STORAGE_BACKEND_URL, id: instanceId }
             );
             expect(kept.token).toBe(code);
             expect(kept.connection).toEqual({
-                apiUrl: AURORA_STORAGE_BACKEND_URL,
+                apiUrl: STORAGE_BACKEND_URL,
                 instanceId,
             });
             expect(kept.pending).toBeNull();
@@ -106,7 +87,7 @@ test.describe('phone joins the PC by its QR @self-hosted', () => {
                             localStorage.getItem(
                                 `iptvnator:server-token:${JSON.stringify([apiUrl, id])}`
                             ),
-                        { apiUrl: AURORA_STORAGE_BACKEND_URL, id: instanceId }
+                        { apiUrl: STORAGE_BACKEND_URL, id: instanceId }
                     )
                 )
                 .toBe(code);
@@ -125,7 +106,7 @@ test.describe('phone joins the PC by its QR @self-hosted', () => {
         /** A server that takes only the PC's code, as the PC's does. */
         async function onlyThePcCode(page: Page): Promise<string[]> {
             const sent: string[] = [];
-            await page.route(`${AURORA_STORAGE_BACKEND_URL}/v1/**`, (route) => {
+            await page.route(`${STORAGE_BACKEND_URL}/v1/**`, (route) => {
                 const request = route.request();
                 if (
                     new URL(request.url()).pathname === '/v1/instance' ||
@@ -156,7 +137,7 @@ test.describe('phone joins the PC by its QR @self-hosted', () => {
                         localStorage.getItem(
                             `iptvnator:server-token:${JSON.stringify([apiUrl, id])}`
                         ),
-                    { apiUrl: AURORA_STORAGE_BACKEND_URL, id: instanceId }
+                    { apiUrl: STORAGE_BACKEND_URL, id: instanceId }
                 )
                 .catch(() => null);
 
@@ -165,9 +146,9 @@ test.describe('phone joins the PC by its QR @self-hosted', () => {
             request,
         }) => {
             const { instanceId } = await (
-                await request.get(`${AURORA_STORAGE_BACKEND_URL}/v1/instance`)
+                await request.get(`${STORAGE_BACKEND_URL}/v1/instance`)
             ).json();
-            const page = await newAuroraServerPage(browser);
+            const page = await newServerPage(browser);
             try {
                 const sent = await onlyThePcCode(page);
                 await page.goto('/');
@@ -201,6 +182,33 @@ test.describe('phone joins the PC by its QR @self-hosted', () => {
                 await page.context().close();
             }
         });
+
+        test('a new tab on « /#C=746918/ » joins too', async ({
+            browser,
+            request,
+        }) => {
+            const { instanceId } = await (
+                await request.get(`${STORAGE_BACKEND_URL}/v1/instance`)
+            ).json();
+            const page = await newServerPage(browser);
+            try {
+                await onlyThePcCode(page);
+                await page.goto(`/#C=${CODE}/`);
+                await expect
+                    .poll(() => new URL(page.url()).pathname, {
+                        timeout: 20_000,
+                    })
+                    .toMatch(/^\/workspace\/(?!settings)/);
+                await expect
+                    .poll(() => keptToken(page, instanceId), {
+                        timeout: 20_000,
+                    })
+                    .toBe(CODE);
+                expect(new URL(page.url()).hash).toBe('');
+            } finally {
+                await page.context().close();
+            }
+        });
     });
 
     test('a refused code still leaves the address bar and turns nothing on', async ({
@@ -208,31 +216,28 @@ test.describe('phone joins the PC by its QR @self-hosted', () => {
         request,
     }) => {
         const { instanceId } = await (
-            await request.get(`${AURORA_STORAGE_BACKEND_URL}/v1/instance`)
+            await request.get(`${STORAGE_BACKEND_URL}/v1/instance`)
         ).json();
-        const page = await newAuroraServerPage(browser);
+        const page = await newServerPage(browser);
         try {
             // Only the code's own asks count: the app asks this list without
             // a code too (a skipped join still made one, 5 Dec. 2026).
             let refused = 0;
-            await page.route(
-                `${AURORA_STORAGE_BACKEND_URL}/v1/sources*`,
-                (route) => {
-                    if (
-                        route.request().headers()['authorization'] ===
-                        'Bearer wrong-code'
-                    )
-                        refused += 1;
-                    return route.fulfill({
-                        status: 401,
-                        headers: {
-                            'Access-Control-Allow-Origin':
-                                route.request().headers()['origin'] ?? '*',
-                        },
-                        json: { code: 'unauthorized' },
-                    });
-                }
-            );
+            await page.route(`${STORAGE_BACKEND_URL}/v1/sources*`, (route) => {
+                if (
+                    route.request().headers()['authorization'] ===
+                    'Bearer wrong-code'
+                )
+                    refused += 1;
+                return route.fulfill({
+                    status: 401,
+                    headers: {
+                        'Access-Control-Allow-Origin':
+                            route.request().headers()['origin'] ?? '*',
+                    },
+                    json: { code: 'unauthorized' },
+                });
+            });
             await page.goto('/#c=wrong-code');
             await expect.poll(() => new URL(page.url()).hash).toBe('');
             // The code was tried and refused, then the app started: it starts
@@ -257,7 +262,7 @@ test.describe('phone joins the PC by its QR @self-hosted', () => {
                     ),
                 }),
                 {
-                    apiUrl: AURORA_STORAGE_BACKEND_URL,
+                    apiUrl: STORAGE_BACKEND_URL,
                     id: instanceId,
                     syncs: [...SYNCS],
                 }

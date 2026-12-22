@@ -8,12 +8,13 @@ import {
     waitForXtreamWorkspaceReady,
 } from './electron-test-fixtures';
 import {
+    applyTheme,
     expectTextContrast,
     measureBackdropTextContrast,
 } from './theme-contrast';
 import { openBarMore, openBarTab } from './workspace-bar.helpers';
 
-test('keeps compact navigation and source/category text legible in Aurora, the only theme', async ({
+test('keeps compact navigation and source/category text legible in both themes', async ({
     dataDir,
     request,
 }) => {
@@ -32,22 +33,25 @@ test('keeps compact navigation and source/category text legible in Aurora, the o
         );
         await expect(selected).toBeVisible();
 
-        // Raster measurement includes the real selected gradient/tint.
-        await expect
-            .poll(() => measureBackdropTextContrast(page, selected))
-            .toBeGreaterThanOrEqual(4.5);
-        // The old Aurora's bar writes each screen's name.
-        const activeLink = page.locator('.bar-tab.is-active').first();
-        await expect(activeLink).toBeVisible();
-        await expect(activeLink).toHaveText(/\S/);
-        expect(
-            await activeLink.evaluate(
-                (element) => getComputedStyle(element, '::after').content
-            )
-        ).toBe('none');
-        await expect(
-            page.locator('.rail-link-label, .rail-shortcut-label')
-        ).toHaveCount(0);
+        for (const theme of ['light', 'dark'] as const) {
+            await applyTheme(page, theme);
+            // Raster measurement includes the real selected gradient/tint.
+            await expect
+                .poll(() => measureBackdropTextContrast(page, selected))
+                .toBeGreaterThanOrEqual(4.5);
+            // The old Aurora's bar writes each screen's name.
+            const activeLink = page.locator('.bar-tab.is-active').first();
+            await expect(activeLink).toBeVisible();
+            await expect(activeLink).toHaveText(/\S/);
+            expect(
+                await activeLink.evaluate(
+                    (element) => getComputedStyle(element, '::after').content
+                )
+            ).toBe('none');
+            await expect(
+                page.locator('.rail-link-label, .rail-shortcut-label')
+            ).toHaveCount(0);
+        }
 
         await openBarTab(page, 'Sources');
         // S2-6: an account is the poster, with no source row under it — its
@@ -60,8 +64,11 @@ test('keeps compact navigation and source/category text legible in Aurora, the o
         const detail = poster
             .getByTestId('account-connections')
             .locator('.box__detail');
-        await expectTextContrast(label);
-        await expectTextContrast(detail);
+        for (const theme of ['light', 'dark'] as const) {
+            await applyTheme(page, theme);
+            await expectTextContrast(label);
+            await expectTextContrast(detail);
+        }
 
         for (const width of [768, 390]) {
             await page.setViewportSize({ width, height: 844 });

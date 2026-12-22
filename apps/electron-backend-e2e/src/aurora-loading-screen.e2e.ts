@@ -71,18 +71,17 @@ function readTrace(page: Page): Promise<ScreenTrace> {
 }
 
 test.describe("Aurora's loading screen", () => {
-    test("@xtream @electron covers a new account's slow first import, then opens Aurora; under it the shortcuts stand still, and « Continue without waiting » opens the app while the import goes on", async ({
+    test("@xtream @electron covers a new account's slow first import, then opens Aurora", async ({
         dataDir,
         request,
     }) => {
-        test.setTimeout(180_000);
+        test.setTimeout(120_000);
         await resetMockServers(request, ['xtream']);
         const portal = await startSlowPortal({
             get_live_streams: 1_500,
             get_vod_streams: 1_500,
             get_series: 1_500,
         });
-        const patient = await startSlowPortal({ get_series: 8_000 });
         try {
             const app = await launchElectronApp(dataDir);
             try {
@@ -138,21 +137,88 @@ test.describe("Aurora's loading screen", () => {
                     movie: imported,
                     series: imported,
                 });
+            } finally {
+                await closeElectronApp(app);
+            }
+        } finally {
+            await portal.close();
+        }
+    });
 
-                // A second account, its series held 8 s. Under the screen
-                // Ctrl/Cmd+F opened the search and paused the loading (since
-                // R3 it puts the cursor in the bar's search box, held as
-                // well), Ctrl/Cmd+R the history (its shortcut left the app
-                // since: 3R-ENLEVER-CTRL-R-F4), Ctrl/Cmd+K the command palette
-                // over it (it left the app since:
-                // 3R-PALETTE-CTRL-K-SUPPRIMER-F1; +P, the switcher's, left in
-                // R3), and the help key its dialog (29 Nov 2026, seen in the
-                // app). Its buttons are the way out; F5 still reloads (choice
-                // C195).
+    test('@xtream @electron "Continue without waiting" opens the app while the import goes on', async ({
+        dataDir,
+        request,
+    }) => {
+        test.setTimeout(120_000);
+        await resetMockServers(request, ['xtream']);
+        const portal = await startSlowPortal({ get_series: 8_000 });
+        try {
+            const app = await launchElectronApp(dataDir);
+            try {
+                const page = app.mainWindow;
                 await addXtreamPortal(page, {
                     name: 'Patient account',
-                    serverUrl: patient.origin,
+                    serverUrl: portal.origin,
                 });
+
+                const screen = page.locator(SCREEN);
+                await expect(screen).toBeVisible({ timeout: 15_000 });
+                await screen
+                    .getByRole('button', { name: 'Continue without waiting' })
+                    .click();
+                await expect(screen).toHaveCount(0, { timeout: 3_000 });
+                await expect(
+                    page.locator('.workspace-loading-overlay')
+                ).toHaveCount(0);
+
+                // The import goes on behind the open app, and does not cover
+                // it again.
+                const playlistId = xtreamPlaylistIdFromUrl(page.url());
+                expect(playlistId).not.toBeNull();
+                await expect
+                    .poll(
+                        async () =>
+                            (
+                                await readXtreamImportState(
+                                    page,
+                                    playlistId as string
+                                )
+                            ).series.status,
+                        { timeout: 60_000 }
+                    )
+                    .toBe('completed');
+                await expect(screen).toHaveCount(0);
+            } finally {
+                await closeElectronApp(app);
+            }
+        } finally {
+            await portal.close();
+        }
+    });
+
+    // Under the screen Ctrl/Cmd+F opened the search and paused the loading
+    // (since R3 it puts the cursor in the bar's search box, held as well),
+    // Ctrl/Cmd+R the history, Ctrl/Cmd+K its panel over it (+P, the
+    // switcher's, left with it in R3), and
+    // the help key its dialog (29 Nov 2026, seen in the app). Its buttons are
+    // the way out; F5 still reloads (choice C195).
+    test('@xtream @electron the shortcuts that act on the page stand still under the screen', async ({
+        dataDir,
+        request,
+    }) => {
+        test.setTimeout(120_000);
+        await resetMockServers(request, ['xtream']);
+        const portal = await startSlowPortal({ get_series: 8_000 });
+        try {
+            const app = await launchElectronApp(dataDir);
+            try {
+                const page = app.mainWindow;
+                await addXtreamPortal(page, {
+                    name: 'Covered account',
+                    serverUrl: portal.origin,
+                });
+
+                const screen = page.locator(SCREEN);
                 await expect(screen).toBeVisible({ timeout: 15_000 });
                 const url = page.url();
                 const loupe = page.locator(
@@ -160,10 +226,9 @@ test.describe("Aurora's loading screen", () => {
                 );
                 for (const key of [
                     'Control+f',
-                    // Bound to nothing — +R since its shortcut left, +K since
-                    // the palette left, +P since R3: still nothing under it.
                     'Control+r',
                     'Control+k',
+                    // Bound to nothing since R3: still nothing under it.
                     'Control+p',
                     '?',
                 ]) {
@@ -184,39 +249,17 @@ test.describe("Aurora's loading screen", () => {
                     .getByRole('button', { name: 'Continue without waiting' })
                     .click();
                 await expect(screen).toHaveCount(0, { timeout: 3_000 });
-                await expect(
-                    page.locator('.workspace-loading-overlay')
-                ).toHaveCount(0);
                 // R3 (Hugo, 29 Nov 2026 at 20:42, C215 a): Ctrl/Cmd+F puts
                 // the cursor in the bar's search box, on the page shown.
                 const shown = new URL(page.url()).pathname;
                 await page.keyboard.press('Control+f');
                 await expect(loupe).toBeFocused({ timeout: 5_000 });
                 expect(new URL(page.url()).pathname).toBe(shown);
-
-                // The import goes on behind the open app, and does not cover
-                // it again.
-                const patientId = xtreamPlaylistIdFromUrl(page.url());
-                expect(patientId).not.toBeNull();
-                await expect
-                    .poll(
-                        async () =>
-                            (
-                                await readXtreamImportState(
-                                    page,
-                                    patientId as string
-                                )
-                            ).series.status,
-                        { timeout: 60_000 }
-                    )
-                    .toBe('completed');
-                await expect(screen).toHaveCount(0);
             } finally {
                 await closeElectronApp(app);
             }
         } finally {
             await portal.close();
-            await patient.close();
         }
     });
 });

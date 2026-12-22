@@ -24,6 +24,7 @@ import {
 import { provideStore, Store } from '@ngrx/store';
 import { TranslateService } from '@ngx-translate/core';
 import { PlaylistActions, playlistReducer } from '@iptvnator/m3u-state';
+import { PORTAL_EXTERNAL_PLAYBACK } from '@iptvnator/portal/shared/util/tokens';
 import {
     countXtreamNewTitles,
     DatabaseService,
@@ -35,6 +36,7 @@ import {
 } from '@iptvnator/services';
 import { XtreamDailyRefreshService } from '@iptvnator/services/xtream-daily-refresh';
 import type {
+    ExternalPlayerSession,
     PlaylistMeta,
     XtreamCatalogUpdateOutcome,
     XtreamCatalogUpdateRequest,
@@ -287,6 +289,14 @@ describe('the new titles, from his use to the message (3R-NOUVEAUTES-NOTIF-PAS-V
                 { provide: SettingsStore, useValue: settings },
                 { provide: XtreamNewTitlesLanguage, useValue: language },
                 { provide: playingToken, useValue: playing },
+                {
+                    provide: PORTAL_EXTERNAL_PLAYBACK,
+                    useValue: {
+                        activeSession: signal<ExternalPlayerSession | null>(
+                            null
+                        ),
+                    },
+                },
             ],
         });
         TestBed.inject(Store).dispatch(

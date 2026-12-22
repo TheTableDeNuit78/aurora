@@ -13,10 +13,6 @@ const GATED_PLAYBACK = {
     },
 };
 
-/** Two players: the one on screen, and the one it replaces. */
-const PLAYER = {};
-const OTHER_PLAYER = {};
-
 describe('ElectronStreamHeadersService', () => {
     let service: ElectronStreamHeadersService;
     let setUserAgent: jest.Mock;
@@ -42,15 +38,12 @@ describe('ElectronStreamHeadersService', () => {
     ])(
         'forwards an explicit or case-insensitive Origin override',
         async (metadata) => {
-            await service.apply(
-                {
-                    streamUrl: STREAM_URL,
-                    title: 'Synthetic stream',
-                    referer: 'https://referer.example/watch',
-                    ...metadata,
-                },
-                PLAYER
-            );
+            await service.apply({
+                streamUrl: STREAM_URL,
+                title: 'Synthetic stream',
+                referer: 'https://referer.example/watch',
+                ...metadata,
+            });
             expect(setUserAgent).toHaveBeenCalledWith(
                 undefined,
                 'https://referer.example/watch',
@@ -62,14 +55,11 @@ describe('ElectronStreamHeadersService', () => {
     );
 
     it('forwards an Origin-only override without inventing a Referer', async () => {
-        await service.apply(
-            {
-                streamUrl: STREAM_URL,
-                title: 'Synthetic stream',
-                origin: 'https://explicit.example',
-            },
-            PLAYER
-        );
+        await service.apply({
+            streamUrl: STREAM_URL,
+            title: 'Synthetic stream',
+            origin: 'https://explicit.example',
+        });
         expect(setUserAgent).toHaveBeenCalledWith(
             undefined,
             undefined,
@@ -82,12 +72,12 @@ describe('ElectronStreamHeadersService', () => {
     it('returns null without an Electron bridge (PWA)', () => {
         delete (window as unknown as { electron?: unknown }).electron;
 
-        expect(service.apply(GATED_PLAYBACK, PLAYER)).toBeNull();
+        expect(service.apply(GATED_PLAYBACK)).toBeNull();
         expect(setUserAgent).not.toHaveBeenCalled();
     });
 
     it('extracts the full header set and scopes it to the stream URL', async () => {
-        await expect(service.apply(GATED_PLAYBACK, PLAYER)).resolves.toBe(true);
+        await expect(service.apply(GATED_PLAYBACK)).resolves.toBe(true);
 
         expect(setUserAgent).toHaveBeenCalledWith(
             'MAG250',
@@ -102,14 +92,11 @@ describe('ElectronStreamHeadersService', () => {
     });
 
     it('prefers explicit userAgent/referer fields over the headers map', async () => {
-        await service.apply(
-            {
-                ...GATED_PLAYBACK,
-                userAgent: 'ExplicitAgent/1.0',
-                referer: 'http://explicit.example',
-            },
-            PLAYER
-        );
+        await service.apply({
+            ...GATED_PLAYBACK,
+            userAgent: 'ExplicitAgent/1.0',
+            referer: 'http://explicit.example',
+        });
 
         expect(setUserAgent).toHaveBeenCalledWith(
             'ExplicitAgent/1.0',
@@ -121,14 +108,11 @@ describe('ElectronStreamHeadersService', () => {
     });
 
     it('omits the credentials object when the playback carries none', async () => {
-        await service.apply(
-            {
-                streamUrl: 'https://example.com/live/plain.m3u8',
-                title: 'Plain Channel',
-                userAgent: 'PlainAgent/1.0',
-            },
-            PLAYER
-        );
+        await service.apply({
+            streamUrl: 'https://example.com/live/plain.m3u8',
+            title: 'Plain Channel',
+            userAgent: 'PlainAgent/1.0',
+        });
 
         expect(setUserAgent).toHaveBeenCalledWith(
             'PlainAgent/1.0',
@@ -148,14 +132,11 @@ describe('ElectronStreamHeadersService', () => {
                 )
         );
 
-        const first = service.apply(GATED_PLAYBACK, PLAYER);
-        const second = service.apply(
-            {
-                ...GATED_PLAYBACK,
-                streamUrl: 'http://portal.example:8080/live/ch2.ts',
-            },
-            OTHER_PLAYER
-        );
+        const first = service.apply(GATED_PLAYBACK);
+        const second = service.apply({
+            ...GATED_PLAYBACK,
+            streamUrl: 'http://portal.example:8080/live/ch2.ts',
+        });
 
         resolvers[0]();
         resolvers[1]();
@@ -165,15 +146,15 @@ describe('ElectronStreamHeadersService', () => {
     });
 
     it('clears the override only while the caller still owns the slot', async () => {
-        await service.apply(GATED_PLAYBACK, PLAYER);
+        await service.apply(GATED_PLAYBACK);
         setUserAgent.mockClear();
 
         // A stale consumer (e.g. a destroyed component) must not wipe the
         // override a newer playback configured.
-        service.clear(OTHER_PLAYER);
+        service.clear('http://portal.example:8080/other-stream.ts');
         expect(setUserAgent).not.toHaveBeenCalled();
 
-        service.clear(PLAYER);
+        service.clear(STREAM_URL);
         expect(setUserAgent).toHaveBeenCalledWith(
             undefined,
             undefined,
@@ -181,34 +162,12 @@ describe('ElectronStreamHeadersService', () => {
         );
     });
 
-    // 4b-1 — the channel of the PC's mini, started again from Favorites: one
-    // address, two players. The mini goes while the new one waits for its
-    // headers (18 Dec 2026: no source, a black screen).
-    it('keeps a new player on the same address when the one it replaces goes', async () => {
-        await service.apply(GATED_PLAYBACK, OTHER_PLAYER);
+    it('does not clear twice for the same stream', async () => {
+        await service.apply(GATED_PLAYBACK);
+        service.clear(STREAM_URL);
         setUserAgent.mockClear();
 
-        const started = service.apply(GATED_PLAYBACK, PLAYER);
-        service.clear(OTHER_PLAYER);
-
-        await expect(started).resolves.toBe(true);
-        // Its own headers alone: none wiped behind it.
-        expect(setUserAgent).toHaveBeenCalledTimes(1);
-
-        service.clear(PLAYER);
-        expect(setUserAgent).toHaveBeenLastCalledWith(
-            undefined,
-            undefined,
-            STREAM_URL
-        );
-    });
-
-    it('does not clear twice for the same player', async () => {
-        await service.apply(GATED_PLAYBACK, PLAYER);
-        service.clear(PLAYER);
-        setUserAgent.mockClear();
-
-        service.clear(PLAYER);
+        service.clear(STREAM_URL);
         expect(setUserAgent).not.toHaveBeenCalled();
     });
 
@@ -218,7 +177,7 @@ describe('ElectronStreamHeadersService', () => {
         });
         setUserAgent.mockRejectedValue(new Error('ipc down'));
 
-        await expect(service.apply(GATED_PLAYBACK, PLAYER)).resolves.toBe(true);
+        await expect(service.apply(GATED_PLAYBACK)).resolves.toBe(true);
         expect(warn).toHaveBeenCalled();
         warn.mockRestore();
     });

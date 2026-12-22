@@ -5,6 +5,7 @@ import {
     withMethods,
     withState,
 } from '@ngrx/signals';
+import { PORTAL_PLAYER } from '@iptvnator/portal/shared/util/tokens';
 import {
     XtreamSerieEpisode,
     XtreamVodDetails,
@@ -18,6 +19,7 @@ import type { XtreamGuideEpgRead } from './with-epg.feature';
  */
 export interface PlayerState {
     streamUrl: string | null;
+    hideExternalInfoDialog: boolean;
 }
 
 /**
@@ -25,6 +27,8 @@ export interface PlayerState {
  */
 const initialPlayerState: PlayerState = {
     streamUrl: null,
+    hideExternalInfoDialog:
+        localStorage.getItem('hideExternalInfoDialog') === 'true',
 };
 
 interface XtreamPlayableItem {
@@ -40,6 +44,7 @@ type XtreamPlaylistHeadersLike = XtreamCredentials & {
 type ParentPlayerStoreLike = {
     currentPlaylist?: () => XtreamPlaylistHeadersLike | null;
     loadEpg?: (readGuide?: XtreamGuideEpgRead) => void;
+    selectedContentType?: () => 'live' | 'vod' | 'series' | undefined;
     setSelectedItem?: (item: XtreamPlayableItem) => void;
 };
 
@@ -47,10 +52,8 @@ type ParentPlayerStoreLike = {
  * Player feature store for managing stream playback.
  * Handles:
  * - Stream URL construction
+ * - External player integration
  * - Player settings
- *
- * Every stream plays in the app (3R-LECTEURS-P18F-2-3): nothing here hands
- * one to MPV/VLC any more.
  */
 export function withPlayer() {
     return signalStoreFeature(
@@ -58,6 +61,7 @@ export function withPlayer() {
 
         withMethods((store) => {
             const urlService = inject(XtreamUrlService);
+            const playerService = inject(PORTAL_PLAYER);
 
             /**
              * Helper to get credentials from parent store
@@ -78,6 +82,15 @@ export function withPlayer() {
                     userAgent: playlist.userAgent?.trim() || undefined,
                 };
             };
+
+            /**
+             * Helper to get playlist with headers from parent store
+             */
+            const getPlaylistFromStore =
+                (): XtreamPlaylistHeadersLike | null => {
+                    const storeAny = store as ParentPlayerStoreLike;
+                    return storeAny.currentPlaylist?.() ?? null;
+                };
 
             return {
                 /**
@@ -147,10 +160,59 @@ export function withPlayer() {
                 },
 
                 /**
+                 * Open external player with stream
+                 */
+                openPlayer(
+                    streamUrl: string,
+                    title: string,
+                    thumbnail: string | null = null,
+                    startTime?: number,
+                    contentInfo?: unknown,
+                    launchId?: string
+                ) {
+                    const playlist = getPlaylistFromStore();
+                    const storeAny = store as ParentPlayerStoreLike;
+                    const contentType =
+                        storeAny.selectedContentType?.() || 'vod';
+
+                    return playerService.openPlayer(
+                        streamUrl,
+                        title,
+                        thumbnail,
+                        localStorage.getItem('hideExternalInfoDialog') ===
+                            'true',
+                        contentType === 'live',
+                        playlist?.userAgent,
+                        playlist?.referrer,
+                        playlist?.origin,
+                        contentInfo,
+                        startTime,
+                        undefined,
+                        launchId
+                    );
+                },
+
+                /**
+                 * Set hide external info dialog preference
+                 */
+                setHideExternalInfoDialog(hide: boolean): void {
+                    localStorage.setItem(
+                        'hideExternalInfoDialog',
+                        String(hide)
+                    );
+                    patchState(store, { hideExternalInfoDialog: hide });
+                },
+
+                /**
                  * Reset player state
                  */
                 resetPlayer(): void {
-                    patchState(store, { streamUrl: null });
+                    patchState(store, {
+                        streamUrl: null,
+                        hideExternalInfoDialog:
+                            localStorage.getItem('hideExternalInfoDialog') ===
+                            'true',
+                    });
                 },
             };
         })

@@ -12,6 +12,7 @@ import {
     playlistReducer,
     selectAllPlaylistsMeta,
 } from '@iptvnator/m3u-state';
+import { PORTAL_EXTERNAL_PLAYBACK } from '@iptvnator/portal/shared/util/tokens';
 import {
     DatabaseService,
     LazySnackBar,
@@ -23,6 +24,7 @@ import {
     XtreamDailyRefreshService,
 } from '@iptvnator/services/xtream-daily-refresh';
 import type {
+    ExternalPlayerSession,
     PlaylistMeta,
     XtreamCatalogSyncResult,
 } from '@iptvnator/shared/interfaces';
@@ -208,6 +210,14 @@ describe('the app left open more than 6 h (3R-NOUVEAUTES-6H-VERIF)', () => {
                     },
                 },
                 { provide: playingToken, useValue: playing },
+                {
+                    provide: PORTAL_EXTERNAL_PLAYBACK,
+                    useValue: {
+                        activeSession: signal<ExternalPlayerSession | null>(
+                            null
+                        ),
+                    },
+                },
             ],
         });
         TestBed.inject(Store).dispatch(

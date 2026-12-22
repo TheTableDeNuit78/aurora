@@ -138,7 +138,7 @@ export function withStalkerSnapshotRefresh() {
                             return false;
                         }
 
-                        let fresh: StalkerVodSource | null;
+                        let fresh: StalkerVodSource | null = null;
                         try {
                             const category = toSearchCategory(
                                 snapshot.category_id

@@ -6,7 +6,6 @@ import { take } from 'rxjs';
 import {
     type DownloadItem,
     DownloadFileDeletionService,
-    DownloadQueueOrderService,
     DownloadsService,
 } from '@iptvnator/services';
 import { copyTextToClipboard } from '@iptvnator/services/clipboard-copy';
@@ -41,31 +40,9 @@ export class DownloadManagerActionsService {
     private readonly snackBar = inject(MatSnackBar);
     private readonly matDialog = inject(MatDialog);
     private readonly fileDeletion = inject(DownloadFileDeletionService);
-    private readonly queueOrder = inject(DownloadQueueOrderService);
 
     readonly pendingIds = signal<ReadonlySet<number>>(new Set());
     readonly isClearing = signal(false);
-    /**
-     * 4-22 (C553 A, question 2): put first, a download waits for the running
-     * one, whose server cannot resume — its line says so while that one runs
-     * (`download-queue.component.html`). Its id → the running one's.
-     */
-    readonly waitsBehindActive = signal<ReadonlyMap<number, number>>(new Map());
-
-    private noteWaitBehindActive(
-        item: DownloadItem,
-        waits: boolean | undefined
-    ): void {
-        const running = this.downloads
-            .downloads()
-            .find((download) => download.status === 'downloading');
-        this.waitsBehindActive.update((ids) => {
-            const next = new Map(ids);
-            if (waits && running) next.set(item.id, running.id);
-            else next.delete(item.id);
-            return next;
-        });
-    }
 
     async run(action: DownloadItemAction): Promise<DownloadActionResult> {
         const { item, type } = action;
@@ -85,18 +62,6 @@ export class DownloadManagerActionsService {
         }
         if (type === 'play' || type === 'reveal') {
             return this.runFileAction(type, item);
-        }
-        if (type === 'move') {
-            const placement = action.placement;
-            if (!placement) return 'ignored';
-            return this.withPending(item.id, async () => {
-                const result = await this.queueOrder.moveDownload(
-                    item.id,
-                    placement
-                );
-                this.noteWaitBehindActive(item, result.startsAfterActive);
-                return result;
-            });
         }
         const operations = {
             cancel: () => this.downloads.cancelDownload(item.id),

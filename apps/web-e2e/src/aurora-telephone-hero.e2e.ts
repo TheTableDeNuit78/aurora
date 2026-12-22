@@ -102,120 +102,82 @@ test.describe('@telephone le grand titre au téléphone tenu debout', () => {
     );
     test.use({ viewport: TELEPHONE, hasTouch: true, isMobile: true });
 
-    test('des cartes qui glissent sous le doigt, puis le titre touché ouvre la fiche, sans la lancer', async ({
+    test('des cartes qui glissent, la voisine visible, « Lire » rose, la barrette suit le doigt', async ({
         page,
         request,
     }) => {
-        test.setTimeout(60_000);
         await preparer(page, request);
+        const vitrine = page.locator('lib-dashboard-hero-phone');
+        await expect(vitrine).toBeVisible({ timeout: 20_000 });
+        // Plus rien de la scène du PC au téléphone.
+        await expect(
+            page.locator('lib-dashboard-hero .hero__backdrop')
+        ).toHaveCount(0);
+        const cartes = vitrine.locator('.hero-phone__card');
+        await expect.poll(() => cartes.count()).toBeGreaterThanOrEqual(2);
 
-        await test.step('des cartes qui glissent, la voisine visible, « Lire » rose, la barrette suit le doigt', async () => {
-            const vitrine = page.locator('lib-dashboard-hero-phone');
-            await expect(vitrine).toBeVisible({ timeout: 20_000 });
-            // Plus rien de la scène du PC au téléphone.
-            await expect(
-                page.locator('lib-dashboard-hero .hero__backdrop')
-            ).toHaveCount(0);
-            const cartes = vitrine.locator('.hero-phone__card');
-            await expect.poll(() => cartes.count()).toBeGreaterThanOrEqual(2);
+        // La rotation arrêtée d'abord : rien ne bouge que le doigt.
+        const pause = vitrine.getByTestId('dashboard-hero-pause');
+        await pause.tap();
+        await expect(pause).toHaveAttribute('aria-pressed', 'true');
 
-            // La rotation arrêtée d'abord : rien ne bouge que le doigt.
-            const pause = vitrine.getByTestId('dashboard-hero-pause');
-            await pause.tap();
-            await expect(pause).toHaveAttribute('aria-pressed', 'true');
+        // 1re carte : 16 px du bord, 86 % de la largeur utile, en 4/5 ; la
+        // 2e dépasse à droite, dans l'écran.
+        const une = await boite(cartes.nth(0));
+        const deux = await boite(cartes.nth(1));
+        expect(Math.round(une.x)).toBe(16);
+        expect(
+            Math.abs(une.width - 0.86 * (TELEPHONE.width - 32))
+        ).toBeLessThan(2);
+        expect(Math.abs(une.height - une.width * 1.25)).toBeLessThan(2);
+        expect(deux.x).toBeGreaterThan(une.x + une.width);
+        expect(deux.x).toBeLessThan(TELEPHONE.width);
 
-            // 1re carte : 16 px du bord, 86 % de la largeur utile, en 4/5 ; la
-            // 2e dépasse à droite, dans l'écran.
-            const une = await boite(cartes.nth(0));
-            const deux = await boite(cartes.nth(1));
-            expect(Math.round(une.x)).toBe(16);
-            expect(
-                Math.abs(une.width - 0.86 * (TELEPHONE.width - 32))
-            ).toBeLessThan(2);
-            expect(Math.abs(une.height - une.width * 1.25)).toBeLessThan(2);
-            expect(deux.x).toBeGreaterThan(une.x + une.width);
-            expect(deux.x).toBeLessThan(TELEPHONE.width);
+        // « Lire » rose, 48 px, et l'étoile, dans la carte montrée.
+        const montree = vitrine.locator(
+            '.hero-phone__card[aria-current="true"]'
+        );
+        await expect(montree).toHaveCount(1);
+        const lire = montree.locator('.hero-phone__primary');
+        await expect(lire).toBeVisible();
+        expect(Math.round((await boite(lire)).height)).toBe(48);
+        await expect(lire).toHaveCSS(
+            'background-image',
+            /rgb\(247, 176, 220\)/
+        );
+        await expect(montree.locator('.hero-phone__star')).toBeVisible();
 
-            // « Lire » rose, 48 px, et l'étoile, dans la carte montrée.
-            const montree = vitrine.locator(
-                '.hero-phone__card[aria-current="true"]'
-            );
-            await expect(montree).toHaveCount(1);
-            const lire = montree.locator('.hero-phone__primary');
-            await expect(lire).toBeVisible();
-            expect(Math.round((await boite(lire)).height)).toBe(48);
-            await expect(lire).toHaveCSS(
-                'background-image',
-                /rgb\(247, 176, 220\)/
-            );
-            await expect(montree.locator('.hero-phone__star')).toBeVisible();
+        // Une barrette par carte ; la 1re pleine.
+        const barrettes = vitrine.getByTestId('dashboard-hero-dot');
+        await expect(barrettes).toHaveCount(await cartes.count());
+        await expect(barrettes.nth(0)).toHaveAttribute('aria-current', 'true');
 
-            // Une barrette par carte ; la 1re pleine.
-            const barrettes = vitrine.getByTestId('dashboard-hero-dot');
-            await expect(barrettes).toHaveCount(await cartes.count());
-            await expect(barrettes.nth(0)).toHaveAttribute(
-                'aria-current',
-                'true'
-            );
-
-            // Le doigt pousse la piste jusqu'à la 2e carte : au repos, elle est
-            // la carte montrée, et sa barrette s'allume.
-            const piste = vitrine.locator('.hero-phone__track');
-            await piste.evaluate((el) => {
-                const carte =
-                    el.querySelectorAll<HTMLElement>('.hero-phone__card')[1];
-                el.scrollTo({
-                    left:
-                        carte.offsetLeft +
-                        carte.offsetWidth / 2 -
-                        el.clientWidth / 2,
-                });
+        // Le doigt pousse la piste jusqu'à la 2e carte : au repos, elle est
+        // la carte montrée, et sa barrette s'allume.
+        const piste = vitrine.locator('.hero-phone__track');
+        await piste.evaluate((el) => {
+            const carte =
+                el.querySelectorAll<HTMLElement>('.hero-phone__card')[1];
+            el.scrollTo({
+                left:
+                    carte.offsetLeft +
+                    carte.offsetWidth / 2 -
+                    el.clientWidth / 2,
             });
-            await expect(barrettes.nth(1)).toHaveAttribute(
-                'aria-current',
-                'true'
-            );
-            await expect(cartes.nth(1)).toHaveAttribute('aria-current', 'true');
-            await expect(barrettes.nth(0)).not.toHaveAttribute(
-                'aria-current',
-                'true'
-            );
-
-            // Une barrette touchée ramène sa carte sous le doigt.
-            await barrettes.nth(0).tap();
-            await expect(cartes.nth(0)).toHaveAttribute('aria-current', 'true');
-            await expect
-                .poll(() => piste.evaluate((el) => Math.round(el.scrollLeft)))
-                .toBe(0);
         });
+        await expect(barrettes.nth(1)).toHaveAttribute('aria-current', 'true');
+        await expect(cartes.nth(1)).toHaveAttribute('aria-current', 'true');
+        await expect(barrettes.nth(0)).not.toHaveAttribute(
+            'aria-current',
+            'true'
+        );
 
-        // Le choix C120 1 de Hugo (24 nov. 2026) : « Un clic sur le titre ouvre
-        // la fiche » — au téléphone, le doigt posé sur le titre (la carte hors de
-        // ses boutons) ouvre la fiche du film, sans le lancer.
-        await test.step('le doigt sur le titre ouvre la fiche du film, sans le lancer', async () => {
-            const vitrine = page.locator('lib-dashboard-hero-phone');
-            await expect(vitrine).toBeVisible({ timeout: 20_000 });
-            const pause = vitrine.getByTestId('dashboard-hero-pause');
-            // Encore en pause : la retoucher relancerait la rotation.
-            await expect(pause).toHaveAttribute('aria-pressed', 'true');
-
-            const montree = vitrine.locator(
-                '.hero-phone__card[aria-current="true"]'
-            );
-            const titre = montree.locator('.hero-phone__title');
-            await expect(titre).toBeVisible();
-            // Le doigt là où le titre est dessiné : le texte laisse passer le
-            // toucher jusqu'au lien de la carte.
-            const b = await boite(titre);
-            await page.touchscreen.tap(b.x + b.width / 2, b.y + b.height / 2);
-
-            await expect(page).not.toHaveURL(/\/workspace\/dashboard$/);
-            await expect(
-                page.locator('[data-testid="vod-primary-action"]')
-            ).toBeVisible({ timeout: 20_000 });
-            await page.waitForTimeout(2_000);
-            await expect(page.locator('app-web-player-view')).toHaveCount(0);
-        });
+        // Une barrette touchée ramène sa carte sous le doigt.
+        await barrettes.nth(0).tap();
+        await expect(cartes.nth(0)).toHaveAttribute('aria-current', 'true');
+        await expect
+            .poll(() => piste.evaluate((el) => Math.round(el.scrollLeft)))
+            .toBe(0);
     });
 });
 

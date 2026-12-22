@@ -9,7 +9,6 @@ import {
     UnifiedCollectionItem,
 } from '@iptvnator/portal/shared/util';
 import { SettingsStore } from '@iptvnator/services';
-import { setCardTitleTranslator } from '@iptvnator/shared/interfaces';
 import { UnifiedGridTabComponent } from './unified-grid-tab.component';
 
 const ITEMS: UnifiedCollectionItem[] = [
@@ -143,21 +142,6 @@ describe('UnifiedGridTabComponent posters-only wall', () => {
             'Blade Runner'
         );
         expect(overlays()).toHaveLength(0);
-
-        // By the name its card shows too (3R-LISTE-CHERCHE-TITRE-MONTRE-F1).
-        setCardTitleTranslator((name) =>
-            name === 'Alien' ? 'Le Huitième Passager' : null
-        );
-        try {
-            fixture.componentRef.setInput('searchTerm', 'huitieme');
-            fixture.detectChanges();
-            expect(cardInfos()).toHaveLength(1);
-            expect(cardInfos()[0].nativeElement.textContent).toContain(
-                'Le Huitième Passager'
-            );
-        } finally {
-            setCardTitleTranslator(null);
-        }
 
         fixture.componentRef.setInput('searchTerm', '  ');
         fixture.detectChanges();

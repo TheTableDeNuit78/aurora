@@ -1,3 +1,11 @@
+// EPG related commands
+export const EPG_FETCH = 'EPG:FETCH';
+export const EPG_FETCH_DONE = 'EPG:FETCH_DONE';
+export const EPG_ERROR = 'EPG:ERROR';
+export const EPG_GET_CHANNELS = 'EPG:GET_CHANNELS';
+export const EPG_GET_CHANNELS_DONE = 'EPG:GET_CHANNELS_DONE';
+export const EPG_FORCE_FETCH = 'EPG:EPG_FORCE_FETCH';
+
 // Playlist related commands
 export const PLAYLIST_PARSE_BY_URL = 'PLAYLIST:PARSE_PLAYLIST_BY_URL';
 export const PLAYLIST_UPDATE = 'PLAYLIST:UPDATE';
@@ -25,8 +33,8 @@ export const ERROR = 'ERROR';
  * Main -> renderer push carrying an `ElectronBridgePlaylistOpenRequest`: a
  * playlist file the OS asked the app to open, either before the window existed
  * (first launch with a path argument) or while it was already running (second
- * launch). This is the only channel requests leave the main-process queue
- * through.
+ * launch, macOS `open-file`). This is the only channel requests leave the
+ * main-process queue through.
  */
 export const OPEN_FILE = 'OPEN_FILE';
 /**
@@ -43,8 +51,31 @@ export const ANNOUNCE_PLAYLIST_OPEN_LISTENER =
 export const ACKNOWLEDGE_PLAYLIST_OPEN_REQUEST =
     'acknowledge-playlist-open-request';
 
+// Views
+export const VIEW_SETTINGS = 'VIEW:SETTINGS';
+export const VIEW_ADD_PLAYLIST = 'VIEW:PLAYLISTS';
+
 // Auto-update
 export const AUTO_UPDATE_PLAYLISTS = 'AUTO_UPDATE';
+export const AUTO_UPDATE_PLAYLISTS_RESPONSE = 'AUTO_UPDATE_RESPONSE';
+
+// Application updates
+export const APP_UPDATE_GET_STATUS = 'APP_UPDATE:GET_STATUS';
+export const APP_UPDATE_CHECK = 'APP_UPDATE:CHECK';
+export const APP_UPDATE_DOWNLOAD = 'APP_UPDATE:DOWNLOAD';
+export const APP_UPDATE_INSTALL = 'APP_UPDATE:INSTALL';
+export const APP_UPDATE_GET_RELEASE_NOTES = 'APP_UPDATE:GET_RELEASE_NOTES';
+export const APP_UPDATE_STATUS_CHANGED = 'APP_UPDATE:STATUS_CHANGED';
+
+// Experimental
+export const OPEN_MPV_PLAYER = 'OPEN_MPV_PLAYER';
+export const SET_MPV_PLAYER_PATH = 'SET_MPV_PLAYER_PATH';
+export const SET_MPV_REUSE_INSTANCE = 'SET_MPV_REUSE_INSTANCE';
+export const OPEN_VLC_PLAYER = 'OPEN_VLC_PLAYER';
+export const SET_VLC_PLAYER_PATH = 'SET_VLC_PLAYER_PATH';
+export const SET_VLC_REUSE_INSTANCE = 'SET_VLC_REUSE_INSTANCE';
+export const CLOSE_EXTERNAL_PLAYER_SESSION = 'CLOSE_EXTERNAL_PLAYER_SESSION';
+export const EXTERNAL_PLAYER_SESSION_UPDATE = 'EXTERNAL_PLAYER_SESSION_UPDATE';
 
 // Xtream
 export const XTREAM_REQUEST = 'XTREAM_REQUEST';
@@ -53,6 +84,7 @@ export const XTREAM_CANCEL_SESSION = 'XTREAM_CANCEL_SESSION';
 
 // Stalker
 export const STALKER_REQUEST = 'STALKER_REQUEST';
+export const STALKER_RESPONSE = 'STALKER_RESPONSE';
 export const PORTAL_DEBUG_EVENT = 'PORTAL_DEBUG_EVENT';
 
 /**
@@ -63,32 +95,40 @@ export const PORTAL_DEBUG_EVENT = 'PORTAL_DEBUG_EVENT';
  */
 export const CONNECTIVITY_GUARD_RESET = 'CONNECTIVITY_GUARD_RESET';
 
+// Settings
+export const SETTINGS_UPDATE = 'SETTINGS_UPDATE';
+export const DELETE_ALL_PLAYLISTS = 'DELETE_ALL_PLAYLISTS';
+
+// Remote Control
+export const REMOTE_CONTROL_CHANGE_CHANNEL = 'REMOTE_CONTROL_CHANGE_CHANNEL';
+
 // Display sleep: while a built-in video player is playing, the renderer asks
 // the main process to hold a powerSaveBlocker so the screen stays awake
 export const PLAYBACK_SET_KEEP_AWAKE = 'PLAYBACK:SET_KEEP_AWAKE';
 
+// Window controls (custom title bar on Windows/Linux)
+export const WINDOW_MINIMIZE = 'WINDOW:MINIMIZE';
+export const WINDOW_TOGGLE_MAXIMIZE = 'WINDOW:TOGGLE_MAXIMIZE';
 // OS-level window fullscreen toggle (F11). The exit path from a fullscreen
-// launch, where the title bar is hidden.
+// launch on Windows/Linux, where the title bar is hidden and the custom
+// window controls hide themselves while fullscreen.
 export const WINDOW_TOGGLE_FULLSCREEN = 'WINDOW:TOGGLE_FULLSCREEN';
+export const WINDOW_CLOSE = 'WINDOW:CLOSE';
+export const WINDOW_GET_STATE = 'WINDOW:GET_STATE';
+export const WINDOW_STATE_CHANGED = 'WINDOW:STATE_CHANGED';
 // The app theme's light or dark mode (or `system`), for Windows' own title
-// bar (Hugo's choice C50 A).
+// bar (Hugo's choice C50 A); ignored on macOS and Linux.
 export const WINDOW_SET_NATIVE_THEME = 'WINDOW:SET_NATIVE_THEME';
-// Main → renderer only: the window received a Back command (`app-command`
-// `browser-backward`), carrying an `ElectronBridgeBackGestureSource`. The
-// renderer decides whether Back runs; nothing flows the other way.
+// Main → renderer only: the window received a platform Back gesture (Windows
+// and Linux `app-command` `browser-backward`, macOS trackpad `swipe` left),
+// carrying an `ElectronBridgeBackGestureSource`. The renderer decides
+// whether Back runs; nothing flows the other way.
 export const WINDOW_BACK_REQUESTED = 'WINDOW:BACK_REQUESTED';
-// 4b-1 b — the PC's mini out of the app, over the other windows
-// (`notes/maquettes-validees/mini.html`, frame 2): its little window is the
-// one `window.open` the main process lets through (this name, about:blank);
-// « Ouvrir Aurora » brings the sender's window back to the front, and the
-// pin keeps the little window on top or lets it go behind.
-export const MINI_FLOAT_FRAME_NAME = 'aurora-mini-float';
-// mini.html:154, 171-183 — 400 wide; 38 + 220 + 56 high, inside its 1 px
-// border: the window the main process makes, the page the renderer draws.
-export const MINI_FLOAT_WIDTH = 400;
-export const MINI_FLOAT_HEIGHT = 316;
-export const WINDOW_FOCUS_APP = 'WINDOW:FOCUS_APP';
-export const WINDOW_MINI_FLOAT_ON_TOP = 'WINDOW:MINI_FLOAT_ON_TOP';
+// Synchronous preload request for the persisted app zoom level (answered
+// with `event.returnValue`), and the preload's acknowledgement once it has
+// applied that level with webFrame.setZoomLevel at DOMContentLoaded
+export const WINDOW_GET_ZOOM_LEVEL = 'WINDOW:GET_ZOOM_LEVEL';
+export const WINDOW_ZOOM_LEVEL_APPLIED = 'WINDOW:ZOOM_LEVEL_APPLIED';
 
 // Close guard: while active, closing/quitting the app is intercepted in the
 // main process and handed to the renderer for a save/discard/stay decision
@@ -99,13 +139,15 @@ export const WINDOW_CLOSE_REQUESTED = 'WINDOW:CLOSE_REQUESTED';
 // Aurora: the close button hid the window in the notification area (Windows);
 // the renderer pauses what was playing so it resumes where it was left.
 export const WINDOW_HIDDEN_TO_TRAY = 'WINDOW:HIDDEN_TO_TRAY';
-// Aurora (idea 15, 4-15-B): Windows' notification for the titles he was
-// waiting for, shown by the main process only when the window is not in
-// front of him; its click brings the window back and tells the renderer,
-// which answers the arrivals' toast as « Voir » would.
-export const WAITED_ARRIVAL_NOTICE_SHOW = 'WAITED_ARRIVAL:NOTICE_SHOW';
-export const WAITED_ARRIVAL_NOTICE_CLOSE = 'WAITED_ARRIVAL:NOTICE_CLOSE';
-export const WAITED_ARRIVAL_NOTICE_CLICKED = 'WAITED_ARRIVAL:NOTICE_CLICKED';
+
+export const SOURCE_SYNC_CONNECTION = 'SOURCE_SYNC:CONNECTION';
+export const SOURCE_SYNC_SAVED_CONNECTION = 'SOURCE_SYNC:SAVED_CONNECTION';
+export const SOURCE_SYNC_CONFIGURE = 'SOURCE_SYNC:CONFIGURE';
+export const SOURCE_SYNC_DISCONNECT = 'SOURCE_SYNC:DISCONNECT';
+export const SOURCE_SYNC_FORGET = 'SOURCE_SYNC:FORGET';
+export const SOURCE_SYNC_REQUEST = 'SOURCE_SYNC:REQUEST';
+export const SOURCE_SYNC_LOCAL_SOURCES = 'DB_GET_STANDALONE_SOURCES';
+export const SOURCE_SYNC_RESUME = 'SOURCE_SYNC:RESUME';
 
 // Hugo's Firebase backup (3R-FIREBASE), Settings → Backup: its state, sign
 // in (or make the account), sign out, send now; and each change of its
@@ -142,13 +184,8 @@ export const FIREBASE_BACKUP_SETTINGS_RESTORED =
 export const FIREBASE_BACKUP_APPLIED = 'FIREBASE_BACKUP:APPLIED';
 /** Asked by a window with no settings of its own: those a backup read back. */
 export const FIREBASE_BACKUP_READ_SETTINGS = 'FIREBASE_BACKUP:READ_SETTINGS';
-// 3R-FIREBASE-TOUT-PETIT: the titles taken off the window's Home page (its
-// `localStorage`), kept in the base for the backup; and those kept there,
-// read by a window that has none of its own (a new PC).
+// 3R-FIREBASE-TOUT-PETIT: the window's ⚠ titles and the titles taken off its
+// Home page (its `localStorage`), kept in the base for the backup; and those
+// kept there, read by a window that has none of its own (a new PC).
 export const FIREBASE_BACKUP_KEEP_LISTS = 'FIREBASE_BACKUP:KEEP_LISTS';
 export const FIREBASE_BACKUP_READ_LISTS = 'FIREBASE_BACKUP:READ_LISTS';
-
-// 4-24C-MESURE-RECONSTRUCTION-F4: whether a base marked damaged is being
-// checked (and rebuilt if it must), asked by the startup screen that waits
-// for it; answered without the base.
-export const DATABASE_CHECK_RUNNING = 'DATABASE:CHECK_RUNNING';

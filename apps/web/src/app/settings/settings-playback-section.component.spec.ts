@@ -45,10 +45,11 @@ describe('SettingsPlaybackSectionComponent', () => {
     // 3R-LECTEURS-HTML5-SEUL-F5 (Hugo, 3 Dec 2026 at 14:18: « garde HTML5
     // seul, par défaut, et supprime les autres »): the player choice and
     // every MPV/VLC row leave the Player card; the shared controls stay.
-    // The MPV/VLC settings left the form too (3R-LECTEURS-P18F-2-3).
     it('offers no player choice nor MPV/VLC row, and keeps the shared controls', () => {
         const form = createForm();
+        form.controls['mpvPlayerPath'].setValue('C:\\Players\\mpv.exe');
         fixture.componentRef.setInput('form', form);
+        fixture.componentRef.setInput('isDesktop', true);
         fixture.detectChanges();
         const host = fixture.nativeElement as HTMLElement;
 
@@ -68,8 +69,9 @@ describe('SettingsPlaybackSectionComponent', () => {
         expect(
             host.querySelector('[data-setting-id="web-player-shared-controls"]')
         ).not.toBeNull();
-        // The hidden player value stays as saved: nothing staged.
+        // The hidden MPV/VLC values stay as saved: nothing lost, nothing staged.
         expect(form.getRawValue().player).toBe(VideoPlayer.Html5Player);
+        expect(form.getRawValue().mpvPlayerPath).toBe('C:\\Players\\mpv.exe');
         expect(form.dirty).toBe(false);
     });
 
@@ -88,13 +90,17 @@ describe('SettingsPlaybackSectionComponent', () => {
         expect(option?.textContent).toContain('auto');
     });
 
-    it('shows shared web controls', () => {
-        fixture.detectChanges();
+    it.each([VideoPlayer.Html5Player, VideoPlayer.Html5Player])(
+        'shows shared web controls for %s',
+        (player) => {
+            fixture.componentRef.setInput('form', createForm(player));
+            fixture.detectChanges();
 
-        expect(
-            queryByTestId('web-player-shared-controls-setting')
-        ).not.toBeNull();
-    });
+            expect(
+                queryByTestId('web-player-shared-controls-setting')
+            ).not.toBeNull();
+        }
+    );
 
     it('binds the shared web controls switch to the settings form', () => {
         const form = createForm();
@@ -164,22 +170,31 @@ describe('SettingsPlaybackSectionComponent', () => {
 
     // C318 c (Hugo: the HTML5 player is the only built-in player): the
     // embedded MPV left the app, so no build offers its engine settings.
-    it('offers no embedded MPV setting', () => {
-        fixture.detectChanges();
+    it.each([VideoPlayer.Html5Player, VideoPlayer.MPV, VideoPlayer.VLC])(
+        'offers no embedded MPV setting with %s, even in desktop builds',
+        (player) => {
+            fixture.componentRef.setInput('form', createForm(player));
+            fixture.componentRef.setInput('isDesktop', true);
+            fixture.detectChanges();
 
-        expect(
-            fixture.nativeElement.querySelector(
-                '[data-test-id^="embedded-mpv"]'
-            )
-        ).toBeNull();
-    });
+            expect(
+                fixture.nativeElement.querySelector(
+                    '[data-test-id^="embedded-mpv"]'
+                )
+            ).toBeNull();
+        }
+    );
 
     // C125 (Hugo, 24 Nov 2026 at 18:32: « si on peut totalement la
     // supprimer »): the recordings left Aurora, so no build offers a folder
-    // for them.
-    it('offers no recording folder', () => {
+    // for them; the desktop card keeps its external playback bar.
+    it('offers no recording folder, even in desktop builds', () => {
+        fixture.componentRef.setInput('isDesktop', true);
         fixture.detectChanges();
 
+        expect(
+            queryByTestId('show-external-playback-bar-toggle')
+        ).not.toBeNull();
         expect(queryByTestId('recording-folder-setting')).toBeNull();
         expect(
             fixture.nativeElement.querySelector(
@@ -191,33 +206,19 @@ describe('SettingsPlaybackSectionComponent', () => {
         );
     });
 
-    // 3R-LECTEURS-P18F-2-3 (MPV and VLC leave the app): the « now playing
-    // footer » switch only showed the MPV/VLC status bar at the bottom of the
-    // workspace, and was the Desktop card's only row: both are gone.
-    it('offers no now-playing footer switch nor Desktop card', () => {
-        fixture.detectChanges();
+    it.each([VideoPlayer.Html5Player, VideoPlayer.Html5Player])(
+        'offers the fullscreen channel panel toggle for web player %s with shared controls',
+        (player) => {
+            const form = createForm(player);
+            form.get('webPlayerSharedControls')?.setValue(true);
+            fixture.componentRef.setInput('form', form);
+            fixture.detectChanges();
 
-        expect(queryByTestId('show-external-playback-bar-toggle')).toBeNull();
-        expect(
-            fixture.nativeElement.querySelector(
-                '[data-setting-id="show-external-playback-bar"]'
-            )
-        ).toBeNull();
-        expect(fixture.nativeElement.textContent).not.toContain(
-            'SETTINGS.CARD_DESKTOP'
-        );
-    });
-
-    it('offers the fullscreen channel panel toggle with shared controls', () => {
-        const form = createForm();
-        form.get('webPlayerSharedControls')?.setValue(true);
-        fixture.componentRef.setInput('form', form);
-        fixture.detectChanges();
-
-        expect(
-            queryByTestId('fullscreen-channel-panel-setting')
-        ).not.toBeNull();
-    });
+            expect(
+                queryByTestId('fullscreen-channel-panel-setting')
+            ).not.toBeNull();
+        }
+    );
 
     it('hides the fullscreen channel panel toggle for a web player on the legacy vendor chrome', () => {
         // The vendor chrome fullscreens the engine's own element, outside
@@ -236,6 +237,7 @@ function createForm(player = VideoPlayer.Html5Player): FormGroup {
     return new FormGroup({
         player: new FormControl(player),
         webPlayerSharedControls: new FormControl(false),
+        playerAmbientMode: new FormControl(false),
         detailTrailerBackdrop: new FormControl(false),
         showCaptions: new FormControl(false),
         playerUpNextRail: new FormControl(true),
@@ -243,6 +245,14 @@ function createForm(player = VideoPlayer.Html5Player): FormGroup {
         playerUpNextCard: new FormControl(true),
         fullscreenChannelPanel: new FormControl(true),
         streamFormat: new FormControl(StreamFormat.AutoStreamFormat),
+        openStreamOnDoubleClick: new FormControl(false),
+        showExternalPlaybackBar: new FormControl(true),
+        mpvPlayerPath: new FormControl(''),
+        mpvPlayerArguments: new FormControl(''),
+        mpvReuseInstance: new FormControl(false),
+        vlcPlayerPath: new FormControl(''),
+        vlcPlayerArguments: new FormControl(''),
+        vlcReuseInstance: new FormControl(false),
         vodAutoFailover: new FormControl(false),
         preferredAudioLanguage: new FormControl(''),
         preferredSubtitleLanguage: new FormControl(''),

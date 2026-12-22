@@ -63,33 +63,6 @@ describe('CrossPortalSimilarService', () => {
         expect(matchTitles).not.toHaveBeenCalled();
     });
 
-    // 3R-TENDANCES-TITRE-FR-EN-F5 (Hugo, 10 Dec 2026 at 15:00: « on a
-    // toujours un problème sur les noms anglais-français des films et
-    // séries »): the original title is searched too, as in the portal's rail.
-    it('finds a recommendation by its original title', async () => {
-        matchTitles.mockResolvedValue([
-            match({ queryTitle: 'The Odyssey', xtreamId: 2026 }),
-        ]);
-        const service = createService();
-
-        const items = await service.matchRecommendations(
-            [
-                { ...rec("L'Odyssée", 2026), originalTitle: 'The Odyssey' },
-                { ...rec('Clayface', 2026), originalTitle: 'Clayface' },
-            ],
-            'movie'
-        );
-
-        expect(matchTitles).toHaveBeenCalledWith([
-            "L'Odyssée",
-            'The Odyssey',
-            'Clayface',
-        ]);
-        expect(items.map((item) => [item.title, item.match.xtreamId])).toEqual([
-            ["L'Odyssée", 2026],
-        ]);
-    });
-
     it('returns matched recommendations with navigation targets', async () => {
         const service = createService();
         const items = await service.matchRecommendations(

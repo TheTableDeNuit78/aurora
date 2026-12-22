@@ -2,12 +2,11 @@ import { Injectable, inject } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import { PlaylistsService, SettingsStore } from '@iptvnator/services';
 import {
-    type BarScreenKey,
-    normalizeBarOrder,
     StartupBehavior,
 } from '@iptvnator/shared/interfaces';
 import { parseWorkspaceShellRoute } from './navigation/workspace-shell-route.utils';
-import { LAST_RESTORABLE_ROUTE_STORAGE_KEY } from './startup-bar';
+
+const LAST_RESTORABLE_ROUTE_STORAGE_KEY = 'workspace-last-restorable-route-v1';
 
 @Injectable({ providedIn: 'root' })
 export class WorkspaceStartupPreferencesService {
@@ -18,8 +17,7 @@ export class WorkspaceStartupPreferencesService {
         await this.settingsStore.loadSettings();
 
         const showDashboard = this.showDashboard();
-        const firstViewPath =
-            this.getFirstAvailableWorkspacePath(showDashboard);
+        const firstViewPath = this.getFirstAvailableWorkspacePath(showDashboard);
 
         if (this.startupBehavior() !== StartupBehavior.RestoreLastView) {
             return firstViewPath;
@@ -39,9 +37,7 @@ export class WorkspaceStartupPreferencesService {
             : '/workspace/sources';
     }
 
-    getFirstAvailableWorkspacePath(
-        showDashboard = this.showDashboard()
-    ): string {
+    getFirstAvailableWorkspacePath(showDashboard = this.showDashboard()): string {
         return showDashboard ? '/workspace/dashboard' : '/workspace/sources';
     }
 
@@ -49,14 +45,10 @@ export class WorkspaceStartupPreferencesService {
         return this.settingsStore.showDashboard?.() ?? true;
     }
 
-    /** The top bar's order (idea 4, 4-20), as saved; read by the bar. */
-    barOrder(): BarScreenKey[] {
-        return normalizeBarOrder(this.settingsStore.barOrder?.());
-    }
-
     startupBehavior(): StartupBehavior {
         return (
-            this.settingsStore.startupBehavior?.() ?? StartupBehavior.FirstView
+            this.settingsStore.startupBehavior?.() ??
+            StartupBehavior.FirstView
         );
     }
 

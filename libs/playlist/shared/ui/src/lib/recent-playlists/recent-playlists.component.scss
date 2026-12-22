@@ -1,3 +1,5 @@
+@use '../../../../../../ui/styles/app-controls' as controls;
+
 :host {
     display: flex;
     flex-direction: column;
@@ -14,13 +16,37 @@
     min-height: 0;
 }
 
-// « Playlists M3U » (T18): the old `.acctCards.deuxColonnes` — cards of 520 px
-// at least, 14 px apart, so two by row from 1 054 px of content.
 .sources-list {
+    display: flex;
+    flex-direction: column;
+    width: 100%;
+}
+
+// A 1px line between rows, hidden around the hovered row so its fill
+// reads as one shape.
+app-source-row + app-source-row {
+    border-top: 1px solid var(--app-widget-header-border);
+}
+
+app-source-row:hover,
+app-source-row:hover + app-source-row,
+app-source-row:focus-within,
+app-source-row:focus-within + app-source-row {
+    border-top-color: transparent;
+}
+
+// « Playlists M3U » (T18): the old `.acctCards.deuxColonnes` — cards of 520 px
+// at least, 14 px apart, so two by row from 1 054 px of content; no line
+// between them, each card has its own.
+.sources-list--cards {
     display: grid;
     grid-template-columns: repeat(auto-fill, minmax(min(520px, 100%), 1fr));
     gap: 14px;
     margin-bottom: 20px;
+
+    app-source-row + app-source-row {
+        border-top: 0;
+    }
 }
 
 .sources-empty {
@@ -36,4 +62,8 @@
     margin: 0;
     font-size: 13px;
     color: var(--app-body-color);
+}
+
+.sources-empty__reset {
+    @include controls.ghost-button(sm);
 }

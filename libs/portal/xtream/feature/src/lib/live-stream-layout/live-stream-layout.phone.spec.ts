@@ -14,10 +14,6 @@ const DIR = resolve(
     ROOT,
     'libs/portal/xtream/feature/src/lib/live-stream-layout'
 );
-const TOOLBAR = resolve(
-    ROOT,
-    'libs/portal/shared/ui/src/lib/live-page/live-showcase-toolbar.component.scss'
-);
 const { compile } = createRequire(
     resolve(ROOT, 'node_modules/@angular/build/package.json')
 )('sass') as {
@@ -57,7 +53,9 @@ function split(css: string): { phone: string; pc: string } {
 
 describe('Direct on a phone held upright', () => {
     it('hides the four sizes on a phone only', () => {
-        const { phone, pc } = split(read(TOOLBAR));
+        const { phone, pc } = split(
+            read('live-showcase-toolbar.component.scss')
+        );
         expect(phone).toMatch(
             /\.catalog-toolbar__sizes\s*\{\s*display:\s*none;?\s*\}/
         );

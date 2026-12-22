@@ -87,12 +87,6 @@ async function toucherLaVue(page: Page, x = 0.5, y = 0.5): Promise<void> {
     }
 }
 
-/** Le film repris à son début, entre deux parties : il ne dure que 30 s. */
-const reprendreAuDebut = (page: Page) =>
-    video(page).evaluate((v: HTMLVideoElement) => {
-        v.currentTime = 0;
-    });
-
 /** Les commandes montrées (la barre du haut suit le dock). */
 async function commandesMontrees(page: Page): Promise<boolean> {
     const classes = (await barreDuHaut(page).getAttribute('class')) ?? '';
@@ -131,13 +125,10 @@ test.describe('@telephone le cadenas du lecteur au téléphone', () => {
     );
     test.use({ viewport: DEBOUT, hasTouch: true, isMobile: true });
 
-    test('verrouillé : plus de commandes, le film continue, un toucher montre le rond 3 s ; le rond déverrouille ; en grand, l’écran se couche, le bouton le redresse et le cadenas y est ; verrouillé, « retour » ne ferme rien et montre le rond', async ({
+    test('verrouillé : plus de commandes, le film continue, un toucher montre le rond 3 s ; le rond déverrouille', async ({
         page,
     }) => {
-        test.setTimeout(120_000);
-        await noterOrientation(page);
         await lireUnFilm(page);
-        await expect.poll(() => appelsOrientation(page)).toEqual([]);
         await expect
             .poll(
                 async () => !(await enPause(page)) && (await temps(page)) > 0,
@@ -147,7 +138,7 @@ test.describe('@telephone le cadenas du lecteur au téléphone', () => {
             )
             .toBe(true);
 
-        // 1. Le cadenas du coin : touché, tout part.
+        // 1. Le cadenas du coin, juste à gauche du ⓘ : touché, tout part.
         await expect(
             page.getByRole('button', { name: 'Verrouiller l’écran' })
         ).toBeVisible();
@@ -234,55 +225,16 @@ test.describe('@telephone le cadenas du lecteur au téléphone', () => {
             lecteur(page).locator('button').filter({ visible: true })
         ).toHaveCount(0);
         expect(await enPause(page)).toBe(false);
-        await toucherLaVue(page);
-        await rond(page).tap();
-        await expect(lecteur(page)).not.toHaveClass(/player-shell--locked/);
-        await reprendreAuDebut(page);
+    });
 
-        // 3R-TEL-COUCHE-SORTIE-BOUTON-F5 (Hugo, TESTS.md du 9 déc. 2026 à
-        // 02:30 : « quand le lecteur est couche et que je quitte le grand
-        // lecteur en appuyant sur le bouton direct sur le lecteur le tel reste
-        // couche et ne revient pas en vertical ») : Chrome garde l'orientation
-        // du moment quand le verrou se lève ; le bouton redresse donc l'écran,
-        // puis sort.
-        await toucherEnHaut(
-            page,
-            dock(page).getByRole('button', {
-                name: 'Passer en plein écran',
-                exact: true,
-            })
-        );
-        await expect
-            .poll(() => appelsOrientation(page))
-            .toEqual(['lock:landscape']);
-
-        await toucherEnHaut(
-            page,
-            dock(page).getByRole('button', {
-                name: 'Quitter le plein écran',
-                exact: true,
-            })
-        );
-        await expect
-            .poll(() => page.evaluate(() => !!document.fullscreenElement))
-            .toBe(false);
-        await expect
-            .poll(() => appelsOrientation(page))
-            .toEqual(['lock:landscape', 'lock:portrait', 'unlock']);
-        expect(await page.evaluate(() => screen.orientation.type)).toBe(
-            'portrait-primary'
-        );
-
-        // 3R-TEL-CADENAS-PLEIN-ECRAN-F5 (Hugo, 8 déc. 2026 à 14:35 : « quand je
-        // met le lecteur en grand vertical ou horizontal je n'ai pas le bouton
-        // cadenas ») : le plein écran des commandes vise le lecteur seul ; le
-        // cadenas et sa couche y entrent. 3R-TEL-GRAND-COUCHE-SEUL-F5 (Hugo,
-        // 8 déc. 2026 à 22:37 : « quand je suis en vertical et que je met en
-        // grand le tel se tourne automatiquement ? » ; son choix à 22:48,
-        // C420 « B ») : en grand depuis debout, l'écran se couche ; quitté, il
-        // est libre.
-        await oublierOrientation(page);
-        await reprendreAuDebut(page);
+    // 3R-TEL-CADENAS-PLEIN-ECRAN-F5 (Hugo, 8 déc. 2026 à 14:35 : « quand je
+    // met le lecteur en grand vertical ou horizontal je n'ai pas le bouton
+    // cadenas ») : le plein écran des commandes vise le lecteur seul ; le
+    // cadenas et sa couche y entrent.
+    test('plein écran : le cadenas y est ; verrouillé, la couche aussi, le rond déverrouille ; quitté, le verrou reste', async ({
+        page,
+    }) => {
+        await lireUnFilm(page);
         // 3R-TEL-LECTEUR-CAST-F5 : plus de bouton cast de Chrome sur la vidéo.
         expect(
             await video(page).evaluate(
@@ -300,9 +252,6 @@ test.describe('@telephone le cadenas du lecteur au téléphone', () => {
         await expect
             .poll(() => page.evaluate(() => !!document.fullscreenElement))
             .toBe(true);
-        await expect
-            .poll(() => appelsOrientation(page))
-            .toEqual(['lock:landscape']);
 
         expect(
             await page.evaluate(
@@ -361,9 +310,6 @@ test.describe('@telephone le cadenas du lecteur au téléphone', () => {
         await expect
             .poll(() => page.evaluate(() => !!document.fullscreenElement))
             .toBe(false);
-        await expect
-            .poll(() => appelsOrientation(page))
-            .toEqual(['lock:landscape', 'unlock']);
         await expect(lecteur(page)).toHaveClass(/player-shell--locked/);
         await expect(
             page.locator('[data-testid="inline-player-lock-layer"]')
@@ -373,16 +319,22 @@ test.describe('@telephone le cadenas du lecteur au téléphone', () => {
                 ':scope > [data-testid="inline-player-lock-layer"]'
             )
         ).toBeVisible();
+    });
 
-        // 3R-TEL-CADENAS-BOUTONS-F5 (Hugo, 8 déc. 2026 à 14:35 : « les boutons
-        // en bas ils ne sont pas verrouillés ») : verrouillé, le « retour »
-        // d'Android ne fait que montrer le rond, deux fois ; déverrouillé,
-        // comme avant (le grand lecteur passe en mini). L'accueil et les
-        // onglets de Chrome, aucune page ne peut les tenir.
-        await reprendreAuDebut(page);
+    // 3R-TEL-CADENAS-BOUTONS-F5 (Hugo, 8 déc. 2026 à 14:35 : « les boutons
+    // en bas ils ne sont pas verrouillés ») : verrouillé, le « retour »
+    // d'Android ne fait que montrer le rond ; déverrouillé, comme avant (le
+    // grand lecteur passe en mini). L'accueil et les onglets de Chrome,
+    // aucune page ne peut les tenir.
+    test('verrouillé, « retour » ne ferme rien et montre le rond, deux fois ; déverrouillé, « retour » comme avant', async ({
+        page,
+    }) => {
+        await lireUnFilm(page);
         const adresse = page.url();
         const couche = page.locator('[data-testid="inline-player-lock-layer"]');
         const mini = page.locator('[data-testid="mini-player"]');
+        await toucherEnHaut(page, cadenas(page));
+        await expect(lecteur(page)).toHaveClass(/player-shell--locked/);
         const entrees = await page.evaluate(() => history.length);
 
         await page.goBack();
@@ -444,10 +396,99 @@ const appelsOrientation = (page: Page) =>
             []
     );
 
-/** Une partie neuve : ses propres appels, l'écran déjà revenu debout. */
-const oublierOrientation = (page: Page) =>
-    page.evaluate(() => {
-        const appels = (window as unknown as { __orientation?: string[] })
-            .__orientation;
-        if (appels) appels.length = 0;
+// 3R-TEL-GRAND-COUCHE-SEUL-F5 (Hugo, 8 déc. 2026 à 22:37 : « quand je suis
+// en vertical et que je met en grand le tel se tourne automatiquement ? » ;
+// son choix à 22:48, C420 « B ») : en grand depuis debout, l'écran se couche ;
+// quitté, il est libre.
+test.describe('@telephone le grand écran au téléphone', () => {
+    test.skip(
+        ({ browserName }) => browserName !== 'chromium',
+        'Touch-screen emulation (isMobile) targets Chromium'
+    );
+    test.use({ viewport: DEBOUT, hasTouch: true, isMobile: true });
+
+    test('en grand depuis debout, l’écran se couche ; quitté, il est libre', async ({
+        page,
+    }) => {
+        await noterOrientation(page);
+        await lireUnFilm(page);
+        expect(await appelsOrientation(page)).toEqual([]);
+
+        await toucherEnHaut(
+            page,
+            dock(page).getByRole('button', {
+                name: 'Passer en plein écran',
+                exact: true,
+            })
+        );
+        await expect
+            .poll(() => page.evaluate(() => !!document.fullscreenElement))
+            .toBe(true);
+        await expect
+            .poll(() => appelsOrientation(page))
+            .toEqual(['lock:landscape']);
+
+        await page.evaluate(() => document.exitFullscreen());
+        await expect
+            .poll(() => page.evaluate(() => !!document.fullscreenElement))
+            .toBe(false);
+        await expect
+            .poll(() => appelsOrientation(page))
+            .toEqual(['lock:landscape', 'unlock']);
     });
+
+    // 3R-TEL-COUCHE-SORTIE-BOUTON-F5 (Hugo, TESTS.md du 9 déc. 2026 à 02:30 :
+    // « quand le lecteur est couche et que je quitte le grand lecteur en
+    // appuyant sur le bouton direct sur le lecteur le tel reste couche et ne
+    // revient pas en vertical ») : Chrome garde l'orientation du moment quand
+    // le verrou se lève ; le bouton redresse donc l'écran, puis sort.
+    test('couché, le bouton « Quitter le plein écran » redresse l’écran avant de sortir', async ({
+        page,
+    }) => {
+        await noterOrientation(page);
+        await lireUnFilm(page);
+        await toucherEnHaut(
+            page,
+            dock(page).getByRole('button', {
+                name: 'Passer en plein écran',
+                exact: true,
+            })
+        );
+        await expect
+            .poll(() => appelsOrientation(page))
+            .toEqual(['lock:landscape']);
+
+        await toucherEnHaut(
+            page,
+            dock(page).getByRole('button', {
+                name: 'Quitter le plein écran',
+                exact: true,
+            })
+        );
+        await expect
+            .poll(() => page.evaluate(() => !!document.fullscreenElement))
+            .toBe(false);
+        await expect
+            .poll(() => appelsOrientation(page))
+            .toEqual(['lock:landscape', 'lock:portrait', 'unlock']);
+        expect(await page.evaluate(() => screen.orientation.type)).toBe(
+            'portrait-primary'
+        );
+    });
+});
+
+test.describe('@telephone le cadenas sur le PC', () => {
+    test('aucun cadenas, rien ne change', async ({ page }) => {
+        await page.setViewportSize({ width: 1280, height: 800 });
+        await lireUnFilm(page);
+        await expect(page.locator('.player-shell__header')).toHaveCount(1);
+        // PC
+        await expect(
+            page.getByRole('button', { name: 'Verrouiller l’écran' })
+        ).toHaveCount(0);
+        await expect(
+            page.locator('[data-testid="inline-player-lock-layer"]')
+        ).toHaveCount(0);
+        await expect(lecteur(page)).not.toHaveClass(/player-shell--locked/);
+    });
+});
