@@ -1,0 +1,98 @@
+{
+ "source": "2e484f5688d68fb062886bbaad9a409c68aa18af",
+ "lots": [],
+ "verts": [
+  {
+   "e2e": "apps/electron-backend-e2e/src/xtream-selection-explicit-category-visibility.e2e.ts",
+   "sorte": "electron",
+   "telephone": false
+  },
+  {
+   "e2e": "apps/electron-backend-e2e/src/xtream-selection-history-clear.e2e.ts",
+   "sorte": "electron",
+   "telephone": false
+  },
+  {
+   "e2e": "apps/electron-backend-e2e/src/xtream-selection-process-exit.e2e.ts",
+   "sorte": "electron",
+   "telephone": false
+  },
+  {
+   "e2e": "apps/electron-backend-e2e/src/xtream-selection-recovery-ack.e2e.ts",
+   "sorte": "electron",
+   "telephone": false
+  }
+ ],
+ "fausses": [
+  {
+   "id": "rp1-0",
+   "e2e": "apps/electron-backend-e2e/src/xtream-selection-history-clear.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "nom": "history-clear, l'effacement : l'app ne demande plus l'écriture de l'archive avant de vider l'historique",
+   "lieu": {
+    "fichier": "apps/electron-backend-e2e/src/xtream-selection-history-clear.e2e.ts",
+    "de": 169,
+    "a": 182
+   }
+  },
+  {
+   "id": "rp1-1",
+   "e2e": "apps/electron-backend-e2e/src/xtream-selection-recovery-ack.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "nom": "recovery-ack, l'accusé : l'app ne demande plus l'écriture de l'archive résolue avant d'effacer le journal",
+   "lieu": {
+    "fichier": "apps/electron-backend-e2e/src/xtream-selection-recovery-ack.e2e.ts",
+    "de": 155,
+    "a": 168
+   }
+  },
+  {
+   "id": "rp1-2",
+   "e2e": "apps/electron-backend-e2e/src/xtream-selection-history-clear.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "nom": "history-clear, la relance sans attendre la fin de l'app : la liaison coupée (ECONNRESET) du run n° 34",
+   "lieu": {
+    "fichier": "apps/electron-backend-e2e/src/xtream-selection-history-clear.e2e.ts",
+    "de": 191,
+    "a": 193
+   }
+  }
+ ],
+ "tours": [
+  {
+   "e2e": "apps/electron-backend-e2e/src/xtream-selection-history-clear.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "ligne": 18,
+   "fois": 20,
+   "workers": 2
+  },
+  {
+   "e2e": "apps/electron-backend-e2e/src/xtream-selection-recovery-ack.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "ligne": 17,
+   "fois": 20,
+   "workers": 2
+  },
+  {
+   "e2e": "apps/electron-backend-e2e/src/xtream-selection-process-exit.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "ligne": 15,
+   "fois": 20,
+   "workers": 2
+  },
+  {
+   "e2e": "apps/electron-backend-e2e/src/xtream-selection-explicit-category-visibility.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "ligne": 23,
+   "fois": 20,
+   "workers": 2
+  }
+ ]
+}

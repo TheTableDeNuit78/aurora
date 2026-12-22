@@ -164,7 +164,7 @@ test.describe("Aurora: Direct's « Rechercher dans cette liste… »", () => {
             expect(
                 await sidebar.evaluate(
                     (column) =>
-                        column.querySelector(':scope > .sidebar-header')
+                        column.querySelector('.sidebar-header')
                             ?.nextElementSibling?.tagName ?? ''
                 )
             ).toBe('APP-LIVE-LIST-SEARCH');

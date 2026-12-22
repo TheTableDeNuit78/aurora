@@ -13,6 +13,14 @@ import {
     test,
     waitForXtreamWorkspaceReady,
 } from './electron-test-fixtures';
+import {
+    type Box,
+    SUNK,
+    css,
+    expectOldMoreMenu,
+    expectOldPageScrollbar,
+    pressed,
+} from './support/sheet-look';
 
 // Idea 9 (notes/comparaison-aurora/CHOISIES.md:41; Hugo, 22 Nov 2026 at
 // 14:45: « prend en compte que le reste dans ton tableau c'est a faire »):
@@ -21,8 +29,6 @@ import {
 // (ProchainEpisode.tsx, styles.css:4614-4620). The `marketing` portal gives
 // each series three seasons of six episodes; TMDB is answered here, its days
 // computed at launch so the test never ages.
-
-type Box = { x: number; y: number; width: number; height: number };
 
 /**
  * The sheet's title, next-episode line and first chip, read together once
@@ -239,11 +245,11 @@ async function openSeries(page: Page, name: string): Promise<void> {
     });
 }
 
-test('@electron @aurora announces the next episode under a series title', async ({
+test('@electron @aurora announces the next episode under a series title, on a sheet drawn like the old Aurora, and finds an episode of any season', async ({
     dataDir,
     request,
 }) => {
-    test.setTimeout(150_000);
+    test.setTimeout(180_000);
     await resetMockServers(request, ['xtream']);
     const app = await launchElectronApp(dataDir);
     const page = app.mainWindow;
@@ -324,6 +330,120 @@ test('@electron @aurora announces the next episode under a series title', async 
             { timeout: 20_000 }
         );
         expect(airingRequests.get(77_001)).toBe(1);
+
+        // The same sheet, then what each of its own tests checked from the
+        // same start (Hugo, 22 Dec 2026 at 01:53: « les réduire au maximum, du
+        // coup les fusionner et mettre à jour »).
+        await test.step('the sheet scrolls in the old page’s bar, 16px', () =>
+            expectOldPageScrollbar(page));
+
+        await test.step('its « ⋯ » list is the old sheet’s', () =>
+            expectOldMoreMenu(page, 'series-more-menu'));
+
+        await test.step('its season’s buttons sink 1 px while held', async () => {
+            await expect(page.locator('app-episode-item').first()).toBeVisible({
+                timeout: 20_000,
+            });
+            await page.mouse.move(1, 1);
+            // The season's row (the old `.serieActions`, fiche-serie.md:47-55):
+            // « Lire S01E01 » / « Reprendre E04 », « Télécharger ▾ », « ⋯ ».
+            const quickStart = page.locator(
+                '[data-testid="series-quick-start"]'
+            );
+            await expect(quickStart).toBeEnabled({ timeout: 20_000 });
+
+            // 4.2 g — each sinks 1 px while held.
+            for (const id of [
+                'series-quick-start',
+                'series-download-menu',
+                'series-more-menu',
+            ]) {
+                // read once: a gesture, its transform read while it is held
+                expect(
+                    await pressed(page, page.locator(`[data-testid="${id}"]`)),
+                    id
+                ).toBe(SUNK);
+            }
+
+            // h — its `play` icon is 15 px (fiche-serie.md:49, 313;
+            // SDP:868-874), 6 px from the words; the download menu's is
+            // already 15 (vod-more-menu.component.scss:72-75).
+            const icon = quickStart.locator('mat-icon');
+            for (const property of ['width', 'height', 'font-size']) {
+                await expect
+                    .poll(() => css(icon, property), property)
+                    .toBe('15px');
+            }
+            await expect.poll(() => css(quickStart, 'column-gap')).toBe('6px');
+            const menuIcon = page.locator(
+                '[data-testid="series-download-menu"] .more-trigger__icon'
+            );
+            await expect.poll(() => css(menuIcon, 'font-size')).toBe('15px');
+        });
+
+        // Idea 23 (CHOISIES.md:108; Hugo, 22 Nov 2026 at 14:45: « prend en
+        // compte que le reste dans ton tableau c'est a faire »): the old
+        // sheet's « Chercher un épisode (titre, S02E04)… » above its seasons
+        // (SeriesDetailPage.tsx:294-328, 787-796). « Skyline Sentinels » has
+        // three seasons of six episodes (marketing-stories.ts): « Night
+        // Ferry » is S02E05.
+        await test.step('finds an episode of any season by its code or a word of its title', async () => {
+            const container = page.locator('app-season-container');
+            const field = container.getByTestId('episode-search');
+            const tabs = container.locator('[role="tab"]');
+            const rows = container.locator('app-episode-item');
+            const codes = container.locator(
+                'app-episode-item .episode-item__number'
+            );
+            await expect(tabs).toHaveCount(3, { timeout: 20_000 });
+            await expect(rows).toHaveCount(6);
+
+            // The old `.searchBox`: the placeholder, 39 px high, 320 px at most,
+            // the 15 px magnifier inside; above the seasons.
+            await expect(field).toHaveAttribute(
+                'placeholder',
+                'Search for an episode (title, S02E04)…'
+            );
+            const fieldBox = await field.boundingBox();
+            const tabsBox = await tabs.first().boundingBox();
+            expect(fieldBox && tabsBox).toBeTruthy();
+            expect(fieldBox?.height).toBeCloseTo(39, 0);
+            expect(fieldBox?.width).toBeLessThanOrEqual(320);
+            expect((fieldBox?.y ?? 0) + (fieldBox?.height ?? 0)).toBeLessThan(
+                tabsBox?.y ?? 0
+            );
+
+            // A code: that episode alone, its season written before it, the
+            // seasons and their actions away.
+            await field.fill('s2e4');
+            await expect(codes).toHaveText(['S02E04']);
+            await expect(rows.first()).toContainText('The Silent Floor');
+            await expect(tabs).toHaveCount(0);
+            await expect(container.getByTestId('season-actions')).toBeHidden();
+
+            // A number: that episode in every season.
+            await field.fill('e01');
+            await expect(codes).toHaveText(['S01E01', 'S02E01', 'S03E01']);
+
+            // A word of the title, case ignored.
+            await field.fill('FERRY');
+            await expect(codes).toHaveText(['S02E05']);
+            await expect(rows.first()).toContainText('Night Ferry');
+            await page.screenshot({
+                path: test.info().outputPath('episode-search.png'),
+            });
+
+            // Nothing: said so. Escape: the seasons as they were.
+            await field.fill('nowhere at all');
+            await expect(rows).toHaveCount(0);
+            await expect(
+                container.getByTestId('episode-search-none')
+            ).toHaveText('No episode matches.');
+            await field.press('Escape');
+            await expect(field).toHaveValue('');
+            await expect(tabs).toHaveCount(3);
+            await expect(rows).toHaveCount(6);
+        });
 
         // An episode the provider already has is not announced.
         await page.goBack();

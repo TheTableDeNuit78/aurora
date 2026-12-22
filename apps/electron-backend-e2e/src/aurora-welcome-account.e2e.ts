@@ -7,6 +7,10 @@ import {
     test,
     xtreamMockServer,
 } from './electron-test-fixtures';
+import {
+    expectRendererReloadedOnRoute,
+    reloadFromRenderer,
+} from './renderer-reload.support';
 
 /**
  * 3B-BIENVENUE-MAQUETTE (C270 idée 3, C331 b, C332 a, C343 1b + 2a): with no
@@ -19,11 +23,11 @@ const byId = (page: Page, id: string) => page.locator(`[data-test-id="${id}"]`);
 
 const CHECK_TIMEOUT = { timeout: 20_000 };
 
-test('with no account, the welcome checks an Xtream access as it is typed, then adds it', async ({
+test('with no account, the welcome checks an M3U list address, then an Xtream access as it is typed, and adds each', async ({
     dataDir,
     request,
 }) => {
-    test.setTimeout(150_000);
+    test.setTimeout(240_000);
     await resetMockServers(request, ['xtream']);
     const app = await launchElectronApp(dataDir);
     try {
@@ -38,6 +42,54 @@ test('with no account, the welcome checks an Xtream access as it is typed, then 
         );
         await expect(id('bar-tab-favorites')).toHaveCount(0);
         await expect(id('bar-tab-accounts')).toHaveCount(0);
+        await expect(id('welcome-kind-xtream')).toHaveAttribute(
+            'aria-pressed',
+            'true'
+        );
+
+        // The M3U list.
+        await id('welcome-kind-m3u').click();
+        await expect(id('welcome-kind-m3u')).toHaveAttribute(
+            'aria-pressed',
+            'true'
+        );
+
+        // The list answers, and it is an M3U list.
+        await id('welcome-m3u-url').fill(`${xtreamMockServer}/playlist.m3u`);
+        await expect(id('welcome-check-list')).toHaveAttribute(
+            'data-state',
+            'ok',
+            CHECK_TIMEOUT
+        );
+        await expect(id('welcome-check-m3u')).toHaveAttribute(
+            'data-state',
+            'ok',
+            CHECK_TIMEOUT
+        );
+        await expect(id('welcome-error')).toHaveCount(0);
+
+        // « Se connecter »: the list is added, the bar is the usual one.
+        await id('welcome-m3u-connect').click();
+        await expect(id('welcome-account')).toHaveCount(0, {
+            timeout: 60_000,
+        });
+        await expect(id('bar-tab-home')).not.toHaveAttribute(
+            'aria-disabled',
+            'true'
+        );
+        await expect(id('bar-tab-favorites')).toHaveCount(1, CHECK_TIMEOUT);
+        await expect(id('bar-tab-accounts')).toHaveCount(1);
+
+        // The list leaves the database and the page loads anew: no account
+        // again, so the welcome.
+        await page.evaluate(async () => {
+            for (const row of await window.electron.dbGetAppPlaylists()) {
+                await window.electron.dbDeletePlaylist(row._id);
+            }
+        });
+        await reloadFromRenderer(app);
+        await expectRendererReloadedOnRoute(page, /\/workspace\//);
+        await expect(id('welcome-account')).toBeVisible({ timeout: 30_000 });
         await expect(id('welcome-kind-xtream')).toHaveAttribute(
             'aria-pressed',
             'true'
@@ -90,54 +142,6 @@ test('with no account, the welcome checks an Xtream access as it is typed, then 
             'true'
         );
         await expect(id('bar-tab-movies')).toHaveAttribute('href', /vod/);
-        await expect(id('bar-tab-accounts')).toHaveCount(1);
-    } finally {
-        await closeElectronApp(app);
-    }
-});
-
-test('with no account, the welcome checks an M3U list address, then adds it', async ({
-    dataDir,
-    request,
-}) => {
-    test.setTimeout(150_000);
-    await resetMockServers(request, ['xtream']);
-    const app = await launchElectronApp(dataDir);
-    try {
-        const page = app.mainWindow;
-        const id = (name: string) => byId(page, name);
-
-        await expect(id('welcome-account')).toBeVisible({ timeout: 30_000 });
-        await id('welcome-kind-m3u').click();
-        await expect(id('welcome-kind-m3u')).toHaveAttribute(
-            'aria-pressed',
-            'true'
-        );
-
-        // The list answers, and it is an M3U list.
-        await id('welcome-m3u-url').fill(`${xtreamMockServer}/playlist.m3u`);
-        await expect(id('welcome-check-list')).toHaveAttribute(
-            'data-state',
-            'ok',
-            CHECK_TIMEOUT
-        );
-        await expect(id('welcome-check-m3u')).toHaveAttribute(
-            'data-state',
-            'ok',
-            CHECK_TIMEOUT
-        );
-        await expect(id('welcome-error')).toHaveCount(0);
-
-        // « Se connecter »: the list is added, the bar is the usual one.
-        await id('welcome-m3u-connect').click();
-        await expect(id('welcome-account')).toHaveCount(0, {
-            timeout: 60_000,
-        });
-        await expect(id('bar-tab-home')).not.toHaveAttribute(
-            'aria-disabled',
-            'true'
-        );
-        await expect(id('bar-tab-favorites')).toHaveCount(1, CHECK_TIMEOUT);
         await expect(id('bar-tab-accounts')).toHaveCount(1);
     } finally {
         await closeElectronApp(app);

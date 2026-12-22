@@ -1,6 +1,7 @@
 import type { Locator, Page } from '@playwright/test';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { slideColumn } from './column-slide.helpers';
 import { expect, test } from './fixtures';
 import { m3uChannel } from './m3u-channels.helpers';
 import { selectPlayer } from './player-settings-panel.fixture';
@@ -73,6 +74,22 @@ const fit = (part: Locator) =>
 
 const WHOLE = { leavesItsBox: false, shortened: false };
 
+const COLUMN = 'app-video-player > .sidebar';
+
+/** What the groups' column holds; read in the page. */
+const groupsAndList = () => {
+    const width = (selector: string): number =>
+        Math.round(
+            document.querySelector(selector)?.getBoundingClientRect().width ?? 0
+        );
+    const top = document.querySelector('.groups-content-header');
+    return {
+        groups: width('.groups-nav-panel'),
+        list: width('.groups-content-panel'),
+        nameBelow: !!top && getComputedStyle(top).flexWrap === 'wrap',
+    };
+};
+
 test('@m3u on a phone, the group’s name and its count are whole, the three buttons above', async ({
     page,
 }) => {
@@ -103,6 +120,24 @@ test('@m3u on the PC, a long group’s name ends in « … » inside its box', a
     await page.setViewportSize({ width: 1280, height: 800 });
     await openGroupAndPlay(page, LONG);
 
+    // The column slides open and shut over what it holds. Before, the list
+    // followed it: under 220px, the phone's layout, the name jumped below
+    // its buttons and back (3R-M3U-COLONNE-GLISSE-ENTETE-SAUTE-F2, 22 Dec
+    // 2026).
+    await expect(page.locator(COLUMN)).toHaveCSS('width', '460px');
+    const slide = (step: string, press: Locator) =>
+        slideColumn(page, COLUMN, `M3U-COLONNE-${step}`, press, groupsAndList);
+    const toTiles = page.locator('[data-test-id="groups-content-back"]');
+    const tiles = await slide('retour', toTiles);
+    expect(tiles.list, 'the groups alone beside the tiles').toBe(0);
+    const channel = m3uChannel(page, 'Channel 1');
+    const beside = await slide('ouverte', channel);
+    expect(beside.list).toBeGreaterThan(220);
+    const hide = page.locator('.groups-sidebar-toggle');
+    expect.soft(await slide('repliee', hide)).toEqual(beside);
+    const show = page.locator('.content-container > .sidebar-restore');
+    expect.soft(await slide('rouverte', show)).toEqual(beside);
+
     const title = header(page).locator('.category-title');
     await expect
         .poll(() => fit(title))
@@ -112,10 +147,19 @@ test('@m3u on the PC, a long group’s name ends in « … » inside its box', a
         .poll(() => fit(header(page).locator('.category-subtitle')))
         .toEqual(WHOLE);
 
-    // Name above count, beside the buttons, as before.
-    const name = await title.boundingBox();
-    const back = await header(page).locator('button').first().boundingBox();
-    expect(name?.x ?? 0).toBeGreaterThanOrEqual(
-        (back?.x ?? 999) + (back?.width ?? 0) - 8
-    );
+    // Name above count, beside the buttons, as before — once the list's
+    // column has its width. From the groups' tiles to the list, the column
+    // grows (the resizable's `transition: width 0.15s`) and on the way its
+    // list is under the 220 px where a phone puts the name under the buttons
+    // (21 Dec 2026, its trace's frames: 9 ms after the name was measured, the
+    // column was about 412 px wide and its list 154 px; 100 ms later, 460
+    // and 251). The list only grows, so it never passes 220 px to end under.
+    const back = header(page).locator('button').first();
+    await expect
+        .poll(async () => {
+            const name = await title.boundingBox();
+            const box = await back.boundingBox();
+            return (name?.x ?? 0) - ((box?.x ?? 999) + (box?.width ?? 0) - 8);
+        })
+        .toBeGreaterThanOrEqual(0);
 });

@@ -24,7 +24,7 @@ import {
  * back into the route it was on.
  */
 test.describe('Renderer reload on an in-app route', () => {
-    test('@electron @window a main-process reload keeps the app on the Sources page', async ({
+    test('@electron @window a main-process reload keeps the app on the Sources page, a renderer-initiated one on its settings section', async ({
         dataDir,
     }) => {
         const app = await launchElectronApp(dataDir);
@@ -50,17 +50,7 @@ test.describe('Renderer reload on an in-app route', () => {
             // (3B-BIENVENUE-MAQUETTE).
             await app.mainWindow.getByTestId('bar-brand').click();
             await expectPathname(app.mainWindow, /\/workspace\/dashboard$/);
-        } finally {
-            await closeElectronApp(app);
-        }
-    });
 
-    test('@electron @window a renderer-initiated reload keeps the app on its settings section', async ({
-        dataDir,
-    }) => {
-        const app = await launchElectronApp(dataDir);
-
-        try {
             await openSettings(app.mainWindow);
             await openSettingsSection(app.mainWindow, 'playback');
 
