@@ -178,11 +178,15 @@ export class PlaybackDiagnosticPanelComponent {
 
     private readonly host: HTMLElement = inject(ElementRef).nativeElement;
     constructor() {
+        // The phone app offers the video to another player (mobile-shell, phone.js):
+        // it opens this address, under this title.
         afterRenderEffect(() => {
+            const { code } = this.diagnostic();
+            const { streamUrl, title } = untracked(this.playback);
             this.host.dispatchEvent(
                 new CustomEvent('iptvnator:playback-issue', {
                     bubbles: true,
-                    detail: { code: this.diagnostic().code },
+                    detail: { code, url: streamUrl, title },
                 })
             );
         });

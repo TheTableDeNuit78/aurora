@@ -113,6 +113,22 @@ const cleDEssai = () => ({
 const mo = (f) => `${(statSync(f).size / 1048576).toFixed(2)} Mo`;
 const essaisDe = (dossier) => (existsSync(dossier) ? readdirSync(dossier).filter((f) => f.endsWith('.test.mjs')).map((f) => `${dossier}/${f}`) : []);
 
+/** Le piège de l'analyse de Google (1.11) : la même app, qui demande en plus le droit d'en installer d'autres. Il ne sort jamais d'ici. */
+async function lePiege(android, code) {
+    const manifeste = path.join(android, 'app/src/main/AndroidManifest.xml');
+    const avant = readFileSync(manifeste, 'utf8');
+    const repere = '<uses-permission android:name="android.permission.INTERNET" />';
+    if (avant.split(repere).length !== 2) throw new Error('le manifeste a changé de forme : le piège de Google ne se pose pas');
+    writeFileSync(manifeste, avant.replace(repere, `${repere}\n    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />`));
+    try {
+        await etape('le piège de Google', './gradlew :app:assembleRelease', { cwd: android, env: { ...cleDEssai(), TVSHELL_VERSION_CODE: String(code) }, muet: true });
+        const dossier = path.join(android, 'app/build/outputs/apk/release');
+        copyFileSync(path.join(dossier, readdirSync(dossier).find((f) => f.endsWith('.apk'))), path.join(SORTIE, 'piege.apk'));
+    } finally {
+        writeFileSync(manifeste, avant);
+    }
+}
+
 // 9 annotations justes au plus : essais Node, essais du contrôle, la page, les suites Java, la page dans l'app, la clé, ce que l'app déclare, le contrôle
 async function batir() {
     mkdirSync(SORTIE, { recursive: true });
@@ -157,7 +173,8 @@ async function batir() {
         tailles.push(`${nom} : numéro ${code}, ${mo(vers)}, construite en ${((Date.now() - t) / 1000).toFixed(0)} s`);
         if (nom === 'v1') tailles.push(...sortie.split('\n').filter((l) => /warning:/i.test(l)).slice(0, 6));
     }
-    writeFileSync(path.join(SORTIE, 'versions.json'), JSON.stringify({ id: identifiant(), v1: n, v2: n + 1, v3: n + 2 }));
+    if (process.env.AVEC_GOOGLE === 'true') await lePiege(android, n + 3);
+    writeFileSync(path.join(SORTIE, 'versions.json'), JSON.stringify({ id: identifiant(), v1: n, v2: n + 1, v3: n + 2, piege: n + 3 }));
     const google = `$(ls -d "$ANDROID_HOME"/build-tools/3[5-7].*.0 | sort -V | tail -1)`;
     await etape('ce que l’app déclare', `"${google}/aapt2" dump badging ${SORTIE}/v1.apk | grep -E "^(package|sdkVersion|targetSdkVersion|minSdkVersion|uses-permission|application-label:|application:|launchable)" ; "${google}/apksigner" verify --print-certs ${SORTIE}/v1.apk | head -4`, {
         vitale: false,
@@ -474,6 +491,100 @@ async function misesAJour(serie) {
     return tombes ? 1 : 0;
 }
 
+/**
+ * L'app posée à la main, depuis « Fichiers », sur un téléphone qui a Google Play : ce que Google en dit (1.11). Le piège d'après doit être refusé.
+ * Lu le 22 déc. 2026 (openampere, n° 609 à 611) : « App scan recommended », « Scan app », puis « This app looks safe » ou « Harmful app blocked » ;
+ * au journal, « JIT scan response » et « overallScanResult ». 3 annotations.
+ */
+async function analyse(serie) {
+    const tel = await telephone(serie);
+    const { adb, id, codes, numero, photo, essai } = tel;
+    const FICHIERS = 'com.google.android.documentsui';
+    const version = (p) => /versionName=([^\s]+)/.exec(adb('shell', 'dumpsys', 'package', p))?.[1] ?? 'absent';
+    adb('logcat', '-G', '16M');
+    // « vérifier les apps » accepté, comme sur un téléphone déjà en service
+    adb('shell', 'settings', 'put', 'global', 'package_verifier_user_consent', '1');
+    const store = version('com.android.vending');
+    dire('notice', 'Mobile Google, le téléphone', `Android ${adb('shell', 'getprop', 'ro.build.version.release')}, Play Store ${store}, services ${version('com.google.android.gms')}\n${adb('shell', 'getprop', 'ro.build.fingerprint')}`);
+    if (store === 'absent') throw new Error('ce téléphone n’a pas Google Play : rien à juger');
+
+    const poserALaMain = async (nom) => {
+        const fichier = `Aurora-${nom}.apk`;
+        adb('uninstall', id);
+        adb('shell', 'rm -f /sdcard/Download/*.apk');
+        adb('push', path.join(SORTIE, `${nom}.apk`), `/sdcard/Download/${fichier}`);
+        adb('shell', 'content call --uri content://media --method scan_volume --arg external_primary');
+        // le « autoriser cette source » d'Android, déjà donné à Fichiers
+        adb('shell', 'appops', 'set', FICHIERS, 'REQUEST_INSTALL_PACKAGES', 'allow');
+        adb('shell', 'am', 'force-stop', FICHIERS);
+        adb('logcat', '-c');
+        adb('shell', 'am', 'start', '-a', 'android.intent.action.VIEW_DOWNLOADS');
+        if (!(await tel.toucher(fichier, 40000))) {
+            await photo(`${nom} pas dans Fichiers`);
+            throw new Error(`${fichier} ne se voit pas dans Fichiers ; lu : ${tel.mots().map((m) => m.mot).join(' | ').slice(0, 900)}`);
+        }
+        const ecrans = [];
+        const pris = new Set();
+        const prendre = async (quoi) => {
+            if (pris.has(quoi)) return;
+            pris.add(quoi);
+            await photo(`${nom} ${quoi}`);
+        };
+        let verdict = 'rien dit à l’écran';
+        let posee = false;
+        for (const fin = Date.now() + 240000; Date.now() < fin; await attendre(700)) {
+            const vus = tel.mots();
+            const tout = vus.map((m) => m.mot).join(' | ');
+            if (tout && tout !== ecrans.at(-1)) ecrans.push(tout);
+            if (/harmful|unsafe|app blocked/i.test(tout)) {
+                verdict = 'DANGEREUSE';
+                await prendre('refusée');
+                break;
+            }
+            if (/looks safe/i.test(tout)) {
+                verdict = 'sûre';
+                await prendre('sûre');
+            }
+            if (/scan recommended|seen this app before/i.test(tout)) await prendre('à analyser');
+            if (posee) break;
+            if (numero() === codes[nom]) {
+                // un avis peut suivre la pose : encore un tour
+                posee = true;
+                await attendre(8000);
+                await prendre('posée');
+                continue;
+            }
+            // jamais « Install anyway » ni « Install without scanning » : le mot entier
+            const bouton = vus.filter((m) => /^(scan app|scan|install|continue|got it)$/i.test(m.mot)).at(-1);
+            if (!bouton) continue;
+            const [x1, y1, x2, y2] = bouton.place;
+            adb('shell', 'input', 'tap', String((x1 + x2) / 2), String((y1 + y2) / 2));
+            await attendre(1500);
+        }
+        const journal = adb('logcat', '-d')
+            .split('\n')
+            .filter((l) => /JIT scan|overallScanResult|threatType|VerifyApps|PlayProtect|Play Protect|VerificationCheck/i.test(l))
+            .slice(-14)
+            .map((l) => l.trim().slice(0, 330))
+            .join('\n');
+        const texte = `${verdict} ; posée : ${posee ? 'oui' : 'non'}\n— les écrans —\n${ecrans.slice(-8).map((e) => e.slice(0, 200)).join('\n')}\n— le journal de Google —\n${journal || '(rien)'}`;
+        return { posee, verdict, texte, mauvaise: verdict === 'DANGEREUSE' || /POTENTIALLY_UNWANTED|generic_malware|"verdict":"(?!SAFE)/i.test(journal), analysee: verdict !== 'rien dit à l’écran' || /JIT scan response|overallScanResult/i.test(journal) };
+    };
+
+    await essai('Google, notre app', async () => {
+        const v = await poserALaMain('v1');
+        vrai(!v.mauvaise && v.posee, v.texte);
+        vrai(v.analysee, `PAS JUGÉE : posée, sans trace d’une analyse\n${v.texte}`);
+        return v.texte;
+    });
+    await essai('Google, le piège refusé', async () => {
+        const v = await poserALaMain('piege');
+        vrai(v.mauvaise, `Google laisse passer le piège : son avis sur notre app ne prouve rien\n${v.texte}`);
+        return v.texte;
+    });
+    return tombes ? 1 : 0;
+}
+
 /** Les écrans côte à côte, chacun sous son nom, en une JPEG qui tient dans les morceaux permis. */
 async function faireLaPlanche(vers) {
     const { default: sharp } = await import('sharp');
@@ -516,7 +627,8 @@ if (process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.ar
         else if (ordre === 'mises-a-jour') process.exitCode = await misesAJour(quoi);
         else if (ordre === 'images') await images(Number(quoi));
         else if (ordre === 'mesures') process.exitCode = await mesures(quoi);
-        else throw new Error('usage : node aurora-mobile.mjs batir | essayer <emulator-…> | mises-a-jour <emulator-…> | images <1 à 4> | mesures <emulator-…>');
+        else if (ordre === 'analyse') process.exitCode = await analyse(quoi);
+        else throw new Error('usage : node aurora-mobile.mjs batir | essayer <emulator-…> | mises-a-jour <emulator-…> | images <1 à 4> | mesures <emulator-…> | analyse <emulator-…>');
     } catch (e) {
         dire('error', 'Mobile : PANNE', String(e.stack ?? e));
         process.exitCode = 2;

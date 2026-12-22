@@ -811,6 +811,8 @@ jobs:
                   cache-read-only: false
 
             - name: La page, les suites Java, trois versions de l'app
+              env:
+                  AVEC_GOOGLE: ${{ startsWith(github.event.head_commit.message, 'Releve mobile avec google') }}
               run: node .github/scripts/aurora-mobile.mjs batir
 
             - name: Donner l'app aux téléphones simulés
@@ -915,6 +917,83 @@ jobs:
             - name: Les mesures
               if: ${{ !cancelled() && steps.essayer.conclusion != 'skipped' && startsWith(github.event.head_commit.message, 'Releve mobile avec mesures') }}
               run: node .github/scripts/aurora-mobile.mjs mesures emulator-5554
+
+    # L'ANALYSE DE GOOGLE (1.11 ; --releve=mobile-google) : le téléphone qui a Google Play ne se met pas en root, il ne sert qu'à poser l'app.
+    mobile-google:
+        name: App mobile, l'analyse de Google
+        needs: mobile-app
+        if: ${{ !cancelled() && startsWith(github.event.head_commit.message, 'Releve mobile avec google') }}
+        runs-on: ubuntu-latest
+        timeout-minutes: 30
+        env:
+            ANDROID_USER_HOME: /home/runner/.android
+            ANDROID_AVD_HOME: /home/runner/.android/avd
+        steps:
+            - uses: actions/checkout@v7
+
+            - name: Install pnpm
+              uses: pnpm/action-setup@v6.1.0
+
+            - name: Setup Node.js
+              uses: actions/setup-node@v7
+              with:
+                  node-version-file: '.nvmrc'
+                  cache: 'pnpm'
+
+            - name: Prendre l'app
+              uses: actions/download-artifact@v7
+              with:
+                  name: app-mobile
+                  path: dist/mobile
+
+            # l'installation des paquets et le téléphone simulé n'ont rien en commun : ensemble
+            - name: Ouvrir le téléphone simulé
+              shell: bash
+              env:
+                  IMAGE: system-images;android-36;google_apis_playstore;x86_64
+              run: |
+                  pnpm install --frozen-lockfile > install.txt 2>&1 & INSTALL=$!
+                  echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules > /dev/null
+                  sudo udevadm control --reload-rules
+                  sudo udevadm trigger --name-match=kvm
+                  mkdir -p "$ANDROID_AVD_HOME"
+                  B="$ANDROID_HOME/cmdline-tools/latest/bin"; ADB="$ANDROID_HOME/platform-tools/adb"
+                  tomber() { echo "::error title=Mobile téléphone simulé 36 avec Google Play - PANNE::$1 $(tail -c 1800 "$2" | sed 's/%/%25/g' | tr -d '\r' | awk 'BEGIN { ORS = "%0A" } { print }')"; exit 2; }
+                  { yes 2> /dev/null || true; } | "$B/sdkmanager" --licenses > licences.txt 2>&1 || true
+                  "$B/sdkmanager" emulator platform-tools "$IMAGE" > sdk.txt 2>&1 || tomber "l'image ne s'installe pas :" sdk.txt
+                  echo no | "$B/avdmanager" create avd -n aurora -k "$IMAGE" -d pixel_7 --force > avd.txt 2>&1 || tomber "le téléphone ne se crée pas :" avd.txt
+                  nohup "$ANDROID_HOME/emulator/emulator" -avd aurora -no-window -no-audio -no-boot-anim -no-snapshot -no-metrics -gpu swiftshader_indirect -memory 4096 -cores 4 -camera-back none -camera-front none > emulateur.txt 2>&1 &
+                  EMU=$!
+                  for i in $(seq 1 150); do
+                    if [ "$("$ADB" -s emulator-5554 shell getprop sys.boot_completed 2> /dev/null | tr -d '\r')" = 1 ]; then break; fi
+                    kill -0 "$EMU" 2> /dev/null || tomber "il s'est fermé :" emulateur.txt
+                    if [ "$i" = 150 ]; then tomber "pas ouvert en 5 min :" emulateur.txt; fi
+                    sleep 2
+                  done
+                  echo "::notice title=Mobile téléphone simulé 36 avec Google Play::ouvert $SECONDS s après le début"
+                  for s in window_animation_scale transition_animation_scale animator_duration_scale; do "$ADB" shell settings put global "$s" 0; done
+                  "$ADB" shell svc power stayon true; "$ADB" shell wm dismiss-keyguard
+                  wait "$INSTALL" || tomber "l'installation des paquets :" install.txt
+
+            - name: La poser à la main, depuis « Fichiers »
+              id: analyse
+              run: node .github/scripts/aurora-mobile.mjs analyse emulator-5554
+
+            - name: Les écrans, 1 sur 4
+              if: ${{ !cancelled() && steps.analyse.conclusion != 'skipped' }}
+              run: node .github/scripts/aurora-mobile.mjs images 1
+
+            - name: Les écrans, 2 sur 4
+              if: ${{ !cancelled() && steps.analyse.conclusion != 'skipped' }}
+              run: node .github/scripts/aurora-mobile.mjs images 2
+
+            - name: Les écrans, 3 sur 4
+              if: ${{ !cancelled() && steps.analyse.conclusion != 'skipped' }}
+              run: node .github/scripts/aurora-mobile.mjs images 3
+
+            - name: Les écrans, 4 sur 4
+              if: ${{ !cancelled() && steps.analyse.conclusion != 'skipped' }}
+              run: node .github/scripts/aurora-mobile.mjs images 4
     # FIN DU RELEVÉ
 
     web-e2e:
