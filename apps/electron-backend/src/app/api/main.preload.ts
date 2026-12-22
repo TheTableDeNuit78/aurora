@@ -1064,6 +1064,8 @@ const electronApi: ElectronBridgeApi = {
         title: string;
         year?: number | null;
         excludePlaylistId?: string | null;
+        keepContentId?: number | null;
+        currentContentId?: number | null;
     }) => ipcRenderer.invoke('DB_FIND_TITLE_SOURCES', request),
     dbGetVodSourcePin: (matchKeys: string[]) =>
         ipcRenderer.invoke('DB_GET_VOD_SOURCE_PIN', matchKeys),

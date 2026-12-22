@@ -485,6 +485,65 @@ describe('PlayerControlsComponent settings panel', () => {
             fixture.nativeElement.remove();
         });
 
+        // 3R-E2E-ACCESSIBILITY-FOLLOWUP-64-INSTABLE-F4: a visible tooltip
+        // takes Escape on <body> and stops it there.
+        it('closes on the first Escape although a tooltip shows, and closes nothing else', async () => {
+            const tooltip = () =>
+                document.querySelector('.mat-mdc-tooltip-show');
+            const hover = async (selector: string) => {
+                query(selector)?.dispatchEvent(new MouseEvent('mouseenter'));
+                await new Promise((resolve) => setTimeout(resolve, 20));
+                expect(tooltip()).not.toBeNull();
+            };
+            const pressEscape = (from: Element = document.body) => {
+                const event = new KeyboardEvent('keydown', {
+                    key: 'Escape',
+                    keyCode: 27,
+                    bubbles: true,
+                    cancelable: true,
+                });
+                from.dispatchEvent(event);
+                fixture.detectChanges();
+                return event;
+            };
+            const page = jest.fn();
+            document.addEventListener('keydown', page);
+            try {
+                query(
+                    '[data-test-id="player-controls-settings-button"]'
+                )?.click();
+                fixture.detectChanges();
+                await hover('[data-test-id="player-settings-close"]');
+                // Typed in a dialog over the player, the key is not its own.
+                const dialog = document.createElement('div');
+                document
+                    .querySelector('.cdk-overlay-container')
+                    ?.append(dialog);
+                pressEscape(dialog);
+                dialog.remove();
+                expect(
+                    query('[data-test-id="player-controls-settings-panel"]')
+                ).not.toBeNull();
+
+                await new Promise((resolve) => setTimeout(resolve, 20));
+                await hover('[data-test-id="player-settings-close"]');
+                expect(pressEscape().defaultPrevented).toBe(true);
+                expect(
+                    query('[data-test-id="player-controls-settings-panel"]')
+                ).toBeNull();
+
+                // Nothing open any more: the tooltip has the key, as before.
+                await hover('[data-test-id="player-controls-settings-button"]');
+                pressEscape();
+                await new Promise((resolve) => setTimeout(resolve, 20));
+                expect(tooltip()).toBeNull();
+
+                expect(page).not.toHaveBeenCalled();
+            } finally {
+                document.removeEventListener('keydown', page);
+            }
+        });
+
         it('leaves focus alone when a pointer opens the sheet', async () => {
             query('[data-test-id="player-controls-settings-button"]')?.click();
             fixture.detectChanges();

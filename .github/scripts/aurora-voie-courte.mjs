@@ -1,0 +1,369 @@
+// La voie courte d'une branche, sur les machines de GitHub (3O-GITHUB-VOIE-COURTE-LA-BAS-F2, 22 déc. 2026).
+//
+//   node .github/scripts/aurora-voie-courte.mjs repartir          → « verts=[…] » et « fausses=[…] » (les groupes, un par machine)
+//   GROUPE='{…}' node .github/scripts/aurora-voie-courte.mjs verts     chaque e2e du groupe, une fois, sans reprise : tous verts
+//   GROUPE='{…}' node .github/scripts/aurora-voie-courte.mjs fausses   chaque défaut posé, l'app rebâtie, son e2e joué : il doit tomber
+//
+// La demande vit dans .github/aurora-demande/ (demande.json et un .patch par défaut), écrite par la fenêtre qui envoie :
+//   { source, verts: [{ e2e, sorte, telephone }], fausses: [{ id, e2e, sorte, telephone, nom, lieu }] }
+//   sorte : electron | synchro (la config du téléphone relié) | web ; lieu : null, ou { fichier, de, a } : l'essai doit tomber
+//   sur une ligne de de à a, a non compris (le défaut est alors vu par SA partie de l'essai, pas par une autre).
+//   tours, s'il y en a : [{ e2e, sorte, telephone, ligne, fois, workers }] — l'essai qui commence là, joué « fois » fois sans reprise
+//   (la correction d'un instable, C618 B) ; ses groupes partent avec les verts, marqués « tours ».
+// Codes : 0 tout juste ; 1 un rouge (un essai tombé, un défaut qui passe ou tombe ailleurs) ; 2 une panne (pas bâti, pas joué).
+// Les résultats sont dits en annotations : elles se lisent sans connexion, le journal d'un job non.
+import { spawnSync } from 'node:child_process';
+import { appendFileSync, closeSync, existsSync, mkdtempSync, openSync, readFileSync, writeFileSync } from 'node:fs';
+import { availableParallelism, tmpdir } from 'node:os';
+import path from 'node:path';
+import { pathToFileURL } from 'node:url';
+
+export const DOSSIER = '.github/aurora-demande';
+const SORTES = { electron: 'Electron', synchro: 'Téléphone', web: 'Web' };
+// combien d'essais par machine, et combien de machines au plus par sorte : une machine coûte ~3 min avant son 1er essai
+const VERTS = { electron: [10, 4], synchro: [4, 2], web: [12, 2] };
+const FAUSSES = { electron: [5, 12], synchro: [3, 3], web: [6, 10] };
+const TOURS = { electron: [2, 6], synchro: [1, 3], web: [3, 3] };
+
+const base = (f) => f.split(/[\\/]/).pop();
+const sansCouleurs = (t) => String(t ?? '').replace(/\x1b\[[0-9;]*m/g, '');
+
+/** Les groupes d'une liste, un par machine ; chaque élément dans un seul groupe, les groupes à un près de même taille. */
+export function grouper(liste, reglage) {
+    const groupes = [];
+    for (const sorte of Object.keys(SORTES)) {
+        const rangs = liste.map((x, i) => [x, i]).filter(([x]) => x.sorte === sorte).map(([, i]) => i);
+        if (!rangs.length) continue;
+        const [par, max] = reglage[sorte];
+        const n = Math.min(max, Math.ceil(rangs.length / par));
+        for (let k = 0; k < n; k++)
+            groupes.push({ nom: `${SORTES[sorte]} ${k + 1}/${n}`, sorte, rangs: rangs.filter((_, i) => i % n === k) });
+    }
+    return groupes;
+}
+
+export function verifier(d) {
+    const bon = (x) => SORTES[x.sorte] && /^apps\/(web|electron-backend)-e2e\/src\/[\w./-]+\.e2e\.ts$/.test(x.e2e);
+    if (!d || !Array.isArray(d.verts) || !Array.isArray(d.fausses) || !d.verts.length) throw new Error('demande vide ou illisible');
+    const faux = [...d.verts, ...d.fausses].find((x) => !bon(x));
+    if (faux) throw new Error(`essai refusé : ${JSON.stringify(faux).slice(0, 200)}`);
+    const id = d.fausses.find((x) => !/^[\w-]+$/.test(x.id));
+    if (id) throw new Error(`nom de défaut refusé : ${JSON.stringify(id.id)}`);
+    const entier = (n, max) => Number.isInteger(n) && n >= 1 && n <= max;
+    const tour = (d.tours ?? []).find((x) => !bon(x) || !entier(x.ligne, 1e5) || !entier(x.fois, 100) || !entier(x.workers, 8));
+    if (tour) throw new Error(`tours refusés : ${JSON.stringify(tour).slice(0, 200)}`);
+    return d;
+}
+
+/**
+ * Le message d'une chute, en 400 lettres. Un lancement raté (electron.launch) les perdait toutes dans sa ligne de commande : à sa
+ * place, le code de sortie du programme et les dernières lignes du lancement (900 lettres). « tué par Playwright » : la liaison a raté
+ * d'abord, et ce code est celui de `taskkill`, jamais celui de l'app.
+ */
+export function direMessage(texte) {
+    const l = sansCouleurs(texte).split('\n').filter((x) => x.trim());
+    if (!l.some((x) => x.includes('<launching>'))) return l.slice(0, 4).join(' | ').slice(0, 400);
+    const sortie = /exitCode=(\w+), signal=(\w+)/.exec(texte);
+    const code = sortie?.[1] === 'null' ? `signal ${sortie[2]}` : sortie && `code ${sortie[1]}${+sortie[1] > 255 ? ` (0x${(+sortie[1]).toString(16)})` : ''}`;
+    const tue = sortie && /<(kill|forcefully close)>/.test(texte.slice(0, sortie.index));
+    const lignes = l.slice(1)
+        .filter((x) => !/<launch(ing|ed)>|did exit|<(kill|forcefully close)>|temporary directories cleanup|^\s*at |^\s*(Browser logs|Call log):\s*$/.test(x))
+        .map((x) => x.replace(/^\s*(- )?(\[pid=\d+\])?(\[(out|err)\])?\s*/, '').replace(/ws:\/\/\S+/g, 'ws://…').slice(0, 130))
+        .filter(Boolean);
+    const fin = [...new Set(lignes)].slice(-8).join(' | ');
+    return `${l[0].slice(0, 100)} | ${code ? `${tue ? 'tué par Playwright, ' : ''}sorti : ${code}` : 'sortie pas dite'} | ${fin || 'le programme n\'a rien écrit'}`.slice(0, 900);
+}
+
+/**
+ * Les essais d'un results.json de Playwright, par fichier : joués, sautés, chaque tombé avec ses lignes et son message, les flous
+ * (tombés une fois, verts au rejeu), et la ligne où commence chaque essai.
+ */
+export function lire(json) {
+    const parFichier = new Map();
+    const voir = (suite) => {
+        for (const s of suite.suites ?? []) voir(s);
+        for (const spec of suite.specs ?? []) {
+            const nom = base(spec.file ?? suite.file ?? '');
+            if (!parFichier.has(nom)) parFichier.set(nom, { joues: 0, sautes: 0, tombes: [], flous: [], essais: [], passages: [] });
+            const f = parFichier.get(nom);
+            f.essais.push({ ligne: spec.line ?? 0, saute: (spec.tests ?? []).every((t) => t.status === 'skipped') });
+            for (const t of spec.tests ?? []) {
+                const passage = { titre: spec.title, debut: Date.parse(t.results?.[0]?.startTime) || 0, duree: t.results?.[0]?.duration ?? 0, saute: t.status === 'skipped', tombe: null };
+                f.passages.push(passage);
+                if (t.status === 'skipped') { f.sautes++; continue; }
+                f.joues++;
+                if (t.status === 'expected') continue;
+                if (t.status === 'flaky') { f.flous.push(spec.title); continue; }
+                // rejoué, c'est la dernière chute qui compte : la première a pu venir de la machine encore froide
+                const erreurs = (t.results ?? []).map((r) => (r.errors?.length ? r.errors : r.error ? [r.error] : [])).filter((x) => x.length).at(-1) ?? [];
+                const lignes = [];
+                for (const e of erreurs) {
+                    // la pile seule (« at …/x.e2e.ts:412:17 ») : le titre d'un essai porte aussi une ligne, pas la bonne
+                    for (const m of sansCouleurs(`${e.stack ?? ''}\n${e.message ?? ''}`).matchAll(/^\s*at .*?([\w.-]+\.[cm]?[jt]s):(\d+):\d+/gm))
+                        lignes.push({ fichier: m[1], ligne: +m[2] });
+                    if (e.location?.file) lignes.push({ fichier: base(e.location.file), ligne: e.location.line });
+                }
+                passage.tombe = { titre: spec.title, lignes, message: direMessage(erreurs[0]?.message ?? 'tombé sans message') };
+                f.tombes.push(passage.tombe);
+            }
+        }
+    };
+    for (const s of json.suites ?? []) voir(s);
+    return { parFichier, globales: (json.errors ?? []).map((e) => sansCouleurs(e.message).slice(0, 400)) };
+}
+
+const ou = (t) => { const l = t.lignes.find((x) => /\.e2e\.ts$/.test(x.fichier)) ?? t.lignes[0]; return l ? `${l.fichier}:${l.ligne}` : 'ligne inconnue'; };
+
+/** Un e2e sans défaut : vert, rouge ou panne. */
+export function jugerVert(e2e, r) {
+    const f = r?.parFichier.get(base(e2e));
+    if (!f || !f.joues)
+        return { etat: 'panne', dit: `${base(e2e)} : ${f?.sautes ? 'tout est sauté' : 'pas joué'}${r?.globales.length ? ` — ${r.globales[0]}` : ''}` };
+    if (f.tombes.length)
+        return { etat: 'rouge', dit: `${base(e2e)} : ${f.tombes.length} tombé(s) sur ${f.joues}\n${f.tombes.map((t) => `   ✘ ${t.titre} (${ou(t)}) — ${t.message}`).join('\n')}` };
+    return { etat: 'vert', dit: `${base(e2e)} : ${f.joues} vert(s)${f.sautes ? `, ${f.sautes} sauté(s)` : ''}` };
+}
+
+/** Le web et le téléphone relié : leur serveur neuf rend les premiers écrans lents. Un tour de plus par worker, dit, pas compté. */
+export const chauffeDe = (x) => (x.sorte === 'electron' ? 0 : x.workers);
+
+/**
+ * Les tours d'un instable (C618 B) : aucune reprise, une seule chute est un rouge. Les tours de chauffe sont les premiers PARTIS ; les
+ * autres comptent tous. La charge (workers, cœurs) et le temps par tour sont dits : un rouge sur une machine trop lente se voit.
+ */
+export function jugerTours(x, r) {
+    const f = r?.parFichier.get(base(x.e2e));
+    const nom = `${base(x.e2e)} : l. ${x.ligne}`;
+    const tous = [...(f?.passages ?? [])].sort((a, b) => a.debut - b.debut);
+    const chauffe = chauffeDe(x);
+    const voulus = new Set(tous.map((p) => p.titre)).size * (x.fois + chauffe);
+    if (!tous.length) return { etat: 'panne', dit: `${nom}, pas joué${r?.globales.length ? ` — ${r.globales[0]}` : ''}` };
+    const froids = tous.slice(0, chauffe);
+    const comptes = tous.slice(chauffe);
+    const s = (ms) => Math.round(ms / 1000);
+    const durees = comptes.filter((p) => !p.tombe).map((p) => p.duree).sort((a, b) => a - b);
+    const tombes = comptes.filter((p) => p.tombe);
+    const charge = [
+        `${x.workers} worker(s), ${availableParallelism()} cœurs`,
+        durees.length && `le tour vert : ${s(durees[durees.length >> 1])} s, ${s(durees.at(-1))} s au plus`,
+        chauffe && `avant eux, ${chauffe} tour(s) de chauffe, ${froids.filter((p) => p.tombe).length} tombé(s)`,
+    ].filter(Boolean).join(' ; ');
+    if (tombes.length) {
+        // le rang du tour : tombé au 1er, c'est la machine encore froide ; au 14e, l'essai
+        const vus = new Map();
+        for (const p of tombes) {
+            const l = `${p.tombe.titre} (${ou(p.tombe)}) — ${p.tombe.message}`;
+            vus.set(l, [...(vus.get(l) ?? []), comptes.indexOf(p) + 1]);
+        }
+        return { etat: 'rouge', dit: `${nom}, ${tombes.length} tour(s) tombé(s) sur ${comptes.length} (${charge})\n${[...vus].slice(0, 6).map(([l, n]) => `   ✘ ${n.length} fois (tour ${n.slice(0, 8).join(', ')}) : ${l}`).join('\n')}` };
+    }
+    if (tous.length !== voulus || tous.some((p) => p.saute))
+        return { etat: 'panne', dit: `${nom}, ${tous.filter((p) => !p.saute).length} tour(s) joué(s) sur ${voulus} (${charge})` };
+    return { etat: 'vert', dit: `${nom}, ${comptes.length} tours verts sur ${comptes.length} (${charge})` };
+}
+
+/** L'essai qui porte la partie attendue : le dernier qui commence avant elle ; null sans lieu, ou si elle est dans un autre fichier. */
+function attendu(item, f) {
+    if (!item.lieu || base(item.lieu.fichier) !== base(item.e2e)) return null;
+    const ligne = Math.max(...f.essais.map((x) => x.ligne).filter((l) => l > 0 && l <= item.lieu.de));
+    if (!Number.isFinite(ligne)) return null;
+    return { ligne, saute: f.essais.filter((x) => x.ligne === ligne).every((x) => x.saute) };
+}
+
+/**
+ * Un e2e avec son défaut : « vert » veut dire que l'essai est tombé, et à sa place si le défaut en a une. `rejouer` : la ligne de
+ * l'essai attendu, à rejouer seul sous le même défaut — il a été sauté (un essai d'avant est tombé dans un fichier en série), ou il est
+ * tombé une seule fois avant sa partie (`une` : ce tour n'avait pas de rejeu).
+ */
+export function jugerFausse(item, r, une = false) {
+    const f = r?.parFichier.get(base(item.e2e));
+    const nom = `${item.id} ${base(item.e2e)}${item.nom ? ` — ${item.nom}` : ''}`;
+    if (!f || !f.joues) return { etat: 'panne', dit: `${nom} : l'essai n'a pas joué${r?.globales.length ? ` — ${r.globales[0]}` : ''}` };
+    const vus = f.tombes.map((t) => `${t.titre} (${ou(t)})`).join(' ; ');
+    const cible = attendu(item, f);
+    if (cible?.saute) return { etat: 'panne', rejouer: cible.ligne, dit: `${nom} : PAS JOUÉ, l'essai attendu (l. ${cible.ligne}) est sauté${vus ? ` — tombé avant lui : ${vus}` : ''}` };
+    if (!f.tombes.length)
+        return { etat: 'rouge', dit: `${nom} : LE DÉFAUT PASSE, l'essai reste vert (${f.joues} joué(s)${f.flous.length ? ` ; tombé une fois, puis vert au rejeu : ${f.flous.join(' ; ')}` : ''})` };
+    if (item.lieu) {
+        const { fichier, de, a } = item.lieu;
+        const ici = f.tombes.some((t) => t.lignes.some((l) => l.fichier === base(fichier) && l.ligne >= de && l.ligne < a));
+        if (!ici) return { etat: 'rouge', rejouer: une && cible ? cible.ligne : undefined, dit: `${nom} : TOMBE AILLEURS — ${vus} ; attendu ${base(fichier)}:${de}-${a - 1}` };
+    }
+    return { etat: 'vert', dit: `${nom} : vu — ${vus}` };
+}
+
+// ——— ce qui tourne sur la machine
+const propre = (t) => t.replace(/%/g, '%25').replace(/\r/g, '%0D').replace(/\n/g, '%0A');
+function annoter(genre, titre, texte) {
+    if (!texte) return;
+    console.log(`::${genre} title=${propre(titre).replace(/:/g, '%3A').replace(/,/g, '%2C')}::${propre(texte.slice(0, 30_000))}`);
+}
+const git = (args, entree) => {
+    const r = spawnSync('git', args, { input: entree, maxBuffer: 1 << 28 });
+    if (r.status !== 0) throw new Error(`git ${args.slice(0, 3).join(' ')} : ${String(r.stderr).trim().slice(0, 300)}`);
+    return r.stdout;
+};
+const TMP = () => (TMP.d ??= mkdtempSync(path.join(process.env.RUNNER_TEMP || tmpdir(), 'voie-')));
+let rang = 0;
+/** Lance un programme, sa sortie dans un fichier puis dans le journal, repliée. */
+function lancer(titre, programme, args, options = {}) {
+    const f = path.join(TMP(), `sortie-${++rang}.txt`);
+    const fd = openSync(f, 'w');
+    const t0 = Date.now();
+    const r = spawnSync(programme, args, { timeout: 20 * 60_000, ...options, stdio: ['ignore', fd, fd] });
+    closeSync(fd);
+    const texte = readFileSync(f, 'utf8');
+    console.log(`::group::${titre} (code ${r.status}, ${Math.round((Date.now() - t0) / 1000)} s)\n${texte}\n::endgroup::`);
+    return { code: r.status, texte: sansCouleurs(texte) };
+}
+/** Bâtit ce que la sorte demande ; rend null, ou la raison de l'échec. */
+function batir(sorte, telephone) {
+    const cibles = sorte === 'web' ? [] : ['electron-backend:build-e2e'];
+    if (sorte === 'electron') cibles.push('web-backend:build');
+    if (sorte === 'electron' && telephone) cibles.push('web:build-hosted');
+    for (const c of cibles) {
+        // AURORA_VOIE_NX : un faux nx, pour l'essai de ce fichier
+        const r = process.env.AURORA_VOIE_NX
+            ? lancer(c, process.execPath, [process.env.AURORA_VOIE_NX, c])
+            : lancer(c, `pnpm exec nx run ${c} --output-style=static`, [], { shell: true });
+        if (r.code !== 0) {
+            const l = r.texte.split('\n').filter((x) => /error TS\d+|\[ERROR\]|✘|(^|\W)(Type|Syntax|Reference)?Error:/.test(x)).slice(0, 6);
+            return `${c} ne se bâtit pas (code ${r.code}) ${l.map((x) => x.trim().slice(0, 200)).join(' | ')}`;
+        }
+    }
+    return null;
+}
+/**
+ * La config des tours d'Electron : chaque worker a SES faux serveurs (resetMockServers efface tout, l'essai d'à côté compris), comme au
+ * PC (electron-e2e-2w.config.ts). Écrite sur la machine, jamais commitée.
+ */
+export const configDesTours = (sorte) => `import base from './playwright${sorte === 'synchro' ? '.source-sync' : ''}.config';
+import { mockPortStepVariable, workerMockPort } from './src/e2e-mock-ports';
+const workers = Number(process.env['AURORA_VOIE_WORKERS']);
+const [stalker, xtream, ...autres] = Array.isArray(base.webServer) ? base.webServer : [];
+if (!workers || !stalker || !xtream) throw new Error('voie-tours : des workers et deux faux serveurs attendus');
+const serveur = (modele, port) => ({ ...modele, env: { ...(modele.env ?? {}), PORT: port }, url: 'http://localhost:' + port + '/health' });
+const jeux = Array.from({ length: workers }, (_, i) => {
+    const env = { [mockPortStepVariable]: process.env[mockPortStepVariable], TEST_PARALLEL_INDEX: String(i) };
+    return [
+        serveur(stalker, workerMockPort(process.env['MOCK_PORT'] ?? '3210', env)),
+        serveur(xtream, workerMockPort(process.env['XTREAM_MOCK_PORT'] ?? '3211', env)),
+    ];
+});
+export default { ...base, workers, webServer: [...jeux.flat(), ...autres] };
+`;
+/**
+ * Joue ces e2e. `rejeu` : chaque essai tombé est rejoué une fois sur place, la machine chaude — seul un essai tombé deux fois compte ;
+ * `ligne` : seulement l'essai qui commence là ; `fois` et `workers` : autant de tours, partagés entre eux.
+ */
+function jouer(sorte, e2es, { rejeu = false, ligne, fois, workers } = {}) {
+    const json = path.join(TMP(), `resultats-${++rang}.json`);
+    // le nom entier : « recent.e2e.ts » seul prendrait aussi « global-recent.e2e.ts »
+    const filtres = e2es.map((e) => `[\\\\/]${base(e).replace(/\./g, '\\.')}$`);
+    const args = ['test', `--retries=${rejeu ? 1 : 0}`, '--reporter=list,json', ...filtres.map((x) => (ligne ? `${x}:${ligne}` : x))];
+    if (rejeu) args.push('--trace=off'); // la config web en garde une au 1er rejeu, pour rien ici
+    if (fois) args.push(`--repeat-each=${fois}`, `--workers=${workers}`);
+    let cwd = 'apps/electron-backend-e2e';
+    if (sorte === 'synchro') { cwd = '.'; args.push(`--config=apps/electron-backend-e2e/${fois ? 'voie-tours' : 'playwright.source-sync'}.config.ts`); }
+    if (sorte === 'electron' && fois) args.push('--config=voie-tours.config.ts');
+    if (sorte !== 'web' && fois) writeFileSync('apps/electron-backend-e2e/voie-tours.config.ts', configDesTours(sorte));
+    if (sorte === 'web') { cwd = 'apps/web-e2e'; args.push('--project=chromium'); }
+    const cli = process.env.AURORA_VOIE_PLAYWRIGHT || path.resolve('node_modules/@playwright/test/cli.js');
+    // hosted-server.e2e.ts se saute sans sa variable : posée partout, elle ne change rien aux autres
+    const env = { ...process.env, PLAYWRIGHT_JSON_OUTPUT_FILE: json, IPTVNATOR_E2E_HOSTED_SERVER: '1' };
+    // comme le job web de la suite entière, qui ne l'a pas
+    if (sorte === 'web') delete env.IPTVNATOR_ALLOW_PRIVATE_NETWORK_URLS;
+    if (fois) Object.assign(env, { AURORA_VOIE_WORKERS: String(workers), AURORA_E2E_MOCK_PORT_STEP: '100' });
+    lancer(e2es.map(base).join(', '), process.execPath, [cli, ...args], { cwd, env, ...(fois && { timeout: 45 * 60_000 }) });
+    // une app restée ouverte après un essai tombé tiendrait les fichiers de la construction suivante
+    if (process.env.GITHUB_ACTIONS && process.platform === 'win32') spawnSync('taskkill', ['/F', '/T', '/IM', 'electron.exe'], { stdio: 'ignore' });
+    try {
+        return lire(JSON.parse(readFileSync(json, 'utf8')));
+    } catch {
+        return null;
+    }
+}
+/** Pose un défaut : par l'index, en LF, tiré du commit (l'extraction de Windows met le .patch et les fichiers en CRLF). */
+function poser(id) {
+    git(['apply', '--cached', '-'], git(['show', `HEAD:${DOSSIER}/${id}.patch`]));
+    const fichiers = String(git(['diff', '--cached', '--name-only', '-z'])).split('\0').filter(Boolean);
+    if (!fichiers.length) throw new Error('le défaut ne change aucun fichier');
+    const la = fichiers.filter((f) => String(git(['ls-files', '--', f])).trim());
+    if (la.length) git(['checkout-index', '-f', '--', ...la]);
+    return fichiers;
+}
+
+function conclure(titre, jugements) {
+    const de = (e) => jugements.filter((j) => j.etat === e).map((j) => j.dit).join('\n');
+    annoter('notice', `${titre} : ${jugements.filter((j) => j.etat === 'vert').length} juste(s) sur ${jugements.length}`, de('vert'));
+    annoter('error', `${titre} : ROUGE`, de('rouge'));
+    annoter('error', `${titre} : PANNE`, de('panne'));
+    if (process.env.GITHUB_STEP_SUMMARY)
+        appendFileSync(process.env.GITHUB_STEP_SUMMARY, `### ${titre}\n\n${jugements.map((j) => `- ${j.etat} — ${j.dit.replace(/\n/g, '<br>')}`).join('\n')}\n`);
+    return jugements.some((j) => j.etat === 'panne') ? 2 : jugements.some((j) => j.etat === 'rouge') ? 1 : 0;
+}
+
+function main(quoi) {
+    const d = verifier(JSON.parse(readFileSync(`${DOSSIER}/demande.json`, 'utf8')));
+    if (quoi === 'repartir') {
+        const tours = grouper(d.tours ?? [], TOURS).map((x) => ({ ...x, nom: `tours ${x.nom}`, tours: true }));
+        console.log(`verts=${JSON.stringify([...grouper(d.verts, VERTS), ...tours])}`);
+        console.log(`fausses=${JSON.stringify(grouper(d.fausses, FAUSSES))}`);
+        return 0;
+    }
+    const g = JSON.parse(process.env.GROUPE || 'null');
+    const liste = g?.rangs?.map((i) => d[g.tours ? 'tours' : quoi]?.[i]);
+    if (!liste?.length || liste.some((x) => !x)) throw new Error(`groupe illisible : ${process.env.GROUPE}`);
+    const t0 = Date.now();
+    const duree = () => `${Math.floor((Date.now() - t0) / 60_000)} min ${String(Math.round(((Date.now() - t0) % 60_000) / 1000)).padStart(2, '0')} s`;
+    if (g.tours) {
+        const rate = batir(g.sorte, liste.some((x) => x.telephone));
+        const j = rate ? [{ etat: 'panne', dit: rate }] : liste.map((x) => jugerTours(x, jouer(x.sorte, [x.e2e], { ligne: x.ligne, fois: x.fois + chauffeDe(x), workers: x.workers })));
+        for (const x of j) console.log(`${x.etat} : ${x.dit}`);
+        return conclure(`T${g.nom.slice(1)} (${duree()})`, j);
+    }
+    if (quoi === 'verts') {
+        const rate = batir(g.sorte, liste.some((x) => x.telephone));
+        const r = rate ? null : jouer(g.sorte, liste.map((x) => x.e2e));
+        const j = rate ? [{ etat: 'panne', dit: rate }] : liste.map((x) => jugerVert(x.e2e, r));
+        return conclure(`Verts ${g.nom} (${duree()})`, j);
+    }
+    const j = [];
+    for (const x of liste) {
+        const t = Date.now();
+        let juge;
+        try {
+            const fichiers = poser(x.id);
+            console.log(`défaut ${x.id} posé : ${fichiers.join(', ')}`);
+            const rate = batir(x.sorte, x.telephone);
+            // le web seul : son serveur neuf rend le 1er écran lent, et l'essai tombait une fois sans le défaut
+            const web = x.sorte === 'web';
+            juge = rate ? { etat: 'panne', dit: `${x.id} ${base(x.e2e)} : ${rate}` } : jugerFausse(x, jouer(x.sorte, [x.e2e], { rejeu: web }), !web);
+            if (juge.rejouer) {
+                console.log(`${juge.dit} → rejoué seul`);
+                juge = jugerFausse(x, jouer(x.sorte, [x.e2e], { rejeu: true, ligne: juge.rejouer }));
+                juge.dit += ' (rejoué seul)';
+            }
+        } catch (e) {
+            juge = { etat: 'panne', dit: `${x.id} ${base(x.e2e)} : ${e.message}` };
+        } finally {
+            git(['reset', '-q', '--hard', 'HEAD']);
+        }
+        juge.dit += ` [${Math.round((Date.now() - t) / 1000)} s]`;
+        console.log(`${juge.etat} : ${juge.dit}`);
+        j.push(juge);
+    }
+    return conclure(`Fausses ${g.nom} (${duree()})`, j);
+}
+
+if (process.argv[1] && existsSync(process.argv[1]) && import.meta.url === pathToFileURL(process.argv[1]).href) {
+    let code = 2;
+    try {
+        if (!['repartir', 'verts', 'fausses'].includes(process.argv[2])) throw new Error('usage : repartir | verts | fausses');
+        code = main(process.argv[2]);
+    } catch (e) {
+        // sur la sortie d'erreur pour « repartir », dont la sortie va dans GITHUB_OUTPUT
+        console.error(`::error title=Voie courte::${propre(e.message)}`);
+    }
+    process.exit(code);
+}

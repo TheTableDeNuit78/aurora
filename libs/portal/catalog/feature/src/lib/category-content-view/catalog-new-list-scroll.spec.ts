@@ -127,18 +127,18 @@ describe('a new list under the filters (4-11, C123 1)', () => {
         function watched(box: HTMLElement) {
             const scrollTo = jest.fn();
             box.scrollTo = scrollTo as typeof box.scrollTo;
-            const scrolled = jest.fn<void, [number]>();
-            return { scrollTo, scrolled };
+            const placed = jest.fn<void, [number | null]>();
+            return { scrollTo, placed };
         }
 
         it('goes to the top at once without a lead, as before', () => {
             const box = grid({ scrollTop: 900 });
-            const { scrollTo, scrolled } = watched(box);
+            const { scrollTo, placed } = watched(box);
 
-            scrollForNewList(box, scrolled);
+            scrollForNewList(box, placed);
 
             expect(scrollTo).toHaveBeenCalledWith({ top: 0 });
-            expect(scrolled).toHaveBeenCalledWith(0);
+            expect(placed).toHaveBeenCalledWith(0);
             expect(frames).toHaveLength(0);
         });
 
@@ -148,17 +148,19 @@ describe('a new list under the filters (4-11, C123 1)', () => {
                 leadBottom: 620,
                 stuckAt: '56px',
             });
-            const { scrollTo, scrolled } = watched(box);
+            const { scrollTo, placed } = watched(box);
 
-            scrollForNewList(box, scrolled);
+            scrollForNewList(box, placed);
             expect(scrollTo).not.toHaveBeenCalled();
+            // The page can still go before that frame: not placed yet.
+            expect(placed).not.toHaveBeenCalled();
 
             // Drawn: the showcase gone (D558), the title alone is 120 px.
             leadEndsAt(box.querySelector(LEAD) as Element, 120, 2400);
             frames.forEach((frame) => frame(0));
 
             expect(scrollTo).toHaveBeenCalledWith({ top: 64 });
-            expect(scrolled).toHaveBeenCalledWith(64);
+            expect(placed).toHaveBeenCalledWith(64);
         });
 
         it('leaves a page still on its showcase where it is', () => {
@@ -167,19 +169,19 @@ describe('a new list under the filters (4-11, C123 1)', () => {
                 leadBottom: 620,
                 stuckAt: '56px',
             });
-            const { scrollTo, scrolled } = watched(box);
+            const { scrollTo, placed } = watched(box);
 
-            scrollForNewList(box, scrolled);
+            scrollForNewList(box, placed);
             frames.forEach((frame) => frame(0));
 
             expect(scrollTo).not.toHaveBeenCalled();
-            expect(scrolled).not.toHaveBeenCalled();
+            expect(placed).toHaveBeenCalledWith(null);
         });
 
         it('says the top without a grid', () => {
-            const scrolled = jest.fn<void, [number]>();
-            scrollForNewList(null, scrolled);
-            expect(scrolled).toHaveBeenCalledWith(0);
+            const placed = jest.fn<void, [number | null]>();
+            scrollForNewList(null, placed);
+            expect(placed).toHaveBeenCalledWith(0);
         });
     });
 });

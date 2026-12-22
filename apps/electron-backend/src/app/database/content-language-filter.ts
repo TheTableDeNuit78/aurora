@@ -290,6 +290,22 @@ export function leftOutXtreamIds(
         .map((id) => Number(id.slice(prefix.length)));
 }
 
+/**
+ * The titles heard in French that one film of an account hides from its lists
+ * (`HeardFrenchLeftOut.beside`), with the name they were heard under — none
+ * while the option is off: every title is listed then.
+ */
+export function leftOutBeside(
+    playlistId: string,
+    type: 'movie' | 'series',
+    film: { readonly xtreamId: number; readonly names: readonly string[] }
+): { xtreamId: number; title: string }[] {
+    if (!frenchContentOnly) return [];
+    ensureLanguageExceptionsLoaded();
+    weighLeftOut();
+    return copies.beside(leftOut, playlistId, type, film);
+}
+
 export function setFrenchContentOnlyFilter(active: boolean): void {
     frenchContentOnly = active === true;
 }

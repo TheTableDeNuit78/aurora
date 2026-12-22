@@ -5,6 +5,7 @@ import {
     closeElectronApp,
     createMutableTextServer,
     defaultXtreamPassword,
+    defaultXtreamPortalName,
     defaultXtreamUsername,
     expect,
     importM3uPlaylistFromUrl,
@@ -16,7 +17,7 @@ import {
     waitForXtreamWorkspaceReady,
 } from './electron-test-fixtures';
 import { fetchXtreamLiveFixture } from './portal-mock-fixtures';
-import { openM3uPlaylists } from './support/open-active-account';
+import { enterAccount, openM3uPlaylists } from './support/open-active-account';
 import { expectTextContrast } from './theme-contrast';
 
 // ---------------------------------------------------------------------------
@@ -105,146 +106,11 @@ async function expectRadioGroup(
 }
 
 test.describe('Electron catalog sort menus', () => {
-    test('drives the watch status from the keyboard in a 600px-tall window, right after the sort list', async ({
+    test("shows aligned radio rows with a legible check in the live, category and source sort menus, drives the films' watch status from the keyboard, and keeps the lit watch list's look whichever stylesheet the page added last", async ({
         dataDir,
         request,
     }) => {
-        await resetMockServers(request, ['xtream']);
-        const app = await launchElectronApp(dataDir);
-        const page = app.mainWindow;
-
-        try {
-            await addXtreamPortal(page);
-            await waitForXtreamWorkspaceReady(page);
-            await page.setViewportSize({ width: 1280, height: 600 });
-            await openWorkspaceSection(page, 'Movies');
-            await expect(
-                page.locator('app-category-content-view mat-card').first()
-            ).toBeVisible({ timeout: 20_000 });
-            await expect(page.locator('.refine-action')).toHaveCount(0);
-
-            const sort = page.getByTestId('catalog-sort-select');
-            const watch = page.getByTestId('catalog-watch-select');
-            // Keyboard only: park the pointer away from the toolbar.
-            await page.mouse.move(0, 0);
-            await sort.focus();
-            await page.keyboard.press('Tab');
-            await expect(watch).toBeFocused();
-            // A closed list steps through its choices: « Unwatched » lights
-            // it, « All movies » puts it out.
-            await page.keyboard.press('ArrowDown');
-            await expect(watch).toHaveValue('unwatched');
-            await expect(watch).toHaveClass(/is-on/);
-            await page.keyboard.press('ArrowUp');
-            await expect(watch).toHaveValue('');
-            await expect(watch).not.toHaveClass(/is-on/);
-            // The sort is untouched.
-            await expect(sort).toHaveValue('date-desc');
-        } finally {
-            await closeElectronApp(app);
-        }
-    });
-
-    test("keeps the lit watch list's look whichever stylesheet the page added last", async ({
-        dataDir,
-        request,
-    }) => {
-        await resetMockServers(request, ['xtream']);
-        const app = await launchElectronApp(dataDir);
-        const page = app.mainWindow;
-
-        try {
-            await addXtreamPortal(page);
-            await waitForXtreamWorkspaceReady(page);
-            await page.setViewportSize({ width: 1280, height: 800 });
-            await openWorkspaceSection(page, 'Movies');
-            await expect(
-                page.locator('app-category-content-view mat-card').first()
-            ).toBeVisible({ timeout: 20_000 });
-            const sort = page.getByTestId('catalog-sort-select');
-            const watch = page.getByTestId('catalog-watch-select');
-            await watch.selectOption('unwatched');
-            await expect(watch).toHaveClass(/is-on/);
-
-            const shape = (list: Locator) =>
-                list.evaluate((element) => {
-                    const style = getComputedStyle(element);
-                    return {
-                        height: Math.round(
-                            element.getBoundingClientRect().height
-                        ),
-                        radius: style.borderRadius,
-                    };
-                });
-            const look = async () => ({
-                shape: await shape(watch),
-                lit: await watch.evaluate((element) => {
-                    const style = getComputedStyle(element);
-                    return {
-                        gradient: style.backgroundImage.includes('gradient'),
-                        border: style.borderTopColor,
-                        color: style.color,
-                    };
-                }),
-            });
-
-            const initial = await look();
-            // The sort list's shape, lit by the toolbar's gradient.
-            expect(initial.shape).toEqual(await shape(sort));
-            expect(initial.lit.gradient).toBe(true);
-
-            // Angular removes a component's stylesheet with its last instance
-            // and appends it again with the next one, so any sheet may come
-            // last: each one, moved last in turn, leaves the lit list as it
-            // was. (Material's button sheet came with « Refine », the page's
-            // only Material button; the native list owes it nothing.)
-            const moved = await watch.evaluate((element) => {
-                const read = () => {
-                    const style = getComputedStyle(element);
-                    return JSON.stringify({
-                        height: Math.round(
-                            element.getBoundingClientRect().height
-                        ),
-                        radius: style.borderRadius,
-                        gradient: style.backgroundImage.includes('gradient'),
-                        border: style.borderTopColor,
-                        color: style.color,
-                    });
-                };
-                const before = read();
-                const sheets = [...document.head.querySelectorAll('style')];
-                const drifts: string[] = [];
-                for (const sheet of sheets) {
-                    document.head.append(sheet);
-                    const now = read();
-                    if (now !== before)
-                        drifts.push(
-                            `${(sheet.textContent ?? '').slice(0, 80)} → ${now}`
-                        );
-                }
-                return {
-                    sheets: sheets.length,
-                    own: sheets.filter((sheet) =>
-                        sheet.textContent?.includes('catalog-toolbar__watch')
-                    ).length,
-                    drifts,
-                };
-            });
-            expect(moved.own, 'the catalog view sheet').toBeGreaterThanOrEqual(
-                1
-            );
-            expect(moved.sheets).toBeGreaterThan(moved.own);
-            expect(moved.drifts, 'a sheet moved last').toEqual([]);
-            expect(await look(), 'every sheet moved last').toEqual(initial);
-        } finally {
-            await closeElectronApp(app);
-        }
-    });
-
-    test('shows aligned radio rows with a legible check in the live, category and source sort menus, in Aurora', async ({
-        dataDir,
-        request,
-    }) => {
+        test.setTimeout(150_000);
         await resetMockServers(request, ['xtream']);
         const liveFixture = await fetchXtreamLiveFixture(request, {
             username: defaultXtreamUsername,
@@ -333,6 +199,109 @@ test.describe('Electron catalog sort menus', () => {
             await expectRadioGroup(menu, 0, 'aurora sources');
             await expectCheckedRowLegible(menu);
             await closeMenu(page, menu);
+
+            // The films' two native lists, from the keyboard, in a 600px-tall
+            // window: the watch status comes right after the sort.
+            await page.setViewportSize({ width: 1280, height: 600 });
+            await enterAccount(page, { title: defaultXtreamPortalName });
+            await expect(
+                page.locator('app-category-content-view mat-card').first()
+            ).toBeVisible({ timeout: 20_000 });
+            await expect(page.locator('.refine-action')).toHaveCount(0);
+
+            const sort = page.getByTestId('catalog-sort-select');
+            const watch = page.getByTestId('catalog-watch-select');
+            // Keyboard only: park the pointer away from the toolbar.
+            await page.mouse.move(0, 0);
+            await sort.focus();
+            await page.keyboard.press('Tab');
+            await expect(watch).toBeFocused();
+            // A closed list steps through its choices: « Unwatched » lights
+            // it, « All movies » puts it out.
+            await page.keyboard.press('ArrowDown');
+            await expect(watch).toHaveValue('unwatched');
+            await expect(watch).toHaveClass(/is-on/);
+            await page.keyboard.press('ArrowUp');
+            await expect(watch).toHaveValue('');
+            await expect(watch).not.toHaveClass(/is-on/);
+            // The sort is untouched.
+            await expect(sort).toHaveValue('date-desc');
+
+            await page.setViewportSize({ width: 1280, height: 800 });
+            await watch.selectOption('unwatched');
+            await expect(watch).toHaveClass(/is-on/);
+
+            const shape = (list: Locator) =>
+                list.evaluate((element) => {
+                    const style = getComputedStyle(element);
+                    return {
+                        height: Math.round(
+                            element.getBoundingClientRect().height
+                        ),
+                        radius: style.borderRadius,
+                    };
+                });
+            const look = async () => ({
+                shape: await shape(watch),
+                lit: await watch.evaluate((element) => {
+                    const style = getComputedStyle(element);
+                    return {
+                        gradient: style.backgroundImage.includes('gradient'),
+                        border: style.borderTopColor,
+                        color: style.color,
+                    };
+                }),
+            });
+
+            const initial = await look();
+            // The sort list's shape, lit by the toolbar's gradient.
+            expect(initial.shape).toEqual(await shape(sort));
+            expect(initial.lit.gradient).toBe(true);
+
+            // Angular removes a component's stylesheet with its last instance
+            // and appends it again with the next one, so any sheet may come
+            // last: each one, moved last in turn, leaves the lit list as it
+            // was. (Material's button sheet came with « Refine », the page's
+            // only Material button; the native list owes it nothing.) The
+            // last of this test: it leaves the page's sheets moved.
+            const moved = await watch.evaluate((element) => {
+                const read = () => {
+                    const style = getComputedStyle(element);
+                    return JSON.stringify({
+                        height: Math.round(
+                            element.getBoundingClientRect().height
+                        ),
+                        radius: style.borderRadius,
+                        gradient: style.backgroundImage.includes('gradient'),
+                        border: style.borderTopColor,
+                        color: style.color,
+                    });
+                };
+                const before = read();
+                const sheets = [...document.head.querySelectorAll('style')];
+                const drifts: string[] = [];
+                for (const sheet of sheets) {
+                    document.head.append(sheet);
+                    const now = read();
+                    if (now !== before)
+                        drifts.push(
+                            `${(sheet.textContent ?? '').slice(0, 80)} → ${now}`
+                        );
+                }
+                return {
+                    sheets: sheets.length,
+                    own: sheets.filter((sheet) =>
+                        sheet.textContent?.includes('catalog-toolbar__watch')
+                    ).length,
+                    drifts,
+                };
+            });
+            expect(moved.own, 'the catalog view sheet').toBeGreaterThanOrEqual(
+                1
+            );
+            expect(moved.sheets).toBeGreaterThan(moved.own);
+            expect(moved.drifts, 'a sheet moved last').toEqual([]);
+            expect(await look(), 'every sheet moved last').toEqual(initial);
         } finally {
             await closeElectronApp(app);
             for (const server of servers) {

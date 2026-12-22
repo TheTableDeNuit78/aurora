@@ -317,6 +317,36 @@ describe('MiniPlayerService (T-TEL-MINI-LECTEUR)', () => {
         expect(history.state?.auroraMiniPlayerFull).toBeUndefined();
     });
 
+    // 3R-MINI-LECTEUR-DEUX-RETOURS-UNE-ENTREE-F2 (the 2, 21 Dec 2026): closed,
+    // opened again and closed before its back lands, the player had one full
+    // entry and asked for two backs. In jsdom the second lands on nothing and
+    // `ownBacks` stays at 1: the next back gesture was taken for ours, the
+    // player stayed full; in Chrome it may go one entry further.
+    it('asks for one back per full entry, even closed again before the first lands', async () => {
+        const back = jest.spyOn(history, 'back');
+        try {
+            history.pushState(null, '');
+            service.open(player);
+            service.release(player);
+            service.open(player);
+            service.release(player);
+            await historySettled();
+            expect(back).toHaveBeenCalledTimes(1);
+            expect(service.state()).toBe('off');
+            expect(history.state?.auroraMiniPlayerFull).toBeUndefined();
+
+            // Nothing of ours left on its way: the next back is the user's.
+            service.open(player);
+            expect(history.state.auroraMiniPlayerFull).toBe(true);
+            const done = popped();
+            history.back();
+            await done;
+            expect(service.state()).toBe('mini');
+        } finally {
+            back.mockRestore();
+        }
+    });
+
     it('sits bottom right above the bar by default, the kept place otherwise, put back inside the screen', async () => {
         const bar = document.body.appendChild(
             document.createElement('app-workspace-shell-bottom-bar')
