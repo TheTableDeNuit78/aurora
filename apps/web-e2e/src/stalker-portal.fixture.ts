@@ -5,7 +5,6 @@ import {
     getRegisteredProviderUrl,
     interceptProviderTargetRegistration,
 } from './provider-target-route';
-import { keepStalkerPortal } from './kept-account.helpers';
 import {
     expectStalkerPortalAdded,
     openAddPlaylistWithStalker,
@@ -126,17 +125,6 @@ export async function interceptStalkerRequests(page: Page): Promise<void> {
     });
 }
 
-/** A Stalker portal, opened on Movies; by its form only on a server's page. */
-export async function addStalkerPortal(
-    page: Page,
-    options: { name?: string; mac?: string } = {}
-): Promise<void> {
-    const { name = 'Mock Stalker Portal', mac = DEFAULT_MAC } = options;
-    const portal = { title: name, portalUrl: PORTAL_URL, macAddress: mac };
-    if (!(await keepStalkerPortal(page, portal)))
-        await fillStalkerPortalForm(page, options);
-}
-
 /**
  * Add a Stalker portal via the UI:
  * 1. Open the unified dialog, « Stalker portals » switched on first when
@@ -144,7 +132,7 @@ export async function addStalkerPortal(
  * 2. Select its "Stalker portal" method
  * 3. Fill in the form and submit
  */
-export async function fillStalkerPortalForm(
+export async function addStalkerPortal(
     page: Page,
     options: { name?: string; mac?: string } = {}
 ): Promise<void> {

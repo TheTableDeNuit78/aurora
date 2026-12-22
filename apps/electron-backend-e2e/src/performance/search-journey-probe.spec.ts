@@ -241,26 +241,6 @@ test('does not settle on results for an intermediate term or while loading', asy
     assert.equal(state.settle.cardCount, 2);
 });
 
-// 5-RECHERCHE-FILTRES-F3: a search at each letter, the URL once the typing
-// pauses.
-test('settles once the URL takes the query, though its results were drawn before', async () => {
-    const fixture = createSearchFixture();
-    for (const key of QUERY) {
-        await typeKey(fixture, key);
-    }
-    addCards(fixture, 2);
-    const drawnAt = Date.now();
-    await wait(80);
-    assert.equal(fixture.state().final, false);
-
-    setQuery(fixture, QUERY);
-    await waitForFinal(fixture);
-    const state = assertSearchJourneyProbeState(fixture.state());
-    assert.equal(state.settle.query, QUERY);
-    // Settled is when the results were drawn, not when the URL followed.
-    assert.ok((state.settle.epochMs ?? Infinity) - drawnAt < 40);
-});
-
 test('a mutation inside the quiet window restarts it', async () => {
     const fixture = createSearchFixture({ quietMs: 60 });
     for (const key of QUERY) {

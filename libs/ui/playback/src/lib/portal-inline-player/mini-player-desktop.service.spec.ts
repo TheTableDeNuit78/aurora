@@ -300,40 +300,6 @@ describe('MiniPlayerService on a PC (4b-1, the mini one puts where one wants)', 
         service.release(phone);
     });
 
-    it('goes on small when its sheet closes in its own page, and has that page show it again', () => {
-        const back = jest.fn(() => true);
-        const elsewhere = document.createElement('div');
-        service.open(player);
-        expect(service.leaveInPlace(elsewhere, back)).toBe(false);
-        expect(service.state()).toBe('full');
-
-        setReadyState(player.video, 1);
-        expect(service.leaveInPlace(sheet, back)).toBe(false);
-        expect(service.state()).toBe('full');
-
-        setReadyState(player.video, 2);
-        expect(service.leaveInPlace(sheet, back)).toBe(true);
-        expect(service.state()).toBe('mini');
-        expect(sheet.contains(player.element)).toBe(false);
-        // Small already, it is still this page's, never another's.
-        expect(service.leaveInPlace(elsewhere, back)).toBe(false);
-        expect(service.leaveInPlace(sheet, back)).toBe(true);
-
-        const navigate = jest.spyOn(router, 'navigateByUrl');
-        service.expand();
-        expect(back).toHaveBeenCalledTimes(1);
-        expect(navigate).not.toHaveBeenCalled();
-        service.settle();
-        expect(service.state()).toBe('full');
-        expect(sheet.contains(player.element)).toBe(true);
-
-        // Its page left too: its address first, as for any other.
-        service.leaveInPlace(sheet, () => false);
-        sheet.remove();
-        service.expand();
-        expect(navigate).toHaveBeenCalledWith('/films/5?from=grid');
-    });
-
     it('follows the mouse, aims at the nearest corner, settles there when let go, and keeps it', () => {
         service.open(player);
         service.leavePage();

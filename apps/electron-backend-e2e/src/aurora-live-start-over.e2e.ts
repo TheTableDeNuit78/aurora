@@ -86,17 +86,6 @@ test.describe('Aurora: Direct replays the programme on air (idea 17)', () => {
                 '.player-controls__timeline-segment--titled'
             );
 
-            // The programme on air on the player's bar (5-BARRE-PROGRAMME-F5).
-            const programme = page.getByTestId('player-controls-programme');
-            const clock = (part: 'start' | 'stop') =>
-                page.getByTestId(`player-controls-programme-${part}`);
-            const minutes = async (part: 'start' | 'stop') => {
-                const text = (await clock(part).innerText()).trim();
-                expect(text).toMatch(/^\d{2}:\d{2}$/);
-                const [hours, rest] = text.split(':').map(Number);
-                return hours * 60 + rest;
-            };
-
             const guide = page.locator('app-epg-guide');
             const sheet = page.locator('app-epg-guide-now-playing');
             const onAirCard = guide
@@ -128,41 +117,6 @@ test.describe('Aurora: Direct replays the programme on air (idea 17)', () => {
                 );
                 await expect(backToLive).toHaveCount(0);
                 await expect(titledSegments).toHaveCount(0);
-
-                // Its bar (C351 c): the start, the bar, the end, then LIVE;
-                // half an hour in the mock, filled to where the broadcast is
-                // by the clock — the start is known to the minute, 3.4 %.
-                await expect(programme).toBeVisible();
-                const start = await minutes('start');
-                const stop = await minutes('stop');
-                expect((stop - start + 1440) % 1440).toBe(30);
-                const drawn = await programme.evaluate((bar, from) => {
-                    const now = new Date();
-                    const at = now.getHours() * 60 + now.getMinutes();
-                    const fill = bar.querySelector(
-                        '.player-controls__timeline-fill'
-                    );
-                    return {
-                        filled:
-                            (fill?.getBoundingClientRect().width ?? 0) /
-                            bar.getBoundingClientRect().width,
-                        byTheClock: ((at - from + 1440) % 1440) / 30,
-                    };
-                }, start);
-                expect(Math.abs(drawn.filled - drawn.byTheClock)).toBeLessThan(
-                    0.05
-                );
-                const row = [];
-                for (const part of [
-                    clock('start'),
-                    programme,
-                    clock('stop'),
-                    player.locator('.player-controls__live-badge'),
-                ]) {
-                    const box = await part.boundingBox();
-                    row.push(box?.x ?? NaN, (box?.x ?? 0) + (box?.width ?? 0));
-                }
-                expect(row).toEqual([...row].sort((a, b) => a - b));
                 await page.screenshot({
                     path: testInfo.outputPath(
                         'direct-revoir-depuis-le-debut.png'
@@ -181,7 +135,6 @@ test.describe('Aurora: Direct replays the programme on air (idea 17)', () => {
                     'Revenir au direct'
                 );
                 await expect(startOver).toHaveCount(0);
-                await expect(programme).toHaveCount(0);
                 await page.screenshot({
                     path: testInfo.outputPath('direct-revoir-en-cours.png'),
                 });
@@ -195,7 +148,6 @@ test.describe('Aurora: Direct replays the programme on air (idea 17)', () => {
                 await player.hover();
                 await expect(startOver).toBeVisible({ timeout: 20_000 });
                 await expect(backToLive).toHaveCount(0);
-                await expect(programme).toBeVisible();
                 await page.screenshot({
                     path: testInfo.outputPath('direct-revoir-revenu.png'),
                 });

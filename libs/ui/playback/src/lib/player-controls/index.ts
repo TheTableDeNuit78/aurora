@@ -1,7 +1,6 @@
 export * from './player-controls.model';
 export * from './player-channel-recall';
 export * from './player-channel-zap';
-export * from './player-live-programme';
 export * from './controls-resume';
 export * from './controls-pause-screen';
 export * from './controls-sounds-heard';

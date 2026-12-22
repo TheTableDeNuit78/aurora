@@ -13,19 +13,17 @@ import {
  * before every listener of the app, stamps each keystroke in the input; the
  * first one starts the journey and sends the start sentinel
  * (`cancelSourceProbe`, as in J2 and J3). DOM mutation records and
- * change-detection ticks are bucketed by the keystroke they follow, so what
- * each letter searched is visible per key.
+ * change-detection ticks are bucketed by the keystroke they follow, so the
+ * debounce behaviour is visible per key.
  *
  * End: after the last expected keystroke, the results for the final term are
  * shown (URL `q` equals the query, a result card is visible and no loading
- * state is rendered) and no DOM mutation has arrived for `quietMs`. The
+ * state is rendered) and then no DOM mutation arrives for `quietMs`. The
  * settled moment is the last mutation before that quiet window; the counters
- * run until the quiet window is confirmed, when the end sentinel is sent.
- * The app searches at each letter and writes `q` once the typing pauses: the
- * final results are often drawn first, and `q` alone moves nothing in the
- * DOM, so a window that ends too early is asked again until `q` is there.
- * Without a settle by `settleTimeoutMs` after the last keystroke the
- * iteration is invalid.
+ * run until the quiet window is confirmed, when the end sentinel is sent. A
+ * plain "quiet after the last keystroke" would close inside the shell's
+ * debounce before any query ran. Without a settle by `settleTimeoutMs`
+ * after the last keystroke the iteration is invalid.
  *
  * The script must stay self-contained: Playwright serializes it with
  * `toString()`, so it may only use its argument and browser globals.
@@ -337,12 +335,6 @@ export function searchJourneyProbeScript(
         window.removeEventListener('keydown', onKeydown, true);
         state.final = true;
     };
-    // Quiet for long enough: it ends once the final term's results are shown.
-    const settle = (): void => {
-        if (state.settle.status !== 'pending') return;
-        if (ready()) end('quiet');
-        else quietTimer = setTimeout(settle, 20);
-    };
     const mutationObserver = new MutationObserver((records) => {
         if (state.settle.status !== 'pending') return;
         accept(records.length);
@@ -357,10 +349,11 @@ export function searchJourneyProbeScript(
                 };
             }
         }
-        // Every batch after the last keystroke restarts the quiet window.
+        // Every batch after the last keystroke restarts the quiet window,
+        // which only opens once the final term's results are shown.
         clearTimeout(quietTimer);
-        if (state.keystrokes.length >= options.keystrokes) {
-            quietTimer = setTimeout(settle, options.quietMs);
+        if (state.keystrokes.length >= options.keystrokes && ready()) {
+            quietTimer = setTimeout(() => end('quiet'), options.quietMs);
         }
     });
     mutationObserver.observe(document.documentElement ?? document, {

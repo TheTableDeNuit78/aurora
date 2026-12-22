@@ -1,14 +1,7 @@
-import { DestroyRef, inject, Injectable, signal } from '@angular/core';
-import {
-    AURORA_LISTS_TAKEN_EVENT,
-    AURORA_WAITED_SEARCHES_STORAGE_KEY,
-} from '@iptvnator/shared/interfaces';
+import { Injectable, signal } from '@angular/core';
 
-/**
- * Where the searches he waits for are kept, on this computer; its backup
- * keeps them (`apps/web/src/app/backup-lists.ts`).
- */
-export const WAITED_SEARCHES_STORAGE_KEY = AURORA_WAITED_SEARCHES_STORAGE_KEY;
+/** Where the searches he waits for are kept, on this computer only. */
+export const WAITED_SEARCHES_STORAGE_KEY = 'aurora-waited-searches';
 /** The old app kept fifty at most; the oldest goes first. */
 export const WAITED_SEARCHES_LIMIT = 50;
 
@@ -63,15 +56,6 @@ export class WaitedSearchesService {
     readonly searches = this.items.asReadonly();
     /** The arrivals already said in this session: once per launch. */
     private readonly said = new Set<string>();
-
-    constructor() {
-        // A new PC took its list from the backup, this service already there.
-        const again = () => this.items.set(readStored());
-        window.addEventListener(AURORA_LISTS_TAKEN_EVENT, again);
-        inject(DestroyRef).onDestroy(() =>
-            window.removeEventListener(AURORA_LISTS_TAKEN_EVENT, again)
-        );
-    }
 
     find(playlistId: string, term: string): WaitedSearch | undefined {
         const key = waitedSearchKey(playlistId, term);

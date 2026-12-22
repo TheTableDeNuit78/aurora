@@ -358,3 +358,18 @@ test.describe('au téléphone tenu debout', () => {
         ).toBeLessThanOrEqual(TELEPHONE.width);
     });
 });
+
+test('@telephone au PC, une section garde « Réglages », son champ et ses pastilles', async ({
+    page,
+}) => {
+    await preparer(page);
+    await page.goto('/workspace/settings/general');
+    await expect(page.getByTestId('settings-page-header')).toHaveText(
+        'Réglages'
+    );
+    await expect(page.locator('.settings-pills')).toBeVisible();
+    await expect(page.getByTestId('settings-page-search')).toBeVisible();
+    await expect(page.getByTestId('settings-phone-head')).toHaveCount(0);
+    const ligne = page.locator('.setting-item[data-setting-id="language"]');
+    await expect(ligne.locator('.mdc-notched-outline')).toBeVisible();
+});

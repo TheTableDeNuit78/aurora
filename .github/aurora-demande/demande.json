@@ -1,0 +1,22 @@
+{
+ "source": "2061583a8f3063e9fca2cea65d29588275e889a0",
+ "lots": [],
+ "verts": [
+  {
+   "e2e": "apps/electron-backend-e2e/src/aurora-sheet-hover.e2e.ts",
+   "sorte": "electron",
+   "telephone": false
+  }
+ ],
+ "fausses": [],
+ "tours": [
+  {
+   "e2e": "apps/electron-backend-e2e/src/aurora-sheet-hover.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "ligne": 796,
+   "fois": 20,
+   "workers": 2
+  }
+ ]
+}

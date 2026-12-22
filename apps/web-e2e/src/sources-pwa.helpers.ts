@@ -19,7 +19,6 @@ import {
     STALKER_METHOD,
 } from './stalker-portals.helpers';
 import { openAddPlaylist, openBarTab } from './workspace-bar.helpers';
-import { keepXtreamAccount } from './kept-account.helpers';
 export {
     STALKER_MOCK_SERVER,
     STALKER_PORTAL_URL,
@@ -104,16 +103,11 @@ export async function interceptPwaProviderRequests(page: Page): Promise<void> {
     });
 }
 
-/** An Xtream account, opened on Movies; by its form only on a server's page. */
 export async function addXtreamPortal(
     page: Page,
     title: string,
     identity: PwaMockIdentity
 ): Promise<void> {
-    const { username, password } = identity;
-    const serverUrl = XTREAM_MOCK_SERVER;
-    if (await keepXtreamAccount(page, { title, serverUrl, username, password }))
-        return;
     await openAddPlaylistDialog(page);
     const dialog = page.locator('mat-dialog-container');
     await dialog.getByRole('radio', { name: /Xtream credentials/i }).click();

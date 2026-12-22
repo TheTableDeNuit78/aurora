@@ -147,7 +147,7 @@ test.describe('@telephone un fournisseur Xtream qui ne répond plus', () => {
         isMobile: true,
     });
 
-    test('le fournisseur ne répond pas, un film touché : un seul bandeau, en mots simples, pour les trois corps du PC', async ({
+    test('le fournisseur ne répond pas, un film touché : un seul bandeau, en mots simples, pour les quatre corps du PC', async ({
         page,
     }) => {
         test.setTimeout(150_000);
@@ -155,8 +155,7 @@ test.describe('@telephone un fournisseur Xtream qui ne répond plus', () => {
         const bandeaux = await releverLesBandeaux(page);
 
         // Les corps que le PC écrit quand le fournisseur tombe, en 200 à une
-        // requête (web-backend-app.ts, route /xtream). Un nom introuvable suit
-        // le chemin d'ECONNREFUSED (host-unreachable.util.spec.ts).
+        // requête (web-backend-app.ts, route /xtream).
         for (const [cas, corps] of [
             [
                 'le fournisseur ne laisse entrer aucune connexion',
@@ -164,6 +163,13 @@ test.describe('@telephone un fournisseur Xtream qui ne répond plus', () => {
                     message: 'Bad Gateway (ECONNREFUSED)',
                     status: 502,
                     code: 'ECONNREFUSED',
+                },
+            ],
+            [
+                'le PC ne trouve pas le nom du fournisseur',
+                {
+                    message: 'Provider URL host could not be resolved',
+                    status: 400,
                 },
             ],
             [

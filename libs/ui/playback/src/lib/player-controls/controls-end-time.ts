@@ -43,20 +43,9 @@ function clockFormat(locale: string): Intl.DateTimeFormat | null {
     return formats.get(locale) ?? null;
 }
 
-/** A time of day: « 21:32 » in French, « 09:32 PM » in English. */
-export function formatClock(ms: number, locale: string): string {
-    const time = new Date(ms);
-    const format = clockFormat(locale);
-    if (format) {
-        return format.format(time);
-    }
-    const pad = (value: number) => String(value).padStart(2, '0');
-    return `${pad(time.getHours())}:${pad(time.getMinutes())}`;
-}
-
 /**
  * The clock time a playback ends at: now, plus what is left at the chosen
- * speed.
+ * speed — « 21:32 » in French, « 09:32 PM » in English.
  */
 export function formatEndTime(
     nowMs: number,
@@ -65,7 +54,13 @@ export function formatEndTime(
     locale: string
 ): string {
     const rate = Number.isFinite(speed) && speed > 0 ? speed : 1;
-    return formatClock(nowMs + (remainingSeconds / rate) * 1000, locale);
+    const end = new Date(nowMs + (remainingSeconds / rate) * 1000);
+    const format = clockFormat(locale);
+    if (format) {
+        return format.format(end);
+    }
+    const pad = (value: number) => String(value).padStart(2, '0');
+    return `${pad(end.getHours())}:${pad(end.getMinutes())}`;
 }
 
 /**

@@ -208,3 +208,19 @@ test.describe('@telephone Comptes, téléphone tenu debout', () => {
         });
     });
 });
+
+test.describe('@telephone les Comptes du PC ne changent pas', () => {
+    test.use({ viewport: TELEPHONE });
+
+    test('sans toucher, même étroit : ni carte ni note, les boutons', async ({
+        page,
+    }) => {
+        await preparer(page);
+        await expect(page.getByTestId('account-edit')).toBeVisible({
+            timeout: 30_000,
+        });
+        await expect(page.getByTestId('account-phone-card')).toHaveCount(0);
+        await expect(page.getByTestId('account-pc-note')).toHaveCount(0);
+        await expect(page.getByTestId('account-pc-summary')).toHaveCount(0);
+    });
+});

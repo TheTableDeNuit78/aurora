@@ -12,7 +12,6 @@ import {
     MiniPlayerService,
 } from '../portal-inline-player/mini-player.service';
 import type { PlayerTimelineSegment } from '../player-controls/player-controls.model';
-import { PLAYER_LIVE_PROGRAMME } from '../player-controls/player-live-programme';
 import { LivePlayerProgramme, liveMiniView } from './live-player-desktop';
 import { LivePlayerPhoneChromeComponent } from './live-player-phone-chrome.component';
 import { LivePlayerPhoneDirective } from './live-player-phone.directive';
@@ -343,7 +342,6 @@ function setDesktop(): void {
                 [appLivePlayerPhone]="stream()"
                 [livePlayerTitle]="title()"
                 [livePlayerProgramme]="programme()"
-                [livePlayerEpgOffset]="offset()"
                 [livePlayerArchive]="archive()"
                 [livePlayerSegments]="segments()"
                 (livePlayerClosed)="closed()"
@@ -358,7 +356,6 @@ class LiveDesktopHostComponent {
     readonly stream = signal('http://fournisseur/live/1.ts');
     readonly title = signal('FR · Arène Sport 1');
     readonly programme = signal<LivePlayerProgramme | null>(MATCH);
-    readonly offset = signal(0);
     readonly archive = signal(false);
     readonly segments = signal<readonly PlayerTimelineSegment[] | null>(null);
     readonly closed = jest.fn();
@@ -459,34 +456,6 @@ describe('Direct’s channel on a PC: in its page, then the mini (4b-1)', () => 
         expect(service.state()).toBe('full');
         expect(service.client()).toBe(directive().miniLink);
         expect(service.page).toBe('/');
-    });
-
-    // 5-BARRE-PROGRAMME-F5: read by the player's own bar, which sits inside.
-    it('tells the player inside it the programme on air: the guide’s offset applied, none for an archive or without a guide', () => {
-        mount();
-        const picture = fixture.debugElement.query(
-            (node) => node.nativeElement.className === 'picture'
-        );
-        const { onAir } = picture.injector.get(PLAYER_LIVE_PROGRAMME);
-        expect(onAir()).toEqual({
-            title: MATCH.title,
-            startMs: START,
-            stopMs: STOP,
-        });
-        host.offset.set(60);
-        fixture.detectChanges();
-        expect(onAir()).toEqual({
-            title: MATCH.title,
-            startMs: START + 3_600_000,
-            stopMs: STOP + 3_600_000,
-        });
-        host.archive.set(true);
-        fixture.detectChanges();
-        expect(onAir()).toBeNull();
-        host.archive.set(false);
-        host.programme.set(null);
-        fixture.detectChanges();
-        expect(onAir()).toBeNull();
     });
 
     it('becomes the mini as Direct is left: the programme, the channel, its bar and time, the « Direct » pill', () => {
