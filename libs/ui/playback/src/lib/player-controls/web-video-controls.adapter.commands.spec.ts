@@ -95,6 +95,10 @@ describe('WebVideoControlsAdapter (commands & edge branches)', () => {
         }).not.toThrow();
     });
 
+    it('reports no capabilities before a video is attached', () => {
+        expect(adapter.capabilities()).toEqual(DEFAULT_PLAYER_CAPABILITIES);
+    });
+
     it('disables seek capability for an infinite-duration live stream', () => {
         adapter.attach(createVideo({ duration: Infinity }));
 
@@ -242,8 +246,7 @@ describe('WebVideoControlsAdapter (commands & edge branches)', () => {
         ).toBeGreaterThanOrEqual(2);
     });
 
-    it('reports no capabilities before a video is attached, restores the canonical empty state and preserves series context', () => {
-        expect(adapter.capabilities()).toEqual(DEFAULT_PLAYER_CAPABILITIES);
+    it('restores the canonical empty state and preserves series context', () => {
         const seriesNavigation = signal<SeriesPlaybackNavigation | null>({
             canPrevious: true,
             canNext: false,

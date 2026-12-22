@@ -16,11 +16,13 @@ describe('ContentAboutComponent', () => {
         fixture.componentRef.setInput('title', 'Movie Title');
     });
 
-    it('omits the poster without a URL, drops one that fails to load and retries a new URL', () => {
+    it('omits the poster when there is no URL', () => {
         fixture.detectChanges();
         expect(poster()).toBeNull();
         expect(fixture.nativeElement.textContent).toContain('Movie Title');
+    });
 
+    it('drops a poster that fails to load and retries a new URL', () => {
         fixture.componentRef.setInput('posterUrl', 'https://img.test/a.jpg');
         fixture.detectChanges();
         expect(poster()?.getAttribute('src')).toBe('https://img.test/a.jpg');

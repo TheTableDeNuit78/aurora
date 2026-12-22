@@ -1,0 +1,13 @@
+diff --git a/libs/ui/playback/src/lib/player-controls/controls-surface.ts b/libs/ui/playback/src/lib/player-controls/controls-surface.ts
+index a2c650c70..1895b4678 100644
+--- a/libs/ui/playback/src/lib/player-controls/controls-surface.ts
++++ b/libs/ui/playback/src/lib/player-controls/controls-surface.ts
+@@ -361,7 +361,7 @@ export class ControlsSurface {
+         }
+         // The second click of a double-click never toggles: the `dblclick` that
+         // follows it at once settles what the first one did.
+-        if (secondOfDouble || this.handlers.canTogglePlay?.() === false) {
++        if (this.handlers.canTogglePlay?.() === false) {
+             return;
+         }
+         if (this.handlers.isEnded?.()) {

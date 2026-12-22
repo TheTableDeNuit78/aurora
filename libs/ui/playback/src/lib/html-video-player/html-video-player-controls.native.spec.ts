@@ -153,6 +153,24 @@ describe('HtmlVideoPlayerControlsBridge native text tracks', () => {
         bridge.destroy();
     });
 
+    it('supports explicit native subtitle off', () => {
+        const first = createTextTrack({
+            kind: 'captions',
+            mode: 'showing',
+        });
+        const second = createTextTrack({
+            kind: 'subtitles',
+            mode: 'showing',
+        });
+        const { adapter, bridge } = bindNativeTracks([first, second]);
+
+        adapter.commands.setSubtitleTrack(-1);
+
+        expect(first.mode).toBe('hidden');
+        expect(second.mode).toBe('hidden');
+        bridge.destroy();
+    });
+
     it('ignores invalid, non-integer, and stale native track IDs', () => {
         const removed = createTextTrack({
             kind: 'captions',

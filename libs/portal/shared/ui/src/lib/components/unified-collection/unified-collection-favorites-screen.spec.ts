@@ -6,7 +6,7 @@ import { MatSnackBar } from '@angular/material/snack-bar';
 import { ActivatedRoute, convertToParamMap, Router } from '@angular/router';
 import { Store } from '@ngrx/store';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
-import { BehaviorSubject, EMPTY } from 'rxjs';
+import { BehaviorSubject } from 'rxjs';
 import { DialogService } from '@iptvnator/ui/components';
 import {
     CollectionScope,
@@ -112,7 +112,6 @@ describe('UnifiedCollectionPageComponent — the end of T14 Favourites', () => {
                     useValue: {
                         navigate: jest.fn().mockResolvedValue(true),
                         url: '/workspace/global-favorites',
-                        events: EMPTY,
                     },
                 },
                 {

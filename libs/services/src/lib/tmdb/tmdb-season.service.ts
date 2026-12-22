@@ -16,7 +16,4 @@ export class TmdbSeasonService {
     getSeason(tmdbId: number, seasonNumber: number) {
         return this.client.getSeason(tmdbId, seasonNumber);
     }
-    askAhead(tmdbId: number, seasonNumber: number): void {
-        this.client.askAhead(tmdbId, seasonNumber);
-    }
 }

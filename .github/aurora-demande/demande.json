@@ -1,0 +1,49 @@
+{
+ "source": "09406619ad1edfb1b1ea53e1f55036e5410af294",
+ "lots": [],
+ "verts": [
+  {
+   "e2e": "apps/web-e2e/src/player-controls-keyboard.e2e.ts",
+   "sorte": "web",
+   "telephone": false
+  }
+ ],
+ "fausses": [
+  {
+   "id": "rp1-0",
+   "e2e": "apps/web-e2e/src/player-controls-keyboard.e2e.ts",
+   "sorte": "web",
+   "telephone": false,
+   "nom": "clic-délai : 250 ms avant la pause",
+   "lieu": {
+    "fichier": "apps/web-e2e/src/player-controls-keyboard.e2e.ts",
+    "de": 387,
+    "a": 401
+   }
+  },
+  {
+   "id": "rp1-1",
+   "e2e": "apps/web-e2e/src/player-controls-keyboard.e2e.ts",
+   "sorte": "web",
+   "telephone": false,
+   "nom": "clic-remise : le double-clic laisse le film en pause",
+   "lieu": {
+    "fichier": "apps/web-e2e/src/player-controls-keyboard.e2e.ts",
+    "de": 387,
+    "a": 401
+   }
+  },
+  {
+   "id": "rp1-2",
+   "e2e": "apps/web-e2e/src/player-controls-keyboard.e2e.ts",
+   "sorte": "web",
+   "telephone": false,
+   "nom": "clic-second : le 2e clic d’un double-clic bascule aussi",
+   "lieu": {
+    "fichier": "apps/web-e2e/src/player-controls-keyboard.e2e.ts",
+    "de": 387,
+    "a": 401
+   }
+  }
+ ]
+}
