@@ -164,6 +164,8 @@ export interface PlayerControlsState {
     speedPresets: ReadonlyArray<PlayerPreset<number>>;
     aspectRatio: string;
     aspectPresets: ReadonlyArray<PlayerPreset<string>>;
+    /** Width / height of the picture; missing until the engine knows it. */
+    pictureRatio?: number;
     pictureInPictureActive: boolean;
     canPictureInPicture: boolean;
     canPreviousEpisode: boolean;

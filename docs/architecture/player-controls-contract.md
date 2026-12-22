@@ -411,7 +411,7 @@ whatever the bar's segments are called. On a phone (a touch screen that cannot
 hover, `touch-phone.ts`, in portrait as in landscape) the card is a one-line "Next episode · 30 s" pill with its close button,
 without still or title, in the same corner; it never collapses. In the fiches'
 player it stands above the phone's taller dock and the time its bar shows above
-a finger, as « Reprise à … » does (`_phone-above-dock.scss`). The countdown shows
+a finger, as « Tu reprends à … » does (`_phone-above-dock.scss`). The countdown shows
 whole seconds. It appears only when series autoplay is enabled and the next episode is in the current season.
 A still that fails to load falls back to the label tile. A click emits
 `nextEpisodeRequested` directly — not through the
@@ -982,11 +982,14 @@ the last second (`wasTouchInteraction`). Three behaviors diverge from mouse:
 - **Viewport taps toggle the overlay, never playback.** A tap while the
   controls are hidden only reveals them; a tap while they are visible hides
   them (through the same `canHide` policy that guards auto-hide, so a paused
-  player or open menu stays visible). The mouse click-to-pause with its 250ms
-  double-click deferral is mouse-only — the first tap on a hidden overlay must
-  never pause the video. The synthetic `pointerenter`/`pointermove` a tap
-  fires is ignored for reveal, or the tap's own click could never observe the
-  hidden state.
+  player or open menu stays visible). Click-to-pause is mouse-only — the first
+  tap on a hidden overlay must never pause the video. It acts on the click
+  itself, with no delay; a double-click, however slow, first puts playback back
+  as it was before its first click, then toggles fullscreen. Only a finished
+  film waits 500 ms for a second click: its toggle restarts it from the start,
+  which a second toggle cannot undo. The synthetic
+  `pointerenter`/`pointermove` a tap fires is ignored for reveal, or the tap's
+  own click could never observe the hidden state.
 - **The volume popover opens on tap, not hover.** With a mouse, hovering the
   volume button opens the slider popover and clicking toggles mute. On touch
   the hover-open path is suppressed and the first tap on the volume button

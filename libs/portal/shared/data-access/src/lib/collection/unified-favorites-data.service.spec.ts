@@ -839,6 +839,42 @@ describe('UnifiedFavoritesDataService', () => {
         }
     );
 
+    // 3R-HISTORIQUE-DEUX-ETOILES-F1: each click wrote back the hearts it had
+    // read, so the last write to end took the other one's away.
+    it('keeps both hearts when a second row is clicked before the first is saved', async () => {
+        const row = (xtreamId: number): UnifiedCollectionItem => ({
+            uid: `xtream::xtream-1::movie:${xtreamId}`,
+            name: `Movie ${xtreamId}`,
+            contentType: 'movie',
+            sourceType: 'xtream',
+            playlistId: 'xtream-1',
+            playlistName: 'Xtream One',
+            xtreamId,
+        });
+        const collection = TestBed.inject(UnifiedCollectionDataService);
+        const clickBoth = async (write: 'addFavorite' | 'removeFavorite') => {
+            let endFirst: () => void = () => undefined;
+            jest.spyOn(service, write)
+                .mockReturnValueOnce(
+                    new Promise<void>((resolve) => (endFirst = resolve))
+                )
+                .mockResolvedValueOnce(undefined);
+            const first = collection.toggleFavorite(row(1));
+            await collection.toggleFavorite(row(2));
+            endFirst();
+            await first;
+        };
+
+        await clickBoth('addFavorite');
+        expect([...collection.favoriteUidSet()].sort()).toEqual([
+            row(1).uid,
+            row(2).uid,
+        ]);
+
+        await clickBoth('removeFavorite');
+        expect(collection.favoriteUidSet().size).toBe(0);
+    });
+
     it('passes the rendered PWA identity to status, add and stale-heart removal', async () => {
         Object.defineProperty(window, 'electron', {
             value: undefined,

@@ -60,11 +60,7 @@ describe("Direct's whole account, for its header (C63 A)", () => {
         store.setSelectedContentType('live');
     });
 
-    it("is « Tout »'s list, platforms last and hidden categories left out", () => {
-        expect(root()).toEqual([1, 3, 2]);
-    });
-
-    it('does not follow the open category nor the search', () => {
+    it('is the list of « Tout », platforms last and hidden categories left out, whatever the open category or the search', () => {
         store.setSelectedCategory(2);
         store.setCategorySearchTerm('disney');
         expect(

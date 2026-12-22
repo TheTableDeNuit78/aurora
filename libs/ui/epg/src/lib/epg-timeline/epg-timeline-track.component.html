@@ -68,8 +68,10 @@
 
             <div class="epg-timeline__block-top">
                 <div class="epg-timeline__block-time">
-                    {{ item.block.startMs | date: 'HH:mm' }} –
-                    {{ item.block.stopMs | date: 'HH:mm' }}
+                    {{ item.block.startMs | date: 'HH:mm' }}
+                    <span class="epg-timeline__block-end"
+                        >– {{ item.block.stopMs | date: 'HH:mm' }}</span
+                    >
                 </div>
                 <div
                     class="epg-timeline__block-title"
@@ -83,7 +85,7 @@
                 </div>
                 @if (item.tier === 'wide' && item.block.program.desc) {
                     <p class="epg-timeline__block-desc">
-                        {{ item.block.program.desc }}
+                        <span>{{ item.block.program.desc }}</span>
                     </p>
                 }
             </div>

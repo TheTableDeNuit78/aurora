@@ -482,7 +482,7 @@ test.describe('@telephone les fiches des Favoris, téléphone tenu debout', () =
             // La 1re façon tient sur ses deux lignes, entière.
             await expect(
                 lignes.first().locator('.fav-empty__gesture-detail')
-            ).toHaveText('l’étoile est au bout de chaque ligne, dans Direct');
+            ).toHaveText('l’étoile est à droite de chaque chaîne, dans Direct');
             expect(
                 await page.evaluate(() => document.documentElement.scrollWidth)
             ).toBe(TELEPHONE.width);

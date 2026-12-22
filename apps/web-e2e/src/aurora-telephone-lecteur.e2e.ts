@@ -584,14 +584,53 @@ test.describe('@telephone le lecteur des fiches au téléphone', () => {
                 844
             );
         }
-        // Comme la maquette (lecteur.html:149, 385-386) : 44 px de haut, la
-        // vitesse à « 1× » ; ⚙ sans ses points, les pastilles disent l'état.
-        await expect(vitesse).toHaveCSS('height', '44px');
-        await expect(sousTitres).toHaveCSS('height', '44px');
-        await expect(vitesse).toHaveText('1×');
+        // 3R-TEL-LIRE-AU-MILIEU-COUCHE-F4 (Hugo, 22 déc. 2026 à 11:16 :
+        // C627 B) : l'icône seule, à 44 px comme ses voisines ; le mot reste
+        // le nom du bouton ; Lire est au milieu de l'écran pour un film. ⚙
+        // sans ses points, les pastilles disent l'état.
+        for (const pastille of [sousTitres, vitesse]) {
+            await expect(pastille).toHaveCSS('width', '44px');
+            await expect(pastille).toHaveCSS('height', '44px');
+            await expect(
+                pastille.locator('.player-controls__chip-label')
+            ).toBeHidden();
+        }
+        await expect(vitesse).toHaveAccessibleName(/1×/);
+        const auMilieu = await boite(
+            page.locator('.player-controls__play').first()
+        );
+        expect(
+            Math.abs(auMilieu.x + auMilieu.width / 2 - TOURNE.width / 2)
+        ).toBeLessThanOrEqual(1);
         await expect(
             page.getByTestId('player-controls-settings-dots')
         ).toHaveCount(0);
+
+        // 3R-TEL-BOUTON-SON-LECTEUR-F1 (Hugo, 22 déc. 2026 à 09:28 : « je veux
+        // qu'on l'enlève, mais en gros qu'on le cache, quoi ») : pas de bouton
+        // du son au téléphone, et le film à plein volume.
+        await expect(page.locator('.player-controls__volume')).toHaveCount(0);
+        const film = lecteur(page).locator('video');
+        await expect
+            .poll(() =>
+                film.evaluate((v: HTMLVideoElement) => [v.volume, v.muted])
+            )
+            .toEqual([1, false]);
+        // 3R-FORMAT-IMAGE-LECTEUR-F1 (à 09:27 : « mettre un bouton directement
+        // sur le lecteur, quand j'appuie ça change le format ») : le film 16:9
+        // sur l'écran plus large du téléphone, un toucher le remplit.
+        const format = page.getByTestId('player-controls-picture-format');
+        await page.mouse.move(TOURNE.width / 2, TOURNE.height / 2);
+        await expect(format).toBeVisible();
+        await page.screenshot({
+            path: test.info().outputPath('format-entiere.png'),
+        });
+        await format.tap();
+        await expect(film).toHaveAttribute('data-picture-format', 'cover');
+        await expect(film).toHaveCSS('object-fit', 'cover');
+        await page.screenshot({
+            path: test.info().outputPath('format-remplie.png'),
+        });
 
         // Debout, sans fermer : repliées dans ⚙ ; tourné, revenues.
         await page.setViewportSize(DEBOUT);

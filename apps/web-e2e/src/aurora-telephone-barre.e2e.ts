@@ -71,9 +71,17 @@ async function rechargerAurora(page: Page): Promise<void> {
     );
 }
 
-/** Le compte ajouté, l'app en français. */
-async function preparer(page: Page): Promise<void> {
+/**
+ * Le compte ajouté, l'app en français. `avantDeRecharger` : ce qui ne doit
+ * toucher que le rechargement, pas l'ouverture du compte (elle aussi charge un
+ * document à l'adresse du compte).
+ */
+async function preparer(
+    page: Page,
+    avantDeRecharger?: () => Promise<unknown>
+): Promise<void> {
     await addXtreamPortal(page, COMPTE);
+    await avantDeRecharger?.();
     await page.evaluate((cle) => localStorage.setItem(cle, 'fr'), LANGUE);
     await rechargerAurora(page);
     await expect(page.locator('html')).toHaveAttribute('lang', /^fr/);
@@ -779,23 +787,23 @@ test.describe('@telephone le PC, même dans une fenêtre étroite', () => {
         // 17 déc. 2026, 2 fois sur 2).
         await test.step('un rechargement qui ne rend pas Aurora se refait une fois, et dit ce qu’il a reçu', async () => {
             let ratees = 0;
-            await page.route('**/xtreams/**', async (route) => {
-                if (
-                    route.request().resourceType() === 'document' &&
-                    ratees === 0
-                ) {
-                    ratees++;
-                    await route.fulfill({
-                        status: 200,
-                        contentType: 'text/plain; charset=utf-8',
-                        body: 'proxy raté (simulé)',
-                    });
-                    return;
-                }
-                await route.fallback();
-            });
-
-            await preparer(page);
+            await preparer(page, () =>
+                page.route('**/xtreams/**', async (route) => {
+                    if (
+                        route.request().resourceType() === 'document' &&
+                        ratees === 0
+                    ) {
+                        ratees++;
+                        await route.fulfill({
+                            status: 200,
+                            contentType: 'text/plain; charset=utf-8',
+                            body: 'proxy raté (simulé)',
+                        });
+                        return;
+                    }
+                    await route.fallback();
+                })
+            );
 
             expect(ratees).toBe(1);
             expect(test.info().annotations).toContainEqual({

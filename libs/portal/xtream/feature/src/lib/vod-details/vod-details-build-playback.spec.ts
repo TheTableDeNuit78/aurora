@@ -150,6 +150,20 @@ describe('buildXtreamVodPlayback (3R-REPRISE-BANDEAU-ABSENT, the length known fr
         expect(playback).not.toHaveProperty('startTime');
     });
 
+    // 3R-REPRENDRE-PC-VERIFIE-F1: « Un bon avocat » sends its minutes as
+    // `duration_secs`; its clock is the length.
+    it('carries the length the provider states for a film never seen, or only marked watched', () => {
+        const info = {
+            name: 'Un film',
+            duration: '02:01:00',
+            duration_secs: 121,
+        };
+
+        expect(build(info)?.knownDurationSeconds).toBe(7260);
+        expect(build(info, null, 1)?.knownDurationSeconds).toBe(7260);
+        expect(build(info, null, 7244)?.knownDurationSeconds).toBe(7244);
+    });
+
     it("prefers the resume row's length over the saved one", () => {
         const playback = build({ name: 'Un film' }, savedPosition(2712), 10690);
 

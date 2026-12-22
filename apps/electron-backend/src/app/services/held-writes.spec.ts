@@ -26,11 +26,8 @@ describe('held writes (3R-POSITION-ARRET)', () => {
         jest.useRealTimers();
     });
 
-    it('nothing held: the quit goes on at once', () => {
+    it('nothing held: the quit goes on at once; a write on its way: waits for it, then lets the quit go — and holds it no more', async () => {
         expect(settleHeldWrites()).toBeNull();
-    });
-
-    it('waits for a write on its way, then lets the quit go — and holds it no more', async () => {
         const write = deferred<{ success: boolean }>();
         expect(holdUntilWritten(write.promise)).toBe(write.promise);
 

@@ -184,7 +184,7 @@
 
         <div class="player-controls__row">
             <div class="player-controls__left">
-                @if (capabilities().volume) {
+                @if (hasVolume()) {
                     <div
                         class="player-controls__popover-anchor player-controls__volume"
                         (pointerenter)="volumeInteractions.pointerEnter($event)"
@@ -503,6 +503,31 @@
                                 aria-hidden="true"
                             ></span>
                         }
+                    </button>
+                }
+
+                @if (
+                    pictureFormat.available() &&
+                    !(settings.isOpen() && layout.roomy())
+                ) {
+                    @let formatName = pictureFormat.labelKey() | translate;
+                    <button
+                        mat-icon-button
+                        type="button"
+                        class="player-controls__button"
+                        data-test-id="player-controls-picture-format"
+                        (click)="pictureFormat.next()"
+                        [attr.aria-label]="
+                            'EMBEDDED_MPV.PLAYER.ASPECT_TOOLTIP'
+                                | translate: { format: formatName }
+                        "
+                        [matTooltip]="
+                            'EMBEDDED_MPV.PLAYER.ASPECT_TOOLTIP'
+                                | translate: { format: formatName }
+                        "
+                        matTooltipPosition="above"
+                    >
+                        <mat-icon svgIcon="aspect_ratio" />
                     </button>
                 }
 

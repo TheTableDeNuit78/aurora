@@ -43,6 +43,7 @@ import { ControlsSubtitleSettings } from './controls-subtitle-settings';
 import { formatRemainingTime } from './controls-format.utils';
 import { ControlsEndTime, endTimeOf } from './controls-end-time';
 import { ControlsMediaKeys, mediaKeysOf } from './controls-media-keys';
+import { pictureFormatOf } from './controls-picture-format';
 import { PLAYER_CHANNEL_ZAP } from './player-channel-zap';
 import { tellSoundsHeard } from './controls-sounds-heard';
 import { ControlsTitleMemory } from './controls-title-memory';
@@ -58,6 +59,7 @@ import { PlayerResumeOfferComponent } from './player-resume-offer.component';
 import { PlayerSettingsPanelComponent } from './player-settings-panel.component';
 import { PlayerTimelineComponent } from './player-timeline.component';
 import { PlayerUpNextCardComponent } from './player-up-next-card.component';
+import { isTouchPhone } from './touch-phone';
 
 @Component({
     selector: 'app-player-controls',
@@ -134,11 +136,11 @@ export class PlayerControlsComponent implements OnDestroy {
             reveal: () => this.reveal(),
             toggleFullscreen: () => void this.toggleFullscreen(),
             closePopovers: () => this.closePopovers(),
-            // Rechecked when the click's delay ends (loading may start).
-            togglePlay: () => {
-                if (this.vm.canTogglePlayFromSurface()) this.togglePlay();
-            },
+            // Unguarded: a double-click undoes its first click even if the
+            // film started loading in between.
+            togglePlay: () => this.togglePlay(),
             canTogglePlay: () => this.vm.canTogglePlayFromSurface(),
+            isEnded: () => this.state().status === 'ended',
             isMenuOpen: () => this.menus.anyOpen(),
             controlsVisible: () => this.controlsAreVisible(),
             hideControls: () => this.visibility.hide(),
@@ -159,7 +161,7 @@ export class PlayerControlsComponent implements OnDestroy {
         wasTouchInteraction: (event) => this.surface.wasTouchInteraction(event),
         isEmulatedHover: (event) => this.surface.isEmulatedHover(event),
         wasPointerFocusRelease: () => this.surface.wasPointerFocusRelease(),
-        canAdjustVolume: () => this.capabilities().volume,
+        canAdjustVolume: () => this.hasVolume(),
         reveal: (options) => this.reveal(options),
     });
     readonly chrome = new ControlsChromeInteractions({
@@ -170,6 +172,14 @@ export class PlayerControlsComponent implements OnDestroy {
 
     readonly state = computed(() => this.controller().state());
     readonly capabilities = computed(() => this.controller().capabilities());
+    /**
+     * 3R-TEL-BOUTON-SON-LECTEUR-F1 (Hugo, 22 Dec 2026 at 09:28: « qu'on le
+     * cache, quoi »): no sound button on a phone, whose own keys do it.
+     */
+    private readonly phone = isTouchPhone();
+    readonly hasVolume = computed(
+        () => this.capabilities().volume && !this.phone
+    );
     /** None on a film its server lets jump nowhere: it says why (C491 A). */
     readonly jumps = new ControlsJumps({
         state: this.state,
@@ -189,6 +199,8 @@ export class PlayerControlsComponent implements OnDestroy {
         commands: () => this.titleMemory.controller().commands,
         reveal: (options) => this.reveal(options),
     });
+    /** The picture button and its key, Z (3R-FORMAT-IMAGE-LECTEUR-F1). */
+    readonly pictureFormat = pictureFormatOf(this, this.host, this.translate);
     readonly upNextCard = new ControlsUpNext(upNextOf(this));
     /** « Recommencer depuis le début », 10 s after a resume (C143 a). */
     readonly resume = new ControlsResume(resumeOf(this));
@@ -265,7 +277,7 @@ export class PlayerControlsComponent implements OnDestroy {
             hostElement: () => this.host,
             canTogglePaused: () => this.canTogglePlay(),
             canSeek: () => this.canSeek(),
-            canAdjustVolume: () => this.capabilities().volume,
+            canAdjustVolume: () => this.hasVolume(),
             canToggleFullscreen: () => this.canFullscreen(),
             onEscape: () => this.closePopovers(),
             togglePaused: () => this.togglePlay(),
@@ -273,6 +285,8 @@ export class PlayerControlsComponent implements OnDestroy {
             seekBy: (delta) => this.seekBy(delta),
             adjustVolume: (delta) => this.volumeInteractions.adjust(delta),
             toggleMute: () => this.volumeInteractions.toggleMute(),
+            canChangePictureFormat: () => this.pictureFormat.available(),
+            nextPictureFormat: () => this.pictureFormat.next(),
         });
         effect((onCleanup) => {
             const playerSurface = this.playerSurface();

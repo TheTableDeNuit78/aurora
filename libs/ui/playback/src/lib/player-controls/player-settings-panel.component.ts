@@ -18,6 +18,7 @@ import type { ControlsMenuSelection } from './controls-menu-selection';
 import type { ControlsSettings } from './controls-settings';
 import type { SettingsGroup } from './controls-settings-groups';
 import type { ControlsSubtitleSettings } from './controls-subtitle-settings';
+import { pictureFormatLabelKey } from './picture-format';
 import type { PlayerController, PlayerTrack } from './player-controls.model';
 import {
     SettingsRadioDirective,
@@ -87,6 +88,7 @@ export class PlayerSettingsPanelComponent implements OnDestroy {
     readonly subtitleColorPresets = SUBTITLE_COLOR_PRESETS;
     readonly subtitleDelayStep = SUBTITLE_DELAY_STEP_SECONDS;
     readonly subtitleDelayLabel = subtitleDelayLabel;
+    readonly aspectLabelKey = pictureFormatLabelKey;
 
     /** The control that opened the panel, and whether the keyboard did. */
     private readonly opener = document.activeElement;

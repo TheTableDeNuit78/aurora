@@ -34,7 +34,7 @@ export interface VodPlaybackParts {
 /**
  * The playback the route copy resolves to, with the saved resume point when
  * `position` is given, and the length measured at a viewing before (the
- * resume row's, else `savedLengthSeconds`), kept only when finite and > 0.
+ * resume row's, else `savedLengthSeconds`), else the provider's.
  * Null when the item carries no playable source or no playlist is current.
  */
 export function buildXtreamVodPlayback(
@@ -76,7 +76,7 @@ export function buildXtreamVodPlayback(
         title: presentation.title,
         thumbnail: presentation.posterUrl,
         ...(position ? { startTime: position.positionSeconds } : {}),
-        ...knownDurationOf(knownDurationSeconds),
+        ...knownDurationOf(knownDurationSeconds, info),
         contentInfo,
         userAgent: playlist.userAgent,
         referer: playlist.referrer,

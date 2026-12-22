@@ -135,11 +135,6 @@ describe('EpgListViewComponent', () => {
         expect(component.renderState()).toBe('provider-no-epg');
     });
 
-    it('reports empty-day when programmes exist but not for the viewed day', () => {
-        setInputs({ programs: [programAt(3 * 1440, 60)] });
-        expect(component.renderState()).toBe('empty-day');
-    });
-
     it('honours a controlled non-today selectedDate', () => {
         const future = programAt(3 * 1440, 60);
         setInputs({
@@ -149,7 +144,7 @@ describe('EpgListViewComponent', () => {
         expect(component.renderState()).toBe('list');
     });
 
-    it('follows a programmatic selectedDate change from the host', () => {
+    it('reports empty-day for a day without programmes, and follows a programmatic selectedDate change from the host', () => {
         const future = programAt(3 * 1440, 60);
         setInputs({ programs: [future] });
         expect(component.renderState()).toBe('empty-day');

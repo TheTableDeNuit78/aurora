@@ -37,7 +37,7 @@ function ownSession(page: Page): CdpSession {
         connection?.toImpl?.(page)?.delegate?._mainFrameSession?._client;
     if (typeof session?.send !== 'function') {
         throw new Error(
-            "Playwright's own CDP session is not where 1.64 keeps it: see real-window-state.fixture.ts"
+            "Playwright's own CDP session is not where 1.66.1 keeps it: see real-window-state.fixture.ts"
         );
     }
     return session;

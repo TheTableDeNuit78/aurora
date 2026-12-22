@@ -73,6 +73,10 @@ interface Out {
     read: unknown;
     brokenRead: unknown;
     notTextRead: unknown;
+    threeChanged: number[];
+    threeRows: Rows;
+    threeRead: unknown;
+    threeBrokenRead: unknown;
     oldRead: unknown;
     forgotten: boolean[];
     oldRows: Rows;
@@ -115,6 +119,20 @@ const BODY = `
     out.brokenRead = lists.readBackupLists(sqlite);
     setHome('12');
     out.notTextRead = lists.readBackupLists(sqlite);
+
+    // The window's lists: a row each, only the one that moved rewritten.
+    const three = open();
+    const given = { homeHidden: '["a"]', hiddenTitles: '[{"type":"vod","name":"x"}]', waitedSearches: '[{"term":"dune"}]', sheetChoices: '[["k","v"]]' };
+    out.threeChanged = [
+        lists.keepBackupLists(three, given),
+        lists.keepBackupLists(three, given),
+        lists.keepBackupLists(three, { ...given, waitedSearches: '[]' }),
+        lists.keepBackupLists(three, { hiddenTitles: 3 }),
+    ];
+    out.threeRows = rows(three);
+    out.threeRead = lists.readBackupLists(three);
+    three.prepare("UPDATE app_state SET value = '{nope' WHERE key = 'aurora:settings:lists.hiddenTitles'").run();
+    out.threeBrokenRead = lists.readBackupLists(three);
 
     // A base an Aurora of before kept its ⚠ titles in, its outbox in place.
     const old = open();
@@ -180,6 +198,34 @@ describe('backup-lists (3R-FIREBASE-TOUT-PETIT)', () => {
         expect(out.read).toEqual({ homeHidden: '["c"]' });
         expect(out.brokenRead).toEqual({});
         expect(out.notTextRead).toEqual({});
+    });
+
+    it('keeps the hidden titles, the waited searches and the chosen sheets in a row each, and reads each back alone', () => {
+        const kept = {
+            homeHidden: '["a"]',
+            hiddenTitles: '[{"type":"vod","name":"x"}]',
+            waitedSearches: '[]',
+            sheetChoices: '[["k","v"]]',
+        };
+        expect(out.threeChanged).toEqual([4, 0, 1, 0]);
+        expect(out.threeRows).toEqual({
+            'aurora:settings:lists.homeHidden': JSON.stringify(kept.homeHidden),
+            'aurora:settings:lists.hiddenTitles': JSON.stringify(
+                kept.hiddenTitles
+            ),
+            'aurora:settings:lists.waitedSearches': JSON.stringify(
+                kept.waitedSearches
+            ),
+            'aurora:settings:lists.sheetChoices': JSON.stringify(
+                kept.sheetChoices
+            ),
+        });
+        expect(out.threeRead).toEqual(kept);
+        expect(out.threeBrokenRead).toEqual({
+            homeHidden: kept.homeHidden,
+            waitedSearches: kept.waitedSearches,
+            sheetChoices: kept.sheetChoices,
+        });
     });
 
     it('never reads the ⚠ titles of before; forgets their row once, marked for Firebase to forget it too', () => {

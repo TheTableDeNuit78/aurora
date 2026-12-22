@@ -95,10 +95,6 @@ describe('WebVideoControlsAdapter (commands & edge branches)', () => {
         }).not.toThrow();
     });
 
-    it('reports no capabilities before a video is attached', () => {
-        expect(adapter.capabilities()).toEqual(DEFAULT_PLAYER_CAPABILITIES);
-    });
-
     it('disables seek capability for an infinite-duration live stream', () => {
         adapter.attach(createVideo({ duration: Infinity }));
 
@@ -246,7 +242,8 @@ describe('WebVideoControlsAdapter (commands & edge branches)', () => {
         ).toBeGreaterThanOrEqual(2);
     });
 
-    it('restores the canonical empty state and preserves series context', () => {
+    it('reports no capabilities before a video is attached, restores the canonical empty state and preserves series context', () => {
+        expect(adapter.capabilities()).toEqual(DEFAULT_PLAYER_CAPABILITIES);
         const seriesNavigation = signal<SeriesPlaybackNavigation | null>({
             canPrevious: true,
             canNext: false,
@@ -411,6 +408,53 @@ describe('WebVideoControlsAdapter (commands & edge branches)', () => {
             expect('jumpsBlocked' in adapter.state()).toBe(false);
             adapter.commands.seekBy(10);
             expect(seek).toHaveBeenCalledWith(614);
+        });
+    });
+
+    describe('the picture format (3R-FORMAT-IMAGE-LECTEUR-F1)', () => {
+        const shown = (video: HTMLVideoElement) =>
+            video.dataset['pictureFormat'];
+
+        it('starts whole, draws the format chosen, and says it', () => {
+            const video = createVideo();
+            adapter.attach(video);
+            expect(adapter.capabilities().aspectRatio).toBe(true);
+            expect(adapter.state().aspectRatio).toBe('no');
+            expect(shown(video)).toBeUndefined();
+
+            adapter.commands.setAspectRatio('cover');
+            expect(adapter.state().aspectRatio).toBe('cover');
+            expect(shown(video)).toBe('cover');
+
+            // One it does not know: the picture stays as it is.
+            adapter.commands.setAspectRatio('21:9');
+            expect(adapter.state().aspectRatio).toBe('cover');
+            expect(shown(video)).toBe('cover');
+        });
+
+        it('keeps it when the source starts again, drops it with the player', () => {
+            const video = createVideo();
+            adapter.attach(video);
+            adapter.commands.setAspectRatio('fill');
+            video.dispatchEvent(new Event('emptied'));
+            video.dispatchEvent(new Event('loadedmetadata'));
+            expect(shown(video)).toBe('fill');
+
+            adapter.detach();
+            expect(shown(video)).toBeUndefined();
+            adapter.attach(video);
+            expect(adapter.state().aspectRatio).toBe('no');
+        });
+
+        it('says the shape of the picture once the element knows it', () => {
+            const video = createVideo();
+            adapter.attach(video);
+            expect('pictureRatio' in adapter.state()).toBe(false);
+
+            Object.defineProperty(video, 'videoWidth', { value: 1440 });
+            Object.defineProperty(video, 'videoHeight', { value: 1080 });
+            video.dispatchEvent(new Event('resize'));
+            expect(adapter.state().pictureRatio).toBeCloseTo(4 / 3);
         });
     });
 

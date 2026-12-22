@@ -25,6 +25,12 @@ describe('WorkspaceShellSearchSyncService', () => {
     let searchService: WorkspaceShellSearchService;
     const xtreamCategoryId = signal<number | null>(null);
     const stalkerCategoryId = signal<string | null>(null);
+    /** The PC, whose Recherche reads the app's own database. */
+    const runtime = {
+        isElectron: true,
+        supportsDownloads: true,
+        supportsXtreamSqliteDataSource: true,
+    };
     let trigger: 'imperative' | 'popstate';
     let navigationInfo: unknown;
     const currentNavigation = signal<{ extras: NavigationExtras } | null>(null);
@@ -72,6 +78,7 @@ describe('WorkspaceShellSearchSyncService', () => {
 
     beforeEach(() => {
         jest.useFakeTimers();
+        runtime.supportsXtreamSqliteDataSource = true;
         xtreamCategoryId.set(null);
         stalkerCategoryId.set(null);
         events = new Subject<NavigationEnd>();
@@ -134,10 +141,7 @@ describe('WorkspaceShellSearchSyncService', () => {
                 },
                 {
                     provide: RuntimeCapabilitiesService,
-                    useValue: {
-                        isElectron: true,
-                        supportsDownloads: true,
-                    },
+                    useValue: runtime,
                 },
                 {
                     provide: XtreamStore,
@@ -329,13 +333,18 @@ describe('WorkspaceShellSearchSyncService', () => {
     );
 
     // 3R-FILTRE-LISTE-ATTEND-FIN-DE-FRAPPE-F4: the filter of a list acted
-    // 300 ms after the last letter only.
-    it.each(['vod', 'series', 'live'])(
+    // 300 ms after the last letter only. 5-RECHERCHE-FILTRES-F3: so did the
+    // account's Recherche, on the PC too.
+    it.each(['vod', 'series', 'live', 'search'])(
         'follows each letter in the %s of an Xtream account, the URL once the typing pauses',
         (section) => {
             const url = `/workspace/xtreams/pl-1/${section}`;
-            const setTerm = TestBed.inject(XtreamStore)
-                .setCategorySearchTerm as jest.Mock;
+            const store = TestBed.inject(XtreamStore);
+            const setTerm = (
+                section === 'search'
+                    ? store.setSearchTerm
+                    : store.setCategorySearchTerm
+            ) as jest.Mock;
             navigateTo(url);
             TestBed.flushEffects();
             setTerm.mockClear();
@@ -357,6 +366,25 @@ describe('WorkspaceShellSearchSyncService', () => {
             });
         }
     );
+
+    it('waits for the typing to pause in the Recherche off the PC, which asks a server', () => {
+        runtime.supportsXtreamSqliteDataSource = false;
+        navigateTo('/workspace/xtreams/pl-1/search');
+        TestBed.flushEffects();
+        const setTerm = TestBed.inject(XtreamStore).setSearchTerm as jest.Mock;
+        setTerm.mockClear();
+
+        for (const typed of ['ame', 'amel']) {
+            service.onSearchInput(typed);
+            TestBed.flushEffects();
+            jest.advanceTimersByTime(SEARCH_INPUT_DEBOUNCE_MS - 1);
+        }
+        expect(setTerm).not.toHaveBeenCalled();
+
+        jest.advanceTimersByTime(1);
+        TestBed.flushEffects();
+        expect(setTerm.mock.calls).toEqual([['amel']]);
+    });
 
     it('keeps the letters typed while the URL was being given the term before them', () => {
         navigateTo('/workspace/xtreams/pl-1/vod');

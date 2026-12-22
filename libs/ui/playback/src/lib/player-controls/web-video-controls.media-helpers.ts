@@ -29,6 +29,8 @@ export const WEB_VIDEO_EVENTS = [
     'volumechange',
     'ratechange',
     'loadedmetadata',
+    // The picture's own size changed on the way (a live channel, a quality).
+    'resize',
     'loadeddata',
     'canplay',
     'ended',
