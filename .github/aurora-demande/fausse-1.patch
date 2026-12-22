@@ -1,0 +1,13 @@
+diff --git a/libs/shared/m3u-utils/src/lib/channel-initials.util.ts b/libs/shared/m3u-utils/src/lib/channel-initials.util.ts
+index d4978cb1..c04f6819 100644
+--- a/libs/shared/m3u-utils/src/lib/channel-initials.util.ts
++++ b/libs/shared/m3u-utils/src/lib/channel-initials.util.ts
+@@ -47,7 +47,7 @@ export function channelInitials(name: string | null | undefined): string {
+         .split(/[^\p{L}\p{N}]+/u)
+         .filter((word) => word && !TECHNICAL_WORDS.has(word));
+     const [first, second = ''] = words;
+-    if (!first) return 'TV';
++    if (!first) return '';
+     if (first.length <= 3) return first;
+     if (/^\d{1,2}$/.test(second)) return first.slice(0, 2) + second;
+     return first.slice(0, 2);

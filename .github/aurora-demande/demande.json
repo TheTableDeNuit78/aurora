@@ -1,47 +1,70 @@
 {
- "source": "3c9e75810bda4e6d49adba183572be083195f3bf",
+ "source": "3edf230028a441e71b51f46d4c05060f35e24c2a",
  "lots": [
-  "f7",
-  "f7-icone.cjs"
+  "f2",
+  "fausse.cjs"
  ],
- "base": "5bc32b4af4c2cb4ad318bc0690dedf7ac9113a7c",
- "copie": "f7",
+ "base": "a74bd0baf3b92c4960cdbe0508b1c4e5bce521f6",
+ "copie": "f2",
  "verts": [],
  "fausses": [],
  "petits": {
   "verts": [
-   "libs/playlist/m3u/feature-player/src/lib/video-player/video-player-sidebar.spec.ts",
-   "libs/portal/shared/ui/src/lib/components/unified-collection/unified-collection-page-phone.spec.ts"
+   "libs/shared/m3u-utils/src/lib/channel-initials.util.spec.ts",
+   "libs/shared/m3u-utils/src/lib/petits-faux-saute.spec.ts",
+   "libs/shared/m3u-utils/src/lib/petits-faux-tombe.spec.ts",
+   "libs/shared/m3u-utils/src/lib/petits-faux-vide.spec.ts",
+   "tools/aurora-speed/code-du-clic.test.cjs",
+   "tools/aurora-speed/petits-faux.test.cjs"
   ],
   "fausses": [
    {
-    "id": "icone-tri-1",
+    "id": "fausse-1",
     "specs": [
-     "libs/portal/shared/ui/src/lib/components/unified-collection/unified-collection-page-phone.spec.ts"
+     "libs/shared/m3u-utils/src/lib/channel-initials.util.spec.ts"
     ],
-    "tombe": "draws the field, the pills and the sort as the mock-ups",
-    "dit": "l'icône du tri remise sur la ligne d'écriture"
+    "tombe": "never leaves the slot empty",
+    "dit": "témoin : un vrai défaut, vu"
    },
    {
-    "id": "icone-tri-2",
+    "id": "fausse-2",
     "specs": [
-     "libs/playlist/m3u/feature-player/src/lib/video-player/video-player-sidebar.spec.ts"
+     "libs/shared/m3u-utils/src/lib/channel-initials.util.spec.ts"
     ],
-    "tombe": "keeps the chevron in the middle of its button",
-    "dit": "le chevron de la liste remis sur la ligne d’écriture"
+    "tombe": "never leaves the slot empty",
+    "dit": "ne change rien"
+   },
+   {
+    "id": "fausse-3",
+    "specs": [
+     "libs/shared/m3u-utils/src/lib/channel-initials.util.spec.ts"
+    ],
+    "tombe": "otherwise takes the first two letters",
+    "dit": "le mauvais titre attendu"
+   },
+   {
+    "id": "fausse-4",
+    "specs": [
+     "libs/shared/m3u-utils/src/lib/channel-initials.util.spec.ts"
+    ],
+    "tombe": "never leaves the slot empty",
+    "dit": "casse la syntaxe"
+   },
+   {
+    "id": "fausse-5",
+    "specs": [
+     "tools/aurora-speed/code-du-clic.test.cjs"
+    ],
+    "tombe": "keeps nothing asked before the click",
+    "dit": "node : ne change rien"
    }
   ],
   "formes": [
-   "libs/playlist/m3u/feature-player/src/lib/video-player/video-player-sidebar.spec.ts",
-   "libs/playlist/m3u/feature-player/src/lib/video-player/video-player.component.scss",
-   "libs/portal/shared/ui/src/lib/components/unified-collection/unified-collection-page-phone.scss",
-   "libs/portal/shared/ui/src/lib/components/unified-collection/unified-collection-page-phone.spec.ts",
-   "libs/portal/xtream/feature/src/lib/new-titles/new-titles-first-cards.ts",
-   "libs/portal/xtream/feature/src/lib/new-titles/xtream-new-titles-page.component.html",
-   "libs/portal/xtream/feature/src/lib/new-titles/xtream-new-titles-page.component.spec.ts",
-   "libs/portal/xtream/feature/src/lib/new-titles/xtream-new-titles-page.component.ts",
-   "libs/ui/components/src/lib/channel-list-container/epg-mapping-dialog/epg-mapping-dialog.component.spec.ts",
-   "libs/ui/components/src/lib/channel-list-container/epg-mapping-dialog/epg-mapping-dialog.component.ts"
+   "libs/shared/m3u-utils/src/lib/petits-faux-formes.ts",
+   "libs/shared/m3u-utils/src/lib/petits-faux-saute.spec.ts",
+   "libs/shared/m3u-utils/src/lib/petits-faux-tombe.spec.ts",
+   "libs/shared/m3u-utils/src/lib/petits-faux-vide.spec.ts",
+   "tools/aurora-speed/petits-faux.test.cjs"
   ]
  }
 }

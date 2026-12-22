@@ -235,7 +235,11 @@
                                     'LAYOUT.HIDE_CHANNELS_LIST' | translate
                                 "
                                 [matTooltip]="
-                                    'LAYOUT.TOGGLE_SIDEBAR_TOOLTIP' | translate
+                                    'LAYOUT.TOGGLE_SIDEBAR_TOOLTIP'
+                                        | translate
+                                        | onTouch
+                                            : ('LAYOUT.HIDE_CHANNELS_LIST'
+                                                  | translate)
                                 "
                                 (click)="sidebarToggleRequested.emit()"
                             >
