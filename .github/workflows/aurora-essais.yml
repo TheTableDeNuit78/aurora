@@ -1,17 +1,25 @@
 name: 'Aurora — tous les essais'
 
 # Aurora est fondé sur IPTVnator (licence MIT, voir LICENSE.md ; le nom et le logo d'IPTVnator ne sont pas les nôtres :
-# TRADEMARK.md). Ce dépôt est un instantané du code, envoyé une fois par nuit : chaque envoi rejoue ici TOUS les essais
-# (lint, types, jest, les e2e web et Electron) sur les serveurs de GitHub, à la place du PC.
+# TRADEMARK.md). Ce dépôt est un instantané du code : `master` (après chaque passage et la nuit) et la branche de chaque
+# fenêtre qui code, f1 à f5 (son travail, avant master) ; chaque envoi rejoue ici TOUS les essais (lint, types, jest,
+# les e2e web et Electron) sur les serveurs de GitHub, à la place du PC.
 # Adapté de .github/workflows/e2e-tests.yaml d'IPTVnator : Windows seul (l'app tourne sous Windows, et les captures de
 # référence des e2e web sont celles de win32), et plus de tranches pour Electron (103 min d'un bout à l'autre à 1 worker).
 # Chaque essai tombé se lit dans les annotations du run (le reporter « github » de Playwright), sans connexion ; le
 # détail (results.json, traces) dans les artefacts de 7 jours.
 
+# Les branches des fenêtres (Hugo #214, 22 déc. 2026 à 00:25 : « faudrait que chaque fenetre puisse envoye aussi sur github
+# ducoup ») : chacune a sa file (le groupe de concurrency ci-dessous suit la branche), elles ne s'attendent pas entre elles.
 on:
     push:
         branches:
             - master
+            - f1
+            - f2
+            - f3
+            - f4
+            - f5
     workflow_dispatch:
 
 # Un envoi par tâche passée (C621 C, Hugo, 22 déc. 2026 à 00:12) : chaque instantané garde SON run entier, jamais annulé par
@@ -53,21 +61,59 @@ jobs:
               run: pnpm install --frozen-lockfile
 
             # Chaque étape joue même si la précédente est tombée : un run dit tout d'un coup.
+            # Une étape rouge publie ses lignes d'erreur en UNE annotation (lisible sans connexion, par l'API des check-runs :
+            # le journal d'un job, lui, demande une connexion — « Must have admin rights to Repository », 403, essayé le
+            # 22 déc. 2026 à 00:55 sur le run n° 1, où « Types des specs » et « Jest » sont tombés sans rien dire d'autre que
+            # « exit code 1 »). bash est lancé en -e -o pipefail : d'où les « || c=$? » et « || true ».
             - name: Lint de tous les projets
               if: ${{ !cancelled() && steps.install.outcome == 'success' }}
-              run: pnpm exec nx run-many --target=lint --all --output-style=static
+              shell: bash
+              run: |
+                  c=0; pnpm exec nx run-many --target=lint --all --output-style=static > verif.txt 2>&1 || c=$?
+                  cat verif.txt
+                  if [ "$c" -ne 0 ]; then
+                      l=$( { grep -aE '[0-9]+:[0-9]+ +error|✖|Failed tasks|^ +- [^ ]+:lint' verif.txt || true; } | head -80 | sed 's/%/%25/g; s/\r//g' | awk 'BEGIN { ORS = "%0A" } { print }')
+                      echo "::error title=Lint de tous les projets::${l:-aucune ligne reconnue : le journal du job (connecté)}"
+                  fi
+                  exit $c
 
             - name: Types de l'app (web, backend, faux serveurs)
               if: ${{ !cancelled() && steps.install.outcome == 'success' }}
-              run: pnpm run typecheck:ci
+              shell: bash
+              run: |
+                  c=0; pnpm run typecheck:ci > verif.txt 2>&1 || c=$?
+                  cat verif.txt
+                  if [ "$c" -ne 0 ]; then
+                      l=$( { grep -aE 'error TS[0-9]+|ERR_|Error:' verif.txt || true; } | head -80 | sed 's/%/%25/g; s/\r//g' | awk 'BEGIN { ORS = "%0A" } { print }')
+                      echo "::error title=Types de l'app::${l:-aucune ligne reconnue : le journal du job (connecté)}"
+                  fi
+                  exit $c
 
+            # tools/typecheck/spec-typecheck.mjs écrit « FAIL <tsconfig.spec.json>: N error(s) », puis chaque erreur, en retrait
+            # de 5 espaces (spec-typecheck.mjs:301-306).
             - name: Types des specs
               if: ${{ !cancelled() && steps.install.outcome == 'success' }}
-              run: pnpm run typecheck:spec
+              shell: bash
+              run: |
+                  c=0; pnpm run typecheck:spec > verif.txt 2>&1 || c=$?
+                  cat verif.txt
+                  if [ "$c" -ne 0 ]; then
+                      l=$( { grep -aE '^(FAIL |     )' verif.txt || true; } | head -80 | sed 's/%/%25/g; s/\r//g' | awk 'BEGIN { ORS = "%0A" } { print }')
+                      echo "::error title=Types des specs::${l:-aucune ligne reconnue : le journal du job (connecté)}"
+                  fi
+                  exit $c
 
             - name: Jest, tous les projets
               if: ${{ !cancelled() && steps.install.outcome == 'success' }}
-              run: pnpm run test:unit:ci
+              shell: bash
+              run: |
+                  c=0; pnpm run test:unit:ci > verif.txt 2>&1 || c=$?
+                  cat verif.txt
+                  if [ "$c" -ne 0 ]; then
+                      l=$( { grep -aE '(^| )FAIL |● |Test Suites:|^Tests:|Failed tasks|^ +- [^ ]+:test' verif.txt || true; } | head -80 | sed 's/%/%25/g; s/\r//g' | awk 'BEGIN { ORS = "%0A" } { print }')
+                      echo "::error title=Jest, tous les projets::${l:-aucune ligne reconnue : le journal du job (connecté)}"
+                  fi
+                  exit $c
 
     electron-e2e:
         name: Electron E2E (${{ matrix.shard }}/10)
@@ -94,6 +140,17 @@ jobs:
 
             - name: Install Dependencies
               run: pnpm install --frozen-lockfile
+
+            # Le serveur du téléphone : la cible e2e ne dépend que de electron-backend:build-e2e
+            # (apps/electron-backend-e2e/project.json:33-34 ; la cible de la l. 26 a aussi web-backend:build et web:build-hosted) ;
+            # sans eux, chaque e2e qui démarre le serveur tombe (« the server files missing (dist/apps/web-backend/main.cjs,
+            # dist/apps/hosted-pwa) » : 3 rouges au run n° 1, le 22 déc. 2026). Le PC les bâtit à part avant ses e2e Electron
+            # (passage-groupe.sh, batir_electron). Deux étapes : pwsh ne juge que le code de la dernière commande d'un bloc.
+            - name: Build du serveur du téléphone (web-backend)
+              run: pnpm exec nx run web-backend:build --output-style=static
+
+            - name: Build de la PWA hébergée (web:build-hosted)
+              run: pnpm exec nx run web:build-hosted --output-style=static
 
             # La suite pilote Electron par _electron de Playwright : aucun navigateur à installer.
             - name: Run Electron E2E Tests
