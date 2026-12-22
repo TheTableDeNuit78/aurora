@@ -283,14 +283,6 @@ $group-gap: 2px;
     }
 }
 
-// « 13:00 – 13:40 » is 70px wide: a narrower card keeps its start alone, whole
-// (22 Dec 2026: « 13:00 – 13:4 »). The hours are in the card's tooltip.
-@container epg-text (width < 71px) {
-    .epg-timeline__block-end {
-        display: none;
-    }
-}
-
 // « Regarder » (26px) under the pointer, in the lowest cards.
 @container epg-text (height < #{$title-line}) {
     .epg-timeline__block-title {

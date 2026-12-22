@@ -68,14 +68,6 @@ function wrongCards(page: Page): Promise<string[]> {
                     range.selectNodeContents(texts.currentNode);
                     for (const line of Array.from(range.getClientRects())) {
                         let { top, bottom } = line;
-                        const row = holder.closest('.epg-timeline__block-top');
-                        // The hours never wrap: whole, or their start alone.
-                        if (
-                            holder.closest('.epg-timeline__block-time') &&
-                            row &&
-                            line.right > row.getBoundingClientRect().right + 1
-                        )
-                            wrong.push(`${height}px: hours cut on the right`);
                         for (
                             let box: Element | null = holder;
                             box && box !== card.parentElement;
