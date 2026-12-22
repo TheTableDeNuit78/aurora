@@ -910,6 +910,11 @@ jobs:
             - name: Les écrans, 4 sur 4
               if: ${{ !cancelled() && steps.essayer.conclusion != 'skipped' }}
               run: node .github/scripts/aurora-mobile.mjs images 4
+
+            # à la demande (--releve=mobile-mesures) : cinq minutes de plus, qui ne refusent rien
+            - name: Les mesures
+              if: ${{ !cancelled() && steps.essayer.conclusion != 'skipped' && startsWith(github.event.head_commit.message, 'Releve mobile avec mesures') }}
+              run: node .github/scripts/aurora-mobile.mjs mesures emulator-5554
     # FIN DU RELEVÉ
 
     web-e2e:

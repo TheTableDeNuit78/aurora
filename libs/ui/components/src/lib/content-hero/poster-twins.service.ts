@@ -1,4 +1,4 @@
-import { Injectable } from '@angular/core';
+import { Injectable, signal } from '@angular/core';
 
 /** TMDB's own image host: its posters have no twin to try. */
 const TMDB_IMAGE_HOST = 'image.tmdb.org';
@@ -65,6 +65,13 @@ export class PosterTwins {
         string,
         { broken: number; drawn: boolean }
     >();
+    private readonly deaths = signal(0);
+
+    /**
+     * How many sites died this session: a template that draws `addresses`
+     * reads it to follow a site another list found dead.
+     */
+    readonly deadSites = this.deaths.asReadonly();
 
     /** The addresses to try for `url`, in order; none for a blank one. */
     addresses(url: string | null | undefined): readonly string[] {
@@ -80,7 +87,10 @@ export class PosterTwins {
         const host = hostOf(url);
         if (!host) return;
         const seen = this.hosts.get(host) ?? { broken: 0, drawn: false };
-        this.hosts.set(host, { ...seen, broken: seen.broken + 1 });
+        const broken = seen.broken + 1;
+        this.hosts.set(host, { ...seen, broken });
+        if (!seen.drawn && broken === DEAD_AFTER_BROKEN)
+            this.deaths.update((deaths) => deaths + 1);
     }
 
     /** `url` was drawn: its site is alive. */

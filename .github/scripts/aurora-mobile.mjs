@@ -402,6 +402,16 @@ async function essaisDeLApp(serie) {
     return tombes ? 1 : 0;
 }
 
+/** Les mesures écrites avec l'app (mobile-shell/tools/measure-*.mjs), à la demande : leurs lignes entières, une annotation chacune. */
+async function mesures(serie) {
+    const { fermer } = await telephone(serie);
+    for (const f of readdirSync(path.join(APP, 'tools')).filter((x) => /^measure-.*\.mjs$/.test(x)).sort()) {
+        fermer();
+        await etape(f, `timeout 900 node ${APP}/tools/${f} ${serie}`, { vitale: false, dit: (s) => s.trim() });
+    }
+    return tombes ? 1 : 0;
+}
+
 /** La mise à jour par-dessus garde tout ; la marche arrière est refusée ; l'ancien code sous un numéro plus haut passe (1.14). */
 async function misesAJour(serie) {
     const { codes, lancer, poser, numero, avecLaPage, essai } = await telephone(serie);
@@ -505,7 +515,8 @@ if (process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.ar
         else if (ordre === 'essais') process.exitCode = await essaisDeLApp(quoi);
         else if (ordre === 'mises-a-jour') process.exitCode = await misesAJour(quoi);
         else if (ordre === 'images') await images(Number(quoi));
-        else throw new Error('usage : node aurora-mobile.mjs batir | essayer <emulator-…> | mises-a-jour <emulator-…> | images <1 à 4>');
+        else if (ordre === 'mesures') process.exitCode = await mesures(quoi);
+        else throw new Error('usage : node aurora-mobile.mjs batir | essayer <emulator-…> | mises-a-jour <emulator-…> | images <1 à 4> | mesures <emulator-…>');
     } catch (e) {
         dire('error', 'Mobile : PANNE', String(e.stack ?? e));
         process.exitCode = 2;

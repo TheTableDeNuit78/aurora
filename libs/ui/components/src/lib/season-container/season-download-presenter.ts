@@ -334,7 +334,10 @@ export class SeasonDownloadPresenter {
             Number.isSafeInteger(download.id) &&
             download.id > 0
         ) {
-            await this.downloadsService.resumeDownload(download.id);
+            const { success } = await this.downloadsService.resumeDownload(
+                download.id
+            );
+            if (!success) this.notify('DOWNLOADS.ACTION_FAILED');
         }
     }
 
@@ -373,7 +376,10 @@ export class SeasonDownloadPresenter {
             return EPISODE_DOWNLOAD_STATES.pending;
         }
         if (download?.status === 'paused') {
-            return EPISODE_DOWNLOAD_STATES.resume;
+            // Pressed: on its way, before the engine has answered.
+            return this.downloadsService.isResuming(download.id)
+                ? EPISODE_DOWNLOAD_STATES.pending
+                : EPISODE_DOWNLOAD_STATES.resume;
         }
         if (download?.status === 'completed') {
             if (

@@ -1,6 +1,10 @@
 import { loadTmdbMatcher } from './tmdb-matcher-loader';
 import { TmdbApiClient } from './tmdb-api-client';
-import { TmdbClientCache, TmdbClientRuntime } from './tmdb-client-contracts';
+import {
+    keepTmdbRow,
+    TmdbClientCache,
+    TmdbClientRuntime,
+} from './tmdb-client-contracts';
 import { TMDB_DETAILS_CACHE_TTL_MS } from './tmdb-config';
 import {
     fillSeasonFromFallback,
@@ -139,7 +143,7 @@ export class TmdbSeasonClient {
                 language,
                 this.runtime.apiKey()
             );
-            await this.cache.set({
+            keepTmdbRow(this.cache, {
                 mediaType: 'tv',
                 lookupKey,
                 language,

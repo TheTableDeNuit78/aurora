@@ -4,7 +4,11 @@ import {
     TmdbMediaType,
 } from '@iptvnator/shared/interfaces';
 import { TmdbApiClient, isTmdbNotFound } from './tmdb-api-client';
-import { TmdbClientCache, TmdbClientRuntime } from './tmdb-client-contracts';
+import {
+    keepTmdbRow,
+    TmdbClientCache,
+    TmdbClientRuntime,
+} from './tmdb-client-contracts';
 import { trimDetailsForCache } from './tmdb-cache-payload';
 import { TMDB_DETAILS_CACHE_TTL_MS } from './tmdb-config';
 
@@ -407,7 +411,7 @@ export class TmdbMetadataClient {
             throw error;
         }
 
-        await this.cache.set({
+        keepTmdbRow(this.cache, {
             mediaType,
             lookupKey,
             language,
