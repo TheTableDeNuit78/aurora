@@ -5,8 +5,8 @@
 // The Aurora theme gives its exact inks (`--app-accounts-*`); another theme
 // falls back on IPTVnator's own roles.
 :host {
-    --ink: var(--app-heading-color);
-    --dim: var(--app-muted-color);
+    --ink: var(--app-accounts-ink, var(--app-heading-color));
+    --dim: var(--app-accounts-dim, var(--app-muted-color));
     --faint: var(--app-accounts-faint, var(--app-muted-color));
     --soft: var(--app-accounts-soft, var(--app-body-color));
     --box-bg: var(--app-accounts-box-bg, var(--app-widget-bg));
@@ -246,13 +246,9 @@
 }
 
 // The time left: 150 px, 700, line 0.9, -0.055em, the prism as its ink.
-// It follows the height as well as the width (C227 b, Hugo, 30 Nov 2026 at
-// 15:24: « Le choix 227B. »): in his 1280×720 window (681 px inside) the
-// poster took 600 px for 591 and the page scrolled 9 px; 20vh gives ~136 px
-// there, and a window from ~750 px high keeps the mock-up's 150.
 .poster__big {
     margin: 36px 0 0;
-    font-size: clamp(64px, min(11.72vw, 20vh), 150px);
+    font-size: clamp(64px, 11.72vw, 150px);
     font-weight: 700;
     line-height: 0.9;
     letter-spacing: -0.055em;

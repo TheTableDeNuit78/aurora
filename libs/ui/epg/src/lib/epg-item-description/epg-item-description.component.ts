@@ -19,11 +19,15 @@ export type EpgItemDialogAction =
 
 /**
  * What the guide's programme dialog and sheet can answer: the timeline's
- * actions, plus « Revoir depuis le début » (idea 17) — the guide alone offers
- * it, so the timeline and the list keep the narrow type. (« Programmer
- * l'enregistrement » left Aurora with the recordings, C125.)
+ * actions, plus « Programmer l'enregistrement » and its cancel, and
+ * « Revoir depuis le début » (idea 17) — the guide alone offers them, so the
+ * timeline and the list keep the narrow type.
  */
-export type EpgGuideDialogAction = EpgItemDialogAction | 'start-over';
+export type EpgGuideDialogAction =
+    | EpgItemDialogAction
+    | 'schedule-recording'
+    | 'cancel-recording'
+    | 'start-over';
 
 export type EpgItemDialogData = EpgProgram & {
     /** Host can resolve an archive URL without starting playback. */
@@ -32,12 +36,17 @@ export type EpgItemDialogData = EpgProgram & {
     channelName?: string | null;
     channel_name?: string | null;
     display_name?: string | null;
-    /** Channel logo, before the channel's name; nothing when absent. */
+    /** Channel logo shown in the hero (falls back to a glyph when absent). */
     channelLogo?: string | null;
     /** State-aware primary action; closes the dialog with this value. */
     primaryAction?: EpgItemDialogAction | null;
     /** Show a "catch-up unavailable" note instead of an action button. */
     archiveUnavailableNote?: boolean;
+    /**
+     * « Programmer l'enregistrement », or « Programmé » with a way to cancel
+     * it; nothing when the programme cannot be recorded.
+     */
+    recording?: 'schedule' | 'scheduled' | null;
     /**
      * Idea 17 (CHOISIES.md:82): beside « Regarder », a programme on air the
      * guide can play again from its start; only the guide sets it.
@@ -61,7 +70,7 @@ export class EpgItemDescriptionComponent {
     epgProgram: EpgProgram;
     channelName: string | null = null;
     channelLogo: string | null = null;
-    /** Set when the logo image fails to load: it leaves the line. */
+    /** Set when the logo image fails to load → falls back to the glyph. */
     logoFailed = false;
     duration: string | null = null;
     primaryAction: EpgItemDialogAction | null = null;

@@ -1,17 +1,13 @@
-import type {
-    PlayerFilmSubtitlesState,
-    PlayerTrack,
-} from '../player-controls/player-controls.model';
+import type { PlayerTrack } from '../player-controls/player-controls.model';
 import type {
     WebVideoControlsAdapter,
     WebVideoTimeline,
 } from '../player-controls/web-video-controls.adapter';
 import { pickExternalSubtitleFile } from './web-video-external-subtitles';
+import { WebVideoSourceStats } from './web-video-source-stats';
 import { WebVideoSubtitleStyle } from './web-video-subtitle-style';
 import {
     type WebVideoControlsSource,
-    type WebVideoFilmAudio,
-    type WebVideoFilmSubtitleDelay,
     WebVideoSourceTracks,
 } from './web-video-source-tracks';
 
@@ -24,30 +20,12 @@ export interface WebVideoSourceControlsBridgeConfig {
     showCaptions: () => boolean;
     /** See `WebVideoControlsOptions.timeline` (the audio relay). */
     timeline?: () => WebVideoTimeline | null;
-    /**
-     * The subtitles inside the film, through the audio relay (C301); they
-     * follow the panel's subtitle delay too (C291 b).
-     */
-    filmSubtitles?: WebVideoFilmSubtitleDelay & {
-        readonly state: () => PlayerFilmSubtitlesState | null;
-        readonly load: () => void;
-        /**
-         * 3R-TEL-SOUS-TITRES-EMBLEE-F5: the lines the PC read for the phone
-         * before the relay; `choose` relays the film with that one shown.
-         */
-        readonly lines?: () => PlayerTrack[];
-        readonly choose?: (index: number) => void;
-    };
-    /**
-     * C416 A: the film's sounds the PC reads for the phone; `list` asks it
-     * when ⚙ opens.
-     */
-    filmAudio?: WebVideoFilmAudio & { readonly list: () => void };
 }
 
 export class WebVideoSourceControlsBridge {
     private readonly config: WebVideoSourceControlsBridgeConfig;
     private readonly tracks: WebVideoSourceTracks;
+    private readonly sourceStats = new WebVideoSourceStats();
     private readonly subtitleStyle = new WebVideoSubtitleStyle();
     private attached = false;
     private destroyed = false;
@@ -58,16 +36,6 @@ export class WebVideoSourceControlsBridge {
             video: config.video,
             showCaptions: config.showCaptions,
             refresh: () => this.config.adapter.refresh(),
-            filmSubtitles: config.filmSubtitles,
-            filmAudio: config.filmAudio,
-            // 3R-SOUS-TITRES-FICHIER-FILM-RELAYE-DECALES-F5: a loaded file
-            // follows the relay's start, as the film's own lines do.
-            ...(config.timeline
-                ? {
-                      timelineOffset: () =>
-                          config.timeline?.()?.offsetSeconds ?? 0,
-                  }
-                : {}),
         });
     }
 
@@ -85,26 +53,17 @@ export class WebVideoSourceControlsBridge {
             getSubtitleTracks: () => this.getSubtitleTracks(),
             setSubtitleTrack: (id) => this.setSubtitleTrack(id),
             addExternalSubtitleFile: () => this.pickExternalSubtitle(),
-            getSubtitleDelay: () => this.tracks.getSubtitleDelay(),
+            getSubtitleDelay: () => this.tracks.getExternalSubtitleDelay(),
             setSubtitleDelay: (seconds) =>
-                this.tracks.setSubtitleDelay(seconds),
+                this.tracks.setExternalSubtitleDelay(seconds),
             canAdjustSubtitleDelay: () => this.tracks.canAdjustSubtitleDelay(),
             getSubtitleStyle: () => this.subtitleStyle.current(),
             setSubtitleStyle: (style) => this.subtitleStyle.set(style),
             getQualityLevels: () => this.tracks.getQualityLevels(),
             setQualityLevel: (id) => this.tracks.setQualityLevel(id),
             isAutoQualityEnabled: () => this.tracks.isAutoQualityEnabled(),
+            getEngineStats: () => this.sourceStats.read(),
             timeline: () => this.config.timeline?.() ?? null,
-            getFilmSubtitles: () => this.config.filmSubtitles?.state() ?? null,
-            loadFilmSubtitles: () => this.config.filmSubtitles?.load(),
-            getFilmSubtitleLines: () =>
-                this.config.filmSubtitles?.lines?.() ?? [],
-            chooseFilmSubtitle: (index) => {
-                // Never two subtitles: the one shown goes off first.
-                this.setSubtitleTrack(-1);
-                this.config.filmSubtitles?.choose?.(index);
-            },
-            listFilmTracks: () => this.config.filmAudio?.list(),
         });
         this.attached = true;
     }
@@ -115,6 +74,7 @@ export class WebVideoSourceControlsBridge {
         }
 
         this.tracks.setSource(source);
+        this.sourceStats.setSource(source);
         this.config.adapter.refresh();
     }
 
@@ -133,6 +93,7 @@ export class WebVideoSourceControlsBridge {
         }
 
         this.tracks.clearSource();
+        this.sourceStats.setSource(null);
         this.config.adapter.refresh();
     }
 

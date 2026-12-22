@@ -11,11 +11,6 @@ describe('the rails sources', () => {
     const sources = readdirSync(folder).filter((name) =>
         /\.(ts|html|scss)$/.test(name)
     );
-    // The rule catches a control character put in a pattern by mistake;
-    // this one looks for them on purpose, written as escapes (what this
-    // test asks of the sources).
-    // eslint-disable-next-line no-control-regex
-    const rawControl = /[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/g;
 
     it('are found', () => {
         expect(sources).toContain('dashboard-rail.component.ts');
@@ -24,14 +19,13 @@ describe('the rails sources', () => {
     it('hold no raw control character (tab, line feed and carriage return aside)', () => {
         const found = sources.flatMap((name) => {
             const text = readFileSync(join(folder, name), 'utf8');
-            return [...text.matchAll(rawControl)].map((match) => {
-                const line = text.slice(0, match.index).split('\n').length;
-                const code = match[0]
-                    .charCodeAt(0)
-                    .toString(16)
-                    .padStart(4, '0');
-                return `${name}:${line} U+${code}`;
-            });
+            return [...text.matchAll(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/g)].map(
+                (match) => {
+                    const line = text.slice(0, match.index).split('\n').length;
+                    const code = match[0].charCodeAt(0).toString(16).padStart(4, '0');
+                    return `${name}:${line} U+${code}`;
+                }
+            );
         });
         expect(found).toEqual([]);
     });

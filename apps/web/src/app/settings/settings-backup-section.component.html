@@ -32,7 +32,6 @@
                 </div>
                 <div class="setting-item__control inline-actions">
                     <button
-                        #importButton
                         mat-flat-button
                         class="inline-actions__button"
                         [attr.aria-busy]="isImportingData()"
@@ -104,7 +103,7 @@
                 class="backup-result"
                 role="status"
                 aria-live="polite"
-                aria-atomic="false"
+                aria-atomic="true"
             >
                 @if (isImportingData()) {
                     <p>{{ 'SETTINGS.IMPORTING_DATA' | translate }}</p>
@@ -120,57 +119,29 @@
                     @if (summary.failed > 0) {
                         <p>{{ 'SETTINGS.BACKUP_IMPORT_ISSUES' | translate }}</p>
                     }
-                    @if (downloadFolderOffer(); as folder) {
-                        <p id="backup-download-folder-offer">
-                            {{
-                                'SETTINGS.BACKUP_DOWNLOAD_FOLDER_OFFER'
-                                    | translate: { folder: folder }
-                            }}
-                        </p>
-                        <button
-                            mat-flat-button
-                            type="button"
-                            class="inline-actions__button"
-                            aria-describedby="backup-download-folder-offer"
-                            [attr.aria-busy]="isChoosingDownloadFolder()"
-                            [disabled]="
-                                isChoosingDownloadFolder() || isBackupBusy()
-                            "
-                            (click)="
-                                $event.preventDefault();
-                                $event.stopPropagation();
-                                onChooseDownloadFolder()
-                            "
-                        >
-                            <span class="inline-actions__label">{{
-                                'SETTINGS.BACKUP_DOWNLOAD_FOLDER_CHOOSE'
-                                    | translate
-                            }}</span>
-                        </button>
-                    } @else if (downloadFolderChosen(); as folder) {
-                        <p>
-                            {{
-                                'SETTINGS.BACKUP_DOWNLOAD_FOLDER_CHOSEN'
-                                    | translate: { folder: folder }
-                            }}
-                        </p>
-                    }
                 }
             </div>
+
+            @if (isPwa()) {
+                <div class="setting-item__sub">
+                    <div class="settings-callout settings-callout--info">
+                        <mat-icon svgIcon="info" />
+                        <div>
+                            {{ 'SETTINGS.EPG_NOTE' | translate }}
+                            <a
+                                href="https://github.com/4gray/iptvnator/releases"
+                                target="_blank"
+                                rel="noreferrer"
+                                >{{
+                                    'SETTINGS.EPG_NOTE_URL_TEXT' | translate
+                                }}</a
+                            >
+                        </div>
+                    </div>
+                </div>
+            }
         </div>
     </section>
-
-    <!-- 3R-FIREBASE: the Firebase backup, on the PC only (nothing without
-         window.electron). 3R-FIREBASE-COMPTE-ENVOI-AUTO-F1: on a PC not
-         connected yet, it offers this section's import, greyed as it. -->
-    <app-settings-firebase-backup
-        [importDisabled]="
-            unavailable() || isRemovingAllPlaylists() || isBackupBusy()
-        "
-        [importing]="isImportingData()"
-        [importSummary]="importSummary()"
-        (importBackup)="importData.emit()"
-    />
 
     <!-- The former Reset page: one destructive action, so it is this
          page's last card rather than a page of its own. -->
@@ -214,23 +185,18 @@
                                 playlistDeleteSummary().xtream
                             }}</span>
                         </span>
-                        @if (playlistDeleteSummary().stalker > 0) {
-                            <span
-                                class="danger-zone__summary-pill"
-                                data-test-id="remove-all-stalker-count"
-                            >
-                                <mat-icon
-                                    class="danger-zone__summary-icon"
-                                    [svgIcon]="sourceIcons.stalker"
-                                />
-                                <span class="danger-zone__summary-label">{{
-                                    'HOME.PLAYLIST_TYPES.STALKER' | translate
-                                }}</span>
-                                <span class="danger-zone__summary-count">{{
-                                    playlistDeleteSummary().stalker
-                                }}</span>
-                            </span>
-                        }
+                        <span class="danger-zone__summary-pill">
+                            <mat-icon
+                                class="danger-zone__summary-icon"
+                                [svgIcon]="sourceIcons.stalker"
+                            />
+                            <span class="danger-zone__summary-label">{{
+                                'HOME.PLAYLIST_TYPES.STALKER' | translate
+                            }}</span>
+                            <span class="danger-zone__summary-count">{{
+                                playlistDeleteSummary().stalker
+                            }}</span>
+                        </span>
                     </div>
                     @if (removeAllProgressLabel(); as progressLabel) {
                         <p class="danger-zone__progress">

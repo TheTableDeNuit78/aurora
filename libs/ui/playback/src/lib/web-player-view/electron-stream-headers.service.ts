@@ -27,20 +27,14 @@ function getHeaderValue(
  * and hands it to the main process scoped to the stream's URL. A playback
  * without custom headers deliberately clears the previous scoped override so
  * stale headers never leak onto the next stream. `clear()` releases the slot
- * only while its caller still owns it, so a consumer being destroyed cannot
- * wipe the override a newer consumer just configured — by the consumer
- * itself, never by its address: the PC's mini-player (4b-1) and the same
- * channel started again from Favorites play one address, and the mini going
- * away left the new player without its headers nor its source (a black
- * screen, 18 Dec 2026).
+ * only while the caller's stream still owns it, so a consumer being destroyed
+ * cannot wipe the override a newer consumer just configured.
  */
 @Injectable({ providedIn: 'root' })
 export class ElectronStreamHeadersService {
     /** Guards against a superseded apply resolving its header IPC late. */
     private syncSequence = 0;
-    /** The consumer the currently configured override belongs to. */
-    private currentOwner: object | null = null;
-    /** The stream URL it is scoped to. */
+    /** Stream URL the currently configured override belongs to. */
     private currentScopeUrl: string | null = null;
 
     /**
@@ -49,13 +43,9 @@ export class ElectronStreamHeadersService {
      * acknowledged it — callers must only hand the source to a player on
      * `true`, so the first media request already carries the headers. Returns
      * null when there is no Electron bridge (PWA), where sources apply
-     * synchronously and no override exists. `owner`: the player itself, the
-     * one `clear()` answers to.
+     * synchronously and no override exists.
      */
-    apply(
-        playback: ResolvedPortalPlayback,
-        owner: object
-    ): Promise<boolean> | null {
+    apply(playback: ResolvedPortalPlayback): Promise<boolean> | null {
         // Feature-detect the bridge method rather than the bridge object:
         // partial bridges (tests, older preloads) must behave like the PWA
         // instead of throwing inside a playback flow.
@@ -74,7 +64,6 @@ export class ElectronStreamHeadersService {
         const cookie = getHeaderValue(playback.headers, 'Cookie');
         const authorization = getHeaderValue(playback.headers, 'Authorization');
 
-        this.currentOwner = owner;
         this.currentScopeUrl = playback.streamUrl;
         return window.electron
             .setUserAgent(
@@ -96,21 +85,19 @@ export class ElectronStreamHeadersService {
 
     /**
      * Clears the scoped override — portal credentials must not outlive the
-     * playback session that needed them. No-ops when another player has taken
+     * playback session that needed them. No-ops when another stream has taken
      * ownership of the slot since, and always in the PWA.
      */
-    clear(owner: object): void {
-        const streamUrl = this.currentScopeUrl;
+    clear(streamUrl: string | null): void {
         if (
             typeof window.electron?.setUserAgent !== 'function' ||
             streamUrl === null ||
-            this.currentOwner !== owner
+            this.currentScopeUrl !== streamUrl
         ) {
             return;
         }
 
         this.syncSequence += 1;
-        this.currentOwner = null;
         this.currentScopeUrl = null;
         void window.electron
             .setUserAgent(undefined, undefined, streamUrl)

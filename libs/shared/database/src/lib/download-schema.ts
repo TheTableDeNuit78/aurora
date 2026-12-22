@@ -19,12 +19,10 @@ export const DOWNLOADS_TABLE_SQL = `CREATE TABLE IF NOT EXISTS downloads (
       request_headers TEXT,
       resume_validator TEXT,
       metadata_snapshot TEXT,
-      subtitles TEXT,
       status TEXT NOT NULL DEFAULT 'queued' CHECK (status IN ('queued', 'downloading', 'paused', 'completed', 'failed', 'canceled')),
       bytes_downloaded INTEGER DEFAULT 0,
       total_bytes INTEGER,
       error_message TEXT,
-      queue_position INTEGER,
       created_at TEXT DEFAULT (datetime('now')),
       updated_at TEXT DEFAULT (datetime('now'))
   )`;

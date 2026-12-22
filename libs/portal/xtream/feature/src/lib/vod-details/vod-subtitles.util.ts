@@ -20,7 +20,11 @@ export function vodSubtitleLanguages(
     details: unknown,
     uiLanguage: string
 ): VodSubtitleLanguages | null {
-    const tracks = listedTracks(details).filter(hasAddress);
+    const record = asRecord(details);
+    const listed =
+        asList(asRecord(record?.['movie_data'])?.['subtitles']) ??
+        asList(asRecord(record?.['info'])?.['subtitles']);
+    const tracks = (listed ?? []).filter(hasAddress);
     if (!tracks.length) {
         return null;
     }
@@ -46,52 +50,12 @@ export function vodSubtitleLanguages(
     return { names };
 }
 
-/** One subtitle as a download sends it to the PC. */
-export interface VodSubtitleDownload {
-    readonly language: string | null;
-    readonly url: string;
-}
-
-/**
- * 4-14 (F7 and idea 19, Hugo, 9 Dec 2026 at 20:17: « pour les sous titre a
- * part fait le faire »): the same tracks the sheet names, as the download
- * sends them — each address once, with its language when the provider gives
- * one. The PC checks them again (http(s) only, 16 at most): this only reads.
- */
-export function vodSubtitleDownloads(details: unknown): VodSubtitleDownload[] {
-    const seen = new Set<string>();
-    const result: VodSubtitleDownload[] = [];
-    for (const track of listedTracks(details)) {
-        const url = addressOf(track);
-        if (!url || seen.has(url)) continue;
-        seen.add(url);
-        const entry = asRecord(track);
-        result.push({ language: entry ? text(entry['language']) : null, url });
-    }
-    return result;
-}
-
-/** `movie_data.subtitles`, else `info.subtitles`, as the old app read them. */
-function listedTracks(details: unknown): unknown[] {
-    const record = asRecord(details);
-    return (
-        asList(asRecord(record?.['movie_data'])?.['subtitles']) ??
-        asList(asRecord(record?.['info'])?.['subtitles']) ??
-        []
-    );
-}
-
-/** A text, or an object's `url` / `href`. */
-function addressOf(track: unknown): string | null {
+function hasAddress(track: unknown): boolean {
     if (typeof track === 'string') {
-        return text(track);
+        return track.trim() !== '';
     }
     const entry = asRecord(track);
-    return entry ? (text(entry['url']) ?? text(entry['href'])) : null;
-}
-
-function hasAddress(track: unknown): boolean {
-    return addressOf(track) !== null;
+    return Boolean(entry && (text(entry['url']) ?? text(entry['href'])));
 }
 
 /**

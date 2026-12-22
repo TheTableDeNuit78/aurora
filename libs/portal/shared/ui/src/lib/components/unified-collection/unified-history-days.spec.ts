@@ -105,57 +105,12 @@ describe('groupHistoryByDay', () => {
 
         expect(days[0].title).toBe('Tuesday, November 17');
     });
-
-    // Hugo, 8 Dec 2026 at 02:31: « ajoute l'année seulement quand ce n'est
-    // pas l'année en cours ».
-    it('says the year of a day from another year, never of this year', () => {
-        const days = groupHistoryByDay(
-            [row('A', local(2026, 11, 17, 20)), row('B', local(2025, 12, 14))],
-            'fr',
-            now
-        );
-
-        expect(days.map((day) => day.title)).toEqual([
-            'mardi 17 novembre',
-            'dimanche 14 décembre 2025',
-        ]);
-        expect(
-            groupHistoryByDay([row('B', local(2025, 12, 14))], 'en', now)[0]
-                .title
-        ).toBe('Sunday, December 14, 2025');
-    });
-
-    it('keeps « Hier » across new year, the older days of last year dated', () => {
-        const newYear = new Date(2027, 0, 1, 0, 30);
-        const days = groupHistoryByDay(
-            [row('A', local(2026, 12, 31, 23)), row('B', local(2026, 12, 30))],
-            'fr',
-            newYear
-        );
-
-        expect(days[0]).toMatchObject({
-            titleKey: HISTORY_YESTERDAY_KEY,
-            title: null,
-        });
-        expect(days[1].title).toBe('mercredi 30 décembre 2026');
-    });
 });
 
 describe('historyRowTime', () => {
-    const now = new Date(2026, 10, 20, 9, 30);
-
     it('says when the row was opened, as the old app did', () => {
-        expect(historyRowTime(local(2026, 11, 5, 19, 26), 'fr', now)).toBe(
+        expect(historyRowTime(local(2026, 11, 5, 19, 26), 'fr')).toBe(
             '5 nov., 19:26'
-        );
-    });
-
-    it('adds the year to a row from another year only', () => {
-        expect(historyRowTime(local(2025, 12, 14, 20, 41), 'fr', now)).toBe(
-            '14 déc. 2025, 20:41'
-        );
-        expect(historyRowTime(local(2026, 1, 2, 8, 5), 'fr', now)).toBe(
-            '2 janv., 08:05'
         );
     });
 

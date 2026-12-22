@@ -1,10 +1,10 @@
 import { TestBed } from '@angular/core/testing';
 import { TranslateService } from '@ngx-translate/core';
-import { BehaviorSubject, NEVER } from 'rxjs';
+import { BehaviorSubject } from 'rxjs';
 import { EpgTimelineEmptyStateComponent } from './epg-timeline-empty-state.component';
 
 describe('EpgTimelineEmptyStateComponent', () => {
-    function render(reason: string) {
+    function create(reason: string) {
         TestBed.resetTestingModule();
         TestBed.configureTestingModule({
             imports: [EpgTimelineEmptyStateComponent],
@@ -14,9 +14,7 @@ describe('EpgTimelineEmptyStateComponent', () => {
                     useValue: {
                         currentLang: 'en',
                         defaultLang: 'en',
-                        onLangChange: NEVER,
-                        onTranslationChange: NEVER,
-                        onDefaultLangChange: NEVER,
+                        onLangChange: new BehaviorSubject(null),
                         get: () => new BehaviorSubject(''),
                         stream: () => new BehaviorSubject(''),
                     },
@@ -25,11 +23,7 @@ describe('EpgTimelineEmptyStateComponent', () => {
         });
         const fixture = TestBed.createComponent(EpgTimelineEmptyStateComponent);
         fixture.componentRef.setInput('reason', reason);
-        return fixture;
-    }
-
-    function create(reason: string) {
-        return render(reason).componentInstance;
+        return fixture.componentInstance;
     }
 
     it('returns no preset for the "none" reason', () => {
@@ -50,42 +44,5 @@ describe('EpgTimelineEmptyStateComponent', () => {
         expect(create('provider-no-epg').preset()?.tone).toBe('neutral');
         expect(create('channel-unmapped').preset()?.tone).toBe('neutral');
         expect(create('empty-day').preset()?.tone).toBe('neutral');
-    });
-
-    // C531 A (A2): the old app's own buttons, no longer Material's. Each
-    // still does its own thing, in the same order.
-    it.each([
-        ['empty-day', ['jumpToday', 'jumpNearest']],
-        ['m3u-needs-setup', ['openSettings']],
-        ['error', ['retry']],
-        ['provider-no-epg', []],
-        ['channel-unmapped', []],
-    ] as const)('keeps the actions of « %s »', (reason, expected) => {
-        const fixture = render(reason);
-        fixture.componentRef.setInput('hasOtherDays', true);
-        fixture.detectChanges();
-        const fired: string[] = [];
-        for (const name of [
-            'jumpToday',
-            'jumpNearest',
-            'openSettings',
-            'retry',
-        ] as const) {
-            fixture.componentInstance[name].subscribe(() => fired.push(name));
-        }
-        const host = fixture.nativeElement as HTMLElement;
-        const buttons = [...host.querySelectorAll('button')];
-        buttons.forEach((button) => button.click());
-        expect(fired).toEqual(expected);
-        expect(
-            buttons.every((button) => button.className === 'epg-empty__button')
-        ).toBe(true);
-        expect(
-            host
-                .querySelector('.epg-empty')
-                ?.classList.contains(
-                    `tone-${fixture.componentInstance.preset()?.tone}`
-                )
-        ).toBe(true);
     });
 });

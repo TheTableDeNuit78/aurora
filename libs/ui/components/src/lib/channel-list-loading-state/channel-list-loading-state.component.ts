@@ -24,8 +24,6 @@ export class ChannelListLoadingStateComponent {
     readonly showEpg = input(true);
     /** False where the loaded view hides its header (compact lists). */
     readonly showHeader = input(true);
-    /** Groups view only: the groups alone, their channels are tiles. */
-    readonly railOnly = input(false);
 
     readonly isGroupsView = computed(() => this.view() === 'groups');
     /** Only the "All channels" header carries the sort and hide actions. */

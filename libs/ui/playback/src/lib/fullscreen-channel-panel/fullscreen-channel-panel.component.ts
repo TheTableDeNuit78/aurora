@@ -17,9 +17,7 @@ import {
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 import { MatTooltipModule } from '@angular/material/tooltip';
-import { onEscapeUnderTooltip } from '@iptvnator/services';
 import { TranslatePipe } from '@ngx-translate/core';
-import { OnTouchPipe } from '@iptvnator/pipes';
 import { ControlsFullscreen } from '../player-controls/controls-fullscreen';
 import { FullscreenChannelPanelState } from './fullscreen-channel-panel-state';
 import {
@@ -53,7 +51,9 @@ function targetsEditable(event: KeyboardEvent): boolean {
  * fullscreen and survives the engine remount a channel or episode switch
  * causes. The content comes from the host through
  * {@link FULLSCREEN_CHANNEL_PANEL}; without a provider (a movie in a VOD
- * detail page) nothing renders.
+ * detail page) nothing renders. The view can also switch it off through
+ * `enabled` for an engine that paints above the DOM (native-view Embedded
+ * MPV), where no DOM panel could show.
  *
  * Nothing is drawn over the video while the panel is closed and the pointer
  * rests. Moving the mouse over the stage reveals a slim hint tab on the left
@@ -78,7 +78,6 @@ function targetsEditable(event: KeyboardEvent): boolean {
         MatIconModule,
         MatTooltipModule,
         NgTemplateOutlet,
-        OnTouchPipe,
         TranslatePipe,
     ],
     changeDetection: ChangeDetectionStrategy.OnPush,
@@ -96,6 +95,12 @@ export class FullscreenChannelPanelComponent implements OnDestroy {
 
     /** Element whose DOM fullscreen the panel lives in. */
     readonly stage = input<HTMLElement | null>(null);
+    /**
+     * False while the rendered engine cannot show DOM content over its video
+     * (native-view Embedded MPV paints a platform view above the page): every
+     * affordance disappears, exactly like outside fullscreen.
+     */
+    readonly enabled = input(true);
     readonly searchInput =
         viewChild<ElementRef<HTMLInputElement>>('searchInput');
     private readonly panelElement = viewChild<ElementRef<HTMLElement>>('panel');
@@ -136,7 +141,7 @@ export class FullscreenChannelPanelComponent implements OnDestroy {
             : 'EMBEDDED_MPV.PLAYER.HIDE_CHANNEL_LIST';
     /** Every affordance exists only in fullscreen and only with a host list. */
     readonly active = computed(
-        () => this.isFullscreen() && this.template() !== null
+        () => this.enabled() && this.isFullscreen() && this.template() !== null
     );
     readonly context: FullscreenChannelPanelContext = {
         searchTerm: this.searchTerm.asReadonly(),
@@ -153,21 +158,12 @@ export class FullscreenChannelPanelComponent implements OnDestroy {
      */
     private hotZonePressBeganOpen = false;
 
-    /** The press of `C` that opened the panel, until the next one. */
-    private openedByLastPress = false;
-
     private readonly onDocumentKeydown = (event: KeyboardEvent) =>
         this.handleKeydown(event);
-    private stopEscapeUnderTooltip: (() => void) | null = null;
 
     constructor() {
         if (typeof document !== 'undefined') {
             document.addEventListener('keydown', this.onDocumentKeydown);
-            // The close button's own tooltip names Escape, and took it.
-            this.stopEscapeUnderTooltip = onEscapeUnderTooltip((event) => {
-                this.handleKeydown(event);
-                return event.defaultPrevented;
-            });
         }
         effect(() => {
             this.stage();
@@ -219,7 +215,6 @@ export class FullscreenChannelPanelComponent implements OnDestroy {
         if (typeof document !== 'undefined') {
             document.removeEventListener('keydown', this.onDocumentKeydown);
         }
-        this.stopEscapeUnderTooltip?.();
         this.fullscreen.dispose();
         this.state.dispose();
     }
@@ -379,26 +374,16 @@ export class FullscreenChannelPanelComponent implements OnDestroy {
         ) {
             return;
         }
-        // Kept down, the key opens or closes once; and the search field,
-        // which has the focus by then, does not take the rest of the press
-        // that opened it for typing (3R-TOUCHE-TENUE-DIRECT-F7).
-        if (event.repeat && this.openedByLastPress) {
-            event.preventDefault();
-            return;
-        }
-        if (!event.repeat) this.openedByLastPress = false;
         // Typing into any field (the panel's own search included) and a
         // player behind a modal surface keep the key.
         if (targetsEditable(event) || this.host.closest('[inert]')) {
             return;
         }
         event.preventDefault();
-        if (event.repeat) return;
         if (this.state.open()) {
             this.state.hide();
             return;
         }
-        this.openedByLastPress = true;
         this.state.show('keyboard');
         this.focusPanel();
     }

@@ -1,15 +1,18 @@
+import type { ExternalPlayerName } from '@iptvnator/shared/interfaces';
 import type {
     InlinePlaybackPlayer,
     PlaybackDiagnostic,
 } from './diagnostics/playback-diagnostics.model';
 
-// 3R-LECTEURS-HTML5-SEUL-F5 (U1): the HTML5 player is the one player, so no
-// reason names another player: a failure offers to try again, or another
-// source.
 export const PlaybackRecommendationReason = {
     RetryTransientFailure: 'retry-transient-failure',
     RetryUnknownFailure: 'retry-unknown-failure',
     AlternativeSourceAvailable: 'alternative-source-available',
+    DifferentEngineFamily: 'different-engine-family',
+    ExternalCodecOrContainerSupport: 'external-codec-or-container-support',
+    ExternalBrowserAccess: 'external-browser-access',
+    CompatibleDrmPath: 'compatible-drm-path',
+    ExternalOwnConnection: 'external-own-connection',
 } as const;
 
 export type PlaybackRecommendationReason =
@@ -17,7 +20,8 @@ export type PlaybackRecommendationReason =
 
 export type PlaybackRecommendationPriority = 'primary' | 'secondary';
 
-export type PlaybackRecommendationTarget = InlinePlaybackPlayer;
+export type PlaybackRecommendationTarget =
+    InlinePlaybackPlayer | ExternalPlayerName;
 
 export const PlaybackSourceKind = {
     Hls: 'hls',
@@ -31,6 +35,7 @@ export type PlaybackSourceKind =
     (typeof PlaybackSourceKind)[keyof typeof PlaybackSourceKind];
 
 export const PlaybackEngineFamily = {
+    Vhs: 'vhs',
     HlsJs: 'hls.js',
     MpegTsJs: 'mpegts.js',
     Shaka: 'shaka',
@@ -40,21 +45,30 @@ export const PlaybackEngineFamily = {
 export type PlaybackEngineFamily =
     (typeof PlaybackEngineFamily)[keyof typeof PlaybackEngineFamily];
 
-export interface PlaybackTargetCapability {
-    readonly kind: 'inline';
-    readonly target: InlinePlaybackPlayer;
-    readonly available: boolean;
-    readonly engineFamily: PlaybackEngineFamily | null;
-}
+export type PlaybackTargetCapability =
+    | {
+          readonly kind: 'inline';
+          readonly target: InlinePlaybackPlayer;
+          readonly available: boolean;
+          readonly engineFamily: PlaybackEngineFamily | null;
+      }
+    | {
+          readonly kind: 'external';
+          readonly target: ExternalPlayerName;
+          readonly available: boolean;
+      };
 
 export interface PlaybackRecommendationSourceContext {
     readonly kind: PlaybackSourceKind;
     readonly isLive: boolean;
+    readonly drm: 'none' | 'untransferable';
+    readonly externalTransferable: boolean;
 }
 
 export interface PlaybackRecommendationContext {
     readonly diagnostic: PlaybackDiagnostic;
     readonly activeTarget: PlaybackRecommendationTarget;
+    readonly attemptedTargets: ReadonlySet<PlaybackRecommendationTarget>;
     readonly targetCapabilities: readonly PlaybackTargetCapability[];
     readonly source: PlaybackRecommendationSourceContext;
     readonly alternativeSourceCount: number;
@@ -68,6 +82,12 @@ export type PlaybackRecommendation =
       }
     | {
           readonly action: 'alternative-source';
+          readonly reason: PlaybackRecommendationReason;
+          readonly priority: PlaybackRecommendationPriority;
+      }
+    | {
+          readonly action: 'player';
+          readonly target: PlaybackRecommendationTarget;
           readonly reason: PlaybackRecommendationReason;
           readonly priority: PlaybackRecommendationPriority;
       };

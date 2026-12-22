@@ -1,8 +1,10 @@
-import type { PlaybackPositionData } from '@iptvnator/shared/interfaces';
 import {
-    buildEpisodeRow,
-    type UpNextRailItem,
-} from '../portal-inline-player/up-next-rail.util';
+    getPortalPlaybackProgressPercent,
+    isPortalPlaybackWatched,
+} from '@iptvnator/portal/shared/util';
+import type { PlaybackPositionData } from '@iptvnator/shared/interfaces';
+import { formatSeriesEpisodeLabel } from '../portal-inline-player/series-playback-navigation';
+import type { UpNextRailItem } from '../portal-inline-player/up-next-rail.util';
 
 /**
  * The slice of an episode object the panel reads. Structural on purpose:
@@ -35,10 +37,14 @@ export interface FullscreenEpisodePanelItem<
     TEpisode = unknown,
 > extends UpNextRailItem<TEpisode> {
     seasonKey: string;
+    /** Number inside its season, the fallback tile when there is no still. */
+    episodeNumber: number;
     /** TMDB or provider overview, empty when neither says anything. */
     overview: string;
     /** "45 min" style runtime, null when the provider states none. */
     durationLabel: string | null;
+    /** Watched (≥90 %) per the shared portal progress rule. */
+    watched: boolean;
 }
 
 /**
@@ -73,10 +79,6 @@ export interface BuildFullscreenEpisodePanelSeasonsOptions<
     > | null;
     /** Per season key, the season's poster URL; absent means none known. */
     seasonPosters?: Readonly<Record<string, string>> | null;
-    /** The series' name as shown; its episodes' titles may repeat it. */
-    seriesTitle?: string | null;
-    /** The provider's own name for the series, when it is another. */
-    seriesProviderName?: string | null;
 }
 
 /**
@@ -92,8 +94,6 @@ export function buildFullscreenEpisodePanelSeasons<
     playbackPositions,
     seasonLoadStates,
     seasonPosters,
-    seriesTitle,
-    seriesProviderName,
 }: BuildFullscreenEpisodePanelSeasonsOptions<TEpisode>): FullscreenEpisodePanelSeason<TEpisode>[] {
     if (!episodesBySeason) {
         return [];
@@ -115,60 +115,63 @@ export function buildFullscreenEpisodePanelSeasons<
             loadState: seasonLoadStates?.[seasonKey] ?? 'loaded',
             ...(posterUrl ? { posterUrl } : {}),
             episodes: episodes.map((episode, index) =>
-                toPanelItem(episode, seasonKey, index, {
+                toPanelItem(
+                    episode,
+                    seasonKey,
+                    index,
                     currentId,
-                    playbackPositions,
-                    seriesTitle,
-                    seriesProviderName,
-                })
+                    playbackPositions
+                )
             ),
         };
     });
-}
-
-/** What every row of the panel reads, whatever its episode. */
-interface PanelItemContext {
-    currentId: number | null;
-    playbackPositions?: ReadonlyMap<number, PlaybackPositionData> | null;
-    seriesTitle?: string | null;
-    seriesProviderName?: string | null;
 }
 
 function toPanelItem<TEpisode extends FullscreenPanelEpisodeLike>(
     episode: TEpisode,
     seasonKey: string,
     index: number,
-    {
-        currentId,
-        playbackPositions,
-        seriesTitle,
-        seriesProviderName,
-    }: PanelItemContext
+    currentId: number | null,
+    playbackPositions:
+        ReadonlyMap<number, PlaybackPositionData> | null | undefined
 ): FullscreenEpisodePanelItem<TEpisode> {
     const id = Number(episode.id);
     const info = readInfo(episode);
+    const position = playbackPositions?.get(id);
+    const percent = position ? getPortalPlaybackProgressPercent(position) : 0;
+    const seasonNumber = Number(episode.season) || Number(seasonKey) || 0;
+    const episodeNumber = Number(episode.episode_num) || index + 1;
 
     return {
-        ...buildEpisodeRow(episode, {
-            seasonNumber: Number(episode.season) || Number(seasonKey) || 0,
-            episodeNumber: Number(episode.episode_num) || index + 1,
-            isPlaying: currentId !== null && id === currentId,
-            playbackPositions,
-            seriesTitle,
-            seriesProviderName,
-        }),
+        id,
         seasonKey,
+        episodeNumber,
+        label: formatSeriesEpisodeLabel(
+            seasonNumber,
+            episodeNumber,
+            episode.seasonUnknown
+        ),
+        title: episode.title?.trim() ?? '',
+        thumbnailUrl: toHttpUrl(info?.movie_image),
         overview: info?.plot?.trim() ?? '',
         durationLabel: formatEpisodeDuration(
             info?.duration_secs,
             info?.duration
         ),
+        progressPercent: percent > 0 ? percent : null,
+        watched: isPortalPlaybackWatched(position),
+        isPlaying: currentId !== null && id === currentId,
+        episode,
     };
 }
 
 function readInfo(episode: FullscreenPanelEpisodeLike) {
     const info = episode.info;
     return !info || Array.isArray(info) ? null : info;
+}
+
+function toHttpUrl(url: string | undefined): string | null {
+    return url && /^https?:/i.test(url) ? url : null;
 }
 
 /**

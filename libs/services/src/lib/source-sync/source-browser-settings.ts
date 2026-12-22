@@ -9,9 +9,6 @@ import {
     parseSourceConnection,
     tokenKey,
     markSourceConnectionReadFailed,
-    readSourceToken,
-    keepSourceToken,
-    forgetSourceToken,
 } from './source-connection';
 
 function readDisconnectedSelection(): SourceServerConnection | null {
@@ -31,7 +28,7 @@ export function readSavedBrowserSourceConnection(): SavedSourceServerConnection 
         if (!saved) return null;
         let hasToken = false;
         try {
-            hasToken = Boolean(readSourceToken(saved));
+            hasToken = Boolean(sessionStorage.getItem(tokenKey(saved)));
         } catch {
             /* The address is still available when tab storage is denied. */
         }
@@ -49,7 +46,11 @@ export function forgetSavedBrowserSourceConnection(): void {
 }
 
 function removeBrowserSourceToken(connection: SourceServerConnection): void {
-    forgetSourceToken(connection);
+    try {
+        sessionStorage.removeItem(tokenKey(connection));
+    } catch {
+        /* Address changes can still succeed when tab storage is denied. */
+    }
 }
 
 function savedBrowserSourceToken(connection: SourceServerConnection): string {
@@ -59,7 +60,7 @@ function savedBrowserSourceToken(connection: SourceServerConnection): string {
         saved.instanceId !== connection.instanceId
     )
         throw new Error('SOURCE_SYNC.SAVED_INSTANCE_CHANGED');
-    return readSourceToken(saved) ?? '';
+    return sessionStorage.getItem(tokenKey(saved)) ?? '';
 }
 
 export function saveBrowserSourceConnection(
@@ -77,7 +78,7 @@ export function saveBrowserSourceConnection(
             return;
     }
     const previous = readDisconnectedSelection();
-    keepSourceToken(connection, token);
+    sessionStorage.setItem(tokenKey(connection), token);
     localStorage.setItem(CONNECTION_KEY, JSON.stringify(connection));
     localStorage.removeItem(DISABLED_KEY);
     if (previous && tokenKey(previous) !== tokenKey(connection))
@@ -162,9 +163,7 @@ export async function connectBrowserSourceServer(
         throw new Error(
             [401, 403].includes(check.status)
                 ? 'SOURCE_SYNC.LOCKED'
-                : check.status === 429
-                  ? 'SOURCE_SYNC.TOO_MANY_ATTEMPTS'
-                  : 'SOURCE_SYNC.CONNECTION_FAILED'
+                : 'SOURCE_SYNC.CONNECTION_FAILED'
         );
     if (reuse && savedBrowserSourceToken(reuse) !== token)
         throw new Error('SOURCE_SYNC.SAVED_INSTANCE_CHANGED');

@@ -13,30 +13,23 @@ const movies = Array.from({ length: 120 }, (_, i) => ({
     rating: 8,
     added: String(120 - i),
 }));
-const createTestStore = () =>
-    signalStore(
-        { protectedState: false },
-        withState({
-            vodStreams: movies,
-            vodCategories: [{ category_id: '1' }],
-            serialStreams: [{ xtream_id: 120, category_id: '1' }],
-            serialCategories: [{ category_id: '1' }],
-        }),
-        withState<
-            PlaybackPositionsState & { currentPlaylist: { id: string } | null }
-        >({
-            currentPlaylist: { id: 'a' },
-            playbackPositions: positions,
-            seriesPositions: new Map(),
-            positionsPlaylistId: 'a',
-            positionsLoadState: 'ready',
-        }),
-        withSelection()
-    );
-let TestStore: ReturnType<typeof createTestStore>;
-beforeEach(() => {
-    TestStore = createTestStore();
-});
+const TestStore = signalStore(
+    { protectedState: false },
+    withState({
+        vodStreams: movies,
+        vodCategories: [{ category_id: '1' }],
+        serialStreams: [{ xtream_id: 120, category_id: '1' }],
+        serialCategories: [{ category_id: '1' }],
+    }),
+    withState<PlaybackPositionsState & { currentPlaylist: { id: string } | null }>({
+        currentPlaylist: { id: 'a' },
+        playbackPositions: positions,
+        seriesPositions: new Map(),
+        positionsPlaylistId: 'a',
+        positionsLoadState: 'ready',
+    }),
+    withSelection()
+);
 const watched = (id: number): PlaybackPositionData => ({
     playlistId: 'a',
     contentType: 'vod',

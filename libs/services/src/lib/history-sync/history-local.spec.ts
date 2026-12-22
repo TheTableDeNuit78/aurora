@@ -1,10 +1,96 @@
 import { execFileSync } from 'node:child_process';
 import { withRuntimeCoverage } from '@iptvnator/shared/testing/runtime-coverage';
+import { ElectronHistoryStore } from './history-local';
+import {
+    emptyHistoryRecord,
+    type HistoryRecord,
+    type HistoryScope,
+} from '@iptvnator/shared/interfaces/history-sync';
+const scope: HistoryScope = {
+    instanceId: 'nas',
+    sourceId: 'source',
+    sourceIncarnation: 'first',
+    provider: 'xtream',
+};
 describe('atomic history local stores', () => {
+    it('retries native CAS against a sibling write without dropping its intent', async () => {
+        let value: HistoryRecord | null = null;
+        let raced = false;
+        const bridge = jest.fn(async (request) => {
+            if (request.operation === 'read')
+                return value === null
+                    ? null
+                    : JSON.parse(JSON.stringify(value));
+            if (!raced) {
+                raced = true;
+                value = {
+                    ...emptyHistoryRecord(),
+                    local: [
+                        {
+                            operationId: 'sibling',
+                            deviceId: 'device',
+                            kind: 'clear',
+                            baseRevision: 0,
+                            viewedAt: 1,
+                        },
+                    ],
+                };
+                return { conflict: true };
+            }
+            value = request.value;
+            return { value };
+        });
+        const native = new ElectronHistoryStore(bridge);
+        await native.mutate(scope, (current) => ({
+            ...current!,
+            pending: [
+                ...(current?.pending ?? []),
+                {
+                    consent: 'consent',
+                    operation: {
+                        operationId: 'own',
+                        deviceId: 'device',
+                        kind: 'clear',
+                        baseRevision: 0,
+                        viewedAt: 2,
+                    },
+                },
+            ],
+        }));
+        expect((await native.read(scope))?.local).toHaveLength(1);
+        expect((await native.read(scope))?.pending).toHaveLength(1);
+        await expect(
+            new ElectronHistoryStore(async () => ({ conflict: true })).mutate(
+                scope,
+                () => emptyHistoryRecord()
+            )
+        ).rejects.toThrow('busy');
+    });
+    it('captures the native CAS baseline before a mutator changes its input', async () => {
+        const expected = JSON.stringify(emptyHistoryRecord());
+        const bridge = jest.fn(async (request) => {
+            if (request.operation === 'read') return JSON.parse(expected);
+            expect(request.expected).toBe(expected);
+            return { value: request.value };
+        });
+        await new ElectronHistoryStore(bridge).mutate(scope, (current) => {
+            current!.archive = [
+                {
+                    kind: 'clear',
+                    operationId: 'own',
+                    deviceId: 'device',
+                    baseRevision: 0,
+                    viewedAt: 1,
+                },
+            ];
+            return current!;
+        });
+        expect(bridge).toHaveBeenCalledTimes(2);
+    });
     it(
         'serializes two real IDB tabs without Web Locks, rolls back and survives reload',
         async () =>
-            withRuntimeCoverage(({ coverageFile }) => {
+            withRuntimeCoverage((coverageFile) => {
                 const result = execFileSync(
                     process.execPath,
                     [
@@ -16,8 +102,8 @@ describe('atomic history local stores', () => {
             import assert from 'node:assert/strict';
             import {build} from 'esbuild';
             import {chromium} from '@playwright/test';
-            import {runtimeCoveragePlugins,writeRuntimeCoverage} from '@iptvnator/shared/testing/runtime-coverage';
-            const bundle=(await build({stdin:{contents:"export {IndexedDbHistoryStore} from './libs/services/src/lib/history-sync/history-local';",resolveDir:process.cwd(),loader:'ts'},bundle:true,write:false,format:'iife',globalName:'historyTest',tsconfig:'tsconfig.base.json',platform:'browser',plugins:runtimeCoveragePlugins(/history-local[.]ts$/,process.env.IPTVNATOR_TEST_COVERAGE_FILE)})).outputFiles[0].text;
+            import {runtimeCoveragePlugin,writeRuntimeCoverage} from '@iptvnator/shared/testing/runtime-coverage';
+            const bundle=(await build({stdin:{contents:"export {IndexedDbHistoryStore} from './libs/services/src/lib/history-sync/history-local';",resolveDir:process.cwd(),loader:'ts'},bundle:true,write:false,format:'iife',globalName:'historyTest',tsconfig:'tsconfig.base.json',platform:'browser',plugins:[runtimeCoveragePlugin(/history-local[.]ts$/)]})).outputFiles[0].text;
             const browser=await chromium.launch({headless:true});
             try {
                 const context=await browser.newContext();const pages=[await context.newPage(),await context.newPage()];

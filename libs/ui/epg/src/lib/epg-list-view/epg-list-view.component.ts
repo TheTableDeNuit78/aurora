@@ -81,8 +81,7 @@ export class EpgListViewComponent {
     /** Same input as the timeline's, but a list-appropriate default: hosts
      * that don't pass a label (M3U, unified tab) would otherwise show the
      * timeline's literal "Timeline" while in list mode. */
-    /** What feeds the guide; without it, « Guide des programmes ». */
-    readonly sourceLabel = input('');
+    readonly sourceLabel = input('Programme guide');
     readonly archivePlaybackAvailable = input(false);
     /** Source/channel identity captured by programme details, independent of playback. */
     readonly archiveDownloadAvailable = input(false);

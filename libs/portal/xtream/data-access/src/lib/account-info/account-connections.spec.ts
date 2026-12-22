@@ -1,6 +1,8 @@
 import {
     isXtreamAccountStreamUrl,
     NOTHING_HELD,
+    RELEASED_STREAM_GRACE_MS,
+    ReleasedStreamLedger,
     xtreamConnectionState,
 } from './account-connections';
 
@@ -78,8 +80,8 @@ describe('xtreamConnectionState (the "account full" check, point 15)', () => {
     it('reads odd counts as 0, never as NaN', () => {
         const state = xtreamConnectionState(info('', ''), {
             ...NOTHING_HELD,
-            downloads: Number.NaN,
-            recentlyReleased: -2,
+            externalPlayers: Number.NaN,
+            downloads: -2,
         });
         expect(state).toMatchObject({ active: 0, max: 0, others: 0 });
         expect(state?.full).toBe(false);
@@ -109,10 +111,7 @@ describe('isXtreamAccountStreamUrl', () => {
             )
         ).toBe(false);
         expect(
-            isXtreamAccountStreamUrl(
-                'http://a.example/live/hugo/12.ts',
-                account
-            )
+            isXtreamAccountStreamUrl('http://a.example/live/hugo/12.ts', account)
         ).toBe(false);
         expect(isXtreamAccountStreamUrl('not a url', account)).toBe(false);
         expect(
@@ -121,5 +120,23 @@ describe('isXtreamAccountStreamUrl', () => {
                 password: '',
             })
         ).toBe(false);
+    });
+});
+
+describe('ReleasedStreamLedger', () => {
+    it('counts a stop for 6 minutes, per account, then forgets it', () => {
+        const ledger = new ReleasedStreamLedger();
+        ledger.release('a', 1_000);
+        ledger.release('a', 2_000);
+        ledger.release('b', 1_000);
+        expect(ledger.recentlyReleased('a', 2_000)).toBe(2);
+        expect(ledger.recentlyReleased('b', 2_000)).toBe(1);
+        expect(
+            ledger.recentlyReleased('a', 1_000 + RELEASED_STREAM_GRACE_MS)
+        ).toBe(1);
+        expect(
+            ledger.recentlyReleased('a', 2_000 + RELEASED_STREAM_GRACE_MS)
+        ).toBe(0);
+        expect(ledger.recentlyReleased('unknown', 0)).toBe(0);
     });
 });

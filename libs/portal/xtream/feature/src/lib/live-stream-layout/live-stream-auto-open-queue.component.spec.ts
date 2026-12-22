@@ -9,12 +9,17 @@ import {
     NavigationEnd,
     Router,
 } from '@angular/router';
+import { PORTAL_PLAYER } from '@iptvnator/portal/shared/util';
 import {
     FavoritesService,
     XtreamStore,
     XtreamUrlService,
 } from '@iptvnator/portal/xtream/data-access';
-import { RuntimeCapabilitiesService, SettingsStore } from '@iptvnator/services';
+import {
+    RecordingsService,
+    RuntimeCapabilitiesService,
+    SettingsStore,
+} from '@iptvnator/services';
 import { BehaviorSubject, of, Subject } from 'rxjs';
 import { AccountFullCheckService } from '../account-full/account-full-check.service';
 import { LiveStreamAutoOpenStateService } from './live-stream-auto-open-state.service';
@@ -137,15 +142,22 @@ describe('Xtream live auto-open playback queue', () => {
                     useValue: { constructAutoLiveTsUrl: () => undefined },
                 },
                 {
+                    provide: PORTAL_PLAYER,
+                    useValue: { isEmbeddedPlayer: () => true },
+                },
+                { provide: RecordingsService, useValue: {} },
+                {
                     provide: RuntimeCapabilitiesService,
                     useValue: {
                         isElectron: false,
                         supportsProviderEpg: false,
+                        supportsRemoteControl: false,
                     },
                 },
                 {
                     provide: SettingsStore,
                     useValue: {
+                        openStreamOnDoubleClick: signal(false),
                         resolvedEpgViewMode: signal('timeline'),
                         resolvedEpgOffsetMinutes: signal(0),
                     },

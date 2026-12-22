@@ -212,8 +212,6 @@ test('@electron @tmdb C144 a: a film TMDB names in French wears it on its card, 
         await openSettings(page);
         await openSettingsSection(page, 'tmdb');
         await page.getByTestId('tmdb-clear-cache').click();
-        // 4-18: the question first.
-        await page.getByTestId('confirm-dialog-confirm').click();
         await expect(page.getByTestId('tmdb-clear-cache')).toBeDisabled({
             timeout: 10_000,
         });

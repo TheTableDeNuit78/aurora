@@ -64,9 +64,7 @@ describe('blurFocusedControl', () => {
         expect(document.activeElement).toBe(document.body);
     });
 
-    it('does nothing when nothing is focused, and leaves focus outside the root alone', () => {
-        expect(blurFocusedControl(root)).toBe(false);
-
+    it('leaves focus outside the root alone', () => {
         const outside = document.createElement('button');
         document.body.appendChild(outside);
         outside.focus();
@@ -74,6 +72,10 @@ describe('blurFocusedControl', () => {
         expect(blurFocusedControl(root)).toBe(false);
         expect(document.activeElement).toBe(outside);
         outside.remove();
+    });
+
+    it('does nothing when nothing is focused', () => {
+        expect(blurFocusedControl(root)).toBe(false);
     });
 
     it('keeps focus in text entry', () => {

@@ -163,16 +163,48 @@
                     {{ 'EPG.GUIDE.START_OVER' | translate }}
                 </button>
             }
+            <!-- The old guide's « Programmer l'enregistrement » and its red
+                 dot (`GuidePage.tsx:884-893`), as the dialog has it. -->
+            @if (picked.data.recording === 'schedule') {
+                <button
+                    type="button"
+                    mat-button
+                    data-testid="schedule-recording"
+                    (click)="choose('schedule-recording')"
+                >
+                    <span
+                        class="now-playing__rec-dot"
+                        aria-hidden="true"
+                    ></span>
+                    {{ 'EPG.GUIDE.SCHEDULE_RECORDING' | translate }}
+                </button>
+            } @else if (picked.data.recording === 'scheduled') {
+                <span
+                    class="now-playing__scheduled"
+                    data-testid="recording-scheduled"
+                >
+                    <span
+                        class="now-playing__rec-dot"
+                        aria-hidden="true"
+                    ></span>
+                    {{ 'EPG.GUIDE.SCHEDULED_TAG' | translate }}
+                </span>
+                <button
+                    type="button"
+                    mat-button
+                    data-testid="cancel-recording"
+                    (click)="choose('cancel-recording')"
+                >
+                    {{ 'EPG.GUIDE.CANCEL_RECORDING' | translate }}
+                </button>
+            }
             <button
                 type="button"
                 mat-button
                 class="now-playing__close-sheet"
                 (click)="closeSheet()"
             >
-                {{ 'EPG.GUIDE.CLOSE_DETAILS' | translate }}
-                <kbd>{{
-                    'WORKSPACE.SHORTCUTS.KEY_NAMES.ESCAPE' | translate
-                }}</kbd>
+                {{ 'EPG.GUIDE.CLOSE_DETAILS' | translate }} <kbd>Esc</kbd>
             </button>
         } @else {
             <button
@@ -181,10 +213,7 @@
                 mat-stroked-button
                 (click)="closeRequested.emit()"
             >
-                {{ 'EPG.GUIDE.CLOSE' | translate }}
-                <kbd>{{
-                    'WORKSPACE.SHORTCUTS.KEY_NAMES.ESCAPE' | translate
-                }}</kbd>
+                {{ 'EPG.GUIDE.CLOSE' | translate }} <kbd>Esc</kbd>
             </button>
             <!-- #27: what plays, on air, from its start — as the I key's
                  sheet offers it (idea 17), after a click on its card. -->

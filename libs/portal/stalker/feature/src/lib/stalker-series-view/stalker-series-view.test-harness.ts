@@ -5,7 +5,11 @@ import { MatSnackBar } from '@angular/material/snack-bar';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { MockPipe } from 'ng-mocks';
 import { SeasonContainerComponent } from '@iptvnator/ui/components';
-import { PORTAL_PLAYBACK_POSITIONS } from '@iptvnator/portal/shared/util';
+import {
+    PORTAL_EXTERNAL_PLAYBACK,
+    PORTAL_PLAYBACK_POSITIONS,
+    PORTAL_PLAYER,
+} from '@iptvnator/portal/shared/util';
 import {
     StalkerStore,
     StalkerEpisodeResolver,
@@ -40,8 +44,8 @@ export interface StalkerSeriesViewTestMock {
  * The TestBed the Stalker series-view component specs share: the store
  * signals and collaborator mocks a case drives, and `createFixture()`, which
  * puts them back to the state every case starts from (a regular series with
- * one two-episode season) before building the component with its stubbed
- * children.
+ * one two-episode season, no embedded player) before building the component
+ * with its stubbed children.
  *
  * Call it once per `describe`; the mocks live as long as that block.
  */
@@ -56,6 +60,9 @@ export function createStalkerSeriesViewHarness<
     const fetchVodSeriesEpisodes = createMock();
     const resolveVodPlayback = createMock();
     const getSeriesPlaybackPositions = createMock().mockResolvedValue([]);
+    const openResolvedPlayback = createMock();
+    const openExternalPlayback = createMock();
+    const isEmbeddedPlayer = createMock();
     const seriesAutoplay = signal<boolean | undefined>(undefined);
     const tmdbGetSeason = createMock();
     const fetchLinkToPlay = createMock();
@@ -117,6 +124,10 @@ export function createStalkerSeriesViewHarness<
         );
         getSeriesPlaybackPositions.mockClear();
         getSeriesPlaybackPositions.mockResolvedValue([]);
+        openResolvedPlayback.mockClear();
+        openExternalPlayback.mockReset();
+        isEmbeddedPlayer.mockReset();
+        isEmbeddedPlayer.mockReturnValue(false);
         seriesAutoplay.set(undefined);
         tmdbGetSeason.mockReset();
         tmdbGetSeason.mockResolvedValue({
@@ -174,11 +185,25 @@ export function createStalkerSeriesViewHarness<
                     },
                 },
                 {
+                    provide: PORTAL_EXTERNAL_PLAYBACK,
+                    useValue: {
+                        activeSession: signal(null),
+                    },
+                },
+                {
                     provide: PORTAL_PLAYBACK_POSITIONS,
                     useValue: {
                         getSeriesPlaybackPositions,
                         savePlaybackPosition: createMock(),
                         clearPlaybackPosition: createMock(),
+                    },
+                },
+                {
+                    provide: PORTAL_PLAYER,
+                    useValue: {
+                        isEmbeddedPlayer,
+                        openResolvedPlayback,
+                        openExternalPlayback,
                     },
                 },
                 {
@@ -262,6 +287,9 @@ export function createStalkerSeriesViewHarness<
         fetchVodSeriesEpisodes,
         resolveVodPlayback,
         getSeriesPlaybackPositions,
+        openResolvedPlayback,
+        openExternalPlayback,
+        isEmbeddedPlayer,
         seriesAutoplay,
         tmdbGetSeason,
         fetchLinkToPlay,

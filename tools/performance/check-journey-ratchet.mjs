@@ -317,8 +317,7 @@ async function readJson(filePath, description) {
         return JSON.parse(await readFile(filePath, 'utf8'));
     } catch (error) {
         throw new Error(
-            `Cannot read ${description} at ${filePath}: ${error.message}`,
-            { cause: error }
+            `Cannot read ${description} at ${filePath}: ${error.message}`
         );
     }
 }

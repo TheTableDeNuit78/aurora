@@ -101,6 +101,10 @@ describe('SeasonContainerComponent season fade', () => {
         jest.restoreAllMocks();
     });
 
+    it('does not fade the list in when the sheet opens', () => {
+        expect(fadesOnList()).toBe(0);
+    });
+
     it('fades the list in from 8 px below over 260 ms when the season changes', () => {
         fixture.componentInstance.selectSeason('2');
         fixture.detectChanges();
@@ -109,7 +113,7 @@ describe('SeasonContainerComponent season fade', () => {
         expect(animate).toHaveBeenLastCalledWith(KEYFRAMES, TIMING);
     });
 
-    it('fades the list in neither when the sheet opens nor when the same season is chosen', () => {
+    it('does not fade again when the same season is chosen', () => {
         const current = fixture.componentInstance.selectedSeason() as string;
         fixture.componentInstance.selectSeason(current);
         fixture.detectChanges();

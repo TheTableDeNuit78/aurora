@@ -13,7 +13,6 @@ import { MatIcon } from '@angular/material/icon';
 import { TranslatePipe } from '@ngx-translate/core';
 import { ResizableDirective } from '@iptvnator/ui/components';
 import {
-    CatalogShowcaseCategories,
     CatalogShowcaseLayoutService,
     focusIfFocusLost,
     LiveLayoutSidebarStateService,
@@ -21,28 +20,17 @@ import {
 } from '@iptvnator/portal/shared/util';
 import { XtreamStore } from '@iptvnator/portal/xtream/data-access';
 import {
-    touchPhone,
     WorkspaceShellContextDrawerService,
     WorkspacePortalContext,
     WorkspaceShellContextPanel,
 } from '@iptvnator/workspace/shell/util';
+import { WorkspaceCollectionContextPanelComponent } from '../../../workspace-context-panel/workspace-collection-context-panel.component';
 import { WorkspaceContextPanelComponent } from '../../../workspace-context-panel/workspace-context-panel.component';
-import { drawerLayoutFollowedLate } from './drawer-layout';
+import { WorkspaceSettingsContextPanelComponent } from '../../../workspace-context-panel/workspace-settings-context-panel.component';
+import { WorkspaceSourcesFiltersPanelComponent } from '../../../workspace-sources-filters-panel/workspace-sources-filters-panel.component';
+import { WorkspaceShellFacade } from '../../services/workspace-shell.facade';
 
 const LIVE_SECTIONS: ReadonlySet<PortalRailSection> = new Set(['live', 'itv']);
-
-/** What the sidebar reads of its column (by template ref, see below). */
-type ContextPanel = Pick<
-    WorkspaceContextPanelComponent,
-    | 'focusTarget'
-    | 'openManageCategories'
-    | 'canManageXtreamCategories'
-    | 'xtreamShownCategoryCount'
-    | 'xtreamCategoryPills'
-    | 'xtreamSelectedCategoryId'
-    | 'onXtreamCategoryClicked'
-    | 'showAllCategories'
->;
 
 @Component({
     selector: 'app-workspace-shell-context-sidebar',
@@ -50,24 +38,16 @@ type ContextPanel = Pick<
         MatIcon,
         ResizableDirective,
         TranslatePipe,
+        WorkspaceCollectionContextPanelComponent,
         WorkspaceContextPanelComponent,
+        WorkspaceSettingsContextPanelComponent,
+        WorkspaceSourcesFiltersPanelComponent,
     ],
     templateUrl: './workspace-shell-context-sidebar.component.html',
     styleUrl: './workspace-shell-context-sidebar.component.scss',
     changeDetection: ChangeDetectionStrategy.OnPush,
-    host: {
-        '[class.drawer-layout]': 'drawerLayout()',
-    },
 })
 export class WorkspaceShellContextSidebarComponent {
-    /**
-     * The phone's drawer layout, two frames late: where it and the
-     * stylesheet's breakpoint disagree, a crossing has just happened, and
-     * the column's and the drawer's transitions are held off (see
-     * `drawerLayoutFollowedLate`).
-     */
-    protected readonly drawerLayout = drawerLayoutFollowedLate();
-
     private readonly liveSidebarStateService = inject(
         LiveLayoutSidebarStateService
     );
@@ -85,12 +65,29 @@ export class WorkspaceShellContextSidebarComponent {
     readonly variant = input.required<WorkspaceShellContextPanel>();
     readonly context = input<WorkspacePortalContext | null>(null);
     readonly section = input<PortalRailSection | null>(null);
+    readonly hasPlaylists = input(true);
     /**
      * Films' showcase (T7a F3): the categories become the old Aurora's
      * column (films.md § 2.4), 260px by default, 180 to 640, with a width of
      * its own so the shared one of the other columns does not move.
      */
     readonly showcase = input(false);
+
+    // Provided by the shell around this column; optional keeps a spec of the
+    // column alone light.
+    private readonly shell = inject(WorkspaceShellFacade, { optional: true });
+    /**
+     * T19 « Comptes »: the Sources filters only while the shell shows this
+     * column. Folded under the account poster (or on « Playlists M3U »), the
+     * column stays in the page, hidden and inert; a filters panel there would
+     * double the one the Sources page sets beside its list.
+     */
+    readonly showsSourcesFilters = computed(
+        () =>
+            this.variant() === 'sources' &&
+            this.hasPlaylists() &&
+            (this.shell?.showContextPanel() ?? true)
+    );
 
     readonly isLiveCategoryRoute = computed(() => {
         const section = this.section();
@@ -146,10 +143,17 @@ export class WorkspaceShellContextSidebarComponent {
 
     // By template ref, not class token, so a spec's stand-in panel is found
     // the same way the real one is.
-    private readonly contextPanel = viewChild<ContextPanel>('contextPanel');
+    private readonly contextPanel =
+        viewChild<
+            Pick<
+                WorkspaceContextPanelComponent,
+                | 'focusTarget'
+                | 'openManageCategories'
+                | 'canManageXtreamCategories'
+                | 'xtreamShownCategoryCount'
+            >
+        >('contextPanel');
     private readonly catalogLayout = inject(CatalogShowcaseLayoutService);
-    /** A phone held upright (`TOUCH_PHONE_MEDIA`), followed as it turns. */
-    private readonly phone = touchPhone();
     private readonly routePanel = viewChild('routePanel', {
         read: ElementRef<HTMLElement>,
     });
@@ -198,51 +202,9 @@ export class WorkspaceShellContextSidebarComponent {
                 )
             );
         });
-
-        // T-CATEGORIES-PASTILLES (Hugo, 7 Dec 2026 at 21:10, #2184): on a
-        // phone held upright, Films' page heads its tools with this column's
-        // categories as one row of pills, as its mock. Lent there only, and
-        // taken back as the phone turns: the PC's page draws none.
-        effect((onCleanup) => {
-            const panel =
-                this.showcase() && this.phone()
-                    ? this.contextPanel()
-                    : undefined;
-            if (!panel) {
-                return;
-            }
-            onCleanup(
-                untracked(() =>
-                    this.catalogLayout.lendCategories(this.categoryPills(panel))
-                )
-            );
-        });
     }
 
     closeDrawer(): void {
         this.contextDrawer?.close();
-    }
-
-    /** The column's categories, as the pills of Films' page. */
-    private categoryPills(panel: ContextPanel): CatalogShowcaseCategories {
-        const chosenId = computed(() => {
-            const id = panel.xtreamSelectedCategoryId();
-            return id === null || id === undefined ? null : String(id);
-        });
-        return {
-            items: panel.xtreamCategoryPills,
-            chosenId,
-            count: computed(() => panel.xtreamCategoryPills().length),
-            choose: (id) => {
-                if (id === null) {
-                    panel.showAllCategories();
-                } else if (id !== chosenId()) {
-                    // Touching the chosen one in the column un-chooses it:
-                    // its pill keeps it chosen instead.
-                    panel.onXtreamCategoryClicked({ category_id: id });
-                }
-            },
-            openList: () => this.contextDrawer?.open(),
-        };
     }
 }

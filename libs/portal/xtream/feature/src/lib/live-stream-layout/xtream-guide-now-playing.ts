@@ -7,7 +7,10 @@ import {
 } from '@angular/core';
 import type { EpgItem } from '@iptvnator/shared/interfaces';
 import type { EpgGuideWindow } from '@iptvnator/ui/epg';
-import { sameXtreamLiveOwner, type XtreamLiveOwner } from './xtream-live-owner';
+import {
+    sameXtreamLiveOwner,
+    type XtreamLiveOwner,
+} from './xtream-external-live-sessions.service';
 import type { XtreamLiveChannelItem } from './xtream-live-channel-navigation.service';
 import {
     programmeOverlapsGuideWindow,

@@ -31,6 +31,7 @@ function createFakeController() {
         setQualityLevel: jest.fn(),
         setPlaybackSpeed: jest.fn(),
         setAspectRatio: jest.fn(),
+        toggleRecording: jest.fn(),
         togglePictureInPicture: jest.fn(),
     };
     const controller: PlayerController = { capabilities, state, commands };
@@ -58,9 +59,6 @@ describe('PlayerControlsComponent', () => {
         fixture.nativeElement.querySelector(selector) as HTMLElement | null;
 
     beforeEach(async () => {
-        // The volume (0 once muted) outlives a test: each one starts afresh,
-        // whatever order they run in.
-        localStorage.clear();
         await TestBed.configureTestingModule({
             imports: [PlayerControlsComponent, TranslateModule.forRoot()],
         }).compileComponents();
@@ -91,9 +89,9 @@ describe('PlayerControlsComponent', () => {
                     PLAYBACK_SPEED: 'Playback speed',
                     SPEED_TOOLTIP: 'Speed: {{speed}}',
                     ASPECT_RATIO: 'Aspect ratio',
-                    ASPECT_TOOLTIP: 'Picture format: {{format}}',
-                    ASPECT_DEFAULT: 'Whole',
-                    ASPECT_FILLED: 'Filled',
+                    ASPECT_DEFAULT: 'Default',
+                    START_RECORDING: 'Start recording',
+                    STOP_RECORDING: 'Stop recording',
                     ENTER_FULLSCREEN: 'Enter fullscreen',
                     EXIT_FULLSCREEN: 'Exit fullscreen',
                 },
@@ -119,11 +117,9 @@ describe('PlayerControlsComponent', () => {
             expect(
                 query('[data-test-id="player-controls-speed-chip"]')
             ).toBeNull();
+            expect(query('.player-controls__record-button')).toBeNull();
             expect(query('[aria-label="Enter fullscreen"]')).toBeNull();
             expect(query('[aria-label="Mute"]')).toBeNull();
-            expect(
-                query('[data-test-id="player-controls-picture-format"]')
-            ).toBeNull();
             expect(
                 query('[data-test-id="player-controls-previous-episode"]')
             ).toBeNull();
@@ -136,24 +132,15 @@ describe('PlayerControlsComponent', () => {
             expect(query('[aria-label="Forward 10 seconds"]')).not.toBeNull();
         });
 
-        // C125 (Hugo, 24 Nov 2026 at 18:32: « si on peut totalement la
-        // supprimer »): the player records nothing — no button, no REC line,
-        // even on a live stream with every other control on.
-        it('never shows a recording button or a recording status', () => {
-            setCapabilities({
-                seek: true,
-                volume: true,
-                audioTracks: true,
-                subtitles: true,
-                playbackSpeed: true,
-                aspectRatio: true,
-                fullscreen: true,
-            });
+        it('shows the recording button only when recording is enabled and live', () => {
+            setCapabilities({ recording: true });
             setState({ isLive: true });
             fixture.detectChanges();
-            const root = fixture.nativeElement as HTMLElement;
-            expect(root.querySelector('[class*="record"]')).toBeNull();
-            expect(root.textContent ?? '').not.toMatch(/\bREC\b/);
+            expect(query('.player-controls__record-button')).not.toBeNull();
+
+            setState({ isLive: false });
+            fixture.detectChanges();
+            expect(query('.player-controls__record-button')).toBeNull();
         });
 
         it('shows the settings button only with the capability and more than one audio track', () => {
@@ -185,10 +172,8 @@ describe('PlayerControlsComponent', () => {
             expect(
                 query('[data-test-id="player-controls-speed-chip"]')
             ).not.toBeNull();
-            // The picture format has its own button (C624 B).
-            expect(
-                query('[aria-label="Picture format: Whole"]')
-            ).not.toBeNull();
+            // Aspect ratio has no chip of its own: it lives in the panel.
+            expect(query('[aria-label="Aspect ratio"]')).toBeNull();
             expect(
                 query('[data-test-id="player-controls-settings-button"]')
             ).not.toBeNull();
@@ -268,60 +253,6 @@ describe('PlayerControlsComponent', () => {
             setCapabilities({ seek: true });
             fixture.detectChanges();
             expect(query('[aria-label="Playback position"]')).not.toBeNull();
-        });
-
-        it('goes to the next picture format from its button and from Z, and says its name', () => {
-            setCapabilities({ aspectRatio: true });
-            fixture.detectChanges();
-
-            query('[data-test-id="player-controls-picture-format"]')?.click();
-            expect(fake.commands.setAspectRatio).toHaveBeenLastCalledWith(
-                'cover'
-            );
-            expect(fixture.componentInstance.feedback.current()).toMatchObject({
-                icon: 'aspect_ratio',
-                label: 'Filled',
-            });
-
-            setState({ aspectRatio: 'fill' });
-            fixture.detectChanges();
-            document.dispatchEvent(
-                new KeyboardEvent('keydown', { key: 'z', bubbles: true })
-            );
-            expect(fake.commands.setAspectRatio).toHaveBeenLastCalledWith('no');
-        });
-
-        it('has no sound button on a phone, whose own keys set the volume', () => {
-            Object.defineProperty(window, 'matchMedia', {
-                configurable: true,
-                value: () => ({
-                    matches: true,
-                    addEventListener: () => undefined,
-                    removeEventListener: () => undefined,
-                }),
-            });
-            try {
-                const phone = TestBed.createComponent(PlayerControlsComponent);
-                phone.componentRef.setInput('controller', fake.controller);
-                setCapabilities({ volume: true, aspectRatio: true });
-                fixture.detectChanges();
-                phone.detectChanges();
-                const root = phone.nativeElement as HTMLElement;
-                expect(
-                    root.querySelector('.player-controls__volume')
-                ).toBeNull();
-                expect(
-                    root.querySelector(
-                        '[data-test-id="player-controls-picture-format"]'
-                    )
-                ).not.toBeNull();
-                // The PC keeps its own.
-                expect(query('.player-controls__volume')).not.toBeNull();
-                phone.destroy();
-            } finally {
-                delete (window as unknown as { matchMedia?: unknown })
-                    .matchMedia;
-            }
         });
 
         it('localizes mute feedback through the active locale', () => {
@@ -458,80 +389,6 @@ describe('PlayerControlsComponent', () => {
             jest.advanceTimersByTime(10000);
             fixture.detectChanges();
             expect(fixture.componentInstance.controlsAreVisible()).toBe(true);
-        });
-
-        describe('a chrome region removed under the pointer (3R-BARRE-COINCEE)', () => {
-            const tracks = [
-                { id: 1, label: 'English', selected: true },
-                { id: 2, label: 'German', selected: false },
-            ];
-            const panel = () =>
-                query('[data-test-id="player-controls-settings-panel"]');
-            // Playback goes on: each position tick re-arms the auto-hide.
-            const tick = (positionSeconds: number) => {
-                setState({
-                    status: 'playing',
-                    audioTracks: tracks,
-                    positionSeconds,
-                });
-                fixture.detectChanges();
-            };
-            const openSettingsUnderPointer = () => {
-                setCapabilities({ audioTracks: true });
-                tick(0);
-                query(
-                    '[data-test-id="player-controls-settings-button"]'
-                )?.click();
-                fixture.detectChanges();
-                panel()?.dispatchEvent(new MouseEvent('pointerenter'));
-                expect(fixture.componentInstance.chrome.hovered()).toBe(true);
-            };
-
-            it('hides once the settings sheet closed by its ✕ is gone', () => {
-                openSettingsUnderPointer();
-                // The ✕ removes the sheet under the resting pointer: the
-                // browser sends it no pointerleave.
-                query('[data-test-id="player-settings-close"]')?.click();
-                fixture.detectChanges();
-                expect(panel()).toBeNull();
-
-                tick(1);
-                jest.advanceTimersByTime(10000);
-                fixture.detectChanges();
-                expect(fixture.componentInstance.controlsAreVisible()).toBe(
-                    false
-                );
-            });
-
-            it('stays up when the pointer went on to the bar before the sheet closed', () => {
-                openSettingsUnderPointer();
-                panel()?.dispatchEvent(new MouseEvent('pointerleave'));
-                bar()?.dispatchEvent(new MouseEvent('pointerenter'));
-                fixture.componentInstance.settings.close();
-                fixture.detectChanges();
-                expect(panel()).toBeNull();
-
-                tick(1);
-                jest.advanceTimersByTime(10000);
-                fixture.detectChanges();
-                expect(fixture.componentInstance.controlsAreVisible()).toBe(
-                    true
-                );
-            });
-
-            it('lets the next move over the bar claim the hover again', () => {
-                openSettingsUnderPointer();
-                query('[data-test-id="player-settings-close"]')?.click();
-                fixture.detectChanges();
-
-                bar()?.dispatchEvent(new MouseEvent('pointermove'));
-                tick(1);
-                jest.advanceTimersByTime(10000);
-                fixture.detectChanges();
-                expect(fixture.componentInstance.controlsAreVisible()).toBe(
-                    true
-                );
-            });
         });
 
         it('reveals on focus, stays visible within the bar, and hides after focus leaves', () => {

@@ -80,7 +80,6 @@ import { createXtreamIpcMarkerCapture } from './xtream-ipc-marker-events';
 import type {
     XtreamIpcMarkerCaptureSnapshot,
     XtreamIpcTimelineRecord,
-    XtreamRendererClockLead,
 } from './xtream-ipc-marker-events.model';
 import { createXtreamIpcMarkerProtocol } from './xtream-ipc-marker-protocol';
 import { createXtreamMainLifecycleValidator } from './xtream-main-lifecycle';
@@ -200,8 +199,6 @@ export interface XtreamMainCaptureResult {
     readonly operationOutcomes: readonly XtreamMainCaptureOperationOutcome[];
     readonly playlistRefreshWorkerCount: number;
     readonly quarantinedIpcMarkerCount: number;
-    /** The renderer clock the IPC markers were judged with (start()). */
-    readonly rendererClock: XtreamRendererClockLead;
     readonly requests: readonly WorkerRequestPerformanceMetrics[];
     readonly rollover: MainCaptureRolloverStatus | null;
     readonly workers: readonly WorkerCaptureMetrics[];
@@ -515,37 +512,6 @@ export async function installMainCapture(
 
         const nowEpochMs = (): number =>
             perfHooks.performance.timeOrigin + perfHooks.performance.now();
-        /**
-         * The renderer's clock lead over this one, sampled before a capture
-         * (XtreamRendererClockLead): five round trips, the shortest kept. The
-         * preload stamps its markers on the page's clock, which a script run
-         * in the page reads the same way.
-         */
-        const measureRendererClockLead = async (
-            browserWindowId: number
-        ): Promise<{ leadMs: number; uncertaintyMs: number } | undefined> => {
-            const contents = BrowserWindow.fromId(browserWindowId)?.webContents;
-            if (!contents || contents.isDestroyed()) return undefined;
-            let best: { leadMs: number; uncertaintyMs: number } | undefined;
-            for (let sample = 0; sample < 5; sample += 1) {
-                const before = nowEpochMs();
-                const renderer: unknown = await contents.executeJavaScript(
-                    'performance.timeOrigin + performance.now()'
-                );
-                const after = nowEpochMs();
-                if (typeof renderer !== 'number' || !Number.isFinite(renderer)) {
-                    continue;
-                }
-                const uncertaintyMs = (after - before) / 2;
-                if (!best || uncertaintyMs < best.uncertaintyMs) {
-                    best = {
-                        leadMs: renderer - (before + after) / 2,
-                        uncertaintyMs,
-                    };
-                }
-            }
-            return best;
-        };
         const recordTimeline = (
             record: Omit<TimelineRecord, 'epochMs'>
         ): void => {
@@ -1654,9 +1620,6 @@ export async function installMainCapture(
                     `xtream-main-capture-poisoned:${state.capturePoisonedReason}`
                 );
             }
-            const rendererClockLead = await measureRendererClockLead(
-                options.rendererWindowIdentity.browserWindowId
-            );
             const captureStartedEpochMs = nowEpochMs();
             state.rendererWindowSession?.detach();
             state.rendererWindowSession = null;
@@ -1673,8 +1636,7 @@ export async function installMainCapture(
             databaseWorkerCancelCapture.start(state.captureGeneration);
             xtreamIpcMarkerCapture.start(
                 options.rendererWindowIdentity.webContentsId,
-                captureStartedEpochMs,
-                rendererClockLead
+                captureStartedEpochMs
             );
             dbRequests.clear();
             operationWorkers.clear();
@@ -2182,18 +2144,6 @@ function isNonNegativeSafeInteger(value: unknown): value is number {
     return Number.isSafeInteger(value) && Number(value) >= 0;
 }
 
-function isRendererClock(value: unknown): value is XtreamRendererClockLead {
-    if (typeof value !== 'object' || value === null) return false;
-    const { leadMs, uncertaintyMs } = value as Record<string, unknown>;
-    return (
-        typeof leadMs === 'number' &&
-        Number.isFinite(leadMs) &&
-        typeof uncertaintyMs === 'number' &&
-        Number.isFinite(uncertaintyMs) &&
-        uncertaintyMs >= 0
-    );
-}
-
 function snapshotXtreamReasons(
     input: readonly string[],
     kind: 'status' | 'transport'
@@ -2406,7 +2356,6 @@ function snapshotXtreamResult(
             !isNonNegativeSafeInteger(
                 evidence.ipcCapture.quarantinedKeyCount
             ) ||
-            !isRendererClock(evidence.ipcCapture.rendererClock) ||
             !isNonNegativeSafeInteger(evidence.lateDatabaseRequestCount) ||
             !isNonNegativeSafeInteger(evidence.lateEventCount) ||
             evidence.lateEventCount !== evidence.lateDatabaseRequestCount
@@ -2518,10 +2467,6 @@ function snapshotXtreamResult(
             operationOutcomes,
             playlistRefreshWorkerCount: evidence.playlistRefreshWorkerCount,
             quarantinedIpcMarkerCount: evidence.ipcCapture.quarantinedKeyCount,
-            rendererClock: Object.freeze({
-                leadMs: evidence.ipcCapture.rendererClock.leadMs,
-                uncertaintyMs: evidence.ipcCapture.rendererClock.uncertaintyMs,
-            }),
             requests,
             rollover,
             workers,

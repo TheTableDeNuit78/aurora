@@ -38,12 +38,6 @@ jest.mock('../workers/worker-runtime-paths', () => ({
         mockResolveWorkerRuntimeBootstrap(...args),
 }));
 
-// 4-24 a2: the app already opened the base, so workers start at once.
-jest.mock('../database/connection', () => ({
-    isDatabaseOpen: () => true,
-    getDatabase: async () => ({}),
-}));
-
 import { resolve } from 'path';
 import { epgSourceGeneration, retireEpgSource } from './epg-source-generation';
 import { EpgWorkerService } from './epg-worker.service';
@@ -419,7 +413,7 @@ describe('EpgWorkerService worker lifecycle', () => {
             await secondPromise;
         });
 
-        it('skips already fetched URLs until a refresh is forced', async () => {
+        it('skips already fetched URLs until they are invalidated', async () => {
             const firstPromise = service.fetchEpgFromUrl(url);
             const worker = mockWorkerInstances[0];
             worker.emit('message', { type: 'READY' });
@@ -432,7 +426,8 @@ describe('EpgWorkerService worker lifecycle', () => {
             await expect(service.fetchEpgFromUrl(url)).resolves.toBeUndefined();
             expect(mockWorkerInstances).toHaveLength(1);
 
-            const refetchPromise = service.fetchEpgFromUrl(url, {}, true);
+            service.deleteFetchedUrl(url);
+            const refetchPromise = service.fetchEpgFromUrl(url);
             expect(mockWorkerInstances).toHaveLength(2);
 
             // Settle the refetch so no timeout leaks past the test.

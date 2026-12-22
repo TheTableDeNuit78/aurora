@@ -1,6 +1,7 @@
 import type {
     ConclusiveSourceReachability,
     SourceHealthHistoryEntry,
+    SourceHealthReason,
     SourceHealthSnapshot,
     SourceReachability,
     SourceStatusBucket,
@@ -84,8 +85,9 @@ export function nextSourceHealthHistory(
     kept: SourceHealthHistoryEntry | undefined,
     reachability: SourceReachability,
     checkedAt: number,
-    connection?: string
+    detail: { reason?: SourceHealthReason; connection?: string } = {}
 ): SourceHealthHistoryEntry | undefined {
+    const { reason, connection } = detail;
     // A check of another connection starts the history over.
     const previous =
         kept?.connection && connection && kept.connection !== connection
@@ -96,7 +98,7 @@ export function nextSourceHealthHistory(
     }
     const checked = connection ? { connection } : {};
     if (reachability === 'ok') {
-        return { state: 'ok', checkedAt, ...checked };
+        return { state: 'ok', checkedAt, lastSuccessAt: checkedAt, ...checked };
     }
     const wasFailing = previous !== undefined && previous.state !== 'ok';
     return {
@@ -105,6 +107,10 @@ export function nextSourceHealthHistory(
         failingSince: wasFailing
             ? (previous.failingSince ?? previous.checkedAt)
             : checkedAt,
+        ...(previous?.lastSuccessAt !== undefined
+            ? { lastSuccessAt: previous.lastSuccessAt }
+            : {}),
+        ...(reason ? { reason } : {}),
         ...checked,
     };
 }

@@ -33,6 +33,7 @@ export type ValidatedAxiosRequestConfig = Omit<
     'httpAgent' | 'httpsAgent'
 > & {
     agentFactory?: ValidatedRequestAgentFactory;
+    onResponse?: () => void;
     /** Replace all request headers on a host change or HTTPS downgrade. */
     headersForUnsafeRedirect?: RawAxiosRequestHeaders;
     /** Read the same verified address, without following a GET redirect. */
@@ -238,6 +239,7 @@ function getRedirectValidationPolicy(
 export async function requestWithValidatedRedirects<T = unknown>(
     rawUrl: string,
     {
+        onResponse,
         onConnect,
         headersForUnsafeRedirect,
         getAfterHead,
@@ -289,6 +291,7 @@ export async function requestWithValidatedRedirects<T = unknown>(
                 REDIRECT_STATUSES.has(status) || originalValidateStatus(status),
         });
 
+        onResponse?.();
         if (!REDIRECT_STATUSES.has(response.status)) {
             if (
                 requestConfig.method?.toUpperCase() === 'HEAD' &&
@@ -321,6 +324,7 @@ export async function requestWithValidatedRedirects<T = unknown>(
                     url: validatedUrl.href,
                     validateStatus: (status) => status >= 200 && status < 300,
                 });
+                onResponse?.();
                 return result;
             }
             return response;

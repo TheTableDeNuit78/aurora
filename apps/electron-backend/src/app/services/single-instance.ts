@@ -38,8 +38,7 @@ export interface SingleInstanceWindow {
     show(): void;
 }
 
-export const ALLOW_MULTIPLE_INSTANCES_ENV =
-    'IPTVNATOR_ALLOW_MULTIPLE_INSTANCES';
+export const ALLOW_MULTIPLE_INSTANCES_ENV = 'IPTVNATOR_ALLOW_MULTIPLE_INSTANCES';
 
 const TRUTHY_VALUES = new Set(['1', 'true', 'yes', 'on']);
 
@@ -87,9 +86,9 @@ export interface SingleInstanceOptions {
     /**
      * Receives the second launch's command line before its window is focused.
      * Electron discards that argv otherwise, and it is the only place a
-     * "open this playlist in the running app" request can come from.
-     * `workingDirectory` belongs to the *other* process, so a relative path
-     * must be resolved against it rather than against `cwd()`.
+     * "open this playlist in the running app" request can come from on
+     * Windows/Linux. `workingDirectory` belongs to the *other* process, so a
+     * relative path must be resolved against it rather than against `cwd()`.
      */
     onSecondInstance?: (argv: string[], workingDirectory: string) => void;
 }
@@ -98,8 +97,9 @@ export interface SingleInstanceOptions {
  * Acquires the single instance lock.
  *
  * @param createMainWindow re-creates the main window when the lock owner has
- * none left: without this a second launch would quit silently and leave the
- * user with no window at all.
+ * none left. On macOS closing the last window keeps the process alive, so
+ * without this a second launch would quit silently and leave the user with no
+ * window at all.
  * @returns `true` when this process owns the profile and startup may continue,
  * `false` when another instance already owns it and this one is quitting.
  */

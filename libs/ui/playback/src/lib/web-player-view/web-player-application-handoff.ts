@@ -1,14 +1,19 @@
 import type { ResolvedPortalPlayback } from '@iptvnator/shared/interfaces';
+import type { VideoPlayerOptions } from '../vjs-player/vjs-player.types';
 import { ElectronStreamHeadersService } from './electron-stream-headers.service';
 import {
     type PlaybackBinding,
     PlaybackRecoverySession,
 } from './playback-recovery-session';
 import type { WebPlayerApplicationToken } from './web-player-application-state';
-import { createWebPlayerChannel } from './web-player-playback-state';
+import {
+    createVideoJsOptions,
+    createWebPlayerChannel,
+} from './web-player-playback-state';
 
 export interface WebPlayerApplicationHandoff {
     readonly channel: ReturnType<typeof createWebPlayerChannel>;
+    readonly vjsOptions: VideoPlayerOptions;
 }
 
 interface WebPlayerApplicationOwnership {
@@ -17,6 +22,7 @@ interface WebPlayerApplicationOwnership {
 }
 
 export class WebPlayerApplicationHandoffCoordinator {
+    private headerScopeStreamUrl: string | null = null;
     private activeOwnership: WebPlayerApplicationOwnership | null = null;
 
     constructor(
@@ -26,15 +32,29 @@ export class WebPlayerApplicationHandoffCoordinator {
 
     apply(
         playback: ResolvedPortalPlayback,
+        isLive: boolean,
+        reloadToken: number,
         binding: PlaybackBinding,
         token: WebPlayerApplicationToken,
         currentToken: () => WebPlayerApplicationToken,
         accept: (handoff: WebPlayerApplicationHandoff) => void
     ): void {
         this.activeOwnership = Object.freeze({ binding, token });
-        const headerSync = this.streamHeaders.apply(playback, this);
+        const headerSync = this.streamHeaders.apply(playback);
+        this.headerScopeStreamUrl = playback.streamUrl;
         const acceptSource = (): void => {
-            accept({ channel: createWebPlayerChannel(playback) });
+            const options = createVideoJsOptions({
+                streamUrl: playback.streamUrl,
+                isLive,
+                reloadToken,
+            });
+            accept({
+                channel: createWebPlayerChannel(playback),
+                vjsOptions: {
+                    ...options,
+                    sources: options.sources.map((source) => ({ ...source })),
+                },
+            });
         };
         if (!headerSync) {
             acceptSource();
@@ -83,9 +103,14 @@ export class WebPlayerApplicationHandoffCoordinator {
         return this.owns(binding, token) && currentToken() === token;
     }
 
+    release(): void {
+        this.invalidate();
+        this.streamHeaders.clear(this.headerScopeStreamUrl);
+        this.headerScopeStreamUrl = null;
+    }
+
     destroy(): void {
         this.recoverySession.endPlayback();
-        this.invalidate();
-        this.streamHeaders.clear(this);
+        this.release();
     }
 }

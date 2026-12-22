@@ -10,14 +10,25 @@ import { of } from 'rxjs';
 import { VideoPlayer } from '@iptvnator/shared/interfaces';
 import { RuntimeCapabilitiesService, SettingsStore } from '@iptvnator/services';
 import {
+    PLAYER_INTRO_AUTO_SKIP,
     PLAYER_PREFERRED_LANGUAGES,
     PLAYER_TITLE_SOURCE,
 } from '../player-controls';
 import {
+    StubArtPlayerComponent,
+    StubEmbeddedMpvPlayerComponent,
     StubFullscreenChannelPanelComponent,
     StubHtmlVideoPlayerComponent,
+    StubVjsPlayerComponent,
 } from './web-player-view.spec-stubs';
 import { PlaybackDiagnosticPanelComponent } from '../playback-diagnostic-panel/playback-diagnostic-panel.component';
+
+jest.unstable_mockModule('video.js', () => ({
+    default: jest.fn(),
+}));
+jest.unstable_mockModule('@yangkghjh/videojs-aspect-ratio-panel', () => ({}));
+jest.unstable_mockModule('videojs-contrib-quality-levels', () => ({}));
+jest.unstable_mockModule('videojs-quality-selector-hls', () => ({}));
 
 async function createView(settings: Record<string, unknown>) {
     const { WebPlayerViewComponent } =
@@ -29,12 +40,12 @@ async function createView(settings: Record<string, unknown>) {
             {
                 provide: StorageMap,
                 useValue: {
-                    get: jest.fn(() => of({ player: VideoPlayer.Html5Player })),
+                    get: jest.fn(() => of({ player: VideoPlayer.VideoJs })),
                 },
             },
             {
                 provide: RuntimeCapabilitiesService,
-                useValue: { isElectron: false },
+                useValue: { supportsManagedExternalPlayers: false },
             },
             {
                 provide: SettingsStore,
@@ -49,8 +60,11 @@ async function createView(settings: Record<string, unknown>) {
         .overrideComponent(WebPlayerViewComponent, {
             set: {
                 imports: [
+                    StubArtPlayerComponent,
+                    StubEmbeddedMpvPlayerComponent,
                     StubFullscreenChannelPanelComponent,
                     StubHtmlVideoPlayerComponent,
+                    StubVjsPlayerComponent,
                     PlaybackDiagnosticPanelComponent,
                     ClipboardModule,
                     MatButtonModule,
@@ -104,6 +118,30 @@ describe('WebPlayerViewComponent — the title its controls remember', () => {
             'en',
             'de',
         ]);
+        fixture.destroy();
+    });
+
+    // Idea 16 (CHOISIES.md:74-79): « Passer le générique tout seul », from
+    // Réglages › Lecture, followed as it changes.
+    it('tells its controls whether to skip a known opening by itself', async () => {
+        const autoSkipIntro = signal(false);
+        const fixture = await createView({ autoSkipIntro });
+
+        const autoSkip = fixture.debugElement.injector.get(
+            PLAYER_INTRO_AUTO_SKIP
+        );
+        expect(autoSkip()).toBe(false);
+        autoSkipIntro.set(true);
+        expect(autoSkip()).toBe(true);
+        fixture.destroy();
+    });
+
+    it('skips a known opening by itself when the settings say nothing', async () => {
+        const fixture = await createView({});
+
+        expect(
+            fixture.debugElement.injector.get(PLAYER_INTRO_AUTO_SKIP)()
+        ).toBe(true);
         fixture.destroy();
     });
 });

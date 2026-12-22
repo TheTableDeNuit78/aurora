@@ -59,19 +59,6 @@ function paletteColor(token: string): { rgb: Rgb; alpha: number } {
     throw new Error(`${token} is not a literal palette colour: "${value}"`);
 }
 
-/** A `$name: #rrggbb;` of a sheet. */
-function hexColor(source: string, name: string): Rgb {
-    const hex = source.match(
-        new RegExp(`${name.replace('$', '\\$')}:\\s*#([0-9a-f]{6});`, 'i')
-    )?.[1];
-    if (!hex) {
-        throw new Error(`${name} is not a literal colour`);
-    }
-    return [0, 2, 4].map((offset) =>
-        Number.parseInt(hex.slice(offset, offset + 2), 16)
-    ) as Rgb;
-}
-
 /** A translucent palette colour composited over an opaque frame. */
 function over(color: { rgb: Rgb; alpha: number }, frame: Rgb): Rgb {
     return color.rgb.map(
@@ -127,25 +114,42 @@ describe('player controls overlay palette', () => {
         );
     });
 
-    it('draws the LIVE badge from the palette', () => {
+    it('draws the LIVE badge and the recording reds from the palette', () => {
         expect(TIMELINE_STYLES).toMatch(
             /\.player-controls__live-badge\s*\{[^}]*background:\s*var\(--pc-live\);/
         );
+        expect(TIMELINE_STYLES).toMatch(
+            /\.player-controls__recording-status--active\s*\{[^}]*color:\s*var\(--pc-danger\);/
+        );
+        expect(TIMELINE_STYLES).toMatch(
+            /\.player-controls__recording-status--active mat-icon\s*\{[^}]*color:\s*var\(--pc-danger\);/
+        );
+        // The icon-button rule colours the mat-icon itself, so a red set only
+        // on the button never reaches the glyph.
+        expect(HOST_STYLES).toMatch(
+            /\.player-controls__record-button--active:not\(\[disabled\]\),\s*\.player-controls__record-button--active:not\(\[disabled\]\) mat-icon\s*\{[^}]*color:\s*var\(--pc-danger\)/
+        );
     });
 
-    // C125: the recorder's red (`--pc-danger`) went with its button and its
-    // REC line; nothing in the controls may still point at it.
-    it('keeps no recording style or recording red', () => {
-        for (const [file, source] of STYLE_SOURCES) {
-            expect([file, /record/i.test(source)]).toEqual([file, false]);
-            expect([file, source.includes('--pc-danger')]).toEqual([
-                file,
-                false,
-            ]);
-        }
-    });
+    it('lets a disabled record button keep its muted colour while recording', () => {
+        // The red is `!important`, so an unscoped rule would also beat the
+        // disabled icon colour: a recording that reconnects (loading, so the
+        // button is disabled) would show a red glyph that cannot be clicked.
+        const activeRecordSelectors = [
+            ...HOST_STYLES.matchAll(/([^{}]*)\{[^}]*var\(--pc-danger\)/g),
+        ].flatMap(([, selectors]) =>
+            selectors
+                .split(',')
+                .map((selector) => selector.trim())
+                .filter((selector) =>
+                    selector.includes('player-controls__record-button--active')
+                )
+        );
 
-    it('keeps a disabled icon button muted', () => {
+        expect(activeRecordSelectors).toEqual([
+            '.player-controls__record-button--active:not([disabled])',
+            '.player-controls__record-button--active:not([disabled]) mat-icon',
+        ]);
         expect(HOST_STYLES).toMatch(
             /:host :is\(button\[mat-icon-button\]\[disabled\]\) mat-icon\s*\{[^}]*color:\s*var\(--pc-text-tertiary\);/
         );
@@ -154,11 +158,11 @@ describe('player controls overlay palette', () => {
     it('keeps the settings headings at 4.5:1 on the panel glass over bright frames', () => {
         const midGrey: Rgb = [128, 128, 128];
         const white: Rgb = [255, 255, 255];
-        const glass = paletteColor('--pc-glass-bg');
+        const glass = paletteColor('--pc-glass-bg-dense');
         const secondary = paletteColor('--pc-text-secondary').rgb;
 
         expect(ruleBody(SETTINGS_STYLES, ':host')).toMatch(
-            /background:\s*var\(--pc-glass-bg\);/
+            /background:\s*var\(--pc-glass-bg-dense\b/
         );
         expect(
             ruleBody(
@@ -174,44 +178,13 @@ describe('player controls overlay palette', () => {
                 contrastRatio(secondary, over(glass, frame))
             ).toBeGreaterThanOrEqual(4.5);
         }
-        // The tertiary step is for disabled controls: too dim for a heading.
+        // The tertiary step the headings used to read failed on mid-grey.
         expect(
             contrastRatio(
                 paletteColor('--pc-text-tertiary').rgb,
-                over(glass, midGrey)
+                over(paletteColor('--pc-glass-bg'), midGrey)
             )
         ).toBeLessThan(4.5);
-    });
-
-    it('reads a chosen or changed value at 4.5:1 over any frame', () => {
-        const white: Rgb = [255, 255, 255];
-        const violet = hexColor(PALETTE_STYLES, '$accent');
-        expect(HOST_STYLES).toMatch(/--pc-accent:\s*#\{palette\.\$accent\};/);
-
-        // The chips sit on the scrim, which a bright frame shows through:
-        // once on or changed, they bring the menus' glass with them.
-        expect(
-            ruleBody(
-                HOST_STYLES,
-                '.player-controls__chip--on,\n.player-controls__chip--modified'
-            )
-        ).toMatch(
-            /color:\s*var\(--pc-accent\);\s*background:\s*var\(--pc-glass-bg\);/
-        );
-        expect(
-            contrastRatio(violet, over(paletteColor('--pc-glass-bg'), white))
-        ).toBeGreaterThanOrEqual(4.5);
-
-        // A chosen segment of the settings panel, on its own fill.
-        const chosen = ruleBody(
-            SETTINGS_STYLES,
-            '.player-settings__seg-item--selected'
-        );
-        expect(chosen).toMatch(/color:\s*var\(--pc-accent\);/);
-        const fill = chosen.match(/background:\s*(#[0-9a-f]{6});/)?.[1] ?? '';
-        expect(
-            contrastRatio(violet, hexColor(`$fill: ${fill};`, '$fill'))
-        ).toBeGreaterThanOrEqual(4.5);
     });
 
     it('draws keyboard focus on icon buttons in the overlay text colour', () => {
@@ -262,12 +235,12 @@ describe('player controls overlay palette', () => {
     it('separates timeline segments at 3:1 over any frame', () => {
         const track = paletteColor('--pc-timeline-track');
         const separator = paletteColor('--pc-timeline-separator');
-        const violet = hexColor(PALETTE_STYLES, '$accent');
-        const prism = (
-            PALETTE_STYLES.match(/\$progress:\s*([^;]+);/)?.[1].match(
-                /#[0-9a-f]{6}/gi
-            ) ?? []
-        ).map((hex) => hexColor(`$c: ${hex};`, '$c'));
+        const accent = PALETTE_STYLES.match(
+            /\$accent-blue:\s*#([0-9a-f]{6});/i
+        )?.[1];
+        const fill = [0, 2, 4].map((offset) =>
+            Number.parseInt(accent?.slice(offset, offset + 2) ?? '', 16)
+        ) as Rgb;
 
         // Opaque, so no frame behind the bar can change these ratios.
         expect(track.alpha).toBe(1);
@@ -278,13 +251,6 @@ describe('player controls overlay palette', () => {
         expect(
             ruleBody(TIMELINE_STYLES, '.player-controls__timeline-fill')
         ).toMatch(/background:\s*var\(--pc-progress\);/);
-        // Cut in pieces, one violet: the prism would start again in each.
-        expect(
-            ruleBody(
-                TIMELINE_STYLES,
-                '.player-controls__timeline-segment:not(:only-child)\n    .player-controls__timeline-fill'
-            )
-        ).toMatch(/background:\s*var\(--pc-accent\);/);
         const separatorRule = ruleBody(
             TIMELINE_STYLES,
             '.player-controls__timeline-separator'
@@ -301,34 +267,39 @@ describe('player controls overlay palette', () => {
         expect(contrastRatio(separator.rgb, track.rgb)).toBeGreaterThanOrEqual(
             3
         );
-        expect(contrastRatio(separator.rgb, violet)).toBeGreaterThanOrEqual(3);
-        // And the played fill still reads against the track, the violet as
-        // both ends of the prism.
-        expect(prism).toHaveLength(2);
-        for (const fill of [violet, ...prism]) {
-            expect(contrastRatio(fill, track.rgb)).toBeGreaterThanOrEqual(3);
-        }
+        expect(contrastRatio(separator.rgb, fill)).toBeGreaterThanOrEqual(3);
+        // And the played fill still reads against the track.
+        expect(contrastRatio(fill, track.rgb)).toBeGreaterThanOrEqual(3);
     });
 
-    it('sets the timeline label on the glass', () => {
+    it('sets the timeline label on the dense glass', () => {
         const white: Rgb = [255, 255, 255];
         expect(
             ruleBody(TIMELINE_STYLES, '.player-controls__timeline-label')
-        ).toMatch(/background:\s*var\(--pc-glass-bg\);/);
+        ).toMatch(/background:\s*var\(--pc-glass-bg-dense\);/);
         expect(
             contrastRatio(
                 paletteColor('--pc-text').rgb,
-                over(paletteColor('--pc-glass-bg'), white)
+                over(paletteColor('--pc-glass-bg-dense'), white)
             )
         ).toBeGreaterThanOrEqual(4.5);
     });
 
-    it('keeps the LIVE red readable on video', () => {
+    it('keeps the palette reds readable on video', () => {
         const white: Rgb = [255, 255, 255];
+        const glass = paletteColor('--pc-glass-bg');
+        const glassOnBlackFrame = glass.rgb.map(
+            (channel) => channel * glass.alpha
+        ) as Rgb;
 
         // The white LIVE label is small bold text: the 4.5:1 text floor.
         expect(
             contrastRatio(white, paletteColor('--pc-live').rgb)
+        ).toBeGreaterThanOrEqual(4.5);
+        // "REC 0:12" is text too, so it gets the text floor as well, not
+        // just the 3:1 a glyph would need.
+        expect(
+            contrastRatio(paletteColor('--pc-danger').rgb, glassOnBlackFrame)
         ).toBeGreaterThanOrEqual(4.5);
     });
 });

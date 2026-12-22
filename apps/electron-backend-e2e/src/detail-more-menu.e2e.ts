@@ -10,6 +10,7 @@ import {
     test,
     waitForXtreamWorkspaceReady,
 } from './electron-test-fixtures';
+import { applyTheme } from './theme-contrast';
 
 let server: Server;
 let serverUrl: string;
@@ -196,28 +197,33 @@ for (const type of ['movie', 'series'] as const) {
                 await trigger.click();
                 await expect(first).toBeFocused();
                 await expect(openIn).toHaveCount(0);
-                await expect(panel).toBeVisible();
-                const bounds = await panel.evaluate((element) => {
-                    const rect = element.getBoundingClientRect();
-                    return {
-                        top: rect.top,
-                        left: rect.left,
-                        right: rect.right,
-                        bottom: rect.bottom,
-                        width: innerWidth,
-                        height: innerHeight,
-                    };
-                });
-                expect(bounds.top).toBeGreaterThanOrEqual(12);
-                expect(bounds.left).toBeGreaterThanOrEqual(12);
-                expect(bounds.right).toBeLessThanOrEqual(bounds.width - 12);
-                expect(bounds.bottom).toBeLessThanOrEqual(bounds.height - 12);
-                await first.click({ trial: true });
-                if (position?.top === 200) {
-                    await test.info().attach(`more-menu-${type}-aurora`, {
-                        body: await page.screenshot(),
-                        contentType: 'image/png',
+                for (const theme of ['light', 'dark'] as const) {
+                    await applyTheme(page, theme);
+                    await expect(panel).toBeVisible();
+                    const bounds = await panel.evaluate((element) => {
+                        const rect = element.getBoundingClientRect();
+                        return {
+                            top: rect.top,
+                            left: rect.left,
+                            right: rect.right,
+                            bottom: rect.bottom,
+                            width: innerWidth,
+                            height: innerHeight,
+                        };
                     });
+                    expect(bounds.top).toBeGreaterThanOrEqual(12);
+                    expect(bounds.left).toBeGreaterThanOrEqual(12);
+                    expect(bounds.right).toBeLessThanOrEqual(bounds.width - 12);
+                    expect(bounds.bottom).toBeLessThanOrEqual(
+                        bounds.height - 12
+                    );
+                    await first.click({ trial: true });
+                    if (position?.top === 200) {
+                        await test.info().attach(`more-menu-${type}-${theme}`, {
+                            body: await page.screenshot(),
+                            contentType: 'image/png',
+                        });
+                    }
                 }
                 await page.keyboard.press('End');
                 const last = rows.last();

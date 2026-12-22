@@ -190,12 +190,3 @@ export function resetGuardedHost(url: string): boolean {
     getHostConnectivityGuard().reset(endpoint);
     return true;
 }
-
-/**
- * Forgets every endpoint's recorded failures: the PC's network came back, and
- * what was recorded while it was down said nothing about the portals
- * (3R-PC-BANDEAU-HORS-LIGNE-F5). No guard yet: nothing to forget.
- */
-export function resetAllGuardedHosts(): void {
-    sharedGuard?.resetAll();
-}

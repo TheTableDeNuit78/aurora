@@ -1,30 +1,12 @@
 import { Component, input, output, signal, Type } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
-import { provideRouter, Router } from '@angular/router';
-import { provideMockStore } from '@ngrx/store/testing';
 import { TranslateModule } from '@ngx-translate/core';
-import { selectAllPlaylistsMeta } from '@iptvnator/m3u-state';
-import { PlaylistContextFacade } from '@iptvnator/playlist/shared/util';
 import {
-    loadedCatalogSizes,
-    UnifiedCollectionPageComponent,
-} from '@iptvnator/portal/shared/ui';
-import {
-    CollectionScope,
     SeriesResumeTarget,
     UnifiedCollectionItem,
 } from '@iptvnator/portal/shared/util';
-import { XtreamStore } from '@iptvnator/portal/xtream/data-access';
-import type { PlaylistMeta } from '@iptvnator/shared/interfaces';
-import {
-    WORKSPACE_SHELL_ACTIONS,
-    WorkspaceShellActions,
-} from '@iptvnator/workspace/shell/util';
-import {
-    GlobalCollectionDetailHostComponent,
-    GlobalCollectionRouteComponent,
-} from './global-collection-route.component';
+import { GlobalCollectionDetailHostComponent } from './global-collection-route.component';
 
 @Component({
     selector: 'app-xtream-collection-detail',
@@ -117,6 +99,12 @@ describe('GlobalCollectionDetailHostComponent', () => {
         );
     });
 
+    it('renders nothing until an item arrives', async () => {
+        await stabilize();
+
+        expect(queryDetail()).toBeNull();
+    });
+
     it.each(['xtream', 'stalker'] as const)(
         'keeps the detail skeleton visible while the %s module loads',
         async (sourceType) => {
@@ -154,9 +142,7 @@ describe('GlobalCollectionDetailHostComponent', () => {
         }
     );
 
-    it('renders nothing until an item arrives, nor for a source without a collection detail component', async () => {
-        await stabilize();
-        expect(queryDetail()).toBeNull();
+    it('ignores sources without a collection detail component', async () => {
         fixture.componentInstance.item.set({
             ...xtreamSeriesItem,
             uid: 'm3u::pl-1::vod:1',
@@ -269,145 +255,5 @@ describe('GlobalCollectionDetailHostComponent', () => {
         await stabilize();
 
         expect(queryDetail()).toBeNull();
-    });
-});
-
-/** The page under the switch, its inputs only. */
-@Component({
-    selector: 'app-unified-collection-page',
-    template: '',
-})
-class FakeUnifiedCollectionPageComponent {
-    readonly mode = input<'favorites' | 'recent'>('favorites');
-    readonly playlistId = input<string | undefined>(undefined);
-    readonly portalType = input<'m3u' | 'xtream' | 'stalker' | undefined>(
-        undefined
-    );
-    readonly defaultScope = input<CollectionScope | undefined>(undefined);
-    readonly catalogSizes = input<ReturnType<typeof loadedCatalogSizes>>(null);
-}
-
-// M1: on a phone, « Favoris | Historique » above the page, the open one lit.
-describe('GlobalCollectionRouteComponent', () => {
-    const playlistContext: Pick<
-        PlaylistContextFacade,
-        'activePlaylist' | 'activeProvider'
-    > = {
-        activePlaylist: signal(null),
-        activeProvider: signal(null),
-    };
-    const shellActions: Pick<WorkspaceShellActions, 'openAddPlaylistDialog'> = {
-        openAddPlaylistDialog: jest.fn(),
-    };
-    const xtreamStore: Parameters<typeof loadedCatalogSizes>[0] = {
-        playlistId: () => null,
-        vodStreamsPlaylistId: () => null,
-        vodStreams: () => [],
-        liveStreams: () => [],
-        contentLoadStateByType: () => ({ live: 'idle', vod: 'idle' }),
-    };
-    const ACCOUNT = { _id: 'p1' } as PlaylistMeta;
-
-    async function routeHost(
-        mode: 'favorites' | 'recent',
-        playlists: PlaylistMeta[] = [ACCOUNT]
-    ): Promise<HTMLElement> {
-        await TestBed.configureTestingModule({
-            imports: [
-                GlobalCollectionRouteComponent,
-                TranslateModule.forRoot(),
-            ],
-            providers: [
-                provideRouter([]),
-                provideMockStore({
-                    selectors: [
-                        { selector: selectAllPlaylistsMeta, value: playlists },
-                    ],
-                }),
-                { provide: PlaylistContextFacade, useValue: playlistContext },
-                { provide: WORKSPACE_SHELL_ACTIONS, useValue: shellActions },
-                { provide: XtreamStore, useValue: xtreamStore },
-            ],
-        })
-            .overrideComponent(GlobalCollectionRouteComponent, {
-                remove: { imports: [UnifiedCollectionPageComponent] },
-                add: { imports: [FakeUnifiedCollectionPageComponent] },
-            })
-            .compileComponents();
-        const route = TestBed.createComponent(GlobalCollectionRouteComponent);
-        route.componentRef.setInput('mode', mode);
-        route.detectChanges();
-        return route.nativeElement as HTMLElement;
-    }
-
-    it('switches between Favoris and Historique, the open one lit', async () => {
-        const host = await routeHost('recent');
-
-        const segments = [
-            ...host.querySelectorAll<HTMLAnchorElement>(
-                'nav.collection-switch a'
-            ),
-        ];
-        expect(segments.map((a) => a.getAttribute('href'))).toEqual([
-            '/workspace/global-favorites',
-            '/workspace/global-recent',
-        ]);
-        expect(segments.map((a) => a.getAttribute('aria-current'))).toEqual([
-            null,
-            'page',
-        ]);
-        expect(segments.map((a) => a.classList.contains('is-active'))).toEqual([
-            false,
-            true,
-        ]);
-        expect(segments.map((a) => a.textContent?.trim())).toEqual([
-            'WORKSPACE.SHELL.BAR.FAVORITES',
-            'WORKSPACE.SHELL.BAR.HISTORY',
-        ]);
-        // Above the page, not inside it.
-        expect(
-            host.querySelector('nav.collection-switch')?.nextElementSibling
-                ?.tagName
-        ).toBe('APP-UNIFIED-COLLECTION-PAGE');
-
-        // A switch replaces the address: the bar's « ‹ » leaves the screen
-        // rather than going back to the other segment (T-ENTETE, 2nd step).
-        const navigate = jest
-            .spyOn(TestBed.inject(Router), 'navigateByUrl')
-            .mockResolvedValue(true);
-        for (const segment of segments) {
-            segment.click();
-        }
-        expect(navigate).toHaveBeenCalledTimes(2);
-        for (const [, extras] of navigate.mock.calls) {
-            expect(extras).toEqual(
-                expect.objectContaining({ replaceUrl: true })
-            );
-        }
-    });
-
-    it('lights Favoris on the favourites', async () => {
-        const host = await routeHost('favorites');
-
-        const segments = [
-            ...host.querySelectorAll<HTMLAnchorElement>(
-                'nav.collection-switch a'
-            ),
-        ];
-        expect(segments.map((a) => a.getAttribute('aria-current'))).toEqual([
-            'page',
-            null,
-        ]);
-        expect(segments.map((a) => a.classList.contains('is-active'))).toEqual([
-            true,
-            false,
-        ]);
-    });
-
-    it('draws no switch without an account', async () => {
-        const host = await routeHost('favorites', []);
-
-        expect(host.querySelector('app-empty-state')).not.toBeNull();
-        expect(host.querySelector('nav.collection-switch')).toBeNull();
     });
 });

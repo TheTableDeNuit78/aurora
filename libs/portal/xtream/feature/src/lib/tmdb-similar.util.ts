@@ -290,87 +290,9 @@ export function lookupCatalogTitle(
 }
 
 /**
- * Offers one catalog row to the wanted titles (key → recommendation); true
- * when a title still without a row takes it. The row's keys are normalized
- * already; its provider title is only read on a key hit.
- */
-function claimRow(
-    wanted: ReadonlyMap<string, TmdbRecommendation>,
-    hits: Map<string, CatalogStream>,
-    stream: CatalogStream,
-    keys: NormalizedTitleKeys
-): boolean {
-    // Exact tier: a bracketed release tag must not contradict the
-    // recommendation's year — otherwise this row is another film of
-    // that name, and a later row may still be the right one
-    const exactRecommendation = wanted.get(keys.exact);
-    if (
-        exactRecommendation &&
-        !hits.has(keys.exact) &&
-        titleYearsCompatible(
-            exactRecommendation.year,
-            exactTierTagYear(streamTitle(stream), keys.trailingYear)
-        )
-    ) {
-        hits.set(keys.exact, stream);
-        return true;
-    }
-    // Base tier: provider title carried a year tag — only match when
-    // that year does not contradict the recommendation's year
-    if (keys.base === keys.exact || hits.has(keys.base)) {
-        return false;
-    }
-    const recommendation = wanted.get(keys.base);
-    if (
-        recommendation &&
-        titleYearsCompatible(recommendation.year, keys.trailingYear)
-    ) {
-        hits.set(keys.base, stream);
-        return true;
-    }
-    return false;
-}
-
-/**
- * TMDB's original titles, the fallback of a French title that finds no row
- * (C294: the catalog files El Camino as "EN - El Camino: A Breaking Bad
- * Movie", TMDB's French title is "El Camino : Un film Breaking Bad").
- * An original title that is some recommendation's French title is left out
- * — the French match primes —, and two recommendations never share one.
- */
-interface OriginalTitleKeys {
-    /** Original title key → its recommendation */
-    byKey: Map<string, TmdbRecommendation>;
-    /** French title key (`wanted`) → original title key */
-    ofWanted: Map<string, string>;
-}
-
-function originalTitleKeys(
-    wanted: ReadonlyMap<string, TmdbRecommendation>
-): OriginalTitleKeys {
-    const byKey = new Map<string, TmdbRecommendation>();
-    const ofWanted = new Map<string, string>();
-    for (const [key, recommendation] of wanted) {
-        const originalKey = recommendation.originalTitle
-            ? normalizeTitleKeys(recommendation.originalTitle).exact
-            : '';
-        if (
-            originalKey &&
-            !wanted.has(originalKey) &&
-            !byKey.has(originalKey)
-        ) {
-            byKey.set(originalKey, recommendation);
-            ofWanted.set(key, originalKey);
-        }
-    }
-    return { byKey, ofWanted };
-}
-
-/**
  * `excludeIds`: catalog rows another rail of the sheet already shows (S2-16:
  * the saga's films leave « Similaires »); left out before `limit` counts, so
- * the rail still fills up. A recommendation's `originalTitle` is only looked
- * up when its French `title` finds no row (`originalTitleKeys`).
+ * the rail still fills up.
  */
 export function matchRecommendationsToCatalog(
     recommendations: readonly TmdbRecommendation[] | undefined,
@@ -393,15 +315,11 @@ export function matchRecommendationsToCatalog(
             wanted.set(key, recommendation);
         }
     }
-    const originals = originalTitleKeys(wanted);
 
     // Single pass over the catalog; stop as soon as every wanted title has
     // a candidate — catalogs can hold tens of thousands of rows. Their
-    // keys are normalized once per catalog (`catalogTitleKeys`). An
-    // original title never delays the stop: it only serves a French title
-    // that found no row.
+    // keys are normalized once per catalog (`catalogTitleKeys`).
     const catalogHits = new Map<string, CatalogStream>();
-    const originalHits = new Map<string, CatalogStream>();
     const kept = titleKeysOf(streams);
     for (let index = 0; index < streams.length; index += 1) {
         if (catalogHits.size >= wanted.size) {
@@ -409,16 +327,35 @@ export function matchRecommendationsToCatalog(
         }
         const stream = streams[index];
         const keys = titleKeysAt(streams, kept, index);
-        if (!keys.exact || claimRow(wanted, catalogHits, stream, keys)) {
+        if (!keys.exact) {
             continue;
         }
-        // A row titled like a French title never goes to an original one
+        // Exact tier: a bracketed release tag must not contradict the
+        // recommendation's year — otherwise this row is another film of
+        // that name, and a later row may still be the right one
+        const exactRecommendation = wanted.get(keys.exact);
         if (
-            originals.byKey.size > 0 &&
-            !wanted.has(keys.exact) &&
-            !wanted.has(keys.base)
+            exactRecommendation &&
+            !catalogHits.has(keys.exact) &&
+            titleYearsCompatible(
+                exactRecommendation.year,
+                exactTierTagYear(streamTitle(stream), keys.trailingYear)
+            )
         ) {
-            claimRow(originals.byKey, originalHits, stream, keys);
+            catalogHits.set(keys.exact, stream);
+            continue;
+        }
+        // Base tier: provider title carried a year tag — only match when
+        // that year does not contradict the recommendation's year
+        if (keys.base === keys.exact || catalogHits.has(keys.base)) {
+            continue;
+        }
+        const recommendation = wanted.get(keys.base);
+        if (
+            recommendation &&
+            titleYearsCompatible(recommendation.year, keys.trailingYear)
+        ) {
+            catalogHits.set(keys.base, stream);
         }
     }
 
@@ -430,12 +367,7 @@ export function matchRecommendationsToCatalog(
         if (matched.length >= limit) {
             break;
         }
-        const originalKey = originals.ofWanted.get(key);
-        const stream =
-            catalogHits.get(key) ??
-            (originalKey === undefined
-                ? undefined
-                : originalHits.get(originalKey));
+        const stream = catalogHits.get(key);
         if (!stream) {
             continue;
         }

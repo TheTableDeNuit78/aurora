@@ -18,7 +18,7 @@
         (name ? ': ' + name : '')
     "
     [attr.aria-disabled]="launching() || null"
-    (click)="play($event)"
+    (click)="play()"
 ></button>
 
 @if (!bare()) {
@@ -161,25 +161,26 @@
     </small>
 }
 
-@let watchedLabel =
-    (watched() ? 'XTREAM.MARK_UNWATCHED' : 'XTREAM.MARK_WATCHED') | translate;
 <div class="episode-item__actions">
-    <!-- A phone held upright: in « ⋯ » instead (C393 b). -->
-    @if (!phone()) {
-        <button
-            type="button"
-            class="episode-item__action episode-item__watched-toggle"
-            data-testid="episode-watched-toggle"
-            [class.episode-item__watched-toggle--watched]="watched()"
-            [class.episode-card__watched-toggle--watched]="watched()"
-            [attr.aria-pressed]="watched()"
-            [attr.aria-label]="watchedLabel"
-            [matTooltip]="watchedLabel"
-            (click)="$event.stopPropagation(); watchedToggled.emit()"
-        >
-            <mat-icon [svgIcon]="watched() ? 'check_circle' : 'check'" />
-        </button>
-    }
+    <button
+        type="button"
+        class="episode-item__action episode-item__watched-toggle"
+        data-testid="episode-watched-toggle"
+        [class.episode-item__watched-toggle--watched]="watched()"
+        [class.episode-card__watched-toggle--watched]="watched()"
+        [attr.aria-pressed]="watched()"
+        [attr.aria-label]="
+            (watched() ? 'XTREAM.MARK_UNWATCHED' : 'XTREAM.MARK_WATCHED')
+                | translate
+        "
+        [matTooltip]="
+            (watched() ? 'XTREAM.MARK_UNWATCHED' : 'XTREAM.MARK_WATCHED')
+                | translate
+        "
+        (click)="watchedToggled.emit($event)"
+    >
+        <mat-icon [svgIcon]="watched() ? 'check_circle' : 'check'" />
+    </button>
     @if (row) {
         <!-- The old « Lire » button, drawn over the row's play target and
              letting the click through to it: the row keeps one « play »
@@ -221,7 +222,6 @@
         [attr.aria-label]="'PORTALS.DETAIL.MORE_ACTIONS' | translate"
         [matTooltip]="'PORTALS.DETAIL.MORE_ACTIONS' | translate"
         [matMenuTriggerFor]="episodeMenu"
-        #episodeMoreButton
         #episodeMoreTrigger="matMenuTrigger"
         [matTooltipDisabled]="episodeMoreTrigger.menuOpen"
         (click)="$event.stopPropagation()"
@@ -229,16 +229,6 @@
         <mat-icon svgIcon="more_horiz" />
     </button>
     <mat-menu #episodeMenu="matMenu" xPosition="before">
-        @if (phone()) {
-            <button
-                mat-menu-item
-                data-testid="episode-menu-watched"
-                (click)="watchedToggled.emit()"
-            >
-                <mat-icon [svgIcon]="watched() ? 'check_circle' : 'check'" />
-                <span>{{ watchedLabel }}</span>
-            </button>
-        }
         @if (inProgress()) {
             <button
                 mat-menu-item
@@ -251,21 +241,10 @@
                 }}</span>
             </button>
         }
-        @if (canCast()) {
-            <button
-                mat-menu-item
-                data-testid="episode-send-to-tv"
-                [attr.title]="'CAST.SEND_EPISODE_HINT' | translate"
-                (click)="castRequested.emit()"
-            >
-                <mat-icon svgIcon="cast" />
-                <span>{{ 'CAST.SEND' | translate }}</span>
-            </button>
-        }
         <button
             mat-menu-item
             data-testid="episode-info-button"
-            (click)="infoRequested.emit(episodeMoreButton)"
+            (click)="infoRequested.emit($event)"
         >
             <mat-icon svgIcon="info_outline" />
             <span>{{ 'PORTALS.EPISODE_INFO' | translate }}</span>

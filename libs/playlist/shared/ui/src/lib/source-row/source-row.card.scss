@@ -1,0 +1,192 @@
+@use '@angular/material' as mat;
+
+// T18 (Hugo, 18 Nov 2026 at 02:43 and 02:45): a source on « Playlists M3U »,
+// drawn like the old Aurora's playlist card (`notes/ecrans-ancien/
+// playlists.md` §1-2, `.acctCard`, `styles.css:2102-2111`): one line that
+// wraps, the name over its grey line on the left, the `.btn.small` buttons on
+// the right, always in view. Aurora's colours come from `--app-m3u-*`; the
+// other themes keep their own surfaces. The regular row and the switcher's
+// compact one do not change.
+
+.source-row.source-row--card,
+.source-row.source-row--card:has(> .source-row__handle) {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: center;
+    gap: 16px;
+    min-height: 0;
+    padding: 14px 16px;
+    border: 1px solid var(--app-m3u-line, var(--app-separator));
+    border-radius: 14px;
+    background: var(--app-m3u-card-bg, var(--app-widget-bg));
+}
+
+// No `.acctCard:hover` in the old app: the card keeps its fill.
+.source-row.source-row--card:hover,
+.source-row.source-row--card:focus-within,
+.source-row.source-row--card.source-row--menu-open {
+    background: var(--app-m3u-card-bg, var(--app-widget-bg));
+}
+
+// The active source: `.acctCard.active`, the accent on the line and inside.
+.source-row.source-row--card.source-row--current {
+    border-color: var(--app-m3u-accent, var(--app-selection-color));
+    box-shadow: inset 0 0 0 1px var(--app-m3u-accent, var(--app-selection-color));
+}
+
+.source-row--card {
+    .source-row__body {
+        flex: 1 1 240px;
+        gap: 2px;
+    }
+
+    // `strong`: 14 px, bold.
+    .source-row__name {
+        font-size: 14px;
+        font-weight: 700;
+        line-height: 1.5;
+        color: var(--app-m3u-ink, var(--app-heading-color));
+    }
+
+    // `.muted.small`: 12 px, `--text-dim`, the address in the same type.
+    .source-row__meta,
+    .source-row__sep,
+    .source-row__part--url {
+        font-family: inherit;
+        font-size: 12px;
+        line-height: 1.5;
+        color: var(--app-m3u-dim, var(--app-muted-color));
+    }
+
+    // `.row`: 10 px apart, wrapping, in the old order — « Chaînes », edit,
+    // refresh, delete — then IPTVnator's ⋯, which keeps copy and recheck.
+    .source-row__actions {
+        flex-wrap: wrap;
+        gap: 10px;
+    }
+
+    .source-row__channels {
+        order: 0;
+    }
+
+    .source-row__cancel {
+        order: 1;
+    }
+
+    .source-row__edit {
+        order: 2;
+    }
+
+    .source-row__refresh,
+    .source-row__retry {
+        order: 3;
+    }
+
+    .source-row__remove {
+        order: 4;
+    }
+
+    .source-row__more {
+        order: 5;
+    }
+
+    // Always in view, as the old buttons.
+    .source-row__action {
+        opacity: 1;
+    }
+
+    // `.btn.small`: `--bg-elev2`, a 1 px `--border`, 9 px round, 13 px; under
+    // the mouse `--bg-hover` and `--border-strong`; 1 px down when pressed.
+    .source-row__channels,
+    .source-row__retry,
+    .source-row__action {
+        border: 1px solid var(--app-m3u-line, var(--app-separator));
+        border-radius: 9px;
+        background: var(--app-m3u-button-bg, transparent);
+        transition:
+            background 130ms,
+            border-color 130ms,
+            transform 130ms;
+
+        &:not([disabled]):hover {
+            border-color: var(--app-m3u-line-strong, var(--app-separator));
+            background: var(--app-m3u-hover, transparent);
+        }
+
+        &:not([disabled]):active {
+            transform: translateY(1px);
+        }
+    }
+
+    // « Chaînes »: 5 × 9 px, 13 px, the text ink.
+    .source-row__channels,
+    .source-row__retry {
+        @include mat.button-overrides(
+            (
+                text-container-height: 31.5px,
+                text-container-shape: 9px,
+                text-horizontal-padding: 9px,
+                text-with-icon-horizontal-padding: 9px,
+                text-label-text-size: 13px,
+                text-label-text-weight: 400,
+                text-label-text-tracking: 0,
+                text-label-text-color: var(--app-m3u-ink, var(--app-heading-color)),
+                text-state-layer-color: transparent,
+                text-ripple-color: transparent,
+            )
+        );
+        min-width: 0;
+    }
+
+    // The icon buttons: a 14 px icon in a 26 px square.
+    .source-row__action {
+        @include mat.icon-button-overrides(
+            (
+                state-layer-size: 26px,
+                container-shape: 9px,
+                icon-size: 14px,
+                icon-color: var(--app-m3u-ink, var(--app-heading-color)),
+                state-layer-color: transparent,
+                ripple-color: transparent,
+                touch-target-display: none,
+            )
+        );
+        box-sizing: border-box;
+        width: 26px;
+        height: 26px;
+        padding: 0;
+
+        .mat-icon {
+            width: 14px;
+            height: 14px;
+            font-size: 14px;
+            line-height: 14px;
+        }
+    }
+
+    // `.btn.small.danger`: the red icon; under the mouse the soft red fill
+    // and the red line.
+    .source-row__remove {
+        @include mat.icon-button-overrides(
+            (
+                icon-color: var(--app-m3u-danger, var(--mat-sys-error)),
+            )
+        );
+
+        &:not([disabled]):hover {
+            border-color: var(--app-m3u-danger, var(--mat-sys-error));
+            background: var(--app-m3u-danger-soft, transparent);
+        }
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .source-row--card {
+        .source-row__channels,
+        .source-row__retry,
+        .source-row__action {
+            transition: none;
+        }
+    }
+}

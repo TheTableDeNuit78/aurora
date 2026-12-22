@@ -120,8 +120,6 @@ describe('VodMultiSourceHostService — session lifecycle', () => {
             year: 1999,
             currentPlaylistId: 'playlist-1',
             keepContentId: null,
-            // C614 A: the film open there, for the copies the option hides.
-            currentContentId: MOVIE_A.contentId,
         });
 
         movie.set({ ...MOVIE_A });

@@ -21,7 +21,6 @@ import {
     createXtreamControlClient,
 } from './xtream-control-client';
 import type { XtreamDiagnosticArtifactEvidence } from './xtream-diagnostic-artifacts';
-import { XtreamElectronPidLedger } from './xtream-process-evidence';
 import type { XtreamValidatedIterationResult } from './xtream-summary-contract';
 
 export async function runXtreamBenchmark(): Promise<void> {
@@ -38,7 +37,7 @@ export async function runXtreamBenchmark(): Promise<void> {
         XtreamValidatedIterationResult,
         XtreamDiagnosticArtifactEvidence
     >();
-    const electronPids = new XtreamElectronPidLedger();
+    const seenElectronPids = new Set<number>();
     try {
         await control.resetAll();
         const expectedFixture = await control.prepare();
@@ -80,7 +79,7 @@ export async function runXtreamBenchmark(): Promise<void> {
                     definition,
                     expectedFixture,
                     scenarioDirectory,
-                    electronPids,
+                    seenElectronPids,
                 });
                 iterations.push(persisted.iteration);
                 if (persisted.diagnosticEvidence) {

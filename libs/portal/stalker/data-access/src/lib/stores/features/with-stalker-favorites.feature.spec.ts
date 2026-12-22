@@ -20,29 +20,24 @@ const PLAYLIST = {
     macAddress: '00:1A:79:00:00:01',
 } as PlaylistMeta;
 
-const createTestFavoritesStore = () =>
-    signalStore(
-        withState<{
-            currentPlaylist: PlaylistMeta | undefined;
-            selectedContentType: StalkerContentType;
-        }>({
-            currentPlaylist: PLAYLIST,
-            selectedContentType: 'vod',
-        }),
-        withMethods((store) => ({
-            setCurrentPlaylist(playlist: PlaylistMeta | undefined) {
-                patchState(store, { currentPlaylist: playlist });
-            },
-            setSelectedContentType(type: StalkerContentType) {
-                patchState(store, { selectedContentType: type });
-            },
-        })),
-        withStalkerFavorites()
-    );
-let TestFavoritesStore: ReturnType<typeof createTestFavoritesStore>;
-beforeEach(() => {
-    TestFavoritesStore = createTestFavoritesStore();
-});
+const TestFavoritesStore = signalStore(
+    withState<{
+        currentPlaylist: PlaylistMeta | undefined;
+        selectedContentType: StalkerContentType;
+    }>({
+        currentPlaylist: PLAYLIST,
+        selectedContentType: 'vod',
+    }),
+    withMethods((store) => ({
+        setCurrentPlaylist(playlist: PlaylistMeta | undefined) {
+            patchState(store, { currentPlaylist: playlist });
+        },
+        setSelectedContentType(type: StalkerContentType) {
+            patchState(store, { selectedContentType: type });
+        },
+    })),
+    withStalkerFavorites()
+);
 
 describe('withStalkerFavorites', () => {
     let store: InstanceType<typeof TestFavoritesStore>;

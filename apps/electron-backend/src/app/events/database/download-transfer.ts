@@ -3,7 +3,6 @@ import { truncate } from 'node:fs/promises';
 import { Readable } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
 import { requestWithValidatedRedirects } from '../../util/validated-axios';
-import { toDiskWriteError, watchDiskRefusal } from './download-disk-write';
 import {
     getPartialDownloadSize,
     type ReservedPartialDownloadFile,
@@ -19,10 +18,8 @@ import {
     readPartialTail,
 } from './download-overlap';
 import {
-    acceptsByteRanges,
     getIndeterminateRangeEnd,
     getResponseValidator,
-    getResumeOffset,
     getTotalBytes,
     getUnsatisfiedRangeTotal,
     validateResumeResponse,
@@ -180,12 +177,9 @@ export async function transferToPartialFile(
     }
 
     const readable = response.data;
-    // 4-22: may it step aside for a download put first? Only if this
-    // server resumes it where it is.
-    task.rangeResumable = acceptsByteRanges(response.status, response.headers);
-    let effectiveOffset: number;
+    let effectiveOffset = resumeOffset;
     let expectedOverlap: Buffer | null = null;
-    let verifyOverlap: boolean;
+    let verifyOverlap = false;
     try {
         effectiveOffset = validateResumeResponse(
             reservation,
@@ -304,7 +298,6 @@ export async function transferToPartialFile(
     const output = createWriteStream(reservation.partialPath, {
         flags: appendsToRetained ? 'a' : 'w',
     });
-    const diskRefused = watchDiskRefusal(readable, output);
     const abortStream = () => {
         readable.destroy(new Error('Download aborted'));
     };
@@ -438,12 +431,6 @@ export async function transferToPartialFile(
                 interruptedProgress.networkCode
             );
         }
-        if (diskRefused()) {
-            throw toDiskWriteError(error, task, reservation, {
-                totalBytes: provenTotal(),
-                writtenBytes: progressFloor + output.bytesWritten,
-            });
-        }
         throw error;
     } finally {
         stopIdleTimeout();
@@ -527,4 +514,19 @@ export async function transferToPartialFile(
         });
     }
     return { bytesDownloaded, totalBytes: settledTotal };
+}
+
+function getResumeOffset(
+    task: DownloadTask,
+    reservation: ReservedPartialDownloadFile
+): number {
+    const resumeOffset = getPartialDownloadSize(reservation.path);
+    if (
+        task.totalBytes !== null &&
+        task.totalBytes !== undefined &&
+        resumeOffset > task.totalBytes
+    ) {
+        throw new Error('Partial download is larger than expected');
+    }
+    return resumeOffset;
 }

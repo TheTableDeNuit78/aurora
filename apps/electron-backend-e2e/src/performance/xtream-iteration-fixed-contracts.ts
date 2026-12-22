@@ -34,15 +34,8 @@ export function assertXtreamFixedIterationContracts(
             'diagnosticArtifactsValid',
             'lateDatabaseRequestCount',
             'playlistWorkerCount',
-            'rendererClockLeadMs',
-            'rendererClockUncertaintyMs',
             'rendererTargetCount',
         ]) ||
-        typeof validity['rendererClockLeadMs'] !== 'number' ||
-        !Number.isFinite(validity['rendererClockLeadMs']) ||
-        typeof validity['rendererClockUncertaintyMs'] !== 'number' ||
-        !Number.isFinite(validity['rendererClockUncertaintyMs']) ||
-        validity['rendererClockUncertaintyMs'] < 0 ||
         ![
             validity['actionContractValid'],
             validity['catalogContractValid'],

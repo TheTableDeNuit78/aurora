@@ -12,36 +12,31 @@ jest.mock('@iptvnator/portal/shared/util', () => ({
     createLogger: () => ({ warn: jest.fn(), error: jest.fn() }),
 }));
 
-const createStore = () =>
-    signalStore(
-        withState({
-            currentPlaylist: undefined as PlaylistMeta | undefined,
-            selectedContentType: 'vod' as StalkerContentType,
-            selectedCategoryId: null as string | null,
-            searchPhrase: '',
-            page: 0,
-        }),
-        withMethods((store) => ({
-            selectPlaylist(id: string) {
-                patchState(store, {
-                    currentPlaylist: {
-                        _id: id,
-                        portalUrl: `http://${id}.example/portal.php`,
-                        macAddress: '00:1A:79:00:00:01',
-                        isFullStalkerPortal: false,
-                    } as PlaylistMeta,
-                });
-            },
-            selectType(selectedContentType: StalkerContentType) {
-                patchState(store, { selectedContentType });
-            },
-        })),
-        withStalkerContent()
-    );
-let Store: ReturnType<typeof createStore>;
-beforeEach(() => {
-    Store = createStore();
-});
+const Store = signalStore(
+    withState({
+        currentPlaylist: undefined as PlaylistMeta | undefined,
+        selectedContentType: 'vod' as StalkerContentType,
+        selectedCategoryId: null as string | null,
+        searchPhrase: '',
+        page: 0,
+    }),
+    withMethods((store) => ({
+        selectPlaylist(id: string) {
+            patchState(store, {
+                currentPlaylist: {
+                    _id: id,
+                    portalUrl: `http://${id}.example/portal.php`,
+                    macAddress: '00:1A:79:00:00:01',
+                    isFullStalkerPortal: false,
+                } as PlaylistMeta,
+            });
+        },
+        selectType(selectedContentType: StalkerContentType) {
+            patchState(store, { selectedContentType });
+        },
+    })),
+    withStalkerContent()
+);
 
 function deferred() {
     let resolve!: (value: unknown) => void;

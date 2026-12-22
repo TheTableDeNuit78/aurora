@@ -156,13 +156,11 @@ test.describe('C200 — the account search, with the page it came from', () => {
             await expect
                 .poll(
                     () =>
-                        page.evaluate(
-                            async () =>
-                                (
-                                    (await window.electron?.downloadsGetList?.()) ??
-                                    []
-                                ).filter((row) => row.status === 'completed')
-                                    .length
+                        page.evaluate(async () =>
+                            (
+                                (await window.electron?.downloadsGetList?.()) ??
+                                []
+                            ).filter((row) => row.status === 'completed').length
                         ),
                     { timeout: 60_000 }
                 )
@@ -188,9 +186,7 @@ test.describe('C200 — the account search, with the page it came from', () => {
                 .poll(() => screenOrder(page), { timeout: 30_000 })
                 .toEqual(['search-group-downloads', 'catalog']);
             await page.screenshot({
-                path: test
-                    .info()
-                    .outputPath('loupe-depuis-telechargements.png'),
+                path: test.info().outputPath('loupe-depuis-telechargements.png'),
             });
 
             // From Favoris: every account's favorites first.
@@ -257,12 +253,6 @@ test.describe('C200 — the account search, with the page it came from', () => {
             );
             const seriesWindow = page.getByRole('dialog');
             await expect(seriesWindow).toBeVisible({ timeout: 30_000 });
-            // C225 a (Hugo, 30 Nov 2026 at 15:24): the loupe's way in shows
-            // the bar's page — no side column, whose « Tous 0 » lied over
-            // the disk.
-            await expect(
-                page.locator('app-workspace-shell-context-sidebar')
-            ).toHaveCount(0);
             await expect(seriesWindow).toContainText('Zorglub Saga');
             await expect(seriesWindow).toContainText('S01E01');
             await expect(seriesWindow).toContainText('S01E02');
@@ -289,10 +279,9 @@ test.describe('C200 — the account search, with the page it came from', () => {
             // The account opens as on the Comptes page.
             await openInApp(page, `${search}?q=zorglub&depuis=sources`);
             await page.getByTestId(`search-row-sources-${playlistId}`).click();
-            await page.waitForURL(
-                (url) =>
-                    url.pathname.includes(`/workspace/xtreams/${playlistId}`) &&
-                    !url.pathname.endsWith('/search')
+            await page.waitForURL((url) =>
+                url.pathname.includes(`/workspace/xtreams/${playlistId}`) &&
+                !url.pathname.endsWith('/search')
             );
         } finally {
             await closeElectronApp(app);

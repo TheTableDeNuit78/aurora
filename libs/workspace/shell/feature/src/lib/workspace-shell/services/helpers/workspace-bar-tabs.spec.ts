@@ -1,9 +1,7 @@
 import {
     buildWorkspaceBarTabs,
-    buildWorkspaceMoreTabs,
     resolveActiveBarTab,
     WorkspaceBarActiveState,
-    WorkspaceBarTabsInput,
 } from './workspace-bar-tabs';
 
 const translate = (key: string) => key.replace('WORKSPACE.SHELL.BAR.', '');
@@ -28,90 +26,10 @@ describe('buildWorkspaceBarTabs', () => {
             'FAVORITES',
             'DOWNLOADS',
             'HISTORY',
+            'RECORDINGS',
+            'M3U',
             'ACCOUNTS',
         ]);
-    });
-
-    // 4-20 (idea 4; Hugo, 9 Dec 2026 at 20:29: « Numéro 4. Je le veux. »).
-    describe('in the order chosen in Settings (4-20)', () => {
-        const order = [
-            'history',
-            'live',
-            'favorites',
-            'home',
-            'downloads',
-            'series',
-            'movies',
-        ] as const;
-
-        it('ranges every screen, « Comptes » always last', () => {
-            const tabs = buildWorkspaceBarTabs({
-                showDashboard: true,
-                context: { provider: 'xtreams', playlistId: 'acc-1' },
-                supportsDownloads: true,
-                order,
-                translate,
-            });
-            expect(tabs.map((tab) => tab.key)).toEqual([
-                'history',
-                'live',
-                'favorites',
-                'home',
-                'downloads',
-                'series',
-                'movies',
-                'accounts',
-            ]);
-        });
-
-        it('skips the screens a bar lacks, the others in their order', () => {
-            // An M3U playlist (no films, no series), no dashboard, no
-            // downloads (the browser).
-            const tabs = buildWorkspaceBarTabs({
-                showDashboard: false,
-                context: { provider: 'playlists', playlistId: 'm' },
-                supportsDownloads: false,
-                order,
-                translate,
-            });
-            expect(tabs.map((tab) => tab.key)).toEqual([
-                'history',
-                'live',
-                'favorites',
-                'accounts',
-            ]);
-            // Without an account: the same places (greyed screens included).
-            expect(
-                buildWorkspaceBarTabs({
-                    showDashboard: true,
-                    context: null,
-                    supportsDownloads: true,
-                    noAccount: true,
-                    order,
-                    translate,
-                }).map((tab) => tab.key)
-            ).toEqual(['live', 'home', 'downloads', 'series', 'movies']);
-        });
-
-        it('reads a broken order as the nearest whole one', () => {
-            const tabs = buildWorkspaceBarTabs({
-                showDashboard: true,
-                context: { provider: 'xtreams', playlistId: 'acc-1' },
-                supportsDownloads: true,
-                order: ['live', 'live', 'accounts'] as never,
-                translate,
-            });
-            expect(tabs.map((tab) => tab.key)).toEqual([
-                'home',
-                'movies',
-                'series',
-                'live',
-                'favorites',
-                'downloads',
-                'history',
-                'accounts',
-            ]);
-        });
     });
 
     it('opens the IPTVnator page that does each job', () => {
@@ -136,6 +54,8 @@ describe('buildWorkspaceBarTabs', () => {
             favorites: ['/workspace/global-favorites', ''],
             downloads: ['/workspace/downloads', ''],
             history: ['/workspace/global-recent', ''],
+            recordings: ['/workspace/downloads', 'recording'],
+            m3u: ['/workspace/sources', ''],
             accounts: ['/workspace/sources', ''],
         });
     });
@@ -180,10 +100,9 @@ describe('buildWorkspaceBarTabs', () => {
     });
 
     // R3c (C215 a; Hugo, 29 Nov 2026 at 20:41 and 20:48): the Bibliothèque
-    // page is gone; C125 (Hugo, 24 Nov 2026 at 18:32: « si on peut totalement
-    // la supprimer »): so are the recordings. No tab leads to either — for any
-    // provider, nor in the browser — and none carries a view or a filter.
-    it('has no « Bibliothèque » nor « Enregistrements » tab, nor any tab to a view of them', () => {
+    // page is gone, and no tab leads to it — for any provider, nor in the
+    // browser.
+    it('has no « Bibliothèque » tab, nor any tab to the gone library view', () => {
         for (const context of [
             { provider: 'xtreams', playlistId: 'p' },
             { provider: 'stalker', playlistId: 'p' },
@@ -197,11 +116,11 @@ describe('buildWorkspaceBarTabs', () => {
                     supportsDownloads,
                     translate,
                 });
-                const labels = tabs.map((tab) => tab.label);
-                expect(labels).not.toContain('LIBRARY');
-                expect(labels).not.toContain('RECORDINGS');
+                expect(tabs.map((tab) => tab.label)).not.toContain('LIBRARY');
                 expect(
-                    tabs.filter((tab) => tab.queryParams !== undefined)
+                    tabs.filter(
+                        (tab) => tab.queryParams?.['view'] !== undefined
+                    )
                 ).toEqual([]);
             }
         }
@@ -218,165 +137,9 @@ describe('buildWorkspaceBarTabs', () => {
         expect(tabs.map((tab) => tab.key)).toEqual([
             'favorites',
             'history',
+            'm3u',
             'accounts',
         ]);
-    });
-
-    // 3B-BIENVENUE-MAQUETTE (16): no account yet — Accueil, Films, Séries
-    // and Direct greyed, Downloads alone leads somewhere, the rest hidden.
-    it('greys what an account brings and keeps Downloads alone, with no account', () => {
-        const tabs = buildWorkspaceBarTabs({
-            showDashboard: true,
-            context: null,
-            supportsDownloads: true,
-            noAccount: true,
-            translate: (k) => k,
-        });
-
-        expect(tabs.map((tab) => tab.key)).toEqual([
-            'home',
-            'movies',
-            'series',
-            'live',
-            'downloads',
-        ]);
-        expect(
-            tabs.filter((tab) => tab.disabled === true).map((tab) => tab.key)
-        ).toEqual(['home', 'movies', 'series', 'live']);
-        expect(tabs.find((tab) => tab.key === 'movies')?.label).toBe(
-            'WORKSPACE.SHELL.BAR.MOVIES'
-        );
-
-        const browser = buildWorkspaceBarTabs({
-            showDashboard: true,
-            context: null,
-            supportsDownloads: false,
-            noAccount: true,
-            translate: (k) => k,
-        });
-        expect(browser.map((tab) => tab.key)).toEqual([
-            'home',
-            'movies',
-            'series',
-            'live',
-        ]);
-    });
-
-    // (17) The guard: `noAccount` false or absent changes nothing.
-    it.each([
-        { showDashboard: true, context: null },
-        {
-            showDashboard: true,
-            context: { provider: 'xtreams' as const, playlistId: 'acc-1' },
-        },
-        { showDashboard: false, context: null },
-    ])('draws the usual bar when noAccount is false or absent (%o)', (base) => {
-        const absent = buildWorkspaceBarTabs({
-            ...base,
-            supportsDownloads: true,
-            translate,
-        });
-        const off = buildWorkspaceBarTabs({
-            ...base,
-            supportsDownloads: true,
-            noAccount: false,
-            translate,
-        });
-        expect(off).toEqual(absent);
-        expect(absent.some((tab) => tab.disabled !== undefined)).toBe(false);
-        expect(absent.map((tab) => tab.key)).toContain('accounts');
-    });
-});
-
-// 3B-COMPTES-VISIBLE (Hugo, 3 Dec 2026 at 11:47: « La barre du haut :
-// "Comptes" toujours visible, "Playlists M3U" passe sous "⋯" »).
-describe('« Comptes » ends the bar, « Playlists M3U » lives under « ⋯ »', () => {
-    const avecCompte: WorkspaceBarTabsInput = {
-        showDashboard: true,
-        context: { provider: 'xtreams', playlistId: 'acc-1' },
-        supportsDownloads: true,
-        translate,
-    };
-    const sansCompte: WorkspaceBarTabsInput = {
-        showDashboard: true,
-        context: null,
-        supportsDownloads: true,
-        noAccount: true,
-        translate,
-    };
-
-    it('drops « Playlists M3U » from the bar and ends it with « Comptes »', () => {
-        expect(
-            buildWorkspaceBarTabs(avecCompte).map((t) => t.key)
-        ).not.toContain('m3u');
-        expect(
-            buildWorkspaceBarTabs(avecCompte)
-                .map((t) => t.key)
-                .slice(-1)
-        ).toEqual(['accounts']);
-    });
-
-    it('does so for every provider, without a context, with or without downloads', () => {
-        for (const context of [
-            { provider: 'xtreams', playlistId: 'p' },
-            { provider: 'stalker', playlistId: 'p' },
-            { provider: 'playlists', playlistId: 'p' },
-            null,
-        ] as const) {
-            for (const supportsDownloads of [true, false]) {
-                const keys = buildWorkspaceBarTabs({
-                    ...avecCompte,
-                    context,
-                    supportsDownloads,
-                }).map((t) => t.key);
-                expect(keys).not.toContain('m3u');
-                expect(keys.slice(-1)).toEqual(['accounts']);
-                expect(keys.filter((key) => key === 'accounts')).toHaveLength(
-                    1
-                );
-            }
-        }
-    });
-
-    it('leaves the bar without an account as it was', () => {
-        expect(buildWorkspaceBarTabs(sansCompte).map((t) => t.key)).toEqual([
-            'home',
-            'movies',
-            'series',
-            'live',
-            'downloads',
-        ]);
-    });
-
-    it('gives « ⋯ » its « Playlists M3U » entry, to the Sources page as the tab did', () => {
-        for (const input of [
-            avecCompte,
-            { ...avecCompte, noAccount: false },
-            { ...avecCompte, context: null },
-        ]) {
-            expect(buildWorkspaceMoreTabs(input)).toEqual([
-                {
-                    key: 'm3u',
-                    label: 'M3U',
-                    icon: 'playlist_play',
-                    path: ['/workspace/sources'],
-                    moreOnly: true,
-                },
-            ]);
-        }
-        expect(
-            buildWorkspaceMoreTabs({
-                ...avecCompte,
-                translate: (key) => key,
-            }).map((t) => t.label)
-        ).toEqual(['WORKSPACE.SHELL.BAR.M3U']);
-    });
-
-    it('gives « ⋯ » no « Playlists M3U » entry before an account', () => {
-        expect(buildWorkspaceMoreTabs(sansCompte)).toEqual([]);
-        expect(
-            buildWorkspaceBarTabs(avecCompte).some((t) => t.moreOnly === true)
-        ).toBe(false);
     });
 });
 
@@ -384,6 +147,7 @@ describe('resolveActiveBarTab', () => {
     const base: WorkspaceBarActiveState = {
         kind: 'portal',
         section: null,
+        downloadsFilter: null,
         sourcesType: 'all',
     };
 
@@ -397,7 +161,13 @@ describe('resolveActiveBarTab', () => {
         [{ kind: 'global-favorites' }, 'favorites'],
         [{ kind: 'global-recent' }, 'history'],
         [{ kind: 'downloads' }, 'downloads'],
-        [{ section: 'downloads' }, 'downloads'],
+        [{ kind: 'downloads', downloadsFilter: 'in-progress' }, 'downloads'],
+        // The Films and Séries chips of the downloads page stay under
+        // « Téléchargements ».
+        [{ kind: 'downloads', downloadsFilter: 'movie' }, 'downloads'],
+        [{ kind: 'downloads', downloadsFilter: 'series' }, 'downloads'],
+        [{ section: 'downloads', downloadsFilter: 'movie' }, 'downloads'],
+        [{ kind: 'downloads', downloadsFilter: 'recording' }, 'recordings'],
         [{ kind: 'sources' }, 'accounts'],
         [{ kind: 'sources', sourcesType: 'm3u' }, 'm3u'],
         [{ kind: 'settings' }, null],

@@ -19,7 +19,6 @@ import {
 import {
     focusIfFocusLost,
     isTypingInInput,
-    WorkspaceHeaderAction,
     WorkspaceHeaderContextService,
 } from '@iptvnator/portal/shared/util';
 import {
@@ -41,7 +40,6 @@ export class XtreamLiveGuideService {
     private readonly element = inject<ElementRef<HTMLElement>>(ElementRef);
     private readonly injector = inject(Injector);
     private readonly destroyRef = inject(DestroyRef);
-    private readonly headerSlot = this.header.openActionSlot(this.destroyRef);
     private readonly playing = signal<Signal<boolean> | null>(null);
     private returnFocus: HTMLElement | null = null;
 
@@ -59,7 +57,7 @@ export class XtreamLiveGuideService {
         effect((onCleanup) => {
             const playlistId = this.playlistId();
             if (!playlistId || !this.enabled()) return;
-            const action: WorkspaceHeaderAction = {
+            const action = {
                 id: ACTION,
                 owner: { provider: 'xtreams', playlistId, section: 'live' },
                 icon: 'grid_view',
@@ -68,14 +66,22 @@ export class XtreamLiveGuideService {
                 active: this.isOpen,
                 disabled: () => !this.available(),
                 hidesContextPanel: this.isOpen,
+                palette: {
+                    labelKey: 'TOP_MENU.OPEN_EPG_GUIDE',
+                    descriptionKey:
+                        'WORKSPACE.SHELL.COMMANDS.OPEN_EPG_GUIDE_DESCRIPTION',
+                    keywords: ['epg', 'guide', 'schedule'],
+                    priority: 10,
+                },
                 run: () => {
                     if (this.header.action() === action) this.toggle();
                 },
             };
-            this.headerSlot.set(action);
+            this.header.setAction(action);
             onCleanup(() =>
                 untracked(() => {
-                    this.headerSlot.set(null);
+                    if (this.header.action() === action)
+                        this.header.clearAction(ACTION);
                     this.close();
                 })
             );

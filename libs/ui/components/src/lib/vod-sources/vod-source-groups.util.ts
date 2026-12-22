@@ -8,7 +8,7 @@ import {
  *
  * One playlist frequently carries the same film several times under different
  * stream ids — different rips, dubs or quality ladders. Flat, those rows are
- * indistinguishable: same label, same tags. Grouping turns "five
+ * indistinguishable: same label, same monogram, same tags. Grouping turns "five
  * identical rows" into "one playlist, 5 copies" and moves the difference into
  * the expanded variants, where it can actually be read.
  */
@@ -54,3 +54,4 @@ export function groupVodSources(
         hasActive: groupSources.some((s) => s.isActive),
     }));
 }
+

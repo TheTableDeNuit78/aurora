@@ -16,15 +16,11 @@ import {
     CatalogSheetService,
     PortalRailLink,
 } from '@iptvnator/portal/shared/util';
-import {
-    selectAllPlaylistsMeta,
-    selectPlaylistsLoadingFlag,
-} from '@iptvnator/m3u-state';
+import { selectAllPlaylistsMeta } from '@iptvnator/m3u-state';
 import {
     injectTranslationTick,
     RuntimeCapabilitiesService,
 } from '@iptvnator/services';
-import { StartupBehavior } from '@iptvnator/shared/interfaces';
 import {
     parseWorkspaceShellRoute,
     WorkspacePortalContext,
@@ -51,16 +47,6 @@ export class WorkspaceShellRouteStateService {
     readonly activePlaylist = this.playlistContext.activePlaylist;
     readonly playlists = this.store.selectSignal(selectAllPlaylistsMeta);
     readonly hasNoPlaylists = computed(() => this.playlists().length === 0);
-    private readonly playlistsLoaded = this.store.selectSignal(
-        selectPlaylistsLoadingFlag
-    );
-    /**
-     * 3B-BIENVENUE-MAQUETTE: the accounts are loaded and there is none (the
-     * first screen is the welcome). Before the load, false: nothing changes.
-     */
-    readonly noAccount = computed(
-        () => this.hasNoPlaylists() && this.playlistsLoaded() === true
-    );
 
     readonly currentUrl = signal(this.router.url);
     readonly currentRoute = computed(() =>
@@ -71,19 +57,54 @@ export class WorkspaceShellRouteStateService {
     readonly showDashboard = computed(() =>
         this.startupPreferences.showDashboard()
     );
-    /** The top bar's order (idea 4, 4-20), followed at each save. */
-    readonly barOrder = computed(() => this.startupPreferences.barOrder());
-    /** « Restore the last view » at the start, followed at each save. */
-    readonly restoresLastView = computed(
-        () =>
-            this.startupPreferences.startupBehavior() ===
-            StartupBehavior.RestoreLastView
-    );
+    readonly workspaceLinks = computed<PortalRailLink[]>(() => {
+        this.languageTick();
+
+        const links: PortalRailLink[] = [];
+
+        if (this.showDashboard()) {
+            links.push({
+                icon: 'dashboard',
+                tooltip: this.translateText('WORKSPACE.SHELL.RAIL_DASHBOARD'),
+                path: ['/workspace/dashboard'],
+                exact: true,
+            });
+        }
+
+        links.push({
+            icon: 'library_books',
+            tooltip: this.translateText('WORKSPACE.SHELL.RAIL_SOURCES'),
+            path: ['/workspace/sources'],
+        });
+
+        // R3, C215 a: no « global search » link — the page left the app.
+        links.push({
+            icon: 'favorite',
+            tooltip: this.translateText('HOME.PLAYLISTS.GLOBAL_FAVORITES'),
+            path: ['/workspace/global-favorites'],
+            exact: true,
+        });
+
+        links.push({
+            icon: 'history',
+            tooltip: this.translateText('WORKSPACE.SHELL.RAIL_GLOBAL_RECENT'),
+            path: ['/workspace/global-recent'],
+            exact: true,
+        });
+
+        return links;
+    });
     readonly isDashboardRoute = computed(
         () => this.currentRoute().kind === 'dashboard'
     );
+    readonly isSourcesRoute = computed(
+        () => this.currentRoute().kind === 'sources'
+    );
     readonly isSettingsRoute = computed(
         () => this.currentRoute().kind === 'settings'
+    );
+    readonly isGlobalDownloadsRoute = computed(
+        () => this.currentRoute().kind === 'downloads'
     );
     readonly railContext = computed<WorkspacePortalContext | null>(() => {
         const routeContext = this.currentContext();
@@ -98,10 +119,7 @@ export class WorkspaceShellRouteStateService {
             currentRoute.kind !== 'settings' &&
             currentRoute.kind !== 'global-favorites' &&
             currentRoute.kind !== 'global-recent' &&
-            currentRoute.kind !== 'downloads' &&
-            // « Nouveautés » keeps Films / Séries / Direct, as Favoris does
-            // (seen in the exe at 22:07: the bar lost them there).
-            currentRoute.kind !== 'new-titles'
+            currentRoute.kind !== 'downloads'
         ) {
             return null;
         }
@@ -137,7 +155,8 @@ export class WorkspaceShellRouteStateService {
      */
     private readonly sheetOwnsPage = computed(
         () =>
-            this.currentRoute().hidesContextPanel || this.catalogSheet.isOpen()
+            this.currentRoute().hidesContextPanel ||
+            (this.contextPanel() === 'category' && this.catalogSheet.isOpen())
     );
     /** A sheet that owns the page hides the panel but keeps it mounted. */
     readonly showContextPanel = computed(
@@ -146,17 +165,64 @@ export class WorkspaceShellRouteStateService {
     /**
      * Whether the context sidebar would actually render content for the
      * current route. Mirrors the guard conditions in the sidebar's template:
-     * the 'category' variant renders nothing without a resolved portal
-     * context.
+     * the 'sources' variant renders nothing without playlists and the
+     * 'category' variant renders nothing without a resolved portal context.
      * Drives the phone drawer toggle in the header — a toggle that opens an
      * empty drawer is worse than no toggle.
      */
-    readonly hasContextPanelContent = computed(
-        () =>
-            this.showContextPanel() &&
-            this.currentContext() !== null &&
-            this.currentSection() !== null
-    );
+    readonly hasContextPanelContent = computed(() => {
+        if (this.sheetOwnsPage()) {
+            return false;
+        }
+        switch (this.contextPanel()) {
+            case 'sources':
+                return !this.hasNoPlaylists();
+            case 'category':
+                return (
+                    this.currentContext() !== null &&
+                    this.currentSection() !== null
+                );
+            case 'settings':
+            case 'collection':
+                return true;
+            default:
+                return false;
+        }
+    });
+    /**
+     * The phone drawer toggle must say what the drawer actually holds:
+     * categories on portal routes, playlist-type filters on the sources and
+     * collection routes, and section navigation on the settings route.
+     */
+    readonly contextDrawerLabelKeys = computed(() => {
+        switch (this.contextPanel()) {
+            case 'settings':
+                return {
+                    aria: 'WORKSPACE.SHELL.CONTEXT_DRAWER_SETTINGS_TOGGLE',
+                    tooltip: 'WORKSPACE.SHELL.CONTEXT_DRAWER_SETTINGS_TOOLTIP',
+                };
+            case 'sources':
+            case 'collection':
+                return {
+                    aria: 'WORKSPACE.SHELL.CONTEXT_DRAWER_FILTERS_TOGGLE',
+                    tooltip: 'WORKSPACE.SHELL.CONTEXT_DRAWER_FILTERS_TOOLTIP',
+                };
+            default:
+                return {
+                    aria: 'WORKSPACE.SHELL.CONTEXT_DRAWER_CATEGORIES_TOGGLE',
+                    tooltip:
+                        'WORKSPACE.SHELL.CONTEXT_DRAWER_CATEGORIES_TOOLTIP',
+                };
+        }
+    });
+    readonly railProviderClass = computed(() => {
+        const context = this.railContext();
+        if (!context) {
+            return 'rail-context-region';
+        }
+
+        return `rail-context-region rail-context-region--${context.provider}`;
+    });
     readonly primaryContextLinks = computed<PortalRailLink[]>(() => {
         this.languageTick();
 
@@ -172,6 +238,7 @@ export class WorkspaceShellRouteStateService {
                 supportsDownloads: this.runtime.supportsDownloads,
                 workspace: true,
             }).primary,
+            context.provider,
             (key, params) => this.translateText(key, params)
         );
     });
@@ -190,9 +257,15 @@ export class WorkspaceShellRouteStateService {
                 supportsDownloads: this.runtime.supportsDownloads,
                 workspace: true,
             }).secondary.filter((link) => link.section !== 'downloads'),
+            context.provider,
             (key, params) => this.translateText(key, params)
         );
     });
+    readonly isDownloadsView = computed(
+        () =>
+            this.currentSection() === 'downloads' ||
+            this.isGlobalDownloadsRoute()
+    );
 
     constructor() {
         this.router.events

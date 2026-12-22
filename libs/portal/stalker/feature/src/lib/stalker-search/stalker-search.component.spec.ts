@@ -14,7 +14,9 @@ import { TranslateService } from '@ngx-translate/core';
 import { BehaviorSubject, of } from 'rxjs';
 import { PlaylistContextFacade } from '@iptvnator/playlist/shared/util';
 import {
+    PORTAL_EXTERNAL_PLAYBACK,
     PORTAL_PLAYBACK_POSITIONS,
+    PORTAL_PLAYER,
     STALKER_SIMILAR_ORIGIN,
 } from '@iptvnator/portal/shared/util';
 import {
@@ -119,10 +121,22 @@ describe('StalkerSearchComponent playback session key', () => {
                 { provide: StalkerSessionService, useValue: {} },
                 { provide: StalkerPortalRepairService, useValue: {} },
                 {
+                    provide: PORTAL_EXTERNAL_PLAYBACK,
+                    useValue: { activeSession: signal(null) },
+                },
+                {
                     provide: PORTAL_PLAYBACK_POSITIONS,
                     useValue: {
                         getPlaybackPosition: jest.fn().mockResolvedValue(null),
                         savePlaybackPosition: jest.fn(),
+                    },
+                },
+                {
+                    provide: PORTAL_PLAYER,
+                    useValue: {
+                        isEmbeddedPlayer: () => true,
+                        openResolvedPlayback: jest.fn(),
+                        openExternalPlayback: jest.fn(),
                     },
                 },
                 { provide: MatSnackBar, useValue: snackBar },
@@ -151,20 +165,6 @@ describe('StalkerSearchComponent playback session key', () => {
     });
 
     afterEach(() => fixture?.destroy());
-
-    // 3R-LECTEURS-P18F-2-3: a found movie plays in the app only — the page
-    // feeds its sheet no MPV/VLC session and answers none of its requests.
-    it('has no MPV/VLC launch, session or fallback for its movie sheet', () => {
-        const component = fixture.componentInstance;
-
-        expect('externalPlayback' in component).toBe(false);
-        expect('handleExternalFallbackRequest' in component).toBe(false);
-        expect(Object.keys(component.vodDetailActions).sort()).toEqual([
-            'download',
-            'notifyCopied',
-            'resetProgress',
-        ]);
-    });
 
     it('owns the original item identity and threads it unchanged through payload replacement', () => {
         const first = {
@@ -398,10 +398,22 @@ describe('StalkerSearchComponent result paging', () => {
                     },
                 },
                 {
+                    provide: PORTAL_EXTERNAL_PLAYBACK,
+                    useValue: { activeSession: signal(null) },
+                },
+                {
                     provide: PORTAL_PLAYBACK_POSITIONS,
                     useValue: {
                         getPlaybackPosition: jest.fn().mockResolvedValue(null),
                         savePlaybackPosition: jest.fn(),
+                    },
+                },
+                {
+                    provide: PORTAL_PLAYER,
+                    useValue: {
+                        isEmbeddedPlayer: () => true,
+                        openResolvedPlayback: jest.fn(),
+                        openExternalPlayback: jest.fn(),
                     },
                 },
                 { provide: MatSnackBar, useValue: { open: jest.fn() } },

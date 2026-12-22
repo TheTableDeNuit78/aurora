@@ -314,32 +314,16 @@ test('@tmdb-match persists a manual series match, restores provider metadata and
         animations: 'disabled',
         path: resolve(screenshots, 'tmdb-match-menu-dark.png'),
     });
-    const wrongSheet = page.locator('[data-test-id="tmdb-match-menu"]');
-    await expect(wrongSheet).toContainText('Mauvaise fiche ?');
-    await wrongSheet.click();
-    await expect(
-        dialog.getByRole('heading', { name: 'Choisir la bonne fiche' })
-    ).toBeVisible();
+    await page.locator('[data-test-id="tmdb-match-menu"]').click();
     await dialog.getByTestId('tmdb-match-result-900101').click();
     await expect(dialog).toContainText('Russie');
     await page.screenshot({
         animations: 'disabled',
         path: resolve(screenshots, 'tmdb-match-dark.png'),
     });
-    // The three choices stay where they are, whatever is under them.
-    const choices = dialog.locator('.match-modes');
-    const before = await choices.boundingBox();
     await dialog
         .getByRole('button', { name: 'Données du fournisseur', exact: true })
         .click();
-    await expect(dialog.locator('.match-explanation')).toBeVisible();
-    const after = await choices.boundingBox();
-    // The chosen one turns bold, so the pill's width moves with the words
-    // (1.6px measured, 20 Dec 2026): its place and height never do.
-    expect(before).not.toBeNull();
-    expect(after).toEqual({ ...before, width: expect.any(Number) });
-    const widened = (after?.width ?? 0) - (before?.width ?? 0);
-    expect(Math.abs(widened)).toBeLessThan(3);
     await page.screenshot({
         animations: 'disabled',
         path: resolve(screenshots, 'tmdb-match-provider.png'),

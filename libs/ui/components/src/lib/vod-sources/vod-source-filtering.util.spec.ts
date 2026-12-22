@@ -38,6 +38,15 @@ describe('titleLanguagePrefix', () => {
         expect(titleLanguagePrefix('  ru| Ночь')).toBe('RU');
         expect(titleLanguagePrefix('РУС | Фильм')).toBe('РУС');
     });
+
+    it('rejects titles whose pipe is not a language marker', () => {
+        // Five letters is a word, not a language code.
+        expect(titleLanguagePrefix('NIGHT| of something')).toBeNull();
+        expect(titleLanguagePrefix('Night of the Living Dead')).toBeNull();
+        expect(titleLanguagePrefix('4K| Movie')).toBeNull();
+        expect(titleLanguagePrefix(undefined)).toBeNull();
+        expect(titleLanguagePrefix('')).toBeNull();
+    });
 });
 
 describe('collectLanguagePrefixes', () => {

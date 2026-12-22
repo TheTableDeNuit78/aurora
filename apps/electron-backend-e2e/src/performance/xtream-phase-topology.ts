@@ -286,9 +286,8 @@ function assertDeleteTopology(spans: readonly XtreamTopologyPhaseSpan[]): void {
         PHASE.SQLITE_PLAYLIST_DELETE_WRITE_TRANSACTIONS
     );
     const store = one(spans, PHASE.STORE_DELETE_ROW);
-    // One worker invocation, then the store row (IPTVnator #1593, s30).
-    if (collects.length !== 1 || writes.length !== 1) invalid();
-    ordered(collects[0], writes[0], store);
+    if (collects.length !== 2 || writes.length !== 2) invalid();
+    ordered(collects[0], writes[0], store, collects[1], writes[1]);
 }
 
 function assertCategoriesBeforeStore(

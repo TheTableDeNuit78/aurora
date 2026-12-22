@@ -30,18 +30,11 @@ export async function persistCancellation(
     }
 }
 
-/**
- * A stop that keeps the partial: a pause, or (4-22) a download stepping aside
- * for one put first, written `queued` to resume where it was.
- */
 export async function persistPause(
     db: DownloadsDatabase,
-    task: DownloadTask,
-    status: 'paused' | 'queued' = 'paused'
+    task: DownloadTask
 ): Promise<void> {
-    console.log(
-        `[Downloads] ${status === 'paused' ? 'Paused' : 'Stepped aside'}: ${task.fileName}`
-    );
+    console.log(`[Downloads] Paused: ${task.fileName}`);
     const bytesDownloaded = getPausedByteCount(task);
     try {
         await db
@@ -54,7 +47,7 @@ export async function persistPause(
                 // Keep a mid-attempt validator promotion (complete overlap
                 // match) across pause/resume.
                 resumeValidator: task.resumeValidator ?? null,
-                status,
+                status: 'paused',
                 totalBytes: task.totalBytes ?? null,
                 updatedAt: sql`CURRENT_TIMESTAMP`,
             })

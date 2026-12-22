@@ -22,9 +22,7 @@ class FakeTranslateLoader implements TranslateLoader {
                     AUTO_FAILOVER: 'Auto-switch on error',
                     PLAYING: 'Playing',
                     CURRENT: 'Current',
-                    PLAY_HERE: 'Play here',
-                    PIN: 'Pin',
-                    PINNED: 'Pinned',
+                    PLAY_FROM_SOURCE: 'Play from this source',
                     PIN_SOURCE: 'Make this the main source',
                     UNPIN_SOURCE: 'Unpin this source',
                     CHECK: 'check',
@@ -257,6 +255,22 @@ describe('VodSourcesMenuComponent', () => {
         expect(emitted).toEqual([true]);
     });
 
+    it('drops the footer switch on a player that cannot report failures', () => {
+        // MPV, VLC and Embedded MPV never raise the playback diagnostic that
+        // drives failover, so the switch there promises something that can
+        // never happen.
+        render([createSource()]);
+        fixture.componentRef.setInput('autoFailoverSupported', false);
+        fixture.detectChanges();
+
+        expect(
+            fixture.debugElement.query(By.css('.sources-menu__toggle'))
+        ).toBeNull();
+        expect(fixture.nativeElement.textContent).not.toContain(
+            'Auto-switch on error'
+        );
+    });
+
     it('badges the active row as Playing only while a player is running', () => {
         // Discovery marks a source active the moment the page opens, and the
         // row keeps that state after the player is closed — so an
@@ -275,39 +289,6 @@ describe('VodSourcesMenuComponent', () => {
         fixture.detectChanges();
 
         expect(badge()).toBe('Playing');
-    });
-
-    it('says in words what each button does, « Pinned » once it is', () => {
-        const pinned: string[] = [];
-        const played: string[] = [];
-        fixture.componentInstance.pinRequested.subscribe((id) =>
-            pinned.push(id)
-        );
-        fixture.componentInstance.playRequested.subscribe((id) =>
-            played.push(id)
-        );
-        const buttons = () =>
-            fixture.debugElement
-                .queryAll(By.css('.source-row__action'))
-                .map(({ nativeElement }) => nativeElement as HTMLButtonElement);
-        const words = () =>
-            buttons().map((button) => button.textContent?.trim());
-
-        render([createSource()]);
-        expect(words()).toEqual(['Pin', 'Play here']);
-        expect(buttons()[0].getAttribute('aria-pressed')).toBe('false');
-        // What is read is what is said: no hidden name over the words.
-        expect(
-            buttons().map((button) => button.getAttribute('aria-label'))
-        ).toEqual([null, null]);
-        buttons()[0].click();
-        buttons()[1].click();
-        expect(pinned).toEqual(['playlist-1:xtream:42']);
-        expect(played).toEqual(['playlist-1:xtream:42']);
-
-        render([createSource({ isPinned: true })]);
-        expect(words()).toEqual(['Pinned', 'Play here']);
-        expect(buttons()[0].getAttribute('aria-pressed')).toBe('true');
     });
 
     describe('filter chips', () => {

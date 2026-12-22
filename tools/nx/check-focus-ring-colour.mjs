@@ -1,5 +1,4 @@
 import { execFileSync } from 'node:child_process';
-import { readFileSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -197,23 +196,6 @@ export function indicatorColours(declaration) {
     return [];
 }
 
-/**
- * Aurora (C445 a, 9 Dec 2026): the rings Aurora draws in its own colours,
- * kept and frozen by file, colour and count (`focus-ring-exceptions.json`):
- * like ESLint's bulk suppressions, a count per file and value, so one more
- * ring of a listed colour in a listed file is still reported.
- */
-const AURORA_RING_EXCEPTIONS = JSON.parse(
-    readFileSync(new URL('./focus-ring-exceptions.json', import.meta.url), 'utf8')
-).entries;
-for (const { file, value, count } of AURORA_RING_EXCEPTIONS) {
-    if (!Number.isInteger(count) || count < 1) {
-        throw new Error(
-            `focus-ring-exceptions.json: ${file} ${value} needs a count of 1 or more.`
-        );
-    }
-}
-
 /** Rings that deliberately differ, matched by file and value. */
 export const RING_EXCEPTIONS = [
     {
@@ -221,7 +203,11 @@ export const RING_EXCEPTIONS = [
         value: '#ffffff',
         reason: 'the play button rings white around its own blue fill',
     },
-    ...AURORA_RING_EXCEPTIONS,
+    {
+        file: 'libs/ui/playback/src/lib/playback-diagnostic-panel/playback-diagnostic-panel.component.scss',
+        value: '#ffb24c',
+        reason: "the diagnostic's amber accent on its near-black scrim (a spec loads this stylesheet as raw CSS)",
+    },
 ];
 
 /** The exception that allows this exact colour in this file, if any. */
@@ -282,40 +268,16 @@ export function findOffTokenRings(file, source) {
  * cannot rot: the same value elsewhere (a text colour) does not count.
  */
 export function findUnusedExceptions(sources) {
-    const used = exceptionUses(sources);
+    const used = new Set(
+        sources.flatMap(({ file, source }) =>
+            offTokenIndicators(file, source)
+                .flatMap(({ colours }) =>
+                    colours.map((colour) => exceptionFor(file, colour))
+                )
+                .filter(Boolean)
+        )
+    );
     return RING_EXCEPTIONS.filter((exception) => !used.has(exception));
-}
-
-/** How many off-token focus colours each exception excuses. */
-function exceptionUses(sources) {
-    const uses = new Map();
-    for (const { file, source } of sources) {
-        for (const { colours } of offTokenIndicators(file, source)) {
-            for (const colour of colours) {
-                const exception = exceptionFor(file, colour);
-                if (exception) {
-                    uses.set(exception, (uses.get(exception) ?? 0) + 1);
-                }
-            }
-        }
-    }
-    return uses;
-}
-
-/**
- * Counted exceptions whose file now draws more or fewer rings of their
- * colour than the list keeps: one more is a new ring (the app ring, or a
- * judged entry), one fewer a count to lower. IPTVnator's own exceptions
- * carry no count and excuse their colour wherever it sits in their file.
- */
-export function findMiscountedExceptions(sources) {
-    const uses = exceptionUses(sources);
-    return RING_EXCEPTIONS.filter(
-        (exception) =>
-            Number.isInteger(exception.count) &&
-            uses.has(exception) &&
-            uses.get(exception) !== exception.count
-    ).map((exception) => ({ ...exception, found: uses.get(exception) }));
 }
 
 /** Tracked app and library stylesheets under `rootDir`. */
@@ -340,12 +302,6 @@ export function checkFocusRingColour(sources) {
                 ({ file: at, line, selector, declaration }) =>
                     `${at}:${line} \`${selector}\` sets \`${declaration}\``
             )
-        ),
-        ...findMiscountedExceptions(sources).map(
-            ({ file, value, count, found }) =>
-                found > count
-                    ? `${file}: ${found} focus ring(s) in \`${value}\`, focus-ring-exceptions.json keeps ${count}; a new ring uses the app ring`
-                    : `${file}: ${found} focus ring(s) in \`${value}\`, focus-ring-exceptions.json keeps ${count}; lower its count`
         ),
         ...findUnusedExceptions(sources).map(
             ({ file, value }) =>

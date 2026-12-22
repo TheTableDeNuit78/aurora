@@ -16,7 +16,6 @@ import { ipcMain } from 'electron';
 import { XTREAM_CLIENT_USER_AGENT } from '@iptvnator/shared/interfaces';
 import { UnsafeUrlError } from './url-safety';
 import { requestWithValidatedRedirects } from '../util/validated-axios';
-import { NEVER_CONNECTED } from '../util/never-connected';
 
 const PROBE_TIMEOUT_MS = 10000;
 
@@ -56,80 +55,40 @@ export interface StreamProbeResponse {
     error?: string;
     /**
      * A ranged GET answered 2xx: whether its body ended before a single byte
-     * (Aurora's « muet », C72 A) — or before a byte of media: a short HTML
-     * page in its place (`MEDIA_PROBE_BYTES`). Absent for HEAD, a refusal, or
-     * a body that neither sent nor ended in time — those say nothing.
+     * (Aurora's « muet », C72 A). Absent for HEAD, a refusal, or a body that
+     * neither sent nor ended in time — those say nothing about emptiness.
      */
     emptyBody?: boolean;
-    /**
-     * Set only with status 0: the server never let a connection in — it
-     * refused it, or no route or name led to it ({@link NEVER_CONNECTED}).
-     * A timeout is not this (a slow server takes connections too).
-     */
-    unreachable?: true;
 }
 
 /** How long a 2xx body may stay silent before emptiness is left unknown. */
 const EMPTY_BODY_WAIT_MS = 5000;
 
 type ProbeBody = {
-    on?: (event: string, listener: (...args: unknown[]) => void) => unknown;
     once?: (event: string, listener: (...args: unknown[]) => void) => unknown;
     destroy?: () => void;
 };
 
-/**
- * 3R-PC-REPRENDRE-CONTENEUR-F5 (Hugo, 10 Dec 2026 at 02:24): back at 03:59,
- * Hugo's provider answered every film and episode « 200 », text/html, with
- * the 17 bytes « FAILED TO CONNECT » (lecteur-mkv/corps-0413.txt) — its own
- * page, never a video: the player said « ce fichier n'a pas pu être ouvert ».
- * A whole HTML body shorter than the ranged GET asked for is that page: no
- * picture or sound, like a body with no byte (« muet »). A stream labelled
- * text/html by a careless server sends the 4096 bytes asked, and stays one.
- */
-const MEDIA_PROBE_BYTES = 4096;
-
-function isHtml(contentType: unknown): boolean {
-    return /^\s*text\/html\b/i.test(String(contentType ?? ''));
-}
-
-/**
- * The first chunk says « not empty », the end before it says « empty ». An
- * HTML body is read to its end instead (`MEDIA_PROBE_BYTES` at most): ended
- * shorter, it is the provider's page in the video's place — no media.
- */
+/** The first chunk says « not empty », the end before it says « empty ». */
 function bodyIsEmpty(
     body: ProbeBody | undefined,
-    contentLength: unknown,
-    contentType?: unknown
+    contentLength: unknown
 ): Promise<boolean | undefined> {
     if (String(contentLength ?? '').trim() === '0') {
         return Promise.resolve(true);
     }
-    const page = isHtml(contentType);
-    const listen = page ? body?.on : body?.once;
-    if (typeof listen !== 'function') {
+    if (typeof body?.once !== 'function') {
         return Promise.resolve(undefined);
     }
     return new Promise((resolve) => {
-        let settled = false;
         const settle = (value: boolean | undefined) => {
-            if (settled) return;
-            settled = true;
             clearTimeout(timer);
             resolve(value);
         };
         const timer = setTimeout(() => settle(undefined), EMPTY_BODY_WAIT_MS);
-        let read = 0;
-        listen.call(body, 'data', (chunk: unknown) => {
-            if (!page) return settle(false);
-            read += (chunk as { length?: number } | null)?.length ?? 0;
-            if (read >= MEDIA_PROBE_BYTES) settle(false);
-        });
-        body?.once?.('end', () =>
-            settle(page ? read < MEDIA_PROBE_BYTES : true)
-        );
-        body?.once?.('error', () => settle(undefined));
+        body.once?.('data', () => settle(false));
+        body.once?.('end', () => settle(true));
+        body.once?.('error', () => settle(undefined));
     });
 }
 
@@ -152,9 +111,7 @@ export async function runStreamProbe(
                 ? { Origin: payload.origin.trim() }
                 : {}),
             // Some servers reject a bare HEAD but answer a tiny ranged GET.
-            ...(method === 'GET'
-                ? { Range: `bytes=0-${MEDIA_PROBE_BYTES - 1}` }
-                : {}),
+            ...(method === 'GET' ? { Range: 'bytes=0-4095' } : {}),
         },
         timeout: PROBE_TIMEOUT_MS,
         responseType: method === 'GET' ? 'stream' : undefined,
@@ -185,12 +142,12 @@ export async function runStreamProbe(
             method === 'GET' &&
             response.status >= 200 &&
             response.status < 300;
-        const headers = response.headers as Record<string, unknown> | undefined;
         const emptyBody = readBody
             ? await bodyIsEmpty(
                   responseBody,
-                  headers?.['content-length'],
-                  headers?.['content-type']
+                  (response.headers as Record<string, unknown> | undefined)?.[
+                      'content-length'
+                  ]
               )
             : undefined;
         responseBody?.destroy?.();
@@ -215,21 +172,12 @@ export async function runStreamProbe(
                 status: 0,
                 url: payload.url,
                 error: error.message,
-                // Its host never resolved — no network on this PC (Hugo's
-                // case: « coupe le Wi-Fi »), or a name gone: no connection.
-                ...(error.code && NEVER_CONNECTED.has(error.code)
-                    ? { unreachable: true as const }
-                    : {}),
             };
         }
 
-        const code = (error as { code?: unknown } | null)?.code;
         return {
             status: 0,
             url: payload.url,
-            ...(typeof code === 'string' && NEVER_CONNECTED.has(code)
-                ? { unreachable: true as const }
-                : {}),
         };
     }
 }

@@ -24,28 +24,23 @@ const channels = [
     { xtream_id: 61, category_id: '1', title: 'NETFLIX ACTION', added: '9000' },
     { xtream_id: 62, category_id: '2', title: 'arte', added: '9001' },
 ];
-const createTestStore = () =>
-    signalStore(
-        { protectedState: false },
-        withState({
-            liveStreams: channels,
-            liveCategories: [{ category_id: '1' }, { category_id: '2' }],
-        }),
-        withState<
-            PlaybackPositionsState & { currentPlaylist: { id: string } | null }
-        >({
-            currentPlaylist: { id: 'a' },
-            playbackPositions: new Map(),
-            seriesPositions: new Map(),
-            positionsPlaylistId: 'a',
-            positionsLoadState: 'ready',
-        }),
-        withSelection()
-    );
-let TestStore: ReturnType<typeof createTestStore>;
-beforeEach(() => {
-    TestStore = createTestStore();
-});
+const TestStore = signalStore(
+    { protectedState: false },
+    withState({
+        liveStreams: channels,
+        liveCategories: [{ category_id: '1' }, { category_id: '2' }],
+    }),
+    withState<
+        PlaybackPositionsState & { currentPlaylist: { id: string } | null }
+    >({
+        currentPlaylist: { id: 'a' },
+        playbackPositions: new Map(),
+        seriesPositions: new Map(),
+        positionsPlaylistId: 'a',
+        positionsLoadState: 'ready',
+    }),
+    withSelection()
+);
 
 describe('Direct: one sort for the grid and the list (C64 A)', () => {
     let store: InstanceType<typeof TestStore>;
@@ -93,17 +88,6 @@ describe('Direct: one sort for the grid and the list (C64 A)', () => {
 
         store.setLiveSortMode('name-asc');
         expect(allIds().slice(0, 2)).toEqual([62, 2]);
-    });
-
-    it("leaves the header's whole account alone: a sort hands it the same array", () => {
-        store.setSelectedCategory(2);
-        const account = store.liveRootContent();
-        expect(account).toHaveLength(62);
-
-        for (const mode of ['name-asc', 'name-desc', 'server'] as const) {
-            store.setLiveSortMode(mode);
-            expect(store.liveRootContent()).toBe(account);
-        }
     });
 
     it('starts the window anew on a new sort, and leaves Films alone', () => {

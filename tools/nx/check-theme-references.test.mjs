@@ -69,36 +69,6 @@ test('accepts properties declared in another file, from TS or by a binding', () 
     assert.deepEqual(findUndeclaredReads(sources), []);
 });
 
-test('a property set through a string constant is declared; the constant alone is not', () => {
-    const sources = [
-        {
-            file: 'player.scss',
-            source: lines(
-                '.a { height: calc(var(--captions-lift, 104px) + 40px); }',
-                '.b { width: var(--only-named, 1px); }'
-            ),
-        },
-        {
-            file: 'caption-lift.ts',
-            source: lines(
-                "export const CAPTIONS_LIFT = '--captions-lift';",
-                'surface.style.setProperty(',
-                '    CAPTIONS_LIFT,',
-                '    `${px}px`',
-                ');'
-            ),
-        },
-        {
-            file: 'names.ts',
-            source: "const ONLY_NAMED = '--only-named';",
-        },
-    ];
-
-    assert.deepEqual(findUndeclaredReads(sources), [
-        { file: 'player.scss', line: 2, name: '--only-named' },
-    ]);
-});
-
 test('a BEM modifier before a pseudo-class is not a declaration', () => {
     const sources = [
         {
@@ -116,21 +86,7 @@ test('a BEM modifier before a pseudo-class is not a declaration', () => {
     );
 });
 
-// C318 c: ArtPlayer is gone, so a read of its subtitle property has nothing
-// left to declare it.
-test('flags the removed ArtPlayer subtitle property as undeclared', () => {
-    assert.deepEqual(
-        findUndeclaredReads([
-            {
-                file: 'b.scss',
-                source: '.c { bottom: var(--art-subtitle-bottom); }',
-            },
-        ]).map(({ name }) => name),
-        ['--art-subtitle-bottom']
-    );
-});
-
-test('ignores comments and Material internals', () => {
+test('ignores comments, Material internals and known third-party properties', () => {
     const sources = [
         {
             file: 'b.scss',
@@ -140,6 +96,7 @@ test('ignores comments and Material internals', () => {
                 '   comment) */',
                 '.a { color: var(--mat-sys-error); }',
                 '.b { border-color: var(--mdc-outline, red); }',
+                '.c { bottom: var(--art-subtitle-bottom); }',
                 '.d { background: url(https://example.test/a.png); }'
             ),
         },
@@ -162,7 +119,7 @@ test('a comment is blanked without moving later lines', () => {
     assert.equal(stripped.split('\n')[3], 'https://d');
 });
 
-test('reports prefers-color-scheme in any app file, the settings service included', () => {
+test('reports prefers-color-scheme in app styles, outside the settings resolver', () => {
     const query = lines(
         '.card { color: var(--app-heading-color); }',
         '@media (prefers-color-scheme: light) {',
@@ -179,7 +136,7 @@ test('reports prefers-color-scheme in any app file, the settings service include
             'apps/web/src/app/services/settings.service.ts',
             "window.matchMedia('(prefers-color-scheme: dark)')"
         ),
-        [{ file: 'apps/web/src/app/services/settings.service.ts', line: 1 }]
+        []
     );
     assert.deepEqual(
         findColorSchemeQueries(
@@ -200,8 +157,8 @@ test('skips every test-only naming convention but keeps runtime look-alikes', ()
         'libs/portal/xtream/feature/src/lib/serial-details/serial-details.harness.ts',
         'libs/portal/stalker/feature/src/lib/view/view.test-harness.ts',
         'libs/ui/playback/src/lib/web-player-view/web-player-view.spec-stubs.ts',
-        'libs/ui/playback/src/lib/html-video-player/html-video-player-controls.spec-fixtures.ts',
-        'libs/ui/playback/src/lib/player-controls/picture-in-picture.spec-helpers.ts',
+        'libs/ui/playback/src/lib/art-player/art-player.component.spec-fixtures.ts',
+        'libs/ui/playback/src/lib/player-controls/stream-stats.spec-helpers.ts',
         'libs/ui/playback/src/lib/shaka-engine/shaka-player-test-double.ts',
         'libs/services/src/lib/playlist-backup.xtream-fixtures.ts',
         'libs/shared/marketing-fixtures/src/index.ts',

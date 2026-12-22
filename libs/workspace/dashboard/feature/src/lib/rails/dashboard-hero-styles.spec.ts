@@ -1,6 +1,5 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { HERO_VIGNETTE_CSS_WIDTH } from './dashboard-image-quality';
 
 // A sibling source, with "\n" line ends whatever git checked out (with
 // core.autocrlf, a file rewritten by a checkout comes back with "\r\n").
@@ -226,12 +225,5 @@ describe('DashboardHeroComponent title and thumbnails', () => {
         const vignette = rule('.hero__vignette');
         expect(vignette).toMatch(/background: rgba\(238, 238, 242, 0\.08\);/);
         expect(vignette).not.toMatch(/hero-hue|hsl\(/);
-    });
-
-    it('draws a thumbnail at most as wide as the picture it asks TMDB for', () => {
-        expect(rule('.hero__controls')).toContain(
-            `--vignette: clamp(84px, 7vw, ${HERO_VIGNETTE_CSS_WIDTH}px);`
-        );
-        expect(rule('.hero__dot')).toContain('width: var(--vignette);');
     });
 });

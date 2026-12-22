@@ -4,7 +4,6 @@ import {
     sameTitleWords,
     setCardTitleTranslator,
     titleReadableBeside,
-    withoutDirectionMarks,
 } from './card-title-translation.util';
 import {
     providerTitleDisplay,
@@ -114,77 +113,5 @@ describe('the two checks the sheet and the cards share', () => {
             ['Sound', 'A+ - Watch the Sound'],
         ])
             expect(sameTitleLetters(tmdb, provider)).toBe(false);
-    });
-});
-
-// 3B-TITRES-TMDB-INVISIBLE (Hugo, 3 Dec 2026 at 13:57: « Je te donne mon go
-// pour coder ta question 5 »): 2 of the 3 193 French names of his real base
-// began with an invisible U+200E; no card's name wears a direction mark.
-describe('a card’s name without its invisible direction marks', () => {
-    it('drops the direction marks, wherever they are, and keeps the joiners', () => {
-        expect(withoutDirectionMarks('\u200ELa Bataille d’Oslo')).toBe(
-            'La Bataille d’Oslo'
-        );
-        expect(
-            withoutDirectionMarks(
-                "\u200F\u202ALes Justiciers\u2069 de l'Ombre\uFEFF"
-            )
-        ).toBe("Les Justiciers de l'Ombre");
-        expect(withoutDirectionMarks('a\u200Cb\u200Dc')).toBe(
-            'a\u200Cb\u200Dc'
-        );
-        expect(withoutDirectionMarks('\u200B\u200E')).toBe('');
-        expect(withoutDirectionMarks('Ronin')).toBe('Ronin');
-    });
-
-    it('drops each mark of the list, and only them, the same result twice', () => {
-        for (const mark of [
-            '\u200B',
-            '\u200E',
-            '\u200F',
-            '\u202A',
-            '\u202B',
-            '\u202C',
-            '\u202D',
-            '\u202E',
-            '\u2066',
-            '\u2067',
-            '\u2068',
-            '\u2069',
-            '\uFEFF',
-        ])
-            expect(
-                withoutDirectionMarks(`${mark}La${mark} Bataille${mark}`)
-            ).toBe('La Bataille');
-        // Their neighbours stay: French spacing (U+202F before « ! »), the
-        // no-break space, the word joiner.
-        for (const kept of ['Moulin Rouge\u202F!', 'Le\u00A0Mans', 'a\u2060b'])
-            expect(withoutDirectionMarks(kept)).toBe(kept);
-        const once = withoutDirectionMarks('\u200E La Bataille d’Oslo \u200F');
-        expect(once).toBe('La Bataille d’Oslo');
-        expect(withoutDirectionMarks(once)).toBe(once);
-    });
-
-    it('the cards wear the name without its marks, at L in an A→Z sort; marks alone are no name', () => {
-        const marked: Record<string, string> = {
-            'FR - Battle of Oslo (2025)': '\u200ELa Bataille d’Oslo',
-            'FR - Marks (2024)': '\u200B\u200E',
-        };
-        setCardTitleTranslator((raw) => marked[raw]);
-        expect(cardTitleTranslation('FR - Battle of Oslo (2025)')).toBe(
-            'La Bataille d’Oslo'
-        );
-        expect(titleDisplay('FR - Battle of Oslo (2025)').cardName).toBe(
-            'La Bataille d’Oslo (2025)'
-        );
-        expect(
-            [
-                'Zodiac',
-                titleDisplay('FR - Battle of Oslo (2025)').name,
-                'Avatar',
-            ].sort()
-        ).toEqual(['Avatar', 'La Bataille d’Oslo', 'Zodiac']);
-        expect(cardTitleTranslation('FR - Marks (2024)')).toBeNull();
-        expect(titleDisplay('FR - Marks (2024)').cardName).toBe('Marks (2024)');
     });
 });

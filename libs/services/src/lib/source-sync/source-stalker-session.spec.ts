@@ -11,14 +11,10 @@ describe('source session verification', () => {
         stalkerWatchdogTimeout: 45,
         serverTimezone: 'Europe/Berlin',
     };
-    // Built in each test (C441 A): built at load, Stryker ties the fingerprint to none.
-    let session: Playlist;
-    beforeEach(() => {
-        session = {
-            ...confirmed,
-            stalkerSessionIdentity: stalkerSessionFingerprint(confirmed),
-        } as Playlist;
-    });
+    const session = {
+        ...confirmed,
+        stalkerSessionIdentity: stalkerSessionFingerprint(confirmed),
+    } as Playlist;
 
     it('retains metadata only for the accepted full-portal connection', () => {
         expect(invalidateObsoleteSourceSession({ ...session })).toEqual(

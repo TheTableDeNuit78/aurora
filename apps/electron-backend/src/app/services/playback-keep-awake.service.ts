@@ -1,15 +1,15 @@
 import { powerSaveBlocker, WebContents } from 'electron';
 
 /**
- * Keeps the display awake while a built-in web player (HTML5/hls.js)
- * is playing video in the renderer (issue #1095).
+ * Keeps the display awake while a built-in web player (HTML5/hls.js,
+ * Video.js, ArtPlayer) is playing video in the renderer (issue #1095).
  *
  * Chromium is supposed to hold a video wake lock on its own, but on Linux
  * that goes through DE-dependent D-Bus inhibitors and is not reliable, so the
  * renderer reports playback activity explicitly over IPC and the main process
- * holds a single `powerSaveBlocker('prevent-display-sleep')`. The app's own
- * players are the only ones left (the outside MPV/VLC left with
- * 3R-LECTEURS-P18F-2-3), so every film goes through this vote.
+ * holds a single `powerSaveBlocker('prevent-display-sleep')` — the same
+ * mechanism `EmbeddedMpvNativeService` already uses for embedded MPV
+ * sessions. External MPV/VLC inhibit the screensaver themselves.
  *
  * The renderer's flag must not outlive the page that set it: a reload or a
  * crashed render process would otherwise pin the display awake until app

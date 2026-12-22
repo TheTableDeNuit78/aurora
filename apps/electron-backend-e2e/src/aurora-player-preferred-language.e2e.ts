@@ -146,25 +146,14 @@ test.describe('Aurora: the preferred languages of the settings (idea 36)', () =>
             );
 
             // Captions are off by default; the French track shows anyway,
-            // found by its language (« fre ») under its plain label. The
-            // menu names that placeholder « Piste 2 » by its language, in
-            // the interface's words — English here (3R-ST-FILM-NOM-PISTE).
+            // found by its language (« fre ») under its plain label.
             const buttons = await subtitleButtons(page);
             await expect(
-                buttons.filter({ hasText: /^\s*French\s*$/ })
+                buttons.filter({ hasText: 'Piste 2' })
             ).toHaveAttribute('aria-checked', 'true', { timeout: 15_000 });
-            await expect(buttons.filter({ hasText: 'Piste 2' })).toHaveCount(0);
             await expect(
                 buttons.filter({ hasText: 'English' })
             ).toHaveAttribute('aria-checked', 'false');
-
-            // One sound is one line (3R-SON-NOM-HLS): the stream declares no
-            // alternate audio, so the player's own track (Video.js named it
-            // « default ») and the element's « SoundHandler » are the same
-            // sound — no audio menu, in HTML5 too (the default, C316 b).
-            await expect(page.getByTestId('player-settings-audio')).toHaveCount(
-                0
-            );
 
             // The settings chose it, not the viewer: nothing is written in
             // the title's own memory (idea 35).

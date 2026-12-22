@@ -49,53 +49,6 @@ describe('DetailCreditsComponent', () => {
         ]);
     });
 
-    // 3R-TEL-FICHE-FILM-F5: the line's words are its label, apart from the
-    // names, so a phone greys them as the mock does (`.texte-3`) — cut around
-    // the names, wherever a language puts them.
-    it('sets the line’s words apart from its names, wherever the language puts them', () => {
-        const translate = TestBed.inject(TranslateService);
-        translate.use('fr');
-        fixture.componentRef.setInput('cast', ['A', 'B', 'C', 'D']);
-        fixture.componentRef.setInput('directors', ['Nadia Rook']);
-        fixture.detectChanges();
-        const host = fixture.nativeElement as HTMLElement;
-        const labels = (testId: string) =>
-            Array.from(
-                host.querySelectorAll(
-                    `[data-test-id="${testId}"] .credits__label`
-                )
-            ).map((label) => label.textContent);
-        expect(labels('detail-credits-director')).toEqual([
-            'Réalisation : ',
-            '',
-        ]);
-        expect(labels('detail-credits-cast')).toEqual(['Avec : ', '']);
-        // The names stay outside the labels, « et plus » a word apart.
-        const cast = host.querySelector(
-            '[data-test-id="detail-credits-cast"]'
-        )!.textContent!;
-        expect(cast).toMatch(/^Avec : A, B, C\s+et plus\s*$/);
-
-        translate.setTranslation('xx', {
-            PORTALS: {
-                DETAIL: {
-                    CREDITS_DIRECTION: '{{names}} (Regie)',
-                    CREDITS_CAST: 'Mit {{names}} u. a.',
-                    AND_MORE: 'mehr',
-                },
-            },
-        });
-        translate.use('xx');
-        fixture.detectChanges();
-        expect(labels('detail-credits-director')).toEqual(['', ' (Regie)']);
-        expect(labels('detail-credits-cast')).toEqual(['Mit ', ' u. a.']);
-        expect(
-            host
-                .querySelector('[data-test-id="detail-credits-director"]')!
-                .textContent!.trim()
-        ).toBe('Nadia Rook (Regie)');
-    });
-
     it('shows three lead names, an "and more" link and the director', () => {
         fixture.componentRef.setInput('cast', ['A', 'B', 'C', 'D']);
         fixture.componentRef.setInput('directors', ['Janus Metz']);

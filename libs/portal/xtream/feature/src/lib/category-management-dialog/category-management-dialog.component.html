@@ -18,7 +18,7 @@
                     type="search"
                     spellcheck="false"
                     [value]="searchTerm()"
-                    (input)="search($any($event.target).value)"
+                    (input)="searchTerm.set($any($event.target).value)"
                     [placeholder]="
                         'XTREAM.CATEGORY_MANAGEMENT.SEARCH_PLACEHOLDER'
                             | translate
@@ -39,10 +39,9 @@
                 }
             </label>
 
-            <!-- Hide/show is the PC's: in Electron, or on a phone its PC
-                 feeds; a PWA fed by the provider alone lists the categories
+            <!-- Hide/show is Electron-only: the PWA lists the categories
                  without a selection count or bulk selection actions. -->
-            @if (supportsVisibility()) {
+            @if (supportsVisibility) {
                 <div class="header-actions">
                     <span class="selection-info" aria-live="polite">
                         {{
@@ -82,22 +81,9 @@
                         </button>
                     </div>
                 </div>
-                <div class="category-notes">
-                    <p class="category-hint">
-                        {{ 'XTREAM.CATEGORY_MANAGEMENT.HINT' | translate }}
-                    </p>
-                    <!-- 4-3-TOAST-SUR-ENREGISTRER-F1: what « All » left
-                         hidden, said here while it is true (a snack-bar sat
-                         on « Save » on a phone). The region stays, empty and
-                         flat, so a screen reader hears it fill. -->
-                    <p class="category-foreign-note" role="status">
-                        @if (foreignNote.key(); as key) {
-                            <span class="category-foreign-note__text">{{
-                                key | translate: { count: foreignNote.left() }
-                            }}</span>
-                        }
-                    </p>
-                </div>
+                <p class="category-hint">
+                    {{ 'XTREAM.CATEGORY_MANAGEMENT.HINT' | translate }}
+                </p>
             }
 
             <div class="categories-list">
@@ -107,10 +93,10 @@
                             <div
                                 class="category-tag-head"
                                 (click)="
-                                    supportsVisibility() && toggleGroup(group)
+                                    supportsVisibility && toggleGroup(group)
                                 "
                             >
-                                @if (supportsVisibility()) {
+                                @if (supportsVisibility) {
                                     <mat-checkbox
                                         [checked]="
                                             shownIn(group) ===
@@ -134,7 +120,7 @@
                                         ('XTREAM.CATEGORY_MANAGEMENT.OTHERS'
                                             | translate)
                                 }}</strong>
-                                @if (supportsVisibility()) {
+                                @if (supportsVisibility) {
                                     <span class="category-tag-count"
                                         >{{ shownIn(group) }}/{{
                                             group.items.length
@@ -157,7 +143,7 @@
                                 "
                                 (click)="toggleCategory(category)"
                             >
-                                @if (supportsVisibility()) {
+                                @if (supportsVisibility) {
                                     <mat-checkbox
                                         [checked]="category.selected"
                                         [aria-label]="category.name"
@@ -204,13 +190,6 @@
                     </div>
                 }
             </div>
-            @if (saveFailureKey(); as key) {
-                <!-- Above « Save », until the next try: a snack-bar sat on
-                     it on a phone. -->
-                <p class="category-save-failure" role="alert">
-                    {{ key | translate }}
-                </p>
-            }
         }
     </div>
     <div appDialogFooter>

@@ -595,7 +595,7 @@ describe('SourceListRefreshService', () => {
             })
         );
         component.refresh(item);
-        // The removal guard and cleanup see the row's refresh.
+        // The switcher and the removal guard see the row's refresh.
         expect(activity.isBusy(item._id)).toBe(true);
         resolve({ id: item._id, items: [] });
         await Promise.resolve();

@@ -10,34 +10,27 @@ import {
     signal,
     viewChild,
 } from '@angular/core';
-import { MatTooltip } from '@angular/material/tooltip';
-import { TranslatePipe, TranslateService } from '@ngx-translate/core';
+import { MatIconModule } from '@angular/material/icon';
+import { TranslatePipe } from '@ngx-translate/core';
 import { UNKNOWN_TIME_TEXT, formatTime } from './controls-format.utils';
-import { ControlsLiveProgramme } from './controls-live-programme';
 import type { ControlsTimeline } from './controls-timeline';
 import {
     type ControlsTimelineLabel,
     clampTimelineLabelLeft,
 } from './controls-timeline-label';
-import { PLAYER_LIVE_PROGRAMME } from './player-live-programme';
 
 /**
  * The dock's timeline row: current time, the drawn segment track with its
- * knob and label, and the remaining time (or LIVE / `--:--`). On a live
- * channel whose host knows its guide, the programme on air: its start, how
- * far the broadcast is, its end, then LIVE (5-BARRE-PROGRAMME-F5).
- * Presentation only — scrub state lives in
+ * knob and label, the remaining time (or LIVE / `--:--`), and the
+ * recording status. Presentation only — scrub state lives in
  * {@link ControlsTimeline}, and the range input's `input`/`change` events
  * go back to the controls component, which owns reveal and seeking.
  */
 @Component({
     selector: 'app-player-timeline',
     templateUrl: './player-timeline.component.html',
-    styleUrls: [
-        './player-timeline.component.scss',
-        './player-timeline-phone.scss',
-    ],
-    imports: [MatTooltip, TranslatePipe],
+    styleUrl: './player-timeline.component.scss',
+    imports: [MatIconModule, TranslatePipe],
     changeDetection: ChangeDetectionStrategy.OnPush,
     host: { class: 'player-controls__timeline' },
 })
@@ -59,21 +52,14 @@ export class PlayerTimelineComponent {
     readonly remaining = input<string | null>(null);
     /** « fini à 21:32 » (idea 25), the clock already formatted; null hides it. */
     readonly endsAt = input<string | null>(null);
+    readonly recordingStatus = input<string | null>(null);
+    readonly recording = input(false);
     readonly scrubInput = output<Event>();
     readonly scrubCommit = output<Event>();
     readonly goToLive = output<void>();
 
     readonly formatTime = formatTime;
     readonly unknownTime = UNKNOWN_TIME_TEXT;
-
-    private readonly translate = inject(TranslateService);
-    /** The programme on air, on a live channel (C351 c). */
-    readonly programme = new ControlsLiveProgramme({
-        host: inject(PLAYER_LIVE_PROGRAMME, { optional: true }),
-        isLive: this.isLive,
-        canSeek: this.canSeek,
-        locale: () => this.translate.currentLang,
-    });
 
     private readonly bar = viewChild<ElementRef<HTMLElement>>('bar');
     private readonly labelElement =
@@ -103,7 +89,7 @@ export class PlayerTimelineComponent {
         });
         // The stylesheet centres the label on its anchor; once laid out, it
         // is moved by its measured width to stay inside the player, which a
-        // long programme title would otherwise overflow.
+        // long programme or chapter title would otherwise overflow.
         afterRenderEffect({
             earlyRead: () => {
                 const percent = this.label().percent();

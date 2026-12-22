@@ -5,7 +5,10 @@ import { MatSnackBar } from '@angular/material/snack-bar';
 import { TranslateService } from '@ngx-translate/core';
 import { EMPTY, of, Subject } from 'rxjs';
 import { EpgRuntimeBridgeService } from '@iptvnator/epg/data-access';
-import { LiveLayoutSidebarStateService } from '@iptvnator/portal/shared/util';
+import {
+    LiveLayoutSidebarStateService,
+    PORTAL_PLAYER,
+} from '@iptvnator/portal/shared/util';
 import { StalkerStore } from '@iptvnator/portal/stalker/data-access';
 import {
     PlaylistsService,
@@ -148,7 +151,15 @@ describe('StalkerLiveStreamLayoutComponent EPG fallback races', () => {
                 {
                     provide: SettingsStore,
                     useValue: {
+                        openStreamOnDoubleClick: signal(false),
                         resolvedEpgOffsetMinutes: signal(0),
+                    },
+                },
+                {
+                    provide: PORTAL_PLAYER,
+                    useValue: {
+                        isEmbeddedPlayer: () => true,
+                        openResolvedPlayback: jest.fn(),
                     },
                 },
                 {
@@ -160,7 +171,6 @@ describe('StalkerLiveStreamLayoutComponent EPG fallback races', () => {
                     useValue: {
                         isCollapsedFor: () => signal(false),
                         areCategoriesHiddenFor: () => signal(false),
-                        channelsShowAloneFor: () => signal(false),
                         stateOf: () => signal('expanded'),
                         toggle: jest.fn(),
                     },

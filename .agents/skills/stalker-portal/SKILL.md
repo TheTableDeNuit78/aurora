@@ -1,6 +1,6 @@
 ---
 name: stalker-portal
-description: Use when changing Stalker or Ministra routes, stores, catalog or series shapes, playback progress, favorites and recent items, EPG, or channel up/down.
+description: Use when changing Stalker or Ministra routes, stores, catalog or series shapes, playback progress, favorites and recent items, EPG, or remote control.
 ---
 
 # Stalker Portal
@@ -9,7 +9,7 @@ description: Use when changing Stalker or Ministra routes, stores, catalog or se
 
 - `docs/architecture/stalker-portal.md`
 - `docs/architecture/stalker-epg.md` for ITV EPG
-- `docs/architecture/live-channel-return.md` for the live playback queue
+- `docs/architecture/remote-control.md` for live remote control
 
 ## Ownership
 
@@ -87,4 +87,4 @@ Run:
 
 For the user workflow, run
 `pnpm nx run web-e2e:e2e-ci--src/stalker.e2e.ts` or document the strongest
-focused coverage.
+focused coverage available.

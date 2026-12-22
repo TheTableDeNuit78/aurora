@@ -1,7 +1,11 @@
 import { fileURLToPath } from 'node:url';
 import { TestBed } from '@angular/core/testing';
 import { of } from 'rxjs';
-import { PlaylistsService } from '@iptvnator/services';
+import {
+    PlaylistsService,
+    RuntimeCapabilitiesService,
+    PlaybackPositionRuntimeBridgeService,
+} from '@iptvnator/services';
 import * as actualSourceApi from '@iptvnator/services/source-sync';
 import { prepareSourceConnection } from '@iptvnator/services/source-sync/connection';
 import {
@@ -54,7 +58,7 @@ const position: PlaybackPositionData = {
 };
 
 function fixture() {
-    let events!: Parameters<typeof createActivityRuntimeClient>[0];
+    let events!: Parameters<typeof createActivityRuntimeClient>[2];
     const entries: { address: ActivityAddress; record: ActivityLocalRecord }[] =
         [];
     const store: ActivityLocalStore = {
@@ -136,7 +140,7 @@ function fixture() {
         protectLocal: jest.fn(),
         supersede: jest.fn(),
     };
-    createClient.mockImplementation((callbacks) => {
+    createClient.mockImplementation((_cap, _bridge, callbacks) => {
         events = callbacks;
         return {
             client,
@@ -153,9 +157,17 @@ function fixture() {
     TestBed.configureTestingModule({
         providers: [
             {
+                provide: RuntimeCapabilitiesService,
+                useValue: {
+                    supportsActivityStorage: true,
+                    supportsXtreamSqliteDataSource: false,
+                },
+            },
+            {
                 provide: actualSourceApi.SourceSyncService,
                 useValue: { refresh: sourceRefresh },
             },
+            { provide: PlaybackPositionRuntimeBridgeService, useValue: {} },
             {
                 provide: PlaylistsService,
                 useValue: {

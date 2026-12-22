@@ -4,6 +4,7 @@ import { MatSnackBar } from '@angular/material/snack-bar';
 import { patchState, signalStore, withMethods, withState } from '@ngrx/signals';
 import { Store } from '@ngrx/store';
 import { TranslateService } from '@ngx-translate/core';
+import { PORTAL_PLAYER } from '@iptvnator/portal/shared/util';
 import { DataService, PlaylistsService } from '@iptvnator/services';
 import { PlaybackHistoryGate } from '@iptvnator/playback/data-access';
 import { of } from 'rxjs';
@@ -57,33 +58,28 @@ interface SelectedTestItem {
     use_load_balancing?: unknown;
 }
 
-const createTestPlayerStore = () =>
-    signalStore(
-        withState({
-            currentPlaylist: PLAYLIST,
-            selectedContentType: 'vod' as 'vod' | 'series' | 'itv',
-            selectedItem: {
-                id: '22',
-                cmd: '/media/source_22.mpg',
-                has_files: true,
-                title: 'Original Title',
-                category_id: 'vod',
-            } as SelectedTestItem,
-        }),
-        withMethods((store) => ({
-            setSelectedContentType(type: 'vod' | 'series' | 'itv') {
-                patchState(store, { selectedContentType: type });
-            },
-            setSelectedItem(item: SelectedTestItem) {
-                patchState(store, { selectedItem: item });
-            },
-        })),
-        withStalkerPlayer()
-    );
-let TestPlayerStore: ReturnType<typeof createTestPlayerStore>;
-beforeEach(() => {
-    TestPlayerStore = createTestPlayerStore();
-});
+const TestPlayerStore = signalStore(
+    withState({
+        currentPlaylist: PLAYLIST,
+        selectedContentType: 'vod' as 'vod' | 'series' | 'itv',
+        selectedItem: {
+            id: '22',
+            cmd: '/media/source_22.mpg',
+            has_files: true,
+            title: 'Original Title',
+            category_id: 'vod',
+        } as SelectedTestItem,
+    }),
+    withMethods((store) => ({
+        setSelectedContentType(type: 'vod' | 'series' | 'itv') {
+            patchState(store, { selectedContentType: type });
+        },
+        setSelectedItem(item: SelectedTestItem) {
+            patchState(store, { selectedItem: item });
+        },
+    })),
+    withStalkerPlayer()
+);
 
 describe('withStalkerPlayer', () => {
     let store: InstanceType<typeof TestPlayerStore>;
@@ -121,6 +117,12 @@ describe('withStalkerPlayer', () => {
                 {
                     provide: PlaylistsService,
                     useValue: playlistService,
+                },
+                {
+                    provide: PORTAL_PLAYER,
+                    useValue: {
+                        openResolvedPlayback: jest.fn(),
+                    },
                 },
                 {
                     provide: StalkerSessionService,

@@ -9,11 +9,7 @@ jest.mock('../stalker-tmdb-enrichment', () => ({
     enrichStalkerSelectionWithTmdb: jest.fn(),
 }));
 
-const createTestSelectionStore = () => signalStore(withStalkerSelection());
-let TestSelectionStore: ReturnType<typeof createTestSelectionStore>;
-beforeEach(() => {
-    TestSelectionStore = createTestSelectionStore();
-});
+const TestSelectionStore = signalStore(withStalkerSelection());
 const enrich = enrichStalkerSelectionWithTmdb as jest.MockedFunction<
     typeof enrichStalkerSelectionWithTmdb
 >;

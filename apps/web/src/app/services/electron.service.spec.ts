@@ -1,11 +1,9 @@
-import { readFileSync } from 'node:fs';
-import { resolve as resolvePath } from 'node:path';
 import { DataService, SourceActivityService } from '@iptvnator/services';
 import { TestBed } from '@angular/core/testing';
 import { LazySnackBar } from '@iptvnator/services/lazy-snack-bar';
 import { Store } from '@ngrx/store';
 import { TranslateService } from '@ngx-translate/core';
-import { Observable, of, Subject } from 'rxjs';
+import { Observable, of } from 'rxjs';
 import { DialogService } from '@iptvnator/ui/components';
 import { PlaylistActions } from '@iptvnator/m3u-state';
 import { SettingsStore } from '@iptvnator/services';
@@ -14,17 +12,15 @@ import {
     AutoUpdatePlaylistOutcome,
     AutoUpdatePlaylistStatus,
     AutoUpdatePlaylistsResult,
-    buildHostConnectivityFastFailMessage,
     ELECTRON_BRIDGE_SECURITY_ERROR_CODES,
     ERROR,
-    isHostConnectivityFastFailMessage,
     PLAYLIST_PARSE_BY_URL,
     STALKER_REQUEST,
     XTREAM_REQUEST,
     Playlist,
     SECURITY_ERROR_PREFIX,
+    tagExternalPlayerError,
 } from '@iptvnator/shared/interfaces';
-import { HOST_UNREACHABLE_MESSAGE } from '@iptvnator/shared/interfaces/host-unreachable';
 import { ElectronService } from './electron.service';
 
 describe('ElectronService', () => {
@@ -34,8 +30,6 @@ describe('ElectronService', () => {
         stalkerRequest: jest.Mock;
         autoUpdatePlaylists: jest.Mock;
         fetchPlaylistByUrl: jest.Mock;
-        probePlaylistUrl: jest.Mock;
-        // An old bridge that still offers MPV/VLC (P18f E2): nothing may call them.
         onPlayerError: jest.Mock;
         openInMpv: jest.Mock;
         openInVlc: jest.Mock;
@@ -55,17 +49,13 @@ describe('ElectronService', () => {
             stalkerRequest: jest.fn(),
             autoUpdatePlaylists: jest.fn(),
             fetchPlaylistByUrl: jest.fn(),
-            probePlaylistUrl: jest.fn(),
             onPlayerError: jest.fn(),
             openInMpv: jest.fn().mockResolvedValue(session),
             openInVlc: jest.fn().mockResolvedValue(session),
         };
         snackBar = {
             open: jest.fn(() =>
-                Promise.resolve({
-                    onAction: () => of(undefined),
-                    afterDismissed: () => of(undefined),
-                })
+                Promise.resolve({ onAction: () => of(undefined) })
             ),
         };
         store = { dispatch: jest.fn() };
@@ -371,382 +361,6 @@ describe('ElectronService', () => {
             }
         );
 
-        describe('a request the connectivity guard skipped', () => {
-            // The main process fast-fails a portal that stopped answering
-            // with an English sentence naming its address, which Electron
-            // wraps (seen in the packaged app, 10 Dec. 2026).
-            const guardMessage = (channel: string) =>
-                `Error invoking remote method '${channel}': HostConnectivityGuardError: ${buildHostConnectivityFastFailMessage('http://provider.example')}`;
-
-            it('tells the user their provider is not answering, without the address (Xtream)', async () => {
-                const message = guardMessage('XTREAM_REQUEST');
-                electronBridge.xtreamRequest.mockRejectedValue(
-                    new Error(message)
-                );
-
-                const result = await service.sendIpcEvent(XTREAM_REQUEST, {
-                    ...xtreamPayload,
-                    params: { ...xtreamPayload.params, action: 'get_vod_info' },
-                });
-
-                expect(snackBar.open).toHaveBeenCalledTimes(1);
-                expect(snackBar.open).toHaveBeenCalledWith(
-                    'PORTALS.REQUEST_ERRORS.PROVIDER_UNREACHABLE',
-                    'CLOSE',
-                    { duration: 5000 }
-                );
-                expect(translateService.instant).not.toHaveBeenCalledWith(
-                    'PORTALS.REQUEST_ERRORS.XTREAM',
-                    expect.anything()
-                );
-                // Only the snackbar changes: the callers that tell a paused
-                // provider apart still read the guard wording.
-                expect(result).toEqual({ type: ERROR, status: 500, message });
-                expect(
-                    isHostConnectivityFastFailMessage(
-                        (result as { message: string }).message
-                    )
-                ).toBe(true);
-            });
-
-            it('keeps a background Xtream action off the snackbar', async () => {
-                electronBridge.xtreamRequest.mockRejectedValue(
-                    new Error(guardMessage('XTREAM_REQUEST'))
-                );
-
-                await service.sendIpcEvent(XTREAM_REQUEST, {
-                    ...xtreamPayload,
-                    params: {
-                        ...xtreamPayload.params,
-                        action: 'get_vod_categories',
-                    },
-                });
-
-                expect(snackBar.open).not.toHaveBeenCalled();
-            });
-
-            it('tells the user their provider is not answering, without the address (Stalker)', async () => {
-                const message = guardMessage('STALKER_REQUEST');
-                electronBridge.stalkerRequest.mockRejectedValue(
-                    new Error(message)
-                );
-
-                await expect(
-                    service.sendIpcEvent(STALKER_REQUEST, stalkerPayload)
-                ).rejects.toThrow(message);
-
-                expect(snackBar.open).toHaveBeenCalledTimes(1);
-                expect(snackBar.open).toHaveBeenCalledWith(
-                    'PORTALS.REQUEST_ERRORS.PROVIDER_UNREACHABLE',
-                    'CLOSE',
-                    { duration: 5000 }
-                );
-                expect(translateService.instant).not.toHaveBeenCalledWith(
-                    'PORTALS.REQUEST_ERRORS.STALKER',
-                    expect.anything()
-                );
-            });
-
-            // Stryker, 10 Dec 2026: a Stalker failure that is no object (a
-            // bare string from the bridge) has no details to read — the
-            // detailed toast says « not found » and no status, as before.
-            it('keeps the detailed Stalker toast for a failure without details', async () => {
-                electronBridge.stalkerRequest.mockRejectedValue('boom');
-
-                await expect(
-                    service.sendIpcEvent(STALKER_REQUEST, stalkerPayload)
-                ).rejects.toBe('boom');
-
-                expect(translateService.instant).toHaveBeenCalledWith(
-                    'PORTALS.REQUEST_ERRORS.STALKER',
-                    {
-                        message: 'PORTALS.REQUEST_ERRORS.NOT_FOUND',
-                        status: '—',
-                    }
-                );
-                expect(snackBar.open).toHaveBeenCalledWith(
-                    'PORTALS.REQUEST_ERRORS.STALKER',
-                    'CLOSE',
-                    { duration: 5000 }
-                );
-            });
-
-            // Two of a film card's requests fail together: one toast, not a
-            // second one taking the first's place (the e2e, 10 Dec 2026).
-            it('says it once while its toast shows, whatever the portal — and again once it went', async () => {
-                const dismissed = new Subject<void>();
-                snackBar.open.mockImplementation(() =>
-                    Promise.resolve({
-                        onAction: () => of(undefined),
-                        afterDismissed: () => dismissed,
-                    })
-                );
-                electronBridge.xtreamRequest.mockRejectedValue(
-                    new Error(guardMessage('XTREAM_REQUEST'))
-                );
-                electronBridge.stalkerRequest.mockRejectedValue(
-                    new Error(guardMessage('STALKER_REQUEST'))
-                );
-                const ask = () =>
-                    service.sendIpcEvent(XTREAM_REQUEST, {
-                        ...xtreamPayload,
-                        params: {
-                            ...xtreamPayload.params,
-                            action: 'get_vod_info',
-                        },
-                    });
-
-                await Promise.all([ask(), ask()]);
-                await ask();
-                await expect(
-                    service.sendIpcEvent(STALKER_REQUEST, stalkerPayload)
-                ).rejects.toThrow();
-                expect(snackBar.open).toHaveBeenCalledTimes(1);
-
-                dismissed.next();
-                await ask();
-                expect(snackBar.open).toHaveBeenCalledTimes(2);
-            });
-
-            it('lets another sentence take the toast, and the first one come back after it', async () => {
-                // One dismissal per toast opened, in their order.
-                const dismissed: Subject<void>[] = [];
-                snackBar.open.mockImplementation(() => {
-                    const gone = new Subject<void>();
-                    dismissed.push(gone);
-                    return Promise.resolve({
-                        onAction: () => of(undefined),
-                        afterDismissed: () => gone,
-                    });
-                });
-                const fail = (message: string) => {
-                    electronBridge.xtreamRequest.mockRejectedValueOnce(
-                        new Error(message)
-                    );
-                    return service.sendIpcEvent(XTREAM_REQUEST, xtreamPayload);
-                };
-
-                const serverError =
-                    "Error invoking remote method 'XTREAM_REQUEST': Error: HTTP Error 500: Internal Server Error";
-                await fail(guardMessage('XTREAM_REQUEST'));
-                await fail(serverError);
-                expect(snackBar.open).toHaveBeenCalledTimes(2);
-                // The first toast goes as the second takes its place: what
-                // shows now is the second sentence, said once.
-                dismissed[0].next();
-                await fail(serverError);
-                expect(snackBar.open).toHaveBeenCalledTimes(2);
-                await fail(guardMessage('XTREAM_REQUEST'));
-                expect(snackBar.open).toHaveBeenCalledTimes(3);
-                expect(snackBar.open).toHaveBeenLastCalledWith(
-                    'PORTALS.REQUEST_ERRORS.PROVIDER_UNREACHABLE',
-                    'CLOSE',
-                    { duration: 5000 }
-                );
-            });
-
-            it('keeps the detailed snackbar for any other failure', async () => {
-                const message =
-                    "Error invoking remote method 'XTREAM_REQUEST': Error: HTTP Error 500: Internal Server Error";
-                electronBridge.xtreamRequest.mockRejectedValue(
-                    new Error(message)
-                );
-
-                await service.sendIpcEvent(XTREAM_REQUEST, xtreamPayload);
-
-                expect(snackBar.open).toHaveBeenCalledWith(
-                    'PORTALS.REQUEST_ERRORS.XTREAM',
-                    'CLOSE',
-                    { duration: 5000 }
-                );
-                expect(translateService.instant).toHaveBeenCalledWith(
-                    'PORTALS.REQUEST_ERRORS.XTREAM',
-                    { message }
-                );
-                expect(translateService.instant).not.toHaveBeenCalledWith(
-                    'PORTALS.REQUEST_ERRORS.PROVIDER_UNREACHABLE'
-                );
-            });
-
-            it('still opens the toast when its helper did not load, and keeps the result and the error', async () => {
-                // The helper loads with the first failure, off the startup
-                // path: a chunk that did not load must cost neither the toast
-                // nor what the request gives back.
-                service.loadRequestFailureToasts = () =>
-                    Promise.reject(new Error('chunk not loaded'));
-                const xtreamMessage = guardMessage('XTREAM_REQUEST');
-                electronBridge.xtreamRequest.mockRejectedValue(
-                    new Error(xtreamMessage)
-                );
-                const stalkerMessage = guardMessage('STALKER_REQUEST');
-                electronBridge.stalkerRequest.mockRejectedValue(
-                    new Error(stalkerMessage)
-                );
-
-                const result = await service.sendIpcEvent(XTREAM_REQUEST, {
-                    ...xtreamPayload,
-                    params: { ...xtreamPayload.params, action: 'get_vod_info' },
-                });
-                await expect(
-                    service.sendIpcEvent(STALKER_REQUEST, stalkerPayload)
-                ).rejects.toThrow(stalkerMessage);
-
-                expect(result).toEqual({
-                    type: ERROR,
-                    status: 500,
-                    message: xtreamMessage,
-                });
-                // The snack-bar itself, so without the once-state: twice.
-                expect(snackBar.open).toHaveBeenCalledTimes(2);
-                for (const call of [1, 2]) {
-                    expect(snackBar.open).toHaveBeenNthCalledWith(
-                        call,
-                        'PORTALS.REQUEST_ERRORS.PROVIDER_UNREACHABLE',
-                        'CLOSE',
-                        { duration: 5000 }
-                    );
-                }
-            });
-        });
-
-        // 3R-BANDEAU-XTREAM-TECHNIQUE-F4 (the 4th window, 10 Dec 2026, seen
-        // in the packaged app): a film card opened with the provider down
-        // showed two toasts — the guard's plain sentence and « Échec de la
-        // requête Xtream : Échec de la connexion au serveur Xtream » for the
-        // failures before the guard opened. Those now say why
-        // (HOST_UNREACHABLE_MESSAGE, xtream.events.ts), as Electron wraps it.
-        describe('a portal that let no connection in, before the guard opens', () => {
-            const noConnection = `Error invoking remote method 'XTREAM_REQUEST': ${HOST_UNREACHABLE_MESSAGE}`;
-            const filmCard = {
-                ...xtreamPayload,
-                params: { ...xtreamPayload.params, action: 'get_vod_info' },
-            };
-
-            it('says the provider is not answering, and the result keeps why', async () => {
-                electronBridge.xtreamRequest.mockRejectedValue(
-                    new Error(noConnection)
-                );
-
-                const result = await service.sendIpcEvent(
-                    XTREAM_REQUEST,
-                    filmCard
-                );
-
-                expect(snackBar.open).toHaveBeenCalledTimes(1);
-                expect(snackBar.open).toHaveBeenCalledWith(
-                    'PORTALS.REQUEST_ERRORS.PROVIDER_UNREACHABLE',
-                    'CLOSE',
-                    { duration: 5000 }
-                );
-                // The detailed sentence is not even built.
-                expect(translateService.instant).not.toHaveBeenCalledWith(
-                    'PORTALS.REQUEST_ERRORS.XTREAM',
-                    expect.anything()
-                );
-                expect(result).toEqual({
-                    type: ERROR,
-                    status: 500,
-                    message: noConnection,
-                });
-                // Not the guard's: nothing is paused yet.
-                expect(isHostConnectivityFastFailMessage(noConnection)).toBe(
-                    false
-                );
-            });
-
-            it('one toast for the card: its failures before and after the guard opened say the same', async () => {
-                const dismissed = new Subject<void>();
-                snackBar.open.mockImplementation(() =>
-                    Promise.resolve({
-                        onAction: () => of(undefined),
-                        afterDismissed: () => dismissed,
-                    })
-                );
-                const guardMessage = `Error invoking remote method 'XTREAM_REQUEST': HostConnectivityGuardError: ${buildHostConnectivityFastFailMessage('http://provider.example')}`;
-                electronBridge.xtreamRequest
-                    .mockRejectedValueOnce(new Error(noConnection))
-                    .mockRejectedValueOnce(new Error(noConnection))
-                    .mockRejectedValueOnce(new Error(guardMessage));
-                const ask = () =>
-                    service.sendIpcEvent(XTREAM_REQUEST, filmCard);
-
-                await Promise.all([ask(), ask(), ask()]);
-
-                expect(snackBar.open).toHaveBeenCalledTimes(1);
-                expect(snackBar.open).toHaveBeenCalledWith(
-                    'PORTALS.REQUEST_ERRORS.PROVIDER_UNREACHABLE',
-                    'CLOSE',
-                    { duration: 5000 }
-                );
-            });
-
-            // 3R-BANDEAU-STALKER-AVANT-GARDE-F4: the same before-the-guard
-            // toast for Stalker, which showed « getaddrinfo ENOTFOUND <host> »
-            // (stalker.events.ts now rejects with the sentence).
-            it('says the Stalker provider is not answering too, without the address', async () => {
-                const stalkerNoConnection = `Error invoking remote method 'STALKER_REQUEST': Error: ${HOST_UNREACHABLE_MESSAGE}`;
-                electronBridge.stalkerRequest.mockRejectedValue(
-                    new Error(stalkerNoConnection)
-                );
-
-                await expect(
-                    service.sendIpcEvent(STALKER_REQUEST, stalkerPayload)
-                ).rejects.toThrow(stalkerNoConnection);
-
-                expect(snackBar.open).toHaveBeenCalledTimes(1);
-                expect(snackBar.open).toHaveBeenCalledWith(
-                    'PORTALS.REQUEST_ERRORS.PROVIDER_UNREACHABLE',
-                    'CLOSE',
-                    { duration: 5000 }
-                );
-                expect(translateService.instant).not.toHaveBeenCalledWith(
-                    'PORTALS.REQUEST_ERRORS.STALKER',
-                    expect.anything()
-                );
-            });
-
-            it('keeps the detailed toast when its helper did not load (only the guard is known without it)', async () => {
-                service.loadRequestFailureToasts = () =>
-                    Promise.reject(new Error('chunk not loaded'));
-                electronBridge.xtreamRequest.mockRejectedValue(
-                    new Error(noConnection)
-                );
-
-                await service.sendIpcEvent(XTREAM_REQUEST, filmCard);
-
-                expect(translateService.instant).toHaveBeenCalledWith(
-                    'PORTALS.REQUEST_ERRORS.XTREAM',
-                    { message: noConnection }
-                );
-                expect(snackBar.open).toHaveBeenCalledWith(
-                    'PORTALS.REQUEST_ERRORS.XTREAM',
-                    'CLOSE',
-                    { duration: 5000 }
-                );
-            });
-
-            // The initial-bytes ratchet: this service is created with the
-            // app, so whatever it imports is on the startup path; the
-            // sentence is read by the helper loaded with the first failure.
-            it('reads the sentence only in the helper, never from the startup path', () => {
-                const source = readFileSync(
-                    resolvePath(
-                        process.cwd(),
-                        'apps/web/src/app/services/electron.service.ts'
-                    ),
-                    'utf8'
-                );
-
-                expect(source).not.toMatch(/host-unreachable/);
-                expect(source).not.toMatch(/\bHOST_UNREACHABLE_MESSAGE\b/);
-                // 3R-PC-BANDEAU-HORS-LIGNE-F5: the helper reads it and
-                // chooses the whole sentence (openDesktopPortalFailureToast).
-                expect(source).toMatch(
-                    /helper\.openDesktopPortalFailureToast\(/
-                );
-            });
-        });
-
         it('passes an ordinary Stalker answer through untouched', async () => {
             const answer = { js: { id: 7, portalRequestFailure: 'field' } };
             electronBridge.stalkerRequest.mockResolvedValue(answer);
@@ -773,7 +387,7 @@ describe('ElectronService', () => {
 
     it('preserves connection-test errors across the renderer bridge', async () => {
         const response = {
-            connectionFailure: { kind: 'tls' },
+            connectionFailure: { kind: 'tls', canTryHttp: false },
         };
         electronBridge.xtreamRequest.mockResolvedValue(response);
         const result = await service.sendIpcEvent(XTREAM_REQUEST, {
@@ -833,35 +447,6 @@ describe('ElectronService', () => {
         expect(electronBridge.fetchPlaylistByUrl).not.toHaveBeenCalled();
     });
 
-    // 3B-BIENVENUE-MAQUETTE: the welcome's list check, with the import's
-    // trust options and User-Agent; a failure rejects.
-    it('probes a list address with the trust options, and rejects when it does not answer', async () => {
-        electronBridge.probePlaylistUrl.mockResolvedValueOnce({
-            reachable: true,
-            ms: 42,
-            status: 200,
-            isM3u: true,
-        });
-        await expect(
-            service.probePlaylistUrl('http://list.example/tv.m3u', 'UA/1')
-        ).resolves.toEqual({ ms: 42, status: 200, isM3u: true });
-        expect(electronBridge.probePlaylistUrl).toHaveBeenCalledWith(
-            'http://list.example/tv.m3u',
-            {
-                trustedPrivateNetworkEpgUrls: [],
-                trustedInsecureTlsHosts: [],
-                userAgent: 'UA/1',
-            }
-        );
-        electronBridge.probePlaylistUrl.mockResolvedValueOnce({
-            reachable: false,
-        });
-        await expect(
-            service.probePlaylistUrl('http://list.example/tv.m3u')
-        ).rejects.toBeDefined();
-        expect(electronBridge.fetchPlaylistByUrl).not.toHaveBeenCalled();
-    });
-
     it('forwards URL import User-Agent alongside trust options and dispatches the persisted value', async () => {
         const playlist = {
             _id: 'ua-playlist',
@@ -906,23 +491,84 @@ describe('ElectronService', () => {
         );
     });
 
-    it('listens to no MPV or VLC error, even on an old bridge that still offers the channel (P18f E2)', () => {
-        expect(electronBridge.onPlayerError).not.toHaveBeenCalled();
+    it('redacts credentials from backend player errors before logging', () => {
+        const secret = 'player-error-token-secret';
+        const listener = electronBridge.onPlayerError.mock.calls[0][0];
+
+        listener({
+            player: 'MPV',
+            code: null,
+            error: `Request failed: token=${secret}&channel=news`,
+        });
+
+        const output = JSON.stringify((console.error as jest.Mock).mock.calls);
+        expect(output).not.toContain(secret);
+        expect(output).toContain('channel=news');
     });
 
-    it('reaches no bridge for an old MPV or VLC launch order: they left the app (P18f E2)', async () => {
-        for (const type of ['OPEN_MPV_PLAYER', 'OPEN_VLC_PLAYER']) {
-            await expect(
-                service.sendIpcEvent(type, {
-                    url: 'https://example.test/live.m3u8',
-                    headers: { 'User-Agent': 'FallbackAgent/1.0' },
-                })
-            ).resolves.toBeUndefined();
-        }
+    it('translates a classified player error by its code', () => {
+        const listener = electronBridge.onPlayerError.mock.calls[0][0];
 
-        expect(electronBridge.openInMpv).not.toHaveBeenCalled();
-        expect(electronBridge.openInVlc).not.toHaveBeenCalled();
-        expect(snackBar.open).not.toHaveBeenCalled();
+        listener({ player: 'VLC', code: 'access-denied', error: 'HTTP 403' });
+
+        expect(translateService.instant).toHaveBeenCalledWith(
+            'EXTERNAL_PLAYER.ERRORS.ACCESS_DENIED',
+            { player: 'VLC', error: 'HTTP 403' }
+        );
+        expect(snackBar.open).toHaveBeenCalledWith(
+            'EXTERNAL_PLAYER.ERRORS.ACCESS_DENIED',
+            'CLOSE',
+            expect.objectContaining({ duration: 7000 })
+        );
+    });
+
+    it('keeps unclassified player output in the translated message', () => {
+        const listener = electronBridge.onPlayerError.mock.calls[0][0];
+
+        listener({ player: 'MPV', code: null, error: 'demuxer gave up' });
+
+        expect(translateService.instant).toHaveBeenCalledWith(
+            'EXTERNAL_PLAYER.ERRORS.UNKNOWN',
+            { player: 'MPV', error: 'demuxer gave up' }
+        );
+    });
+
+    it('translates a rejected launch by the code the main process tagged', async () => {
+        electronBridge.openInVlc.mockRejectedValueOnce(
+            new Error(
+                `Error invoking remote method 'OPEN_VLC_PLAYER': Error: ${tagExternalPlayerError(
+                    'previous-closing',
+                    'Cannot launch player'
+                )}`
+            )
+        );
+
+        await expect(
+            service.sendIpcEvent('OPEN_VLC_PLAYER', {
+                url: 'https://example.test/live.m3u8',
+            })
+        ).rejects.toThrow('Cannot launch player');
+
+        expect(snackBar.open).toHaveBeenCalledWith(
+            'EXTERNAL_PLAYER.ERRORS.PREVIOUS_CLOSING',
+            'CLOSE',
+            { duration: 5000 }
+        );
+    });
+
+    it('shows a generic launch failure for an untagged rejection', async () => {
+        electronBridge.openInMpv.mockRejectedValueOnce(new Error('boom'));
+
+        await expect(
+            service.sendIpcEvent('OPEN_MPV_PLAYER', {
+                url: 'https://example.test/live.m3u8',
+            })
+        ).rejects.toThrow('boom');
+
+        expect(translateService.instant).toHaveBeenCalledWith(
+            'EXTERNAL_PLAYER.ERRORS.LAUNCH_FAILED',
+            { player: 'MPV' }
+        );
     });
 
     it('returns an inline TLS action without a toast and confirms before trusting or retrying', async () => {
@@ -1056,6 +702,56 @@ describe('ElectronService', () => {
         expect(electronBridge.fetchPlaylistByUrl).toHaveBeenCalledTimes(2);
         expect(electronBridge.fetchPlaylistByUrl.mock.calls[1][0]).toBe(
             'https://playlist.local/list.m3u'
+        );
+    });
+
+    it('preserves an absent MPV user-agent so backend fallback headers can apply', async () => {
+        await service.sendIpcEvent('OPEN_MPV_PLAYER', {
+            url: 'https://example.test/live.m3u8',
+            launchId: 'synthetic-mpv-launch',
+            headers: {
+                'User-Agent': 'FallbackAgent/1.0',
+            },
+        });
+
+        expect(electronBridge.openInMpv).toHaveBeenCalledWith(
+            'https://example.test/live.m3u8',
+            '',
+            '',
+            undefined,
+            undefined,
+            undefined,
+            undefined,
+            undefined,
+            {
+                'User-Agent': 'FallbackAgent/1.0',
+            },
+            'synthetic-mpv-launch'
+        );
+    });
+
+    it('preserves an absent VLC user-agent so backend fallback headers can apply', async () => {
+        await service.sendIpcEvent('OPEN_VLC_PLAYER', {
+            url: 'https://example.test/live.m3u8',
+            launchId: 'synthetic-vlc-launch',
+            headers: {
+                'User-Agent': 'FallbackAgent/1.0',
+            },
+        });
+
+        expect(electronBridge.openInVlc).toHaveBeenCalledWith(
+            'https://example.test/live.m3u8',
+            '',
+            '',
+            undefined,
+            undefined,
+            undefined,
+            undefined,
+            undefined,
+            {
+                'User-Agent': 'FallbackAgent/1.0',
+            },
+            'synthetic-vlc-launch'
         );
     });
 

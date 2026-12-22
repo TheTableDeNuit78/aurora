@@ -8,10 +8,15 @@ import {
 } from '../epg-item-description/epg-item-description.component';
 import { EpgProgrammeDialogService } from '../epg-programme-dialog.service';
 import { TimelineRenderBlock } from '../epg-timeline/epg-timeline-render.util';
+import {
+    EpgGuideRecordingService,
+    EpgGuideShownProgramme,
+} from './epg-guide-recording.service';
 import { EpgGuideSheetService } from './epg-guide-sheet.service';
 import {
     EpgGuideCatchUp,
     EpgGuideChannel,
+    EpgGuideRecordingTarget,
     EpgGuideSearchHit,
 } from './epg-guide-source';
 
@@ -31,6 +36,8 @@ export interface EpgGuideDialogHost {
      * what comes next (C65 A (4)); the dialog never needed them.
      */
     schedule?(channel: EpgGuideChannel): readonly EpgProgram[];
+    /** The row's stream, to record a programme later; null: no button. */
+    recordingTarget?(channel: EpgGuideChannel): EpgGuideRecordingTarget | null;
 }
 
 /**
@@ -61,7 +68,8 @@ export class EpgGuideDialogController {
     constructor(
         private readonly programmeDialog: EpgProgrammeDialogService,
         private readonly host: EpgGuideDialogHost,
-        private readonly sheet?: EpgGuideSheetService
+        private readonly sheet?: EpgGuideSheetService,
+        private readonly recording?: EpgGuideRecordingService
     ) {}
 
     openDetails(
@@ -73,6 +81,17 @@ export class EpgGuideDialogController {
         }
         const when = item.block.when;
         const program = item.block.program;
+        // Not for what already aired: the old guide offered it on what had
+        // not ended (`GuidePage.tsx:884`), a programme on air included.
+        const target =
+            when === 'past'
+                ? null
+                : (this.host.recordingTarget?.(channel) ?? null);
+        const shown: EpgGuideShownProgramme = {
+            program,
+            startMs: this.shownMs(program.start, program.startTimestamp),
+            stopMs: this.shownMs(program.stop, program.stopTimestamp),
+        };
         // Idea 17: on air, « Revoir depuis le début » beside « Regarder »,
         // when the host can both tell and play it.
         const catchUp = when === 'now' ? this.host.catchUp() : undefined;
@@ -92,6 +111,7 @@ export class EpgGuideDialogController {
                           ? 'timeshift'
                           : null,
                 archiveUnavailableNote: when === 'past' && !item.canCatchUp,
+                recording: this.recording?.state(target, shown) ?? null,
                 startOver,
             },
             channel
@@ -104,8 +124,16 @@ export class EpgGuideDialogController {
                 this.host
                     .catchUp()
                     ?.startOver?.(channel, program, this.host.rows());
+            } else if (result === 'schedule-recording' && target) {
+                void this.recording?.schedule(target, shown);
+            } else if (result === 'cancel-recording' && target) {
+                void this.recording?.cancel(target, shown);
             }
         });
+    }
+
+    private shownMs(value: string, timestamp?: number | null): number {
+        return getProgramTimeMs(value, timestamp, this.host.offsetMinutes());
     }
 
     watch(channel: EpgGuideChannel, item: TimelineRenderBlock): void {
@@ -226,6 +254,7 @@ export function injectEpgGuideDialogs(
     return new EpgGuideDialogController(
         inject(EpgProgrammeDialogService),
         host,
-        sheet
+        sheet,
+        inject(EpgGuideRecordingService)
     );
 }

@@ -16,19 +16,23 @@ const archive = (id: number): XtreamPendingRestoreState => ({
     ],
 });
 const originalElectron = window.electron;
-/** The server the phone's page is linked to, or none. */
-async function profile(instanceId: string | null): Promise<void> {
-    if (instanceId)
-        localStorage.setItem(
-            'iptvnator:source-server',
-            JSON.stringify({ apiUrl: 'https://server.test/api', instanceId })
-        );
-    else localStorage.removeItem('iptvnator:source-server');
+let instanceId: string | null;
+async function profile(id: string | null): Promise<void> {
+    instanceId = id;
     await prepareSourceConnection();
 }
 beforeEach(async () => {
     localStorage.clear();
-    window.electron = undefined as unknown as typeof window.electron;
+    Object.defineProperty(window, 'electron', {
+        configurable: true,
+        writable: true,
+        value: {
+            sourceSyncConnection: () =>
+                instanceId
+                    ? { apiUrl: 'https://server.test/api', instanceId }
+                    : null,
+        },
+    });
     await profile(null);
 });
 afterEach(async () => {

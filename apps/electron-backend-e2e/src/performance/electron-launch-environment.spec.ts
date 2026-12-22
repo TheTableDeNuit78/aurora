@@ -7,10 +7,7 @@ import {
     buildElectronLaunchEnvironment,
     ELECTRON_RUNTIME_ENVIRONMENT_KEYS,
 } from '../electron-test-fixtures';
-import {
-    assertXtreamBenchmarkEnvironmentIsolated,
-    XTREAM_ELECTRON_SELF_SET_ENVIRONMENT_KEYS,
-} from './xtream-benchmark-iteration-support';
+import { assertXtreamBenchmarkEnvironmentIsolated } from './xtream-benchmark-iteration-support';
 
 describe('Electron launch environment isolation', () => {
     it('makes post-spawn fixture preparation exception-safe', () => {
@@ -125,38 +122,6 @@ describe('Electron launch environment isolation', () => {
                 /xtream-benchmark-environment-reached-electron/
             );
         }
-    });
-
-    it('accepts the keys Windows and the app profile set themselves, and names a leak', async () => {
-        const allowed = [
-            ...ELECTRON_RUNTIME_ENVIRONMENT_KEYS,
-            'ELECTRON_IS_DEV',
-            'IPTVNATOR_E2E_DATA_DIR',
-            'NODE_ENV',
-            ...XTREAM_ELECTRON_SELF_SET_ENVIRONMENT_KEYS,
-        ];
-        assert.deepEqual(
-            [...XTREAM_ELECTRON_SELF_SET_ENVIRONMENT_KEYS],
-            [
-                'HOMEDRIVE',
-                'HOMEPATH',
-                'IPTVNATOR_DATA_DIR',
-                'LOGONSERVER',
-                'PROMPT',
-                'SYSTEMDRIVE',
-                'USERDOMAIN',
-                'USERNAME',
-            ]
-        );
-        await assert.doesNotReject(
-            assertXtreamBenchmarkEnvironmentIsolated(fakeApp(allowed))
-        );
-        await assert.rejects(
-            assertXtreamBenchmarkEnvironmentIsolated(
-                fakeApp([...allowed, 'NODE_OPTIONS', 'GITHUB_TOKEN'])
-            ),
-            /^Error: xtream-benchmark-environment-reached-electron: GITHUB_TOKEN, NODE_OPTIONS$/
-        );
     });
 });
 

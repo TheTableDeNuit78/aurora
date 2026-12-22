@@ -49,6 +49,7 @@ import {
     type PinKeySets,
 } from './vod-multi-source-pin';
 import {
+    type ExternalPlayerName,
     type ResolvedPortalPlayback,
     type VodSourceCandidate,
     type VodSourceDescriptor,
@@ -63,24 +64,24 @@ import {
  * reaches into the route component.
  */
 
-/**
- * How a pinned play starts. (Its `player` option, which forced MPV or VLC,
- * left with them: 3R-LECTEURS-HTML5-SEUL-F5, U1 — no caller set it.)
- */
+/** How a pinned play starts. */
 export interface PinnedPlayOptions {
+    /** Forces MPV/VLC instead of the host's inline-or-external choice. */
+    readonly player?: ExternalPlayerName;
     /** Honour the pin even while its copy already plays: a restart or a forced relaunch replaces it. */
     readonly replacePlaying?: boolean;
 }
 
 export interface VodMultiSourceBindings {
     /**
-     * Applies a playback in the app's player. False leaves the controller
-     * on its current source. (U1: no `player` argument forces MPV or VLC
-     * any more.)
+     * Applies a playback — inline swap or external launch, host's choice,
+     * unless `player` forces MPV/VLC. False leaves the controller on its
+     * current source.
      */
     startPlayback: (
         playback: ResolvedPortalPlayback,
-        isCurrent: () => boolean
+        isCurrent: () => boolean,
+        player?: ExternalPlayerName
     ) => Promise<boolean>;
     /** The movie on screen, or null while its identity is not yet knowable. */
     movie: Signal<VodMultiSourceMovie | null>;
@@ -320,7 +321,6 @@ export class VodMultiSourceHostService {
                     year: movie.year,
                     currentPlaylistId: movie.playlistId,
                     keepContentId,
-                    currentContentId: movie.contentId,
                 }),
             routeSource,
             publish: () => this.publish(),
@@ -392,7 +392,7 @@ export class VodMultiSourceHostService {
                     : this.pendingPinnedSourceId(),
             resumeFor,
             isCurrent: () => this.isCurrentSwitch(session, attempt),
-            play: (sourceId) => this.runPlay(sourceId),
+            play: (sourceId) => this.runPlay(sourceId, options.player),
         });
     }
 
@@ -402,7 +402,10 @@ export class VodMultiSourceHostService {
     }
 
     /** As `play`, but keeping the distinction the pinned path needs. */
-    private async runPlay(sourceId: string): Promise<PinnedPlayOutcome> {
+    private async runPlay(
+        sourceId: string,
+        player?: ExternalPlayerName
+    ): Promise<PinnedPlayOutcome> {
         const candidate = this.controller.findSource(sourceId);
         if (!candidate || !this.bindings) {
             return 'unavailable';
@@ -410,7 +413,7 @@ export class VodMultiSourceHostService {
 
         this._busySourceId.set(sourceId);
         try {
-            return toPinnedOutcome(await this.switchTo(candidate));
+            return toPinnedOutcome(await this.switchTo(candidate, player));
         } finally {
             // Only while this attempt still owns the spinner, or a slower
             // pick would clear the row that is still resolving.
@@ -555,7 +558,10 @@ export class VodMultiSourceHostService {
         this.controller.seedResumeSeconds(seconds);
     }
 
-    private switchTo(candidate: VodSourceCandidate): Promise<SwitchOutcome> {
+    private switchTo(
+        candidate: VodSourceCandidate,
+        player?: ExternalPlayerName
+    ): Promise<SwitchOutcome> {
         const bindings = this.bindings;
         if (!bindings || bindings.playbackStartBlocked()) {
             return Promise.resolve('superseded');
@@ -569,7 +575,7 @@ export class VodMultiSourceHostService {
             resolve: (target, options) =>
                 this.resolver.resolve(target, options),
             startPlayback: (playback, isCurrent) =>
-                bindings.startPlayback(playback, isCurrent),
+                bindings.startPlayback(playback, isCurrent, player),
             isCurrent: () => this.isCurrentSwitch(session, attempt),
             setPreviousSource: (id) => this._previousSourceId.set(id),
             setNotice: (notice) => this._lastSwitch.set(notice),

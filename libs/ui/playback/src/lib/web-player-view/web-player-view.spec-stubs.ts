@@ -1,12 +1,43 @@
-import { Component, input, output } from '@angular/core';
+import { Component, input, model, output, signal } from '@angular/core';
 import type { PlaybackDiagnostic } from '@iptvnator/playback/util';
+import type {
+    EmbeddedMpvSupport,
+    EmbeddedMpvSession,
+    RecordingStartMetadata,
+    RecordingStoppedEvent,
+} from '@iptvnator/shared/interfaces';
 import type { PlayerTimeUpdate } from '../playback-history/player-time-update';
 
 /**
  * Player stand-ins for WebPlayerViewComponent specs. They mirror the real
  * component inputs so a spec can assert what the host hands each engine
- * without pulling in hls.js or the Electron bridge.
+ * without pulling in video.js, ArtPlayer or the Electron bridge.
  */
+
+@Component({
+    selector: 'app-vjs-player',
+    template: '<div data-test-id="stub-vjs-player"></div>',
+})
+export class StubVjsPlayerComponent {
+    readonly retryRequested = output<void>();
+    readonly options = input<unknown>();
+    readonly fullscreenTarget = input<HTMLElement | null>(null);
+    readonly mediaTitle = input<unknown>(null);
+    readonly upNext = input<unknown>(null);
+    readonly timelineSegments = input<unknown>(null);
+    readonly volume = input(1);
+    readonly showCaptions = input(false);
+    readonly interactionEnabled = input(true);
+    readonly startTime = input(0);
+    readonly seriesNavigation = input<unknown>(null);
+    readonly timeUpdate = output<PlayerTimeUpdate>();
+    readonly playbackIssue = output<PlaybackDiagnostic | null>();
+    readonly playbackStarted = output<void>();
+    readonly playbackStalled = output<void>();
+    readonly playbackEnded = output<void>();
+    readonly previousEpisodeRequested = output<void>();
+    readonly nextEpisodeRequested = output<void>();
+}
 
 @Component({
     selector: 'app-html-video-player',
@@ -14,12 +45,6 @@ import type { PlayerTimeUpdate } from '../playback-history/player-time-update';
 })
 export class StubHtmlVideoPlayerComponent {
     readonly channel = input<unknown>();
-    /** C329 a: the sound the provider announces. */
-    readonly audioCodec = input<string | null>(null);
-    /** 3R-DBZ-NAL-3-OCTETS: the picture's NAL length size the scan states. */
-    readonly videoNalLengthSize = input<number | null>(null);
-    /** 3R-REPRISE-BANDEAU-ABSENT: the length known from a viewing before. */
-    readonly knownDurationSeconds = input<number | null>(null);
     readonly fullscreenTarget = input<HTMLElement | null>(null);
     readonly mediaTitle = input<unknown>(null);
     readonly upNext = input<unknown>(null);
@@ -33,7 +58,30 @@ export class StubHtmlVideoPlayerComponent {
     readonly timeUpdate = output<PlayerTimeUpdate>();
     readonly playbackIssue = output<PlaybackDiagnostic | null>();
     readonly playbackStarted = output<void>();
-    readonly playbackReconnecting = output<void>();
+    readonly playbackEnded = output<void>();
+    readonly previousEpisodeRequested = output<void>();
+    readonly nextEpisodeRequested = output<void>();
+}
+
+@Component({
+    selector: 'app-art-player',
+    template: '<div data-test-id="stub-art-player"></div>',
+})
+export class StubArtPlayerComponent {
+    readonly channel = input<unknown>();
+    readonly fullscreenTarget = input<HTMLElement | null>(null);
+    readonly mediaTitle = input<unknown>(null);
+    readonly upNext = input<unknown>(null);
+    readonly timelineSegments = input<unknown>(null);
+    readonly volume = input(1);
+    readonly showCaptions = input(false);
+    readonly isLive = input(true);
+    readonly interactionEnabled = input(true);
+    readonly startTime = input(0);
+    readonly seriesNavigation = input<unknown>(null);
+    readonly timeUpdate = output<PlayerTimeUpdate>();
+    readonly playbackIssue = output<PlaybackDiagnostic | null>();
+    readonly playbackStarted = output<void>();
     readonly playbackEnded = output<void>();
     readonly previousEpisodeRequested = output<void>();
     readonly nextEpisodeRequested = output<void>();
@@ -45,4 +93,28 @@ export class StubHtmlVideoPlayerComponent {
 })
 export class StubFullscreenChannelPanelComponent {
     readonly stage = input<HTMLElement | null>(null);
+    readonly enabled = input(true);
+}
+
+@Component({
+    selector: 'app-embedded-mpv-player',
+    template: '<div data-test-id="stub-embedded-mpv-player"></div>',
+})
+export class StubEmbeddedMpvPlayerComponent {
+    readonly support = signal<EmbeddedMpvSupport | null>(null);
+    readonly session = signal<EmbeddedMpvSession | null>(null);
+    readonly liveSubtitlesOff = model(false);
+    readonly playback = input.required<unknown>();
+    readonly fullscreenTarget = input<HTMLElement | null>(null);
+    readonly mediaTitle = input<unknown>(null);
+    readonly upNext = input<unknown>(null);
+    readonly timelineSegments = input<unknown>(null);
+    readonly recordingFolder = input('');
+    readonly recordingMetadata = input<RecordingStartMetadata | null>(null);
+    readonly seriesNavigation = input<unknown>(null);
+    readonly timeUpdate = output<PlayerTimeUpdate>();
+    readonly playbackEnded = output<void>();
+    readonly previousEpisodeRequested = output<void>();
+    readonly nextEpisodeRequested = output<void>();
+    readonly recordingStopped = output<RecordingStoppedEvent>();
 }

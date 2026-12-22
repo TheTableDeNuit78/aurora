@@ -77,3 +77,18 @@ export function catalogSortSelectLabelKey(
         ? option.seriesSelectLabelKey
         : option.selectLabelKey;
 }
+
+const UNKNOWN_SORT_LABEL_KEY = 'WORKSPACE.SORT_CUSTOM';
+
+/** Label keys of the active sort; a mode outside the menu reads as custom. */
+export function catalogSortLabels(mode: PortalCatalogSortMode | null): {
+    labelKey: string;
+    chipLabelKey: string;
+} {
+    return (
+        CATALOG_SORT_OPTIONS.find((option) => option.mode === mode) ?? {
+            labelKey: UNKNOWN_SORT_LABEL_KEY,
+            chipLabelKey: UNKNOWN_SORT_LABEL_KEY,
+        }
+    );
+}

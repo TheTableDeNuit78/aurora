@@ -1,64 +1,28 @@
-import { inject, Injectable, Injector, Provider } from '@angular/core';
+import { inject, Injectable, Provider } from '@angular/core';
 import type { MatDialog } from '@angular/material/dialog';
+import { Router } from '@angular/router';
 import { PORTAL_SHELL_ACTIONS } from '@iptvnator/portal/shared/util/tokens';
 import { LazyMatDialog } from '@iptvnator/ui/components/lazy-dialog';
 import { dialogSize } from '@iptvnator/ui/components/dialog-size';
 import {
     WORKSPACE_SHELL_ACTIONS,
-    WorkspaceBackupRestoreResult,
+    WorkspaceAccountInfoData,
     WorkspacePlaylistType,
     WorkspaceShellActions,
+    WorkspaceStalkerAccountInfoData,
 } from '@iptvnator/workspace/shell/util';
 
 /**
- * Named by the app's providers (`provideWorkspaceShellActions`), so it sits
- * in the first bundle: every dialog it opens, and Material's dialog service
- * itself, is imported on first use.
+ * Created with the app (the shell's keyboard shortcuts reach it from the
+ * root), so every dialog it opens, and Material's dialog service itself,
+ * is imported on first use.
  */
 @Injectable({ providedIn: 'root' })
 export class AppWorkspaceShellActionsService implements WorkspaceShellActions {
     private readonly lazyDialog = inject(LazyMatDialog);
-    private readonly injector = inject(Injector);
+    private readonly router = inject(Router);
 
-    /**
-     * 3B-SAUVEGARDE-FICHIER: a backup file dropped on the workspace; the
-     * restore (the backup service and its stores) loads with the first one.
-     */
-    async restoreBackupFile(file: File): Promise<WorkspaceBackupRestoreResult> {
-        const { restoreDroppedBackup } =
-            await import('../settings/backup-file-import');
-        return restoreDroppedBackup(this.injector, file);
-    }
-
-    /**
-     * An account, or nothing said: our own screen, the welcome in a box
-     * (3R-AJOUTER-COMPTE-NOTRE-ECRAN-F5). IPTVnator's dialog keeps what ours
-     * does not do, and takes over when ours closes on one of those.
-     */
     openAddPlaylistDialog(type?: WorkspacePlaylistType): void {
-        if (type && type !== 'xtream') {
-            this.openImportDialog(type);
-            return;
-        }
-        this.openDialog(
-            import('@iptvnator/playlist/import/feature'),
-            (dialog, { AddAccountDialogComponent }) => {
-                dialog
-                    .open<unknown, unknown, WorkspacePlaylistType>(
-                        AddAccountDialogComponent,
-                        // Wider than the large preset: the welcome's two
-                        // columns, the form and its checks.
-                        { ...dialogSize('lg'), width: '1040px' }
-                    )
-                    .afterClosed()
-                    .subscribe((chosen) => {
-                        if (chosen) this.openImportDialog(chosen);
-                    });
-            }
-        );
-    }
-
-    private openImportDialog(type: WorkspacePlaylistType): void {
         this.openDialog(
             import('@iptvnator/playlist/import/feature'),
             (dialog, { AddPlaylistDialogComponent }) => {
@@ -66,7 +30,39 @@ export class AppWorkspaceShellActionsService implements WorkspaceShellActions {
                     // The method-card grid collapses through its own
                     // breakpoints inside the large preset.
                     ...dialogSize('lg'),
-                    data: { type },
+                    data: type ? { type } : {},
+                });
+            }
+        );
+    }
+
+    openGlobalRecent(): void {
+        void this.router.navigate(['/workspace/global-recent']);
+    }
+
+    openAccountInfo(data: WorkspaceAccountInfoData): void {
+        this.openDialog(
+            import('@iptvnator/portal/xtream/feature'),
+            (dialog, { AccountInfoComponent }) => {
+                dialog.open(AccountInfoComponent, {
+                    width: '960px',
+                    maxWidth: 'calc(100vw - 32px)',
+                    maxHeight: '90vh',
+                    data,
+                });
+            }
+        );
+    }
+
+    openStalkerAccountInfo(data: WorkspaceStalkerAccountInfoData): void {
+        this.openDialog(
+            import('@iptvnator/portal/stalker/feature'),
+            (dialog, { StalkerAccountInfoComponent }) => {
+                dialog.open(StalkerAccountInfoComponent, {
+                    width: '960px',
+                    maxWidth: 'calc(100vw - 32px)',
+                    maxHeight: '90vh',
+                    data,
                 });
             }
         );

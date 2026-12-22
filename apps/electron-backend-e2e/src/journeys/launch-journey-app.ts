@@ -41,7 +41,6 @@ import {
     installJourneyRendererProbe,
     JOURNEY_IDLE_WINDOW_MS,
     waitForJourneyRendererProbe,
-    withJourneyDiagnosis,
     type JourneyRendererProbePhaseOptions,
 } from '../performance/journey-renderer-probe';
 import {
@@ -211,11 +210,9 @@ export async function runLaunchJourney<T>(
         const electronApp = await electron.launch({ args, env });
         captureElectronProcess(electronApp);
         try {
-            const probeOptions = withJourneyDiagnosis(
-                createLaunchJourneyProbeOptions(
-                    instrumentation.idleWindowMs,
-                    instrumentation.phases
-                )
+            const probeOptions = createLaunchJourneyProbeOptions(
+                instrumentation.idleWindowMs,
+                instrumentation.phases
             );
             // The gate parks the window on about:blank, so this resolves
             // before the real document exists.

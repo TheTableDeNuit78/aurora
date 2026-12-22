@@ -123,11 +123,6 @@
     box-sizing: border-box;
 }
 
-.groups-loading-nav--alone {
-    width: 100%;
-    max-width: none;
-}
-
 .groups-loading-nav__header {
     @include layout.groups-nav-header-box;
 }
@@ -221,7 +216,7 @@
 }
 
 @container (max-width: 380px) {
-    .groups-loading-nav:not(.groups-loading-nav--alone) {
+    .groups-loading-nav {
         min-width: 136px;
         width: 42%;
         padding-inline: 8px;

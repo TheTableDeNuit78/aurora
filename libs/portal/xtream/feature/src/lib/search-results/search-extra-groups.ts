@@ -6,7 +6,6 @@ import {
     isCatalogUnavailable,
     type PlaylistMeta,
     resolvePlaylistSourceKind,
-    searchTextForms,
 } from '@iptvnator/shared/interfaces';
 
 /**
@@ -19,7 +18,10 @@ import {
  * « Quand on est réglage, on cherche que dans réglage »), so no origin.
  */
 export type SearchOrigin =
-    'downloads' | 'global-favorites' | 'global-recent' | 'sources';
+    | 'downloads'
+    | 'global-favorites'
+    | 'global-recent'
+    | 'sources';
 
 const SEARCH_ORIGINS: readonly SearchOrigin[] = [
     'downloads',
@@ -42,16 +44,20 @@ export interface SearchListRow {
     open(): void;
 }
 
-/**
- * Every word of the term is somewhere in the title, in any order — its
- * apostrophes and hyphens read as spaces or as nothing
- * (3R-RECHERCHE-SANS-ACCENTS-F5: « lhomme » meets « L’Homme »).
- */
+/** Lower case, without accents: « Étoile » and « etoile » meet. */
+export function foldSearchText(text: string): string {
+    return text
+        .normalize('NFD')
+        .replace(/\p{M}/gu, '')
+        .toLocaleLowerCase();
+}
+
+/** Every word of the term is somewhere in the title, in any order. */
 export function titleMatchesTerm(title: string, term: string): boolean {
-    const words = searchTextForms(term).spaced.split(' ').filter(Boolean);
+    const words = foldSearchText(term).split(/\s+/).filter(Boolean);
     if (words.length === 0) return false;
-    const { spaced, glued } = searchTextForms(title);
-    return words.every((word) => spaced.includes(word) || glued.includes(word));
+    const folded = foldSearchText(title);
+    return words.every((word) => folded.includes(word));
 }
 
 /** A finished film or episode of this account: on the disk, ready to open. */
@@ -170,8 +176,7 @@ export function matchingCollectionItems(
     term: string
 ): UnifiedCollectionItem[] {
     return items.filter(
-        (item) =>
-            !isCatalogUnavailable(item) && titleMatchesTerm(item.name, term)
+        (item) => !isCatalogUnavailable(item) && titleMatchesTerm(item.name, term)
     );
 }
 

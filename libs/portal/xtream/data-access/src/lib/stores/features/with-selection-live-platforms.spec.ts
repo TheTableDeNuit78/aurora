@@ -16,34 +16,29 @@ const channels = [
     { xtream_id: 6, category_id: '4', title: 'HBO' },
     { xtream_id: 7, category_id: '1', title: 'arte' },
 ];
-const createTestStore = () =>
-    signalStore(
-        { protectedState: false },
-        withState({
-            liveStreams: channels,
-            liveCategories: [
-                { category_id: '1', category_name: '|FR| GENERAL' },
-                { category_id: '2', category_name: '|EU| DISNEY+ PPV' },
-                { category_id: '3', category_name: '|UK| NETFLIX PPV' },
-                // A TV channel called « HBO » in a country's category stays.
-                { category_id: '4', category_name: '|NA| USA MOVIES' },
-            ],
-        }),
-        withState<
-            PlaybackPositionsState & { currentPlaylist: { id: string } | null }
-        >({
-            currentPlaylist: { id: 'a' },
-            playbackPositions: new Map(),
-            seriesPositions: new Map(),
-            positionsPlaylistId: 'a',
-            positionsLoadState: 'ready',
-        }),
-        withSelection()
-    );
-let TestStore: ReturnType<typeof createTestStore>;
-beforeEach(() => {
-    TestStore = createTestStore();
-});
+const TestStore = signalStore(
+    { protectedState: false },
+    withState({
+        liveStreams: channels,
+        liveCategories: [
+            { category_id: '1', category_name: '|FR| GENERAL' },
+            { category_id: '2', category_name: '|EU| DISNEY+ PPV' },
+            { category_id: '3', category_name: '|UK| NETFLIX PPV' },
+            // A TV channel called « HBO » in a country's category stays.
+            { category_id: '4', category_name: '|NA| USA MOVIES' },
+        ],
+    }),
+    withState<
+        PlaybackPositionsState & { currentPlaylist: { id: string } | null }
+    >({
+        currentPlaylist: { id: 'a' },
+        playbackPositions: new Map(),
+        seriesPositions: new Map(),
+        positionsPlaylistId: 'a',
+        positionsLoadState: 'ready',
+    }),
+    withSelection()
+);
 
 describe("Direct: the platforms' channels at the bottom of « Tout » (C84 A)", () => {
     let store: InstanceType<typeof TestStore>;
@@ -74,9 +69,9 @@ describe("Direct: the platforms' channels at the bottom of « Tout » (C84 A)", 
             'DISNEY+ 2',
             'NETFLIX ACTION',
         ]);
-        expect(store.getPaginatedContent().map((row) => row.xtream_id)).toEqual(
-            [1, 4, 6, 7, 2, 3, 5]
-        );
+        expect(
+            store.getPaginatedContent().map((row) => row.xtream_id)
+        ).toEqual([1, 4, 6, 7, 2, 3, 5]);
     });
 
     it('keeps them last in both name sorts', () => {

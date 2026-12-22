@@ -28,7 +28,6 @@ import {
 } from '@iptvnator/shared/interfaces';
 import { DetailSectionHeaderComponent } from '../detail-ui/detail-section-header.component';
 import { ExpandableTextComponent } from '../expandable-text/expandable-text.component';
-import { MiniPlayerKeepClearDirective } from '../mini-player-keep-clear/mini-player-keep-clear.directive';
 import {
     EPISODE_INFO_PLAY,
     EpisodeInfoDialogComponent,
@@ -50,13 +49,12 @@ import {
     findSeasonOfEpisode,
 } from './season-auto-select.state';
 import { repeatsSeriesDescription } from './season-description.util';
-import { phoneUpright } from './phone-upright';
 import { SeasonDownloadPresenter } from './season-download-presenter';
 import { createSeasonFadeState } from './season-fade.state';
 import {
+    MAX_SEASON_CHIPS,
     type SeasonCountLoadState,
     SeasonTabsComponent,
-    usesSeasonMenu,
 } from './season-tabs.component';
 import { SeasonWatchPresenter } from './season-watch-presenter';
 import {
@@ -66,11 +64,21 @@ import {
     buildWatchedEpisodePosition,
 } from './season-watch-toggle.util';
 import { dialogSize } from '../dialog-shell/dialog-size';
-import {
-    type EpisodeViewMode,
-    readSavedEpisodeViewMode,
-    saveEpisodeViewMode,
-} from './episode-view-mode';
+
+const EPISODE_VIEW_MODE_KEY = 'iptvnator_episode_view_mode';
+
+export type EpisodeViewMode = 'grid' | 'list';
+
+/** The viewer's saved list/grid choice for episodes; list by default. */
+export function readSavedEpisodeViewMode(): EpisodeViewMode {
+    try {
+        return localStorage.getItem(EPISODE_VIEW_MODE_KEY) === 'grid'
+            ? 'grid'
+            : 'list';
+    } catch {
+        return 'list';
+    }
+}
 
 @Component({
     selector: 'app-season-container',
@@ -87,7 +95,6 @@ import {
         MatButtonToggleModule,
         MatIcon,
         MatTooltipModule,
-        MiniPlayerKeepClearDirective,
         SeasonTabsComponent,
         TranslateModule,
     ],
@@ -127,20 +134,11 @@ export class SeasonContainerComponent implements OnInit {
     );
     readonly downloadAdapter = input<SeasonEpisodeDownloadAdapter | null>(null);
     readonly downloadsEnabled = input(true);
-    // 3R-LECTEURS-P18F-2-3: `openingEpisodeId` and `activeEpisodeId` (an
-    // episode opening or playing in MPV/VLC) are gone: every episode plays in
-    // the app, and no host has given them since the series pages lost their
-    // external sessions (42ad49271, 87d46ff1b).
+    readonly openingEpisodeId = input<number | null>(null);
+    /** Episode currently playing in an EXTERNAL player session. */
+    readonly activeEpisodeId = input<number | null>(null);
     /** Episode currently playing in the inline player. */
     readonly playingEpisodeId = input<number | null>(null);
-    /**
-     * 3R-EPISODE-ROND-DEMARRAGE-F4 (C507 B): the episode the host is starting
-     * in the app's own player — from the click until its first picture (a
-     * « Compte plein » question, a Stalker link to fetch, the stream to
-     * load). Its row spins in place of ▶ and takes no second click, as a
-     * channel does in Direct. Never MPV/VLC: those are gone.
-     */
-    readonly startingEpisodeId = input<number | null>(null);
     /** Per-season descriptions (TMDB/provider), keyed by season key. */
     readonly seasonDescriptions = input<Record<string, string> | null>(null);
     /**
@@ -166,14 +164,10 @@ export class SeasonContainerComponent implements OnInit {
      * auto-selection can tell them from seasons the portal answered empty.
      */
     readonly unloadedSeasonKeys = input<readonly string[]>([]);
-    /** C228 d: the host sends an episode to the TV (« Sur la télé »). */
-    readonly castAvailable = input(false);
 
     readonly episodeClicked = output<XtreamSerieEpisode>();
     /** "Play from beginning" in an episode's menu: start at 0, not the saved position. */
     readonly episodeRestartRequested = output<XtreamSerieEpisode>();
-    /** « Sur la télé » in an episode's menu: it, then the next ones. */
-    readonly episodeCastRequested = output<XtreamSerieEpisode>();
     readonly playbackToggleRequested =
         output<SeasonContainerPlaybackToggleRequest>();
     readonly seasonPlaybackToggleRequested =
@@ -240,7 +234,7 @@ export class SeasonContainerComponent implements OnInit {
         () =>
             this.hasSeasons() &&
             !this.seasonUnknown() &&
-            !usesSeasonMenu(this.sortedSeasonKeys().length, this.phone())
+            this.sortedSeasonKeys().length <= MAX_SEASON_CHIPS
     );
     readonly selectedSeasonEpisodes = computed(() => {
         const selected = this.selectedSeason();
@@ -295,24 +289,18 @@ export class SeasonContainerComponent implements OnInit {
         )
     );
 
-    /**
-     * A phone held upright shows the list only, as its mock-up, whatever this
-     * device kept: no toggle (C394 b, Hugo, 7 Dec 2026 at 21:07).
-     */
-    readonly phone = phoneUpright();
-
     /** Bare rows have no grid form: the view toggle hides and lists show. */
     readonly effectiveViewMode = computed<EpisodeViewMode>(() =>
-        this.metaState() === 'bare' || this.phone() ? 'list' : this.viewMode()
+        this.metaState() === 'bare' ? 'list' : this.viewMode()
     );
 
     /**
      * The highlighted "now playing / continue" episode of the season: the
-     * one playing in the app, else the most recently watched episode that
-     * is not finished.
+     * one playing (inline or external), else the most recently watched
+     * episode that is not finished.
      */
     readonly currentEpisodeId = computed<number | null>(() => {
-        const playing = this.playingEpisodeId();
+        const playing = this.playingEpisodeId() ?? this.activeEpisodeId();
         if (playing !== null) {
             return playing;
         }
@@ -361,7 +349,8 @@ export class SeasonContainerComponent implements OnInit {
             hasUnloadedSeasons: this.hasUnloadedSeasons,
             batchRunning: this.seasonWatchBatchRunning,
             playingEpisodeId: this.playingEpisodeId,
-            startingEpisodeId: this.startingEpisodeId,
+            activeEpisodeId: this.activeEpisodeId,
+            openingEpisodeId: this.openingEpisodeId,
             isEpisodeWatched: (episode) => this.isEpisodeWatched(episode),
             emitSeasonToggle: (request) => {
                 this.autoSelect.markLocalWatchedMutation();
@@ -400,7 +389,7 @@ export class SeasonContainerComponent implements OnInit {
 
     setViewMode(mode: EpisodeViewMode) {
         this.viewMode.set(mode);
-        saveEpisodeViewMode(mode);
+        localStorage.setItem(EPISODE_VIEW_MODE_KEY, mode);
     }
 
     hasSeasons(): boolean {
@@ -446,8 +435,8 @@ export class SeasonContainerComponent implements OnInit {
         this.episodeRestartRequested.emit(episode);
     }
 
-    /** The menu item it was asked from leaves with its menu: `opener` takes the focus back. */
-    openEpisodeInfo(opener: HTMLElement, episode: XtreamSerieEpisode) {
+    openEpisodeInfo(event: Event, episode: XtreamSerieEpisode) {
+        event.stopPropagation();
         this.dialog
             .open(EpisodeInfoDialogComponent, {
                 ...dialogSize('md'),
@@ -457,10 +446,6 @@ export class SeasonContainerComponent implements OnInit {
                     this.seriesTitle()
                 ),
                 autoFocus: false,
-                restoreFocus: opener,
-                // At once: the menu gives the focus back to « ⋯ » as it
-                // closes, and Space there would open it under the dialog.
-                delayFocusTrap: false,
             })
             .afterClosed()
             .subscribe((result) => {
@@ -470,7 +455,8 @@ export class SeasonContainerComponent implements OnInit {
             });
     }
 
-    toggleWatched(episode: XtreamSerieEpisode) {
+    toggleWatched(event: Event, episode: XtreamSerieEpisode) {
+        event.stopPropagation();
         if (!this.playlistId()) {
             this.logger.warn('Cannot toggle watched: no playlist ID');
             return;
@@ -507,12 +493,16 @@ export class SeasonContainerComponent implements OnInit {
         return isPortalPlaybackWatched(this.getEpisodePosition(episode));
     }
 
-    isEpisodePlayingInline(episode: XtreamSerieEpisode): boolean {
-        return this.playingEpisodeId() === this.getEpisodeContentId(episode);
+    isEpisodeLaunching(episode: XtreamSerieEpisode): boolean {
+        return this.openingEpisodeId() === this.getEpisodeContentId(episode);
     }
 
-    isEpisodeStarting(episode: XtreamSerieEpisode): boolean {
-        return this.startingEpisodeId() === this.getEpisodeContentId(episode);
+    isEpisodeActiveExternal(episode: XtreamSerieEpisode): boolean {
+        return this.activeEpisodeId() === this.getEpisodeContentId(episode);
+    }
+
+    isEpisodePlayingInline(episode: XtreamSerieEpisode): boolean {
+        return this.playingEpisodeId() === this.getEpisodeContentId(episode);
     }
 
     getEpisodeContentId(episode: XtreamSerieEpisode): number {

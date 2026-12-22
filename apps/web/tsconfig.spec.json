@@ -36,9 +36,6 @@
         "../../libs/playback/util/src/**/*.d.ts",
         "../../libs/playlist/m3u/feature-player/src/**/*.test.ts",
         "../../libs/playlist/m3u/feature-player/src/**/*.spec.ts",
-        "../../libs/playlist/m3u/feature-player/src/**/*.d.ts",
-        "../../libs/shared/epg/src/**/*.test.ts",
-        "../../libs/shared/epg/src/**/*.spec.ts",
-        "../../libs/shared/epg/src/**/*.d.ts"
+        "../../libs/playlist/m3u/feature-player/src/**/*.d.ts"
     ]
 }

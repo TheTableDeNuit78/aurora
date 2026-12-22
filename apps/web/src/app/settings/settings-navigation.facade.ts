@@ -5,11 +5,11 @@ import {
     registerWorkspaceBack,
     WorkspaceBackNavigationService,
 } from '@iptvnator/portal/shared/data-access';
-import { RuntimeCapabilitiesService } from '@iptvnator/services';
 import {
-    touchPhone,
-    WorkspaceStartupPreferencesService,
-} from '@iptvnator/workspace/shell/util';
+    RuntimeCapabilitiesService,
+    ServerStorageStatusService,
+} from '@iptvnator/services';
+import { WorkspaceStartupPreferencesService } from '@iptvnator/workspace/shell/util';
 import { map } from 'rxjs';
 import { SettingsFormFacade } from './settings-form.facade';
 import { buildSettingsSectionNavItems } from './settings-options';
@@ -42,13 +42,10 @@ export class SettingsNavigationFacade {
         WorkspaceStartupPreferencesService
     );
 
-    /**
-     * Read once, when the settings open: a phone held upright has no Backup
-     * and names « Serveur » « Connexion au PC » (C395 c).
-     */
     readonly sectionNavItems: SettingsSection[] = buildSettingsSectionNavItems({
         supportsEpg: inject(SettingsFormFacade).supportsEpgDisplay,
-        supportsPcLayout: !touchPhone()(),
+        supportsRemoteControl: this.runtime.supportsRemoteControl,
+        supportsServerStorage: inject(ServerStorageStatusService).isActive(),
     });
 
     get sectionNav(): SettingsSection[] {

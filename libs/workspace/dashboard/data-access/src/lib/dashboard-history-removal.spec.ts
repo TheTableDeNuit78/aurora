@@ -1,13 +1,14 @@
 import { DashboardDataService } from './dashboard-data.service';
 import type { PortalRecentItem } from '@iptvnator/shared/interfaces';
 
-it('removes the phone’s Dashboard history through its typed data source', async () => {
+it('removes shared native Dashboard history through its typed data source', async () => {
     const removeRecentItem = jest.fn().mockResolvedValue(undefined);
     const nativeRemove = jest.fn();
     const service = Object.assign(
         Object.create(DashboardDataService.prototype),
         {
-            runtime: { supportsPortalActivityStorage: false },
+            history: { active: () => true },
+            runtime: { supportsPortalActivityStorage: true },
             xtreamDataSource: { removeRecentItem },
             dbService: { removeRecentItem: nativeRemove },
             reloadGlobalRecentItems: jest.fn().mockResolvedValue(undefined),
@@ -28,7 +29,7 @@ it('removes the phone’s Dashboard history through its typed data source', asyn
     expect(nativeRemove).not.toHaveBeenCalled();
 });
 
-it('retains catalog identity in the phone’s history projected for Dashboard', () => {
+it('retains catalog identity in native history projected for Dashboard', () => {
     const service = Object.create(DashboardDataService.prototype) as {
         mapPwaXtreamRecentItem: (item: unknown, playlist: unknown) => unknown;
     };

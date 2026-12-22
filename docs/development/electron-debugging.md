@@ -28,6 +28,7 @@ IPTVNATOR_TRACE_STARTUP=1 pnpm nx serve electron-backend
     - `IPTVNATOR_TRACE_DB=1` traces DB worker requests and request-scoped DB events
     - `IPTVNATOR_TRACE_SQL=1` traces SQLite statements in the main process and DB worker
     - `IPTVNATOR_TRACE_WINDOW=1` traces BrowserWindow lifecycle and unresponsive events
+    - `IPTVNATOR_TRACE_PLAYER=1` traces external-player activity and bounded Embedded MPV runtime-probe stderr
     - `IPTVNATOR_TRACE_RENDERER_CONSOLE=1` mirrors renderer console output into the Electron terminal
     - `IPTVNATOR_PERF_CAPTURE=1` enables development/test-only, redacted M3U and Xtream preload IPC request/completion markers plus count-only M3U acquire/parse/normalize, Xtream main network/JSON-transform/success-response-ready/cancel-dispatch, and renderer store phase capture; renderer wrappers emit only while the benchmark installs its Symbol hook, benchmark tooling sets the flag explicitly, and production launches must leave it unset. It also keeps count-only main-process counters (startup phases, database worker SQL statements, and their values at main-window creation and `ready-to-show`) and registers the main-only `performance:read-counters` IPC handler, which the preload does not expose; see [performance journeys](../architecture/performance-journeys.md)
     - `IPTVNATOR_PERF_COUNT_SQL=1`, together with `IPTVNATOR_PERF_CAPTURE=1`, also counts every SQL statement of the main-process and database-worker connections for `main.sqlStatementsBeforeReadyToShow`; it wraps each statement execution, including every row of a bulk insert, so only the launch journey sets it and the import benchmarks leave it unset
@@ -82,7 +83,8 @@ allowing a relaunch against a potentially locked profile.
 Capture the Node child-process handle immediately after launch and retain it
 in a WeakMap keyed by the Electron application for cleanup and preparation
 failures. This binding follows the application when restart callers replace
-only the application/window fields on their fixture. After the last window closes,
+only the application/window fields on their fixture. After the last window
+closes on Linux,
 Electron can exit before cleanup begins; Playwright disposes its dispatcher,
 so calling `electronApp.process()` at that point can throw even after a clean
 exit. The retained handle still provides the actual exit code and signal.
@@ -96,16 +98,30 @@ even when hidden or minimized. Tests of hidden-window behavior launch through
 the app without Playwright and evaluates over raw CDP sockets
 (`window-visibility.e2e.ts` is the example). The helper matches the packaged
 renderer directory, including routed URLs: Angular may replace `index.html`
-with `/workspace/dashboard` before CDP discovers the page. The
-visibility tests wait for the first native `show` notification before hiding or
-minimizing: the unautomated launcher observes `show`/`hide` from window
-creation, before CDP connects. Two facts of Chromium on Windows shape it: a
-window another one fully covers counts as hidden, so the launcher passes
-`--disable-backgrounding-occluded-windows` (the other workers open their
-windows at the same place); and a page is told no « hidden » before its window
-has been seen for real once, so a minimize that was lost is sent again.
+with `/workspace/dashboard` before CDP discovers the page. On macOS the
+visibility tests wait for native window focus and the first native `show`
+notification before hiding or minimizing. The unautomated launcher observes
+`show`/`hide` from window creation, before CDP connects: `isVisible()`, focus,
+and the renderer's initial `visible` state can precede Cocoa's first visible
+occlusion notification. Hiding in that gap can coalesce away the transition.
 Run these tests with an unlocked desktop session so
 native focus and visibility transitions can complete.
+
+The Linux portable build uploads `packaged-frame-copy-smoke` reports and traces
+even when the smoke fails. Check the paused-frame screenshot and trace before
+classifying a zero rendered-frame signal as an infrastructure flake. A zero
+signal also attaches `frame-copy-diagnostics` (the session's stream stats,
+including mpv's drop counter, and its helper rings read from `/dev/shm`) and
+`mpv-log`, the session's verbose mpv log. A `latestSeq` of 0 means the helper
+never published; a `latestFrameSignal` of 0 means mpv rendered black; a
+visible ring frame behind a black canvas points at the preload pump.
+The Snap and Flatpak `--embedded-mpv-runtime-probe` launches in
+`build-and-make.yaml` run under GNU `timeout --verbose -k 10 300` with
+`ELECTRON_ENABLE_LOGGING=1`, so a main process that throws before app ready
+and blocks on Electron's uncaught-exception dialog under xvfb fails within
+five minutes with a distinct `::error::` (exit 124, or 137 after timeout's
+announced KILL escalation) and its stderr in the step log, instead of holding
+the job until the 120-minute limit.
 
 ## Main-process ownership
 
@@ -115,8 +131,8 @@ The process entry is `apps/electron-backend/src/main.entry.ts` (built to
 `main.app.js`, built from `apps/electron-backend/src/main.ts`. Before the window
 loads, `main.ts` registers only what the renderer can call before its first paint
 (window state, the close guard, playlist-open requests, request-header shims);
-everything else, including the database, portal, EPG, download, player
-and update IPC, lives in
+everything else, including the database, portal, EPG, download, player,
+remote-control and update IPC, lives in
 `apps/electron-backend/src/app/startup/deferred-events.ts`, built as the
 `deferred-events.js` chunk and loaded inside the window's `did-start-loading`
 listener. That import and its registrations finish within the same task, so no
@@ -140,12 +156,12 @@ from `app.asar`. The preload is
 `apps/electron-backend/tsconfig.app.json` sets `"target": "ES2022"` for the
 main-process bundles (`main.js`, `main.app.js`, `deferred-events.js`) and the
 preloads; `tsconfig.base.json` stays at `es2015` because other projects
-inherit it. The Jest specs (`tsconfig.spec.json`) still build with the base
-target. IPTVnator kept it there for its coverage ratchets: Istanbul counts the
-statements of the emitted code, so an ES2022 spec build drops the downleveled
-helpers from the counts (for example `downloads.events.ts` from 126 to 111
-statements). Those ratchets left with `tools/coverage` (18 Dec 2026); the spec
-target itself is unchanged. Electron 43 (Node 24 and Chromium's V8) runs
+inherit it. The Jest specs (`tsconfig.spec.json`) keep the base target on
+purpose: Istanbul counts the statements of the emitted code, so an ES2022 spec
+build drops the downleveled helpers from the counts (for example
+`downloads.events.ts` from 126 to 111 statements) and would trip the absolute
+`minimumCovered` ratchets in `tools/coverage/coverage-policy.json` without any
+coverage being lost. Electron 43 (Node 24 and Chromium's V8) runs
 ES2022 natively in the main process and in the sandboxed preload, so
 async/await, optional chaining and `??` are no longer downleveled.
 `"useDefineForClassFields": false` keeps the class-field semantics of the old

@@ -18,7 +18,6 @@ import {
     type PortalCatalogFacade,
 } from '@iptvnator/portal/shared/util';
 import { createCatalogCountryScope } from './catalog-country-scope';
-import { watchCatalogHeaderLine } from './catalog-header-line';
 import { createCatalogCoverSizes } from './catalog-cover-sizes';
 import { createCatalogViewOptions } from './catalog-view-options';
 
@@ -47,35 +46,25 @@ function sectionOfRoute(
 export function createCategoryContentShowcase(
     catalog: Pick<
         PortalCatalogFacade,
-        | 'provider'
-        | 'playlist'
-        | 'createGridFavorites'
-        | 'countryScope'
-        | 'catalogTitles'
-        | 'isPaginatedContentLoading'
+        'provider' | 'playlist' | 'createGridFavorites' | 'countryScope'
     > & {
         contentType: Signal<string | null | undefined>;
+        /** The cards the page has loaded. */
+        paginatedContent: Signal<readonly unknown[] | null | undefined>;
     },
     page: {
         searchTerm: Signal<string>;
         /** What runs above the categories: the showcase and the title. */
         showcaseLead: Signal<ElementRef<HTMLElement> | undefined>;
-        /**
-         * A pixel at the top of the title, there while no showcase heads the
-         * page (C276 a): watched to tell the bar its top is still clear.
-         */
-        titleBarMark?: Signal<ElementRef<HTMLElement> | undefined>;
     }
 ) {
     const loader = inject(CATALOG_SHOWCASE);
     const layout = inject(CatalogShowcaseLayoutService);
-    // Each new list of the account's titles (an import, a category hidden)
-    // counts one change. Not the cards': a sort, a category opened or a page
-    // more made the showcase read the database again, for the same titles
-    // (5-FILMS-F3).
-    const catalogChanges = linkedSignal<unknown, number>({
-        source: () => catalog.catalogTitles?.(),
-        computation: (_titles, previous) => (previous?.value ?? 0) + 1,
+    // Each new list of cards (a page more, a sort, a category hidden — which
+    // reloads the first page, as many cards as before) counts one change.
+    const listChanges = linkedSignal<unknown, number>({
+        source: () => catalog.paginatedContent(),
+        computation: (_list, previous) => (previous?.value ?? 0) + 1,
     });
 
     // Films, then Series (T7b, series.md): the old Aurora's two catalogue
@@ -134,30 +123,11 @@ export function createCategoryContentShowcase(
             untracked(() => layout.leadHeight.set(0));
             return;
         }
-        // On the shell in the same frame, not at the next detection.
         const observer = new ResizeObserver(() =>
-            layout.measureLead(lead.offsetHeight)
+            layout.leadHeight.set(lead.offsetHeight)
         );
         observer.observe(lead);
         onCleanup(() => observer.disconnect());
-    });
-    // 4-12: the line the cards scroll under is the header's real bottom,
-    // read from the header itself (`catalog-header-line.ts`).
-    effect((onCleanup) => {
-        const lead = page.showcaseLead()?.nativeElement;
-        if (lead) {
-            onCleanup(watchCatalogHeaderLine(lead));
-        }
-    });
-    // C276 a: with no showcase at its top (a search, the showcase loading),
-    // the bar rests until the title goes under it. This page's own report:
-    // the page left never clears the one that replaced it.
-    const topOwner = {};
-    effect((onCleanup) => {
-        const mark = page.titleBarMark?.()?.nativeElement;
-        if (mark) {
-            onCleanup(untracked(() => layout.watchTop(topOwner, mark)));
-        }
     });
     inject(DestroyRef).onDestroy(() => {
         layout.active.set(false);
@@ -194,11 +164,8 @@ export function createCategoryContentShowcase(
             contentType: showcaseType() ?? 'vod',
             // An account just added fills the database while Films opens,
             // and a category hidden takes its films out: each new list of
-            // the account's titles tells the showcase to look again.
-            revision: catalogChanges(),
-            // An account being imported has no title yet: the showcase
-            // waits for its titles with its skeleton (no 400 px jump).
-            importing: catalog.isPaginatedContentLoading(),
+            // cards tells the showcase to look again.
+            revision: listChanges(),
         })),
     };
 }

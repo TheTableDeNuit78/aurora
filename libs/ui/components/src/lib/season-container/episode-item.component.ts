@@ -47,8 +47,7 @@ export type EpisodeItemLayout = 'list' | 'grid';
 @Component({
     selector: 'app-episode-item',
     templateUrl: './episode-item.component.html',
-    // The phone's sheet after the PC's: its rules win on a phone held upright.
-    styleUrls: ['./episode-item.component.scss', './episode-item.phone.scss'],
+    styleUrl: './episode-item.component.scss',
     changeDetection: ChangeDetectionStrategy.OnPush,
     imports: [
         MatIcon,
@@ -81,7 +80,7 @@ export class EpisodeItemComponent {
     /** Distinct per-episode still available; otherwise a dimmed fallback. */
     readonly showStill = input(true);
     readonly launching = input(false);
-    /** Playing inline. */
+    /** Playing inline or in an external player session. */
     readonly playing = input(false);
     /** The "now playing / continue" row of the season. */
     readonly current = input(false);
@@ -104,23 +103,10 @@ export class EpisodeItemComponent {
      */
     readonly posterUrl = input<string | null | undefined>(null);
 
-    /** C228 d: the page can send this episode to the TV (« ⋯ » menu). */
-    readonly canCast = input(false);
-
-    /**
-     * A phone held upright (the season's question, asked once for all its
-     * rows): the row has « ⋯ » only, as its mock-up, and « Marquer comme vu »
-     * moves into that menu (C393 b, Hugo, 7 Dec 2026 at 21:07).
-     */
-    readonly phone = input(false);
-
     readonly played = output<void>();
     readonly restartRequested = output<void>();
-    /** « Sur la télé »: this episode, then the next ones (C228 d). */
-    readonly castRequested = output<void>();
-    readonly watchedToggled = output<void>();
-    /** Its details: « ⋯ », which takes the focus back once they close. */
-    readonly infoRequested = output<HTMLElement>();
+    readonly watchedToggled = output<Event>();
+    readonly infoRequested = output<Event>();
 
     readonly info = computed(() => resolveEpisodeInfo(this.episode()));
     readonly watched = computed(() => isPortalPlaybackWatched(this.position()));
@@ -214,30 +200,9 @@ export class EpisodeItemComponent {
         this.failedStills.update((failed) => new Set(failed).add(url));
     }
 
-    /**
-     * 3R-EPISODE-FOCUS-CLAVIER (seen in the exe, 8 Dec 2026): Chromium
-     * focuses a clicked `<button>`, and the row's target sits outside the
-     * player, so a mouse click left it holding the keyboard — → did not
-     * seek and Space played the episode again instead of pausing it. A
-     * pointer click drops that focus once it has played, as the player's
-     * own controls do (ui/playback `pointer-focus-release.ts`); Enter or
-     * Space from the keyboard (an empty `pointerType`) keeps it, so Tab
-     * goes on from the row. A legacy click without a pointer type is left
-     * alone.
-     */
-    play(event?: MouseEvent): void {
+    play(): void {
         if (!this.launching()) {
             this.played.emit();
-        }
-        const pointerType = (event as Partial<PointerEvent> | undefined)
-            ?.pointerType;
-        const target = event?.currentTarget;
-        if (
-            typeof pointerType === 'string' &&
-            pointerType !== '' &&
-            target instanceof HTMLElement
-        ) {
-            target.blur();
         }
     }
 }

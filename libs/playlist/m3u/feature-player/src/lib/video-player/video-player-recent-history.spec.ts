@@ -7,6 +7,7 @@ import { of } from 'rxjs';
 import { EpgService } from '@iptvnator/epg/data-access';
 import { selectActivePlaylist } from '@iptvnator/m3u-state';
 import { PlaylistContextFacade } from '@iptvnator/playlist/shared/util';
+import { PORTAL_EXTERNAL_PLAYBACK } from '@iptvnator/portal/shared/util';
 import {
     DataService,
     PlaylistsService,
@@ -26,6 +27,7 @@ import {
     epgServiceMock,
     epgUrlSetting,
     epgViewMode,
+    externalSession,
     player,
     playlistId,
     playlistsServiceMock,
@@ -37,6 +39,13 @@ import {
     syncStoreState,
     translateServiceProvider,
 } from './video-player.spec-harness';
+
+jest.unstable_mockModule('video.js', () => ({
+    default: jest.fn(),
+}));
+jest.unstable_mockModule('@yangkghjh/videojs-aspect-ratio-panel', () => ({}));
+jest.unstable_mockModule('videojs-contrib-quality-levels', () => ({}));
+jest.unstable_mockModule('videojs-quality-selector-hls', () => ({}));
 
 /**
  * When a selected M3U channel becomes a recently viewed item (and with it
@@ -59,9 +68,10 @@ describe('VideoPlayerComponent — recently viewed history', () => {
     beforeEach(async () => {
         syncStoreState(null);
         playlistId.set('playlist-1');
-        player.set(VideoPlayer.Html5Player);
+        player.set(VideoPlayer.VideoJs);
         showCaptions.set(false);
         stripCountryPrefix.set(false);
+        externalSession.set(null);
         storeMock.dispatch.mockClear();
         activePlaylist.set({ _id: 'playlist-1', recentlyViewed: [] });
         // The harness has no playlist meta; the history write updates it.
@@ -94,6 +104,7 @@ describe('VideoPlayerComponent — recently viewed history', () => {
                     useValue: {
                         supportsEpg: false,
                         isElectron: false,
+                        supportsRemoteControl: false,
                     },
                 },
                 { provide: PlaylistsService, useValue: playlistsServiceMock },
@@ -125,6 +136,10 @@ describe('VideoPlayerComponent — recently viewed history', () => {
                             of({ player: player() } as Partial<Settings>)
                         ),
                     },
+                },
+                {
+                    provide: PORTAL_EXTERNAL_PLAYBACK,
+                    useValue: { activeSession: externalSession },
                 },
             ],
         })
@@ -234,16 +249,24 @@ describe('VideoPlayerComponent — recently viewed history', () => {
     });
 
     it('records a row still flagged radio like any channel — Aurora has no radio', () => {
-        // Aurora has no radio (Hugo, 17 Nov 2026 at 03:28): such a row plays
-        // in the HTML5 player and is recorded once it really played, exactly
-        // like every other channel.
+        // Aurora has no radio (Hugo, 17 Nov 2026 at 03:28): no audio player
+        // forces such a row inline any more, so with MPV it is recorded on
+        // selection, exactly like every other channel.
+        player.set(VideoPlayer.MPV);
+        fixture.detectChanges();
+
         select({ ...sampleChannel, radio: 'true' });
 
-        expect(
-            playlistsServiceMock.addM3uRecentlyViewed
-        ).not.toHaveBeenCalled();
+        expect(playlistsServiceMock.addM3uRecentlyViewed).toHaveBeenCalledTimes(
+            1
+        );
+    });
 
-        gate.confirm({ sessionKey: component.playbackSessionKey() });
+    it('records on selection with an external player, which cannot confirm', () => {
+        player.set(VideoPlayer.MPV);
+        fixture.detectChanges();
+
+        select();
 
         expect(playlistsServiceMock.addM3uRecentlyViewed).toHaveBeenCalledTimes(
             1

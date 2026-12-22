@@ -1,4 +1,4 @@
-<div class="channels-list channel-scroll-frame">
+<div class="channels-list">
     @if (isSelectedTypeContentLoading()) {
         <div class="channels-loading-state" aria-live="polite">
             <div class="channels-loading-state__copy">
@@ -45,7 +45,7 @@
                         : 0
                 "
                 [showEpg]="supportsProviderEpg"
-                [starting]="isStarting(item)"
+                [muted]="isMuted(item)"
                 [catchupAvailable]="isCatchupAvailable(item)"
                 [catchupDays]="catchupDays(item)"
                 [showFavoriteButton]="true"
@@ -53,6 +53,7 @@
                 [showDetailsContextMenu]="supportsEpgMapping"
                 [isFavorite]="favorites.get(favoriteKeyFor(item)) ?? false"
                 (clicked)="playClicked.emit(item)"
+                (activated)="playbackRequested.emit(item)"
                 (keyboardActivated)="playbackRequested.emit(item)"
                 (favoriteToggled)="toggleFavorite($event, item)"
                 (contextMenuRequested)="onChannelContextMenu(item, $event)"

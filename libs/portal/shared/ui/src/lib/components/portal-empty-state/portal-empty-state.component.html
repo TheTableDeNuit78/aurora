@@ -1,14 +1,13 @@
 <div class="empty-state-container">
     <mat-icon class="empty-state-icon" [svgIcon]="icon()" />
-    <div class="empty-state-copy">
-        <h2 class="empty-state-title">{{ message() }}</h2>
-        @if (hint(); as hint) {
-            <p class="empty-state-hint">{{ hint }}</p>
-        }
-    </div>
+    <h2 class="empty-state-title">{{ message() }}</h2>
+    @if (hint(); as hint) {
+        <p class="empty-state-hint">{{ hint }}</p>
+    }
     @if (actionLabel(); as label) {
         <button
             type="button"
+            mat-flat-button
             class="empty-state-action"
             (click)="action.emit()"
         >

@@ -15,7 +15,7 @@ import {
     getStalkerPortalIdentityFromPlaylist,
 } from './stalker-session.service';
 import { StalkerAuthApi } from './stalker-auth.api';
-import { parseStalkerDate } from './stalker-account-snapshot';
+import { parseStalkerDate } from './stalker-account-info.service';
 import {
     executeStalkerRequest,
     toStalkerSessionPlaylist,

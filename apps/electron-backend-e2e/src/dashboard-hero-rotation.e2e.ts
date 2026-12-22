@@ -5,7 +5,6 @@ import {
     expect,
     goToDashboard,
     launchElectronApp,
-    type LaunchedElectronApp,
     resetMockServers,
     test,
     waitForXtreamWorkspaceReady,
@@ -20,162 +19,14 @@ async function activeDotIndex(page: Page): Promise<number> {
         );
 }
 
-/**
- * D2 (Hugo, 18 Nov 2026 at 14:17): « quand l'app est en arriere plan ou autre
- * la barre dans la vitrine se bloque ». Alt+Tab: the Alt key reaches the page,
- * another window takes the focus; on return the window gives the focus back to
- * the dot that was clicked. That focus is restored, not a keyboard user
- * arriving: the showcase must keep rotating.
- */
-async function keepsRotatingAfterAltTab(
-    app: LaunchedElectronApp
-): Promise<void> {
-    const page = app.mainWindow;
-    const hero = page.getByTestId('dashboard-hero');
-    await expect(hero).toBeVisible();
-    const dots = page.getByTestId('dashboard-hero-dot');
-    await expect.poll(() => dots.count()).toBeGreaterThanOrEqual(3);
-    await hero.evaluate((element) =>
-        (element as HTMLElement).style.setProperty(
-            '--hero-rotation-ms',
-            '600ms'
-        )
-    );
-
-    // The window's real focus, not the one Playwright emulates.
-    const cdp = await page.context().newCDPSession(page);
-    await cdp.send('Emulation.setFocusEmulationEnabled', {
-        enabled: false,
-    });
-    await app.electronApp.evaluate(({ BrowserWindow }) => {
-        const main = BrowserWindow.getAllWindows().find((window) =>
-            window.isVisible()
-        );
-        (globalThis as { heroMain?: unknown }).heroMain = main;
-        main?.focus();
-    });
-    await expect
-        .poll(() => page.evaluate(() => document.hasFocus()))
-        .toBe(true);
-
-    // A click on a dot leaves the focus on it, rotating.
-    const target = ((await activeDotIndex(page)) + 1) % (await dots.count());
-    await dots.nth(target).click();
-    await page.mouse.move(1, 1);
-    await expect(dots.nth(target)).toBeFocused();
-    await expect(hero).not.toHaveClass(/hero--paused/);
-
-    // Alt+Tab away: Alt reaches the page, another window takes over.
-    await page.keyboard.press('Alt');
-    await app.electronApp.evaluate(({ BrowserWindow }) => {
-        const other = new BrowserWindow({
-            width: 320,
-            height: 200,
-            skipTaskbar: true,
-        });
-        (globalThis as { heroOther?: unknown }).heroOther = other;
-        other.focus();
-    });
-    await expect
-        .poll(() => page.evaluate(() => document.hasFocus()))
-        .toBe(false);
-
-    // …and back: the window gives the focus back to the dot. The
-    // other window goes only once the focus is back: destroyed in
-    // the same call as the focus() (mid-switch), it crashed Electron
-    // on Windows in 3 runs out of 15 (24 Nov 2026: exit code
-    // 0xC000041D, STATUS_FATAL_USER_CALLBACK_EXCEPTION).
-    await app.electronApp.evaluate(() => {
-        (globalThis as { heroMain?: Electron.BrowserWindow }).heroMain?.focus();
-    });
-    await expect
-        .poll(() => page.evaluate(() => document.hasFocus()))
-        .toBe(true);
-    await app.electronApp.evaluate(() => {
-        (
-            globalThis as { heroOther?: Electron.BrowserWindow }
-        ).heroOther?.destroy();
-    });
-    await expect(dots.nth(target)).toBeFocused();
-
-    await expect(hero).not.toHaveClass(/hero--paused/);
-    const back = await activeDotIndex(page);
-    await expect
-        .poll(() => activeDotIndex(page), { timeout: 3_000 })
-        .not.toBe(back);
-}
-
-/** Ce que le témoin a vu de la vitrine, en millisecondes de l'horloge de la page. */
-type Vitrine = {
-    /** Les images où la vitrine était sur la page, sous l'intro. */
-    under: number;
-    /** Parmi elles, celles où elle tournait. */
-    running: number;
-    /** Les points actifs vus sous l'intro. */
-    dots: number[];
-    /** La première image d'après l'intro où la vitrine est là, et son point. */
-    afterAt: number | null;
-    afterDot: number | null;
-    /** Le premier changement de titre d'après l'intro. */
-    changeAt: number | null;
-    count: number;
-};
-
-/**
- * La vitrine de l'Accueil attend la fin de l'intro, dans la vraie fenêtre d'Electron (Hugo, 18 nov. 2026 à 02:13 :
- * « il ne commence pas au premier […] il attend pas que l'intro se fini ou que j'atteris sur accueil des que je lance
- * l'app les 6sec demarre direct »). L'app démarre sous l'intro : la vitrine y tournait sans être vue. Le témoin
- * (`e2e-intro-witness.preload.cjs`, avec `IPTVNATOR_E2E_INTRO=play`) la regarde image par image, avant même que
- * l'essai tienne la fenêtre. À lancer sur un dossier qui a déjà un portail : ses titres récents donnent plusieurs
- * diapositives à la vitrine.
- */
-async function waitsForTheIntro(dataDir: string): Promise<void> {
-    // Le lancement que Hugo voit : l'intro joue par-dessus l'Accueil.
-    const app = await launchElectronApp(dataDir, {
-        env: { IPTVNATOR_E2E_INTRO: 'play' },
-    });
-    const page = app.mainWindow;
-    const lire = (): Promise<Vitrine | null> =>
-        page.evaluate(() =>
-            JSON.parse(
-                sessionStorage.getItem('aurora:e2e-intro:hero') ?? 'null'
-            )
-        );
-    try {
-        await expect
-            .poll(async () => (await lire())?.changeAt ?? null, {
-                timeout: 30000,
-            })
-            .not.toBeNull();
-        const v = (await lire()) as Vitrine;
-        const premierTitreMs = Number(v.changeAt) - Number(v.afterAt);
-        console.log(
-            `vitrine sous l'intro : ${JSON.stringify({ ...v, premierTitreMs })}`
-        );
-
-        // La vitrine était déjà là sous l'intro : la preuve n'est pas vide.
-        expect(v.under).toBeGreaterThan(0);
-        expect(v.running).toBe(0);
-        expect(v.dots).toEqual([0]);
-        expect(v.afterDot).toBe(0);
-        expect(v.count).toBeGreaterThan(1);
-        // Ses 6 s comptent de la fin de l'intro : ni moins, ni bien plus.
-        expect(premierTitreMs).toBeGreaterThan(5500);
-        expect(premierTitreMs).toBeLessThan(7000);
-    } finally {
-        await closeElectronApp(app);
-    }
-}
-
 test.describe('Dashboard hero rotation', () => {
     // The unit tests dispatch `animationend` by hand. This drives the real
     // CSS fill animation of the active dot's fill span, whose `animationend`
     // must reach the span's handler.
-    test('@electron @intro advances when the dot fill animation ends, holds while paused, keeps its pace under the pointer, after a click on a dot and after Alt+Tab, ends each title on time, and waits for the end of the intro', async ({
+    test('advances when the dot fill animation ends and holds while paused', async ({
         dataDir,
         request,
     }) => {
-        test.setTimeout(240_000);
         await resetMockServers(request, ['xtream']);
         const app = await launchElectronApp(dataDir);
         const page = app.mainWindow;
@@ -190,8 +41,8 @@ test.describe('Dashboard hero rotation', () => {
             await expect(hero).toBeVisible();
             await expect
                 .poll(() => page.getByTestId('dashboard-hero-dot').count())
-                .toBeGreaterThanOrEqual(3);
-            // Off the hero, as the next part puts it on.
+                .toBeGreaterThanOrEqual(2);
+            // Off the hero, as the next test puts it on.
             await page.mouse.move(1, 1);
             // A short interval so the test does not wait out 6 s per slide.
             await hero.evaluate((element) =>
@@ -222,12 +73,40 @@ test.describe('Dashboard hero rotation', () => {
             await expect
                 .poll(() => activeDotIndex(page), { timeout: 10_000 })
                 .not.toBe(paused);
+        } finally {
+            await closeElectronApp(app);
+        }
+    });
 
-            // Hugo, 18 Nov 2026 at 00:01: « il ne dure pas 6s mais plus car
-            // la barre s'arrete quelques secondes puis repart » — the pointer
-            // crossing the hero held its fill. His choice for the old Aurora
-            // (C1012 B, 30 Oct 2026): no pause under the pointer; the ⏸
-            // button gives it.
+    // Hugo, 18 Nov 2026 at 00:01: « il ne dure pas 6s mais plus car la barre
+    // s'arrete quelques secondes puis repart » — the pointer crossing the
+    // hero held its fill. His choice for the old Aurora (C1012 B, 30 Oct
+    // 2026): no pause under the pointer; the ⏸ button gives it.
+    test('keeps its pace with the pointer resting on it, and after a click on a dot', async ({
+        dataDir,
+        request,
+    }) => {
+        await resetMockServers(request, ['xtream']);
+        const app = await launchElectronApp(dataDir);
+        const page = app.mainWindow;
+
+        try {
+            await addXtreamPortal(page);
+            await waitForXtreamWorkspaceReady(page);
+            await goToDashboard(page);
+
+            const hero = page.getByTestId('dashboard-hero');
+            await expect(hero).toBeVisible();
+            await expect
+                .poll(() => page.getByTestId('dashboard-hero-dot').count())
+                .toBeGreaterThanOrEqual(3);
+            await hero.evaluate((element) =>
+                (element as HTMLElement).style.setProperty(
+                    '--hero-rotation-ms',
+                    '600ms'
+                )
+            );
+
             // The pointer on the middle of the showcase, and left there.
             const box = await hero.boundingBox();
             expect(box).not.toBeNull();
@@ -255,13 +134,35 @@ test.describe('Dashboard hero rotation', () => {
             await expect
                 .poll(() => activeDotIndex(page), { timeout: 3_000 })
                 .not.toBe(target);
+        } finally {
+            await closeElectronApp(app);
+        }
+    });
 
-            // The second cause, measured in the live window on 18 Nov 2026 at
-            // 00:16: no frame drawn for 1.3 s, the fill stood still and its
-            // title lasted 7.2 s. Here the real fill is set back by 1.5 s
-            // halfway through, as such a stall leaves it: the title must
-            // still last its own time.
+    // The second cause, measured in the live window on 18 Nov 2026 at 00:16:
+    // no frame drawn for 1.3 s, the fill stood still and its title lasted
+    // 7.2 s. Here the real fill is set back by 1.5 s halfway through, as
+    // such a stall leaves it: the title must still last its own time.
+    test('ends each title on time even when its fill falls behind', async ({
+        dataDir,
+        request,
+    }) => {
+        await resetMockServers(request, ['xtream']);
+        const app = await launchElectronApp(dataDir);
+        const page = app.mainWindow;
+
+        try {
+            await addXtreamPortal(page);
+            await waitForXtreamWorkspaceReady(page);
+            await goToDashboard(page);
+
+            const hero = page.getByTestId('dashboard-hero');
+            await expect(hero).toBeVisible();
+            await expect
+                .poll(() => page.getByTestId('dashboard-hero-dot').count())
+                .toBeGreaterThanOrEqual(2);
             await page.mouse.move(1, 1);
+
             const lasted = await hero.evaluate(async (element) => {
                 const host = element as HTMLElement;
                 host.style.setProperty('--hero-rotation-ms', '3000ms');
@@ -300,12 +201,8 @@ test.describe('Dashboard hero rotation', () => {
             // Without the guard: about 4.5 s.
             expect(lasted).toBeGreaterThan(2_900);
             expect(lasted).toBeLessThan(3_700);
-
-            await keepsRotatingAfterAltTab(app);
         } finally {
             await closeElectronApp(app);
         }
-
-        await waitsForTheIntro(dataDir);
     });
 });

@@ -8,6 +8,10 @@ import {
 } from '@angular/core';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import {
+    PORTAL_EXTERNAL_PLAYBACK,
+    createExternalPlaybackButtonState,
+} from '@iptvnator/portal/shared/util';
+import {
     AgeRatingChipComponent,
     CastCrewRowComponent,
     DetailActionButtonComponent,
@@ -32,6 +36,8 @@ import {
 } from '@iptvnator/ui/components';
 import { Router } from '@angular/router';
 import {
+    ExternalPlayerName,
+    ExternalPlayerSession,
     ResolvedPortalPlayback,
     TmdbEnrichedCastMember,
     VodDetailsItem,
@@ -43,6 +49,7 @@ import {
     CrossPortalSimilarItem,
     CrossPortalSimilarService,
     DownloadsService,
+    RuntimeCapabilitiesService,
     SettingsStore,
     injectTranslationTick,
 } from '@iptvnator/services';
@@ -52,6 +59,7 @@ import {
     buildVodActorRoute,
     findSimilarByRailKey,
 } from './vod-details-navigation.util';
+import type { PlaybackFallbackRequest } from '@iptvnator/playback/util';
 import { PortalInlinePlayerComponent } from '../portal-inline-player/portal-inline-player.component';
 import { createVodLocalDownloadState } from './vod-download-state.util';
 import { createVodFavoritePulse } from './vod-favorite-pulse';
@@ -122,6 +130,9 @@ export class VodDetailsComponent {
     /** Inline playback payload for embedded players (managed by parent) */
     readonly inlinePlayback = input<ResolvedPortalPlayback | null>(null);
 
+    /** Active external playback session for launch state */
+    readonly externalPlayback = input<ExternalPlayerSession | null>(null);
+
     /** Provider detail handoff hides local/download presentation only. */
     readonly providerOnly = input(false);
 
@@ -181,6 +192,15 @@ export class VodDetailsComponent {
     /** Emitted when the stream url is copied */
     readonly streamUrlCopied = output<void>();
 
+    /** Emitted when the inline player requests MPV/VLC fallback */
+    readonly inlineExternalFallbackRequested =
+        output<PlaybackFallbackRequest>();
+    /** "Open in external player": the host resolves and launches MPV/VLC. */
+    readonly externalPlayRequested = output<{
+        item: VodDetailsItem;
+        player: ExternalPlayerName;
+        positionSeconds: number | null;
+    }>();
     /** "Reset progress": the host clears the saved position. */
     readonly resetProgressRequested = output<VodDetailsItem>();
 
@@ -188,7 +208,9 @@ export class VodDetailsComponent {
 
     private readonly downloadsService = inject(DownloadsService);
 
+    private readonly runtime = inject(RuntimeCapabilitiesService);
     private readonly crossPortalSimilar = inject(CrossPortalSimilarService);
+    private readonly externalPlaybackActions = inject(PORTAL_EXTERNAL_PLAYBACK);
     private readonly router = inject(Router);
     private readonly settingsStore = inject(SettingsStore);
     private readonly translate = inject(TranslateService);
@@ -253,8 +275,21 @@ export class VodDetailsComponent {
     readonly isDownloading = this.localDownload.isDownloading;
     readonly isPausedDownload = this.localDownload.isPausedDownload;
 
-    /** A file on the disk makes « Lire » play it. */
-    readonly isOfflinePrimary = this.isDownloaded;
+    private readonly externalButton = createExternalPlaybackButtonState({
+        session: this.externalPlayback,
+        playlistId: computed(() => this.item().playlistId),
+        contentId: computed(() => getVodNumericId(this.item())),
+    });
+    readonly matchedExternalPlayback = this.externalButton.matchedSession;
+    readonly externalPrimaryLabel = this.externalButton.primaryLabel;
+    readonly externalPrimaryIcon = this.externalButton.primaryIcon;
+    readonly isExternalLaunchPending = this.externalButton.isLaunchPending;
+    readonly isExternalStopAction = this.externalButton.isStopAction;
+    readonly externalPrimaryButtonState = this.externalButton.buttonState;
+    readonly isOfflinePrimary = computed(
+        () =>
+            this.isDownloaded() && this.externalPrimaryButtonState() === 'idle'
+    );
 
     // ============ Hero presentation ============
 
@@ -265,9 +300,15 @@ export class VodDetailsComponent {
         playbackDurationSeconds: this.playbackDurationSeconds,
         hasPlaybackPosition: this.hasPlaybackPosition,
         isWatched: this.isWatched,
+        supportsExternalPlayers: () =>
+            this.runtime.supportsManagedExternalPlayers,
         playbackStartPending: this.playbackStartPending,
         isOfflinePrimary: this.isOfflinePrimary,
+        externalLabel: this.externalPrimaryLabel,
+        externalIcon: this.externalPrimaryIcon,
+        externalState: this.externalPrimaryButtonState,
         similarInPortals: this.similarInPortals,
+        configuredPlayer: this.settingsStore.player,
         translate: this.translate,
         language: this.languageTick,
     });
@@ -298,6 +339,15 @@ export class VodDetailsComponent {
             case VOD_DISK_ACTION.Redownload:
             case VOD_DISK_ACTION.Remove:
                 void this.disk.run(actionId);
+                return;
+            case VOD_DETAILS_MENU_ACTION.ExternalPlayer:
+                this.externalPlayRequested.emit({
+                    item: this.item(),
+                    player: this.hero.externalPlayer(),
+                    positionSeconds: this.hasPlaybackPosition()
+                        ? this.playbackPosition()
+                        : null,
+                });
                 return;
             case VOD_DETAILS_MENU_ACTION.StartOver:
                 this.onPlay();
@@ -348,6 +398,15 @@ export class VodDetailsComponent {
     }
 
     async onPrimaryAction(): Promise<void> {
+        if (this.isExternalStopAction()) {
+            try {
+                await this.stopExternalPlayback();
+            } catch {
+                // The dock stays visible when process teardown is unconfirmed.
+            }
+            return;
+        }
+
         if (this.isDownloaded()) {
             await this.playFromLocal();
             return;
@@ -386,7 +445,9 @@ export class VodDetailsComponent {
             !this.watchedToggleBusy() &&
             this.watchedToggleReady() &&
             !this.playbackStartPending() &&
-            this.inlinePlayback() === null
+            this.inlinePlayback() === null &&
+            this.matchedExternalPlayback() === null &&
+            !this.isExternalLaunchPending()
     );
 
     toggleWatched(): void {
@@ -443,6 +504,16 @@ export class VodDetailsComponent {
 
     onStreamUrlCopied(): void {
         this.streamUrlCopied.emit();
+    }
+
+    onInlineExternalFallbackRequested(request: PlaybackFallbackRequest): void {
+        this.inlineExternalFallbackRequested.emit(request);
+    }
+
+    async stopExternalPlayback(): Promise<void> {
+        await this.externalPlaybackActions.closeSession(
+            this.matchedExternalPlayback()
+        );
     }
 
     /** Play from local downloaded file */

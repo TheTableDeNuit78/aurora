@@ -16,10 +16,7 @@ import {
     XTREAM_CONTENT_TYPES,
     type XtreamContentItem,
 } from './xtream-data-source.interface';
-import {
-    leftOutCacheKey,
-    type XtreamCachedContentItem,
-} from './pwa-cached-content';
+import type { XtreamCachedContentItem } from './pwa-cached-content';
 import { rememberColdFavoriteMetadata } from './pwa-cold-favorite';
 
 /** Catalog-only lookup keeps the original type order and prefers fully confirmed duplicates. */
@@ -37,21 +34,17 @@ export function findPwaCachedContent(
     };
     for (const type of types) {
         let compatible: XtreamContentItem | null = null;
-        const rows = cache.get(`${playlistId}-${type}-content`) ?? [];
-        const beside = cache.get(leftOutCacheKey(playlistId, type));
-        for (const list of beside ? [rows, beside] : [rows]) {
-            for (const item of list) {
-                if (cachedContentIdentity(item, type) !== xtreamId) continue;
-                const candidate = item as XtreamContentItem;
-                if (accept && !accept(candidate)) continue;
-                if (collectionSnapshotMatchesContent(expected, candidate))
-                    return candidate;
-                if (
-                    !compatible &&
-                    collectionSnapshotMatchesContent(expected, candidate, true)
-                )
-                    compatible = candidate;
-            }
+        for (const item of cache.get(`${playlistId}-${type}-content`) ?? []) {
+            if (cachedContentIdentity(item, type) !== xtreamId) continue;
+            const candidate = item as XtreamContentItem;
+            if (accept && !accept(candidate)) continue;
+            if (collectionSnapshotMatchesContent(expected, candidate))
+                return candidate;
+            if (
+                !compatible &&
+                collectionSnapshotMatchesContent(expected, candidate, true)
+            )
+                compatible = candidate;
         }
         if (compatible) return compatible;
     }
@@ -99,12 +92,9 @@ export function enrichPwaCatalogCache(
     patch: ContentMetadataPatch
 ): void {
     for (const type of XTREAM_CONTENT_TYPES) {
-        for (const cacheKey of [
-            `${playlistId}-${type}-content`,
-            leftOutCacheKey(playlistId, type),
-        ]) {
-            const content = cache.get(cacheKey);
-            if (!content) continue;
+        const cacheKey = `${playlistId}-${type}-content`;
+        const content = cache.get(cacheKey);
+        if (content)
             cache.set(
                 cacheKey,
                 content.map((item) =>
@@ -119,7 +109,6 @@ export function enrichPwaCatalogCache(
                         : item
                 )
             );
-        }
     }
 }
 

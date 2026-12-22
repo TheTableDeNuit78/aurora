@@ -5,6 +5,7 @@ export type PortalRailSection =
     | 'favorites'
     | 'groups'
     | 'itv'
+    | 'library'
     | 'live'
     | 'recent'
     | 'search'

@@ -4,7 +4,6 @@ import { NavigationEnd, Router } from '@angular/router';
 import { filter } from 'rxjs';
 import { StalkerStore } from '@iptvnator/portal/stalker/data-access';
 import { XtreamStore } from '@iptvnator/portal/xtream/data-access';
-import { RuntimeCapabilitiesService } from '@iptvnator/services';
 import { parseWorkspaceShellRoute } from '@iptvnator/workspace/shell/util';
 import { SettingsSearchService } from '@iptvnator/workspace/shell/util/settings-search';
 import {
@@ -25,14 +24,11 @@ export class WorkspaceShellSearchSyncService {
     private readonly stalkerStore = inject(StalkerStore);
     private readonly destroyRef = inject(DestroyRef);
     private readonly routeState = inject(WorkspaceShellRouteStateService);
-    private readonly runtime = inject(RuntimeCapabilitiesService);
 
     private readonly searchDebounceTimeoutId = signal<ReturnType<
         typeof setTimeout
     > | null>(null);
     private lastSyncedUrl: string | null = null;
-    /** The term the URL carries, or is being given by the effect below. */
-    private urlTerm = '';
 
     readonly searchQuery = signal('');
     readonly appliedSearchQuery = signal('');
@@ -113,39 +109,13 @@ export class WorkspaceShellSearchSyncService {
             if (this.searchDebounceTimeoutId() !== null || navigation) {
                 return;
             }
-            this.urlTerm = term;
             syncSearchQueryParam(this.router, url, term);
         });
     }
 
-    /**
-     * Each letter typed. Films, Séries and Direct of an Xtream account search
-     * a list already in memory (3R-FILTRE-LISTE-ATTEND-FIN-DE-FRAPPE-F4), and
-     * its Recherche, on the PC, the app's own database
-     * (5-RECHERCHE-FILTRES-F3): they follow every letter at once, and only
-     * the URL waits for the typing to pause. The other screens ask a server
-     * or read the URL.
-     */
     onSearchInput(value: string): void {
         this.searchQuery.set(value);
         this.scheduleSearchApply(value);
-        if (this.followsEachLetter()) {
-            this.appliedSearchQuery.set(value.trim());
-        }
-    }
-
-    private followsEachLetter(): boolean {
-        if (this.routeState.currentContext()?.provider !== 'xtreams') {
-            return false;
-        }
-        const section = this.routeState.currentSection();
-        return (
-            section === 'vod' ||
-            section === 'series' ||
-            section === 'live' ||
-            (section === 'search' &&
-                this.runtime.supportsXtreamSqliteDataSource)
-        );
     }
 
     syncSearchFromRoute(): void {
@@ -153,7 +123,7 @@ export class WorkspaceShellSearchSyncService {
     }
 
     /**
-     * Adopts a term from outside the input box (URL `q`) into
+     * Adopts a term from outside the input box (URL `q`, command palette) into
      * both signals. The trim keeps the applied-terms-are-always-trimmed
      * invariant structural for URL-sourced values too: an externally crafted
      * `?q=Bein%20` must not put an untrimmed term into `appliedSearchQuery`,
@@ -209,22 +179,15 @@ export class WorkspaceShellSearchSyncService {
         // The comparison trims `nextTerm` because adoption would too: a URL
         // still carrying a not-yet-rewritten untrimmed `q` adopts to exactly
         // the applied state, so syncing could only cancel a pending debounce.
-        //
-        // A list that follows each letter is ahead of the URL while the
-        // typing goes on: `am` written in the URL lands when `ame` is
-        // already applied. The term the URL was given, or still has, is no
-        // search intent either.
         const navigation = this.router.lastSuccessfulNavigation();
         // Scope clearing carries the raw input's normalized term, even before
         // its debounce applies. The transient intent never survives history.
         const clearingScope =
             navigation?.extras.info === CATEGORY_SCOPE_CLEAR_NAVIGATION;
-        const urlTerm = nextTerm.trim();
         const samePageEcho =
             previousUrl !== null &&
             getRoutePath(url) === getRoutePath(previousUrl) &&
-            (urlTerm === this.appliedSearchQuery() || urlTerm === this.urlTerm);
-        this.urlTerm = urlTerm;
+            nextTerm.trim() === this.appliedSearchQuery();
         if (
             navigation?.trigger === 'imperative' &&
             (clearingScope || samePageEcho)
