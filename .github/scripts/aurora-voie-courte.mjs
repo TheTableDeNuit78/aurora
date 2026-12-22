@@ -75,6 +75,20 @@ export function direMessage(texte) {
 }
 
 /**
+ * Le message d'un essai tombé. Un délai dépassé (« Test timeout of 60000ms exceeded. ») ne dit rien seul : Playwright donne dans une
+ * 2e erreur l'appel resté bloqué, et sa pile. Elle se dit aussi, avec ses lignes à nous, de l'aide à l'essai (la 1, 22 déc. 2026).
+ */
+export function direChute(erreurs) {
+    const premier = direMessage(erreurs[0]?.message ?? 'tombé sans message');
+    if (!/^(Test|"[^"]+" hook) timeout of \d+ms exceeded/.test(premier)) return premier;
+    const bloque = erreurs.slice(1).find((e) => e.message);
+    if (!bloque) return `${premier} | l'appel bloqué n'est pas dit`;
+    const pile = [...sansCouleurs(bloque.stack ?? '').matchAll(/^\s*at (.*)$/gm)].map((m) => m[1]).filter((x) => !x.includes('node_modules'));
+    const lignes = pile.map((x) => /([\w.-]+\.[cm]?[jt]s:\d+):\d+/.exec(x)?.[1]).filter(Boolean).slice(0, 4);
+    return `${premier} | bloqué à ${lignes.join(' ← ') || 'une ligne inconnue'} : ${direMessage(bloque.message)}`;
+}
+
+/**
  * Les essais d'un results.json de Playwright, par fichier : joués, sautés, chaque tombé avec ses lignes et son message, les flous
  * (tombés une fois, verts au rejeu), et la ligne où commence chaque essai.
  */
@@ -93,9 +107,11 @@ export function lire(json) {
                 if (t.status === 'skipped') { f.sautes++; continue; }
                 f.joues++;
                 if (t.status === 'expected') continue;
-                if (t.status === 'flaky') { f.flous.push(spec.title); continue; }
+                const chutes = (t.results ?? []).map((r) => (r.errors?.length ? r.errors : r.error ? [r.error] : [])).filter((x) => x.length);
+                // un flou dit sa chute : la même, dix fois dans un run, est un essai à corriger (stalker.e2e.ts, 22 déc. 2026)
+                if (t.status === 'flaky') { f.flous.push(`${spec.title} — ${direChute(chutes[0] ?? [])}`); continue; }
                 // rejoué, c'est la dernière chute qui compte : la première a pu venir de la machine encore froide
-                const erreurs = (t.results ?? []).map((r) => (r.errors?.length ? r.errors : r.error ? [r.error] : [])).filter((x) => x.length).at(-1) ?? [];
+                const erreurs = chutes.at(-1) ?? [];
                 const lignes = [];
                 for (const e of erreurs) {
                     // la pile seule (« at …/x.e2e.ts:412:17 ») : le titre d'un essai porte aussi une ligne, pas la bonne
@@ -103,7 +119,7 @@ export function lire(json) {
                         lignes.push({ fichier: m[1], ligne: +m[2] });
                     if (e.location?.file) lignes.push({ fichier: base(e.location.file), ligne: e.location.line });
                 }
-                passage.tombe = { titre: spec.title, lignes, message: direMessage(erreurs[0]?.message ?? 'tombé sans message') };
+                passage.tombe = { titre: spec.title, lignes, message: direChute(erreurs) };
                 f.tombes.push(passage.tombe);
             }
         }
@@ -143,10 +159,11 @@ export function jugerTours(x, r) {
     const s = (ms) => Math.round(ms / 1000);
     const durees = comptes.filter((p) => !p.tombe).map((p) => p.duree).sort((a, b) => a - b);
     const tombes = comptes.filter((p) => p.tombe);
+    const tombesFroids = froids.filter((p) => p.tombe).map((p) => p.tombe);
     const charge = [
         `${x.workers} worker(s), ${availableParallelism()} cœurs`,
         durees.length && `le tour vert : ${s(durees[durees.length >> 1])} s, ${s(durees.at(-1))} s au plus`,
-        chauffe && `avant eux, ${chauffe} tour(s) de chauffe, ${froids.filter((p) => p.tombe).length} tombé(s)`,
+        chauffe && `avant eux, ${chauffe} tour(s) de chauffe, ${tombesFroids.length} tombé(s)${tombesFroids.length ? ` : ${ou(tombesFroids[0])} — ${tombesFroids[0].message}` : ''}`,
     ].filter(Boolean).join(' ; ');
     if (tombes.length) {
         // le rang du tour : tombé au 1er, c'est la machine encore froide ; au 14e, l'essai
@@ -180,14 +197,16 @@ export function jugerFausse(item, r, une = false) {
     const nom = `${item.id} ${base(item.e2e)}${item.nom ? ` — ${item.nom}` : ''}`;
     if (!f || !f.joues) return { etat: 'panne', dit: `${nom} : l'essai n'a pas joué${r?.globales.length ? ` — ${r.globales[0]}` : ''}` };
     const vus = f.tombes.map((t) => `${t.titre} (${ou(t)})`).join(' ; ');
+    // tombé hors de sa place : le défaut n'y est pour rien, la raison se dit
+    const raisons = f.tombes.map((t) => `${t.titre} (${ou(t)}) — ${t.message}`).join(' ; ');
     const cible = attendu(item, f);
-    if (cible?.saute) return { etat: 'panne', rejouer: cible.ligne, dit: `${nom} : PAS JOUÉ, l'essai attendu (l. ${cible.ligne}) est sauté${vus ? ` — tombé avant lui : ${vus}` : ''}` };
+    if (cible?.saute) return { etat: 'panne', rejouer: cible.ligne, dit: `${nom} : PAS JOUÉ, l'essai attendu (l. ${cible.ligne}) est sauté${raisons ? ` — tombé avant lui : ${raisons}` : ''}` };
     if (!f.tombes.length)
         return { etat: 'rouge', dit: `${nom} : LE DÉFAUT PASSE, l'essai reste vert (${f.joues} joué(s)${f.flous.length ? ` ; tombé une fois, puis vert au rejeu : ${f.flous.join(' ; ')}` : ''})` };
     if (item.lieu) {
         const { fichier, de, a } = item.lieu;
         const ici = f.tombes.some((t) => t.lignes.some((l) => l.fichier === base(fichier) && l.ligne >= de && l.ligne < a));
-        if (!ici) return { etat: 'rouge', rejouer: une && cible ? cible.ligne : undefined, dit: `${nom} : TOMBE AILLEURS — ${vus} ; attendu ${base(fichier)}:${de}-${a - 1}` };
+        if (!ici) return { etat: 'rouge', rejouer: une && cible ? cible.ligne : undefined, dit: `${nom} : TOMBE AILLEURS — ${raisons} ; attendu ${base(fichier)}:${de}-${a - 1}` };
     }
     return { etat: 'vert', dit: `${nom} : vu — ${vus}` };
 }

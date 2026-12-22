@@ -88,10 +88,18 @@ jobs:
 
             # Le paquet « electron » télécharge son programme au premier lancement : deux essais partis ensemble le décompressaient au
             # même endroit, l'un lançait ce que l'autre réécrivait encore, et ce tour-là tombait (runs n° 27, 28 et 30 ; la course
-            # refaite 3 fois sur 3 sur le PC, plus jamais avec lui posé avant). Un téléchargement raté est retenté une fois.
+            # refaite 3 fois sur 3 sur le PC, plus jamais avec lui posé avant). Raté, il est retenté 4 fois, espacées (run n° 47).
             - name: Poser Electron, une fois, avant les essais
               if: ${{ matrix.groupe.sorte != 'web' }}
-              run: pnpm exec install-electron || pnpm exec install-electron
+              shell: bash
+              run: |
+                  for attente in 0 5 15 30 60; do
+                    sleep "$attente"
+                    if pnpm exec install-electron > pose-electron.txt 2>&1; then exit 0; fi
+                    cat pose-electron.txt
+                  done
+                  echo "::error title=Electron pas posé::$(head -c 400 pose-electron.txt | tr '\r\n' '  ')"
+                  exit 1
 
             - name: Install Chromium
               if: ${{ matrix.groupe.sorte != 'electron' }}
@@ -146,10 +154,18 @@ jobs:
 
             # Le paquet « electron » télécharge son programme au premier lancement : deux essais partis ensemble le décompressaient au
             # même endroit, l'un lançait ce que l'autre réécrivait encore, et ce tour-là tombait (runs n° 27, 28 et 30 ; la course
-            # refaite 3 fois sur 3 sur le PC, plus jamais avec lui posé avant). Un téléchargement raté est retenté une fois.
+            # refaite 3 fois sur 3 sur le PC, plus jamais avec lui posé avant). Raté, il est retenté 4 fois, espacées (run n° 47).
             - name: Poser Electron, une fois, avant les essais
               if: ${{ matrix.groupe.sorte != 'web' }}
-              run: pnpm exec install-electron || pnpm exec install-electron
+              shell: bash
+              run: |
+                  for attente in 0 5 15 30 60; do
+                    sleep "$attente"
+                    if pnpm exec install-electron > pose-electron.txt 2>&1; then exit 0; fi
+                    cat pose-electron.txt
+                  done
+                  echo "::error title=Electron pas posé::$(head -c 400 pose-electron.txt | tr '\r\n' '  ')"
+                  exit 1
 
             - name: Install Chromium
               if: ${{ matrix.groupe.sorte != 'electron' }}
@@ -199,7 +215,7 @@ jobs:
 
     # LES LONGS D'ABORD (3O-GITHUB-JEST-EN-TRANCHES-F2, 22 déc. 2026) : GitHub ne nous donne que 13 ou 14 machines à la fois, et
     # les sert dans l'ordre où les jobs naissent. Un job qui a « needs » ne naît qu'à la fin de celui qu'il attend : les courts
-    # (lint et types, jest, le téléphone) naissent donc après les tranches Electron et web, et bouchent les trous de la fin.
+    # (lint et types, jest) naissent donc après les tranches Electron et web, et bouchent les trous de la fin.
     depart:
         name: Départ des essais courts
         # après le partage, comme les longs : né avant eux, il ferait passer les courts devant ; un partage tombé ne les retient pas
@@ -319,7 +335,10 @@ jobs:
                       exit 1
                   fi
                   echo "projets : $p"
-                  pnpm exec nx run-many --target=test --projects="$p" --parallel=3 --output-style=static > verif.txt 2>&1 || c=$?
+                  # l'ordre mélangé, comme la nuit du PC (jest-tout.sh ; Hugo #939) ; la graine est le numéro du run, le même ordre se rejoue
+                  g=${{ github.run_number }}
+                  echo "ordre mélangé, graine $g"
+                  NODE_OPTIONS="--test-randomize --test-random-seed=$g" pnpm exec nx run-many --target=test --projects="$p" --parallel=3 --output-style=static -- --randomize --seed=$g > verif.txt 2>&1 || c=$?
                   cat verif.txt
                   if [ "$c" -ne 0 ]; then
                       # Au run n° 3, les 80 lignes gardées n'étaient que « ● Console » et des bilans tout verts, aucun FAIL :
@@ -340,6 +359,8 @@ jobs:
         timeout-minutes: 60
         env:
             IPTVNATOR_ALLOW_PRIVATE_NETWORK_URLS: '1'
+            # sans elle, hosted-server.e2e.ts (le serveur du téléphone) se saute sans rien dire
+            IPTVNATOR_E2E_HOSTED_SERVER: '1'
         strategy:
             fail-fast: false
             matrix:
@@ -361,9 +382,17 @@ jobs:
 
             # Le paquet « electron » télécharge son programme au premier lancement : deux essais partis ensemble le décompressaient au
             # même endroit, l'un lançait ce que l'autre réécrivait encore, et ce tour-là tombait (runs n° 27, 28 et 30 ; la course
-            # refaite 3 fois sur 3 sur le PC, plus jamais avec lui posé avant). Un téléchargement raté est retenté une fois.
+            # refaite 3 fois sur 3 sur le PC, plus jamais avec lui posé avant). Raté, il est retenté 4 fois, espacées (run n° 47).
             - name: Poser Electron, une fois, avant les essais
-              run: pnpm exec install-electron || pnpm exec install-electron
+              shell: bash
+              run: |
+                  for attente in 0 5 15 30 60; do
+                    sleep "$attente"
+                    if pnpm exec install-electron > pose-electron.txt 2>&1; then exit 0; fi
+                    cat pose-electron.txt
+                  done
+                  echo "::error title=Electron pas posé::$(head -c 400 pose-electron.txt | tr '\r\n' '  ')"
+                  exit 1
 
             # Le serveur du téléphone : la cible e2e ne dépend que de electron-backend:build-e2e
             # (apps/electron-backend-e2e/project.json:33-34 ; la cible de la l. 26 a aussi web-backend:build et web:build-hosted) ;
@@ -395,7 +424,7 @@ jobs:
               env:
                   # en entier : la cible e2e tourne dans apps/electron-backend-e2e, un chemin relatif y écrirait, hors de l'artefact
                   PLAYWRIGHT_JSON_OUTPUT_FILE: ${{ github.workspace }}/dist/test-results/electron-backend-e2e/results.json
-              run: pnpm nx run electron-backend-e2e:e2e --output-style=static -- ${{ matrix.tranche.fichiers }} --reporter=list,github,json
+              run: pnpm nx run electron-backend-e2e:e2e --output-style=static -- ${{ matrix.tranche.fichiers }} --shuffle=${{ github.run_number }} --reporter=list,github,json
 
             # Pour le partage du prochain run ; un fichier de la tranche qui n'a pas joué rend ce job rouge.
             - name: Relever le temps de chaque fichier
@@ -453,9 +482,17 @@ jobs:
 
             # Le paquet « electron » télécharge son programme au premier lancement : deux essais partis ensemble le décompressaient au
             # même endroit, l'un lançait ce que l'autre réécrivait encore, et ce tour-là tombait (runs n° 27, 28 et 30 ; la course
-            # refaite 3 fois sur 3 sur le PC, plus jamais avec lui posé avant). Un téléchargement raté est retenté une fois.
+            # refaite 3 fois sur 3 sur le PC, plus jamais avec lui posé avant). Raté, il est retenté 4 fois, espacées (run n° 47).
             - name: Poser Electron, une fois, avant les essais
-              run: pnpm exec install-electron || pnpm exec install-electron
+              shell: bash
+              run: |
+                  for attente in 0 5 15 30 60; do
+                    sleep "$attente"
+                    if pnpm exec install-electron > pose-electron.txt 2>&1; then exit 0; fi
+                    cat pose-electron.txt
+                  done
+                  echo "::error title=Electron pas posé::$(head -c 400 pose-electron.txt | tr '\r\n' '  ')"
+                  exit 1
 
             - name: Les 3 e2e, le curseur au milieu puis dans le coin
               shell: bash
@@ -509,7 +546,7 @@ jobs:
                   [ -z "$d" ] || echo "::error title=Jest, les messages::$d"
                   exit $c
     # LE RELEVÉ WEB (la 2, 22 déc. 2026) : les e2e web joués de quatre façons sur la même machine — le serveur de développement, l'app
-    # construite, la trace légère à la 1re chute, deux essais à la fois —, 3 tours chacune. Cinq machines au plus : les autres lots passent.
+    # construite, la trace légère à la 1re chute, deux essais à la fois —, 3 tours chacune. Dix machines au plus : les autres lots passent.
     releve-web-partage:
         name: Relevé web, le partage
         if: ${{ startsWith(github.event.head_commit.message, 'Releve web') }}
@@ -538,7 +575,7 @@ jobs:
         timeout-minutes: 180
         strategy:
             fail-fast: false
-            max-parallel: 5
+            max-parallel: 10
             matrix:
                 tranche: ${{ fromJSON(needs.releve-web-partage.outputs.web) }}
         env:
@@ -598,7 +635,7 @@ jobs:
               env:
                   # en entier : la cible e2e tourne dans apps/web-e2e, un chemin relatif y écrirait, hors de l'artefact
                   PLAYWRIGHT_JSON_OUTPUT_FILE: ${{ github.workspace }}/dist/test-results/web-e2e/results.json
-              run: pnpm nx run web-e2e:e2e --output-style=static -- ${{ matrix.tranche.fichiers }} --project=chromium --reporter=list,github,json
+              run: pnpm nx run web-e2e:e2e --output-style=static -- ${{ matrix.tranche.fichiers }} --project=chromium --shuffle=${{ github.run_number }} --reporter=list,github,json
 
             # Pour le partage du prochain run ; un fichier de la tranche qui n'a pas joué rend ce job rouge.
             - name: Relever le temps de chaque fichier
@@ -665,7 +702,9 @@ jobs:
 
     telephone-synchro-e2e:
         name: E2E du téléphone relié au PC
-        needs: depart
+        # un long : 10 min 50 s ; né avec les courts, il finissait le run (n° 47 et n° 53). Un partage tombé ne le retient pas.
+        needs: partage-e2e
+        if: ${{ !cancelled() && !startsWith(github.event.head_commit.message, 'Voie courte') && !startsWith(github.event.head_commit.message, 'Releve') }}
         runs-on: windows-latest
         timeout-minutes: 60
         env:
@@ -687,12 +726,72 @@ jobs:
 
             # Le paquet « electron » télécharge son programme au premier lancement : deux essais partis ensemble le décompressaient au
             # même endroit, l'un lançait ce que l'autre réécrivait encore, et ce tour-là tombait (runs n° 27, 28 et 30 ; la course
-            # refaite 3 fois sur 3 sur le PC, plus jamais avec lui posé avant). Un téléchargement raté est retenté une fois.
+            # refaite 3 fois sur 3 sur le PC, plus jamais avec lui posé avant). Raté, il est retenté 4 fois, espacées (run n° 47).
             - name: Poser Electron, une fois, avant les essais
-              run: pnpm exec install-electron || pnpm exec install-electron
+              shell: bash
+              run: |
+                  for attente in 0 5 15 30 60; do
+                    sleep "$attente"
+                    if pnpm exec install-electron > pose-electron.txt 2>&1; then exit 0; fi
+                    cat pose-electron.txt
+                  done
+                  echo "::error title=Electron pas posé::$(head -c 400 pose-electron.txt | tr '\r\n' '  ')"
+                  exit 1
 
             - name: Install Chromium
               run: pnpm exec playwright install chromium
 
             - name: Run source-sync E2E
-              run: pnpm nx run electron-backend-e2e:source-sync --output-style=static -- --reporter=list,github
+              id: e2e
+              env:
+                  PLAYWRIGHT_JSON_OUTPUT_FILE: ${{ github.workspace }}/dist/test-results/electron-backend-e2e/results.json
+              run: pnpm nx run electron-backend-e2e:source-sync --output-style=static -- --reporter=list,github,json
+
+            # Ses fichiers se sautent dans les tranches Electron : sans cette ligne, la nuit ne saurait pas lesquels ont joué.
+            - name: Dire les e2e joués
+              if: ${{ !cancelled() && steps.e2e.outcome != 'skipped' }}
+              shell: bash
+              run: node .github/scripts/aurora-tranche-e2e.mjs dire dist/test-results/electron-backend-e2e/results.json telephone 1/1
+
+    # pwa-styles.e2e.ts se saute sans l'app construite (IPTVNATOR_E2E_STATIC_PWA) : la nuit du PC le jouait à part, ici personne.
+    pwa-construite-e2e:
+        name: E2E de l'app construite
+        needs: depart
+        runs-on: windows-latest
+        timeout-minutes: 30
+        steps:
+            - uses: actions/checkout@v7
+
+            - name: Install pnpm
+              uses: pnpm/action-setup@v6.1.0
+
+            - name: Setup Node.js
+              uses: actions/setup-node@v7
+              with:
+                  node-version-file: '.nvmrc'
+                  cache: 'pnpm'
+
+            - name: Install Dependencies
+              run: pnpm install --frozen-lockfile
+
+            - name: Install Chromium
+              run: pnpm exec playwright install chromium
+
+            - name: Build de l'app (web:build:pwa)
+              run: pnpm exec nx run web:build:pwa --output-style=static
+
+            - name: Run PWA E2E
+              id: e2e
+              env:
+                  IPTVNATOR_E2E_STATIC_PWA: '1'
+                  PLAYWRIGHT_JSON_OUTPUT_FILE: ${{ github.workspace }}/dist/test-results/web-e2e/results.json
+              run: pnpm nx run web-e2e:e2e --output-style=static -- src/pwa-styles.e2e.ts --project=chromium --reporter=list,github,json
+
+            - name: Dire les e2e joués, et aucun sauté
+              if: ${{ !cancelled() && steps.e2e.outcome != 'skipped' }}
+              shell: bash
+              run: |
+                  node .github/scripts/aurora-tranche-e2e.mjs dire dist/test-results/web-e2e/results.json pwa 1/1 | tee dit.txt
+                  grep -q "pwa-styles.e2e.ts" dit.txt && exit 0
+                  echo "::error title=Un e2e sauté::pwa-styles.e2e.ts s'est encore sauté : sa variable n'a pas pris"
+                  exit 1

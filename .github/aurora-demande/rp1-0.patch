@@ -1,0 +1,13 @@
+diff --git a/libs/ui/epg/src/lib/epg-timeline/epg-timeline-track.component.scss b/libs/ui/epg/src/lib/epg-timeline/epg-timeline-track.component.scss
+index 49bf33eaf..91506da81 100644
+--- a/libs/ui/epg/src/lib/epg-timeline/epg-timeline-track.component.scss
++++ b/libs/ui/epg/src/lib/epg-timeline/epg-timeline-track.component.scss
+@@ -273,7 +273,7 @@ $group-gap: 2px;
+ @container epg-text (height < #{$clock-line + $text-gap + 2 * $title-line}) {
+     .epg-timeline__block-title,
+     .epg-timeline__block[data-tier='wide'] .epg-timeline__block-title {
+-        @include lines(1);
++        @include lines(2);
+     }
+ }
+ 

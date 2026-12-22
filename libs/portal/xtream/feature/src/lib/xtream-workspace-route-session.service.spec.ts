@@ -363,8 +363,10 @@ describe('XtreamWorkspaceRouteSession', () => {
     // C145 d (26 Nov 2026): a sheet opened with its TMDB part matched its
     // Similar rail against the whole catalog before its first image (41 ms,
     // traced on Hugo's provider): each catalog's titles are normalized when
-    // the app is idle, and a new catalog again.
-    it('normalizes the catalogs titles when the app is idle', async () => {
+    // the app is idle, and a new catalog again. On a faked clock: a loaded
+    // machine spent the real 8 ms slices, and the 40 ms left to them, before
+    // the first title (twice on 22 Dec 2026).
+    it('normalizes the catalogs titles when the app is idle', () => {
         const reads = { movie: 0, series: 0, reloaded: 0 };
         const row = (id: number, title: string, count: keyof typeof reads) => ({
             stream_id: id,
@@ -376,19 +378,26 @@ describe('XtreamWorkspaceRouteSession', () => {
         });
         xtreamStore.checkPortalStatus.mockImplementation(async () => 'active');
 
-        TestBed.inject(XtreamWorkspaceRouteSession);
-        xtreamStore.vodStreams.set([row(1, 'Heat', 'movie')]);
-        xtreamStore.serialStreams.set([row(2, 'Dark', 'series')]);
-        TestBed.tick();
-        expect(reads).toEqual({ movie: 0, series: 0, reloaded: 0 });
+        jest.useFakeTimers();
+        try {
+            TestBed.inject(XtreamWorkspaceRouteSession);
+            xtreamStore.vodStreams.set([row(1, 'Heat', 'movie')]);
+            xtreamStore.serialStreams.set([row(2, 'Dark', 'series')]);
+            TestBed.tick();
+            expect(reads).toEqual({ movie: 0, series: 0, reloaded: 0 });
 
-        await new Promise((done) => setTimeout(done, 40));
-        expect(reads).toEqual({ movie: 1, series: 1, reloaded: 0 });
+            jest.advanceTimersByTime(40);
+            expect(reads).toEqual({ movie: 1, series: 1, reloaded: 0 });
 
-        xtreamStore.vodStreams.set([row(3, 'Alien', 'reloaded')]);
-        TestBed.tick();
-        await new Promise((done) => setTimeout(done, 40));
-        expect(reads).toEqual({ movie: 1, series: 1, reloaded: 1 });
+            xtreamStore.vodStreams.set([row(3, 'Alien', 'reloaded')]);
+            TestBed.tick();
+            expect(reads).toEqual({ movie: 1, series: 1, reloaded: 0 });
+
+            jest.advanceTimersByTime(40);
+            expect(reads).toEqual({ movie: 1, series: 1, reloaded: 1 });
+        } finally {
+            jest.useRealTimers();
+        }
     });
 
     it('lets a failed read-ahead change nothing', async () => {

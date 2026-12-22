@@ -1,0 +1,13 @@
+diff --git a/libs/ui/epg/src/lib/epg-timeline/epg-timeline-track.component.scss b/libs/ui/epg/src/lib/epg-timeline/epg-timeline-track.component.scss
+index 49bf33eaf..7960235f1 100644
+--- a/libs/ui/epg/src/lib/epg-timeline/epg-timeline-track.component.scss
++++ b/libs/ui/epg/src/lib/epg-timeline/epg-timeline-track.component.scss
+@@ -558,7 +558,7 @@ $group-gap: 2px;
+ 
+ @container epg-group (height < #{$count-line + $group-gap + $label-line}) {
+     .epg-timeline__group-label {
+-        display: none;
++        display: -webkit-box;
+     }
+ }
+ 

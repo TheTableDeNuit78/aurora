@@ -1,0 +1,103 @@
+{
+ "source": "40f039a45ae37eb4a888183dfcf320a55f8a9e52",
+ "lots": [],
+ "verts": [
+  {
+   "e2e": "apps/electron-backend-e2e/src/aurora-live-lists-scrollbar.e2e.ts",
+   "sorte": "electron",
+   "telephone": false
+  },
+  {
+   "e2e": "apps/electron-backend-e2e/src/epg-timeline-interaction.e2e.ts",
+   "sorte": "electron",
+   "telephone": false
+  },
+  {
+   "e2e": "apps/electron-backend-e2e/src/xtream-epg.e2e.ts",
+   "sorte": "electron",
+   "telephone": false
+  },
+  {
+   "e2e": "apps/web-e2e/src/dialog-accessibility.e2e.ts",
+   "sorte": "web",
+   "telephone": false
+  },
+  {
+   "e2e": "apps/web-e2e/src/epg-global-toggle.e2e.ts",
+   "sorte": "web",
+   "telephone": false
+  },
+  {
+   "e2e": "apps/web-e2e/src/stalker.e2e.ts",
+   "sorte": "web",
+   "telephone": false
+  },
+  {
+   "e2e": "apps/web-e2e/src/xtream-provider-epg.e2e.ts",
+   "sorte": "web",
+   "telephone": false
+  }
+ ],
+ "fausses": [
+  {
+   "id": "rp1-0",
+   "e2e": "apps/web-e2e/src/xtream-provider-epg.e2e.ts",
+   "sorte": "web",
+   "telephone": false,
+   "nom": "frise : le titre garde deux lignes quand une seule tient",
+   "lieu": {
+    "fichier": "apps/web-e2e/src/xtream-provider-epg.e2e.ts",
+    "de": 545,
+    "a": 559
+   }
+  },
+  {
+   "id": "rp1-1",
+   "e2e": "apps/web-e2e/src/xtream-provider-epg.e2e.ts",
+   "sorte": "web",
+   "telephone": false,
+   "nom": "frise : l'heure reste quand il n'y a de place que pour le titre",
+   "lieu": {
+    "fichier": "apps/web-e2e/src/xtream-provider-epg.e2e.ts",
+    "de": 545,
+    "a": 559
+   }
+  },
+  {
+   "id": "rp1-2",
+   "e2e": "apps/web-e2e/src/xtream-provider-epg.e2e.ts",
+   "sorte": "web",
+   "telephone": false,
+   "nom": "frise : la description reste sous la hauteur d’une ligne",
+   "lieu": {
+    "fichier": "apps/web-e2e/src/xtream-provider-epg.e2e.ts",
+    "de": 545,
+    "a": 559
+   }
+  },
+  {
+   "id": "rp1-3",
+   "e2e": "apps/web-e2e/src/xtream-provider-epg.e2e.ts",
+   "sorte": "web",
+   "telephone": false,
+   "nom": "frise, les courtes : leur nom reste sous la hauteur d’une ligne",
+   "lieu": {
+    "fichier": "apps/web-e2e/src/xtream-provider-epg.e2e.ts",
+    "de": 559,
+    "a": 567
+   }
+  },
+  {
+   "id": "rp1-4",
+   "e2e": "apps/web-e2e/src/xtream-provider-epg.e2e.ts",
+   "sorte": "web",
+   "telephone": false,
+   "nom": "frise, les courtes : « afficher » reste sans sa place",
+   "lieu": {
+    "fichier": "apps/web-e2e/src/xtream-provider-epg.e2e.ts",
+    "de": 559,
+    "a": 567
+   }
+  }
+ ]
+}
