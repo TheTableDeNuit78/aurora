@@ -87,6 +87,8 @@ describe('createStalkerVodWatchedToggle', () => {
 
         const pending = t.toggle.toggleItem(item('42'));
         t.ownerSignal.set({ playlistId: 'stalker-1', vodId: 43 });
+        // As its page does with the row of the movie it leaves.
+        t.position.set(null);
         release();
         await expect(pending).resolves.toBe(true);
 

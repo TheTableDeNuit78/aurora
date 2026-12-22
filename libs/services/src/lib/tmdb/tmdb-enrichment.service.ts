@@ -128,6 +128,11 @@ export class TmdbEnrichmentService extends TmdbMetadataClient {
         return this.trending.getTrendingWeek(limit);
     }
 
+    /** A person asked before the click; `getPersonDetails` takes the answer. */
+    askPersonAhead(personId: number): void {
+        this.person.askAhead(personId);
+    }
+
     async getPersonDetails(
         personId: number
     ): Promise<TmdbPersonDetails | null> {

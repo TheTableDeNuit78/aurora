@@ -1,0 +1,12 @@
+diff --git a/libs/portal/xtream/feature/src/lib/vod-details/vod-details-watched.service.ts b/libs/portal/xtream/feature/src/lib/vod-details/vod-details-watched.service.ts
+--- a/libs/portal/xtream/feature/src/lib/vod-details/vod-details-watched.service.ts
++++ b/libs/portal/xtream/feature/src/lib/vod-details/vod-details-watched.service.ts
+@@ -115,7 +115,7 @@ export class VodDetailsWatchedService {
+         const written = await marking;
+         // Refused: the card goes back even when the sheet was left; a row
+         // read since stays.
+-        if (!written && card() === clicked)
++        if (!written && card() === clicked && this.routeVodId()?.() === vodId)
+             this.xtreamStore.showFilmPosition(playlistId, vodId, before);
+         return written;
+     }

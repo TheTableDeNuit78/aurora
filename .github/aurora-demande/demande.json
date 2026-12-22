@@ -1,120 +1,95 @@
 {
- "source": "eb8c7c29e29c46b2e9cafeb8112c78bf8e600ed5",
+ "source": "438fc96d5192bbabb65232579bef8d119f5735a9",
  "lots": [
-  "f7",
-  "categories.cjs",
-  "vue-episodes.cjs"
+  "f4",
+  "petits.json"
  ],
- "base": "96cfe2da0d10325c9e065db6c815d47e20b5db08",
- "copie": "f7",
+ "base": "8c41bd7456b7f66964b604dfb60aa5877f450785",
+ "copie": "f4",
  "verts": [],
  "fausses": [],
  "petits": {
   "verts": [
-   "libs/portal/xtream/feature/src/lib/category-management-dialog/category-management-dialog.component.spec.ts",
-   "libs/portal/xtream/feature/src/lib/new-titles/xtream-new-titles-page.component.spec.ts",
-   "libs/ui/components/src/lib/channel-list-container/groups-view/group-management-dialog/group-management-dialog.component.spec.ts",
-   "libs/ui/components/src/lib/channel-list-container/groups-view/group-management-dialog/group-management-dialog.look.spec.ts",
-   "libs/ui/components/src/lib/season-container/season-container.component.spec.ts"
+   "libs/portal/shared/util/src/lib/vod-watched-toggle.spec.ts",
+   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-build-playback.spec.ts",
+   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-category-name.spec.ts",
+   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-download-on-arrival.spec.ts",
+   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-download-queue.spec.ts",
+   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-downloads.service.spec.ts",
+   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-external-session.spec.ts",
+   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-fallback.util.spec.ts",
+   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-hero.presenter.spec.ts",
+   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-hero.subtitles.spec.ts",
+   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-menu.service.spec.ts",
+   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-playback-start.spec.ts",
+   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-playback.service.spec.ts",
+   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-position-state.spec.ts",
+   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-preview.spec.ts",
+   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-retry.spec.ts",
+   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-route-auto-failover.spec.ts",
+   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-route-caption.spec.ts",
+   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-route-playback.spec.ts",
+   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-route.actions.spec.ts",
+   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-route.component.spec.ts",
+   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-route.fallback-name.spec.ts",
+   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-route.preview.spec.ts",
+   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-route.row-extras.spec.ts",
+   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-route.subtitles-note.spec.ts",
+   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-route.waiting-name.spec.ts",
+   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-saga.service.spec.ts",
+   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-selection.service.spec.ts",
+   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-similar.service.spec.ts",
+   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-watched.service.spec.ts",
+   "libs/portal/xtream/feature/src/lib/xtream-card-actions.spec.ts",
+   "libs/shared/interfaces/src/lib/vod-details-adapters.spec.ts",
+   "libs/ui/playback/src/lib/vod-details/vod-details-hero.state.spec.ts",
+   "libs/ui/playback/src/lib/vod-details/vod-details-presentation.spec.ts",
+   "libs/ui/playback/src/lib/vod-details/vod-details.component.spec.ts"
   ],
   "fausses": [
    {
-    "id": "categories-1",
+    "id": "vu-fiche-carte-00",
     "specs": [
-     "libs/portal/xtream/feature/src/lib/category-management-dialog/category-management-dialog.component.spec.ts"
+     "libs/portal/xtream/feature/src/lib/vod-details/vod-details-watched.service.spec.ts"
     ],
-    "tombe": "those its list shows",
-    "dit": "la cause : tout dessiné d’un coup"
+    "tombe": "does not touch the page after the route moved to another movie",
+    "dit": ""
    },
    {
-    "id": "categories-2",
+    "id": "vu-fiche-carte-01",
     "specs": [
-     "libs/portal/xtream/feature/src/lib/category-management-dialog/category-management-dialog.component.spec.ts"
+     "libs/portal/xtream/feature/src/lib/vod-details/vod-details-watched.service.spec.ts"
     ],
-    "tombe": "those its list shows",
-    "dit": "le lot avant l’image"
+    "tombe": "marks at the click, then reports a refused write and gives both rows back",
+    "dit": ""
    },
    {
-    "id": "categories-3",
+    "id": "vu-fiche-carte-02",
     "specs": [
-     "libs/portal/xtream/feature/src/lib/category-management-dialog/category-management-dialog.component.spec.ts"
+     "libs/portal/xtream/feature/src/lib/vod-details/vod-details-watched.service.spec.ts"
     ],
-    "tombe": "a search finds one",
-    "dit": "une recherche perd les lignes déjà là"
+    "tombe": "marks at the click, then reports a refused write and gives both rows back",
+    "dit": ""
    },
    {
-    "id": "categories-4",
+    "id": "vu-fiche-carte-03",
     "specs": [
-     "libs/portal/xtream/feature/src/lib/category-management-dialog/category-management-dialog.component.spec.ts"
+     "libs/portal/xtream/feature/src/lib/vod-details/vod-details-watched.service.spec.ts"
     ],
-    "tombe": "a search finds one",
-    "dit": "la liste rendue entière redessine tout"
-   },
-   {
-    "id": "categories-5",
-    "specs": [
-     "libs/portal/xtream/feature/src/lib/category-management-dialog/category-management-dialog.component.spec.ts"
-    ],
-    "tombe": "those its list shows",
-    "dit": "l’ascenseur ment"
-   },
-   {
-    "id": "categories-6",
-    "specs": [
-     "libs/portal/xtream/feature/src/lib/category-management-dialog/category-management-dialog.component.spec.ts"
-    ],
-    "tombe": "on the TV",
-    "dit": "la télé touchée"
-   },
-   {
-    "id": "categories-7",
-    "specs": [
-     "libs/portal/xtream/feature/src/lib/category-management-dialog/category-management-dialog.component.spec.ts"
-    ],
-    "tombe": "knows the sizes",
-    "dit": "la hauteur changée dans la feuille seule"
-   },
-   {
-    "id": "categories-8",
-    "specs": [
-     "libs/ui/components/src/lib/channel-list-container/groups-view/group-management-dialog/group-management-dialog.component.spec.ts"
-    ],
-    "tombe": "builds the rows its list shows first",
-    "dit": "les groupes M3U : tout dessiné d’un coup"
-   },
-   {
-    "id": "vue-episodes-1",
-    "specs": [
-     "libs/ui/components/src/lib/season-container/season-container.component.spec.ts"
-    ],
-    "tombe": "turns the episodes within the click",
-    "dit": "la vue change après une attente"
-   },
-   {
-    "id": "vue-episodes-2",
-    "specs": [
-     "libs/ui/components/src/lib/season-container/season-container.component.spec.ts"
-    ],
-    "tombe": "turns the episodes within the click",
-    "dit": "le bouton ne fait plus rien"
+    "tombe": "marks at the click, then reports a refused write and gives both rows back",
+    "dit": ""
    }
   ],
   "formes": [
-   "libs/portal/xtream/feature/src/lib/category-management-dialog/category-management-dialog.component.html",
-   "libs/portal/xtream/feature/src/lib/category-management-dialog/category-management-dialog.component.scss",
-   "libs/portal/xtream/feature/src/lib/category-management-dialog/category-management-dialog.component.spec.ts",
-   "libs/portal/xtream/feature/src/lib/category-management-dialog/category-management-dialog.component.ts",
-   "libs/portal/xtream/feature/src/lib/category-management-dialog/category-tag-groups.ts",
-   "libs/portal/xtream/feature/src/lib/new-titles/new-titles-first-cards.ts",
-   "libs/ui/components/src/index.ts",
-   "libs/ui/components/src/lib/channel-list-container/groups-view/group-management-dialog/group-management-dialog.component.html",
-   "libs/ui/components/src/lib/channel-list-container/groups-view/group-management-dialog/group-management-dialog.component.scss",
-   "libs/ui/components/src/lib/channel-list-container/groups-view/group-management-dialog/group-management-dialog.component.spec.ts",
-   "libs/ui/components/src/lib/channel-list-container/groups-view/group-management-dialog/group-management-dialog.component.ts",
-   "libs/ui/components/src/lib/check-list/after-the-image.ts",
-   "libs/ui/components/src/lib/check-list/check-list-first-rows.ts",
-   "libs/ui/components/src/lib/season-container/season-container.component.spec.ts",
-   "libs/ui/styles/_check-list.scss"
+   "libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.spec.ts",
+   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-route.actions.spec.ts",
+   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-watched.service.spec.ts",
+   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-watched.service.ts",
+   "libs/workspace/dashboard/data-access/src/lib/dashboard-data.service.spec.ts",
+   "libs/workspace/dashboard/data-access/src/lib/dashboard-data.service.ts",
+   "libs/workspace/dashboard/data-access/src/lib/dashboard-playback-positions.ts",
+   "libs/workspace/shell/feature/src/lib/workspace-shell/components/aurora-loading-screen/aurora-loading-screen.component.html",
+   "libs/workspace/shell/feature/src/lib/workspace-shell/components/aurora-loading-screen/aurora-loading-screen.component.spec.ts"
   ]
  }
 }

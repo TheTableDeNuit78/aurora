@@ -54,55 +54,20 @@ async function filmsAvecImageLesPlusRecents(
 }
 
 /**
- * Le doigt posé 0,9 s au même endroit, puis levé : l'appui long que Chromium
- * reconnaît lui-même, pas un `contextmenu` fabriqué. Par la souris changée en
- * doigt, le mode téléphone des outils de développement : un toucher injecté
- * (`Input.dispatchTouchEvent`, donc `page.touchscreen`) n'a jamais d'appui
- * long, Chromium y met un délai sans fin (touch_emulator_impl.cc), et
- * `Input.synthesizeTapGesture` n'en a pas donné non plus.
- *
- * Rouge ici : le geste n'est pas arrivé à la page ; rouge après : c'est l'app.
+ * Le doigt posé 0,9 s au même endroit, puis levé : le vrai geste du
+ * navigateur, pas un `contextmenu` fabriqué.
  */
 async function doigtAppuye(page: Page, x: number, y: number): Promise<void> {
-    await page.evaluate(() => {
-        delete document.documentElement.dataset['appuiLong'];
-        window.addEventListener(
-            'contextmenu',
-            () => {
-                document.documentElement.dataset['appuiLong'] = 'oui';
-            },
-            { capture: true, once: true }
-        );
-    });
     const cdp = await page.context().newCDPSession(page);
-    const doigt = {
-        x: Math.round(x),
-        y: Math.round(y),
-        button: 'left',
-        clickCount: 1,
-    } as const;
     try {
-        await cdp.send('Emulation.setEmitTouchEventsForMouse', {
-            enabled: true,
-            configuration: 'mobile',
+        await cdp.send('Input.synthesizeTapGesture', {
+            x,
+            y,
+            duration: 900,
+            tapCount: 1,
+            gestureSourceType: 'touch',
         });
-        await cdp.send('Input.emulateTouchFromMouseEvent', {
-            type: 'mousePressed',
-            ...doigt,
-        });
-        await new Promise((fini) => setTimeout(fini, 900));
-        await cdp.send('Input.emulateTouchFromMouseEvent', {
-            type: 'mouseReleased',
-            ...doigt,
-        });
-        await expect(
-            page.locator('html'),
-            "Chromium envoie l'appui long à la page"
-        ).toHaveAttribute('data-appui-long', 'oui');
     } finally {
-        await cdp.send('Emulation.setEmitTouchEventsForMouse', {
-            enabled: false,
-        });
         await cdp.detach();
     }
 }

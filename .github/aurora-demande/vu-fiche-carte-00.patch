@@ -1,0 +1,12 @@
+diff --git a/libs/portal/xtream/feature/src/lib/vod-details/vod-details-watched.service.ts b/libs/portal/xtream/feature/src/lib/vod-details/vod-details-watched.service.ts
+--- a/libs/portal/xtream/feature/src/lib/vod-details/vod-details-watched.service.ts
++++ b/libs/portal/xtream/feature/src/lib/vod-details/vod-details-watched.service.ts
+@@ -47,7 +47,7 @@ export class VodDetailsWatchedService {
+             // as the sheet is left; toggleWatched gives it back.
+             const playlistId = this.xtreamStore.currentPlaylist()?.id;
+             const vodId = this.routeVodId()?.();
+-            if (playlistId && vodId)
++            if (playlistId && !vodId)
+                 this.xtreamStore.showFilmPosition(playlistId, vodId, position);
+             // The write refused: the last one played may be another copy's.
+             return () => {

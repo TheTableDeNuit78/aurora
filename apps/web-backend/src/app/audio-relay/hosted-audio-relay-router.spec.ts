@@ -409,11 +409,17 @@ describe('hosted audio relay routes (C329 a, the phone reads the PC relay)', () 
                 { index: 0, language: 'fre', title: '' },
                 { index: 3, language: 'eng', title: 'SDH' },
             ],
+            {},
         ],
-        ['none read: an empty list', []],
+        ['none read: an empty list', [], {}],
+        [
+            'only picture ones (3R-MENU-SOUS-TITRES-EN-IMAGE-DIT-AUCUN-F4)',
+            [],
+            { pictureSubtitlesOnly: true as const },
+        ],
     ])(
         "3R-TEL-SOUS-TITRES-EMBLEE-F5: gives the phone the film's subtitles the PC read at the opening — %s",
-        async (_label, subtitles) => {
+        async (_label, subtitles, pictures) => {
             let relayUrl = '';
             const { open, relay } = await started(() =>
                 opened({
@@ -421,6 +427,7 @@ describe('hosted audio relay routes (C329 a, the phone reads the PC relay)', () 
                     token: TOKEN,
                     url: relayUrl,
                     subtitleTracks: subtitles,
+                    ...pictures,
                 })
             );
             relayUrl = relay.url(TOKEN);
@@ -430,6 +437,7 @@ describe('hosted audio relay routes (C329 a, the phone reads the PC relay)', () 
                 token: TOKEN,
                 url: `/v1/aurora/audio-relay/stream/${TOKEN}`,
                 subtitleTracks: subtitles,
+                ...pictures,
             });
         }
     );
