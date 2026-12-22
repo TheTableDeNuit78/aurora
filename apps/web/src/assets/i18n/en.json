@@ -832,15 +832,6 @@
             "TITLE": "Playback was cut off",
             "DESCRIPTION": "This file was playing fine, but it no longer arrives: your provider stopped sending it, or the connection dropped. It is not its format. Try again in a moment."
         },
-        "ACCOUNT_FULL": {
-            "TITLE": "Account full",
-            "HEADLINE": "This account is already in use on another device",
-            "DESCRIPTION": "Your playback was cut off: somebody is watching elsewhere with this account, or your provider has not given your place back yet. The app restarted nothing, so as not to cut anybody off.",
-            "RETRY_HINT": "Resumes at the same second, but may cut the other person off"
-        },
-        "CUT_RESTART": {
-            "RECONNECTING": "Reconnecting…"
-        },
         "ACCOUNT_IN_USE": {
             "TITLE": "Somebody is already on this account",
             "DESCRIPTION": "This account is already in use on another device, and your provider refuses this channel. Stop the other playback, then try again.",

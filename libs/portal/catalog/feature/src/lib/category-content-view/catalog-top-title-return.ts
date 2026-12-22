@@ -1,5 +1,6 @@
 import { DestroyRef, ElementRef, inject } from '@angular/core';
 import type { GridListComponent } from '@iptvnator/portal/shared/ui';
+import { readCatalogHeaderLine } from './catalog-header-line';
 import { CatalogTopTitleMemory } from './catalog-top-title-memory';
 
 /** What the page does with its title at the top (4-12-RETOUR-REGLAGES-F4). */
@@ -11,8 +12,13 @@ export interface CatalogTopTitleReturn {
      * it still goes with its title, and the page leaving keeps it.
      */
     heldForDetail(): boolean;
-    /** Back on the page: that title at its place, else the px as before. */
-    restore(scrollTop: number): void;
+    /**
+     * Back on the page: gives what puts that title at its place, else the px
+     * as before. The title is found once: the scroll that brings it back ends
+     * in its turn and notes it at another offset (the rows above get their
+     * real height, up to 54px), where the one saved finds it no more.
+     */
+    back(scrollTop: number): () => void;
 }
 
 /**
@@ -64,15 +70,19 @@ export function createCatalogTopTitleReturn(
             heldForDetail = true;
         },
         heldForDetail: () => heldForDetail,
-        restore(scrollTop) {
+        back(scrollTop) {
             // Stalker's sheet opens in this same page: once it closes and
             // its offset is given back, the page leaving saves its own.
             heldForDetail = false;
-            const grid = gridList();
             const title = memory.at(list(), scrollTop);
-            if (!title || !grid?.topTitle.restore(title)) {
-                grid?.restoreScrollPosition(scrollTop);
-            }
+            return () => {
+                // Its place is counted from the line under the header.
+                readCatalogHeaderLine(host);
+                const grid = gridList();
+                if (!title || !grid?.topTitle.restore(title)) {
+                    grid?.restoreScrollPosition(scrollTop);
+                }
+            };
         },
     };
 }

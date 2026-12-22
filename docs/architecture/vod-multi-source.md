@@ -526,10 +526,18 @@ live `get_vod_info` against a foreign playlist's credentials, which can fail
 offline, on an expired account, or behind Cloudflare.
 
 So: rows render instantly from the FTS match with `parsed` provenance, and a URL
-is resolved only when the user clicks play, pins, or checks. Containers are
-memoised per `(playlistId, streamId)` for the session, and a container learned
-earlier is reused if the portal later goes unreachable. Resolution is never
-fanned out on page load.
+is resolved only when the user clicks play, pins, or checks, or when the pointer
+rests on that play button. Containers are memoised per `(playlistId, streamId)`
+for the session, and a container learned earlier is reused if the portal later
+goes unreachable. Resolution is never fanned out on page load, nor when the menu
+opens.
+
+A play button reached (`appSheetPrefetch`: 0.15 s of pointer or keyboard, or the
+press) asks its version ahead through `VOD_SOURCE_AHEAD`, which the VOD route
+gives the rows; the sheet's own play button does it for a pinned copy. The click
+takes that answer, on its way or here, for ten seconds. One answer of an account
+about one film serves a minute, so "check" followed by "play" asks it once; a
+failure, or an answer that names no file, is not kept.
 
 ## Switching without losing the timecode
 

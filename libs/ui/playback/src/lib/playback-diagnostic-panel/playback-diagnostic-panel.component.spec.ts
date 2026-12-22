@@ -377,36 +377,6 @@ describe('PlaybackDiagnosticPanelComponent', () => {
         );
     });
 
-    // 3R-COMPTE-PLEIN-MUET-APRES-COUPURE-F1 (Hugo, 22 Dec 2026 at 21:35).
-    it('says « Compte plein » for a cut film, before the provider’s silence, « Réessayer » with its warning', () => {
-        const host = fixture.nativeElement as HTMLElement;
-        const said = () =>
-            [
-                '.web-player-diagnostic__badge',
-                '.web-player-diagnostic__headline',
-                '.web-player-diagnostic__description',
-                '[data-test-id="playback-retry"] .web-player-diagnostic__player-hint',
-            ].map((part) => host.querySelector(part)?.textContent?.trim());
-        fixture.componentRef.setInput('diagnostic', {
-            ...DIAGNOSTIC,
-            code: PlaybackDiagnosticCode.NetworkError,
-            sourceReadBefore: true,
-        });
-        fixture.componentRef.setInput('recommendations', [
-            recommendation('retry', { priority: 'primary' }),
-        ]);
-        fixture.componentRef.setInput('accountInUse', true);
-        fixture.componentRef.setInput('providerSilent', true);
-        fixture.componentRef.setInput('accountFull', true);
-        fixture.detectChanges();
-        expect(said()).toEqual([
-            'PLAYBACK_DIAGNOSTICS.ACCOUNT_FULL.TITLE',
-            'PLAYBACK_DIAGNOSTICS.ACCOUNT_FULL.HEADLINE',
-            'PLAYBACK_DIAGNOSTICS.ACCOUNT_FULL.DESCRIPTION',
-            'PLAYBACK_DIAGNOSTICS.ACCOUNT_FULL.RETRY_HINT',
-        ]);
-    });
-
     // 3R-PC-REPRENDRE-CONTENEUR-F5 (Hugo, 10 Dec 2026 at 02:24: « j'ai le
     // meme probleme sur pc quand je fais juste reprendre »): his provider
     // refused every connection, and the panel blamed the .mkv's container.
@@ -560,34 +530,6 @@ describe('PlaybackDiagnosticPanelComponent', () => {
             );
         });
 
-        // C647 B: on the phone no probe can ask, a cut film's account can.
-        it('says so for a cut film whose account did not answer, and copies it', () => {
-            fixture.componentRef.setInput('diagnostic', {
-                ...DIAGNOSTIC,
-                code: PlaybackDiagnosticCode.NetworkError,
-            });
-            fixture.componentRef.setInput('cut', {
-                place: 'unreachable',
-                attempts: 3,
-            });
-            fixture.detectChanges();
-            expect(text('.web-player-diagnostic__badge')).toContain(
-                'PLAYBACK_DIAGNOSTICS.PROVIDER_UNREACHABLE.TITLE'
-            );
-            expect(JSON.parse(component.diagnosticReport())).toMatchObject({
-                accountPlace: 'unreachable',
-                restartAttempts: 3,
-            });
-
-            // The account answered since: another cause again.
-            fixture.componentRef.setInput('cut', {
-                place: 'free',
-                attempts: 3,
-            });
-            fixture.detectChanges();
-            expect(component.providerUnreachable()).toBe(false);
-        });
-
         // 3R-REESSAYER-INDICE-INJOIGNABLE-F4 (the 4th window, 10 Dec 2026):
         // under « Réessayer », the cause the panel tells — never « the error
         // identified no other compatible player », which blamed the player.
@@ -716,7 +658,7 @@ describe('PlaybackDiagnosticPanelComponent', () => {
         });
     });
 
-    it('publishes only the issue code after render, including repeated codes on new issues', () => {
+    it('publishes the issue and what was playing after render, once per issue, repeated codes included', () => {
         const events: unknown[] = [];
         fixture.nativeElement.addEventListener(
             'iptvnator:playback-issue',
@@ -724,7 +666,21 @@ describe('PlaybackDiagnosticPanelComponent', () => {
         );
         fixture.detectChanges();
         TestBed.tick();
-        expect(events).toEqual([{ code: DIAGNOSTIC.code }]);
+        const issue = {
+            code: DIAGNOSTIC.code,
+            url: PLAYBACK.streamUrl,
+            title: PLAYBACK.title,
+        };
+        expect(events).toEqual([issue]);
+        // The next video, before it has failed: the issue shown is not its own.
+        const next = {
+            streamUrl: 'https://synthetic.example/next.m3u8',
+            title: 'Next Movie',
+        };
+        fixture.componentRef.setInput('playback', next);
+        fixture.detectChanges();
+        TestBed.tick();
+        expect(events).toEqual([issue]);
         fixture.componentRef.setInput('diagnostic', {
             ...DIAGNOSTIC,
             sourceUrl: 'https://synthetic.example/next.m3u8',
@@ -732,8 +688,8 @@ describe('PlaybackDiagnosticPanelComponent', () => {
         fixture.detectChanges();
         TestBed.tick();
         expect(events).toEqual([
-            { code: DIAGNOSTIC.code },
-            { code: DIAGNOSTIC.code },
+            issue,
+            { code: DIAGNOSTIC.code, url: next.streamUrl, title: next.title },
         ]);
     });
 

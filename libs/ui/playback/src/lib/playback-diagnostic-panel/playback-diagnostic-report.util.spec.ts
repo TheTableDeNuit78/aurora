@@ -377,27 +377,6 @@ describe('safe diagnostic report', () => {
                 read(jump, { probe: 'answered', httpStatus: 0 })
             ).not.toHaveProperty('providerHttpStatus');
         });
-
-        it('says what the account answered for a cut film, and the tries made (C647 B)', () => {
-            expect(
-                read(jump, {
-                    probe: 'unavailable',
-                    cut: { place: 'full', attempts: 1 },
-                })
-            ).toMatchObject({ accountPlace: 'full', restartAttempts: 1 });
-            for (const cut of [
-                null,
-                { place: null, attempts: 4 },
-                { place: 'http://provider.test/HUGO', attempts: '1' },
-            ]) {
-                const report = read(jump, {
-                    probe: 'unavailable',
-                    cut,
-                } as unknown as Parameters<typeof createDiagnosticReport>[3]);
-                expect(report).not.toHaveProperty('accountPlace');
-                expect(report).not.toHaveProperty('restartAttempts');
-            }
-        });
     });
 
     it('does not carry another engine’s evidence', () => {

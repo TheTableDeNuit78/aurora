@@ -141,6 +141,7 @@ export class WorkspaceShellSearchService {
     readonly listSearch: CatalogListSearch = {
         query: this.searchSync.searchQuery,
         input: (value) => this.searchSync.onSearchInput(value),
+        keep: () => this.searchSync.keepTypedTerm(),
         pageField: computed(() => this.wholeAccount()?.pageField ?? false),
     };
     readonly searchCapability = computed<WorkspaceSearchCapability>(() => {
