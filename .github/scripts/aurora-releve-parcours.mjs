@@ -53,6 +53,11 @@ export function direDetail(parcours) {
         const e = p.evidence ?? {};
         const appels = Object.entries(e.ipcCallsByMethod ?? {});
         if (!lignes.length && appels.length) lignes.push(`appels : ${appels.map(([n, v]) => (v > 1 ? `${n} x${v}` : n)).join(', ')}`);
+        if (lignes.length === 1 && e.domMutationSlices) {
+            const par = {};
+            for (const t of Object.values(e.domMutationSlices)) for (const [n, v] of Object.entries(t)) par[n] = (par[n] ?? 0) + v;
+            lignes.push(`changements, par élément : ${Object.entries(par).sort((a, b) => b[1] - a[1]).slice(0, 40).map(([n, v]) => `${n} ${v}`).join(' | ')}`);
+        }
         const sauts = [...(e.layoutShift?.shifts ?? []), ...(e.settle?.lateShifts ?? [])];
         for (const s of sauts) {
             const quoi = (s.sources ?? []).map((q) => `${q.node} (x ${q.deltaX}, y ${q.deltaY}, l ${q.deltaWidth}, h ${q.deltaHeight})`).join(' ; ');

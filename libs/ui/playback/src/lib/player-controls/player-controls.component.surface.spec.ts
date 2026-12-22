@@ -214,17 +214,7 @@ describe('PlayerControlsComponent surface, fullscreen and shortcuts', () => {
             expect(fake.commands.togglePlay).not.toHaveBeenCalled();
         });
 
-        it('an outside pointerdown closes open menus', () => {
-            component.toggleMenu('settings');
-            expect(component.anyMenuOpen()).toBe(true);
-
-            document.body.dispatchEvent(
-                new MouseEvent('pointerdown', { bubbles: true })
-            );
-            expect(component.anyMenuOpen()).toBe(false);
-        });
-
-        it('keeps menus open for pointerdown inside the sibling controls root', () => {
+        it('keeps menus open for pointerdown inside the sibling controls root; an outside one closes them, and does nothing once none is open', () => {
             const controlsRoot = fixture.nativeElement as HTMLElement;
             const popoverChild = document.createElement('button');
             controlsRoot.appendChild(popoverChild);
@@ -240,10 +230,7 @@ describe('PlayerControlsComponent surface, fullscreen and shortcuts', () => {
                 new MouseEvent('pointerdown', { bubbles: true })
             );
             expect(component.anyMenuOpen()).toBe(false);
-        });
 
-        it('an outside pointerdown with no open menus is a no-op', () => {
-            expect(component.anyMenuOpen()).toBe(false);
             document.body.dispatchEvent(
                 new MouseEvent('pointerdown', { bubbles: true })
             );

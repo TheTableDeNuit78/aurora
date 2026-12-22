@@ -1502,6 +1502,15 @@ The query alone, on a copy of a real library of 153,344 titles (Windows,
 median of a term is 54 ms, 71 ms for one term in ten, 79 ms at most; the
 slowest single run, the first of all, took 137 ms.
 
+J4 types `system`. A term under three letters searches nothing, so four
+searches run (`sys`, `syst`, `syste`, `system`) where one did. On the runner
+(22 Dec 2026, run 51077375843, identical in its five iterations)
+`renderer.ipcCallsPerSearch` goes from 2 to 5: four `dbSearchContent`, and
+the one `dbGetAllCategories` of before, read once per account and kind
+(`AccountCategoryNamesService`). `renderer.sqlStatementsPerSearch` goes from
+3 to 9: a search reads the titles written as typed, then those found without
+their accents, two statements each time.
+
 ## `renderer.initialBytes`
 
 The bytes a browser fetches before Angular can bootstrap, read from the built
@@ -1847,8 +1856,18 @@ jobs since #1816 and in all 18 iterations of three runs of #1899. They guarded
 the debounce until 22 Dec 2026; since the search follows
 [each letter](#each-letter) they guard one query per letter, from the third
 on: a second query for the same term, or a category list read again at each
-letter, raises them. Like the entries in the table they carry the
+letter, raises them. They read 5 and 9 since then.
+Like the entries in the table they carry the
 guard-only note: #1899 halved the J4 wall clock without moving either.
+
+Two J2 entries moved the same day (run 51077375843).
+`open-source/renderer.ipcCallsToFirstPage` went down to 14: Films and Series
+show what the database holds without waiting for the provider's account check
+(5-FILMS-F3), 12 to 14 calls where the runs before read 25 to 27.
+`open-source/renderer.domMutationsToFirstPage` went up to 3,359, slack 20: it
+had been over its old value of 3,302 for weeks, and its note says what is
+known of the difference. `open-source/renderer.cdTicksToFirstPage` stays at 8:
+most iterations read 7, one run of the day still read 8 twice.
 
 Being deterministic is not the same as being validated. Principle 3 of the
 plan promotes a counter to a guardrail once a PR has shown that lowering it
