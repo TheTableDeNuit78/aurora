@@ -53,12 +53,83 @@ async function filmsAvecImageLesPlusRecents(
         .map(({ film }) => film.name);
 }
 
+/**
+ * Le doigt posé 0,9 s au même endroit, puis levé : l'appui long que Chromium
+ * reconnaît lui-même, pas un `contextmenu` fabriqué. Par la souris changée en
+ * doigt, le mode téléphone des outils de développement : un toucher injecté
+ * (`Input.dispatchTouchEvent`, donc `page.touchscreen`) n'a jamais d'appui
+ * long, Chromium y met un délai sans fin (touch_emulator_impl.cc), et
+ * `Input.synthesizeTapGesture` n'en a pas donné non plus.
+ *
+ * Rouge ici : le geste n'est pas arrivé à la page ; rouge après : c'est l'app.
+ */
+async function doigtAppuye(page: Page, x: number, y: number): Promise<void> {
+    await page.evaluate(() => {
+        delete document.documentElement.dataset['appuiLong'];
+        window.addEventListener(
+            'contextmenu',
+            () => {
+                document.documentElement.dataset['appuiLong'] = 'oui';
+            },
+            { capture: true, once: true }
+        );
+    });
+    const cdp = await page.context().newCDPSession(page);
+    const doigt = {
+        x: Math.round(x),
+        y: Math.round(y),
+        button: 'left',
+        clickCount: 1,
+    } as const;
+    try {
+        await cdp.send('Emulation.setEmitTouchEventsForMouse', {
+            enabled: true,
+            configuration: 'mobile',
+        });
+        await cdp.send('Input.emulateTouchFromMouseEvent', {
+            type: 'mousePressed',
+            ...doigt,
+        });
+        await new Promise((fini) => setTimeout(fini, 900));
+        await cdp.send('Input.emulateTouchFromMouseEvent', {
+            type: 'mouseReleased',
+            ...doigt,
+        });
+        await expect(
+            page.locator('html'),
+            "Chromium envoie l'appui long à la page"
+        ).toHaveAttribute('data-appui-long', 'oui');
+    } finally {
+        await cdp.send('Emulation.setEmitTouchEventsForMouse', {
+            enabled: false,
+        });
+        await cdp.detach();
+    }
+}
+
 /** Le compte ajouté (Films s'ouvre), l'app en français, Films relu. */
 async function ouvrirFilms(page: Page): Promise<void> {
     await addXtreamPortal(page, COMPTE);
     await page.evaluate((langue) => localStorage.setItem(langue, 'fr'), LANGUE);
     await page.reload();
     await expect(page.locator('html')).toHaveAttribute('lang', /^fr/);
+}
+
+/**
+ * Le Retour d'Android quand une feuille est ouverte : le système demande de
+ * fermer (`CloseWatcher`). Au clavier, la même demande est Échap, donnée ici
+ * sans que la page voie la touche : seule la demande compte.
+ * (`page.goBack()` recule dans l'historique, ce que ce Retour ne fait plus.)
+ */
+async function demanderDeFermer(page: Page): Promise<void> {
+    await page.evaluate(() =>
+        window.addEventListener(
+            'keydown',
+            (touche) => touche.stopImmediatePropagation(),
+            { capture: true, once: true }
+        )
+    );
+    await page.keyboard.press('Escape');
 }
 
 test.use({ serviceWorkers: 'block', testIdAttribute: 'data-test-id' });
@@ -80,7 +151,7 @@ test.describe('@telephone Films au téléphone tenu debout', () => {
     );
     test.use({ viewport: TELEPHONE, hasTouch: true, isMobile: true });
 
-    test('Films de haut en bas : la vitrine, les pastilles, tourné, le tri et le visionnage, la page Catégories, puis Séries', async ({
+    test('Films de haut en bas : la vitrine, les pastilles, tourné, le tri et le visionnage, le doigt appuyé, la page Catégories, puis Séries', async ({
         page,
         request,
     }) => {
@@ -334,6 +405,16 @@ test.describe('@telephone Films au téléphone tenu debout', () => {
             await expect(feuille).toHaveCount(0);
             await expect(tri).toHaveText(/^\s*Nom \(A→Z\)\s*$/);
 
+            // Le Retour d'Android aussi, et Films reste dessous
+            // (3R-TEL-RETOUR-FEUILLE-QUITTE-LA-PAGE-F8).
+            const adresse = page.url();
+            await tri.tap();
+            await expect(feuille).toBeVisible();
+            await demanderDeFermer(page);
+            await expect(feuille).toHaveCount(0);
+            expect(page.url()).toBe(adresse);
+            await expect(tri).toHaveText(/^\s*Nom \(A→Z\)\s*$/);
+
             // La feuille « Montrer » : « Vus » n'en garde aucun (rien n'est vu
             // sur ce compte), la pastille allumée ; « Tous les films » les rend.
             const avant = await cartes.count();
@@ -365,6 +446,38 @@ test.describe('@telephone Films au téléphone tenu debout', () => {
             expect(
                 await page.evaluate(() => document.documentElement.scrollWidth)
             ).toBeLessThanOrEqual(TELEPHONE.width);
+        });
+
+        // 3R-TEL-REGLAGES-MOTS-SOURIS-F1 : au téléphone, les Réglages disent
+        // « Garde le doigt appuyé sur une affiche…, puis « Masquer ce titre » » ;
+        // la ligne « réafficher » remet le titre pour les étapes d'après.
+        await test.step('le doigt appuyé sur une affiche : son menu, « Masquer ce titre », puis « réafficher »', async () => {
+            const carte = page
+                .locator(
+                    'app-grid-list.grid-list--aurora .grid-list__grid > mat-card'
+                )
+                .first();
+            await carte.scrollIntoViewIfNeeded();
+            const nom = (await carte.getAttribute('title')) ?? '';
+            expect(nom).not.toBe('');
+            const boite = await carte.boundingBox();
+            expect(boite).not.toBeNull();
+            const b = boite as NonNullable<typeof boite>;
+            const adresse = page.url();
+
+            await doigtAppuye(page, b.x + b.width / 2, b.y + b.height / 3);
+            const masquer = page.getByTestId('catalog-card-hide');
+            await expect(masquer).toBeVisible();
+            // Le doigt levé n'a pas ouvert la fiche dessous.
+            expect(page.url()).toBe(adresse);
+
+            await masquer.tap();
+            const masques = page.getByTestId('catalog-hidden-titles');
+            await expect(masques).toHaveText(/1 titre\(s\) masqué\(s\)/);
+            await expect(carte).not.toHaveAttribute('title', nom);
+            await masques.tap();
+            await expect(masques).toHaveCount(0);
+            await expect(carte).toHaveAttribute('title', nom);
         });
 
         // T-CATEGORIES-PASTILLES (Hugo, 7 déc. 2026 à 21:10, #2184 : « termine
@@ -615,6 +728,14 @@ test.describe('@telephone Films au téléphone tenu debout', () => {
             await expect(page.getByTestId('catalog-result-scope')).toHaveText(
                 `· ${nom}`
             );
+
+            // Le Retour d'Android fait comme ‹.
+            const adresse = page.url();
+            await liste.tap();
+            await expect(pageCategories).toHaveClass(/drawer-open/);
+            await demanderDeFermer(page);
+            await expect(pageCategories).not.toHaveClass(/drawer-open/);
+            expect(page.url()).toBe(adresse);
 
             // La barre du bas reste utilisable : Séries, d'un toucher.
             await liste.tap();

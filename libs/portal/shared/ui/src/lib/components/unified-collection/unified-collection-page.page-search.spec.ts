@@ -1,5 +1,6 @@
 import { signal } from '@angular/core';
 import { ComponentFixture } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
 import {
     CATALOG_LIST_SEARCH,
     CatalogListSearch,
@@ -7,6 +8,7 @@ import {
 } from '@iptvnator/portal/shared/util';
 import { UnifiedCollectionPageComponent } from './unified-collection-page.component';
 import { unifiedCollectionPageBed } from './testing/unified-collection-page.bed';
+import { StubUnifiedFavoritesFamiliesComponent } from './testing/unified-collection-tab-stubs';
 
 /**
  * Favourites' own field (C200 b, Hugo, 29 Nov 2026 at 18:05: « Q2, oui »):
@@ -58,14 +60,50 @@ describe('UnifiedCollectionPageComponent — the page’s own field (C200 b)', (
         expect(field()).toBeNull();
     });
 
-    it('leaves History its own « Filtrer… » alone', async () => {
+    // 5-FAVORIS-HISTORIQUE-CHAQUE-LETTRE-F6: the rows read `q`, written 0.3 s
+    // after the last letter.
+    it('filters the rows at each letter, before the address has it', async () => {
+        await show();
+        fixture.componentInstance.allItems.set([
+            {
+                uid: 'xtream::playlist-1::dune',
+                name: 'Dune',
+                contentType: 'movie',
+                sourceType: 'xtream',
+                playlistId: 'playlist-1',
+                playlistName: 'Playlist One',
+            },
+        ]);
+
+        for (const typed of ['d', 'du', 'dun ']) {
+            query.set(typed);
+            fixture.detectChanges();
+            const rows = fixture.debugElement.query(
+                By.directive(StubUnifiedFavoritesFamiliesComponent)
+            ).componentInstance as StubUnifiedFavoritesFamiliesComponent;
+            expect(rows.searchTerm()).toBe(typed.trim());
+        }
+    });
+
+    it('leaves History its own « Filtrer… » alone, showing what is typed, its last space too', async () => {
         fixture.componentRef.setInput('mode', 'recent');
         await show();
 
-        expect(host().querySelector('.hist-search__box')).not.toBeNull();
+        const filter = () =>
+            host().querySelector<HTMLInputElement>('.hist-search__box');
+        expect(filter()).not.toBeNull();
         expect(
             host().querySelector('[data-test-id="page-list-search"]')
         ).toBeNull();
+
+        // « dune 2 », the 2 deleted: the space went with it, and the next
+        // letter stuck to « dune ».
+        for (const typed of ['dune 2', 'dune ']) {
+            filter()!.value = typed;
+            query.set(typed);
+            fixture.detectChanges();
+            expect(filter()!.value).toBe(typed);
+        }
     });
 
     /**
@@ -75,6 +113,9 @@ describe('UnifiedCollectionPageComponent — the page’s own field (C200 b)', (
      * meanwhile was lost (navigation-context.e2e.ts:107, red on 18 Dec 2026).
      */
     describe('an empty list that loads again', () => {
+        // Nothing typed yet: « nothing here » could show.
+        beforeEach(() => query.set(''));
+
         const dune: UnifiedCollectionItem = {
             uid: 'xtream::playlist-2::dune',
             name: 'Dune',

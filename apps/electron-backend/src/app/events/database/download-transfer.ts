@@ -8,6 +8,7 @@ import {
     getPartialDownloadSize,
     type ReservedPartialDownloadFile,
 } from './download-file-path';
+import { abandonAnswer, refuseAPage } from './download-not-a-film';
 import {
     persistProgress,
     persistTransferStart,
@@ -197,6 +198,7 @@ export async function transferToPartialFile(
             response.headers,
             resumeOffset
         );
+        await refuseAPage(response, task, effectiveOffset, retainedOffset);
         // Overlap verification only holds when the response actually starts
         // at the rewound offset; a 200 answer to a Range request restarts
         // from byte zero and rewrites instead.
@@ -209,10 +211,7 @@ export async function transferToPartialFile(
             );
         }
     } catch (error) {
-        // Abandon the unconsumed response body; swallow its error events so
-        // destroying a stream nobody is piping cannot crash the process.
-        readable.on('error', () => undefined);
-        readable.destroy();
+        abandonAnswer(readable);
         throw error;
     }
 
@@ -221,8 +220,7 @@ export async function transferToPartialFile(
         // replay treated as the end. They cannot be appended without a fresh
         // overlap proof, so retire this response and let the next attempt
         // resume through the ordinary rewound verification.
-        readable.on('error', () => undefined);
-        readable.destroy();
+        abandonAnswer(readable);
         const probeTotal = getTotalBytes(response.headers, effectiveOffset);
         task.totalBytes = probeTotal;
         throw new TruncatedTransferError({

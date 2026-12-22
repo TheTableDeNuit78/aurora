@@ -33,6 +33,7 @@ import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
+import { OnTouchPipe } from '@iptvnator/pipes';
 import {
     ChannelListItemComponent,
     ChannelListSkeletonComponent,
@@ -172,6 +173,7 @@ import { StalkerWorkspaceRouteSession } from '../stalker-workspace-route-session
         PortalEmptyStateComponent,
         ResizableDirective,
         StalkerItvAllItemsComponent,
+        OnTouchPipe,
         TranslatePipe,
         WebPlayerViewComponent,
     ],
@@ -1190,7 +1192,7 @@ export class StalkerLiveStreamLayoutComponent
             !this.hostElement.nativeElement.closest('[inert]')
         ) {
             event.preventDefault();
-            this.livePanels.toggleSidebar();
+            if (!event.repeat) this.livePanels.toggleSidebar();
         }
     }
 

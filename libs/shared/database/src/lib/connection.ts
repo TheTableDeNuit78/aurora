@@ -163,7 +163,14 @@ const TMDB_METADATA_TABLE_SQL = `CREATE TABLE IF NOT EXISTS tmdb_metadata (
       payload TEXT,
       fetched_at TEXT DEFAULT (datetime('now'))
   )`;
-const TMDB_METADATA_INDEX_SQL = `CREATE UNIQUE INDEX IF NOT EXISTS tmdb_metadata_lookup_unique ON tmdb_metadata(media_type, lookup_key, language)`;
+const TMDB_METADATA_INDEX_STATEMENTS = [
+    `CREATE UNIQUE INDEX IF NOT EXISTS tmdb_metadata_lookup_unique ON tmdb_metadata(media_type, lookup_key, language)`,
+    // 5-LANCEMENT-F4: the cards' names alone, for the first read of every start
+    // (`getTmdbCardTitles`, which Home waits behind). It walked the whole table,
+    // 155,022 rows for 12,076 names on Hugo's base: 82 to 117 ms on a copy of
+    // it, 13 to 20 with this index (22 Dec 2026; 1 MB, made once in 80 ms).
+    `CREATE INDEX IF NOT EXISTS tmdb_metadata_card_titles ON tmdb_metadata(language, media_type DESC, lookup_key, payload) WHERE lookup_key >= 'cardTitle:' AND lookup_key < 'cardTitle;' AND payload IS NOT NULL`,
+];
 // No unique index: re-recording the same channel is a normal workflow, and
 // playlist_id carries no FK so recordings survive source deletion.
 const RECORDINGS_TABLE_SQL = `CREATE TABLE IF NOT EXISTS recordings (
@@ -430,7 +437,7 @@ const CREATE_TABLE_STATEMENTS = [
     ...RECORDINGS_INDEX_STATEMENTS,
     // TMDB metadata cache (details payloads + search match resolutions)
     TMDB_METADATA_TABLE_SQL,
-    TMDB_METADATA_INDEX_SQL,
+    ...TMDB_METADATA_INDEX_STATEMENTS,
     // The listening's titles, one row each (3R-ECOUTE-TOUT): made with the
     // others, so the backup's triggers on it never miss their table.
     HEARD_FRENCH_TABLE_SQL,
@@ -1143,7 +1150,9 @@ function widenTmdbMetadataMediaTypeCheck(sqliteDb: Database.Database): void {
         const rebuild = sqliteDb.transaction(() => {
             sqliteDb.prepare(`DROP TABLE IF EXISTS tmdb_metadata`).run();
             sqliteDb.prepare(TMDB_METADATA_TABLE_SQL).run();
-            sqliteDb.prepare(TMDB_METADATA_INDEX_SQL).run();
+            for (const statement of TMDB_METADATA_INDEX_STATEMENTS) {
+                sqliteDb.prepare(statement).run();
+            }
         });
         rebuild();
         console.log(

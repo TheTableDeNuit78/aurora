@@ -258,7 +258,7 @@ export const CARD_MENU_EDGE_PX = 8;
                 .mat-menu-panel-exit-animation
             ):not(.mat-menu-panel-animations-disabled) {
             animation: catalog-card-menu-fade-up 130ms
-                cubic-bezier(0.2, 0.7, 0.3, 1);
+                cubic-bezier(0.2, 0.7, 0.3, 1) -16ms;
         }
 
         /*
@@ -309,6 +309,8 @@ export class CatalogCardMenuComponent {
         if (!this.hiddenTitles()?.supported()) return;
         request.event.preventDefault();
         this.item.set(request.item);
+        // Asked for now, it is there once the pointer reaches its row.
+        this.actions()?.prepareLink?.(request.item);
         this.position.set({
             x: `${request.clientX}px`,
             y: `${request.clientY}px`,

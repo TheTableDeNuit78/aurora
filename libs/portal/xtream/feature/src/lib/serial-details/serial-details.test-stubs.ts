@@ -41,6 +41,7 @@ export class StubSeasonContainerComponent {
     readonly episodeCastRequested = output<unknown>();
     readonly playbackToggleRequested = output<unknown>();
     readonly seasonPlaybackToggleRequested = output<unknown>();
+    readonly seasonPrefetch = output<string>();
 }
 
 @Component({
@@ -72,6 +73,7 @@ export class StubPortalInlinePlayerComponent {
     readonly nextEpisodeRequested = output<void>();
     readonly upNextEpisodeSelected = output<unknown>();
     readonly episodePanelSeasonSelected = output<string>();
+    readonly episodePanelSeasonPrefetch = output<string>();
     // « Sur la télé » in the player (Hugo, 1 Dec. 2026 at 14:09).
     readonly castAvailable = input(false);
     readonly castBusy = input(false);

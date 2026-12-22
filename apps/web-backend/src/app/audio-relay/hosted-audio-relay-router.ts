@@ -186,6 +186,9 @@ export function createHostedAudioRelayRouter(
             ...(result.subtitleTracks
                 ? { subtitleTracks: result.subtitleTracks }
                 : {}),
+            ...(result.pictureSubtitlesOnly
+                ? { pictureSubtitlesOnly: result.pictureSubtitlesOnly }
+                : {}),
         } satisfies AudioRelayOpenResult);
     });
 

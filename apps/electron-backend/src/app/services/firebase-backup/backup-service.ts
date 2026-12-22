@@ -196,6 +196,7 @@ export class FirebaseBackupService {
                 known.settings !== null && known.signedIn && known.hasKey,
             state: runner?.state ?? this.idleState(),
             lastSuccessAt: runner?.lastSuccessAt ?? this.lastSuccessAt,
+            lastReadBackAt: runner?.lastReadBackAt,
             lastError: runner === null ? this.lastError : runner.lastError,
             apiKey: shown?.apiKey ?? null,
             databaseUrl: shown?.databaseUrl ?? null,

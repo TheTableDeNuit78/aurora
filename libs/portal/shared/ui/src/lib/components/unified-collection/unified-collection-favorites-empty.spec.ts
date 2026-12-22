@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import {
     buildFavoritesEmptyGestures,
     buildFavoritesEmptySentence,
@@ -131,6 +133,52 @@ describe('buildFavoritesEmptyGestures (Aurora empty favourites)', () => {
         ]);
         expect(gestures[2].detailKey).toBe(
             'WORKSPACE.GLOBAL_FAVORITES.GESTURE_SERIES_DETAIL'
+        );
+    });
+
+    /**
+     * 3R-FAVORIS-VIDE-ETOILE-FAUSSE-F6: the old app's words sent to « the
+     * top of each poster » and « the end of each row », where the star no
+     * longer is. One text for the PC and the phone (C471), so each names
+     * a place true on both; the star is read there, in the code.
+     */
+    it('says where the star is, on the PC as on a phone', () => {
+        const repo = join(__dirname, '../../../../../../../..');
+        const read = (path: string) =>
+            readFileSync(join(repo, path), 'utf8').replace(/\s+/g, ' ');
+        const words = (lang: 'fr' | 'en') => {
+            const { GESTURE_LIVE_DETAIL, GESTURE_MOVIES_DETAIL } = JSON.parse(
+                read(`apps/web/src/assets/i18n/${lang}.json`)
+            ).WORKSPACE.GLOBAL_FAVORITES;
+            return [GESTURE_LIVE_DETAIL, GESTURE_MOVIES_DETAIL];
+        };
+        expect(words('fr')).toEqual([
+            'l’étoile est à droite de chaque chaîne, dans Direct',
+            'l’étoile est sur la fiche de chaque film',
+        ]);
+        expect(words('en')).toEqual([
+            'the star is on the right of each channel, in Live TV',
+            "the star is on each movie's page",
+        ]);
+
+        // Direct: the PC's tiles, then the phone's rows.
+        const grid = 'libs/portal/shared/ui/src/lib/components/grid-list';
+        expect(read(`${grid}/grid-list-tiles.scss`)).toMatch(
+            /\.grid-card-fav \{ top: 8px; right: 8px;/
+        );
+        expect(read(`${grid}/grid-list-channels-phone.scss`)).toMatch(
+            /\.grid-card-fav \{[^}]*justify-self: end;/
+        );
+        // A film's page, Xtream's then Stalker's; the poster is no place to
+        // name: the phone's sheet hides its star.
+        for (const page of [
+            'libs/portal/xtream/feature/src/lib/vod-details/vod-details-route.component.html',
+            'libs/ui/playback/src/lib/vod-details/vod-details.component.html',
+        ]) {
+            expect(read(page)).toContain('testId="vod-favorite-toggle"');
+        }
+        expect(read(`${grid}/grid-list-phone.scss`)).toMatch(
+            /\.grid-card-fav-zone \{ display: none;/
         );
     });
 
