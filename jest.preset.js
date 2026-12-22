@@ -45,11 +45,6 @@ module.exports = {
             path.join(__dirname, 'tools/testing/as-is.transform.cjs'),
         ...nxPreset.transform,
     },
-    // The same headroom as jest.web-esm.workspace.ts, which says why: Angular
-    // compiles a screen's templates the first time it shows, inside the first
-    // test's own time. The heaviest take 1.3 and 1.9 s of it on a dev PC, and
-    // more than Jest's 5 s on a slow or loaded machine, with no defect behind.
-    testTimeout: 15_000,
     ...cacheDirectory,
     globals: { ...nxPreset.globals, __COLLECTS_COVERAGE__: collectsCoverage },
     coverageReporters,

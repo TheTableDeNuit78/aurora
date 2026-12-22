@@ -1,0 +1,13 @@
+diff --git a/libs/ui/styles/_live-tiles-page.scss b/libs/ui/styles/_live-tiles-page.scss
+index ae7e25647..8ae03ceab 100644
+--- a/libs/ui/styles/_live-tiles-page.scss
++++ b/libs/ui/styles/_live-tiles-page.scss
+@@ -31,7 +31,7 @@
+         // something in it is brought into view, and the halos below run 40px past
+         // its right edge. The page slid by those 40px and stayed there, its title
+         // under the way back to the hidden panels.
+-        overflow: clip;
++        overflow: hidden;
+         width: 100%;
+     }
+ 

@@ -19,10 +19,7 @@ import {
     PORTAL_SHEET_PREFETCH,
     UnifiedCollectionItem,
 } from '@iptvnator/portal/shared/util';
-import {
-    EpgProgram,
-    setCardTitleTranslator,
-} from '@iptvnator/shared/interfaces';
+import { EpgProgram } from '@iptvnator/shared/interfaces';
 import { ContentCardComponent } from '../content-card/content-card.component';
 import {
     GridListComponent,
@@ -272,19 +269,6 @@ describe('UnifiedFavoritesFamiliesComponent (« Tout », T14 F4)', () => {
         expect(text('.fav-family__none')).toEqual([
             'WORKSPACE.GLOBAL_FAVORITES.NO_RESULTS',
         ]);
-
-        // By the name its card shows too (3R-LISTE-CHERCHE-TITRE-MONTRE-F1),
-        // never a channel of the same name.
-        setCardTitleTranslator((name) =>
-            name === 'Alien' ? 'Le Huitième Passager' : null
-        );
-        try {
-            show([...items, channel('Alien')], { searchTerm: 'huitieme' });
-            expect(cards().map((card) => card.title())).toEqual(['Alien']);
-            expect(grid()).toBeUndefined();
-        } finally {
-            setCardTitleTranslator(null);
-        }
     });
 
     it('plays a tile’s channel, takes the favourite away from its star, and never plays one gone from the catalogue', () => {

@@ -35,7 +35,6 @@ import {
 } from '../grid-list/grid-poster-artwork';
 import { PosterDrawnDirective } from '../grid-list/poster-drawn.directive';
 import { FavoritesEmptyPill } from './unified-collection-favorites-empty';
-import { collectionItemHolds } from './unified-collection-search';
 import { groupHistoryByDay, historyRowTime } from './unified-history-days';
 import {
     HistoryPositionIndexes,
@@ -184,7 +183,7 @@ export class UnifiedHistoryDaysComponent {
     ): readonly UnifiedCollectionItem[] {
         const term = this.term();
         return term
-            ? rows.filter((row) => collectionItemHolds(row, term))
+            ? rows.filter((row) => foldSearchText(row.name).includes(term))
             : rows;
     }
 

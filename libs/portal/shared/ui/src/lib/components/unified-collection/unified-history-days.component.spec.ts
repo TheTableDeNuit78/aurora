@@ -5,10 +5,7 @@ import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { MockPipe } from 'ng-mocks';
 import { EMPTY, of } from 'rxjs';
 import { TmdbCardPostersService } from '@iptvnator/services';
-import {
-    PlaybackPositionData,
-    setCardTitleTranslator,
-} from '@iptvnator/shared/interfaces';
+import { PlaybackPositionData } from '@iptvnator/shared/interfaces';
 import {
     PORTAL_PLAYBACK_POSITIONS,
     UnifiedCollectionItem,
@@ -256,21 +253,6 @@ describe('UnifiedHistoryDaysComponent', () => {
         expect(
             texts(render({ items, searchTerm: 'a lhomme' }), '.hist-title')
         ).toEqual(['À L’HOMME QUI RIT']);
-
-        // By the name Films' card shows too (3R-LISTE-CHERCHE-TITRE-MONTRE-F1),
-        // never a channel of the same name.
-        setCardTitleTranslator((name) =>
-            name === 'Alien' ? 'Le Huitième Passager' : null
-        );
-        try {
-            const host = render({
-                items: [...items, row('Alien', 'live', PAST)],
-                searchTerm: 'huitieme',
-            });
-            expect(texts(host, '.hist-title')).toEqual(['Alien']);
-        } finally {
-            setCardTitleTranslator(null);
-        }
     });
 
     it('says the history is empty in the old app’s words, with no button', () => {
