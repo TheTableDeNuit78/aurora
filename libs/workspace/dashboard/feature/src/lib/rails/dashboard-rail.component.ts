@@ -580,13 +580,12 @@ export class DashboardRailComponent implements AfterViewInit, OnDestroy {
             : NO_QUALITIES;
     }
 
-    /**
-     * A row of the ⋮. Its click goes on to the menu's panel, which closes on
-     * it: stopped here, the menu stayed open until its card left, so for good
-     * on a series marked watched, whose card goes on with the next episode
-     * (5-ACCUEIL-RETIRER-UNE-CARTE-AU-CLIC-F4).
-     */
-    selectAction(card: DashboardRailCard, action: DashboardRailAction): void {
+    selectAction(
+        card: DashboardRailCard,
+        action: DashboardRailAction,
+        event: Event
+    ): void {
+        event.stopPropagation();
         this.actionSelected.emit({ card, action });
     }
 

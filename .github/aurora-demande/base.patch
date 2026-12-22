@@ -1,1217 +1,1199 @@
-diff --git a/libs/portal/shared/util/src/lib/vod-watched-toggle.spec.ts b/libs/portal/shared/util/src/lib/vod-watched-toggle.spec.ts
-index c13c6150..b3044d4f 100644
---- a/libs/portal/shared/util/src/lib/vod-watched-toggle.spec.ts
-+++ b/libs/portal/shared/util/src/lib/vod-watched-toggle.spec.ts
-@@ -128,21 +128,11 @@ describe('createVodWatchedToggle', () => {
-         };
-     }
- 
--    it('marks an unwatched movie at the click, and says so once its full-progress row is written', async () => {
-+    it('marks an unwatched movie by writing a full-progress row', async () => {
-         const t = setup(null);
-         expect(t.toggle.isWatched()).toBe(false);
--        let written!: () => void;
--        t.playbackPositions.savePlaybackPositionOrThrow.mockReturnValueOnce(
--            new Promise<void>((resolve) => {
--                written = resolve;
--            })
--        );
- 
--        const marking = t.toggle.toggle(t.target());
--        expect(t.toggle.isWatched()).toBe(true);
--        expect(t.feedback).toEqual([]);
--        written();
--        await expect(marking).resolves.toBe(true);
-+        await expect(t.toggle.toggle(t.target())).resolves.toBe(true);
- 
-         expect(
-             t.playbackPositions.savePlaybackPositionOrThrow
-@@ -174,7 +164,7 @@ describe('createVodWatchedToggle', () => {
-         expect(t.feedback).toEqual(['unmarked']);
-     });
- 
--    it('gives the row back and reports when the write is refused', async () => {
-+    it('keeps the rendered row and reports when the write is refused', async () => {
-         const t = setup(row(600));
-         t.playbackPositions.savePlaybackPositionOrThrow.mockRejectedValue(
-             new Error('disk full')
-@@ -187,16 +177,6 @@ describe('createVodWatchedToggle', () => {
-         expect(t.persisted).toEqual([]);
-         expect(t.logger.error).toHaveBeenCalled();
-         expect(t.toggle.busy()).toBe(false);
--
--        // Playback has started since the click: its row stays.
--        t.playbackPositions.savePlaybackPositionOrThrow.mockImplementationOnce(
--            async () => {
--                t.position.set(row(30));
--                throw new Error('disk full');
--            }
--        );
--        await expect(t.toggle.toggle(t.target())).resolves.toBe(false);
--        expect(t.position()).toEqual(row(30));
-     });
- 
-     it('logs a failed post-write refresh without failing the toggle', async () => {
-diff --git a/libs/portal/shared/util/src/lib/vod-watched-toggle.ts b/libs/portal/shared/util/src/lib/vod-watched-toggle.ts
-index 73d132d2..582f1aea 100644
---- a/libs/portal/shared/util/src/lib/vod-watched-toggle.ts
-+++ b/libs/portal/shared/util/src/lib/vod-watched-toggle.ts
-@@ -30,15 +30,8 @@ export interface VodWatchedToggleConfig {
-     >;
-     /** The movie's row as the page shows it. */
-     position: Signal<PlaybackPositionData | null>;
--    /**
--     * Shows that row: at the click, then once it is written — a read that
--     * started before the write may have landed in between. What it gives
--     * back, if anything, takes the click off when the write is refused;
--     * else the row from before is shown again.
--     */
--    applyPosition: (
--        position: PlaybackPositionData | null
--    ) => void | (() => void);
-+    /** Replaces that row after a confirmed write. */
-+    applyPosition: (position: PlaybackPositionData | null) => void;
-     /**
-      * Playback whose next position tick would overwrite a just-written row
-      * (inline player mounted, external session live or launching). While it
-@@ -76,10 +69,8 @@ export interface VodWatchedToggle {
-  * working unchanged); unmarking deletes the row, which also forgets the
-  * resume point — the same trade the episode toggle makes.
-  *
-- * Both writes go through the strict, rejecting persistence boundary. The
-- * row on screen changes at the click (5-VU-AU-CLIC-F4: the database may be
-- * busy for seconds) and comes back when the write is refused; « marked » is
-- * said only once it is confirmed.
-+ * Both writes go through the strict, rejecting persistence boundary: the
-+ * row on screen changes only after the write is confirmed, never before.
-  */
- export function createVodWatchedToggle(
-     config: VodWatchedToggleConfig
-@@ -95,37 +86,22 @@ export function createVodWatchedToggle(
-             (config.positionReady?.() ?? true)
-     );
- 
--    /** Shows the row at once; what it gives back takes it off again. */
--    function show(next: PlaybackPositionData | null): () => void {
--        const before = config.position();
--        const undo = config.applyPosition(next);
--        const shown = config.position();
--        return () => {
--            // Another row since (playback has started): it stays.
--            if (config.position() !== shown) return;
--            if (typeof undo === 'function') undo();
--            else config.applyPosition(before);
--        };
--    }
--
-     async function toggle(target: VodWatchedToggleTarget): Promise<boolean> {
-         if (!enabled() || !target.playlistId) {
-             return false;
-         }
- 
-         const markWatched = !isWatched();
--        const next = markWatched
--            ? buildWatchedVodPosition({
--                  playlistId: target.playlistId,
--                  contentXtreamId: target.contentXtreamId,
--                  durationSeconds: target.durationSeconds,
--                  currentPosition: config.position(),
--              })
--            : null;
-         busy.set(true);
--        const takeBack = target.stillCurrent() ? show(next) : null;
-         try {
--            if (next) {
-+            let next: PlaybackPositionData | null = null;
-+            if (markWatched) {
-+                next = buildWatchedVodPosition({
-+                    playlistId: target.playlistId,
-+                    contentXtreamId: target.contentXtreamId,
-+                    durationSeconds: target.durationSeconds,
-+                    currentPosition: config.position(),
-+                });
-                 await config.playbackPositions.savePlaybackPositionOrThrow(
-                     target.playlistId,
-                     next
-@@ -153,10 +129,9 @@ export function createVodWatchedToggle(
-             config.notify(markWatched ? 'marked' : 'unmarked');
-             return true;
-         } catch (error) {
--            // Nothing was confirmed persisted — give the row back.
-+            // Nothing was confirmed persisted — keep the rendered state.
-             config.logger?.error('Watched toggle failed', error);
-             if (target.stillCurrent()) {
--                takeBack?.();
-                 config.notify('failed');
+diff --git a/libs/portal/shared/ui/src/index.ts b/libs/portal/shared/ui/src/index.ts
+index 96839f2d..59fab2fc 100644
+--- a/libs/portal/shared/ui/src/index.ts
++++ b/libs/portal/shared/ui/src/index.ts
+@@ -3,13 +3,7 @@ export * from './lib/components/content-card/content-card.component';
+ export * from './lib/cover-titles/cover-titles.service';
+ export * from './lib/components/global-favorites-list/global-favorites-list.component';
+ export * from './lib/components/grid-list/grid-list.component';
+-export { layOutRowsAbove } from './lib/components/grid-list/grid-rows-above';
+-export { gridTopLine } from './lib/components/grid-list/grid-top-title';
+-export {
+-    type GridTopTitleAnchor,
+-    gridTopTitleAnchor,
+-    restoreGridTopTitle,
+-} from './lib/components/grid-list/grid-top-title-anchor';
++export type { GridTopTitleAnchor } from './lib/components/grid-list/grid-top-title-anchor';
+ export * from './lib/components/playlist-error-view/playlist-error-view.component';
+ export * from './lib/components/portal-empty-state/portal-empty-state.component';
+ export * from './lib/components/channel-list-hidden-state/channel-list-hidden-state.component';
+diff --git a/libs/portal/xtream/feature/src/lib/category-management-dialog/category-management-dialog.component.html b/libs/portal/xtream/feature/src/lib/category-management-dialog/category-management-dialog.component.html
+index 0f5354ac..14cbe1ab 100644
+--- a/libs/portal/xtream/feature/src/lib/category-management-dialog/category-management-dialog.component.html
++++ b/libs/portal/xtream/feature/src/lib/category-management-dialog/category-management-dialog.component.html
+@@ -101,7 +101,7 @@
              }
-             return false;
-diff --git a/libs/portal/stalker/feature/src/lib/stalker-vod-watched-toggle.spec.ts b/libs/portal/stalker/feature/src/lib/stalker-vod-watched-toggle.spec.ts
-index 84da2f2b..e6d47a45 100644
---- a/libs/portal/stalker/feature/src/lib/stalker-vod-watched-toggle.spec.ts
-+++ b/libs/portal/stalker/feature/src/lib/stalker-vod-watched-toggle.spec.ts
-@@ -87,8 +87,6 @@ describe('createStalkerVodWatchedToggle', () => {
  
-         const pending = t.toggle.toggleItem(item('42'));
-         t.ownerSignal.set({ playlistId: 'stalker-1', vodId: 43 });
--        // As its page does with the row of the movie it leaves.
--        t.position.set(null);
-         release();
-         await expect(pending).resolves.toBe(true);
+             <div class="categories-list">
+-                @for (group of drawn(); track group.tag) {
++                @for (group of groups(); track group.tag) {
+                     <div class="category-tag-group">
+                         @if (grouped()) {
+                             <div
+@@ -143,7 +143,7 @@
+                                 }
+                             </div>
+                         }
+-                        @for (category of group.rows; track category.id) {
++                        @for (category of group.items; track category.id) {
+                             <div
+                                 class="category-item"
+                                 [attr.data-category-id]="category.xtream_id"
+@@ -203,9 +203,6 @@
+                         }
+                     </div>
+                 }
+-                @if (firstRows.room(); as room) {
+-                    <div class="rows-to-come" [style.height]="room"></div>
+-                }
+             </div>
+             @if (saveFailureKey(); as key) {
+                 <!-- Above « Save », until the next try: a snack-bar sat on
+diff --git a/libs/portal/xtream/feature/src/lib/category-management-dialog/category-management-dialog.component.scss b/libs/portal/xtream/feature/src/lib/category-management-dialog/category-management-dialog.component.scss
+index 18151d8d..385bdb0b 100644
+--- a/libs/portal/xtream/feature/src/lib/category-management-dialog/category-management-dialog.component.scss
++++ b/libs/portal/xtream/feature/src/lib/category-management-dialog/category-management-dialog.component.scss
+@@ -112,10 +112,6 @@
+     @include check-list.list;
+ }
  
-diff --git a/libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.spec.ts b/libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.spec.ts
-index e77225db..196847fd 100644
---- a/libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.spec.ts
-+++ b/libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.spec.ts
-@@ -977,10 +977,7 @@ describe('withContent import state', () => {
-         const initialization = store.initializeContent();
-         await waitForCondition(() => Boolean(store.activeImportSessionId()));
- 
--        // Said at the click, before the provider's requests are stopped.
--        const cancelled = store.cancelImport();
--        expect(store.isCancellingImport()).toBe(true);
--        await cancelled;
-+        await store.cancelImport();
- 
-         expect(store.isCancellingImport()).toBe(true);
-         expect(store.contentInitBlockReason()).toBe('cancelled');
-diff --git a/libs/portal/xtream/data-access/src/lib/stores/features/with-playback-positions.feature.spec.ts b/libs/portal/xtream/data-access/src/lib/stores/features/with-playback-positions.feature.spec.ts
-index fa216973..102bccb8 100644
---- a/libs/portal/xtream/data-access/src/lib/stores/features/with-playback-positions.feature.spec.ts
-+++ b/libs/portal/xtream/data-access/src/lib/stores/features/with-playback-positions.feature.spec.ts
-@@ -270,26 +270,6 @@ describe('withPlaybackPositions', () => {
-         expect(store.positionsPlaylistId()).toBe('playlist-a');
-     });
- 
--    it("shows a film's row at the click on its card, on its own playlist, until the next read (5-VU-AU-CLIC-F4)", async () => {
--        const film = { ...position(11, 'a'), contentType: 'vod' as const };
--        getAllPlaybackPositions.mockResolvedValue([position(12, 'a')]);
--        const store = createStore();
--        await store.loadAllPositions('a');
+-.rows-to-come {
+-    @include check-list.rows-to-come;
+-}
 -
--        store.showFilmPosition('b', 11, film);
--        expect(store.playbackPositions().has('vod_11')).toBe(false);
--        store.showFilmPosition('a', 11, film);
--        expect(store.playbackPositions().get('vod_11')).toEqual(film);
--        expect(store.hasSeriesProgress(7)).toBe(true);
--        store.showFilmPosition('a', 11, null);
--        expect(store.playbackPositions().has('vod_11')).toBe(false);
+ .category-tag-group + .category-tag-group {
+     margin-top: 6px;
+     padding-top: 6px;
+diff --git a/libs/portal/xtream/feature/src/lib/category-management-dialog/category-management-dialog.component.spec.ts b/libs/portal/xtream/feature/src/lib/category-management-dialog/category-management-dialog.component.spec.ts
+index 10ad8813..a61cb448 100644
+--- a/libs/portal/xtream/feature/src/lib/category-management-dialog/category-management-dialog.component.spec.ts
++++ b/libs/portal/xtream/feature/src/lib/category-management-dialog/category-management-dialog.component.spec.ts
+@@ -1,5 +1,3 @@
+-import { readFileSync } from 'node:fs';
+-import { resolve } from 'node:path';
+ import { signal } from '@angular/core';
+ import { ComponentFixture, TestBed } from '@angular/core/testing';
+ import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
+@@ -16,7 +14,6 @@ import {
+     XCategoryFromDb,
+ } from '@iptvnator/services';
+ import { XtreamDeferredCatalogRestoreService } from '@iptvnator/services/xtream-catalog-restore';
+-import { CHECK_LIST_SIZES } from '@iptvnator/ui/components';
+ import {
+     CategoryManagementDialogComponent,
+     CategoryManagementDialogData,
+@@ -884,162 +881,4 @@ describe('CategoryManagementDialogComponent', () => {
+             expect(selectedIds()).toEqual([11, 13]);
+         }
+     );
 -
--        store.showFilmPosition('a', 11, film);
--        await store.loadAllPositions('a');
--        expect(store.playbackPositions().has('vod_11')).toBe(false);
--        expect(savePlaybackPosition).not.toHaveBeenCalled();
--    });
+-    // 5-CATEGORIES-F7 — the lock of the cause: the window built every row, 369
+-    // on Hugo's Live TV, before its first image.
+-    describe('the rows it builds first (5-CATEGORIES-F7)', () => {
+-        /** A window 750 px high: its list shows 420 px of rows. */
+-        const SHOWN = 15;
+-        const height = window.innerHeight;
+-        let frames: FrameRequestCallback[];
 -
-     it('keeps the cached maps when a refresh read fails', async () => {
-         getAllPlaybackPositions.mockResolvedValueOnce([
-             position(11, 'playlist-a'),
-diff --git a/libs/portal/xtream/data-access/src/lib/stores/features/with-playback-positions.feature.ts b/libs/portal/xtream/data-access/src/lib/stores/features/with-playback-positions.feature.ts
-index 8ae3b0fc..8a2896c4 100644
---- a/libs/portal/xtream/data-access/src/lib/stores/features/with-playback-positions.feature.ts
-+++ b/libs/portal/xtream/data-access/src/lib/stores/features/with-playback-positions.feature.ts
-@@ -140,29 +140,6 @@ export function withPlaybackPositions() {
-                         if (pendingWrites === writes) pendingWrites = null;
-                     }
-                 },
--                /**
--                 * A film's row as the click on its card leaves it, shown
--                 * before it is written (5-VU-AU-CLIC-F4); null shows none.
--                 * Nothing is written here: the next read has the last word.
--                 */
--                showFilmPosition(
--                    playlistId: string,
--                    filmId: number,
--                    row: PlaybackPositionData | null
--                ): void {
--                    const key = `vod_${filmId}`;
--                    const shown = store.playbackPositions();
--                    if (
--                        store.positionsPlaylistId() !== playlistId ||
--                        (shown.get(key) ?? null) === row
--                    )
--                        return;
--                    const positions = new Map(shown);
--                    if (row) positions.set(key, row);
--                    else positions.delete(key);
--                    // No episode changes: the series keep their rows.
--                    patchState(store, { playbackPositions: positions });
--                },
-                 hasSeriesProgress(id: number): boolean {
-                     return (store.seriesPositions().get(id)?.length ?? 0) > 0;
-                 },
-diff --git a/libs/portal/xtream/feature/src/lib/serial-details/serial-details-playback-position-state.spec.ts b/libs/portal/xtream/feature/src/lib/serial-details/serial-details-playback-position-state.spec.ts
-index 87858739..58908fb4 100644
---- a/libs/portal/xtream/feature/src/lib/serial-details/serial-details-playback-position-state.spec.ts
-+++ b/libs/portal/xtream/feature/src/lib/serial-details/serial-details-playback-position-state.spec.ts
-@@ -163,33 +163,6 @@ describe('SerialDetailsPlaybackPositionState', () => {
-         });
-     });
- 
--    describe('click', () => {
--        it('holds the rows clicked over any read until their last click is over, and never past a reset', async () => {
--            const shown = () => [...state.positions().keys()];
--            await loadPositions([position(1001), position(1002)]);
--            const first = state.click([
--                [1001, position(1001, { positionSeconds: 1200 })],
--                [2001, position(2001)],
+-        beforeEach(() => {
+-            TestBed.resetTestingModule();
+-            frames = [];
+-            jest.spyOn(window, 'requestAnimationFrame').mockImplementation(
+-                (callback) => frames.push(callback)
+-            );
+-            setHeight(750);
+-            // 40 « FR », then 20 « EN ».
+-            dataSource.getAllCategories.mockResolvedValue(
+-                Array.from({ length: 60 }, (_, index) => ({
+-                    id: index + 1,
+-                    xtream_id: index + 1001,
+-                    name: `${index < 40 ? 'FR' : 'EN'} | Titre ${index + 1}`,
+-                    hidden: false,
+-                    playlist_id: 'mock-playlist',
+-                    type: 'live',
+-                }))
+-            );
+-        });
+-
+-        afterEach(() => {
+-            jest.restoreAllMocks();
+-            setHeight(height);
+-            document.documentElement.classList.remove('tv-shell');
+-        });
+-
+-        function setHeight(value: number): void {
+-            Object.defineProperty(window, 'innerHeight', {
+-                configurable: true,
+-                writable: true,
+-                value,
+-            });
+-        }
+-
+-        /** The rows of each group, always its first ones; and the room kept. */
+-        function built(): [string, number][] {
+-            fixture.detectChanges();
+-            const groups: HTMLElement[] = Array.from(
+-                fixture.nativeElement.querySelectorAll('.category-tag-group')
+-            );
+-            return groups.map((group) => {
+-                const names = Array.from(
+-                    group.querySelectorAll('.category-name'),
+-                    (name) => name.textContent
+-                );
+-                const tag = group.querySelector('strong')?.textContent ?? '';
+-                expect(names).toEqual(
+-                    component
+-                        .filteredCategories()
+-                        .map((category) => category.name)
+-                        .filter((name) => name.startsWith(tag))
+-                        .slice(0, names.length)
+-                );
+-                return [tag, names.length];
+-            });
+-        }
+-        const room = () =>
+-            fixture.nativeElement.querySelector('.rows-to-come')?.style
+-                .height;
+-
+-        /** The frame's callbacks, which run before the image is drawn. */
+-        function runFrame(): void {
+-            frames.splice(0).forEach((frame) => frame(0));
+-        }
+-        async function drawImage(): Promise<void> {
+-            runFrame();
+-            await new Promise((done) => setTimeout(done, 0));
+-            fixture.detectChanges();
+-        }
+-
+-        it('those its list shows, then the others a few at a time, each lot after an image, under heads that tell the whole group', async () => {
+-            await createDialog(true);
+-            expect(built()).toEqual([['FR', SHOWN]]);
+-            expect(
+-                fixture.nativeElement.querySelector('.category-tag-count')
+-                    .textContent
+-            ).toBe('40/40');
+-            // The scroll bar is already that of the whole list.
+-            expect(room()).toBe(`${(60 - SHOWN) * 29.5}px`);
+-
+-            runFrame();
+-            expect(built()).toEqual([['FR', SHOWN]]);
+-            await drawImage();
+-            expect(built()).toEqual([['FR', SHOWN + 24]]);
+-            // A box checked meanwhile does not start them again.
+-            component.toggleCategory(component.categories()[0]);
+-            expect(built()).toEqual([['FR', SHOWN + 24]]);
+-            await drawImage();
+-            expect(built()).toEqual([
+-                ['FR', 40],
+-                ['EN', 20],
 -            ]);
--            const second = state.click([[1001, null]]);
--            expect(shown()).toEqual([1002, 2001]);
+-            expect(room()).toBeUndefined();
+-            await drawImage();
+-            expect(frames).toEqual([]);
+-        });
 -
--            // A read that started before the writes lands in between.
--            await loadPositions([position(1001)]);
--            expect(shown()).toEqual([2001]);
--            first();
--            expect(shown()).toEqual([]);
--            second();
--            expect(shown()).toEqual([1001]);
+-        it('« None » and the save take the ones not built yet too', async () => {
+-            await createDialog(true);
+-            component.deselectAll();
+-            await component.save();
+-            expect(db.updateCategoryVisibility.mock.calls).toEqual([
+-                [Array.from({ length: 60 }, (_, index) => index + 1), true, true],
+-            ]);
+-        });
 -
--            const late = state.click([[1001, null]]);
--            state.reset();
--            state.click([[1001, position(1001)]]);
--            late();
--            expect(shown()).toEqual([1001]);
+-        it('a search finds one not built yet; the whole list back starts with as many rows as the search showed', async () => {
+-            await createDialog(true);
+-            component.search('Titre 60');
+-            expect(built()).toEqual([['', 1]]);
+-            expect(room()).toBeUndefined();
+-            component.clearSearch();
+-            expect(built()).toEqual([['FR', SHOWN]]);
+-            await drawImage();
+-            await drawImage();
+-            // Shorter, it keeps the rows it has; longer again, those stay: a
+-            // list scrolled down to them shows no hole.
+-            component.search('FR');
+-            expect(built()).toEqual([['FR', 40]]);
+-            component.clearSearch();
+-            expect(built()).toEqual([['FR', 40]]);
+-            expect(room()).toBe(`${20 * 29.5}px`);
+-        });
+-
+-        it('all of them at once on the TV', async () => {
+-            document.documentElement.classList.add('tv-shell');
+-            await createDialog(true);
+-            expect(built()).toEqual([
+-                ['FR', 40],
+-                ['EN', 20],
+-            ]);
+-        });
+-
+-        it('knows the sizes the sheet gives a row and the list', () => {
+-            const sheet = readFileSync(
+-                resolve(
+-                    __dirname,
+-                    '../../../../../../ui/styles/_check-list.scss'
+-                ),
+-                'utf8'
+-            ).replace(/\s+/g, ' ');
+-            const { row, list } = CHECK_LIST_SIZES;
+-            expect(sheet).toContain(`max-height: ${Math.round(list * 100)}vh;`);
+-            expect(sheet).toContain(
+-                'padding: 5px 7px; border-radius: 9px; color: var(--app-muted-color, #9494a4); font-size: 13px; line-height: 1.5;'
+-            );
+-            expect(row).toBe(29.5);
 -        });
 -    });
--
-     describe('takeResumeEpisode', () => {
-         it('rejects targets before positions finish loading', () => {
-             expect(
-diff --git a/libs/portal/xtream/feature/src/lib/serial-details/serial-details-playback-position-state.ts b/libs/portal/xtream/feature/src/lib/serial-details/serial-details-playback-position-state.ts
-index cd430e9a..a5823092 100644
---- a/libs/portal/xtream/feature/src/lib/serial-details/serial-details-playback-position-state.ts
-+++ b/libs/portal/xtream/feature/src/lib/serial-details/serial-details-playback-position-state.ts
-@@ -1,4 +1,4 @@
--import { computed, signal } from '@angular/core';
-+import { signal } from '@angular/core';
+ });
+diff --git a/libs/portal/xtream/feature/src/lib/category-management-dialog/category-management-dialog.component.ts b/libs/portal/xtream/feature/src/lib/category-management-dialog/category-management-dialog.component.ts
+index c1349605..4aba4293 100644
+--- a/libs/portal/xtream/feature/src/lib/category-management-dialog/category-management-dialog.component.ts
++++ b/libs/portal/xtream/feature/src/lib/category-management-dialog/category-management-dialog.component.ts
+@@ -39,7 +39,6 @@ import {
+     type XtreamCategoryLanguageExceptions,
+ } from '@iptvnator/shared/interfaces/xtream-category-language-exceptions';
  import {
-     stampPlaybackPositionNow,
-     type SeriesResumeTarget,
-@@ -15,82 +15,19 @@ interface ResumeEpisodeRequest {
-     target: SeriesResumeTarget;
- }
+-    checkListFirstRows,
+     DialogFooterDirective,
+     DialogShellComponent,
+ } from '@iptvnator/ui/components';
+@@ -51,11 +50,7 @@ import {
+     visibilityChange,
+     type CategoryWithSelection,
+ } from './category-pc-list';
+-import {
+-    firstOfGroups,
+-    groupByTag,
+-    type CategoryTagGroup,
+-} from './category-tag-groups';
++import { groupByTag, type CategoryTagGroup } from './category-tag-groups';
  
--/** What a click on « vu » shows for an episode until it is written. */
--interface ClickedRow {
--    readonly row: PlaybackPositionData | null;
--    /** The clicks on it still being written. */
--    readonly clicks: number;
+ export interface CategoryManagementDialogData {
+     playlistId: string;
+@@ -123,14 +118,6 @@ export class CategoryManagementDialogComponent implements OnInit {
+     readonly grouped = computed(() =>
+         this.groups().some((group) => group.tag !== null)
+     );
+-    /** How many rows are built, whatever their group. */
+-    readonly firstRows = checkListFirstRows(
+-        computed(() => this.filteredCategories().length)
+-    );
+-    /** The rows built now, each under its whole group. */
+-    readonly drawn = computed(() =>
+-        firstOfGroups(this.groups(), this.firstRows.built())
+-    );
+ 
+     readonly selectedCount = computed(
+         () => this.categories().filter((c) => c.selected).length
+diff --git a/libs/portal/xtream/feature/src/lib/category-management-dialog/category-tag-groups.ts b/libs/portal/xtream/feature/src/lib/category-management-dialog/category-tag-groups.ts
+index 131ddca5..e2ac4959 100644
+--- a/libs/portal/xtream/feature/src/lib/category-management-dialog/category-tag-groups.ts
++++ b/libs/portal/xtream/feature/src/lib/category-management-dialog/category-tag-groups.ts
+@@ -45,23 +45,3 @@ export function groupByTag<T extends { name: string }>(
+                 b.items.length - a.items.length
+         );
+ }
+-
+-/** A group as drawn: its head tells the whole of it, `rows` those built. */
+-export interface CategoryGroupRows<T> extends CategoryTagGroup<T> {
+-    readonly rows: readonly T[];
 -}
 -
- export class SerialDetailsPlaybackPositionState {
--    /** The rows as read, written, or last said by the player. */
--    private readonly saved = signal<Map<number, PlaybackPositionData>>(
--        new Map()
--    );
--    /** The rows clicked, over the saved ones whatever is read meanwhile. */
--    private readonly clicked = signal<ReadonlyMap<number, ClickedRow>>(
--        new Map()
--    );
--    readonly positions = computed(() => {
--        const clicked = this.clicked();
--        if (clicked.size === 0) return this.saved();
--        const shown = new Map(this.saved());
--        for (const [id, { row }] of clicked) {
--            if (row) shown.set(id, row);
--            else shown.delete(id);
--        }
--        return shown;
--    });
-+    readonly positions = signal<Map<number, PlaybackPositionData>>(new Map());
- 
--    /** The series shown: a click of an earlier one ends without effect. */
--    private visit = 0;
-     private loadRequestId = 0;
-     private readonly loadedKey = signal<string | null>(null);
-     private readonly consumedResumeKey = signal<string | null>(null);
- 
-     reset(): void {
-         this.loadRequestId++;
--        this.visit++;
--        this.saved.set(new Map());
--        this.clicked.set(new Map());
-+        this.positions.set(new Map());
-         this.loadedKey.set(null);
-     }
- 
--    /**
--     * Shows the rows of a click at once, before they are written
--     * (5-VU-AU-CLIC-F4); null shows none. What it gives back ends the
--     * click, written or refused: the saved rows show again, unless a later
--     * click still holds them.
--     */
--    click(
--        rows: Iterable<readonly [number, PlaybackPositionData | null]>
--    ): () => void {
--        const visit = this.visit;
--        const ids: number[] = [];
--        const clicked = new Map(this.clicked());
--        for (const [id, row] of rows) {
--            ids.push(id);
--            clicked.set(id, {
--                row: row && stampPlaybackPositionNow(row),
--                clicks: (clicked.get(id)?.clicks ?? 0) + 1,
--            });
--        }
--        this.clicked.set(clicked);
--        return () => {
--            if (visit !== this.visit) return;
--            const left = new Map(this.clicked());
--            for (const id of ids) {
--                const held = left.get(id);
--                if (held && held.clicks > 1) {
--                    left.set(id, { ...held, clicks: held.clicks - 1 });
--                } else {
--                    left.delete(id);
--                }
--            }
--            this.clicked.set(left);
--        };
+-/** The first `count` rows of the list, each under its whole group. */
+-export function firstOfGroups<T>(
+-    groups: readonly CategoryTagGroup<T>[],
+-    count: number
+-): CategoryGroupRows<T>[] {
+-    const drawn: CategoryGroupRows<T>[] = [];
+-    let left = count;
+-    for (const group of groups) {
+-        if (left <= 0) break;
+-        drawn.push({ ...group, rows: group.items.slice(0, left) });
+-        left -= group.items.length;
 -    }
--
-     async load(
-         playlistId: string,
-         seriesXtreamId: number,
-@@ -115,7 +52,7 @@ export class SerialDetailsPlaybackPositionState {
-             return;
-         }
- 
--        this.saved.set(
-+        this.positions.set(
-             new Map(
-                 positions.map((position) => [
-                     position.contentXtreamId,
-@@ -181,12 +118,12 @@ export class SerialDetailsPlaybackPositionState {
+-    return drawn;
+-}
+diff --git a/libs/portal/xtream/feature/src/lib/new-titles/xtream-new-titles-page.component.html b/libs/portal/xtream/feature/src/lib/new-titles/xtream-new-titles-page.component.html
+index 69895b35..7c71c4fa 100644
+--- a/libs/portal/xtream/feature/src/lib/new-titles/xtream-new-titles-page.component.html
++++ b/libs/portal/xtream/feature/src/lib/new-titles/xtream-new-titles-page.component.html
+@@ -52,7 +52,7 @@
+         </div>
      }
  
-     update(position: PlaybackPositionData): void {
--        const updated = new Map(this.saved());
-+        const updated = new Map(this.positions());
-         updated.set(
-             position.contentXtreamId,
-             stampPlaybackPositionNow(position)
-         );
--        this.saved.set(updated);
-+        this.positions.set(updated);
+-    @if (built.movies().length > 0) {
++    @if (showMovies()) {
+         <div class="new-titles__row" data-test-id="new-titles-movies">
+             <h3>{{ moviesTitle() }}</h3>
+             <button
+@@ -67,7 +67,7 @@
+         </div>
+         <app-grid-list
+             class="new-titles__grid"
+-            [items]="built.movies()"
++            [items]="movies()"
+             [type]="'vod'"
+             [auroraCards]="true"
+             [categoryNames]="categoryNames()"
+@@ -75,7 +75,7 @@
+         />
      }
  
-     /**
-@@ -211,31 +148,31 @@ export class SerialDetailsPlaybackPositionState {
-         if (positions.length === 0) {
-             return;
-         }
--        const updated = new Map(this.saved());
-+        const updated = new Map(this.positions());
-         for (const position of positions) {
-             updated.set(
-                 position.contentXtreamId,
-                 stampPlaybackPositionNow(position)
-             );
-         }
--        this.saved.set(updated);
-+        this.positions.set(updated);
-     }
+-    @if (built.series().length > 0) {
++    @if (showSeries()) {
+         <div class="new-titles__row" data-test-id="new-titles-series">
+             <h3>{{ seriesTitle() }}</h3>
+             <button
+@@ -90,7 +90,7 @@
+         </div>
+         <app-grid-list
+             class="new-titles__grid"
+-            [items]="built.series()"
++            [items]="series()"
+             [type]="'series'"
+             [auroraCards]="true"
+             [categoryNames]="categoryNames()"
+diff --git a/libs/portal/xtream/feature/src/lib/new-titles/xtream-new-titles-page.component.spec.ts b/libs/portal/xtream/feature/src/lib/new-titles/xtream-new-titles-page.component.spec.ts
+index dea36288..7bd7f39d 100644
+--- a/libs/portal/xtream/feature/src/lib/new-titles/xtream-new-titles-page.component.spec.ts
++++ b/libs/portal/xtream/feature/src/lib/new-titles/xtream-new-titles-page.component.spec.ts
+@@ -5,7 +5,7 @@ import {
+     output,
+ } from '@angular/core';
+ import { TestBed } from '@angular/core/testing';
+-import { NavigationStart, Router } from '@angular/router';
++import { Router } from '@angular/router';
+ import { provideMockStore } from '@ngrx/store/testing';
+ import { provideTranslateService, TranslatePipe } from '@ngx-translate/core';
+ import { selectAllPlaylistsMeta } from '@iptvnator/m3u-state';
+@@ -19,23 +19,11 @@ import {
+     type XtreamNewTitlesList,
+ } from '@iptvnator/services';
+ import type { PlaylistMeta } from '@iptvnator/shared/interfaces';
+-import { readFileSync } from 'node:fs';
+-import { resolve } from 'node:path';
+-import { Subject } from 'rxjs';
+ import { XTREAM_CATALOG_SORT_STATE } from '../xtream-catalog-facade.service';
+-import { NEW_TITLES_SIZES, newTitlesOnScreen } from './new-titles-first-cards';
+ import { XtreamNewTitlesPageComponent } from './xtream-new-titles-page.component';
  
-     remove(contentXtreamId: number): void {
--        const updated = new Map(this.saved());
-+        const updated = new Map(this.positions());
-         updated.delete(contentXtreamId);
--        this.saved.set(updated);
-+        this.positions.set(updated);
-     }
+ /** Films' grid, as the page hands it its titles. */
+-@Component({
+-    selector: 'app-grid-list',
+-    template: `<div class="grid-list__grid">
+-        @for (item of items(); track $index) {
+-            <mat-card [attr.data-catalog-focus-key]="item['id']"></mat-card>
+-        }
+-    </div>`,
+-    schemas: [CUSTOM_ELEMENTS_SCHEMA],
+-})
++@Component({ selector: 'app-grid-list', template: '' })
+ class GridStub {
+     readonly items = input<readonly GridListItem[]>([]);
+     readonly type = input<string>('');
+@@ -68,17 +56,12 @@ describe('XtreamNewTitlesPageComponent (3R-NOUVEAUTES-ECRAN)', () => {
+     let back: jest.Mock;
+     let register: jest.Mock;
+     let registered: WorkspaceBackTarget[];
+-    let routerEvents: Subject<unknown>;
+-    /** What brings the page: a click, or a Back. */
+-    let trigger: 'imperative' | 'popstate';
+     let getContentByXtreamId: jest.Mock;
+     /** The language rule per account (C372); null: every title. */
+     let rule: jest.Mock;
  
-     removeMany(contentXtreamIds: number[]): void {
-         if (contentXtreamIds.length === 0) {
-             return;
-         }
--        const updated = new Map(this.saved());
-+        const updated = new Map(this.positions());
-         for (const contentXtreamId of contentXtreamIds) {
-             updated.delete(contentXtreamId);
-         }
--        this.saved.set(updated);
-+        this.positions.set(updated);
-     }
- 
-     private createKey(playlistId: string, seriesXtreamId: number): string {
-diff --git a/libs/portal/xtream/feature/src/lib/serial-details/serial-details-season-watch.service.spec.ts b/libs/portal/xtream/feature/src/lib/serial-details/serial-details-season-watch.service.spec.ts
-index 6b53f4de..2e4b55ee 100644
---- a/libs/portal/xtream/feature/src/lib/serial-details/serial-details-season-watch.service.spec.ts
-+++ b/libs/portal/xtream/feature/src/lib/serial-details/serial-details-season-watch.service.spec.ts
-@@ -12,13 +12,7 @@ describe('SerialDetailsSeasonWatchService', () => {
-     const savePlaybackPositionsBatch = jest.fn();
-     const clearPlaybackPositionsBatch = jest.fn();
-     const snackBarOpen = jest.fn();
--    /** Ends the click: the rows shown are the saved ones again. */
--    const written = jest.fn();
--    const state = {
--        click: jest.fn(() => written),
--        updateMany: jest.fn(),
--        removeMany: jest.fn(),
--    };
-+    const state = { updateMany: jest.fn(), removeMany: jest.fn() };
- 
-     const position = (contentXtreamId: number): PlaybackPositionData => ({
-         contentXtreamId,
-@@ -75,22 +69,15 @@ describe('SerialDetailsSeasonWatchService', () => {
+     beforeEach(() => {
+         rule = jest.fn().mockResolvedValue(null);
+-        routerEvents = new Subject();
+-        trigger = 'imperative';
      });
  
-     it('marks a season through one batch save with season feedback', async () => {
--        const marking = service.handle(
-+        const persisted = await service.handle(
-             markRequest([101, 102]),
-             'playlist-1',
-             state,
-             () => true,
-             'season'
-         );
--        // Shown at the click, said once written (5-VU-AU-CLIC-F4).
--        expect(state.click).toHaveBeenCalledWith([
--            [101, position(101)],
--            [102, position(102)],
--        ]);
--        expect(snackBarOpen).not.toHaveBeenCalled();
- 
--        expect(await marking).toBe(true);
--        expect(written).toHaveBeenCalledTimes(1);
-+        expect(persisted).toBe(true);
-         expect(savePlaybackPositionsBatch).toHaveBeenCalledWith('playlist-1', [
-             expect.objectContaining({ contentXtreamId: 101 }),
-             expect.objectContaining({ contentXtreamId: 102 }),
-@@ -133,10 +120,6 @@ describe('SerialDetailsSeasonWatchService', () => {
-             { contentXtreamId: 101, contentType: 'episode' },
-             { contentXtreamId: 201, contentType: 'episode' },
-         ]);
--        expect(state.click).toHaveBeenCalledWith([
--            [101, null],
--            [201, null],
--        ]);
-         expect(state.removeMany).toHaveBeenCalledWith([101, 201]);
-         expect(snackBarOpen).toHaveBeenCalledWith(
-             'XTREAM.SERIES_MARKED_UNWATCHED',
-@@ -161,7 +144,7 @@ describe('SerialDetailsSeasonWatchService', () => {
-         );
-     });
- 
--    it('reports a series failure with the series key and gives the rows back', async () => {
-+    it('reports a series failure with the series key and keeps state', async () => {
-         const consoleError = jest
-             .spyOn(console, 'error')
-             .mockImplementation(() => undefined);
-@@ -176,7 +159,6 @@ describe('SerialDetailsSeasonWatchService', () => {
-         );
- 
-         expect(persisted).toBe(false);
--        expect(written).toHaveBeenCalledTimes(1);
-         expect(state.updateMany).not.toHaveBeenCalled();
-         expect(snackBarOpen).toHaveBeenCalledWith(
-             'XTREAM.SERIES_WATCH_UPDATE_FAILED',
-diff --git a/libs/portal/xtream/feature/src/lib/serial-details/serial-details-season-watch.service.ts b/libs/portal/xtream/feature/src/lib/serial-details/serial-details-season-watch.service.ts
-index e74a152e..701c2c72 100644
---- a/libs/portal/xtream/feature/src/lib/serial-details/serial-details-season-watch.service.ts
-+++ b/libs/portal/xtream/feature/src/lib/serial-details/serial-details-season-watch.service.ts
-@@ -23,15 +23,9 @@ const WATCH_TOGGLE_FEEDBACK = {
- 
- export type SerialDetailsWatchScope = keyof typeof WATCH_TOGGLE_FEEDBACK;
- 
--/** Runs a write once those asked for before it are over. */
--export type SerialDetailsWriteQueue = (
--    write: () => Promise<void>
--) => Promise<void>;
--
- /**
-  * Season- and series-level bulk watched toggle for the serial details view:
-- * the rows at the click, one batch persistence call, host state update, and
-- * user feedback.
-+ * one batch persistence call, host state update, and user feedback.
-  */
- @Injectable()
- export class SerialDetailsSeasonWatchService {
-@@ -46,7 +40,7 @@ export class SerialDetailsSeasonWatchService {
-         playlistId: string,
-         state: Pick<
-             SerialDetailsPlaybackPositionState,
--            'click' | 'updateMany' | 'removeMany'
-+            'updateMany' | 'removeMany'
-         >,
-         // The component is reused across detail navigations and resets the
-         // position state for the next series while a batch may still be in
-@@ -55,9 +49,7 @@ export class SerialDetailsSeasonWatchService {
-         // its contextless snackbar as feedback about the newly opened page.
-         // The DB write itself is safe — it carries its own playlistId.
-         stillCurrent: () => boolean,
--        scope: SerialDetailsWatchScope = 'season',
--        // A season is written after the episodes clicked before it.
--        inTurn: SerialDetailsWriteQueue = (write) => write()
-+        scope: SerialDetailsWatchScope = 'season'
-     ): Promise<boolean> {
-         const feedback = WATCH_TOGGLE_FEEDBACK[scope];
-         if (
-@@ -68,26 +60,18 @@ export class SerialDetailsSeasonWatchService {
-             return false;
-         }
- 
--        const positions = request.requests
--            .map((item) => item.nextPosition)
--            .filter(
--                (position): position is PlaybackPositionData =>
--                    position !== null
--            );
--        const ids = request.requests.map((item) => item.contentXtreamId);
-         this.batchRunning.set(true);
--        const written = state.click(
--            request.markWatched
--                ? positions.map((row) => [row.contentXtreamId, row] as const)
--                : ids.map((id) => [id, null] as const)
--        );
-         try {
-             if (request.markWatched) {
--                await inTurn(() =>
--                    this.playbackPositions.savePlaybackPositionsBatch(
--                        playlistId,
--                        positions
--                    )
-+                const positions = request.requests
-+                    .map((item) => item.nextPosition)
-+                    .filter(
-+                        (position): position is PlaybackPositionData =>
-+                            position !== null
-+                    );
-+                await this.playbackPositions.savePlaybackPositionsBatch(
-+                    playlistId,
-+                    positions
-                 );
-                 if (!stillCurrent()) {
-                     return true;
-@@ -97,25 +81,25 @@ export class SerialDetailsSeasonWatchService {
-                     count: positions.length,
-                 });
-             } else {
--                await inTurn(() =>
--                    this.playbackPositions.clearPlaybackPositionsBatch(
--                        playlistId,
--                        ids.map((contentXtreamId) => ({
--                            contentXtreamId,
--                            contentType: 'episode' as const,
--                        }))
--                    )
-+                await this.playbackPositions.clearPlaybackPositionsBatch(
-+                    playlistId,
-+                    request.requests.map((item) => ({
-+                        contentXtreamId: item.contentXtreamId,
-+                        contentType: 'episode' as const,
-+                    }))
-                 );
-                 if (!stillCurrent()) {
-                     return true;
-                 }
--                state.removeMany(ids);
-+                state.removeMany(
-+                    request.requests.map((item) => item.contentXtreamId)
-+                );
-                 this.notify(feedback.unmarked);
-             }
-             return true;
-         } catch (error) {
--            // Nothing was confirmed persisted — the rows are given back, and
--            // the page says so instead of showing episodes as (un)watched.
-+            // Nothing was confirmed persisted — keep the rendered state and
-+            // report instead of showing episodes as (un)watched.
-             console.error(
-                 '[SerialDetailsSeasonWatch] Watched toggle failed',
-                 { scope },
-@@ -126,7 +110,6 @@ export class SerialDetailsSeasonWatchService {
-             }
-             return false;
-         } finally {
--            written();
-             this.batchRunning.set(false);
-         }
-     }
-diff --git a/libs/portal/xtream/feature/src/lib/serial-details/serial-details-watch-toggles.spec.ts b/libs/portal/xtream/feature/src/lib/serial-details/serial-details-watch-toggles.spec.ts
-index edb1ca9b..e7b73d6a 100644
---- a/libs/portal/xtream/feature/src/lib/serial-details/serial-details-watch-toggles.spec.ts
-+++ b/libs/portal/xtream/feature/src/lib/serial-details/serial-details-watch-toggles.spec.ts
-@@ -1,6 +1,5 @@
- import type { PlaybackPositionData } from '@iptvnator/shared/interfaces';
--import { SerialDetailsPlaybackPositionState } from './serial-details-playback-position-state';
--import type { SerialDetailsSeasonWatchService } from './serial-details-season-watch.service';
-+import type { SerialDetailsPlaybackPositionState } from './serial-details-playback-position-state';
- import { SerialDetailsWatchToggles } from './serial-details-watch-toggles';
- 
- // 4.4, point 11 (Hugo, 24 Nov 2026 at 20:23: « commence par la série 1 »):
-@@ -12,8 +11,6 @@ import { SerialDetailsWatchToggles } from './serial-details-watch-toggles';
- // 3R-EPISODE-VU-ECRITURE-RATEE-F6: through the strict writes — the plain
- // ones never reject (playback-position.service.ts), so a mark that was not
- // saved still showed « vu » and said so.
--// 5-VU-AU-CLIC-F4: the row itself changes at the click, before the write,
--// and comes back when it is refused; only the words wait.
- 
- const position = {
-     contentXtreamId: 101,
-@@ -24,40 +21,42 @@ const position = {
-     durationSeconds: 2700,
- } as unknown as PlaybackPositionData;
- 
--function setup(stored: PlaybackPositionData[] = []) {
-+function setup() {
-     const order: string[] = [];
-     let playlist = 'playlist-1';
-     let series = 7;
--    const state = new SerialDetailsPlaybackPositionState();
--    state.updateMany(stored);
--    /** Each step, with what the episode's row shows at that moment. */
--    const step = (name: string) => {
--        const row = state.positions().has(101) ? 'seen' : 'unseen';
--        order.push(`${name}, ${row}`);
--    };
--    const save = jest.fn(async () => step('save'));
--    const clear = jest.fn(async () => step('clear'));
--    const notifyEpisode = jest.fn((watched: boolean) =>
--        step(watched ? 'toast:watched' : 'toast:unwatched')
--    );
-+    const save = jest.fn(async () => {
-+        order.push('save');
-+    });
-+    const clear = jest.fn(async () => {
-+        order.push('clear');
-+    });
-+    const notifyEpisode = jest.fn((watched: boolean) => {
-+        order.push(watched ? 'toast:watched' : 'toast:unwatched');
-+    });
-     const notifyEpisodeFailed = jest.fn();
--    // A season, written through the page's queue as the real one is.
--    const handle = async (
--        ...args: Parameters<SerialDetailsSeasonWatchService['handle']>
--    ) => {
--        await args[5]?.(async () => step('season'));
--        return true;
--    };
-+    const update = jest.fn(() => {
-+        order.push('row');
-+    });
-+    const remove = jest.fn(() => {
-+        order.push('row');
-+    });
-+    const state = {
-+        update,
-+        remove,
-+    } as unknown as SerialDetailsPlaybackPositionState;
-     const toggles = new SerialDetailsWatchToggles({
-         playbackPositions: {
-             savePlaybackPositionOrThrow: save,
-             clearPlaybackPositionOrThrow: clear,
-         },
--        seasonWatch: { handle, notifyEpisode, notifyEpisodeFailed },
-+        seasonWatch: { handle: jest.fn(), notifyEpisode, notifyEpisodeFailed },
-         state,
-         playlistId: () => playlist,
-         seriesXtreamId: () => series,
--        reloadStorePositions: jest.fn(async () => step('reload')),
-+        reloadStorePositions: jest.fn(async () => {
-+            order.push('reload');
-+        }),
-     });
-     return {
-         toggles,
-@@ -65,12 +64,11 @@ function setup(stored: PlaybackPositionData[] = []) {
-         clear,
-         notifyEpisode,
-         notifyEpisodeFailed,
--        state,
-+        update,
-+        remove,
-         order,
--        // The page drops the rows of the series it leaves.
-         leave: () => {
-             series = 8;
--            state.reset();
-         },
-         noPlaylist: () => {
-             playlist = '';
-@@ -89,17 +87,13 @@ describe('SerialDetailsWatchToggles — one episode', () => {
- 
-         expect(notifyEpisode).toHaveBeenCalledTimes(1);
-         expect(notifyEpisode).toHaveBeenCalledWith(true);
--        // The row is there before the write, and its words never wait for
--        // the account's positions, read again after (5-GESTES-F1, line 58).
--        expect(order).toEqual([
--            'save, seen',
--            'toast:watched, seen',
--            'reload, seen',
--        ]);
-+        // The row and its words never wait for the account's positions,
-+        // read again after (5-GESTES-F1, line 58).
-+        expect(order).toEqual(['save', 'row', 'toast:watched', 'reload']);
-     });
- 
-     it('says « marked as unwatched » once the position is cleared', async () => {
--        const { toggles, notifyEpisode, order } = setup([position]);
-+        const { toggles, notifyEpisode, order } = setup();
- 
-         await toggles.toggleEpisode({
-             contentXtreamId: 101,
-@@ -108,21 +102,16 @@ describe('SerialDetailsWatchToggles — one episode', () => {
- 
-         expect(notifyEpisode).toHaveBeenCalledTimes(1);
-         expect(notifyEpisode).toHaveBeenCalledWith(false);
--        expect(order).toEqual([
--            'clear, unseen',
--            'toast:unwatched, unseen',
--            'reload, unseen',
--        ]);
-+        expect(order).toEqual(['clear', 'row', 'toast:unwatched', 'reload']);
-     });
- 
-     it.each([
--        ['mark', position, []],
--        ['unmark', null, [position]],
-+        ['mark', position],
-+        ['unmark', null],
-     ])(
--        'gives the row back and says it failed when the %s is not written',
--        async (_name, nextPosition, stored) => {
--            const sheet = setup(stored);
--            const before = sheet.state.positions();
-+        'keeps the row and says it failed when the %s is not written',
-+        async (_name, nextPosition) => {
-+            const sheet = setup();
-             sheet.save.mockRejectedValue(new Error('disk full'));
-             sheet.clear.mockRejectedValue(new Error('disk full'));
- 
-@@ -131,14 +120,15 @@ describe('SerialDetailsWatchToggles — one episode', () => {
-                 nextPosition,
-             });
- 
--            expect(sheet.state.positions()).toBe(before);
-+            expect(sheet.update).not.toHaveBeenCalled();
-+            expect(sheet.remove).not.toHaveBeenCalled();
-             expect(sheet.notifyEpisode).not.toHaveBeenCalled();
-             expect(sheet.notifyEpisodeFailed).toHaveBeenCalledTimes(1);
-         }
-     );
- 
-     it('writes once more after a passing failure, and says only the mark', async () => {
--        const { toggles, save, state, notifyEpisode, notifyEpisodeFailed } =
-+        const { toggles, save, update, notifyEpisode, notifyEpisodeFailed } =
-             setup();
-         save.mockRejectedValueOnce(new Error('database is locked'));
- 
-@@ -148,37 +138,13 @@ describe('SerialDetailsWatchToggles — one episode', () => {
-         });
- 
-         expect(save).toHaveBeenCalledTimes(2);
--        expect(state.positions().get(101)).toMatchObject(position);
-+        expect(update).toHaveBeenCalledWith(position);
-         expect(notifyEpisode).toHaveBeenCalledWith(true);
-         expect(notifyEpisodeFailed).not.toHaveBeenCalled();
-     });
- 
--    it('writes the clicks one at a time, a season after its episodes: the last one has the last word', async () => {
--        const { toggles, save, state, order } = setup();
--        save.mockRejectedValueOnce(new Error('database is locked'));
--
--        const clicks = [
--            toggles.toggleEpisode({
--                contentXtreamId: 101,
--                nextPosition: position,
--            }),
--            toggles.toggleEpisode({ contentXtreamId: 101, nextPosition: null }),
--            toggles.toggleBatch({ markWatched: false, requests: [] }, 'season'),
--        ];
--        expect(state.positions().has(101)).toBe(false);
--        await Promise.all(clicks);
--
--        const done = order.filter((name) => /^(save|clear|season)/.test(name));
--        expect(done).toEqual([
--            'save, unseen',
--            'clear, unseen',
--            'season, unseen',
--        ]);
--        expect(state.positions().has(101)).toBe(false);
--    });
--
-     it('says nothing once another series is on screen', async () => {
--        const { toggles, save, state, notifyEpisode, leave } = setup();
-+        const { toggles, save, notifyEpisode, leave } = setup();
-         save.mockImplementationOnce(async () => leave());
- 
-         await toggles.toggleEpisode({
-@@ -186,7 +152,6 @@ describe('SerialDetailsWatchToggles — one episode', () => {
-             nextPosition: position,
-         });
- 
--        expect(state.positions().size).toBe(0);
-         expect(notifyEpisode).not.toHaveBeenCalled();
-     });
- 
-diff --git a/libs/portal/xtream/feature/src/lib/serial-details/serial-details-watch-toggles.ts b/libs/portal/xtream/feature/src/lib/serial-details/serial-details-watch-toggles.ts
-index 372e10a6..62c865c0 100644
---- a/libs/portal/xtream/feature/src/lib/serial-details/serial-details-watch-toggles.ts
-+++ b/libs/portal/xtream/feature/src/lib/serial-details/serial-details-watch-toggles.ts
-@@ -10,7 +10,6 @@ import type { SerialDetailsPlaybackPositionState } from './serial-details-playba
- import type {
-     SerialDetailsSeasonWatchService,
-     SerialDetailsWatchScope,
--    SerialDetailsWriteQueue,
- } from './serial-details-season-watch.service';
- 
- const logger = createLogger('SerialDetailsPlayback');
-@@ -44,29 +43,11 @@ async function withOneRetry(write: () => Promise<void>): Promise<void> {
- }
- 
- /**
-- * Episode, season and series watched toggles of the series page: shows the
-- * change at the click (5-VU-AU-CLIC-F4: the database may be busy for
-- * seconds), persists it, mirrors it into the page's position state, and
-- * pushes it back to the catalog store.
-+ * Episode, season and series watched toggles of the series page: persists
-+ * the change, mirrors it into the page's position state, and pushes it back
-+ * to the catalog store.
-  */
- export class SerialDetailsWatchToggles {
--    /** The last write asked for, until it is over. */
--    private last: Promise<void> | null = null;
--    /**
--     * One write at a time: the last click has the last word, even when an
--     * earlier one is only written at its second try.
--     */
--    private readonly inTurn: SerialDetailsWriteQueue = (write) => {
--        const turn = this.last ? this.last.then(write) : write();
--        const over: Promise<void> = turn
--            .catch(() => undefined)
--            .then(() => {
--                if (this.last === over) this.last = null;
--            });
--        this.last = over;
--        return turn;
--    };
--
-     constructor(private readonly deps: SerialDetailsWatchToggleDeps) {}
- 
-     async toggleEpisode(
-@@ -80,44 +61,39 @@ export class SerialDetailsWatchToggles {
-         const stillCurrent = () =>
-             this.deps.playlistId() === playlistId &&
-             this.deps.seriesXtreamId() === seriesXtreamId;
--        const { playbackPositions, state } = this.deps;
-+        const { playbackPositions } = this.deps;
-         const next = request.nextPosition;
--        const written = state.click([[request.contentXtreamId, next]]);
- 
-         // The strict writes: the plain ones log a failure and resolve, and
-         // the row then said « vu » for a mark that was never saved.
-         try {
--            await this.inTurn(() =>
--                withOneRetry(() =>
--                    next
--                        ? playbackPositions.savePlaybackPositionOrThrow(
--                              playlistId,
--                              next
--                          )
--                        : playbackPositions.clearPlaybackPositionOrThrow(
--                              playlistId,
--                              request.contentXtreamId,
--                              'episode'
--                          )
--                )
-+            await withOneRetry(() =>
-+                next
-+                    ? playbackPositions.savePlaybackPositionOrThrow(
-+                          playlistId,
-+                          next
-+                      )
-+                    : playbackPositions.clearPlaybackPositionOrThrow(
-+                          playlistId,
-+                          request.contentXtreamId,
-+                          'episode'
-+                      )
-             );
--            // Too late, it would land among the next series' rows.
--            if (stillCurrent()) {
--                if (next) state.update(next);
--                else state.remove(request.contentXtreamId);
--            }
-         } catch (error) {
--            // Nothing was confirmed persisted: the row is given back, and
--            // the page says so, as for a film or a season.
-+            // Nothing was confirmed persisted: the row keeps what it showed,
-+            // and the page says so, as for a film or a season.
-             logger.error('Episode watched toggle failed', error);
-             if (stillCurrent()) {
-                 this.deps.seasonWatch.notifyEpisodeFailed();
-             }
-             return;
--        } finally {
--            written();
-         }
- 
-+        if (next) {
-+            this.deps.state.update(next);
-+        } else {
-+            this.deps.state.remove(request.contentXtreamId);
-+        }
-         // Said once written, as the old sheet did (SeriesDetailPage.tsx:
-         // 607-627), and only while the same series is on screen, like the
-         // season's batch.
-@@ -140,8 +116,7 @@ export class SerialDetailsWatchToggles {
-             () =>
-                 this.deps.playlistId() === playlistId &&
-                 this.deps.seriesXtreamId() === seriesXtreamId,
--            scope,
--            this.inTurn
-+            scope
-         );
-         if (persisted) {
-             await this.refreshStorePositions(playlistId);
-diff --git a/libs/portal/xtream/feature/src/lib/vod-details/vod-details-watched.service.spec.ts b/libs/portal/xtream/feature/src/lib/vod-details/vod-details-watched.service.spec.ts
-index cc6ed6fe..ea17c41f 100644
---- a/libs/portal/xtream/feature/src/lib/vod-details/vod-details-watched.service.spec.ts
-+++ b/libs/portal/xtream/feature/src/lib/vod-details/vod-details-watched.service.spec.ts
-@@ -118,9 +118,8 @@ describe('VodDetailsWatchedService', () => {
-             })
-         );
-         expect(service.isWatched()).toBe(true);
--        // An in-flight stored read must not land over the row: neither at
--        // the click, nor once it is written.
--        expect(discardPendingPositionLoads).toHaveBeenCalledTimes(2);
-+        // An in-flight stored read must not land over the written row.
-+        expect(discardPendingPositionLoads).toHaveBeenCalledTimes(1);
-         expect(routePlaybackPosition()?.positionSeconds).toBe(5400);
-         expect(vodPlaybackPosition()?.positionSeconds).toBe(5400);
-         expect(loadAllPositions).toHaveBeenCalledWith(PLAYLIST);
-@@ -179,8 +178,6 @@ describe('VodDetailsWatchedService', () => {
- 
-         const pending = service.toggleWatched(vodItem());
-         routeVodId.set(999);
--        // As the page does with the row of the movie it leaves.
--        routePlaybackPosition.set(null);
-         release();
-         await expect(pending).resolves.toBe(true);
- 
-@@ -200,7 +197,6 @@ describe('VodDetailsWatchedService', () => {
- 
-         const pending = service.toggleWatched(vodItem());
-         currentPlaylist.set({ id: 'playlist-2' });
--        routePlaybackPosition.set(null);
-         release();
-         await expect(pending).resolves.toBe(true);
-         await new Promise((resolve) => setTimeout(resolve, 0));
-@@ -234,22 +230,15 @@ describe('VodDetailsWatchedService', () => {
-         expect(savePlaybackPositionOrThrow).not.toHaveBeenCalled();
-     });
- 
--    it('marks at the click, then reports a refused write and gives both rows back', async () => {
--        // The last one played may be another copy's.
--        const lastPlayed = { ...watchedRow(), contentXtreamId: 7 };
--        vodPlaybackPosition.set(lastPlayed);
-+    it('reports a refused write and keeps the rendered state', async () => {
-         savePlaybackPositionOrThrow.mockRejectedValue(new Error('nope'));
-         const errorSpy = jest
-             .spyOn(console, 'error')
-             .mockImplementation(() => undefined);
- 
--        const marking = service.toggleWatched(vodItem());
--        expect(service.isWatched()).toBe(true);
--        await expect(marking).resolves.toBe(false);
-+        await expect(service.toggleWatched(vodItem())).resolves.toBe(false);
- 
-         expect(service.isWatched()).toBe(false);
--        expect(routePlaybackPosition()).toBeNull();
--        expect(vodPlaybackPosition()).toBe(lastPlayed);
-         expect(loadAllPositions).not.toHaveBeenCalled();
-         expect(snackBarOpen).toHaveBeenCalledWith(
-             'XTREAM.MOVIE_WATCH_UPDATE_FAILED',
-diff --git a/libs/portal/xtream/feature/src/lib/vod-details/vod-details-watched.service.ts b/libs/portal/xtream/feature/src/lib/vod-details/vod-details-watched.service.ts
-index f4f969a9..1a47c2f7 100644
---- a/libs/portal/xtream/feature/src/lib/vod-details/vod-details-watched.service.ts
-+++ b/libs/portal/xtream/feature/src/lib/vod-details/vod-details-watched.service.ts
-@@ -39,15 +39,8 @@ export class VodDetailsWatchedService {
-             // A read still in flight started from the pre-write row; letting
-             // it land would revert the toggle it never saw.
-             this.playback.discardPendingPositionLoads();
--            const route = this.playback.routePlaybackPosition();
--            const last = this.playback.vodPlaybackPosition();
-             this.playback.routePlaybackPosition.set(position);
-             this.playback.vodPlaybackPosition.set(position);
--            // The write refused: the last one played may be another copy's.
--            return () => {
--                this.playback.routePlaybackPosition.set(route);
--                this.playback.vodPlaybackPosition.set(last);
--            };
-         },
-         // The player mounted, or a start under way: its next position tick
-         // would overwrite the written row.
-diff --git a/libs/portal/xtream/feature/src/lib/xtream-card-actions.spec.ts b/libs/portal/xtream/feature/src/lib/xtream-card-actions.spec.ts
-index e79d6748..8d303149 100644
---- a/libs/portal/xtream/feature/src/lib/xtream-card-actions.spec.ts
-+++ b/libs/portal/xtream/feature/src/lib/xtream-card-actions.spec.ts
-@@ -31,18 +31,6 @@ describe('createXtreamCardActions', () => {
-     const positions = signal(new Map<string, PlaybackPositionData>());
-     const positionsLoadState = signal('ready');
-     const positionsPlaylistId = signal<string | null>('account-1');
--    /** As the store: the film's row, on the account the rows are of. */
--    const showFilmPosition = (
--        playlistId: string,
--        id: number,
--        row: PlaybackPositionData | null
--    ): void => {
--        if (playlistId !== positionsPlaylistId()) return;
--        const rows = new Map(positions());
--        if (row) rows.set(`vod_${id}`, row);
--        else rows.delete(`vod_${id}`);
--        positions.set(rows);
--    };
-     const loadAllPositions = jest.fn(async () => undefined);
-     const savePlaybackPositionOrThrow = jest.fn(async () => undefined);
-     const clearPlaybackPositionOrThrow = jest.fn(async () => undefined);
-@@ -124,7 +112,6 @@ describe('createXtreamCardActions', () => {
-                         playbackPositions: positions,
-                         positionsLoadState,
-                         positionsPlaylistId,
--                        showFilmPosition,
-                         loadAllPositions,
+     async function render(
+@@ -121,14 +104,7 @@ describe('XtreamNewTitlesPageComponent (3R-NOUVEAUTES-ECRAN)', () => {
+                             ]),
                      },
                  },
-@@ -198,25 +185,11 @@ describe('createXtreamCardActions', () => {
-         expect(actions.canToggleWatched({ title: 'no id' })).toBe(false);
+-                {
+-                    provide: Router,
+-                    useValue: {
+-                        navigate,
+-                        events: routerEvents,
+-                        currentNavigation: () => ({ trigger }),
+-                    },
+-                },
++                { provide: Router, useValue: { navigate } },
+                 {
+                     provide: WorkspaceBackNavigationService,
+                     useValue: { back, register },
+@@ -143,15 +119,7 @@ describe('XtreamNewTitlesPageComponent (3R-NOUVEAUTES-ECRAN)', () => {
+                 schemas: [CUSTOM_ELEMENTS_SCHEMA],
+             },
+         });
+-        const first = await visit();
+-        return { ...first, visit };
+-    }
+-
+-    /** One visit of the page, in the app `render` set up. */
+-    async function visit() {
+         const fixture = TestBed.createComponent(XtreamNewTitlesPageComponent);
+-        // Its own sheet, which jest leaves out: the page scrolls by itself.
+-        fixture.nativeElement.style.overflowY = 'auto';
+         fixture.detectChanges();
+         await fixture.whenStable();
+         await new Promise((resolve) => setTimeout(resolve, 0));
+@@ -336,380 +304,4 @@ describe('XtreamNewTitlesPageComponent (3R-NOUVEAUTES-ECRAN)', () => {
+         expect(noAccount.find('new-titles-empty')).not.toBeNull();
+         expect(noAccount.find('new-titles-empty-movies')).toBeNull();
      });
+-
+-    // 5-NOUVEAUTES-F7 — the lock of the cause: the page built every card,
+-    // up to 600, before its first image.
+-    describe('the cards it builds first (5-NOUVEAUTES-F7)', () => {
+-        /** A page 1,000 px wide, 700 high: three rows of four posters. */
+-        const SHOWN = 12;
+-        const height = window.innerHeight;
+-        const idles = window as unknown as {
+-            requestIdleCallback?: unknown;
+-            cancelIdleCallback?: unknown;
+-        };
+-        let frames: FrameRequestCallback[];
+-
+-        beforeEach(() => {
+-            frames = [];
+-            jest.spyOn(window, 'requestAnimationFrame').mockImplementation(
+-                (callback) => frames.push(callback)
+-            );
+-            jest.spyOn(
+-                HTMLElement.prototype,
+-                'clientWidth',
+-                'get'
+-            ).mockReturnValue(1000);
+-            setHeight(700);
+-        });
+-
+-        afterEach(() => {
+-            jest.restoreAllMocks();
+-            setHeight(height);
+-            delete idles.requestIdleCallback;
+-            delete idles.cancelIdleCallback;
+-            document.documentElement.classList.remove('tv-shell');
+-        });
+-
+-        function setHeight(value: number): void {
+-            Object.defineProperty(window, 'innerHeight', {
+-                configurable: true,
+-                writable: true,
+-                value,
+-            });
+-        }
+-
+-        /** `films` films, then `shows` series. */
+-        async function open(films: number, shows: number) {
+-            const ids = (from: number, count: number) =>
+-                Array.from({ length: count }, (_, index) => from + index);
+-            const movies = ids(1, films);
+-            const series = ids(1001, shows);
+-            const page = await render(
+-                {
+-                    at: Date.now(),
+-                    accounts: [{ playlistId: 'acc', movies, series }],
+-                },
+-                Object.fromEntries(
+-                    [...movies, ...series].map((id) => [id, row(id, 40)])
+-                )
+-            );
+-            return { ...helped(page), visit: page.visit };
+-        }
+-        /** A visit, with what the tests below ask of it. */
+-        function helped(page: Awaited<ReturnType<typeof visit>>) {
+-            const ids = (from: number, count: number) =>
+-                Array.from({ length: count }, (_, index) => from + index);
+-            /** How many cards each grid holds, always its first titles. */
+-            const built = () =>
+-                page.grids().map((grid) => {
+-                    const from = grid.type() === 'series' ? 1001 : 1;
+-                    const shown = grid.items().map((item) => item['xtream_id']);
+-                    expect(shown).toEqual(ids(from, shown.length));
+-                    return [grid.type(), shown.length];
+-                });
+-            const press = (chip: string) => {
+-                page.find(`new-titles-chip-${chip}`)?.click();
+-                page.fixture.detectChanges();
+-            };
+-            return { ...page, built, press };
+-        }
+-        type Page = ReturnType<typeof helped>;
+-
+-        /** The frame's callbacks, which run before the image is drawn. */
+-        function runFrame({ fixture }: Page): void {
+-            frames.splice(0).forEach((frame) => frame(0));
+-            fixture.detectChanges();
+-        }
+-        async function drawImage(page: Page): Promise<void> {
+-            runFrame(page);
+-            await new Promise((done) => setTimeout(done, 0));
+-            page.fixture.detectChanges();
+-        }
+-
+-        it('those its window shows, films first, then the others a few at a time, each lot after an image', async () => {
+-            const page = await open(20, 10);
+-            expect(page.built()).toEqual([['vod', SHOWN]]);
+-            // No title over nothing; the chips count every title.
+-            expect(page.find('new-titles-series')).toBeNull();
+-            for (const [chip, count] of [
+-                ['all', '30'],
+-                ['movies', '20'],
+-                ['series', '10'],
+-            ])
+-                expect(
+-                    page.find(`new-titles-chip-${chip}`)?.textContent
+-                ).toContain(count);
+-
+-            runFrame(page);
+-            expect(page.built()).toEqual([['vod', SHOWN]]);
+-            await drawImage(page);
+-            expect(page.built()).toEqual([['vod', 20]]);
+-            await drawImage(page);
+-            expect(page.built()).toEqual([
+-                ['vod', 20],
+-                ['series', 8],
+-            ]);
+-            expect(page.find('new-titles-series')).not.toBeNull();
+-            await drawImage(page);
+-            await drawImage(page);
+-            expect(page.built()).toEqual([
+-                ['vod', 20],
+-                ['series', 10],
+-            ]);
+-        });
+-
+-        it('a few films leave their room to the series, at once', async () => {
+-            const page = await open(2, 20);
+-            expect(page.built()).toEqual([
+-                ['vod', 2],
+-                ['series', SHOWN - 2],
+-            ]);
+-        });
+-
+-        it('a chip keeps the cards it leaves on the page, and starts those it brings back from the window’s', async () => {
+-            const page = await open(20, 10);
+-            page.press('series');
+-            expect(page.built()).toEqual([['series', 10]]);
+-            page.press('all');
+-            expect(page.built()).toEqual([
+-                ['vod', SHOWN],
+-                ['series', 10],
+-            ]);
+-            await drawImage(page);
+-            expect(page.built()).toEqual([
+-                ['vod', 20],
+-                ['series', 10],
+-            ]);
+-            page.press('movies');
+-            expect(page.built()).toEqual([['vod', 20]]);
+-        });
+-
+-        it('waits for an idle moment, and leaves nothing behind when it goes', async () => {
+-            const idle = jest.fn().mockReturnValue(7);
+-            const cancel = jest.fn();
+-            idles.requestIdleCallback = idle;
+-            idles.cancelIdleCallback = cancel;
+-            const page = await open(20, 0);
+-            await drawImage(page);
+-            expect(page.built()).toEqual([['vod', SHOWN]]);
+-            expect(idle).toHaveBeenCalledTimes(1);
+-            idle.mock.calls[0][0]();
+-            page.fixture.detectChanges();
+-            expect(page.built()).toEqual([['vod', 20]]);
+-            TestBed.resetTestingModule();
+-
+-            idle.mockClear();
+-            cancel.mockClear();
+-            const gone = await open(20, 0);
+-            await drawImage(gone);
+-            expect(idle).toHaveBeenCalledTimes(1);
+-            expect(cancel).not.toHaveBeenCalled();
+-            gone.fixture.destroy();
+-            expect(cancel).toHaveBeenCalledWith(7);
+-        });
+-
+-        it('all of them at once on the TV, whose grid keeps its own rows', async () => {
+-            document.documentElement.classList.add('tv-shell');
+-            const page = await open(20, 10);
+-            expect(page.built()).toEqual([
+-                ['vod', 20],
+-                ['series', 10],
+-            ]);
+-        });
+-
+-        /** Four posters a row, 300px a row; 160px above, 60px between. */
+-        function layOut(): void {
+-            jest.spyOn(
+-                HTMLElement.prototype,
+-                'getBoundingClientRect'
+-            ).mockImplementation(function (this: HTMLElement) {
+-                const grid = this.closest<HTMLElement>('.grid-list__grid');
+-                const root = grid?.closest<HTMLElement>('[ng-version]');
+-                if (!grid || !root)
+-                    return { top: 0, bottom: 700, height: 700 } as DOMRect;
+-                let top = 160 - root.scrollTop;
+-                for (const each of Array.from(
+-                    root.querySelectorAll('.grid-list__grid')
+-                )) {
+-                    if (each === grid) break;
+-                    top += Math.ceil(each.children.length / 4) * 300 + 60;
+-                }
+-                const at = Array.from(grid.children).indexOf(this);
+-                top += Math.floor(at / 4) * 300;
+-                return {
+-                    top,
+-                    bottom: top + 284,
+-                    width: 234,
+-                    height: 284,
+-                } as DOMRect;
+-            });
+-        }
+-        /** Leaves the page `top` px down, then comes back to it. */
+-        async function leave(page: Page, top: number, back = true) {
+-            page.fixture.nativeElement.scrollTop = top;
+-            routerEvents.next(new NavigationStart(2, '/sheet'));
+-            page.fixture.destroy();
+-            trigger = back ? 'popstate' : 'imperative';
+-            return helped(await visit());
+-        }
+-        const scrollTop = (page: Page): number =>
+-            page.fixture.nativeElement.scrollTop;
+-        const chosen = (page: Page) =>
+-            ['all', 'movies', 'series'].filter(
+-                (chip) =>
+-                    page
+-                        .find(`new-titles-chip-${chip}`)
+-                        ?.getAttribute('aria-selected') === 'true'
+-            );
+-        /** The page once every lot is drawn. */
+-        async function finished(page: Page): Promise<Page> {
+-            for (let lot = 0; lot < 15; lot += 1) await drawImage(page);
+-            return page;
+-        }
+-        async function whole(films: number, shows: number): Promise<Page> {
+-            const page = await open(films, shows);
+-            layOut();
+-            return finished(page);
+-        }
+-
+-        // 5-NOUVEAUTES-RETOUR-EN-HAUT-F7
+-        it('a Back gives the page its place, in the very render that draws it', async () => {
+-            const page = await whole(60, 40);
+-            // The sixth row of films, 100px of it hidden above.
+-            const back = await leave(page, 160 + 5 * 300 + 100);
+-            // No image yet: the 20 films before it, then the window's rows
+-            // and the one cut at the top.
+-            expect(back.built()).toEqual([['vod', 20 + 4 * 4]]);
+-            expect(scrollTop(back)).toBe(160 + 5 * 300 + 100);
+-            await drawImage(back);
+-            expect(back.built()).toEqual([['vod', 20 + 4 * 4 + 8]]);
+-
+-            back.press('series');
+-            const series = await leave(back, 160 + 2 * 300);
+-            expect(chosen(series)).toEqual(['series']);
+-            expect(series.built()).toEqual([['series', 8 + 4 * 4]]);
+-            expect(scrollTop(series)).toBe(160 + 2 * 300);
+-        });
+-
+-        it('a series left at the top comes back there, the last films above it laid out first', async () => {
+-            const page = await whole(6, 40);
+-            const top = 160 + 2 * 300 + 60 + 3 * 300;
+-            const back = await leave(page, top);
+-            expect(scrollTop(back)).toBe(top);
+-            expect(back.built()).toEqual([
+-                ['vod', 6],
+-                ['series', 3 * 4 + 4 * 4],
+-            ]);
+-            const films = Array.from<HTMLElement>(
+-                back.fixture.nativeElement.querySelector('.grid-list__grid')
+-                    .children
+-            );
+-            expect(films.map((card) => card.style.contentVisibility)).toEqual(
+-                films.map(() => 'visible')
+-            );
+-        });
+-
+-        it('a title gone since, or the page’s head: the same px', async () => {
+-            const page = await whole(60, 0);
+-            const head = await leave(page, 90);
+-            expect(scrollTop(head)).toBe(90);
+-            await finished(head);
+-            rule.mockResolvedValue(
+-                (_type: string, item: { xtream_id: number }) =>
+-                    item.xtream_id !== 21
+-            );
+-            const back = await leave(head, 160 + 5 * 300);
+-            expect(scrollTop(back)).toBe(160 + 5 * 300);
+-        });
+-
+-        it('a new visit, new titles arrived since, the TV: the top, on « Tout »', async () => {
+-            const down = 160 + 5 * 300;
+-            const page = await whole(60, 40);
+-            page.press('movies');
+-            const again = await leave(page, down, false);
+-            expect([scrollTop(again), chosen(again)]).toEqual([0, ['all']]);
+-
+-            again.press('movies');
+-            const list = localStorage.getItem(XTREAM_NEW_TITLES_LIST_KEY) ?? '';
+-            localStorage.setItem(
+-                XTREAM_NEW_TITLES_LIST_KEY,
+-                JSON.stringify({ ...JSON.parse(list), at: 5 })
+-            );
+-            const newer = await leave(again, down);
+-            expect([scrollTop(newer), chosen(newer)]).toEqual([0, ['all']]);
+-
+-            newer.press('movies');
+-            document.documentElement.classList.add('tv-shell');
+-            const tv = await leave(newer, down);
+-            expect([scrollTop(tv), chosen(tv)]).toEqual([0, ['all']]);
+-        });
+-
+-        it('a second Back pressed while the titles load leaves the place as it was', async () => {
+-            const down = 160 + 5 * 300;
+-            const page = await whole(60, 40);
+-            page.fixture.nativeElement.scrollTop = down;
+-            routerEvents.next(new NavigationStart(2, '/sheet'));
+-            page.fixture.destroy();
+-            trigger = 'popstate';
+-            const loading = TestBed.createComponent(
+-                XtreamNewTitlesPageComponent
+-            );
+-            loading.detectChanges();
+-            routerEvents.next(new NavigationStart(3, '/dashboard'));
+-            loading.destroy();
+-            expect(scrollTop(helped(await visit()))).toBe(down);
+-        });
+-
+-        it.each([
+-            // The PC: full screen and the first window, then very small
+-            // posters, and large ones.
+-            [1920, 945, 172, 27],
+-            [1280, 656, 172, 12],
+-            [1920, 945, 112, 70],
+-            [1920, 945, 220, 21],
+-            // A phone wears its own size, whatever the setting.
+-            [390, 700, 220, 8],
+-            // The size not read; a page not laid out yet.
+-            [1920, 945, NaN, 27],
+-            [0, 945, 172, Infinity],
+-        ])(
+-            'a page %i px wide, %i high, with %i px posters shows %d cards at the most',
+-            (width, room, cover, shown) => {
+-                expect(newTitlesOnScreen(width, room, cover)).toBe(shown);
+-            }
+-        );
+-
+-        it('knows the sizes the sheets give the page and its cards', () => {
+-            const sheet = (path: string) =>
+-                readFileSync(resolve(__dirname, path), 'utf8').replace(
+-                    /\s+/g,
+-                    ' '
+-                );
+-            const grid =
+-                '../../../../../shared/ui/src/lib/components/grid-list';
+-            const page = sheet('xtream-new-titles-page.component.scss');
+-            const pc = sheet(`${grid}/grid-list-aurora.scss`);
+-            const phone = sheet(`${grid}/grid-list-phone.scss`);
+-            const sizes = NEW_TITLES_SIZES;
+-
+-            expect(page).toContain('.new-titles { padding: 20px 40px 40px;');
+-            expect(page).toContain('h1 { margin: 0; font-size: 28px;');
+-            expect(page).toContain('margin: 24px 0 13px;');
+-            expect(page).toContain('h3 { margin: 0; font-size: 18px;');
+-            expect([sizes.sides, sizes.above]).toEqual([80, 103]);
+-
+-            expect(pc).toContain(
+-                `minmax(var(--cover-rail-width, ${sizes.cover}px), 1fr) );`
+-            );
+-            expect(pc).toContain(`gap: ${sizes.gap}px; }`);
+-            expect(pc).toContain(
+-                '.title { margin-top: 6px; padding: 0; text-align: start; font-size: 13px; line-height: 1.35;'
+-            );
+-            expect(sizes.name).toBe(6 + Math.floor(13 * 1.35));
+-
+-            expect(phone).toContain(
+-                `minmax(${sizes.phoneCover}px, 1fr)); gap: 14px ${sizes.phoneGap}px;`
+-            );
+-        });
+-    });
+ });
+diff --git a/libs/portal/xtream/feature/src/lib/new-titles/xtream-new-titles-page.component.ts b/libs/portal/xtream/feature/src/lib/new-titles/xtream-new-titles-page.component.ts
+index d4dc093e..9016f1e4 100644
+--- a/libs/portal/xtream/feature/src/lib/new-titles/xtream-new-titles-page.component.ts
++++ b/libs/portal/xtream/feature/src/lib/new-titles/xtream-new-titles-page.component.ts
+@@ -33,14 +33,14 @@ import {
+     playlistDisplayLabel,
+ } from '@iptvnator/shared/interfaces';
+ import { XTREAM_CATALOG_SORT_STATE } from '../xtream-catalog-facade.service';
+-import { newTitlesFirstCards } from './new-titles-first-cards';
+-import { createNewTitlesReturn, type NewTitlesKind } from './new-titles-place';
+ import {
+     loadXtreamNewTitles,
+     type XtreamNewTitleCard,
+     type XtreamNewTitlesShown,
+ } from './xtream-new-titles-load';
  
--    it('marks a film watched at the click as its page does, then names it and refreshes the cards', async () => {
--        let written: () => void = () => undefined;
--        savePlaybackPositionOrThrow.mockReturnValueOnce(
++type Kind = 'all' | 'movies' | 'series';
++
+ const KEYS = 'WORKSPACE.NEW_TITLES';
+ 
+ /**
+@@ -78,7 +78,7 @@ export class XtreamNewTitlesPageComponent {
+     );
+     /** Null while the titles load. */
+     protected readonly shown = signal<XtreamNewTitlesShown | null>(null);
+-    protected readonly kind = signal<NewTitlesKind>('all');
++    protected readonly kind = signal<Kind>('all');
+ 
+     protected readonly movies = computed(() => this.shown()?.movies ?? []);
+     protected readonly series = computed(() => this.shown()?.series ?? []);
+@@ -94,19 +94,11 @@ export class XtreamNewTitlesPageComponent {
+     protected readonly both = computed(
+         () => this.movies().length > 0 && this.series().length > 0
+     );
+-    /** Back from a sheet: the place the page was left at. */
+-    private readonly left = createNewTitlesReturn(
+-        this.list?.at ?? null,
+-        () => this.kind(),
+-        () => this.shown() !== null
++    protected readonly showMovies = computed(
++        () => this.movies().length > 0 && this.kind() !== 'series'
+     );
+-    /** The cards of the chosen chip built so far: the window's first. */
+-    protected readonly built = newTitlesFirstCards(
+-        computed(() => (this.kind() === 'series' ? [] : this.movies())),
+-        computed(() => (this.kind() === 'movies' ? [] : this.series())),
+-        this.left.place && this.left.place.scrollTop > 0
+-            ? this.left.place.before
+-            : null
++    protected readonly showSeries = computed(
++        () => this.series().length > 0 && this.kind() !== 'movies'
+     );
+ 
+     /** « Arrivés sur « s » à la mise à jour de 21:14 ». */
+@@ -163,12 +155,7 @@ export class XtreamNewTitlesPageComponent {
+         void loadXtreamNewTitles(this.db, this.list, (playlistId, titles) =>
+             language.rule(playlistId, titles)
+         ).then(
+-            (shown) => {
+-                this.shown.set(shown);
+-                const { place } = this.left;
+-                if (place && this.both()) this.kind.set(place.kind);
+-                this.left.giveBack();
+-            },
++            (shown) => this.shown.set(shown),
+             () =>
+                 this.shown.set({ movies: [], series: [], categoryNames: null })
+         );
+diff --git a/libs/ui/components/src/index.ts b/libs/ui/components/src/index.ts
+index e1e4d8b7..2b63afac 100644
+--- a/libs/ui/components/src/index.ts
++++ b/libs/ui/components/src/index.ts
+@@ -69,8 +69,6 @@ export * from './lib/detail-ui/vod-more-menu.model';
+ export * from './lib/detail-ui/vod-disk-actions.service';
+ export * from './lib/detail-ui/series-hero.state';
+ export * from './lib/detail-ui/hero-trailer-backdrop.component';
+-export * from './lib/check-list/after-the-image';
+-export * from './lib/check-list/check-list-first-rows';
+ export * from './lib/dialog-shell/dialog-shell.component';
+ export * from './lib/dialog-shell/dialog-shell.directives';
+ export * from './lib/dialog-shell/dialog-size';
+diff --git a/libs/ui/components/src/lib/channel-list-container/epg-mapping-dialog/epg-mapping-dialog.component.spec.ts b/libs/ui/components/src/lib/channel-list-container/epg-mapping-dialog/epg-mapping-dialog.component.spec.ts
+index a11d0c0d..dee80125 100644
+--- a/libs/ui/components/src/lib/channel-list-container/epg-mapping-dialog/epg-mapping-dialog.component.spec.ts
++++ b/libs/ui/components/src/lib/channel-list-container/epg-mapping-dialog/epg-mapping-dialog.component.spec.ts
+@@ -3,6 +3,7 @@ import {
+     fakeAsync,
+     flushMicrotasks,
+     TestBed,
++    tick,
+ } from '@angular/core/testing';
+ import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
+ import { MatSnackBar } from '@angular/material/snack-bar';
+@@ -17,20 +18,12 @@ describe('EPG mapping search recovery', () => {
+     let fixture: ComponentFixture<EpgMappingDialogComponent>;
+     const matches = [{ id: 'demo', displayName: 'Demo news', iconUrl: null }];
+     const bridge = {
+-        getEpgMapping: jest.fn(),
++        getEpgMapping: jest.fn().mockResolvedValue(null),
+         searchEpgChannels: jest.fn(),
+     };
+-    let answerLink: (link: { epgChannelId: string } | null) => void;
+ 
+     beforeEach(async () => {
+         bridge.searchEpgChannels.mockReset().mockResolvedValue(matches);
+-        // The channel's link of today stays unread until a test answers it:
+-        // neither the window nor a search may wait for it.
+-        bridge.getEpgMapping.mockReturnValue(
 -            new Promise((resolve) => {
--                written = () => resolve(undefined);
+-                answerLink = resolve;
 -            })
 -        );
-+    it('marks a film watched as its page does, names it, and refreshes the cards', async () => {
-         const actions = create();
--        const dune = { xtream_id: 11, title: 'Dune' };
--        const marking = actions.toggleWatched(dune);
--        expect(actions.isWatched(dune)).toBe(true);
--        expect(open).not.toHaveBeenCalled();
--        // Another card meanwhile: refused, and it takes neither the name
--        // nor the row of the one being written.
-         await expect(
--            actions.toggleWatched({ xtream_id: 12, title: 'Heat' })
--        ).resolves.toBe(false);
--        written();
--        await expect(marking).resolves.toBe(true);
-+            actions.toggleWatched({ xtream_id: 11, title: 'Dune' })
-+        ).resolves.toBe(true);
+         await TestBed.configureTestingModule({
+             imports: [EpgMappingDialogComponent, TranslateModule.forRoot()],
+             providers: [
+@@ -51,6 +44,7 @@ describe('EPG mapping search recovery', () => {
  
-         expect(savePlaybackPositionOrThrow).toHaveBeenCalledWith(
-             'account-1',
-@@ -270,14 +243,13 @@ describe('createXtreamCardActions', () => {
-         );
-     });
+     function search(term: string) {
+         fixture.componentInstance.onSearchInput(term);
++        tick(301);
+         flushMicrotasks();
+         fixture.detectChanges();
+     }
+@@ -79,32 +73,13 @@ describe('EPG mapping search recovery', () => {
+         search('news');
+         expect(fixture.componentInstance.searchFailed()).toBe(true);
+         fixture.nativeElement.querySelector('[role="status"] button').click();
++        tick(301);
+         flushMicrotasks();
+         expect(bridge.searchEpgChannels).toHaveBeenLastCalledWith('news');
+         expect(fixture.componentInstance.results()).toEqual(matches);
+         expect(fixture.componentInstance.searchFailed()).toBe(false);
+     }));
  
--    it('gives the card back and says so when the write failed, and refreshes nothing', async () => {
-+    it('says when the write failed, and refreshes nothing', async () => {
-         savePlaybackPositionOrThrow.mockRejectedValue(new Error('disk'));
-         const actions = create();
-         await expect(
-             actions.toggleWatched({ xtream_id: 11, title: 'Dune' })
-         ).resolves.toBe(false);
+-    // The lock of the cause (the Direct's gestures, series 5): each letter
+-    // waited 300 ms for a question the database answers in 3 at most.
+-    it('asks at each letter, without a pause, and drops the answer of a letter typed over', fakeAsync(() => {
+-        let answerFirst: (found: typeof matches) => void = () => undefined;
+-        bridge.searchEpgChannels.mockReturnValueOnce(
+-            new Promise((resolve) => (answerFirst = resolve))
+-        );
+-        fixture.componentInstance.onSearchInput('de');
+-        expect(bridge.searchEpgChannels).toHaveBeenLastCalledWith('de');
+-        fixture.componentInstance.onSearchInput('dem');
+-        expect(bridge.searchEpgChannels).toHaveBeenLastCalledWith('dem');
+-        flushMicrotasks();
+-        expect(fixture.componentInstance.results()).toEqual(matches);
+-
+-        answerFirst([{ id: 'late', displayName: 'Too late', iconUrl: null }]);
+-        flushMicrotasks();
+-        expect(fixture.componentInstance.results()).toEqual(matches);
+-        expect(fixture.componentInstance.loading()).toBe(false);
+-    }));
+-
+     // Hugo, 19 Dec 2026 at 01:12: every screen of IPTVnator's is made again.
+     const text = (selector: string) =>
+         [...fixture.nativeElement.querySelectorAll(selector)].map((node) =>
+@@ -121,6 +96,7 @@ describe('EPG mapping search recovery', () => {
+         expect(text('.epg-mapping-empty')).toEqual([
+             'EPG_MAPPING_DIALOG.LOADING',
+         ]);
++        tick(301);
+         flushMicrotasks();
+         fixture.detectChanges();
+         expect(text('.epg-mapping-empty')).toEqual([
+@@ -128,34 +104,6 @@ describe('EPG mapping search recovery', () => {
+         ]);
+     }));
  
--        expect(actions.isWatched({ xtream_id: 11 })).toBe(false);
-         expect(open).toHaveBeenCalledWith(
-             'XTREAM.MOVIE_WATCH_UPDATE_FAILED',
-             undefined,
-diff --git a/libs/portal/xtream/feature/src/lib/xtream-card-actions.ts b/libs/portal/xtream/feature/src/lib/xtream-card-actions.ts
-index 0a535b6a..e0e9decd 100644
---- a/libs/portal/xtream/feature/src/lib/xtream-card-actions.ts
-+++ b/libs/portal/xtream/feature/src/lib/xtream-card-actions.ts
-@@ -25,13 +25,6 @@ import type { XtreamVodDetails } from '@iptvnator/shared/interfaces';
- const WATCHED_TOAST_MS = 5000;
- const LINK_TOAST_MS = 3000;
+-    // In real time: `flushMicrotasks` left the link, read since `beforeEach`,
+-    // without the answer that names it.
+-    it('opens and searches while the link of today is still being read, then names it', async () => {
+-        const current = () => text('.epg-mapping-current strong');
+-        const settle = async () => {
+-            await new Promise((resolve) => setTimeout(resolve));
+-            fixture.detectChanges();
+-        };
+-        fixture.componentInstance.onSearchInput('demo');
+-        await settle();
+-        expect(text('.epg-mapping-result__name')).toEqual(['Demo news']);
+-        expect(current()).toEqual(['EPG_MAPPING_DIALOG.NO_MAPPING']);
+-
+-        let answerName!: (rows: typeof matches) => void;
+-        bridge.searchEpgChannels.mockReturnValueOnce(
+-            new Promise((resolve) => {
+-                answerName = resolve;
+-            })
+-        );
+-        answerLink({ epgChannelId: 'demo' });
+-        await settle();
+-        expect(current()).toEqual(['demo']);
+-
+-        answerName(matches);
+-        await settle();
+-        expect(current()).toEqual(['Demo news (demo)']);
+-    });
+-
+     it('shows which channel is chosen, in a word and to a screen reader', fakeAsync(() => {
+         bridge.searchEpgChannels.mockResolvedValue([
+             ...matches,
+diff --git a/libs/ui/components/src/lib/channel-list-container/epg-mapping-dialog/epg-mapping-dialog.component.ts b/libs/ui/components/src/lib/channel-list-container/epg-mapping-dialog/epg-mapping-dialog.component.ts
+index 716999ee..38296183 100644
+--- a/libs/ui/components/src/lib/channel-list-container/epg-mapping-dialog/epg-mapping-dialog.component.ts
++++ b/libs/ui/components/src/lib/channel-list-container/epg-mapping-dialog/epg-mapping-dialog.component.ts
+@@ -22,7 +22,7 @@ import {
+     EpgService,
+ } from '@iptvnator/epg/data-access';
+ import { TranslatePipe, TranslateService } from '@ngx-translate/core';
+-import { catchError, defer, of, Subject, switchMap } from 'rxjs';
++import { catchError, debounceTime, defer, of, Subject, switchMap } from 'rxjs';
+ import { provideFormFieldDefaults } from '../../form-field-defaults/form-field-defaults';
+ import { DialogShellComponent } from '../../dialog-shell/dialog-shell.component';
+ import {
+@@ -100,10 +100,9 @@ export class EpgMappingDialogComponent {
+         // Fetch the current mapping (if any) on open — callers don't know it.
+         this.loadCurrentMapping();
  
--/** The card whose « vu » is written, and the account it is of. */
--interface PointedCard {
--    readonly playlistId: string;
--    readonly id: number;
--    readonly name: string;
+-        // At each letter: the database answers in 3 ms at most, and the
+-        // answer of a letter typed over is dropped.
+         this.search$
+             .pipe(
++                debounceTime(300),
+                 switchMap((term) => {
+                     this.searchFailed.set(false);
+                     if (term.trim().length < SEARCH_MIN_CHARS) {
+@@ -136,6 +135,9 @@ export class EpgMappingDialogComponent {
+     onSearchInput(value: string): void {
+         this.selectedId.set(null);
+         this.searchTerm.set(value);
++        // From the first letter, not after the pause: « no channel » must not
++        // show before anything was asked.
++        this.loading.set(this.hasSearchTerm());
+         this.search$.next(value);
+     }
+ 
+diff --git a/libs/ui/components/src/lib/channel-list-container/groups-view/group-management-dialog/group-management-dialog.component.html b/libs/ui/components/src/lib/channel-list-container/groups-view/group-management-dialog/group-management-dialog.component.html
+index 491ffad3..7dd6ea26 100644
+--- a/libs/ui/components/src/lib/channel-list-container/groups-view/group-management-dialog/group-management-dialog.component.html
++++ b/libs/ui/components/src/lib/channel-list-container/groups-view/group-management-dialog/group-management-dialog.component.html
+@@ -73,7 +73,7 @@
+         </p>
+ 
+         <div class="groups-list">
+-            @for (group of drawn(); track group.key) {
++            @for (group of filteredGroups(); track group.key) {
+                 <div class="group-item" (click)="toggleGroup(group)">
+                     <mat-checkbox
+                         [checked]="group.selected"
+@@ -97,9 +97,6 @@
+                     {{ 'CHANNELS.GROUP_MANAGEMENT.NO_RESULTS' | translate }}
+                 </div>
+             }
+-            @if (firstRows.room(); as room) {
+-                <div class="rows-to-come" [style.height]="room"></div>
+-            }
+         </div>
+     </div>
+     <div appDialogFooter>
+diff --git a/libs/ui/components/src/lib/channel-list-container/groups-view/group-management-dialog/group-management-dialog.component.scss b/libs/ui/components/src/lib/channel-list-container/groups-view/group-management-dialog/group-management-dialog.component.scss
+index 2fe16de4..ec902ee8 100644
+--- a/libs/ui/components/src/lib/channel-list-container/groups-view/group-management-dialog/group-management-dialog.component.scss
++++ b/libs/ui/components/src/lib/channel-list-container/groups-view/group-management-dialog/group-management-dialog.component.scss
+@@ -44,10 +44,6 @@
+     @include check-list.list;
+ }
+ 
+-.rows-to-come {
+-    @include check-list.rows-to-come;
 -}
 -
- /** A film's sheet asked for as the menu opened on its card. */
- interface PreparedSheet {
-     readonly id: number;
-@@ -88,19 +81,15 @@ export function createXtreamCardActions(
+ .group-item {
+     @include check-list.row;
+ }
+diff --git a/libs/ui/components/src/lib/channel-list-container/groups-view/group-management-dialog/group-management-dialog.component.spec.ts b/libs/ui/components/src/lib/channel-list-container/groups-view/group-management-dialog/group-management-dialog.component.spec.ts
+index ebdfaf01..05d774b1 100644
+--- a/libs/ui/components/src/lib/channel-list-container/groups-view/group-management-dialog/group-management-dialog.component.spec.ts
++++ b/libs/ui/components/src/lib/channel-list-container/groups-view/group-management-dialog/group-management-dialog.component.spec.ts
+@@ -85,54 +85,6 @@ describe('GroupManagementDialogComponent', () => {
+         });
      });
  
-     // One shared toggle, pointed at the card asked for before each write.
--    const target = signal<PointedCard | null>(null);
-+    const target = signal<{ id: number; name: string } | null>(null);
-     const watched = createVodWatchedToggle({
-         playbackPositions,
-         position: computed(() => {
-             const card = target();
-             return card ? positionOf(card.id) : null;
-         }),
--        // On the card at the click; `onPersisted` then reads the
--        // account's rows again.
--        applyPosition: (row) => {
--            const card = target();
--            if (card) store.showFilmPosition(card.playlistId, card.id, row);
--        },
-+        // The cards read the store's rows, which `onPersisted` reloads.
-+        applyPosition: () => undefined,
-         positionReady: positionsRead,
-         notify: (feedback) => {
-             const name = target()?.name ?? '';
-@@ -191,9 +180,7 @@ export function createXtreamCardActions(
-             const id = vodIdOf(item);
-             const playlistId = store.currentPlaylist()?.id;
-             if (!supported() || id === null || !playlistId) return false;
--            // The card being written keeps its name and its row.
--            if (watched.busy()) return false;
--            target.set({ playlistId, id, name: hiddenTitleNameOf(item) });
-+            target.set({ id, name: hiddenTitleNameOf(item) });
-             return watched.toggle({
-                 playlistId,
-                 contentXtreamId: id,
-diff --git a/libs/workspace/shell/feature/src/lib/workspace-shell/components/aurora-loading-screen/aurora-loading-screen.component.html b/libs/workspace/shell/feature/src/lib/workspace-shell/components/aurora-loading-screen/aurora-loading-screen.component.html
-index 1092a32d..bec4cc3b 100644
---- a/libs/workspace/shell/feature/src/lib/workspace-shell/components/aurora-loading-screen/aurora-loading-screen.component.html
-+++ b/libs/workspace/shell/feature/src/lib/workspace-shell/components/aurora-loading-screen/aurora-loading-screen.component.html
-@@ -131,7 +131,7 @@
-                             | translate
-                     }}
-                 </p>
--                @if (canCancel() || cancelling()) {
-+                @if (canCancel()) {
-                     <button
-                         class="aurora-loading__cancel"
-                         type="button"
-diff --git a/libs/workspace/shell/feature/src/lib/workspace-shell/components/aurora-loading-screen/aurora-loading-screen.component.spec.ts b/libs/workspace/shell/feature/src/lib/workspace-shell/components/aurora-loading-screen/aurora-loading-screen.component.spec.ts
-index ea2d2834..4c9c365d 100644
---- a/libs/workspace/shell/feature/src/lib/workspace-shell/components/aurora-loading-screen/aurora-loading-screen.component.spec.ts
-+++ b/libs/workspace/shell/feature/src/lib/workspace-shell/components/aurora-loading-screen/aurora-loading-screen.component.spec.ts
-@@ -326,7 +326,7 @@ describe('AuroraLoadingScreenComponent', () => {
+-    // 5-CATEGORIES-F7: the box of the categories has the whole of it
+-    // (`category-management-dialog.component.spec.ts`).
+-    it('builds the rows its list shows first, the others after the image; « Rien » takes them all', async () => {
+-        const height = window.innerHeight;
+-        const setHeight = (value: number) =>
+-            Object.defineProperty(window, 'innerHeight', {
+-                configurable: true,
+-                writable: true,
+-                value,
+-            });
+-        const frames: FrameRequestCallback[] = [];
+-        const frame = jest
+-            .spyOn(window, 'requestAnimationFrame')
+-            .mockImplementation((callback) => frames.push(callback));
+-        setHeight(500);
+-        try {
+-            const keys = Array.from({ length: 30 }, (_, i) => `Groupe ${i}`);
+-            const fixture = await create({
+-                groups: keys.map((key) => ({ key, count: 1 })),
+-                hiddenGroupTitles: [],
+-            });
+-            const box = fixture.nativeElement as HTMLElement;
+-            const built = () =>
+-                Array.from(box.querySelectorAll('.group-name'), (name) =>
+-                    name.textContent?.trim()
+-                );
+-            const room = () =>
+-                box.querySelector<HTMLElement>('.rows-to-come')?.style.height;
+-            expect(built()).toEqual(keys.slice(0, 10));
+-            expect(room()).toBe('590px');
+-
+-            fixture.componentInstance.deselectAll();
+-            fixture.componentInstance.save();
+-            expect(dialogRef.close).toHaveBeenCalledWith({
+-                hiddenGroupTitles: keys,
+-            });
+-
+-            frames.splice(0).forEach((callback) => callback(0));
+-            await new Promise((done) => setTimeout(done, 0));
+-            fixture.detectChanges();
+-            expect(built()).toEqual(keys);
+-            expect(room()).toBeUndefined();
+-        } finally {
+-            frame.mockRestore();
+-            setHeight(height);
+-        }
+-    });
+-
+     it('asks for the field first, then the ticks, under no icon', async () => {
+         const fixture = await create({ groups, hiddenGroupTitles: ['News'] });
+         const box = fixture.nativeElement as HTMLElement;
+diff --git a/libs/ui/components/src/lib/channel-list-container/groups-view/group-management-dialog/group-management-dialog.component.ts b/libs/ui/components/src/lib/channel-list-container/groups-view/group-management-dialog/group-management-dialog.component.ts
+index 5c3e520e..43042f41 100644
+--- a/libs/ui/components/src/lib/channel-list-container/groups-view/group-management-dialog/group-management-dialog.component.ts
++++ b/libs/ui/components/src/lib/channel-list-container/groups-view/group-management-dialog/group-management-dialog.component.ts
+@@ -15,7 +15,6 @@ import {
+ import { MatIconModule } from '@angular/material/icon';
+ import { TranslatePipe } from '@ngx-translate/core';
+ import { foldSearchText } from '@iptvnator/shared/interfaces';
+-import { checkListFirstRows } from '../../../check-list/check-list-first-rows';
+ import { DialogShellComponent } from '../../../dialog-shell/dialog-shell.component';
+ import { DialogFooterDirective } from '../../../dialog-shell/dialog-shell.directives';
+ 
+@@ -80,13 +79,6 @@ export class GroupManagementDialogComponent {
+             foldSearchText(group.key).includes(term)
          );
      });
+-    readonly firstRows = checkListFirstRows(
+-        computed(() => this.filteredGroups().length)
+-    );
+-    /** The rows built now. */
+-    readonly drawn = computed(() =>
+-        this.filteredGroups().slice(0, this.firstRows.built())
+-    );
  
--    it('offers to stop the sync only while it can be stopped, then says it is stopping', () => {
-+    it('offers to stop the sync only while it can be stopped', () => {
-         render();
-         expect(el('.aurora-loading__cancel')).toBeNull();
+     readonly selectedCount = computed(
+         () => this.groups().filter((group) => group.selected).length
+diff --git a/libs/ui/styles/_check-list.scss b/libs/ui/styles/_check-list.scss
+index 756a1c45..3643be00 100644
+--- a/libs/ui/styles/_check-list.scss
++++ b/libs/ui/styles/_check-list.scss
+@@ -140,12 +140,6 @@
+     }
+ }
  
-@@ -337,18 +337,6 @@ describe('AuroraLoadingScreenComponent', () => {
-         cancel.click();
-         expect(service.cancelXtreamImport).toHaveBeenCalledTimes(1);
- 
--        // The service's two answers to that click: no session to stop any
--        // more, and one stopping (5-LANCEMENT-ARRET-DIT-AU-CLIC-F4: the row
--        // went away without a word).
--        service.canCancelXtreamImport.set(false);
--        service.isCancellingXtreamImport.set(true);
--        fixture.detectChanges();
--        const stopping = el('.aurora-loading__cancel') as HTMLButtonElement;
--        expect(stopping?.textContent?.trim()).toBe(
--            'Arrêt de la synchronisation…'
--        );
--        expect(stopping?.disabled).toBe(true);
+-// The room of the rows to come (`checkListFirstRows`). Scrolled down to it,
+-// the list stays there while they take its place.
+-@mixin rows-to-come {
+-    overflow-anchor: none;
+-}
 -
-         service.isAuroraLoadingReady.set(true);
-         fixture.detectChanges();
-         expect(el('.aurora-loading__cancel')).toBeNull();
+ // IPTVnator's count of titles, after the name: quieter than it.
+ @mixin count {
+     flex: none;

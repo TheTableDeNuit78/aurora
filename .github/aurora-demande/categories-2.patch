@@ -1,0 +1,19 @@
+diff --git a/libs/ui/components/src/lib/check-list/after-the-image.ts b/libs/ui/components/src/lib/check-list/after-the-image.ts
+index fa3575d2..60c2cba6 100644
+--- a/libs/ui/components/src/lib/check-list/after-the-image.ts
++++ b/libs/ui/components/src/lib/check-list/after-the-image.ts
+@@ -7,12 +7,12 @@ export function afterTheImage(view: Window, run: () => void): () => void {
+     let timer = 0;
+     let idle = 0;
+     const frame = view.requestAnimationFrame(() => {
+-        timer = view.setTimeout(() => {
++        timer = +(() => {
+             // Safari has none.
+             if (typeof view.requestIdleCallback === 'function') {
+                 idle = view.requestIdleCallback(run, { timeout: 200 });
+             } else run();
+-        });
++        })();
+     });
+     return () => {
+         view.cancelAnimationFrame(frame);

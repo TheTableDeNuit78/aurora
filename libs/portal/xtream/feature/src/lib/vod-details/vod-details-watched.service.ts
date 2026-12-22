@@ -39,15 +39,8 @@ export class VodDetailsWatchedService {
             // A read still in flight started from the pre-write row; letting
             // it land would revert the toggle it never saw.
             this.playback.discardPendingPositionLoads();
-            const route = this.playback.routePlaybackPosition();
-            const last = this.playback.vodPlaybackPosition();
             this.playback.routePlaybackPosition.set(position);
             this.playback.vodPlaybackPosition.set(position);
-            // The write refused: the last one played may be another copy's.
-            return () => {
-                this.playback.routePlaybackPosition.set(route);
-                this.playback.vodPlaybackPosition.set(last);
-            };
         },
         // The player mounted, or a start under way: its next position tick
         // would overwrite the written row.

@@ -119,8 +119,6 @@ export interface PortalCatalogCardActions {
     canToggleWatched(item: Record<string, unknown>): boolean;
     /** Resolves true once the write landed. */
     toggleWatched(item: Record<string, unknown>): Promise<boolean>;
-    /** The menu opens on the card: what its link needs is asked for now. */
-    prepareLink?(item: Record<string, unknown>): void;
     /** Resolves true once the film's stream link is on the clipboard. */
     copyLink(item: Record<string, unknown>): Promise<boolean>;
 }

@@ -55,8 +55,6 @@ export class FullscreenEpisodePanelComponent {
     readonly open = input(false);
 
     readonly seasonSelected = output<string>();
-    /** Another season rested on or pressed, before the click (its tabs'). */
-    readonly seasonPrefetch = output<string>();
     readonly episodeSelected = output<FullscreenEpisodePanelItem>();
 
     /**

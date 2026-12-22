@@ -22,7 +22,6 @@ import {
     DownloadsService,
     PlaybackPositionRuntimeBridgeService,
     SettingsStore,
-    TmdbEnrichmentService,
 } from '@iptvnator/services';
 import {
     PlaybackPositionData,
@@ -30,16 +29,12 @@ import {
     XtreamVodDetails,
     XtreamVodStream,
 } from '@iptvnator/shared/interfaces';
-import { CastCrewRowComponent } from '@iptvnator/ui/components';
 import { PortalInlinePlayerComponent } from '@iptvnator/ui/playback';
 import { BehaviorSubject, NEVER, of } from 'rxjs';
 import { VodDetailsRouteComponent } from './vod-details-route.component';
 import { createPlaybackSessionKey } from '@iptvnator/playback/util';
 import { provideAccountFullHeld } from '../account-full/testing/account-full-check.testing';
 import { provideSheetCountriesNotRead } from '../xtream-sheet-countries.testing';
-
-// The actor's page, loaded with the person asked ahead.
-jest.mock('../actor/xtream-actor-route.component', () => ({}));
 
 @Component({
     selector: 'app-portal-inline-player',
@@ -526,22 +521,6 @@ describe('VodDetailsRouteComponent fallback actions', () => {
                 child.tagName.toLowerCase()
             )
         ).toEqual(['app-similar-rail', 'app-cast-crew-row']);
-    });
-
-    it('asks TMDB for a cast member told before the click', () => {
-        selectedItem.set(richItem());
-        fixture.detectChanges();
-        const askPersonAhead = jest
-            .spyOn(TestBed.inject(TmdbEnrichmentService), 'askPersonAhead')
-            .mockReturnValue(undefined);
-
-        fixture.debugElement
-            .query(By.directive(CastCrewRowComponent))
-            .componentInstance.personPrefetch.emit({
-                name: 'Mara',
-                tmdbPersonId: 77,
-            });
-        expect(askPersonAhead.mock.calls).toEqual([[77]]);
     });
 
     // Window 4's « Tu regardes » (idea 24, c938a8c80): the inline player
