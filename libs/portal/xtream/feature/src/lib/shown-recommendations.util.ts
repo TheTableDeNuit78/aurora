@@ -41,8 +41,7 @@ function indexesOf(titles: readonly HiddenTitle[]): HiddenTitleIndexes {
  * What a sheet's rows may propose (« Titres similaires », « Saga — … », « Du
  * même créateur »): TMDB's titles without those hidden by hand from Films or
  * Series, until they are shown again. The old sheet's rows left them out too
- * (RelatedRow.tsx, D1204). Search still finds them, its « Sans ce que tu as
- * caché » box unticked: it answers what is typed (C637).
+ * (RelatedRow.tsx, D1204). Search still finds them: it answers what is typed.
  *
  * A hidden name is matched as a catalog row is (`lookupCatalogTitle`): a film
  * hidden as « FR - Dune (2021) » does not come back as « EN - Dune (2021) »,

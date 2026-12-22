@@ -1,0 +1,12 @@
+diff --git a/libs/workspace/shell/feature/src/lib/workspace-shell/services/helpers/workspace-shell-constants.ts b/libs/workspace/shell/feature/src/lib/workspace-shell/services/helpers/workspace-shell-constants.ts
+index 02b25f6..e41ed17 100644
+--- a/libs/workspace/shell/feature/src/lib/workspace-shell/services/helpers/workspace-shell-constants.ts
++++ b/libs/workspace/shell/feature/src/lib/workspace-shell/services/helpers/workspace-shell-constants.ts
+@@ -33,7 +33,6 @@ export const SEARCH_LOADED_ONLY_STATUS =
+ /** The live guides that dock on a live page (Xtream's, the M3U player's). */
+ export const GUIDE_ACTION_IDS: ReadonlySet<string> = new Set([
+     'xtream-epg-guide',
+-    'm3u-epg-guide',
+ ]);
+ 
+ export const RAIL_TOOLTIP_KEYS: Readonly<

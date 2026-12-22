@@ -1,0 +1,13 @@
+diff --git a/libs/workspace/shell/feature/src/lib/workspace-shell/components/workspace-shell-header/workspace-shell-header.component.ts b/libs/workspace/shell/feature/src/lib/workspace-shell/components/workspace-shell-header/workspace-shell-header.component.ts
+index cdb1100..62bf0c9 100644
+--- a/libs/workspace/shell/feature/src/lib/workspace-shell/components/workspace-shell-header/workspace-shell-header.component.ts
++++ b/libs/workspace/shell/feature/src/lib/workspace-shell/components/workspace-shell-header/workspace-shell-header.component.ts
+@@ -115,7 +115,7 @@ export class WorkspaceShellHeaderComponent {
+      */
+     readonly shownShortcut = computed(() => {
+         const action = this.headerShortcut();
+-        return action && this.phone() && GUIDE_ACTION_IDS.has(action.id)
++        return action && this.phone()
+             ? null
+             : action;
+     });

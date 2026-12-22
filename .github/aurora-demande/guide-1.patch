@@ -1,0 +1,13 @@
+diff --git a/libs/workspace/shell/feature/src/lib/workspace-shell/components/workspace-shell-header/workspace-shell-header.component.html b/libs/workspace/shell/feature/src/lib/workspace-shell/components/workspace-shell-header/workspace-shell-header.component.html
+index 82ec7be..ee148b9 100644
+--- a/libs/workspace/shell/feature/src/lib/workspace-shell/components/workspace-shell-header/workspace-shell-header.component.html
++++ b/libs/workspace/shell/feature/src/lib/workspace-shell/components/workspace-shell-header/workspace-shell-header.component.html
+@@ -170,7 +170,7 @@
+                     <mat-icon svgIcon="view_sidebar" />
+                 </button>
+             }
+-            @if (shownShortcut(); as action) {
++            @if (headerShortcut(); as action) {
+                 <button
+                     type="button"
+                     class="bar-round header-shortcut"

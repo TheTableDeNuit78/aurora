@@ -1,115 +1,56 @@
 {
- "source": "d0d0b5a5dc0d821eaaa87e7292ff13e545f69498",
+ "source": "c3d9005131c11de552f5734cf2a10e9aede8b885",
  "lots": [
-  "f1",
-  "recherche.json",
-  "mini.json"
+  "commit",
+  "serie3-master.json",
+  "guide.json"
  ],
- "base": "8290fa67b21c01480500b9a6f27024c3ea9c373d",
- "copie": "f1",
+ "base": "335d26889e8c426ca28aafee7ddeddd5f11f6a9b",
+ "copie": null,
  "verts": [],
  "fausses": [],
  "petits": {
   "verts": [
-   "apps/web/src/app/french-tu.spec.ts",
-   "apps/web/src/app/search-before-typing/search-before-typing.component.spec.ts",
-   "apps/web/src/app/xtream-daily-update-runtime.spec.ts",
-   "apps/web/src/app/xtream-waited-arrivals.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/stores/features/with-selection-hidden.spec.ts",
-   "libs/portal/xtream/feature/src/lib/search-results/search-results-phone.spec.ts",
-   "libs/portal/xtream/feature/src/lib/search-results/search-results.component.spec.ts",
-   "libs/ui/playback/src/lib/portal-inline-player/inline-player-mini.component.spec.ts",
-   "libs/ui/playback/src/lib/portal-inline-player/portal-inline-player-phone.spec.ts",
-   "libs/workspace/dashboard/data-access/src/lib/dashboard-hidden-titles.util.spec.ts",
-   "libs/workspace/dashboard/data-access/src/lib/dashboard-recommendations.service.spec.ts",
-   "libs/workspace/dashboard/data-access/src/lib/dashboard-trending.service.spec.ts"
+   "apps/web/src/styles.phone-scrollbar.spec.ts",
+   "libs/portal/shared/ui/src/lib/components/unified-collection/unified-favorites-families-phone.spec.ts",
+   "libs/portal/shared/ui/src/lib/components/unified-collection/unified-history-actions.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/player-controls.component.subtitle-settings.spec.ts",
+   "libs/workspace/shell/feature/src/lib/workspace-shell/components/workspace-shell-header/workspace-shell-header.phone.spec.ts"
   ],
   "fausses": [
    {
-    "id": "recherche-1",
+    "id": "guide-1",
     "specs": [
-     "libs/portal/xtream/feature/src/lib/search-results/search-results.component.spec.ts",
-     "libs/portal/xtream/feature/src/lib/search-results/search-results-phone.spec.ts"
+     "libs/workspace/shell/feature/src/lib/workspace-shell/components/workspace-shell-header/workspace-shell-header.phone.spec.ts"
     ],
-    "tombe": "leaves out the films and series hidden by hand where",
-    "dit": "la case allumée ne cache rien"
+    "tombe": "draws no guide button",
+    "dit": "le téléphone dessine encore le bouton du Guide"
    },
    {
-    "id": "recherche-2",
+    "id": "guide-2",
     "specs": [
-     "libs/portal/xtream/feature/src/lib/search-results/search-results.component.spec.ts",
-     "libs/portal/xtream/feature/src/lib/search-results/search-results-phone.spec.ts"
+     "libs/workspace/shell/feature/src/lib/workspace-shell/components/workspace-shell-header/workspace-shell-header.phone.spec.ts"
     ],
-    "tombe": "leaves out the films and series hidden by hand where",
-    "dit": "films et séries confondus"
+    "tombe": "draws no guide button",
+    "dit": "tout bouton de page se cache au téléphone, pas seulement le Guide"
    },
    {
-    "id": "recherche-3",
+    "id": "guide-3",
     "specs": [
-     "libs/workspace/dashboard/data-access/src/lib/dashboard-hidden-titles.util.spec.ts"
+     "libs/workspace/shell/feature/src/lib/workspace-shell/components/workspace-shell-header/workspace-shell-header.phone.spec.ts"
     ],
-    "tombe": "gives back the same list when nothing in it is hidden",
-    "dit": "une liste neuve à chaque fois : la page redessinée pour rien"
+    "tombe": "draws no guide button",
+    "dit": "le PC perd aussi le bouton"
    },
    {
-    "id": "recherche-4",
+    "id": "guide-4",
     "specs": [
-     "libs/portal/xtream/feature/src/lib/search-results/search-results.component.spec.ts",
-     "libs/portal/xtream/feature/src/lib/search-results/search-results-phone.spec.ts"
+     "libs/workspace/shell/feature/src/lib/workspace-shell/components/workspace-shell-header/workspace-shell-header.phone.spec.ts"
     ],
-    "tombe": "shows the filters as four pills on one line",
-    "dit": "« Me prévenir » proposé pour un titre masqué, déjà là"
-   },
-   {
-    "id": "recherche-5",
-    "specs": [
-     "apps/web/src/app/xtream-waited-arrivals.spec.ts"
-    ],
-    "tombe": "runs a waited search as the search page does",
-    "dit": "« Arrivé » annoncé pour un titre masqué"
-   },
-   {
-    "id": "mini-1",
-    "specs": [
-     "libs/ui/playback/src/lib/portal-inline-player/portal-inline-player-phone.spec.ts"
-    ],
-    "tombe": "grows the mini’s middle buttons with it",
-    "dit": "le mini n’est plus la mesure : les boutons suivent l’écran"
-   },
-   {
-    "id": "mini-2",
-    "specs": [
-     "libs/ui/playback/src/lib/portal-inline-player/portal-inline-player-phone.spec.ts"
-    ],
-    "tombe": "grows the mini’s middle buttons with it",
-    "dit": "la pause ne grandit plus"
-   },
-   {
-    "id": "mini-3",
-    "specs": [
-     "libs/ui/playback/src/lib/portal-inline-player/portal-inline-player-phone.spec.ts"
-    ],
-    "tombe": "grows the mini’s middle buttons with it",
-    "dit": "les sauts déjà plus grands à l’ouverture"
+    "tombe": "draws no guide button",
+    "dit": "le Guide d’une liste M3U reste au téléphone"
    }
   ],
-  "formes": [
-   "apps/web-e2e/src/aurora-telephone-mini.e2e.ts",
-   "apps/web/src/app/search-before-typing/search-before-typing.component.ts",
-   "apps/web/src/app/xtream-daily-update-runtime.ts",
-   "apps/web/src/app/xtream-waited-arrivals.spec.ts",
-   "apps/web/src/app/xtream-waited-arrivals.ts",
-   "apps/web/src/assets/i18n/en.json",
-   "apps/web/src/assets/i18n/fr.json",
-   "libs/portal/xtream/data-access/src/lib/stores/features/with-hidden-titles.feature.ts",
-   "libs/portal/xtream/feature/src/lib/search-results/search-results-phone.spec.ts",
-   "libs/portal/xtream/feature/src/lib/search-results/search-results.component.html",
-   "libs/portal/xtream/feature/src/lib/search-results/search-results.component.spec.ts",
-   "libs/portal/xtream/feature/src/lib/search-results/search-results.component.ts",
-   "libs/portal/xtream/feature/src/lib/shown-recommendations.util.ts",
-   "libs/ui/playback/src/lib/portal-inline-player/inline-player-mini.component.scss",
-   "libs/ui/playback/src/lib/portal-inline-player/portal-inline-player-phone.spec.ts",
-   "libs/workspace/dashboard/data-access/src/lib/dashboard-hidden-titles.util.ts"
-  ]
+  "formes": []
  }
 }
