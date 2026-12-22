@@ -879,15 +879,14 @@ export interface ElectronBridgeApi
     ) => () => void;
     /** The settings kept in the base (read back on a new PC); `{}` without any. */
     firebaseBackupReadSettings?: () => Promise<Partial<Settings>>;
-    /**
-     * The titles taken off the Home page (its key's text), kept for the
-     * backup.
-     */
-    firebaseBackupKeepLists?: (lists: { homeHidden?: string }) => Promise<void>;
+    /** The window's lists (each its key's text), kept for the backup. */
+    firebaseBackupKeepLists?: (
+        lists: import('./aurora-list-keys').AuroraBackupLists
+    ) => Promise<void>;
     /** The lists kept in the base (read back on a new PC); `{}` without any. */
-    firebaseBackupReadLists?: () => Promise<{
-        homeHidden?: string;
-    }>;
+    firebaseBackupReadLists?: () => Promise<
+        import('./aurora-list-keys').AuroraBackupLists
+    >;
     hostedServerControl?: (
         command: HostedServerCommand
     ) => Promise<HostedServerStatus>;

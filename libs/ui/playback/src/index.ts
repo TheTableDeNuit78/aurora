@@ -5,6 +5,7 @@ export * from '@iptvnator/playback/util';
 export { missesConnection } from './lib/playback-diagnostic-panel/playback-offline.util';
 export * from './lib/player-controls';
 export * from './lib/live-player-phone/live-player-phone.directive';
+export { programmeOnClock } from './lib/live-player-phone/live-player-desktop';
 export * from './lib/live-player-phone/live-player-phone-chrome.component';
 export * from './lib/portal-inline-player/portal-inline-player.component';
 export * from './lib/portal-inline-player/mini-player.service';

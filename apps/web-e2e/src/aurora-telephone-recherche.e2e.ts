@@ -238,23 +238,3 @@ test.describe('@telephone La Recherche, téléphone tenu debout', () => {
         });
     });
 });
-
-test.describe('@telephone la Recherche du PC ne change pas', () => {
-    test.use({ viewport: { width: 1440, height: 900 } });
-
-    test('ni pastilles ni groupes du téléphone, les cases d’origine', async ({
-        page,
-    }) => {
-        const portail = await preparer(page);
-        await page.goto(`${portail}/search?q=${MOT}`);
-        await expect(page.locator('app-content-card').first()).toBeVisible({
-            timeout: 30_000,
-        });
-        await expect(
-            page.locator('[data-test-id^="search-phone-"]')
-        ).toHaveCount(0);
-        await expect(
-            page.locator('app-search-layout mat-checkbox')
-        ).toHaveCount(4);
-    });
-});

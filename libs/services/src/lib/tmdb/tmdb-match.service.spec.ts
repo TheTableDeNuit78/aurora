@@ -1,4 +1,5 @@
 import {
+    tellTmdbChoicesTaken,
     TmdbMatchService,
     tmdbMatchKey,
     type TmdbMatchIdentity,
@@ -211,6 +212,23 @@ describe('a choice kept for the title (C204 d)', () => {
         });
         await matches.save(identity, picked);
         expect(heard).toHaveBeenCalledTimes(2);
+    });
+
+    // 3R-SAUVEGARDE-FICHES-CHOISIES-F1: taken by a new PC, not saved here.
+    it('tells the cards the title choices a new PC took from its backup, never an item one nor a text no choice writes', () => {
+        const key = tmdbMatchTitleKey('movie', odyssey.title) as string;
+        const text = JSON.stringify(picked);
+        tellTmdbChoicesTaken([
+            [key, text],
+            [tmdbMatchKey(identity), text],
+            [key, '{nope'],
+            [key.slice(0, -3), text],
+        ]);
+        expect(heard).toHaveBeenCalledTimes(1);
+        const [saved] = heard.mock.calls[0];
+        expect(saved).toMatchObject({ mediaType: 'movie', choice: picked });
+        // The title told leads the cards to every copy of that title and year.
+        expect(tmdbMatchTitleKey('movie', saved.title)).toBe(key);
     });
 
     it('tells nothing and changes nothing when storage fails', async () => {

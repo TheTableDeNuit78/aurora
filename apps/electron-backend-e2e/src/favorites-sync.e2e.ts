@@ -124,10 +124,7 @@ for (const provider of ['xtream', 'stalker'] as const)
             const { instanceId } = await (
                 await fetch(`${server.apiUrl}/v1/instance`)
             ).json();
-            const inventory = await (
-                await fetch(`${server.apiUrl}/v1/sources`)
-            ).json();
-            const sourceId = inventory.entries[0].source.id;
+            const { id: sourceId } = await server.firstSource();
             const list = async () =>
                 (
                     await (
@@ -637,10 +634,7 @@ test('syncs duplicate-URL M3U membership, offline conflicts and independent adds
         const { instanceId } = await (
             await fetch(`${server.apiUrl}/v1/instance`)
         ).json();
-        const inventory = await (
-            await fetch(`${server.apiUrl}/v1/sources`)
-        ).json();
-        const sourceId = inventory.entries[0].source.id;
+        const { id: sourceId } = await server.firstSource();
         const list = async () =>
             (
                 await (

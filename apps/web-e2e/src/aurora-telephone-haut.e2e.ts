@@ -1,6 +1,7 @@
 import type { Locator, Page } from '@playwright/test';
 import { expect, test } from './fixtures';
 import { configureMockProviderBackend } from './provider-target-route';
+import { importFini } from './telephone-import.fixture';
 import {
     addXtreamPortal,
     interceptXtreamRequests,
@@ -220,26 +221,148 @@ test.describe('@telephone le haut des écrans, téléphone tenu debout', () => {
     });
 });
 
-test.describe('@telephone le PC garde ses barres et son Direct', () => {
-    test.use({ viewport: { width: 1280, height: 800 } });
+// One walk through the PC's screens: each keeps its own look and takes nothing
+// of the phone's (3O-CHASSE-3E-TOUR-VERIFICATIONS-DOUBLES-F4; before, a test
+// and a start of the app for each).
+test.describe('@telephone le PC ne prend rien du téléphone', () => {
+    const PC = { width: 1280, height: 800 };
+    test.use({ viewport: PC });
 
-    test('les barres de défilement, les 4 tailles, le haut du Direct au-dessus des chaînes, rien après le nom', async ({
+    test('Direct, Historique, Favoris, Accueil, Recherche, Réglages, puis Comptes et une fenêtre basse', async ({
         page,
     }) => {
-        await preparer(page);
-        await page.goto(page.url().replace(/\/vod.*$/, '/live'));
-        const grille = page.locator('app-grid-list#live-channel-tiles');
-        await expect(grille.locator('mat-card').first()).toBeVisible();
-        await expect(page.getByTestId('live-size-toggle')).toBeVisible();
-        await expect(grille.locator('> .live-page-header')).toHaveCount(0);
-        await expect(
-            page.locator('.live-all-items-content > .live-page-header')
-        ).toHaveCount(1);
-        expect(
-            await grille.evaluate((g) => getComputedStyle(g).scrollbarWidth)
-        ).not.toBe('none');
-        await page.goto('/workspace/global-recent');
-        await expect(page.locator('main .hist-clear')).toBeVisible();
-        await expect(page.locator('.header-phone-action')).toHaveCount(0);
+        test.setTimeout(120_000);
+        await preparer(page, true);
+        await importFini(page);
+        const portail = new URL(page.url()).pathname.replace(/\/vod.*$/, '');
+        const tourner = page.locator('app-phone-turn-back');
+        await expect(page.getByTestId('bar-tab-home')).toBeVisible();
+        // Jamais chargé : son code et sa feuille restent hors du
+        // démarrage du PC (le cliquet des octets).
+        await expect(tourner).toHaveCount(0);
+
+        await test.step('Direct : sa barre de défilement, ses 4 tailles, son haut au-dessus des chaînes, des tuiles de 78 px', async () => {
+            await page.goto(`${portail}/live`);
+            const grille = page.locator('app-grid-list#live-channel-tiles');
+            const tuiles = grille.locator('mat-card.grid-card--tile');
+            await expect(tuiles.nth(3)).toBeVisible();
+            await expect(page.getByTestId('live-size-toggle')).toBeVisible();
+            await expect(grille.locator('> .live-page-header')).toHaveCount(0);
+            await expect(
+                page.locator('.live-all-items-content > .live-page-header')
+            ).toHaveCount(1);
+            await expect(grille).not.toHaveCSS('scrollbar-width', 'none');
+            const colonnes = new Set<number>();
+            for (let i = 0; i < 4; i++) {
+                const b = await boite(tuiles.nth(i));
+                expect(Math.round(b.height)).toBe(78);
+                colonnes.add(Math.round(b.x));
+            }
+            expect(colonnes.size).toBeGreaterThan(1);
+            await expect(tuiles.first()).toHaveCSS(
+                'border-top-left-radius',
+                '14px'
+            );
+        });
+
+        await test.step('Historique : rien après le nom, ses lignes encadrées', async () => {
+            await page.goto('/workspace/global-recent');
+            await expect(page.locator('main .hist-clear')).toBeVisible();
+            await expect(page.locator('.header-phone-action')).toHaveCount(0);
+            const ligne = page.locator('li.hist-row').first();
+            await expect(ligne).toHaveCSS('padding', '8px 12px 8px 8px');
+            await expect(ligne).toHaveCSS('border-top-width', '1px');
+            await expect(page.locator('.hist-days')).toHaveCSS(
+                'padding-left',
+                '0px'
+            );
+        });
+
+        await test.step('Favoris : le nom sous l’affiche', async () => {
+            await page.goto('/workspace/global-favorites');
+            const carte = page
+                .locator('.fav-family__covers app-content-card')
+                .first();
+            await expect(carte).toBeVisible();
+            const affiche = await boite(carte.locator('.thumbnail-wrapper'));
+            const nom = await boite(carte.locator('.card-info h3'));
+            expect(nom.y).toBeGreaterThanOrEqual(affiche.y + affiche.height);
+        });
+
+        await test.step('Accueil : la barre garde son fond dès le haut', async () => {
+            await page.goto('/workspace/dashboard');
+            await expect(page.locator('.workspace-shell')).toHaveClass(
+                /content-under-bar/
+            );
+            await expect
+                .poll(() =>
+                    page.locator('aside.app-rail').evaluate((rail) => {
+                        const { backgroundColor, backdropFilter } =
+                            getComputedStyle(rail);
+                        const surVitrine =
+                            rail.classList.contains('is-over-showcase') &&
+                            getComputedStyle(rail, '::before').opacity === '1';
+                        return (
+                            rail.classList.contains('is-over-content') &&
+                            (surVitrine ||
+                                (backgroundColor !== 'rgba(0, 0, 0, 0)' &&
+                                    backdropFilter !== 'none'))
+                        );
+                    })
+                )
+                .toBe(true);
+        });
+
+        await test.step('Recherche : ses cases, ni pastilles ni groupes', async () => {
+            await page.setViewportSize({ width: 1440, height: 900 });
+            await page.goto(`${portail}/search?q=atl`);
+            await expect(page.locator('app-content-card').first()).toBeVisible({
+                timeout: 30_000,
+            });
+            await expect(
+                page.locator('[data-test-id^="search-phone-"]')
+            ).toHaveCount(0);
+            await expect(
+                page.locator('app-search-layout mat-checkbox')
+            ).toHaveCount(4);
+        });
+
+        await test.step('Réglages : une section garde leur titre, leur champ et leurs pastilles', async () => {
+            await page.setViewportSize(PC);
+            await page.goto('/workspace/settings/general');
+            await expect(page.getByTestId('settings-page-header')).toHaveText(
+                'Réglages'
+            );
+            await expect(page.locator('.settings-pills')).toBeVisible();
+            await expect(
+                page.getByTestId('settings-page-search')
+            ).toBeVisible();
+            await expect(page.getByTestId('settings-phone-head')).toHaveCount(
+                0
+            );
+            await expect(
+                page
+                    .locator('.setting-item[data-setting-id="language"]')
+                    .locator('.mdc-notched-outline')
+            ).toBeVisible();
+        });
+
+        await test.step('Comptes, étroit à la souris : ni carte ni note, ses boutons', async () => {
+            await page.setViewportSize(TELEPHONE);
+            await page.goto('/workspace/sources');
+            await expect(page.getByTestId('account-edit')).toBeVisible({
+                timeout: 30_000,
+            });
+            await expect(page.getByTestId('account-phone-card')).toHaveCount(0);
+            await expect(page.getByTestId('account-pc-note')).toHaveCount(0);
+            await expect(page.getByTestId('account-pc-summary')).toHaveCount(0);
+        });
+
+        await test.step('l’app démarrée dans une fenêtre aussi basse qu’un téléphone couché : pas de « Tourne ton téléphone »', async () => {
+            await page.setViewportSize({ width: 844, height: 390 });
+            await page.reload();
+            await expect(page.getByTestId('bar-tab-home')).toBeVisible();
+            await expect(tourner).toHaveCount(0);
+        });
     });
 });

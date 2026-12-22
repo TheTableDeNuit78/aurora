@@ -211,7 +211,15 @@ $group-gap: 2px;
 .epg-timeline__block-time {
     @include panel.clock;
     flex: 0 0 auto;
+    // One line, whole: an end that does not fit wraps under it, out of sight
+    // (22 Dec 2026: « 13:00 – 13:4 »); the tooltip has both hours. No width to
+    // count with: DM Sans has no tabular digits, they take 50 to 80px.
+    height: $clock-line;
+    overflow: hidden;
     line-height: $clock-line;
+}
+
+.epg-timeline__block-end {
     white-space: nowrap;
 }
 
