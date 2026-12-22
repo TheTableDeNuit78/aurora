@@ -1,0 +1,12 @@
+diff --git a/libs/workspace/shell/feature/src/lib/workspace-shell/services/workspace-shell-search.service.ts b/libs/workspace/shell/feature/src/lib/workspace-shell/services/workspace-shell-search.service.ts
+index f40af1c..d140ef9 100644
+--- a/libs/workspace/shell/feature/src/lib/workspace-shell/services/workspace-shell-search.service.ts
++++ b/libs/workspace/shell/feature/src/lib/workspace-shell/services/workspace-shell-search.service.ts
+@@ -141,7 +141,6 @@ export class WorkspaceShellSearchService {
+     readonly listSearch: CatalogListSearch = {
+         query: this.searchSync.searchQuery,
+         input: (value) => this.searchSync.onSearchInput(value),
+-        keep: () => this.searchSync.keepTypedTerm(),
+         pageField: computed(() => this.wholeAccount()?.pageField ?? false),
+     };
+     readonly searchCapability = computed<WorkspaceSearchCapability>(() => {

@@ -1,0 +1,13 @@
+diff --git a/libs/portal/shared/ui/src/lib/components/unified-collection/unified-history-actions.ts b/libs/portal/shared/ui/src/lib/components/unified-collection/unified-history-actions.ts
+index fd79c86..0147eb1 100644
+--- a/libs/portal/shared/ui/src/lib/components/unified-collection/unified-history-actions.ts
++++ b/libs/portal/shared/ui/src/lib/components/unified-collection/unified-history-actions.ts
+@@ -85,7 +85,7 @@ export function createHistoryActions(
+          */
+         filter(value: string): void {
+             const listSearch = injector.get(CATALOG_LIST_SEARCH);
+-            if (listSearch) {
++            if (listSearch && !value) {
+                 listSearch.input(value);
+                 return;
+             }

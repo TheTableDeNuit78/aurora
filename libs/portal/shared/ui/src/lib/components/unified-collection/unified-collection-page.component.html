@@ -400,7 +400,7 @@
                             [mode]="mode()"
                             [searchTerm]="workspaceSearchTerm()"
                             [autoOpenItem]="pendingAutoOpenLiveItem()"
-                            [favoriteUids]="favoriteUidSet()"
+                            [favoriteUids]="shownHearts()"
                             [sortMode]="favoritesSort.mode()"
                             [isSidebarCollapsed]="isSidebarCollapsed()"
                             [reloading]="showReloadIndicator()"
@@ -666,7 +666,7 @@
                 type="text"
                 [placeholder]="'WORKSPACE.HISTORY.FILTER' | translate"
                 [attr.aria-label]="'WORKSPACE.HISTORY.FILTER' | translate"
-                [value]="workspaceSearchTerm()"
+                [value]="listSearch?.query() ?? workspaceSearchTerm()"
                 (input)="favorites.filter($any($event.target).value)"
             />
         </div>

@@ -189,6 +189,12 @@ test.describe('au téléphone tenu debout', () => {
         await expect(page.getByRole('listbox')).toBeVisible();
         await page.keyboard.press('Escape');
 
+        // Les mots du doigt, pas ceux de la souris
+        // (3R-TEL-REGLAGES-MOTS-SOURIS-F1).
+        await expect(
+            page.locator('[data-setting-id="hidden-titles"] p').first()
+        ).toHaveText(/^Garde le doigt appuyé sur une affiche/);
+
         // Lecture : un interrupteur de 46 × 28, à droite de sa ligne.
         await page.goto('/workspace/settings/playback');
         const interrupteur = page
@@ -219,6 +225,12 @@ test.describe('au téléphone tenu debout', () => {
         await expect(taille.locator('.mat-mdc-select-value')).toHaveText(
             'Grande'
         );
+        // Sans stylet, les titres restent toujours sous les affiches : pas
+        // d'interrupteur qui ne change rien, ni dans la ligne sous la tête.
+        await expect(
+            page.locator('[data-setting-id="cover-titles"]')
+        ).toHaveCount(0);
+        await expect(sous).toHaveText('Taille des affiches.');
 
         // Métadonnées : le pays de classification, un choix comme les
         // autres (ni cadre, ni étiquette dans le champ).

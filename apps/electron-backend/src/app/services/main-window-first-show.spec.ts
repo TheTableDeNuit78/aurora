@@ -20,19 +20,6 @@ function createWindow(): FirstShowWindow &
 }
 
 describe('showMainWindowWhenLoaded', () => {
-    it('shows the window at did-finish-load when ready-to-show has not fired', () => {
-        // The Linux race: the hidden window gets no frame for its first
-        // paint, so ready-to-show (and the splash's animation frame) would
-        // wait about a second after the document has loaded.
-        const window = createWindow();
-        const show = jest.fn();
-        showMainWindowWhenLoaded(window, show);
-
-        window.webContents.emit('did-finish-load');
-
-        expect(show).toHaveBeenCalledTimes(1);
-    });
-
     it('shows the window at ready-to-show when that comes first', () => {
         const window = createWindow();
         const show = jest.fn();
@@ -43,12 +30,16 @@ describe('showMainWindowWhenLoaded', () => {
         expect(show).toHaveBeenCalledTimes(1);
     });
 
-    it('shows the window only once and detaches the other listener', () => {
+    it('shows the window at did-finish-load when ready-to-show has not fired, only once, and detaches the other listener', () => {
         const window = createWindow();
         const show = jest.fn();
         showMainWindowWhenLoaded(window, show);
 
+        // The Linux race: the hidden window gets no frame for its first
+        // paint, so ready-to-show (and the splash's animation frame) would
+        // wait about a second after the document has loaded.
         window.webContents.emit('did-finish-load');
+        expect(show).toHaveBeenCalledTimes(1);
         window.emit('ready-to-show');
         // A reload loads the document again; the window is already shown.
         window.webContents.emit('did-finish-load');

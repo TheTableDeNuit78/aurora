@@ -1,5 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 import {
+    FINGER_PHONE_MEDIA,
+    fingerPhone,
     isTouchPhoneAnyWay,
     TOUCH_PHONE_LANDSCAPE_MEDIA,
     TOUCH_PHONE_MEDIA,
@@ -61,10 +63,25 @@ describe('touchPhone() in the shell util', () => {
         expect(phone()).toBe(true);
     });
 
+    it('touched by the finger alone: the same phone, nothing that hovers', () => {
+        expect(FINGER_PHONE_MEDIA).toBe(
+            `${TOUCH_PHONE_MEDIA} and (any-hover: none)`
+        );
+        install(true);
+        const finger = TestBed.runInInjectionContext(() => fingerPhone());
+        expect(asked).toEqual([FINGER_PHONE_MEDIA]);
+        expect(finger()).toBe(true);
+        // A stylus comes near, or the phone turns.
+        query.turn(false);
+        expect(finger()).toBe(false);
+    });
+
     it('answers false where there is no matchMedia', () => {
         globalThis.matchMedia = undefined as unknown as typeof matchMedia;
         const phone = TestBed.runInInjectionContext(() => touchPhone());
         expect(phone()).toBe(false);
+        const finger = TestBed.runInInjectionContext(() => fingerPhone());
+        expect(finger()).toBe(false);
     });
 
     it('turned on its side, the same phone: its short side, now its height', () => {

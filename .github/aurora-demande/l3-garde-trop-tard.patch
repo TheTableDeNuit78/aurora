@@ -1,0 +1,14 @@
+diff --git a/libs/portal/shared/ui/src/lib/components/unified-collection/unified-collection-detail-state.ts b/libs/portal/shared/ui/src/lib/components/unified-collection/unified-collection-detail-state.ts
+index ec18142..5008812 100644
+--- a/libs/portal/shared/ui/src/lib/components/unified-collection/unified-collection-detail-state.ts
++++ b/libs/portal/shared/ui/src/lib/components/unified-collection/unified-collection-detail-state.ts
+@@ -132,8 +132,8 @@ export function createCollectionDetailState(options: {
+ 
+     /** What was typed goes into the list's entry before one covers it. */
+     const push = (next: UnifiedCollectionItem): void => {
+-        listSearch?.keep?.();
+         pushOpenCollectionDetailState(next);
++        listSearch?.keep?.();
+     };
+ 
+     const openOverList = (next: UnifiedCollectionItem): void => {

@@ -1,0 +1,13 @@
+diff --git a/libs/workspace/shell/feature/src/lib/workspace-shell/services/workspace-shell-search-sync.service.ts b/libs/workspace/shell/feature/src/lib/workspace-shell/services/workspace-shell-search-sync.service.ts
+index 738a49b..1432cdf 100644
+--- a/libs/workspace/shell/feature/src/lib/workspace-shell/services/workspace-shell-search-sync.service.ts
++++ b/libs/workspace/shell/feature/src/lib/workspace-shell/services/workspace-shell-search-sync.service.ts
+@@ -170,7 +170,7 @@ export class WorkspaceShellSearchSyncService {
+     /** A page opened by the app, whose way back is the entry on screen. */
+     private leavesEntryBehind(event: NavigationStart): boolean {
+         return (
+-            event.navigationTrigger === 'imperative' &&
++            !!event.navigationTrigger &&
+             !this.router.currentNavigation()?.extras.replaceUrl &&
+             getRoutePath(event.url) !==
+                 getRoutePath(this.routeState.currentUrl())

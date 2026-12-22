@@ -1,422 +1,822 @@
-diff --git a/apps/electron-backend/src/app/database/content-search-accents.sqlite.spec.ts b/apps/electron-backend/src/app/database/content-search-accents.sqlite.spec.ts
-index 16e74427..b6460fce 100644
---- a/apps/electron-backend/src/app/database/content-search-accents.sqlite.spec.ts
-+++ b/apps/electron-backend/src/app/database/content-search-accents.sqlite.spec.ts
-@@ -147,14 +147,7 @@ it('keeps the titles written as typed ahead of those found without their accents
-         }
-         hooks.upgradeContentTitleFtsTokenizer(sqlite);
-         filter.registerContentLanguageFunctions(sqlite);
--        // Every query the search sends to the titles is counted.
--        let reads = 0;
--        let ordered = 0;
--        const logQuery = (query) => {
--            if (query.includes('from "content"')) reads += 1;
--            if (query.includes('order by')) ordered += 1;
--        };
--        const db = drizzle(sqlite, { schema, logger: { logQuery } });
-+        const db = drizzle(sqlite, { schema });
-         db.insert(schema.playlists).values([{ id: 'synthetic-x', name: 'Synthetic Source', type: 'xtream' }]).run();
-         db.insert(schema.categories).values([
-             { id: 1, playlistId: 'synthetic-x', xtreamId: 101, name: 'VOD | Films', type: 'movies' },
-@@ -167,8 +160,6 @@ it('keeps the titles written as typed ahead of those found without their accents
-             { id: 1000, categoryId: 1, xtreamId: 1000, title: 'The Noel Diary', type: 'movie', added: '1700001000' },
-             { id: 1001, categoryId: 1, xtreamId: 1001, title: 'Joyeux Noel', type: 'movie', added: '1700001001' },
-             { id: 1002, categoryId: 1, xtreamId: 1002, title: 'Noelle', type: 'movie', added: '1700001002' },
--            { id: 90, categoryId: 1, xtreamId: 90, title: 'Mon Diàry', type: 'movie', added: '1700000090' },
--            { id: 1003, categoryId: 1, xtreamId: 1003, title: 'Best of A&E Stories', type: 'movie', added: '1700001003' },
-         ]).run();
-         const search = async (term) =>
-             (await content.searchContent(db, 'synthetic-x', term, ['movie'])).map((row) => row.title ?? row.name);
-@@ -176,43 +167,27 @@ it('keeps the titles written as typed ahead of those found without their accents
-         filter.setFrenchContentOnlyFilter(true);
-         const on = await search('noel');
-         filter.setFrenchContentOnlyFilter(false);
--        const counted = async (term) => {
--            reads = ordered = 0;
--            const titles = await search(term);
--            return { titles, reads, ordered };
--        };
--        const precise = await counted('diary');
--        const many = await counted('noel');
--        const joined = await search('a&e stories');
--        // A word of more titles than the index pass reads (2 500).
--        sqlite.exec("WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 2501) INSERT INTO content (id, category_id, xtream_id, title, type, added) SELECT 5000 + i, 1, 5000 + i, 'Crowded ' || i, 'movie', '1700005000' FROM n");
--        const crowded = await counted('crowded');
--        const nothing = await counted('crowded diary');
--        // The index as an open that could not rebuild it leaves it: the plain table, empty.
--        sqlite.exec("DROP TABLE content_title_fts; CREATE VIRTUAL TABLE content_title_fts USING fts5(title, content='content', content_rowid='id', tokenize='trigram')");
--        const unbuilt = await search('diary');
--        console.log(JSON.stringify({ off, on, precise, many, joined, crowded, nothing, unbuilt }));
-+        console.log(JSON.stringify({ off, on }));
-         sqlite.close();
-     `;
--    const { off, on, precise, many, joined, crowded, nothing, unbuilt } =
--        JSON.parse(
--            execFileSync(
--                createRequire(__filename)('electron'),
--                ['--import', 'tsx', '--eval', script],
--                {
--                    cwd: process.cwd(),
--                    encoding: 'utf8',
--                    env: {
--                        ...process.env,
--                        ELECTRON_RUN_AS_NODE: '1',
--                        TSX_TSCONFIG_PATH: resolve(
--                            process.cwd(),
--                            'tsconfig.base.json'
--                        ),
--                    },
--                }
--            )
--        );
-+    const { off, on } = JSON.parse(
-+        execFileSync(
-+            createRequire(__filename)('electron'),
-+            ['--import', 'tsx', '--eval', script],
-+            {
-+                cwd: process.cwd(),
-+                encoding: 'utf8',
-+                env: {
-+                    ...process.env,
-+                    ELECTRON_RUN_AS_NODE: '1',
-+                    TSX_TSCONFIG_PATH: resolve(
-+                        process.cwd(),
-+                        'tsconfig.base.json'
-+                    ),
-+                },
-+            }
-+        )
-+    );
-     const asTyped = ['Joyeux Noel', 'Noelle', 'The Noel Diary'];
-     const accentedOnly = (titles: string[]) =>
-         titles.every((title) => /^Joyeux Noël \d+$/.test(title));
-@@ -230,26 +205,6 @@ it('keeps the titles written as typed ahead of those found without their accents
-     // Typed with its accent, its LIKE reaches both spellings, as before.
-     expect(off.accented).toHaveLength(50);
-     expect(new Set(off.accented).size).toBe(50);
--    // 5-RECHERCHE-FILTRES-F3 (22 Dec 2026): one query, through the index,
--    // instead of a read of every title and then the index — with the title
--    // written as typed still first, though it is stored last.
--    expect(precise).toEqual({
--        titles: ['The Noel Diary', 'Mon Diàry'],
--        reads: 1,
--        ordered: 1,
--    });
--    // Even when the index gives more titles than one answer holds.
--    expect(many).toEqual({ titles: off.noel, reads: 1, ordered: 1 });
--    // A joined word (« a&e »): the index does not hold all the typed pass
--    // finds, so that pass still runs.
--    expect(joined).toEqual(['Best of A&E Stories']);
--    // Too many titles to read them all: the typed pass, which stops at its
--    // places. No title in the index: none is read.
--    expect(crowded).toMatchObject({ reads: 1, ordered: 0 });
--    expect(crowded.titles).toHaveLength(50);
--    expect(nothing).toEqual({ titles: [], reads: 0, ordered: 0 });
--    // An index that is not whole is not trusted: every title is read.
--    expect(unbuilt).toEqual(['The Noel Diary']);
- });
- 
- // 3R-RECHERCHE-PC-OE-I-SANS-POINT-F5 (window 5, 12 Dec 2026; Hugo, 9 Dec:
-diff --git a/apps/electron-backend/src/app/database/heard-french-left-out.sqlite.spec.ts b/apps/electron-backend/src/app/database/heard-french-left-out.sqlite.spec.ts
-index 325abe8a..bbc90b4e 100644
---- a/apps/electron-backend/src/app/database/heard-french-left-out.sqlite.spec.ts
-+++ b/apps/electron-backend/src/app/database/heard-french-left-out.sqlite.spec.ts
-@@ -136,7 +136,7 @@ it('lists a title heard in French only while its French copy is not there', () =
-         out.off = (await content.getContent(db, 'synthetic-x', 'movie')).map((r) => r.title).sort();
-         const plans = (mark) => [...asked].filter((text) => text.includes(mark)).map((text) =>
-             prepare('EXPLAIN QUERY PLAN ' + text).all(...Array(text.split('?').length - 1).fill(null)).map((row) => row.detail).find((detail) => /^(SEARCH|SCAN) (c|content) /.test(detail)));
--        out.copiesPlans = plans('c.xtream_id IN (SELECT value FROM json_each(?))');
-+        out.copiesPlans = plans('json_each(?)');
-         out.categoryPlans = plans('CROSS JOIN "categories"');
-         console.log(JSON.stringify(out));
-         sqlite.close();
-diff --git a/apps/electron-backend/src/app/database/operations/content-search-performance.spec.ts b/apps/electron-backend/src/app/database/operations/content-search-performance.spec.ts
-index 76de1354..e6f20599 100644
---- a/apps/electron-backend/src/app/database/operations/content-search-performance.spec.ts
-+++ b/apps/electron-backend/src/app/database/operations/content-search-performance.spec.ts
-@@ -5,15 +5,12 @@ import { createRecordingOperationPhaseCapture } from './performance-phase-captur
- 
- function createSearchDb(query: Promise<unknown[]>) {
-     const limit = jest.fn(() => query);
--    const orderBy = jest.fn(() => ({ limit }));
--    const where = jest.fn(() => ({ limit, orderBy }));
-+    const where = jest.fn(() => ({ limit }));
-     const innerJoin = jest.fn(() => ({ where }));
-     const from = jest.fn(() => ({ innerJoin }));
-     const select = jest.fn(() => ({ from }));
--    // The index is whole, and gives two titles.
--    const all = jest.fn(async () => [{ id: 1, whole: 1 }, { id: 2 }]);
-     return {
--        db: { select, all } as unknown as AppDatabase,
-+        db: { select } as unknown as AppDatabase,
-         select,
-     };
- }
-diff --git a/apps/electron-backend/src/app/database/operations/content.operations.ts b/apps/electron-backend/src/app/database/operations/content.operations.ts
-index f0b8f253..5428408a 100644
---- a/apps/electron-backend/src/app/database/operations/content.operations.ts
-+++ b/apps/electron-backend/src/app/database/operations/content.operations.ts
-@@ -56,12 +56,6 @@ export { scoreSearchTextMatch } from './content-search.util';
- 
- /** The rows one account search reads before its ranking keeps 50. */
- const SEARCH_CANDIDATE_LIMIT = 200;
--/**
-- * The titles a search reads through the index alone (`selectThroughIndex`).
-- * On a 153 344-title account, 92 three-letter strings of 10 495 have more
-- * than 2 000 (22 Dec 2026): years, « the », « ing »…
-- */
--const INDEX_SEARCH_LIMIT = 2_500;
- 
- /**
-  * Per-word title conditions, AND-ed by the caller. A word's condition is the
-@@ -92,12 +86,6 @@ const INDEX_SEARCH_LIMIT = 2_500;
-  * (« l'homme » → « l’homme »), and for a short first word typed without its
-  * accent at the start of a name (« a l'homme » → « À l'homme »): a term
-  * with any of them sets `foldsAccents` too.
-- *
-- * `withinFolded`: whatever the typed pass finds, the folded one finds too. A
-- * joined word's intact spelling (« a&e ») is the typed pass's alone.
-- * `wordsMatchQuery`: the folded pass's plain words, asked of the index all
-- * together (« the lion » never reads every « the »); `otherConditions`: the
-- * rest of its conditions, once those titles are known.
-  */
- function buildContentTitleSearchConditions(
-     searchTerm: string,
-@@ -112,9 +100,7 @@ function buildContentTitleSearchConditions(
-         buildLabelledTitleFtsMatchQuery(searchTerm, 'folded') !==
-             buildLabelledTitleFtsMatchQuery(searchTerm, 'typed');
- 
--    const plans = getSearchWordPlans(searchTerm);
--    const indexedWords: string[] = [];
--    const otherConditions = plans
-+    const conditions = getSearchWordPlans(searchTerm)
-         .map((plan) => {
-             const tokenConditions = plan.tokenGroups
-                 .map((tokens) => {
-@@ -131,10 +117,6 @@ function buildContentTitleSearchConditions(
-                               : buildContentTitleFtsTokenMatchQuery(tokens);
-                     if (wordMatchQuery) {
-                         foldsAccents = true;
--                        if (pass === 'folded' && plan.compound === null) {
--                            indexedWords.push(wordMatchQuery);
--                            return undefined;
--                        }
-                         if (pass === 'folded') {
-                             return sql`${schema.content.id} IN (SELECT rowid FROM content_title_fts WHERE content_title_fts MATCH ${wordMatchQuery})`;
-                         }
-@@ -199,19 +181,7 @@ function buildContentTitleSearchConditions(
-                 : or(tokenArm, ...compoundConditions);
-         })
-         .filter((condition) => condition !== undefined);
--    const wordsMatchQuery = indexedWords.join(' AND ');
--    return {
--        conditions: wordsMatchQuery
--            ? [
--                  sql`${schema.content.id} IN (SELECT rowid FROM content_title_fts WHERE content_title_fts MATCH ${wordsMatchQuery})`,
--                  ...otherConditions,
--              ]
--            : otherConditions,
--        otherConditions,
--        wordsMatchQuery,
--        foldsAccents,
--        withinFolded: plans.every((plan) => plan.compound === null),
--    };
-+    return { conditions, foldsAccents };
- }
- 
- export type GlobalRecentlyAddedKind = 'all' | 'vod' | 'series';
-@@ -755,64 +725,7 @@ export async function searchContent(
-     // then those found only without their accents, in the places left. One
-     // unordered query for both let SQLite fill all 50 places of « noel » with
-     // « Noël » and drop its 26 « Noel ».
--    // 5-RECHERCHE-FILTRES-F3 (22 Dec 2026): the typed pass reads every title
--    // of the account, the folded one only those the index gives. When the
--    // index holds all the typed pass can find, those titles are the whole
--    // answer: the ones written as typed first, then the others, each in the
--    // order both passes read them (type, then row). A word of too many titles
--    // (« the », 23 459) keeps both passes: the first finds its places at
--    // once, where all of them would be read and sorted here.
--    const selectThroughIndex = async () => {
--        if (!typed.withinFolded) return null;
--        const folded = buildContentTitleSearchConditions(
--            searchTerm,
--            'fts',
--            'folded'
--        );
--        if (!folded.wordsMatchQuery) return null;
--        try {
--            // An index that could not be rebuilt at open (a full disk) is
--            // empty, or holds « Noël » under its accent only. The table that
--            // folds is created and filled in one transaction (connection.ts,
--            // `upgradeContentTitleFtsTokenizer`): it alone holds every title.
--            const [index] = (await db.all(
--                sql`SELECT sql LIKE '%remove_diacritics%' AS whole FROM sqlite_master WHERE type = 'table' AND name = 'content_title_fts'`
--            )) as { whole: number }[];
--            if (!index?.whole) return null;
--            const found = (await db.all(
--                sql`SELECT rowid AS id FROM content_title_fts WHERE content_title_fts MATCH ${folded.wordsMatchQuery} LIMIT ${INDEX_SEARCH_LIMIT + 1}`
--            )) as { id: number }[];
--            if (found.length > INDEX_SEARCH_LIMIT) return null;
--            if (found.length === 0) return [];
--            const ids = JSON.stringify(found.map(({ id }) => id));
--            return await db
--                .select(selectContentFields())
--                .from(schema.content)
--                .innerJoin(
--                    schema.categories,
--                    eq(schema.content.categoryId, schema.categories.id)
--                )
--                .where(
--                    and(
--                        ...sourceConditions,
--                        sql`${schema.content.id} IN (SELECT value FROM json_each(${ids}))`,
--                        ...folded.otherConditions,
--                        ...filterConditions
--                    )
--                )
--                .orderBy(
--                    desc(sql<number>`(${and(...typed.conditions)})`),
--                    asc(schema.content.type),
--                    asc(schema.content.id)
--                )
--                .limit(SEARCH_CANDIDATE_LIMIT);
--        } catch {
--            return null;
--        }
--    };
-     const selectOwnNames = async () => {
--        const indexed = await selectThroughIndex();
--        if (indexed) return indexed;
-         let asTyped;
-         try {
-             asTyped = await selectCandidates(
-diff --git a/apps/web/src/app/app.routes.spec.ts b/apps/web/src/app/app.routes.spec.ts
-index ddcbd8ec..a44e159c 100644
---- a/apps/web/src/app/app.routes.spec.ts
-+++ b/apps/web/src/app/app.routes.spec.ts
-@@ -1,6 +1,4 @@
--import { Component } from '@angular/core';
+diff --git a/apps/web-e2e/src/navigation-context.e2e.ts b/apps/web-e2e/src/navigation-context.e2e.ts
+index f0761846..1105cf72 100644
+--- a/apps/web-e2e/src/navigation-context.e2e.ts
++++ b/apps/web-e2e/src/navigation-context.e2e.ts
+@@ -103,19 +103,15 @@ test('@web @xtream searched foreign favorites retain their tab and All playlists
+     // bar's magnifier looks through the whole account; Favourites' own field
+     // filters the page, on the same `q`.
+     const search = page.locator('[data-test-id="page-list-search"]');
+-    // Opened at once: the list follows each letter, the address waits for the
+-    // typing to pause and is written under the title, which stays open. Back
+-    // finds the list still filtered (5-FAVORIS-HISTORIQUE-CHAQUE-LETTRE-F6).
+     await search.fill('Synthetic Film B');
++    await expect(page).toHaveURL(/q=Synthetic%20Film%20B/);
+     const card = page.locator('app-content-card');
+     await expect(card).toHaveCount(1);
+     await card.click();
+-    await expect(page).toHaveURL(/q=Synthetic%20Film%20B/);
+     await expect(page.locator('app-portal-detail-shell h1')).toHaveText(
+         'Synthetic Film B1'
+     );
+     await back(page).click();
+-    await expect(search).toHaveValue('Synthetic Film B');
+     await expect(all).toHaveAttribute('aria-checked', 'true');
+     await expect(card).toContainText('Synthetic Film B1');
+     expect(
+diff --git a/libs/portal/shared/ui/src/lib/components/unified-collection/unified-collection-detail-state.spec.ts b/libs/portal/shared/ui/src/lib/components/unified-collection/unified-collection-detail-state.spec.ts
+index 25abe787..1f140b36 100644
+--- a/libs/portal/shared/ui/src/lib/components/unified-collection/unified-collection-detail-state.spec.ts
++++ b/libs/portal/shared/ui/src/lib/components/unified-collection/unified-collection-detail-state.spec.ts
+@@ -2,7 +2,6 @@ import { computed, signal } from '@angular/core';
  import { TestBed } from '@angular/core/testing';
--import { provideRouter, Router, type Route } from '@angular/router';
- import { RuntimeCapabilitiesService, SettingsStore } from '@iptvnator/services';
- import { CATALOG_SHOWCASE } from '@iptvnator/portal/shared/util/tokens';
- import { TOUCH_PHONE_MEDIA } from '@iptvnator/workspace/shell/util';
-@@ -9,9 +7,6 @@ type AppRoutesModule = typeof import('./app.routes');
+ import { ActivatedRoute, convertToParamMap, Router } from '@angular/router';
+ import {
+-    CATALOG_LIST_SEARCH,
+     getGlobalFavoriteNavigation,
+     OPEN_COLLECTION_DETAIL_STATE_KEY,
+     ScopeToggleService,
+@@ -13,54 +12,6 @@ import { createCollectionDetailState } from './unified-collection-detail-state';
+ import { CollectionViewStateHistory } from './unified-collection-history';
+ import { createCollectionScopeState } from './unified-collection-scope';
  
- class TestCatalogHero {}
- 
--@Component({ template: '' })
--class TestPage {}
+-// 5-FAVORIS-HISTORIQUE-CHAQUE-LETTRE-F6
+-it('has the list’s entry given what was typed before a title covers it', () => {
+-    const film: UnifiedCollectionItem = {
+-        uid: 'xtream::source::movie:77',
+-        name: 'Dune',
+-        contentType: 'movie',
+-        sourceType: 'xtream',
+-        playlistId: 'source',
+-        playlistName: 'Source',
+-        xtreamId: 77,
+-    };
+-    const entries: unknown[] = [];
+-    window.history.replaceState({ list: true }, document.title);
+-    TestBed.configureTestingModule({
+-        providers: [
+-            {
+-                provide: Router,
+-                useValue: { url: '/workspace/global-favorites' },
+-            },
+-            {
+-                provide: CATALOG_LIST_SEARCH,
+-                useValue: { keep: () => entries.push(window.history.state) },
+-            },
+-        ],
+-    });
+-    const detail = TestBed.runInInjectionContext(() =>
+-        createCollectionDetailState({
+-            mode: signal('favorites'),
+-            items: signal([film]),
+-            isLoading: signal(false),
+-            portalType: signal(undefined),
+-            detailTemplate: signal({}),
+-            onOpen: jest.fn(),
+-            onClear: jest.fn(),
+-        })
+-    );
 -
- describe('app routes', () => {
-     let workspaceRoute: import('@angular/router').Route | undefined;
-     let topLevelRoutes: import('@angular/router').Route[] = [];
-@@ -363,56 +358,6 @@ describe('app routes', () => {
-         expect(catchAll?.redirectTo).toBe('/workspace');
+-    detail.openOverList(film);
+-
+-    expect(entries).toEqual([{ list: true }]);
+-    expect(window.history.state).toMatchObject({
+-        list: true,
+-        [OPEN_COLLECTION_DETAIL_STATE_KEY]: { item: { uid: film.uid } },
+-    });
+-    expect(detail.item()).toBe(film);
+-    window.history.replaceState({}, document.title);
+-});
+-
+ describe('dashboard favorite detail handoff', () => {
+     afterEach(() => window.history.replaceState({}, document.title));
+ 
+diff --git a/libs/portal/shared/ui/src/lib/components/unified-collection/unified-collection-detail-state.ts b/libs/portal/shared/ui/src/lib/components/unified-collection/unified-collection-detail-state.ts
+index ec181423..ce3e7ff2 100644
+--- a/libs/portal/shared/ui/src/lib/components/unified-collection/unified-collection-detail-state.ts
++++ b/libs/portal/shared/ui/src/lib/components/unified-collection/unified-collection-detail-state.ts
+@@ -10,7 +10,6 @@ import {
+ } from '@angular/core';
+ import { Router } from '@angular/router';
+ import {
+-    CATALOG_LIST_SEARCH,
+     clearNavigationStateKeys,
+     CollectionContentType,
+     getOpenCollectionDetailItemState,
+@@ -45,8 +44,6 @@ export interface CollectionDetailState {
+         item: UnifiedCollectionItem,
+         seriesResume?: SeriesResumeTarget | null
+     ): void;
+-    /** Open a title of the list: one step back is the list, as it was. */
+-    openOverList(item: UnifiedCollectionItem): void;
+     clear(): void;
+     /**
+      * The page the mini-player kept aside is on screen again. « Agrandir »
+@@ -88,7 +85,6 @@ export function createCollectionDetailState(options: {
+     page?: Element;
+ }): CollectionDetailState {
+     const router = inject(Router);
+-    const listSearch = inject(CATALOG_LIST_SEARCH);
+     const item = signal<UnifiedCollectionItem | null>(null);
+     const seriesResume = signal<SeriesResumeTarget | null>(null);
+     const pendingItem = signal(
+@@ -130,17 +126,6 @@ export function createCollectionDetailState(options: {
+         show(next, nextSeriesResume);
+     };
+ 
+-    /** What was typed goes into the list's entry before one covers it. */
+-    const push = (next: UnifiedCollectionItem): void => {
+-        listSearch?.keep?.();
+-        pushOpenCollectionDetailState(next);
+-    };
+-
+-    const openOverList = (next: UnifiedCollectionItem): void => {
+-        push(next);
+-        open(next);
+-    };
+-
+     const leave = (): void => {
+         sheets.closing();
+         pendingItem.set(null);
+@@ -181,7 +166,7 @@ export function createCollectionDetailState(options: {
+         page: options.page,
+         show: (left) => {
+             // « Agrandir » over the list: one step back is the list again.
+-            push(left.item);
++            pushOpenCollectionDetailState(left.item);
+             show(left.item, left.seriesResume);
+         },
+     });
+@@ -277,7 +262,6 @@ export function createCollectionDetailState(options: {
+         sheets: sheets.all,
+         canOpen,
+         open,
+-        openOverList,
+         clear,
+         pageBack,
+         syncFromHistory,
+diff --git a/libs/portal/shared/ui/src/lib/components/unified-collection/unified-collection-page.component.html b/libs/portal/shared/ui/src/lib/components/unified-collection/unified-collection-page.component.html
+index ce3586bf..57ba9407 100644
+--- a/libs/portal/shared/ui/src/lib/components/unified-collection/unified-collection-page.component.html
++++ b/libs/portal/shared/ui/src/lib/components/unified-collection/unified-collection-page.component.html
+@@ -666,7 +666,7 @@
+                 type="text"
+                 [placeholder]="'WORKSPACE.HISTORY.FILTER' | translate"
+                 [attr.aria-label]="'WORKSPACE.HISTORY.FILTER' | translate"
+-                [value]="listSearch?.query() ?? workspaceSearchTerm()"
++                [value]="workspaceSearchTerm()"
+                 (input)="favorites.filter($any($event.target).value)"
+             />
+         </div>
+diff --git a/libs/portal/shared/ui/src/lib/components/unified-collection/unified-collection-page.component.ts b/libs/portal/shared/ui/src/lib/components/unified-collection/unified-collection-page.component.ts
+index 98fe9156..8e291997 100644
+--- a/libs/portal/shared/ui/src/lib/components/unified-collection/unified-collection-page.component.ts
++++ b/libs/portal/shared/ui/src/lib/components/unified-collection/unified-collection-page.component.ts
+@@ -34,9 +34,9 @@ import {
+     CollectionContentType,
+     CollectionScope,
+     getOpenLiveCollectionItemState,
+-    injectListSearchTerm,
+     LiveLayoutSidebarStateService,
+     OPEN_LIVE_COLLECTION_ITEM_STATE_KEY,
++    queryParamSignal,
+     routeParamSignal,
+     UnifiedCollectionItem,
+ } from '@iptvnator/portal/shared/util';
+@@ -63,6 +63,7 @@ import { createFavoritesSortState } from './unified-collection-favorites-sort';
+ import { frenchOnlyCollectionItems } from './unified-collection-french-only';
+ import {
+     CollectionViewStateHistory,
++    pushOpenCollectionDetailState,
+     setupCollectionViewStateSync,
+ } from './unified-collection-history';
+ import { createCollectionModeLabels } from './unified-collection-labels';
+@@ -135,7 +136,9 @@ export class UnifiedCollectionPageComponent implements AfterContentInit {
+     private readonly data = inject(UnifiedCollectionDataService);
+     private readonly liveSidebar = inject(LiveLayoutSidebarStateService);
+     readonly detailTemplate = contentChild(UnifiedCollectionDetailDirective);
+-    readonly workspaceSearchTerm = injectListSearchTerm(this.route);
++    readonly workspaceSearchTerm = queryParamSignal(this.route, 'q', (value) =>
++        (value ?? '').trim()
++    );
+     /**
+      * Favourites' own field (C200 b, Hugo, 29 Nov 2026 at 18:05: « Q2,
+      * oui »): while the bar's magnifier looks through the whole account,
+@@ -366,7 +369,8 @@ export class UnifiedCollectionPageComponent implements AfterContentInit {
+         this.viewStateSync.commitCurrent();
+ 
+         if (this.detailState.canOpen(item)) {
+-            this.detailState.openOverList(item);
++            pushOpenCollectionDetailState(item);
++            this.detailState.open(item);
+             return;
+         }
+ 
+diff --git a/libs/portal/shared/ui/src/lib/components/unified-collection/unified-collection-page.favorites-all.spec.ts b/libs/portal/shared/ui/src/lib/components/unified-collection/unified-collection-page.favorites-all.spec.ts
+index cb33b6d1..5d0f55f5 100644
+--- a/libs/portal/shared/ui/src/lib/components/unified-collection/unified-collection-page.favorites-all.spec.ts
++++ b/libs/portal/shared/ui/src/lib/components/unified-collection/unified-collection-page.favorites-all.spec.ts
+@@ -100,15 +100,6 @@ describe('UnifiedCollectionPageComponent — Favourites « Tout »', () => {
+                 '.collection-header-actions mat-icon[data-mat-icon-name="delete_sweep"]'
+             )
+         ).toBeNull();
+-
+-        // Another order: the tiles have it at once, nothing read again.
+-        const sort = fixture.componentInstance.favoritesSort;
+-        const order = sort.mode();
+-        sort.setMode('name-desc');
+-        fixture.detectChanges();
+-        expect(families()?.sortMode()).toBe('name-desc');
+-        expect(fixture.componentInstance.isLoading()).toBe(false);
+-        sort.setMode(order);
      });
  
--    // 5-REGLAGES-SANS-DETOUR-F3 (Hugo, 22 Dec 2026: « chaque temps de réponse
--    // de l'application est réduit »): the app's own routes in their order,
--    // each loader replaced by one that says it was asked.
--    it('opens the Settings on their own code alone, neither portal’s first', async () => {
--        const asked: string[] = [];
--        const withStandIns = (route: Route): Route => ({
--            ...route,
--            canActivate: undefined,
--            canDeactivate: undefined,
--            children: route.children?.map(withStandIns),
--            loadChildren: route.loadChildren
--                ? async () => {
--                      asked.push(`children of « ${route.path} »`);
--                      return [];
--                  }
--                : undefined,
--            loadComponent: route.loadComponent
--                ? async () => {
--                      asked.push(`page « ${route.path} »`);
--                      return TestPage;
--                  }
--                : undefined,
--        });
--        TestBed.configureTestingModule({
--            providers: [
--                provideRouter([
--                    {
--                        path: 'workspace',
--                        children: workspaceRoute?.children?.map(withStandIns),
--                    },
--                ]),
--            ],
--        });
--        const router = TestBed.inject(Router);
--
--        await router.navigateByUrl('/workspace/settings');
--
--        expect(router.url).toBe('/workspace/settings/overview');
--        expect(asked).toEqual(['page « :section »']);
--
--        // The portals keep their own addresses, tried one after the other.
--        await expect(
--            router.navigateByUrl('/workspace/xtreams/1')
--        ).rejects.toThrow();
--        expect(asked.slice(1)).toEqual([
--            'children of «  »',
--            'children of «  »',
+     it('keeps the pills’ place while loading, never IPTVnator’s switch; the history its bar’s', () => {
+diff --git a/libs/portal/shared/ui/src/lib/components/unified-collection/unified-collection-page.page-search.spec.ts b/libs/portal/shared/ui/src/lib/components/unified-collection/unified-collection-page.page-search.spec.ts
+index 669d0b2d..8cd63aca 100644
+--- a/libs/portal/shared/ui/src/lib/components/unified-collection/unified-collection-page.page-search.spec.ts
++++ b/libs/portal/shared/ui/src/lib/components/unified-collection/unified-collection-page.page-search.spec.ts
+@@ -1,6 +1,5 @@
+ import { signal } from '@angular/core';
+ import { ComponentFixture } from '@angular/core/testing';
+-import { By } from '@angular/platform-browser';
+ import {
+     CATALOG_LIST_SEARCH,
+     CatalogListSearch,
+@@ -8,7 +7,6 @@ import {
+ } from '@iptvnator/portal/shared/util';
+ import { UnifiedCollectionPageComponent } from './unified-collection-page.component';
+ import { unifiedCollectionPageBed } from './testing/unified-collection-page.bed';
+-import { StubUnifiedFavoritesFamiliesComponent } from './testing/unified-collection-tab-stubs';
+ 
+ /**
+  * Favourites' own field (C200 b, Hugo, 29 Nov 2026 at 18:05: « Q2, oui »):
+@@ -60,50 +58,14 @@ describe('UnifiedCollectionPageComponent — the page’s own field (C200 b)', (
+         expect(field()).toBeNull();
+     });
+ 
+-    // 5-FAVORIS-HISTORIQUE-CHAQUE-LETTRE-F6: the rows read `q`, written 0.3 s
+-    // after the last letter.
+-    it('filters the rows at each letter, before the address has it', async () => {
+-        await show();
+-        fixture.componentInstance.allItems.set([
+-            {
+-                uid: 'xtream::playlist-1::dune',
+-                name: 'Dune',
+-                contentType: 'movie',
+-                sourceType: 'xtream',
+-                playlistId: 'playlist-1',
+-                playlistName: 'Playlist One',
+-            },
 -        ]);
+-
+-        for (const typed of ['d', 'du', 'dun ']) {
+-            query.set(typed);
+-            fixture.detectChanges();
+-            const rows = fixture.debugElement.query(
+-                By.directive(StubUnifiedFavoritesFamiliesComponent)
+-            ).componentInstance as StubUnifiedFavoritesFamiliesComponent;
+-            expect(rows.searchTerm()).toBe(typed.trim());
+-        }
 -    });
 -
-     it('uses a dynamic redirect for the default /workspace child route', async () => {
-         const workspaceDefaultRoute = workspaceChildren.find(
-             (route) => route.path === ''
-diff --git a/apps/web/src/app/app.routes.ts b/apps/web/src/app/app.routes.ts
-index 14d55b75..41bbfad5 100644
---- a/apps/web/src/app/app.routes.ts
-+++ b/apps/web/src/app/app.routes.ts
-@@ -243,11 +243,20 @@ export const routes: Routes = [
-                         (c) => c.DownloadsComponent
-                     ),
-             },
--            // Ahead of the two portals: the router tries the routes in their
--            // order, and loads the children of an empty path before it can
--            // tell they do not match. After them, the first opening of the
--            // Settings read Xtream's code, then Stalker's (676 kB), before its
--            // own (5-REGLAGES-SANS-DETOUR-F3, 22 Dec 2026).
-+            {
-+                path: '',
-+                loadChildren: () =>
-+                    import('@iptvnator/portal/xtream/feature').then((m) =>
-+                        m.createXtreamRoutes()
-+                    ),
-+            },
-+            {
-+                path: '',
-+                loadChildren: () =>
-+                    import('@iptvnator/portal/stalker/feature').then((m) =>
-+                        m.createStalkerRoutes()
-+                    ),
-+            },
-             {
-                 path: 'settings',
-                 children: [
-@@ -275,21 +284,6 @@ export const routes: Routes = [
-                     },
-                 ],
-             },
--            // The two portals last: every address above is known without them.
--            {
--                path: '',
--                loadChildren: () =>
--                    import('@iptvnator/portal/xtream/feature').then((m) =>
--                        m.createXtreamRoutes()
--                    ),
--            },
--            {
--                path: '',
--                loadChildren: () =>
--                    import('@iptvnator/portal/stalker/feature').then((m) =>
--                        m.createStalkerRoutes()
--                    ),
--            },
-         ],
-     },
-     // C531 (Hugo, 16 Dec 2026: « Jeton d'accès requis » → « Remplacer par
+-    it('leaves History its own « Filtrer… » alone, showing what is typed, its last space too', async () => {
++    it('leaves History its own « Filtrer… » alone', async () => {
+         fixture.componentRef.setInput('mode', 'recent');
+         await show();
+ 
+-        const filter = () =>
+-            host().querySelector<HTMLInputElement>('.hist-search__box');
+-        expect(filter()).not.toBeNull();
++        expect(host().querySelector('.hist-search__box')).not.toBeNull();
+         expect(
+             host().querySelector('[data-test-id="page-list-search"]')
+         ).toBeNull();
+-
+-        // « dune 2 », the 2 deleted: the space went with it, and the next
+-        // letter stuck to « dune ».
+-        for (const typed of ['dune 2', 'dune ']) {
+-            filter()!.value = typed;
+-            query.set(typed);
+-            fixture.detectChanges();
+-            expect(filter()!.value).toBe(typed);
+-        }
+     });
+ 
+     /**
+@@ -113,9 +75,6 @@ describe('UnifiedCollectionPageComponent — the page’s own field (C200 b)', (
+      * meanwhile was lost (navigation-context.e2e.ts:107, red on 18 Dec 2026).
+      */
+     describe('an empty list that loads again', () => {
+-        // Nothing typed yet: « nothing here » could show.
+-        beforeEach(() => query.set(''));
+-
+         const dune: UnifiedCollectionItem = {
+             uid: 'xtream::playlist-2::dune',
+             name: 'Dune',
+diff --git a/libs/portal/shared/ui/src/lib/components/unified-collection/unified-history-actions.spec.ts b/libs/portal/shared/ui/src/lib/components/unified-collection/unified-history-actions.spec.ts
+index 4dcbba68..35fd05f2 100644
+--- a/libs/portal/shared/ui/src/lib/components/unified-collection/unified-history-actions.spec.ts
++++ b/libs/portal/shared/ui/src/lib/components/unified-collection/unified-history-actions.spec.ts
+@@ -4,10 +4,7 @@ import { MatSnackBar } from '@angular/material/snack-bar';
+ import { ActivatedRoute, Router } from '@angular/router';
+ import { TranslateService } from '@ngx-translate/core';
+ import { UnifiedCollectionDataService } from '@iptvnator/portal/shared/data-access';
+-import {
+-    CATALOG_LIST_SEARCH,
+-    UnifiedCollectionItem,
+-} from '@iptvnator/portal/shared/util';
++import { UnifiedCollectionItem } from '@iptvnator/portal/shared/util';
+ import { DialogService } from '@iptvnator/ui/components';
+ import { createHistoryActions, HISTORY_PILLS } from './unified-history-actions';
+ 
+@@ -27,10 +24,7 @@ describe('createHistoryActions', () => {
+         removeRecentItemsBatch: jest.Mock;
+     };
+ 
+-    function setup(
+-        rows: UnifiedCollectionItem[],
+-        listSearch: { input: jest.Mock } | null = null
+-    ) {
++    function setup(rows: UnifiedCollectionItem[]) {
+         router = { navigate: jest.fn().mockResolvedValue(true) };
+         dialog = { openConfirmDialog: jest.fn() };
+         snackBar = { open: jest.fn() };
+@@ -44,7 +38,6 @@ describe('createHistoryActions', () => {
+             providers: [
+                 { provide: Router, useValue: router },
+                 { provide: ActivatedRoute, useValue: route },
+-                { provide: CATALOG_LIST_SEARCH, useValue: listSearch },
+                 { provide: DialogService, useValue: dialog },
+                 { provide: MatSnackBar, useValue: snackBar },
+                 { provide: UnifiedCollectionDataService, useValue: data },
+@@ -127,18 +120,7 @@ describe('createHistoryActions', () => {
+         expect(dialog.openConfirmDialog).not.toHaveBeenCalled();
+     });
+ 
+-    // 5-FAVORIS-HISTORIQUE-CHAQUE-LETTRE-F6: each letter was a navigation.
+-    it('hands each letter to the shell’s search, which writes ?q= once the typing pauses', () => {
+-        const input = jest.fn();
+-        const actions = setup([], { input });
+-
+-        for (const typed of ['a', 'al', '']) actions.filter(typed);
+-
+-        expect(input.mock.calls).toEqual([['a'], ['al'], ['']]);
+-        expect(router.navigate).not.toHaveBeenCalled();
+-    });
+-
+-    it('writes the filter in IPTVnator’s ?q=, in place, without a shell', () => {
++    it('writes the filter in IPTVnator’s ?q=, in place', () => {
+         const actions = setup([]);
+ 
+         actions.filter('ali');
+diff --git a/libs/portal/shared/ui/src/lib/components/unified-collection/unified-history-actions.ts b/libs/portal/shared/ui/src/lib/components/unified-collection/unified-history-actions.ts
+index fd79c863..70c7433b 100644
+--- a/libs/portal/shared/ui/src/lib/components/unified-collection/unified-history-actions.ts
++++ b/libs/portal/shared/ui/src/lib/components/unified-collection/unified-history-actions.ts
+@@ -3,7 +3,6 @@ import { ActivatedRoute, Router } from '@angular/router';
+ import { TranslateService } from '@ngx-translate/core';
+ import { UnifiedCollectionDataService } from '@iptvnator/portal/shared/data-access';
+ import {
+-    CATALOG_LIST_SEARCH,
+     CollectionContentType,
+     UnifiedCollectionItem,
+ } from '@iptvnator/portal/shared/util';
+@@ -79,16 +78,10 @@ export function createHistoryActions(
+             });
+         },
+         /**
+-         * The page's own filter is IPTVnator's `?q=`, which the shell's
+-         * search writes once the typing pauses, the rows ahead of it at
+-         * each letter. Without a shell, the field writes it, in place.
++         * The page's own filter is IPTVnator's `?q=` (the one the shell's
++         * search writes): the field only writes it, in place.
+          */
+         filter(value: string): void {
+-            const listSearch = injector.get(CATALOG_LIST_SEARCH);
+-            if (listSearch) {
+-                listSearch.input(value);
+-                return;
+-            }
+             void injector.get(Router).navigate([], {
+                 relativeTo: injector.get(ActivatedRoute),
+                 queryParams: { q: value.trim() ? value : null },
+diff --git a/libs/portal/shared/util/src/lib/catalog-list-search.token.ts b/libs/portal/shared/util/src/lib/catalog-list-search.token.ts
+index ee8e79d6..4dba9d3f 100644
+--- a/libs/portal/shared/util/src/lib/catalog-list-search.token.ts
++++ b/libs/portal/shared/util/src/lib/catalog-list-search.token.ts
+@@ -1,6 +1,4 @@
+-import { computed, inject, InjectionToken, Signal } from '@angular/core';
+-import { ActivatedRoute } from '@angular/router';
+-import { queryParamSignal } from './navigation/portal-route.utils';
++import { InjectionToken, Signal } from '@angular/core';
+ 
+ /**
+  * The old Aurora's « Rechercher dans cette liste… » (`films.md` § 2.2): a
+@@ -17,14 +15,8 @@ import { queryParamSignal } from './navigation/portal-route.utils';
+ export interface CatalogListSearch {
+     /** What the list is filtered by, as typed. */
+     readonly query: Signal<string>;
+-    /** A keystroke in the field: `query` has it at once, `q` after a pause. */
++    /** A keystroke in the field: the list follows after the usual pause. */
+     input(value: string): void;
+-    /**
+-     * A title is about to open over the list, in the same address, so no
+-     * navigation tells the shell: what was typed goes into the list's entry
+-     * now, for the way back.
+-     */
+-    keep?(): void;
+     /**
+      * The pages without an account of their own — Downloads, Favourites,
+      * History, Accounts (C200 b, Hugo, 29 Nov 2026 at 18:05: « Q2, oui »):
+@@ -42,17 +34,3 @@ export const CATALOG_LIST_SEARCH = new InjectionToken<CatalogListSearch | null>(
+         factory: () => null,
+     }
+ );
+-
+-/**
+- * The term a page filters its own rows by: each letter as it is typed, or
+- * `q` where no shell runs the search. A page that read `q` followed 0.3 s
+- * after the last letter (5-FAVORIS-HISTORIQUE-CHAQUE-LETTRE-F6).
+- *
+- * Must run in an injection context.
+- */
+-export function injectListSearchTerm(route: ActivatedRoute): Signal<string> {
+-    const search = inject(CATALOG_LIST_SEARCH);
+-    return search
+-        ? computed(() => search.query().trim())
+-        : queryParamSignal(route, 'q', (value) => (value ?? '').trim());
+-}
+diff --git a/libs/workspace/shell/feature/src/lib/workspace-shell/services/helpers/workspace-shell-route-utils.spec.ts b/libs/workspace/shell/feature/src/lib/workspace-shell/services/helpers/workspace-shell-route-utils.spec.ts
+index 467f9cd2..ecc92835 100644
+--- a/libs/workspace/shell/feature/src/lib/workspace-shell/services/helpers/workspace-shell-route-utils.spec.ts
++++ b/libs/workspace/shell/feature/src/lib/workspace-shell/services/helpers/workspace-shell-route-utils.spec.ts
+@@ -52,28 +52,6 @@ describe('collection search history', () => {
+         });
+     });
+ 
+-    // 5-FAVORIS-HISTORIQUE-CHAQUE-LETTRE-F6
+-    it('keeps the entry whole, a title open over the list included, once it has the term', () => {
+-        const entry = {
+-            openCollectionDetailItem: { item: { uid: 'synthetic' } },
+-            collectionDetailOverList: true,
+-            collectionViewState: { scope: 'all' },
+-        };
+-        window.history.replaceState(entry, document.title);
+-
+-        syncSearchQueryParam(
+-            router,
+-            '/workspace/global-recent',
+-            'Synthetic',
+-            true
+-        );
+-
+-        expect(navigate).toHaveBeenCalledWith(
+-            '/workspace/global-recent?q=Synthetic',
+-            { replaceUrl: true, state: entry }
+-        );
+-    });
+-
+     it('does not carry unrelated history keys into a catalog query', () => {
+         window.history.replaceState(
+             { navigationId: 17, openStalkerItem: { id: 'synthetic' } },
+diff --git a/libs/workspace/shell/feature/src/lib/workspace-shell/services/helpers/workspace-shell-route-utils.ts b/libs/workspace/shell/feature/src/lib/workspace-shell/services/helpers/workspace-shell-route-utils.ts
+index 67877ae2..f252d6ac 100644
+--- a/libs/workspace/shell/feature/src/lib/workspace-shell/services/helpers/workspace-shell-route-utils.ts
++++ b/libs/workspace/shell/feature/src/lib/workspace-shell/services/helpers/workspace-shell-route-utils.ts
+@@ -41,16 +41,15 @@ export function getRoutePath(url: string): string {
+     return url.split('?')[0].split('#')[0];
+ }
+ 
+-/** The address with this term as its `q`; null when it already has it. */
+-export function urlWithSearchTerm(
++export function syncSearchQueryParam(
+     router: Router,
+     currentUrl: string,
+     term: string
+-): string | null {
++): boolean {
+     const nextTerm = term.trim();
+     const currentTerm = getRouteQueryParam(router, currentUrl, 'q');
+     if (nextTerm === currentTerm) {
+-        return null;
++        return false;
+     }
+ 
+     const routePath = getRoutePath(currentUrl);
+@@ -65,36 +64,15 @@ export function urlWithSearchTerm(
+     }
+ 
+     const queryString = toQueryString(queryParams);
+-    return queryString ? `${routePath}?${queryString}` : routePath;
+-}
+-
+-/**
+- * `entryHasTerm`: the browser's entry was given the term already
+- * (`keepTypedTerm`), only the router has to learn it. The entry is then kept
+- * whole: it may be a title opened over the list, which Back must close.
+- */
+-export function syncSearchQueryParam(
+-    router: Router,
+-    currentUrl: string,
+-    term: string,
+-    entryHasTerm = false
+-): boolean {
+-    const nextUrl = urlWithSearchTerm(router, currentUrl, term);
+-    if (nextUrl === null) {
+-        return false;
+-    }
+-
++    const nextUrl = queryString ? `${routePath}?${queryString}` : routePath;
+     // A query replaces this entry, so retain its collection tab and scope.
+     // Router bookkeeping and one-shot detail/playback handoffs are not carried.
+     const collectionViewState = getCollectionViewState(window.history.state);
+-    const state = entryHasTerm
+-        ? window.history.state
+-        : collectionViewState && {
+-              [COLLECTION_VIEW_STATE_KEY]: collectionViewState,
+-          };
+     void router.navigateByUrl(nextUrl, {
+         replaceUrl: true,
+-        ...(state ? { state } : {}),
++        ...(collectionViewState
++            ? { state: { [COLLECTION_VIEW_STATE_KEY]: collectionViewState } }
++            : {}),
+     });
+     return true;
+ }
+diff --git a/libs/workspace/shell/feature/src/lib/workspace-shell/services/workspace-shell-search-sync.service.spec.ts b/libs/workspace/shell/feature/src/lib/workspace-shell/services/workspace-shell-search-sync.service.spec.ts
+index 97c8b07d..9dc373c3 100644
+--- a/libs/workspace/shell/feature/src/lib/workspace-shell/services/workspace-shell-search-sync.service.spec.ts
++++ b/libs/workspace/shell/feature/src/lib/workspace-shell/services/workspace-shell-search-sync.service.spec.ts
+@@ -1,12 +1,6 @@
+-import { BrowserPlatformLocation, PlatformLocation } from '@angular/common';
+ import { signal } from '@angular/core';
+ import { TestBed } from '@angular/core/testing';
+-import {
+-    NavigationEnd,
+-    NavigationExtras,
+-    NavigationStart,
+-    Router,
+-} from '@angular/router';
++import { NavigationEnd, NavigationExtras, Router } from '@angular/router';
+ import { Store } from '@ngrx/store';
+ import { TranslateService } from '@ngx-translate/core';
+ import { EMPTY, NEVER, Subject } from 'rxjs';
+@@ -27,7 +21,7 @@ const DOWNLOADS_URL = '/workspace/downloads';
+ describe('WorkspaceShellSearchSyncService', () => {
+     let service: WorkspaceShellSearchSyncService;
+     let routeState: WorkspaceShellRouteStateService;
+-    let events: Subject<NavigationStart | NavigationEnd>;
++    let events: Subject<NavigationEnd>;
+     let searchService: WorkspaceShellSearchService;
+     const xtreamCategoryId = signal<number | null>(null);
+     const stalkerCategoryId = signal<string | null>(null);
+@@ -42,7 +36,7 @@ describe('WorkspaceShellSearchSyncService', () => {
+     const currentNavigation = signal<{ extras: NavigationExtras } | null>(null);
+     let router: {
+         url: string;
+-        events: Subject<NavigationStart | NavigationEnd>;
++        events: Subject<NavigationEnd>;
+         navigate: jest.Mock;
+         navigateByUrl: jest.Mock;
+         parseUrl: jest.Mock;
+@@ -87,7 +81,7 @@ describe('WorkspaceShellSearchSyncService', () => {
+         runtime.supportsXtreamSqliteDataSource = true;
+         xtreamCategoryId.set(null);
+         stalkerCategoryId.set(null);
+-        events = new Subject<NavigationStart | NavigationEnd>();
++        events = new Subject<NavigationEnd>();
+         trigger = 'imperative';
+         navigationInfo = undefined;
+         currentNavigation.set(null);
+@@ -117,11 +111,6 @@ describe('WorkspaceShellSearchSyncService', () => {
+                 WorkspaceShellSearchSyncService,
+                 WorkspaceShellSearchService,
+                 { provide: Router, useValue: router },
+-                // The window's own address and history, not the test bed's.
+-                {
+-                    provide: PlatformLocation,
+-                    useClass: BrowserPlatformLocation,
+-                },
+                 {
+                     provide: Store,
+                     useValue: {
+@@ -397,84 +386,6 @@ describe('WorkspaceShellSearchSyncService', () => {
+         expect(setTerm.mock.calls).toEqual([['amel']]);
+     });
+ 
+-    // 5-FAVORIS-HISTORIQUE-CHAQUE-LETTRE-F6: a list follows each letter, its
+-    // address the pause after the last one only. A title opened in between
+-    // left the list's entry without the term: Back gave it unfiltered.
+-    describe('a title opened before the typing pauses', () => {
+-        const LIST = '/workspace/xtreams/pl-1/vod';
+-        const HISTORY = '/workspace/global-recent';
+-        const VIEW = { collectionViewState: { scope: 'all' } };
+-        const address = () => window.location.pathname + window.location.search;
+-
+-        function show(url: string): void {
+-            window.history.replaceState(VIEW, document.title, url);
+-            navigateTo(url);
+-        }
+-
+-        /** The router starts on its way to `url`. */
+-        function leaveFor(
+-            url: string,
+-            extras: NavigationExtras = {},
+-            origin: 'imperative' | 'popstate' = 'imperative'
+-        ): void {
+-            currentNavigation.set({ extras });
+-            events.next(new NavigationStart(2, url, origin));
+-            currentNavigation.set(null);
+-        }
+-
+-        afterEach(() => window.history.replaceState({}, document.title, '/'));
+-
+-        it.each([
+-            [LIST, 'dune 2 ', `${LIST}?q=dune+2`],
+-            [`${LIST}?q=dun`, 'dune', `${LIST}?q=dune`],
+-            [`${LIST}?q=dune`, '', LIST],
+-        ])(
+-            'leaves what was typed in the entry of %s, for Back',
+-            (url, typed, kept) => {
+-                show(url);
+-                service.onSearchInput(typed);
+-                expect(address()).toBe(url);
+-
+-                leaveFor(`${LIST}/7/12`);
+-
+-                expect(address()).toBe(kept);
+-                expect(window.history.state).toEqual(VIEW);
+-            }
+-        );
+-
+-        it('writes nothing for a way back, a page that takes this one’s place, the same page, or Settings', () => {
+-            show(LIST);
+-            service.onSearchInput('dune');
+-            leaveFor('/workspace/dashboard', {}, 'popstate');
+-            leaveFor('/workspace/dashboard', { replaceUrl: true });
+-            leaveFor(`${LIST}?sort=name`);
+-            expect(address()).toBe(LIST);
+-
+-            show('/workspace/settings');
+-            service.onSearchInput('them');
+-            leaveFor('/workspace/dashboard');
+-            expect(address()).toBe('/workspace/settings');
+-        });
+-
+-        it('keeps a title open over the list when the pause comes', () => {
+-            show(HISTORY);
+-            TestBed.flushEffects();
+-            router.navigateByUrl.mockClear();
+-            service.onSearchInput('dune');
+-
+-            searchService.listSearch.keep?.();
+-            expect(address()).toBe(`${HISTORY}?q=dune`);
+-            const open = { ...VIEW, openCollectionDetailItem: { item: {} } };
+-            window.history.pushState(open, document.title);
+-            jest.advanceTimersByTime(SEARCH_INPUT_DEBOUNCE_MS);
+-            TestBed.flushEffects();
+-
+-            expect(router.navigateByUrl.mock.calls).toEqual([
+-                [`${HISTORY}?q=dune`, { replaceUrl: true, state: open }],
+-            ]);
+-        });
+-    });
+-
+     it('keeps the letters typed while the URL was being given the term before them', () => {
+         navigateTo('/workspace/xtreams/pl-1/vod');
+         service.onSearchInput('am');
+diff --git a/libs/workspace/shell/feature/src/lib/workspace-shell/services/workspace-shell-search-sync.service.ts b/libs/workspace/shell/feature/src/lib/workspace-shell/services/workspace-shell-search-sync.service.ts
+index 738a49be..b9f2753c 100644
+--- a/libs/workspace/shell/feature/src/lib/workspace-shell/services/workspace-shell-search-sync.service.ts
++++ b/libs/workspace/shell/feature/src/lib/workspace-shell/services/workspace-shell-search-sync.service.ts
+@@ -1,7 +1,7 @@
+-import { Location } from '@angular/common';
+ import { DestroyRef, effect, inject, Injectable, signal } from '@angular/core';
+ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+-import { NavigationEnd, NavigationStart, Router } from '@angular/router';
++import { NavigationEnd, Router } from '@angular/router';
++import { filter } from 'rxjs';
+ import { StalkerStore } from '@iptvnator/portal/stalker/data-access';
+ import { XtreamStore } from '@iptvnator/portal/xtream/data-access';
+ import { RuntimeCapabilitiesService } from '@iptvnator/services';
+@@ -15,14 +15,12 @@ import {
+     getRoutePath,
+     getRouteQueryParam,
+     syncSearchQueryParam,
+-    urlWithSearchTerm,
+ } from './helpers/workspace-shell-route-utils';
+ import { WorkspaceShellRouteStateService } from './workspace-shell-route-state.service';
+ 
+ @Injectable()
+ export class WorkspaceShellSearchSyncService {
+     private readonly router = inject(Router);
+-    private readonly location = inject(Location);
+     private readonly xtreamStore = inject(XtreamStore);
+     private readonly stalkerStore = inject(StalkerStore);
+     private readonly destroyRef = inject(DestroyRef);
+@@ -50,17 +48,16 @@ export class WorkspaceShellSearchSyncService {
+         );
+ 
+         this.router.events
+-            .pipe(takeUntilDestroyed(this.destroyRef))
+-            .subscribe((event) => {
+-                if (event instanceof NavigationEnd) {
+-                    this.syncSearchFromUrl(event.urlAfterRedirects);
+-                } else if (
+-                    event instanceof NavigationStart &&
+-                    this.leavesEntryBehind(event)
+-                ) {
+-                    this.keepTypedTerm();
+-                }
+-            });
++            .pipe(
++                filter(
++                    (event): event is NavigationEnd =>
++                        event instanceof NavigationEnd
++                ),
++                takeUntilDestroyed(this.destroyRef)
++            )
++            .subscribe((event) =>
++                this.syncSearchFromUrl(event.urlAfterRedirects)
++            );
+ 
+         this.syncSearchFromRoute();
+ 
+@@ -117,12 +114,7 @@ export class WorkspaceShellSearchSyncService {
+                 return;
+             }
+             this.urlTerm = term;
+-            const entryTerm = getRouteQueryParam(
+-                this.router,
+-                this.location.path(),
+-                'q'
+-            );
+-            syncSearchQueryParam(this.router, url, term, entryTerm === term);
++            syncSearchQueryParam(this.router, url, term);
+         });
+     }
+ 
+@@ -131,8 +123,7 @@ export class WorkspaceShellSearchSyncService {
+      * a list already in memory (3R-FILTRE-LISTE-ATTEND-FIN-DE-FRAPPE-F4), and
+      * its Recherche, on the PC, the app's own database
+      * (5-RECHERCHE-FILTRES-F3): they follow every letter at once, and only
+-     * the URL waits for the typing to pause. Favourites and History read
+-     * what is typed (`injectListSearchTerm`); the other screens ask a server
++     * the URL waits for the typing to pause. The other screens ask a server
+      * or read the URL.
+      */
+     onSearchInput(value: string): void {
+@@ -143,40 +134,6 @@ export class WorkspaceShellSearchSyncService {
+         }
+     }
+ 
+-    /**
+-     * What was typed, written into the list's own entry the moment it is left
+-     * for another: a list follows each letter, its address only the pause
+-     * after the last one, so a title opened in between left an entry without
+-     * the term, and Back gave the list unfiltered
+-     * (5-FAVORIS-HISTORIQUE-CHAQUE-LETTRE-F6). In place, not by a navigation:
+-     * one would land on the entry that comes next. Not Settings, whose term
+-     * is left out on purpose (`onSearchEnter`).
+-     */
+-    keepTypedTerm(): void {
+-        const { usesQuerySearch, kind } = this.routeState.currentRoute();
+-        if (!usesQuerySearch || kind === 'settings') {
+-            return;
+-        }
+-        const url = urlWithSearchTerm(
+-            this.router,
+-            this.routeState.currentUrl(),
+-            this.searchQuery()
+-        );
+-        if (url !== null) {
+-            this.location.replaceState(url, '', window.history.state);
+-        }
+-    }
+-
+-    /** A page opened by the app, whose way back is the entry on screen. */
+-    private leavesEntryBehind(event: NavigationStart): boolean {
+-        return (
+-            event.navigationTrigger === 'imperative' &&
+-            !this.router.currentNavigation()?.extras.replaceUrl &&
+-            getRoutePath(event.url) !==
+-                getRoutePath(this.routeState.currentUrl())
+-        );
+-    }
+-
+     private followsEachLetter(): boolean {
+         if (this.routeState.currentContext()?.provider !== 'xtreams') {
+             return false;
+diff --git a/libs/workspace/shell/feature/src/lib/workspace-shell/services/workspace-shell-search.service.ts b/libs/workspace/shell/feature/src/lib/workspace-shell/services/workspace-shell-search.service.ts
+index f40af1c8..d140ef92 100644
+--- a/libs/workspace/shell/feature/src/lib/workspace-shell/services/workspace-shell-search.service.ts
++++ b/libs/workspace/shell/feature/src/lib/workspace-shell/services/workspace-shell-search.service.ts
+@@ -141,7 +141,6 @@ export class WorkspaceShellSearchService {
+     readonly listSearch: CatalogListSearch = {
+         query: this.searchSync.searchQuery,
+         input: (value) => this.searchSync.onSearchInput(value),
+-        keep: () => this.searchSync.keepTypedTerm(),
+         pageField: computed(() => this.wholeAccount()?.pageField ?? false),
+     };
+     readonly searchCapability = computed<WorkspaceSearchCapability>(() => {

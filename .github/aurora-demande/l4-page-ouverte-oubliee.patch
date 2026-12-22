@@ -1,0 +1,13 @@
+diff --git a/libs/workspace/shell/feature/src/lib/workspace-shell/services/workspace-shell-search-sync.service.ts b/libs/workspace/shell/feature/src/lib/workspace-shell/services/workspace-shell-search-sync.service.ts
+index 738a49b..ae31bf0 100644
+--- a/libs/workspace/shell/feature/src/lib/workspace-shell/services/workspace-shell-search-sync.service.ts
++++ b/libs/workspace/shell/feature/src/lib/workspace-shell/services/workspace-shell-search-sync.service.ts
+@@ -172,7 +172,7 @@ export class WorkspaceShellSearchSyncService {
+         return (
+             event.navigationTrigger === 'imperative' &&
+             !this.router.currentNavigation()?.extras.replaceUrl &&
+-            getRoutePath(event.url) !==
++            getRoutePath(event.url) ===
+                 getRoutePath(this.routeState.currentUrl())
+         );
+     }

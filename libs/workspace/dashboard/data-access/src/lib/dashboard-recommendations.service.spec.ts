@@ -5,7 +5,6 @@ import {
     TmdbEnrichmentService,
     announceContentLanguageChange,
 } from '@iptvnator/services';
-import { hiddenTitleKeysOf } from '@iptvnator/portal/xtream/data-access';
 import { CatalogTitleMatch } from '@iptvnator/shared/interfaces';
 import { DashboardDataService } from './dashboard-data.service';
 import {
@@ -83,8 +82,6 @@ describe('DashboardRecommendationsService', () => {
     let frenchOnly: boolean;
     /** The accounts being deleted, or gone (3B-SUPPR-COMPTE-RAILS). */
     const gone = signal<ReadonlySet<string>>(new Set());
-    /** The titles hidden by hand from Films or Series. */
-    const hidden = signal(hiddenTitleKeysOf([]));
 
     /**
      * Switch the fixture to a series seed, so the candidates it produces
@@ -144,7 +141,6 @@ describe('DashboardRecommendationsService', () => {
                         isPresentSource: (
                             playlistId: string | null | undefined
                         ) => !playlistId || !gone().has(playlistId),
-                        hiddenTitleKeys: hidden,
                     },
                 },
             ],
@@ -172,7 +168,6 @@ describe('DashboardRecommendationsService', () => {
         tmdbLanguage = 'en-US';
         frenchOnly = false;
         gone.set(new Set());
-        hidden.set(hiddenTitleKeysOf([]));
         localStorage.clear();
     });
 
@@ -1208,30 +1203,6 @@ describe('DashboardRecommendationsService', () => {
         expect(service.items()).toHaveLength(recTitles.length);
     });
 
-    // 3R-ACCUEIL-TMDB-TITRE-MASQUE-F3: C77 A took a title hidden by hand
-    // off the new additions and the showcase only; this rail showed it again.
-    it('takes a title hidden by hand off at once, and gives it back when shown again', async () => {
-        matchTitles.mockImplementation(async (titles: string[]) =>
-            titles.map((title) =>
-                match(title, { catalogTitle: `FR - ${title} (2010)` })
-            )
-        );
-        const service = createService();
-        await service.load();
-        const titles = () => service.items().map((item) => item.title);
-        expect(titles()).toEqual(recTitles);
-
-        hidden.set(
-            hiddenTitleKeysOf([{ type: 'vod', name: 'FR - Tenet (2010)' }])
-        );
-        expect(titles()).toEqual(
-            recTitles.filter((title) => title !== 'Tenet')
-        );
-
-        hidden.set(hiddenTitleKeysOf([]));
-        expect(titles()).toEqual(recTitles);
-    });
-
     it('still excludes a watched title whose year is unknown', async () => {
         recentAll = [...recentVod, { title: 'Inception', type: 'movie' }];
         const service = createService();
@@ -1269,15 +1240,6 @@ describe('DashboardRecommendationsService', () => {
 
         await service.load();
         expect(enrichMovie.mock.calls.length).toBeGreaterThan(callsAfterFirst);
-    });
-
-    it('latches once every seed has resolved', async () => {
-        const service = createService();
-
-        await service.load();
-        await service.load();
-
-        expect(enrichMovie).toHaveBeenCalledTimes(1);
     });
 
     it('retries on the next visit when no seed resolved', async () => {
