@@ -1,0 +1,13 @@
+diff --git a/apps/web-e2e/src/aurora-telephone-compte-plein.e2e.ts b/apps/web-e2e/src/aurora-telephone-compte-plein.e2e.ts
+index 07d2b9e..7a5ff94 100644
+--- a/apps/web-e2e/src/aurora-telephone-compte-plein.e2e.ts
++++ b/apps/web-e2e/src/aurora-telephone-compte-plein.e2e.ts
+@@ -341,7 +341,7 @@ test.describe('@telephone @self-hosted @compte-plein au téléphone, « Compte p
+         const compte = await compterLesPlaces(page);
+         const film = await filmQuOnCoupe(
+             page,
+-            makeSoundClip({ indexFirst: true })
++            makeSoundClip()
+         );
+         // Pas de relais du son derrière ce serveur : le film se lit tel quel.
+         await page.route(

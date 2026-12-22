@@ -1,48 +1,53 @@
 {
  "source": "01e67c23911c4bda0ed3ba2ea7e06964f9f4e75f",
- "lots": [
-  "f1",
-  "reconnexion-fin.cjs"
+ "lots": [],
+ "verts": [
+  {
+   "e2e": "apps/web-e2e/src/aurora-telephone-compte-plein.e2e.ts",
+   "sorte": "web",
+   "telephone": false,
+   "images": [
+    "film-coupe-reconnexion.png",
+    "film-coupe-compte-plein.png"
+   ]
+  }
  ],
- "base": "11e21be7a41d7ebf478a5fb3aed1975087beb3a0",
- "copie": "f1",
- "verts": [],
- "fausses": [],
- "petits": {
-  "verts": [
-   "libs/ui/playback/src/lib/web-player-view/web-player-view.component.cut-restart.spec.ts"
-  ],
-  "fausses": [
-   {
-    "id": "reconnexion-fin-1",
-    "specs": [
-     "libs/ui/playback/src/lib/web-player-view/web-player-view.component.cut-restart.spec.ts"
-    ],
-    "tombe": "shows the failure of a film opened again without a picture for twenty seconds",
-    "dit": "« Reconnexion… » sans limite, comme avant"
-   },
-   {
-    "id": "reconnexion-fin-2",
-    "specs": [
-     "libs/ui/playback/src/lib/web-player-view/web-player-view.component.cut-restart.spec.ts"
-    ],
-    "tombe": "has its three tries back after thirty seconds of film",
-    "dit": "le film reparti arrêté par la limite"
-   },
-   {
-    "id": "reconnexion-fin-3",
-    "specs": [
-     "libs/ui/playback/src/lib/web-player-view/web-player-view.component.cut-restart.spec.ts"
-    ],
-    "tombe": "shows the failure of a film opened again without a picture for twenty seconds",
-    "dit": "le réseau parti pas dit dans la note du PC"
+ "fausses": [
+  {
+   "id": "film-coupe-ecran-plein",
+   "e2e": "apps/web-e2e/src/aurora-telephone-compte-plein.e2e.ts",
+   "sorte": "web",
+   "telephone": false,
+   "nom": "le film coupé repart alors que la place est prise",
+   "lieu": {
+    "fichier": "apps/web-e2e/src/aurora-telephone-compte-plein.e2e.ts",
+    "de": 407,
+    "a": 420
    }
-  ],
-  "formes": [
-   "apps/web-e2e/src/aurora-telephone-compte-plein.e2e.ts",
-   "apps/web-e2e/src/phone-relay.fixture.ts",
-   "libs/ui/playback/src/lib/web-player-view/web-player-cut-restart.ts",
-   "libs/ui/playback/src/lib/web-player-view/web-player-view.component.cut-restart.spec.ts"
-  ]
- }
+  },
+  {
+   "id": "film-coupe-ecran-avant",
+   "e2e": "apps/web-e2e/src/aurora-telephone-compte-plein.e2e.ts",
+   "sorte": "web",
+   "telephone": false,
+   "nom": "rien ne repart, comme l'ancien code",
+   "lieu": {
+    "fichier": "apps/web-e2e/src/aurora-telephone-compte-plein.e2e.ts",
+    "de": 379,
+    "a": 391
+   }
+  },
+  {
+   "id": "film-coupe-ecran-index",
+   "e2e": "apps/web-e2e/src/aurora-telephone-compte-plein.e2e.ts",
+   "sorte": "web",
+   "telephone": false,
+   "nom": "l'ancien clip, son index à la fin : le film rouvert ne joue jamais (la cause du rouge de 23:24)",
+   "lieu": {
+    "fichier": "apps/web-e2e/src/aurora-telephone-compte-plein.e2e.ts",
+    "de": 393,
+    "a": 398
+   }
+  }
+ ]
 }
