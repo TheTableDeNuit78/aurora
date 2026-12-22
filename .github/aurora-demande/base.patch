@@ -1,0 +1,864 @@
+diff --git a/apps/web-e2e/src/aurora-telephone-mini.e2e.ts b/apps/web-e2e/src/aurora-telephone-mini.e2e.ts
+index 46a0ca36..c4c93994 100644
+--- a/apps/web-e2e/src/aurora-telephone-mini.e2e.ts
++++ b/apps/web-e2e/src/aurora-telephone-mini.e2e.ts
+@@ -119,16 +119,6 @@ async function boutonDuMini(page: Page, testId: string) {
+     return bouton;
+ }
+ 
+-/** Les largeurs dessinées des boutons du milieu : −10 s, pause, +10 s. */
+-async function largeursDuMilieu(page: Page): Promise<number[]> {
+-    const largeurs: number[] = [];
+-    for (const id of ['mini-back-10', 'mini-toggle', 'mini-forward-10']) {
+-        const b = await (await boutonDuMini(page, id)).boundingBox();
+-        largeurs.push(Math.round(b?.width ?? 0));
+-    }
+-    return largeurs;
+-}
+-
+ test.use({ serviceWorkers: 'block', testIdAttribute: 'data-test-id' });
+ 
+ test.beforeEach(async ({ page, request }) => {
+@@ -150,9 +140,9 @@ test.describe('@telephone le mini-lecteur au téléphone', () => {
+     );
+     test.use({ viewport: DEBOUT, hasTouch: true, isMobile: true });
+ 
+-    test('‹ : le même film en petit, en bas à droite dans l’écran, avec ses 6 commandes, plus grandes une fois agrandi ; 2e retour, « en grand » ramène la fiche gardée, sans la recharger, même après une autre fiche ouverte ; ✕ : plus aucun film dans la page', async ({
++    test('‹ : le même film en petit, en bas à droite dans l’écran, avec ses 6 commandes ; 2e retour, « en grand » ramène la fiche gardée, sans la recharger, même après une autre fiche ouverte ; ✕ : plus aucun film dans la page', async ({
+         page,
+-    }, testInfo) => {
++    }) => {
+         test.setTimeout(60_000);
+         await lesFilms(page);
+         const nom = await ouvrirFiche(page, 0);
+@@ -195,8 +185,6 @@ test.describe('@telephone le mini-lecteur au téléphone', () => {
+             await boutonDuMini(page, id);
+         }
+         await expect(page.locator('[data-testid="mini-resize"]')).toBeVisible();
+-        // La maquette : 40, 46 et 40 px à l'ouverture (212 px de large).
+-        expect(await largeursDuMilieu(page)).toEqual([40, 46, 40]);
+ 
+         // 2e retour : la fiche part, le mini reste ; « en grand » ramène la
+         // fiche gardée, sans la recharger.
+@@ -223,22 +211,7 @@ test.describe('@telephone le mini-lecteur au téléphone', () => {
+         await page.locator('video').evaluate((video: HTMLVideoElement) => {
+             video.currentTime = 0;
+         });
+-        // Le mini gardé en grand d'une fois sur l'autre, sur toute la largeur
+-        // (3R-TEL-MINI-BOUTONS-AGRANDIS-F1) : ses boutons ont grandi avec lui.
+-        await page.evaluate(() =>
+-            localStorage.setItem(
+-                'aurora:mini-lecteur',
+-                JSON.stringify({ x: 12, y: 600, width: 366 })
+-            )
+-        );
+         await reduire(page);
+-        await expect(mini(page)).toBeVisible();
+-        expect(await largeursDuMilieu(page)).toEqual([48, 56, 48]);
+-        await page.screenshot({
+-            path:
+-                process.env['CAPTURE_PNG'] ||
+-                testInfo.outputPath('mini-agrandi.png'),
+-        });
+         await page.goBack();
+         await expect.poll(() => FICHE.test(page.url())).toBe(false);
+ 
+diff --git a/apps/web/src/app/search-before-typing/search-before-typing.component.ts b/apps/web/src/app/search-before-typing/search-before-typing.component.ts
+index b70d045a..d557b6f5 100644
+--- a/apps/web/src/app/search-before-typing/search-before-typing.component.ts
++++ b/apps/web/src/app/search-before-typing/search-before-typing.component.ts
+@@ -25,10 +25,7 @@ import {
+     type WaitedSearch,
+     WaitedSearchesService,
+ } from '@iptvnator/portal/shared/data-access';
+-import {
+-    XTREAM_DATA_SOURCE,
+-    XtreamHiddenTitlesService,
+-} from '@iptvnator/portal/xtream/data-access';
++import { XTREAM_DATA_SOURCE } from '@iptvnator/portal/xtream/data-access';
+ import {
+     DownloadsService,
+     injectTranslationTick,
+@@ -343,10 +340,7 @@ export class SearchBeforeTypingComponent {
+         // where the catalog lives in its database.
+         const source = inject(XTREAM_DATA_SOURCE, { optional: true });
+         if (source && this.runtime.supportsXtreamSqliteDataSource) {
+-            const run = waitedSearchRun(
+-                source,
+-                inject(XtreamHiddenTitlesService)
+-            );
++            const run = waitedSearchRun(source);
+             effect(() => {
+                 const id = this.playlistContext.activePlaylist()?._id;
+                 if (!id) return;
+diff --git a/apps/web/src/app/xtream-daily-update-runtime.ts b/apps/web/src/app/xtream-daily-update-runtime.ts
+index 73fc3867..9a4233f5 100644
+--- a/apps/web/src/app/xtream-daily-update-runtime.ts
++++ b/apps/web/src/app/xtream-daily-update-runtime.ts
+@@ -35,10 +35,7 @@ import {
+ } from '@iptvnator/services/xtream-daily-refresh';
+ import type { PlaylistMetaUpdate } from '@iptvnator/shared/interfaces';
+ import { WaitedSearchesService } from '@iptvnator/portal/shared/data-access';
+-import {
+-    XTREAM_DATA_SOURCE,
+-    XtreamHiddenTitlesService,
+-} from '@iptvnator/portal/xtream/data-access';
++import { XTREAM_DATA_SOURCE } from '@iptvnator/portal/xtream/data-access';
+ import { filter, firstValueFrom, type Observable } from 'rxjs';
+ import { followUse } from './xtream-daily-update-in-use';
+ import {
+@@ -316,7 +313,6 @@ export async function runXtreamDailyUpdate(
+     // Idea 15: the searches he waits for, run again after each update.
+     const waited = inject(WaitedSearchesService);
+     const source = inject(XTREAM_DATA_SOURCE, { optional: true });
+-    const hiddenTitles = inject(XtreamHiddenTitlesService);
+     const quiet = options.whenNothingPlays;
+     const memory = options.memory;
+     const period = options.period ?? XTREAM_DAILY_UPDATE_MS;
+@@ -384,8 +380,7 @@ export async function runXtreamDailyUpdate(
+                 waited,
+                 source,
+                 playlist._id,
+-                result.outcome,
+-                hiddenTitles
++                result.outcome
+             ).catch(() => undefined);
+             if (result.updateDate === undefined) memory?.failed(playlist._id);
+             else memory?.forget(playlist._id);
+diff --git a/apps/web/src/app/xtream-waited-arrivals.spec.ts b/apps/web/src/app/xtream-waited-arrivals.spec.ts
+index 4c693328..81d344cc 100644
+--- a/apps/web/src/app/xtream-waited-arrivals.spec.ts
++++ b/apps/web/src/app/xtream-waited-arrivals.spec.ts
+@@ -1,6 +1,6 @@
+ import { existsSync, readFileSync } from 'node:fs';
+ import { join, resolve } from 'node:path';
+-import { EnvironmentInjector, signal } from '@angular/core';
++import { EnvironmentInjector } from '@angular/core';
+ import { TestBed } from '@angular/core/testing';
+ import { Router } from '@angular/router';
+ import { TranslateService } from '@ngx-translate/core';
+@@ -9,10 +9,7 @@ import {
+     WaitedSearchesService,
+     type WaitedSearch,
+ } from '@iptvnator/portal/shared/data-access';
+-import {
+-    type HiddenTitle,
+-    XTREAM_DATA_SOURCE,
+-} from '@iptvnator/portal/xtream/data-access';
++import { XTREAM_DATA_SOURCE } from '@iptvnator/portal/xtream/data-access';
+ import { LazySnackBar } from '@iptvnator/services';
+ import type {
+     WaitedArrivalNotice,
+@@ -36,11 +33,6 @@ import type { XtreamNewTitlesToastData } from './xtream-new-titles-toast.compone
+ const WAIT = 'PORTALS.SEARCH_VIEW.WAIT';
+ const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
+ 
+-/** The titles hidden by hand, as their service gives them. */
+-const hiddenByHand = (...titles: HiddenTitle[]) => ({
+-    titles: signal<readonly HiddenTitle[]>(titles).asReadonly(),
+-});
+-
+ /** « KEY|value|value »: the key, then each value. */
+ const translate = {
+     instant: (key: string, params?: Record<string, unknown>) =>
+@@ -185,7 +177,7 @@ describe('xtream-waited-arrivals', () => {
+         TestBed.resetTestingModule();
+     });
+ 
+-    it('runs a waited search as the search page does, without Direct’s section titles nor, its box ticked, what he hid', async () => {
++    it('runs a waited search as the search page does, without Direct’s section titles', async () => {
+         const source = {
+             searchContent: jest.fn().mockResolvedValue([
+                 { title: '##### SPORT #####', type: 'live' },
+@@ -193,33 +185,20 @@ describe('xtream-waited-arrivals', () => {
+                 { title: 'Sport, le film', type: 'movie' },
+             ]),
+         };
+-        const titles = async (
+-            excludeHidden: boolean,
+-            ...hidden: HiddenTitle[]
+-        ) =>
+-            (
+-                await waitedSearchRun(
+-                    source,
+-                    hiddenByHand(...hidden)
+-                )({
+-                    playlistId: 'a',
+-                    term: 'sport',
+-                    types: ['live', 'movie'],
+-                    excludeHidden,
+-                })
+-            ).map((hit) => hit.title);
++        const hits = await waitedSearchRun(source)({
++            playlistId: 'a',
++            term: 'sport',
++            types: ['live', 'movie'],
++            excludeHidden: true,
++        });
+ 
+-        expect(await titles(true)).toEqual(['Sport 1', 'Sport, le film']);
+         expect(source.searchContent).toHaveBeenCalledWith(
+             'a',
+             'sport',
+             ['live', 'movie'],
+             true
+         );
+-        // C637: hidden by hand, it is there already, not arriving.
+-        const film: HiddenTitle = { type: 'vod', name: 'sport, le film' };
+-        expect(await titles(true, film)).toEqual(['Sport 1']);
+-        expect(await titles(false, film)).toEqual([
++        expect(hits.map((hit) => hit.title)).toEqual([
+             'Sport 1',
+             'Sport, le film',
+         ]);
+@@ -244,45 +223,21 @@ describe('xtream-waited-arrivals', () => {
+             excludeHidden: false,
+         });
+ 
+-        expect(
+-            await checkAfterUpdate(
+-                waited,
+-                null,
+-                'b',
+-                outcome(1),
+-                hiddenByHand()
+-            )
+-        ).toEqual([]);
+-        expect(
+-            await checkAfterUpdate(
+-                waited,
+-                source,
+-                'b',
+-                outcome(0),
+-                hiddenByHand()
+-            )
+-        ).toEqual([]);
+-        expect(
+-            await checkAfterUpdate(
+-                waited,
+-                source,
+-                'a',
+-                outcome(1),
+-                hiddenByHand()
+-            )
+-        ).toEqual([]);
++        expect(await checkAfterUpdate(waited, null, 'b', outcome(1))).toEqual(
++            []
++        );
++        expect(await checkAfterUpdate(waited, source, 'b', outcome(0))).toEqual(
++            []
++        );
++        expect(await checkAfterUpdate(waited, source, 'a', outcome(1))).toEqual(
++            []
++        );
+         expect(source.searchContent).not.toHaveBeenCalled();
+ 
+         source.searchContent.mockResolvedValue([
+             { title: 'Dune', type: 'movie' },
+         ]);
+-        const found = await checkAfterUpdate(
+-            waited,
+-            source,
+-            'b',
+-            outcome(1),
+-            hiddenByHand()
+-        );
++        const found = await checkAfterUpdate(waited, source, 'b', outcome(1));
+         expect(found.map((search) => search.arrived?.title)).toEqual(['Dune']);
+     });
+ 
+diff --git a/apps/web/src/app/xtream-waited-arrivals.ts b/apps/web/src/app/xtream-waited-arrivals.ts
+index 27076ec4..d66f4ef1 100644
+--- a/apps/web/src/app/xtream-waited-arrivals.ts
++++ b/apps/web/src/app/xtream-waited-arrivals.ts
+@@ -10,12 +10,9 @@ import {
+     type WaitedSearchRun,
+ } from '@iptvnator/portal/shared/data-access';
+ import {
+-    hiddenTitleKeysOf,
+     type IXtreamDataSource,
+     isLiveSectionTitle,
+-    withoutTitlesHiddenByHand,
+     XTREAM_DATA_SOURCE,
+-    XtreamHiddenTitlesService,
+ } from '@iptvnator/portal/xtream/data-access';
+ import { LazySnackBar } from '@iptvnator/services';
+ import type {
+@@ -32,15 +29,13 @@ const NAMES_SHOWN = 3;
+ /**
+  * A waited search run as the search page runs it (`executeSearch`): the
+  * account's data source, its types and hidden categories; Direct's section
+- * titles (« ##### SPORT ##### ») are no title arriving, nor, asked with
+- * « Sans ce que tu as caché », one he hid by hand (C637).
++ * titles (« ##### SPORT ##### ») are no title arriving.
+  */
+ export function waitedSearchRun(
+-    source: Pick<IXtreamDataSource, 'searchContent'>,
+-    hidden: Pick<XtreamHiddenTitlesService, 'titles'>
++    source: Pick<IXtreamDataSource, 'searchContent'>
+ ): WaitedSearchRun {
+-    return async (search) => {
+-        const found = (
++    return async (search) =>
++        (
+             await source.searchContent(
+                 search.playlistId,
+                 search.term,
+@@ -48,13 +43,6 @@ export function waitedSearchRun(
+                 search.excludeHidden
+             )
+         ).filter((item) => item.type !== 'live' || !isLiveSectionTitle(item));
+-        return search.excludeHidden
+-            ? withoutTitlesHiddenByHand(
+-                  found,
+-                  hiddenTitleKeysOf(hidden.titles())
+-              )
+-            : found;
+-    };
+ }
+ 
+ /**
+@@ -72,17 +60,12 @@ export async function checkAfterUpdate(
+     waited: WaitedSearchesService,
+     source: Pick<IXtreamDataSource, 'searchContent'> | null,
+     playlistId: string,
+-    outcome: XtreamCatalogUpdateOutcome,
+-    hidden: Pick<XtreamHiddenTitlesService, 'titles'>
++    outcome: XtreamCatalogUpdateOutcome
+ ): Promise<readonly WaitedSearch[]> {
+     if (!source || !updateAddedAny(outcome)) return [];
+     if (!waited.searches().some((search) => search.playlistId === playlistId))
+         return [];
+-    return checkWaitedSearches(
+-        waited,
+-        playlistId,
+-        waitedSearchRun(source, hidden)
+-    );
++    return checkWaitedSearches(waited, playlistId, waitedSearchRun(source));
+ }
+ 
+ /** Where « Voir » leads: the account's search on the term. */
+@@ -290,8 +273,7 @@ export async function sayArrivalsAfterPrepare(
+             waited,
+             injector.get(XTREAM_DATA_SOURCE, null),
+             playlistId,
+-            outcome,
+-            injector.get(XtreamHiddenTitlesService)
++            outcome
+         ).catch(() => undefined);
+         await shown;
+         const arrivals = waited.takeUnsaid();
+diff --git a/apps/web/src/assets/i18n/en.json b/apps/web/src/assets/i18n/en.json
+index 940bdcb9..9001138e 100644
+--- a/apps/web/src/assets/i18n/en.json
++++ b/apps/web/src/assets/i18n/en.json
+@@ -1388,7 +1388,7 @@
+             "RESULTS_FOUND": "Found {{count}} results",
+             "RESULTS_FOUND_ONE": "Found 1 result",
+             "NO_RESULTS_FOR": "No results found for \"{{term}}\"",
+-            "WITHOUT_HIDDEN": "Without what you have hidden",
++            "VISIBLE_CATEGORIES_ONLY": "Visible categories only",
+             "STALKER_INITIAL_DESCRIPTION": "Enter a movie or series title to search this playlist.",
+             "KINDS_LABEL": "Search movies or series",
+             "GROUP_CATALOG": "Live TV, Movies and Series",
+diff --git a/apps/web/src/assets/i18n/fr.json b/apps/web/src/assets/i18n/fr.json
+index eae8223f..7d9d9b90 100644
+--- a/apps/web/src/assets/i18n/fr.json
++++ b/apps/web/src/assets/i18n/fr.json
+@@ -1388,7 +1388,7 @@
+             "RESULTS_FOUND": "{{count}} résultats trouvés",
+             "RESULTS_FOUND_ONE": "1 résultat trouvé",
+             "NO_RESULTS_FOR": "Aucun résultat trouvé pour \"{{term}}\"",
+-            "WITHOUT_HIDDEN": "Sans ce que tu as caché",
++            "VISIBLE_CATEGORIES_ONLY": "Catégories visibles uniquement",
+             "STALKER_INITIAL_DESCRIPTION": "Saisis le titre d’un film ou d’une série pour rechercher dans ce compte.",
+             "KINDS_LABEL": "Chercher parmi les films ou les séries",
+             "GROUP_CATALOG": "Direct, Films et Séries",
+diff --git a/libs/portal/xtream/data-access/src/lib/stores/features/with-hidden-titles.feature.ts b/libs/portal/xtream/data-access/src/lib/stores/features/with-hidden-titles.feature.ts
+index 7642fcbb..ca32c5eb 100644
+--- a/libs/portal/xtream/data-access/src/lib/stores/features/with-hidden-titles.feature.ts
++++ b/libs/portal/xtream/data-access/src/lib/stores/features/with-hidden-titles.feature.ts
+@@ -35,44 +35,6 @@ export function hiddenTitleKeysOf(
+     return keys;
+ }
+ 
+-/** A row of a list that mixes its types: the type and the name it carries. */
+-export interface HiddenTitleCandidate {
+-    readonly type?: string | null;
+-    readonly title?: string | null;
+-}
+-
+-/**
+- * A film or a series hidden by hand from Films or Series (« Masquer ce
+- * titre », C73 B): by its name, case and accents aside, on every account —
+- * the lists those screens filter on. Films and series keep apart lists;
+- * a channel is never hidden here.
+- */
+-export function isTitleHiddenByHand(
+-    item: HiddenTitleCandidate,
+-    keys: HiddenTitleKeys
+-): boolean {
+-    const list =
+-        item.type === 'movie'
+-            ? keys.vod
+-            : item.type === 'series'
+-              ? keys.series
+-              : null;
+-    return !!list?.size && list.has(hiddenTitleKey(item.title ?? ''));
+-}
+-
+-/**
+- * A mixed list (Home's rows, the search) without them. The same list comes
+- * back when nothing is hidden from it, so nothing is drawn again.
+- */
+-export function withoutTitlesHiddenByHand<T extends HiddenTitleCandidate>(
+-    items: T[],
+-    keys: HiddenTitleKeys
+-): T[] {
+-    if (!keys.vod.size && !keys.series.size) return items;
+-    const kept = items.filter((item) => !isTitleHiddenByHand(item, keys));
+-    return kept.length === items.length ? items : kept;
+-}
+-
+ /**
+  * « Masquer ce titre » (C73 B): the store reads the titles hidden by hand
+  * from {@link XtreamHiddenTitlesService}, which owns the list.
+diff --git a/libs/portal/xtream/feature/src/lib/search-results/search-results-phone.spec.ts b/libs/portal/xtream/feature/src/lib/search-results/search-results-phone.spec.ts
+index 408074a4..1f7d5e94 100644
+--- a/libs/portal/xtream/feature/src/lib/search-results/search-results-phone.spec.ts
++++ b/libs/portal/xtream/feature/src/lib/search-results/search-results-phone.spec.ts
+@@ -13,7 +13,6 @@ import { ActivatedRoute, Router, convertToParamMap } from '@angular/router';
+ import { TranslateModule, TranslatePipe } from '@ngx-translate/core';
+ import { of } from 'rxjs';
+ import {
+-    hiddenTitleKeysOf,
+     SearchFilters,
+     XtreamContentItem,
+     XtreamStore,
+@@ -227,7 +226,6 @@ class MockXtreamStore {
+     readonly isLoadingContent = signal(false);
+     readonly isLoadingCategories = signal(false);
+     readonly isImporting = signal(false);
+-    readonly hiddenTitleKeys = signal(hiddenTitleKeysOf([]));
+ 
+     setSearchTerm = jest.fn((term: string) => this.searchTerm.set(term));
+     updateSearchFilter = jest.fn();
+@@ -350,7 +348,6 @@ describe('SearchResultsComponent on a phone held upright', () => {
+         } else {
+             delete (globalThis as { matchMedia?: unknown }).matchMedia;
+         }
+-        localStorage.removeItem('xtream-search-exclude-hidden');
+     });
+ 
+     it('groups two films, a series and a channel as Films, Séries, TV en direct, each with its count', () => {
+@@ -449,28 +446,10 @@ describe('SearchResultsComponent on a phone held upright', () => {
+             'PORTALS.SIDEBAR.LIVE_TV',
+             'PORTALS.SIDEBAR.MOVIES',
+             'PORTALS.SIDEBAR.SERIES',
+-            'PORTALS.SEARCH_VIEW.WITHOUT_HIDDEN',
++            'PORTALS.SEARCH_VIEW.VISIBLE_CATEGORIES_ONLY',
+         ]);
+         pills[0].click();
+         expect(store.updateSearchFilter).toHaveBeenCalledWith('live', false);
+-
+-        // C637: the last one leaves out the film he hid by hand; « Me
+-        // prévenir quand il arrive » still counts it, it is there already.
+-        store.hiddenTitleKeys.set(
+-            hiddenTitleKeysOf([{ type: 'vod', name: 'Allen' }])
+-        );
+-        pills[3].click();
+-        fixture.detectChanges();
+-        expect(pills[3].getAttribute('aria-pressed')).toBe('true');
+-        expect(
+-            Array.from(host.querySelectorAll('.card-title')).map(
+-                (title) => title.textContent
+-            )
+-        ).toEqual(['Les Allen', 'Allen Gregory']);
+-        const ask = fixture.debugElement.query(
+-            By.directive(SearchWaitStubComponent)
+-        ).componentInstance as SearchWaitStubComponent;
+-        expect(ask.results()).toBe(RESULTS.length);
+     });
+ 
+     it('keeps the PC as it is: no phone group, the one mixed grid of four cards, the boxes', () => {
+diff --git a/libs/portal/xtream/feature/src/lib/search-results/search-results.component.html b/libs/portal/xtream/feature/src/lib/search-results/search-results.component.html
+index 8fdd99da..115e73fd 100644
+--- a/libs/portal/xtream/feature/src/lib/search-results/search-results.component.html
++++ b/libs/portal/xtream/feature/src/lib/search-results/search-results.component.html
+@@ -53,7 +53,10 @@
+                         class="search-pill__check"
+                         aria-hidden="true"
+                         svgIcon="check"
+-                    />{{ 'PORTALS.SEARCH_VIEW.WITHOUT_HIDDEN' | translate }}
++                    />{{
++                        'PORTALS.SEARCH_VIEW.VISIBLE_CATEGORIES_ONLY'
++                            | translate
++                    }}
+                 </button>
+             </div>
+         } @else {
+@@ -75,7 +78,7 @@
+                 [ngModel]="excludeHidden()"
+                 (ngModelChange)="toggleExcludeHidden($event)"
+             >
+-                {{ 'PORTALS.SEARCH_VIEW.WITHOUT_HIDDEN' | translate }}
++                {{ 'PORTALS.SEARCH_VIEW.VISIBLE_CATEGORIES_ONLY' | translate }}
+             </mat-checkbox>
+         }
+     </ng-container>
+@@ -202,15 +205,14 @@
+         }
+     </ng-container>
+     <!-- Idea 15: « Me prévenir quand il arrive », under « Aucun résultat ».
+-         ngProjectAs: its bound [filters] reads as the filters' slot too.
+-         A title he hid himself is there already: nothing to wait for. -->
++         ngProjectAs: its bound [filters] reads as the filters' slot too. -->
+     <app-search-wait
+         ngProjectAs="[empty]"
+         [term]="shownTerm()"
+         [playlistId]="xtreamStore.playlistId()"
+         [filters]="filters()"
+         [excludeHidden]="excludeHidden()"
+-        [results]="foundSearchResults().length + extraResultsCount()"
++        [results]="shownSearchResults().length + extraResultsCount()"
+         [busy]="isWaitShown() || xtreamStore.searchError()"
+         [minLength]="minSearchLength"
+     />
+diff --git a/libs/portal/xtream/feature/src/lib/search-results/search-results.component.spec.ts b/libs/portal/xtream/feature/src/lib/search-results/search-results.component.spec.ts
+index be26e8e0..2be04cee 100644
+--- a/libs/portal/xtream/feature/src/lib/search-results/search-results.component.spec.ts
++++ b/libs/portal/xtream/feature/src/lib/search-results/search-results.component.spec.ts
+@@ -1,15 +1,12 @@
+-import { computed, inject, signal } from '@angular/core';
++import { signal } from '@angular/core';
+ import { TestBed } from '@angular/core/testing';
+ import { ActivatedRoute, Router, convertToParamMap } from '@angular/router';
+ import { BehaviorSubject, of } from 'rxjs';
+ import { announceContentLanguageChange } from '@iptvnator/services';
+ import { SearchResultsComponent } from './search-results.component';
+ import {
+-    HIDDEN_TITLES_STORAGE_KEY,
+-    hiddenTitleKeysOf,
+     SearchFilters,
+     XtreamContentItem,
+-    XtreamHiddenTitlesService,
+     XtreamStore,
+ } from '@iptvnator/portal/xtream/data-access';
+ import {
+@@ -66,10 +63,6 @@ class MockXtreamStore {
+     readonly isLoadingContent = signal(false);
+     readonly isLoadingCategories = signal(false);
+     readonly isImporting = signal(false);
+-    private readonly hidden = inject(XtreamHiddenTitlesService);
+-    readonly hiddenTitleKeys = computed(() =>
+-        hiddenTitleKeysOf(this.hidden.titles())
+-    );
+ 
+     setSearchTerm = jest.fn((term: string) => {
+         this.searchTerm.set(term);
+@@ -319,50 +312,6 @@ describe('SearchResultsComponent in-portal result window', () => {
+         expect(shown()).toEqual([]);
+     });
+ 
+-    it('leaves out the films and series hidden by hand where « Sans ce que tu as caché » is ticked (C637)', () => {
+-        const store = TestBed.inject(XtreamStore) as unknown as MockXtreamStore;
+-        const hidden = TestBed.inject(XtreamHiddenTitlesService);
+-        const component = TestBed.runInInjectionContext(
+-            () => new SearchResultsComponent()
+-        );
+-        const rows = (
+-            [
+-                ['movie', 'AMÉLIE'],
+-                ['series', 'Amélie'],
+-                ['live', 'Amélie'],
+-                ['movie', 'Amélie 2'],
+-                ['series', 'Wild Cards'],
+-                ['movie', 'Wild Cards'],
+-            ] as const
+-        ).map(([type, title], index) =>
+-            createSearchItem({
+-                id: index + 1,
+-                xtream_id: index + 1,
+-                type,
+-                title,
+-            })
+-        );
+-        const shown = () => component.shownSearchResults().map((row) => row.id);
+-        store.searchResults.set(rows);
+-        try {
+-            component.toggleExcludeHidden(true);
+-            // Nothing hidden: the same list, its window not reset.
+-            expect(component.shownSearchResults()).toBe(rows);
+-
+-            hidden.hide('vod', 'Amelie');
+-            hidden.hide('series', 'Wild Cards');
+-            expect(shown()).toEqual([2, 3, 4, 6]);
+-            // Found all the same: no « Me prévenir quand il arrive ».
+-            expect(component.foundSearchResults()).toBe(rows);
+-
+-            component.toggleExcludeHidden(false);
+-            expect(component.shownSearchResults()).toBe(rows);
+-        } finally {
+-            localStorage.removeItem('xtream-search-exclude-hidden');
+-            localStorage.removeItem(HIDDEN_TITLES_STORAGE_KEY);
+-        }
+-    });
+-
+     it('changes the reset identity on filter-only transitions', () => {
+         const store = TestBed.inject(XtreamStore) as unknown as MockXtreamStore;
+         const component = TestBed.runInInjectionContext(
+diff --git a/libs/portal/xtream/feature/src/lib/search-results/search-results.component.ts b/libs/portal/xtream/feature/src/lib/search-results/search-results.component.ts
+index 3c347f96..2fdcf258 100644
+--- a/libs/portal/xtream/feature/src/lib/search-results/search-results.component.ts
++++ b/libs/portal/xtream/feature/src/lib/search-results/search-results.component.ts
+@@ -51,7 +51,6 @@ import {
+     injectLiveSectionTitlesShown,
+     isLiveSectionTitle,
+     SearchFilters,
+-    withoutTitlesHiddenByHand,
+ } from '@iptvnator/portal/xtream/data-access';
+ import { XtreamStore } from '@iptvnator/portal/xtream/data-access';
+ import { ContentType } from '@iptvnator/portal/xtream/data-access';
+@@ -171,10 +170,7 @@ export class SearchResultsComponent implements AfterViewInit {
+             !this.xtreamStore.isImporting()
+     );
+ 
+-    /**
+-     * « Sans ce que tu as caché »: the hidden categories, left out by the
+-     * database, and the titles hidden by hand (`shownSearchResults`).
+-     */
++    /** Whether to exclude content from hidden categories */
+     readonly excludeHidden = signal(
+         localStorage.getItem(
+             SearchResultsComponent.EXCLUDE_HIDDEN_STORAGE_KEY
+@@ -325,7 +321,7 @@ export class SearchResultsComponent implements AfterViewInit {
+      * them, so the next page's offset still counts them.
+      */
+     private readonly sectionTitlesShown = injectLiveSectionTitlesShown();
+-    readonly foundSearchResults = computed(() => {
++    readonly shownSearchResults = computed(() => {
+         const rows = this.xtreamStore.searchResults();
+         const kept = this.sectionTitlesShown()
+             ? rows
+@@ -338,20 +334,6 @@ export class SearchResultsComponent implements AfterViewInit {
+         );
+     });
+ 
+-    /**
+-     * C637 (Hugo, 22 Dec 2026 at 18:56): « Sans ce que tu as caché » ticked,
+-     * the films and series hidden by hand stay out too, as from Films and
+-     * Series. Unticked, the search finds them all: it answers what is typed.
+-     */
+-    readonly shownSearchResults = computed(() =>
+-        this.excludeHidden()
+-            ? withoutTitlesHiddenByHand(
+-                  this.foundSearchResults(),
+-                  this.xtreamStore.hiddenTitleKeys()
+-              )
+-            : this.foundSearchResults()
+-    );
+-
+     /** The catalog a search reads is still loading, and gave nothing yet. */
+     private readonly waitsForCatalog = computed(
+         () =>
+diff --git a/libs/portal/xtream/feature/src/lib/shown-recommendations.util.ts b/libs/portal/xtream/feature/src/lib/shown-recommendations.util.ts
+index 638f2c81..21a04634 100644
+--- a/libs/portal/xtream/feature/src/lib/shown-recommendations.util.ts
++++ b/libs/portal/xtream/feature/src/lib/shown-recommendations.util.ts
+@@ -41,8 +41,7 @@ function indexesOf(titles: readonly HiddenTitle[]): HiddenTitleIndexes {
+  * What a sheet's rows may propose (« Titres similaires », « Saga — … », « Du
+  * même créateur »): TMDB's titles without those hidden by hand from Films or
+  * Series, until they are shown again. The old sheet's rows left them out too
+- * (RelatedRow.tsx, D1204). Search still finds them, its « Sans ce que tu as
+- * caché » box unticked: it answers what is typed (C637).
++ * (RelatedRow.tsx, D1204). Search still finds them: it answers what is typed.
+  *
+  * A hidden name is matched as a catalog row is (`lookupCatalogTitle`): a film
+  * hidden as « FR - Dune (2021) » does not come back as « EN - Dune (2021) »,
+diff --git a/libs/ui/playback/src/lib/portal-inline-player/inline-player-mini.component.scss b/libs/ui/playback/src/lib/portal-inline-player/inline-player-mini.component.scss
+index 82df01fe..5b6b6aed 100644
+--- a/libs/ui/playback/src/lib/portal-inline-player/inline-player-mini.component.scss
++++ b/libs/ui/playback/src/lib/portal-inline-player/inline-player-mini.component.scss
+@@ -18,8 +18,6 @@ $phone-turned: '(hover: none) and (pointer: coarse) and (max-height: 499px)';
+         inset: 0;
+         z-index: 5;
+         display: block;
+-        // The middle buttons grow with the mini, pulled or pinched bigger.
+-        container-type: inline-size;
+         color: #fff;
+         touch-action: none;
+         user-select: none;
+@@ -159,17 +157,13 @@ $phone-turned: '(hover: none) and (pointer: coarse) and (max-height: 499px)';
+         right: 4px;
+     }
+ 
+-    // 3R-TEL-MINI-BOUTONS-AGRANDIS-F1 — the mock-up's two sizes
+-    // (mini-lecteur.html:67-72, 91-95): as it opens (240 px wide at most),
+-    // and across the whole width (366 px); between the two, a straight line.
+-    // The corners and the pause's drawing keep one size.
+     .mini__center {
+         position: absolute;
+         inset: 0;
+         display: flex;
+         align-items: center;
+         justify-content: center;
+-        gap: clamp(10px, calc(9.52cqw - 12.86px), 22px);
++        gap: 10px;
+         pointer-events: none;
+ 
+         .mini__button {
+@@ -179,13 +173,13 @@ $phone-turned: '(hover: none) and (pointer: coarse) and (max-height: 499px)';
+     }
+ 
+     .mini__jump {
+-        width: clamp(40px, calc(24.76px + 6.35cqw), 48px);
+-        height: clamp(40px, calc(24.76px + 6.35cqw), 48px);
++        width: 40px;
++        height: 40px;
+     }
+ 
+     .mini__toggle {
+-        width: clamp(46px, calc(26.95px + 7.94cqw), 56px);
+-        height: clamp(46px, calc(26.95px + 7.94cqw), 56px);
++        width: 46px;
++        height: 46px;
+         background: rgba(255, 255, 255, 0.16);
+     }
+ 
+@@ -199,11 +193,6 @@ $phone-turned: '(hover: none) and (pointer: coarse) and (max-height: 499px)';
+         stroke-linejoin: round;
+     }
+ 
+-    .mini__jump .mini__icon {
+-        width: clamp(24px, calc(12.57px + 4.76cqw), 30px);
+-        height: clamp(24px, calc(12.57px + 4.76cqw), 30px);
+-    }
+-
+     .mini__icon--corner {
+         width: 20px;
+         height: 20px;
+diff --git a/libs/ui/playback/src/lib/portal-inline-player/portal-inline-player-phone.spec.ts b/libs/ui/playback/src/lib/portal-inline-player/portal-inline-player-phone.spec.ts
+index 1bcedf9f..f8cc2d48 100644
+--- a/libs/ui/playback/src/lib/portal-inline-player/portal-inline-player-phone.spec.ts
++++ b/libs/ui/playback/src/lib/portal-inline-player/portal-inline-player-phone.spec.ts
+@@ -154,61 +154,6 @@ describe('the fiches’ player on a phone: its sheets', () => {
+         }
+     });
+ 
+-    it('grows the mini’s middle buttons with it, from its opening size to the whole width (mini-lecteur.html:67-72, 91-95)', () => {
+-        const { phone } = read(
+-            resolve(
+-                LIB,
+-                'portal-inline-player/inline-player-mini.component.scss'
+-            )
+-        );
+-        // Without it, « cqw » would measure the screen, not the mini.
+-        expect(declarations(phone, ':host')).toContain(
+-            'container-type: inline-size'
+-        );
+-        /** `property` of `selector`, in px, in a mini `width` px wide. */
+-        const size = (selector: string, property: string, width: number) => {
+-            const value =
+-                new RegExp(`(?:^|; ?)${property}: ?([^;]+)`).exec(
+-                    declarations(phone, selector)
+-                )?.[1] ?? '';
+-            const [low, line, high] = /^clamp\(([^,]+), ?(.+), ?([^,]+)\)$/
+-                .exec(value)
+-                ?.slice(1) ?? [value, value, value];
+-            const px = (text: string) =>
+-                [...text.matchAll(/(- )?([\d.]+)(px|cqw)/g)].reduce(
+-                    (sum, [, minus, amount, unit]) =>
+-                        sum +
+-                        (minus ? -1 : 1) *
+-                            Number(amount) *
+-                            (unit === 'cqw' ? width / 100 : 1),
+-                    0
+-                );
+-            return Math.round(Math.min(Math.max(px(low), px(line)), px(high)));
+-        };
+-        const middle = (width: number) => ({
+-            gap: size('.mini__center', 'gap', width),
+-            jump: size('.mini__jump', 'width', width),
+-            jumpIcon: size('.mini__jump .mini__icon', 'width', width),
+-            toggle: size('.mini__toggle', 'width', width),
+-        });
+-        const opening = { gap: 10, jump: 40, jumpIcon: 24, toggle: 46 };
+-        // The least width, then the two it opens at: upright, turned.
+-        for (const width of [160, 212, 240]) {
+-            expect(middle(width)).toEqual(opening);
+-        }
+-        const big = { gap: 22, jump: 48, jumpIcon: 30, toggle: 56 };
+-        for (const width of [366, 650]) expect(middle(width)).toEqual(big);
+-        for (const selector of [
+-            '.mini__jump',
+-            '.mini__jump .mini__icon',
+-            '.mini__toggle',
+-        ]) {
+-            expect(size(selector, 'height', 303)).toBe(
+-                size(selector, 'width', 303)
+-            );
+-        }
+-    });
+-
+     it('keeps the PC mini’s sheet on its own class, never on a phone’s player (4b-1)', () => {
+         const pc = read(
+             resolve(
+diff --git a/libs/workspace/dashboard/data-access/src/lib/dashboard-hidden-titles.util.ts b/libs/workspace/dashboard/data-access/src/lib/dashboard-hidden-titles.util.ts
+index dd4f0b1f..5a45d0dd 100644
+--- a/libs/workspace/dashboard/data-access/src/lib/dashboard-hidden-titles.util.ts
++++ b/libs/workspace/dashboard/data-access/src/lib/dashboard-hidden-titles.util.ts
+@@ -1,14 +1,35 @@
+ import {
++    hiddenTitleKey,
+     type HiddenTitleKeys,
+-    isTitleHiddenByHand,
+-    withoutTitlesHiddenByHand,
+ } from '@iptvnator/portal/xtream/data-access';
+ import { groupTitleMatchesByKey, pickTitleMatch } from '@iptvnator/services';
+ import type { CatalogTitleLookup } from '@iptvnator/services';
+ import type { CatalogTitleMatch } from '@iptvnator/shared/interfaces';
+ 
+-/** A Home row's item hidden by hand, matched on its type and its name. */
+-export const isHiddenDashboardTitle = isTitleHiddenByHand;
++/** What a Home row's item is matched on: its type and its name. */
++export interface DashboardHiddenTitleCandidate {
++    readonly type?: string | null;
++    readonly title?: string | null;
++}
++
++/**
++ * A film or a series hidden by hand from Films or Series (« Masquer ce
++ * titre », C73 B): by its name, case and accents aside, on every account —
++ * the lists those screens filter on. Films and series keep apart lists;
++ * a channel is never hidden here.
++ */
++export function isHiddenDashboardTitle(
++    item: DashboardHiddenTitleCandidate,
++    keys: HiddenTitleKeys
++): boolean {
++    const list =
++        item.type === 'movie'
++            ? keys.vod
++            : item.type === 'series'
++              ? keys.series
++              : null;
++    return !!list?.size && list.has(hiddenTitleKey(item.title ?? ''));
++}
+ 
+ /**
+  * C77 A (Hugo, 19 Nov 2026 at 14:29): a title hidden from Films or Series
+@@ -17,7 +38,13 @@ export const isHiddenDashboardTitle = isTitleHiddenByHand;
+  * (`HomePage.tsx:260-303`, D621). The same list comes back when nothing is
+  * hidden from it, so the rows do not redraw.
+  */
+-export const withoutHiddenDashboardTitles = withoutTitlesHiddenByHand;
++export function withoutHiddenDashboardTitles<
++    T extends DashboardHiddenTitleCandidate,
++>(items: T[], keys: HiddenTitleKeys): T[] {
++    if (!keys.vod.size && !keys.series.size) return items;
++    const kept = items.filter((item) => !isHiddenDashboardTitle(item, keys));
++    return kept.length === items.length ? items : kept;
++}
+ 
+ /**
+  * The same for the two TMDB rails, « Recommandations pour toi » and

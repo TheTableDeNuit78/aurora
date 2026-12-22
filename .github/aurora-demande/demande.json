@@ -1,70 +1,115 @@
 {
- "source": "3edf230028a441e71b51f46d4c05060f35e24c2a",
+ "source": "d0d0b5a5dc0d821eaaa87e7292ff13e545f69498",
  "lots": [
-  "f2",
-  "fausse.cjs"
+  "f1",
+  "recherche.json",
+  "mini.json"
  ],
- "base": "a74bd0baf3b92c4960cdbe0508b1c4e5bce521f6",
- "copie": "f2",
+ "base": "8290fa67b21c01480500b9a6f27024c3ea9c373d",
+ "copie": "f1",
  "verts": [],
  "fausses": [],
  "petits": {
   "verts": [
-   "libs/shared/m3u-utils/src/lib/channel-initials.util.spec.ts",
-   "libs/shared/m3u-utils/src/lib/petits-faux-saute.spec.ts",
-   "libs/shared/m3u-utils/src/lib/petits-faux-tombe.spec.ts",
-   "libs/shared/m3u-utils/src/lib/petits-faux-vide.spec.ts",
-   "tools/aurora-speed/code-du-clic.test.cjs",
-   "tools/aurora-speed/petits-faux.test.cjs"
+   "apps/web/src/app/french-tu.spec.ts",
+   "apps/web/src/app/search-before-typing/search-before-typing.component.spec.ts",
+   "apps/web/src/app/xtream-daily-update-runtime.spec.ts",
+   "apps/web/src/app/xtream-waited-arrivals.spec.ts",
+   "libs/portal/xtream/data-access/src/lib/stores/features/with-selection-hidden.spec.ts",
+   "libs/portal/xtream/feature/src/lib/search-results/search-results-phone.spec.ts",
+   "libs/portal/xtream/feature/src/lib/search-results/search-results.component.spec.ts",
+   "libs/ui/playback/src/lib/portal-inline-player/inline-player-mini.component.spec.ts",
+   "libs/ui/playback/src/lib/portal-inline-player/portal-inline-player-phone.spec.ts",
+   "libs/workspace/dashboard/data-access/src/lib/dashboard-hidden-titles.util.spec.ts",
+   "libs/workspace/dashboard/data-access/src/lib/dashboard-recommendations.service.spec.ts",
+   "libs/workspace/dashboard/data-access/src/lib/dashboard-trending.service.spec.ts"
   ],
   "fausses": [
    {
-    "id": "fausse-1",
+    "id": "recherche-1",
     "specs": [
-     "libs/shared/m3u-utils/src/lib/channel-initials.util.spec.ts"
+     "libs/portal/xtream/feature/src/lib/search-results/search-results.component.spec.ts",
+     "libs/portal/xtream/feature/src/lib/search-results/search-results-phone.spec.ts"
     ],
-    "tombe": "never leaves the slot empty",
-    "dit": "témoin : un vrai défaut, vu"
+    "tombe": "leaves out the films and series hidden by hand where",
+    "dit": "la case allumée ne cache rien"
    },
    {
-    "id": "fausse-2",
+    "id": "recherche-2",
     "specs": [
-     "libs/shared/m3u-utils/src/lib/channel-initials.util.spec.ts"
+     "libs/portal/xtream/feature/src/lib/search-results/search-results.component.spec.ts",
+     "libs/portal/xtream/feature/src/lib/search-results/search-results-phone.spec.ts"
     ],
-    "tombe": "never leaves the slot empty",
-    "dit": "ne change rien"
+    "tombe": "leaves out the films and series hidden by hand where",
+    "dit": "films et séries confondus"
    },
    {
-    "id": "fausse-3",
+    "id": "recherche-3",
     "specs": [
-     "libs/shared/m3u-utils/src/lib/channel-initials.util.spec.ts"
+     "libs/workspace/dashboard/data-access/src/lib/dashboard-hidden-titles.util.spec.ts"
     ],
-    "tombe": "otherwise takes the first two letters",
-    "dit": "le mauvais titre attendu"
+    "tombe": "gives back the same list when nothing in it is hidden",
+    "dit": "une liste neuve à chaque fois : la page redessinée pour rien"
    },
    {
-    "id": "fausse-4",
+    "id": "recherche-4",
     "specs": [
-     "libs/shared/m3u-utils/src/lib/channel-initials.util.spec.ts"
+     "libs/portal/xtream/feature/src/lib/search-results/search-results.component.spec.ts",
+     "libs/portal/xtream/feature/src/lib/search-results/search-results-phone.spec.ts"
     ],
-    "tombe": "never leaves the slot empty",
-    "dit": "casse la syntaxe"
+    "tombe": "shows the filters as four pills on one line",
+    "dit": "« Me prévenir » proposé pour un titre masqué, déjà là"
    },
    {
-    "id": "fausse-5",
+    "id": "recherche-5",
     "specs": [
-     "tools/aurora-speed/code-du-clic.test.cjs"
+     "apps/web/src/app/xtream-waited-arrivals.spec.ts"
     ],
-    "tombe": "keeps nothing asked before the click",
-    "dit": "node : ne change rien"
+    "tombe": "runs a waited search as the search page does",
+    "dit": "« Arrivé » annoncé pour un titre masqué"
+   },
+   {
+    "id": "mini-1",
+    "specs": [
+     "libs/ui/playback/src/lib/portal-inline-player/portal-inline-player-phone.spec.ts"
+    ],
+    "tombe": "grows the mini’s middle buttons with it",
+    "dit": "le mini n’est plus la mesure : les boutons suivent l’écran"
+   },
+   {
+    "id": "mini-2",
+    "specs": [
+     "libs/ui/playback/src/lib/portal-inline-player/portal-inline-player-phone.spec.ts"
+    ],
+    "tombe": "grows the mini’s middle buttons with it",
+    "dit": "la pause ne grandit plus"
+   },
+   {
+    "id": "mini-3",
+    "specs": [
+     "libs/ui/playback/src/lib/portal-inline-player/portal-inline-player-phone.spec.ts"
+    ],
+    "tombe": "grows the mini’s middle buttons with it",
+    "dit": "les sauts déjà plus grands à l’ouverture"
    }
   ],
   "formes": [
-   "libs/shared/m3u-utils/src/lib/petits-faux-formes.ts",
-   "libs/shared/m3u-utils/src/lib/petits-faux-saute.spec.ts",
-   "libs/shared/m3u-utils/src/lib/petits-faux-tombe.spec.ts",
-   "libs/shared/m3u-utils/src/lib/petits-faux-vide.spec.ts",
-   "tools/aurora-speed/petits-faux.test.cjs"
+   "apps/web-e2e/src/aurora-telephone-mini.e2e.ts",
+   "apps/web/src/app/search-before-typing/search-before-typing.component.ts",
+   "apps/web/src/app/xtream-daily-update-runtime.ts",
+   "apps/web/src/app/xtream-waited-arrivals.spec.ts",
+   "apps/web/src/app/xtream-waited-arrivals.ts",
+   "apps/web/src/assets/i18n/en.json",
+   "apps/web/src/assets/i18n/fr.json",
+   "libs/portal/xtream/data-access/src/lib/stores/features/with-hidden-titles.feature.ts",
+   "libs/portal/xtream/feature/src/lib/search-results/search-results-phone.spec.ts",
+   "libs/portal/xtream/feature/src/lib/search-results/search-results.component.html",
+   "libs/portal/xtream/feature/src/lib/search-results/search-results.component.spec.ts",
+   "libs/portal/xtream/feature/src/lib/search-results/search-results.component.ts",
+   "libs/portal/xtream/feature/src/lib/shown-recommendations.util.ts",
+   "libs/ui/playback/src/lib/portal-inline-player/inline-player-mini.component.scss",
+   "libs/ui/playback/src/lib/portal-inline-player/portal-inline-player-phone.spec.ts",
+   "libs/workspace/dashboard/data-access/src/lib/dashboard-hidden-titles.util.ts"
   ]
  }
 }
