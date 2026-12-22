@@ -1,6 +1,4 @@
 const mockClearStorageData = jest.fn();
-const mockIsFrameCopyRuntimeUsable = jest.fn<boolean, []>();
-const mockIsEmbeddedMpvFeatureEnabled = jest.fn<boolean, []>();
 const mockHasSwitch = jest.fn<boolean, [string]>();
 
 jest.mock('electron', () => ({
@@ -41,15 +39,6 @@ jest.mock('./services/store.service', () => ({
     NATIVE_THEME_MODE: 'NATIVE_THEME_MODE',
     STARTUP_WINDOW_MODE: 'startupWindowMode',
     WINDOW_BOUNDS: 'windowBounds',
-    ZOOM_LEVEL: 'zoomLevel',
-}));
-
-jest.mock('./services/embedded-mpv-frame-copy-platform.util', () => ({
-    isFrameCopyRuntimeUsable: mockIsFrameCopyRuntimeUsable,
-}));
-
-jest.mock('./services/embedded-mpv-runtime-policy.util', () => ({
-    isEmbeddedMpvFeatureEnabled: mockIsEmbeddedMpvFeatureEnabled,
 }));
 
 import {
@@ -70,17 +59,14 @@ import {
 import * as path from 'path';
 import { pathToFileURL } from 'url';
 import { store, WINDOW_BOUNDS } from './services/store.service';
-import { markZoomLevelApplied } from './services/window-zoom-level';
 import { getPendingFullScreenTarget } from './services/native-fullscreen-transitions';
 
 type MockMainWindow = {
     center: jest.Mock<void, []>;
     getNormalBounds: jest.Mock<object, []>;
-    // Read once by attachWindowStateEvents to seed the tracked window
-    // state; only reached off macOS, where the custom controls exist.
+    // Read once to seed the fullscreen tracker (`trackNativeFullScreen`).
     isDestroyed: jest.Mock<boolean, []>;
     isFullScreen: jest.Mock<boolean, []>;
-    isMaximized: jest.Mock<boolean, []>;
     loadFile: jest.Mock<Promise<void>, [string]>;
     loadURL: jest.Mock<Promise<void>, [string]>;
     maximize: jest.Mock<void, []>;
@@ -96,7 +82,6 @@ type MockMainWindow = {
         removeListener: jest.Mock<void, [string, (...args: unknown[]) => void]>;
         openDevTools: jest.Mock<void, []>;
         setWindowOpenHandler: jest.Mock<void, [unknown]>;
-        getZoomLevel: jest.Mock<number, []>;
         isDestroyed: jest.Mock<boolean, []>;
     };
 };
@@ -106,7 +91,6 @@ function createMockMainWindow(): MockMainWindow {
         center: jest.fn<void, []>(),
         getNormalBounds: jest.fn<object, []>().mockReturnValue({}),
         isFullScreen: jest.fn<boolean, []>().mockReturnValue(false),
-        isMaximized: jest.fn<boolean, []>().mockReturnValue(false),
         loadFile: jest.fn<Promise<void>, [string]>().mockResolvedValue(),
         loadURL: jest.fn<Promise<void>, [string]>().mockResolvedValue(),
         maximize: jest.fn<void, []>(),
@@ -126,7 +110,6 @@ function createMockMainWindow(): MockMainWindow {
             >(),
             openDevTools: jest.fn<void, []>(),
             setWindowOpenHandler: jest.fn<void, [unknown]>(),
-            getZoomLevel: jest.fn<number, []>().mockReturnValue(0),
             isDestroyed: jest.fn<boolean, []>().mockReturnValue(false),
         },
     };
@@ -153,8 +136,6 @@ describe('Electron app security helpers', () => {
         delete process.env.ELECTRON_IS_DEV;
         delete process.env.IPTVNATOR_ENABLE_EMBEDDED_MPV_EXPERIMENT;
         delete process.env.IPTVNATOR_ENABLE_EMBEDDED_MPV_FRAME_COPY;
-        mockIsEmbeddedMpvFeatureEnabled.mockReturnValue(false);
-        mockIsFrameCopyRuntimeUsable.mockReturnValue(false);
         const appInternals = getAppInternals();
         appInternals.launchFullscreenSwitchConsumed = false;
         appInternals.loadedMainWindow = null;
@@ -192,51 +173,19 @@ describe('Electron app security helpers', () => {
         );
     });
 
-    it('keeps the renderer sandboxed when frame-copy is requested without a usable runtime', () => {
+    it('keeps the renderer sandboxed even when the old embedded MPV frame-copy switches are set (C318 c)', () => {
+        // They once relaxed the sandbox for that player's native preload;
+        // the player left the app, and no switch can relax it any more.
+        process.env.IPTVNATOR_ENABLE_EMBEDDED_MPV_EXPERIMENT = '1';
         process.env.IPTVNATOR_ENABLE_EMBEDDED_MPV_FRAME_COPY = '1';
-        mockIsEmbeddedMpvFeatureEnabled.mockReturnValue(true);
 
-        expect(getMainWindowWebPreferences()?.sandbox).toBe(true);
-        expect(mockIsFrameCopyRuntimeUsable).toHaveBeenCalledTimes(1);
-    });
-
-    it.each([undefined, '0'])(
-        'does not probe frame-copy runtime for an inactive %s opt-in',
-        (explicitFrameCopy) => {
-            mockIsEmbeddedMpvFeatureEnabled.mockReturnValue(true);
-            if (explicitFrameCopy === undefined) {
-                delete process.env.IPTVNATOR_ENABLE_EMBEDDED_MPV_FRAME_COPY;
-            } else {
-                process.env.IPTVNATOR_ENABLE_EMBEDDED_MPV_FRAME_COPY =
-                    explicitFrameCopy;
-            }
-
-            expect(getMainWindowWebPreferences()?.sandbox).toBe(true);
-            expect(mockIsFrameCopyRuntimeUsable).not.toHaveBeenCalled();
-        }
-    );
-
-    it('probes frame-copy runtime for an explicit opt-in', () => {
-        process.env.IPTVNATOR_ENABLE_EMBEDDED_MPV_FRAME_COPY = '1';
-        mockIsEmbeddedMpvFeatureEnabled.mockReturnValue(true);
-
-        expect(getMainWindowWebPreferences()?.sandbox).toBe(true);
-        expect(mockIsFrameCopyRuntimeUsable).toHaveBeenCalledTimes(1);
-    });
-
-    it('keeps the renderer sandboxed when frame-copy is requested but embedded MPV is disabled', () => {
-        process.env.IPTVNATOR_ENABLE_EMBEDDED_MPV_FRAME_COPY = '1';
-        mockIsFrameCopyRuntimeUsable.mockReturnValue(true);
-
-        expect(getMainWindowWebPreferences()?.sandbox).toBe(true);
-    });
-
-    it('relaxes the renderer sandbox only when embedded MPV and a usable frame-copy runtime are enabled', () => {
-        process.env.IPTVNATOR_ENABLE_EMBEDDED_MPV_FRAME_COPY = '1';
-        mockIsEmbeddedMpvFeatureEnabled.mockReturnValue(true);
-        mockIsFrameCopyRuntimeUsable.mockReturnValue(true);
-
-        expect(getMainWindowWebPreferences()?.sandbox).toBe(false);
+        expect(getMainWindowWebPreferences()).toEqual(
+            expect.objectContaining({
+                contextIsolation: true,
+                nodeIntegration: false,
+                sandbox: true,
+            })
+        );
     });
 
     it('treats only http and https URLs as external browser URLs', () => {
@@ -396,29 +345,23 @@ describe('Electron app security helpers', () => {
             expect(mainWindow.show).toHaveBeenCalledTimes(1);
         });
 
-        it("gives the window Aurora's icon outside macOS", () => {
+        it("gives the window Aurora's icon", () => {
             createWindowViaOnReady();
 
             const calls = (BrowserWindow as unknown as jest.Mock).mock.calls;
             const options = calls[calls.length - 1][0];
-            if (process.platform === 'darwin') {
-                expect(options.icon).toBeUndefined();
-            } else {
-                expect(options.icon).toBe(
-                    path.join(
-                        process.cwd(),
-                        'apps/web/src/assets/icons',
-                        process.platform === 'win32'
-                            ? 'favicon.ico'
-                            : 'icon.png'
-                    )
-                );
-            }
+            expect(options.icon).toBe(
+                path.join(
+                    process.cwd(),
+                    'apps/web/src/assets/icons',
+                    'favicon.ico'
+                )
+            );
         });
 
         // Hugo's choice C50 A (17 Nov 2026 at 17:40): under Windows the
         // window has its own title bar again, coloured by the kept theme
-        // mode before it is drawn; macOS and Linux keep IPTVnator's bars.
+        // mode before it is drawn.
         it("draws Windows' own title bar in the kept theme mode", () => {
             nativeTheme.themeSource = 'system';
             (store.get as jest.Mock).mockImplementation((key: string) =>
@@ -429,14 +372,9 @@ describe('Electron app security helpers', () => {
 
             const calls = (BrowserWindow as unknown as jest.Mock).mock.calls;
             const options = calls[calls.length - 1][0];
-            if (process.platform === 'win32') {
-                expect(options.titleBarStyle).toBeUndefined();
-                expect(options.titleBarOverlay).toBeUndefined();
-                expect(nativeTheme.themeSource).toBe('light');
-            } else {
-                expect(options.titleBarStyle).toBe('hidden');
-                expect(nativeTheme.themeSource).toBe('system');
-            }
+            expect(options.titleBarStyle).toBeUndefined();
+            expect(options.titleBarOverlay).toBeUndefined();
+            expect(nativeTheme.themeSource).toBe('light');
         });
 
         it('centers the window when its saved display is disconnected', () => {
@@ -583,7 +521,7 @@ describe('Electron app security helpers', () => {
             );
         });
 
-        it('consumes --fullscreen with the first window so a window re-created from the macOS Dock follows the stored setting', () => {
+        it('consumes --fullscreen with the first window so a window re-created later follows the stored setting', () => {
             storeStartupWindowMode('maximized');
             mockHasSwitch.mockImplementation((name) => name === 'fullscreen');
 
@@ -626,7 +564,7 @@ describe('Electron app security helpers', () => {
         });
     });
 
-    describe('zoom level persistence', () => {
+    describe('window bounds persistence', () => {
         const bounds = { x: 1, y: 2, width: 3, height: 4 };
 
         function createWindowViaOnReady(): MockMainWindow {
@@ -637,9 +575,7 @@ describe('Electron app security helpers', () => {
             return mainWindow;
         }
 
-        // Every listener of the event fires, since the window registers
-        // more than one `did-start-navigation` listener (zoom persistence
-        // and the renderer reload recovery).
+        // Every listener of the event fires.
         function fireHandlers(
             calls: Array<[string, (...args: unknown[]) => void]>,
             eventName: string,
@@ -657,14 +593,6 @@ describe('Electron app security helpers', () => {
 
         function fireWindowEvent(win: MockMainWindow, eventName: string): void {
             fireHandlers(win.on.mock.calls, eventName);
-        }
-
-        /** The preload asked for the level: its getZoomLevel() is now the app's. */
-        function preloadAppliedZoom(win: MockMainWindow, level: number): void {
-            win.webContents.getZoomLevel.mockReturnValue(level);
-            markZoomLevelApplied(
-                win.webContents as unknown as Electron.WebContents
-            );
         }
 
         it('names the right-click menu of a text field in French (Aurora is French only)', () => {
@@ -702,87 +630,29 @@ describe('Electron app security helpers', () => {
             expect(popup).toHaveBeenCalledTimes(1);
         });
 
-        it('persists the zoom level next to the bounds when a window whose preload owns the level closes', () => {
+        it('persists the bounds, and nothing else, when the window closes', () => {
             const mainWindow = createWindowViaOnReady();
-            preloadAppliedZoom(mainWindow, 1.5);
 
             fireWindowEvent(mainWindow, 'close');
 
-            expect(store.set).toHaveBeenCalledWith('zoomLevel', 1.5);
-            expect(store.set).toHaveBeenCalledWith('windowBounds', bounds);
+            expect((store.set as jest.Mock).mock.calls).toEqual([
+                ['windowBounds', bounds],
+            ]);
         });
 
-        it('saves only the bounds when the window closes before its preload applied the level', () => {
-            const mainWindow = createWindowViaOnReady();
-            // Before the preload handshake getZoomLevel() is Chromium's
-            // per-URL default; saving it would clobber the persisted level.
-            mainWindow.webContents.getZoomLevel.mockReturnValue(0);
-
-            fireWindowEvent(mainWindow, 'close');
-
-            expect(store.set).not.toHaveBeenCalledWith(
-                'zoomLevel',
-                expect.anything()
-            );
-            expect(store.set).toHaveBeenCalledWith('windowBounds', bounds);
-        });
-
-        it('does not read zoom from a destroyed webContents on close', () => {
-            const mainWindow = createWindowViaOnReady();
-            preloadAppliedZoom(mainWindow, 1.5);
-            mainWindow.webContents.isDestroyed.mockReturnValue(true);
-
-            fireWindowEvent(mainWindow, 'close');
-
-            expect(mainWindow.webContents.getZoomLevel).not.toHaveBeenCalled();
-            expect(store.set).not.toHaveBeenCalledWith(
-                'zoomLevel',
-                expect.anything()
-            );
-            expect(store.set).toHaveBeenCalledWith('windowBounds', bounds);
-        });
-
-        it('persists the zoom level and bounds on before-quit', () => {
+        it('persists the bounds on before-quit', () => {
             const mainWindow = createMockMainWindow();
             mainWindow.getNormalBounds.mockReturnValue(bounds);
             (BrowserWindow as unknown as jest.Mock).mockReturnValue(mainWindow);
             (electronApp.isReady as jest.Mock).mockReturnValue(true);
             App.main(electronApp, BrowserWindow);
-            preloadAppliedZoom(mainWindow, 2);
 
             fireHandlers(
                 (electronApp.on as jest.Mock).mock.calls,
                 'before-quit'
             );
 
-            expect(store.set).toHaveBeenCalledWith('zoomLevel', 2);
             expect(store.set).toHaveBeenCalledWith('windowBounds', bounds);
-        });
-
-        it('saves the zoom level right before a reload, which drops the temporary level', () => {
-            const mainWindow = createWindowViaOnReady();
-            preloadAppliedZoom(mainWindow, 3);
-
-            fireHandlers(
-                mainWindow.webContents.on.mock.calls,
-                'did-start-navigation',
-                { isMainFrame: true, isSameDocument: false }
-            );
-
-            expect(store.set).toHaveBeenCalledWith('zoomLevel', 3);
-        });
-
-        it('leaves in-app (same-document) routing alone', () => {
-            const mainWindow = createWindowViaOnReady();
-            preloadAppliedZoom(mainWindow, 3);
-
-            fireHandlers(
-                mainWindow.webContents.on.mock.calls,
-                'did-start-navigation',
-                { isMainFrame: true, isSameDocument: true }
-            );
-
-            expect(store.set).not.toHaveBeenCalled();
         });
     });
 
@@ -909,8 +779,8 @@ describe('Electron app security helpers', () => {
         expect(listener).toHaveBeenCalledWith(mainWindow);
     });
 
-    // macOS keeps the process alive without windows, so anything caching the
-    // window (download-broadcast) must be handed the rebuilt one.
+    // Anything caching the window (download-broadcast) must be handed the
+    // rebuilt one.
     it('re-runs main-window listeners when the window is rebuilt', () => {
         const firstWindow = createMockMainWindow();
         (BrowserWindow as unknown as jest.Mock).mockReturnValue(firstWindow);
@@ -922,7 +792,7 @@ describe('Electron app security helpers', () => {
         );
         listener.mockClear();
 
-        // Simulate the macOS 'closed' handler clearing the reference.
+        // The 'closed' handler clears the reference.
         getAppInternals().mainWindow = null;
         const secondWindow = createMockMainWindow();
         (BrowserWindow as unknown as jest.Mock).mockReturnValue(secondWindow);

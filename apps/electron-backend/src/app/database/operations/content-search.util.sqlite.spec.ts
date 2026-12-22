@@ -15,7 +15,7 @@ import {
     buildLabelledTitleFtsMatchQuery,
     buildLabelledTitleLikePatterns,
     buildLikePatterns,
-    getCompoundSearchWords,
+    getSearchWordPlans,
     getSqlSearchTokenGroups,
     isShortSearchTokenGroup,
     scoreSearchTextMatch,
@@ -152,7 +152,9 @@ describe('content-search.util against SQLite', () => {
         // The compound arm of the prefix path: a punctuation-joined word is
         // looked up as an intact substring, because the prefix index only
         // sees titles starting with the short first token (issue #1161).
-        const compoundWords = getCompoundSearchWords(query);
+        const compoundWords = getSearchWordPlans(query).flatMap((plan) =>
+            plan.compound ? [plan.compound] : []
+        );
         if (compoundWords.length > 0) {
             const patterns = compoundWords.flatMap((word) =>
                 buildCompoundLikePatterns(word)
@@ -173,7 +175,6 @@ describe('content-search.util against SQLite', () => {
 
     it.each([
         ['İnş', 'inş', ['İnşaat Kanalı', 'inşaat dünyası']],
-        ['İşt', 'işt', ['İşte Benim Stilim']],
         // "US: iş-tv" starts with "iş" once its "US: " label is read as a
         // label (window 5, 22 Nov 2026): leaving it out was the very defect
         // of a short first word behind a language label.
@@ -193,6 +194,23 @@ describe('content-search.util against SQLite', () => {
             }
         }
     );
+
+    // "işt" is also the start of "iş-tv" read without its hyphen ("iştv"),
+    // as "spiderman" finds "Spider-Man" (3R-RECHERCHE-SANS-ACCENTS-F5, window
+    // 5, 12 Dec 2026): the ranking keeps it, and the folded pass finds it
+    // (content-search-glued.sqlite.spec.ts); the typed arms reproduced here
+    // read the word as typed and do not. Both cases still find the same.
+    it('finds the same Turkish titles for İşt and işt, the ranking also iş-tv read glued', () => {
+        const upperResult = run('İşt');
+        const lowerResult = run('işt');
+
+        expect(lowerResult).toEqual(upperResult);
+        expect(lowerResult).toEqual({
+            fts: ['İşte Benim Stilim'],
+            like: ['İşte Benim Stilim'],
+            score: ['US: iş-tv', 'İşte Benim Stilim'],
+        });
+    });
 
     it.each([
         ['Первый', 'первый', ['Первый канал HD', 'ПЕРВЫЙ КАНАЛ']],

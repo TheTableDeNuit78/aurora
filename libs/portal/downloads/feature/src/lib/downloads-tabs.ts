@@ -16,8 +16,6 @@ export interface DownloadsTabContents {
     /** The downloads of « En cours »: running, then needing a look. */
     readonly active: number;
     readonly disk: number;
-    /** The recordings « En cours » lists with its downloads. */
-    readonly recordings: number;
 }
 
 /**
@@ -38,7 +36,7 @@ export class DownloadsTabs {
     private readonly firstTab = signal<DownloadsTab | null>(null);
     readonly tab: Signal<DownloadsTab>;
     readonly diskTab: Signal<boolean>;
-    /** « En cours (N) »: its downloads and the recordings it lists. */
+    /** « En cours (N) »: its downloads. */
     readonly activeCount: Signal<number>;
     /** What « En cours » can list: the files on the disk are in their tab. */
     readonly hasActive: Signal<boolean>;
@@ -65,10 +63,7 @@ export class DownloadsTabs {
             () => this.viewParam() ?? this.firstTab() ?? 'active'
         );
         this.diskTab = computed(() => this.tab() === 'disk');
-        this.activeCount = computed(() => {
-            const counts = contents();
-            return counts.active + counts.recordings;
-        });
+        this.activeCount = computed(() => contents().active);
         this.hasActive = computed(() => this.activeCount() > 0);
         // Picked once the list has been read and holds something (an empty
         // list says « En cours », and waits).

@@ -1,8 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 import { PlaylistMeta } from '@iptvnator/shared/interfaces';
 import {
-    countSourcesByStatus,
-    countSourcesByType,
     filterSources,
     matchesSourceQuery,
     orderFailingFirst,
@@ -43,50 +41,19 @@ const bucketOf: SourceBucketOf = (playlist) =>
         'ok' | 'bad' | undefined) ?? null;
 
 describe('source list filters', () => {
-    it('combines type, status and query', () => {
-        const ids = (
-            type: 'all' | 'm3u',
-            status: 'all' | 'ok' | 'bad',
-            q = ''
-        ) =>
-            filterSources(all, { type, status }, q, bucketOf).map((p) => p._id);
-        expect(ids('all', 'all')).toEqual(['m3u', 'file', 'xtream', 'stalker']);
-        expect(ids('m3u', 'all')).toEqual(['m3u', 'file']);
-        expect(ids('all', 'bad')).toEqual(['xtream']);
-        // A local file has no status, so it is in neither status group.
-        expect(ids('m3u', 'ok')).toEqual(['m3u']);
-        expect(ids('all', 'all', 'portal')).toEqual(['stalker']);
+    it('combines the bar’s tab and the search', () => {
+        const ids = (type: 'all' | 'm3u', q = '') =>
+            filterSources(all, type, q).map((p) => p._id);
+        expect(ids('all')).toEqual(['m3u', 'file', 'xtream', 'stalker']);
+        expect(ids('m3u')).toEqual(['m3u', 'file']);
+        expect(ids('all', 'portal')).toEqual(['stalker']);
+        expect(ids('m3u', 'portal')).toEqual([]);
     });
 
     it('finds a source by its host, not by its password', () => {
         expect(matchesSourceQuery(xtream, 'biggie')).toBe(true);
         expect(matchesSourceQuery(xtream, 'hunter2')).toBe(false);
         expect(matchesSourceQuery(m3u, 'FREE')).toBe(true);
-    });
-
-    it('counts each group within the other group’s choice', () => {
-        expect(countSourcesByType(all, 'all', bucketOf)).toEqual({
-            all: 4,
-            m3u: 2,
-            xtream: 1,
-            stalker: 1,
-        });
-        expect(countSourcesByType(all, 'ok', bucketOf)).toEqual({
-            all: 2,
-            m3u: 1,
-            xtream: 0,
-            stalker: 1,
-        });
-        expect(countSourcesByStatus(all, 'all', bucketOf)).toEqual({
-            all: 4,
-            ok: 2,
-            bad: 1,
-        });
-        expect(countSourcesByStatus(all, 'm3u', bucketOf)).toEqual({
-            all: 2,
-            ok: 1,
-            bad: 0,
-        });
     });
 
     it('puts failing sources first and keeps the order otherwise', () => {
@@ -130,26 +97,21 @@ describe('SourcesViewStateService', () => {
     beforeEach(() => localStorage.clear());
     afterEach(() => TestBed.resetTestingModule());
 
-    it('keeps the filters across a restart', () => {
-        const state = create();
-        state.setType('xtream');
-        state.setStatus('bad');
+    it('keeps the tab across a restart', () => {
+        create().setType('m3u');
         TestBed.resetTestingModule();
-        expect(create().filter()).toEqual({ type: 'xtream', status: 'bad' });
+        expect(create().type()).toBe('m3u');
     });
 
-    it('resets both filters', () => {
-        const state = create();
-        state.setType('m3u');
-        state.reset();
-        expect(state.filter()).toEqual({ type: 'all', status: 'all' });
-    });
-
-    it('ignores unknown stored values', () => {
-        localStorage.setItem(
-            SOURCES_VIEW_STORAGE_KEY,
-            JSON.stringify({ type: 'radio', status: 'maybe' })
-        );
-        expect(create().filter()).toEqual({ type: 'all', status: 'all' });
+    // The filters panel that chose them is gone: kept, « Comptes » would show
+    // one kind of source alone, and nothing on screen could undo it.
+    it.each([
+        { type: 'xtream', status: 'all' },
+        { type: 'stalker', status: 'bad' },
+        { type: 'radio' },
+        null,
+    ])('opens « Comptes » whole on %j, kept by an older Aurora', (kept) => {
+        localStorage.setItem(SOURCES_VIEW_STORAGE_KEY, JSON.stringify(kept));
+        expect(create().type()).toBe('all');
     });
 });

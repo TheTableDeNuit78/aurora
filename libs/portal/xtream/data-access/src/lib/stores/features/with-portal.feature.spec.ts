@@ -31,7 +31,11 @@ const PLAYLIST_CONNECTION = {
 // 2026-09-06 19:30:00 UTC
 const SERVER_EPOCH = 1_788_723_000;
 
-const TestPortalStore = signalStore(withPortal());
+const createTestPortalStore = () => signalStore(withPortal());
+let TestPortalStore: ReturnType<typeof createTestPortalStore>;
+beforeEach(() => {
+    TestPortalStore = createTestPortalStore();
+});
 
 function deferred<T>() {
     let resolve!: (value: T) => void;

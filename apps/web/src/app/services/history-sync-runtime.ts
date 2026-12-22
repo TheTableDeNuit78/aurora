@@ -18,10 +18,7 @@ import {
 import { Store } from '@ngrx/store';
 import { firstValueFrom } from 'rxjs';
 import { PlaylistActions } from '@iptvnator/m3u-state';
-import {
-    PlaylistsService,
-    RuntimeCapabilitiesService,
-} from '@iptvnator/services';
+import { PlaylistsService } from '@iptvnator/services';
 import {
     requestSourceServer,
     SourceSyncService,
@@ -30,7 +27,6 @@ import { sourceConnection } from '@iptvnator/services/source-sync/connection';
 import {
     HistorySyncClient,
     IndexedDbHistoryStore,
-    ElectronHistoryStore,
 } from '@iptvnator/services/history-sync';
 import {
     createRandomId,
@@ -48,7 +44,6 @@ import {
 import { favoriteSourceRetirementKey } from '@iptvnator/services/favorites-sync';
 import { prepareFavoriteHash } from '@iptvnator/shared/interfaces/favorites-sync';
 import {
-    ElectronXtreamDataSource,
     PwaXtreamDataSource,
     type IXtreamDataSource,
 } from '@iptvnator/portal/xtream/data-access';
@@ -62,14 +57,10 @@ import { HistoryXtreamAdapter } from './history-xtream-adapter';
 import { FavoritesM3uCatalog } from './favorites-m3u-catalog';
 @Injectable({ providedIn: 'root' })
 export class HistorySyncRuntime {
-    private readonly capabilities = inject(RuntimeCapabilitiesService);
     private readonly playlists = inject(PlaylistsService);
     private readonly sources = inject(SourceSyncService);
     private readonly store = inject(Store);
-    private readonly raw: IXtreamDataSource = this.capabilities
-        .supportsXtreamSqliteDataSource
-        ? inject(ElectronXtreamDataSource)
-        : inject(PwaXtreamDataSource);
+    private readonly raw = inject(PwaXtreamDataSource);
     private client?: HistorySyncClient;
     private adapter?: HistoryPlaylistAdapter;
     private xtream?: HistoryXtreamAdapter;
@@ -105,11 +96,7 @@ export class HistorySyncRuntime {
         if (this.client && this.client.options.active()) return this.client;
         const instanceId = sourceConnection()?.instanceId;
         const consent = readHistoryConsent();
-        if (
-            !instanceId ||
-            !consent ||
-            !this.capabilities.supportsHistoryStorage
-        )
+        if (!instanceId || !consent)
             throw new Error('History profile unavailable');
         const key = `iptvnator-server:${instanceId}:history-contexts-v1`;
         const retirementKey = favoriteSourceRetirementKey(instanceId);
@@ -138,11 +125,7 @@ export class HistorySyncRuntime {
                 ? (owners.get(scope.sourceId)?.() ?? false)
                 : localStorage.getItem(retirementKey) === epoch);
         this.client = new HistorySyncClient(
-            this.capabilities.isElectron
-                ? new ElectronHistoryStore((request) =>
-                      window.electron!.historyLocalRequest!(request)
-                  )
-                : new IndexedDbHistoryStore(instanceId),
+            new IndexedDbHistoryStore(instanceId),
             {
                 instanceId,
                 deviceId: consent.deviceId,
@@ -172,10 +155,7 @@ export class HistorySyncRuntime {
         this.adapter = new HistoryPlaylistAdapter(this.client, (source) =>
             catalogs.resolve(source)
         );
-        this.xtream = new HistoryXtreamAdapter(
-            this.client,
-            this.capabilities.supportsXtreamSqliteDataSource
-        );
+        this.xtream = new HistoryXtreamAdapter(this.client);
         return this.client;
     }
     private async rows(): Promise<Playlist[]> {
@@ -204,13 +184,7 @@ export class HistorySyncRuntime {
         const client = this.ensure();
         const id = String(
             args[
-                [
-                    'getRecentItems',
-                    'clearRecentItems',
-                    'supportsPortableHistory',
-                ].includes(method)
-                    ? 0
-                    : 1
+                ['getRecentItems', 'clearRecentItems'].includes(method) ? 0 : 1
             ]
         );
         const scope = client.contexts.get(id);
@@ -241,8 +215,7 @@ export class HistorySyncRuntime {
         try {
             const key = historyConsentKey();
             const previous = readHistoryConsent();
-            if (!key || !this.capabilities.supportsHistoryStorage)
-                throw new Error('History profile unavailable');
+            if (!key) throw new Error('History profile unavailable');
             if (enabled) {
                 await prepareFavoriteHash();
                 const result = await requestSourceServer({
@@ -370,10 +343,7 @@ export class HistorySyncRuntime {
     async previewImport(): Promise<HistoryPreview> {
         return previewLocalHistory(
             this.ensure(),
-            (id) =>
-                this.capabilities.supportsXtreamSqliteDataSource
-                    ? this.raw.getRecentItems(id, { all: true })
-                    : this.raw.getRecentItems(id),
+            (id) => this.raw.getRecentItems(id),
             this.adapter!,
             await this.rows(),
             (id) => firstValueFrom(this.playlists.getPlaylistById(id))

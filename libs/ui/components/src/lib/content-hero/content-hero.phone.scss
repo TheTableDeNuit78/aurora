@@ -1,0 +1,205 @@
+// The sheet's head on a phone held upright, in a sheet of its own, loaded
+// after `content-hero.component.scss` (`styleUrls`): each sheet keeps under
+// its own 12.5 kB budget, and the skeleton takes the phone's shapes too.
+
+// ============================================================================
+// A phone held upright — the shell's `TOUCH_PHONE_MEDIA`
+// ============================================================================
+// Hugo, 7 Dec 2026 at 17:47 (« je veux bien la maquette du téléphone ») and
+// 19:53, #2170 (« fait les autres ecrans de telephone »): the artwork on top,
+// the poster back at 100 px with the title on its foot beside it, then,
+// across the width and 16 px apart, the chips, the summary cut at 3 lines with
+// « Plus », the credits and the buttons. After the PC's sheet, whose
+// narrow-column rule hides the poster: the later rule wins. Turned to
+// landscape, the app asks to stand the phone up again (3R-TEL-VERTICAL-F5,
+// `app-phone-turn-back`); under it, the PC's sheet.
+@media (hover: none) and (pointer: coarse) and (max-width: 699px) {
+    .hero {
+        padding-inline: 16px;
+    }
+
+    // The artwork across the width, 224 px under the bar, faded into the page
+    // by the mock-up's veil; the muted trailer keeps to the same band (the
+    // other two end there already: `inset: 0 0 auto`).
+    .hero__backdrop,
+    .hero__vignette,
+    .hero__trailer {
+        bottom: auto;
+        height: calc(224px + var(--detail-under-bar, 0px));
+    }
+
+    .hero__vignette {
+        background: linear-gradient(
+            180deg,
+            rgba(11, 11, 17, 0) 30%,
+            rgba(11, 11, 17, 0.62) 62%,
+            rgba(11, 11, 17, 0.97) 100%
+        );
+    }
+
+    // The poster 100 px wide, its top 112 px under the bar (`.hero`'s own
+    // 20 px above this), the title 14 px beside it.
+    .hero__content {
+        grid-template-columns: 100px minmax(0, 1fr);
+    }
+
+    // Not the error's: it keeps its own height and gap.
+    .hero__content:not(.hero__error) {
+        gap: 16px 14px;
+        min-height: 0;
+        margin-top: 92px;
+    }
+
+    // First in the grid, it takes its first cell.
+    .poster {
+        display: block;
+        width: 100px;
+    }
+
+    // The details column laid flat: each of its blocks is a row of the grid,
+    // across the width, the grid's 16 px standing for their own margins; the
+    // title alone sits beside the poster, on its foot (`align-items: end`
+    // above) — the skeleton's grey title too.
+    .details {
+        display: contents;
+    }
+
+    .details > * {
+        grid-column: 1 / -1;
+        margin-top: 0;
+    }
+
+    .details > .details__heading,
+    .details > .skeleton--title {
+        grid-area: 1 / 2;
+    }
+
+    // The skeleton's chips and lines on the grid's 16 px too, as the loaded
+    // page's: nothing moves when it comes.
+    .hero__content--skeleton .details > .details__tags,
+    .hero__content--skeleton .details > .skeleton-lines {
+        margin-top: 0;
+    }
+
+    .details__heading {
+        font-size: 28px;
+        font-weight: 700;
+        line-height: 1.08;
+    }
+
+    // « (2026) » in the mock's dimmest grey, semi-bold (`.fiche-titre
+    // .annee`; 3R-TEL-FICHE-FILM-F5).
+    .details__heading ::ng-deep .details__year {
+        color: #6f6f7d;
+        font-weight: 600;
+    }
+
+    // Today's chips, smaller: 26 px high (24 px of line in a 1 px border),
+    // radius 8, 6 px apart; the language light, the rating amber.
+    .details__tags {
+        gap: 6px;
+        --meta-chip-background: #16161f;
+        --meta-chip-border: 1px solid #2a2a36;
+        --meta-chip-padding: 0 9px;
+        --meta-chip-radius: 8px;
+        --meta-chip-color: #a3a3b3;
+        --meta-chip-weight: 600;
+        --meta-chip-leading: 24px;
+        --meta-chip-rating-color: #f5b941;
+        --meta-chip-rating-weight: 600;
+
+        ::ng-deep .meta-chip--language {
+            color: #f1f1f5;
+        }
+
+        // A series' state (« En cours »): the mock-up's `.info.accent`, light
+        // violet on the violet veil, its line violet (3R-TEL-FICHE-SERIE-F5).
+        ::ng-deep app-meta-chip.meta-chip--status {
+            border-color: rgba(124, 92, 255, 0.55);
+            background: rgba(124, 92, 255, 0.2);
+            color: #b3a1ff;
+        }
+    }
+
+    // The summary cut at 3 lines (at today's 1.5); « Plus » opens it whole.
+    // `--expanded` is said again after the cut, which would win over today's
+    // rule above.
+    .details__description {
+        display: -webkit-box;
+        max-width: none;
+        overflow: hidden;
+        color: #a3a3b3;
+        font-size: 15px;
+        -webkit-line-clamp: 3;
+        -webkit-box-orient: vertical;
+
+        &--expanded {
+            display: block;
+            -webkit-line-clamp: none;
+        }
+    }
+
+    // « Plus » / « Moins »: a light violet word close under the summary, in
+    // its own case, without its arrow; a touch leaves `:hover` on.
+    .details__description-toggle {
+        justify-self: start;
+        color: #b3a1ff;
+        font-size: 13px;
+        font-weight: 700;
+        letter-spacing: 0;
+        text-transform: none;
+
+        &:hover {
+            color: #b3a1ff;
+        }
+
+        mat-icon {
+            display: none;
+        }
+    }
+
+    // 6 px under the summary, not the grid's 16.
+    .details > .details__description-toggle {
+        margin-top: -10px;
+    }
+
+    // The buttons, four to a row (their own sheets draw them as rounds with
+    // their name); the primary, and a word in the row, across it.
+    .action-buttons {
+        display: grid;
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+        gap: 16px 4px;
+
+        ::ng-deep > [data-variant='primary'],
+        ::ng-deep > [role='status'] {
+            grid-column: 1 / -1;
+        }
+    }
+
+    // The skeleton in the loaded page's shapes, so nothing changes size
+    // when it comes: chips 26 px, radius 8; « Lire » across the row, 46 px,
+    // radius 14; the rounds 46 px in their cells; the summary's lines at its
+    // 15 px × 1.5.
+    .skeleton--chip {
+        height: 26px;
+        border-radius: 8px;
+    }
+
+    .action-buttons > .skeleton--primary {
+        grid-column: 1 / -1;
+        width: 100%;
+        height: 46px;
+        border-radius: 14px;
+    }
+
+    .skeleton--icon-button {
+        justify-self: center;
+        width: 46px;
+        height: 46px;
+        border-radius: 50%;
+    }
+
+    .details > .skeleton-lines:not(.skeleton-lines--meta) {
+        --line-box: 22.5px;
+    }
+}

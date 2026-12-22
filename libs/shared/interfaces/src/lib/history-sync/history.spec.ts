@@ -315,4 +315,58 @@ describe('history barriers and validation', () => {
             assertHistoryRecord(scope, record as unknown as HistoryRecord)
         ).toThrow();
     });
+    // Hugo, 1 Dec 2026 14:43: "Clear all" on the phone needs its time, so the
+    // PC's mirror can tell a PC view before it from one after it.
+    it('a clear keeps its time (the server clock) and never moves it back', () => {
+        const apply = (s: HistoryState, o: HistoryOperation, now: number) =>
+            applyHistoryOperation(s, o, false, now).state;
+        const watched = apply(emptyHistoryState(), op('touch'), 300);
+        expect(watched.clearedAt).toBeUndefined();
+        const cleared = apply(watched, op('clear'), 500);
+        expect(cleared).toMatchObject({
+            revision: 2,
+            cleared: 2,
+            clearedAt: 500,
+        });
+        // An older clear (a local projection) keeps the newer time.
+        const older = apply(cleared, op('clear'), 400);
+        expect(older).toMatchObject({ cleared: 3, clearedAt: 500 });
+        expect(apply(older, op('clear'), 700).clearedAt).toBe(700);
+        // A view or a removal leaves the clear time alone.
+        const touched = apply(cleared, op('touch', 2), 800);
+        expect(touched.clearedAt).toBe(500);
+        expect(apply(touched, op('remove', 3), 900).clearedAt).toBe(500);
+        expect(() => assertHistoryState(touched)).not.toThrow();
+    });
+    it('reads a state written before the clear time; rejects a wrong one', () => {
+        const old = { revision: 2, cleared: 2, items: [] };
+        expect(() => assertHistoryState(old)).not.toThrow();
+        expect(() =>
+            assertHistoryRecord(
+                {
+                    instanceId: 'nas',
+                    sourceId: 'source',
+                    sourceIncarnation: 'v1',
+                    provider: 'xtream',
+                },
+                { base: old, pending: [], local: [] }
+            )
+        ).not.toThrow();
+        expect(
+            applyHistoryOperation(old, op('clear'), false, 600).state.clearedAt
+        ).toBe(600);
+        for (const clearedAt of [-1, 1.5, 8640000000000001, '600'])
+            expect(() =>
+                assertHistoryState({ ...old, clearedAt } as never)
+            ).toThrow();
+        // A clear time without any clear.
+        expect(() =>
+            assertHistoryState({
+                revision: 1,
+                cleared: 0,
+                clearedAt: 5,
+                items: [],
+            })
+        ).toThrow();
+    });
 });

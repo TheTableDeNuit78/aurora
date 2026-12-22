@@ -138,7 +138,6 @@ test('selects tracked Angular app and lib sources, but not specs', async () => {
             'libs/ui/feature/src/lib/deep/panel.component.ts': '',
             'libs/ui/feature/src/lib/deep/panel.component.spec.ts': '',
             'apps/web/src/app/app.component.html': '',
-            'apps/remote-control-web/src/app/app.ts': '',
             'apps/website/src/page.html': '',
             'apps/electron-backend/src/main.ts': '',
             'tools/outside.ts': '',
@@ -152,7 +151,6 @@ test('selects tracked Angular app and lib sources, but not specs', async () => {
         git('add', '.');
 
         assert.deepEqual(listScannedFiles(rootDir).sort(), [
-            'apps/remote-control-web/src/app/app.ts',
             'apps/web/src/app/app.component.html',
             'libs/ui/feature/src/lib/deep/panel.component.html',
             'libs/ui/feature/src/lib/deep/panel.component.ts',

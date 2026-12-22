@@ -1,3 +1,5 @@
+import { createRequire } from 'node:module';
+import { resolve } from 'node:path';
 import { TestBed } from '@angular/core/testing';
 import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
@@ -19,6 +21,8 @@ const FR = {
             HOLDS_A_PLACE: 'occupe une place :',
             IN_USE_ON: 'Ce compte est déjà utilisé sur',
             ANOTHER_DEVICE: 'un autre appareil',
+            YOUR_PHONE: 'ton téléphone',
+            YOUR_PC: 'ton PC',
             IN_USE_END: '.',
             START_ANYWAY: 'Lancer quand même',
         },
@@ -101,6 +105,28 @@ describe('AccountFullSheetComponent (compte-plein.html, Hugo 17 Nov 2026 13:22)'
         expect(root.querySelector('img')).toBeNull();
     });
 
+    // 4-IDEE-13-COMPTE-PLEIN-DIT-TON-TELEPHONE-F1 (C560 point 1 B).
+    it('says « ton téléphone » when Hugo’s phone holds the place, in the same one line', () => {
+        const { root, text } = render({ kind: 'phone' });
+        expect(text('.account-full-sheet__phrase')).toBe(
+            'Ce compte est déjà utilisé sur ton téléphone.'
+        );
+        expect(text('.account-full-sheet__phrase b')).toBe('ton téléphone');
+        expect(root.querySelectorAll('p')).toHaveLength(1);
+        expect(root.querySelector('.account-full-sheet__places')).toBeNull();
+        expect(root.querySelector('img')).toBeNull();
+    });
+
+    it('says « ton PC » on the phone when its PC holds the place, in the same one line', () => {
+        const { root, text } = render({ kind: 'pc' });
+        expect(text('.account-full-sheet__phrase')).toBe(
+            'Ce compte est déjà utilisé sur ton PC.'
+        );
+        expect(text('.account-full-sheet__phrase b')).toBe('ton PC');
+        expect(root.querySelectorAll('p')).toHaveLength(1);
+        expect(root.querySelector('img')).toBeNull();
+    });
+
     it('closes with true to start anyway, false to cancel', () => {
         const { root, close } = render({ kind: 'other-device' });
         (
@@ -131,5 +157,30 @@ describe('AccountFullSheetComponent (compte-plein.html, Hugo 17 Nov 2026 13:22)'
             ariaLabelledBy: 'account-full-label',
             ariaDescribedBy: 'account-full-phrase',
         });
+    });
+
+    // 3R-TEL-COMPTE-PLEIN-ANNULER-DEPASSE-F5 (19 Dec 2026): at 390 px,
+    // « Annuler » ran out of the sheet and of the screen. Compiled from the
+    // real stylesheet; the real widths are measured by the phone's e2e.
+    it('puts the two buttons one under the other on a phone held upright, side by side elsewhere', () => {
+        const root = process.cwd();
+        const { compile } = createRequire(
+            resolve(root, 'node_modules/@angular/build/package.json')
+        )('sass') as { compile(path: string): { css: string } };
+        const css = compile(
+            resolve(
+                root,
+                'libs/portal/xtream/feature/src/lib/account-full/account-full-sheet.component.scss'
+            )
+        ).css.replace(/\s+/g, ' ');
+        const [everywhere, phone] = css.split('@media (max-width: 480px) {');
+        expect(phone).toContain(
+            '.account-full-sheet__buttons { flex-direction: column; align-items: stretch; }'
+        );
+        expect(phone).toContain(
+            '.account-full-sheet__pill { justify-content: center; }'
+        );
+        expect(everywhere).toContain('.account-full-sheet__buttons {');
+        expect(everywhere).not.toContain('flex-direction: column; align-items');
     });
 });

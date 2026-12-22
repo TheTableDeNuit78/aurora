@@ -30,10 +30,6 @@ export function limitCast(cast: TmdbCastMember[]): TmdbCastMember[] {
         .filter((member) => Boolean(member.name));
 }
 
-export function topCast(credits: TmdbCredits | undefined): TmdbCastMember[] {
-    return limitCast(fullCast(credits));
-}
-
 /**
  * The whole cast in billing order, for the "Cast & crew" row (C154 a, Hugo,
  * 27 Nov 2026 at 02:25: « tout les acteurs. sans se trompe sur les

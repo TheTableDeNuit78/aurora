@@ -7,7 +7,7 @@
     [class.is-settings-route]="isSettingsRoute()"
     [appLayoutSlide]="leadingNavigationKey()"
     [layoutSlideRecordOn]="controlsLayoutKey()"
-    layoutSlideTargets=".context-drawer-toggle, .search-field, .header-actions"
+    layoutSlideTargets=".context-drawer-toggle, .search-field, .search-loupe--page, .header-actions"
 >
     <!-- "Retour": a page's own Back, or the history one off the bar's
          screens. Under the bar at its left edge (in the header row on
@@ -22,16 +22,44 @@
             (click)="backRequested.emit()"
             (keydown.escape)="onBackEscape($event)"
             [matTooltip]="
-                back.escapeShortcut() ? backLabel + ' (Esc)' : backLabel
+                (back.escapeShortcut()
+                    ? backLabel +
+                      ' (' +
+                      ('WORKSPACE.SHORTCUTS.KEY_NAMES.ESCAPE' | translate) +
+                      ')'
+                    : backLabel
+                ) | onTouch: backLabel
             "
             [attr.aria-label]="backLabel"
             [attr.aria-keyshortcuts]="back.escapeShortcut() ? 'Escape' : null"
         >
-            <mat-icon aria-hidden="true" svgIcon="arrow_back" />
+            <!-- « ‹ » on a phone's titled screen, as its mock-ups draw it
+                 (`historique.html:49`); the PC keeps its arrow. -->
+            <mat-icon
+                aria-hidden="true"
+                [svgIcon]="phoneTitle() ? 'chevron_left' : 'arrow_back'"
+            />
             <span class="header-back__label">{{
                 'WORKSPACE.SHELL.BAR.BACK' | translate
             }}</span>
         </button>
+    }
+    @if (phoneTitle(); as title) {
+        <h1 class="header-title" data-test-id="workspace-header-title">
+            {{ title }}
+        </h1>
+        @if (phoneAction(); as action) {
+            <button
+                type="button"
+                class="header-phone-action"
+                [class.header-phone-action--danger]="action.danger"
+                [attr.data-test-id]="action.id"
+                (click)="action.run()"
+            >
+                <mat-icon aria-hidden="true" [svgIcon]="action.icon" />
+                {{ action.labelKey | translate }}
+            </button>
+        }
     }
 
     <!-- Phone-only (≤640px, CSS-hidden above): on phones the context panel
@@ -47,8 +75,12 @@
             mat-icon-button
             data-test-id="context-drawer-toggle"
             (click)="onContextDrawerToggleRequested()"
-            [matTooltip]="contextDrawerTooltipKey() | translate"
-            [attr.aria-label]="contextDrawerToggleAriaKey() | translate"
+            [matTooltip]="
+                'WORKSPACE.SHELL.CONTEXT_DRAWER_CATEGORIES_TOOLTIP' | translate
+            "
+            [attr.aria-label]="
+                'WORKSPACE.SHELL.CONTEXT_DRAWER_CATEGORIES_TOGGLE' | translate
+            "
             [attr.aria-expanded]="isContextDrawerOpen()"
         >
             <mat-icon svgIcon="menu_open" />
@@ -58,14 +90,34 @@
     <!-- The old bar's search: the magnifier alone, the field unfolding to
          its left (230px) on focus or while it holds a query. Folded, the
          field lies transparent over the magnifier, so a click there or Tab
-         lands in it. Settings search works without any playlist. Not on
-         the Search page, which has its own large field. -->
-    @if ((!hasNoPlaylists() || isSettingsRoute()) && !searchOwnedByPage()) {
+         lands in it. Settings search works without any playlist. Not where
+         the page owns the query, nor on a phone's titled screen
+         (`showSearch`).
+         A phone held upright (3R-TEL-LOUPE-DROITE, `accueil.html:24`): where
+         Enter would open a search page, the magnifier is a round of the bar,
+         before ☆ and ⚙, that opens it; on that page the field lies open
+         across the bar (`search-field--screen`). -->
+    @if (searchPageLoupe()) {
+        <button
+            type="button"
+            class="bar-round search-loupe search-loupe--page"
+            data-test-id="workspace-search-loupe"
+            (click)="onSearchPageRequested()"
+            [attr.aria-label]="'WORKSPACE.SHELL.SEARCH_LABEL' | translate"
+        >
+            <mat-icon aria-hidden="true" svgIcon="search" />
+        </button>
+    } @else if (showSearch()) {
         <label
             class="search-field"
+            [class.search-field--screen]="phoneSearchScreen()"
             [class.is-open]="searchQuery().length > 0"
             for="workspace-shell-search-input"
-            [matTooltip]="'WORKSPACE.SHELL.BAR.SEARCH_TOOLTIP' | translate"
+            [matTooltip]="
+                'WORKSPACE.SHELL.BAR.SEARCH_TOOLTIP'
+                    | translate
+                    | onTouch: ('WORKSPACE.SHELL.SEARCH_LABEL' | translate)
+            "
             [matTooltipPosition]="'below'"
         >
             <span class="search-box">
@@ -92,21 +144,6 @@
                         {{ searchStatusLabel() }}
                     </span>
                 }
-                <!-- Phones only: there the palette has no keyboard, and this
-                     button is the only pointer-driven way into it. -->
-                <button
-                    type="button"
-                    class="command-trigger"
-                    (click)="onCommandPaletteRequested()"
-                    [matTooltip]="
-                        'WORKSPACE.SHELL.COMMAND_PALETTE_SHORTCUT' | translate
-                    "
-                    [attr.aria-label]="
-                        'WORKSPACE.SHELL.OPEN_COMMAND_PALETTE' | translate
-                    "
-                >
-                    <mat-icon class="command-trigger__icon" svgIcon="bolt" />
-                </button>
             </span>
             <span class="bar-round search-loupe" aria-hidden="true">
                 <mat-icon svgIcon="search" />
@@ -124,14 +161,16 @@
                         !sidebarToggle.expanded
                     "
                     (click)="onHeaderSidebarToggleRequested()"
-                    [matTooltip]="sidebarToggle.tooltip"
+                    [matTooltip]="
+                        sidebarToggle.tooltip | onTouch: sidebarToggle.ariaLabel
+                    "
                     [attr.aria-label]="sidebarToggle.ariaLabel"
                     [attr.aria-pressed]="sidebarToggle.expanded"
                 >
                     <mat-icon svgIcon="view_sidebar" />
                 </button>
             }
-            @if (headerShortcut(); as action) {
+            @if (shownShortcut(); as action) {
                 <button
                     type="button"
                     class="bar-round header-shortcut"

@@ -21,12 +21,9 @@ describe('WorkspaceModalCoverService', () => {
         drawer = TestBed.inject(WorkspaceShellContextDrawerService);
     });
 
-    it('starts uncovered', () => {
+    it('starts uncovered, and is covered by the open drawer, which does not hold the page', () => {
         expect(cover.covered()).toBe(false);
         expect(cover.held()).toBe(false);
-    });
-
-    it('is covered by the open drawer, which does not hold the page', () => {
         drawer.open();
         expect(cover.covered()).toBe(true);
         expect(cover.held()).toBe(false);

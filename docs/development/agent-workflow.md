@@ -148,79 +148,11 @@ from the pre-edit version and reapply only intended changes; preserve unrelated
 user edits. Use the merge-base version only if it actually represents that
 pre-edit state. Review the diff rather than blindly restoring an older branch.
 
-## Plans and completion reports
+## Completion reports
 
-Save only finalized plans in `.plans/YYYY-MM-DD-short-topic.md`; use numeric
-suffixes for collisions. Do not save drafts or questions there. If an active
-mode forbids writes, save the approved plan on entering execution.
 Completion reports list changed docs, tests added/updated, commands and results,
-skipped validation with reasons, and release-note status. A docs-only task needs
+and skipped validation with reasons. A docs-only task needs
 Markdown/link validation, not app unit/E2E tests. Tooling changes need their own tests.
-
-## Local review before a pull request
-
-A push to a pull-request branch can restart the CI matrix, and runs from
-several open pull requests can queue behind one another. Fix rounds happen
-locally: push only a commit that both reviewers have already accepted.
-
-Greptile reviews committed work only. Commit first, then fetch the destination
-branch and resolve it to a commit SHA. For a PR into `master` on `origin`:
-
-```sh
-review_base=$(
-    git fetch --quiet --no-tags origin \
-        +refs/heads/master:refs/remotes/origin/master &&
-    git rev-parse --verify 'refs/remotes/origin/master^{commit}'
-)
-```
-
-For a fork, use the remote for the repository receiving the PR in both lines
-inside the assignment. If the fetch and resolution succeed, pass the SHA to
-both reviewers so they use the same commit even if they select different Git
-remotes. Run them from the branch's worktree and keep their output outside it.
-
-- Codex: `codex review --base "$review_base" -c model_reasoning_effort=high`.
-  The verdict is the final message on stdout; stderr carries the session log.
-  The flag pins the review effort whatever the caller's default is. Codex
-  otherwise runs with the caller's own configuration and may install
-  dependencies or run tests in the worktree, so do not start other installs or
-  builds there while it reviews.
-- Greptile: `greptile review -b "$review_base" --json`. Clean means
-  `confidence` is 5 and `comments` is empty. A non-zero exit means the review
-  did not run, not that it found problems.
-
-1. Finish the change and its targeted checks, then commit.
-2. Run both reviewers on the same commit; they are independent and can run in
-   parallel.
-3. Check every finding against the code. Fix the real ones and note a one-line
-   reason for each one declined. Never clear a finding by suppressing a rule or
-   weakening a test.
-4. Commit the fixes and review again. Stop when both reviewers are clean on the
-   same commit. Also stop after five rounds, or when a round repeats the
-   previous findings, and report what remains instead of pushing.
-5. Push, open the pull request, and name the reviewed commit and any declined
-   findings in the completion report.
-
-Check which commit each GitHub bot reviewed. After a push, request a fresh
-review if a bot still reports an older head. Comment `@codex review` for Codex
-or `@greptileai` for Greptile. Collect the whole round of bot findings and CI
-failures, fix it locally, pass both local reviewers again and push once.
-
-When reporting whether a PR is ready, distinguish the reviewed head from the
-base actually tested by CI. Query the live destination branch in the receiving
-repository with `gh api repos/OWNER/REPO/git/ref/heads/BRANCH --jq .object.sha`.
-The PR's stored base SHA can lag the branch. For a check that used
-[GitHub's PR merge checkout](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows#how-the-merge-branch-affects-your-workflow),
-the checkout log's commit identifies the tested merge. Compare its first
-parent with the intended base and its second parent with the reviewed head.
-For a head-only checkout, compare the checkout SHA with the reviewed head.
-If newer base changes overlap the PR, verify the affected behavior in the
-combined tree before relying on the earlier CI results.
-
-A reviewer whose CLI is missing, signed out, outside a Greptile organization or
-left without reviewable files (Greptile ignores Markdown-only changes) does not
-block the other one. Say which reviewer did not run; do not install a CLI, sign
-in or onboard an account on the maintainer's behalf.
 
 ## Repository skills
 
@@ -244,8 +176,7 @@ Git must check out directory symlinks as symlinks. On Windows, enable Developer
 Mode or run with symlink privileges and clone with `git -c core.symlinks=true clone`;
 for an existing checkout, enable `core.symlinks` and re-check out the tracked links
 after preserving local changes. Plain text link placeholders do not load as skills.
-The validator checks every shared skill's relative Claude link and retains the
-required release skills. Historical plans and migration ledgers keep their original
+The validator checks every shared skill's relative Claude link. Migration ledgers keep their original
 paths as an audit record; use the context map for current locations.
 
 Run `pnpm run skills:validate` after changing a committed skill or a literal
@@ -314,17 +245,22 @@ supported entry points for composed tasks:
 
 Electron backend build depends on the web build; outputs live under
 `dist/apps/electron-backend` and `dist/apps/web` and packaging combines them.
-Use [the validation map](../architecture/validation-map.md) for test/lint tasks
-and [the release pipeline](../architecture/release-pipeline.md) for packaging.
+Use [the validation map](../architecture/validation-map.md) for test/lint tasks.
 
 ## Shared search text folding
 
 Use `foldSearchText` from `libs/shared/interfaces/src/lib/search-text-fold.util.ts`
 on both sides of every in-memory search comparison. Channel lists, catalog and
-category filters, command palette, sources and downloads must share this fold;
+category filters, settings search, sources and downloads must share this fold;
 row filtering and count/queue sources must not diverge. It lowercases without a
-locale, normalizes to NFC, then strips remaining combining marks. Composing first
-keeps canonical spellings equivalent while preserving accents; the leftover dot
-in Turkish dotted İ is stripped so it matches plain i. Do not substitute
-`toLocaleLowerCase`. Electron content search uses the same fold and adds explicit
-Turkish-locale İ variants to LIKE/GLOB queries because SQLite LIKE folds only ASCII.
+locale, decomposes (NFKD), strips the Latin/Greek/Cyrillic accents
+(U+0300–U+036F), reads « œ », « æ », the final « ς » and the dotless « ı » as
+« oe », « ae », « σ » and « i », takes apostrophes and hyphens out and closes
+runs of whitespace to one space: « amelie » finds « Amélie », « lhomme » finds
+« L’Homme », « fr tf1 » finds « FR - TF1 ». It only ever finds more than an
+accent-keeping fold. `foldSearchCase` keeps IPTVnator's accent-sensitive fold
+(NFC, leftover marks stripped) for keys that must keep accents, such as the
+Direct's twin channels. The settings search ranks on `searchTextForms().spaced`
+so a word after an apostrophe still starts a word. Do not substitute
+`toLocaleLowerCase`. Electron content search adds explicit Turkish-locale İ
+variants to LIKE/GLOB queries because SQLite LIKE folds only ASCII.

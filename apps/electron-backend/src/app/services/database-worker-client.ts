@@ -26,6 +26,7 @@ import {
     readSqlStatementsMessageCount,
 } from '../workers/database-worker-sql-statement-count';
 import { resolveWorkerRuntimeBootstrap } from '../workers/worker-runtime-paths';
+import { noteDatabaseDamage } from './database-damage-note';
 
 type PendingRequest = {
     resolve: (value: unknown) => void;
@@ -43,10 +44,15 @@ function createWorkerError(error: {
     message: string;
     name?: string;
     stack?: string;
+    code?: string;
 }): Error {
     const workerError = new Error(error.message);
     workerError.name = error.name || 'DatabaseWorkerError';
     workerError.stack = error.stack || workerError.stack;
+    // 4-24 c: SQLite's code, as better-sqlite3 puts it on its errors.
+    if (error.code) {
+        Object.assign(workerError, { code: error.code });
+    }
     return workerError;
 }
 
@@ -294,11 +300,13 @@ export class DatabaseWorkerClient {
             });
         }
 
-        pendingRequest.reject(
-            createWorkerError(
-                message.error ?? { message: 'Database worker request failed' }
-            )
+        const error = createWorkerError(
+            message.error ?? { message: 'Database worker request failed' }
         );
+        // 4-24 c: SQLite said « damaged » — the base is checked at the next
+        // start; any other failure leaves it as it is.
+        noteDatabaseDamage(error, 'database-worker');
+        pendingRequest.reject(error);
     }
 
     private handleWorkerFailure(error: Error): void {

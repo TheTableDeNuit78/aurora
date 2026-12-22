@@ -1,9 +1,10 @@
 @use '../player-controls/player-palette' as palette;
-@use '../../../../styles/focus-ring';
+@use '../../../../styles/empty-state' as empty;
+@use 'episode-row' as row;
 
 // Stamped into the fullscreen panel's body, which is its single flex child;
-// the list below is the body's only scroll owner. The panel wears the
-// `dark-theme` context class, so the light-on-dark palette here is fixed.
+// the list below is the body's only scroll owner. Its rows are the series
+// sheet's episodes (`_episode-row.scss`, shared with the « Up next » rail).
 // The panel sits beside the controls host, outside its `--pc-*` scope, so it
 // declares the player's progress colour itself.
 :host {
@@ -24,17 +25,14 @@
 
 .episode-panel__tabs {
     flex-shrink: 0;
-    padding: 10px 12px 8px;
-    border-bottom: 1px solid rgba(255, 255, 255, 0.08);
-    // The season tabs read the app's text/tag tokens, which the light theme
-    // resolves to dark ink. This panel is always dark, so they are pinned to
-    // the light-on-dark palette here; custom properties reach the child.
-    --text-primary: #ffffff;
-    --text-secondary: rgba(255, 255, 255, 0.72);
-    --text-muted: rgba(255, 255, 255, 0.5);
-    --tag-bg: rgba(255, 255, 255, 0.1);
-    --tag-border: rgba(255, 255, 255, 0.22);
-    --accent-success: #4ade80;
+    padding: 12px;
+    border-bottom: 1px solid var(--app-separator);
+    // What the « back to playing » chip of the season tabs reads; custom
+    // properties reach the child.
+    --text-primary: var(--app-heading-color);
+    --text-secondary: var(--app-muted-color);
+    --tag-bg: var(--app-card-hover-bg);
+    --tag-border: var(--app-separator);
 }
 
 // ─── Season strip: the shown season's poster, name and count above the tabs ──
@@ -43,7 +41,7 @@
     display: flex;
     align-items: center;
     gap: 12px;
-    margin: 0 4px 10px;
+    margin: 0 0 12px;
 }
 
 .episode-panel__season-poster {
@@ -51,9 +49,8 @@
     width: 44px;
     aspect-ratio: 2 / 3;
     object-fit: cover;
-    border-radius: 4px;
-    background: rgba(255, 255, 255, 0.08);
-    box-shadow: 0 4px 14px rgba(0, 0, 0, 0.5);
+    border-radius: 8px;
+    background: var(--app-series-episode-still-bg, var(--app-widget-bg));
 }
 
 .episode-panel__season-meta {
@@ -63,182 +60,87 @@
 }
 
 .episode-panel__season-name {
-    font-size: 0.9rem;
+    font-size: 14px;
     font-weight: 600;
-    color: #ffffff;
+    color: var(--app-heading-color);
 }
 
 .episode-panel__season-count {
-    font-size: 0.76rem;
-    color: rgba(255, 255, 255, 0.6);
+    font-size: 12px;
+    color: var(--app-muted-color);
 }
 
 .episode-panel__list {
-    // Positioned so a row's offsetTop is measured against this scroll box.
-    position: relative;
-    display: grid;
-    gap: 4px;
-    align-content: start;
-    flex: 1;
-    min-height: 0;
-    margin: 0;
-    padding: 8px;
-    list-style: none;
-    overflow-y: auto;
-    scrollbar-width: thin;
-    scrollbar-color: rgba(255, 255, 255, 0.24) transparent;
+    @include row.list;
 }
 
 .episode-panel__row {
     display: block;
 }
 
+// Loading, empty and failed: the small states of every pane.
 .episode-panel__state {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    gap: 10px;
-    padding: 28px 12px;
-    color: rgba(255, 255, 255, 0.6);
-    font-size: 0.85rem;
+    @include empty.state;
 
-    mat-icon {
-        color: rgba(255, 255, 255, 0.4);
+    > mat-icon {
+        @include empty.icon;
+    }
+
+    > span {
+        @include empty.text;
     }
 }
 
-.episode-panel__state--stacked {
-    flex-direction: column;
+.episode-panel__state--failed {
+    @include empty.error;
 }
 
 .episode-panel__retry {
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-    padding: 7px 14px;
-    border: 1px solid rgba(255, 255, 255, 0.22);
-    border-radius: 999px;
-    background: transparent;
-    color: #ffffff;
-    font: inherit;
-    font-size: 0.8rem;
-    cursor: pointer;
-
-    &:hover,
-    &:focus-visible {
-        background: rgba(255, 255, 255, 0.1);
-    }
-
-    &:focus-visible {
-        @include focus-ring.focus-ring-declarations($offset: -2px);
-    }
-
-    mat-icon {
-        width: 16px;
-        height: 16px;
-        font-size: 16px;
-        color: inherit;
-    }
+    @include empty.button;
 }
 
 // ─── Row ─────────────────────────────────────────────────────────────────────
 
 .episode-panel__item {
-    display: flex;
-    gap: 12px;
-    align-items: flex-start;
-    width: 100%;
-    padding: 8px;
-    border: 0;
-    border-radius: 10px;
-    background: transparent;
-    color: inherit;
-    font: inherit;
-    text-align: left;
-    cursor: pointer;
-    transition: background-color 120ms ease;
-
-    &:hover,
-    &:focus-visible {
-        background: rgba(255, 255, 255, 0.1);
-    }
-
-    &:focus-visible {
-        @include focus-ring.focus-ring-declarations($offset: -2px);
-    }
+    @include row.item(112px auto minmax(0, 1fr));
 }
 
-// The playing row wears the settings panel's selected-option tint: cyan means
-// "this is on" across the player chrome.
 .episode-panel__item--playing {
-    background: rgba(92, 214, 255, 0.14);
-    cursor: default;
-
-    // Keep the cue while the row is hovered or focused.
-    &:hover,
-    &:focus-visible {
-        background: rgba(92, 214, 255, 0.2);
-    }
-}
-
-// Watched rows step back so the unwatched ones read as "what's left".
-.episode-panel__item--watched:not(.episode-panel__item--playing) {
-    .episode-panel__still,
-    .episode-panel__number,
-    .episode-panel__title {
-        opacity: 0.7;
-    }
+    @include row.playing;
 }
 
 .episode-panel__thumb {
-    position: relative;
-    display: flex;
-    flex: none;
-    align-items: center;
-    justify-content: center;
-    width: 128px;
-    aspect-ratio: 16 / 9;
-    border-radius: 6px;
-    overflow: hidden;
-    background: rgba(255, 255, 255, 0.08);
+    @include row.thumb;
 }
 
 .episode-panel__still {
-    width: 100%;
-    height: 100%;
-    object-fit: cover;
+    @include row.still;
 }
 
-// No still (no TMDB match, provider repeats the poster): a large numeral
-// tile stands in, so the row reads as designed rather than as a broken image.
 .episode-panel__number {
-    font-size: 1.6rem;
-    font-weight: 700;
-    letter-spacing: 0.02em;
-    color: rgba(255, 255, 255, 0.55);
-    font-variant-numeric: tabular-nums;
+    @include row.number;
 }
 
-.episode-panel__playing-badge {
-    position: absolute;
-    inset: 0;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    background: rgba(0, 0, 0, 0.45);
+.episode-panel__play {
+    @include row.play;
+}
 
-    mat-icon {
-        color: #ffffff;
-    }
+.episode-panel__item:hover .episode-panel__play,
+.episode-panel__item:focus-visible .episode-panel__play,
+.episode-panel__item--playing .episode-panel__play {
+    @include row.play-shown;
+}
+
+.episode-panel__play-glyph {
+    @include row.play-glyph;
+}
+
+.episode-panel__watched {
+    @include row.watched;
 }
 
 .episode-panel__progress {
-    position: absolute;
-    left: 0;
-    right: 0;
-    bottom: 0;
-    height: 3px;
-    background: rgba(255, 255, 255, 0.28);
+    @include row.progress;
 }
 
 .episode-panel__progress-bar {
@@ -249,72 +151,51 @@
 
 // ─── Text ────────────────────────────────────────────────────────────────────
 
+.episode-panel__code {
+    font-size: 14px;
+    line-height: 1.5;
+    color: var(--app-series-episode-number, var(--app-muted-color));
+    font-variant-numeric: tabular-nums;
+}
+
 .episode-panel__meta {
-    display: grid;
-    gap: 3px;
-    min-width: 0;
-    flex: 1;
-    padding-top: 2px;
-}
-
-.episode-panel__label {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 8px;
-    align-items: center;
-    font-size: 0.74rem;
-    font-weight: 700;
-    letter-spacing: 0.05em;
-    color: rgba(255, 255, 255, 0.72);
-}
-
-.episode-panel__duration {
-    font-weight: 500;
-    letter-spacing: 0.02em;
-    color: rgba(255, 255, 255, 0.5);
-}
-
-.episode-panel__watched {
-    width: 15px;
-    height: 15px;
-    font-size: 15px;
-    color: var(--accent-success, #4ade80);
+    @include row.meta;
 }
 
 .episode-panel__now-playing {
-    font-size: 0.62rem;
-    letter-spacing: 0.14em;
-    text-transform: uppercase;
-    color: #5cd6ff;
+    @include row.now-playing;
 }
 
 .episode-panel__title {
-    font-size: 0.92rem;
-    font-weight: 600;
-    line-height: 1.25;
-    color: #ffffff;
+    @include row.title;
+}
+
+.episode-panel__overview {
+    font-size: 12.5px;
+    line-height: 1.5;
+    color: var(--app-series-episode-plot, var(--app-muted-color));
     display: -webkit-box;
     -webkit-line-clamp: 2;
     -webkit-box-orient: vertical;
     overflow: hidden;
 }
 
-.episode-panel__overview {
-    font-size: 0.78rem;
-    line-height: 1.4;
-    color: rgba(255, 255, 255, 0.62);
-    display: -webkit-box;
-    -webkit-line-clamp: 3;
-    -webkit-box-orient: vertical;
-    overflow: hidden;
+.episode-panel__duration {
+    font-size: 12px;
+    line-height: 1.5;
+    color: var(--app-series-episode-time, var(--app-muted-color));
+    font-variant-numeric: tabular-nums;
 }
 
 @container (max-width: 560px) {
-    .episode-panel__thumb {
-        width: 104px;
+    .episode-panel__item {
+        grid-template-columns: 96px auto minmax(0, 1fr);
     }
+}
 
-    .episode-panel__overview {
-        -webkit-line-clamp: 2;
+@media (prefers-reduced-motion: reduce) {
+    .episode-panel__item,
+    .episode-panel__play {
+        transition: none;
     }
 }

@@ -7,7 +7,6 @@ import { StorageMap } from '@ngx-pwa/local-storage';
 import { of } from 'rxjs';
 import { EpgService } from '@iptvnator/epg/data-access';
 import { PlaylistContextFacade } from '@iptvnator/playlist/shared/util';
-import { PORTAL_EXTERNAL_PLAYBACK } from '@iptvnator/portal/shared/util';
 import {
     DataService,
     PlaylistsService,
@@ -24,7 +23,6 @@ import {
     epgServiceMock,
     epgUrlSetting,
     epgViewMode,
-    externalSession,
     player,
     playlistId,
     playlistsServiceMock,
@@ -36,13 +34,6 @@ import {
     syncStoreState,
     translateServiceProvider,
 } from './video-player.spec-harness';
-
-jest.unstable_mockModule('video.js', () => ({
-    default: jest.fn(),
-}));
-jest.unstable_mockModule('@yangkghjh/videojs-aspect-ratio-panel', () => ({}));
-jest.unstable_mockModule('videojs-contrib-quality-levels', () => ({}));
-jest.unstable_mockModule('videojs-quality-selector-hls', () => ({}));
 
 /**
  * What may NOT open the programme guide. The guide mounts in the page flow,
@@ -84,10 +75,9 @@ describe('VideoPlayerComponent — guide gating', () => {
         setFullscreenElement(null);
         syncStoreState(sampleChannel);
         playlistId.set('playlist-1');
-        player.set(VideoPlayer.VideoJs);
+        player.set(VideoPlayer.Html5Player);
         showCaptions.set(false);
         stripCountryPrefix.set(false);
-        externalSession.set(null);
         storeMock.dispatch.mockClear();
 
         await TestBed.configureTestingModule({
@@ -113,7 +103,6 @@ describe('VideoPlayerComponent — guide gating', () => {
                     useValue: {
                         supportsEpg: true,
                         isElectron: false,
-                        supportsRemoteControl: false,
                     },
                 },
                 { provide: PlaylistsService, useValue: playlistsServiceMock },
@@ -145,10 +134,6 @@ describe('VideoPlayerComponent — guide gating', () => {
                             of({ player: player() } as Partial<Settings>)
                         ),
                     },
-                },
-                {
-                    provide: PORTAL_EXTERNAL_PLAYBACK,
-                    useValue: { activeSession: externalSession },
                 },
             ],
         })
@@ -212,8 +197,8 @@ describe('VideoPlayerComponent — guide gating', () => {
         overlayContainer.appendChild(dialog);
         document.body.appendChild(overlayContainer);
 
-        // The header action and the command palette go through `openGuide()`
-        // without an event to inspect.
+        // The header action goes through `openGuide()` without an event to
+        // inspect.
         component.openGuide();
         expect(component.guideOpen()).toBe(false);
 

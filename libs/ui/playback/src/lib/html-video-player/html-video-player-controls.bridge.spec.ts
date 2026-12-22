@@ -131,6 +131,83 @@ describe('HtmlVideoPlayerControlsBridge lifecycle', () => {
         bridge.destroy();
     });
 
+    it("passes the film's own subtitles to the menu, and its ask back (C301 step 2)", () => {
+        let filmState: 'offer' | 'loading' | null = 'offer';
+        const load = jest.fn(() => {
+            filmState = 'loading';
+        });
+        const adapter = new WebVideoControlsAdapter();
+        const bridge = new HtmlVideoPlayerControlsBridge({
+            video: createVideo({ duration: 87, seekableEnds: [80] }),
+            adapter,
+            isLive: () => false,
+            showCaptions: () => true,
+            filmSubtitles: { state: () => filmState, load },
+        });
+
+        bridge.attach();
+        bridge.setSource({ kind: 'native' });
+        expect(adapter.state().filmSubtitles).toBe('offer');
+
+        adapter.commands.loadFilmSubtitles?.();
+        expect(load).toHaveBeenCalledTimes(1);
+        // The command refreshes: the menu reads the search at once.
+        expect(adapter.state().filmSubtitles).toBe('loading');
+        bridge.destroy();
+    });
+
+    it("C416 A: puts the film's sounds read by the PC in the menu, its choice and ⚙'s ask back", () => {
+        const select = jest.fn();
+        const list = jest.fn();
+        const adapter = new WebVideoControlsAdapter();
+        const bridge = new HtmlVideoPlayerControlsBridge({
+            video: createVideo({ duration: 87, seekableEnds: [80] }),
+            adapter,
+            isLive: () => false,
+            showCaptions: () => true,
+            filmAudio: {
+                tracks: () => [
+                    { id: 0, label: 'Français', selected: true },
+                    { id: 1, label: 'Anglais', selected: false },
+                ],
+                select,
+                list,
+            },
+        });
+
+        bridge.attach();
+        bridge.setSource({ kind: 'native' });
+        expect(adapter.capabilities().audioTracks).toBe(true);
+        expect(adapter.state().audioTracks.map((t) => t.label)).toEqual([
+            'Français',
+            'Anglais',
+        ]);
+
+        adapter.commands.setAudioTrack(1);
+        expect(select).toHaveBeenCalledWith(1);
+        adapter.commands.listFilmTracks?.();
+        expect(list).toHaveBeenCalledTimes(1);
+        bridge.destroy();
+    });
+
+    it('reads no film subtitles without the relay behind the player', () => {
+        const adapter = new WebVideoControlsAdapter();
+        const bridge = new HtmlVideoPlayerControlsBridge({
+            video: createVideo({ duration: 87, seekableEnds: [80] }),
+            adapter,
+            isLive: () => false,
+            showCaptions: () => true,
+        });
+
+        bridge.attach();
+        bridge.setSource({ kind: 'native' });
+        expect(adapter.state().filmSubtitles).toBeNull();
+        expect(() => adapter.commands.loadFilmSubtitles?.()).not.toThrow();
+        // C416 A: nor the film sounds.
+        expect(() => adapter.commands.listFilmTracks?.()).not.toThrow();
+        bridge.destroy();
+    });
+
     it('lets non-MPEG-TS sources fall back to the video duration', () => {
         const adapter = new WebVideoControlsAdapter();
         const bridge = new HtmlVideoPlayerControlsBridge({

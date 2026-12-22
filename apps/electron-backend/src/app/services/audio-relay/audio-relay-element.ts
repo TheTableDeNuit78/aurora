@@ -1,0 +1,108 @@
+import type { ServerResponse } from 'node:http';
+import {
+    type AudioRelaySource,
+    type AudioRelaySounds,
+    buildAudioRelayArgs,
+} from './audio-relay-args';
+import type { RelayReach } from './audio-relay-reach';
+import type { AudioRelaySessionSubtitles } from './audio-relay-subtitles';
+import type { RelayProcess, SpawnRelayProcess } from './audio-relay.server';
+
+/** The stream is written as it is read: no length, no byte ranges. */
+export const MP4_HEADERS = {
+    'Content-Type': 'video/mp4',
+    'Cache-Control': 'no-store',
+    'Accept-Ranges': 'none',
+};
+
+/** What runs the player's ffmpeg. */
+export interface RelayElementRunner {
+    readonly spawnProcess: SpawnRelayProcess;
+    readonly warn?: (message: string) => void;
+    /** `AudioRelayServerDeps.reach` (3R-SAUT-BLOQUE-RELAIS-F4). */
+    readonly reach?: (url: string) => Promise<RelayReach>;
+}
+
+/** The film the player reads, and its one ffmpeg at a time. */
+export interface RelayElementSession {
+    readonly source: AudioRelaySource;
+    /** Null without `filmSubtitles`: then nothing changes. */
+    readonly subtitles: AudioRelaySessionSubtitles | null;
+    process: RelayProcess | null;
+}
+
+/**
+ * `…/audio-relay/<token>?start=<s>`, for the <video> element: one ffmpeg
+ * from `start`; a newer request replaces it (the server stops the older).
+ */
+export function serveRelayElement(
+    runner: RelayElementRunner,
+    session: RelayElementSession,
+    start: number,
+    sounds: AudioRelaySounds,
+    binary: string,
+    response: ServerResponse
+): void {
+    const tracks = session.subtitles?.tracks ?? [];
+    const args = buildAudioRelayArgs(session.source, start, sounds, tracks);
+    // Without subtitles, the call of before: two pipes, no more.
+    const child =
+        tracks.length > 0
+            ? runner.spawnProcess(binary, args, tracks.length)
+            : runner.spawnProcess(binary, args);
+    session.process = child;
+    session.subtitles?.readPipes(child);
+
+    let stderr = '';
+    child.stderr?.on('data', (chunk: Buffer) => {
+        stderr = (stderr + chunk.toString()).slice(-2000);
+    });
+    // No status before ffmpeg's first byte: a 200 that then ends empty
+    // left the element waiting at 0:00 forever, without an error; a 502
+    // raises one, and the player gives the film back as it was.
+    const fail = () => {
+        if (response.destroyed) return;
+        if (!response.headersSent) response.writeHead(502);
+        response.end();
+    };
+    child.once('error', (error) => {
+        runner.warn?.(`Audio relay could not start ffmpeg: ${error.message}`);
+        fail();
+    });
+    child.once('close', (code) => {
+        if (session.process === child) session.process = null;
+        if (code && !response.destroyed) {
+            runner.warn?.(
+                `Audio relay ffmpeg stopped (${code}): ${stderr.trim()}`
+            );
+        }
+        fail();
+    });
+    response.once('close', () => {
+        // The element let go (a jump, a new film, the player closed).
+        if (session.process === child) session.process = null;
+        child.kill();
+    });
+    // 3R-SAUT-BLOQUE-RELAIS-F4: a server that lets no connection in is
+    // known in milliseconds; the element hears it at once, not 5.5 s on.
+    // A newer jump (another process) or a film already flowing: untouched.
+    void runner.reach?.(session.source.url).then(
+        (reach) => {
+            if (reach !== 'never' || session.process !== child) return;
+            if (response.headersSent || response.destroyed) return;
+            runner.warn?.(
+                'Audio relay: the source lets no connection in; ffmpeg stopped'
+            );
+            child.kill();
+            fail();
+        },
+        () => undefined
+    );
+
+    child.stdout?.once('data', (first: Buffer) => {
+        if (response.destroyed) return;
+        response.writeHead(200, MP4_HEADERS);
+        response.write(first);
+        child.stdout?.pipe(response);
+    });
+}

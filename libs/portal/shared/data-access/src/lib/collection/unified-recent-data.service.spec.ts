@@ -206,18 +206,18 @@ describe('UnifiedRecentDataService', () => {
         ['all', false],
         ['playlist', false],
     ] as const)(
-        'retains desktop catalog status through the history bridge, scope=%s native=%s',
-        async (scope, native) => {
+        'closes the kinds the PC left out of its catalog, none on the phone (scope=%s, pc=%s)',
+        async (scope, pc) => {
             const active = jest
                 .spyOn(TestBed.inject(HISTORY_PLAYLIST_BRIDGE), 'active')
-                .mockReturnValue(true);
-            const sqlite = jest
+                .mockReturnValue(!pc);
+            const storage = jest
                 .spyOn(
                     TestBed.inject(RuntimeCapabilitiesService),
-                    'supportsXtreamSqliteDataSource',
+                    'supportsPortalActivityStorage',
                     'get'
                 )
-                .mockReturnValue(native);
+                .mockReturnValue(pc);
             try {
                 store.select.mockReturnValue(
                     of([
@@ -229,17 +229,23 @@ describe('UnifiedRecentDataService', () => {
                         } satisfies Partial<PlaylistMeta>,
                     ])
                 );
+                const rows = ['movie', 'live'].map((type, index) => ({
+                    id: index + 1,
+                    xtream_id: index + 42,
+                    playlist_id: 'synthetic-xtream',
+                    type,
+                    title: `Synthetic ${type}`,
+                    category_id: 7,
+                    poster_url: '',
+                    catalog_status: 'present',
+                    viewed_at: '2026-11-06T12:00:00Z',
+                }));
                 xtreamDataSource.getRecentItems.mockResolvedValue(
-                    ['movie', 'live'].map((type, index) => ({
-                        id: index + 1,
-                        xtream_id: index + 42,
-                        type,
-                        title: `Synthetic ${type}`,
-                        category_id: 7,
-                        poster_url: '',
-                        catalog_status: 'present',
-                        viewed_at: '2026-11-06T12:00:00Z',
-                    }))
+                    pc ? [] : rows
+                );
+                dbService.getRecentItems.mockResolvedValue(pc ? rows : []);
+                dbService.getGlobalRecentlyViewed.mockResolvedValue(
+                    pc ? rows : []
                 );
                 const items = await service.getRecentItems(
                     scope,
@@ -248,23 +254,17 @@ describe('UnifiedRecentDataService', () => {
                 );
                 expect(items).toHaveLength(2);
                 expect(
-                    Boolean(
-                        items.find((item) => item.contentType === 'movie')
-                            ?.catalogDisabled
-                    )
-                ).toBe(native);
-                expect(
-                    Boolean(
-                        items.find((item) => item.contentType === 'live')
-                            ?.catalogDisabled
-                    )
-                ).toBe(false);
-                expect(
-                    items.every((item) => item.catalogStatus === 'present')
-                ).toBe(true);
+                    items
+                        .filter((item) => item.catalogDisabled)
+                        .map((item) => item.contentType)
+                ).toEqual(pc ? ['movie'] : []);
+                if (!pc)
+                    expect(
+                        items.every((item) => item.catalogStatus === 'present')
+                    ).toBe(true);
             } finally {
                 active.mockRestore();
-                sqlite.mockRestore();
+                storage.mockRestore();
             }
         }
     );

@@ -5,8 +5,43 @@ import {
     createContentTestStore,
     createDeferred,
     createPendingRestoreServiceMock,
+    PENDING_RESTORE_STATE,
     waitForCondition,
 } from './with-content.feature.spec-helpers';
+
+/**
+ * Hears a rejection left unhandled. With zone.js loaded, `Promise` is
+ * zone's: node never hears its lost rejections, and jest's sandbox keeps a
+ * spec's `process.on('unhandledRejection')` deaf anyway (its `process` is
+ * a copy). zone.js calls this hook itself for each one whose zone lets the
+ * error through (never inside an NgZone: it keeps it for onError). Only
+ * zone's promises reach it: a native one (an `async` function left native)
+ * is never heard here. The previous hook still hears each one; returns what
+ * puts it back.
+ */
+function listenToUnhandledRejections(
+    listener: (reason: unknown) => void
+): () => void {
+    const zone = (
+        globalThis as unknown as {
+            Zone?: { __symbol__(name: string): string; [key: string]: unknown };
+        }
+    ).Zone;
+    if (!zone) {
+        throw new Error('zone.js is not loaded: this guard would hear nothing');
+    }
+    const hook = zone.__symbol__('unhandledPromiseRejectionHandler');
+    const previous = zone[hook];
+    zone[hook] = function (this: unknown, reason: unknown): void {
+        listener(reason);
+        if (typeof previous === 'function') {
+            (previous as (reason: unknown) => void).call(this, reason);
+        }
+    };
+    return () => {
+        zone[hook] = previous;
+    };
+}
 
 jest.mock('@iptvnator/portal/shared/util', () => ({
     createLogger: () => ({
@@ -26,6 +61,7 @@ const TestContentStore = createContentTestStore(() => checkPortalStatusMock());
 const LIVE = [{ stream_id: 1, name: 'Chaîne' }];
 const MOVIES = [{ stream_id: 2, name: 'Film' }];
 const SERIES = [{ series_id: 3, name: 'Série' }];
+const CATEGORIES = [{ category_id: '5', category_name: 'Action' }];
 const ROWS: Record<StreamType, unknown[]> = {
     live: LIVE,
     movie: MOVIES,
@@ -80,7 +116,7 @@ describe('withContent warm start reads the saved catalogs together', () => {
             type === 'live' ? liveGate.promise : Promise.resolve(ROWS[type]);
         dataSource = {
             getCategories: jest.fn().mockResolvedValue([]),
-            getCachedCategories: jest.fn().mockResolvedValue([]),
+            getCachedCategories: jest.fn().mockResolvedValue(CATEGORIES),
             getContent: jest
                 .fn()
                 .mockImplementation(
@@ -262,7 +298,7 @@ describe('withContent warm start reads the saved catalogs together', () => {
     it('lets no read failure escape when the first read fails', async () => {
         const unhandled: unknown[] = [];
         const onUnhandled = (reason: unknown) => unhandled.push(reason);
-        process.on('unhandledRejection', onUnhandled);
+        const stopListening = listenToUnhandledRejections(onUnhandled);
         try {
             dataSource.getCachedContent.mockImplementation(
                 (_playlistId: string, type: StreamType) =>
@@ -283,13 +319,14 @@ describe('withContent warm start reads the saved catalogs together', () => {
             expect(store.isContentInitialized()).toBe(false);
             expect(unhandled).toEqual([]);
         } finally {
-            process.off('unhandledRejection', onUnhandled);
+            stopListening();
         }
     });
 
     // B — the route reads a warm playlist's catalogs while the provider
-    // answers its status (`prefetchWarmContent`); nothing is published until
-    // the path chosen after that status takes the reads.
+    // answers its status (`prefetchWarmContent`). The open page's own shows as
+    // soon as it is read (`publishWarmContent`, 5-FILMS-F3); the others wait
+    // for the path chosen after that status.
     describe('read ahead while the provider answers', () => {
         it('reads the scope ahead, and the initialization takes the reads without reading again', async () => {
             await store.prefetchWarmContent('search');
@@ -299,6 +336,8 @@ describe('withContent warm start reads the saved catalogs together', () => {
                 'movie',
                 'series',
             ]);
+            // The search is no type's page: nothing shows before the status.
+            await store.publishWarmContent();
             expect(store.vodStreams()).toEqual([]);
             expect(store.isContentInitialized()).toBe(false);
 
@@ -315,24 +354,132 @@ describe('withContent warm start reads the saved catalogs together', () => {
 
         // A section reads its own catalog first, then the ones the
         // initialization publishes before it: Films waited 32-74 ms after
-        // the status for the live read (fenêtre 1, 27 nov. 2026).
-        it('reads the section catalog first, then those published before it', async () => {
+        // the status for the live read (fenêtre 1, 27 nov. 2026), then for
+        // the provider itself, their films already read (5-FILMS-F3).
+        it('shows the section as soon as it is read, then loads the others without asking it again', async () => {
             await store.prefetchWarmContent('vod');
             expect(typesOf(dataSource.getCachedContent, 1)).toEqual([
                 'movie',
                 'live',
             ]);
 
+            // Direct is still being read, and nobody gave the status.
+            await store.publishWarmContent();
+            expect(store.vodStreams()).toEqual(MOVIES);
+            expect(store.vodStreamsPlaylistId()).toBe('playlist-1');
+            expect(store.vodCategories()).toEqual(CATEGORIES);
+            expect(store.vodCategoriesPlaylistId()).toBe('playlist-1');
+            expect(store.contentLoadStateByType().vod).toBe('ready');
+            expect(store.isContentInitialized()).toBe(false);
+
+            const initialization = store.initializeContent();
+            // On screen, never sent back to its loading.
+            expect(store.contentLoadStateByType()).toEqual({
+                live: 'loading',
+                vod: 'ready',
+                series: 'loading',
+            });
             liveGate.resolve(LIVE);
-            await store.initializeContent();
+            await initialization;
 
             expect(typesOf(dataSource.getCachedContent, 1)).toEqual([
                 'movie',
                 'live',
                 'series',
             ]);
+            expect(typesOf(dataSource.getCategories, 2)).toEqual([
+                'live',
+                'series',
+            ]);
+            expect(dataSource.getContent).not.toHaveBeenCalled();
             expect(store.liveStreams()).toEqual(LIVE);
             expect(store.vodStreams()).toEqual(MOVIES);
+            expect(store.vodCategories()).toEqual(CATEGORIES);
+            expect(store.isContentInitialized()).toBe(true);
+            // Its completion mark is still rewritten, in its turn: that is
+            // what links the favorites again.
+            expect(typesOf(databaseService.setXtreamImportStatus, 1)).toEqual([
+                'live',
+                'movie',
+                'series',
+            ]);
+        });
+
+        it('leaves an empty saved catalog to the provider path, without reading it again', async () => {
+            dataSource.getCachedContent.mockImplementation(
+                (_playlistId: string, type: StreamType) =>
+                    Promise.resolve(type === 'movie' ? [] : ROWS[type])
+            );
+            await store.prefetchWarmContent('vod');
+            await store.publishWarmContent();
+            expect(store.contentLoadStateByType().vod).not.toBe('ready');
+
+            await store.initializeContent();
+            expect(typesOf(dataSource.getContent, 2)).toEqual(['movie']);
+            expect(dataSource.getCachedContent).toHaveBeenCalledTimes(3);
+            expect(store.vodStreams()).toEqual(MOVIES);
+        });
+
+        // Each of these happens while the page's catalog is being read.
+        it.each<[string, () => unknown]>([
+            [
+                'no category is saved',
+                () => dataSource.getCachedCategories.mockResolvedValue([]),
+            ],
+            ['the account is reset', () => store.resetContent()],
+            ['another account opens', () => store.switchPlaylist('playlist-2')],
+            ['the load starts', () => store.initializeContent()],
+            [
+                'the load is blocked',
+                () => store.setContentInitBlockReason('error'),
+            ],
+            ['its categories are read again', () => store.reloadCategories()],
+            [
+                'its rows are to be read again',
+                () => store.reloadCachedContent(),
+            ],
+            [
+                'a restore arrives',
+                () =>
+                    pendingRestoreService.getOrThrow.mockReturnValue(
+                        PENDING_RESTORE_STATE
+                    ),
+            ],
+        ])('shows nothing ahead when %s', async (_when, happens) => {
+            if (_when === 'no category is saved') happens();
+            await store.prefetchWarmContent('vod');
+            const publishing = store.publishWarmContent();
+            if (_when !== 'no category is saved') void happens();
+            await publishing;
+
+            expect(store.vodStreams()).toEqual([]);
+            expect(store.contentLoadStateByType().vod).not.toBe('ready');
+        });
+
+        it('reads the shown section again when a restore arrived since', async () => {
+            await store.prefetchWarmContent('vod');
+            await store.publishWarmContent();
+            pendingRestoreService.getOrThrow.mockReturnValue(
+                PENDING_RESTORE_STATE
+            );
+            const restored = [{ stream_id: 4, name: 'Film restauré' }];
+            dataSource.getCachedContent.mockImplementation(
+                (_playlistId: string, type: StreamType) =>
+                    Promise.resolve(type === 'movie' ? restored : ROWS[type])
+            );
+            liveGate.resolve(LIVE);
+
+            await store.initializeContent();
+
+            expect(
+                typesOf(dataSource.getCachedContent, 1).filter(
+                    (type) => type === 'movie'
+                )
+            ).toHaveLength(2);
+            // Read, and shown: never left on its loading.
+            expect(store.vodStreams()).toEqual(restored);
+            expect(store.contentLoadStateByType().vod).toBe('ready');
+            expect(store.isContentInitialized()).toBe(true);
         });
 
         it('reads Séries first, then Direct and Films, and the initialization reads nothing again', async () => {
@@ -342,9 +489,27 @@ describe('withContent warm start reads the saved catalogs together', () => {
                 'live',
                 'movie',
             ]);
+            await store.publishWarmContent();
+            expect(store.serialStreams()).toEqual(SERIES);
+            expect(store.serialStreamsPlaylistId()).toBe('playlist-1');
+            expect(store.serialCategories()).toEqual(CATEGORIES);
+            expect(store.contentLoadStateByType().series).toBe('ready');
 
+            // Films shown, the content is loaded: the last marks written in
+            // the background hold nothing back, as before.
+            const marks = createDeferred<boolean>();
+            databaseService.setXtreamImportStatus.mockReturnValue(
+                marks.promise
+            );
+            const initialization = store.initializeContent();
             liveGate.resolve(LIVE);
-            await store.initializeContent();
+            await waitForCondition(
+                () => store.contentLoadStateByType().vod === 'ready'
+            );
+            await flush();
+            expect(store.isLoadingContent()).toBe(false);
+            marks.resolve(true);
+            await initialization;
 
             expect(dataSource.getCachedContent).toHaveBeenCalledTimes(3);
             expect(store.serialStreams()).toEqual(SERIES);
@@ -354,6 +519,12 @@ describe('withContent warm start reads the saved catalogs together', () => {
             await store.prefetchWarmContent('live');
 
             expect(typesOf(dataSource.getCachedContent, 1)).toEqual(['live']);
+
+            liveGate.resolve(LIVE);
+            await store.publishWarmContent();
+            expect(store.liveStreams()).toEqual(LIVE);
+            expect(store.liveCategories()).toEqual(CATEGORIES);
+            expect(store.contentLoadStateByType().live).toBe('ready');
         });
 
         it('lets the cached hydration of a section take only its own read', async () => {
@@ -367,6 +538,24 @@ describe('withContent warm start reads the saved catalogs together', () => {
             ]);
             expect(store.vodStreams()).toEqual(MOVIES);
             expect(store.liveStreams()).toEqual([]);
+        });
+
+        it('hydrates a section already shown without a read; a later retry reads it again', async () => {
+            await store.prefetchWarmContent('vod');
+            await store.publishWarmContent();
+
+            await store.hydrateCachedContent('vod');
+            expect(dataSource.getCachedContent).toHaveBeenCalledTimes(2);
+            expect(store.isContentInitialized()).toBe(true);
+            expect(store.vodStreams()).toEqual(MOVIES);
+
+            liveGate.resolve(LIVE);
+            await store.retryContentInitialization();
+            expect(
+                typesOf(dataSource.getCachedContent, 1).filter(
+                    (type) => type === 'movie'
+                )
+            ).toHaveLength(2);
         });
 
         it('still shows the loading-cached phase while a taken read is pending', async () => {
@@ -475,7 +664,7 @@ describe('withContent warm start reads the saved catalogs together', () => {
         it('lets a read that nobody took fail silently', async () => {
             const unhandled: unknown[] = [];
             const onUnhandled = (reason: unknown) => unhandled.push(reason);
-            process.on('unhandledRejection', onUnhandled);
+            const stopListening = listenToUnhandledRejections(onUnhandled);
             try {
                 await store.prefetchWarmContent('search');
                 store.releaseWarmContentPrefetch();
@@ -484,8 +673,47 @@ describe('withContent warm start reads the saved catalogs together', () => {
 
                 expect(unhandled).toEqual([]);
             } finally {
-                process.off('unhandledRejection', onUnhandled);
+                stopListening();
             }
         });
+    });
+});
+
+describe('listenToUnhandledRejections (the guard of these specs)', () => {
+    it('hears a rejection left unhandled while it listens, and only then', async () => {
+        // zone.js may write one line per planted rejection (zone-testing
+        // silences it today): kept quiet either way.
+        const error = jest
+            .spyOn(console, 'error')
+            .mockImplementation(() => undefined);
+        const heard = jest.fn();
+        // An outer listener stands for the hook found before: it must still
+        // hear both rejections, the one heard by `heard` too.
+        const outer = jest.fn();
+        const stopOuter = listenToUnhandledRejections(outer);
+        try {
+            const stopListening = listenToUnhandledRejections(heard);
+            try {
+                void Promise.reject(new Error('planted while listening'));
+                void Promise.reject(new Error('held')).catch(() => undefined);
+                await new Promise((resolve) => setTimeout(resolve));
+
+                expect(heard).toHaveBeenCalledTimes(1);
+                expect(String(heard.mock.calls[0]?.[0])).toContain(
+                    'planted while listening'
+                );
+            } finally {
+                stopListening();
+            }
+
+            void Promise.reject(new Error('planted after'));
+            await new Promise((resolve) => setTimeout(resolve));
+
+            expect(heard).toHaveBeenCalledTimes(1);
+            expect(outer).toHaveBeenCalledTimes(2);
+        } finally {
+            stopOuter();
+            error.mockRestore();
+        }
     });
 });

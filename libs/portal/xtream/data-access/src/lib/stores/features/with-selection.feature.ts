@@ -7,7 +7,10 @@ import {
     withMethods,
     withState,
 } from '@ngrx/signals';
-import { RuntimeCapabilitiesService } from '@iptvnator/services';
+import {
+    RuntimeCapabilitiesService,
+    TmdbCardNamesTick,
+} from '@iptvnator/services';
 import type { PortalWatchStateFilter } from '@iptvnator/portal/shared/util/tokens';
 import type { PlaybackPositionsState } from './with-playback-positions.feature';
 import { ContentType } from '../../xtream-state';
@@ -25,22 +28,23 @@ import {
     matchesCurrentSelection,
 } from './with-selection.models';
 import {
+    keptByType,
+    readsShownNames,
     sortByMode,
     sortLiveByMode,
     filterBySearchTerm,
+    prepareSearchOf,
     buildCountMap,
     categoriesOfType,
-    streamsOfType,
-    visibleStreamsOfType,
 } from './with-selection-content.util';
+import { injectShownCatalog } from './with-selection-french-only';
 import {
     catalogSelectionIdentity,
     rememberCatalogScroll,
 } from './with-selection-scroll.util';
 import { foundElsewhere, inWatchState } from './with-selection-elsewhere.util';
-import { emptiedByWatched, shownTitles } from './with-hidden-titles.feature';
-import { watchedTitlesAwaited } from './with-watched-titles.feature';
-import { sinkStreamingPlatformChannels } from '../../streaming-platforms.util';
+import { shownTitles } from './with-hidden-titles.feature';
+import { livePlatformsLast } from './with-selection-live-order.util';
 import { groupLiveTwins } from '../../live-twin-channels.util';
 import { injectWithoutLiveSectionTitles } from '../../live-section-titles.util';
 export {
@@ -52,7 +56,6 @@ export type {
     CatalogScrollState,
     XtreamCategorySortMode,
     XtreamLiveSortMode,
-    XtreamMergeDuplicates,
 } from './with-selection.models';
 export { getNumericRating } from './with-selection-content.util';
 
@@ -80,40 +83,57 @@ export function withSelection() {
 
         withComputed((store) => {
             const runtime = inject(RuntimeCapabilitiesService);
+            // C338 a: Films and Séries sort again on the names their cards
+            // show (C337 a) when this moves, never at each packet of names
+            // a TMDB pass learns (`sortByMode` reads them untracked).
+            const cardNames = inject(TmdbCardNamesTick);
             // Direct's « ##### SPORT ##### » rows, out of its grid, lists,
             // search, zapping, header and counts, unless the settings show
             // them; kept in the database (idea 7, C104 B).
             const withoutSections = injectWithoutLiveSectionTitles();
 
             const parent = store as ParentSelectionStoreLike;
-            const getVisibleContentForType = (
+            // Off the desktop database, "Show French content only" is applied
+            // here: rows, counts and categories (3R-TEL-LANGUE-CONTENU-F5).
+            const shown = injectShownCatalog(
+                parent,
+                () => runtime.supportsXtreamSqliteDataSource
+            );
+            const getVisibleContentForType = keptByType((contentType) =>
+                withoutSections(contentType, shown.streams(contentType))
+            );
+
+            /** Titles of one type, in the order its screen asks for. */
+            const inOrder = (
+                content: XtreamSelectionItem[],
                 contentType: ContentType
-            ): XtreamSelectionItem[] =>
-                withoutSections(
-                    contentType,
-                    visibleStreamsOfType(
-                        parent,
-                        contentType,
-                        runtime.supportsXtreamSqliteDataSource
-                    )
-                );
+            ): XtreamSelectionItem[] => {
+                // Direct: its own sort (C64 A), no longer the newest first.
+                if (contentType === 'live') {
+                    return sortLiveByMode(content, store.liveSortMode());
+                }
+                const sortMode = store.contentSortMode();
+                if (readsShownNames(sortMode)) cardNames.version();
+                return sortByMode(content, sortMode, contentType);
+            };
+
+            // Direct's whole account in the provider's order, which no sort
+            // moves: what the header counts and the countries are read from.
+            // Reading the sorted list there sorted all the account again,
+            // and all that follows it, for a sort of one category.
+            const liveInProviderOrder = computed(() =>
+                livePlatformsLast(parent, getVisibleContentForType('live'))
+            );
 
             // Memoized sorted content - only recalculates when visible content/type changes
             const sortedContent = computed(() => {
-                const categoryType = store.selectedContentType();
-                const sortMode = store.contentSortMode();
-                const content = getVisibleContentForType(categoryType);
-
-                if (categoryType === 'vod' || categoryType === 'series') {
-                    return sortByMode(content, sortMode, categoryType);
-                }
-
-                // Direct: its own sort (C64 A), no longer the newest first;
-                // the platforms' channels last (C84 A).
-                return sinkStreamingPlatformChannels(
-                    sortLiveByMode(content, store.liveSortMode()),
-                    categoriesOfType(parent, 'live')
-                ) as XtreamSelectionItem[];
+                const type = store.selectedContentType();
+                if (type === 'live' && store.liveSortMode() === 'server')
+                    return liveInProviderOrder();
+                const sorted = inOrder(getVisibleContentForType(type), type);
+                return type === 'live'
+                    ? livePlatformsLast(parent, sorted)
+                    : sorted;
             });
 
             // ---------------------------------------------------------------------------
@@ -127,16 +147,16 @@ export function withSelection() {
             const liveItemCounts = computed(() =>
                 buildCountMap(
                     groupLiveTwins(
-                        withoutSections('live', streamsOfType(parent, 'live')),
+                        withoutSections('live', shown.counted('live')),
                         (item) => String(Number(item.category_id))
                     ) as XtreamSelectionItem[]
                 )
             );
             const vodItemCounts = computed(() =>
-                buildCountMap(streamsOfType(parent, 'vod'))
+                buildCountMap(shown.counted('vod'))
             );
             const seriesItemCounts = computed(() =>
-                buildCountMap(streamsOfType(parent, 'series'))
+                buildCountMap(shown.counted('series'))
             );
             const selectedTypeContentState = computed(() => {
                 const selectedType = store.selectedContentType();
@@ -159,42 +179,76 @@ export function withSelection() {
             // Depends on category / search / sort — but NOT on page or limit.
             // This prevents re-sorting the full array on every page-navigation.
             // ---------------------------------------------------------------------------
+            // 3R-FILTRES-PLI-LENTEUR-F5: the list the search runs through,
+            // apart from the term — the same array from one letter to the
+            // next, so the search folds its titles once, not at each letter
+            // (a category was filtered anew at each one). Sorted here, once,
+            // before the search: what a search keeps of a sorted list is
+            // sorted already, while sorting after it cost each letter up to
+            // 107,000 films (3R-FILTRE-LISTE-ATTEND-FIN-DE-FRAPPE-F4).
+            const searchedContent = computed(() => {
+                const categoryId = store.selectedCategoryId();
+                const categoryType = store.selectedContentType();
+                if (!categoryId) {
+                    return sortedContent();
+                }
+                return inOrder(
+                    getVisibleContentForType(categoryType).filter(
+                        (item) => Number(item.category_id) === categoryId
+                    ),
+                    categoryType
+                );
+            });
+            // 3R-LISTE-CHERCHE-TITRE-MONTRE-F1: a film answers to the name
+            // its card shows too, and the search folds a list once: a new
+            // array at each tick, folded again with the names learnt since.
+            const asSearched = (sorted: XtreamSelectionItem[]) => {
+                if (store.selectedContentType() === 'live') return sorted;
+                cardNames.version();
+                return [...sorted];
+            };
+            const searchedWholeType = computed(() =>
+                asSearched(sortedContent())
+            );
+            const searchedRows = computed(() =>
+                store.selectedCategoryId()
+                    ? asSearched(searchedContent())
+                    : searchedWholeType()
+            );
+            // The list « elsewhere » searches (`foundElsewhere`), read only
+            // once the page is idle: opening a category does not sort the
+            // whole type for it.
+            const wholeTypeOnceIdle = (): XtreamSelectionItem[] =>
+                searchedWholeType();
+
             const filteredAndSortedContent = computed(() => {
                 const categoryId = store.selectedCategoryId();
                 const categoryType = store.selectedContentType();
-                const sortMode = store.contentSortMode();
                 const searchTerm = store.categorySearchTerm();
-
-                if (categoryType === 'vod' || categoryType === 'series') {
-                    let filtered = categoryId
-                        ? getVisibleContentForType(categoryType).filter(
-                              (item) => Number(item.category_id) === categoryId
-                          )
-                        : sortedContent();
-
-                    filtered = filterBySearchTerm(filtered, searchTerm);
-                    return categoryId || searchTerm
-                        ? sortByMode(filtered, sortMode, categoryType)
-                        : filtered;
+                const searched = searchedRows();
+                if (!searchTerm.trim()) {
+                    // Its titles folded while the page is idle: the first
+                    // letter typed does not pay for them.
+                    prepareSearchOf(searched, categoryType);
+                    if (
+                        categoryId &&
+                        (categoryType === 'vod' || categoryType === 'series')
+                    ) {
+                        // And the whole type's, which « elsewhere » looks
+                        // through when the category finds nothing.
+                        prepareSearchOf(wholeTypeOnceIdle, categoryType);
+                    }
+                    // The sorted list itself: no tick moves a grid by date.
+                    return searchedContent();
                 }
 
-                if (!categoryId) {
-                    return filterBySearchTerm(sortedContent(), searchTerm);
-                }
-
-                const filtered = getVisibleContentForType(categoryType).filter(
-                    (item) => Number(item.category_id) === categoryId
-                );
-                return filterBySearchTerm(
-                    sortLiveByMode(filtered, store.liveSortMode()),
-                    searchTerm
-                );
+                return filterBySearchTerm(searched, searchTerm, categoryType);
             });
 
-            // « Masquer les vus » (C109 1), « Masquer ce titre » (C73 B) and
-            // « Masquer ceux qui ne répondent pas » (C72 A), then « Sans
-            // doublons » (C61 2 B): each title's first copy that is kept, in
-            // the sorted list, before the watch filter and the render window.
+            // « Masquer les vus » (C109 1) and « Masquer ce titre » (C73 B),
+            // then « Sans doublons » (C61 2 B): each title's first copy that
+            // is kept, in the sorted list, before the watch filter and the
+            // render window.
             const mergedContent = computed(() =>
                 shownTitles(store, filteredAndSortedContent())
             );
@@ -207,7 +261,7 @@ export function withSelection() {
             // through the whole type, as « Tout » would show it.
             const searchElsewhere = computed(() =>
                 selectedTypeContentReady() && !watchFilteredContent().length
-                    ? foundElsewhere(store, sortedContent, () =>
+                    ? foundElsewhere(store, searchedWholeType, () =>
                           categoriesOfType(parent, store.selectedContentType())
                       )
                     : null
@@ -252,23 +306,6 @@ export function withSelection() {
                 ),
 
                 /**
-                 * Get the selected item by ID from content
-                 */
-                getSelectedItemById: computed(() => {
-                    const categoryType = store.selectedContentType();
-                    const selectedItem = store.selectedItem();
-
-                    if (!selectedItem) return null;
-
-                    return streamsOfType(parent, categoryType).find(
-                        (item) =>
-                            item.stream_id === selectedItem.stream_id ||
-                            item.id === selectedItem.id ||
-                            item.series_id === selectedItem.series_id
-                    );
-                }),
-
-                /**
                  * The visible slice of the selected category — the first
                  * `visibleCount` items of the stable `filteredAndSortedContent`
                  * intermediate, so growing the window never re-sorts the array.
@@ -288,21 +325,13 @@ export function withSelection() {
 
                 searchElsewhere,
 
-                emptiedByWatchedTitles: computed(() =>
-                    emptiedByWatched(
-                        store,
-                        filteredAndSortedContent(),
-                        mergedContent()
-                    )
-                ),
-
                 /**
-                 * Direct's whole account, « Tout » without category nor
-                 * search: what its header counts (C63 A, as the old header).
+                 * Direct's whole account, « Tout » without category, search
+                 * nor sort: what its header counts (C63 A, as the old header).
                  */
                 liveRootContent: computed(() =>
                     store.selectedContentType() === 'live'
-                        ? shownTitles(store, sortedContent())
+                        ? shownTitles(store, liveInProviderOrder())
                         : []
                 ),
 
@@ -320,7 +349,6 @@ export function withSelection() {
                 isPaginatedContentLoading: computed(
                     () =>
                         selectedTypeContentLoading() ||
-                        watchedTitlesAwaited(store) ||
                         (store.selectedContentType() === 'vod' &&
                             store.watchStateFilter() !== null &&
                             store.positionsLoadState() === 'loading')
@@ -352,7 +380,7 @@ export function withSelection() {
                  * Get categories for the currently selected content type
                  */
                 getCategoriesBySelectedType: computed(() =>
-                    categoriesOfType(parent, store.selectedContentType())
+                    shown.categories(store.selectedContentType())
                 ),
             };
         }),
@@ -409,10 +437,27 @@ export function withSelection() {
             },
 
             /**
-             * Set the details error state
+             * Set the details error state — with what the failure carried
+             * (`status`, `code`: 3R-FICHE-HORS-LIGNE-F5), or none: a
+             * `null` error clears all three.
              */
-            setDetailsError(error: string | null): void {
-                patchState(store, { detailsError: error });
+            setDetailsError(error: string | null, failure?: unknown): void {
+                // Whatever failed (an Error, an HTTP answer): read, not trusted.
+                const carried = failure as
+                    | { readonly status?: unknown; readonly code?: unknown }
+                    | null
+                    | undefined;
+                patchState(store, {
+                    detailsError: error,
+                    detailsErrorStatus:
+                        error !== null && typeof carried?.status === 'number'
+                            ? carried.status
+                            : null,
+                    detailsErrorCode:
+                        error !== null && typeof carried?.code === 'string'
+                            ? carried.code
+                            : null,
+                });
             },
 
             /**

@@ -101,17 +101,3 @@ export interface NormalizedVodMeta {
     /** Per-entry countries, the sheet's country chips */
     tmdbCountries?: TmdbCountryFacet[];
 }
-
-/**
- * Type guard to check if item is Xtream VOD.
- */
-export function isXtreamVod(item: VodDetailsItem): item is XtreamVodItem {
-    return item.type === 'xtream';
-}
-
-/**
- * Type guard to check if item is Stalker VOD.
- */
-export function isStalkerVod(item: VodDetailsItem): item is StalkerVodItem {
-    return item.type === 'stalker';
-}

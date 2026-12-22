@@ -111,9 +111,13 @@
         mat-icon-button
         class="guide-toolbar__display"
         #displayButton
+        #displayTriggerRef="matMenuTrigger"
         [matMenuTriggerFor]="displayMenu"
         (menuOpened)="quietDisplayTooltip()"
         [matTooltip]="'EPG.GUIDE.DISPLAY' | translate"
+        [matTooltipDisabled]="
+            displayTriggerRef.menuOpen || displayTooltipQuiet()
+        "
         [attr.aria-label]="'EPG.GUIDE.DISPLAY' | translate"
     >
         <mat-icon aria-hidden="true" svgIcon="expand_more" />

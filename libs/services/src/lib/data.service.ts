@@ -1,37 +1,14 @@
-type ElectronProcessWindow = Window & {
-    process?: {
-        type?: string;
-    };
-};
-
-export interface ElectronRemoteProcess {
-    argv: string[];
-    platform:
-        | 'aix'
-        | 'android'
-        | 'darwin'
-        | 'freebsd'
-        | 'haiku'
-        | 'linux'
-        | 'openbsd'
-        | 'sunos'
-        | 'win32'
-        | 'cygwin'
-        | 'netbsd'
-        | string;
-}
-
-export interface ElectronRemote {
-    app?: {
-        getVersion: () => string;
-    };
-    process: ElectronRemoteProcess;
-}
-
 export interface PlaylistImportRecovery {
     messageKey: string;
     actionKey: string;
     run: () => void;
+}
+
+/** A list address checked while typed: its first bytes only. */
+export interface PlaylistUrlProbe {
+    ms: number;
+    status: number;
+    isM3u: boolean;
 }
 
 export abstract class DataService {
@@ -53,17 +30,19 @@ export abstract class DataService {
         void _userAgent;
         return Promise.reject(new Error('Playlist fetching is unavailable'));
     }
-    get isElectron(): boolean {
-        const currentWindow = window as ElectronProcessWindow;
-        return Boolean(currentWindow.process?.type);
+    /**
+     * Whether a list address answers and starts like a list, without
+     * downloading it (3B-BIENVENUE-MAQUETTE). `null`: no such check here (the
+     * list is checked when added). Rejects when the server does not answer.
+     */
+    probePlaylistUrl(
+        _url: string,
+        _userAgent?: string
+    ): Promise<PlaylistUrlProbe | null> {
+        void _url;
+        void _userAgent;
+        return Promise.resolve(null);
     }
-    get remote(): ElectronRemote | null {
-        return null;
-    }
-    get ipcRenderer() {
-        return null;
-    }
-    abstract getAppVersion(): string;
     abstract sendIpcEvent<T = unknown>(
         type: string,
         payload?: unknown,

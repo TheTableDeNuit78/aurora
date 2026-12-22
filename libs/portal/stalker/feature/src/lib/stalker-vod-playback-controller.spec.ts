@@ -4,7 +4,6 @@ import type { TranslateService } from '@ngx-translate/core';
 import type {
     Logger,
     PortalPlaybackPositions,
-    PortalPlayer,
 } from '@iptvnator/portal/shared/util';
 import type {
     PlaybackPositionData,
@@ -51,12 +50,6 @@ function createController(playbackOwnerKey?: () => string) {
         getAllPlaybackPositions: jest.fn(),
         clearPlaybackPosition: jest.fn(),
     } as unknown as jest.Mocked<PortalPlaybackPositions>;
-    const portalPlayer = {
-        isEmbeddedPlayer: jest.fn(() => true),
-        openPlayer: jest.fn(),
-        openResolvedPlayback: jest.fn(),
-        openExternalPlayback: jest.fn(),
-    } as unknown as jest.Mocked<PortalPlayer>;
     const snackBar = {
         open: jest.fn(),
     } as unknown as MatSnackBar;
@@ -74,7 +67,6 @@ function createController(playbackOwnerKey?: () => string) {
         inlinePlayback,
         selectedVodPosition,
         playbackPositions,
-        portalPlayer,
         snackBar,
         translateService,
         logger,
@@ -177,10 +169,35 @@ describe('StalkerVodPlaybackController', () => {
         controller.retirePendingStart('movie-a');
         owner = 'movie-a';
         expect(controller.playbackStartPending()).toBe(false);
-        expect(pending.isCurrent()).toBe(true);
 
         pending.settle();
         expect(controller.playbackStartPending()).toBe(false);
+    });
+
+    it('a progress reset supersedes a film start still resolving', async () => {
+        const { controller, inlinePlayback } = createController();
+        const resolving = createDeferred<ResolvedPortalPlayback>();
+        const start = controller.startVodPlayback(() => resolving.promise);
+
+        // "Reset progress" while the portal still resolves the film: the
+        // start would resume from the very row being cleared.
+        const reset = controller.beginPendingStart();
+        expect(controller.playbackStartPending()).toBe(true);
+        resolving.resolve(playingFilm(101));
+        await start;
+
+        expect(inlinePlayback()).toBeNull();
+        reset.settle();
+        expect(controller.playbackStartPending()).toBe(false);
+    });
+
+    it('plays every film in the app, never hands it to MPV or VLC', async () => {
+        const { controller, inlinePlayback } = createController();
+
+        await controller.startVodPlayback(async () => playingFilm(303));
+
+        expect(inlinePlayback()?.contentInfo?.contentXtreamId).toBe(303);
+        expect('handleExternalFallbackRequest' in controller).toBe(false);
     });
 
     it('does not mount playback that resolves after the detail closes', async () => {

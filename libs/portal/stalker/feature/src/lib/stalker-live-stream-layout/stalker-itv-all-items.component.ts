@@ -2,90 +2,108 @@ import {
     ChangeDetectionStrategy,
     Component,
     computed,
-    effect,
-    ElementRef,
     input,
-    inject,
-    linkedSignal,
     output,
-    signal,
-    viewChild,
 } from '@angular/core';
-import { MatButtonModule } from '@angular/material/button';
-import { MatButtonToggleModule } from '@angular/material/button-toggle';
-import { MatIcon } from '@angular/material/icon';
-import { MatTooltip } from '@angular/material/tooltip';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { TranslatePipe } from '@ngx-translate/core';
 import {
-    GridListComponent,
-    InfiniteScrollDirective,
-    PlaylistErrorViewComponent,
+    type GridListItem,
+    type GridTileProgram,
+    LiveTilesPageComponent,
 } from '@iptvnator/portal/shared/ui';
+import type {
+    CatalogShowcaseCommand,
+    PortalChannelSortMode,
+} from '@iptvnator/portal/shared/util';
 import {
+    normalizeStalkerEntityId,
     StalkerItvChannel,
     StalkerItvLoadProgress,
 } from '@iptvnator/portal/stalker/data-access';
-import { EpgProgram, foldSearchText } from '@iptvnator/shared/interfaces';
-import {
-    ChannelListItemComponent,
-    ChannelListSkeletonComponent,
-} from '@iptvnator/ui/components';
-import { SettingsStore } from '@iptvnator/services';
+import { EpgProgram } from '@iptvnator/shared/interfaces';
 
-/** Initial render window and per-`loadMore` growth over the cached list. */
-const RENDER_CHUNK = 50;
-const VIEW_MODE_KEY = 'stalker-itv-overview-view';
-const VIEW_MODE = { grid: 'grid', list: 'list' } as const;
-type ViewMode = (typeof VIEW_MODE)[keyof typeof VIEW_MODE];
-
-function restoreViewMode(): ViewMode {
-    try {
-        return localStorage.getItem(VIEW_MODE_KEY) === VIEW_MODE.list
-            ? VIEW_MODE.list
-            : VIEW_MODE.grid;
-    } catch {
-        return VIEW_MODE.grid;
-    }
+/** A portal's channel as Direct's tile reads an Xtream one. */
+export function stalkerLiveTile(channel: StalkerItvChannel): GridListItem {
+    // GridListItem forbids null is_series; Stalker payloads may carry it —
+    // drop the nullish form (same as toPlayableChannel).
+    const { is_series, ...rest } = channel;
+    return {
+        ...rest,
+        ...(is_series == null ? {} : { is_series }),
+        xtream_id: normalizeStalkerEntityId(channel.id),
+        title: channel.o_name || channel.name || '',
+        num: channel.number,
+        stream_icon: channel.logo,
+    };
 }
 
 /**
- * "All channels" grid shown in the Live TV main area before a category is
- * selected — mirrors the Xtream live "All Items" view. Fed by the full ITV
- * channel list cache; the render window is purely client-side so growing it
- * never touches the store's legacy page state (which would re-fire portal
- * requests).
+ * All the channels of a Stalker portal, before a category is chosen: Direct's
+ * own page (`app-live-tiles-page`), fed by the full ITV channel list cache.
+ * The page above searches and sorts the channels, its player's « suivant »
+ * walking them in the same order.
  */
 @Component({
     selector: 'app-stalker-itv-all-items',
-    imports: [
-        GridListComponent,
-        InfiniteScrollDirective,
-        MatProgressSpinnerModule,
-        TranslatePipe,
-        MatButtonModule,
-        MatButtonToggleModule,
-        MatIcon,
-        MatTooltip,
-        ChannelListItemComponent,
-        ChannelListSkeletonComponent,
-        PlaylistErrorViewComponent,
-    ],
+    imports: [LiveTilesPageComponent, MatProgressSpinnerModule, TranslatePipe],
     changeDetection: ChangeDetectionStrategy.OnPush,
-    templateUrl: './stalker-itv-all-items.component.html',
+    template: `
+        <!-- A portal names no guide channel, and the bar's search filters this
+             page: no « avec programme », no second field. Its categories have
+             no masks either: no « Catégories ». -->
+        <app-live-tiles-page
+            [channels]="channels()"
+            [rows]="rows()"
+            [tileOf]="tileOf"
+            [searchTerm]="searchTerm()"
+            [searchField]="false"
+            [loading]="waiting()"
+            [favorites]="favoriteCount()"
+            [favoriteIds]="favoriteIds()"
+            [tilePrograms]="tilePrograms()"
+            [refreshCommand]="refreshCommand"
+            [refreshHint]="'PORTALS.REFRESH_CHANNEL_LIST'"
+            [categoriesCommand]="null"
+            [sortMode]="sortMode()"
+            (sortModeChange)="sortModeChange.emit($event)"
+            [railFolded]="categoriesFolded()"
+            [panelsHidden]="sidebarCollapsed()"
+            (channelActivated)="channelActivated.emit($event)"
+            (favoriteToggled)="favoriteToggled.emit($event)"
+            (drawnRowsChange)="drawnChannelsChanged.emit($event)"
+            (visibleRowsChange)="visibleChannelsChanged.emit($event)"
+        >
+            @if (waiting()) {
+                <div liveTilesNotice class="all-items-progress" role="status">
+                    <mat-spinner diameter="14" aria-hidden="true" />
+                    <span>{{
+                        'PORTALS.LOADING_ALL_CHANNELS' | translate
+                    }}</span>
+                    @if (progress(); as load) {
+                        <span class="all-items-progress__count"
+                            >{{ load.loaded }}/{{ load.total }}</span
+                        >
+                    }
+                </div>
+            }
+        </app-live-tiles-page>
+    `,
     styleUrl: './stalker-itv-all-items.component.scss',
 })
 export class StalkerItvAllItemsComponent {
-    protected readonly settingsStore = inject(SettingsStore);
+    /** The whole portal, for the header. */
     readonly channels = input<StalkerItvChannel[]>([]);
+    /** The channels the grid shows, searched and sorted by the page. */
+    readonly rows = input<readonly StalkerItvChannel[]>([]);
     readonly loading = input(false);
     readonly progress = input<StalkerItvLoadProgress | null>(null);
     readonly searchTerm = input('');
+    readonly sortMode = input<PortalChannelSortMode>('server');
+    readonly favoriteIds = input<ReadonlySet<string>>(new Set<string>());
     readonly sidebarCollapsed = input(false);
-    /** The categories rail is folded and this header carries the way back. */
     readonly categoriesFolded = input(false);
     readonly showEpg = input(false);
-    readonly epgLoading = input(false);
     readonly epgPrograms = input<ReadonlyMap<string | number, EpgProgram>>(
         new Map()
     );
@@ -94,101 +112,47 @@ export class StalkerItvAllItemsComponent {
     );
 
     readonly channelActivated = output<StalkerItvChannel>();
-    readonly restorePanels = output<void>();
-    readonly showCategories = output<void>();
-    readonly visibleChannelsChanged = output<StalkerItvChannel[]>();
-    readonly previewRefreshRequested = output<void>();
-    readonly viewMode = signal<ViewMode>(restoreViewMode());
-    readonly restoreButton = viewChild('restoreButton', {
-        read: ElementRef<HTMLButtonElement>,
-    });
-    readonly showCategoriesButton = viewChild('showCategoriesButton', {
-        read: ElementRef<HTMLButtonElement>,
-    });
-    private readonly scrollContainer =
-        viewChild<ElementRef<HTMLElement>>('scrollContainer');
+    readonly favoriteToggled = output<StalkerItvChannel>();
+    readonly refreshRequested = output<void>();
+    readonly sortModeChange = output<PortalChannelSortMode>();
+    /** The channels drawn, whose programmes the guide already has. */
+    readonly drawnChannelsChanged = output<readonly StalkerItvChannel[]>();
+    /** The channels on screen, whose programmes are worth asking for. */
+    readonly visibleChannelsChanged = output<readonly StalkerItvChannel[]>();
 
-    constructor() {
-        effect(() => this.visibleChannelsChanged.emit(this.visibleChannels()));
-    }
+    protected readonly tileOf = stalkerLiveTile;
 
-    setViewMode(mode: string): void {
-        if (mode !== VIEW_MODE.grid && mode !== VIEW_MODE.list) return;
-        this.viewMode.set(mode);
-        try {
-            localStorage.setItem(VIEW_MODE_KEY, mode);
-        } catch {
-            // A display preference remains usable when browser storage is blocked.
-        }
-        const container = this.scrollContainer()?.nativeElement;
-        if (container) container.scrollTop = 0;
-    }
+    /** The portal's first load; a refresh keeps the channels it had. */
+    readonly waiting = computed(
+        () => this.loading() && this.channels().length === 0
+    );
 
-    /** Resets to the first chunk whenever the source list or search changes. */
-    readonly renderLimit = linkedSignal({
-        source: () => ({
-            term: this.searchTerm(),
-            channelCount: this.channels().length,
-        }),
-        computation: () => RENDER_CHUNK,
+    readonly refreshCommand: CatalogShowcaseCommand = {
+        run: () => this.refreshRequested.emit(),
+        enabled: computed(() => !this.loading()),
+        busy: this.loading,
+    };
+
+    /** The favourites this portal still lists. */
+    readonly favoriteCount = computed(() => {
+        const favorites = this.favoriteIds();
+        if (favorites.size === 0) return 0;
+        return this.channels().filter((channel) =>
+            favorites.has(normalizeStalkerEntityId(channel.id))
+        ).length;
     });
 
-    readonly filteredChannels = computed(() => {
-        const term = foldSearchText(this.searchTerm().trim());
-        const channels = this.channels();
-        if (!term) {
-            return channels;
-        }
-
-        return channels.filter((channel) =>
-            foldSearchText(
-                `${channel.o_name ?? ''} ${channel.name ?? ''}`
-            ).includes(term)
+    readonly tilePrograms = computed<ReadonlyMap<
+        string,
+        GridTileProgram
+    > | null>(() => {
+        if (!this.showEpg()) return null;
+        const progress = this.epgProgress();
+        return new Map(
+            Array.from(this.epgPrograms(), ([id, program]) => [
+                String(id),
+                { program, progress: progress.get(id) ?? null },
+            ])
         );
     });
-
-    readonly hasMoreItems = computed(
-        () => this.filteredChannels().length > this.renderLimit()
-    );
-
-    readonly visibleChannels = computed(() =>
-        this.filteredChannels().slice(0, this.renderLimit())
-    );
-
-    /** The visible window, mapped so GridListComponent can resolve the logo. */
-    readonly visibleGridItems = computed(() =>
-        this.visibleChannels().map((channel) => {
-            // GridListItem forbids null is_series; Stalker payloads may
-            // carry it — drop the nullish form (same as toPlayableChannel).
-            const { is_series, ...rest } = channel;
-            return {
-                ...rest,
-                ...(is_series == null ? {} : { is_series }),
-                stream_icon: channel.logo,
-                epgProgram: this.epgPrograms().get(String(channel.id)),
-                epgProgress: this.epgProgress().get(String(channel.id)) ?? 0,
-            };
-        })
-    );
-
-    loadMore(): void {
-        if (!this.hasMoreItems()) {
-            return;
-        }
-
-        this.renderLimit.update((limit) => limit + RENDER_CHUNK);
-    }
-
-    onItemClicked(item: unknown): void {
-        if (!item || typeof item !== 'object' || !('id' in item)) return;
-        const channel = this.channels().find(
-            (channel) => String(channel.id) === String(item.id)
-        );
-        if (channel) this.channelActivated.emit(channel);
-    }
-
-    onChannelClicked(channel: StalkerItvChannel): void {
-        if (!this.settingsStore.openStreamOnDoubleClick())
-            this.channelActivated.emit(channel);
-    }
 }

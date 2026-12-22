@@ -2,7 +2,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { MatDialog } from '@angular/material/dialog';
 import { EpgProgram } from '@iptvnator/shared/interfaces';
 import { TranslateService } from '@ngx-translate/core';
-import { BehaviorSubject, of } from 'rxjs';
+import { NEVER, of } from 'rxjs';
 import { EpgTimelineComponent } from './epg-timeline.component';
 import {
     marksInRange,
@@ -147,9 +147,9 @@ describe('EpgTimelineComponent ribbon windowing', () => {
                     useValue: {
                         currentLang: 'en',
                         defaultLang: 'en',
-                        onLangChange: new BehaviorSubject(null),
-                        onTranslationChange: new BehaviorSubject(null),
-                        onDefaultLangChange: new BehaviorSubject(null),
+                        onLangChange: NEVER,
+                        onTranslationChange: NEVER,
+                        onDefaultLangChange: NEVER,
                         get: (key: string) => of(key),
                         instant: (key: string) => key,
                     },
@@ -307,7 +307,7 @@ describe('EpgTimelineComponent ribbon windowing', () => {
     it('windows the attainable range for a zoom-out at the ribbon start', () => {
         render(midnightSchedule());
         // From the deepest zoom, so the unclamped centre would be far off.
-        component.onZoom(6);
+        component['zoom'].zoomTo(6);
         flushFrames();
         scrollRibbonTo(0);
         component.onRibbonWheel(
@@ -331,7 +331,7 @@ describe('EpgTimelineComponent ribbon windowing', () => {
     it('re-windows on the scroll position the browser applied', () => {
         render(mockSchedule());
         const end = blockLeftPx('Slot 239');
-        component.onZoom(component.scale() * 2);
+        component['zoom'].zoomTo(component.scale() * 2);
         // The browser clamps the anchored position to the end of the track.
         const scroller = ribbon();
         let applied = scroller.scrollLeft;

@@ -33,6 +33,7 @@ import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
+import { OnTouchPipe } from '@iptvnator/pipes';
 import {
     ChannelListItemComponent,
     ChannelListSkeletonComponent,
@@ -42,7 +43,6 @@ import {
 import {
     EpgPreferencesService,
     PlaylistsService,
-    RecordingsService,
     RuntimeCapabilitiesService,
     SettingsStore,
     injectTranslationTick,
@@ -51,32 +51,28 @@ import {
     foldSearchText,
     buildStalkerEpgMappingKey,
     Channel,
+    channelNameWithoutFrames,
     EpgItem,
     EpgProgram,
     epgProviderClockMs,
-    filterRecordingProgramsOverlap,
-    playlistDisplayLabel,
-    RecordingStartMetadata,
-    RecordingStoppedEvent,
     ResolvedPortalPlayback,
     shortEpgWindowSize,
     StalkerPortalItem,
-    toRecordingProgramSnapshot,
 } from '@iptvnator/shared/interfaces';
 import {
-    EpgDateNavigationDirection,
     EpgListViewComponent,
     EpgTimelineComponent,
     getTodayEpgDateKey,
-    shiftEpgDateKey,
 } from '@iptvnator/ui/epg';
 import {
     FULLSCREEN_CHANNEL_PANEL,
     type FullscreenChannelPanelContext,
     type FullscreenChannelPanelHost,
-    type PlaybackFallbackRequest,
+    LivePlayerPhoneChromeComponent,
+    LivePlayerPhoneDirective,
     PLAYER_CHANNEL_ZAP,
     type PlayerChannelZapHost,
+    playerPhoneMedia,
     WebPlayerViewComponent,
 } from '@iptvnator/ui/playback';
 import { LiveEpgPanelSummary } from '@iptvnator/ui/shared-portals';
@@ -84,13 +80,15 @@ import { EpgRuntimeBridgeService } from '@iptvnator/epg/data-access';
 import {
     createLivePanelsController,
     LiveLayoutSidebarStateService,
-    PORTAL_PLAYER,
     createLogger,
     isTypingInInput,
     LiveEpgPanelState,
     persistLiveEpgPanelState,
-    REMOTE_CONTROL_RESET_STATUS,
+    persistPortalChannelSortMode,
+    type PortalChannelSortMode,
     restoreLiveEpgPanelState,
+    restorePortalChannelSortMode,
+    sortPortalChannelItems,
 } from '@iptvnator/portal/shared/util';
 import {
     ChannelListHiddenStateComponent,
@@ -136,6 +134,9 @@ interface StalkerPlaybackResolutionOwner {
 /** Channels rendered per "page" when the full list is served from the cache. */
 const FULL_LIST_RENDER_CHUNK = 100;
 
+/** Its own key: a portal's order is not an Xtream account's. */
+const OVERVIEW_SORT_STORAGE_KEY = 'stalker-live-channel-sort-mode';
+
 function matchesStalkerChannelTerm(
     item: StalkerItvChannel,
     term: string
@@ -160,6 +161,8 @@ import { StalkerWorkspaceRouteSession } from '../stalker-workspace-route-session
         ChannelListSkeletonComponent,
         EpgListViewComponent,
         EpgTimelineComponent,
+        LivePlayerPhoneChromeComponent,
+        LivePlayerPhoneDirective,
         MatButtonModule,
         MatIconModule,
         MatProgressSpinnerModule,
@@ -169,6 +172,7 @@ import { StalkerWorkspaceRouteSession } from '../stalker-workspace-route-session
         PortalEmptyStateComponent,
         ResizableDirective,
         StalkerItvAllItemsComponent,
+        OnTouchPipe,
         TranslatePipe,
         WebPlayerViewComponent,
     ],
@@ -180,12 +184,17 @@ import { StalkerWorkspaceRouteSession } from '../stalker-workspace-route-session
             useExisting: forwardRef(() => StalkerLiveStreamLayoutComponent),
         },
         // The player's « suivant » / « précédent » walk the playback order
-        // (1-l), the one PageUp/PageDown follow.
+        // (1-l).
         {
             provide: PLAYER_CHANNEL_ZAP,
             useExisting: forwardRef(() => StalkerLiveStreamLayoutComponent),
         },
     ],
+    // 3R-TEL-LECTEUR-DIRECT-STALKER-F5: with a category, the channel list is
+    // the page under the phone's player (`_portal-layout.scss`).
+    host: {
+        '[class.live-layout--phone-player]': 'phonePlayer()',
+    },
     changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class StalkerLiveStreamLayoutComponent
@@ -199,7 +208,6 @@ export class StalkerLiveStreamLayoutComponent
     private readonly runtime = inject(RuntimeCapabilitiesService);
     private readonly epgPreferences = inject(EpgPreferencesService);
     private readonly settingsStore = inject(SettingsStore);
-    private readonly portalPlayer = inject(PORTAL_PLAYER);
     private readonly snackBar = inject(MatSnackBar);
     private readonly translate = inject(TranslateService);
     private readonly routeSession = inject(StalkerWorkspaceRouteSession, {
@@ -283,16 +291,63 @@ export class StalkerLiveStreamLayoutComponent
             (this.stalkerStore.itvFullListActive() ||
                 this.stalkerStore.itvFullListLoading())
     );
-    readonly isItvOverviewVisible = computed(
-        () => !this.stalkerStore.selectedItem() && this.showItvAllItems()
+    private readonly playerPhoneMedia = playerPhoneMedia();
+    /**
+     * 3R-TEL-LECTEUR-DIRECT-STALKER-F5: a channel plays on the whole phone
+     * screen (`LivePlayerPhoneDirective`), then small over the page: the
+     * all-channels grid it was tapped in stays alive under it, as Xtream's
+     * tiles do (`live-stream-layout.component.ts`), so the mini finds it.
+     */
+    readonly phonePlayer = computed(
+        () => this.playerPhoneMedia() && !!this.streamUrl()
     );
+    /**
+     * The overview's place (the grid, or « choose a category »): no category
+     * and nothing selected — or, on a phone, a channel playing over it.
+     */
+    readonly showsOverview = computed(
+        () =>
+            !this.stalkerStore.selectedCategoryId() &&
+            (!this.stalkerStore.selectedItem() || this.phonePlayer())
+    );
+    readonly isItvOverviewVisible = computed(
+        () =>
+            (!this.stalkerStore.selectedItem() || this.phonePlayer()) &&
+            this.showItvAllItems()
+    );
+    /** The all-channels page's one sort, kept from one visit to the next. */
+    readonly overviewSortMode = signal<PortalChannelSortMode>(
+        restorePortalChannelSortMode(OVERVIEW_SORT_STORAGE_KEY)
+    );
+    /** The all-channels page's channels: searched, then sorted by their names. */
+    readonly overviewRows = computed(() => {
+        const term = this.searchTerm();
+        const channels = this.itvFullChannelList();
+        return sortPortalChannelItems(
+            term
+                ? channels.filter((item) =>
+                      matchesStalkerChannelTerm(item, term)
+                  )
+                : channels,
+            this.overviewSortMode(),
+            (item) => channelNameWithoutFrames(item.o_name || item.name || '')
+        );
+    });
+    /** The tiles drawn: the guide already loaded answers for all of them. */
+    readonly overviewDrawnChannels = linkedSignal({
+        source: () => this.stalkerStore.currentPlaylist()?._id,
+        computation: (): readonly StalkerItvChannel[] => [],
+    });
+    /** Those on screen: the only ones the portal is asked about one by one. */
     readonly overviewVisibleChannels = linkedSignal({
         source: () => this.stalkerStore.currentPlaylist()?._id,
-        computation: (): StalkerItvChannel[] => [],
+        computation: (): readonly StalkerItvChannel[] => [],
     });
-    private readonly epgPreviewChannels = computed(() =>
+    private readonly epgPreviewChannels = computed<
+        readonly StalkerItvChannel[]
+    >(() =>
         this.isItvOverviewVisible()
-            ? this.overviewVisibleChannels()
+            ? this.overviewDrawnChannels()
             : this.visibleChannels()
     );
     /** Windowed render limit keeps the DOM bounded for multi-thousand channel lists. */
@@ -375,7 +430,6 @@ export class StalkerLiveStreamLayoutComponent
         ChannelContextMenuComponent
     );
     readonly contextMenuChannel = signal<StalkerItvChannel | null>(null);
-    readonly isElectron = this.runtime.isElectron;
     get supportsProviderEpg(): boolean {
         return (
             this.epgPreferences.enabled() && this.runtime.supportsProviderEpg
@@ -384,14 +438,8 @@ export class StalkerLiveStreamLayoutComponent
     get supportsEpgMapping(): boolean {
         return this.epgPreferences.enabled() && this.runtime.supportsEpgMapping;
     }
-    readonly openStreamOnDoubleClick = computed(() =>
-        this.settingsStore.openStreamOnDoubleClick()
-    );
 
     /** Player */
-    readonly usesEmbeddedPlayer = computed(() =>
-        this.portalPlayer.isEmbeddedPlayer()
-    );
     readonly activePlayback = signal<ResolvedPortalPlayback | null>(null);
     private readonly activePlaybackIdentity =
         signal<StalkerActiveLivePlaybackIdentity | null>(null);
@@ -447,9 +495,9 @@ export class StalkerLiveStreamLayoutComponent
     });
     /**
      * 30 s clock read by `currentProgram`: `findCurrentProgram` compares
-     * against Date.now(), which a computed would otherwise cache — a
-     * recording started after an EPG boundary (or the panel summary and
-     * external-player metadata reading this) would keep the previous show.
+     * against Date.now(), which a computed would otherwise cache — the panel
+     * summary and the external-player metadata reading this would keep the
+     * previous show after an EPG boundary.
      */
     private readonly epgClockTick = signal(0);
     private epgClockTimer: ReturnType<typeof setInterval> | null = null;
@@ -457,65 +505,6 @@ export class StalkerLiveStreamLayoutComponent
         this.epgClockTick();
         return this.findCurrentProgram(this.activeEpgPrograms());
     });
-    private readonly recordingsService = inject(RecordingsService);
-    /** Channel/EPG snapshot for the embedded-MPV recording tracker. */
-    readonly recordingMetadata = computed<RecordingStartMetadata | null>(() => {
-        const selectedItem = this.stalkerStore.selectedItem();
-        if (!selectedItem?.id) {
-            return null;
-        }
-        const playlist = this.stalkerStore.currentPlaylist();
-        const selectedType = this.stalkerStore.selectedContentType();
-        // ITV only: the bulk EPG cache is ITV-keyed.
-        const program =
-            selectedType === 'itv' ? (this.currentProgram() ?? null) : null;
-        return {
-            channelName:
-                selectedItem.o_name?.trim() ||
-                selectedItem.name?.trim() ||
-                'Live TV',
-            channelLogoUrl: this.activePlaybackArtwork() || undefined,
-            playlistId: playlist?._id,
-            playlistName: playlistDisplayLabel(playlist?.title) || undefined,
-            sourceType: 'stalker',
-            epgChannelId: playlist?._id
-                ? buildStalkerEpgMappingKey(
-                      playlist._id,
-                      String(selectedItem.id)
-                  )
-                : undefined,
-            currentProgram: program
-                ? toRecordingProgramSnapshot(program)
-                : undefined,
-        };
-    });
-
-    /** Stop enrichment: programs overlapping the recorded window. */
-    onRecordingStopped(event: RecordingStoppedEvent): void {
-        if (this.stalkerStore.selectedContentType() !== 'itv') {
-            return;
-        }
-        // A channel switch auto-stops the recording, and by now this host
-        // already describes the new channel — enriching then would attach the
-        // wrong schedule (and could promote an unrelated program to the
-        // recording's title).
-        if (
-            event.epgChannelId &&
-            event.epgChannelId !== this.recordingMetadata()?.epgChannelId
-        ) {
-            return;
-        }
-        const programs = filterRecordingProgramsOverlap(
-            this.activeEpgPrograms().map(toRecordingProgramSnapshot),
-            event.startedAt,
-            event.endedAt,
-            this.epgOffsetMinutes()
-        );
-        if (programs.length === 0) {
-            return;
-        }
-        void this.recordingsService.updatePrograms(event.targetPath, programs);
-    }
     readonly liveEpgPanelState = signal<LiveEpgPanelState>(
         restoreLiveEpgPanelState()
     );
@@ -541,7 +530,6 @@ export class StalkerLiveStreamLayoutComponent
         'contentShowCategoriesButton',
         { read: ElementRef<HTMLElement> }
     );
-    private readonly overview = viewChild(StalkerItvAllItemsComponent);
     // Nested panel levels, category dropdown bridge and focus handoff; the
     // template binds to it directly.
     readonly livePanels = createLivePanelsController({
@@ -549,23 +537,20 @@ export class StalkerLiveStreamLayoutComponent
         showCategoriesButton: computed(
             () =>
                 this.showCategoriesButton() ??
-                this.overview()?.showCategoriesButton() ??
                 this.contentShowCategoriesButton()
         ),
         categoryDropdownButton: this.categoryDropdownButton,
-        restoreButton: computed(
-            () => this.overview()?.restoreButton() ?? this.restoreButton()
-        ),
+        restoreButton: this.restoreButton,
     });
     /**
-     * Folded categories rail with no channels header to carry the way back
-     * (and no all-items header either): the placeholder or a playing channel.
+     * Folded categories rail with no channels header to carry the way back:
+     * all the channels, the placeholder or a playing channel. One button for
+     * the three, so it keeps the focus from one to the next.
      */
     readonly showContentCategoriesButton = computed(
         () =>
             this.livePanels.isCategoriesRailFolded() &&
-            !this.stalkerStore.selectedCategoryId() &&
-            !this.isItvOverviewVisible()
+            !this.stalkerStore.selectedCategoryId()
     );
     readonly isSidebarCollapsed = this.livePanels.isSidebarCollapsed;
     readonly liveEpgPanelSummary = computed(() =>
@@ -633,6 +618,8 @@ export class StalkerLiveStreamLayoutComponent
 
     /** Favorites */
     readonly favorites = new Map<string | number, boolean>();
+    /** The same channels, as the tiles read them: a new set at each change. */
+    readonly favoriteIds = signal<ReadonlySet<string>>(new Set<string>());
 
     /**
      * Scroll. The channel list template is stamped twice — in the sidebar and
@@ -658,7 +645,7 @@ export class StalkerLiveStreamLayoutComponent
         sidebar: this.liveSidebarStateService,
         rows: (term) => this.navigationRows(term),
         play: (item) => {
-            void this.playChannel(item, true, 'preserve');
+            void this.playChannel(item, 'preserve');
         },
         revealRow: (id) => this.revealPlayingRow(id),
         loading: () =>
@@ -673,12 +660,10 @@ export class StalkerLiveStreamLayoutComponent
         sidebar: this.liveSidebarStateService,
         routeReady: () => this.routeSession?.isReady() ?? true,
         play: (item) => {
-            void this.playChannel(item, true);
+            void this.playChannel(item);
         },
     });
     private epgPreviewRefreshTimer: ReturnType<typeof setTimeout> | null = null;
-    private unsubscribeRemoteChannelChange?: () => void;
-    private unsubscribeRemoteCommand?: () => void;
     private epgLoadRequestId = 0;
     private playbackRequestId = 0;
     private playbackResolution: {
@@ -738,8 +723,7 @@ export class StalkerLiveStreamLayoutComponent
                                 );
                             }
                         });
-                        // OnPush: the Map changed outside any template event.
-                        this.cdr.markForCheck();
+                        this.favoritesChanged();
                     });
             }
         };
@@ -882,80 +866,12 @@ export class StalkerLiveStreamLayoutComponent
             }
         });
 
-        effect(() => {
-            const remoteControl = this.remoteControlBridge;
-            if (!remoteControl?.updateRemoteControlStatus) {
-                return;
-            }
-
-            const selectedItem = this.navigation.activeItem();
-            const selectedType = this.stalkerStore.selectedContentType();
-            const channels = this.navigation.channels();
-
-            if (selectedType !== 'itv' || !selectedItem?.id) {
-                remoteControl.updateRemoteControlStatus({
-                    portal: 'stalker',
-                    isLiveView: false,
-                    supportsVolume: false,
-                });
-                return;
-            }
-
-            // String-normalized comparison: non-numeric portal ids would
-            // turn into NaN under Number().
-            const selectedId = normalizeStalkerEntityId(selectedItem.id);
-            const currentIndex = channels.findIndex(
-                (item) => normalizeStalkerEntityId(item.id) === selectedId
-            );
-            // ITV only: selectedItvEpgPrograms is fed by the ITV-keyed bulk
-            // EPG cache.
-            const currentProgram =
-                selectedType === 'itv' ? this.currentProgram() : null;
-
-            remoteControl.updateRemoteControlStatus({
-                portal: 'stalker',
-                isLiveView: true,
-                channelName: selectedItem.o_name || selectedItem.name,
-                channelNumber: currentIndex >= 0 ? currentIndex + 1 : undefined,
-                epgTitle: currentProgram?.title,
-                epgStart: currentProgram?.start,
-                epgEnd: currentProgram?.stop,
-                supportsVolume: false,
-            });
-        });
-
-        const remoteControl = this.remoteControlBridge;
-        if (remoteControl?.onChannelChange) {
-            const unsubscribe = remoteControl.onChannelChange(
-                (data: { direction: 'up' | 'down' }) => {
-                    this.handleRemoteChannelChange(data.direction);
-                }
-            );
-            if (typeof unsubscribe === 'function') {
-                this.unsubscribeRemoteChannelChange = unsubscribe;
-            }
-        }
-        if (remoteControl?.onRemoteControlCommand) {
-            const unsubscribe = remoteControl.onRemoteControlCommand(
-                (command) => {
-                    this.handleRemoteControlCommand(command);
-                }
-            );
-            if (typeof unsubscribe === 'function') {
-                this.unsubscribeRemoteCommand = unsubscribe;
-            }
-        }
+        // The remote control left Aurora (3R-TELECOMMANDE-SUPPRIMER-F5): the
+        // live view neither listens to it nor tells it what plays.
     }
 
     ngOnDestroy() {
         this.navigation.reset();
-        this.unsubscribeRemoteChannelChange?.();
-        this.unsubscribeRemoteCommand?.();
-        // Leaving the live view would otherwise keep the last channel
-        // advertised as live on the remote forever.
-        this.remoteControlBridge?.updateRemoteControlStatus?.(
-            REMOTE_CONTROL_RESET_STATUS
-        );
         this.removeScrollListener();
         if (this.epgClockTimer !== null) {
             clearInterval(this.epgClockTimer);
@@ -979,7 +895,6 @@ export class StalkerLiveStreamLayoutComponent
 
     async playChannel(
         item: StalkerItvChannel,
-        startPlayback = !this.settingsStore.openStreamOnDoubleClick(),
         navigationContext?: Signal<string> | 'preserve'
     ) {
         const commitNavigation = this.navigation.prepare(
@@ -992,10 +907,8 @@ export class StalkerLiveStreamLayoutComponent
             this.stalkerStore.currentPlaylist()?._id
         );
         const contentType = this.stalkerStore.selectedContentType();
-        const deferSelection = this.usesEmbeddedPlayer();
         // Inline video retains its stream during resolution. Keep selection,
-        // EPG and recording metadata paired with that stream until commit.
-        if (!deferSelection) this.stalkerStore.setSelectedItem(item);
+        // and EPG paired with that stream until commit.
         const expectedSelectedId = this.selectedChannelId();
         this.ensureChannelWithinRenderWindow(channelId);
 
@@ -1016,25 +929,18 @@ export class StalkerLiveStreamLayoutComponent
                 return;
             }
 
-            if (deferSelection && (!sourceId || !channelId)) return;
+            if (!sourceId || !channelId) return;
             commitNavigation();
-            if (deferSelection) {
-                this.stalkerStore.setSelectedItem(item);
-            }
+            this.stalkerStore.setSelectedItem(item);
 
             if (this.supportsProviderEpg) {
                 void this.loadEpgForChannel(item);
             }
 
-            if (this.usesEmbeddedPlayer()) {
-                if (!sourceId || !channelId) return;
-                this.setActivePlayback(playback, {
-                    sourceId,
-                    contentId: channelId,
-                });
-            } else if (startPlayback) {
-                void this.portalPlayer.openResolvedPlayback(playback, true);
-            }
+            this.setActivePlayback(playback, {
+                sourceId,
+                contentId: channelId,
+            });
         } catch (error) {
             if (
                 !this.isPlaybackRequestCurrent(
@@ -1107,6 +1013,21 @@ export class StalkerLiveStreamLayoutComponent
         this.activePlayback.set(null);
     }
 
+    /**
+     * 3R-TEL-LECTEUR-DIRECT-STALKER-F5: the phone's ‹ where no mini can take
+     * the channel, or the mini's ✕ — it stops, and the grid or the list it
+     * was tapped in comes back. The store's selection goes only while it is
+     * still this channel: the mini may close over another Stalker page.
+     */
+    protected stopPhonePlayback(): void {
+        const playing = this.activePlaybackIdentity()?.contentId;
+        this.playbackRequestId += 1;
+        this.clearActivePlayback();
+        if (playing && this.selectedChannelId() === playing) {
+            this.stalkerStore.clearSelectedItem();
+        }
+    }
+
     toggleFavorite(item: StalkerItvChannel) {
         const itemId = normalizeStalkerEntityId(item.id);
         const favorite = {
@@ -1122,7 +1043,7 @@ export class StalkerLiveStreamLayoutComponent
                 () => {
                     this.favoritesRequestId++;
                     this.favorites.delete(itemId);
-                    this.cdr.markForCheck();
+                    this.favoritesChanged();
                 },
                 favorite
             );
@@ -1130,15 +1051,22 @@ export class StalkerLiveStreamLayoutComponent
             this.stalkerStore.addToFavorites(favorite, () => {
                 this.favoritesRequestId++;
                 this.favorites.set(itemId, true);
-                this.cdr.markForCheck();
+                this.favoritesChanged();
             });
         }
     }
 
+    /** OnPush: the Map changes outside any template event. */
+    private favoritesChanged(): void {
+        this.favoriteIds.set(new Set([...this.favorites.keys()].map(String)));
+        this.cdr.markForCheck();
+    }
+
     /**
      * Cached categories and search results are windowed to `renderLimit`. When a
-     * channel beyond that window is selected (remote channel-up/down, numeric
-     * select), grow the window so the selection is actually in the DOM and can
+     * channel beyond that window is selected (the player's « suivant » /
+     * « précédent », for one), grow the window so the selection is actually
+     * in the DOM and can
      * be highlighted/scrolled to instead of drifting off-window.
      */
     private ensureChannelWithinRenderWindow(channelId: string): void {
@@ -1166,7 +1094,9 @@ export class StalkerLiveStreamLayoutComponent
      * grows that window, see `setupScrollListener`); without one, every
      * instance shows the sidebar's windowed rows.
      */
-    channelsForList(panelSearchTerm?: Signal<string>): StalkerItvChannel[] {
+    channelsForList(
+        panelSearchTerm?: Signal<string>
+    ): readonly StalkerItvChannel[] {
         const term = foldSearchText(panelSearchTerm?.().trim() ?? '');
         if (!term) {
             if (!panelSearchTerm) {
@@ -1240,6 +1170,11 @@ export class StalkerLiveStreamLayoutComponent
         void this.stalkerStore.refreshItvChannels();
     }
 
+    setOverviewSortMode(mode: PortalChannelSortMode): void {
+        this.overviewSortMode.set(mode);
+        persistPortalChannelSortMode(OVERVIEW_SORT_STORAGE_KEY, mode);
+    }
+
     onLiveEpgPanelCollapsedChange(collapsed: boolean): void {
         const state: LiveEpgPanelState = collapsed ? 'collapsed' : 'expanded';
         this.liveEpgPanelState.set(state);
@@ -1258,14 +1193,8 @@ export class StalkerLiveStreamLayoutComponent
             !this.hostElement.nativeElement.closest('[inert]')
         ) {
             event.preventDefault();
-            this.livePanels.toggleSidebar();
+            if (!event.repeat) this.livePanels.toggleSidebar();
         }
-    }
-
-    onLiveEpgDateNavigation(direction: EpgDateNavigationDirection): void {
-        this.selectedLiveEpgDate.set(
-            shiftEpgDateKey(this.selectedLiveEpgDate(), direction)
-        );
     }
 
     onLiveEpgSelectedDateChange(selectedDate: string): void {
@@ -1443,7 +1372,7 @@ export class StalkerLiveStreamLayoutComponent
         this.currentProgramsProgress = new Map();
     }
 
-    private syncBulkEpgPreviews(channels: StalkerItvChannel[]): void {
+    private syncBulkEpgPreviews(channels: readonly StalkerItvChannel[]): void {
         this.clearEpgPreviewMaps();
 
         const bulkProgramsByChannel = this.stalkerStore.bulkItvEpgByChannel();
@@ -1493,10 +1422,21 @@ export class StalkerLiveStreamLayoutComponent
         // the queue never races the answer it is a fallback for; the effect
         // tracks bulkItvEpgLoaded, so it re-runs when that happens.
         if (this.stalkerStore.bulkItvEpgLoaded()) {
-            this.epgPreviewQueue.sync(channelsWithoutCurrent);
+            this.epgPreviewQueue.sync(this.worthAsking(channelsWithoutCurrent));
         }
 
         this.cdr.markForCheck();
+    }
+
+    /** On the all-channels tiles, only those on screen; every row elsewhere. */
+    private worthAsking(channelIds: readonly string[]): readonly string[] {
+        if (!this.isItvOverviewVisible()) return channelIds;
+        const onScreen = new Set(
+            this.overviewVisibleChannels().map((channel) =>
+                normalizeStalkerEntityId(channel.id)
+            )
+        );
+        return channelIds.filter((id) => onScreen.has(id));
     }
 
     private applyFallbackPreviewPrograms(
@@ -1799,46 +1739,22 @@ export class StalkerLiveStreamLayoutComponent
         );
     }
 
-    private get remoteControlBridge(): Window['electron'] | undefined {
-        return this.runtime.supportsRemoteControl ? window.electron : undefined;
-    }
-
     /**
      * ⏮/⏭ of the player (1-l; Hugo, 27 Nov 2026 at 02:21: « Quand j'appuie
      * sur le bouton, oui, il doit aller à la chaîne d'avant »): the channel
-     * after or before in the PageUp/PageDown order. False with no other
+     * after or before in the playback order. False with no other
      * channel to go to, so the key keeps its fallback.
      */
     zapChannel(direction: 'next' | 'previous'): boolean {
         return this.navigation.zap(direction === 'next' ? 'down' : 'up');
     }
 
-    private handleRemoteChannelChange(direction: 'up' | 'down'): void {
-        this.handleAdjacentChannelChange(direction);
-    }
-
-    private handleAdjacentChannelChange(direction: 'up' | 'down'): void {
-        this.navigation.adjacent(direction);
-    }
-
-    private handleRemoteControlCommand(command: {
-        type:
-            | 'channel-select-number'
-            | 'volume-up'
-            | 'volume-down'
-            | 'volume-toggle-mute';
-        number?: number;
-    }): void {
-        if (command.type === 'channel-select-number')
-            this.navigation.selectNumber(command.number);
-    }
-
-    private navigationRows(term?: Signal<string>): StalkerItvChannel[] {
+    private navigationRows(
+        term?: Signal<string>
+    ): readonly StalkerItvChannel[] {
         if (!term)
             return this.showItvAllItems()
-                ? this.itvFullChannelList().filter((item) =>
-                      matchesStalkerChannelTerm(item, this.searchTerm())
-                  )
+                ? this.overviewRows()
                 : this.filteredChannels();
         const query = foldSearchText(term().trim());
         return query
@@ -1863,14 +1779,5 @@ export class StalkerLiveStreamLayoutComponent
         row.scrollIntoView({ block: 'nearest' });
         pane.focus({ preventScroll: true });
         return true;
-    }
-
-    handleExternalFallbackRequest(request: PlaybackFallbackRequest): void {
-        const launch = this.portalPlayer.openExternalPlayback(
-            request.playback,
-            request.player
-        );
-        request.trackLaunch(launch);
-        void launch;
     }
 }

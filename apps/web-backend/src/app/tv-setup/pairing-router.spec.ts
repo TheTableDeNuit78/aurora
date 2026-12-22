@@ -104,11 +104,17 @@ it('bounds JSON bodies and never exposes malformed request contents', async () =
 it('shares a bounded setup asset budget and ignores spoofed forwarding headers', async () => {
     await withServer(createWebBackendApp(), async (base) => {
         const assets = ['/setup', '/setup.css', '/setup.js'];
-        for (let index = 0; index < 60; index++) {
-            const response = await fetch(`${base}/tv${assets[index % 3]}`);
-            expect(response.status).toBe(200);
-            await response.arrayBuffer();
-        }
+        // The whole budget at once: 60 round trips one after the other added
+        // up their scheduling delays past jest's 5 s while all of jest ran
+        // (77 ms alone). The limiter counts the same 60 requests either way.
+        const statuses = await Promise.all(
+            Array.from({ length: 60 }, async (_, index) => {
+                const response = await fetch(`${base}/tv${assets[index % 3]}`);
+                await response.arrayBuffer();
+                return response.status;
+            })
+        );
+        expect(statuses).toEqual(Array(60).fill(200));
         for (const asset of assets) {
             const response = await fetch(`${base}/tv${asset}`, {
                 headers: { 'X-Forwarded-For': '192.0.2.123' },

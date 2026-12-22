@@ -1,0 +1,209 @@
+// The page Direct shows its channels on — the header, the toolbar, the grid of
+// tiles — drawn the same whatever the account (an Xtream account, a Stalker
+// portal, an M3U playlist). Two mixins, so that each page keeps its phone
+// rules in a sheet of their own, last (the build's per-sheet budget).
+@use './page-scrollbar' as scrollbar;
+@use './panel-header' as panel;
+
+@mixin page {
+    // The field alone over the tiles, when no toolbar shows (an account notice),
+    // at Films' widest (C70 A).
+    .live-all-items-content > app-live-list-search.live-root-list-search {
+        flex: none;
+        width: min(320px, calc(100% - 2 * var(--catalog-gutter, 20px)));
+        margin: 0 var(--catalog-gutter, 20px) 12px;
+    }
+
+    // The old toolbar with the column folded: over the tiles, at the page's
+    // gutter, where the field alone stood (its place beside the column is below).
+    .live-all-items-content > app-live-showcase-toolbar.live-showcase-toolbar {
+        flex: none;
+        margin: 0 var(--catalog-gutter, 20px) 12px;
+    }
+
+    .live-all-items-content {
+        align-self: stretch;
+        display: flex;
+        flex-direction: column;
+        height: 100%;
+        min-height: 0;
+        // `clip`, not `hidden`: a box that hides its overflow still scrolls when
+        // something in it is brought into view, and the halos below run 40px past
+        // its right edge. The page slid by those 40px and stayed there, its title
+        // under the way back to the hidden panels.
+        overflow: clip;
+        width: 100%;
+    }
+
+    .category-content-header {
+        @include panel.standard-panel-header($sticky: true);
+
+        // IPTVnator's paginator did not shrink and took the row from the meta; the
+        // header now holds only Direct's own (app-live-page-header), and the wrap
+        // stays so whatever it holds drops to a line of its own, never crushed.
+        flex-wrap: wrap;
+    }
+
+    // The old Aurora's Direct page (T12 D2, `notes/ecrans-ancien/direct.md` § 1):
+    // its header on the page itself — no panel, no rule under it — 20px from the
+    // top and 20px above what follows, at the page's gutter; and, behind it, the
+    // page's two halos (`--app-live-page-halos`, Aurora's only), 640px high from
+    // 40px above the page.
+    .live-all-items-content {
+        position: relative;
+
+        &::before {
+            content: '';
+            position: absolute;
+            // Under the bar's band when the page runs under it (T12 D3).
+            inset: calc(var(--workspace-under-bar, 0px) - 40px) -40px auto;
+            height: 640px;
+            background: var(--app-live-page-halos, none);
+            // Hugo, 1 Dec 2026 at 14:13 (« Direct il y a encore un bloc noir »):
+            // over Direct the bar has no background of its own in Aurora now
+            // (C263 a), so these halos fade in over the 40px they start above
+            // the page — no line where they begin; below the bar, as before.
+            mask-image: linear-gradient(180deg, transparent, #000 40px);
+            pointer-events: none;
+        }
+
+        > * {
+            position: relative;
+        }
+    }
+
+    .category-content-header.live-page-header {
+        min-height: 0;
+        padding: 20px var(--catalog-gutter, 20px) 0;
+        margin-bottom: 20px;
+        border-bottom: 0;
+        background: transparent;
+
+        // The way back to the folded categories, or to the hidden panels,
+        // floats over its leading edge.
+        &.category-content-header--rail-folded,
+        &.live-page-header--restore {
+            padding-inline-start: 56px;
+        }
+    }
+
+    // The old Direct's layout (T12 D3, direct.md § 0): the page runs under the
+    // bar (the shell's showcase mode) and never scrolls. The header crosses it
+    // at the old gutter, 20px under the bar's band; its height, with the 20px
+    // under it, is where the shell starts the categories column; the grid sits
+    // right of that column (`--catalog-column-width`, then the old 7px handle)
+    // and scrolls alone, 24px free at its foot.
+    @media (min-width: 641px) {
+        .live-all-items-content--showcase {
+            --catalog-gutter: clamp(24px, 4.2vw, 100px);
+            // The old body (`.catMain`, direct.md « L'agencement ») starts 20px
+            // clear of the 7px handle, its toolbar and grid alike.
+            --catalog-aside: calc(
+                var(--catalog-gutter) + var(--catalog-column-width, 260px) +
+                    7px + 20px
+            );
+
+            > .category-content-header.live-page-header {
+                padding: calc(var(--workspace-under-bar, 0px) + 20px)
+                    var(--catalog-gutter) 20px;
+                margin-bottom: 0;
+
+                // A way back floats at its leading edge (the folded categories,
+                // the hidden channel list): the title starts clear of it, also
+                // where the gutter is narrower than the button.
+                &.category-content-header--rail-folded,
+                &.live-page-header--restore {
+                    padding-inline-start: max(var(--catalog-gutter), 56px);
+                }
+            }
+
+            // The old toolbar (T12 D4): right of the column, level with its
+            // filter, 16px above the first row; it never scrolls.
+            > app-live-showcase-toolbar.live-showcase-toolbar {
+                flex: none;
+                margin: 0 var(--catalog-gutter) 16px var(--catalog-aside);
+            }
+
+            // The grid ends at the content's edge, level with the toolbar's
+            // count, its scrollbar by the tiles as the old one's was (`.vgScroll`
+            // in `.catMain`), not at the window's edge. Room around the tiles,
+            // the top's taken back from what sits above, so a hovered tile
+            // (lifted 2px) and a focused one's ring (2px, 3px out) are never
+            // cut; the thumb's track starts level with the tiles, as the old.
+            > app-grid-list.live-all-items-grid {
+                margin: -8px var(--catalog-gutter) 0 0;
+                padding: 8px 6px 24px var(--catalog-aside);
+
+                &::-webkit-scrollbar-track {
+                    margin-top: 8px;
+                }
+            }
+        }
+    }
+
+    app-grid-list.live-all-items-grid {
+        --cover-grid-min-width: 148px;
+
+        display: block;
+        flex: 1;
+        min-height: 0;
+        overflow-y: auto;
+        padding: 16px 20px 20px;
+        // The old Direct grid's scrollbar (direct.md « La barre de défilement »):
+        // 16px, a #75757f thumb, not Chromium's thin bar and its arrows.
+        @include scrollbar.page;
+    }
+}
+
+// A phone held upright (the shell's `TOUCH_PHONE_MEDIA`): the head is the
+// grid's lead (`gridListLead`) and
+// scrolls with the channels, as `direct.html` (Hugo, 8 Dec 2026 at 01:33 :
+// « quand je defile el gros bloc direct recherche categoris ect reste il
+// prend plus de la moitier du tel »). The grid's gutter is the mock-up's
+// 16px (`appareils.css:171-180`), with no second one around the header, the
+// field or the toolbar. The channels' rows (`grid-list-channels-phone.scss`)
+// run from one edge to the other (`direct.html:52-57`, each row its own
+// 16px): there, the grid has no gutter and the head keeps its 16px.
+@mixin phone {
+    @media (hover: none) and (pointer: coarse) and (max-width: 699px) {
+        app-grid-list.live-all-items-grid {
+            padding-inline: 16px;
+
+            // The panel's header sticks to its scroller's top (`_panel-header.scss`,
+            // `$sticky: true`): in the grid, it scrolls away with the channels.
+            > .category-content-header.live-page-header {
+                position: static;
+                padding: 4px 0 0;
+                margin-bottom: 16px;
+
+                // The way back floats over its leading edge there too: the
+                // page's 56px, the gutter's 16 taken off.
+                &.category-content-header--rail-folded,
+                &.live-page-header--restore {
+                    padding-inline-start: 40px;
+                }
+            }
+
+            > app-live-showcase-toolbar.live-showcase-toolbar {
+                display: flex;
+                margin: 0 0 16px;
+            }
+
+            > app-live-list-search.live-root-list-search {
+                display: block;
+                width: auto;
+                margin: 0 0 12px;
+            }
+
+            &.grid-list--tiles:not(.grid-list--channel-rows) {
+                padding-inline: 0;
+
+                > .category-content-header.live-page-header,
+                > app-live-showcase-toolbar.live-showcase-toolbar,
+                > app-live-list-search.live-root-list-search {
+                    margin-inline: 16px;
+                }
+            }
+        }
+    }
+}

@@ -8,18 +8,18 @@ import {
     signal,
 } from '@angular/core';
 import { MatIconModule } from '@angular/material/icon';
-import { injectTranslationTick, type DownloadItem } from '@iptvnator/services';
+import {
+    formatByteAmount,
+    injectTranslationTick,
+    type DownloadItem,
+} from '@iptvnator/services';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import type { DownloadItemAction } from '../download-actions';
-import {
-    DownloadLibraryComponent,
-    type LibraryRescanState,
-} from '../download-library.component';
+import { DownloadLibraryComponent } from '../download-library.component';
 import type {
     DownloadLibraryEntity,
     DownloadSeriesCardViewModel,
 } from '../download-library.viewmodel';
-import { formatByteAmount } from '../throughput/throughput-format';
 import { DownloadLibraryListComponent } from './download-library-list.component';
 import {
     filterLibrary,
@@ -27,6 +27,7 @@ import {
     librarySpace,
     type LibraryGroupKind,
 } from './download-library-layout';
+import type { LibraryRescanState } from './library-rescan';
 
 /** « 1,2 Go »: the number never parts from its unit. */
 const NO_BREAK_SPACE = '\u00a0';
@@ -110,7 +111,7 @@ export function filterLibraryKind(
  * 2026 at 20:48: « c'est la bibliothèque qu'on supprime […] garder les options
  * qui nous servira pour l'écran de téléchargement »): the Library page is
  * gone, what it offered is here — the size and the file count of the
- * validated mock-up (`notes/maquettes-validees/bibliotheque.html`, Idée 4),
+ * mock-up (`notes/maquettes-validees/telechargements.html#disque-affiches`),
  * its title filter, its pills, « Affiches / Liste », « Rescanner ». The
  * posters underneath are IPTVnator's library, the same actions and the same
  * dialogs.

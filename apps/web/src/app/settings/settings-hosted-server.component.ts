@@ -11,17 +11,24 @@ import { Clipboard } from '@angular/cdk/clipboard';
 import { MatCheckboxModule } from '@angular/material/checkbox';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatSelectModule } from '@angular/material/select';
-import { SERVER_GUIDES } from './settings-server-about-dialog.component';
 import { SettingsSyncStatusComponent } from './settings-sync-status.component';
 import { MatIconModule } from '@angular/material/icon';
 import { MatButtonModule } from '@angular/material/button';
 import { provideFormFieldDefaults } from '@iptvnator/ui/components/form-field-defaults';
 import { TranslateModule } from '@ngx-translate/core';
+import { QRCodeComponent } from 'angularx-qrcode';
 import type {
     HostedServerCommand,
     HostedServerStatus,
 } from '@iptvnator/shared/interfaces';
 import { timer } from 'rxjs';
+
+/** `<address>#c=<code>`: opened on a phone, it joins this computer alone. */
+export function pairingAddress(address: string, code: string): string {
+    const url = new URL(address);
+    url.hash = `c=${encodeURIComponent(code)}`;
+    return url.toString();
+}
 
 @Component({
     selector: 'app-settings-hosted-server',
@@ -34,13 +41,13 @@ import { timer } from 'rxjs';
         MatFormFieldModule,
         MatSelectModule,
         TranslateModule,
+        QRCodeComponent,
     ],
     changeDetection: ChangeDetectionStrategy.OnPush,
     templateUrl: './settings-hosted-server.component.html',
     styleUrl: './settings-server-section.component.scss',
 })
 export class SettingsHostedServerComponent {
-    readonly guides = SERVER_GUIDES;
     readonly stateKeys = {
         unavailable: '',
         stopped: 'HOSTED_SERVER.STATE_stopped',
@@ -67,7 +74,32 @@ export class SettingsHostedServerComponent {
             ? selected
             : this.addresses()[0];
     });
-    readonly code = signal('');
+    /**
+     * The code the phone's QR carries (T3, C237 a), read each time it opens.
+     * The code itself shows once, big, below the card (`app-settings-hosted-
+     * phone-code`): the card's own « Afficher le code d'accès » and its line
+     * went (Hugo, 3 Dec 2026 at 15:08: « il y a 2 fois le code »).
+     */
+    readonly qrCode = signal('');
+    /** `<address>#c=<code>`: the phone joins this computer on its own. */
+    readonly qrData = computed(() => {
+        const address = this.status().lanUrl;
+        const code = this.qrCode();
+        if (!address || !code) return '';
+        return pairingAddress(address, code);
+    });
+    /**
+     * 3R-TEL-ADRESSE-CHANGE: the address the phone still opens, the box
+     * having given this computer another one — told while shared and running.
+     */
+    readonly previousAddress = computed(() => {
+        const { state, lanUrl, lanAddress, previousLanAddress } = this.status();
+        return state === 'running' &&
+            lanUrl &&
+            previousLanAddress !== lanAddress
+            ? (previousLanAddress ?? '')
+            : '';
+    });
     readonly feedback = signal('');
     private transition = 0;
     private readonly clipboard = inject(Clipboard);
@@ -87,7 +119,7 @@ export class SettingsHostedServerComponent {
             const status = await window.electron.hostedServerControl!('status');
             if (transition !== this.transition) return;
             this.status.set(status);
-            if (status.state !== 'running') this.code.set('');
+            if (status.state !== 'running') this.qrCode.set('');
         } catch {
             if (transition === this.transition)
                 this.status.set({ state: 'error', error: 'startup' });
@@ -95,12 +127,15 @@ export class SettingsHostedServerComponent {
     }
 
     async control(
-        command: Exclude<HostedServerCommand, 'status'>
+        command: Exclude<
+            HostedServerCommand,
+            'status' | 'forget-previous-address'
+        >
     ): Promise<void> {
         if (this.busy()) return;
         this.transition++;
         this.busy.set(true);
-        this.code.set('');
+        this.qrCode.set('');
         this.feedback.set('');
         this.status.update((current) => ({
             ...current,
@@ -118,6 +153,30 @@ export class SettingsHostedServerComponent {
         }
     }
 
+    /**
+     * « C’est fait »: the notice goes for good. Neither a start nor a stop —
+     * the server keeps its state and the message stays; while it runs, the
+     * QR stays too. `transition++` only drops a status read in flight, which
+     * still carries the old address. A failure keeps the notice; an answer
+     * that is no longer running drops the QR code, as `readStatus` does.
+     */
+    async forgetPreviousAddress(): Promise<void> {
+        if (this.busy()) return;
+        this.transition++;
+        this.busy.set(true);
+        try {
+            const status = await window.electron.hostedServerControl!(
+                'forget-previous-address'
+            );
+            this.status.set(status);
+            if (status.state !== 'running') this.qrCode.set('');
+        } catch {
+            /* The notice stays. */
+        } finally {
+            this.busy.set(false);
+        }
+    }
+
     start(): void {
         const address = this.shareLan() ? this.address() : '';
         if (address === undefined) return;
@@ -126,21 +185,36 @@ export class SettingsHostedServerComponent {
         );
     }
 
-    copyAddress(address: string): void {
+    /**
+     * Hugo, 1 Dec 2026 at 13:23: « quand on copie l'adresse faudrait qu'il se
+     * connecte automatiquement » — the copied address carries the code, as
+     * the QR does (`#c=<code>`, C237 a): opened on the phone, it joins alone.
+     * Without the code (the bridge failed), the bare address, as before.
+     */
+    async copyAddress(address: string): Promise<void> {
+        let text = address;
+        try {
+            text = pairingAddress(
+                address,
+                await window.electron.hostedServerAccessCode!()
+            );
+        } catch {
+            /* The bare address. */
+        }
         this.feedback.set(
-            this.clipboard.copy(address)
+            this.clipboard.copy(text)
                 ? 'HOSTED_SERVER.ADDRESS_COPIED'
                 : 'HOSTED_SERVER.COPY_FAILED'
         );
     }
 
-    async showCode(): Promise<void> {
-        if (this.code()) {
-            this.code.set('');
+    async showQr(): Promise<void> {
+        if (this.qrCode()) {
+            this.qrCode.set('');
             return;
         }
         try {
-            this.code.set(await window.electron.hostedServerAccessCode!());
+            this.qrCode.set(await window.electron.hostedServerAccessCode!());
         } catch {
             this.feedback.set('HOSTED_SERVER.CODE_FAILED');
         }

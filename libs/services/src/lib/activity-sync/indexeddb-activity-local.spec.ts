@@ -5,7 +5,7 @@ describe('activity outbox in real browser IndexedDB', () => {
     it(
         'serializes two tabs without Web Locks and survives rollback, reload and profile changes',
         async () =>
-            withRuntimeCoverage((coverageFile) => {
+            withRuntimeCoverage(({ coverageFile }) => {
                 // A child Node process avoids jsdom shims; the adapter itself runs in
                 // two real Chromium pages sharing one origin and IndexedDB connection queue.
                 const result = execFileSync(
@@ -18,14 +18,14 @@ describe('activity outbox in real browser IndexedDB', () => {
                         `
             import assert from 'node:assert/strict';
             import { build } from 'esbuild';
-            import { runtimeCoveragePlugin, writeRuntimeCoverage } from '@iptvnator/shared/testing/runtime-coverage';
+            import { runtimeCoveragePlugins, writeRuntimeCoverage } from '@iptvnator/shared/testing/runtime-coverage';
             import { chromium } from '@playwright/test';
             const bundle = (await build({
                 stdin: {
                     contents: 'import { IndexedDbActivityLocalStore } from "@iptvnator/services/activity-sync"; import { appendActivityIntent, emptyActivityState } from "@iptvnator/shared/interfaces/activity-sync"; window.activityTest = { IndexedDbActivityLocalStore, appendActivityIntent, emptyActivityState };',
                     resolveDir: process.cwd(), loader: 'ts',
                 },
-                bundle: true, write: false, format: 'iife', platform: 'browser', tsconfig: 'tsconfig.base.json', plugins: [runtimeCoveragePlugin(/indexeddb-activity-local[.]ts$/)],
+                bundle: true, write: false, format: 'iife', platform: 'browser', tsconfig: 'tsconfig.base.json', plugins: runtimeCoveragePlugins(/indexeddb-activity-local[.]ts$/, process.env.IPTVNATOR_TEST_COVERAGE_FILE),
             })).outputFiles[0].text;
             const snapshots = [];
             const capture = async page => snapshots.push(await page.evaluate(() => globalThis.__coverage__ ?? {}));

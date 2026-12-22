@@ -36,8 +36,8 @@ export interface SettingsRevealBinding {
  * term to the `q` query param (the bar has no field here, defect #20);
  * this facade turns it into ranked
  * results, publishes per-section match counts to the settings navigation,
- * and scrolls to and highlights a row that search or the command palette
- * asked `SettingsSearchService` to reveal.
+ * and scrolls to and highlights a row that search asked
+ * `SettingsSearchService` to reveal.
  */
 @Injectable()
 export class SettingsSearchFacade {
@@ -64,10 +64,6 @@ export class SettingsSearchFacade {
     });
 
     constructor() {
-        inject(DestroyRef).onDestroy(
-            this.settingsSearch.followEmbeddedMpvSupport()
-        );
-
         effect(() => {
             if (!this.isSearching()) {
                 this.settingsCtx.setMatchCounts(null);
@@ -82,7 +78,7 @@ export class SettingsSearchFacade {
         });
 
         // Each section's size, searching or not: rows that appear later
-        // (embedded MPV, server storage) count once their capability is known.
+        // (server storage) count once their capability is known.
         effect(() => {
             const sizes: Record<string, number> = {};
             for (const entry of this.settingsSearch.visibleEntries()) {

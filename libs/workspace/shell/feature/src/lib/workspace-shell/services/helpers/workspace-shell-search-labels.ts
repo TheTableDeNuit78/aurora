@@ -19,47 +19,23 @@ export type TranslateFn = (
     params?: Record<string, string | number>
 ) => string;
 
-export interface SearchScopeContext {
-    kind: WorkspaceShellPageKind;
-    context: WorkspacePortalContext | null;
-    section: PortalRailSection | null;
-    translate: TranslateFn;
-    xtreamCategory:
-        | { category_name?: string; name?: string }
-        | null
-        | undefined;
-    stalkerCategoryName: string;
-}
-
-export function getRailTooltipKey(
-    provider: WorkspacePortalContext['provider'],
-    section?: PortalRailSection
-): string {
-    if (provider === 'xtreams' && section === 'library') {
-        return 'WORKSPACE.SHELL.RAIL_LIBRARY';
-    }
-
+// R3 (Hugo, 29 Nov 2026 at 20:42, C215 a): the Xtream « Library » section
+// left the app with « Recently added » — no route, no rail link — so a
+// section's tooltip no longer depends on the provider.
+export function getRailTooltipKey(section?: PortalRailSection): string {
     return (
         (section ? RAIL_TOOLTIP_KEYS[section] : null) ??
         'WORKSPACE.SHELL.RAIL_CONTEXT_ACTIONS'
     );
 }
 
-export function translateRailSection(
-    section: PortalRailSection,
-    translate: TranslateFn
-): string {
-    return translate(getRailTooltipKey('playlists', section));
-}
-
 export function translateRailLinks(
     links: PortalRailLink[],
-    provider: WorkspacePortalContext['provider'],
     translate: TranslateFn
 ): PortalRailLink[] {
     return links.map((link) => ({
         ...link,
-        tooltip: translate(getRailTooltipKey(provider, link.section)),
+        tooltip: translate(getRailTooltipKey(link.section)),
     }));
 }
 
@@ -87,73 +63,4 @@ export function resolveSearchPlaceholderKey(
     }
 
     return FILTER_SECTION_PLACEHOLDER;
-}
-
-export function resolveActiveCategoryLabel(ctx: SearchScopeContext): string {
-    const { context, section, translate, xtreamCategory, stalkerCategoryName } =
-        ctx;
-    if (!context || !section) {
-        return '';
-    }
-
-    if (context.provider === 'xtreams') {
-        return (
-            xtreamCategory?.category_name ??
-            xtreamCategory?.name ??
-            translateRailSection(section, translate)
-        );
-    }
-
-    if (context.provider === 'stalker') {
-        return (
-            stalkerCategoryName.trim() ||
-            translateRailSection(section, translate)
-        );
-    }
-
-    return translateRailSection(section, translate);
-}
-
-export function resolveSearchScopeLabel(ctx: SearchScopeContext): string {
-    const { kind, context, section, translate } = ctx;
-
-    if (kind === 'sources') {
-        return translate('WORKSPACE.SHELL.RAIL_SOURCES');
-    }
-
-    if (kind === 'global-favorites') {
-        return translate('HOME.PLAYLISTS.GLOBAL_FAVORITES');
-    }
-
-    if (kind === 'global-recent') {
-        return translate('PORTALS.RECENTLY_VIEWED');
-    }
-
-    if (kind === 'downloads') {
-        return translate('WORKSPACE.SHELL.RAIL_DOWNLOADS');
-    }
-
-    if (kind === 'dashboard' || section === 'search') {
-        return translate('WORKSPACE.SHELL.RAIL_SEARCH');
-    }
-
-    if (!context || !section) {
-        return '';
-    }
-
-    if (
-        section === 'vod' ||
-        section === 'series' ||
-        section === 'live' ||
-        section === 'itv'
-    ) {
-        const categoryLabel = resolveActiveCategoryLabel(ctx);
-        const sectionLabel = translateRailSection(section, translate);
-
-        return categoryLabel
-            ? `${sectionLabel} / ${categoryLabel}`
-            : sectionLabel;
-    }
-
-    return translateRailSection(section, translate);
 }

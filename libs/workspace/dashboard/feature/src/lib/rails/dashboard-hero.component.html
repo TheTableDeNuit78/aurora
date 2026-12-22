@@ -9,124 +9,189 @@
         [attr.aria-label]="'WORKSPACE.DASHBOARD.HERO_LABEL' | translate"
         [class.hero--paused]="paused()"
         [class.hero--rotating]="canRotate()"
+        [class.hero--phone]="phone()"
         (focusin)="onFocusIn()"
         (focusout)="onFocusOut($event)"
         (keydown)="onHeroKeydown($event)"
         #heroBox
     >
         <span class="hero__top-mark" aria-hidden="true" #heroTopMark></span>
-        <!-- Every slide's backdrop stays mounted so switching crossfades
+        <!-- A phone held upright: the titles as cards the finger slides
+             (the phone's mock-up), in place of the stage, the slides and
+             the thumbnails; the rest of the showcase is the PC's. -->
+        @if (phone()) {
+            <lib-dashboard-hero-phone
+                [slides]="slides()"
+                [activeIndex]="activeIndex()"
+                [paused]="paused()"
+                [userPaused]="userPaused()"
+                [canRotate]="canRotate()"
+                [reducedMotion]="reducedMotion()"
+                (selected)="show($event)"
+                (pauseToggled)="togglePaused()"
+                (rotationEnded)="onRotationTick()"
+                (favoriteToggled)="presenter.toggleFavorite($event)"
+                (imageFailed)="presenter.markImageFailed($event)"
+                (prefetched)="prefetchLink($event.link, $event.urgent)"
+            />
+        } @else {
+            <!-- Every slide's backdrop stays mounted so switching crossfades
              and the next image is already decoded. -->
-        <div class="hero__stage" aria-hidden="true">
-            @for (slide of slides(); track slide.id) {
-                <div
-                    class="hero__backdrop"
-                    [class.hero__backdrop--active]="$index === activeIndex()"
-                    [class.hero__backdrop--poster]="
-                        slide.backdropSource === 'poster'
-                    "
-                    [class.hero__backdrop--live]="slide.contentType === 'live'"
-                    [class.hero__backdrop--fallback]="
-                        slide.backdropSource === 'fallback'
-                    "
-                    [style.--hero-hue]="slide.accentHue"
-                >
-                    <span class="hero__backdrop-fallback"></span>
-                    @if (slide.backdropUrl; as backdropUrl) {
-                        <img
-                            class="hero__backdrop-image"
-                            [src]="backdropUrl"
-                            alt=""
-                            decoding="async"
-                            [attr.loading]="
-                                $index === activeIndex() ? 'eager' : 'lazy'
-                            "
-                            (error)="presenter.markImageFailed(backdropUrl)"
-                        />
-                        <!-- A channel logo is not a backdrop: it sits on the
-                             right as the slide's artwork. A title's poster
-                             only washes the stage, blurred. -->
-                        @if (
-                            slide.backdropSource === 'poster' &&
+            <div class="hero__stage" aria-hidden="true">
+                @for (slide of slides(); track slide.id) {
+                    <div
+                        class="hero__backdrop"
+                        [class.hero__backdrop--active]="
+                            $index === activeIndex()
+                        "
+                        [class.hero__backdrop--poster]="
+                            slide.backdropSource === 'poster'
+                        "
+                        [class.hero__backdrop--live]="
                             slide.contentType === 'live'
-                        ) {
+                        "
+                        [class.hero__backdrop--fallback]="
+                            slide.backdropSource === 'fallback'
+                        "
+                        [style.--hero-hue]="slide.accentHue"
+                    >
+                        <span class="hero__backdrop-fallback"></span>
+                        @if (slide.backdropUrl; as backdropUrl) {
                             <img
-                                class="hero__backdrop-keyart"
+                                class="hero__backdrop-image"
                                 [src]="backdropUrl"
                                 alt=""
                                 decoding="async"
+                                [attr.loading]="
+                                    $index === activeIndex() ? 'eager' : 'lazy'
+                                "
+                                (error)="presenter.markImageFailed(backdropUrl)"
                             />
+                            <!-- C261: the title's second image (Films and Series),
+                             over the first with its framing and its slow zoom,
+                             faded in at half time. The image only once
+                             decoded: until then, the first one shows. Its
+                             frame is there from the start and carries the
+                             slow zoom, in step with the first image's. -->
+                            @if (secondImage.urlOf(slide.id); as second) {
+                                <div
+                                    class="hero__second"
+                                    [class.hero__second--again]="
+                                        secondImage.isAgain(slide.id)
+                                    "
+                                    [attr.data-test-id]="
+                                        $index === activeIndex()
+                                            ? 'dashboard-hero-second'
+                                            : null
+                                    "
+                                >
+                                    <div
+                                        class="hero__backdrop-image hero__second-frame"
+                                    >
+                                        @if (secondImage.isReady(second)) {
+                                            <img
+                                                class="hero__second-image"
+                                                [src]="second"
+                                                alt=""
+                                                decoding="async"
+                                                (error)="
+                                                    secondImage.markFailed(
+                                                        second
+                                                    )
+                                                "
+                                            />
+                                        }
+                                    </div>
+                                </div>
+                            }
+                            <!-- A channel logo is not a backdrop: it sits on the
+                             right as the slide's artwork. A title's poster
+                             only washes the stage, blurred. -->
+                            @if (
+                                slide.backdropSource === 'poster' &&
+                                slide.contentType === 'live'
+                            ) {
+                                <img
+                                    class="hero__backdrop-keyart"
+                                    [src]="backdropUrl"
+                                    alt=""
+                                    decoding="async"
+                                />
+                            }
                         }
-                    }
-                </div>
-            }
-            <span class="hero__scrim"></span>
-            <!-- No 16:9 backdrop: the title's poster stands on the right,
+                    </div>
+                }
+                <span class="hero__scrim"></span>
+                <!-- No 16:9 backdrop: the title's poster stands on the right,
                  whole and sharp (never cropped, never enlarged), over its
                  own blurred wash. Above the scrim, so no fade eats into it.
                  Added once decoded (readyPosters): never a box growing. Its
                  layer, as big as the stage, takes the backdrop's slow zoom
                  round the hero's centre, as the old poster did inside its
                  backdrop. -->
-            @for (slide of slides(); track slide.id) {
-                @if (
-                    showsSharpPoster(slide) &&
-                    readyPosters().has(slide.backdropUrl ?? '')
-                ) {
-                    <div
-                        class="hero__poster-layer"
-                        [class.hero__poster-layer--active]="
-                            $index === activeIndex()
-                        "
-                    >
+                @for (slide of slides(); track slide.id) {
+                    @if (
+                        showsSharpPoster(slide) &&
+                        readyPosters().has(slide.backdropUrl ?? '')
+                    ) {
                         <div
-                            class="hero__poster"
-                            [class.hero__poster--active]="
+                            class="hero__poster-layer"
+                            [class.hero__poster-layer--active]="
                                 $index === activeIndex()
                             "
-                            data-test-id="dashboard-hero-poster"
                         >
-                            <img
-                                class="hero__poster-image"
-                                [src]="slide.backdropUrl"
-                                alt=""
-                                decoding="async"
-                                [attr.loading]="
-                                    $index === activeIndex() ? 'eager' : 'lazy'
+                            <div
+                                class="hero__poster"
+                                [class.hero__poster--active]="
+                                    $index === activeIndex()
                                 "
-                            />
+                                data-test-id="dashboard-hero-poster"
+                            >
+                                <img
+                                    class="hero__poster-image"
+                                    [src]="slide.backdropUrl"
+                                    alt=""
+                                    decoding="async"
+                                    [attr.loading]="
+                                        $index === activeIndex()
+                                            ? 'eager'
+                                            : 'lazy'
+                                    "
+                                />
+                            </div>
                         </div>
-                    </div>
+                    }
                 }
-            }
-        </div>
+            </div>
 
-        <!-- Every slide is laid out, in one grid cell, so the hero is as
+            <!-- Every slide is laid out, in one grid cell, so the hero is as
              tall as its tallest slide and a rotation never resizes it (or
              moves the rails below). Only the active slide is shown; the
              others are inert and carry no test hooks. -->
-        @for (slide of slides(); track slide.id) {
-            @let current = $index === activeIndex();
-            <div
-                class="hero__content"
-                [class.hero__content--on-art]="isOnArt(slide)"
-                role="group"
-                [attr.aria-roledescription]="
-                    'WORKSPACE.DASHBOARD.HERO_ROLE_SLIDE' | translate
-                "
-                [attr.data-test-id]="current ? 'dashboard-hero-slide' : null"
-                [attr.inert]="current ? null : ''"
-                [attr.data-hero-kind]="slide.kind"
-                [attr.aria-label]="
-                    'WORKSPACE.DASHBOARD.HERO_SLIDE_POSITION'
-                        | translate
-                            : {
-                                  index: $index + 1,
-                                  count: slides().length,
-                              }
-                "
-            >
-                <!-- The old Aurora's plate above the title (`.heroLigneHaut`,
+            @for (slide of slides(); track slide.id) {
+                @let current = $index === activeIndex();
+                <div
+                    class="hero__content"
+                    [class.hero__content--on-art]="isOnArt(slide)"
+                    role="group"
+                    [attr.aria-roledescription]="
+                        'WORKSPACE.DASHBOARD.HERO_ROLE_SLIDE' | translate
+                    "
+                    [attr.data-test-id]="
+                        current ? 'dashboard-hero-slide' : null
+                    "
+                    [attr.inert]="current ? null : ''"
+                    [attr.data-hero-kind]="slide.kind"
+                    [attr.aria-label]="
+                        'WORKSPACE.DASHBOARD.HERO_SLIDE_POSITION'
+                            | translate
+                                : {
+                                      index: $index + 1,
+                                      count: slides().length,
+                                  }
+                    "
+                >
+                    <!-- The old Aurora's plate above the title (`.heroLigneHaut`,
                      BandeauVitrine.tsx:805-813; Hugo's choice C51 A): for a
                      film or a series, "Nouveau cette semaine" as a badge,
                      then the framed language and the technical line ("FR"
@@ -134,237 +199,274 @@
                      stay on its detail page. A channel keeps why it is here,
                      "Live" and its programme's facts. Nothing to say: no
                      plate. -->
-                @let isChannel = slide.contentType === 'live';
-                @if (
-                    isChannel ||
-                    slide.newThisWeek ||
-                    slide.language ||
-                    slide.technical ||
-                    slide.episodeBadge
-                ) {
-                    <div
-                        class="hero__eyebrow"
-                        [class.hero__eyebrow--badged]="
-                            isChannel || slide.newThisWeek
-                        "
-                        [attr.data-test-id]="
-                            current ? 'dashboard-hero-plate' : null
-                        "
-                    >
-                        @if (isChannel) {
-                            <span class="hero__reason">{{
-                                slide.reasonLabelKey | translate
-                            }}</span>
-                            <span class="hero__type hero__type--live">{{
-                                slide.typeLabelKey | translate
-                            }}</span>
-                        } @else if (slide.newThisWeek) {
-                            <span
-                                class="hero__reason"
-                                [attr.data-test-id]="
-                                    current ? 'dashboard-hero-new' : null
-                                "
-                                >{{
-                                    'WORKSPACE.DASHBOARD.HERO_NEW_THIS_WEEK'
-                                        | translate
-                                }}</span
-                            >
-                        }
+                    @let isChannel = slide.contentType === 'live';
+                    @if (
+                        isChannel ||
+                        slide.newThisWeek ||
+                        slide.language ||
+                        slide.technical ||
+                        slide.episodeBadge
+                    ) {
                         <div
-                            class="hero__meta"
+                            class="hero__eyebrow"
+                            [class.hero__eyebrow--badged]="
+                                isChannel || slide.newThisWeek
+                            "
                             [attr.data-test-id]="
-                                current ? 'dashboard-hero-badges' : null
+                                current ? 'dashboard-hero-plate' : null
                             "
                         >
-                            <!-- The language the name opened with, framed
-                                 first, as the old Aurora's .heroLangue. -->
-                            @if (slide.language) {
+                            @if (isChannel) {
+                                <span class="hero__reason">{{
+                                    slide.reasonLabelKey | translate
+                                }}</span>
+                                <span class="hero__type hero__type--live">{{
+                                    slide.typeLabelKey | translate
+                                }}</span>
+                            } @else if (slide.newThisWeek) {
                                 <span
-                                    class="hero__language"
+                                    class="hero__reason"
                                     [attr.data-test-id]="
-                                        current
-                                            ? 'dashboard-hero-language'
-                                            : null
+                                        current ? 'dashboard-hero-new' : null
                                     "
-                                    >{{ slide.language }}</span
+                                    >{{
+                                        'WORKSPACE.DASHBOARD.HERO_NEW_THIS_WEEK'
+                                            | translate
+                                    }}</span
                                 >
                             }
-                            @if (slide.episodeBadge) {
-                                <app-meta-chip class="hero__pill">{{
-                                    slide.episodeBadge
-                                }}</app-meta-chip>
-                            }
-                            @if (isChannel) {
-                                @if (slide.category) {
+                            <div
+                                class="hero__meta"
+                                [attr.data-test-id]="
+                                    current ? 'dashboard-hero-badges' : null
+                                "
+                            >
+                                <!-- The language the name opened with, framed
+                                 first, as the old Aurora's .heroLangue. -->
+                                @if (slide.language) {
+                                    <span
+                                        class="hero__language"
+                                        [attr.data-test-id]="
+                                            current
+                                                ? 'dashboard-hero-language'
+                                                : null
+                                        "
+                                        >{{ slide.language }}</span
+                                    >
+                                }
+                                @if (slide.episodeBadge) {
                                     <app-meta-chip class="hero__pill">{{
-                                        slide.category
+                                        slide.episodeBadge
                                     }}</app-meta-chip>
                                 }
-                                @if (slide.timeRange) {
-                                    <app-meta-chip
-                                        class="hero__pill hero__pill--time"
-                                        >{{ slide.timeRange }}</app-meta-chip
+                                @if (isChannel) {
+                                    @if (slide.category) {
+                                        <app-meta-chip class="hero__pill">{{
+                                            slide.category
+                                        }}</app-meta-chip>
+                                    }
+                                    @if (slide.timeRange) {
+                                        <app-meta-chip
+                                            class="hero__pill hero__pill--time"
+                                            >{{
+                                                slide.timeRange
+                                            }}</app-meta-chip
+                                        >
+                                    }
+                                    @if (slide.source) {
+                                        <app-meta-chip
+                                            class="hero__pill hero__pill--source"
+                                            >{{ slide.source }}</app-meta-chip
+                                        >
+                                    }
+                                } @else if (slide.technical) {
+                                    <span
+                                        class="hero__technical"
+                                        [attr.data-test-id]="
+                                            current
+                                                ? 'dashboard-hero-technical'
+                                                : null
+                                        "
+                                        >{{ slide.technical }}</span
                                     >
                                 }
-                                @if (slide.source) {
-                                    <app-meta-chip
-                                        class="hero__pill hero__pill--source"
-                                        >{{ slide.source }}</app-meta-chip
-                                    >
-                                }
-                            } @else if (slide.technical) {
-                                <span
-                                    class="hero__technical"
-                                    [attr.data-test-id]="
-                                        current
-                                            ? 'dashboard-hero-technical'
-                                            : null
-                                    "
-                                    >{{ slide.technical }}</span
-                                >
-                            }
+                            </div>
                         </div>
-                    </div>
-                }
+                    }
 
-                <h2 class="hero__title">{{ slide.title }}</h2>
-
-                @if (slide.programmeTitle) {
-                    <p
-                        class="hero__programme"
-                        [attr.data-test-id]="
-                            current ? 'dashboard-hero-live-epg' : null
-                        "
-                    >
-                        {{ slide.programmeTitle }}
-                    </p>
-                }
-                @if (slide.description) {
-                    <p class="hero__description">{{ slide.description }}</p>
-                }
-
-                @if (slide.progress !== null) {
-                    <span
-                        class="hero__progress"
-                        [class.hero__progress--live]="
-                            slide.contentType === 'live'
-                        "
-                        role="progressbar"
-                        aria-valuemin="0"
-                        aria-valuemax="100"
-                        [attr.aria-valuenow]="slide.progress"
-                        [attr.aria-label]="slide.programmeTitle ?? slide.title"
-                        [attr.aria-valuetext]="
-                            slide.contentType === 'live'
-                                ? null
-                                : ('WORKSPACE.DASHBOARD.PERCENT_WATCHED'
-                                  | translate: { value: slide.progress })
-                        "
-                    >
-                        <i [style.--hero-progress]="slide.progress"></i>
-                    </span>
-                }
-
-                <div class="hero__actions">
-                    @let primary = slide.primaryAction;
-                    <a
-                        class="hero__button hero__button--primary"
-                        [attr.data-test-id]="current ? primary.testId : null"
-                        [routerLink]="primary.link"
-                        [state]="primary.state ?? {}"
-                        appSheetPrefetch
-                        (sheetPrefetch)="
-                            prefetchLink(primary.link, $event.urgent)
-                        "
-                    >
-                        <mat-icon aria-hidden="true" [svgIcon]="primary.icon" />
-                        <span>{{ primary.labelKey | translate }}</span>
-                        @if (primary.remainingLabel; as remaining) {
-                            <span class="hero__button-detail"
-                                >·
-                                {{
-                                    remaining.key | translate: remaining.params
-                                }}</span
+                    <!-- A click on the title opens its page, never playing
+                     (Hugo's choice C120 1): a real link, so the keyboard
+                     reaches it too, which the old Aurora's clickable h2
+                     never did. A channel has no page: its title stays. -->
+                    <h2 class="hero__title">
+                        @if (slide.detailLink; as detail) {
+                            <a
+                                class="hero__title-link"
+                                [attr.data-test-id]="
+                                    current ? 'dashboard-hero-title-link' : null
+                                "
+                                [routerLink]="detail.link"
+                                [state]="detail.state ?? {}"
+                                appSheetPrefetch
+                                (sheetPrefetch)="
+                                    prefetchLink(detail.link, $event.urgent)
+                                "
+                                >{{ slide.title }}</a
                             >
+                        } @else {
+                            <span>{{ slide.title }}</span>
                         }
-                    </a>
-                    @if (slide.secondaryAction; as secondary) {
-                        <a
-                            class="hero__button hero__button--secondary"
+                    </h2>
+
+                    @if (slide.programmeTitle) {
+                        <p
+                            class="hero__programme"
                             [attr.data-test-id]="
-                                current ? secondary.testId : null
+                                current ? 'dashboard-hero-live-epg' : null
                             "
-                            [routerLink]="secondary.link"
-                            [state]="secondary.state ?? {}"
+                        >
+                            {{ slide.programmeTitle }}
+                        </p>
+                    }
+                    @if (slide.description) {
+                        <p class="hero__description">{{ slide.description }}</p>
+                    }
+
+                    @if (slide.progress !== null) {
+                        <span
+                            class="hero__progress"
+                            [class.hero__progress--live]="
+                                slide.contentType === 'live'
+                            "
+                            role="progressbar"
+                            aria-valuemin="0"
+                            aria-valuemax="100"
+                            [attr.aria-valuenow]="slide.progress"
+                            [attr.aria-label]="
+                                slide.programmeTitle ?? slide.title
+                            "
+                            [attr.aria-valuetext]="
+                                slide.contentType === 'live'
+                                    ? null
+                                    : ('WORKSPACE.DASHBOARD.PERCENT_WATCHED'
+                                      | translate: { value: slide.progress })
+                            "
+                        >
+                            <i [style.--hero-progress]="slide.progress"></i>
+                        </span>
+                    }
+
+                    <div class="hero__actions">
+                        @let primary = slide.primaryAction;
+                        <a
+                            class="hero__button hero__button--primary"
+                            [attr.data-test-id]="
+                                current ? primary.testId : null
+                            "
+                            [routerLink]="primary.link"
+                            [state]="primary.state ?? {}"
                             appSheetPrefetch
                             (sheetPrefetch)="
-                                prefetchLink(secondary.link, $event.urgent)
+                                prefetchLink(primary.link, $event.urgent)
                             "
-                            [attr.aria-label]="secondary.labelKey | translate"
-                            [attr.title]="secondary.labelKey | translate"
                         >
-                            <!-- The old showcase's round: the icon alone,
-                                 its label for screen readers and on hover. -->
                             <mat-icon
                                 aria-hidden="true"
-                                [svgIcon]="secondary.icon"
+                                [svgIcon]="primary.icon"
                             />
+                            <span>{{ primary.labelKey | translate }}</span>
+                            @if (primary.remainingLabel; as remaining) {
+                                <span class="hero__button-detail"
+                                    >·
+                                    {{
+                                        remaining.key
+                                            | translate: remaining.params
+                                    }}</span
+                                >
+                            }
                         </a>
-                    }
-                    <!-- The old showcase's star (`.heroFav`): adds the title
+                        @if (slide.secondaryAction; as secondary) {
+                            <a
+                                class="hero__button hero__button--secondary"
+                                [attr.data-test-id]="
+                                    current ? secondary.testId : null
+                                "
+                                [routerLink]="secondary.link"
+                                [state]="secondary.state ?? {}"
+                                appSheetPrefetch
+                                (sheetPrefetch)="
+                                    prefetchLink(secondary.link, $event.urgent)
+                                "
+                                [attr.aria-label]="
+                                    secondary.labelKey | translate
+                                "
+                                [attr.title]="secondary.labelKey | translate"
+                            >
+                                <!-- The old showcase's round: the icon alone,
+                                 its label for screen readers and on hover. -->
+                                <mat-icon
+                                    aria-hidden="true"
+                                    [svgIcon]="secondary.icon"
+                                />
+                            </a>
+                        }
+                        <!-- The old showcase's star (`.heroFav`): adds the title
                          to the favorites or removes it, as a detail page's
                          star does. -->
-                    @if (slide.favorite; as favorite) {
-                        @let favoriteLabel =
-                            (favorite.active
-                                ? 'WORKSPACE.DASHBOARD.HERO_REMOVE_FAVORITE'
-                                : 'WORKSPACE.DASHBOARD.HERO_ADD_FAVORITE'
-                            ) | translate;
-                        <button
-                            type="button"
-                            class="hero__button hero__button--secondary hero__favorite"
-                            [class.hero__favorite--active]="favorite.active"
-                            [attr.data-test-id]="
-                                current ? 'dashboard-hero-favorite' : null
-                            "
-                            [attr.aria-pressed]="favorite.active"
-                            [attr.aria-label]="favoriteLabel"
-                            [attr.title]="favoriteLabel"
-                            (click)="presenter.toggleFavorite(slide.id)"
-                        >
-                            <mat-icon
-                                aria-hidden="true"
-                                [svgIcon]="
-                                    favorite.active ? 'star' : 'star_border'
+                        @if (slide.favorite; as favorite) {
+                            @let favoriteLabel =
+                                (favorite.active
+                                    ? 'WORKSPACE.DASHBOARD.HERO_REMOVE_FAVORITE'
+                                    : 'WORKSPACE.DASHBOARD.HERO_ADD_FAVORITE'
+                                ) | translate;
+                            <button
+                                type="button"
+                                class="hero__button hero__button--secondary hero__favorite"
+                                [class.hero__favorite--active]="favorite.active"
+                                [attr.data-test-id]="
+                                    current ? 'dashboard-hero-favorite' : null
                                 "
-                            />
-                        </button>
-                    }
-                    <!-- The old Films showcase's third round (`.heroRond`,
+                                [attr.aria-pressed]="favorite.active"
+                                [attr.aria-label]="favoriteLabel"
+                                [attr.title]="favoriteLabel"
+                                (click)="presenter.toggleFavorite(slide.id)"
+                            >
+                                <mat-icon
+                                    aria-hidden="true"
+                                    [svgIcon]="
+                                        favorite.active ? 'star' : 'star_border'
+                                    "
+                                />
+                            </button>
+                        }
+                        <!-- The old Films showcase's third round (`.heroRond`,
                          Films only): the film's page starts its own download
                          on arrival. -->
-                    @if (slide.download; as download) {
-                        <a
-                            class="hero__button hero__button--secondary hero__download"
-                            [attr.data-test-id]="
-                                current ? download.testId : null
-                            "
-                            [routerLink]="download.link"
-                            [state]="download.state ?? {}"
-                            [attr.aria-label]="download.labelKey | translate"
-                            [attr.title]="
-                                'WORKSPACE.DASHBOARD.HERO_DOWNLOAD_HINT'
-                                    | translate
-                            "
-                        >
-                            <mat-icon
-                                aria-hidden="true"
-                                [svgIcon]="download.icon"
-                            />
-                        </a>
-                    }
+                        @if (slide.download; as download) {
+                            <a
+                                class="hero__button hero__button--secondary hero__download"
+                                [attr.data-test-id]="
+                                    current ? download.testId : null
+                                "
+                                [routerLink]="download.link"
+                                [state]="download.state ?? {}"
+                                [attr.aria-label]="
+                                    download.labelKey | translate
+                                "
+                                [attr.title]="
+                                    'WORKSPACE.DASHBOARD.HERO_DOWNLOAD_HINT'
+                                        | translate
+                                "
+                            >
+                                <mat-icon
+                                    aria-hidden="true"
+                                    [svgIcon]="download.icon"
+                                />
+                            </a>
+                        }
+                    </div>
                 </div>
-            </div>
+            }
         }
         <!-- Outside the @for: a live region has to be in the page before
              its text changes, or the change is not announced. Silent while
@@ -383,7 +485,7 @@
             {{ active.title }}
         </p>
 
-        @if (slides().length > 1) {
+        @if (!phone() && slides().length > 1) {
             <div class="hero__controls">
                 @if (canRotate()) {
                     <button
@@ -450,11 +552,14 @@
                             >
                                 @if (slide.backdropUrl; as picture) {
                                     <img
-                                        [src]="picture"
+                                        [libHeroVignette]="picture"
+                                        [libHeroVignetteWide]="
+                                            slide.backdropSource === 'backdrop'
+                                        "
                                         alt=""
                                         decoding="async"
                                         loading="lazy"
-                                        (error)="
+                                        (libHeroVignetteFailed)="
                                             presenter.markImageFailed(picture)
                                         "
                                     />
@@ -481,14 +586,25 @@
         aria-hidden="true"
         aria-busy="true"
         data-test-id="dashboard-hero-skeleton"
+        [class.hero--phone]="phone()"
         #heroBox
     >
         <span class="hero__top-mark" aria-hidden="true" #heroTopMark></span>
-        <div class="hero__content">
-            <span class="hero__skeleton hero__skeleton--eyebrow"></span>
-            <span class="hero__skeleton hero__skeleton--title"></span>
-            <span class="hero__skeleton hero__skeleton--meta"></span>
-            <span class="hero__skeleton hero__skeleton--button"></span>
-        </div>
+        <!-- 3R-TEL-FILMS-SAUT-IMPORT-F5: on a phone, the cards' own box and
+             the row of bars under them, so nothing moves when they come. -->
+        @if (phone()) {
+            <div class="hero__phone-skeleton">
+                <span class="hero__phone-skeleton-card"></span>
+                <span class="hero__phone-skeleton-card"></span>
+            </div>
+            <div class="hero__phone-skeleton-points"></div>
+        } @else {
+            <div class="hero__content">
+                <span class="hero__skeleton hero__skeleton--eyebrow"></span>
+                <span class="hero__skeleton hero__skeleton--title"></span>
+                <span class="hero__skeleton hero__skeleton--meta"></span>
+                <span class="hero__skeleton hero__skeleton--button"></span>
+            </div>
+        }
     </section>
 }

@@ -1,6 +1,7 @@
 @use '../../styles/portal-layout' as portal;
 
 @include portal.live-layout;
+@include portal.live-layout-phone-player;
 
 .sidebar {
     > app-global-favorites-list {
@@ -31,9 +32,7 @@
     display: flex;
     flex-direction: column;
 
-    > app-vjs-player,
-    > app-html-video-player,
-    > app-art-player {
+    > app-html-video-player {
         flex: 1;
         min-height: 0;
         display: block;

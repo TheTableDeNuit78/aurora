@@ -10,26 +10,20 @@ import {
     selectAllPlaylistsMeta,
     selectPlaylistsLoadingFlag,
 } from '@iptvnator/m3u-state';
-import {
-    EmbeddedMpvSupport,
-    PlaylistMeta,
-    Theme,
-    VideoPlayer,
-} from '@iptvnator/shared/interfaces';
+import { PlaylistMeta } from '@iptvnator/shared/interfaces';
 import { MockStore } from '@ngrx/store/testing';
 import { SettingsContextService } from '@iptvnator/workspace/shell/util/settings-context';
 import { SettingsComponent } from './settings.component';
+import { createSettingsFromFormValue } from './settings-form.utils';
 import {
     configureSettingsComponentTestBed,
     createElectronStub,
     createEpgBridgeStub,
     createPlaylistMeta,
-    DEFAULT_SETTINGS,
     MockRouter,
     MockSettingsStore,
     setSettingsSearchQuery,
     setSettingsSection,
-    stubSettingsSideEffects,
 } from './test-stubs/settings-test-harness.stub';
 
 /**
@@ -65,7 +59,6 @@ describe('SettingsComponent', () => {
         mockStore = TestBed.inject(MockStore);
 
         component = fixture.componentInstance;
-        stubSettingsSideEffects(component);
         fixture.detectChanges();
     });
 
@@ -98,6 +91,21 @@ describe('SettingsComponent', () => {
         expect(buttons.every((button) => button.disabled)).toBe(true);
     });
 
+    // The mock-up's switch has no tick (3R-INTERRUPTEUR-PASTILLE-DEPASSE).
+    it.each(['playback', 'dashboard', 'epg'])(
+        'draws the switches of « %s » without a tick',
+        async (section) => {
+            setSettingsSection(section);
+            fixture.detectChanges();
+            await fixture.whenStable();
+            const page = fixture.nativeElement as HTMLElement;
+            expect(
+                page.querySelectorAll('mat-slide-toggle').length
+            ).toBeGreaterThan(0);
+            expect(page.querySelector('.mdc-switch__icons')).toBeNull();
+        }
+    );
+
     it('should create and init component', () => {
         expect(component).toBeTruthy();
     });
@@ -111,27 +119,30 @@ describe('SettingsComponent', () => {
 
         const lifecycleFixture = TestBed.createComponent(SettingsComponent);
         const lifecycleComponent = lifecycleFixture.componentInstance;
-        stubSettingsSideEffects(lifecycleComponent);
         const loadSettings = jest.spyOn(
             lifecycleComponent.form,
             'loadSettings'
-        );
-        const embeddedMpvLoad = jest.spyOn(
-            lifecycleComponent.embeddedMpv,
-            'load'
         );
         const contextReset = jest.spyOn(
             TestBed.inject(SettingsContextService),
             'reset'
         );
-        // The root install service subscribed once, with the first page of
-        // this spec; only what this page's own lifecycle asks counts here.
+        // An old IPTVnator bridge still offering its updater and its version
+        // (their methods left the shared interface, C531 A).
+        const oldBridge = window.electron as unknown as Record<
+            string,
+            jest.Mock
+        >;
+        oldBridge['getAppUpdateStatus'] = jest.fn();
+        oldBridge['onAppUpdateStatusChange'] = jest.fn(() => jest.fn());
+        oldBridge['getAppVersion'] = jest.fn();
+        // Only what this page's own lifecycle asks counts here.
         const bridgeCalls = () =>
             [
-                window.electron.getAppUpdateStatus,
-                window.electron.onAppUpdateStatusChange,
-                window.electron.getAppVersion,
-            ].map((fn) => (fn as jest.Mock).mock.calls.length);
+                oldBridge['getAppUpdateStatus'],
+                oldBridge['onAppUpdateStatusChange'],
+                oldBridge['getAppVersion'],
+            ].map((fn) => fn.mock.calls.length);
         const callsBefore = bridgeCalls();
 
         lifecycleFixture.detectChanges();
@@ -140,10 +151,6 @@ describe('SettingsComponent', () => {
         await loadSettings.mock.results[0].value;
         await lifecycleFixture.whenStable();
 
-        expect(embeddedMpvLoad).toHaveBeenCalled();
-        expect(
-            lifecycleComponent.remoteControl.fetchLocalIpAddresses
-        ).toHaveBeenCalled();
         // Aurora has no automatic updates (Hugo #434) and shows no app
         // version (17 Nov 2026 at 03:51): the page never asks the desktop
         // bridge for either, even when one offers them.
@@ -152,7 +159,7 @@ describe('SettingsComponent', () => {
                 'appUpdate'
             ]
         ).toBeUndefined();
-        expect(window.electron.getAppUpdateStatus).not.toHaveBeenCalled();
+        expect(oldBridge['getAppUpdateStatus']).not.toHaveBeenCalled();
         expect(bridgeCalls()).toEqual(callsBefore);
 
         lifecycleFixture.destroy();
@@ -418,6 +425,16 @@ describe('SettingsComponent', () => {
                 false
             );
             expect(back.back).not.toHaveBeenCalled();
+            // An Escape a part of the page already took (the « Restaurer ? »
+            // question of the Firebase backup): no Back either.
+            const question = document.createElement('div');
+            question.addEventListener('keydown', (event) =>
+                event.preventDefault()
+            );
+            page().appendChild(question);
+            expect(press(question).defaultPrevented).toBe(true);
+            question.remove();
+            expect(back.back).not.toHaveBeenCalled();
 
             expect(press(document).defaultPrevented).toBe(true);
             expect(back.back).toHaveBeenCalledTimes(1);
@@ -488,7 +505,7 @@ describe('SettingsComponent', () => {
         });
 
         it('discard-and-leave reverts the staged edits', async () => {
-            component.settingsForm.get('theme')?.setValue(Theme.DarkTheme);
+            component.settingsForm.get('coverSize')?.setValue('large');
             component.settingsForm.markAsDirty();
             answerDialogWith('discard');
 
@@ -549,93 +566,28 @@ describe('SettingsComponent', () => {
     });
 
     describe('Runtime capabilities', () => {
-        it('hides the embedded mpv option when the desktop support probe reports unsupported', async () => {
+        // C318 c (Hugo: the HTML5 player is the only built-in player): the
+        // embedded MPV left the app; even a desktop bridge that still answers
+        // its old probe never brings it back among the players.
+        it('never asks whether the embedded MPV is supported', async () => {
+            const probe = jest
+                .fn()
+                .mockResolvedValue({ supported: true, platform: 'win32' });
             window.electron = {
                 ...window.electron,
-                getEmbeddedMpvSupport: jest.fn().mockResolvedValue({
-                    supported: false,
-                    platform: 'darwin',
-                    reason: 'hidden harness',
-                }),
+                getEmbeddedMpvSupport: probe,
             } as unknown as typeof window.electron;
 
             await component.ngOnInit();
             await fixture.whenStable();
 
-            expect(
-                component
-                    .players()
-                    .some((player) => player.id === VideoPlayer.EmbeddedMpv)
-            ).toBe(false);
+            expect(probe).not.toHaveBeenCalled();
         });
 
-        it.each(['darwin', 'win32', 'linux'] as const)(
-            'shows the embedded mpv option when the %s desktop support probe reports supported',
-            async (platform) => {
-                window.electron = {
-                    ...window.electron,
-                    getEmbeddedMpvSupport: jest.fn().mockResolvedValue({
-                        supported: true,
-                        platform,
-                    }),
-                } as unknown as typeof window.electron;
-
-                await component.ngOnInit();
-                await fixture.whenStable();
-
-                expect(
-                    component
-                        .players()
-                        .some((player) => player.id === VideoPlayer.EmbeddedMpv)
-                ).toBe(true);
-            }
-        );
-
-        it('does not block settings initialization while embedded mpv support is pending', async () => {
-            let resolveSupport:
-                ((value: EmbeddedMpvSupport) => void) | undefined;
-            window.electron = {
-                ...window.electron,
-                getEmbeddedMpvSupport: jest.fn(
-                    () =>
-                        new Promise((resolve) => {
-                            resolveSupport = resolve;
-                        })
-                ),
-            } as unknown as typeof window.electron;
-
-            await expect(component.ngOnInit()).resolves.toBeUndefined();
-
-            expect(component.settingsForm.value).toEqual(DEFAULT_SETTINGS);
-            expect(window.electron.getEmbeddedMpvSupport).toHaveBeenCalled();
-            expect(
-                component
-                    .players()
-                    .some((player) => player.id === VideoPlayer.EmbeddedMpv)
-            ).toBe(false);
-
-            if (!resolveSupport) {
-                throw new Error('Expected embedded MPV support probe to start');
-            }
-
-            resolveSupport({
-                supported: true,
-                platform: 'darwin',
-            });
-            await fixture.whenStable();
-
-            expect(
-                component
-                    .players()
-                    .some((player) => player.id === VideoPlayer.EmbeddedMpv)
-            ).toBe(true);
-        });
-
-        it('hides external player path settings when the Electron bridge is incomplete', () => {
+        it('hides the EPG import when the Electron bridge is incomplete', () => {
             fixture.destroy();
             epgBridge.supportsImport = false;
             window.electron = {
-                getAppVersion: jest.fn().mockResolvedValue('1.0.0'),
                 platform: 'linux',
                 updateSettings: jest.fn().mockResolvedValue(undefined),
             } as unknown as typeof window.electron;
@@ -644,18 +596,10 @@ describe('SettingsComponent', () => {
                 TestBed.createComponent(SettingsComponent);
             const partialBridgeComponent =
                 partialBridgeFixture.componentInstance;
-            stubSettingsSideEffects(partialBridgeComponent);
             partialBridgeFixture.detectChanges();
 
             expect(partialBridgeComponent.isDesktop).toBe(true);
-            expect(partialBridgeComponent.supportsManagedExternalPlayers).toBe(
-                false
-            );
-            expect(
-                partialBridgeComponent.supportsExternalPlayerPathSettings
-            ).toBe(false);
             expect(partialBridgeComponent.supportsEpg).toBe(false);
-            expect(partialBridgeComponent.supportsRemoteControl).toBe(false);
             expect(
                 partialBridgeComponent.settingsForm.get('epgUrl')
             ).toBeNull();
@@ -664,21 +608,6 @@ describe('SettingsComponent', () => {
                     (section) => section.id === 'epg'
                 )
             ).toBeUndefined();
-            expect(
-                partialBridgeComponent.sectionNav.find(
-                    (section) => section.id === 'remote-control'
-                )
-            ).toBeUndefined();
-            expect(
-                partialBridgeComponent
-                    .players()
-                    .some((player) => player.id === VideoPlayer.MPV)
-            ).toBe(false);
-            expect(
-                partialBridgeComponent
-                    .players()
-                    .some((player) => player.id === VideoPlayer.VLC)
-            ).toBe(false);
         });
 
         it('shows the EPG page with only its display settings in the browser PWA', () => {
@@ -689,7 +618,6 @@ describe('SettingsComponent', () => {
 
             const pwaFixture = TestBed.createComponent(SettingsComponent);
             const pwaComponent = pwaFixture.componentInstance;
-            stubSettingsSideEffects(pwaComponent);
             pwaFixture.detectChanges();
             // The page itself must render without an `epgUrl` array.
             setSettingsSection('epg');
@@ -725,55 +653,62 @@ describe('SettingsComponent', () => {
             ).toBeNull();
         });
 
-        it('keeps external player choices when launch support exists without path settings', () => {
-            fixture.destroy();
-            window.electron = {
-                getAppVersion: jest.fn().mockResolvedValue('1.0.0'),
-                openInMpv: jest.fn(),
-                openInVlc: jest.fn(),
-                platform: 'linux',
-                updateSettings: jest.fn().mockResolvedValue(undefined),
-            } as unknown as typeof window.electron;
-
-            const launchOnlyBridgeFixture =
-                TestBed.createComponent(SettingsComponent);
-            const launchOnlyBridgeComponent =
-                launchOnlyBridgeFixture.componentInstance;
-            stubSettingsSideEffects(launchOnlyBridgeComponent);
-            launchOnlyBridgeFixture.detectChanges();
-
-            expect(
-                launchOnlyBridgeComponent.supportsManagedExternalPlayers
-            ).toBe(true);
-            expect(
-                launchOnlyBridgeComponent.supportsExternalPlayerPathSettings
-            ).toBe(false);
-            expect(
-                launchOnlyBridgeComponent
-                    .players()
-                    .some((player) => player.id === VideoPlayer.MPV)
-            ).toBe(true);
-            expect(
-                launchOnlyBridgeComponent
-                    .players()
-                    .some((player) => player.id === VideoPlayer.VLC)
-            ).toBe(true);
-        });
-
-        it('opens the playlist folder picker only when the desktop bridge offers one', async () => {
+        // C125 (Hugo, 24 Nov 2026 at 18:32: « si on peut totalement la
+        // supprimer »): the recordings left Aurora. No control, picker or
+        // saved value names a recording folder, even when an old desktop
+        // bridge still offers its picker.
+        it('offers no recording folder, even with a desktop folder picker', async () => {
             const selectFolder = jest.fn().mockResolvedValue('/tmp/recordings');
             window.electron = {
                 ...window.electron,
                 selectEmbeddedMpvRecordingFolder: selectFolder,
             } as unknown as typeof window.electron;
+            setSettingsSection('playback');
+            fixture.detectChanges();
+            await fixture.whenStable();
 
-            await component.selectRecordingFolder();
-
-            expect(selectFolder).toHaveBeenCalled();
-            expect(component.settingsForm.value.recordingFolder).toBe(
-                '/tmp/recordings'
+            expect(component.isDesktop).toBe(true);
+            expect(
+                fixture.nativeElement.querySelector(
+                    '[data-setting-id="recording-folder"], #recordingFolder'
+                )
+            ).toBeNull();
+            expect(component.settingsForm.contains('recordingFolder')).toBe(
+                false
             );
-            expect(component.settingsForm.dirty).toBe(true);
+            expect('selectRecordingFolder' in component).toBe(false);
+            expect(
+                createSettingsFromFormValue(
+                    component.settingsForm,
+                    APP_DEFAULT_SETTINGS
+                )
+            ).not.toHaveProperty('recordingFolder');
+            expect(selectFolder).not.toHaveBeenCalled();
+        });
+
+        // 3R-LECTEURS-P18F-2-3 (MPV and VLC leave the app): the desktop
+        // « now playing footer » switch went with the MPV/VLC status bar it
+        // showed. No control nor saved value names it, even on the desktop.
+        it('offers no now-playing footer switch, even on the desktop', async () => {
+            setSettingsSection('playback');
+            fixture.detectChanges();
+            await fixture.whenStable();
+
+            expect(component.isDesktop).toBe(true);
+            expect(
+                fixture.nativeElement.querySelector(
+                    '[data-setting-id="show-external-playback-bar"]'
+                )
+            ).toBeNull();
+            expect(
+                component.settingsForm.contains('showExternalPlaybackBar')
+            ).toBe(false);
+            expect(
+                createSettingsFromFormValue(
+                    component.settingsForm,
+                    APP_DEFAULT_SETTINGS
+                )
+            ).not.toHaveProperty('showExternalPlaybackBar');
         });
     });
 });

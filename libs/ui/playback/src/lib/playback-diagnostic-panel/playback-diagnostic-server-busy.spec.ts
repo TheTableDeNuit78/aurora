@@ -3,7 +3,6 @@ import {
     PlaybackDiagnosticCode,
     classifyHlsPlaybackIssue,
     classifyMpegTsPlaybackIssue,
-    classifyNativePlaybackIssue,
     classifyShakaPlaybackIssue,
     createHlsPlaybackEvidence,
     createMpegTsPlaybackEvidence,
@@ -13,7 +12,6 @@ import {
 import { isServerBusyDiagnostic } from './playback-diagnostic-summary.util';
 import {
     getDiagnosticDescriptionKey,
-    getDiagnosticMeta,
     getDiagnosticTitleKey,
 } from './playback-diagnostic-view.util';
 
@@ -24,13 +22,19 @@ import {
  */
 const BUSY = 'PLAYBACK_DIAGNOSTICS.SERVER_BUSY';
 const NETWORK = 'PLAYBACK_DIAGNOSTICS.NETWORK_ERROR';
-const tsSource = createPlaybackSourceMetadata({
-    url: 'http://provider.test/live/user/pass/1.ts',
-    player: 'html5',
+let tsSource: ReturnType<typeof createPlaybackSourceMetadata>;
+beforeEach(() => {
+    tsSource = createPlaybackSourceMetadata({
+        url: 'http://provider.test/live/user/pass/1.ts',
+        player: 'html5',
+    });
 });
-const hlsSource = createPlaybackSourceMetadata({
-    url: 'http://provider.test/live/user/pass/1.m3u8',
-    player: 'html5',
+let hlsSource: ReturnType<typeof createPlaybackSourceMetadata>;
+beforeEach(() => {
+    hlsSource = createPlaybackSourceMetadata({
+        url: 'http://provider.test/live/user/pass/1.m3u8',
+        player: 'html5',
+    });
 });
 
 function mpegTs(status: number): PlaybackDiagnostic {
@@ -57,13 +61,6 @@ function hls(status: number, details: ErrorDetails): PlaybackDiagnostic {
     return issue;
 }
 
-function native(status: number): PlaybackDiagnostic {
-    return classifyNativePlaybackIssue(
-        { code: 2, status, message: 'provider' },
-        tsSource
-    );
-}
-
 function shaka(status: number): PlaybackDiagnostic {
     const issue = classifyShakaPlaybackIssue(
         {
@@ -79,13 +76,13 @@ function shaka(status: number): PlaybackDiagnostic {
     return issue;
 }
 
+// Not the native element: a `MediaError` carries no HTTP status.
 const engines: ReadonlyArray<
     readonly [string, (status: number) => PlaybackDiagnostic]
 > = [
     ['mpegts.js', mpegTs],
     ['hls.js manifest', (s) => hls(s, ErrorDetails.MANIFEST_LOAD_ERROR)],
     ['hls.js segment', (s) => hls(s, ErrorDetails.FRAG_LOAD_ERROR)],
-    ['the native element', native],
     ['Shaka', shaka],
 ];
 
@@ -95,7 +92,7 @@ const cases = engines.flatMap(([engine, create]) =>
 
 describe('server busy playback diagnostics (idea 11)', () => {
     it.each(cases)(
-        '%s, HTTP %s: names a busy server, keeps the HTTP code shown',
+        '%s, HTTP %s: names a busy server',
         (_engine, status, create) => {
             const issue = create(status);
 
@@ -107,7 +104,6 @@ describe('server busy playback diagnostics (idea 11)', () => {
             expect(getDiagnosticDescriptionKey(issue, true, false)).toBe(
                 `${BUSY}.DESCRIPTION`
             );
-            expect(getDiagnosticMeta(issue)).toBe(`HTTP ${status}`);
             expect(isServerBusyDiagnostic(issue)).toBe(true);
         }
     );

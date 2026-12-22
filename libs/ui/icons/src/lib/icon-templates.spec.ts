@@ -26,11 +26,10 @@ const NOT_YET_CONVERTED: readonly string[] = [];
 
 /**
  * Icon names those folders compute in TypeScript and bind through
- * `[svgIcon]`: `volumeIcon()` (controls-format.utils.ts,
- * embedded-mpv-format.utils.ts), `getRecommendationIcon()`
- * (playback-recommendation-view.util.ts) and the names given to the
- * controls' `feedback.flash()` (player-controls.component.ts,
- * controls-feedback.ts, controls-volume.ts, embedded-mpv-player.component.ts).
+ * `[svgIcon]`: `volumeIcon()` (controls-format.utils.ts),
+ * `getRecommendationIcon()` (playback-recommendation-view.util.ts) and the
+ * names given to the controls' `feedback.flash()`
+ * (player-controls.component.ts, controls-feedback.ts, controls-volume.ts).
  * libs/ui/components: the episode download action
  * (season-download-presenter.ts), the external dock's status and artwork
  * placeholder, the source tags (vod-source-tags.ts), the more-menu rows
@@ -38,27 +37,25 @@ const NOT_YET_CONVERTED: readonly string[] = [];
  * vod-details-presentation.ts), the details primary button
  * (series-quick-start.ts, external-playback-button-state.ts) and the
  * defaults of detail-action-button and watched-badge.
- * Lot 3a, the frame: the bar tabs and the palette's commands
- * (workspace-bar-tabs.ts, workspace-shell-command-builders.ts,
- * workspace-settings-commands.ts, workspace-player-commands.contributor.ts),
- * the route state, the category sort options, the rail's server state and
- * links, the loading screen's steps, the shortcuts' platform, the source
- * filters' layers and the source types (libs/shared/interfaces
- * source-type-icons.util.ts).
+ * Lot 3a, the frame: the bar tabs (workspace-bar-tabs.ts) and the palette's
+ * commands, gone with it (3R-PALETTE-CTRL-K-SUPPRIMER-F1),
+ * the route state, the category sort options, the rail's
+ * links, the loading screen's steps and the source types
+ * (libs/shared/interfaces source-type-icons.util.ts).
  * Lot 3b, the catalog: the card menu's watched row
  * (catalog-card-menu.component.ts) and the hide-watched pill
  * (category-content-view.component.html).
- * Lot 3c: the account info's stats (account-info.component.ts,
- * stalker-account-info.component.ts), the cached-offline notice's states,
+ * Lot 3c: the cached-offline notice's states,
  * the hero's buttons (dashboard-hero-actions.ts), the rails' cards and
  * their menu (workspace-dashboard-rails.component.ts `typeIcon`,
  * dashboard-rail.utils.ts) and the portals' rail links (portal-rail-links.ts).
  * C99 A, the rest: what a one-expression `computed` gives, which
  * `typescriptIconNames` cannot read — the Guide's zoom (epg-timeline
  * `zoomIcon`: zoom_in, zoom_out), the password toggle
- * (password-visibility-toggle.directive.ts: visibility, visibility_off) and
- * the update card's button (app-update-notification-card `primaryActionIcon`:
- * refresh, open_in_new, download).
+ * (password-visibility-toggle.directive.ts: visibility, visibility_off).
+ * The update card's button (refresh, open_in_new, download) left with
+ * IPTVnator's updater (C531 A): open_in_new, which only it computed, left
+ * this list; the templates still draw it by name.
  */
 const COMPUTED = [
     'account_circle',
@@ -87,7 +84,6 @@ const COMPUTED = [
     'error_outline',
     'event_busy',
     'favorite',
-    'fiber_manual_record',
     'folder',
     'folder_open',
     'format_list_bulleted',
@@ -95,21 +91,16 @@ const COMPUTED = [
     'history',
     'history_toggle_off',
     'home',
-    'hourglass_top',
     'info',
     'inventory_2',
-    'laptop_mac',
-    'layers',
     'library_books',
     'link',
     'live_tv',
-    'lock',
     'loyalty',
     'manage_accounts',
     'manage_search',
     'movie',
     'new_releases',
-    'open_in_new',
     'person',
     'play_arrow',
     'play_circle',
@@ -119,7 +110,6 @@ const COMPUTED = [
     'remove_done',
     'replay',
     'replay_10',
-    'router',
     'search',
     'settings',
     'sort_by_alpha',
@@ -128,7 +118,6 @@ const COMPUTED = [
     'subject',
     'swap_horiz',
     'sync',
-    'timer',
     'tv',
     'video_library',
     'visibility',
@@ -182,8 +171,7 @@ const LITERAL = String.raw`'([a-z0-9_]+)'`;
 /**
  * The icon names a TypeScript file writes for a template to bind through
  * `[svgIcon]` (lot 3a: `SOURCE_TYPE_ICONS` gave `subject`, `cloud` and
- * `cast`, and the shortcuts dialog `laptop_mac`, none of them in the
- * registry; lot 2 had missed 5 the same way):
+ * `cast`, none of them in the registry; lot 2 had missed 5 the same way):
  * - an `icon` / `…Icon` property given a literal, or a ternary of two;
  * - a fallback (`option?.icon ?? 'dns'`);
  * - an input's default (`icon = input('movie')`);
@@ -280,13 +268,13 @@ describe('templates drawing <mat-icon svgIcon> (C82 C)', () => {
         expect(bindingIconNames("isPaused() ? 'play_arrow' : 'pause'")).toEqual(
             ['play_arrow', 'pause']
         );
-        // tmdb-match-dialog: `'auto'` is a mode, never drawn.
+        // `'auto'` is a mode, never drawn.
         expect(
-            bindingIconNames("mode() === 'auto' ? 'refresh' : 'link_off'")
-        ).toEqual(['refresh', 'link_off']);
+            bindingIconNames("mode() === 'auto' ? 'refresh' : 'link'")
+        ).toEqual(['refresh', 'link']);
         expect(
-            bindingIconNames("'auto' == mode() ? 'refresh' : 'link_off'")
-        ).toEqual(['refresh', 'link_off']);
+            bindingIconNames("'auto' == mode() ? 'refresh' : 'link'")
+        ).toEqual(['refresh', 'link']);
         expect(bindingIconNames("state !== 'done' ? 'sync' : 'check'")).toEqual(
             ['sync', 'check']
         );
@@ -339,7 +327,8 @@ describe('templates drawing <mat-icon svgIcon> (C82 C)', () => {
                 if (!KNOWN.has(name)) unknown.push(`${file}: ${name}`);
             }
         }
-        expect(read).toBeGreaterThan(200);
+        // Only says the sweep still reads: well under the real count, which falls with each screen removed.
+        expect(read).toBeGreaterThan(100);
         expect(unknown).toEqual([]);
     });
 

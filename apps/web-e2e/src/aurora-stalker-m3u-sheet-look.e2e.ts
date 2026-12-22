@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, test } from './fixtures';
 import { setSwitch } from './e2e-helpers';
+import { m3uChannel } from './m3u-channels.helpers';
 import { configureMockProviderBackend } from './provider-target-route';
 import { waitForSheetHeadSettled } from './sheet-head.helpers';
 import {
@@ -426,10 +427,7 @@ test('@web @m3u @aurora an M3U movie sheet reads like the Xtream one', async ({
             .click(),
     ]);
     await expectActiveSource(page, { detail: '1 channel' });
-    await page
-        .locator('[data-test-id="channel-item"]')
-        .filter({ hasText: 'Fictional Harbor' })
-        .click();
+    await m3uChannel(page, 'Fictional Harbor').click();
     await expect(
         page.locator('app-m3u-vod-detail app-portal-inline-player video')
     ).toBeVisible();

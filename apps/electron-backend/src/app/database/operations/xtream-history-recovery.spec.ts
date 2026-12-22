@@ -8,6 +8,7 @@ import {
     beginHistoryRecovery,
     clearRecoveredHistory,
     deleteHistoryRecovery,
+    isHistoryJournaled,
     readHistoryRecovery,
     recordRecoveredHistory,
     removeRecoveredHistory,
@@ -42,6 +43,20 @@ it('distinguishes absent journals from corrupt state', () => {
     expect(() =>
         readHistoryRecovery(createDbMock([[{ value: '{' }]]).db, 'p')
     ).toThrow();
+});
+
+it('keeps the history of its own types; unreadable, of none', () => {
+    const journaled = (value: string | undefined, type: 'movie' | 'live') =>
+        isHistoryJournaled(
+            createDbMock([value === undefined ? [] : [{ value }]]).db,
+            'p',
+            type
+        );
+    expect(journaled(record().value, 'movie')).toBe(true);
+    expect(journaled(record().value, 'live')).toBe(false);
+    expect(journaled(undefined, 'movie')).toBe(false);
+    expect(journaled('', 'movie')).toBe(false);
+    expect(journaled('{', 'movie')).toBe(false);
 });
 
 it('registers live history atomically and does not reintroduce explicitly removed archives', () => {

@@ -1,4 +1,4 @@
-import type { ExternalPlayerSession } from '@iptvnator/shared/interfaces';
+import type { CastPlaybackStatus } from '@iptvnator/shared/interfaces';
 import { PlaybackHistoryGate } from './playback-history-gate.service';
 
 describe('PlaybackHistoryGate', () => {
@@ -57,8 +57,8 @@ describe('PlaybackHistoryGate', () => {
     });
 
     it('does not let a URL-only confirmation commit a write deferred with a session key', () => {
-        // Playlist A's attempt failed; the same URL then opens in MPV/VLC,
-        // whose app-wide session confirmation carries no session key.
+        // Playlist A's attempt failed; the same URL then plays on the TV,
+        // whose confirmation carries no session key.
         const failedInA = jest.fn();
         gate.defer(
             { sessionKey: 'live:a:c1', streamUrls: ['http://shared/1'] },
@@ -76,7 +76,7 @@ describe('PlaybackHistoryGate', () => {
         gate.defer({ streamUrls: ['http://portal/tmp'] }, portalWrite);
         gate.defer({ streamUrls: ['http://portal/vod'] }, externalWrite);
 
-        // An inline player (with its own key) and an MPV/VLC session.
+        // An inline player (with its own key) and the TV (by URL alone).
         gate.confirm({
             sessionKey: 'live:portal:9',
             streamUrls: ['http://portal/tmp'],
@@ -87,22 +87,13 @@ describe('PlaybackHistoryGate', () => {
         expect(externalWrite).toHaveBeenCalledTimes(1);
     });
 
-    it('commits each confirmed write once', () => {
-        const commit = jest.fn();
-        gate.defer({ streamUrls: ['http://stream/1'] }, commit);
-
-        gate.confirm({ streamUrls: ['http://stream/1'] });
-        gate.confirm({ streamUrls: ['http://stream/1'] });
-
-        expect(commit).toHaveBeenCalledTimes(1);
-    });
-
-    it('commits every writer deferred for the same playback', () => {
+    it('commits every writer deferred for the same playback, once however often it is confirmed', () => {
         const first = jest.fn();
         const second = jest.fn();
         gate.defer({ streamUrls: ['http://stream/1'] }, first);
         gate.defer({ streamUrls: ['http://stream/1'] }, second);
 
+        gate.confirm({ streamUrls: ['http://stream/1'] });
         gate.confirm({ streamUrls: ['http://stream/1'] });
 
         expect(first).toHaveBeenCalledTimes(1);
@@ -138,24 +129,62 @@ describe('PlaybackHistoryGate', () => {
         expect(oldest).not.toHaveBeenCalled();
     });
 
+    // P18f E2: MPV and VLC left the app; their sessions confirmed history here.
     describe('MPV/VLC sessions', () => {
         const originalElectron = window.electron;
-        const streamUrl = 'https://example.test/synthetic-video.mkv';
-        let emit: (session: Partial<ExternalPlayerSession>) => void;
+
+        afterEach(() => {
+            Object.defineProperty(window, 'electron', {
+                configurable: true,
+                value: originalElectron,
+            });
+        });
+
+        it('listens to none, even on an old bridge that still reports them', () => {
+            const onExternalPlayerSessionUpdate = jest.fn();
+            Object.defineProperty(window, 'electron', {
+                configurable: true,
+                value: { onExternalPlayerSessionUpdate },
+            });
+            gate = new PlaybackHistoryGate();
+            const commit = jest.fn();
+            gate.defer(
+                { streamUrls: ['https://example.test/synthetic-video.mkv'] },
+                commit
+            );
+
+            expect(onExternalPlayerSessionUpdate).not.toHaveBeenCalled();
+            expect(commit).not.toHaveBeenCalled();
+        });
+    });
+
+    // C228 d: « Sur la télé » records the film or the series when the TV
+    // plays it — never when no TV took it or the TV refused it.
+    describe('the TV', () => {
+        const originalElectron = window.electron;
+        const film = 'http://provider.test/movie/u/p/42.mkv';
+        let tvStatus: (status: Partial<CastPlaybackStatus>) => void;
 
         beforeEach(() => {
             Object.defineProperty(window, 'electron', {
                 configurable: true,
                 value: {
-                    onExternalPlayerSessionUpdate: (
-                        callback: (session: ExternalPlayerSession) => void
+                    onCastStatus: (
+                        callback: (status: CastPlaybackStatus) => void
                     ) => {
-                        emit = (session) =>
+                        tvStatus = (status) =>
                             callback({
-                                id: 'synthetic-session',
-                                streamUrl,
-                                ...session,
-                            } as ExternalPlayerSession);
+                                state: 'connecting',
+                                deviceName: 'Salon',
+                                title: 'Le film',
+                                subtitle: null,
+                                positionSeconds: 0,
+                                durationSeconds: null,
+                                index: 0,
+                                count: 1,
+                                streamUrl: film,
+                                ...status,
+                            });
                         return () => undefined;
                     },
                 },
@@ -170,110 +199,33 @@ describe('PlaybackHistoryGate', () => {
             });
         });
 
-        it('confirms a stream once its external player has opened', () => {
+        it('confirms the film once the TV plays it', () => {
             const commit = jest.fn();
-            gate.defer({ streamUrls: [streamUrl] }, commit);
-
-            emit({ status: 'launching' });
+            gate.defer({ streamUrls: [film] }, commit);
+            tvStatus({ state: 'connecting' });
+            tvStatus({ state: 'loading' });
             expect(commit).not.toHaveBeenCalled();
-
-            emit({ status: 'opened' });
+            tvStatus({ state: 'playing' });
+            tvStatus({ state: 'playing', positionSeconds: 1 });
             expect(commit).toHaveBeenCalledTimes(1);
         });
 
-        it('does not confirm a launch that failed', () => {
+        it('never confirms what the TV could not play', () => {
             const commit = jest.fn();
-            gate.defer({ streamUrls: [streamUrl] }, commit);
-
-            emit({ status: 'launching' });
-            emit({ status: 'error' });
-
+            gate.defer({ streamUrls: [film] }, commit);
+            tvStatus({ state: 'error', error: 'load-failed' });
+            tvStatus({ state: 'stopped' });
             expect(commit).not.toHaveBeenCalled();
         });
 
-        it('does not confirm a second launch of the same URL', () => {
-            const first = jest.fn();
-            const second = jest.fn();
-            const legacy = jest.fn();
-            const launchA = {
-                id: 'synthetic-a',
-                launchId: 'synthetic-launch-a',
-            };
-            const launchB = {
-                id: 'synthetic-b',
-                launchId: 'synthetic-launch-b',
-            };
+        it('confirms only the stream the TV plays, not another one sent before', () => {
+            const other = jest.fn();
             gate.defer(
-                { streamUrls: [streamUrl], launchId: launchA.launchId },
-                first
+                { streamUrls: ['http://provider.test/other.mkv'] },
+                other
             );
-            gate.defer(
-                { streamUrls: [streamUrl], launchId: launchB.launchId },
-                second
-            );
-            gate.defer({ streamUrls: [streamUrl] }, legacy);
-            emit({ ...launchA, status: 'launching' });
-            emit({ ...launchB, status: 'launching' });
-            emit({ ...launchA, status: 'opened', mediaLoaded: true });
-            emit({ ...launchB, status: 'error' });
-            expect(first).toHaveBeenCalledTimes(1);
-            expect(legacy).toHaveBeenCalledTimes(1);
-            expect(second).not.toHaveBeenCalled();
-        });
-
-        it.each(['confirmed', 'failed', 'unsupported'] as const)(
-            'records external history only after readiness is %s',
-            (outcome) => {
-                const commit = jest.fn();
-                gate.defer({ streamUrls: [streamUrl] }, commit);
-                emit({ status: 'launching' });
-                emit({ status: 'opened', mediaLoaded: false });
-                expect(commit).not.toHaveBeenCalled();
-                if (outcome === 'failed') {
-                    emit({ status: 'closed' });
-                    emit({ status: 'opened', mediaLoaded: true });
-                    expect(commit).not.toHaveBeenCalled();
-                } else {
-                    emit({
-                        status: 'opened',
-                        mediaLoaded: outcome === 'confirmed',
-                        mediaObservationUnavailable: outcome === 'unsupported',
-                    });
-                    emit({ status: 'playing', mediaLoaded: true });
-                    expect(commit).toHaveBeenCalledTimes(1);
-                }
-            }
-        );
-
-        it('ignores idle and restoration updates from an older session at the same URL', () => {
-            const first = jest.fn();
-            gate.defer({ streamUrls: [streamUrl] }, first);
-            emit({ id: 'synthetic-first', status: 'launching' });
-            emit({ id: 'synthetic-first', status: 'opened' });
-            expect(first).toHaveBeenCalledTimes(1);
-
-            const failed = jest.fn();
-            gate.defer({ streamUrls: [streamUrl] }, failed);
-            emit({ id: 'synthetic-failed', status: 'launching' });
-            emit({ id: 'synthetic-failed', status: 'error' });
-            emit({
-                id: 'synthetic-first',
-                status: 'opened',
-                playbackIdle: true,
-            });
-            emit({
-                id: 'synthetic-first',
-                status: 'opened',
-                playbackIdle: false,
-            });
-            emit({
-                id: 'synthetic-first',
-                status: 'opened',
-                restoredFromSessionId: 'synthetic-failed',
-            });
-            emit({ id: 'synthetic-first', status: 'playing' });
-
-            expect(failed).not.toHaveBeenCalled();
+            tvStatus({ state: 'playing' });
+            expect(other).not.toHaveBeenCalled();
         });
     });
 

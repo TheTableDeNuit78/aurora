@@ -36,7 +36,7 @@ const STATE: XtreamControlState = {
 };
 
 describe('Xtream performance control client', () => {
-    it('exposes only fixed prepare, reset, and state operations', async () => {
+    it('exposes only fixed hold, prepare, reset, and state operations', async () => {
         const calls: RecordedCall[] = [];
         const client = createXtreamControlClient({
             origin: 'http://127.0.0.1:43123',
@@ -45,7 +45,9 @@ describe('Xtream performance control client', () => {
         });
 
         assert.deepEqual(Object.keys(client).sort(), [
+            'holdRequest',
             'prepare',
+            'releaseHeldRequest',
             'resetAll',
             'resetObservations',
             'state',
@@ -91,6 +93,94 @@ describe('Xtream performance control client', () => {
             calls.at(-1)?.headers.get('content-type'),
             null,
             'GET must not carry a synthetic JSON body'
+        );
+    });
+
+    // R5-e2e-banc-fond (30 Nov 2026): the background scenario holds one list
+    // of the update on the mock (a barrier rule) and releases it.
+    it('holds one request of the catalog by a barrier rule, then releases it', async () => {
+        const calls: RecordedCall[] = [];
+        const client = createXtreamControlClient({
+            origin: 'http://127.0.0.1:43123',
+            token: TOKEN,
+            fetchImpl: fakeFetch(calls),
+        });
+
+        await client.holdRequest({
+            action: 'get_series',
+            id: 'xtream-background-ui-hold',
+            occurrence: 1,
+        });
+        await client.releaseHeldRequest('xtream-background-ui-hold');
+
+        assert.deepEqual(
+            calls.map(({ body, method, path }) => ({ body, method, path })),
+            [
+                {
+                    body: {
+                        id: 'xtream-background-ui-hold',
+                        match: {
+                            action: 'get_series',
+                            categoryId: 'all',
+                            occurrence: 1,
+                            scenario: 'performance-100k',
+                            transport: 'direct',
+                        },
+                    },
+                    method: 'POST',
+                    path: '/__control/barriers',
+                },
+                {
+                    body: {},
+                    method: 'POST',
+                    path: '/__control/barriers/xtream-background-ui-hold/release',
+                },
+            ]
+        );
+    });
+
+    it('refuses an invalid hold before any I/O, and a response that is not the rule asked', async () => {
+        const calls: RecordedCall[] = [];
+        const client = createXtreamControlClient({
+            origin: 'http://127.0.0.1:43123',
+            token: TOKEN,
+            fetchImpl: fakeFetch(calls),
+        });
+        for (const hold of [
+            { action: 'get_series', id: '../escape', occurrence: 1 },
+            { action: 'delete_everything', id: 'hold', occurrence: 1 },
+            { action: 'get_series', id: 'hold', occurrence: 0 },
+            { action: 'get_series', id: 'hold', occurrence: 1.5 },
+        ]) {
+            await assert.rejects(client.holdRequest(hold), {
+                message: 'Xtream hold request is invalid',
+            });
+        }
+        await assert.rejects(client.releaseHeldRequest('a/b'), {
+            message: 'Xtream hold release is invalid',
+        });
+        assert.deepEqual(calls, []);
+
+        const answering = (value: unknown) =>
+            createXtreamControlClient({
+                origin: 'http://127.0.0.1:43123',
+                token: TOKEN,
+                fetchImpl: async (input) =>
+                    responseAt(value, 200, String(input)),
+            });
+        await assert.rejects(
+            answering({ id: 'other', kind: 'barrier', match: {} }).holdRequest({
+                action: 'get_series',
+                id: 'hold',
+                occurrence: 1,
+            }),
+            { message: 'Xtream hold invalid control response' }
+        );
+        await assert.rejects(
+            answering({ id: 'hold', released: false }).releaseHeldRequest(
+                'hold'
+            ),
+            { message: 'Xtream release invalid control response' }
         );
     });
 
@@ -355,6 +445,17 @@ function fakeFetch(calls: RecordedCall[]): typeof fetch {
         });
         if (url.pathname.endsWith('/prepare')) {
             return responseAt(MANIFEST, 200, url.href);
+        }
+        if (url.pathname === '/__control/barriers') {
+            return responseAt(
+                { id: body?.['id'], kind: 'barrier', match: body?.['match'] },
+                201,
+                url.href
+            );
+        }
+        if (url.pathname.endsWith('/release')) {
+            const id = url.pathname.split('/').at(-2);
+            return responseAt({ id, released: true }, 200, url.href);
         }
         if (url.pathname.endsWith('/reset')) {
             return responseAt(

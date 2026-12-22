@@ -54,7 +54,9 @@ describe('StalkerAuthApi', () => {
             value: {},
         });
         sendIpcEvent
-            .mockResolvedValueOnce({ js: { token: 'TOKEN-HTTP', random: 'r1' } })
+            .mockResolvedValueOnce({
+                js: { token: 'TOKEN-HTTP', random: 'r1' },
+            })
             .mockResolvedValueOnce({ js: { status: 0 } });
 
         await expect(
@@ -65,7 +67,9 @@ describe('StalkerAuthApi', () => {
                 'C7501DA00F79DFB9DC499C43834BAC5A10DB7445'
             );
         }
-        expect(callsByAction('get_profile')[0][1].params.device_id).toBeUndefined();
+        expect(
+            callsByAction('get_profile')[0][1].params.device_id
+        ).toBeUndefined();
     });
 
     it('reports one coherent MAG250 in the profile request', async () => {
@@ -181,9 +185,14 @@ describe('StalkerAuthApi', () => {
             .mockResolvedValueOnce({ js: false });
 
         await expect(
-            api.authenticate(portalUrl, macAddress, {}, {
-                credentials: { username: 'user', password: 'wrong' },
-            })
+            api.authenticate(
+                portalUrl,
+                macAddress,
+                {},
+                {
+                    credentials: { username: 'user', password: 'wrong' },
+                }
+            )
         ).rejects.toMatchObject({ kind: 'login-rejected' });
     });
 
@@ -197,9 +206,14 @@ describe('StalkerAuthApi', () => {
             .mockResolvedValueOnce({ js: { status: 2 } });
 
         await expect(
-            api.authenticate(portalUrl, macAddress, {}, {
-                credentials: { username: 'user', password: 'secret' },
-            })
+            api.authenticate(
+                portalUrl,
+                macAddress,
+                {},
+                {
+                    credentials: { username: 'user', password: 'secret' },
+                }
+            )
         ).rejects.toMatchObject({ kind: 'login-rejected' });
     });
 
@@ -212,11 +226,9 @@ describe('StalkerAuthApi', () => {
         const handshake = { js: { token: 'TOKEN-1', random: 'r1' } };
         const credentials = { username: 'user', password: 'secret' };
 
-        sendIpcEvent
-            .mockResolvedValueOnce(handshake)
-            .mockResolvedValueOnce({
-                js: { status: 2, msg: 'Enter your subscriber login' },
-            });
+        sendIpcEvent.mockResolvedValueOnce(handshake).mockResolvedValueOnce({
+            js: { status: 2, msg: 'Enter your subscriber login' },
+        });
         await expect(
             api.authenticate(portalUrl, macAddress)
         ).rejects.toMatchObject({
@@ -284,7 +296,8 @@ describe('StalkerAuthApi', () => {
                 js: {
                     status: 1,
                     msg: 'Account disabled',
-                    block_msg: 'Contact your provider.<br/> Subscription ended.',
+                    block_msg:
+                        'Contact your provider.<br/> Subscription ended.',
                 },
             });
 
@@ -316,9 +329,14 @@ describe('StalkerAuthApi', () => {
             })
             .mockResolvedValueOnce({ js: { status: 0 } });
 
-        await api.authenticate(portalUrl, macAddress, {}, {
-            storedToken: 'STALE-TOKEN',
-        });
+        await api.authenticate(
+            portalUrl,
+            macAddress,
+            {},
+            {
+                storedToken: 'STALE-TOKEN',
+            }
+        );
 
         const profile = callsByAction('get_profile')[0][1];
         expect(profile.params.not_valid_token).toBe('1');
@@ -329,10 +347,15 @@ describe('StalkerAuthApi', () => {
             js: { token: 'STORED-TOKEN', random: 'r1', not_valid: 0 },
         });
 
-        const result = await api.authenticate(portalUrl, macAddress, {}, {
-            storedToken: 'STORED-TOKEN',
-            skipProfileWhenReused: true,
-        });
+        const result = await api.authenticate(
+            portalUrl,
+            macAddress,
+            {},
+            {
+                storedToken: 'STORED-TOKEN',
+                skipProfileWhenReused: true,
+            }
+        );
 
         expect(result).toEqual({
             token: 'STORED-TOKEN',
@@ -351,10 +374,15 @@ describe('StalkerAuthApi', () => {
             })
             .mockResolvedValueOnce({ js: { status: 0 } });
 
-        const result = await api.authenticate(portalUrl, macAddress, {}, {
-            storedToken: 'STALE-TOKEN',
-            skipProfileWhenReused: true,
-        });
+        const result = await api.authenticate(
+            portalUrl,
+            macAddress,
+            {},
+            {
+                storedToken: 'STALE-TOKEN',
+                skipProfileWhenReused: true,
+            }
+        );
 
         expect(result.token).toBe('FRESH-TOKEN');
         expect(result.reusedStoredToken).toBe(false);
@@ -372,10 +400,15 @@ describe('StalkerAuthApi', () => {
             })
             .mockResolvedValueOnce({ js: { status: 0 } });
 
-        const result = await api.authenticate(portalUrl, macAddress, {}, {
-            storedToken: 'STORED-TOKEN',
-            skipProfileWhenReused: true,
-        });
+        const result = await api.authenticate(
+            portalUrl,
+            macAddress,
+            {},
+            {
+                storedToken: 'STORED-TOKEN',
+                skipProfileWhenReused: true,
+            }
+        );
 
         expect(result.reusedStoredToken).toBe(false);
         expect(callsByAction('get_profile')).toHaveLength(1);
@@ -396,15 +429,20 @@ describe('StalkerAuthApi', () => {
             .mockResolvedValueOnce({ js: true })
             .mockResolvedValueOnce({ js: { status: '0' } });
 
-        const result = await api.authenticate(portalUrl, macAddress, {}, {
-            credentials: { username: 'user', password: 'secret' },
-        });
+        const result = await api.authenticate(
+            portalUrl,
+            macAddress,
+            {},
+            {
+                credentials: { username: 'user', password: 'secret' },
+            }
+        );
 
         expect(result.token).toBe('TOKEN-1');
         expect(callsByAction('do_auth')).toHaveLength(1);
-        expect(
-            callsByAction('get_profile')[1][1].params.auth_second_step
-        ).toBe('1');
+        expect(callsByAction('get_profile')[1][1].params.auth_second_step).toBe(
+            '1'
+        );
     });
 
     it('decodes a stringified status 1 as a refusal', async () => {
@@ -431,9 +469,14 @@ describe('StalkerAuthApi', () => {
         });
 
         await expect(
-            api.authenticate(portalUrl, macAddress, {}, {
-                signal: abandon.signal,
-            })
+            api.authenticate(
+                portalUrl,
+                macAddress,
+                {},
+                {
+                    signal: abandon.signal,
+                }
+            )
         ).rejects.toMatchObject({ name: 'StalkerAuthAbortedError' });
 
         expect(callsByAction('handshake')).toHaveLength(1);
@@ -445,9 +488,14 @@ describe('StalkerAuthApi', () => {
         abandon.abort();
 
         await expect(
-            api.authenticate(portalUrl, macAddress, {}, {
-                signal: abandon.signal,
-            })
+            api.authenticate(
+                portalUrl,
+                macAddress,
+                {},
+                {
+                    signal: abandon.signal,
+                }
+            )
         ).rejects.toMatchObject({ name: 'StalkerAuthAbortedError' });
 
         expect(sendIpcEvent).not.toHaveBeenCalled();
@@ -482,10 +530,15 @@ describe('StalkerAuthApi', () => {
             });
 
         await expect(
-            api.authenticate(portalUrl, macAddress, {}, {
-                credentials: { username: 'user', password: 'secret' },
-                signal: abandon.signal,
-            })
+            api.authenticate(
+                portalUrl,
+                macAddress,
+                {},
+                {
+                    credentials: { username: 'user', password: 'secret' },
+                    signal: abandon.signal,
+                }
+            )
         ).rejects.toMatchObject({ name: 'StalkerAuthAbortedError' });
 
         expect(callsByAction('do_auth')).toHaveLength(0);
@@ -504,7 +557,7 @@ describe('StalkerAuthApi', () => {
             api.authenticate(portalUrl, macAddress)
         ).rejects.toMatchObject({
             kind: 'auth-failed',
-            failureBody: 'Unauthorized request.',
+            portalText: 'Unauthorized request.',
         });
     });
 });

@@ -68,63 +68,42 @@ export async function assertXtreamBackgroundDeleteActive(
     }, XTREAM_RENDERER_STATE_KEY);
 }
 
+/**
+ * The background refresh is still running as the renderer sees it: since R5
+ * it is the update in place, which the renderer only sees end — « <title> is
+ * up to date. » (the probe's store terminal). It never empties the catalog,
+ * so no content delete may have started either.
+ */
 export async function assertXtreamBackgroundRefreshActive(
-    page: Page,
-    identity: {
-        readonly operationId: string;
-        readonly playlistId: string;
-    }
+    page: Page
 ): Promise<void> {
-    await page.evaluate(
-        ({ identity, stateKey }) => {
-            const state = (globalThis as unknown as Record<string, unknown>)[
-                stateKey
-            ] as
-                | {
-                      dbOperationEvents: {
-                          operation: string;
-                          operationId: string | null;
-                          playlistId: string | null;
-                          status: string;
-                      }[];
-                      invalidReason: string | null;
-                      operationStartEpochMs: number;
-                      scenarioId: string;
-                      storeTerminalEpochMs: number | null;
-                      terminalEpochMs: number | null;
-                  }
-                | undefined;
-            const deleteEvents =
-                state?.dbOperationEvents.filter(
-                    ({ operation }) => operation === 'delete-xtream-content'
-                ) ?? [];
-            const started = deleteEvents.filter(
-                ({ status }) => status === 'started'
-            );
-            const terminal = deleteEvents.filter(({ status }) =>
-                ['cancelled', 'completed', 'error'].includes(status)
-            );
-            if (
-                !state ||
-                state.scenarioId !== 'xtream-background-ui' ||
-                state.invalidReason !== null ||
-                state.operationStartEpochMs <= 0 ||
-                state.storeTerminalEpochMs !== null ||
-                state.terminalEpochMs !== null ||
-                started.length !== 1 ||
-                terminal.length > 1 ||
-                terminal.some(({ status }) => status !== 'completed') ||
-                deleteEvents.some(
-                    ({ operationId, playlistId }) =>
-                        operationId !== identity.operationId ||
-                        playlistId !== identity.playlistId
-                )
-            ) {
-                throw new Error('xtream-background-refresh-not-active');
-            }
-        },
-        { identity, stateKey: XTREAM_RENDERER_STATE_KEY }
-    );
+    await page.evaluate((stateKey) => {
+        const state = (globalThis as unknown as Record<string, unknown>)[
+            stateKey
+        ] as
+            | {
+                  dbOperationEvents: { operation: string }[];
+                  invalidReason: string | null;
+                  operationStartEpochMs: number;
+                  scenarioId: string;
+                  storeTerminalEpochMs: number | null;
+                  terminalEpochMs: number | null;
+              }
+            | undefined;
+        if (
+            !state ||
+            state.scenarioId !== 'xtream-background-ui' ||
+            state.invalidReason !== null ||
+            state.operationStartEpochMs <= 0 ||
+            state.storeTerminalEpochMs !== null ||
+            state.terminalEpochMs !== null ||
+            state.dbOperationEvents.some(
+                ({ operation }) => operation === 'delete-xtream-content'
+            )
+        ) {
+            throw new Error('xtream-background-refresh-not-active');
+        }
+    }, XTREAM_RENDERER_STATE_KEY);
 }
 
 export async function waitForXtreamRendererTerminal(page: Page): Promise<void> {

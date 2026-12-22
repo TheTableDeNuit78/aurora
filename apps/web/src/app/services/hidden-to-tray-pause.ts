@@ -1,8 +1,8 @@
 import { DestroyRef, inject } from '@angular/core';
 
 /**
- * Pauses every playing `<video>` and `<audio>` of the page — HTML5/hls.js,
- * Video.js, ArtPlayer and the radio all play through one. A pause, not a
+ * Pauses every playing `<video>` and `<audio>` of the page — the HTML5
+ * player and the radio both play through one. A pause, not a
  * stop: the element keeps its source and position, so play resumes there.
  * Returns how many were playing.
  */
@@ -23,8 +23,7 @@ export function pauseMediaElements(root: ParentNode = document): number {
  * Aurora's close button hides the window in the notification area (Windows,
  * main-process `close-to-tray.service.ts`). What was playing pauses with it:
  * a film left running behind a hidden window kept its sound and the
- * provider's connection (Hugo, D243 in the old Aurora). Embedded MPV pauses
- * in its own session controller; external MPV/VLC have their own windows.
+ * provider's connection (Hugo, D243 in the old Aurora).
  * Call from an injection context, like `startAppMenuActions`.
  */
 export function startHiddenToTrayPause(): void {

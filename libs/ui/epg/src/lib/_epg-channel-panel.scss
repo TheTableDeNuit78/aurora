@@ -1,0 +1,165 @@
+@use './epg-theme' as *;
+@use '../../../styles/focus-ring';
+
+// The guide of ONE channel, under Direct's player: the ribbon
+// (`epg-timeline`) and the list (`epg-list-view`) share this drawing, which is
+// the Guide TV's own (`epg-guide/`, `notes/maquettes-validees/guide-tv.html`,
+// `.i2-*`) and, for what is on now, the old app's `NowNext` (a beating red
+// dot, a 3px iris bar — `grid-list-tiles.scss`). C531 A, 19 Dec 2026.
+//
+// Only Aurora declares the `--app-guide-*` colours, the iris and the faint
+// ink; the other themes fall back on their own surfaces, which stay opaque.
+$panel: var(--app-guide-panel, var(--app-content-bg));
+$rule: var(--app-guide-line, #{$line});
+$rim: var(--app-line-strong, #{$line-strong});
+$faint: var(--app-faint-color, #{$text-tertiary});
+$soft: var(--app-guide-soft, #{$text-secondary});
+$watched-bg: var(--app-guide-watched-bg, var(--app-selection-surface-strong));
+$watched-ring: var(--app-guide-watched-ring, #{$accent-blue});
+$lift-shadow: 0 8px 22px rgba(0, 0, 0, 0.55);
+
+// Hours and minutes: the page's own font, its figures all as wide.
+@mixin clock($size: 11.5px) {
+    font-size: $size;
+    font-variant-numeric: tabular-nums;
+    color: $faint;
+}
+
+// `.btn-rond.r36`: 36px round, a 1px rim, a 16px icon.
+@mixin round-button {
+    display: inline-grid;
+    place-items: center;
+    flex: 0 0 auto;
+    width: 36px;
+    height: 36px;
+    padding: 0;
+    border: 1px solid $rim;
+    border-radius: 50%;
+    background: color-mix(
+        in srgb,
+        var(--app-shell-bg, transparent) 50%,
+        transparent
+    );
+    color: $soft;
+    cursor: pointer;
+
+    mat-icon {
+        width: 16px;
+        height: 16px;
+        font-size: 16px;
+    }
+
+    &:hover {
+        background: $surface-3;
+        color: $text-primary;
+    }
+
+    &:focus-visible {
+        @include focus-ring.focus-ring-declarations($offset: 1px);
+    }
+}
+
+// `.pastille`: words on the raised surface, without a line.
+@mixin pill($height: 36px) {
+    display: inline-flex;
+    flex: 0 0 auto;
+    align-items: center;
+    gap: 7px;
+    height: $height;
+    padding: 0 14px;
+    border: 0;
+    border-radius: 999px;
+    background: $surface-1;
+    color: $soft;
+    font: inherit;
+    font-size: 12.5px;
+    font-weight: 600;
+    white-space: nowrap;
+    cursor: pointer;
+
+    &:hover {
+        background: $surface-3;
+        color: $text-primary;
+    }
+
+    &:focus-visible {
+        @include focus-ring.focus-ring-declarations($offset: 1px);
+    }
+}
+
+// `.i2-groupe`: the day between its two arrows, in one 3px pill.
+@mixin day-group {
+    display: inline-flex;
+    flex: 0 0 auto;
+    align-items: center;
+    gap: 2px;
+    padding: 3px;
+    border-radius: 999px;
+    background: $surface-1;
+}
+
+// Its 26px round segments.
+@mixin day-arrow {
+    display: grid;
+    place-items: center;
+    width: 26px;
+    height: 26px;
+    padding: 0;
+    border: 0;
+    border-radius: 50%;
+    background: transparent;
+    color: $faint;
+    cursor: pointer;
+
+    mat-icon {
+        width: 16px;
+        height: 16px;
+        font-size: 16px;
+    }
+
+    &:hover {
+        background: $surface-3;
+        color: $text-primary;
+    }
+
+    &:focus-visible {
+        @include focus-ring.focus-ring-declarations($offset: 1px);
+    }
+}
+
+// What is on now. The keyframes are emitted once per component: Angular
+// scopes their name to it.
+@mixin live-keyframes {
+    @keyframes epg-live-pulse {
+        50% {
+            opacity: 0.35;
+        }
+    }
+}
+
+@mixin live-dot {
+    flex: none;
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: $accent-live;
+    animation: epg-live-pulse 1.6s ease-in-out infinite;
+
+    @media (prefers-reduced-motion: reduce) {
+        animation: none;
+    }
+}
+
+// The old `.nnBarre`: 3px, round, a pale track.
+@mixin progress-track {
+    height: 3px;
+    border-radius: 999px;
+    overflow: hidden;
+    background: color-mix(in srgb, $text-primary 12%, transparent);
+}
+
+// Its `.nnBarreFill`: the iris itself, not Aurora's lighter selection colour.
+@mixin progress-fill {
+    border-radius: 999px;
+    background: var(--app-iris-focus-ring, #{$accent-blue});
+}

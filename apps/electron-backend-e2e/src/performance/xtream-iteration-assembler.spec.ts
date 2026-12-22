@@ -60,6 +60,23 @@ describe('Xtream raw iteration assembler', () => {
         });
     }
 
+    it('carries the renderer clock the capture measured into the run validity', () => {
+        const input = createXtreamAssemblerFixture(
+            XTREAM_SCENARIO_ID.INITIAL_IMPORT_LARGE
+        );
+
+        const result = assembleXtreamRawIteration({
+            ...input,
+            mainCapture: {
+                ...input.mainCapture,
+                rendererClock: { leadMs: 1.25, uncertaintyMs: 0.1 },
+            },
+        });
+
+        assert.equal(result.validity.rendererClockLeadMs, 1.25);
+        assert.equal(result.validity.rendererClockUncertaintyMs, 0.1);
+    });
+
     it('fails closed on capture invalidation instead of manufacturing a valid result', () => {
         const input = createXtreamAssemblerFixture(
             XTREAM_SCENARIO_ID.INITIAL_IMPORT_LARGE
@@ -128,6 +145,72 @@ describe('Xtream raw iteration assembler', () => {
                     trigger: {
                         ...input.trigger,
                         triggerEpochMs: Math.floor(operationStartEpochMs) - 1,
+                    },
+                }),
+            /xtream-iteration-assembly-invalid/
+        );
+    });
+
+    // Window 5's smoke n1 (30 Nov 2026): the renderer read the start at ...526
+    // with its clock 0.41 ± 0.05 ms ahead of the main process's, and the
+    // driver read the trigger, just after, at ...525.
+    function withRendererLead(
+        leadPastStartMs: number,
+        uncertaintyMs: number,
+        triggerMsBeforeStart: number
+    ) {
+        const input = createXtreamAssemblerFixture(
+            XTREAM_SCENARIO_ID.INITIAL_IMPORT_LARGE
+        );
+        const operationStartEpochMs =
+            input.rendererCapture.probe.operationStartEpochMs + 0.05;
+        const wholeMs = Math.floor(operationStartEpochMs);
+        return {
+            ...input,
+            mainCapture: {
+                ...input.mainCapture,
+                rendererClock: {
+                    leadMs: operationStartEpochMs - wholeMs + leadPastStartMs,
+                    uncertaintyMs,
+                },
+            },
+            rendererCapture: {
+                ...input.rendererCapture,
+                measurementStartEpochMs: operationStartEpochMs,
+                probe: {
+                    ...input.rendererCapture.probe,
+                    operationStartEpochMs,
+                },
+            },
+            trigger: {
+                ...input.trigger,
+                triggerEpochMs: wholeMs - triggerMsBeforeStart,
+            },
+        };
+    }
+
+    it('accepts a trigger from the millisecond before renderer start that the measured renderer clock lead explains', () => {
+        assert.doesNotThrow(() =>
+            assembleXtreamRawIteration(withRendererLead(0.41, 0.048, 1))
+        );
+    });
+
+    it('rejects a trigger earlier than the measured renderer clock lead allows', () => {
+        assert.throws(
+            () => assembleXtreamRawIteration(withRendererLead(0.41, 0.048, 2)),
+            /xtream-iteration-assembly-invalid/
+        );
+    });
+
+    it('never widens the trigger bound for a renderer clock that runs behind', () => {
+        const input = withRendererLead(0, 0, 1);
+        assert.throws(
+            () =>
+                assembleXtreamRawIteration({
+                    ...input,
+                    mainCapture: {
+                        ...input.mainCapture,
+                        rendererClock: { leadMs: -3, uncertaintyMs: 0 },
                     },
                 }),
             /xtream-iteration-assembly-invalid/
@@ -330,7 +413,11 @@ describe('Xtream raw iteration assembler', () => {
         );
     });
 
-    it('includes trailing delete database and IPC evidence after the visible paint', () => {
+    it('ends the delete no earlier than its last database and IPC evidence', () => {
+        // One worker delete, settled before the row's removal paints (real
+        // smoke s30 of 30 Nov 2026: worker end, IPC end, store, then paint);
+        // the empty follow-up that once trailed the paint is gone
+        // (IPTVnator #1593). The end still covers every piece of evidence.
         const input = createXtreamAssemblerFixture(
             XTREAM_SCENARIO_ID.DELETE_LARGE
         );
@@ -349,8 +436,18 @@ describe('Xtream raw iteration assembler', () => {
             },
         });
 
+        const evidenceEnds = [
+            ...result.phaseCapture.events.map(({ epochMs }) => epochMs),
+            ...result.phaseCapture.ipcSpans.map(({ endEpochMs }) => endEpochMs),
+        ];
+        assert.equal(
+            result.phaseCapture.terminalEpochMs,
+            Math.max(rendererTerminalEpochMs, ...evidenceEnds)
+        );
         assert.ok(
-            result.phaseCapture.terminalEpochMs > rendererTerminalEpochMs
+            result.phaseCapture.ipcSpans.some(
+                ({ method }) => method === 'dbDeletePlaylist'
+            )
         );
         assert.equal(
             result.phases.totalMs,

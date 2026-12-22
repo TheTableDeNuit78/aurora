@@ -192,7 +192,9 @@ function summarizeScenario(
             ),
             backgroundSearchMarker:
                 scenarioId === 'xtream-background-ui'
-                    ? notApplicable(XTREAM_NOT_APPLICABLE.SOURCES_SEARCH_MARKER)
+                    ? notApplicable(
+                          XTREAM_NOT_APPLICABLE.SEARCH_TIMED_BY_ITS_GESTURE
+                      )
                     : null,
             structuredCloneAttribution:
                 XTREAM_STRUCTURED_CLONE_ATTRIBUTION.SELECTED_IPC_PROXY,

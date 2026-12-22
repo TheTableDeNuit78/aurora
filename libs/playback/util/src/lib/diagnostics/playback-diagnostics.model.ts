@@ -1,8 +1,3 @@
-import type {
-    ExternalPlayerName,
-    ExternalPlayerSession,
-    ResolvedPortalPlayback,
-} from '@iptvnator/shared/interfaces';
 import type { ErrorDetails, ErrorTypes } from 'hls.js';
 import type { PlaybackDrmSystem } from './playback-stream-metadata';
 import type { MpegTsPlaybackEvidence } from './mpegts-playback-evidence.model';
@@ -25,7 +20,6 @@ export type PlaybackDiagnosticCode =
 export const PlaybackDiagnosticSource = {
     Source: 'source',
     Native: 'native',
-    Vhs: 'vhs',
     Hls: 'hls',
     MpegTs: 'mpegts',
     Shaka: 'shaka',
@@ -42,10 +36,9 @@ export const PlaybackRuntimeSupport = {
 export type PlaybackRuntimeSupport =
     (typeof PlaybackRuntimeSupport)[keyof typeof PlaybackRuntimeSupport];
 
+/** C318 c (Hugo, 3 Dec 2026 at 14:18): the HTML5 player alone. */
 export const InlinePlaybackPlayer = {
-    VideoJs: 'videojs',
     Html5: 'html5',
-    ArtPlayer: 'artplayer',
 } as const;
 
 export type InlinePlaybackPlayer =
@@ -71,76 +64,56 @@ export interface PlaybackSourceMetadata {
     readonly videoCodecs: readonly string[];
 }
 
-export interface NativePlaybackErrorMetadataInput {
-    readonly errorType?: unknown;
-}
-
+/** What a `MediaError` tells: never an HTTP status. */
 export interface NativePlaybackErrorInput {
     readonly code?: number;
     readonly message?: string;
-    readonly status?: number;
-    readonly metadata?: NativePlaybackErrorMetadataInput;
 }
 
-export const VhsPlaybackEngineType = {
-    NetworkBadStatus: 'networkbadstatus',
-    NetworkRequestFailed: 'networkrequestfailed',
-    NetworkRequestAborted: 'networkrequestaborted',
-    NetworkRequestTimeout: 'networkrequesttimeout',
-    NetworkBodyParserFailed: 'networkbodyparserfailed',
-    StreamingHlsPlaylistParserError: 'streaminghlsplaylistparsererror',
-    StreamingDashManifestParserError: 'streamingdashmanifestparsererror',
-    StreamingContentSteeringParserError: 'streamingcontentsteeringparsererror',
-    StreamingVttParserError: 'streamingvttparsererror',
-    StreamingFailedToSelectNextSegment: 'streamingfailedtoselectnextsegment',
-    StreamingFailedToDecryptSegment: 'streamingfailedtodecryptsegment',
-    StreamingFailedToTransmuxSegment: 'streamingfailedtotransmuxsegment',
-    StreamingFailedToAppendSegment: 'streamingfailedtoappendsegment',
-    StreamingCodecsChangeError: 'streamingcodecschangeerror',
+/**
+ * What the element knew of its source before failing.
+ *
+ * 3R-DIAG-CONTENEUR-PAR-EXTENSION-F5 (Hugo, 10 Dec 2026 at 02:01: « j'ai
+ * voulu passer 10 secondes en avant. Et puis j'ai eu cette erreur-là »):
+ * `sourceReadBefore` — this app read the source's metadata itself (not
+ * through the audio relay) earlier this session, so its container is one
+ * the browser reads.
+ *
+ * 3R-VERSIONS-CHAINE-VIDE-TS-F4: `sourceAnsweredEmpty` — its server answered
+ * (a 2xx) and closed without a picture. The element then says « not
+ * supported », with no HTTP status: only the engine knew.
+ */
+export interface NativePlaybackContext {
+    readonly sourceReadBefore?: boolean;
+    readonly sourceAnsweredEmpty?: boolean;
+}
+
+/**
+ * 3R-DIAG-SANS-CAUSE-F5 (Hugo, 10 Dec 2026 at 02:07: his copied diagnostic
+ * said neither the jump, nor where, nor what the server answered): what the
+ * player was doing when it failed — loading the film (its resume point
+ * included), jumping in it after it played, or playing.
+ */
+export const PlaybackPhase = {
+    Load: 'load',
+    Seek: 'seek',
+    Play: 'play',
 } as const;
 
-export const VhsPlaybackUnknownEngineType = 'unknown' as const;
+export type PlaybackPhase = (typeof PlaybackPhase)[keyof typeof PlaybackPhase];
 
-export type VhsPlaybackEngineType =
-    | (typeof VhsPlaybackEngineType)[keyof typeof VhsPlaybackEngineType]
-    | typeof VhsPlaybackUnknownEngineType;
-
-export const VhsPlaybackMediaErrorCode = {
-    Custom: 0,
-    Aborted: 1,
-    Network: 2,
-    Decode: 3,
-    SourceNotSupported: 4,
-    Encrypted: 5,
-    Unknown: 'unknown',
-} as const;
-
-export type VhsPlaybackMediaErrorCode =
-    (typeof VhsPlaybackMediaErrorCode)[keyof typeof VhsPlaybackMediaErrorCode];
-
-export const VhsPlaybackDisposition = {
-    Terminal: 'terminal',
-} as const;
-
-export type VhsPlaybackDisposition =
-    (typeof VhsPlaybackDisposition)[keyof typeof VhsPlaybackDisposition];
-
-export const VhsPlaybackStage = {
-    Manifest: 'manifest',
-    Playlist: 'playlist',
-    Segment: 'segment',
-    Unknown: 'unknown',
-} as const;
-
-export type VhsPlaybackStage =
-    (typeof VhsPlaybackStage)[keyof typeof VhsPlaybackStage];
-
-export interface VhsPlaybackEvidence {
-    readonly engineType: VhsPlaybackEngineType;
-    readonly mediaErrorCode: VhsPlaybackMediaErrorCode;
-    readonly disposition: VhsPlaybackDisposition;
-    readonly stage: VhsPlaybackStage;
-    readonly httpStatus?: number;
+/** Where the film was when the player failed (see {@link PlaybackPhase}). */
+export interface PlaybackMoment {
+    readonly phase: PlaybackPhase;
+    /** The film's second: where it was, or where it was asked to start. */
+    readonly positionSeconds: number;
+    /** The film's length, when known. */
+    readonly durationSeconds: number;
+    /**
+     * Whether that second was already downloaded: outside, the browser had
+     * to ask the server for new bytes (a jump beyond what it held).
+     */
+    readonly positionBuffered: boolean;
 }
 
 export const HlsPlaybackDisposition = {
@@ -274,18 +247,17 @@ export interface PlaybackDiagnostic {
     readonly nativeErrorCode?: number;
     readonly nativeErrorMessage?: string;
     readonly httpStatus?: number;
-    readonly nativeErrorType?: string;
-    readonly vhs?: VhsPlaybackEvidence;
     readonly hls?: HlsPlaybackEvidence;
     readonly mpegTs?: MpegTsPlaybackEvidence;
     readonly shaka?: ShakaPlaybackEvidence;
-}
-
-export interface PlaybackFallbackRequest {
-    readonly player: ExternalPlayerName;
-    readonly playback: ResolvedPortalPlayback;
-    readonly diagnostic: PlaybackDiagnostic;
-    readonly trackLaunch: (
-        launch: Promise<ExternalPlayerSession | void>
-    ) => void;
+    /** Set only when true: see {@link NativePlaybackContext}. */
+    readonly sourceReadBefore?: true;
+    readonly sourceAnsweredEmpty?: true;
+    /**
+     * 3R-SAUT-BLOQUE-SANS-MESSAGE-F4: no error came — the player stayed
+     * stuck this long without a byte while it wanted to play.
+     */
+    readonly stalledSeconds?: number;
+    /** Added by the HTML5 player to each failure it reports. */
+    readonly moment?: PlaybackMoment;
 }

@@ -11,13 +11,8 @@ import {
     StalkerStore,
 } from '@iptvnator/portal/stalker/data-access';
 import type { StalkerSimilarOrigin } from '@iptvnator/portal/shared/util';
+import { VodDetailsComponent } from '@iptvnator/ui/playback';
 import {
-    type PlaybackFallbackRequest,
-    VodDetailsComponent,
-} from '@iptvnator/ui/playback';
-import {
-    ExternalPlayerName,
-    ExternalPlayerSession,
     ResolvedPortalPlayback,
     VodDetailsItem,
 } from '@iptvnator/shared/interfaces';
@@ -54,7 +49,6 @@ export class StalkerInlineDetailComponent {
     readonly playbackDurationSeconds = input<number | null>(null);
     readonly sourceLabel = input<string | null>(null);
     readonly inlinePlayback = input<ResolvedPortalPlayback | null>(null);
-    readonly externalPlayback = input<ExternalPlayerSession | null>(null);
     readonly providerOnly = input(false);
     readonly isWatched = input(false);
     readonly watchedToggleBusy = input(false);
@@ -84,13 +78,6 @@ export class StalkerInlineDetailComponent {
     }>();
     readonly inlinePlaybackClosed = output<void>();
     readonly streamUrlCopied = output<void>();
-    readonly inlineExternalFallbackRequested =
-        output<PlaybackFallbackRequest>();
-    readonly externalPlayRequested = output<{
-        item: VodDetailsItem;
-        player: ExternalPlayerName;
-        positionSeconds: number | null;
-    }>();
     readonly resetProgressRequested = output<VodDetailsItem>();
 
     constructor() {
@@ -145,9 +132,5 @@ export class StalkerInlineDetailComponent {
 
     onStreamUrlCopied() {
         this.streamUrlCopied.emit();
-    }
-
-    onInlineExternalFallbackRequested(request: PlaybackFallbackRequest) {
-        this.inlineExternalFallbackRequested.emit(request);
     }
 }

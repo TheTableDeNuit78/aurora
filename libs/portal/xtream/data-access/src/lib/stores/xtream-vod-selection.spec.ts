@@ -3,8 +3,12 @@ import { resolveXtreamVodPlaybackSource } from '../services/xtream-vod-playback-
 import {
     buildXtreamVodSelection,
     findXtreamVodCatalogItem,
-    resolveXtreamVodCatalogCategoryId,
+    resolveXtreamVodCatalogCategoryIds,
 } from './xtream-vod-selection';
+
+const resolveXtreamVodCatalogCategoryId = (
+    ...args: Parameters<typeof resolveXtreamVodCatalogCategoryIds>
+) => resolveXtreamVodCatalogCategoryIds(...args)[0] ?? null;
 
 describe('Xtream VOD selection helpers', () => {
     it.each([

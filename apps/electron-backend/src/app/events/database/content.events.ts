@@ -8,7 +8,10 @@ import {
     handleWorkerRequest,
     requestWorkerWithEvents,
 } from './worker-events.utils';
-import { signalCatalogImported } from '../../services/catalog-imported-signal';
+import {
+    signalCatalogChanged,
+    signalCatalogImported,
+} from '../../services/catalog-imported-signal';
 import { getDatabase } from '../../database/connection';
 import { databaseWorkerClient } from '../../services/database-worker-client';
 import {
@@ -19,6 +22,7 @@ import type {
     ContentMetadataPatch,
     XtreamCatalogSyncResult,
     XtreamCatalogUpdateRequest,
+    XtreamCatalogUpdateTypeOutcome,
 } from '@iptvnator/shared/interfaces';
 
 handleWorkerRequest(
@@ -79,6 +83,8 @@ ipcMain.handle(
             );
             // New films or series: their French sound is listened to soon (C142 a).
             if (type !== 'live') signalCatalogImported();
+            // Any type: the phone's copy follows (3R-TEL-CATALOGUE).
+            signalCatalogChanged();
             return result;
         } catch (error) {
             console.error('Error handling DB_SAVE_CONTENT:', error);
@@ -86,6 +92,21 @@ ipcMain.handle(
         }
     }
 );
+
+/** A type the update downloaded and changed in the base, in any way. */
+function catalogTypeChanged(type: XtreamCatalogUpdateTypeOutcome): boolean {
+    return (
+        type.downloaded &&
+        type.applied &&
+        type.added +
+            type.updated +
+            type.removed +
+            type.categoriesAdded +
+            type.categoriesRenamed +
+            type.categoriesRemoved >
+            0
+    );
+}
 
 /** One update at a time per account: a second one waits for the first. */
 const catalogUpdates = new Map<string, Promise<unknown>>();
@@ -131,6 +152,10 @@ ipcMain.handle(
                     )
                 )
                     signalCatalogImported();
+                // Anything changed, the live channels and removals included:
+                // the phone's copy follows (3R-TEL-CATALOGUE).
+                if (outcome.types.some(catalogTypeChanged))
+                    signalCatalogChanged();
                 return outcome;
             });
         catalogUpdates.set(request.playlistId, run);

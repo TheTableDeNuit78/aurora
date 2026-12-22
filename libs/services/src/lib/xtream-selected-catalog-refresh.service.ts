@@ -271,7 +271,8 @@ export class XtreamSelectedCatalogRefreshService {
                             );
                             if (row?.value !== 'importing')
                                 throw new Error(
-                                    'Catalog invalidation may have started.'
+                                    'Catalog invalidation may have started.',
+                                    { cause: error }
                                 );
                         }
                     }
@@ -281,7 +282,8 @@ export class XtreamSelectedCatalogRefreshService {
                             await this.commit.setState(original, key, value);
                         else if (!(await this.db.setAppState(key, value ?? '')))
                             throw new Error(
-                                'Could not restore catalog status.'
+                                'Could not restore catalog status.',
+                                { cause: error }
                             );
                     }
                     rollbackSucceeded = true;
@@ -326,7 +328,9 @@ export class XtreamSelectedCatalogRefreshService {
                 if (historyPrepared)
                     await clearCatalogHistoryRecovery(this.db, playlist._id);
                 if (!this.pending.clear(playlist._id, snapshot.state))
-                    throw new Error('Could not cancel source recovery.');
+                    throw new Error('Could not cancel source recovery.', {
+                        cause: error,
+                    });
             }
             // Native writes commit in chunks. A retry must not reuse a partial
             // catalog and then consume history for content it never imported.
@@ -353,7 +357,9 @@ export class XtreamSelectedCatalogRefreshService {
                 }
             }
             if (cleanupFailed)
-                throw new Error('Could not clear incomplete catalog cache.');
+                throw new Error('Could not clear incomplete catalog cache.', {
+                    cause: error,
+                });
             throw error;
         } finally {
             this.progressState.set(null);

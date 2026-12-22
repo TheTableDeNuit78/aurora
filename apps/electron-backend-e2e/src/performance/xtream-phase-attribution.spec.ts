@@ -10,6 +10,7 @@ import {
     pair,
     removePair,
     scenarioCapture,
+    XTREAM_FIXTURE_UPDATE_STORE_TO_PAINT_MS,
 } from './xtream-phase-attribution.fixtures';
 import { XTREAM_SCENARIO_ID } from './xtream-benchmark-contract';
 
@@ -17,7 +18,13 @@ describe('Xtream phase attribution', () => {
     it('requires the exact scenario-specific worker, store, and IPC inventory', () => {
         for (const scenarioId of Object.values(XTREAM_SCENARIO_ID)) {
             const input = scenarioCapture(scenarioId);
-            const result = attributeXtreamPhases(input);
+            const updatesInPlace =
+                scenarioId === XTREAM_SCENARIO_ID.REFRESH_LARGE ||
+                scenarioId === XTREAM_SCENARIO_ID.BACKGROUND_UI;
+            const result = attributeXtreamPhases(
+                input,
+                XTREAM_FIXTURE_UPDATE_STORE_TO_PAINT_MS
+            );
 
             assert.equal(
                 result.structuredCloneAttribution,
@@ -25,9 +32,12 @@ describe('Xtream phase attribution', () => {
             );
             assert.equal(
                 result.angularRenderingMs,
-                input.uiPaintEpochMs - lastStoreEnd(input.events)
+                updatesInPlace
+                    ? XTREAM_FIXTURE_UPDATE_STORE_TO_PAINT_MS
+                    : input.uiPaintEpochMs - lastStoreEnd(input.events)
             );
             assert.ok(result.totalMs > 0);
+            assert.equal(result.restoreUserDataReason, 'not-invoked-by-scenario');
             if (scenarioId === XTREAM_SCENARIO_ID.DELETE_LARGE) {
                 assert.equal(result.dataAcquisitionMs, 0);
                 assert.equal(result.jsonParsingMs, 0);
@@ -37,33 +47,84 @@ describe('Xtream phase attribution', () => {
                 assert.ok(result.jsonParsingMs >= 0);
                 assert.ok(result.normalizationMs >= 0);
             }
-            if (
-                scenarioId === XTREAM_SCENARIO_ID.REFRESH_LARGE ||
-                scenarioId === XTREAM_SCENARIO_ID.BACKGROUND_UI
-            ) {
-                assert.equal(
-                    input.events.filter(
-                        ({ boundary, phase }) =>
-                            boundary === 'end' &&
-                            phase === PHASE.SQLITE_CONTENT_READ
-                    ).length,
-                    9
+            if (updatesInPlace) {
+                // R5: nothing marked, nothing estimated — the total and the
+                // probe's store-to-paint only. Under the background update,
+                // only Aurora's search marks its phases and calls its IPC,
+                // and neither counts in the update (R5-e2e-banc-fond).
+                const search = scenarioId === XTREAM_SCENARIO_ID.BACKGROUND_UI;
+                assert.deepEqual(
+                    [...new Set(input.events.map(({ phase }) => phase))].sort(),
+                    search
+                        ? [
+                              PHASE.NORMALIZE_SEARCH_RANK,
+                              PHASE.SQLITE_SEARCH_QUERY,
+                              PHASE.STORE_SEARCH_RESULTS,
+                          ]
+                        : []
                 );
-                for (const phase of [
-                    PHASE.STORE_PUBLISH_LIVE,
-                    PHASE.STORE_PUBLISH_VOD,
-                    PHASE.STORE_PUBLISH_SERIES,
-                ]) {
-                    assert.equal(
-                        input.events.filter(
-                            (event) =>
-                                event.boundary === 'end' &&
-                                event.phase === phase
-                        ).length,
-                        2
-                    );
+                assert.deepEqual(
+                    input.ipcSpans.map(({ method }) => method),
+                    search ? ['dbSearchContent', 'dbSearchContent'] : []
+                );
+                assert.equal(
+                    result.backgroundSearchMarkerReason,
+                    search
+                        ? 'aurora-search-timed-by-its-global-search-gesture'
+                        : null
+                );
+                for (const key of [
+                    'dataAcquisitionMs',
+                    'jsonParsingMs',
+                    'normalizationMs',
+                    'serializationMs',
+                    'deserializationMs',
+                    'structuredCloneProxyMs',
+                    'sqliteReadMs',
+                    'sqliteWriteMs',
+                    'storeUpdateMs',
+                ] as const) {
+                    assert.equal(result[key], 0, key);
                 }
             }
+        }
+    });
+
+    it('measures the update in place whole and refuses it without the probe’s store-to-paint or with any marked phase (R5)', () => {
+        for (const scenarioId of [
+            XTREAM_SCENARIO_ID.REFRESH_LARGE,
+            XTREAM_SCENARIO_ID.BACKGROUND_UI,
+        ]) {
+            const input = scenarioCapture(scenarioId);
+            const span = input.uiPaintEpochMs - input.operationStartEpochMs;
+            for (const storeToPaint of [undefined, 0, -1, span + 1, Number.NaN]) {
+                assert.throws(
+                    () => attributeXtreamPhases(input, storeToPaint),
+                    /update in place: store-to-paint/
+                );
+            }
+            assert.equal(
+                attributeXtreamPhases(input, span).angularRenderingMs,
+                span
+            );
+            // A phase the update does not mark is a drift, never attributed.
+            assert.throws(
+                () =>
+                    attributeXtreamPhases(
+                        {
+                            ...input,
+                            events: pair(
+                                PHASE.STORE_PUBLISH_LIVE,
+                                'unexpected-live',
+                                101,
+                                1,
+                                1
+                            ),
+                        },
+                        XTREAM_FIXTURE_UPDATE_STORE_TO_PAINT_MS
+                    ),
+                /phase inventory: seen store\.xtream-publish-live=1/
+            );
         }
     });
 
@@ -109,12 +170,14 @@ describe('Xtream phase attribution', () => {
     });
 
     it('includes only performance-marked app-playlist reads in IPC inventory', () => {
+        // R5: the update in place reads no app playlist through the IPC proxy
+        // (it runs in the main process).
         const expectedReads = new Map([
             [XTREAM_SCENARIO_ID.INITIAL_IMPORT_LARGE, 0],
-            [XTREAM_SCENARIO_ID.REFRESH_LARGE, 1],
+            [XTREAM_SCENARIO_ID.REFRESH_LARGE, 0],
             [XTREAM_SCENARIO_ID.DELETE_LARGE, 0],
             [XTREAM_SCENARIO_ID.CANCEL_IMPORT, 0],
-            [XTREAM_SCENARIO_ID.BACKGROUND_UI, 1],
+            [XTREAM_SCENARIO_ID.BACKGROUND_UI, 0],
         ]);
         for (const [scenarioId, expected] of expectedReads) {
             const requests = scenarioCapture(scenarioId).ipcSpans.filter(
@@ -245,33 +308,61 @@ describe('Xtream phase attribution', () => {
         assert.ok(result.totalMs > result.angularRenderingMs);
     });
 
-    it('fails closed on unexpected Sources search instrumentation', () => {
+    it('requires Aurora’s one search under the background update, and refuses it anywhere else (R5-e2e-banc-fond)', () => {
         const background = scenarioCapture(XTREAM_SCENARIO_ID.BACKGROUND_UI);
+        const refresh = scenarioCapture(XTREAM_SCENARIO_ID.REFRESH_LARGE);
+        const attribute = (input: typeof background) =>
+            attributeXtreamPhases(
+                input,
+                XTREAM_FIXTURE_UPDATE_STORE_TO_PAINT_MS
+            );
 
+        assert.equal(background.backgroundSearchMarkerObserved, true);
+        assert.equal(refresh.backgroundSearchMarkerObserved, false);
+        // The marker without its store phase, or none at all: refused.
         assert.throws(
             () =>
-                attributeXtreamPhases({
+                attribute({
                     ...background,
+                    backgroundSearchMarkerObserved: false,
+                }),
+            /missing background search marker/
+        );
+        assert.throws(
+            () =>
+                attribute({
+                    ...refresh,
                     backgroundSearchMarkerObserved: true,
                 }),
             /unexpected background search marker/
         );
+        // A second search, a search without its IPC, or one on the refresh:
+        // drifts, never attributed.
+        const secondSearch = [
+            ...background.events,
+            ...pair(PHASE.SQLITE_SEARCH_QUERY, 'second-search', 900, 1, 1),
+        ];
+        assert.throws(
+            () => attribute({ ...background, events: secondSearch }),
+            /phase inventory: seen .*sqlite\.search\.query=2/
+        );
+        assert.throws(
+            () => attribute({ ...background, ipcSpans: [] }),
+            /invalid Xtream phase capture/
+        );
         assert.throws(
             () =>
-                attributeXtreamPhases({
-                    ...background,
-                    events: [
-                        ...background.events,
-                        ...pair(
-                            PHASE.SQLITE_SEARCH_QUERY,
-                            'unexpected-search',
-                            900,
-                            1,
-                            1
-                        ),
-                    ],
+                attribute({
+                    ...refresh,
+                    events: pair(
+                        PHASE.SQLITE_SEARCH_QUERY,
+                        'refresh-search',
+                        900,
+                        1,
+                        1
+                    ),
                 }),
-            /invalid Xtream phase capture/
+            /phase inventory: seen sqlite\.search\.query=1/
         );
     });
 });

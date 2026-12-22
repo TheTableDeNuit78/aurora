@@ -81,6 +81,199 @@ function runPlaylistUpdateScenario(scenario: string): unknown {
     );
 }
 
+interface PlaylistDeleteSnapshot {
+    readonly account: number;
+    readonly categories: number;
+    readonly content: number;
+    readonly favorites: number;
+    readonly detachedFavorites: number;
+    /** The xtream ids of the live history rows, sorted. */
+    readonly history: readonly number[];
+    readonly positions: number;
+    /** The native history journal's identities, sorted; null without one. */
+    readonly journal: readonly string[] | null;
+}
+
+interface PlaylistDeleteRun {
+    readonly outcome: 'completed' | 'stopped';
+    readonly progress: readonly {
+        readonly phase: string;
+        readonly current: number;
+        readonly total: number;
+    }[];
+    /** Right after the delete returned or stopped. */
+    readonly stopped: PlaylistDeleteSnapshot;
+    readonly appStateBefore: number;
+    readonly appState: number;
+    /** The replay after Préparer; null when there was no account left. */
+    readonly replayed: number | null;
+    /** After Préparer (the same as `stopped` when it did not run). */
+    readonly prepared: PlaylistDeleteSnapshot;
+    readonly other: PlaylistDeleteSnapshot;
+    readonly allContent: number;
+}
+
+type PlaylistDeleteScenarios = Record<
+    'midContent' | 'afterCatalog' | 'afterAccountRow' | 'complete',
+    PlaylistDeleteRun
+>;
+
+/**
+ * Runs `deletePlaylist` against Electron's native SQLite with every table
+ * and the connection's foreign keys on (`connection.ts` sets them: the
+ * content cascade is what C184 is about), the way the database worker runs
+ * it, with two content rows per transaction so each category is one group.
+ * Four fresh databases: a stop mid-content, a stop after the catalogue, a
+ * stop once the account row is gone, and a complete delete. A stopped
+ * account then goes through what Préparer does since R5: the missing rows
+ * written back, the favorites relinked when the type completes, the kept
+ * history replayed. One JSON document.
+ */
+function runPlaylistDeleteScenarios(): PlaylistDeleteScenarios {
+    const moduleUrl = (file: string) =>
+        JSON.stringify(pathToFileURL(resolve(__dirname, file)).href);
+    const connectionUrl = JSON.stringify(
+        pathToFileURL(
+            resolve(process.cwd(), 'libs/shared/database/src/lib/connection.ts')
+        ).href
+    );
+    const script = `
+        const { default: Database } = await import('better-sqlite3');
+        const { drizzle } = await import('drizzle-orm/better-sqlite3');
+        const schema = await import('@iptvnator/shared/database/schema');
+        const { __databaseConnectionTestHooks: hooks } = await import(${connectionUrl});
+        const { deletePlaylist } = await import(${moduleUrl('playlist.operations.ts')});
+        const { readHistoryRecovery, replayRecoveredHistory } = await import(${moduleUrl('xtream-history-recovery.ts')});
+        const { reconcileCompletedFavoriteCatalog } = await import(${moduleUrl('favorite-catalog.ts')});
+        // [category, watched film, favorite film]: three categories for the
+        // deleted account, one for a neighbour that must never change.
+        const ACCOUNTS = { p: [[1, 101, 102], [2, 201, 202], [3, 301, 302]], other: [[9, 901, 902]] };
+        const open = () => {
+            const sqlite = new Database(':memory:');
+            sqlite.pragma('foreign_keys = ON');
+            for (const statement of [...hooks.createTableStatements, ...hooks.columnMigrationStatements]) {
+                try { sqlite.exec(statement); } catch (error) { if (!String(error).includes('duplicate column name')) throw error; }
+            }
+            const db = drizzle(sqlite, { schema });
+            const count = (query, ...params) => sqlite.prepare(query).get(...params).n;
+            const contentId = (account, xtreamId) => sqlite.prepare(
+                'SELECT content.id AS id FROM content JOIN categories ON categories.id = content.category_id WHERE categories.playlist_id = ? AND content.xtream_id = ?'
+            ).get(account, xtreamId).id;
+            // What an update in place writes: the missing categories and titles.
+            const fillCatalog = (account) => {
+                for (const [category, ...films] of ACCOUNTS[account]) {
+                    sqlite.prepare("INSERT OR IGNORE INTO categories (playlist_id, name, type, xtream_id) VALUES (?, ?, 'movies', ?)").run(account, 'Category ' + category, category);
+                    for (const xtreamId of films)
+                        sqlite.prepare("INSERT OR IGNORE INTO content (category_id, title, xtream_id, type) VALUES ((SELECT id FROM categories WHERE playlist_id = ? AND type = 'movies' AND xtream_id = ?), ?, ?, 'movie')").run(account, category, 'Film ' + xtreamId, xtreamId);
+                }
+            };
+            for (const account of Object.keys(ACCOUNTS)) {
+                sqlite.prepare("INSERT INTO playlists (id, name, serverUrl, type, payload) VALUES (?, ?, 'http://panel.example', 'xtream', '{}')").run(account, account);
+                fillCatalog(account);
+                for (const [, watched, favorite] of ACCOUNTS[account]) {
+                    sqlite.prepare('INSERT INTO recently_viewed (content_id, playlist_id) VALUES (?, ?)').run(contentId(account, watched), account);
+                    sqlite.prepare("INSERT INTO favorites (content_id, playlist_id, xtream_id, type, title) VALUES (?, ?, ?, 'movie', ?)").run(contentId(account, favorite), account, favorite, 'Film ' + favorite);
+                    sqlite.prepare("INSERT INTO playback_positions (playlist_id, content_xtream_id, content_type, position_seconds, duration_seconds) VALUES (?, ?, 'vod', 1200, 7200)").run(account, watched);
+                }
+            }
+            const snapshot = (account) => ({
+                account: count('SELECT count(*) AS n FROM playlists WHERE id = ?', account),
+                categories: count('SELECT count(*) AS n FROM categories WHERE playlist_id = ?', account),
+                content: count('SELECT count(*) AS n FROM content JOIN categories ON categories.id = content.category_id WHERE categories.playlist_id = ?', account),
+                favorites: count('SELECT count(*) AS n FROM favorites WHERE playlist_id = ?', account),
+                detachedFavorites: count('SELECT count(*) AS n FROM favorites WHERE playlist_id = ? AND content_id IS NULL', account),
+                history: sqlite.prepare('SELECT content.xtream_id AS id FROM recently_viewed JOIN content ON content.id = recently_viewed.content_id WHERE recently_viewed.playlist_id = ? ORDER BY content.xtream_id').all(account).map((row) => row.id),
+                positions: count('SELECT count(*) AS n FROM playback_positions WHERE playlist_id = ?', account),
+                journal: readHistoryRecovery(db, account)?.recentlyViewed.map((row) => row.contentType + ':' + row.xtreamId).sort() ?? null,
+            });
+            return { sqlite, db, count, fillCatalog, snapshot };
+        };
+        // Records every progress report; once the named phase has reported,
+        // the next checkpoint stops the way « Arrêter la suppression » does
+        // (null: never).
+        const runDelete = async (db, stopAfterPhase) => {
+            const progress = [];
+            let stopping = false;
+            const control = {
+                checkpoint: () => {
+                    if (!stopping) return;
+                    const error = new Error('stopped');
+                    error.name = 'AbortError';
+                    throw error;
+                },
+                onProgress: (event) => {
+                    progress.push({ phase: event.phase, current: event.current, total: event.total });
+                    if (event.phase === stopAfterPhase) stopping = true;
+                },
+            };
+            try {
+                await deletePlaylist(db, 'p', control);
+                return { outcome: 'completed', progress };
+            } catch (error) {
+                if (error?.name !== 'AbortError') throw error;
+                return { outcome: 'stopped', progress };
+            }
+        };
+        const prepare = async ({ db, fillCatalog }) => {
+            fillCatalog('p');
+            await reconcileCompletedFavoriteCatalog(db, 'xtream-import-status:p:movie', 'completed');
+            return replayRecoveredHistory(db, 'p');
+        };
+        const results = {};
+        for (const [name, stopAfterPhase] of [
+            ['midContent', 'deleting-content'],
+            ['afterCatalog', 'deleting-categories'],
+            ['afterAccountRow', 'deleting-playlist'],
+            ['complete', null],
+        ]) {
+            const base = open();
+            const appStateBefore = base.count('SELECT count(*) AS n FROM app_state');
+            const run = await runDelete(base.db, stopAfterPhase);
+            const stopped = base.snapshot('p');
+            const appState = base.count('SELECT count(*) AS n FROM app_state');
+            const replayed = run.outcome === 'stopped' && stopped.account === 1 ? await prepare(base) : null;
+            results[name] = {
+                ...run,
+                stopped,
+                appStateBefore,
+                appState,
+                replayed,
+                prepared: base.snapshot('p'),
+                other: base.snapshot('other'),
+                allContent: base.count('SELECT count(*) AS n FROM content'),
+            };
+            base.sqlite.close();
+        }
+        process.stdout.write(JSON.stringify(results));
+    `;
+    return JSON.parse(
+        execFileSync(
+            createRequire(__filename)('electron'),
+            ['--import', 'tsx', '--eval', script],
+            {
+                cwd: process.cwd(),
+                encoding: 'utf8',
+                env: {
+                    ...process.env,
+                    ELECTRON_RUN_AS_NODE: '1',
+                    IPTVNATOR_DB_WORKER_ROWS_PER_TRANSACTION: '2',
+                    TSX_TSCONFIG_PATH: resolve(
+                        process.cwd(),
+                        'tsconfig.base.json'
+                    ),
+                },
+            }
+        )
+    ) as PlaylistDeleteScenarios;
+}
+
+/** The phases in the order they reported, each once. */
+function phasesOf(run: PlaylistDeleteRun): string[] {
+    return run.progress
+        .map((event) => event.phase)
+        .filter((phase, index, all) => phase !== all[index - 1]);
+}
+
 describe('playlist.operations', () => {
     it('hydrates updateDate from lastUpdated when payload is stale', async () => {
         const parsed = parseAppPlaylist({
@@ -291,26 +484,30 @@ describe('playlist.operations', () => {
             await upsertAppPlaylist(db, stale('own-clock', { serverTimezone: 'UTC+03:00' }));
             await upsertAppPlaylists(db, [stale('batch', { favorites: ['9'] })]);
             const rows = Object.fromEntries(
-                sqlite.prepare('SELECT id, serverUrl, payload FROM playlists').all()
-                    .map((row) => [row.id, { serverUrl: row.serverUrl, payload: JSON.parse(row.payload) }])
+                sqlite.prepare('SELECT id, serverUrl, favorites, payload FROM playlists').all()
+                    .map((row) => [row.id, { serverUrl: row.serverUrl, favorites: JSON.parse(row.favorites), payload: JSON.parse(row.payload) }])
             );
             process.stdout.write(JSON.stringify(rows));
         `) as Record<
             string,
-            { serverUrl: string; payload: Record<string, unknown> }
+            {
+                serverUrl: string;
+                favorites: unknown;
+                payload: Record<string, unknown>;
+            }
         >;
 
+        // The favourites live in their column, never in the payload
+        // (3R-FIREBASE-M3U-FAVORI-RENVOIE-LISTE-F4): the write landed, the
+        // clock stayed.
+        expect(result['kept'].favorites).toEqual(['1', '2']);
         expect(result['kept'].payload).toEqual(
-            expect.objectContaining({
-                favorites: ['1', '2'],
-                serverTimezone: 'Europe/London',
-            })
+            expect.objectContaining({ serverTimezone: 'Europe/London' })
         );
+        expect(result['kept'].payload).not.toHaveProperty('favorites');
+        expect(result['batch'].favorites).toEqual(['9']);
         expect(result['batch'].payload).toEqual(
-            expect.objectContaining({
-                favorites: ['9'],
-                serverTimezone: 'Europe/London',
-            })
+            expect.objectContaining({ serverTimezone: 'Europe/London' })
         );
         expect(result['own-clock'].payload.serverTimezone).toBe('UTC+03:00');
         expect(result['moved'].serverUrl).toBe('http://other.example');
@@ -558,5 +755,149 @@ describe('playlist.operations', () => {
                 channel: firstChannel,
             },
         ]);
+    });
+});
+
+describe('deletePlaylist: the user rows go last (C184)', () => {
+    const JOURNAL = ['movie:101', 'movie:201', 'movie:301'];
+    const NEIGHBOUR: PlaylistDeleteSnapshot = {
+        account: 1,
+        categories: 1,
+        content: 2,
+        favorites: 1,
+        detachedFavorites: 0,
+        history: [901],
+        positions: 1,
+        journal: null,
+    };
+    let scenarios: PlaylistDeleteScenarios;
+
+    beforeAll(() => {
+        scenarios = runPlaylistDeleteScenarios();
+    }, 120000);
+
+    it('a stop mid-content keeps every favorite, position and history entry, and Préparer gives them all back', () => {
+        const run = scenarios.midContent;
+
+        expect(run.outcome).toBe('stopped');
+        // Nothing of the user's went before the content (the old order
+        // deleted favorites, history and positions first).
+        expect(phasesOf(run)).toEqual(['deleting-content']);
+        // One category of the three went: its favorite stays, detached;
+        // its watched film left the live history but not the journal.
+        expect(run.stopped).toEqual({
+            account: 1,
+            categories: 3,
+            content: 4,
+            favorites: 3,
+            detachedFavorites: 1,
+            history: expect.any(Array),
+            positions: 3,
+            journal: JOURNAL,
+        });
+        expect(run.stopped.history).toHaveLength(2);
+        expect([101, 201, 301]).toEqual(
+            expect.arrayContaining([...run.stopped.history])
+        );
+
+        expect(run.replayed).toBe(3);
+        expect(run.prepared).toEqual({
+            account: 1,
+            categories: 3,
+            content: 6,
+            favorites: 3,
+            detachedFavorites: 0,
+            history: [101, 201, 301],
+            positions: 3,
+            journal: JOURNAL,
+        });
+        expect(run.other).toEqual(NEIGHBOUR);
+    });
+
+    it('a stop after the catalogue, before the user rows, still keeps them all, and Préparer relinks them', () => {
+        const run = scenarios.afterCatalog;
+
+        expect(run.outcome).toBe('stopped');
+        expect(phasesOf(run)).toEqual([
+            'deleting-content',
+            'deleting-categories',
+        ]);
+        expect(run.stopped).toEqual({
+            account: 1,
+            categories: 0,
+            content: 0,
+            favorites: 3,
+            detachedFavorites: 3,
+            history: [],
+            positions: 3,
+            journal: JOURNAL,
+        });
+
+        expect(run.replayed).toBe(3);
+        expect(run.prepared).toEqual({
+            account: 1,
+            categories: 3,
+            content: 6,
+            favorites: 3,
+            detachedFavorites: 0,
+            history: [101, 201, 301],
+            positions: 3,
+            journal: JOURNAL,
+        });
+        expect(run.other).toEqual(NEIGHBOUR);
+    });
+
+    it('a complete delete removes every row of the account and its journal, the user rows last, each phase ending at 100 %', () => {
+        const run = scenarios.complete;
+
+        expect(run.outcome).toBe('completed');
+        expect(phasesOf(run)).toEqual([
+            'deleting-content',
+            'deleting-categories',
+            'deleting-favorites',
+            'deleting-recently-viewed',
+            'deleting-playback-positions',
+            'deleting-playlist',
+        ]);
+        for (const event of run.progress) {
+            expect(event.total).toBeGreaterThan(0);
+            expect(event.current).toBeLessThanOrEqual(event.total);
+        }
+        // The history the content cascade took is not left at 0 %.
+        for (const phase of new Set(run.progress.map((event) => event.phase))) {
+            const last = run.progress
+                .filter((event) => event.phase === phase)
+                .slice(-1)[0];
+            expect({ phase, current: last?.current }).toEqual({
+                phase,
+                current: last?.total,
+            });
+        }
+        expect(run.stopped).toEqual({
+            account: 0,
+            categories: 0,
+            content: 0,
+            favorites: 0,
+            detachedFavorites: 0,
+            history: [],
+            positions: 0,
+            journal: null,
+        });
+        expect(run.appState).toBe(run.appStateBefore);
+        expect(run.allContent).toBe(NEIGHBOUR.content);
+        expect(run.replayed).toBeNull();
+        expect(run.other).toEqual(NEIGHBOUR);
+    });
+
+    it('a stop that lands once the account row is gone leaves no journal behind', () => {
+        const run = scenarios.afterAccountRow;
+
+        expect(run.outcome).toBe('stopped');
+        expect(run.progress.slice(-1)[0]?.phase).toBe('deleting-playlist');
+        expect(run.stopped.account).toBe(0);
+        expect(run.stopped.journal).toBeNull();
+        expect(run.appState).toBe(run.appStateBefore);
+        expect(run.replayed).toBeNull();
+        expect(run.other).toEqual(NEIGHBOUR);
     });
 });

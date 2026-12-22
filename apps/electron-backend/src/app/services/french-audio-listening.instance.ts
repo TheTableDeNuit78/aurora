@@ -2,13 +2,17 @@ import { HEARD_FRENCH_CHANGED_EVENT } from '@iptvnator/shared/interfaces';
 import App from '../app';
 import type { FrenchAudioAccount } from '../database/operations/french-audio-candidates.operations';
 import { requestWithValidatedRedirects } from '../util/validated-axios';
-import { onCatalogImported } from './catalog-imported-signal';
+import {
+    onAccountsRemoved,
+    onCatalogImported,
+} from './catalog-imported-signal';
 import { databaseWorkerClient } from './database-worker-client';
 import {
     getFrenchContentOnlySetting,
     onFrenchContentOnlySettingChange,
 } from './french-content-only-setting';
 import { FrenchAudioListening } from './french-audio-listening.service';
+import { tmdbOriginalLanguage } from './tmdb-original-language';
 
 /** The app's French-sound listening (C142 a): its timers, worker, network and window. */
 const EVERY_MS = 60 * 60 * 1000;
@@ -32,13 +36,18 @@ export function firstPassDelayMs(
     return env['IPTVNATOR_E2E_DATA_DIR']?.trim() ? null : 60_000;
 }
 
-async function readSheet(url: string, userAgent: string): Promise<unknown> {
+export async function readSheet(
+    url: string,
+    userAgent: string,
+    signal?: AbortSignal
+): Promise<unknown> {
     const response = await requestWithValidatedRedirects<unknown>(
         url,
         {
             method: 'GET',
             headers: { 'User-Agent': userAgent, Accept: 'application/json' },
             timeout: SHEET_TIMEOUT_MS,
+            signal,
             validateStatus: (status) => status < 500,
         },
         { allowPrivateNetworks: true }
@@ -53,19 +62,28 @@ let everyTimer: ReturnType<typeof setInterval> | null = null;
 let importTimer: ReturnType<typeof setTimeout> | null = null;
 let unsubscribe: (() => void) | null = null;
 let unsubscribeImports: (() => void) | null = null;
+let unsubscribeRemovals: (() => void) | null = null;
 
 export function startFrenchAudioListening(): void {
     const delay = firstPassDelayMs();
     if (listening || delay === null) return;
     const current = new FrenchAudioListening({
-        candidates: (now) =>
+        candidates: () =>
             databaseWorkerClient.request<FrenchAudioAccount[]>(
                 'DB_FRENCH_AUDIO_CANDIDATES',
-                { now }
+                {}
             ),
-        writeHeard: (key, value) =>
-            databaseWorkerClient.request('DB_SET_APP_STATE', { key, value }),
-        readSheet,
+        writeHeard: (playlistId, entries) =>
+            databaseWorkerClient.request<boolean>('DB_WRITE_HEARD_FRENCH', {
+                playlistId,
+                entries,
+            }),
+        readSheet: (url, userAgent) => readSheet(url, userAgent),
+        originalLanguage: (type, tmdbId) => tmdbOriginalLanguage(type, tmdbId),
+        accountExists: async (playlistId) =>
+            (await databaseWorkerClient.request<unknown>('DB_GET_PLAYLIST', {
+                playlistId,
+            })) != null,
         frenchOnly: getFrenchContentOnlySetting,
         notifyChanged: () => {
             const window = App.mainWindow;
@@ -102,6 +120,8 @@ export function startFrenchAudioListening(): void {
         }, AFTER_IMPORT_MS);
         importTimer.unref?.();
     });
+    // 3R-ECOUTE-COMPTE-SUPPRIME: a deleted account is not read on.
+    unsubscribeRemovals = onAccountsRemoved(() => current.accountsRemoved());
 }
 
 export function stopFrenchAudioListening(): void {
@@ -113,5 +133,6 @@ export function stopFrenchAudioListening(): void {
     firstTimer = everyTimer = importTimer = null;
     unsubscribe?.();
     unsubscribeImports?.();
-    unsubscribe = unsubscribeImports = null;
+    unsubscribeRemovals?.();
+    unsubscribe = unsubscribeImports = unsubscribeRemovals = null;
 }

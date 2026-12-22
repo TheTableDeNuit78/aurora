@@ -20,16 +20,21 @@ import { ReactiveFormsModule } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
 import { MatDialog } from '@angular/material/dialog';
 import { MatIconModule } from '@angular/material/icon';
+import {
+    MAT_SLIDE_TOGGLE_DEFAULT_OPTIONS,
+    type MatSlideToggleDefaultOptions,
+} from '@angular/material/slide-toggle';
 import { SettingsContextService } from '@iptvnator/workspace/shell/util/settings-context';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import {
     EpgSourceReconciliationError,
     RuntimeCapabilitiesService,
-    ServerStorageStatusService,
     injectTranslationTick,
+    waitForNextFrame,
 } from '@iptvnator/services';
 import { VodSourceDiscoveryService } from '@iptvnator/portal/shared/data-access';
 import { dialogSize } from '@iptvnator/ui/components/dialog-size';
+import { MiniPlayerKeepClearDirective } from '@iptvnator/ui/components/mini-player-keep-clear';
 import { Language, StreamFormat } from '@iptvnator/shared/interfaces';
 import { firstValueFrom } from 'rxjs';
 import { SettingsBackupSectionComponent } from './settings-backup-section.component';
@@ -43,7 +48,6 @@ import {
     SettingsChangedRows,
 } from './setting-changed.directive';
 import { SettingsDashboardSectionComponent } from './settings-dashboard-section.component';
-import { SettingsEmbeddedMpvFacade } from './settings-embedded-mpv.facade';
 import { SettingsEpgFacade } from './settings-epg.facade';
 import { SettingsEpgSectionComponent } from './settings-epg-section.component';
 import {
@@ -58,16 +62,12 @@ import { buildSettingsOverview } from './settings-overview';
 import { SettingsOverviewCardsComponent } from './settings-overview-cards.component';
 import { SettingsPageHeadComponent } from './settings-page-head.component';
 import {
-    buildSettingsPlayerOptions,
     SETTINGS_COVER_SIZE_OPTIONS,
     SETTINGS_EPG_VIEW_MODE_OPTIONS,
     SETTINGS_STARTUP_BEHAVIOR_OPTIONS,
     SETTINGS_STARTUP_WINDOW_MODE_OPTIONS,
-    SETTINGS_THEME_OPTIONS,
 } from './settings-options';
 import { SettingsPlaybackSectionComponent } from './settings-playback-section.component';
-import { SettingsRemoteControlFacade } from './settings-remote-control.facade';
-import { SettingsRemoteControlSectionComponent } from './settings-remote-control-section.component';
 import { SettingsServerSectionComponent } from './settings-server-section.component';
 import { SettingsSearchFacade } from './settings-search.facade';
 import { SettingsSearchResultsComponent } from './settings-search-results.component';
@@ -82,7 +82,6 @@ import {
 } from './settings-unsaved-changes-dialog.component';
 import { SettingsLeaveConfirmation } from './settings-unsaved-changes.guard';
 import { SettingsUnloadGuardService } from './settings-unload-guard.service';
-import { waitForSettingsUiFeedbackFrame } from './settings-ui-feedback';
 import { SettingsBackupFacade } from './settings-backup.facade';
 import { SettingsPlaylistResetFacade } from './settings-playlist-reset.facade';
 import { SettingsSnackbarService } from './settings-snackbar.service';
@@ -101,8 +100,15 @@ import { SettingsSnackbarService } from './settings-snackbar.service';
 @Component({
     templateUrl: './settings.component.html',
     // The rows and cards of a section first, so the page sheet's narrow-pane
-    // rules still come after them (T20, lot R2).
-    styleUrls: ['./settings-rows.scss', './settings.component.scss'],
+    // rules still come after them (T20, lot R2); the phone's lines last
+    // (3R-TEL-REGLAGES-F5).
+    styleUrls: [
+        './settings-rows.scss',
+        './settings.component.scss',
+        './settings-switch.scss',
+        './settings-phone.scss',
+        './settings-fields.scss',
+    ],
     host: {
         class: 'settings-page-host',
     },
@@ -112,6 +118,7 @@ import { SettingsSnackbarService } from './settings-snackbar.service';
         MatIconModule,
         ReactiveFormsModule,
         TranslateModule,
+        MiniPlayerKeepClearDirective,
         SettingsBackupSectionComponent,
         SettingsDashboardSectionComponent,
         SettingsEpgSectionComponent,
@@ -121,7 +128,6 @@ import { SettingsSnackbarService } from './settings-snackbar.service';
         SettingsOverviewCardsComponent,
         SettingsPageHeadComponent,
         SettingsPlaybackSectionComponent,
-        SettingsRemoteControlSectionComponent,
         SettingsSearchResultsComponent,
         SettingsServerSectionComponent,
         SettingsTmdbSectionComponent,
@@ -129,15 +135,22 @@ import { SettingsSnackbarService } from './settings-snackbar.service';
     changeDetection: ChangeDetectionStrategy.OnPush,
     providers: [
         SettingsBackupFacade,
-        SettingsEmbeddedMpvFacade,
         SettingsEpgFacade,
         SettingsFormFacade,
         SettingsNavigationFacade,
         SettingsPlaylistResetFacade,
-        SettingsRemoteControlFacade,
         SettingsSearchFacade,
         SettingsSnackbarService,
         SettingsUnloadGuardService,
+        // The mock-up's switch has no tick (libs/ui/styles/_switch.scss).
+        {
+            provide: MAT_SLIDE_TOGGLE_DEFAULT_OPTIONS,
+            useValue: {
+                disableToggleValue: false,
+                disabledInteractive: false,
+                hideIcon: true,
+            } satisfies MatSlideToggleDefaultOptions,
+        },
         // The « changé » chip of each row that differs from its default
         // (mock-up reglages.html, T20 R2c): the rows read it, the page owns it.
         {
@@ -163,7 +176,6 @@ export class SettingsComponent
     implements OnInit, OnDestroy, SettingsLeaveConfirmation
 {
     readonly backup = inject(SettingsBackupFacade);
-    readonly embeddedMpv = inject(SettingsEmbeddedMpvFacade);
     readonly epg = inject(SettingsEpgFacade);
     private readonly libraryStore = inject(Store);
     readonly libraryReady = this.libraryStore.selectSignal(
@@ -175,7 +187,6 @@ export class SettingsComponent
 
     readonly form = inject(SettingsFormFacade);
     readonly playlistReset = inject(SettingsPlaylistResetFacade);
-    readonly remoteControl = inject(SettingsRemoteControlFacade);
     readonly search = inject(SettingsSearchFacade);
 
     private readonly settingsCtx = inject(SettingsContextService);
@@ -198,18 +209,8 @@ export class SettingsComponent
 
     /** Flag that indicates whether the app runs in electron environment */
     readonly isDesktop = this.runtime.isElectron;
-    readonly isPwa = this.runtime.isPwa;
-    readonly supportsDesktopFileSave = this.runtime.supportsDesktopFileSave;
     readonly supportsEpg = this.form.supportsEpg;
-    readonly supportsManagedExternalPlayers =
-        this.runtime.supportsManagedExternalPlayers;
-    readonly supportsExternalPlayerPathSettings =
-        this.runtime.supportsExternalPlayerPathSettings;
     readonly supportsVodMultiSource = this.vodSourceDiscovery.isAvailable;
-    readonly supportsRemoteControl = this.runtime.supportsRemoteControl;
-    readonly supportsServerStorage = inject(
-        ServerStorageStatusService
-    ).isActive();
     readonly supportsStartupWindowMode = this.runtime.supportsStartupWindowMode;
     readonly supportsPortalConnectivityGuard =
         this.runtime.supportsPortalConnectivityGuard;
@@ -219,14 +220,6 @@ export class SettingsComponent
 
     /** Set once the form is hydrated, so form-dependent rows can render. */
     private readonly formReady = signal(false);
-
-    /** Player options */
-    readonly players = computed(() =>
-        buildSettingsPlayerOptions({
-            supportsEmbeddedMpv: this.embeddedMpv.supported(),
-            supportsManagedExternalPlayers: this.supportsManagedExternalPlayers,
-        })
-    );
 
     /** Staged leaf values that differ from the saved settings */
     readonly changeCount = computed(() => this.form.changedPaths().length);
@@ -274,7 +267,6 @@ export class SettingsComponent
         ? '⌘S'
         : 'Ctrl+S';
 
-    readonly themeOptions = SETTINGS_THEME_OPTIONS;
     readonly coverSizeOptions = SETTINGS_COVER_SIZE_OPTIONS;
     readonly startupBehaviorOptions = SETTINGS_STARTUP_BEHAVIOR_OPTIONS;
     readonly startupWindowModeOptions = SETTINGS_STARTUP_WINDOW_MODE_OPTIONS;
@@ -329,16 +321,6 @@ export class SettingsComponent
                 if (section) sections.add(section);
             }
             this.settingsCtx.setDirtySections(sections);
-        });
-        // The frame-copy opt-in may not be what the engine runs (it was not
-        // available at launch): the restart notice compares against that.
-        effect(() => {
-            if (this.embeddedMpv.support()) {
-                this.form.setRunningValue(
-                    'embeddedMpvFrameCopy',
-                    this.embeddedMpv.frameCopyActive()
-                );
-            }
         });
     }
 
@@ -396,30 +378,14 @@ export class SettingsComponent
         this.form.hydrateFromStore();
         this.form.bindDashboardControlsEnabledState();
         this.formReady.set(true);
-        void this.embeddedMpv.load();
         // No app version and no update status: Aurora has no automatic
         // updates (Hugo #434) and shows no version (17 Nov 2026 at 03:51).
-        void this.remoteControl.fetchLocalIpAddresses();
 
         this.settingsCtx.setSections(this.sectionNav);
     }
 
     ngOnDestroy(): void {
         this.settingsCtx.reset();
-    }
-
-    /** Switches page in place, like the pills and the cards do */
-    openSection(sectionId: string): void {
-        this.navigation.openSection(sectionId);
-    }
-
-    /** Picks a recording folder in the desktop shell and stages it in the form */
-    async selectRecordingFolder(): Promise<void> {
-        const folder = await this.embeddedMpv.selectRecordingFolder();
-
-        if (folder) {
-            this.form.setRecordingFolder(folder);
-        }
     }
 
     /**
@@ -458,8 +424,6 @@ export class SettingsComponent
         }
 
         if (choice === 'discard') {
-            // Also reverts the live theme preview — leaving must not keep a
-            // theme the store never saved.
             this.discardChanges();
             return true;
         }
@@ -492,9 +456,8 @@ export class SettingsComponent
 
     /**
      * Throws away every staged form edit and returns to the persisted
-     * settings. `applySavedSettings` also reverts the live theme preview
-     * (`selectTheme` applies immediately) and marks the form pristine, which
-     * hides the unsaved-changes bar.
+     * settings. `applySavedSettings` marks the form pristine, which hides the
+     * unsaved-changes bar.
      */
     discardChanges(): void {
         this.form.hydrateFromStore();
@@ -510,6 +473,7 @@ export class SettingsComponent
         const languageApplied = this.form.applySavedSettings();
         this.epg.fetchConfiguredEpg();
         await languageApplied;
+        if (this.form.confirmLanguageSwitch()) return;
         this.settingsSnackbar.open(
             this.translate.instant('SETTINGS.SETTINGS_SAVED')
         );
@@ -517,7 +481,7 @@ export class SettingsComponent
 
     async exportData(): Promise<void> {
         if (this.playlistReset.isRemovingAllPlaylists()) return;
-        await this.backup.exportData(waitForSettingsUiFeedbackFrame);
+        await this.backup.exportData(waitForNextFrame);
     }
 
     importData(): void {
@@ -527,6 +491,6 @@ export class SettingsComponent
 
     removeAll(): void {
         if (this.backup.isBusy()) return;
-        this.playlistReset.confirmAndRemoveAll(waitForSettingsUiFeedbackFrame);
+        this.playlistReset.confirmAndRemoveAll(waitForNextFrame);
     }
 }

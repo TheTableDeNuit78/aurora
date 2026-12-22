@@ -1,6 +1,5 @@
 import { TestBed } from '@angular/core/testing';
 import { FormBuilder } from '@angular/forms';
-import { AppUpdateInstallService } from '../services/app-update-install.service';
 import { SettingsForm } from './settings-form.utils';
 import {
     SettingsUnloadGuardHost,
@@ -25,7 +24,6 @@ describe('SettingsUnloadGuardService', () => {
         setWindowCloseGuard: jest.Mock;
         confirmWindowClose: jest.Mock;
         cancelWindowClose: jest.Mock;
-        installAppUpdate: jest.Mock;
         onWindowCloseRequested: jest.Mock;
     };
 
@@ -38,7 +36,7 @@ describe('SettingsUnloadGuardService', () => {
         // The service only touches `events`, `dirty` and the pristine
         // markers, so a minimal group stands in for the real settings form.
         form = new FormBuilder().group({
-            theme: [''],
+            coverSize: [''],
         }) as unknown as SettingsForm;
         host = {
             confirmClose: jest.fn().mockResolvedValue(true),
@@ -51,11 +49,6 @@ describe('SettingsUnloadGuardService', () => {
             setWindowCloseGuard: jest.fn().mockResolvedValue(undefined),
             confirmWindowClose: jest.fn().mockResolvedValue(undefined),
             cancelWindowClose: jest.fn().mockResolvedValue(undefined),
-            installAppUpdate: jest.fn().mockResolvedValue({
-                currentVersion: '0.23.0',
-                status: 'idle',
-                supportedSelfUpdate: true,
-            }),
             onWindowCloseRequested: jest.fn(
                 (callback: (requestId: number) => void) => {
                     closeRequestCallback = callback;
@@ -163,185 +156,19 @@ describe('SettingsUnloadGuardService', () => {
         });
     });
 
-    describe('updater-driven app quit (Electron)', () => {
-        it('suspends DOM unload protection while main remains armed until installation', () => {
+    // IPTVnator stood this guard down for its updater's install-and-quit;
+    // Aurora ships none (Hugo #434) and that path left as dead code (C531 A):
+    // only saving, discarding or leaving settings lifts the protection.
+    describe('no updater stand-down (C531 A)', () => {
+        it('offers no way to suspend the protection for an app update', () => {
             activateInElectron();
             form.markAsDirty();
 
-            service.suspendForAppQuit();
-
-            // Main owns the atomic cancellation/bypass when install IPC arrives.
-            expect(electronStub.setWindowCloseGuard).toHaveBeenLastCalledWith(
-                true
-            );
-            // Only the DOM layer stands down before that IPC.
-            const event = dispatchBeforeUnload();
-            expect(event.defaultPrevented).toBe(false);
-        });
-
-        it('restores the protection when the quit did not happen', () => {
-            activateInElectron();
-            form.markAsDirty();
-            service.suspendForAppQuit();
-
-            service.resumeAfterAbortedAppQuit();
-
-            expect(electronStub.setWindowCloseGuard).toHaveBeenLastCalledWith(
-                true
-            );
-            const event = dispatchBeforeUnload();
-            expect(event.defaultPrevented).toBe(true);
-        });
-
-        it('stands down for any install entry point via the install service', async () => {
-            // The global update panel installs through the same root
-            // service; while settings is mounted, that must reach this
-            // guard. An Idle reply (nothing installable) suspends and
-            // restores in one round trip.
-            const installService = TestBed.inject(AppUpdateInstallService);
-            activateInElectron();
-            form.markAsDirty();
-
-            await installService.installAppUpdate();
-
-            expect(electronStub.setWindowCloseGuard).toHaveBeenLastCalledWith(
-                true
-            );
-            const event = dispatchBeforeUnload();
-            expect(event.defaultPrevented).toBe(true);
-        });
-
-        it('uses the existing settings decision before suspending protections', async () => {
-            const installService = TestBed.inject(AppUpdateInstallService);
-            activateInElectron();
-            form.markAsDirty();
-            host.confirmClose.mockResolvedValue(false);
-
-            expect(await installService.installAppUpdate()).toBeNull();
-            expect(host.confirmClose).toHaveBeenCalledTimes(1);
-            expect(electronStub.installAppUpdate).not.toHaveBeenCalled();
+            expect('suspendForAppQuit' in service).toBe(false);
+            expect('resumeAfterAbortedAppQuit' in service).toBe(false);
             expect(dispatchBeforeUnload().defaultPrevented).toBe(true);
-        });
-
-        it('does not cancel an unseen native quit when the first install decision is cancelled', async () => {
-            activateInElectron();
-            host.confirmClose
-                .mockResolvedValueOnce(false)
-                .mockResolvedValueOnce(true);
-            expect(
-                await TestBed.inject(AppUpdateInstallService).installAppUpdate()
-            ).toBeNull();
-            expect(electronStub.cancelWindowClose).not.toHaveBeenCalled();
-            closeRequestCallback?.(1);
-            await flushAsyncWork();
-            expect(host.confirmClose).toHaveBeenCalledTimes(2);
-            expect(electronStub.confirmWindowClose).toHaveBeenCalledTimes(1);
-        });
-
-        it.each([true, false])(
-            'shares the install decision (%s) with competing close/reload requests',
-            async (proceed) => {
-                let decide!: (value: boolean) => void;
-                host.confirmClose.mockReturnValue(
-                    new Promise<boolean>((resolve) => {
-                        decide = resolve;
-                    })
-                );
-                activateInElectron();
-                form.markAsDirty();
-                service.reloadPage = jest.fn();
-                const install = TestBed.inject(
-                    AppUpdateInstallService
-                ).installAppUpdate();
-
-                closeRequestCallback?.(1);
-                dispatchBeforeUnload();
-                await flushAsyncWork();
-                expect(host.confirmClose).toHaveBeenCalledTimes(1);
-                decide(proceed);
-                await install;
-
-                if (proceed)
-                    expect(
-                        electronStub.cancelWindowClose
-                    ).not.toHaveBeenCalled();
-                else
-                    expect(electronStub.cancelWindowClose).toHaveBeenCalledWith(
-                        1
-                    );
-                expect(electronStub.confirmWindowClose).not.toHaveBeenCalled();
-                expect(service.reloadPage).not.toHaveBeenCalled();
-                expect(electronStub.installAppUpdate).toHaveBeenCalledTimes(
-                    proceed ? 1 : 0
-                );
-            }
-        );
-
-        it('queues native close notifications during install IPC and reconsiders them after failure', async () => {
-            let finish!: (status: unknown) => void;
-            electronStub.installAppUpdate.mockReturnValue(
-                new Promise((resolve) => {
-                    finish = resolve;
-                })
-            );
-            host.confirmClose
-                .mockResolvedValueOnce(true)
-                .mockResolvedValueOnce(false);
-            activateInElectron();
-            form.markAsDirty();
-            const install = TestBed.inject(
-                AppUpdateInstallService
-            ).installAppUpdate();
-            await flushAsyncWork();
             expect(electronStub.setWindowCloseGuard).toHaveBeenLastCalledWith(
                 true
-            );
-            closeRequestCallback?.(1);
-            await flushAsyncWork();
-            expect(host.confirmClose).toHaveBeenCalledTimes(1);
-            expect(electronStub.confirmWindowClose).not.toHaveBeenCalled();
-            finish({
-                currentVersion: '0.23.0',
-                status: 'error',
-                supportedSelfUpdate: true,
-            });
-            await install;
-            await flushAsyncWork();
-            expect(host.confirmClose).toHaveBeenCalledTimes(2);
-            expect(electronStub.cancelWindowClose).toHaveBeenCalledWith(1);
-            expect(dispatchBeforeUnload().defaultPrevented).toBe(true);
-        });
-
-        it('does not start an installation while a close decision is already pending', async () => {
-            let decide!: (value: boolean) => void;
-            host.confirmClose.mockReturnValue(
-                new Promise<boolean>((resolve) => {
-                    decide = resolve;
-                })
-            );
-            activateInElectron();
-            closeRequestCallback?.(1);
-            const install = TestBed.inject(
-                AppUpdateInstallService
-            ).installAppUpdate();
-            expect(host.confirmClose).toHaveBeenCalledTimes(1);
-            expect(await install).toBeNull();
-            decide(false);
-            await flushAsyncWork();
-            expect(electronStub.installAppUpdate).not.toHaveBeenCalled();
-        });
-
-        it('unregisters from the install service on destroy', async () => {
-            const installService = TestBed.inject(AppUpdateInstallService);
-            activateInElectron();
-            service.ngOnDestroy();
-            const callsAfterDestroy =
-                electronStub.setWindowCloseGuard.mock.calls.length;
-
-            await installService.installAppUpdate();
-
-            expect(electronStub.setWindowCloseGuard.mock.calls.length).toBe(
-                callsAfterDestroy
             );
         });
     });

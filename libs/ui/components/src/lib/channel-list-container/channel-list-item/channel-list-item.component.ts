@@ -12,6 +12,7 @@ import {
 } from '@angular/core';
 import { MatIconButton } from '@angular/material/button';
 import { MatIcon } from '@angular/material/icon';
+import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { MatTooltip } from '@angular/material/tooltip';
 import { TranslatePipe } from '@ngx-translate/core';
 import { EpgProgrammeDialogService, getProgramTimeMs } from '@iptvnator/ui/epg';
@@ -20,8 +21,10 @@ import {
     EpgProgram,
 } from '@iptvnator/shared/interfaces';
 import { SettingsStore } from '@iptvnator/services';
-import { applyChannelNameStrip } from '@iptvnator/shared/m3u-utils';
-import { channelInitials } from './channel-initials.util';
+import {
+    applyChannelNameStrip,
+    channelInitials,
+} from '@iptvnator/shared/m3u-utils';
 
 @Component({
     selector: 'app-channel-list-item',
@@ -33,6 +36,7 @@ import { channelInitials } from './channel-initials.util';
         DragDropModule,
         MatIcon,
         MatIconButton,
+        MatProgressSpinnerModule,
         MatTooltip,
         NgStyle,
         TranslatePipe,
@@ -49,12 +53,13 @@ export class ChannelListItemComponent {
     readonly name = input('');
     readonly disabled = input(false);
     /**
-     * C201 a (Hugo, 29 Nov 2026 at 18:05: « je veux pas qu'il apparaisse après
-     * le retour. Je veux, si c'est possible, qu'il apparaisse direct »): a
-     * channel that answers without a picture carries Direct's ⚠ here too, the
-     * moment it is marked, as on its tile — its logo dimmed, the ⚠ on it.
+     * 3R-CASE-ROND-SONDE (Hugo, 5 Dec 2026 at 02:48: « oui »): the channel
+     * clicked is still starting — the account's place asked, then its first
+     * picture awaited (the provider may still count our own probe for ~11 s).
+     * Its tile has left the screen once the player opens, so the row says it
+     * too: a spinner on its logo, as on the tile, after 300 ms.
      */
-    readonly muted = input(false);
+    readonly starting = input(false);
     readonly statusLabel = input('');
     /** The name without its frames (idea 7, C104 A: « FR - TF1 FHD ◉ »). */
     private readonly shownName = computed(() =>
@@ -91,9 +96,7 @@ export class ChannelListItemComponent {
     readonly auxActionTooltip = input('');
 
     readonly clicked = output<void>();
-    /** Pointer double click; consumers retain their existing preference gate. */
-    readonly activated = output<void>();
-    /** Explicit keyboard playback, independent of the pointer double-click preference. */
+    /** Explicit keyboard playback (Enter or Space on the row's button). */
     readonly keyboardActivated = output<void>();
     readonly favoriteToggled = output<MouseEvent>();
     readonly auxActionClicked = output<MouseEvent>();
@@ -153,11 +156,6 @@ export class ChannelListItemComponent {
         } else {
             this.clicked.emit();
         }
-    }
-
-    onDoubleClick(): void {
-        if (this.disabled()) return;
-        this.activated.emit();
     }
 
     onContextMenu(event: MouseEvent): void {

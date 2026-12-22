@@ -9,6 +9,7 @@ import {
 } from './xtream-benchmark-contract';
 import { iteration } from './xtream-benchmark-report.fixtures';
 import { assertXtreamIterationResult } from './xtream-iteration-validity';
+import { XTREAM_ATTRIBUTION_PHASE } from './xtream-phase-inventory';
 import type { XtreamRawIterationResult } from './xtream-summary-contract';
 
 describe('Xtream persisted iteration evidence binding', () => {
@@ -316,6 +317,63 @@ describe('Xtream persisted iteration evidence binding', () => {
                     },
                     phaseCapture: { ...raw.phaseCapture, ipcSpans },
                 }),
+            /invalid Xtream iteration/
+        );
+    });
+
+    // Smoke s40, 30 Nov 2026: the preload stamps its cancel request on the
+    // renderer's clock (0.93 ms ahead), the main began the cancel phase
+    // 0.73 ms before that stamp. The rule tolerates the renderer's measured
+    // lead, as the worker's identity rule does — and no further.
+    it('judges the cancel request against the main phase with the measured renderer clock', () => {
+        const raw = createIteration(XTREAM_SCENARIO_ID.CANCEL_IMPORT);
+        const cancelStart = raw.phaseCapture.events.find(
+            (event) =>
+                event.phase === XTREAM_ATTRIBUTION_PHASE.CANCEL_SESSION &&
+                event.boundary === 'start'
+        );
+        const request = raw.phaseCapture.ipcSpans.find(
+            (span) =>
+                span.method === 'xtreamCancelSession' &&
+                span.boundary === 'request'
+        );
+        assert.ok(cancelStart && request);
+        // The main's cancel phase moved earlier, whole, until the preload's
+        // request stamp runs `aheadMs` past its start (the spans unchanged).
+        const phaseBegunBefore = (aheadMs: number) => {
+            const shift = cancelStart.epochMs - request.endEpochMs + aheadMs;
+            return raw.phaseCapture.events.map((event) =>
+                event.phase === XTREAM_ATTRIBUTION_PHASE.CANCEL_SESSION
+                    ? { ...event, epochMs: event.epochMs - shift }
+                    : event
+            );
+        };
+        const judged = (
+            aheadMs: number,
+            leadMs: number,
+            uncertaintyMs: number
+        ) =>
+            assertXtreamIterationResult({
+                ...raw,
+                phaseCapture: {
+                    ...raw.phaseCapture,
+                    events: phaseBegunBefore(aheadMs),
+                },
+                validity: {
+                    ...raw.validity,
+                    rendererClockLeadMs: leadMs,
+                    rendererClockUncertaintyMs: uncertaintyMs,
+                },
+            });
+
+        assert.doesNotThrow(() => judged(0, 0, 0));
+        // 1.8 ms past the phase: beyond 1 ms on a clock measured level…
+        assert.throws(() => judged(1.8, 0, 0), /invalid Xtream iteration/);
+        // …within it when the renderer ran 0.93 ± 0.05 ms ahead (1.98 ms)…
+        assert.doesNotThrow(() => judged(1.8, 0.93, 0.05));
+        // …and never past that measured bound.
+        assert.throws(
+            () => judged(2.1, 0.93, 0.05),
             /invalid Xtream iteration/
         );
     });

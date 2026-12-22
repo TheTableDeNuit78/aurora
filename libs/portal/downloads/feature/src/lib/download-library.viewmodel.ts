@@ -43,11 +43,14 @@ export interface DownloadSeriesCardViewModel extends DownloadLibraryEntityBase {
     readonly lastSeason?: number;
 }
 
-export type DownloadLibraryEntity =
+/** One file, drawn as a poster card; a series is a row of its own. */
+export type DownloadItemCardViewModel =
     | DownloadMovieCardViewModel
     | DownloadCatchupCardViewModel
-    | DownloadEpisodeCardViewModel
-    | DownloadSeriesCardViewModel;
+    | DownloadEpisodeCardViewModel;
+
+export type DownloadLibraryEntity =
+    DownloadItemCardViewModel | DownloadSeriesCardViewModel;
 
 const STANDARD_EPISODE_TITLE = /^(.+?) - (?:S\d{2,})?E\d{2,} - /;
 const MALFORMED_DOWNLOAD_ID_CLASS = {

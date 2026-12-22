@@ -83,7 +83,7 @@ test.describe('Aurora: « NOUVEAU » leaves a title once its sheet is opened (id
             await openActiveAccount(page);
             await page.getByTestId('bar-tab-movies').click();
             await expect(cards()).toHaveCount(6, { timeout: 30_000 });
-            expect(await cards().nth(1).getAttribute('title')).toBe(film);
+            await expect(cards().nth(1)).toHaveAttribute('title', film);
             await expect
                 .poll(badges)
                 .toEqual([true, false, true, true, true, true]);

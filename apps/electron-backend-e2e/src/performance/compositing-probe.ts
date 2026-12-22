@@ -123,15 +123,23 @@ export async function measureContentArea(
  * The composited layers of the page with their compositing reasons. Blink
  * fills the layer debug info (reasons, owner nodes) in its first
  * layerization after the domain is enabled, so the snapshot is retried
- * until a layer reports a reason. Layer bounds are in device pixels.
+ * until a layer reports a reason. Layer bounds are in device pixels. A
+ * snapshot that never comes names what the probe saw: no layer at all, or
+ * layers that kept leaving while it read them. Without a `timeout` it has
+ * the one of every expectation.
  */
 export async function collectCompositedLayers(
     cdp: CDPSession,
-    page: Page
+    page: Page,
+    timeout?: number
 ): Promise<CompositedLayerWithReasons[]> {
     let layers: CompositedLayer[] = [];
+    let treeChanges = 0;
+    let reads = 0;
+    let lastRead = 'none';
     const onChange = (event: { layers?: CompositedLayer[] }) => {
         layers = event.layers ?? [];
+        treeChanges += 1;
     };
     cdp.on('LayerTree.layerTreeDidChange', onChange);
     let withReasons: CompositedLayerWithReasons[] = [];
@@ -139,7 +147,9 @@ export async function collectCompositedLayers(
      * Reads every layer's reasons; null when a layer went away between the
      * snapshot and its query (the tree changed under us). A vanished layer
      * must not be kept with empty reasons: without an owner node it would
-     * pass for a synthesized mask.
+     * pass for a synthesized mask. The questions leave together: asked one
+     * by one, each waited for the answer before it, and a tree that changes
+     * faster than that lost a layer in every read.
      */
     const snapshot = async (): Promise<CompositedLayerWithReasons[] | null> => {
         await page.evaluate(
@@ -148,32 +158,42 @@ export async function collectCompositedLayers(
                     requestAnimationFrame(() => requestAnimationFrame(resolve))
                 )
         );
-        const result: CompositedLayerWithReasons[] = [];
-        for (const layer of layers) {
-            try {
-                const answer = (await cdp.send('LayerTree.compositingReasons', {
-                    layerId: layer.layerId,
-                })) as { compositingReasonIds?: string[] };
-                result.push({
-                    ...layer,
-                    reasons: answer.compositingReasonIds ?? [],
-                });
-            } catch {
-                return null;
-            }
-        }
-        return result;
+        const answers = await Promise.all(
+            layers.map(async (layer) => {
+                try {
+                    const answer = (await cdp.send(
+                        'LayerTree.compositingReasons',
+                        { layerId: layer.layerId }
+                    )) as { compositingReasonIds?: string[] };
+                    return {
+                        ...layer,
+                        reasons: answer.compositingReasonIds ?? [],
+                    };
+                } catch {
+                    return null;
+                }
+            })
+        );
+        const result = answers.filter((layer) => layer !== null);
+        const gone = answers.length - result.length;
+        reads += 1;
+        lastRead = `${answers.length} layers, ${gone} gone`;
+        return gone === 0 ? result : null;
     };
     try {
         await cdp.send('LayerTree.enable');
         await expect
-            .poll(async () => {
-                const sample = await snapshot();
-                withReasons = sample ?? [];
-                return withReasons.filter((layer) => layer.reasons.length > 0)
-                    .length;
-            })
-            .toBeGreaterThan(0);
+            .poll(
+                async () => {
+                    const sample = await snapshot();
+                    withReasons = sample ?? [];
+                    return withReasons.some((layer) => layer.reasons.length > 0)
+                        ? 'read'
+                        : `no reason in ${reads} reads, ${treeChanges} tree changes; last read: ${lastRead}`;
+                },
+                { timeout }
+            )
+            .toBe('read');
         await cdp.send('LayerTree.disable');
     } finally {
         cdp.off('LayerTree.layerTreeDidChange', onChange);
@@ -214,6 +234,25 @@ export async function describeLayerOwner(
     } catch {
         return `backendNodeId:${layer.backendNodeId}`;
     }
+}
+
+/**
+ * Every backdrop-filtered layer as `size — owner`. A budget check compares
+ * this list rather than its length: a red run then names the element that
+ * brought the blur back, where a count only says that one did.
+ */
+export async function describeBackdropFilterLayers(
+    cdp: CDPSession,
+    layers: readonly CompositedLayerWithReasons[]
+): Promise<string[]> {
+    const described: string[] = [];
+    for (const layer of layers) {
+        if (layer.reasons.includes('BackdropFilter')) {
+            const owner = await describeLayerOwner(cdp, layer);
+            described.push(`${describeLayerSize(layer)} — ${owner}`);
+        }
+    }
+    return described;
 }
 
 interface TraceAllocator {

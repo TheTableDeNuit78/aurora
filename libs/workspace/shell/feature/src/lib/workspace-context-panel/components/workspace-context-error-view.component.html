@@ -1,19 +1,9 @@
-<div
-    class="error-view"
-    [class.error-view--empty-category]="viewType() === 'EMPTY_CATEGORY'"
-    [class.error-view--text-only]="!showIllustration()"
->
+<div class="error-view" [class.error-view--error]="viewType() === 'ERROR'">
     @if (showIllustration()) {
         @if (viewType() === 'ERROR') {
-            <img alt="" src="./assets/images/broken-tv.svg" />
-        } @else if (viewType() === 'EMPTY_CATEGORY') {
-            <img
-                alt=""
-                class="error-view__illustration"
-                src="./assets/images/empty-category.svg"
-            />
-        } @else if (viewType() === 'NO_SEARCH_RESULTS') {
-            <mat-icon class="icon" svgIcon="search_off" />
+            <mat-icon class="error-view__icon" svgIcon="warning" />
+        } @else {
+            <mat-icon class="error-view__icon" svgIcon="search" />
         }
     }
 

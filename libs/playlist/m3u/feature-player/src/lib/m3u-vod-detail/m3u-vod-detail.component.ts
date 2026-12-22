@@ -13,17 +13,12 @@ import {
     ChangeDetectionStrategy,
 } from '@angular/core';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
-import type { PlaybackFallbackRequest } from '@iptvnator/playback/util';
 import {
     tmdbBackdropUrl,
     tmdbPosterUrl,
     injectTranslationTick,
 } from '@iptvnator/services';
-import {
-    Channel,
-    ResolvedPortalPlayback,
-    VideoPlayer,
-} from '@iptvnator/shared/interfaces';
+import { Channel, ResolvedPortalPlayback } from '@iptvnator/shared/interfaces';
 import {
     AgeRatingChipComponent,
     CastCrewRowComponent,
@@ -54,10 +49,6 @@ import {
  * The shell renders provider facts (entry name, logo) instantly; the TMDB
  * lookup patches the same view asynchronously, so a missing or failed match
  * simply leaves the thin provider presentation in place — no layout jump.
- *
- * External MPV/VLC users keep the Browse layout: the m3u-state effects
- * already launched the player on activation, so `inlinePlayerAvailable` is
- * false and this component never mounts an inline player for them.
  */
 @Component({
     selector: 'app-m3u-vod-detail',
@@ -90,18 +81,8 @@ export class M3uVodDetailComponent {
     /** Parent-owned playback payload (headers/DRM already resolved). */
     readonly playback = input<ResolvedPortalPlayback | null>(null);
     readonly playbackSessionKey = input.required<string>();
-    /** Parent's `shouldShowInlinePlayer` verdict — false for MPV/VLC users. */
-    readonly inlinePlayerAvailable = input(true);
     /** M3U's shared persisted volume (localStorage `volume`). */
     readonly volume = input(1);
-    /**
-     * Engine the parent already resolved from settings. Without it the shared
-     * player waits for its own asynchronous settings read and mounts Video.js
-     * meanwhile, then swaps — the live layout passes the same value.
-     */
-    readonly playerOverride = input<VideoPlayer | null>(null);
-
-    readonly externalFallbackRequested = output<PlaybackFallbackRequest>();
     /**
      * A player is about to be mounted for the current channel. The host owns
      * the persisted volume and re-reads it per channel, but Browse → Play
@@ -229,15 +210,13 @@ export class M3uVodDetailComponent {
      * The parent already determines VOD playback independently of metadata.
      */
     readonly inlinePlayback = computed<ResolvedPortalPlayback | null>(() => {
-        if (!this.inlinePlayerAvailable() || this.playerDismissed()) {
+        if (this.playerDismissed()) {
             return null;
         }
         return this.playback();
     });
     readonly playbackActive = computed(() => this.inlinePlayback() !== null);
-    readonly canPlayInline = computed(
-        () => this.inlinePlayerAvailable() && this.playback() !== null
-    );
+    readonly canPlayInline = computed(() => this.playback() !== null);
 
     closeInlinePlayback(): void {
         this.playerDismissed.set(true);

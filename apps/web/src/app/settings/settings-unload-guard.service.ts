@@ -1,5 +1,4 @@
-import { inject, Injectable, OnDestroy } from '@angular/core';
-import { AppUpdateInstallService } from '../services/app-update-install.service';
+import { Injectable, OnDestroy } from '@angular/core';
 import { SettingsForm } from './settings-form.utils';
 
 export interface SettingsUnloadGuardHost {
@@ -36,13 +35,15 @@ export interface SettingsUnloadGuardHost {
  *
  * Provided by `SettingsComponent`, so its `ngOnDestroy` runs when the user
  * leaves the settings area and every hook is released.
+ *
+ * IPTVnator also stood this guard down for its updater's install-and-quit;
+ * Aurora ships no updater (Hugo #434), so that path left as dead code
+ * (C531 A, 3R-CODE-MORT-MAJ-DEBRANCHEES).
  */
 @Injectable()
 export class SettingsUnloadGuardService implements OnDestroy {
-    private readonly installService = inject(AppUpdateInstallService);
     private host: SettingsUnloadGuardHost | null = null;
     private unsubscribeCloseRequests: (() => void) | null = null;
-    private unregisterFromInstallService: (() => void) | null = null;
     private leaveConfirmation?: Promise<boolean>;
     private confirmationPending = false;
     /**
@@ -50,9 +51,8 @@ export class SettingsUnloadGuardService implements OnDestroy {
      * arriving while a reload confirmation is open escalates this to
      * 'close' — the dialog is the same, only the continuation differs, and
      * the user's most recent ask must be the one that completes.
-     * An install decision owns competing close/reload requests until settled.
      */
-    private activeIntent: 'close' | 'reload' | 'install' | null = null;
+    private activeIntent: 'close' | 'reload' | null = null;
     /** True while a Stay's cancelWindowClose acknowledgment is in flight. */
     private cancelling = false;
     /** A close requested during that window, re-asked once the cancel lands. */
@@ -64,8 +64,6 @@ export class SettingsUnloadGuardService implements OnDestroy {
     private latestCloseRequestId: number | undefined;
     /** Last guard state mirrored to the main process. */
     private guardArmed = false;
-    /** True while an updater-driven app quit must pass unchallenged. */
-    private suspended = false;
 
     /** Indirection because `window.location.reload` cannot be stubbed. */
     reloadPage: () => void = () => window.location.reload();
@@ -79,23 +77,8 @@ export class SettingsUnloadGuardService implements OnDestroy {
         this.unsubscribeCloseRequests =
             window.electron?.onWindowCloseRequested?.((requestId) => {
                 this.latestCloseRequestId = requestId;
-                if (this.suspended) {
-                    this.queuedCloseRequest = true;
-                    return;
-                }
                 void this.handleCloseRequest('close');
             }) ?? null;
-
-        // Whatever surface installs an app update — the settings About
-        // section or the app-wide notification panel — must be able to
-        // stand this guard down before the updater closes the window.
-        this.unregisterFromInstallService =
-            this.installService.registerUnloadGuard({
-                confirmAppQuit: () => this.handleCloseRequest('install'),
-                resumeAfterAbortedAppQuit: () =>
-                    this.resumeAfterAbortedAppQuit(),
-                suspendForAppQuit: () => this.suspendForAppQuit(),
-            });
 
         // Armed before the user can possibly stage an edit; a close with a
         // pristine form auto-confirms through the dialog-less path, so the
@@ -126,44 +109,11 @@ export class SettingsUnloadGuardService implements OnDestroy {
         return confirmation;
     }
 
-    /**
-     * Suspends DOM protection for installing a downloaded update. The
-     * updater closes the window while the form may still be dirty; a
-     * `beforeunload` cancellation at the DOM layer would strand the install
-     * (and even morph it into a reload). Main stays armed until install IPC
-     * atomically replaces pending closes with the updater's close bypass.
-     */
-    suspendForAppQuit(): void {
-        if (!this.host || this.suspended) {
-            return;
-        }
-
-        this.suspended = true;
-        window.removeEventListener('beforeunload', this.beforeUnloadHandler);
-    }
-
-    /** Restores the protection when the requested quit did not happen. */
-    resumeAfterAbortedAppQuit(): void {
-        if (!this.host || !this.suspended) {
-            return;
-        }
-
-        this.suspended = false;
-        window.addEventListener('beforeunload', this.beforeUnloadHandler);
-        if (this.queuedCloseRequest) {
-            this.queuedCloseRequest = false;
-            void this.handleCloseRequest('close');
-        }
-    }
-
     private dispose(): void {
         window.removeEventListener('beforeunload', this.beforeUnloadHandler);
         this.unsubscribeCloseRequests?.();
         this.unsubscribeCloseRequests = null;
-        this.unregisterFromInstallService?.();
-        this.unregisterFromInstallService = null;
         this.leaveConfirmation = undefined;
-        this.suspended = false;
         this.queuedCloseRequest = false;
         this.syncCloseGuard(false);
         this.host = null;
@@ -182,8 +132,7 @@ export class SettingsUnloadGuardService implements OnDestroy {
         if (window.electron) {
             // Electron cancelled the unload without any prompt. Window close
             // never lands here while the guard is armed (the main process
-            // intercepts it first), and an updater-driven quit suspends this
-            // handler entirely — so this can only be a reload: ask, then
+            // intercepts it first) — so this can only be a reload: ask, then
             // re-trigger it.
             setTimeout(() => {
                 void this.handleCloseRequest('reload');
@@ -192,17 +141,15 @@ export class SettingsUnloadGuardService implements OnDestroy {
     };
 
     private async handleCloseRequest(
-        intent: 'close' | 'reload' | 'install'
-    ): Promise<boolean> {
+        intent: 'close' | 'reload'
+    ): Promise<void> {
         const host = this.host;
 
         if (!host) {
-            return intent === 'install';
+            return;
         }
 
         if (this.confirmationPending) {
-            if (this.activeIntent === 'install' && !this.cancelling)
-                return false;
             if (intent === 'close') {
                 if (this.cancelling) {
                     // The dialog already resolved and Stay's cancellation is
@@ -219,7 +166,7 @@ export class SettingsUnloadGuardService implements OnDestroy {
                     this.activeIntent = 'close';
                 }
             }
-            return false;
+            return;
         }
 
         this.confirmationPending = true;
@@ -229,19 +176,13 @@ export class SettingsUnloadGuardService implements OnDestroy {
         try {
             const proceed = await this.confirmChanges();
             // A navigation that already left settings disarmed the main guard.
-            if (this.host !== host) return false;
+            if (this.host !== host) return;
             // Re-read after the dialog: a cross-intent request may have
             // escalated it while the user was deciding.
             const finalIntent = this.activeIntent ?? intent;
 
-            if (finalIntent === 'install' && proceed) return true;
-
             if (!proceed) {
-                if (
-                    finalIntent === 'close' ||
-                    (finalIntent === 'install' &&
-                        this.latestCloseRequestId !== undefined)
-                ) {
+                if (finalIntent === 'close') {
                     // Staying must clear the intent the main process
                     // remembered, or a later close attempt would replay a
                     // stale quit — and the clearing must be AWAITED, or a
@@ -273,7 +214,6 @@ export class SettingsUnloadGuardService implements OnDestroy {
         if (reAskClose) {
             void this.handleCloseRequest('close');
         }
-        return false;
     }
 
     private syncCloseGuard(active: boolean): void {

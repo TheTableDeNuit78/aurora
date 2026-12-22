@@ -3,6 +3,7 @@
         [view]="activeView()"
         [showEpg]="shouldShowEpg()"
         [showHeader]="!compact()"
+        [railOnly]="railOnly()"
     />
 } @else if (showChannelViews()) {
     @if (
@@ -29,7 +30,6 @@
                 [channelIconMap]="channelIconMap()"
                 [progressTick]="progressTick()"
                 [shouldShowEpg]="shouldShowEpg()"
-                [openOnDoubleClick]="openStreamOnDoubleClick()"
                 [itemSize]="itemSize()"
                 [activeChannelUrl]="activeChannelUrl()"
                 [favoriteIds]="favoriteIds()"
@@ -37,6 +37,7 @@
                 (channelPlaybackRequested)="onChannelPlaybackRequested($event)"
                 (favoriteToggled)="onFavoriteToggled($event)"
                 (sidebarToggleRequested)="sidebarToggleRequested.emit()"
+                (tilesRequested)="leaveChannel()"
             />
         }
         @case ('groups') {
@@ -45,11 +46,11 @@
                 [searchTerm]="workspaceSearchTerm()"
                 [showHeader]="!compact()"
                 [compact]="compact()"
+                [railOnly]="railOnly()"
                 [channelEpgMap]="channelEpgMap()"
                 [channelIconMap]="channelIconMap()"
                 [progressTick]="progressTick()"
                 [shouldShowEpg]="shouldShowEpg()"
-                [openOnDoubleClick]="openStreamOnDoubleClick()"
                 [activeChannelUrl]="activeChannelUrl()"
                 [favoriteIds]="favoriteIds()"
                 [hiddenGroupTitles]="hiddenGroupTitles()"
@@ -64,6 +65,7 @@
                 (sidebarWidthRequestEnded)="onSidebarWidthRequestEnded($event)"
                 (sidebarToggleRequested)="sidebarToggleRequested.emit()"
                 (selectedGroupChange)="selectedGroupChange.emit($event)"
+                (tilesRequested)="leaveChannel()"
             />
         }
         @case ('favorites') {
@@ -76,7 +78,6 @@
                     [channelIconMap]="channelIconMap()"
                     [progressTick]="progressTick()"
                     [shouldShowEpg]="shouldShowEpg()"
-                    [openOnDoubleClick]="openStreamOnDoubleClick()"
                     [activeChannelUrl]="activeChannelUrl()"
                     (channelSelected)="onChannelSelected($event)"
                     (channelPlaybackRequested)="
@@ -95,7 +96,6 @@
                 [channelIconMap]="channelIconMap()"
                 [progressTick]="progressTick()"
                 [shouldShowEpg]="shouldShowEpg()"
-                [openOnDoubleClick]="openStreamOnDoubleClick()"
                 [activeChannelUrl]="activeChannelUrl()"
                 (channelSelected)="onChannelSelected($event)"
                 (channelPlaybackRequested)="onChannelPlaybackRequested($event)"

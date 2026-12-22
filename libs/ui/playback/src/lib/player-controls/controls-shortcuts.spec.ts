@@ -1,4 +1,3 @@
-import { setPlayerKeyBindingsSource } from '@iptvnator/portal/shared/util';
 import { ControlsShortcuts } from './controls-shortcuts';
 
 describe('ControlsShortcuts', () => {
@@ -15,6 +14,8 @@ describe('ControlsShortcuts', () => {
         seekBy: jest.Mock;
         adjustVolume: jest.Mock;
         toggleMute: jest.Mock;
+        canChangePictureFormat: jest.Mock<boolean, []>;
+        nextPictureFormat: jest.Mock;
     };
 
     beforeEach(() => {
@@ -31,6 +32,8 @@ describe('ControlsShortcuts', () => {
             seekBy: jest.fn(),
             adjustVolume: jest.fn(),
             toggleMute: jest.fn(),
+            canChangePictureFormat: jest.fn(() => true),
+            nextPictureFormat: jest.fn(),
         };
         shortcuts.attach(handlers);
     });
@@ -39,7 +42,7 @@ describe('ControlsShortcuts', () => {
         shortcuts.detach();
     });
 
-    it('forwards playback, seek, volume, and fullscreen shortcuts', () => {
+    it('forwards playback, seek, volume, fullscreen, and picture format shortcuts', () => {
         expect(dispatchKey(' ')).toBe(true);
         expect(dispatchKey('ArrowLeft')).toBe(true);
         expect(dispatchKey('ArrowRight')).toBe(true);
@@ -47,6 +50,7 @@ describe('ControlsShortcuts', () => {
         expect(dispatchKey('ArrowDown')).toBe(true);
         expect(dispatchKey('f')).toBe(true);
         expect(dispatchKey('M')).toBe(true);
+        expect(dispatchKey('z')).toBe(true);
 
         expect(handlers.togglePaused).toHaveBeenCalledTimes(1);
         expect(handlers.seekBy).toHaveBeenCalledWith(-5);
@@ -55,6 +59,22 @@ describe('ControlsShortcuts', () => {
         expect(handlers.adjustVolume).toHaveBeenCalledWith(-0.05);
         expect(handlers.toggleFullscreen).toHaveBeenCalledTimes(1);
         expect(handlers.toggleMute).toHaveBeenCalledTimes(1);
+        expect(handlers.nextPictureFormat).toHaveBeenCalledTimes(1);
+
+        // The keys kept down: the system sends the same press again and
+        // again. Still held from the page, only the jumps and the volume
+        // go on; a toggle waits for the next press.
+        for (const key of [' ', 'k', 'f', 'm', 'z', 'ArrowRight', 'ArrowUp']) {
+            expect(dispatchKey(key, { repeat: true })).toBe(true);
+            expect(dispatchKey(key, { repeat: true })).toBe(true);
+        }
+
+        expect(handlers.togglePaused).toHaveBeenCalledTimes(1);
+        expect(handlers.toggleFullscreen).toHaveBeenCalledTimes(1);
+        expect(handlers.toggleMute).toHaveBeenCalledTimes(1);
+        expect(handlers.nextPictureFormat).toHaveBeenCalledTimes(1);
+        expect(handlers.seekBy).toHaveBeenCalledTimes(4);
+        expect(handlers.adjustVolume).toHaveBeenCalledTimes(4);
     });
 
     it('ignores every shortcut while the host sits inside an inert region', () => {
@@ -125,17 +145,24 @@ describe('ControlsShortcuts', () => {
         }
     });
 
-    it('does not consume keys for unsupported actions', () => {
+    it('does not consume keys for unsupported actions, but holds play/pause', () => {
         handlers.canTogglePaused.mockReturnValue(false);
         handlers.canSeek.mockReturnValue(false);
         handlers.canAdjustVolume.mockReturnValue(false);
         handlers.canToggleFullscreen.mockReturnValue(false);
+        handlers.canChangePictureFormat.mockReturnValue(false);
 
-        expect(dispatchKey('k')).toBe(false);
+        expect(dispatchKey('z')).toBe(false);
+        expect(handlers.nextPictureFormat).not.toHaveBeenCalled();
+        expect(dispatchKey('ArrowLeft')).toBe(false);
         expect(dispatchKey('ArrowRight')).toBe(false);
+        expect(dispatchKey('ArrowUp')).toBe(false);
         expect(dispatchKey('ArrowDown')).toBe(false);
         expect(dispatchKey('m')).toBe(false);
         expect(dispatchKey('f')).toBe(false);
+        // 3R-ESPACE-RELAIS: the play/pause key never scrolls the page under
+        // a mounted player, even with nothing to toggle.
+        expect(dispatchKey('k')).toBe(true);
 
         expect(handlers.togglePaused).not.toHaveBeenCalled();
         expect(handlers.seekBy).not.toHaveBeenCalled();
@@ -147,7 +174,8 @@ describe('ControlsShortcuts', () => {
     it('always allows escape to close popovers even when playback is unavailable', () => {
         handlers.isAvailable.mockReturnValue(false);
 
-        expect(dispatchKey('k')).toBe(false);
+        // 3R-ESPACE-RELAIS: held (no page scroll), nothing toggled.
+        expect(dispatchKey('k')).toBe(true);
         expect(dispatchKey('Escape')).toBe(false);
 
         expect(handlers.onEscape).toHaveBeenCalledTimes(1);
@@ -302,20 +330,22 @@ describe('ControlsShortcuts', () => {
         };
         other.attach(otherHandlers);
 
-        dispatchKey('k');
-        expect(handlers.togglePaused).toHaveBeenCalledTimes(1);
-        expect(otherHandlers.togglePaused).not.toHaveBeenCalled();
+        try {
+            dispatchKey('k');
+            expect(handlers.togglePaused).toHaveBeenCalledTimes(1);
+            expect(otherHandlers.togglePaused).not.toHaveBeenCalled();
 
-        other.activate();
-        dispatchKey('k');
-        expect(handlers.togglePaused).toHaveBeenCalledTimes(1);
-        expect(otherHandlers.togglePaused).toHaveBeenCalledTimes(1);
+            other.activate();
+            dispatchKey('k');
+            expect(handlers.togglePaused).toHaveBeenCalledTimes(1);
+            expect(otherHandlers.togglePaused).toHaveBeenCalledTimes(1);
 
-        dispatchKey('Escape');
-        expect(handlers.onEscape).toHaveBeenCalledTimes(1);
-        expect(otherHandlers.onEscape).toHaveBeenCalledTimes(1);
-
-        other.detach();
+            dispatchKey('Escape');
+            expect(handlers.onEscape).toHaveBeenCalledTimes(1);
+            expect(otherHandlers.onEscape).toHaveBeenCalledTimes(1);
+        } finally {
+            other.detach();
+        }
         dispatchKey('k');
         expect(handlers.togglePaused).toHaveBeenCalledTimes(2);
     });
@@ -338,11 +368,14 @@ describe('ControlsShortcuts', () => {
         other.attach(otherHandlers);
         handlers.isAvailable.mockReturnValue(false);
 
-        dispatchKey('k');
+        try {
+            dispatchKey('k');
 
-        expect(handlers.togglePaused).not.toHaveBeenCalled();
-        expect(otherHandlers.togglePaused).toHaveBeenCalledTimes(1);
-        other.detach();
+            expect(handlers.togglePaused).not.toHaveBeenCalled();
+            expect(otherHandlers.togglePaused).toHaveBeenCalledTimes(1);
+        } finally {
+            other.detach();
+        }
     });
 
     it('detaches its document listener', () => {
@@ -353,54 +386,210 @@ describe('ControlsShortcuts', () => {
         expect(handlers.togglePaused).not.toHaveBeenCalled();
     });
 
-    describe('with the keys chosen in « Tes touches »', () => {
-        let restore: () => void;
+    // 3R-ESPACE-RELAIS (Hugo, #2174: « la barre espace fait encore
+    // descendre la page », right after → on an episode whose sound is
+    // relayed): while a player is mounted, its play/pause key never
+    // scrolls the page; it toggles only when a player can.
+    describe('the play/pause key while a player is mounted', () => {
+        it('holds Space without toggling when the only player has its controls hidden', () => {
+            handlers.isAvailable.mockReturnValue(false);
 
-        afterEach(() => restore());
-
-        it('runs each action on its chosen key and no longer on its original one', () => {
-            restore = setPlayerKeyBindingsSource(() => ({
-                'mute-audio': 'N',
-                'seek-back': 'J',
-                'seek-forward': 'L',
-                'play-pause-alt': 'Enter',
-            }));
-
-            expect(dispatchKey('m')).toBe(false);
-            expect(dispatchKey('ArrowLeft')).toBe(false);
-            expect(dispatchKey('k')).toBe(false);
-            expect(handlers.toggleMute).not.toHaveBeenCalled();
-            expect(handlers.seekBy).not.toHaveBeenCalled();
-            expect(handlers.togglePaused).not.toHaveBeenCalled();
-
-            expect(dispatchKey('n')).toBe(true);
-            expect(dispatchKey('j')).toBe(true);
-            expect(dispatchKey('L')).toBe(true);
-            expect(dispatchKey('Enter')).toBe(true);
             expect(dispatchKey(' ')).toBe(true);
-            expect(handlers.toggleMute).toHaveBeenCalledTimes(1);
-            expect(handlers.seekBy.mock.calls).toEqual([[-5], [5]]);
-            expect(handlers.togglePaused).toHaveBeenCalledTimes(2);
+            expect(handlers.togglePaused).not.toHaveBeenCalled();
         });
 
-        it('keeps its guards on a chosen key: modifiers and unsupported actions', () => {
-            restore = setPlayerKeyBindingsSource(() => ({ 'seek-back': 'J' }));
-            handlers.canSeek.mockReturnValue(false);
+        it('keeps the other keys passing through without an owner', () => {
+            handlers.isAvailable.mockReturnValue(false);
 
-            expect(dispatchKey('j')).toBe(false);
-            expect(dispatchKey('j', { ctrlKey: true })).toBe(false);
+            expect(dispatchKey('k')).toBe(true);
+            expect(dispatchKey('ArrowLeft')).toBe(false);
+            expect(dispatchKey('ArrowRight')).toBe(false);
+            expect(dispatchKey('ArrowUp')).toBe(false);
+            expect(dispatchKey('ArrowDown')).toBe(false);
+            expect(dispatchKey('m')).toBe(false);
+            expect(dispatchKey('f')).toBe(false);
+
+            expect(handlers.togglePaused).not.toHaveBeenCalled();
             expect(handlers.seekBy).not.toHaveBeenCalled();
+            expect(handlers.adjustVolume).not.toHaveBeenCalled();
+            expect(handlers.toggleMute).not.toHaveBeenCalled();
+            expect(handlers.toggleFullscreen).not.toHaveBeenCalled();
+        });
+
+        it('holds Space and K without toggling when the owner cannot toggle', () => {
+            handlers.canTogglePaused.mockReturnValue(false);
+
+            expect(dispatchKey(' ')).toBe(true);
+            expect(dispatchKey('k')).toBe(true);
+            expect(handlers.togglePaused).not.toHaveBeenCalled();
+        });
+
+        it('holds every press after a burst of jumps, toggling once per press when it can', () => {
+            for (let round = 0; round < 3; round += 1) {
+                for (let jump = 0; jump < 6; jump += 1) {
+                    expect(dispatchKey('ArrowRight')).toBe(true);
+                }
+                // The relay restarts: no owner, then nothing to toggle yet.
+                handlers.isAvailable.mockReturnValue(false);
+                handlers.canTogglePaused.mockReturnValue(false);
+                expect(dispatchKey(' ')).toBe(true);
+                handlers.isAvailable.mockReturnValue(true);
+                expect(dispatchKey(' ')).toBe(true);
+                handlers.canTogglePaused.mockReturnValue(true);
+                expect(dispatchKey(' ')).toBe(true);
+            }
+
+            expect(handlers.seekBy).toHaveBeenCalledTimes(18);
+            expect(handlers.togglePaused).toHaveBeenCalledTimes(3);
+        });
+
+        it('holds a press once and toggles no one when no mounted player owns the keys', () => {
+            const other = new ControlsShortcuts();
+            const otherHandlers = fakeHandlers();
+            other.attach(otherHandlers);
+            handlers.isAvailable.mockReturnValue(false);
+            otherHandlers.isAvailable.mockReturnValue(false);
+
+            try {
+                const press = pressSpace();
+
+                expect(press.event.defaultPrevented).toBe(true);
+                expect(press.preventDefault).toHaveBeenCalledTimes(1);
+                expect(handlers.togglePaused).not.toHaveBeenCalled();
+                expect(otherHandlers.togglePaused).not.toHaveBeenCalled();
+            } finally {
+                other.detach();
+            }
+        });
+
+        it('toggles only the owner when another mounted player cannot own the keys', () => {
+            const other = new ControlsShortcuts();
+            const otherHandlers = fakeHandlers();
+            other.attach(otherHandlers);
+
+            try {
+                // The first attached listener runs first: not owning the
+                // keys, it must leave the press to the owner.
+                handlers.isAvailable.mockReturnValue(false);
+                const first = pressSpace();
+                expect(first.event.defaultPrevented).toBe(true);
+                expect(first.preventDefault).toHaveBeenCalledTimes(1);
+                expect(handlers.togglePaused).not.toHaveBeenCalled();
+                expect(otherHandlers.togglePaused).toHaveBeenCalledTimes(1);
+
+                handlers.isAvailable.mockReturnValue(true);
+                otherHandlers.isAvailable.mockReturnValue(false);
+                const second = pressSpace();
+                expect(second.preventDefault).toHaveBeenCalledTimes(1);
+                expect(handlers.togglePaused).toHaveBeenCalledTimes(1);
+                expect(otherHandlers.togglePaused).toHaveBeenCalledTimes(1);
+            } finally {
+                other.detach();
+            }
+        });
+
+        it.each([true, false])(
+            'leaves Space to a field, a button, an inert or suspended host and Ctrl+Space (available: %s)',
+            (available) => {
+                handlers.isAvailable.mockReturnValue(available);
+                const input = document.createElement('input');
+                const button = document.createElement('button');
+                document.body.append(input, button);
+
+                try {
+                    expect(dispatchKey(' ', input)).toBe(false);
+                    expect(dispatchKey(' ', button)).toBe(false);
+                    expect(dispatchKey(' ', { ctrlKey: true })).toBe(false);
+                    for (const attribute of [
+                        'inert',
+                        'data-player-shortcuts-suspended',
+                    ]) {
+                        const region = document.createElement('div');
+                        region.setAttribute(attribute, '');
+                        const host = document.createElement('div');
+                        region.appendChild(host);
+                        document.body.appendChild(region);
+                        (
+                            handlers as unknown as {
+                                hostElement: () => HTMLElement;
+                            }
+                        ).hostElement = () => host;
+                        expect(dispatchKey(' ')).toBe(false);
+                        region.remove();
+                    }
+                    expect(handlers.togglePaused).not.toHaveBeenCalled();
+                } finally {
+                    input.remove();
+                    button.remove();
+                }
+            }
+        );
+
+        it('leaves Space to the page once every player is detached', () => {
+            const other = new ControlsShortcuts();
+            other.attach(fakeHandlers());
+            handlers.isAvailable.mockReturnValue(false);
+            other.detach();
+            shortcuts.detach();
+
+            expect(dispatchKey(' ')).toBe(false);
+            expect(dispatchKey('k')).toBe(false);
+            expect(handlers.togglePaused).not.toHaveBeenCalled();
         });
     });
 });
 
-function dispatchKey(key: string, init: KeyboardEventInit = {}): boolean {
+/** Presses `key` on `target` (the document by default); true when held. */
+function dispatchKey(key: string, init?: KeyboardEventInit): boolean;
+function dispatchKey(
+    key: string,
+    target: EventTarget,
+    init?: KeyboardEventInit
+): boolean;
+function dispatchKey(
+    key: string,
+    targetOrInit: EventTarget | KeyboardEventInit = {},
+    init: KeyboardEventInit = {}
+): boolean {
+    const target =
+        targetOrInit instanceof EventTarget ? targetOrInit : document;
     const event = new KeyboardEvent('keydown', {
         key,
         bubbles: true,
         cancelable: true,
-        ...init,
+        ...(targetOrInit instanceof EventTarget ? init : targetOrInit),
     });
-    document.dispatchEvent(event);
+    target.dispatchEvent(event);
     return event.defaultPrevented;
+}
+
+/** Presses Space on the document, counting how often it is held. */
+function pressSpace(): {
+    event: KeyboardEvent;
+    preventDefault: jest.SpyInstance;
+} {
+    const event = new KeyboardEvent('keydown', {
+        key: ' ',
+        bubbles: true,
+        cancelable: true,
+    });
+    const preventDefault = jest.spyOn(event, 'preventDefault');
+    document.dispatchEvent(event);
+    return { event, preventDefault };
+}
+
+function fakeHandlers() {
+    return {
+        isAvailable: jest.fn(() => true),
+        canTogglePaused: jest.fn(() => true),
+        canSeek: jest.fn(() => true),
+        canAdjustVolume: jest.fn(() => true),
+        canToggleFullscreen: jest.fn(() => true),
+        onEscape: jest.fn(),
+        togglePaused: jest.fn(),
+        toggleFullscreen: jest.fn(),
+        seekBy: jest.fn(),
+        adjustVolume: jest.fn(),
+        toggleMute: jest.fn(),
+    };
 }

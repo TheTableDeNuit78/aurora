@@ -5,6 +5,7 @@ import { EpgItem } from '@iptvnator/shared/interfaces';
 import { LiveStreamLayoutComponent } from './live-stream-layout.component';
 import { setupLiveStreamLayoutNativeFixture } from './live-stream-layout-native.test-fixture';
 import {
+    sampleChannel,
     StubGridListComponent,
     StubWebPlayerViewComponent,
 } from './live-stream-layout-stubs.spec-data';
@@ -114,5 +115,53 @@ describe("LiveStreamLayoutComponent — the programme under Direct's tiles", () 
             fixture.debugElement.query(By.directive(StubWebPlayerViewComponent))
         ).not.toBeNull();
         fixture.destroy();
+    });
+
+    // The phone's side of the case above (3R-TEL-MINI-DIRECT-F5): the phone
+    // has no list on the left, and its mini finds the tiles where they were
+    // left — « Tout » stays « Tout ».
+    it('keeps the category on a phone: its mini finds the tiles where they were left', () => {
+        // The phone held upright (`inline-player-phone.ts`), read when the
+        // component is built.
+        const onPhone = (query: string) =>
+            query.includes('(pointer: coarse)') &&
+            query.includes('(max-width: 699px)');
+        const saved = window.matchMedia;
+        Object.defineProperty(window, 'matchMedia', {
+            configurable: true,
+            writable: true,
+            value: (query: string) => ({
+                matches: onPhone(query),
+                media: query,
+                onchange: null,
+                addListener: () => undefined,
+                removeListener: () => undefined,
+                addEventListener: () => undefined,
+                removeEventListener: () => undefined,
+                dispatchEvent: () => false,
+            }),
+        });
+        try {
+            const channel = { ...sampleChannel, category_id: '7' };
+            xtreamStore.selectedItem.set(null);
+            xtreamStore.selectedCategoryId.set(null);
+            xtreamStore.setSelectedCategory.mockClear();
+            const fixture = TestBed.createComponent(LiveStreamLayoutComponent);
+            fixture.detectChanges();
+
+            fixture.componentInstance.playLive(channel);
+
+            expect(xtreamStore.constructStreamUrl).toHaveBeenCalledWith(
+                channel
+            );
+            expect(xtreamStore.setSelectedCategory).not.toHaveBeenCalled();
+            fixture.destroy();
+        } finally {
+            Object.defineProperty(window, 'matchMedia', {
+                configurable: true,
+                writable: true,
+                value: saved,
+            });
+        }
     });
 });

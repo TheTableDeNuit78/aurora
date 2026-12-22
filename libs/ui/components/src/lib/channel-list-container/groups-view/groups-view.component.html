@@ -26,6 +26,7 @@
         <aside
             class="groups-nav-panel"
             [class.groups-nav-panel--compact]="compact()"
+            [class.groups-nav-panel--alone]="railOnly()"
             appResizable
             [minWidth]="navMinWidth()"
             [maxWidth]="navMaxWidth()"
@@ -132,7 +133,7 @@
                             >
                                 <span class="nav-item-label">
                                     @if (group.key) {
-                                        {{ group.key | titlecase }}
+                                        {{ group.key }}
                                     } @else {
                                         {{ 'CHANNELS.UNGROUPED' | translate }}
                                     }
@@ -174,196 +175,228 @@
             </div>
         </aside>
 
-        <section class="sidebar groups-content-panel">
-            @if (selectedGroup(); as group) {
-                @if (showHeader()) {
-                    <header class="sidebar-header groups-content-header">
-                        <div class="category-meta category-meta--stacked">
-                            <h2 class="category-title">
-                                @if (group.key) {
-                                    {{ group.key | titlecase }}
-                                } @else {
-                                    {{ 'CHANNELS.UNGROUPED' | translate }}
-                                }
-                            </h2>
-                            <span class="category-subtitle">
-                                {{
-                                    (group.count === 1
-                                        ? 'WORKSPACE.CONTEXT.ITEM_COUNT_ONE'
-                                        : 'WORKSPACE.CONTEXT.ITEM_COUNT_OTHER'
-                                    ) | translate: { count: group.count }
-                                }}
-                            </span>
-                        </div>
-                        <button
-                            mat-icon-button
-                            [matMenuTriggerFor]="channelSortMenu"
-                            #channelSortTrigger="matMenuTrigger"
-                            [matTooltip]="
-                                ('WORKSPACE.SORT_LABEL' | translate) +
-                                (groupChannelSortLabelKey() | translate)
-                            "
-                            [matTooltipDisabled]="channelSortTrigger.menuOpen"
-                            [attr.aria-label]="
-                                'CHANNELS.SORT_CHANNELS' | translate
-                            "
-                        >
-                            <mat-icon svgIcon="sort_by_alpha" />
-                        </button>
-                        <button
-                            mat-icon-button
-                            type="button"
-                            class="groups-sidebar-toggle"
-                            [attr.aria-label]="
-                                'LAYOUT.HIDE_CHANNELS_LIST' | translate
-                            "
-                            [matTooltip]="
-                                'LAYOUT.TOGGLE_SIDEBAR_TOOLTIP' | translate
-                            "
-                            (click)="sidebarToggleRequested.emit()"
-                        >
-                            <mat-icon svgIcon="chevron_left" />
-                        </button>
-                        <mat-menu #channelSortMenu="matMenu">
+        @if (!railOnly()) {
+            <section class="sidebar groups-content-panel channel-scroll-frame">
+                @if (selectedGroup(); as group) {
+                    @if (showHeader()) {
+                        <header class="sidebar-header groups-content-header">
+                            @if (activeChannelUrl()) {
+                                <button
+                                    type="button"
+                                    mat-icon-button
+                                    class="groups-content-back"
+                                    data-test-id="groups-content-back"
+                                    [attr.aria-label]="'BACK' | translate"
+                                    [matTooltip]="'BACK' | translate"
+                                    (click)="tilesRequested.emit()"
+                                >
+                                    <mat-icon svgIcon="arrow_back" />
+                                </button>
+                            }
+                            <div class="category-meta category-meta--stacked">
+                                <h2 class="category-title">
+                                    @if (group.key) {
+                                        {{ group.key }}
+                                    } @else {
+                                        {{ 'CHANNELS.UNGROUPED' | translate }}
+                                    }
+                                </h2>
+                                <span class="category-subtitle">
+                                    {{
+                                        (group.count === 1
+                                            ? 'WORKSPACE.CONTEXT.ITEM_COUNT_ONE'
+                                            : 'WORKSPACE.CONTEXT.ITEM_COUNT_OTHER'
+                                        ) | translate: { count: group.count }
+                                    }}
+                                </span>
+                            </div>
                             <button
-                                mat-menu-item
-                                [appMenuItemRadio]="
-                                    groupChannelSortMode() === 'server'
+                                mat-icon-button
+                                [matMenuTriggerFor]="channelSortMenu"
+                                #channelSortTrigger="matMenuTrigger"
+                                [matTooltip]="
+                                    ('WORKSPACE.SORT_LABEL' | translate) +
+                                    (groupChannelSortLabelKey() | translate)
                                 "
-                                (click)="setGroupChannelSortMode('server')"
-                            >
-                                <mat-icon
-                                    appMenuItemRadioCheck
-                                    svgIcon="check"
-                                />
-                                <mat-icon svgIcon="drag_indicator" />
-                                <span>{{
-                                    'CHANNELS.SORT_PLAYLIST_ORDER' | translate
-                                }}</span>
-                            </button>
-                            <button
-                                mat-menu-item
-                                [appMenuItemRadio]="
-                                    groupChannelSortMode() === 'name-asc'
+                                [matTooltipDisabled]="
+                                    channelSortTrigger.menuOpen
                                 "
-                                (click)="setGroupChannelSortMode('name-asc')"
+                                [attr.aria-label]="
+                                    'CHANNELS.SORT_CHANNELS' | translate
+                                "
                             >
-                                <mat-icon
-                                    appMenuItemRadioCheck
-                                    svgIcon="check"
-                                />
                                 <mat-icon svgIcon="sort_by_alpha" />
-                                <span>{{
-                                    'WORKSPACE.SORT_NAME_ASC' | translate
-                                }}</span>
                             </button>
                             <button
-                                mat-menu-item
-                                [appMenuItemRadio]="
-                                    groupChannelSortMode() === 'name-desc'
+                                mat-icon-button
+                                type="button"
+                                class="groups-sidebar-toggle"
+                                [attr.aria-label]="
+                                    'LAYOUT.HIDE_CHANNELS_LIST' | translate
                                 "
-                                (click)="setGroupChannelSortMode('name-desc')"
+                                [matTooltip]="
+                                    'LAYOUT.TOGGLE_SIDEBAR_TOOLTIP'
+                                        | translate
+                                        | onTouch
+                                            : ('LAYOUT.HIDE_CHANNELS_LIST'
+                                                  | translate)
+                                "
+                                (click)="sidebarToggleRequested.emit()"
                             >
-                                <mat-icon
-                                    appMenuItemRadioCheck
-                                    svgIcon="check"
-                                />
-                                <mat-icon svgIcon="sort_by_alpha" />
-                                <span>{{
-                                    'WORKSPACE.SORT_NAME_DESC' | translate
-                                }}</span>
+                                <mat-icon svgIcon="chevron_left" />
                             </button>
-                        </mat-menu>
-                    </header>
-                }
+                            <mat-menu #channelSortMenu="matMenu">
+                                <button
+                                    mat-menu-item
+                                    [appMenuItemRadio]="
+                                        groupChannelSortMode() === 'server'
+                                    "
+                                    (click)="setGroupChannelSortMode('server')"
+                                >
+                                    <mat-icon
+                                        appMenuItemRadioCheck
+                                        svgIcon="check"
+                                    />
+                                    <mat-icon svgIcon="drag_indicator" />
+                                    <span>{{
+                                        'CHANNELS.SORT_PLAYLIST_ORDER'
+                                            | translate
+                                    }}</span>
+                                </button>
+                                <button
+                                    mat-menu-item
+                                    [appMenuItemRadio]="
+                                        groupChannelSortMode() === 'name-asc'
+                                    "
+                                    (click)="
+                                        setGroupChannelSortMode('name-asc')
+                                    "
+                                >
+                                    <mat-icon
+                                        appMenuItemRadioCheck
+                                        svgIcon="check"
+                                    />
+                                    <mat-icon svgIcon="sort_by_alpha" />
+                                    <span>{{
+                                        'WORKSPACE.SORT_NAME_ASC' | translate
+                                    }}</span>
+                                </button>
+                                <button
+                                    mat-menu-item
+                                    [appMenuItemRadio]="
+                                        groupChannelSortMode() === 'name-desc'
+                                    "
+                                    (click)="
+                                        setGroupChannelSortMode('name-desc')
+                                    "
+                                >
+                                    <mat-icon
+                                        appMenuItemRadioCheck
+                                        svgIcon="check"
+                                    />
+                                    <mat-icon svgIcon="sort_by_alpha" />
+                                    <span>{{
+                                        'WORKSPACE.SORT_NAME_DESC' | translate
+                                    }}</span>
+                                </button>
+                            </mat-menu>
+                        </header>
+                    }
 
-                <cdk-virtual-scroll-viewport
-                    appChannelScrollFocus
-                    [attr.aria-label]="'HOME.PLAYLISTS.CHANNELS' | translate"
-                    [itemSize]="itemSize()"
-                    class="groups-channels-viewport app-scrollbar"
-                >
-                    <app-channel-list-item
-                        *cdkVirtualFor="
-                            let channel of selectedGroupChannels();
-                            index as i;
-                            trackBy: trackByChannel
+                    <cdk-virtual-scroll-viewport
+                        appChannelScrollFocus
+                        [attr.aria-label]="
+                            'HOME.PLAYLISTS.CHANNELS' | translate
                         "
-                        [name]="
-                            i +
-                            1 +
-                            '. ' +
-                            (channel?.name ||
-                                ('CHANNELS.UNNAMED_CHANNEL' | translate))
-                        "
-                        [logo]="getLogoForChannel(channel)"
-                        [showEpg]="shouldShowEpg()"
-                        [showDetailsContextMenu]="true"
-                        [epgProgram]="
-                            $safeNavigationMigration(
+                        [itemSize]="itemSize()"
+                        class="groups-channels-viewport app-scrollbar"
+                    >
+                        <app-channel-list-item
+                            *cdkVirtualFor="
+                                let channel of selectedGroupChannels();
+                                index as i;
+                                trackBy: trackByChannel
+                            "
+                            [name]="
+                                i +
+                                1 +
+                                '. ' +
+                                (channel?.name ||
+                                    ('CHANNELS.UNNAMED_CHANNEL' | translate))
+                            "
+                            [logo]="getLogoForChannel(channel)"
+                            [showEpg]="shouldShowEpg()"
+                            [showDetailsContextMenu]="true"
+                            [epgProgram]="
+                                $safeNavigationMigration(
+                                    epgMetadataMap().get(
+                                        getChannelEpgKey(channel)
+                                    )?.epgProgram
+                                )
+                            "
+                            [progressPercentage]="
                                 epgMetadataMap().get(getChannelEpgKey(channel))
-                                    ?.epgProgram
-                            )
-                        "
-                        [progressPercentage]="
-                            epgMetadataMap().get(getChannelEpgKey(channel))
-                                ?.progressPercentage ?? 0
-                        "
-                        [selected]="activeChannelUrl() === channel?.url"
-                        [showFavoriteButton]="true"
-                        [isFavorite]="
-                            channel?.url
-                                ? favoriteIds().has(channel.url)
-                                : false
-                        "
-                        (clicked)="onChannelClick(channel)"
-                        (activated)="onChannelActivate(channel)"
-                        (keyboardActivated)="
-                            channelPlaybackRequested.emit(channel)
-                        "
-                        (contextMenuRequested)="
-                            onChannelContextMenu(channel, $event)
-                        "
-                        (favoriteToggled)="onFavoriteToggle(channel, $event)"
-                    />
-                </cdk-virtual-scroll-viewport>
-            } @else {
-                @if (showHeader()) {
-                    <header class="sidebar-header groups-content-header">
-                        <div class="category-meta">
-                            <h2 class="category-title">
-                                {{ 'CHANNELS.GROUPS' | translate }}
-                            </h2>
-                        </div>
-                    </header>
-                }
+                                    ?.progressPercentage ?? 0
+                            "
+                            [selected]="activeChannelUrl() === channel?.url"
+                            [showFavoriteButton]="true"
+                            [isFavorite]="
+                                channel?.url
+                                    ? favoriteIds().has(channel.url)
+                                    : false
+                            "
+                            (clicked)="onChannelClick(channel)"
+                            (keyboardActivated)="
+                                channelPlaybackRequested.emit(channel)
+                            "
+                            (contextMenuRequested)="
+                                onChannelContextMenu(channel, $event)
+                            "
+                            (favoriteToggled)="
+                                onFavoriteToggle(channel, $event)
+                            "
+                        />
+                    </cdk-virtual-scroll-viewport>
+                } @else {
+                    @if (showHeader()) {
+                        <header class="sidebar-header groups-content-header">
+                            <div class="category-meta">
+                                <h2 class="category-title">
+                                    {{ 'CHANNELS.GROUPS' | translate }}
+                                </h2>
+                            </div>
+                        </header>
+                    }
 
-                <div class="groups-content-empty-state">
-                    <mat-icon
-                        class="empty-state-icon"
-                        [svgIcon]="
-                            hasSearchQuery() ? 'search_off' : 'visibility_off'
-                        "
-                    />
-                    <div class="empty-state-title">
-                        {{
-                            (hasSearchQuery()
-                                ? 'CHANNELS.NO_SEARCH_RESULTS'
-                                : 'CHANNELS.NO_VISIBLE_GROUPS'
-                            ) | translate
-                        }}
+                    <div class="groups-content-empty-state">
+                        <mat-icon
+                            class="empty-state-icon"
+                            [svgIcon]="
+                                hasSearchQuery()
+                                    ? 'search_off'
+                                    : 'visibility_off'
+                            "
+                        />
+                        <div class="empty-state-title">
+                            {{
+                                (hasSearchQuery()
+                                    ? 'CHANNELS.NO_SEARCH_RESULTS'
+                                    : 'CHANNELS.NO_VISIBLE_GROUPS'
+                                ) | translate
+                            }}
+                        </div>
+                        <div class="empty-state-hint">
+                            {{
+                                (hasSearchQuery()
+                                    ? 'CHANNELS.TRY_DIFFERENT_SEARCH'
+                                    : 'CHANNELS.MANAGE_GROUPS_HINT'
+                                ) | translate
+                            }}
+                        </div>
                     </div>
-                    <div class="empty-state-hint">
-                        {{
-                            (hasSearchQuery()
-                                ? 'CHANNELS.TRY_DIFFERENT_SEARCH'
-                                : 'CHANNELS.MANAGE_GROUPS_HINT'
-                            ) | translate
-                        }}
-                    </div>
-                </div>
-            }
-        </section>
+                }
+            </section>
+        }
     </div>
 }
 

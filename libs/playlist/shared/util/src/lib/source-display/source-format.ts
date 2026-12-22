@@ -21,13 +21,6 @@ export interface SourceFormatContext {
 const DAY_MS = 86_400_000;
 const HOUR_MS = 3_600_000;
 
-/** Provider names are brands, the same in every language. */
-const KIND_LABELS = {
-    m3u: 'M3U',
-    xtream: 'Xtream',
-    stalker: 'Stalker',
-} as const;
-
 function toDate(value: string | number | undefined | null): Date | null {
     if (value === undefined || value === null || value === '') {
         return null;
@@ -101,19 +94,7 @@ export function formatSourceDuration(
     }
 }
 
-export function sourceTypeLabel(
-    playlist: Pick<PlaylistMeta, 'macAddress' | 'serverUrl' | 'url'>,
-    translate: SourceTranslate
-): string {
-    const kind = resolvePlaylistSourceKind(playlist);
-    if (kind === 'm3u' && !playlist.url) {
-        return translate('WORKSPACE.SOURCES.ROW.TYPE_M3U_FILE');
-    }
-    return KIND_LABELS[kind];
-}
-
-export type SourceMetaPartKind =
-    'type' | 'channels' | 'added' | 'updated' | 'url';
+export type SourceMetaPartKind = 'channels' | 'url' | 'updated';
 
 export interface SourceMetaPart {
     kind: SourceMetaPartKind;
@@ -124,19 +105,18 @@ export type SourceMetaFields = SourceDisplayFields &
     Partial<Pick<PlaylistMeta, 'count' | 'importDate' | 'updateDate'>>;
 
 /**
- * The meta line, always in this order: type · channels · added · updated ·
- * URL, with empty parts left out. Only M3U playlists know their channel
- * count. The compact switcher row keeps type, channels and updated.
+ * A card's grey line, in the old Aurora's order: « N chaînes · the address ·
+ * updated », with empty parts left out. Only M3U playlists know their channel
+ * count. The old card always dated its list (« · maj <date> »): before a
+ * first refresh, the import is when the list was last fetched, so a list just
+ * added reads « mis à jour » with its import date.
  */
 export function sourceMetaParts(
     playlist: SourceMetaFields,
-    context: SourceFormatContext,
-    compact = false
+    context: SourceFormatContext
 ): SourceMetaPart[] {
     const { translate, locale, now } = context;
-    const parts: SourceMetaPart[] = [
-        { kind: 'type', text: sourceTypeLabel(playlist, translate) },
-    ];
+    const parts: SourceMetaPart[] = [];
     const isM3u = resolvePlaylistSourceKind(playlist) === 'm3u';
     if (isM3u && (playlist.count ?? 0) > 0) {
         const count = new Intl.NumberFormat(locale).format(playlist.count ?? 0);
@@ -150,25 +130,21 @@ export function sourceMetaParts(
             ),
         });
     }
-    const added = compact
-        ? null
-        : formatSourceDate(playlist.importDate, locale, now);
-    if (added) {
-        parts.push({
-            kind: 'added',
-            text: translate('WORKSPACE.SOURCES.ROW.ADDED', { date: added }),
-        });
+    const url = sourceDisplayUrl(playlist);
+    if (url) {
+        parts.push({ kind: 'url', text: url });
     }
-    const updated = formatSourceDate(playlist.updateDate, locale, now, true);
+    const updated = formatSourceDate(
+        playlist.updateDate || playlist.importDate,
+        locale,
+        now,
+        true
+    );
     if (updated) {
         parts.push({
             kind: 'updated',
             text: translate('WORKSPACE.SOURCES.ROW.UPDATED', { date: updated }),
         });
-    }
-    const url = compact ? null : sourceDisplayUrl(playlist);
-    if (url) {
-        parts.push({ kind: 'url', text: url });
     }
     return parts;
 }
@@ -178,20 +154,16 @@ export interface SourceStatusTag {
     tone: 'danger' | 'neutral';
 }
 
-/**
- * The tag after the name. A healthy source has none: green is the dot's
- * job. The compact row drops the duration and the "not checked" tag.
- */
+/** The tag after the name. A source that answers has none. */
 export function sourceStatusTag(
     status: SourceStatus | null,
-    context: SourceFormatContext,
-    compact = false
+    context: SourceFormatContext
 ): SourceStatusTag | null {
     const { translate, locale, now } = context;
     switch (status?.reachability) {
         case 'bad': {
             const duration =
-                !compact && status.failingSince !== undefined
+                status.failingSince !== undefined
                     ? formatSourceDuration(status.failingSince, locale, now)
                     : null;
             return {
@@ -209,12 +181,10 @@ export function sourceStatusTag(
                 label: translate('WORKSPACE.SOURCES.ROW.EXPIRED'),
             };
         case 'unknown':
-            return compact
-                ? null
-                : {
-                      tone: 'neutral',
-                      label: translate('SOURCE_HEALTH.REASON.unknown'),
-                  };
+            return {
+                tone: 'neutral',
+                label: translate('SOURCE_HEALTH.REASON.unknown'),
+            };
         default:
             return null;
     }

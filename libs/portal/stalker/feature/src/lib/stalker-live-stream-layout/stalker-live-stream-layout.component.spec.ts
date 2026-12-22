@@ -4,11 +4,7 @@ import { By } from '@angular/platform-browser';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { NoopAnimationsModule } from '@angular/platform-browser/animations';
 import { PortalEmptyStateComponent } from '@iptvnator/portal/shared/ui';
-import type { PlaybackFallbackRequest } from '@iptvnator/playback/util';
-import {
-    LIVE_EPG_PANEL_STATE_STORAGE_KEY,
-    PORTAL_PLAYER,
-} from '@iptvnator/portal/shared/util';
+import { LIVE_EPG_PANEL_STATE_STORAGE_KEY } from '@iptvnator/portal/shared/util';
 import {
     ACTIVE_EPG_FALLBACK_SIZE,
     StalkerStore,
@@ -30,11 +26,13 @@ import {
     ElectronBridgeApi,
     EpgItem,
     EpgProgram,
-    ResolvedPortalPlayback,
 } from '@iptvnator/shared/interfaces';
 import { MatDialog } from '@angular/material/dialog';
 import { EpgRuntimeBridgeService } from '@iptvnator/epg/data-access';
-import { WebPlayerViewComponent } from '@iptvnator/ui/playback';
+import {
+    LivePlayerPhoneDirective,
+    WebPlayerViewComponent,
+} from '@iptvnator/ui/playback';
 import { StalkerLiveStreamLayoutComponent } from './stalker-live-stream-layout.component';
 import { registerStalkerLiveOverviewCases } from './testing/stalker-live-overview-cases';
 import {
@@ -137,6 +135,10 @@ describe('StalkerLiveStreamLayoutComponent', () => {
                 bulkItvEpgByChannel()[String(item.id)] ?? []
             );
         }),
+        clearSelectedItem: jest.fn(() => {
+            selectedItem.set(null);
+            selectedItvId.set(undefined);
+        }),
         resolveItvPlayback: jest.fn(),
         fetchChannelEpg: jest.fn(),
         ensureBulkItvEpg: jest.fn(),
@@ -156,13 +158,7 @@ describe('StalkerLiveStreamLayoutComponent', () => {
     const playlistService = {
         getPortalFavorites: jest.fn(() => of([])),
     };
-    const portalPlayer = {
-        isEmbeddedPlayer: jest.fn(() => true),
-        openResolvedPlayback: jest.fn(),
-        openExternalPlayback: jest.fn(),
-    };
     const settingsStore = {
-        openStreamOnDoubleClick: signal(false),
         resolvedEpgViewMode: signal<'timeline' | 'list'>('timeline'),
         resolvedEpgOffsetMinutes: signal(0),
     };
@@ -176,9 +172,6 @@ describe('StalkerLiveStreamLayoutComponent', () => {
         installElectronBridge({
             platform: 'darwin',
             setUserAgent: jest.fn().mockResolvedValue(true),
-            updateRemoteControlStatus: jest.fn(),
-            onChannelChange: jest.fn(() => jest.fn()),
-            onRemoteControlCommand: jest.fn(() => jest.fn()),
         });
 
         fetchChannelEpg = stalkerStore.fetchChannelEpg;
@@ -207,16 +200,11 @@ describe('StalkerLiveStreamLayoutComponent', () => {
         isPaginatedContentLoading.set(false);
         stalkerStore.preloadItvChannels.mockClear();
         localStorage.removeItem(LIVE_EPG_PANEL_STATE_STORAGE_KEY);
-        settingsStore.openStreamOnDoubleClick.set(false);
 
         resolveItvPlayback.mockReset();
         resolveItvPlayback.mockResolvedValue({
             streamUrl: 'https://example.com/alpha.m3u8',
         });
-        portalPlayer.isEmbeddedPlayer.mockReset();
-        portalPlayer.isEmbeddedPlayer.mockReturnValue(true);
-        portalPlayer.openResolvedPlayback.mockClear();
-        portalPlayer.openExternalPlayback.mockClear();
         fetchChannelEpg.mockReset();
         fetchChannelEpg.mockResolvedValue([]);
         // mockReset drops the implementation; undefined reads as "unmapped".
@@ -236,6 +224,7 @@ describe('StalkerLiveStreamLayoutComponent', () => {
             page.set(nextPage);
         });
         stalkerStore.setSelectedItem.mockClear();
+        stalkerStore.clearSelectedItem.mockClear();
         stalkerStore.clearBulkItvEpgCache.mockClear();
 
         await TestBed.configureTestingModule({
@@ -259,7 +248,6 @@ describe('StalkerLiveStreamLayoutComponent', () => {
                 },
                 { provide: PlaylistsService, useValue: playlistService },
                 { provide: SettingsStore, useValue: settingsStore },
-                { provide: PORTAL_PLAYER, useValue: portalPlayer },
                 {
                     provide: TranslateService,
                     useValue: {
@@ -410,40 +398,6 @@ describe('StalkerLiveStreamLayoutComponent', () => {
         ).toBe(true);
     });
 
-    it('forwards the exact resolved live playback to external fallback', () => {
-        const playback: ResolvedPortalPlayback = {
-            streamUrl: 'https://example.com/stalker-fallback.m3u8',
-            title: 'Alpha TV',
-            isLive: true,
-            headers: { Authorization: 'Bearer token' },
-        };
-        const request: PlaybackFallbackRequest = {
-            player: 'vlc',
-            playback,
-            trackLaunch: jest.fn(),
-            diagnostic: {
-                code: 'network-error',
-                player: 'html5',
-                source: 'hls',
-                sourceUrl: playback.streamUrl,
-                container: '',
-                mimeType: '',
-                videoCodecs: [],
-                audioCodecs: [],
-            },
-        };
-
-        component.handleExternalFallbackRequest(request);
-
-        expect(portalPlayer.openExternalPlayback).toHaveBeenCalledWith(
-            playback,
-            'vlc'
-        );
-        expect(request.trackLaunch).toHaveBeenCalledWith(
-            portalPlayer.openExternalPlayback.mock.results[0].value
-        );
-    });
-
     it('renders every live row with its EPG and details menu — Aurora has no radio rows', () => {
         // Aurora has no radio (Hugo, 17 Nov 2026 at 03:28): the compact
         // no-EPG radio density is gone, so in Electron every row keeps both.
@@ -507,28 +461,9 @@ describe('StalkerLiveStreamLayoutComponent', () => {
         );
     });
 
-    it('does not collapse the timeline for external playback', async () => {
-        portalPlayer.isEmbeddedPlayer.mockReturnValue(false);
-
-        await component.playChannel(itvChannels()[0]);
-        await fixture.whenStable();
-        fixture.detectChanges();
-
-        const timeline = fixture.debugElement.query(
-            By.directive(StubEpgTimelineComponent)
-        ).componentInstance as StubEpgTimelineComponent;
-        expect(timeline.collapsed()).toBe(false);
-        expect(
-            fixture.nativeElement
-                .querySelector('.epg')
-                .classList.contains('epg-collapsed')
-        ).toBe(false);
-    });
-
-    it('reuses a pending playback resolution during double-click activation', async () => {
-        settingsStore.openStreamOnDoubleClick.set(true);
-        portalPlayer.isEmbeddedPlayer.mockReturnValue(false);
-
+    it('reuses a pending playback resolution when the same channel is activated again', async () => {
+        // Every click plays in the app, and clicks on the same row in quick
+        // succession share a single portal resolution.
         let resolvePlayback!: (value: { streamUrl: string }) => void;
         resolveItvPlayback.mockReturnValue(
             new Promise((resolve) => {
@@ -536,22 +471,18 @@ describe('StalkerLiveStreamLayoutComponent', () => {
             })
         );
 
-        const firstClick = component.playChannel(itvChannels()[0], false);
-        const secondClick = component.playChannel(itvChannels()[0], false);
-        const doubleClick = component.playChannel(itvChannels()[0], true);
+        const firstClick = component.playChannel(itvChannels()[0]);
+        const secondClick = component.playChannel(itvChannels()[0]);
+        const thirdClick = component.playChannel(itvChannels()[0]);
 
         expect(resolveItvPlayback).toHaveBeenCalledTimes(1);
 
         resolvePlayback({
             streamUrl: 'https://example.com/alpha.m3u8',
         });
-        await Promise.all([firstClick, secondClick, doubleClick]);
+        await Promise.all([firstClick, secondClick, thirdClick]);
 
-        expect(portalPlayer.openResolvedPlayback).toHaveBeenCalledTimes(1);
-        expect(portalPlayer.openResolvedPlayback).toHaveBeenCalledWith(
-            { streamUrl: 'https://example.com/alpha.m3u8' },
-            true
-        );
+        expect(component.streamUrl()).toBe('https://example.com/alpha.m3u8');
     });
 
     it('does not attach a dangling finally cleanup to failed playback resolution', async () => {
@@ -565,60 +496,52 @@ describe('StalkerLiveStreamLayoutComponent', () => {
         expect(finallySpy).not.toHaveBeenCalled();
     });
 
-    it('does not publish remote-control status when the bridge is incomplete', () => {
+    // 3R-TELECOMMANDE-SUPPRIMER-F5 (Hugo #1018: « La télécommande,
+    // supprime-la »): the old bridge left on window.electron is a tripwire.
+    it('neither listens to a remote control nor tells one what plays', async () => {
         fixture.destroy();
         const updateRemoteControlStatus = jest.fn();
+        const onChannelChange = jest.fn(() => jest.fn());
+        const onRemoteControlCommand = jest.fn(() => jest.fn());
+        // Its three methods are no longer in the bridge's type.
         installElectronBridge({
-            updateRemoteControlStatus,
+            platform: 'darwin',
+            setUserAgent: jest.fn().mockResolvedValue(true),
+            ...({
+                updateRemoteControlStatus,
+                onChannelChange,
+                onRemoteControlCommand,
+            } as unknown as Partial<ElectronBridgeApi>),
+        });
+        resolveItvPlayback.mockResolvedValue({
+            streamUrl: 'https://example.com/alpha.m3u8',
         });
 
         fixture = TestBed.createComponent(StalkerLiveStreamLayoutComponent);
         component = fixture.componentInstance;
         fixture.detectChanges();
+        await component.playChannel(itvChannels()[0]);
+        fixture.detectChanges();
+        expect(component.streamUrl()).toBe('https://example.com/alpha.m3u8');
+        fixture.destroy();
 
         expect(updateRemoteControlStatus).not.toHaveBeenCalled();
+        expect(onChannelChange).not.toHaveBeenCalled();
+        expect(onRemoteControlCommand).not.toHaveBeenCalled();
     });
 
-    it('starts external playback from remote channel navigation when double-click opening is enabled', async () => {
-        settingsStore.openStreamOnDoubleClick.set(true);
-        portalPlayer.isEmbeddedPlayer.mockReturnValue(false);
+    it('plays the next channel in the app from the player’s « suivant »', async () => {
         selectedItem.set(itvChannels()[0]);
         selectedItvId.set('10001');
-
-        (
-            component as unknown as {
-                handleRemoteChannelChange(direction: 'up' | 'down'): void;
-            }
-        ).handleRemoteChannelChange('down');
-        await fixture.whenStable();
-
-        expect(portalPlayer.openResolvedPlayback).toHaveBeenCalledWith(
-            { streamUrl: 'https://example.com/alpha.m3u8' },
-            true
-        );
-    });
-
-    it('starts external playback from remote number selection when double-click opening is enabled', async () => {
-        settingsStore.openStreamOnDoubleClick.set(true);
-        portalPlayer.isEmbeddedPlayer.mockReturnValue(false);
-
-        (
-            component as unknown as {
-                handleRemoteControlCommand(command: {
-                    type: 'channel-select-number';
-                    number: number;
-                }): void;
-            }
-        ).handleRemoteControlCommand({
-            type: 'channel-select-number',
-            number: 2,
+        resolveItvPlayback.mockResolvedValue({
+            streamUrl: 'https://example.com/beta.m3u8',
         });
+
+        expect(component.zapChannel('next')).toBe(true);
         await fixture.whenStable();
 
-        expect(portalPlayer.openResolvedPlayback).toHaveBeenCalledWith(
-            { streamUrl: 'https://example.com/alpha.m3u8' },
-            true
-        );
+        expect(selectedItem()?.id).toBe('10002');
+        expect(component.streamUrl()).toBe('https://example.com/beta.m3u8');
     });
 
     it('provides the current EPG program to the timeline collapsed summary', async () => {
@@ -747,7 +670,7 @@ describe('StalkerLiveStreamLayoutComponent', () => {
     });
 
     it.each([true, false])(
-        'grows the render window for remote/numeric selection (cached=%s)',
+        'grows the render window for a channel outside it (cached=%s)',
         async (cached) => {
             const full = Array.from({ length: 250 }, (_, index) => ({
                 id: `ch-${index}`,
@@ -767,7 +690,7 @@ describe('StalkerLiveStreamLayoutComponent', () => {
 
             // Selecting channel index 150 (outside the 100-item window) must grow
             // the window so it is rendered and can be highlighted/scrolled to.
-            await component.playChannel(full[150], false);
+            await component.playChannel(full[150]);
             fixture.detectChanges();
 
             expect(component.visibleChannels().length).toBeGreaterThan(150);
@@ -1053,6 +976,27 @@ describe('StalkerLiveStreamLayoutComponent', () => {
         );
     });
 
+    it('hides the channels with Ctrl+B, once for keys kept down', () => {
+        fixture.detectChanges();
+        const press = (repeat = false) =>
+            document.dispatchEvent(
+                new KeyboardEvent('keydown', {
+                    key: 'b',
+                    ctrlKey: true,
+                    repeat,
+                })
+            );
+        expect(component.isSidebarCollapsed()).toBe(false);
+
+        press();
+        expect(component.isSidebarCollapsed()).toBe(true);
+        press(true);
+        expect(component.isSidebarCollapsed()).toBe(true);
+
+        press();
+        expect(component.isSidebarCollapsed()).toBe(false);
+    });
+
     async function settleEagerEpg(): Promise<void> {
         for (let i = 0; i < 5; i += 1) {
             fixture.detectChanges();
@@ -1215,6 +1159,136 @@ describe('StalkerLiveStreamLayoutComponent', () => {
         expect(
             fixture.nativeElement.querySelector('app-web-player-view')
         ).not.toBeNull();
+    });
+
+    // 3R-TEL-LECTEUR-DIRECT-STALKER-F5: on a phone a channel plays on the
+    // whole screen, then small over the grid it was tapped in; ✕ stops it.
+    describe('on a phone', () => {
+        const matchMediaBefore = Object.getOwnPropertyDescriptor(
+            window,
+            'matchMedia'
+        );
+
+        /** The phone's two queries (`inline-player-phone.ts`) answer `onPhone`. */
+        function useScreen(onPhone: boolean): void {
+            Object.defineProperty(window, 'matchMedia', {
+                configurable: true,
+                writable: true,
+                value: (query: string) =>
+                    ({
+                        matches: onPhone && query.includes('(pointer: coarse)'),
+                        media: query,
+                        onchange: null,
+                        addListener: () => undefined,
+                        removeListener: () => undefined,
+                        addEventListener: () => undefined,
+                        removeEventListener: () => undefined,
+                        dispatchEvent: () => false,
+                    }) as MediaQueryList,
+            });
+        }
+
+        /** The all-channels grid (no category), then its first channel. */
+        async function playFromTheGrid(onPhone: boolean): Promise<void> {
+            fixture.destroy();
+            useScreen(onPhone);
+            selectedCategoryId.set(null);
+            selectedItem.set(null);
+            selectedItvId.set(undefined);
+            itvFullListActive.set(true);
+            itvFullChannelList.set(itvChannels());
+            fixture = TestBed.createComponent(StalkerLiveStreamLayoutComponent);
+            component = fixture.componentInstance;
+            fixture.detectChanges();
+            await component.playChannel(itvChannels()[0]);
+            await fixture.whenStable();
+            fixture.detectChanges();
+        }
+
+        const grid = () =>
+            fixture.nativeElement.querySelector('app-stalker-itv-all-items');
+        const player = () =>
+            fixture.nativeElement.querySelector(
+                '.video-player'
+            ) as HTMLElement | null;
+        /** The mini's ✕, or ‹ where no mini can take the channel. */
+        const closePlayer = () =>
+            fixture.debugElement
+                .query(By.directive(LivePlayerPhoneDirective))
+                .injector.get(LivePlayerPhoneDirective)
+                .closed.emit();
+
+        afterEach(() => {
+            if (matchMediaBefore) {
+                Object.defineProperty(window, 'matchMedia', matchMediaBefore);
+            } else {
+                delete (window as unknown as { matchMedia?: unknown })
+                    .matchMedia;
+            }
+        });
+
+        it('plays on the whole screen over the grid it was tapped in, without the guide', async () => {
+            await playFromTheGrid(true);
+
+            expect(player()?.classList).toContain('live-player-phone');
+            expect(component.phonePlayer()).toBe(true);
+            expect(grid()).not.toBeNull();
+            expect(component.isItvOverviewVisible()).toBe(true);
+            expect(fixture.nativeElement.querySelector('.epg')).toBeNull();
+        });
+
+        it('with a category, its list is the page under the player, without the guide', async () => {
+            fixture.destroy();
+            useScreen(true);
+            fixture = TestBed.createComponent(StalkerLiveStreamLayoutComponent);
+            component = fixture.componentInstance;
+            fixture.detectChanges();
+            await component.playChannel(itvChannels()[0]);
+            await fixture.whenStable();
+            fixture.detectChanges();
+
+            const host = fixture.nativeElement as HTMLElement;
+            expect(player()?.classList).toContain('live-player-phone');
+            expect(host.classList).toContain('live-layout--phone-player');
+            expect(host.querySelector('.sidebar')).not.toBeNull();
+            expect(grid()).toBeNull();
+            expect(host.querySelector('.epg')).toBeNull();
+        });
+
+        it('stays the PC’s player and guide on the PC', async () => {
+            await playFromTheGrid(false);
+
+            expect(player()).not.toBeNull();
+            expect(
+                (fixture.nativeElement as HTMLElement).classList
+            ).not.toContain('live-layout--phone-player');
+            expect(player()?.classList).not.toContain('live-player-phone');
+            expect(grid()).toBeNull();
+            expect(fixture.nativeElement.querySelector('.epg')).not.toBeNull();
+        });
+
+        it('✕ stops the channel and clears its selection: the grid alone', async () => {
+            await playFromTheGrid(true);
+
+            closePlayer();
+            fixture.detectChanges();
+
+            expect(component.streamUrl()).toBe('');
+            expect(stalkerStore.clearSelectedItem).toHaveBeenCalledTimes(1);
+            expect(player()).toBeNull();
+            expect(grid()).not.toBeNull();
+        });
+
+        it('✕ leaves the selection to another channel that took it', async () => {
+            await playFromTheGrid(true);
+            selectedItvId.set('10002');
+
+            closePlayer();
+            fixture.detectChanges();
+
+            expect(component.streamUrl()).toBe('');
+            expect(stalkerStore.clearSelectedItem).not.toHaveBeenCalled();
+        });
     });
 });
 

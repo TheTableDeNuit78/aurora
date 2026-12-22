@@ -56,6 +56,14 @@ describe('Xtream raw iteration validity', () => {
                 /invalid Xtream iteration/
             );
         }
+        // The refusal names the broken rule by file and line (smoke s33).
+        assert.throws(
+            () =>
+                assertXtreamIterationResult(
+                    candidates[0] as unknown as XtreamRawIterationResult
+                ),
+            /^Error: invalid Xtream iteration \(invalid @ xtream-iteration-validity\.ts:\d+/u
+        );
     });
 
     it('uses explicit diagnostic-only CPU-profile availability pairs', () => {

@@ -10,6 +10,7 @@ import {
 import { MatIconModule } from '@angular/material/icon';
 import { TranslatePipe } from '@ngx-translate/core';
 import type { PlayerUpNextItem } from './player-controls.model';
+import { isTouchPhone } from './touch-phone';
 
 /** How long the full card shows before it shrinks to a pill. */
 export const UP_NEXT_COLLAPSE_DELAY_MS = 10_000;
@@ -20,6 +21,10 @@ export const UP_NEXT_COLLAPSE_DELAY_MS = 10_000;
  * the host's ordinary next-episode path, so fullscreen survives. After a few
  * seconds of being seen (hovering pauses the count) it asks to collapse into
  * a pill, and the close button or Escape dismisses it for this episode.
+ *
+ * On a phone (touch-phone.ts) it is a one-line "Next episode · 30 s" button
+ * in the same corner instead, without still or title, so it never covers
+ * the picture of a small screen; it has nothing left to collapse.
  */
 @Component({
     selector: 'app-player-up-next-card',
@@ -31,6 +36,7 @@ export const UP_NEXT_COLLAPSE_DELAY_MS = 10_000;
         class: 'player-up-next',
         '[class.player-up-next--compact]': 'compact()',
         '[class.player-up-next--collapsed]': 'collapsed()',
+        '[class.player-up-next--phone]': 'phone',
         '(mouseenter)': 'hovered.set(true)',
         '(mouseleave)': 'hovered.set(false)',
         '(keydown.escape)': 'onEscape($event)',
@@ -45,25 +51,18 @@ export class PlayerUpNextCardComponent {
     readonly dismissed = output<void>();
     readonly collapseRequested = output<void>();
 
+    /** Read once: a device does not turn from a PC into a phone. */
+    readonly phone = isTouchPhone();
     readonly hovered = signal(false);
     /** Collapse delay still owed; hovering pauses it rather than resetting. */
     private collapseRemainingMs = UP_NEXT_COLLAPSE_DELAY_MS;
     /** The episode the owed delay belongs to; a new one starts afresh. */
     private collapseLabel: string | null = null;
 
-    /** Whole seconds under a minute, otherwise whole minutes (at least 1). */
-    readonly countdown = computed(() => {
-        const seconds = Math.max(0, Math.ceil(this.remainingSeconds()));
-        return seconds < 60
-            ? {
-                  key: 'EMBEDDED_MPV.PLAYER.UP_NEXT_IN_SECONDS',
-                  params: { seconds },
-              }
-            : {
-                  key: 'EMBEDDED_MPV.PLAYER.UP_NEXT_IN',
-                  params: { minutes: Math.ceil(seconds / 60) },
-              };
-    });
+    /** Whole seconds left: the card only comes for the last 30 of them. */
+    readonly countdown = computed(() =>
+        Math.max(0, Math.ceil(this.remainingSeconds()))
+    );
 
     /** The still that failed to load; a new URL gets its own attempt. */
     private readonly failedThumbnail = signal<string | null>(null);
@@ -79,7 +78,7 @@ export class PlayerUpNextCardComponent {
                 this.collapseLabel = label;
                 this.collapseRemainingMs = UP_NEXT_COLLAPSE_DELAY_MS;
             }
-            if (this.collapsed() || this.hovered()) {
+            if (this.phone || this.collapsed() || this.hovered()) {
                 return;
             }
             const startedAt = Date.now();

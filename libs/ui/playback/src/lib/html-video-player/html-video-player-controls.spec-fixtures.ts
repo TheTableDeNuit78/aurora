@@ -14,6 +14,8 @@ interface FakeHlsTrack {
     id?: number;
     name?: string;
     lang?: string;
+    /** hls.js `MediaPlaylist.forced` (3R-ST-FORCEE-HLS). */
+    forced?: boolean;
 }
 
 interface FakeHlsLevel {

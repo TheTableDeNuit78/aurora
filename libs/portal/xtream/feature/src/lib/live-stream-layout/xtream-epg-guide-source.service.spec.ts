@@ -1,7 +1,7 @@
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { TranslateModule } from '@ngx-translate/core';
-import { of } from 'rxjs';
+import { of, Subject } from 'rxjs';
 import {
     PortalCategorySortStateService,
     WORKSPACE_CATEGORY_SORT_STORAGE_KEY,
@@ -11,7 +11,6 @@ import {
     XtreamApiService,
     type TypedXtreamCollectionRef,
     FavoriteItem,
-    type MutedTitleList,
     XtreamFullEpgService,
     XtreamPlaylistData,
     XtreamStore,
@@ -100,12 +99,12 @@ describe('XtreamEpgGuideSourceService', () => {
     const selectedType = signal('live');
     const visibleCategories = signal(categories);
     const sourceRevision = signal(0);
+    const imported$ = new Subject<string>();
+    const edited$ = new Subject<void>();
     const stripCountryPrefix = signal(false);
     const showLiveSectionTitles = signal(false);
     const epgOffsetMinutes = signal(0);
     const liveStreams = signal<XtreamLiveChannelItem[]>([]);
-    const mutedLive = signal<MutedTitleList | null>(null);
-    const hideMutedLive = signal(false);
     const runtime = {
         supportsXtreamSqliteDataSource: true,
         supportsProviderCatchUp: true,
@@ -115,6 +114,10 @@ describe('XtreamEpgGuideSourceService', () => {
         'content_id' | 'xtream_id' | 'type' | 'catalog_status' | 'category_id'
     >[];
     const load = jest.fn<Promise<EpgItem[]>, unknown[]>();
+    const answeredHere = jest.fn<
+        Promise<ReadonlySet<string>> | null,
+        [unknown]
+    >();
     const getFavorites = jest.fn(() => of(favorites));
     const isFavorite = jest.fn<
         Promise<boolean>,
@@ -142,8 +145,6 @@ describe('XtreamEpgGuideSourceService', () => {
         showLiveSectionTitles.set(false);
         runtime.supportsXtreamSqliteDataSource = true;
         liveStreams.set([one, two, hidden]);
-        mutedLive.set(null);
-        hideMutedLive.set(false);
         favorites = [
             {
                 content_id: one.id,
@@ -159,6 +160,7 @@ describe('XtreamEpgGuideSourceService', () => {
             },
         ];
         load.mockReset().mockResolvedValue([program(101)]);
+        answeredHere.mockReset().mockReturnValue(null);
         isFavorite.mockReset().mockResolvedValue(false);
         TestBed.configureTestingModule({
             imports: [TranslateModule.forRoot()],
@@ -172,8 +174,6 @@ describe('XtreamEpgGuideSourceService', () => {
                         selectedCategoryId: signal<number | null>(null),
                         getCategoriesBySelectedType: visibleCategories,
                         liveStreams,
-                        mutedLive,
-                        hideMutedLive,
                     },
                 },
                 {
@@ -185,7 +185,7 @@ describe('XtreamEpgGuideSourceService', () => {
                 },
                 {
                     provide: EpgSourceSettingsService,
-                    useValue: { revision: sourceRevision },
+                    useValue: { revision: sourceRevision, imported$, edited$ },
                 },
                 {
                     provide: RuntimeCapabilitiesService,
@@ -200,7 +200,10 @@ describe('XtreamEpgGuideSourceService', () => {
                         showLiveSectionTitles,
                     },
                 },
-                { provide: XtreamFullEpgService, useValue: { load } },
+                {
+                    provide: XtreamFullEpgService,
+                    useValue: { load, answeredHere },
+                },
                 {
                     provide: XtreamApiService,
                     useValue: { cancelSession: jest.fn() },
@@ -236,7 +239,7 @@ describe('XtreamEpgGuideSourceService', () => {
             category: null,
         };
         const play = jest.fn();
-        service.bind(jest.fn(), undefined, undefined, play);
+        service.bind(jest.fn(), undefined, play);
         const catchUp = service.catchUp!;
         expect(catchUp.canWatch(channel, programme)).toBe(true);
         expect(catchUp.canWatch(noArchive, programme)).toBe(false);
@@ -293,7 +296,7 @@ describe('XtreamEpgGuideSourceService', () => {
             });
             const [programme] = result.get(channel.id)!;
             const play = jest.fn();
-            service.bind(jest.fn(), undefined, undefined, play);
+            service.bind(jest.fn(), undefined, play);
             epgOffsetMinutes.set(offset);
             expect(service.catchUp?.canWatch(channel, programme)).toBe(
                 canWatch
@@ -544,6 +547,39 @@ describe('XtreamEpgGuideSourceService', () => {
         expect(load).toHaveBeenCalledTimes(1);
     });
 
+    it('opens again on what it read, except the channels left empty, a new import or a change by hand', async () => {
+        load.mockImplementation(async (_playlist, id) =>
+            id === 101 ? [program(101)] : []
+        );
+        const asked = async () => {
+            service.close();
+            service.open();
+            load.mockClear();
+            const rows = service.channels();
+            for (const channel of rows)
+                await service.loadPrograms({
+                    channels: [channel],
+                    fromMs: 100_000,
+                    toMs: 200_000,
+                });
+            return load.mock.calls.map(([, id]) => id);
+        };
+
+        const first = await asked();
+        const again = await asked();
+        imported$.next('https://example.com/guide.xml');
+        const afterImport = await asked();
+        const againAfterImport = await asked();
+        edited$.next();
+        const afterEdit = await asked();
+
+        expect(first).toEqual([101, 102]);
+        expect(again).toEqual([102]);
+        expect(afterImport).toEqual([101, 102]);
+        expect(againAfterImport).toEqual([102]);
+        expect(afterEdit).toEqual([101, 102]);
+    });
+
     it('refreshes the playing copy when a catalogue recheck changes its EPG ID', async () => {
         service.setPlayback(one, true);
         const initial = [program(1)];
@@ -692,64 +728,6 @@ describe('XtreamEpgGuideSourceService', () => {
         service.setScope('all');
         service.activate('101');
         expect(play).toHaveBeenCalledWith(one, [one, two]);
-    });
-
-    // C108 A (Hugo, 23 Nov 2026 at 19:00: « C108A »): with Direct's switch
-    // « Masquer ceux qui ne répondent pas » on, the guide leaves out the
-    // channels whose provider answered without a byte, as Direct's tiles do —
-    // before the twins are grouped, so a twin that answers stands in for a
-    // muted one — and numbers its rows as those tiles.
-    it("leaves out the muted channels when Direct's switch is on, and numbers the rows as its tiles", async () => {
-        const twin = {
-            id: 15,
-            xtream_id: 105,
-            category_id: 8,
-            title: 'SYNTHETIC  CHANNEL A',
-        };
-        const three = {
-            id: 17,
-            xtream_id: 107,
-            category_id: 8,
-            title: 'Synthetic Channel C',
-        };
-        liveStreams.set([one, two, twin, three]);
-        const play = jest.fn();
-        service.bind(play);
-        const rows = () =>
-            service.channels().map(({ id, number }) => `${number}:${id}`);
-        expect(rows()).toEqual(['1:101', '2:102', '3:107']);
-
-        // Muted, the switch off: everything stays, as Direct's tiles.
-        mutedLive.set({ playlistId: playlist.id, ids: new Set([101, 102]) });
-        expect(rows()).toEqual(['1:101', '2:102', '3:107']);
-
-        // The switch on: the twin that answers takes the muted copy's row.
-        hideMutedLive.set(true);
-        expect(rows()).toEqual(['1:105', '2:107']);
-        service.setScope('7');
-        expect(rows()).toEqual([]);
-        service.setScope('8');
-        expect(rows()).toEqual(['1:105', '2:107']);
-        service.setScope('all');
-        service.activate('107');
-        expect(play).toHaveBeenCalledWith(three, [twin, three]);
-
-        // A programme search never reads a channel that is left out.
-        load.mockClear();
-        await service.searchPrograms('programme');
-        expect(load.mock.calls.map((call) => call[1]).sort()).toEqual([
-            105, 107,
-        ]);
-
-        // The favorites stay as they are, as the Favorites screen keeps them.
-        await settleFavorites();
-        service.setScope('favorites');
-        expect(rows()).toEqual(['1:102']);
-
-        // Another account's list never filters the one shown.
-        service.setScope('all');
-        mutedLive.set({ playlistId: 'another-portal', ids: new Set([101]) });
-        expect(rows()).toEqual(['1:101', '2:102', '3:107']);
     });
 
     // Seen in the exe on 20 Nov 2026 at 00:28 (`notes/ecrans-1322/
@@ -1129,6 +1107,47 @@ describe('XtreamEpgGuideSourceService', () => {
         expect(load.mock.calls.map((call) => call[1])).toEqual([101, 102]);
     });
 
+    it('reads what this PC knows before asking the provider, in a search and in the coverage check', async () => {
+        liveStreams.set([one, { ...two, epg_channel_id: ' sample.b ' }]);
+        answeredHere.mockResolvedValue(new Set(['sample.b']));
+        load.mockImplementation(async (_playlist, id) =>
+            id === 102 ? [program(102)] : []
+        );
+        const report = jest.fn();
+        await service.searchPrograms('programme', undefined, report);
+        expect(load.mock.calls.map(([, id]) => id)).toEqual([102, 101]);
+        expect(report.mock.calls[0][0]).toMatchObject({
+            matches: [{ channelId: '102' }],
+            checked: 1,
+            total: 2,
+        });
+
+        sourceRevision.update((value) => value + 1);
+        load.mockClear();
+        const coverage = await service.loadCoverage({
+            channels: service.channels(),
+            fromMs: 100000,
+            toMs: 200000,
+        });
+        expect(load.mock.calls.map(([, id]) => id)).toEqual([102, 101]);
+        expect([...coverage]).toEqual(['102']);
+
+        // The category looked at stays ahead of what this PC knows elsewhere.
+        service.setScope('7');
+        sourceRevision.update((value) => value + 1);
+        load.mockClear();
+        await service.searchPrograms('programme');
+        expect(load.mock.calls.map(([, id]) => id)).toEqual([101, 102]);
+
+        // A search given up asks this PC for nothing more.
+        answeredHere.mockClear();
+        const controller = new AbortController();
+        const given = service.searchPrograms('programme', controller.signal);
+        controller.abort();
+        await expect(given).rejects.toMatchObject({ name: 'AbortError' });
+        expect(answeredHere).toHaveBeenCalledTimes(1);
+    });
+
     it('searches distinct schedules and identifies the copy that produced the hit', async () => {
         const copy = {
             ...one,
@@ -1258,22 +1277,17 @@ describe('XtreamEpgGuideSourceService', () => {
         expect(play).not.toHaveBeenCalled();
     });
 
-    it("gives « Programmer l'enregistrement » the row's live stream for the open account", () => {
+    // C125 (Hugo, 24 Nov 2026 at 18:32: « si on peut totalement la
+    // supprimer »): the recordings left Aurora, so the Xtream guide no longer
+    // hands a row's stream over to « Programmer l'enregistrement ».
+    it('gives the guide no stream to record (C125)', () => {
         const row = service.channels().find((channel) => channel.id === '101');
         expect(row).toBeDefined();
-        if (!row) return;
-        expect(service.recordingTarget(row)).toMatchObject({
-            url: 'http://provider.example/live/101.ts',
-            channelName: 'Synthetic Channel A',
-            playlistId: 'synthetic-portal',
-            playlistName: 'Synthetic Portal',
-            sourceType: 'xtream',
-            epgChannelId: 'xtream:synthetic-portal:101',
-        });
-        expect(constructLiveUrl).toHaveBeenCalledWith(playlist, 101, 'ts');
-        // Another copy of the row (its EPG key changed): nothing to record.
-        expect(
-            service.recordingTarget({ ...row, epgKey: 'elsewhere' })
-        ).toBeNull();
+        expect('recordingTarget' in service).toBe(false);
+        expect(constructLiveUrl).not.toHaveBeenCalledWith(
+            expect.anything(),
+            101,
+            'ts'
+        );
     });
 });

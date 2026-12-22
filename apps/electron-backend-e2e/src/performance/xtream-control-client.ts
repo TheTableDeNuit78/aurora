@@ -28,12 +28,31 @@ export interface XtreamControlClientOptions {
     readonly token: string;
 }
 
+/**
+ * One request of the performance catalog the mock holds until released
+ * (its `barrier` rule, consumed by the request it matches): direct
+ * transport, the whole list (`all`), the n-th of its action since the last
+ * observation reset.
+ */
+export interface XtreamControlHoldRequest {
+    readonly action: string;
+    readonly id: string;
+    readonly occurrence: number;
+}
+
 export interface XtreamControlClient {
+    /** Arms a barrier rule; refused once the matching request has passed. */
+    holdRequest(hold: XtreamControlHoldRequest): Promise<void>;
     prepare(): Promise<XtreamPerformanceManifest>;
+    /** Lets the request a barrier holds go on; refused if none is held. */
+    releaseHeldRequest(id: string): Promise<void>;
     resetAll(): Promise<void>;
     resetObservations(): Promise<void>;
     state(): Promise<XtreamControlState>;
 }
+
+const HOLD_ID_PATTERN = /^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$/u;
+const HOLD_ACTION_PATTERN = /^get_[a-z_]{1,40}$/u;
 
 export function createXtreamControlClient(
     options: XtreamControlClientOptions
@@ -54,9 +73,14 @@ export function createXtreamControlClient(
     }
     const fetchImpl = configuredFetch ?? globalThis.fetch;
     const request = async (
-        path: '/__control/prepare' | '/__control/reset' | '/__control/state',
+        path:
+            | '/__control/barriers'
+            | `/__control/barriers/${string}/release`
+            | '/__control/prepare'
+            | '/__control/reset'
+            | '/__control/state',
         label: string,
-        body?: Readonly<Record<string, string>>
+        body?: Readonly<Record<string, unknown>>
     ): Promise<unknown> => {
         let response: Response;
         const requestUrl = `${origin}${path}`;
@@ -112,6 +136,49 @@ export function createXtreamControlClient(
         }
     };
     return Object.freeze({
+        async holdRequest(hold: XtreamControlHoldRequest) {
+            if (
+                !HOLD_ID_PATTERN.test(hold.id) ||
+                !HOLD_ACTION_PATTERN.test(hold.action) ||
+                !isPositiveSafeInteger(hold.occurrence)
+            ) {
+                throw new Error('Xtream hold request is invalid');
+            }
+            const value = await request('/__control/barriers', 'hold', {
+                id: hold.id,
+                match: {
+                    action: hold.action,
+                    categoryId: 'all',
+                    occurrence: hold.occurrence,
+                    scenario: 'performance-100k',
+                    transport: 'direct',
+                },
+            });
+            if (
+                !isRecordWithKeys(value, ['id', 'kind', 'match']) ||
+                Reflect.get(value, 'id') !== hold.id ||
+                Reflect.get(value, 'kind') !== 'barrier'
+            ) {
+                throw new Error('Xtream hold invalid control response');
+            }
+        },
+        async releaseHeldRequest(id: string) {
+            if (!HOLD_ID_PATTERN.test(id)) {
+                throw new Error('Xtream hold release is invalid');
+            }
+            const value = await request(
+                `/__control/barriers/${id}/release`,
+                'release',
+                {}
+            );
+            if (
+                !isRecordWithKeys(value, ['id', 'released']) ||
+                Reflect.get(value, 'id') !== id ||
+                Reflect.get(value, 'released') !== true
+            ) {
+                throw new Error('Xtream release invalid control response');
+            }
+        },
         async prepare() {
             const value = await request('/__control/prepare', 'prepare', {
                 scenario: 'performance-100k',
@@ -219,12 +286,21 @@ export function assertXtreamControlStateForScenario(
     input: unknown,
     expectedManifest: XtreamPerformanceManifest
 ): asserts input is XtreamControlState {
+    let seen = '?';
     try {
         const state = parseXtreamControlState(input);
+        seen = state.occurrences
+            .map(({ action, count }) => `${action}=${count}`)
+            .join(',');
         assertPreparedState(state, expectedManifest);
         assertXtreamScenarioObservations(scenarioId, state);
-    } catch {
-        throw new Error('invalid Xtream mock observations');
+    } catch (error) {
+        // The check and the provider actions in their order of arrival: no
+        // credential or response body, only what drifted.
+        const reason = error instanceof Error ? error.message : 'unreadable';
+        throw new Error(
+            `invalid Xtream mock observations: ${reason} | seen ${seen}`
+        );
     }
 }
 

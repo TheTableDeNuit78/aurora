@@ -1,6 +1,6 @@
 import { WritableSignal, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { TranslateModule, TranslateService } from '@ngx-translate/core';
+import { TranslateModule } from '@ngx-translate/core';
 import {
     DEFAULT_PLAYER_CAPABILITIES,
     createEmptyControlsState,
@@ -33,7 +33,6 @@ function createFakeController() {
         setQualityLevel: jest.fn(),
         setPlaybackSpeed: jest.fn(),
         setAspectRatio: jest.fn(),
-        toggleRecording: jest.fn(),
         togglePictureInPicture: jest.fn(),
     };
     const controller: PlayerController = { capabilities, state, commands };
@@ -296,48 +295,6 @@ describe('PlayerControlsComponent interactions', () => {
         });
     });
 
-    describe('recording', () => {
-        it('does nothing when recording is not available', () => {
-            component.toggleRecording();
-            expect(fake.commands.toggleRecording).not.toHaveBeenCalled();
-        });
-
-        it('toggles recording when capable and live', () => {
-            setCapabilities({ recording: true });
-            setState({ isLive: true });
-            fixture.detectChanges();
-
-            query('.player-controls__record-button')?.click();
-            expect(fake.commands.toggleRecording).toHaveBeenCalledTimes(1);
-        });
-
-        it('flashes feedback on recording start and stop transitions', () => {
-            const translate = TestBed.inject(TranslateService);
-            translate.setTranslation('de', {
-                EMBEDDED_MPV: {
-                    PLAYER: {
-                        RECORDING: 'Aufnahme',
-                        RECORDING_SAVED: 'Aufnahme gespeichert',
-                    },
-                },
-            });
-            translate.use('de');
-
-            setState({
-                isLive: true,
-                recording: { active: true, elapsedSeconds: 0, message: null },
-            });
-            fixture.detectChanges();
-            expect(component.feedback.current()?.label).toBe('Aufnahme');
-
-            setState({ isLive: true });
-            fixture.detectChanges();
-            expect(component.feedback.current()?.label).toBe(
-                'Aufnahme gespeichert'
-            );
-        });
-    });
-
     describe('reveal/hide interplay', () => {
         beforeEach(() => {
             jest.useFakeTimers();
@@ -391,7 +348,6 @@ describe('PlayerControlsComponent interactions', () => {
             fixture.detectChanges();
 
             surface.dispatchEvent(new MouseEvent('click', { bubbles: true }));
-            jest.advanceTimersByTime(250);
 
             expect(fake.commands.togglePlay).not.toHaveBeenCalled();
         });

@@ -221,14 +221,3 @@ export function sourceNeedsCheck(source: VodSourceDescriptor): boolean {
 
     return isUnchecked || hasMissingMetadata;
 }
-
-/** Portals have no logos, so the row falls back to a two-letter monogram. */
-export function sourceMonogram(playlistName: string): string {
-    const trimmed = (playlistName ?? '').trim();
-
-    if (!trimmed) {
-        return '?';
-    }
-
-    return [...trimmed].slice(0, 2).join('').toUpperCase();
-}

@@ -5,7 +5,6 @@ import os from 'node:os';
 import { dirname, join } from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
-import { readWindowsRuntimePin } from '../embedded-mpv/windows-runtime-pin.mjs';
 import { packagedExecutableName } from './packaged-executable.mjs';
 
 const currentDir = dirname(fileURLToPath(import.meta.url));
@@ -13,22 +12,6 @@ const require = createRequire(import.meta.url);
 const packageMetadata = JSON.parse(
     fs.readFileSync(join(currentDir, '..', '..', 'package.json'), 'utf8')
 );
-const buildAndMakeWorkflow = fs.readFileSync(
-    join(currentDir, '..', '..', '.github', 'workflows', 'build-and-make.yaml'),
-    'utf8'
-);
-const windowsRuntimeRefreshWorkflow = fs.readFileSync(
-    join(
-        currentDir,
-        '..',
-        '..',
-        '.github',
-        'workflows',
-        'refresh-windows-embedded-mpv-runtime.yaml'
-    ),
-    'utf8'
-);
-const windowsRuntimePin = readWindowsRuntimePin();
 const electronBuilderConfig = JSON.parse(
     fs.readFileSync(
         join(currentDir, '..', '..', 'electron-builder.json'),
@@ -66,102 +49,96 @@ const makerOptions = JSON.parse(
 );
 const generatedMetadataConfigPath =
     'apps/electron-backend/src/app/options/electron-builder.metadata.generated.json';
-const packageLayoutVerifier = fs.readFileSync(
-    join(currentDir, 'verify-electron-package-layout.mjs'),
-    'utf8'
-);
-const flatpakLauncherValidationSource = fs.readFileSync(
-    join(currentDir, 'flatpak-launcher-validation.cjs'),
-    'utf8'
-);
+// A Windows checkout (core.autocrlf) has it in CRLF: the patterns below
+// look for `\n}\n\n` (read in LF, as on Linux and macOS).
+const packageLayoutVerifier = fs
+    .readFileSync(
+        join(currentDir, 'verify-electron-package-layout.mjs'),
+        'utf8'
+    )
+    .replace(/\r\n/g, '\n');
 const electronAfterPackSource = fs.readFileSync(
     join(currentDir, 'electron-after-pack.cjs'),
     'utf8'
 );
-const frameCopyFilesModulePath = join(
-    currentDir,
-    'embedded-mpv-frame-copy-files.cjs'
-);
-const embeddedMpvPackagingSource = fs.readFileSync(
-    join(currentDir, 'embedded-mpv-packaging.cjs'),
-    'utf8'
-);
-const embeddedMpvBuildSource = fs.readFileSync(
-    join(
+// electron-builder's own collector over an installed package, with « files »
+// merged as the make merges them: the entry nx-electron adds last (its package
+// executor) over the ones of electron-builder.json.
+const collectPackageFiles = async (name, root, files) => {
+    const builderRequire = createRequire(require.resolve('electron-builder'));
+    const { doMergeConfigs } = builderRequire(
+        'app-builder-lib/out/util/config/config'
+    );
+    const { FileMatcher, getNodeModuleFileMatcher } = builderRequire(
+        'app-builder-lib/out/fileMatcher'
+    );
+    const { NodeModuleCopyHelper } = builderRequire(
+        'app-builder-lib/out/util/NodeModuleCopyHelper'
+    );
+    const config = doMergeConfigs([
+        { files: structuredClone(files) },
+        { files: ['!(**/*.+(js|css).map)'] },
+    ]);
+    const packager = {
+        appInfo: { type: 'commonjs' },
+        config,
+        debugLogger: { isEnabled: false },
+        getWorkspaceRoot: async () => currentDir,
+    };
+    const same = (text) => text;
+    const { patterns } = getNodeModuleFileMatcher(
         currentDir,
-        '..',
-        '..',
-        'apps',
-        'electron-backend',
-        'build-embedded-mpv.js'
-    ),
-    'utf8'
-);
-const embeddedMpvStageRuntimeSource = fs.readFileSync(
-    join(currentDir, '..', 'embedded-mpv', 'stage-runtime.mjs'),
-    'utf8'
-);
-const embeddedMpvWindowsArchiveStageSource = fs.readFileSync(
-    join(currentDir, '..', 'embedded-mpv', 'stage-windows-runtime-archive.mjs'),
-    'utf8'
-);
-const embeddedMpvWin32Source = fs.readFileSync(
-    join(
         currentDir,
-        '..',
-        '..',
-        'apps',
-        'electron-backend',
-        'native',
-        'src',
-        'embedded_mpv_win32.cc'
-    ),
-    'utf8'
-);
-const { validatePackagedEmbeddedMpv } = require('./embedded-mpv-packaging.cjs');
+        same,
+        electronBuilderConfig.win,
+        packager
+    );
+    const matcher = new FileMatcher(root, currentDir, same, patterns);
+    const kept = await new NodeModuleCopyHelper(
+        matcher,
+        packager
+    ).collectNodeModules({ dir: root, name }, [], join('node_modules', name));
+    return kept.map((file) => file.slice(root.length + 1).replace(/\\/g, '/'));
+};
 
-function writeWindowsHelperFixture(helperPath, importedDllName) {
-    const peOffset = 0x80;
-    const optionalHeaderOffset = peOffset + 24;
-    const optionalHeaderSize = 0xf0;
-    const sectionTableOffset = optionalHeaderOffset + optionalHeaderSize;
-    const importRva = 0x1000;
-    const importRawOffset = 0x200;
-    const importNameOffset = 0x30;
-    const image = Buffer.alloc(0x400);
-
-    image.write('MZ', 0, 'ascii');
-    image.writeUInt32LE(peOffset, 0x3c);
-    image.write('PE\0\0', peOffset, 'ascii');
-    image.writeUInt16LE(0x8664, peOffset + 4);
-    image.writeUInt16LE(1, peOffset + 6);
-    image.writeUInt16LE(optionalHeaderSize, peOffset + 20);
-    image.writeUInt16LE(0x20b, optionalHeaderOffset);
-    image.writeUInt32LE(0x200, optionalHeaderOffset + 60);
-    image.writeUInt32LE(16, optionalHeaderOffset + 108);
-    image.writeUInt32LE(importRva, optionalHeaderOffset + 120);
-    image.writeUInt32LE(40, optionalHeaderOffset + 124);
-    image.write('.idata\0\0', sectionTableOffset, 'ascii');
-    image.writeUInt32LE(0x200, sectionTableOffset + 8);
-    image.writeUInt32LE(importRva, sectionTableOffset + 12);
-    image.writeUInt32LE(0x200, sectionTableOffset + 16);
-    image.writeUInt32LE(importRawOffset, sectionTableOffset + 20);
-    image.writeUInt32LE(importRva + importNameOffset, importRawOffset + 12);
-    image.write(`${importedDllName}\0`, importRawOffset + importNameOffset);
-    fs.writeFileSync(helperPath, image);
-}
-
-test('Linux package identity does not expose the internal Electron backend project name', () => {
+test('the package identity does not expose the internal Electron backend project name', () => {
     assert.equal(electronBuilderConfig.productName, 'Aurora');
     assert.equal(electronBuilderConfig.extraMetadata?.name, 'iptvnator');
     assert.equal(electronBuilderConfig.extraMetadata?.productName, 'Aurora');
-    assert.equal(electronBuilderConfig.linux?.executableName, 'iptvnator');
     assert.equal(electronBuilderConfig.extraMetadata?.desktopName, 'iptvnator');
-    assert.ok(
-        electronBuilderConfig.linux?.executableArgs?.includes(
-            '--ozone-platform=x11'
-        )
-    );
+});
+
+test('Aurora is packaged for Windows only (C571)', () => {
+    // Hugo, 18 Dec 2026 at 13:48: the Linux and macOS packages IPTVnator
+    // published left with its release tooling.
+    for (const key of [
+        'mac',
+        'dmg',
+        'linux',
+        'deb',
+        'rpm',
+        'appImage',
+        'flatpak',
+        'snap',
+    ]) {
+        assert.equal(electronBuilderConfig[key], undefined, key);
+    }
+    const helpers = fs
+        .readdirSync(currentDir)
+        .filter((file) => /linux|snap|flatpak|macos|darwin/i.test(file));
+    assert.deepEqual(helpers, []);
+    for (const folder of ['linux', 'macos']) {
+        assert.equal(
+            fs.existsSync(
+                join(currentDir, '..', '..', 'apps', 'electron-backend', folder)
+            ),
+            false,
+            folder
+        );
+    }
+    for (const source of [electronAfterPackSource, packageLayoutVerifier]) {
+        assert.doesNotMatch(source, /linux|flatpak|snap|darwin|macos/i);
+    }
 });
 
 test('Windows package identity is Aurora and updates the old Aurora app in place', () => {
@@ -169,8 +146,7 @@ test('Windows package identity is Aurora and updates the old Aurora app in place
     // installer finds a previous installation by the GUID it derives from the
     // app id (NsisTarget: UUID.v5(appInfo.id, ...)), so Windows takes the old
     // app's id; with IPTVnator's it would replace an installed IPTVnator
-    // instead. Linux keeps the top-level id: Flatpak names its metainfo and
-    // launcher trust check after it.
+    // instead.
     const builderRequire = createRequire(require.resolve('electron-builder'));
     const { AppInfo } = builderRequire('app-builder-lib/out/appInfo');
     const info = {
@@ -185,12 +161,130 @@ test('Windows package identity is Aurora and updates the old Aurora app in place
     assert.equal(windows.id, 'com.hugo.aurora');
     assert.equal(windows.productName, 'Aurora');
     assert.equal(windows.productFilename, 'Aurora');
+});
 
-    const linux = new AppInfo(info, null, electronBuilderConfig.linux);
-    assert.equal(linux.id, 'com.fourgray.iptvnator');
+test("the Windows installer shows Hugo as publisher and leaves IPTVnator's file classes alone (C302)", async () => {
+    // Measured on Hugo's PC on 3 Dec 2026 (an installer with another GUID,
+    // everything restored after): Windows' « Applications » named 4gray,
+    // IPTVnator's author, as Aurora's publisher (the old Aurora: « Hugo »);
+    // and the file classes bore IPTVnator's names, « M3U Playlist »: the
+    // uninstaller deletes its class keys whole (FileAssociation.nsh,
+    // APP_UNASSOCIATE), so IPTVnator lost its .m3u files.
+    const { buildElectronBuilderMetadata } =
+        await import('./generate-electron-builder-metadata.mjs');
+    const builderRequire = createRequire(require.resolve('electron-builder'));
+    const { AppInfo } = builderRequire('app-builder-lib/out/appInfo');
+    const libRequire = createRequire(
+        builderRequire.resolve('app-builder-lib/out/appInfo')
+    );
+    const { UUID } = libRequire('builder-util-runtime');
+    // What the packaging extends (maker.options.json): the generator writes
+    // it from package.json before each make (generate-builder-metadata).
+    const generated = buildElectronBuilderMetadata(
+        packageMetadata,
+        electronBuilderConfig
+    );
+    const windows = new AppInfo(
+        {
+            config: electronBuilderConfig,
+            metadata: {
+                ...packageMetadata,
+                ...electronBuilderConfig.extraMetadata,
+                ...generated.extraMetadata,
+            },
+            framework: { defaultAppIdPrefix: 'com.electron.' },
+        },
+        null,
+        electronBuilderConfig.win
+    );
+    assert.equal(windows.companyName, 'Hugo');
     assert.equal(
-        electronBuilderConfig.flatpak.files[0][1],
-        `/share/metainfo/${linux.id}.metainfo.xml`
+        windows.copyright,
+        `Copyright © ${new Date().getFullYear()} Hugo`
+    );
+    // Still the old Aurora's uninstall key (NsisTarget: UUID.v5 of the id in
+    // electron-builder's namespace): the installer replaces it (C31 B).
+    assert.equal(electronBuilderConfig.nsis.guid, undefined);
+    assert.equal(
+        UUID.v5(windows.id, UUID.parse('50e065bc-3134-11e6-9bab-38c9862bdaf3')),
+        'cf77ccdb-19cd-57f9-a0c6-d3134ffc04a4'
+    );
+    for (const association of electronBuilderConfig.fileAssociations) {
+        assert.notEqual(association.name, 'M3U Playlist');
+        assert.notEqual(association.name, 'M3U8 Playlist');
+        assert.match(association.name, /^Aurora /);
+    }
+});
+
+test('uninstalling Aurora gives .m3u and .m3u8 back to the app that had them, never during an update', () => {
+    // Measured on Hugo's PC on 3 Dec 2026 (an installer with another GUID,
+    // everything restored after): electron-builder's APP_UNASSOCIATE only
+    // deletes Aurora's class, so .m3u was left pointing at a class that no
+    // longer existed, while IPTVnator's was still there. The real run of the
+    // installer (install, update over it, uninstall) is the proof that it
+    // works; this test keeps the script wired and makensis-safe.
+    const include = electronBuilderConfig.nsis.include;
+    assert.equal(include, 'tools/packaging/nsis/aurora-file-associations.nsh');
+    const script = fs
+        .readFileSync(join(currentDir, '..', '..', include), 'utf8')
+        .replace(/\r\n/g, '\n');
+    // makensis reads it without a byte order mark.
+    // (Every code unit above 0x7f: the same check as "not ASCII", written
+    // without a control character so the lint accepts it.)
+    assert.doesNotMatch(script, /[\u0080-￿]/);
+    const macro = (name) => {
+        const found = script.match(
+            new RegExp(`\\n!macro ${name}\\n([\\s\\S]*?)\\n!macroend`)
+        );
+        assert.ok(found, `macro ${name}`);
+        return found[1];
+    };
+    const init = macro('customInit');
+    const install = macro('customInstall');
+    const uninstall = macro('customUnInstall');
+    const keep = macro('auroraKeepPrevious EXT CLASS USER ALL');
+    const giveBack = macro('auroraGiveBack EXT CLASS');
+    // Each association of the installer, kept then given back by its class.
+    const windowsAssociations = electronBuilderConfig.fileAssociations.map(
+        ({ ext, name }) => ({ ext, name })
+    );
+    assert.deepEqual(windowsAssociations, [
+        { ext: 'm3u', name: 'Aurora M3U Playlist' },
+        { ext: 'm3u8', name: 'Aurora M3U8 Playlist' },
+    ]);
+    for (const { ext, name } of windowsAssociations) {
+        assert.match(
+            init,
+            new RegExp(`HKCU "Software\\\\Classes\\\\\\.${ext}" ""`)
+        );
+        assert.match(
+            init,
+            new RegExp(`HKLM "Software\\\\Classes\\\\\\.${ext}" ""`)
+        );
+        assert.match(
+            install,
+            new RegExp(`auroraKeepPrevious "${ext}" "${name}" `)
+        );
+        assert.match(
+            uninstall,
+            new RegExp(`auroraGiveBack "${ext}" "${name}"`)
+        );
+    }
+    // The class kept is the one before Aurora: an update finds Aurora's own.
+    assert.match(keep, /\$installMode == "all"/);
+    assert.match(keep, /\$\{if\} \$R9 != "\$\{CLASS\}"/);
+    // Given back on a real uninstall only, and only while still Aurora's.
+    assert.match(uninstall, /^\s*\$\{ifNot\} \$\{isUpdated\}/);
+    assert.match(giveBack, /\$\{if\} \$R8 == "\$\{CLASS\}"/);
+    assert.match(
+        giveBack,
+        /DeleteRegValue SHELL_CONTEXT "Software\\Classes\\\.\$\{EXT\}" "AuroraPrevious"/
+    );
+    // makensis runs with -WX: a variable the uninstaller never uses would stop
+    // the build, so they exist only where the installer is compiled.
+    assert.match(
+        script,
+        /!ifndef BUILD_UNINSTALLER\n(\s+Var auroraPrevious\w+\n){4}!endif/
     );
 });
 
@@ -210,35 +304,18 @@ test('the packaged smoke launcher looks for the executable electron-builder buil
     };
     const windowsName = new AppInfo(info, null, electronBuilderConfig.win)
         .productFilename;
-    const macName = new AppInfo(info, null, electronBuilderConfig.mac)
-        .productFilename;
 
     assert.equal(
-        packagedExecutableName(electronBuilderConfig, 'windows'),
+        packagedExecutableName(electronBuilderConfig),
         `${windowsName}.exe`
     );
+    assert.equal(packagedExecutableName(electronBuilderConfig), 'Aurora.exe');
     assert.equal(
-        packagedExecutableName(electronBuilderConfig, 'windows'),
-        'Aurora.exe'
-    );
-    assert.equal(
-        packagedExecutableName(electronBuilderConfig, 'macos'),
-        join(`${macName}.app`, 'Contents', 'MacOS', macName)
-    );
-    assert.equal(
-        packagedExecutableName(electronBuilderConfig, 'linux'),
-        'iptvnator'
-    );
-    assert.equal(
-        packagedExecutableName(
-            { productName: 'Aurora', win: { executableName: 'aurora-player' } },
-            'windows'
-        ),
+        packagedExecutableName({
+            productName: 'Aurora',
+            win: { executableName: 'aurora-player' },
+        }),
         'aurora-player.exe'
-    );
-    assert.throws(
-        () => packagedExecutableName(electronBuilderConfig, 'beos'),
-        /Unknown platform/
     );
 });
 
@@ -252,9 +329,8 @@ test('the packaged smoke launcher names no executable itself (C31)', () => {
 
     assert.doesNotMatch(launcher, /IPTVnator|iptvnator|Aurora\.exe|\.app['"]/);
     assert.equal(
-        launcher.match(/packagedExecutableName\(builderConfig, '(\w+)'\)/g)
-            ?.length,
-        3
+        launcher.match(/packagedExecutableName\(builderConfig\)/g)?.length,
+        1
     );
 });
 
@@ -347,127 +423,272 @@ test('Windows targets only architectures better-sqlite3 ships a module for', () 
     }
 });
 
-test('AppImage desktop metadata supports AppManager without changing other Linux packages', async () => {
-    // Exercise the installed builder: target-specific desktop fields must merge
-    // with Linux defaults, and the builder must keep generating the version.
-    const builderRequire = createRequire(require.resolve('electron-builder'));
-    const { default: AppImageTarget } = builderRequire(
-        'app-builder-lib/out/targets/appimage/AppImageTarget'
+test('the package carries one SQLite engine, the one it loads, and not its C sources', async () => {
+    // electron-builder's own collector over the installed better-sqlite3: the
+    // seven engines of other systems and the sources were 25.3 MB of the app.
+    const sqliteRoot = dirname(require.resolve('better-sqlite3/package.json'));
+    const collect = (files) =>
+        collectPackageFiles('better-sqlite3', sqliteRoot, files);
+
+    const kept = await collect(electronBuilderConfig.files);
+    assert.deepEqual(
+        kept.filter((file) => /^(prebuilds|deps|src)\//.test(file)),
+        ['prebuilds/win32-x64.node']
     );
-    const { LinuxTargetHelper } = builderRequire(
-        'app-builder-lib/out/targets/LinuxTargetHelper'
-    );
-    for (const version of [
-        packageMetadata.version,
-        '0.24.1',
-        '0.25.0-beta.1',
+    for (const file of [
+        'package.json',
+        'lib/index.js',
+        'lib/binding.js',
+        'lib/database.js',
     ]) {
-        const config = structuredClone(electronBuilderConfig);
-        const packager = {
-            config,
-            platformSpecificBuildOptions: config.linux,
-            executableName: config.linux.executableName,
-            fileAssociations: config.fileAssociations,
-            info: { metadata: { ...packageMetadata, ...config.extraMetadata } },
-            appInfo: {
-                productName: config.productName,
-                description: packageMetadata.description,
-                buildVersion: version,
-            },
-        };
-        const helper = new LinuxTargetHelper(packager);
-        const target = new AppImageTarget(
-            'AppImage',
-            packager,
-            helper,
-            os.tmpdir()
+        assert.ok(kept.includes(file), file);
+    }
+    // Without the filter they would all come: the installed module has them.
+    const all = await collect(['!**/*.map']);
+    assert.ok(all.includes('prebuilds/linux-x64.node'));
+    assert.ok(all.includes('deps/sqlite3/sqlite3.c'));
+});
+
+// What Aurora's Node side asks for by name (webpack's externals of the main
+// process, its preload and its workers), and `ms`, declared for `debug`
+// (issue #1103). Every other dependency of package.json is compiled into the
+// screens or into a worker.
+const LOADED_BY_NODE = [
+    '@noble/hashes',
+    'axios',
+    'better-sqlite3',
+    'drizzle-orm',
+    'electron-conf',
+    'ffmpeg-static',
+    'iptv-playlist-parser',
+    'ms',
+    'proxy-from-env',
+];
+
+/** The folder of a package, found as Node finds it from another one. */
+function installedRoot(name, fromDir) {
+    for (let dir = fromDir; ; dir = dirname(dir)) {
+        const root = join(dir, 'node_modules', name);
+        if (fs.existsSync(join(root, 'package.json'))) {
+            return fs.realpathSync(root);
+        }
+        if (dirname(dir) === dir) {
+            return null;
+        }
+    }
+}
+
+test('the package leaves out what only the screens use, and keeps all Node loads', async () => {
+    // Measured in win-unpacked, 22 Dec 2026: 72 packages of 126 that nothing
+    // loads, 77.6 MB and 10,493 files (Shaka, hls.js, Angular, date-fns…),
+    // already compiled into web/ and hosted-pwa/.
+    const workspace = join(currentDir, '..', '..');
+    const direct = Object.keys(packageMetadata.dependencies);
+    for (const name of LOADED_BY_NODE) {
+        assert.ok(direct.includes(name), `${name} must stay a dependency`);
+    }
+    const shipped = async (name, root) =>
+        (await collectPackageFiles(name, root, electronBuilderConfig.files))
+            .length > 0;
+
+    // A new dependency has to say its side: in LOADED_BY_NODE, or left out by
+    // « files » in electron-builder.json.
+    const wrong = [];
+    for (const name of direct) {
+        const root = installedRoot(name, workspace);
+        assert.ok(root, `${name} is not installed`);
+        if ((await shipped(name, root)) !== LOADED_BY_NODE.includes(name)) {
+            wrong.push(name);
+        }
+    }
+    assert.deepEqual(wrong, []);
+
+    // No filter takes a package one of them needs, however deep.
+    const seen = new Set();
+    const queue = LOADED_BY_NODE.map((name) => [name, workspace]);
+    while (queue.length > 0) {
+        const [name, fromDir] = queue.pop();
+        const root = installedRoot(name, fromDir);
+        if (!root || seen.has(root)) {
+            continue;
+        }
+        seen.add(root);
+        assert.ok(await shipped(name, root), `${name} (from ${fromDir})`);
+        const manifest = JSON.parse(
+            fs.readFileSync(join(root, 'package.json'), 'utf8')
         );
-        const desktop = await target.desktopEntry.value;
-        const fields = Object.fromEntries(
-            desktop
-                .split('\n')
-                .filter((line) => line.includes('='))
-                .map((line) => {
-                    const separator = line.indexOf('=');
-                    return [
-                        line.slice(0, separator),
-                        line.slice(separator + 1),
-                    ];
-                })
-        );
-        assert.equal(fields['X-AppImage-Name'], 'Aurora');
-        assert.equal(fields['X-AppImage-Version'], version);
+        for (const dependency of Object.keys(manifest.dependencies ?? {})) {
+            queue.push([dependency, root]);
+        }
+    }
+    assert.ok(seen.size > LOADED_BY_NODE.length);
+});
+
+test("the package carries Aurora's languages of Electron, and only them", () => {
+    // Electron comes with 55 of them (47 MB); Aurora speaks two.
+    const spoken = fs
+        .readdirSync(join(currentDir, '..', '..', 'apps/web/src/assets/i18n'))
+        .map((file) => file.replace(/\.json$/, ''))
+        .sort();
+    const kept = electronBuilderConfig.electronLanguages;
+    assert.deepEqual(kept.map((name) => name.split('-')[0]).sort(), spoken);
+    // A name Electron does not have would leave the app without it.
+    const locales = join(dirname(require('electron')), 'locales');
+    for (const name of kept) {
+        assert.ok(fs.existsSync(join(locales, `${name}.pak`)), name);
+    }
+});
+
+test('the workers ship without their source maps, where Aurora looks for them', () => {
+    const builderRequire = createRequire(require.resolve('electron-builder'));
+    const { getFileMatchers } = builderRequire(
+        'app-builder-lib/out/fileMatcher'
+    );
+    const resources = join(currentDir, 'resources');
+    const workspace = join(currentDir, '..', '..');
+    const matchers = getFileMatchers(
+        electronBuilderConfig,
+        'extraResources',
+        resources,
+        {
+            macroExpander: (text) => text,
+            customBuildOptions: electronBuilderConfig.win,
+            globalOutDir: join(workspace, 'dist', 'executables'),
+            defaultSrc: workspace,
+        }
+    );
+    const workers = join('dist', 'apps', 'electron-backend', 'workers');
+    const matcher = matchers.find(
+        ({ from }) => from === join(workspace, workers)
+    );
+    assert.ok(matcher);
+    assert.equal(matcher.to, join(resources, workers));
+    const ships = (file) =>
+        matcher.createFilter()(join(matcher.from, file), {
+            isDirectory: () => false,
+        });
+    assert.equal(ships('database.worker.js'), true);
+    assert.equal(ships('database.worker.js.map'), false);
+});
+
+test("the exe takes the phone's screens from the desktop's build", async () => {
+    // The second Angular build was 48 s of the 117 s of an exe (21 Dec 2026).
+    const targets = electronProjectConfig.targets;
+    for (const target of [targets.make, targets.package]) {
+        assert.ok(target.dependsOn.includes('web:hosted-from-build'));
+        assert.ok(!target.dependsOn.includes('web:build-hosted'));
+    }
+    // The copy is right as long as both compile the same thing: only the base
+    // may differ, and the two options `pwa` writes at the builder's defaults.
+    const web = JSON.parse(
+        fs.readFileSync(
+            join(currentDir, '..', '..', 'apps', 'web', 'project.json'),
+            'utf8'
+        )
+    ).targets;
+    assert.deepEqual(web['hosted-from-build'].dependsOn, ['build']);
+    assert.equal(web.build.defaultConfiguration, 'production');
+    const { baseHref: desktopBase, ...desktop } =
+        web.build.configurations.production;
+    const {
+        baseHref: phoneBase,
+        extractLicenses,
+        sourceMap,
+        ...phone
+    } = web.build.configurations.pwa;
+    assert.deepEqual(phone, desktop);
+    assert.deepEqual(
+        [desktopBase, phoneBase, extractLicenses, sourceMap],
+        ['./', '/', true, false]
+    );
+
+    const { buildHostedPwaFromWeb } = await import('./hosted-pwa-from-web.mjs');
+    const dir = fs.mkdtempSync(join(os.tmpdir(), 'aurora-hosted-pwa-'));
+    const webDir = join(dir, 'web');
+    const hostedDir = join(dir, 'hosted-pwa');
+    const page = (base) => `<head><base href="${base}"/></head>`;
+    const write = (file, text) => {
+        fs.mkdirSync(dirname(file), { recursive: true });
+        fs.writeFileSync(file, text);
+    };
+    try {
+        write(join(webDir, 'index.html'), page('./'));
+        write(join(webDir, 'main-AbCd_1-2.js'), 'main');
+        write(join(webDir, 'assets', 'i18n', 'fr.json'), '{}');
+        write(join(webDir, '3rdpartylicenses.txt'), 'licenses');
+        write(join(hostedDir, 'browser', 'main-OLD.js'), 'yesterday');
+        buildHostedPwaFromWeb(webDir, hostedDir);
+        const read = (...file) =>
+            fs.readFileSync(join(hostedDir, ...file), 'utf8');
+        assert.deepEqual(fs.readdirSync(hostedDir).sort(), [
+            '3rdpartylicenses.txt',
+            'browser',
+        ]);
+        assert.deepEqual(fs.readdirSync(join(hostedDir, 'browser')).sort(), [
+            'assets',
+            'index.html',
+            'main-AbCd_1-2.js',
+        ]);
+        assert.equal(read('browser', 'index.html'), page('/'));
+        assert.equal(read('browser', 'main-AbCd_1-2.js'), 'main');
+        assert.equal(read('browser', 'assets', 'i18n', 'fr.json'), '{}');
+        // The desktop's own page keeps its base.
         assert.equal(
-            fields['X-AppImage-Homepage'],
-            'https://github.com/4gray/iptvnator'
+            fs.readFileSync(join(webDir, 'index.html'), 'utf8'),
+            page('./')
         );
-        assert.equal(
-            fields['X-AppImage-UpdateURL'],
-            'https://github.com/4gray/iptvnator'
+
+        // Another build in that folder: refused, and nothing is touched.
+        write(join(webDir, 'index.html'), page('/'));
+        assert.throws(
+            () => buildHostedPwaFromWeb(webDir, hostedDir),
+            /is not the desktop build/
         );
-        assert.equal(fields.StartupWMClass, 'iptvnator');
-        assert.equal(fields.Exec, 'AppRun --ozone-platform=x11 %U');
-        assert.equal(
-            fields.MimeType,
-            'audio/x-mpegurl;application/vnd.apple.mpegurl;'
+        write(join(webDir, 'index.html'), page('./'));
+        fs.renameSync(
+            join(webDir, 'main-AbCd_1-2.js'),
+            join(webDir, 'main.js')
         );
-        // A runner-wide architecture override would mislabel the ARM builds.
-        assert.equal(fields['X-AppImage-Arch'], undefined);
-        const otherDesktop = await helper.computeDesktopEntry(
-            config.linux,
-            'iptvnator %U'
+        assert.throws(
+            () => buildHostedPwaFromWeb(webDir, hostedDir),
+            /not a production build/
         );
-        assert.doesNotMatch(otherDesktop, /^X-AppImage-/m);
-        assert.match(otherDesktop, /^StartupWMClass=iptvnator$/m);
-        assert.equal(helper.getDesktopFileName(), 'iptvnator');
+        assert.equal(read('browser', 'index.html'), page('/'));
+    } finally {
+        fs.rmSync(dir, { recursive: true, force: true });
     }
 });
 
 test('playlist file associations are registered with the operating system', () => {
     // Without these the OS never offers IPTVnator as a handler, so every
     // runtime path for an OS-supplied playlist is unreachable by double-click.
+    // Aurora's own class names (C302): see the Windows installer test below.
     assert.deepEqual(electronBuilderConfig.fileAssociations, [
         {
             ext: 'm3u',
-            name: 'M3U Playlist',
-            description: 'IPTV playlist',
+            name: 'Aurora M3U Playlist',
+            description: 'Playlist IPTV',
             mimeType: 'audio/x-mpegurl',
             role: 'Viewer',
         },
         {
             ext: 'm3u8',
-            name: 'M3U8 Playlist',
-            description: 'IPTV playlist',
+            name: 'Aurora M3U8 Playlist',
+            description: 'Playlist IPTV',
             mimeType: 'application/vnd.apple.mpegurl',
             role: 'Viewer',
         },
     ]);
 
-    // Electron Builder derives the Linux desktop entry's MimeType from these
-    // `mimeType` fields, and assigns it *after* spreading `linux.desktop.entry`
-    // — so declaring MimeType there instead would be silently overwritten.
-    assert.equal(
-        electronBuilderConfig.linux?.desktop?.entry?.MimeType,
-        undefined
-    );
-
     // Each association needs its own extension: Electron Builder derives the
-    // per-extension NSIS registry entries and the Linux `<glob>` in
-    // /usr/share/mime from `ext`, one mimeType per association.
+    // per-extension NSIS registry entries from `ext`.
     const extensions = electronBuilderConfig.fileAssociations.map(
         (association) => association.ext
     );
     assert.equal(new Set(extensions).size, extensions.length);
 });
 
-test('no auto-update feed is packaged (the release workflow stays as IPTVnator wrote it)', () => {
-    // \r?\n keeps this host-agnostic: Windows checkouts with autocrlf see
-    // CRLF in the workflow file.
-    const releaseFiles = buildAndMakeWorkflow.match(
-        /files: \|\r?\n([\s\S]*?)\r?\n\s+env:/
-    )?.[1];
-
-    assert.ok(releaseFiles, 'release upload files block must exist');
+test('no auto-update feed is packaged', () => {
     // Aurora has no automatic updates (Hugo #434; again on 17 Nov 2026 at
     // 01:28: « il faudrait carrément le désactiver ou le supprimer »). Only an
     // explicit null stops electron-builder from writing `app-update.yml` into
@@ -475,55 +696,23 @@ test('no auto-update feed is packaged (the release workflow stays as IPTVnator w
     // feed from `repository`, a CI slug, GH_TOKEN or the git origin
     // (app-builder-lib `getPublishConfigsForUpdateInfo`).
     assert.equal(electronBuilderConfig.publish, null);
-    assert.deepEqual(electronBuilderConfig.mac?.target, [
-        {
-            target: 'dmg',
-            arch: ['x64', 'arm64'],
-        },
-        {
-            target: 'zip',
-            arch: ['x64', 'arm64'],
-        },
-    ]);
-    assert.match(buildAndMakeWorkflow, /dist\/executables\/\*\*\/latest\.yml/);
-    assert.match(
-        buildAndMakeWorkflow,
-        /dist\/executables\/\*\*\/latest-mac\.yml/
-    );
-    assert.match(
-        buildAndMakeWorkflow,
-        /dist\/executables\/\*\*\/latest-linux\*\.yml/
-    );
-    assert.match(buildAndMakeWorkflow, /dist\/executables\/\*\*\/\*\.blockmap/);
-    assert.match(buildAndMakeWorkflow, /Merge macOS updater metadata/);
-    assert.match(buildAndMakeWorkflow, /artifacts\/latest-mac\.yml/);
-    assert.doesNotMatch(
-        releaseFiles,
-        /artifacts\/macos-(?:x64|arm64)-artifacts\/latest-mac\.yml/
-    );
-    assert.match(
-        buildAndMakeWorkflow,
-        /artifacts\/linux-portable-artifacts\/latest-linux\*\.yml/
-    );
-    assert.match(
-        buildAndMakeWorkflow,
-        /artifacts\/windows-artifacts\/latest\.yml/
-    );
-
-    const makeCommands = [
-        ...buildAndMakeWorkflow.matchAll(/run: (pnpm run make:app[^\n]*)/g),
-    ].map((match) => match[1].trim());
-    assert.ok(makeCommands.length >= 2, 'workflow must package Electron apps');
-    assert.deepEqual(
-        [...new Set(makeCommands)],
-        ['pnpm run make:app -- --publishPolicy=never']
-    );
 });
 
 test('the packaged main process imports no automatic updater (Hugo #434)', () => {
-    // electron-updater stays in package.json: deferred-events.spec.ts:16
-    // mocks it without `virtual: true`, so removing it would break that spec.
-    // What matters is that nothing shipped loads it (gone since df8a75729).
+    // Nothing shipped loads it (gone since df8a75729), and the dependency
+    // left package.json with the updater's dead code
+    // (3R-CODE-MORT-MAJ-DEBRANCHEES-F1): the installer carries no updater.
+    for (const field of [
+        'dependencies',
+        'devDependencies',
+        'optionalDependencies',
+    ]) {
+        assert.equal(
+            Object.hasOwn(packageMetadata[field] ?? {}, 'electron-updater'),
+            false,
+            `electron-updater in ${field}`
+        );
+    }
     const sourceRoot = join(
         currentDir,
         '..',
@@ -629,103 +818,26 @@ test('package layout verifier uses canonical helpers and direct dependencies', (
         packageLayoutVerifier,
         /builderEffectiveConfigPath && fileExists\(builderEffectiveConfigPath\)/
     );
-    assert.match(packageLayoutVerifier, /IPTVNATOR_LINUX_FRAME_COPY_PROFILE/);
-    assert.match(packageLayoutVerifier, /profile:\s*linuxFrameCopyProfile/);
-    assert.match(packageLayoutVerifier, /targetNames:\s*linuxTargetNames/);
+    // C318 c (3b3b2b): the embedded MPV player left Aurora, so the verifier
+    // reads no frame-copy profile nor "required" switch, and checks that no
+    // package carries the native folder instead of validating its runtime.
+    for (const removed of [
+        /IPTVNATOR_LINUX_FRAME_COPY_PROFILE/,
+        /IPTVNATOR_REQUIRE_EMBEDDED_MPV/,
+        /validateLinuxProfileTargets/,
+        /validatePackagedEmbeddedMpv/,
+        /linux-frame-copy-profile\.cjs/,
+        /getEmbeddedMpvAddonArch/,
+    ]) {
+        assert.doesNotMatch(packageLayoutVerifier, removed);
+    }
     assert.match(
         packageLayoutVerifier,
-        /validateLinuxProfileTargets\(\s*linuxFrameCopyProfile,\s*linuxTargetNames\s*\)/s
-    );
-    assert.match(packageLayoutVerifier, /dirArch !== 'x64'/);
-    assert.doesNotMatch(packageLayoutVerifier, /getEmbeddedMpvAddonArch/);
-    assert.match(electronAfterPackSource, /targetArch !== 'x64'/);
-    assert.match(
-        packageLayoutVerifier,
-        /const\s*{\s*resolveLinuxLauncherLayout\s*}\s*=\s*require\(['"]\.\/linux-launcher-layout\.cjs['"]\)/
+        /verifyNoEmbeddedMpvNativeFolder\(\s*resourceDir,\s*errors\s*\)/
     );
     assert.match(
-        packageLayoutVerifier,
-        /const\s*{\s*validateFlatpakLauncher\s*,?\s*}\s*=\s*require\(['"]\.\/flatpak-launcher-validation\.cjs['"]\)/
-    );
-    assert.match(
-        packageLayoutVerifier,
-        /function verifyLinuxLauncher\(\s*resourceDir,\s*targetNames,\s*errors\s*\)/
-    );
-    assert.match(
-        packageLayoutVerifier,
-        /resolveLinuxLauncherLayout\(\s*targetNames,\s*linuxExecutableName\s*\)/
-    );
-    assert.match(
-        packageLayoutVerifier,
-        /verifyLinuxLauncher\(\s*resourceDir,\s*linuxTargetNames,\s*errors\s*\)/
-    );
-
-    const launcherVerifier = packageLayoutVerifier.match(
-        /function verifyLinuxLauncher\([\s\S]*?\n}\n\nfunction verifyFlatpakPermissions/
-    )?.[0];
-    assert.ok(launcherVerifier);
-    assert.ok(
-        launcherVerifier.indexOf('resolveLinuxLauncherLayout(') <
-            launcherVerifier.indexOf('const launcherBinaryPath')
-    );
-    assert.match(
-        launcherVerifier,
-        /if \(!launcherLayout\.wrapperRequired\) \{\s*errors\.push\(\s*\.\.\.validateFlatpakLauncher\(\s*appDir,\s*linuxExecutableName\s*\)\s*\);\s*return;\s*\}\s*const launcherBinaryPath[\s\S]*?fs\.readFileSync\(launcherPath,\s*['"]utf8['"]\)/
-    );
-});
-
-test('Flatpak launcher validation locks descriptor-based ELF inspection', () => {
-    assert.match(
-        flatpakLauncherValidationSource,
-        /const expectedElfMagic = Buffer\.from\(\[\s*0x7f,\s*0x45,\s*0x4c,\s*0x46,?\s*\]\)/
-    );
-    assert.match(
-        flatpakLauncherValidationSource,
-        /descriptor = fs\.openSync\(\s*launcherPath,\s*fs\.constants\.O_RDONLY\s*\|\s*fs\.constants\.O_NOFOLLOW\s*\)/
-    );
-    assert.match(
-        flatpakLauncherValidationSource,
-        /launcherStat = fs\.fstatSync\(descriptor\)/
-    );
-    assert.match(
-        flatpakLauncherValidationSource,
-        /const elfMagic = Buffer\.alloc\(expectedElfMagic\.length\)/
-    );
-    assert.match(
-        flatpakLauncherValidationSource,
-        /bytesRead = fs\.readSync\(\s*descriptor,\s*elfMagic,\s*0,\s*elfMagic\.length,\s*0\s*\)/
-    );
-    assert.match(
-        flatpakLauncherValidationSource,
-        /bytesRead !== expectedElfMagic\.length/
-    );
-    assert.match(
-        flatpakLauncherValidationSource,
-        /finally\s*{\s*try\s*{\s*fs\.closeSync\(descriptor\)/
-    );
-
-    const openOffset = flatpakLauncherValidationSource.indexOf(
-        'descriptor = fs.openSync('
-    );
-    const statOffset = flatpakLauncherValidationSource.indexOf(
-        'launcherStat = fs.fstatSync(descriptor)'
-    );
-    const readOffset = flatpakLauncherValidationSource.indexOf(
-        'bytesRead = fs.readSync('
-    );
-    const finallyOffset = flatpakLauncherValidationSource.indexOf(
-        '} finally {',
-        readOffset
-    );
-    const closeOffset = flatpakLauncherValidationSource.indexOf(
-        'fs.closeSync(descriptor)',
-        finallyOffset
-    );
-    assert.ok(
-        openOffset < statOffset &&
-            statOffset < readOffset &&
-            readOffset < finallyOffset &&
-            finallyOffset < closeOffset
+        electronAfterPackSource,
+        /assertNoEmbeddedMpvNativeFolder\(getResourceDir\(params\)\)/
     );
 });
 
@@ -752,17 +864,10 @@ test('nx-electron packaging does not copy duplicate root package metadata', () =
     );
 });
 
-test('embedded MPV runtime binaries are unpacked on every supported desktop platform', () => {
+test('native modules are unpacked from app.asar', () => {
     const asarUnpack = electronBuilderConfig.asarUnpack ?? [];
 
-    for (const requiredPattern of [
-        '**/*.node',
-        '**/*.dylib',
-        '**/*.dll',
-        '**/*.so',
-        '**/*.so.*',
-        '**/embedded-mpv-runtime.json',
-    ]) {
+    for (const requiredPattern of ['**/*.node', '**/*.dll']) {
         assert.ok(
             asarUnpack.includes(requiredPattern),
             `electron-builder asarUnpack must include ${requiredPattern}`
@@ -798,586 +903,153 @@ test('embedded MPV native payload is owned exclusively by afterPack outside app.
     );
 });
 
-test('embedded MPV package validation accepts Windows runtime files and Linux process isolation', () => {
-    const tempDir = fs.mkdtempSync(join(os.tmpdir(), 'iptvnator-mpv-package-'));
-
-    try {
-        for (const [platform, runtimeFile] of [
-            ['windows', 'mpv-2.dll'],
-            ['windows', 'libmpv-2.dll'],
-            ['windows', 'mpv.dll'],
-            ['windows', 'libmpv.dll'],
+test('afterPack and the package verifier no longer load the embedded MPV packaging', () => {
+    // C318 c (3b3b2b): neither the afterPack hook nor the verifier loads the
+    // runtime packaging, the frame-copy profile or the frame-copy helpers.
+    for (const source of [electronAfterPackSource, packageLayoutVerifier]) {
+        for (const removedModule of [
+            /require\(['"]\.\/embedded-mpv-packaging\.cjs['"]\)/,
+            /require\(['"]\.\/linux-frame-copy-profile\.cjs['"]\)/,
+            /require\(['"]\.\/embedded-mpv-frame-copy-files\.cjs['"]\)/,
         ]) {
-            // One fixture dir per runtime-file scenario: the frame-copy
-            // artifacts written below must not leak into the next
-            // iteration's missing-artifact assertions.
-            const resourceDir = join(
-                tempDir,
-                `${platform}-${runtimeFile.replace(/[\\/]/g, '_')}`
-            );
-            const nativeDir = join(
-                resourceDir,
-                'app.asar.unpacked',
-                'electron-backend',
-                'native'
-            );
-            fs.mkdirSync(join(nativeDir, 'lib'), { recursive: true });
-            fs.writeFileSync(join(nativeDir, 'embedded_mpv.node'), '');
-            fs.writeFileSync(
-                join(nativeDir, 'embedded-mpv-runtime.json'),
-                JSON.stringify({ origin: 'vendored-lgpl' })
-            );
-            fs.writeFileSync(join(nativeDir, runtimeFile), '');
-
-            // Windows packages that ship the addon must also ship the
-            // frame-copy engine artifacts built by the same binding.gyp run.
-            const missingWindowsFrameCopyErrors = validatePackagedEmbeddedMpv(
-                resourceDir,
-                { platform, required: true }
-            );
-            assert.ok(
-                missingWindowsFrameCopyErrors.some((error) =>
-                    error.includes('iptvnator_mpv_helper.exe')
-                )
-            );
-            assert.ok(
-                missingWindowsFrameCopyErrors.some((error) =>
-                    error.includes('embedded_mpv_frame_reader.node')
-                )
-            );
-
-            writeWindowsHelperFixture(
-                join(nativeDir, 'iptvnator_mpv_helper.exe'),
-                runtimeFile
-            );
-            fs.writeFileSync(
-                join(nativeDir, 'embedded_mpv_frame_reader.node'),
-                ''
-            );
-
-            assert.deepEqual(
-                validatePackagedEmbeddedMpv(resourceDir, {
-                    platform,
-                    required: true,
-                }),
-                []
-            );
+            assert.doesNotMatch(source, removedModule);
         }
-
-        const darwinResourceDir = join(tempDir, 'darwin');
-        const darwinNativeDir = join(
-            darwinResourceDir,
-            'app.asar.unpacked',
-            'electron-backend',
-            'native'
-        );
-        fs.mkdirSync(join(darwinNativeDir, 'lib'), { recursive: true });
-        fs.writeFileSync(join(darwinNativeDir, 'embedded_mpv.node'), '');
-        fs.writeFileSync(
-            join(darwinNativeDir, 'embedded-mpv-runtime.json'),
-            JSON.stringify({ origin: 'vendored-lgpl' })
-        );
-        fs.writeFileSync(join(darwinNativeDir, 'lib', 'libmpv.2.dylib'), '');
-
-        // macOS packages that ship the addon must also ship the frame-copy
-        // engine artifacts built by the same binding.gyp run.
-        const missingFrameCopyErrors = validatePackagedEmbeddedMpv(
-            darwinResourceDir,
-            { platform: 'darwin', required: true }
-        );
-        assert.ok(
-            missingFrameCopyErrors.some((error) =>
-                error.includes('iptvnator_mpv_helper')
-            )
-        );
-        assert.ok(
-            missingFrameCopyErrors.some((error) =>
-                error.includes('embedded_mpv_frame_reader.node')
-            )
-        );
-
-        fs.writeFileSync(join(darwinNativeDir, 'iptvnator_mpv_helper'), '');
-        fs.writeFileSync(
-            join(darwinNativeDir, 'embedded_mpv_frame_reader.node'),
-            ''
-        );
-        // Host-agnostic assertion: on non-macOS hosts the validator also
-        // reports that link validation needs a macOS host, so only the
-        // frame-copy artifact requirement is asserted here.
-        const remainingErrors = validatePackagedEmbeddedMpv(darwinResourceDir, {
-            platform: 'darwin',
-            required: true,
-        });
-        assert.ok(
-            !remainingErrors.some((error) =>
-                error.includes('frame-copy artifact')
-            ),
-            `unexpected frame-copy errors: ${remainingErrors.join('; ')}`
-        );
-
-        const linuxResourceDir = join(tempDir, 'linux');
-        const linuxNativeDir = join(
-            linuxResourceDir,
-            'app.asar.unpacked',
-            'electron-backend',
-            'native'
-        );
-        fs.mkdirSync(linuxNativeDir, { recursive: true });
-        fs.writeFileSync(join(linuxNativeDir, 'embedded_mpv.node'), '');
-        fs.writeFileSync(
-            join(linuxNativeDir, 'embedded-mpv-runtime.json'),
-            JSON.stringify({
-                schemaVersion: 1,
-                origin: 'external-mpv-process',
-                platform: 'linux',
-                arch: 'x64',
-                runtimeMode: 'native-view-only',
-                frameCopyAvailable: false,
-                artifacts: {
-                    addon: 'embedded_mpv.node',
-                },
-                nativeViewFallback: 'process-isolated mpv --wid',
-            })
-        );
-
-        assert.deepEqual(
-            validatePackagedEmbeddedMpv(linuxResourceDir, {
-                platform: 'linux',
-                required: false,
-            }),
-            []
-        );
-    } finally {
-        fs.rmSync(tempDir, { recursive: true, force: true });
+    }
+    for (const removedStep of [
+        /copyEmbeddedMpvNativeOutput/,
+        /writeEmbeddedMpvUnavailableMarker/,
+        /resolveLinuxFrameCopyPackagingContext/,
+        /embedded-mpv-unavailable\.txt/,
+        /IPTVNATOR_REQUIRE_EMBEDDED_MPV/,
+    ]) {
+        assert.doesNotMatch(electronAfterPackSource, removedStep);
     }
 });
 
-test('Windows frame-copy packages reject an mpv DLL that exists only under native/lib', () => {
-    const tempDir = fs.mkdtempSync(join(os.tmpdir(), 'iptvnator-mpv-package-'));
+test('a package carries no embedded MPV native folder', async () => {
+    // C318 c (3b3b1): a stale dist/apps/electron-backend/native left by an
+    // older local build must not be copied next to app.asar, nor validated.
+    const afterPack = require('./electron-after-pack.cjs');
+    const projectDir = fs.mkdtempSync(
+        join(os.tmpdir(), 'iptvnator-after-pack-')
+    );
+    // The Windows package also flips Electron's fuses from afterPack
+    // (electron-after-pack.test.mjs runs the real flip); recorded here only.
+    const fuseFlips = [];
 
     try {
-        for (const runtimeFile of [
-            'mpv-2.dll',
-            'libmpv-2.dll',
-            'mpv.dll',
-            'libmpv.dll',
-        ]) {
-            const resourceDir = join(tempDir, runtimeFile);
-            const nativeDir = join(
+        const staleNativeDir = join(
+            projectDir,
+            'dist',
+            'apps',
+            'electron-backend',
+            'native'
+        );
+        fs.mkdirSync(staleNativeDir, { recursive: true });
+        fs.writeFileSync(
+            join(staleNativeDir, 'embedded-mpv-unavailable.txt'),
+            'stale\n'
+        );
+
+        for (const platform of ['win32']) {
+            const appOutDir = join(projectDir, `out-${platform}`);
+            const resourceDir = join(appOutDir, 'resources');
+            // The one SQLite engine every package carries: afterPack
+            // refuses a package without it.
+            const engines = join(
                 resourceDir,
                 'app.asar.unpacked',
-                'electron-backend',
-                'native'
+                'node_modules',
+                'better-sqlite3',
+                'prebuilds'
             );
-            fs.mkdirSync(join(nativeDir, 'lib'), { recursive: true });
-            fs.writeFileSync(join(nativeDir, 'embedded_mpv.node'), '');
-            fs.writeFileSync(
-                join(nativeDir, 'embedded-mpv-runtime.json'),
-                JSON.stringify({ origin: 'vendored-lgpl' })
+            fs.mkdirSync(engines, { recursive: true });
+            fs.writeFileSync(join(engines, 'win32-x64.node'), 'engine');
+            // And the ffmpeg of the sound relay.
+            const ffmpeg = join(
+                resourceDir,
+                'app.asar.unpacked',
+                'node_modules',
+                'ffmpeg-static'
             );
-            writeWindowsHelperFixture(
-                join(nativeDir, 'iptvnator_mpv_helper.exe'),
-                runtimeFile
-            );
-            fs.writeFileSync(
-                join(nativeDir, 'embedded_mpv_frame_reader.node'),
-                ''
-            );
-            fs.writeFileSync(join(nativeDir, 'lib', runtimeFile), '');
+            fs.mkdirSync(ffmpeg, { recursive: true });
+            fs.writeFileSync(join(ffmpeg, 'ffmpeg.exe'), 'ffmpeg');
 
-            const errors = validatePackagedEmbeddedMpv(resourceDir, {
-                platform: 'windows',
-                required: true,
+            await afterPack({
+                electronPlatformName: platform,
+                appOutDir,
+                arch: 1,
+                targets: [],
+                packager: {
+                    projectDir,
+                    executableName: 'aurora',
+                    generateFuseConfig: async (fuses) => fuses,
+                    addElectronFuses: async () => fuseFlips.push(platform),
+                },
             });
 
-            assert.ok(
-                errors.some(
-                    (error) =>
-                        error.includes(
-                            'beside the Windows frame-copy helper'
-                        ) && error.includes(nativeDir)
+            assert.equal(
+                fs.existsSync(
+                    join(
+                        resourceDir,
+                        'app.asar.unpacked',
+                        'electron-backend',
+                        'native'
+                    )
                 ),
-                `${runtimeFile} under native/lib must not satisfy the helper DLL requirement: ${errors.join('; ')}`
+                false,
+                `${platform} package must not carry the embedded MPV native folder`
+            );
+        }
+        assert.deepEqual(fuseFlips, ['win32']);
+    } finally {
+        fs.rmSync(projectDir, { recursive: true, force: true });
+    }
+});
+
+test('afterPack fails a package that carries an embedded MPV native folder', async () => {
+    // C318 c (3b3b2b): a native folder inside the package (a packaging rule
+    // that came back, a stale build) fails the build instead of shipping.
+    const afterPack = require('./electron-after-pack.cjs');
+    const projectDir = fs.mkdtempSync(
+        join(os.tmpdir(), 'iptvnator-after-pack-native-')
+    );
+
+    try {
+        for (const platform of ['win32']) {
+            const appOutDir = join(projectDir, `out-${platform}`);
+            const resourceDir = join(appOutDir, 'resources');
+            const nativeDir = join(
+                resourceDir,
+                'app.asar.unpacked',
+                'electron-backend',
+                'native'
+            );
+            fs.mkdirSync(nativeDir, { recursive: true });
+            fs.writeFileSync(
+                join(nativeDir, 'embedded-mpv-unavailable.txt'),
+                'stale\n'
+            );
+
+            await assert.rejects(
+                afterPack({
+                    electronPlatformName: platform,
+                    appOutDir,
+                    arch: 1,
+                    targets: [],
+                    packager: { projectDir, executableName: 'aurora' },
+                }),
+                (error) => {
+                    assert.match(
+                        error.message,
+                        /packages must not carry .*electron-backend[\\/]native/
+                    );
+                    return true;
+                },
+                `${platform} afterPack must refuse the native folder`
             );
         }
     } finally {
-        fs.rmSync(tempDir, { recursive: true, force: true });
-    }
-});
-
-test('Windows frame-copy packages require the DLL imported by the helper', () => {
-    const tempDir = fs.mkdtempSync(join(os.tmpdir(), 'iptvnator-mpv-package-'));
-
-    try {
-        const nativeDir = join(
-            tempDir,
-            'app.asar.unpacked',
-            'electron-backend',
-            'native'
-        );
-        fs.mkdirSync(nativeDir, { recursive: true });
-        fs.writeFileSync(join(nativeDir, 'embedded_mpv.node'), '');
-        fs.writeFileSync(
-            join(nativeDir, 'embedded-mpv-runtime.json'),
-            JSON.stringify({ origin: 'vendored-lgpl' })
-        );
-        writeWindowsHelperFixture(
-            join(nativeDir, 'iptvnator_mpv_helper.exe'),
-            'mpv-2.dll'
-        );
-        fs.writeFileSync(join(nativeDir, 'embedded_mpv_frame_reader.node'), '');
-        fs.writeFileSync(join(nativeDir, 'libmpv.dll'), '');
-
-        const errors = validatePackagedEmbeddedMpv(tempDir, {
-            platform: 'windows',
-            required: true,
-        });
-
-        assert.ok(
-            errors.some(
-                (error) =>
-                    error.includes('imports mpv-2.dll') &&
-                    error.includes(join(nativeDir, 'mpv-2.dll'))
-            ),
-            `a different accepted DLL must not satisfy the helper import: ${errors.join('; ')}`
-        );
-    } finally {
-        fs.rmSync(tempDir, { recursive: true, force: true });
-    }
-});
-
-test('Windows frame-copy package validation fails closed for a malformed helper', () => {
-    const tempDir = fs.mkdtempSync(join(os.tmpdir(), 'iptvnator-mpv-package-'));
-
-    try {
-        const nativeDir = join(
-            tempDir,
-            'app.asar.unpacked',
-            'electron-backend',
-            'native'
-        );
-        fs.mkdirSync(nativeDir, { recursive: true });
-        fs.writeFileSync(join(nativeDir, 'embedded_mpv.node'), '');
-        fs.writeFileSync(
-            join(nativeDir, 'embedded-mpv-runtime.json'),
-            JSON.stringify({ origin: 'vendored-lgpl' })
-        );
-        fs.writeFileSync(join(nativeDir, 'iptvnator_mpv_helper.exe'), 'MZ');
-        fs.writeFileSync(join(nativeDir, 'embedded_mpv_frame_reader.node'), '');
-        fs.writeFileSync(join(nativeDir, 'mpv-2.dll'), '');
-
-        const errors = validatePackagedEmbeddedMpv(tempDir, {
-            platform: 'windows',
-            required: true,
-        });
-
-        assert.ok(
-            errors.some((error) =>
-                error.includes(
-                    'Unable to inspect Windows frame-copy helper imports'
-                )
-            ),
-            `malformed helper must fail package validation: ${errors.join('; ')}`
-        );
-    } finally {
-        fs.rmSync(tempDir, { recursive: true, force: true });
-    }
-});
-
-test('Windows embedded MPV staging preserves import-library DLL basenames', () => {
-    assert.match(
-        embeddedMpvStageRuntimeSource,
-        /win32:\s*\[\s*'mpv-2\.dll',\s*'libmpv-2\.dll',\s*'mpv\.dll',\s*'libmpv\.dll'\s*\]/
-    );
-    assert.match(
-        embeddedMpvWindowsArchiveStageSource,
-        /path\.join\(normalizedPrefix,\s*'bin',\s*path\.basename\(runtimeDll\)\)/
-    );
-    assert.doesNotMatch(
-        embeddedMpvWindowsArchiveStageSource,
-        /normalizedWindowsDllName/
-    );
-    assert.match(embeddedMpvBuildSource, /'libmpv-2\.dll'/);
-    assert.match(embeddedMpvPackagingSource, /libmpv-2\.dll/);
-});
-
-test('Windows embedded MPV archive staging keeps CI downloads bounded and quiet', () => {
-    assert.match(
-        embeddedMpvWindowsArchiveStageSource,
-        /parsedUrl\.protocol === 'https:'/
-    );
-    assert.doesNotMatch(
-        embeddedMpvWindowsArchiveStageSource,
-        /parsedUrl\.protocol === 'http:'/
-    );
-    assert.match(
-        embeddedMpvWindowsArchiveStageSource,
-        /fs\.createReadStream\(filePath\)/
-    );
-    assert.doesNotMatch(
-        embeddedMpvWindowsArchiveStageSource,
-        /hash\.update\(fs\.readFileSync\(filePath\)\)/
-    );
-    assert.match(
-        embeddedMpvWindowsArchiveStageSource,
-        /runResult\(\s*'tar',\s*\['-xf', archivePath, '-C', extractRoot\],\s*\{\s*stdio: 'pipe',\s*\}\s*\)/s
-    );
-});
-
-test('embedded MPV packaging helpers use a cross-platform module name', () => {
-    assert.match(
-        electronAfterPackSource,
-        /require\(['"]\.\/embedded-mpv-packaging\.cjs['"]\)/
-    );
-    assert.match(
-        packageLayoutVerifier,
-        /require\(['"]\.\/embedded-mpv-packaging\.cjs['"]\)/
-    );
-});
-
-test('frame-copy packaging file operations enforce modes and remove stale artifacts', () => {
-    assert.ok(
-        fs.existsSync(frameCopyFilesModulePath),
-        'shared frame-copy packaging file helper must exist'
-    );
-    const {
-        preparePackagedFrameCopyArtifacts,
-        removeStaleFrameCopyArtifacts,
-    } = require(frameCopyFilesModulePath);
-    const tempDir = fs.mkdtempSync(join(os.tmpdir(), 'impv-fc-files-'));
-
-    try {
-        const helperPath = join(tempDir, 'iptvnator_mpv_helper');
-        const windowsHelperPath = join(tempDir, 'iptvnator_mpv_helper.exe');
-        const readerPath = join(tempDir, 'embedded_mpv_frame_reader.node');
-        fs.writeFileSync(helperPath, '#!/bin/sh\n');
-        fs.chmodSync(helperPath, 0o644);
-        fs.writeFileSync(windowsHelperPath, 'exe');
-        fs.writeFileSync(readerPath, 'reader');
-
-        if (process.platform !== 'win32') {
-            preparePackagedFrameCopyArtifacts(tempDir, 'darwin');
-            assert.notEqual(
-                fs.statSync(helperPath).mode & 0o111,
-                0,
-                'macOS helper must be executable after packaging'
-            );
-        }
-
-        preparePackagedFrameCopyArtifacts(tempDir, 'linux');
-        assert.equal(
-            fs.existsSync(helperPath),
-            false,
-            'Linux packages must omit the unsupported frame-copy helper'
-        );
-        assert.equal(
-            fs.existsSync(windowsHelperPath),
-            false,
-            'Linux packages must omit stale Windows frame-copy helpers too'
-        );
-
-        fs.writeFileSync(helperPath, '#!/bin/sh\n');
-        removeStaleFrameCopyArtifacts(tempDir);
-        assert.equal(fs.existsSync(helperPath), false);
-        assert.equal(fs.existsSync(windowsHelperPath), false);
-        assert.equal(fs.existsSync(readerPath), false);
-    } finally {
-        fs.rmSync(tempDir, { recursive: true, force: true });
-    }
-});
-
-test('Windows CI packages embedded MPV from a staged x64 runtime', () => {
-    const requireEmbeddedMpvLines = buildAndMakeWorkflow
-        .split(/\r?\n/)
-        .filter((line) => line.includes('IPTVNATOR_REQUIRE_EMBEDDED_MPV:'));
-
-    assert.equal(
-        packageMetadata.scripts?.['embedded-mpv:stage-runtime:windows-archive'],
-        'node tools/embedded-mpv/stage-windows-runtime-archive.mjs'
-    );
-    assert.match(
-        buildAndMakeWorkflow,
-        /name:\s+Stage Windows embedded MPV runtime archive/
-    );
-    assert.match(buildAndMakeWorkflow, /runner:\s+windows-2022/);
-    assert.match(
-        buildAndMakeWorkflow,
-        /name:\s+Resolve pinned Windows Embedded MPV runtime/
-    );
-    assert.match(
-        buildAndMakeWorkflow,
-        /node tools\/embedded-mpv\/windows-runtime-pin\.mjs --github-output/
-    );
-    assert.match(
-        buildAndMakeWorkflow,
-        /WINDOWS_RUNTIME_URL:\s+\$\{\{ steps\.windows-embedded-mpv-runtime-pin\.outputs\.url \}\}/
-    );
-    assert.match(
-        buildAndMakeWorkflow,
-        /WINDOWS_RUNTIME_SHA256:\s+\$\{\{ steps\.windows-embedded-mpv-runtime-pin\.outputs\.sha256 \}\}/
-    );
-    assert.doesNotMatch(
-        buildAndMakeWorkflow,
-        /(?:vars|secrets)\.IPTVNATOR_WINDOWS_EMBEDDED_MPV_RUNTIME/
-    );
-    assert.doesNotMatch(buildAndMakeWorkflow, /zhongfly\/mpv-winbuild/);
-    assert.equal(windowsRuntimePin.repository, 'zhongfly/mpv-winbuild');
-    assert.match(windowsRuntimePin.asset.name, /^mpv-dev-lgpl-x86_64-/);
-    assert.match(windowsRuntimePin.asset.sha256, /^[a-f0-9]{64}$/);
-    assert.match(
-        windowsRuntimePin.upstream.licenseClaim,
-        /checksum and archive layout, not the complete transitive license closure/
-    );
-    assert.match(
-        windowsRuntimeRefreshWorkflow,
-        /node tools\/embedded-mpv\/update-windows-runtime-pin\.mjs/
-    );
-    assert.match(
-        windowsRuntimeRefreshWorkflow,
-        /node --test\s+tools\/embedded-mpv\/windows-runtime-pin\.test\.mjs/
-    );
-    assert.doesNotMatch(
-        windowsRuntimeRefreshWorkflow,
-        /electron-package-identity\.test\.mjs/
-    );
-    assert.match(
-        windowsRuntimeRefreshWorkflow,
-        /automation\/windows-embedded-mpv-runtime-pin/
-    );
-    assert.match(windowsRuntimeRefreshWorkflow, /secrets\.PAT/);
-    assert.match(
-        windowsRuntimeRefreshWorkflow,
-        /actions\/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1/
-    );
-    assert.match(
-        windowsRuntimeRefreshWorkflow,
-        /actions\/setup-node@820762786026740c76f36085b0efc47a31fe5020/
-    );
-    assert.doesNotMatch(
-        windowsRuntimeRefreshWorkflow,
-        /actions\/(?:checkout|setup-node)@v\d+/
-    );
-    assert.match(
-        buildAndMakeWorkflow,
-        /name:\s+Override Windows arch in electron-builder\.json/
-    );
-    assert.match(
-        buildAndMakeWorkflow,
-        /IPTVNATOR_REQUIRE_EMBEDDED_MPV:\s+\$\{\{\s*\(matrix\.os == 'linux' \|\| matrix\.os == 'windows'/
-    );
-    assert.match(embeddedMpvStageRuntimeSource, /\.dll\.a/);
-    assert.match(embeddedMpvBuildSource, /\.dll\.a/);
-    assert.match(
-        embeddedMpvWindowsArchiveStageSource,
-        /checksum-and-layout-only/
-    );
-    assert.match(
-        embeddedMpvWindowsArchiveStageSource,
-        /not-independently-verified/
-    );
-    assert.ok(requireEmbeddedMpvLines.length > 0);
-    for (const line of requireEmbeddedMpvLines) {
-        assert.doesNotMatch(line, /cache-hit/);
-    }
-});
-
-test('Windows embedded MPV native build uses wide Win32 cursor resources', () => {
-    assert.match(
-        embeddedMpvWin32Source,
-        /LoadCursorW\(nullptr,\s*MAKEINTRESOURCEW\(32512\)\)/
-    );
-    assert.doesNotMatch(
-        embeddedMpvWin32Source,
-        /LoadCursorW\(nullptr,\s*IDC_ARROW\)/
-    );
-});
-
-test('embedded MPV package validation rejects missing required Windows runtime', () => {
-    const tempDir = fs.mkdtempSync(join(os.tmpdir(), 'iptvnator-mpv-package-'));
-
-    try {
-        const nativeDir = join(
-            tempDir,
-            'app.asar.unpacked',
-            'electron-backend',
-            'native'
-        );
-        fs.mkdirSync(join(nativeDir, 'lib'), { recursive: true });
-        fs.writeFileSync(join(nativeDir, 'embedded_mpv.node'), '');
-        fs.writeFileSync(
-            join(nativeDir, 'embedded-mpv-runtime.json'),
-            JSON.stringify({ origin: 'vendored-lgpl' })
-        );
-
-        const errors = validatePackagedEmbeddedMpv(tempDir, {
-            platform: 'windows',
-            required: true,
-        });
-
-        assert.match(errors.join('\n'), /Missing bundled embedded MPV runtime/);
-    } finally {
-        fs.rmSync(tempDir, { recursive: true, force: true });
-    }
-});
-
-test('embedded MPV package validation rejects bundled Linux libmpv', () => {
-    const tempDir = fs.mkdtempSync(join(os.tmpdir(), 'iptvnator-mpv-package-'));
-
-    try {
-        const nativeDir = join(
-            tempDir,
-            'app.asar.unpacked',
-            'electron-backend',
-            'native'
-        );
-        fs.mkdirSync(join(nativeDir, 'lib'), { recursive: true });
-        fs.writeFileSync(join(nativeDir, 'embedded_mpv.node'), '');
-        fs.writeFileSync(
-            join(nativeDir, 'embedded-mpv-runtime.json'),
-            JSON.stringify({ origin: 'external-mpv-process' })
-        );
-        fs.writeFileSync(join(nativeDir, 'lib', 'libmpv.so'), '');
-
-        const errors = validatePackagedEmbeddedMpv(tempDir, {
-            platform: 'linux',
-            required: true,
-        });
-
-        assert.match(errors.join('\n'), /must not bundle libmpv/);
-    } finally {
-        fs.rmSync(tempDir, { recursive: true, force: true });
-    }
-});
-
-test('embedded MPV package validation rejects frame-copy helpers in Linux packages', () => {
-    const tempDir = fs.mkdtempSync(join(os.tmpdir(), 'iptvnator-mpv-package-'));
-
-    try {
-        const nativeDir = join(
-            tempDir,
-            'app.asar.unpacked',
-            'electron-backend',
-            'native'
-        );
-        fs.mkdirSync(nativeDir, { recursive: true });
-        fs.writeFileSync(join(nativeDir, 'embedded_mpv.node'), '');
-        fs.writeFileSync(
-            join(nativeDir, 'embedded-mpv-runtime.json'),
-            JSON.stringify({ origin: 'external-mpv-process' })
-        );
-        fs.writeFileSync(join(nativeDir, 'iptvnator_mpv_helper'), '');
-        fs.writeFileSync(join(nativeDir, 'iptvnator_mpv_helper.exe'), '');
-
-        const errors = validatePackagedEmbeddedMpv(tempDir, {
-            platform: 'linux',
-            required: true,
-        });
-
-        const message = errors.join('\n');
-        assert.match(message, /must not ship frame-copy helpers/);
-        assert.match(message, /iptvnator_mpv_helper\n/);
-        assert.match(message, /iptvnator_mpv_helper\.exe/);
-    } finally {
-        fs.rmSync(tempDir, { recursive: true, force: true });
+        fs.rmSync(projectDir, { recursive: true, force: true });
     }
 });

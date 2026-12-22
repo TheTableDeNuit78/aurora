@@ -23,8 +23,8 @@ export interface SeasonWatchPresenterSources {
     readonly hasUnloadedSeasons: Signal<boolean>;
     readonly batchRunning: Signal<boolean>;
     readonly playingEpisodeId: Signal<number | null>;
-    readonly activeEpisodeId: Signal<number | null>;
-    readonly openingEpisodeId: Signal<number | null>;
+    /** The episode starting in the app (3R-EPISODE-ROND-DEMARRAGE-F4). */
+    readonly startingEpisodeId: Signal<number | null>;
     readonly isEpisodeWatched: (episode: XtreamSerieEpisode) => boolean;
     readonly emitSeasonToggle: (
         request: SeasonContainerSeasonPlaybackToggleRequest
@@ -68,21 +68,23 @@ export class SeasonWatchPresenter {
     });
 
     /**
-     * The episode currently playing (inline or externally) or launching is
-     * never bulk-marked: the player persists its live position and would
-     * immediately overwrite the full-progress row.
+     * The episode currently playing in the app is never bulk-marked: the
+     * player persists its live position and would immediately overwrite the
+     * full-progress row. Nor the one starting there: it plays in a moment,
+     * and would overwrite it just the same (3R-EPISODE-ROND-DEMARRAGE-F4, as
+     * IPTVnator kept its opening episode out, 7fc9380bf). (3R-LECTEURS-P18F-2-3: the
+     * episodes opening or playing in MPV/VLC are gone with them.)
      */
     private readonly watchExcludedIds = computed(() => {
         const sources = this.sources();
         if (!sources) {
             return new Set<number>();
         }
-        const ids = [
-            sources.playingEpisodeId(),
-            sources.activeEpisodeId(),
-            sources.openingEpisodeId(),
-        ].filter((id): id is number => id !== null);
-        return new Set(ids);
+        return new Set(
+            [sources.playingEpisodeId(), sources.startingEpisodeId()].filter(
+                (id): id is number => id !== null
+            )
+        );
     });
 
     /** Count shown in the season toggle label: episodes the action touches. */

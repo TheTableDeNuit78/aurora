@@ -1,5 +1,6 @@
 import mpegts from 'mpegts.js';
 import type { PlaybackDiagnostic } from '@iptvnator/playback/util';
+import { secondsPlayed } from '../web-video-support/hls-fatal-recovery';
 import { MpegTsLiveRecovery } from '../web-video-support/mpegts-live-recovery';
 import { emitMpegTsPlaybackError } from './html-video-player-diagnostics';
 
@@ -23,8 +24,20 @@ export class HtmlVideoMpegTs {
     /** The engine playing now; null between channels. */
     player: mpegts.Player | null = null;
     private recovery: MpegTsLiveRecovery | null = null;
+    /** See {@link answeredEmpty}. */
+    private endedEmpty = false;
 
     constructor(private readonly config: HtmlVideoMpegTsConfig) {}
+
+    /**
+     * 3R-VERSIONS-CHAINE-VIDE-TS-F4: the server answered the engine playing
+     * now and closed without a picture (a dead channel's 200 of no byte).
+     * mpegts.js ends its empty media source: the element's error that follows
+     * tells neither the answer nor its status.
+     */
+    get answeredEmpty(): boolean {
+        return this.endedEmpty;
+    }
 
     /** Plays `url`; `beforeLoad` runs between media attachment and loading. */
     start(url: string, beforeLoad?: () => void): void {
@@ -35,6 +48,7 @@ export class HtmlVideoMpegTs {
                 this.destroyEngine();
                 this.startEngine(url);
             },
+            secondsPlayed: () => secondsPlayed(this.config.video()),
             onReconnecting: () => this.config.onReconnecting?.(),
         });
         this.startEngine(url, beforeLoad);
@@ -54,6 +68,7 @@ export class HtmlVideoMpegTs {
             url: url,
         });
         this.player = engine;
+        let parsed = false;
         engine.attachMediaElement(this.config.video());
         beforeLoad?.();
         // A replaced engine's late events are not the channel's.
@@ -74,10 +89,15 @@ export class HtmlVideoMpegTs {
             }
         );
         engine.on(mpegts.Events.MEDIA_INFO, () => {
-            if (current()) this.recovery?.markPlaying();
+            if (!current()) return;
+            parsed = true;
+            this.recovery?.markPlaying();
         });
         engine.on(mpegts.Events.LOADING_COMPLETE, () => {
-            if (current()) this.recovery?.handleEnd();
+            if (!current()) return;
+            // Complete: a 2xx read to its end (a refusal is an ERROR).
+            this.endedEmpty = !parsed;
+            this.recovery?.handleEnd();
         });
         engine.load();
         this.config.play();
@@ -86,6 +106,7 @@ export class HtmlVideoMpegTs {
     private destroyEngine(): void {
         const player = this.player;
         this.player = null;
+        this.endedEmpty = false;
         if (!player) {
             return;
         }

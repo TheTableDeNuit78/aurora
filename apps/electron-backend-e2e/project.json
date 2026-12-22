@@ -8,7 +8,6 @@
         "electron-backend",
         "web",
         "web-backend",
-        "remote-control-web",
         "stalker-mock-server",
         "xtream-mock-server"
     ],
@@ -119,26 +118,6 @@
             "options": {
                 "cwd": "apps/electron-backend-e2e",
                 "command": "playwright test --config=playwright.compositing.config.ts"
-            }
-        },
-        "packaged-frame-copy-smoke": {
-            "dependsOn": ["test-packaged-frame-copy-fixtures"],
-            "executor": "nx:run-commands",
-            "cache": false,
-            "outputs": [
-                "{workspaceRoot}/dist/playwright-report/electron-backend-e2e/packaged-frame-copy-smoke",
-                "{workspaceRoot}/dist/test-results/electron-backend-e2e/packaged-frame-copy-smoke"
-            ],
-            "options": {
-                "cwd": "apps/electron-backend-e2e",
-                "command": "playwright test --config=playwright.packaged.config.ts src/embedded-mpv-frame-copy-packaged.e2e.ts"
-            }
-        },
-        "test-packaged-frame-copy-fixtures": {
-            "executor": "nx:run-commands",
-            "options": {
-                "cwd": "apps/electron-backend-e2e",
-                "command": "tsx --test src/embedded-mpv-frame-copy-packaged-fixtures.spec.ts"
             }
         },
         "lint": {

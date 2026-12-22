@@ -18,32 +18,37 @@ const channels = [
     { xtream_id: 8, category_id: '1', title: 'FR - CANAL+ 4K' },
     { xtream_id: 9, category_id: '1', title: 'FR - CANAL+ HD' },
 ];
-const TestStore = signalStore(
-    { protectedState: false },
-    withState({
-        liveStreams: channels,
-        vodStreams: [
-            { xtream_id: 20, category_id: '5', title: 'Dune (2021)' },
-            { xtream_id: 21, category_id: '5', title: 'Dune (2021)' },
-        ],
-        liveCategories: [
-            { category_id: '1', category_name: '|EU| FRANCE GÉNÉRAL' },
-            { category_id: '2', category_name: '|EU| FRANCE CARRIBEAN' },
-            { category_id: '3', category_name: 'Hidden one', hidden: true },
-        ],
-        vodCategories: [{ category_id: '5', category_name: 'Films' }],
-    }),
-    withState<
-        PlaybackPositionsState & { currentPlaylist: { id: string } | null }
-    >({
-        currentPlaylist: { id: 'a' },
-        playbackPositions: new Map(),
-        seriesPositions: new Map(),
-        positionsPlaylistId: 'a',
-        positionsLoadState: 'ready',
-    }),
-    withSelection()
-);
+const createTestStore = () =>
+    signalStore(
+        { protectedState: false },
+        withState({
+            liveStreams: channels,
+            vodStreams: [
+                { xtream_id: 20, category_id: '5', title: 'Dune (2021)' },
+                { xtream_id: 21, category_id: '5', title: 'Dune (2021)' },
+            ],
+            liveCategories: [
+                { category_id: '1', category_name: '|EU| FRANCE GÉNÉRAL' },
+                { category_id: '2', category_name: '|EU| FRANCE CARRIBEAN' },
+                { category_id: '3', category_name: 'Hidden one', hidden: true },
+            ],
+            vodCategories: [{ category_id: '5', category_name: 'Films' }],
+        }),
+        withState<
+            PlaybackPositionsState & { currentPlaylist: { id: string } | null }
+        >({
+            currentPlaylist: { id: 'a' },
+            playbackPositions: new Map(),
+            seriesPositions: new Map(),
+            positionsPlaylistId: 'a',
+            positionsLoadState: 'ready',
+        }),
+        withSelection()
+    );
+let TestStore: ReturnType<typeof createTestStore>;
+beforeEach(() => {
+    TestStore = createTestStore();
+});
 
 describe('Direct shows a channel sent twice under the same name once (idea 3)', () => {
     let store: InstanceType<typeof TestStore>;

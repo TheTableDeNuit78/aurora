@@ -16,6 +16,11 @@ export interface DashboardHeroTmdbExtras {
     readonly backdropUrl: string | null;
     /** TMDB's best-voted wide image with no text on it, when it has one */
     readonly textlessBackdropUrl?: string | null;
+    /**
+     * The second best of those, when TMDB has two (C261: Films' and Series'
+     * showcase fades to it at half time). Absent otherwise.
+     */
+    readonly secondBackdropUrl?: string;
     readonly rating: string | null;
     readonly genres: readonly string[];
     /** TMDB plot, in the enrichment language; null when TMDB has none */
@@ -120,6 +125,7 @@ export class DashboardHeroTmdbService {
 function toHeroExtras(details: {
     backdrop_path?: string | null;
     textless_backdrop_path?: string | null;
+    textless_backdrop_path_2?: string | null;
     vote_average?: number;
     vote_count?: number;
     genres?: { name?: string }[];
@@ -132,6 +138,7 @@ function toHeroExtras(details: {
         typeof details.runtime === 'number' && details.runtime > 0
             ? Math.round(details.runtime)
             : null;
+    const secondBackdropUrl = tmdbBackdropUrl(details.textless_backdrop_path_2);
     const rating =
         (details.vote_count ?? 0) > 0 && details.vote_average
             ? details.vote_average.toFixed(1)
@@ -148,5 +155,6 @@ function toHeroExtras(details: {
         overview: details.overview?.trim() || null,
         year: extractYear(details.release_date ?? details.first_air_date),
         ...(runtimeMinutes ? { runtimeMinutes } : {}),
+        ...(secondBackdropUrl ? { secondBackdropUrl } : {}),
     };
 }

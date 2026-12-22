@@ -107,6 +107,6 @@ export class StalkerAuthenticatedRequestClient {
         }
 
         const failureBody = extractStalkerAuthFailureBody(failure) ?? undefined;
-        throw new StalkerPortalError('auth-failed', failureBody, failureBody);
+        throw new StalkerPortalError('auth-failed', failureBody);
     }
 }

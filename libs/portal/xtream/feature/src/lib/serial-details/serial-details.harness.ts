@@ -9,7 +9,6 @@ import { MockPipe } from 'ng-mocks';
 import {
     PORTAL_EXTERNAL_PLAYBACK,
     PORTAL_PLAYBACK_POSITIONS,
-    PORTAL_PLAYER,
     SeriesResumeTarget,
 } from '@iptvnator/portal/shared/util';
 import { XtreamStore } from '@iptvnator/portal/xtream/data-access';
@@ -102,6 +101,8 @@ export function createSerialDetailsStubs() {
         isFavorite: signal(false),
         isLoadingDetails: signal(false),
         detailsError: signal<string | null>(null),
+        detailsErrorStatus: signal<number | null>(null),
+        detailsErrorCode: signal<string | null>(null),
         currentPlaylist: signal(initialPlaylist),
         /** The catalog and its playlist: the head drawn from the list (C141 a). */
         serialStreams: signal<readonly object[]>([]),
@@ -111,14 +112,12 @@ export function createSerialDetailsStubs() {
         checkFavoriteStatus: jest.fn(),
         constructEpisodeStreamUrl: jest.fn(),
         addRecentItem: jest.fn(),
-        openResolvedPlayback: jest.fn(),
-        openExternalPlayback: jest.fn(),
         savePlaybackPosition: jest.fn(),
-        clearPlaybackPosition: jest.fn(),
+        savePlaybackPositionOrThrow: jest.fn(),
+        clearPlaybackPositionOrThrow: jest.fn(),
         savePlaybackPositionsBatch: jest.fn(),
         clearPlaybackPositionsBatch: jest.fn(),
         loadAllPositions: jest.fn(),
-        isEmbeddedPlayer: jest.fn(),
         getSeriesPlaybackPositions: jest.fn().mockResolvedValue([]),
         seriesResumeTarget: signal<SeriesResumeTarget | null>(null),
         routeParams: new BehaviorSubject({
@@ -140,6 +139,8 @@ export function resetSerialDetailsStubs(stubs: SerialDetailsStubs): void {
     stubs.isFavorite.set(false);
     stubs.isLoadingDetails.set(false);
     stubs.detailsError.set(null);
+    stubs.detailsErrorStatus.set(null);
+    stubs.detailsErrorCode.set(null);
     stubs.currentPlaylist.set(initialPlaylist);
     stubs.serialStreams.set([]);
     stubs.serialStreamsPlaylistId.set(null);
@@ -152,14 +153,12 @@ export function resetSerialDetailsStubs(stubs: SerialDetailsStubs): void {
             `http://xtream.example/series/${episode.id}.mp4`
     );
     stubs.addRecentItem.mockClear();
-    stubs.openResolvedPlayback.mockReset();
-    stubs.openResolvedPlayback.mockResolvedValue(undefined);
-    stubs.openExternalPlayback.mockReset();
-    stubs.openExternalPlayback.mockResolvedValue(undefined);
     stubs.savePlaybackPosition.mockReset();
     stubs.savePlaybackPosition.mockResolvedValue(undefined);
-    stubs.clearPlaybackPosition.mockReset();
-    stubs.clearPlaybackPosition.mockResolvedValue(undefined);
+    stubs.savePlaybackPositionOrThrow.mockReset();
+    stubs.savePlaybackPositionOrThrow.mockResolvedValue(undefined);
+    stubs.clearPlaybackPositionOrThrow.mockReset();
+    stubs.clearPlaybackPositionOrThrow.mockResolvedValue(undefined);
     stubs.savePlaybackPositionsBatch.mockReset();
     stubs.savePlaybackPositionsBatch.mockResolvedValue(undefined);
     stubs.clearPlaybackPositionsBatch.mockReset();
@@ -167,8 +166,6 @@ export function resetSerialDetailsStubs(stubs: SerialDetailsStubs): void {
     stubs.loadAllPositions.mockReset();
     stubs.loadAllPositions.mockResolvedValue(undefined);
     stubs.positionUpdates.callback = null;
-    stubs.isEmbeddedPlayer.mockReset();
-    stubs.isEmbeddedPlayer.mockReturnValue(false);
     stubs.getSeriesPlaybackPositions.mockClear();
     stubs.getSeriesPlaybackPositions.mockResolvedValue([]);
     stubs.seriesResumeTarget.set(null);
@@ -206,6 +203,8 @@ export async function configureSerialDetailsTestBed(
                     isFavorite: stubs.isFavorite,
                     isLoadingDetails: stubs.isLoadingDetails,
                     detailsError: stubs.detailsError,
+                    detailsErrorStatus: stubs.detailsErrorStatus,
+                    detailsErrorCode: stubs.detailsErrorCode,
                     currentPlaylist: stubs.currentPlaylist,
                     fetchSerialDetailsWithMetadata:
                         stubs.fetchSerialDetailsWithMetadata,
@@ -253,19 +252,14 @@ export async function configureSerialDetailsTestBed(
                     getSeriesPlaybackPositions:
                         stubs.getSeriesPlaybackPositions,
                     savePlaybackPosition: stubs.savePlaybackPosition,
-                    clearPlaybackPosition: stubs.clearPlaybackPosition,
+                    savePlaybackPositionOrThrow:
+                        stubs.savePlaybackPositionOrThrow,
+                    clearPlaybackPositionOrThrow:
+                        stubs.clearPlaybackPositionOrThrow,
                     savePlaybackPositionsBatch:
                         stubs.savePlaybackPositionsBatch,
                     clearPlaybackPositionsBatch:
                         stubs.clearPlaybackPositionsBatch,
-                },
-            },
-            {
-                provide: PORTAL_PLAYER,
-                useValue: {
-                    isEmbeddedPlayer: stubs.isEmbeddedPlayer,
-                    openResolvedPlayback: stubs.openResolvedPlayback,
-                    openExternalPlayback: stubs.openExternalPlayback,
                 },
             },
             {

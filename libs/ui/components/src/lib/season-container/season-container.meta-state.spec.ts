@@ -391,7 +391,7 @@ describe('SeasonContainerComponent metadata state', () => {
         expect(all('.episode-item__title')[0]?.textContent?.trim()).toBe(
             'Impact'
         );
-        component.openEpisodeInfo(new Event('click'), episode);
+        component.openEpisodeInfo(document.createElement('button'), episode);
         expect(dialogOpen.mock.calls[0][1].data.title).toBe('Impact');
     });
 });

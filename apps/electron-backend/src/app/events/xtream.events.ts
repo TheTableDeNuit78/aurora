@@ -44,6 +44,7 @@ import {
     createXtreamMeasuredTransformResponse,
 } from './xtream-performance';
 import { cancelXtreamSessionRequests } from './xtream-session-cancellation';
+import { toXtreamRendererError } from './xtream-renderer-error';
 
 export default class XtreamEvents {
     static bootstrapXtreamEvents(): Electron.IpcMain {
@@ -177,7 +178,6 @@ async function requestXtream(
     const performanceCapture = createXtreamMainPerformanceCaptureForRequest(
         payload.requestId
     );
-    let initialResponded = false;
     // Set by the transport once the panel accepts the TCP connection, so a
     // timeout can be told apart from a host that never answered at all.
     let socketConnected = false;
@@ -208,9 +208,6 @@ async function requestXtream(
 
         // Configure axios request
         const config: ValidatedAxiosRequestConfig = {
-            onResponse: () => {
-                initialResponded = true;
-            },
             onConnect: () => {
                 socketConnected = true;
                 reportGuardedHostConnected(guardToken);
@@ -343,11 +340,8 @@ async function requestXtream(
                 action: payload.params?.action,
                 connectionFailure:
                     error instanceof UnsafeUrlError
-                        ? { kind: 'connection', canTryHttp: false }
-                        : describeXtreamConnectionFailure(
-                              error,
-                              initialResponded
-                          ),
+                        ? { kind: 'connection' }
+                        : describeXtreamConnectionFailure(error),
             };
         }
 
@@ -404,20 +398,15 @@ async function requestXtream(
         if (axios.isAxiosError(error)) {
             if (payload.probe) {
                 if (typeof error.response?.status === 'number')
+                    // eslint-disable-next-line preserve-caught-error -- the request in it carries the account password, and Electron logs a rejected handler whole
                     throw new Error(`HTTP Error ${error.response.status}`);
+                // eslint-disable-next-line preserve-caught-error -- the request in it carries the account password, and Electron logs a rejected handler whole
                 throw new Error(
                     error.message || 'Xtream network request failed'
                 );
             }
-            const errorResponse = {
-                type: 'ERROR',
-                message:
-                    error.response?.data?.message ||
-                    error.message ||
-                    'Failed to fetch data from Xtream server',
-                status: error.response?.status || 500,
-            };
-            throw errorResponse;
+            // What the renderer reads of it: toXtreamRendererError.
+            throw toXtreamRendererError(error, socketConnected);
         } else if (error && typeof error === 'object' && 'message' in error) {
             throw error;
         } else {

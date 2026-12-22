@@ -3,27 +3,27 @@ import {
     startAndConfirmPlayback,
 } from './playable-stream-fixture';
 import { test, expect, type Page } from '@playwright/test';
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { openServerDevice, type ServerDevice } from './source-sync-device';
 import { startSourceSyncServer } from './source-sync-test-server';
-import { applyTheme } from './theme-contrast';
 import {
-    launchElectronApp,
-    closeElectronApp,
     openSettings,
     openSettingsSection,
     openSources,
     sourceRowByTitle,
     addXtreamPortal,
     addStalkerPortal,
-    waitForXtreamWorkspaceReady,
+    waitForFirstGridListCardTitle,
     waitForStalkerCatalog,
     openGlobalFavorites,
     switchUnifiedCollectionContent,
     contentCardByTitle,
-    clearCurrentUnifiedCollection,
+    setSwitch,
     startInEnglish,
+    m3uChannels,
+    CHANNEL_STAR,
 } from './electron-test-fixtures';
 import { openAddPlaylist } from './workspace-bar.helpers';
 import { enterAccount } from './support/open-active-account';
@@ -37,10 +37,10 @@ async function settings(page: Page, enabled?: boolean) {
     await openSettings(page);
     await openSettingsSection(page, 'server');
     if (enabled !== undefined)
-        await page
-            .getByTestId('favorites-sync-enabled')
-            .getByRole('checkbox')
-            .setChecked(enabled);
+        await setSwitch(
+            page.getByTestId('favorites-sync-enabled').getByRole('switch'),
+            enabled
+        );
     if (enabled)
         await expect(page.getByTestId('favorites-sync-state')).toContainText(
             'Favorites synchronized',
@@ -53,27 +53,22 @@ async function refresh(page: Page) {
 }
 async function detail(page: Page, provider: 'xtream' | 'stalker') {
     await openSources(page);
-    // S2-6: « Comptes » no longer lists the accounts as rows; one opens from
-    // the bar's switcher, as Hugo does (support/open-active-account.ts).
+    // S2-6: « Comptes » no longer lists the accounts as rows; since R3 an
+    // account is chosen by its card there, as Hugo does
+    // (support/open-active-account.ts).
     await enterAccount(page, {
         title: 'Synthetic shared favorites',
         tab: 'movies',
     });
-    if (provider === 'xtream' && (await page.evaluate(() => !!window.electron)))
-        await waitForXtreamWorkspaceReady(page);
-    else if (provider === 'stalker') await waitForStalkerCatalog(page);
+    if (provider === 'stalker') await waitForStalkerCatalog(page);
     await page.locator('.category-item').first().click();
-    const card = page
-        .locator('.content-card__activation, app-grid-list mat-card')
-        .first();
-    await expect(card).toBeVisible();
     // The title the card writes: a grid card's name says more, « title,
     // rating… » (3fbe6d93a), and the favourites look for the written words.
-    const written = card.locator('.title');
-    const title = (await written.count())
-        ? ((await written.first().textContent()) ?? '').trim()
-        : await card.getAttribute('aria-label');
-    await card.click();
+    // Waited for, never counted once: the click above may open the category
+    // again, its cards then give way to the skeleton, and the count found no
+    // title there (19 Dec 2026: the favourites looked for « title, 8.2 »).
+    const title = await waitForFirstGridListCardTitle(page);
+    await page.locator('app-grid-list mat-card').first().click();
     await expect(
         page
             .getByRole('button', {
@@ -88,7 +83,7 @@ async function verifyReceiverFavoriteVisible(page: Page, title: string) {
     await expect(contentCardByTitle(page, title)).toBeVisible();
 }
 for (const provider of ['xtream', 'stalker'] as const)
-    test(`syncs synthetic ${provider} favorites across PWA and Electron with opt-in, removal and restart @persistence @web @electron`, async ({
+    test(`syncs synthetic ${provider} favorites between two devices of the server with opt-in, removal and restart @persistence @web`, async ({
         browser,
     }) => {
         const server = await startSourceSyncServer();
@@ -100,10 +95,7 @@ for (const provider of ['xtream', 'stalker'] as const)
                 subtle: { value: undefined },
             })
         );
-        const directory = mkdtempSync(
-            join(tmpdir(), 'iptvnator-favorites-sync-')
-        );
-        let desktop: Awaited<ReturnType<typeof launchElectronApp>> | undefined;
+        let second: ServerDevice | undefined;
         try {
             const page = await context.newPage();
             let favoriteRequests = 0;
@@ -132,10 +124,7 @@ for (const provider of ['xtream', 'stalker'] as const)
             const { instanceId } = await (
                 await fetch(`${server.apiUrl}/v1/instance`)
             ).json();
-            const inventory = await (
-                await fetch(`${server.apiUrl}/v1/sources`)
-            ).json();
-            const sourceId = inventory.entries[0].source.id;
+            const { id: sourceId } = await server.firstSource();
             const list = async () =>
                 (
                     await (
@@ -162,26 +151,22 @@ for (const provider of ['xtream', 'stalker'] as const)
             expect(await list()).toHaveLength(0);
             expect(favoriteRequests).toBe(0);
             await settings(page);
-            await page
-                .getByTestId('activity-sync-enabled')
-                .getByRole('checkbox')
-                .check();
+            await setSwitch(
+                page.getByTestId('activity-sync-enabled').getByRole('switch'),
+                true
+            );
             await expect(page.getByTestId('activity-sync-state')).toContainText(
                 'Activity is synchronized',
                 { timeout: 30000 }
             );
             expect(favoriteRequests).toBe(0);
-            writeFileSync(
-                join(directory, 'source-server.json'),
-                JSON.stringify({ apiUrl: server.apiUrl, instanceId })
-            );
-            desktop = await launchElectronApp(directory);
+            second = await openServerDevice(browser, server.apiUrl);
             await settings(page, true);
             expect(await list()).toHaveLength(0);
-            await settings(desktop.mainWindow, true);
-            await openGlobalFavorites(desktop.mainWindow);
+            await settings(second.page, true);
+            await openGlobalFavorites(second.page);
             await expect(
-                desktop.mainWindow.getByRole('heading', {
+                second.page.getByRole('heading', {
                     name: 'No favorites yet',
                     exact: true,
                 })
@@ -199,7 +184,7 @@ for (const provider of ['xtream', 'stalker'] as const)
                 )
                 .toBe(1);
             await expect(
-                desktop.mainWindow.getByText(title!, { exact: true }).first()
+                second.page.getByText(title!, { exact: true }).first()
             ).toBeVisible({ timeout: 30000 });
             if (provider === 'xtream') {
                 const receiverContext = await browser.newContext({
@@ -237,8 +222,8 @@ for (const provider of ['xtream', 'stalker'] as const)
                 } finally {
                     await receiverContext.close();
                 }
-                await verifyReceiverFavoriteVisible(desktop.mainWindow, title!);
-                for (const client of [page, desktop.mainWindow]) {
+                await verifyReceiverFavoriteVisible(second.page, title!);
+                for (const client of [page, second.page]) {
                     await routePlayableStreams(client);
                     await detail(client, provider);
                     await openGlobalFavorites(client);
@@ -291,8 +276,8 @@ for (const provider of ['xtream', 'stalker'] as const)
                     .getByRole('button', { name: /remove from favorites/i })
                     .first()
             ).toBeVisible();
-            await detail(desktop.mainWindow, provider);
-            await desktop.mainWindow
+            await detail(second.page, provider);
+            await second.page
                 .getByRole('button', { name: /remove from favorites/i })
                 .first()
                 .click();
@@ -327,9 +312,8 @@ for (const provider of ['xtream', 'stalker'] as const)
                     .getByRole('button', { name: /remove from favorites/i })
                     .first()
             ).toBeVisible();
-            await closeElectronApp(desktop);
-            desktop = await launchElectronApp(directory);
-            await refresh(desktop.mainWindow);
+            await second.reopen();
+            await refresh(second.page);
             expect(
                 (await list()).filter((entry) => entry.state.member)
             ).toHaveLength(0);
@@ -398,7 +382,7 @@ for (const provider of ['xtream', 'stalker'] as const)
                     ).toBe(200);
                 }
                 await settings(page, true);
-                for (const client of [page, desktop.mainWindow]) {
+                for (const client of [page, second.page]) {
                     await routePlayableStreams(client);
                     for (const kind of ['movie', 'live', 'radio']) {
                         await refresh(client);
@@ -494,7 +478,7 @@ for (const provider of ['xtream', 'stalker'] as const)
                         )
                     ).status
                 ).toBe(200);
-                for (const client of [page, desktop.mainWindow]) {
+                for (const client of [page, second.page]) {
                     await client.route('https://picsum.photos/**', (route) =>
                         route.fulfill({
                             contentType: 'image/svg+xml',
@@ -577,7 +561,7 @@ for (const provider of ['xtream', 'stalker'] as const)
                     expect(response.status).toBe(200);
                 }
                 await settings(page, true);
-                for (const client of [page, desktop.mainWindow]) {
+                for (const client of [page, second.page]) {
                     await refresh(client);
                     await openGlobalFavorites(client);
                     await switchUnifiedCollectionContent(client, 'Movies');
@@ -604,106 +588,15 @@ for (const provider of ['xtream', 'stalker'] as const)
                 }
                 await settings(page, false);
             }
-            await settings(desktop.mainWindow, false);
-            if (provider === 'xtream') {
-                const native = desktop.mainWindow;
-                await openSources(native);
-                await addXtreamPortal(native, {
-                    name: 'Synthetic local source after opt-out',
-                    username: 'marketing2',
-                    password: 'marketing2',
-                });
-                const entries = (
-                    await (await fetch(`${server.apiUrl}/v1/sources`)).json()
-                ).entries;
-                const id = entries.find(
-                    (entry: { source: { title: string } }) =>
-                        entry.source.title ===
-                        'Synthetic local source after opt-out'
-                )?.source.id;
-                expect(id).toBeTruthy();
-                await native.evaluate(async (id) => {
-                    const restored =
-                        await window.electron.dbRestoreXtreamFavorites(id, [
-                            {
-                                xtreamId: 99999990,
-                                contentType: 'movie',
-                                snapshot: {
-                                    title: 'Synthetic local unlinked favorite',
-                                },
-                            },
-                        ]);
-                    if (!restored.success)
-                        throw new Error('Synthetic favorite restore failed');
-                    const [row] =
-                        await window.electron.dbGetFavoritesForBackup(id);
-                    if (row.id !== null || !row.favorite_id)
-                        throw new Error(
-                            'Expected a synthetic unlinked SQLite favorite'
-                        );
-                }, id);
-                await openGlobalFavorites(native);
-                const card = contentCardByTitle(
-                    native,
-                    'Synthetic local unlinked favorite'
-                );
-                await expect(card).toBeVisible();
-                await card
-                    .getByRole('button', { name: /remove from favorites/i })
-                    .click();
-                await expect(card).toHaveCount(0);
-                expect(
-                    await native.evaluate(
-                        (id) => window.electron.dbGetFavoritesForBackup(id),
-                        id
-                    )
-                ).toHaveLength(0);
-                await openSources(native);
-                await native.evaluate(async (id) => {
-                    const result =
-                        await window.electron.dbRestoreXtreamFavorites(id, [
-                            {
-                                xtreamId: 99999990,
-                                contentType: 'movie',
-                                snapshot: {
-                                    title: 'Synthetic local unlinked favorite',
-                                },
-                            },
-                            {
-                                xtreamId: 99999991,
-                                contentType: 'movie',
-                                snapshot: {
-                                    title: 'Synthetic second unlinked favorite',
-                                },
-                            },
-                        ]);
-                    if (!result.success)
-                        throw new Error('Synthetic favorite restore failed');
-                }, id);
-                await openGlobalFavorites(native);
-                await expect(
-                    contentCardByTitle(
-                        native,
-                        'Synthetic second unlinked favorite'
-                    )
-                ).toBeVisible();
-                await clearCurrentUnifiedCollection(native);
-                expect(
-                    await native.evaluate(
-                        (id) => window.electron.dbGetFavoritesForBackup(id),
-                        id
-                    )
-                ).toHaveLength(0);
-            }
+            await settings(second.page, false);
         } finally {
-            if (desktop) await closeElectronApp(desktop);
+            await second?.close();
             await context.close();
             await server.close();
-            rmSync(directory, { recursive: true, force: true });
         }
     });
 
-test('syncs duplicate-URL M3U membership, offline conflicts and independent adds; renders narrow settings in both themes @m3u @web @electron @persistence @settings', async ({
+test('syncs duplicate-URL M3U membership, offline conflicts and independent adds; renders narrow settings in Aurora @m3u @web @persistence @settings', async ({
     browser,
 }, testInfo) => {
     const server = await startSourceSyncServer();
@@ -718,7 +611,7 @@ test('syncs duplicate-URL M3U membership, offline conflicts and independent adds
     const directory = mkdtempSync(join(tmpdir(), 'iptvnator-favorites-m3u-'));
     const rawM3u =
         '#EXTM3U\n#EXTINF:-1,Synthetic first\nhttps://fixture.invalid/one\n#EXTINF:-1,Synthetic duplicate\nhttps://fixture.invalid/one\n#EXTINF:-1,Synthetic second\nhttps://fixture.invalid/two';
-    let desktop: Awaited<ReturnType<typeof launchElectronApp>> | undefined;
+    let second: ServerDevice | undefined;
     try {
         const page = await context.newPage();
         await page.route('**/assets/app-config.js', (route) =>
@@ -741,10 +634,7 @@ test('syncs duplicate-URL M3U membership, offline conflicts and independent adds
         const { instanceId } = await (
             await fetch(`${server.apiUrl}/v1/instance`)
         ).json();
-        const inventory = await (
-            await fetch(`${server.apiUrl}/v1/sources`)
-        ).json();
-        const sourceId = inventory.entries[0].source.id;
+        const { id: sourceId } = await server.firstSource();
         const list = async () =>
             (
                 await (
@@ -762,21 +652,13 @@ test('syncs duplicate-URL M3U membership, offline conflicts and independent adds
             await sourceRowByTitle(client, 'Synthetic favorites')
                 .getByText('Synthetic favorites', { exact: true })
                 .click();
-            await expect(client.getByTestId('channel-item')).toHaveCount(3);
+            await expect(m3uChannels(client)).toHaveCount(3);
         };
-        writeFileSync(
-            join(directory, 'source-server.json'),
-            JSON.stringify({ apiUrl: server.apiUrl, instanceId })
-        );
-        desktop = await launchElectronApp(directory);
+        second = await openServerDevice(browser, server.apiUrl);
         await settings(page, true);
-        await settings(desktop.mainWindow, true);
+        await settings(second.page, true);
         await open(page);
-        await page
-            .getByTestId('channel-item')
-            .nth(0)
-            .locator('.favorite-button')
-            .click();
+        await m3uChannels(page).nth(0).locator(CHANNEL_STAR).click();
         await expect
             .poll(
                 async () =>
@@ -784,27 +666,20 @@ test('syncs duplicate-URL M3U membership, offline conflicts and independent adds
             )
             .toBe(1);
         await expect(
-            page.getByTestId('channel-item').nth(1).locator('.favorite-button')
+            m3uChannels(page).nth(1).locator(CHANNEL_STAR)
         ).toHaveAttribute('aria-pressed', 'true');
         expect(JSON.stringify((await list())[0].address)).not.toContain(
             'fixture.invalid'
         );
-        await refresh(desktop.mainWindow);
-        await open(desktop.mainWindow);
+        await refresh(second.page);
+        await open(second.page);
         await expect(
-            desktop.mainWindow
-                .getByTestId('channel-item')
-                .nth(1)
-                .locator('.favorite-button')
+            m3uChannels(second.page).nth(1).locator(CHANNEL_STAR)
         ).toHaveAttribute('aria-pressed', 'true');
         await page.route(`${server.apiUrl}/v1/favorites/operations`, (route) =>
             route.fulfill({ status: 503, body: 'Synthetic delivery outage' })
         );
-        await page
-            .getByTestId('channel-item')
-            .nth(2)
-            .locator('.favorite-button')
-            .click();
+        await m3uChannels(page).nth(2).locator(CHANNEL_STAR).click();
         await refresh(page);
         await expect(page.getByTestId('favorites-sync-state')).toContainText(
             'Server or local storage unavailable',
@@ -816,11 +691,7 @@ test('syncs duplicate-URL M3U membership, offline conflicts and independent adds
             'Favorites synchronized'
         );
         await open(page);
-        await page
-            .getByTestId('channel-item')
-            .nth(2)
-            .locator('.favorite-button')
-            .click();
+        await m3uChannels(page).nth(2).locator(CHANNEL_STAR).click();
         await expect
             .poll(
                 async () =>
@@ -830,27 +701,15 @@ test('syncs duplicate-URL M3U membership, offline conflicts and independent adds
         await page.route(`${server.apiUrl}/v1/favorites/**`, (route) =>
             route.abort()
         );
-        await desktop.mainWindow
-            .getByTestId('channel-item')
-            .nth(0)
-            .locator('.favorite-button')
-            .click();
+        await m3uChannels(second.page).nth(0).locator(CHANNEL_STAR).click();
         await expect
             .poll(
                 async () =>
                     (await list()).filter((entry) => entry.state.member).length
             )
             .toBe(0);
-        await page
-            .getByTestId('channel-item')
-            .nth(0)
-            .locator('.favorite-button')
-            .click();
-        await page
-            .getByTestId('channel-item')
-            .nth(2)
-            .locator('.favorite-button')
-            .click();
+        await m3uChannels(page).nth(0).locator(CHANNEL_STAR).click();
+        await m3uChannels(page).nth(2).locator(CHANNEL_STAR).click();
         await expect
             .poll(() =>
                 page.evaluate(
@@ -906,19 +765,13 @@ test('syncs duplicate-URL M3U membership, offline conflicts and independent adds
                     (await list()).filter((entry) => entry.state.member).length
             )
             .toBe(1);
-        await refresh(desktop.mainWindow);
-        await open(desktop.mainWindow);
+        await refresh(second.page);
+        await open(second.page);
         await expect(
-            desktop.mainWindow
-                .getByTestId('channel-item')
-                .nth(0)
-                .locator('.favorite-button')
+            m3uChannels(second.page).nth(0).locator(CHANNEL_STAR)
         ).toHaveAttribute('aria-pressed', 'false');
         await expect(
-            desktop.mainWindow
-                .getByTestId('channel-item')
-                .nth(2)
-                .locator('.favorite-button')
+            m3uChannels(second.page).nth(2).locator(CHANNEL_STAR)
         ).toHaveAttribute('aria-pressed', 'true');
         await settings(page);
         await page
@@ -936,52 +789,33 @@ test('syncs duplicate-URL M3U membership, offline conflicts and independent adds
         await page.setViewportSize({ width: 390, height: 900 });
         const backdrop = page.getByTestId('context-drawer-backdrop');
         if (await backdrop.isVisible()) await backdrop.click();
-        const surfaces: string[] = [];
-        for (const dark of [false, true]) {
-            // Aurora, the default theme, stays dark whatever the mode class
-            // says (8d6104272): each theme is set the way SettingsService does.
-            await applyTheme(page, dark ? 'dark' : 'light');
-            await page
-                .getByTestId('favorites-sync-settings')
-                .scrollIntoViewIfNeeded();
-            expect(
-                await page.evaluate(
-                    () =>
-                        document.documentElement.scrollWidth <=
-                        window.innerWidth
-                )
-            ).toBe(true);
-            surfaces.push(
-                await page
-                    .getByTestId('favorites-sync-settings')
-                    .locator('.settings-card')
-                    .evaluate(
-                        (element) => getComputedStyle(element).backgroundColor
-                    )
-            );
-            await expect
-                .poll(
-                    async () =>
-                        (
-                            await page
-                                .getByTestId('favorites-sync-settings')
-                                .locator('h2')
-                                .boundingBox()
-                        )?.x ?? -1
-                )
-                .toBeGreaterThanOrEqual(0);
-            await page.screenshot({
-                animations: 'disabled',
-                path: testInfo.outputPath(
-                    `settings-favorites-${dark ? 'dark' : 'light'}-narrow.png`
-                ),
-            });
-        }
-        expect(surfaces[0]).not.toBe(surfaces[1]);
         await page
-            .getByTestId('favorites-sync-enabled')
-            .getByRole('checkbox')
-            .uncheck();
+            .getByTestId('favorites-sync-settings')
+            .scrollIntoViewIfNeeded();
+        expect(
+            await page.evaluate(
+                () => document.documentElement.scrollWidth <= window.innerWidth
+            )
+        ).toBe(true);
+        await expect
+            .poll(
+                async () =>
+                    (
+                        await page
+                            .getByTestId('favorites-sync-settings')
+                            .locator('h2')
+                            .boundingBox()
+                    )?.x ?? -1
+            )
+            .toBeGreaterThanOrEqual(0);
+        await page.screenshot({
+            animations: 'disabled',
+            path: testInfo.outputPath('settings-favorites-aurora-narrow.png'),
+        });
+        await setSwitch(
+            page.getByTestId('favorites-sync-enabled').getByRole('switch'),
+            false
+        );
         await page.setViewportSize({ width: 1280, height: 800 });
         const backupPath = join(directory, 'synthetic-favorites-backup.json');
         writeFileSync(
@@ -1007,7 +841,7 @@ test('syncs duplicate-URL M3U membership, offline conflicts and independent adds
                 ],
             })
         );
-        for (const [index, client] of [page, desktop.mainWindow].entries()) {
+        for (const [index, client] of [page, second.page].entries()) {
             for (const entry of (await list()).filter(
                 (entry) => entry.state.member
             ))
@@ -1036,10 +870,7 @@ test('syncs duplicate-URL M3U membership, offline conflicts and independent adds
                 ).toBe(200);
             await settings(client, false);
             await open(client);
-            const heart = client
-                .getByTestId('channel-item')
-                .nth(2)
-                .locator('.favorite-button');
+            const heart = m3uChannels(client).nth(2).locator(CHANNEL_STAR);
             if ((await heart.getAttribute('aria-pressed')) === 'true')
                 await heart.click();
             await expect(heart).toHaveAttribute('aria-pressed', 'false');
@@ -1075,7 +906,7 @@ test('syncs duplicate-URL M3U membership, offline conflicts and independent adds
                 .toBe(1);
         }
     } finally {
-        if (desktop) await closeElectronApp(desktop);
+        await second?.close();
         await context.close();
         await server.close();
         rmSync(directory, { recursive: true, force: true });

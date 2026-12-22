@@ -13,7 +13,9 @@ import {
 import {
     CatalogTitleMatchService,
     groupTitleMatchesByKey,
+    matchQueryTitles,
     pickTitleMatch,
+    titleAliases,
 } from './catalog-title-match.service';
 import { contentLanguageRevision } from './content-language-changes';
 
@@ -53,8 +55,10 @@ export class CrossPortalSimilarService {
             return [];
         }
 
+        // The original titles too, as the portal's own Similar rail
+        // (`tmdb-similar.util.ts`): « The Odyssey » for « L'Odyssée ».
         const matches = await this.titleMatch.matchTitles(
-            recommendations.map((recommendation) => recommendation.title)
+            matchQueryTitles(recommendations)
         );
         // Filter before grouping so a title also present in another
         // playlist survives the exclusion of the current one
@@ -75,7 +79,7 @@ export class CrossPortalSimilarService {
             }
             const lookup = {
                 type,
-                titles: [recommendation.title],
+                titles: titleAliases(recommendation),
                 year: recommendation.year,
             };
             const match = pickTitleMatch(lookup, grouped);

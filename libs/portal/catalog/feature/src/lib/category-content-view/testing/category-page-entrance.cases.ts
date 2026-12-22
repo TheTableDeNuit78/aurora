@@ -1,8 +1,9 @@
 import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
+import { PHONE_UPRIGHT_MEDIA } from '@iptvnator/ui/components';
 import { CategoryContentViewComponent } from '../category-content-view.component';
-import { MockGridListComponent } from './mock-grid-list.component';
+import { MockGridListComponent } from './mock-grid-list.test-stubs';
 
 type FakeRouter = {
     currentNavigation: jest.Mock;
@@ -98,5 +99,23 @@ export function registerPageEntranceCases({
         expect(await hintOf(true)).toBe('WORKSPACE.SEEN_BADGE.HINT_MENU');
         expect(await hintOf(false)).toBe('WORKSPACE.SEEN_BADGE.HINT');
         expect(await hintOf(null)).toBe('WORKSPACE.SEEN_BADGE.HINT');
+
+        // A phone held upright has no right click
+        // (3R-TEL-REGLAGES-MOTS-SOURIS-F1).
+        const kept = Object.getOwnPropertyDescriptor(globalThis, 'matchMedia');
+        Object.defineProperty(globalThis, 'matchMedia', {
+            configurable: true,
+            value: (query: string) => ({
+                matches: query === PHONE_UPRIGHT_MEDIA,
+                addEventListener: jest.fn(),
+                removeEventListener: jest.fn(),
+            }),
+        });
+        try {
+            expect(await hintOf(true)).toBe('WORKSPACE.SEEN_BADGE.HINT');
+        } finally {
+            if (kept) Object.defineProperty(globalThis, 'matchMedia', kept);
+            else delete (globalThis as Partial<typeof globalThis>).matchMedia;
+        }
     });
 }

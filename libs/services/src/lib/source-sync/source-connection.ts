@@ -27,6 +27,52 @@ export const sourceProfileName = () =>
 export const tokenKey = ({ apiUrl, instanceId }: SourceServerConnection) =>
     `iptvnator:server-token:${JSON.stringify([apiUrl, instanceId])}`;
 
+/**
+ * C233 a (Hugo, 30 Nov 2026): the server's code is kept on the device — a
+ * phone that scanned the PC's QR stays connected once its browser closed.
+ * A copy in the tab, where IPTVnator kept it, is newer when there is one
+ * (keeping a code clears it), so it is read first.
+ */
+export function readSourceToken(
+    connection: SourceServerConnection
+): string | null {
+    const key = tokenKey(connection);
+    try {
+        const inTab = sessionStorage.getItem(key);
+        if (inTab !== null) return inTab;
+    } catch {
+        /* The device's copy below. */
+    }
+    try {
+        return localStorage.getItem(key);
+    } catch {
+        return null;
+    }
+}
+
+/** Keeps the server's code on the device (C233 a). */
+export function keepSourceToken(
+    connection: SourceServerConnection,
+    token: string
+): void {
+    localStorage.setItem(tokenKey(connection), token);
+    try {
+        sessionStorage.removeItem(tokenKey(connection));
+    } catch {
+        /* Kept on the device all the same. */
+    }
+}
+
+/** Forgets the server's code, on the device and in the tab. */
+export function forgetSourceToken(connection: SourceServerConnection): void {
+    for (const storage of [() => localStorage, () => sessionStorage])
+        try {
+            storage().removeItem(tokenKey(connection));
+        } catch {
+            /* Address changes can still succeed when storage is denied. */
+        }
+}
+
 export function parseSourceConnection(raw: string): SourceServerConnection {
     const connection = JSON.parse(raw) as SourceServerConnection;
     if (
@@ -74,11 +120,10 @@ export async function prepareSourceConnection(
     selected = null;
     invalidateSourceVerification();
     readFailed = false;
+    // The desktop app reads its own base: only a page its server serves (the
+    // phone's) is linked to a server (C572 A).
+    if (window.electron) return;
     try {
-        if (window.electron?.sourceSyncConnection) {
-            selected = window.electron.sourceSyncConnection();
-            return;
-        }
         const saved = localStorage.getItem(CONNECTION_KEY);
         if (saved) {
             selected = parseSourceConnection(saved);
@@ -142,7 +187,7 @@ export function invalidateSourceVerification(): void {
 }
 
 export function isSourceBackendRequest(url: string): boolean {
-    if (!selected || window.electron?.sourceSyncConnection) return false;
+    if (!selected) return false;
     const target = new URL(url, location.href);
     const backend = new URL(selected.apiUrl);
     return (

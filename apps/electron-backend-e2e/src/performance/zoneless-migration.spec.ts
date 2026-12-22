@@ -141,6 +141,32 @@ test('ticked checklist entries name files that exist', () => {
     }
 });
 
+// The counts drifted twice when entries left with deleted components (the
+// audio player, then the ArtPlayer and Video.js players): each folder heading
+// and the libs/ui/playback note now have to match the entries they count.
+test('each folder heading and the libs/ui/playback note count exactly their entries', () => {
+    const markdown = readFileSync(join(workspaceRoot, checklistPath), 'utf8');
+    const body = markdown.split(/^## Eager components$/m)[1].split(/^## /m)[0];
+    const entry = /^- \[( |x)\] `[^`]+\.ts`/gm;
+    const headings = [...body.matchAll(/^### (\S+) \((\d+)/gm)];
+    assert.ok(headings.length > 0, 'the Eager section has folder headings');
+    headings.forEach((heading, index) => {
+        const start = (heading.index ?? 0) + heading[0].length;
+        const end = headings[index + 1]?.index ?? body.length;
+        const entries = body.slice(start, end).match(entry) ?? [];
+        assert.equal(
+            entries.length,
+            Number(heading[2]),
+            `### ${heading[1]} says ${heading[2]}`
+        );
+    });
+    const playback = body.match(/^`libs\/ui\/playback` \((\d+)\)/m);
+    assert.ok(playback, 'the libs/ui/playback note is there');
+    const playbackEntries =
+        body.match(/^- \[( |x)\] `libs\/ui\/playback\/[^`]+\.ts`/gm) ?? [];
+    assert.equal(playbackEntries.length, Number(playback[1]));
+});
+
 test('no production component uses the deprecated Default strategy alias', () => {
     for (const [file, text] of sources) {
         assert.doesNotMatch(text, /ChangeDetectionStrategy\.Default\b/, file);

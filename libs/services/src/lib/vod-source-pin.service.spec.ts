@@ -42,19 +42,17 @@ describe('VodSourcePinService listing', () => {
         };
         withBridge(jest.fn().mockResolvedValue([pin]));
 
-        await expect(service.listForPlaylist('p1')).resolves.toEqual([pin]);
         await expect(service.listForPlaylistOrThrow('p1')).resolves.toEqual([
             pin,
         ]);
     });
 
-    it('reads a failure as "no pins" only for the lenient caller', async () => {
+    it('throws a failed read, never "no pins"', async () => {
         withBridge(
             jest.fn().mockRejectedValue(new Error('database is locked'))
         );
 
-        await expect(service.listForPlaylist('p1')).resolves.toEqual([]);
-        // The whole point of the second method: backup must be able to tell a
+        // The whole point of this method: backup must be able to tell a
         // failed read from an empty one, or it exports a wipe.
         await expect(service.listForPlaylistOrThrow('p1')).rejects.toThrow(
             'database is locked'

@@ -29,19 +29,24 @@ const PLAYLIST = {
     isFullStalkerPortal: false,
 } as PlaylistMeta;
 
-const TestSeriesStore = signalStore(
-    { protectedState: false },
-    withState({
-        currentPlaylist: undefined as PlaylistMeta | undefined,
-    }),
-    withMethods((store) => ({
-        setCurrentPlaylist(playlist: PlaylistMeta | undefined) {
-            patchState(store, { currentPlaylist: playlist });
-        },
-    })),
-    withStalkerSelection(),
-    withStalkerSeries()
-);
+const createTestSeriesStore = () =>
+    signalStore(
+        { protectedState: false },
+        withState({
+            currentPlaylist: undefined as PlaylistMeta | undefined,
+        }),
+        withMethods((store) => ({
+            setCurrentPlaylist(playlist: PlaylistMeta | undefined) {
+                patchState(store, { currentPlaylist: playlist });
+            },
+        })),
+        withStalkerSelection(),
+        withStalkerSeries()
+    );
+let TestSeriesStore: ReturnType<typeof createTestSeriesStore>;
+beforeEach(() => {
+    TestSeriesStore = createTestSeriesStore();
+});
 
 async function flushResources(): Promise<void> {
     TestBed.flushEffects();

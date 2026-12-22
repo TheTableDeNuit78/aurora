@@ -1,5 +1,3 @@
-@use '../../../../styles/focus-ring';
-
 :host {
     display: block;
 }
@@ -93,46 +91,6 @@
 
 // The stamped host templates reuse the hero markup classes; style them here
 // because component styles do not cross the template-outlet boundary.
-.about ::ng-deep .details__tag {
-    display: inline-flex;
-    align-items: center;
-    gap: 4px;
-    padding: 4px 12px;
-    font-size: 0.8125rem;
-    font-weight: 500;
-    background: var(--tag-bg, rgba(255, 255, 255, 0.1));
-    border: 1px solid var(--tag-border, rgba(255, 255, 255, 0.2));
-    border-radius: 4px;
-
-    &--rating {
-        color: #ffd700;
-        border-color: rgba(255, 215, 0, 0.3);
-    }
-
-    // Rendered as a <button> so the facet is keyboard-operable; the UA's
-    // own font and appearance have to be neutralized to keep it visually
-    // identical to the informational chips beside it.
-    &--clickable {
-        appearance: none;
-        cursor: pointer;
-        font-family: inherit;
-        letter-spacing: inherit;
-        line-height: inherit;
-        transition:
-            border-color 0.15s ease,
-            background 0.15s ease;
-
-        &:hover {
-            background: var(--tag-border, rgba(255, 255, 255, 0.2));
-            border-color: var(--text-secondary, rgba(255, 255, 255, 0.5));
-        }
-
-        &:focus-visible {
-            @include focus-ring.focus-ring-declarations;
-        }
-    }
-}
-
 .about ::ng-deep .details__meta-item {
     font-size: 0.875rem;
 

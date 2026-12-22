@@ -184,3 +184,118 @@
     border-radius: 18px;
     background: var(--app-series-episodes-bg, var(--app-widget-bg));
 }
+
+// ============================================================================
+// A phone held upright — the shell's `TOUCH_PHONE_MEDIA`
+// ============================================================================
+// Hugo, 7 Dec 2026 at 19:53, #2170 (« fait les autres ecrans de telephone »):
+// as the mock-up, the series' buttons come first, above the episode search —
+// « Reprendre » pink across the row, then the rounds with their name, four to
+// a row, as on the sheet's head (`content-hero.phone.scss`; the buttons' own
+// sheets draw them) —, then the search across the width, then the seasons.
+// Still hidden while a search lists every season (`[hidden]` above wins).
+@media (hover: none) and (pointer: coarse) and (max-width: 699px) {
+    .seasons-section {
+        display: flex;
+        flex-direction: column;
+    }
+
+    // 3R-TEL-FICHE-SERIE-F5: 32 px above the episodes' part
+    // (`.episodes-partie`).
+    .season-actions {
+        order: -1;
+        display: grid;
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+        gap: 16px 4px;
+        margin: 0 0 32px;
+
+        ::ng-deep > [data-variant='primary'] {
+            grid-column: 1 / -1;
+        }
+    }
+
+    // The mock-up's field (`.champ`): 46 px, radius 14, on the surface with
+    // its line, the 22 px magnifier in the second grey 15 px in, 10 px before
+    // the 15 px text; the hint in the dimmest grey, the line violet on focus.
+    .episode-search {
+        max-width: none;
+        margin: 0 0 16px;
+
+        input {
+            height: 46px;
+            padding: 0 14px 0 46px;
+            border-color: #2a2a36;
+            border-radius: 14px;
+            background: #16161f;
+            color: #f1f1f5;
+            font-size: 15px;
+            line-height: 1.35;
+
+            &::placeholder {
+                color: #6f6f7d;
+            }
+
+            &:focus {
+                border-color: #7c5cff;
+            }
+        }
+
+        .episode-search__icon {
+            left: 15px;
+            width: 22px;
+            height: 22px;
+            font-size: 22px;
+            color: #a3a3b3;
+        }
+    }
+
+    // The seasons (`.saison-tete`) across the row, 4 px above what follows;
+    // the first episode 24 px under them (its 4, the list's 8, the row's 12).
+    .episodes-header {
+        margin-bottom: 4px;
+    }
+
+    .episodes-header__tabs {
+        flex: 1 1 100%;
+    }
+
+    .content-container {
+        padding-top: 20px;
+    }
+
+    // The season's own synopsis (the mock-up has none): 12 px under the
+    // seasons, on the margin like the stills, 24 px above the first episode.
+    .season-description {
+        margin: 8px 0 0;
+        padding-left: 0;
+    }
+
+    // Its « Plus » as the head's (`content-hero.phone.scss`, the mock-up's
+    // `.lien.fort`): light violet, 13 px bold, in its own case, no arrow.
+    .season-description ::ng-deep button.expandable-text__toggle {
+        color: #b3a1ff;
+        font-size: 13px;
+        font-weight: 700;
+        letter-spacing: 0;
+        text-transform: none;
+        opacity: 1;
+
+        mat-icon {
+            display: none;
+        }
+    }
+
+    .season-description + .content-container {
+        padding-top: 24px;
+    }
+
+    // The episodes without a card around them, 24 px apart (each row's 12
+    // above and below), as the mock-up (`episode-item.phone.scss` draws each
+    // row); bare rows keep their card.
+    .episodes-list:not(.episodes-list--bare) {
+        gap: 24px;
+        overflow: visible;
+        border-radius: 0;
+        background: none;
+    }
+}

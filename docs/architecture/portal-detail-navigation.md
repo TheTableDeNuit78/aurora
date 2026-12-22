@@ -41,8 +41,8 @@ which emits `backClicked`. The newest registration wins and each release
 removes only its own target, so a loading shell replaced by the loaded one
 cannot clear its successor, whichever is destroyed first. The header shows the
 target as an `arrow_back` icon button in its leading slot
-(`data-test-id="workspace-header-back"`), to the right of the macOS traffic
-lights. That is where desktop apps and Material's top app bar keep navigation.
+(`data-test-id="workspace-header-back"`), where desktop apps and Material's
+top app bar keep navigation.
 The header never scrolls, so the control stays visible over long episode
 lists, and nothing floats over the scroll owner: detail columns keep symmetric
 insets and their full width. In browse its tooltip and `aria-keyshortcuts`
@@ -58,8 +58,8 @@ and the history fallback on the list Back returns to.
 The header Back is route-level in both states: it emits `backClicked`
 whether or not inline playback is active, so the arrow keeps one meaning and
 the list is one click away while watching. The platform Back gestures (the
-mouse Back button, Alt+← / Cmd+[, and Electron's `app-command` and trackpad
-swipe; see "Platform gestures" in
+mouse Back button, Alt+←, and Electron's `app-command`; see
+"Platform gestures" in
 [Header Back](./workspace-shell.md#header-back)) run the same target, so they
 leave the page in watch too, except while the player is fullscreen, where
 they do nothing. Only Escape unwinds one level: watch
@@ -85,10 +85,11 @@ register no header Back in either state and have no browse Escape action; their
 watch exits are the bar's Close player button and Escape. The header may still
 show the history fallback there (a generic Back to the previous page, without
 Escape) when the page was reached by in-app navigation. Loading/error shells
-with a return handler keep Back available. The downloads offline and recording
-error states additionally keep a labelled "Back to Downloads" button beside
-Retry or Remove: it is the error state's recovery action and runs the same
-handler as the header Back.
+with a return handler keep Back available. The downloads offline detail's
+error states additionally keep a labelled "Back to Downloads" button (beside
+Retry when the redirect failed): it is the error state's recovery action and
+runs the same handler as the header Back. The recording detail left with
+recordings (C125).
 
 ## Summary
 
@@ -191,7 +192,20 @@ handler as the header Back.
   detail live in `window.history.state` (`collectionViewState` /
   `openCollectionDetailItem`); packaged renderer reload recovery carries only
   the validated tab/scope into the new document (see
-  [Workspace Shell](./workspace-shell.md)).
+  [Workspace Shell](./workspace-shell.md)). A click on the collection's own tab
+  while that detail is open gives the list back
+  (`unified-collection-tab-return.ts`): one step back when the entry says the
+  list is right behind it (`collectionDetailOverList`), in place otherwise. A
+  page the mini-player keeps aside answers neither the router nor `popstate`:
+  the entry is another page's, and closing its detail would stop the picture.
+  Brought back by "Enlarge" (the player already `full`), it shows that detail;
+  brought back any other way (its tab, a link, Back), it shows what the entry
+  says — the list, that detail or another; a player not shown there stays small.
+  Closing that detail while its player plays (or waits in pause) leaves no
+  route, so the page itself keeps the sheet aside, alive and out of the
+  document, behind the mini-player (`unified-collection-sheet-aside.ts`,
+  `MiniPlayerService.leaveInPlace`): "Enlarge" or the same title shows it
+  again, the ✕ or another player destroys it.
   Re-navigating starts a stateless entry, which
   reopened the collection on its default `live` tab and left the portal page
   one browser Back away. The marker carries the handed-off item's identity

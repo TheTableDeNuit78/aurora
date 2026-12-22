@@ -1,0 +1,16 @@
+{
+    "_lire": "Le plafond de la mise à jour en place d'« Actualiser » (la fenêtre 5 seule écrit ce fichier ; refresh-speed.sh le juge). Il porte sur le rapport mise à jour/témoin de chaque tour (refresh-speed.mts : un catalogue de la taille des films de Hugo, une base neuve en mémoire par tour, le témoin juste à côté dans le même tour), pas sur les ms : une machine plus lente ralentit les deux. La règle, celle de l'import : la plus haute médiane du rapport vue au calme, plus l'écart entre la plus basse et la plus haute de ces médianes, arrondi au dixième du dessus. Au-dessus de son plafond, la mise à jour « tombe » si le témoin est sous le sien, sinon la machine est chargée (relancer). Un plafond ne se relève que sur une raison écrite dans « raison », avec son heure.",
+    "temoin": {
+        "nom": "Les mêmes 106522 lignes lues dans une table SQLite simple, comparées à la liste du jour et les mêmes changements écrits, en une transaction, sans le code de l'app",
+        "maxMs": 55,
+        "mesure_du": "30 nov. 2026 : médianes de 43,8 à 45,8 ms sur 5 mesures au calme de 7 tours (f5, 16:16-16:22) ; la plus haute + 15 %, arrondie aux 5 ms du dessus"
+    },
+    "rapport": {
+        "nom": "R5 : la mise à jour en place (syncXtreamCatalog) de 106522 films en 142 catégories (1065 changés, 533 partis, 533 neufs), divisée par le témoin du même tour ; sa cause est gardée par xtream-catalog-sync.sqlite.spec.ts, et refresh-speed.mts vérifie les comptes de chaque tour",
+        "max": 15.7,
+        "commit": "R5-mesure",
+        "mesure_du": "30 nov. 2026, 5 mesures au calme de 7 tours (f5, 16:16-16:22, notes/fenetre-5-travail/r5-e2e/refresh/plafond-refresh.cjs) : médianes du rapport de 14,16 à 14,90 (la mise à jour de 644,1 à 659,0 ms) → 14,897 + 0,735 = 15,632, arrondi à 15,7. Avant R5 (--avant : vidé, puis réimporté ; 4 de ces mesures), médianes du rapport de 86,24 à 91,55 (3931 à 4011 ms) : tombé.",
+        "avant_mesure": 86.23,
+        "raison": "30 nov. 2026, 16:22 : premier plafond (R5-mesure, la fenêtre 5)."
+    }
+}

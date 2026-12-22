@@ -9,12 +9,24 @@ import {
     type XtreamFixtureInventoryBuilder as InventoryBuilder,
 } from './xtream-phase-attribution-fixture-builder';
 import {
+    expectedXtreamWorkerRequestInventory,
     XTREAM_SCENARIO_ID,
     type XtreamScenarioId,
 } from './xtream-benchmark-contract';
-import { XTREAM_PHASE_SEMANTIC_TYPE as SEMANTIC } from './xtream-phase-inventory';
+import {
+    XTREAM_PHASE_SEMANTIC_TYPE as SEMANTIC,
+    xtreamUpdatesInPlace,
+} from './xtream-phase-inventory';
 
 export { pair } from './xtream-phase-attribution-fixture-builder';
+
+/**
+ * The probe's store-to-paint the fixtures give an update in place (its
+ * capture runs from 100 to a paint just after the main process's worker
+ * requests): what the renderer measures, the attribution's only rendering
+ * figure for it.
+ */
+export const XTREAM_FIXTURE_UPDATE_STORE_TO_PAINT_MS = 2;
 
 const CATEGORY_COUNTS = [60, 20, 20] as const;
 const CONTENT_COUNTS = [60_000, 20_000, 20_000] as const;
@@ -47,62 +59,46 @@ export function scenarioCapture(
         );
         builder.add(PHASE.STORE_DELETE_ROW, 'delete-store', 1);
         const paint = builder.cursor + 2;
-        builder.add(
-            PHASE.SQLITE_PLAYLIST_DELETE_COLLECT_IDS,
-            'delete-request-2',
-            0
-        );
-        builder.add(
-            PHASE.SQLITE_PLAYLIST_DELETE_WRITE_TRANSACTIONS,
-            'delete-request-2',
-            1
-        );
+        // One worker invocation (IPTVnator #1593): no empty NgRx
+        // persistence follow-up — the real smoke s30 of 30 Nov 2026.
         return builder.capture(
             scenarioId,
-            ipcInventory({ dbDeletePlaylist: 2 }),
+            ipcInventory({ dbDeletePlaylist: 1 }),
             paint
         );
     }
 
-    if (
-        scenarioId === XTREAM_SCENARIO_ID.REFRESH_LARGE ||
-        scenarioId === XTREAM_SCENARIO_ID.BACKGROUND_UI
-    ) {
-        builder.add(
-            PHASE.SQLITE_XTREAM_DELETE_COLLECT_USER_DATA,
-            'refresh-delete',
-            100_100
+    if (xtreamUpdatesInPlace(scenarioId)) {
+        // R5: the update in place marks no phase and calls no provider IPC
+        // (real smoke s29 of 30 Nov 2026). The main process does its work
+        // before « … is up to date. » paints: request n of the worker
+        // fixture runs from 1 000 + 20 n to 1 000 + 20 n + 15
+        // (xtream-worker-request-evidence.fixtures.ts).
+        const inventory = expectedXtreamWorkerRequestInventory(scenarioId);
+        const requestCount = inventory.reduce(
+            (total, { count }) => total + count,
+            0
         );
-        builder.add(
-            PHASE.SQLITE_XTREAM_DELETE_WRITE_TRANSACTIONS,
-            'refresh-delete',
-            100_100
-        );
-        builder.add(PHASE.STORE_REFRESH_META, 'refresh-meta', 1);
-        addPlaylistRead(builder, 'refresh-effect');
-        addPlaylistUpsert(builder);
-        builder.addProvider('provider-account', SEMANTIC.ACCOUNT);
-        addImportFlow(builder);
-        addRouteHydration(builder);
+        if (scenarioId === XTREAM_SCENARIO_ID.BACKGROUND_UI) {
+            addAuroraSearch(builder, inventory);
+        }
+        builder.advanceTo(1_000 + requestCount * 20 + 16);
         return builder.capture(
             scenarioId,
-            ipcInventory({
-                dbDeleteXtreamContent: 1,
-                dbGetAppPlaylist: 1,
-                dbGetCategories: 9,
-                dbGetContent: 9,
-                dbRestoreXtreamUserData: 1,
-                dbSaveCategories: 3,
-                dbSaveContent: 3,
-                dbUpsertAppPlaylist: 1,
-                xtreamRequest: 8,
-            })
+            ipcInventory(
+                scenarioId === XTREAM_SCENARIO_ID.BACKGROUND_UI
+                    ? { dbSearchContent: 1 }
+                    : {}
+            )
         );
     }
 
     addPlaylistUpsert(builder);
     builder.addProvider('provider-account', SEMANTIC.ACCOUNT);
     builder.addProvider('provider-account-route', SEMANTIC.ACCOUNT);
+    // Aurora's import reads the account a third time (real smoke s27 of
+    // 30 Nov 2026), before any category; a cancelled import too (s36).
+    builder.addProvider('provider-account-aurora', SEMANTIC.ACCOUNT);
     addCategories(builder);
     if (scenarioId === XTREAM_SCENARIO_ID.CANCEL_IMPORT) {
         builder.add(PHASE.STORE_PUBLISH_CATEGORIES, 'store-categories', 100);
@@ -167,7 +163,7 @@ export function scenarioCapture(
                 dbSaveContent: -1,
                 dbUpsertAppPlaylist: 1,
                 xtreamCancelSession: 1,
-                xtreamRequest: 6,
+                xtreamRequest: 7,
             })
         );
     }
@@ -182,7 +178,7 @@ export function scenarioCapture(
             dbSaveCategories: 3,
             dbSaveContent: 3,
             dbUpsertAppPlaylist: 1,
-            xtreamRequest: 8,
+            xtreamRequest: 9,
         })
     );
 }
@@ -230,6 +226,33 @@ function addPlaylistRead(builder: InventoryBuilder, id: string): void {
     const requestId = `playlist-get-${id}`;
     builder.add(PHASE.SQLITE_GENERIC_READ, requestId, 1);
     builder.add(PHASE.DESERIALIZE_PLAYLIST, requestId, 1);
+}
+
+/**
+ * Aurora's search, a background gesture (R5-e2e-banc-fond, real smoke s48 of
+ * 30 Nov 2026): the worker's query then rank, in the slot of its own
+ * DB_SEARCH_CONTENT request (request n runs from 1 000 + 20 n), then the
+ * store's results.
+ */
+function addAuroraSearch(
+    builder: InventoryBuilder,
+    inventory: ReturnType<typeof expectedXtreamWorkerRequestInventory>
+): void {
+    let ordinal = 0;
+    for (const { count, operation } of inventory) {
+        ordinal += count;
+        if (operation === 'DB_SEARCH_CONTENT') break;
+    }
+    const slot = 1_000 + ordinal * 20;
+    builder.addAt(PHASE.SQLITE_SEARCH_QUERY, 'search-request', slot + 2, 1, 1);
+    builder.addAt(
+        PHASE.NORMALIZE_SEARCH_RANK,
+        'search-request',
+        slot + 4,
+        1,
+        1
+    );
+    builder.addAt(PHASE.STORE_SEARCH_RESULTS, 'search-store', slot + 6, 1, 1);
 }
 
 function addPlaylistUpsert(builder: InventoryBuilder): void {

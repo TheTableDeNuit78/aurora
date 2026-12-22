@@ -1,6 +1,9 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { TranslatePipe } from '@ngx-translate/core';
-import { setCardTitleTranslator } from '@iptvnator/shared/interfaces';
+import {
+    setCardTitleTranslator,
+    setHeardFrenchLabel,
+} from '@iptvnator/shared/interfaces';
 import { MockPipe } from 'ng-mocks';
 import { createGridCardLabelReader, gridCardLabels } from './grid-card-labels';
 import { GridListComponent, type GridListItem } from './grid-list.component';
@@ -66,6 +69,37 @@ describe('« NOUVEAU » leaves once the sheet is opened (idée 22)', () => {
             );
         } finally {
             setCardTitleTranslator(null);
+        }
+    });
+
+    // Hugo, 20 Dec 2026 at 01:55 (« changer l'étiquette en français »): a card
+    // already drawn takes « FR » once its title is heard in French.
+    it('reads a card afresh when its title is heard in French, or no more', () => {
+        let heard = false;
+        setHeardFrenchLabel(() => heard);
+        try {
+            const read = createGridCardLabelReader(
+                () => null,
+                () => null
+            );
+            const card = { added };
+            const first = read(card, 'NL - Synthetic Ghosts (2021)');
+            expect(first.language).toBe('NL');
+
+            heard = true;
+            const french = read(card, 'NL - Synthetic Ghosts (2021)');
+            expect(french).toMatchObject({
+                name: 'Synthetic Ghosts (2021)',
+                language: 'FR',
+            });
+            expect(read(card, 'NL - Synthetic Ghosts (2021)')).toBe(french);
+
+            heard = false;
+            expect(read(card, 'NL - Synthetic Ghosts (2021)').language).toBe(
+                'NL'
+            );
+        } finally {
+            setHeardFrenchLabel(null);
         }
     });
 

@@ -88,4 +88,21 @@ describe('DetailActionButtonComponent, a toggle with a word', () => {
         // The tooltip says the name again: nothing to describe twice.
         expect(button.hasAttribute('aria-describedby')).toBe(false);
     });
+
+    it('says its answer is on its way, and why it is greyed', async () => {
+        const { fixture, button } = await render({
+            variant: 'secondary',
+            label: 'Afficher dans le portail',
+            disabled: true,
+            busy: true,
+        });
+        expect(button.getAttribute('aria-busy')).toBe('true');
+        expect(button.hasAttribute('aria-describedby')).toBe(false);
+
+        fixture.componentRef.setInput('busy', false);
+        fixture.componentRef.setInput('describedBy', 'why');
+        fixture.detectChanges();
+        expect(button.hasAttribute('aria-busy')).toBe(false);
+        expect(button.getAttribute('aria-describedby')).toBe('why');
+    });
 });

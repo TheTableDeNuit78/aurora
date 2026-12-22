@@ -18,12 +18,44 @@ describe('HtmlVideoPlayerControlsBridge HLS tracks', () => {
         hls.audioTrack = 1;
         const { adapter, bridge } = bindHls(hls);
 
+        // A bare language reads in clear, as in every audio menu
+        // (3R-SON-NOM-HLS): « German » in an English interface.
         expect(adapter.state().audioTracks).toEqual([
             { id: 0, label: 'English', selected: false },
-            { id: 1, label: 'de', selected: true, language: 'de' },
+            { id: 1, label: 'German', selected: true, language: 'de' },
             { id: 2, label: 'Audio 3', selected: false },
         ]);
         bridge.destroy();
+    });
+
+    it('names HLS audio by the rule of every audio menu, namesakes numbered', () => {
+        document.documentElement.lang = 'fr';
+        try {
+            const hls = new FakeHls();
+            hls.audioTracks = [
+                { id: 1, name: 'fre', lang: 'fre' },
+                { id: 2, name: 'Français', lang: 'fr' },
+                { id: 3, name: 'Commentaires', lang: 'eng' },
+                { id: 4, name: 'SoundHandler' },
+            ];
+            hls.audioTrack = 0;
+            const { adapter, bridge } = bindHls(hls);
+
+            expect(
+                adapter
+                    .state()
+                    .audioTracks.map(({ label, language }) => [label, language])
+            ).toEqual([
+                // French by its version (C313), never « Français 2 ».
+                ['VFF', 'fre'],
+                ['VF (autre)', 'fr'],
+                ['Anglais · Commentaires', 'eng'],
+                ['Audio 4', undefined],
+            ]);
+            bridge.destroy();
+        } finally {
+            document.documentElement.lang = '';
+        }
     });
 
     it('selects an HLS subtitle only when display is enabled', () => {
@@ -37,15 +69,40 @@ describe('HtmlVideoPlayerControlsBridge HLS tracks', () => {
         hls.subtitleDisplay = false;
         const { adapter, bridge } = bindHls(hls);
 
+        // A bare language reads in clear (3R-ST-FILM-NOM-PISTE): « French ».
         expect(adapter.state().subtitleTracks).toEqual([
             { id: 0, label: 'English CC', selected: false },
-            { id: 1, label: 'fr', selected: false, language: 'fr' },
+            { id: 1, label: 'French', selected: false, language: 'fr' },
             { id: 2, label: 'Subtitle 3', selected: false },
         ]);
 
         hls.subtitleDisplay = true;
         hls.emit(Hls.Events.SUBTITLE_TRACK_SWITCH);
         expect(adapter.state().subtitleTracks[0].selected).toBe(true);
+        bridge.destroy();
+    });
+
+    // 3R-ST-FORCEE-HLS: hls.js reads `FORCED=YES` into `forced`; the preferred
+    // subtitle language reads it from the shared controls' tracks.
+    it('carries the HLS forced flag of a subtitle track to the controls', () => {
+        const hls = new FakeHls();
+        hls.subtitleTracks = [
+            { id: 5, name: 'Français', lang: 'fr', forced: true },
+            { id: 6, name: 'Français', lang: 'fr', forced: false },
+            { id: 7, name: 'English', lang: 'en' },
+        ];
+        hls.subtitleTrack = -1;
+        const { adapter, bridge } = bindHls(hls);
+
+        expect(
+            adapter
+                .state()
+                .subtitleTracks.map(({ id, forced }) => [id, forced === true])
+        ).toEqual([
+            [0, true],
+            [1, false],
+            [2, false],
+        ]);
         bridge.destroy();
     });
 

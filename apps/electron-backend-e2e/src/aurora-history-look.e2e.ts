@@ -45,10 +45,9 @@ const style = (locator: Locator, property: string) =>
 
 /** Three films and a channel of the account, watched just now. */
 async function seedHistory(
-    page: Page
+    page: Page,
+    playlistId: string
 ): Promise<{ films: string[]; channel: string }> {
-    const playlistId = /\/xtreams\/([^/]+)/.exec(page.url())?.[1];
-    if (!playlistId) throw new Error('Xtream playlist id missing');
     const seeded = await page.evaluate(async (id) => {
         const films = (await window.electron.dbGetContent(id, 'movie')).slice(
             0,
@@ -62,7 +61,7 @@ async function seedHistory(
             films: films.map((film) => film.title),
             channel: channel.title,
         };
-    }, decodeURIComponent(playlistId));
+    }, playlistId);
     expect(seeded.films).toHaveLength(3);
     return seeded;
 }
@@ -89,7 +88,7 @@ async function rowTitles(page: Page): Promise<string[]> {
 }
 
 test.describe('The history of the old Aurora (T16)', () => {
-    test('draws the old app’s header, bar and rows, without a single count, in English and in French', async ({
+    test('draws the old app’s header, bar and rows, without a single count; filters by name, keeps each kind on its pill, opens a film, removes a row, then clears all; in English and in French', async ({
         dataDir,
         request,
     }) => {
@@ -101,7 +100,10 @@ test.describe('The history of the old Aurora (T16)', () => {
             await page.setViewportSize({ width: 1600, height: 900 });
             await addXtreamPortal(page);
             await waitForXtreamWorkspaceReady(page);
-            const { films, channel } = await seedHistory(page);
+            const routeId = /\/xtreams\/([^/]+)/.exec(page.url())?.[1];
+            if (!routeId) throw new Error('Xtream playlist id missing');
+            const playlistId = decodeURIComponent(routeId);
+            const { films, channel } = await seedHistory(page, playlistId);
 
             await openGlobalRecent(page);
             await expect(rows(page)).toHaveCount(4, { timeout: 20_000 });
@@ -165,49 +167,6 @@ test.describe('The history of the old Aurora (T16)', () => {
             await page.screenshot({
                 path: test.info().outputPath('historique.png'),
             });
-
-            await toFrench(page);
-            await expect(header(page).locator('.collection-title')).toHaveText(
-                'Historique'
-            );
-            await expect(page.locator('.hist-clear')).toHaveText(/Tout vider/);
-            await expect(page.locator('.hist-search__box')).toHaveAttribute(
-                'placeholder',
-                'Filtrer…'
-            );
-            await expect(toolbar(page).locator('.hist-chip')).toHaveText([
-                'Tout',
-                'Films',
-                'Séries',
-                'Chaînes',
-            ]);
-            await expect(page.locator('.hist-day__title')).toHaveText([
-                'Aujourd’hui',
-            ]);
-            await page.screenshot({
-                path: test.info().outputPath('historique-fr.png'),
-            });
-        } finally {
-            await closeElectronApp(app);
-        }
-    });
-
-    test('filters by name, keeps each kind on its pill, opens a film, removes a row, then clears all', async ({
-        dataDir,
-        request,
-    }) => {
-        test.setTimeout(180_000);
-        await resetMockServers(request, ['xtream']);
-        const app = await launchElectronApp(dataDir);
-        const page = app.mainWindow;
-        try {
-            await page.setViewportSize({ width: 1600, height: 900 });
-            await addXtreamPortal(page);
-            await waitForXtreamWorkspaceReady(page);
-            const { films, channel } = await seedHistory(page);
-
-            await openGlobalRecent(page);
-            await expect(rows(page)).toHaveCount(4, { timeout: 20_000 });
 
             // « Filtrer… » writes IPTVnator's own `?q=`.
             const field = page.locator('.hist-search__box');
@@ -322,6 +281,31 @@ test.describe('The history of the old Aurora (T16)', () => {
             await page.mouse.move(1, 1);
             await page.screenshot({
                 path: test.info().outputPath('historique-vide.png'),
+            });
+
+            // The same four watched again, for the French.
+            await seedHistory(page, playlistId);
+            await toFrench(page);
+            await expect(rows(page)).toHaveCount(4, { timeout: 20_000 });
+            await expect(header(page).locator('.collection-title')).toHaveText(
+                'Historique'
+            );
+            await expect(page.locator('.hist-clear')).toHaveText(/Tout vider/);
+            await expect(page.locator('.hist-search__box')).toHaveAttribute(
+                'placeholder',
+                'Filtrer…'
+            );
+            await expect(toolbar(page).locator('.hist-chip')).toHaveText([
+                'Tout',
+                'Films',
+                'Séries',
+                'Chaînes',
+            ]);
+            await expect(page.locator('.hist-day__title')).toHaveText([
+                'Aujourd’hui',
+            ]);
+            await page.screenshot({
+                path: test.info().outputPath('historique-fr.png'),
             });
         } finally {
             await closeElectronApp(app);

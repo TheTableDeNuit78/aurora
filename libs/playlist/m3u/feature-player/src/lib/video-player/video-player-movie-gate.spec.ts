@@ -5,6 +5,7 @@ import { ActivatedRoute, Router } from '@angular/router';
 import { Store } from '@ngrx/store';
 import { StorageMap } from '@ngx-pwa/local-storage';
 import { TranslatePipe } from '@ngx-translate/core';
+import { OnTouchPipe } from '@iptvnator/pipes';
 import { MockPipe } from 'ng-mocks';
 import { BehaviorSubject, of } from 'rxjs';
 import {
@@ -17,7 +18,6 @@ import {
 } from '@iptvnator/m3u-state';
 import { EpgService } from '@iptvnator/epg/data-access';
 import { PlaylistContextFacade } from '@iptvnator/playlist/shared/util';
-import { PORTAL_EXTERNAL_PLAYBACK } from '@iptvnator/portal/shared/util';
 import {
     DataService,
     PlaylistsService,
@@ -33,16 +33,6 @@ import {
 } from '@iptvnator/shared/interfaces';
 import type { VideoPlayerComponent as VideoPlayerComponentInstance } from './video-player.component';
 import { translateServiceProvider } from './video-player.spec-harness';
-
-// The component's chain reaches video.js (ui/playback → VjsPlayer); the CJS
-// bundle breaks under the ESM jest environment, so it is mocked before the
-// dynamic import evaluates the chain.
-jest.unstable_mockModule('video.js', () => ({
-    default: jest.fn(),
-}));
-jest.unstable_mockModule('@yangkghjh/videojs-aspect-ratio-panel', () => ({}));
-jest.unstable_mockModule('videojs-contrib-quality-levels', () => ({}));
-jest.unstable_mockModule('videojs-quality-selector-hls', () => ({}));
 
 /**
  * The M3U movie recognition gate: which channels swap the player + EPG zone
@@ -67,7 +57,7 @@ describe('VideoPlayerComponent — M3U movie recognition gate', () => {
     const currentEpgProgram$ = new BehaviorSubject<EpgProgram | null>(null);
     const epgPrograms$ = new BehaviorSubject<EpgProgram[]>([]);
 
-    const player = signal<VideoPlayer>(VideoPlayer.VideoJs);
+    const player = signal<VideoPlayer>(VideoPlayer.Html5Player);
     const showCaptions = signal(false);
     const stripCountryPrefix = signal(false);
     const m3uVodDetails = signal<boolean | undefined>(true);
@@ -173,7 +163,6 @@ describe('VideoPlayerComponent — M3U movie recognition gate', () => {
                     useValue: {
                         supportsEpg: true,
                         isElectron: false,
-                        supportsRemoteControl: false,
                     },
                 },
                 {
@@ -225,10 +214,6 @@ describe('VideoPlayerComponent — M3U movie recognition gate', () => {
                     },
                 },
                 {
-                    provide: PORTAL_EXTERNAL_PLAYBACK,
-                    useValue: { activeSession: signal(null) },
-                },
-                {
                     provide: TmdbEnrichmentService,
                     useValue: { isEnabled: () => tmdbEnabled() },
                 },
@@ -240,6 +225,7 @@ describe('VideoPlayerComponent — M3U movie recognition gate', () => {
                 set: {
                     imports: [
                         AsyncPipe,
+                        OnTouchPipe,
                         MockPipe(
                             TranslatePipe,
                             (value: string | null | undefined) => value ?? ''

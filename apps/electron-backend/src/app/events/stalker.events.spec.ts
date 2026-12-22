@@ -3,6 +3,7 @@ import {
     buildHostConnectivityFastFailMessage,
     readPortalRequestFailure,
 } from '@iptvnator/shared/interfaces';
+import { HOST_UNREACHABLE_MESSAGE } from '@iptvnator/shared/interfaces/host-unreachable';
 
 const registeredHandlers = new Map<string, (...args: unknown[]) => unknown>();
 const axiosMock = Object.assign(jest.fn(), {
@@ -28,9 +29,21 @@ jest.mock('./portal-debug.events', () => ({
     emitPortalDebugEvent: jest.fn(),
 }));
 
-jest.mock('../services/stalker-playback-context.service', () => ({
-    rememberStalkerPlaybackContext: jest.fn(),
-}));
+// The transport's connect observer, captured per request so a test can play
+// the portal that accepts the connection and then fails.
+const mockConnectHooks: Array<() => void> = [];
+jest.mock('@iptvnator/shared/host-health', () => {
+    const actual = jest.requireActual('@iptvnator/shared/host-health');
+    return {
+        ...actual,
+        observeAgentSocketConnections: jest.fn(
+            (agent: unknown, onConnect: () => void) => {
+                mockConnectHooks.push(onConnect);
+                return agent;
+            }
+        ),
+    };
+});
 
 const PORTAL_URL = 'http://dead-portal.example.com:8080/portal.php';
 const PORTAL_ENDPOINT = 'http://dead-portal.example.com:8080';
@@ -471,7 +484,7 @@ describe('StalkerEvents expected outcomes', () => {
             Object.assign(new Error('connect ECONNREFUSED 10.0.0.1:8080'), {
                 code: 'ECONNREFUSED',
             }),
-            'ECONNREFUSED',
+            HOST_UNREACHABLE_MESSAGE,
         ],
         [
             'a timeout',
@@ -493,4 +506,113 @@ describe('StalkerEvents expected outcomes', () => {
             expect(consoleWarnSpy).not.toHaveBeenCalled();
         }
     );
+
+    /** The rejection a request ends with, whatever it is. */
+    const rejectionOf = (overrides: Record<string, unknown> = {}) =>
+        request(overrides).then(
+            () => {
+                throw new Error('resolved');
+            },
+            (error: unknown) => error
+        );
+
+    // 3R-BANDEAU-STALKER-AVANT-GARDE-F4: the toast showed "Error invoking
+    // remote method 'STALKER_REQUEST': Error: getaddrinfo ENOTFOUND <host>".
+    it.each([
+        ['refused', 'ECONNREFUSED', 'connect ECONNREFUSED 10.0.0.1:8080'],
+        [
+            'a name gone',
+            'ENOTFOUND',
+            'getaddrinfo ENOTFOUND dead-portal.example.com',
+        ],
+        ['no network', 'ENETUNREACH', 'connect ENETUNREACH 10.0.0.1:8080'],
+    ])(
+        'says a portal that let no connection in (%s) without its address',
+        async (_label, code, message) => {
+            axiosMock.mockRejectedValue(
+                Object.assign(new Error(message), { code })
+            );
+
+            const rejection = await rejectionOf();
+
+            expect(rejection).toBeInstanceOf(Error);
+            expect((rejection as Error).message).toBe(HOST_UNREACHABLE_MESSAGE);
+            expect(String(rejection)).not.toMatch(
+                /10\.0\.0\.1|dead-portal|ECONN|ENOTFOUND|ENETUNREACH/
+            );
+            expect(consoleErrorSpy).toHaveBeenCalledTimes(1);
+        }
+    );
+
+    it.each([
+        [
+            'an axios timeout — a slow portal, read as one',
+            Object.assign(new Error('timeout of 15000ms exceeded'), {
+                code: 'ECONNABORTED',
+            }),
+            false,
+            {},
+        ],
+        [
+            "the system's connect timeout — read as one by discovery",
+            Object.assign(new Error('connect ETIMEDOUT 10.0.0.1:8080'), {
+                code: 'ETIMEDOUT',
+            }),
+            false,
+            {},
+        ],
+        [
+            'a refusal once the portal accepted a connection',
+            Object.assign(new Error('connect ECONNREFUSED 10.0.0.1:8080'), {
+                code: 'ECONNREFUSED',
+            }),
+            true,
+            {},
+        ],
+        [
+            'a reset — live hosts do that too',
+            Object.assign(new Error('socket hang up'), {
+                code: 'ECONNRESET',
+            }),
+            false,
+            {},
+        ],
+        [
+            "a discovery probe's refusal — discovery reads its wording",
+            Object.assign(
+                new Error('getaddrinfo ENOTFOUND dead-portal.example.com'),
+                { code: 'ENOTFOUND' }
+            ),
+            false,
+            { skipConnectionGuard: true },
+        ],
+    ])(
+        'keeps the transport wording for %s',
+        async (_label, error, connected, overrides) => {
+            mockConnectHooks.length = 0;
+            axiosMock.mockImplementation(() => {
+                if (connected) mockConnectHooks.at(-1)?.();
+                return Promise.reject(error);
+            });
+
+            const rejection = await rejectionOf(overrides);
+
+            expect(rejection).toBeInstanceOf(Error);
+            expect((rejection as Error).message).toBe(error.message);
+        }
+    );
+
+    // Stryker, 10 Dec 2026: the fallback when axios gives no wording at all.
+    it('says the request failed when the transport gives no wording', async () => {
+        axiosMock.mockRejectedValue(
+            Object.assign(new Error(''), { code: 'ERR_NETWORK' })
+        );
+
+        const rejection = await rejectionOf();
+
+        expect(rejection).toBeInstanceOf(Error);
+        expect((rejection as Error).message).toBe(
+            'Failed to fetch data from Stalker portal'
+        );
+    });
 });

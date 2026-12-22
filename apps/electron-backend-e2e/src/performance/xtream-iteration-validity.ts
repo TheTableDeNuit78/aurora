@@ -35,10 +35,12 @@ import {
     XTREAM_RENDERER_NUMBER_KEYS,
     XTREAM_WORKER_NUMBER_KEYS,
 } from './xtream-exact-schema';
+import { describeXtreamFailure } from './xtream-failure-description';
 import { assertXtreamWorkerHeapWithinMainRss } from './xtream-memory-validity';
 import { assertXtreamIterationEvidenceBinding } from './xtream-iteration-evidence-binding';
 import { assertXtreamFixedIterationContracts } from './xtream-iteration-fixed-contracts';
 import { validXtreamWorkerRequestAccounting } from './xtream-worker-request-evidence';
+import { xtreamSourceReceiptToleranceMs } from './xtream-worker-request-identity';
 
 export function assertXtreamIterationResult(
     input: unknown
@@ -52,7 +54,8 @@ export function assertXtreamIterationResult(
         assertWorker(
             input['databaseWorker'],
             input['kind'],
-            input['scenarioId'] as XtreamScenarioId
+            input['scenarioId'] as XtreamScenarioId,
+            sourceReceiptTolerance(input['validity'])
         );
         assertXtreamWorkerHeapWithinMainRss(
             input['databaseWorker'],
@@ -64,8 +67,13 @@ export function assertXtreamIterationResult(
         assertXtreamIterationEvidenceBinding(
             input as unknown as XtreamRawIterationResult
         );
-    } catch {
-        throw new Error('invalid Xtream iteration');
+    } catch (error) {
+        // Name the rule that broke (its file and line, never a value): a real
+        // run that fails here once must say which check to read (smoke s33,
+        // 30 Nov 2026, said only « invalid Xtream iteration »).
+        throw new Error(
+            `invalid Xtream iteration (${describeXtreamFailure(error)})`
+        );
     }
 }
 
@@ -94,8 +102,22 @@ function assertPhases(value: unknown, scenarioId: unknown): void {
         invalid();
     }
     const background = scenarioId === XTREAM_SCENARIO_ID.BACKGROUND_UI;
-    const restores =
+    // R5: the update in place (refresh, background) deletes nothing, so no
+    // scenario restores user data any more, and it marks no phase: only its
+    // total and its store-to-paint are measured (`attributeUpdateInPlace`).
+    const updatesInPlace =
         background || scenarioId === XTREAM_SCENARIO_ID.REFRESH_LARGE;
+    if (
+        updatesInPlace &&
+        XTREAM_PHASE_NUMBER_KEYS.some(
+            (key) =>
+                key !== 'totalMs' &&
+                key !== 'angularRenderingMs' &&
+                value[key] !== 0
+        )
+    ) {
+        invalid();
+    }
     if (
         (value['totalMs'] as number) <= 0 ||
         (value['angularRenderingMs'] as number) <= 0 ||
@@ -108,12 +130,12 @@ function assertPhases(value: unknown, scenarioId: unknown): void {
             XTREAM_STRUCTURED_CLONE_ATTRIBUTION.SELECTED_IPC_PROXY ||
         value['restoreUserDataMs'] !== null ||
         value['restoreUserDataReason'] !==
-            (restores
-                ? XTREAM_NOT_APPLICABLE.RESTORE_NO_USER_DATA
-                : XTREAM_NOT_APPLICABLE.RESTORE_NOT_INVOKED) ||
+            XTREAM_NOT_APPLICABLE.RESTORE_NOT_INVOKED ||
         value['backgroundSearchMarkerMs'] !== null ||
         value['backgroundSearchMarkerReason'] !==
-            (background ? XTREAM_NOT_APPLICABLE.SOURCES_SEARCH_MARKER : null) ||
+            (background
+                ? XTREAM_NOT_APPLICABLE.SEARCH_TIMED_BY_ITS_GESTURE
+                : null) ||
         XTREAM_PHASE_NUMBER_KEYS.some(
             (key) => (value[key] as number) > (value['totalMs'] as number)
         ) ||
@@ -217,10 +239,27 @@ function assertMain(value: unknown, kind: unknown): void {
     }
 }
 
+/**
+ * The bound a renderer source may run past the worker's receipt, from the
+ * renderer clock the capture measured (validity.rendererClockLeadMs).
+ */
+function sourceReceiptTolerance(validity: unknown): number {
+    if (typeof validity !== 'object' || validity === null) invalid();
+    const tolerance = xtreamSourceReceiptToleranceMs(
+        (validity as Record<string, unknown>)['rendererClockLeadMs'] as number,
+        (validity as Record<string, unknown>)[
+            'rendererClockUncertaintyMs'
+        ] as number
+    );
+    if (!Number.isFinite(tolerance)) invalid();
+    return tolerance;
+}
+
 function assertWorker(
     value: unknown,
     kind: unknown,
-    scenarioId: XtreamScenarioId
+    scenarioId: XtreamScenarioId,
+    sourceReceiptToleranceMs: number
 ): void {
     const keys = [
         ...XTREAM_PROFILE_KEYS,
@@ -245,7 +284,11 @@ function assertWorker(
         !isPositiveSafeInteger(value['ordinal']) ||
         !isUtilization(value['eventLoopUtilization']) ||
         !hasOrderedEventLoopDelay(value) ||
-        !validXtreamWorkerRequestAccounting(value['requests'], scenarioId) ||
+        !validXtreamWorkerRequestAccounting(
+            value['requests'],
+            scenarioId,
+            sourceReceiptToleranceMs
+        ) ||
         !hasMatchingEventLoopDelay(value) ||
         value['eventLoopDelayMetricScope'] !==
             XTREAM_WORKER_REQUEST_METRIC_SCOPE.VALID_REQUEST_WINDOW_PROXY ||

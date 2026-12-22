@@ -19,8 +19,6 @@ export function sourceRequestRoute(request: SourceServerRequest): {
 } {
     const id = encodeURIComponent(request.id ?? '');
     switch (request.operation) {
-        case 'tmdb-transfer':
-            return { path: '/v1/tmdb-transfer', method: 'POST' };
         case 'instance':
             return { path: '/v1/instance', method: 'GET' };
         case 'list':
@@ -61,6 +59,22 @@ export function sourceRequestRoute(request: SourceServerRequest): {
             return { path: '/v1/activity/read', method: 'POST' };
         case 'activity-apply':
             return { path: '/v1/activity/operations', method: 'POST' };
+        // C277 b1: « Retirer de ton accueil », shared with the PC.
+        case 'home-hidden-read':
+            return {
+                path: `/v1/aurora/home-hidden?since=${encodeURIComponent(request.cursor ?? '0')}`,
+                method: 'GET',
+            };
+        case 'home-hidden-apply':
+            return { path: '/v1/aurora/home-hidden', method: 'POST' };
+        case 'playing-report':
+            return { path: '/v1/aurora/playing', method: 'PUT' };
+        case 'tv-request':
+            return { path: '/v1/aurora/tv/requests', method: 'POST' };
+        case 'tv-answer':
+            return { path: `/v1/aurora/tv/requests/${id}`, method: 'GET' };
+        case 'tv-status':
+            return { path: '/v1/aurora/tv/status', method: 'GET' };
     }
 }
 
@@ -76,67 +90,19 @@ export async function requestSourceServer(
             },
         };
     const connection = sourceConnection();
-    if (
-        request.operation === 'tmdb-transfer' &&
-        request.tmdbTransfer?.connection !== connection
-    )
-        return { status: 409, body: { code: 'instance_changed' } };
-    if (window.electron?.sourceSyncRequest) {
-        try {
-            const response = await window.electron.sourceSyncRequest(request);
-            if (
-                response.status === 401 ||
-                response.status === 403 ||
-                (response.status === 409 &&
-                    (response.body as { code?: string })?.code ===
-                        'instance_changed') ||
-                (request.operation === 'instance' &&
-                    response.status >= 400 &&
-                    response.status < 500)
-            )
-                rejectSourceInstance(
-                    response.status === 401 || response.status === 403
-                        ? response.status
-                        : 409,
-                    connection
-                );
-            return response;
-        } catch (error) {
-            const code =
-                error instanceof Error
-                    ? error.message.match(/SOURCE_SYNC\.[A-Z_]+/)?.[0]
-                    : undefined;
-            const status =
-                code === 'SOURCE_SYNC.LOCKED'
-                    ? 401
-                    : code === 'SOURCE_SYNC.INSTANCE_CHANGED' ||
-                        code === 'SOURCE_SYNC.INCOMPATIBLE'
-                      ? 409
-                      : undefined;
-            if (!status) throw error;
-            rejectSourceInstance(status, connection);
-            if (request.operation === 'instance') throw error;
-            return {
-                status,
-                body: {
-                    code:
-                        status === 409 ? 'instance_changed' : 'access_required',
-                },
-            };
-        }
-    }
     if (!connection) throw new Error('SOURCE_SYNC.OFFLINE');
     const route = sourceRequestRoute(request);
     const url = `${connection.apiUrl}${route.path}`;
     if (request.operation !== 'instance') assertSourceRequestAllowed(url);
     let discoveryRefusal: number | undefined;
     const payload =
-        request.operation === 'tmdb-transfer'
-            ? request.tmdbTransfer?.request
-            : (request.history ??
-              request.favorite ??
-              request.activity ??
-              request.source);
+        request.history ??
+        request.homeHidden ??
+        request.playing ??
+        request.tv ??
+        request.favorite ??
+        request.activity ??
+        request.source;
     try {
         const response = await fetch(url, {
             method: route.method,
@@ -173,9 +139,7 @@ export async function requestSourceServer(
             rejectSourceInstance(409, connection);
         const body =
             response.status === 304 ||
-            (response.status === 404 &&
-                (request.operation === 'instance' ||
-                    request.operation === 'tmdb-transfer'))
+            (response.status === 404 && request.operation === 'instance')
                 ? undefined
                 : await response.json().catch((error) => {
                       if (request.operation === 'instance') {

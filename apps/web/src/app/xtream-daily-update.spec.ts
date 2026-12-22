@@ -1,14 +1,30 @@
-import { EnvironmentInjector } from '@angular/core';
+import { EnvironmentInjector, InjectionToken } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
 const startUpdate = jest.fn();
+const waitQuiet = jest.fn<Promise<void>, [unknown]>();
 jest.unstable_mockModule(
     fileURLToPath(new URL('./xtream-daily-update-runtime.ts', import.meta.url)),
-    () => ({ startXtreamDailyUpdate: startUpdate })
+    () => ({ startXtreamDailyUpdate: startUpdate, whenNothingPlays: waitQuiet })
 );
-const { provideXtreamDailyUpdate } = await import('./xtream-daily-update');
+const startFirstImport = jest.fn();
+jest.unstable_mockModule(
+    fileURLToPath(new URL('./xtream-first-import-runtime.ts', import.meta.url)),
+    () => ({ startXtreamFirstImport: startFirstImport })
+);
+const startSoundTracks = jest.fn();
+jest.unstable_mockModule(
+    fileURLToPath(
+        new URL('./sound-tracks-reading-runtime.ts', import.meta.url)
+    ),
+    () => ({ startSoundTracksReading: startSoundTracks })
+);
+const { catalogReloadGate, provideXtreamDailyUpdate } =
+    await import('./xtream-daily-update');
+/** Stands for `PWA_CATALOG_RELOAD_GATE`: the app gives it this factory. */
+const GATE = new InjectionToken<() => Promise<void>>('gate');
 
 type Bridge = Record<string, unknown> | undefined;
 const host = window as unknown as { electron?: Bridge };
@@ -28,6 +44,8 @@ describe('provideXtreamDailyUpdate (R5, C207 b)', () => {
     afterEach(() => {
         host.electron = original;
         startUpdate.mockReset();
+        startFirstImport.mockReset();
+        startSoundTracks.mockReset();
         TestBed.resetTestingModule();
     });
 
@@ -42,6 +60,15 @@ describe('provideXtreamDailyUpdate (R5, C207 b)', () => {
         expect(startUpdate.mock.calls[0][0]).toBe(
             TestBed.inject(EnvironmentInjector)
         );
+        // 3B-COMPTE-NEUF-PREPARE: the new accounts' watch, from the same place.
+        expect(startFirstImport).toHaveBeenCalledTimes(1);
+        expect(startFirstImport.mock.calls[0][0]).toBe(
+            TestBed.inject(EnvironmentInjector)
+        );
+        // The sound tracks read in the background, from the same place.
+        expect(startSoundTracks.mock.calls).toEqual([
+            [TestBed.inject(EnvironmentInjector)],
+        ]);
         // The launch ratchet counts bridge calls before the first card: the
         // delay is read, never asked (the update itself calls later).
         expect(update).not.toHaveBeenCalled();
@@ -78,6 +105,44 @@ describe('provideXtreamDailyUpdate (R5, C207 b)', () => {
         await pause();
         expect(olderMethod).not.toHaveBeenCalled();
         expect(startUpdate).not.toHaveBeenCalled();
+        expect(startFirstImport).not.toHaveBeenCalled();
+        expect(startSoundTracks).not.toHaveBeenCalled();
+    });
+
+    it("3R-TEL-CATALOGUE: the phone's lists wait until nothing plays, from the update's chunk, loaded only when a catalog changed", async () => {
+        let quiet!: () => void;
+        waitQuiet.mockReturnValue(
+            new Promise<void>((resolve) => (quiet = resolve))
+        );
+        TestBed.configureTestingModule({
+            providers: [{ provide: GATE, useFactory: catalogReloadGate }],
+        });
+        const gate = TestBed.inject(GATE);
+        // Nothing loads nor waits before a changed catalog asks.
+        await pause();
+        expect(waitQuiet).not.toHaveBeenCalled();
+        let opened = false;
+        const asked = gate().then(() => (opened = true));
+        await pause();
+        expect(waitQuiet).toHaveBeenCalledTimes(1);
+        expect(waitQuiet.mock.calls[0][0]).toBe(
+            TestBed.inject(EnvironmentInjector)
+        );
+        // Something plays: the lists stay as they are.
+        expect(opened).toBe(false);
+        quiet();
+        await asked;
+        expect(opened).toBe(true);
+        waitQuiet.mockReset();
+
+        // The app gives it to the phone's data source.
+        const config = readFileSync(
+            fileURLToPath(new URL('./app.config.ts', import.meta.url)),
+            'utf8'
+        );
+        expect(config).toMatch(
+            /\{\s*provide:\s*PWA_CATALOG_RELOAD_GATE,\s*useFactory:\s*catalogReloadGate\s*\}/
+        );
     });
 
     it('the startup files carry the delay alone: the rest waits in the chunk (R-octets-initiaux)', () => {

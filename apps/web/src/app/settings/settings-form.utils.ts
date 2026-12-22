@@ -1,25 +1,20 @@
 import { normalizeAgeRatingCountry } from '@iptvnator/shared/interfaces/age-rating';
 import {
-    AbstractControl,
     FormArray,
     FormBuilder,
     FormControl,
-    ValidationErrors,
     Validators,
 } from '@angular/forms';
 import {
-    AppUpdateChannel,
+    BAR_SCREEN_DEFAULT_ORDER,
+    type BarScreenKey,
     CoverSize,
     DEFAULT_APP_LANGUAGE,
-    DEFAULT_APP_UPDATE_CHANNEL,
     DEFAULT_DASHBOARD_RAILS_SETTINGS,
-    DEFAULT_THEME,
     DEFAULT_TMDB_SETTINGS,
     EpgViewMode,
-    normalizeAppUpdateChannel,
+    normalizeBarOrder,
     normalizeDashboardRailsSettings,
-    normalizeEmbeddedMpvExtraOptions,
-    normalizeExternalPlayerArguments,
     normalizeEpgOffsetMinutes,
     normalizePreferredTrackLanguage,
     normalizeStartupWindowMode,
@@ -27,26 +22,9 @@ import {
     StartupBehavior,
     StartupWindowMode,
     StreamFormat,
-    validateEmbeddedMpvExtraOptions,
     validateEpgSourceReferenceControl,
     VideoPlayer,
 } from '@iptvnator/shared/interfaces';
-
-/**
- * Rejects malformed lines and the option keys the embed depends on, so a
- * value that the main process would have to drop never gets saved.
- */
-export function embeddedMpvExtraOptionsValidator(
-    control: AbstractControl
-): ValidationErrors | null {
-    // Only the embedded MPV player consumes these lines. While another player
-    // is selected the field is hidden, and a stale error must not keep the
-    // whole settings form unsaveable.
-    if (control.parent?.get('player')?.value !== VideoPlayer.EmbeddedMpv) {
-        return null;
-    }
-    return validateEmbeddedMpvExtraOptions(control.value);
-}
 
 /**
  * An EPG source is a remote XMLTV link or a local file (absolute path or
@@ -63,12 +41,10 @@ export function createSettingsForm(
     supportsEpgDisplay = supportsEpg
 ) {
     const form = formBuilder.group({
-        player: [VideoPlayer.VideoJs],
+        player: [VideoPlayer.Html5Player],
         webPlayerSharedControls: true,
-        playerAmbientMode: false,
         detailTrailerBackdrop: false,
         seriesAutoplay: true,
-        autoSkipIntro: true,
         playerUpNextRail: true,
         playerUpNextCard: true,
         fullscreenChannelPanel: true,
@@ -82,7 +58,6 @@ export function createSettingsForm(
             ? { epgUrl: new FormArray<FormControl<string | null>>([]) }
             : {}),
         streamFormat: StreamFormat.AutoStreamFormat,
-        openStreamOnDoubleClick: false,
         language: DEFAULT_APP_LANGUAGE,
         showCaptions: false,
         showDashboard: true,
@@ -94,7 +69,6 @@ export function createSettingsForm(
                 DEFAULT_DASHBOARD_RAILS_SETTINGS.recentlyWatchedLive,
             favoriteMoviesAndSeries:
                 DEFAULT_DASHBOARD_RAILS_SETTINGS.favoriteMoviesAndSeries,
-            recentSources: DEFAULT_DASHBOARD_RAILS_SETTINGS.recentSources,
             xtreamRecentlyAdded:
                 DEFAULT_DASHBOARD_RAILS_SETTINGS.xtreamRecentlyAdded,
             tmdbTrending: DEFAULT_DASHBOARD_RAILS_SETTINGS.tmdbTrending,
@@ -103,35 +77,19 @@ export function createSettingsForm(
         }),
         startupBehavior: StartupBehavior.FirstView,
         startupWindowMode: 'normal' as StartupWindowMode,
-        updateChannel: DEFAULT_APP_UPDATE_CHANNEL as AppUpdateChannel,
-        showExternalPlaybackBar: true,
         stripCountryPrefix: false,
         showLiveSectionTitles: false,
-        theme: DEFAULT_THEME,
-        mpvPlayerPath: '',
-        mpvPlayerArguments: '',
-        mpvReuseInstance: false,
-        vlcPlayerPath: '',
-        vlcPlayerArguments: '',
-        vlcReuseInstance: false,
-        remoteControl: false,
-        remoteControlPort: [
-            8765,
-            [
-                Validators.required,
-                Validators.min(1),
-                Validators.max(65535),
-                Validators.pattern(/^\d+$/),
-            ],
-        ],
-        recordingFolder: '',
-        embeddedMpvFrameCopy: false,
-        embeddedMpvExtraOptions: ['', [embeddedMpvExtraOptionsValidator]],
-        embeddedMpvAutoReconnect: true,
+        showStalkerPortals: false,
         portalConnectivityGuard: true,
         showFrenchContentOnly: true,
         coverSize: 'medium' as CoverSize,
         showCoverTitles: true,
+        // Idea 4 (4-20): a control of its own — a bare array here would be
+        // read as [value, validators].
+        barOrder: new FormControl<BarScreenKey[]>(
+            [...BAR_SCREEN_DEFAULT_ORDER],
+            { nonNullable: true }
+        ),
         ...(supportsEpg ? { preferUploadedEpgOverXtream: false } : {}),
         // View mode and offset shape every guide, a portal's own included.
         ...(supportsEpgDisplay
@@ -151,12 +109,6 @@ export function createSettingsForm(
             apiKey: DEFAULT_TMDB_SETTINGS.apiKey ?? '',
         }),
     });
-    // The extra-options validator reads the sibling `player` control, which
-    // Angular does not track as a dependency: re-validate on player changes
-    // so a hidden field's stale error cannot block Save.
-    form.get('player')?.valueChanges.subscribe(() =>
-        form.get('embeddedMpvExtraOptions')?.updateValueAndValidity()
-    );
     const syncEpgControls = (enabled: boolean): void => {
         for (const name of [
             'epgUrl',
@@ -204,12 +156,10 @@ export function createSettingsFromFormValue(
         : (currentSettings.epgUrl ?? []);
 
     return {
-        player: value.player ?? VideoPlayer.VideoJs,
+        player: value.player ?? VideoPlayer.Html5Player,
         webPlayerSharedControls: value.webPlayerSharedControls ?? true,
-        playerAmbientMode: value.playerAmbientMode ?? false,
         detailTrailerBackdrop: value.detailTrailerBackdrop ?? false,
         seriesAutoplay: value.seriesAutoplay !== false,
-        autoSkipIntro: value.autoSkipIntro !== false,
         playerUpNextRail: value.playerUpNextRail ?? true,
         playerUpNextCard: value.playerUpNextCard ?? true,
         fullscreenChannelPanel: value.fullscreenChannelPanel ?? true,
@@ -223,40 +173,20 @@ export function createSettingsFromFormValue(
         m3uVodDetails: value.m3uVodDetails ?? true,
         ageRatingCountry: normalizeAgeRatingCountry(value.ageRatingCountry),
         streamFormat: value.streamFormat ?? StreamFormat.AutoStreamFormat,
-        openStreamOnDoubleClick: value.openStreamOnDoubleClick ?? false,
         language: value.language ?? DEFAULT_APP_LANGUAGE,
         showCaptions: value.showCaptions ?? false,
         showDashboard: value.showDashboard ?? true,
         dashboardRails: normalizeDashboardRailsSettings(value.dashboardRails),
         startupBehavior: value.startupBehavior ?? StartupBehavior.FirstView,
         startupWindowMode: normalizeStartupWindowMode(value.startupWindowMode),
-        updateChannel: normalizeAppUpdateChannel(value.updateChannel),
-        showExternalPlaybackBar: value.showExternalPlaybackBar ?? true,
         stripCountryPrefix: value.stripCountryPrefix ?? false,
         showLiveSectionTitles: value.showLiveSectionTitles === true,
-        theme: value.theme ?? DEFAULT_THEME,
-        mpvPlayerPath: normalizeExternalPlayerPath(value.mpvPlayerPath),
-        mpvPlayerArguments: normalizeExternalPlayerArguments(
-            value.mpvPlayerArguments
-        ),
-        mpvReuseInstance: value.mpvReuseInstance ?? false,
-        vlcPlayerPath: normalizeExternalPlayerPath(value.vlcPlayerPath),
-        vlcPlayerArguments: normalizeExternalPlayerArguments(
-            value.vlcPlayerArguments
-        ),
-        vlcReuseInstance: value.vlcReuseInstance ?? false,
-        remoteControl: value.remoteControl ?? false,
-        remoteControlPort: Number(value.remoteControlPort ?? 8765),
-        recordingFolder: value.recordingFolder ?? '',
-        embeddedMpvFrameCopy: value.embeddedMpvFrameCopy ?? false,
-        embeddedMpvExtraOptions: normalizeEmbeddedMpvExtraOptions(
-            value.embeddedMpvExtraOptions
-        ),
-        embeddedMpvAutoReconnect: value.embeddedMpvAutoReconnect ?? true,
+        showStalkerPortals: value.showStalkerPortals === true,
         portalConnectivityGuard: value.portalConnectivityGuard !== false,
         showFrenchContentOnly: value.showFrenchContentOnly !== false,
         coverSize: value.coverSize ?? 'medium',
         showCoverTitles: value.showCoverTitles !== false,
+        barOrder: normalizeBarOrder(value.barOrder),
         epgEnabled: value.epgEnabled ?? currentSettings.epgEnabled ?? true,
         epgUrl,
         preferUploadedEpgOverXtream:
@@ -276,10 +206,4 @@ export function createSettingsFromFormValue(
             apiKey: value.tmdb?.apiKey?.trim() ?? '',
         },
     };
-}
-
-function normalizeExternalPlayerPath(
-    playerPath: string | null | undefined
-): string {
-    return playerPath?.trim() ?? '';
 }

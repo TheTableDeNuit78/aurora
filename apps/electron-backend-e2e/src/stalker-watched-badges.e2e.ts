@@ -16,19 +16,55 @@ import { titledName } from './accessible-names';
 
 const BADGE = 'app-watched-badge .watched-badge';
 
-test('@electron @stalker @persistence the watched badge follows SQLite marks and external-player progress events, and nothing hides', async ({
+test('@electron @stalker @persistence the watched badge follows a favorite marked and unmarked, SQLite marks and external-player progress events, and nothing hides', async ({
     dataDir,
 }) => {
-    test.setTimeout(120_000);
+    test.setTimeout(180_000);
     const app = await launchElectronApp(dataDir);
     const page = app.mainWindow;
     try {
         await addStalkerPortal(page, {
             name: 'Stalker watched badges',
-            macAddress: '00:1A:79:AF:10:03',
+            macAddress: '00:1A:79:AF:10:06',
         });
         const cards = page.locator('app-grid-list mat-card');
         await expect(cards.first()).toBeVisible();
+
+        const grid = page.locator('app-grid-list');
+        // The title written under the poster: the card's name starts with it
+        // (its rating follows), the Favorites cover is named by it alone.
+        const shownTitle = cards.first().locator('.title');
+        await expect(shownTitle).toHaveText(/\S/);
+        const film = ((await shownTitle.textContent()) ?? '').trim();
+        await cards.first().click();
+        await page.getByRole('button', { name: 'Add to favorites' }).click();
+        await expect(
+            page.getByRole('button', { name: 'Remove from favorites' })
+        ).toBeVisible();
+        await page.getByTestId('workspace-header-back').click();
+
+        for (const watched of [true, false]) {
+            await openWorkspaceSection(page, 'Favorites');
+            await page.getByRole('button', { name: titledName(film) }).click();
+            const toggle = page.locator('[data-testid="vod-watched-toggle"]');
+            await expect(toggle).toBeEnabled();
+            await expect(toggle).toHaveAttribute(
+                'aria-pressed',
+                String(!watched)
+            );
+            await toggle.click();
+            await expect(toggle).toHaveAttribute(
+                'aria-pressed',
+                String(watched)
+            );
+            await openWorkspaceSection(page, 'Movies');
+            await expectPathname(page, /\/vod$/);
+            const shown = grid.getByRole('button', { name: titledName(film) });
+            await expect(shown).toHaveCount(1);
+            await expect(shown.locator(BADGE)).toHaveCount(watched ? 1 : 0);
+        }
+
+        // The same film, unmarked, in its catalog.
         await expect(cards.first()).toHaveAttribute('aria-label', /\S/);
         const title = (await cards
             .first()
@@ -100,57 +136,6 @@ test('@electron @stalker @persistence the watched badge follows SQLite marks and
         }, marked);
         await expect(card.locator(BADGE)).toBeVisible();
         await expect(card).toHaveCount(1);
-    } finally {
-        await closeElectronApp(app);
-    }
-});
-
-test('@electron @stalker @persistence refreshes the watched badge after marking and unmarking a favorite', async ({
-    dataDir,
-}) => {
-    test.setTimeout(120_000);
-    const app = await launchElectronApp(dataDir);
-    const page = app.mainWindow;
-    try {
-        await addStalkerPortal(page, {
-            name: 'Stalker favorite watch changes',
-            macAddress: '00:1A:79:AF:10:06',
-        });
-        const grid = page.locator('app-grid-list');
-        const cards = grid.locator('mat-card');
-        await expect(cards.first()).toBeVisible();
-        // The title written under the poster: the card's name starts with it
-        // (its rating follows), the Favorites cover is named by it alone.
-        const shownTitle = cards.first().locator('.title');
-        await expect(shownTitle).toHaveText(/\S/);
-        const title = ((await shownTitle.textContent()) ?? '').trim();
-        await cards.first().click();
-        await page.getByRole('button', { name: 'Add to favorites' }).click();
-        await expect(
-            page.getByRole('button', { name: 'Remove from favorites' })
-        ).toBeVisible();
-        await page.getByTestId('workspace-header-back').click();
-
-        for (const watched of [true, false]) {
-            await openWorkspaceSection(page, 'Favorites');
-            await page.getByRole('button', { name: titledName(title) }).click();
-            const toggle = page.locator('[data-testid="vod-watched-toggle"]');
-            await expect(toggle).toBeEnabled();
-            await expect(toggle).toHaveAttribute(
-                'aria-pressed',
-                String(!watched)
-            );
-            await toggle.click();
-            await expect(toggle).toHaveAttribute(
-                'aria-pressed',
-                String(watched)
-            );
-            await openWorkspaceSection(page, 'Movies');
-            await expectPathname(page, /\/vod$/);
-            const card = grid.getByRole('button', { name: titledName(title) });
-            await expect(card).toHaveCount(1);
-            await expect(card.locator(BADGE)).toHaveCount(watched ? 1 : 0);
-        }
     } finally {
         await closeElectronApp(app);
     }

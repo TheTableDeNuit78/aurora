@@ -20,13 +20,6 @@ pnpm run serve:marketing-demo
 
 # Start the mock server plus the browser web app
 pnpm run serve:marketing-demo:web
-
-# Open a disposable Electron profile with cinematic artwork and seeded rails
-# First build: pnpm nx run electron-backend:build-e2e
-pnpm demo:cinematic
-
-# Alternate dashboard with live channel logos and the current programme guide
-pnpm demo:cinematic:live
 ```
 
 ---
@@ -290,25 +283,6 @@ artwork keeps the deterministic SVG fallback. Assets are served from:
 ```text
 apps/xtream-mock-server/public/marketing/{poster,backdrop,episode}/
 ```
-
-For the seeded interactive demos, eight release screenshots, saved cinematic
-prompts and offline validation, follow the
-[cinematic demo guide](../../docs/development/cinematic-demo.md).
-
-The legacy artwork pack's Image API generator remains available:
-
-```bash
-pnpm release:artwork:dry-run
-pnpm release:artwork:generate
-pnpm release:artwork:validate
-```
-
-`release:artwork:generate` uses `gpt-image-2` through the OpenAI Image API and
-requires `OPENAI_API_KEY`. The screenshot capture workflow only reads committed
-local assets; it does not call OpenAI. If a local PNG is missing, the mock
-server falls back to its deterministic SVG renderer for development continuity.
-The prompt manifest deliberately varies genres and visual media across titles
-so the catalog does not collapse into one superhero/poster style.
 
 ---
 

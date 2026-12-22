@@ -1,13 +1,21 @@
 <ng-content select="ng-template[unifiedCollectionDetail]"></ng-content>
 
-@if (detailContext(); as detailContext) {
-    <ng-container
-        [ngTemplateOutlet]="detailTemplate()?.templateRef ?? null"
-        [ngTemplateOutletContext]="detailContext"
-    />
+<!-- The open title, and the one kept off the page while its player goes on
+     small (unified-collection-sheet-aside.ts). -->
+@for (sheet of detailSheets(); track sheet.key) {
+    <div class="collection-sheet" [appCollectionSheetAside]="sheet.aside">
+        <ng-container
+            [ngTemplateOutlet]="detailTemplate()?.templateRef ?? null"
+            [ngTemplateOutletContext]="sheet.context"
+        />
+    </div>
+}
+
+@if (detailContext()) {
+    <!-- The open title stands in place of all that follows. -->
 } @else if (isDetailPending()) {
     <app-portal-detail-shell [isLoading]="true" [backAvailable]="false" />
-} @else if (isLoading()) {
+} @else if (isLoading() && isFirstLoad()) {
     <div
         class="collection-header"
         [class.collection-header--favorites]="favorites.isAurora()"
@@ -81,35 +89,7 @@
             [ngTemplateOutletContext]="{ $implicit: true }"
         />
     }
-    @if (favorites.isHistory() && favorites.pill() === 'all') {
-        <app-unified-history-days [items]="[]" [skeleton]="true" />
-    } @else if (selectedContentType() === 'live') {
-        <div class="skeleton-list">
-            <app-channel-list-skeleton
-                [count]="12"
-                [showEpg]="skeletonShowsEpg()"
-                [actionCount]="1"
-            />
-        </div>
-    } @else {
-        <div class="skeleton-grid">
-            @for (card of skeletonCards; track card) {
-                <div class="grid-skeleton-card" aria-hidden="true">
-                    <div class="grid-skeleton-thumb">
-                        <span class="grid-skeleton-badge"></span>
-                    </div>
-                    <div class="grid-skeleton-title">
-                        <span
-                            class="grid-skeleton-line grid-skeleton-line--primary"
-                        ></span>
-                        <span
-                            class="grid-skeleton-line grid-skeleton-line--secondary"
-                        ></span>
-                    </div>
-                </div>
-            }
-        </div>
-    }
+    <ng-container [ngTemplateOutlet]="loadingRows" />
 } @else {
     <div
         class="collection-header"
@@ -175,7 +155,16 @@
                             : 'LAYOUT.HIDE_CHANNELS_LIST'
                         ) | translate
                     "
-                    [matTooltip]="'LAYOUT.TOGGLE_SIDEBAR_TOOLTIP' | translate"
+                    [matTooltip]="
+                        'LAYOUT.TOGGLE_SIDEBAR_TOOLTIP'
+                            | translate
+                            | onTouch
+                                : ((isSidebarCollapsed()
+                                      ? 'LAYOUT.SHOW_CHANNELS_LIST'
+                                      : 'LAYOUT.HIDE_CHANNELS_LIST'
+                                  )
+                                      | translate)
+                    "
                     [attr.aria-pressed]="isSidebarCollapsed()"
                     (click)="toggleSidebar()"
                 >
@@ -381,9 +370,13 @@
     <div
         class="collection-content"
         [class.collection-content--reloading]="showReloadIndicator()"
-        [attr.aria-busy]="isReloading() ? 'true' : null"
+        [attr.aria-busy]="isReloading() || isLoading() ? 'true' : null"
     >
-        @if (favorites.historyRows(); as rows) {
+        @if (isLoading()) {
+            <!-- An empty list loading again: the header above stays, with the
+                 field being typed in; never « nothing here » meanwhile. -->
+            <ng-container [ngTemplateOutlet]="loadingRows" />
+        } @else if (favorites.historyRows(); as rows) {
             <app-unified-history-days
                 [items]="rows"
                 [allItems]="visibleItems()"
@@ -458,6 +451,7 @@
 
         <!-- The history says its own empty states (`app-unified-history-days`). -->
         @if (
+            !isLoading() &&
             !favorites.isHistory() &&
             ((!hasLive() && !hasMovies() && !hasSeries()) ||
                 favorites.chosenKindEmpty())
@@ -506,6 +500,23 @@
                             {{ sentence.key | translate }}
                         }
                     </p>
+                    <!-- The phone's own pieces (`favoris-vide.html:55-77`):
+                         « Voir les films », « Par où commencer », each way's
+                         icon and chevron; none of them on the PC. -->
+                    @if (favorites.seeMovies(); as movies) {
+                        <button
+                            type="button"
+                            class="fav-empty__see-movies"
+                            (click)="favorites.open(movies)"
+                        >
+                            {{ 'WORKSPACE.HISTORY.SEE_MOVIES' | translate }}
+                        </button>
+                    }
+                    <h2 class="fav-empty__start">
+                        {{
+                            'WORKSPACE.GLOBAL_FAVORITES.START_HERE' | translate
+                        }}
+                    </h2>
                     <div class="fav-empty__gestures">
                         @for (
                             gesture of favorites.gestures();
@@ -524,12 +535,67 @@
                                     class="fav-empty__dot"
                                     aria-hidden="true"
                                 ></span>
-                                <span class="fav-empty__gesture-title">{{
-                                    gesture.titleKey | translate
-                                }}</span>
-                                <span class="fav-empty__gesture-detail">{{
-                                    gesture.detailKey | translate
-                                }}</span>
+                                <!-- The bottom bar's icons, word for word. -->
+                                <span
+                                    class="fav-empty__icon"
+                                    aria-hidden="true"
+                                >
+                                    @switch (gesture.key) {
+                                        @case ('live') {
+                                            <svg viewBox="0 0 24 24">
+                                                <rect
+                                                    x="2"
+                                                    y="7"
+                                                    width="20"
+                                                    height="14"
+                                                    rx="2"
+                                                />
+                                                <path d="M8 3l4 4 4-4" />
+                                            </svg>
+                                        }
+                                        @case ('movie') {
+                                            <svg viewBox="0 0 24 24">
+                                                <rect
+                                                    x="3"
+                                                    y="4"
+                                                    width="18"
+                                                    height="16"
+                                                    rx="2"
+                                                />
+                                                <path
+                                                    d="M3 9h18M8 4v5M16 4v5"
+                                                />
+                                            </svg>
+                                        }
+                                        @case ('series') {
+                                            <svg viewBox="0 0 24 24">
+                                                <rect
+                                                    x="3"
+                                                    y="8"
+                                                    width="18"
+                                                    height="12"
+                                                    rx="2"
+                                                />
+                                                <path d="M6 4h12" />
+                                            </svg>
+                                        }
+                                    }
+                                </span>
+                                <span class="fav-empty__gesture-body">
+                                    <span class="fav-empty__gesture-title">{{
+                                        gesture.titleKey | translate
+                                    }}</span>
+                                    <span class="fav-empty__gesture-detail">{{
+                                        gesture.detailKey | translate
+                                    }}</span>
+                                </span>
+                                <svg
+                                    class="fav-empty__chevron"
+                                    viewBox="0 0 24 24"
+                                    aria-hidden="true"
+                                >
+                                    <path d="M9 5l7 7-7 7" />
+                                </svg>
                             </button>
                         }
                     </div>
@@ -555,6 +621,39 @@
         }
     </div>
 }
+
+<!-- The rows to come, in the place of each kind's own. -->
+<ng-template #loadingRows>
+    @if (favorites.isHistory() && favorites.pill() === 'all') {
+        <app-unified-history-days [items]="[]" [skeleton]="true" />
+    } @else if (selectedContentType() === 'live') {
+        <div class="skeleton-list">
+            <app-channel-list-skeleton
+                [count]="12"
+                [showEpg]="skeletonShowsEpg()"
+                [actionCount]="1"
+            />
+        </div>
+    } @else {
+        <div class="skeleton-grid">
+            @for (card of skeletonCards; track card) {
+                <div class="grid-skeleton-card" aria-hidden="true">
+                    <div class="grid-skeleton-thumb">
+                        <span class="grid-skeleton-badge"></span>
+                    </div>
+                    <div class="grid-skeleton-title">
+                        <span
+                            class="grid-skeleton-line grid-skeleton-line--primary"
+                        ></span>
+                        <span
+                            class="grid-skeleton-line grid-skeleton-line--secondary"
+                        ></span>
+                    </div>
+                </div>
+            }
+        </div>
+    }
+</ng-template>
 
 <!-- The history's bar (`div.catToolbar`, `historique.md` § 3): « Filtrer… »,
      which writes IPTVnator's `?q=`, then « Tout · Films · Séries · Chaînes ».

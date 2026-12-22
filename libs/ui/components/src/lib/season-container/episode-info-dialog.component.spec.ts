@@ -1,7 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
 import { NoopAnimationsModule } from '@angular/platform-browser/animations';
-import { TranslateModule } from '@ngx-translate/core';
+import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { XtreamSerieEpisode } from '@iptvnator/shared/interfaces';
 import {
     buildEpisodeInfoDialogData,
@@ -81,6 +81,11 @@ describe('the episode info dialog', () => {
                 { provide: MatDialogRef, useValue: { close: jest.fn() } },
             ],
         }).compileComponents();
+        const translate = TestBed.inject(TranslateService);
+        translate.setTranslation('fr', {
+            PORTALS: { DETAIL: { DURATION_MINUTES: '{{minutes}} min' } },
+        });
+        translate.use('fr');
         const fixture = TestBed.createComponent(EpisodeInfoDialogComponent);
         fixture.detectChanges();
         return fixture.nativeElement as HTMLElement;
@@ -105,5 +110,45 @@ describe('the episode info dialog', () => {
         expect(
             nameless.querySelector('.app-dialog__title')?.textContent?.trim()
         ).toBe('PORTALS.DETAIL.EPISODE_NUMBER');
+    });
+
+    /** The grey line, its parts one by one. */
+    const facts = async (info: Partial<XtreamSerieEpisode['info']>) => {
+        const dialog = await render(
+            buildEpisodeInfoDialogData(
+                episode({ info: info as XtreamSerieEpisode['info'] }),
+                '1'
+            )
+        );
+        return Array.from(
+            dialog.querySelectorAll('.episode-info__facts > *'),
+            (part) => part.textContent?.trim()
+        );
+    };
+
+    // 3R-ECRANS-IPTVNATOR-TOUS-SUPPRIMER-OU-REFAIRE-F5 (9/n): the box wrote
+    // « 00:45:00 », « 2021-03-12 » and an emoji star.
+    it('says its length, its day and its rating like the row', async () => {
+        expect(
+            await facts({
+                plot: 'A plot',
+                duration: '00:45:00',
+                duration_secs: 2700,
+                releasedate: '2021-03-12',
+                rating: 8.1,
+            })
+        ).toEqual(['S01E02', '45 min', '12 mars 2021', '★ 8.1']);
+    });
+
+    it('leaves out a zero rating and an empty date', async () => {
+        expect(
+            await facts({
+                plot: 'A plot',
+                duration: '00:00:00',
+                duration_secs: 0,
+                releasedate: '0000-00-00',
+                rating: 0,
+            })
+        ).toEqual(['S01E02']);
     });
 });

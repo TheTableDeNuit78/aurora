@@ -1,12 +1,16 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { EMPTY } from 'rxjs';
+import { signal, WritableSignal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { Store } from '@ngrx/store';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
-import { PlaylistActions } from '@iptvnator/m3u-state';
+import {
+    PlaylistActions,
+    StalkerPortalsShownService,
+} from '@iptvnator/m3u-state';
 import { StalkerPortalDiscoveryService } from '@iptvnator/portal/stalker/data-access';
 import { DataService, RuntimeCapabilitiesService } from '@iptvnator/services';
 import { ProviderImportCandidate } from '@iptvnator/shared/interfaces';
@@ -37,8 +41,11 @@ describe('AddPlaylistDialogComponent', () => {
     };
     let dialogRef: { close: jest.Mock; beforeClosed: () => typeof EMPTY };
     let store: { dispatch: jest.Mock };
+    // « Portails Stalker » (C546 D): shown here unless a test hides it.
+    let stalkerShown: WritableSignal<boolean>;
 
     beforeEach(() => {
+        stalkerShown = signal(true);
         dataService = {
             sendIpcEvent: jest.fn(),
             fetchPlaylistDefinition: jest
@@ -82,6 +89,10 @@ describe('AddPlaylistDialogComponent', () => {
                 {
                     provide: MAT_DIALOG_DATA,
                     useValue: null,
+                },
+                {
+                    provide: StalkerPortalsShownService,
+                    useValue: { shown: stalkerShown },
                 },
             ],
         });
@@ -273,6 +284,10 @@ describe('AddPlaylistDialogComponent', () => {
                         provide: MAT_DIALOG_DATA,
                         useValue: { type: deepLinkType },
                     },
+                    {
+                        provide: StalkerPortalsShownService,
+                        useValue: { shown: stalkerShown },
+                    },
                 ],
             });
             const deepLinked = TestBed.runInInjectionContext(
@@ -283,6 +298,106 @@ describe('AddPlaylistDialogComponent', () => {
             expect(deepLinked.playlistType()).toBe(expectedMethod);
         }
     );
+
+    describe('« Portails Stalker » (C546 D)', () => {
+        const values = () =>
+            component.visibleMethodOptions().map((option) => option.value);
+
+        it('draws every method, Stalker included, while Stalker is shown', () => {
+            expect(values()).toEqual([
+                'url',
+                'file',
+                'xtream',
+                'stalker',
+                'text',
+                'auto',
+            ]);
+        });
+
+        it('draws no Stalker method while Stalker is hidden', () => {
+            stalkerShown.set(false);
+
+            expect(values()).toEqual(['url', 'file', 'xtream', 'text', 'auto']);
+        });
+
+        it('draws its pill, checked, when a pasted portal opens its form', () => {
+            stalkerShown.set(false);
+
+            component.onCandidateSelected({
+                kind: 'stalker',
+                confidence: 'high',
+            } as ProviderImportCandidate);
+
+            expect(component.method()).toBe('stalker');
+            expect(values()).toContain('stalker');
+            expect(component.selectedMethod().value).toBe('stalker');
+        });
+
+        it('keeps that pill to the end of the dialog once its form was open', () => {
+            stalkerShown.set(false);
+            component.onCandidateSelected({
+                kind: 'stalker',
+                confidence: 'high',
+            } as ProviderImportCandidate);
+
+            // A look back at the paste, then at another method: the pill
+            // stays, so the Stalker draft is one click away.
+            component.selectMethod('auto');
+            expect(values()).toContain('stalker');
+            component.selectMethod('url');
+
+            expect(values()).toEqual([
+                'url',
+                'file',
+                'xtream',
+                'stalker',
+                'text',
+                'auto',
+            ]);
+        });
+
+        it('never draws the pill for a method only looked at, not Stalker', () => {
+            stalkerShown.set(false);
+
+            component.selectMethod('xtream');
+            component.selectMethod('auto');
+
+            expect(values()).not.toContain('stalker');
+        });
+
+        it('opens on the URL method when a caller asks for a hidden Stalker', () => {
+            stalkerShown.set(false);
+            TestBed.resetTestingModule();
+            TestBed.configureTestingModule({
+                providers: [
+                    { provide: DataService, useValue: dataService },
+                    { provide: MatDialogRef, useValue: dialogRef },
+                    { provide: Store, useValue: store },
+                    { provide: MatSnackBar, useValue: { open: jest.fn() } },
+                    {
+                        provide: TranslateService,
+                        useValue: { instant: jest.fn((key: string) => key) },
+                    },
+                    {
+                        provide: MAT_DIALOG_DATA,
+                        useValue: { type: 'stalker' },
+                    },
+                    {
+                        provide: StalkerPortalsShownService,
+                        useValue: { shown: stalkerShown },
+                    },
+                ],
+            });
+            const deepLinked = TestBed.runInInjectionContext(
+                () => new AddPlaylistDialogComponent()
+            );
+
+            expect(deepLinked.method()).toBe('url');
+            expect(
+                deepLinked.visibleMethodOptions().map((option) => option.value)
+            ).not.toContain('stalker');
+        });
+    });
 
     describe('auto-detect candidate handoff', () => {
         const applyPrefill = () =>
@@ -452,7 +567,7 @@ describe('AddPlaylistDialogComponent', () => {
 });
 
 describe('AddPlaylistDialogComponent actions', () => {
-    function render(type: PlaylistType) {
+    function render(type: PlaylistType, stalkerShown = true) {
         TestBed.configureTestingModule({
             imports: [AddPlaylistDialogComponent, TranslateModule.forRoot()],
             providers: [
@@ -471,6 +586,10 @@ describe('AddPlaylistDialogComponent actions', () => {
                 {
                     provide: StalkerPortalDiscoveryService,
                     useValue: { discover: jest.fn() },
+                },
+                {
+                    provide: StalkerPortalsShownService,
+                    useValue: { shown: signal(stalkerShown) },
                 },
             ],
         });
@@ -549,6 +668,26 @@ describe('AddPlaylistDialogComponent actions', () => {
         expect(group?.getAttribute('aria-label')).toBe(
             'HOME.ADD_PLAYLIST.METHOD_GROUP_LABEL'
         );
+    });
+
+    // C546 D: Stalker hidden, its pill is not drawn.
+    const pills = (root: HTMLElement) =>
+        Array.from(root.querySelectorAll('.apd-method'), (pill) =>
+            pill.textContent?.trim()
+        );
+
+    it('draws six methods, Stalker among them, while Stalker is shown', () => {
+        const drawn = pills(render('url').nativeElement);
+
+        expect(drawn).toHaveLength(6);
+        expect(drawn).toContain('HOME.ADD_PLAYLIST.METHOD_STALKER_LABEL');
+    });
+
+    it('draws five methods, no Stalker, while Stalker is hidden', () => {
+        const drawn = pills(render('url', false).nativeElement);
+
+        expect(drawn).toHaveLength(5);
+        expect(drawn).not.toContain('HOME.ADD_PLAYLIST.METHOD_STALKER_LABEL');
     });
 });
 
