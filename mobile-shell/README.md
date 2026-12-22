@@ -32,10 +32,19 @@ JDK 17 et les outils Android, puis, depuis la racine du dépôt :
 ```bash
 pnpm nx build web --configuration=pwa
 mobile-shell/scripts/bundle-pwa.sh dist/apps/web
-cd mobile-shell/android && ./gradlew :backend:check :app:assembleRelease
+cd mobile-shell/android && ./gradlew :backend:check :app:assembleRelease -PtestKey
 ```
 
+`-PtestKey` signe avec la clé d'essai publique (`app/debug.keystore`), et la version finit par « -essai ». Sans lui, il
+faut la vraie clé, par quatre variables : `TVSHELL_KEYSTORE_PATH`, `TVSHELL_KEYSTORE_PASSWORD`, `TVSHELL_KEY_ALIAS`,
+`TVSHELL_KEY_PASSWORD` ; sinon la fabrication s'arrête. L'app vise Android 16, accepte Android 14 et plus, pour une
+seule puce (`arm64-v8a`).
+
 - `./gradlew :backend:check` : les onze suites du serveur.
+- `node mobile-shell/tests/release-key.mjs` : la fabrication refuse sans la clé.
+- `node mobile-shell/tools/check-apk.mjs <app.apk>` : lit l'app construite et la refuse si elle demande un accord ou
+  porte un service qui n'est pas dans `tools/apk-rights.json`, si elle dit ou montre « IPTVnator », s'il manque une
+  licence. `ANDROID_HOME` donné ; ses essais : `node --test mobile-shell/tools/*.test.mjs`.
 - `node --test mobile-shell/tests/*.test.mjs` : le manifeste, le serveur en Node et le faux fournisseur.
 - `node mobile-shell/tests/android-bridge.mjs emulator-5554` (et les trois autres `android-*.mjs`) : sur un téléphone
   simulé, l'app déjà posée, `ANDROID_HOME` donné.

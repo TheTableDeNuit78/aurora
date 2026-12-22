@@ -168,6 +168,11 @@ describe('Direct’s player on a phone: its sheet', () => {
         expect(turned).toContain(
             'grid-template-columns: auto minmax(0, 1fr) auto'
         );
+        // Out of the camera's hole, as the fiches' (the phone app).
+        expect(turned).toContain(
+            'padding: max(16px, env(safe-area-inset-top, 0px)) max(20px, env(safe-area-inset-right, 0px)) 0 max(20px, env(safe-area-inset-left, 0px));'
+        );
+        expect(upright).not.toContain('safe-area');
         // The corner's own margin clears the controls' own, as the fiches'.
         expect(turned).not.toContain('padding-right');
         expect(

@@ -1,0 +1,13 @@
+diff --git a/apps/web/src/app/phone-turn-back.component.ts b/apps/web/src/app/phone-turn-back.component.ts
+index 6d69e07..823be22 100644
+--- a/apps/web/src/app/phone-turn-back.component.ts
++++ b/apps/web/src/app/phone-turn-back.component.ts
+@@ -42,7 +42,7 @@ import { startPhoneBackCloses } from './phone-back-closes';
+     imports: [MatIcon, TranslatePipe],
+ })
+ export class PhoneTurnBackComponent {
+-    readonly display = phoneApp() ? 'none' : null;
++    readonly display = null;
+ 
+     constructor() {
+         startPhoneBackCloses();

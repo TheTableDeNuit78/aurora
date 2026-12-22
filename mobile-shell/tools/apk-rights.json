@@ -1,0 +1,13 @@
+{
+    "permissions": {
+        "android.permission.INTERNET": "Lire la source et les vidéos, et servir la page dans le téléphone (127.0.0.1).",
+        "android.permission.ACCESS_NETWORK_STATE": "Savoir si le téléphone a une connexion, pour le dire à la place d'une erreur."
+    },
+    "services": {},
+    "receivers": {},
+    "providers": {},
+    "exported": {
+        ".ui.MainActivity": "L'écran que l'icône ouvre."
+    },
+    "maxBytes": null
+}

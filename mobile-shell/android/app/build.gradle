@@ -2,26 +2,36 @@ plugins {
     id 'com.android.application'
 }
 
+// The key that signs a release: the four TVSHELL_* variables, never in git, never on GitHub.
+// Without them the release build stops (requireReleaseKey, below) instead of signing with the
+// public debug key: an APK so signed could be replaced by anyone's, and never by one signed with ours.
+// -PtestKey says it on purpose (GitHub, the simulated phone); its version then ends in « -essai ».
+def releaseKeyNames = ['TVSHELL_KEYSTORE_PATH', 'TVSHELL_KEYSTORE_PASSWORD', 'TVSHELL_KEY_ALIAS', 'TVSHELL_KEY_PASSWORD']
+def missingKeyNames = releaseKeyNames.findAll { !System.getenv(it) }
+def keystorePath = System.getenv('TVSHELL_KEYSTORE_PATH')
+def testKey = project.hasProperty('testKey')
+
 android {
     namespace 'fr.aurora.telephone'
-    compileSdk 35
+    compileSdk 36
+    buildToolsVersion '36.0.0'
 
     defaultConfig {
         applicationId 'fr.aurora.telephone'
-        minSdk 25          // Fire OS 6 (Android 7.1) and newer
-        targetSdk 35
+        // Android 14, the version the phone it is made for came out with (Galaxy A55, now on 17): one way of
+        // doing each thing, and an up-to-date web engine. An older phone is refused by Android itself.
+        minSdk 34
+        targetSdk 36
         // CI derives this from the commit time (minutes since the epoch) so every published
         // APK upgrades the previous one, whichever repository built it. Local builds: 1.
         versionCode = Integer.parseInt(System.getenv('TVSHELL_VERSION_CODE') ?: '1')
         versionName '0.1.0'
+        // One chip, the phone's. The simulated phone (x86_64) runs it too, Android 11 and newer.
+        ndk {
+            abiFilters 'arm64-v8a'
+        }
     }
 
-    // Optional release signing: set the four TVSHELL_* environment variables
-    // (the GitHub workflow fills them from repository secrets). Without them
-    // the release build is signed with the versioned debug key: still a
-    // non-debuggable APK, and it installs over earlier builds (same signer).
-    def keystorePath = System.getenv('TVSHELL_KEYSTORE_PATH')
-    def hasReleaseKeystore = keystorePath != null && file(keystorePath).exists()
     signingConfigs {
         // The versioned debug key (conventional, not secret) replaces the
         // auto-generated one: CI runners are ephemeral, and a different signer
@@ -33,8 +43,8 @@ android {
             keyAlias 'androiddebugkey'
             keyPassword 'android'
         }
-        if (hasReleaseKeystore) {
-            release {
+        release {
+            if (missingKeyNames.isEmpty()) {
                 storeFile file(keystorePath)
                 storePassword System.getenv('TVSHELL_KEYSTORE_PASSWORD')
                 keyAlias System.getenv('TVSHELL_KEY_ALIAS')
@@ -45,9 +55,11 @@ android {
 
     buildTypes {
         release {
-            minifyEnabled false
-            shrinkResources false
-            signingConfig hasReleaseKeystore ? signingConfigs.release : signingConfigs.debug
+            minifyEnabled true
+            shrinkResources true
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
+            signingConfig testKey ? signingConfigs.debug : signingConfigs.release
+            if (testKey) versionNameSuffix '-essai'
         }
     }
 
@@ -69,6 +81,23 @@ android {
         noCompress 'js', 'css', 'json', 'woff', 'woff2', 'html', 'webmanifest', 'svg'
     }
 }
+
+tasks.register('requireReleaseKey') {
+    doLast {
+        if (testKey && keystorePath) {
+            throw new GradleException('Deux clés à la fois : -PtestKey (la clé d’essai) et TVSHELL_KEYSTORE_PATH (la vraie). Une seule.')
+        }
+        if (testKey) return
+        if (missingKeyNames) {
+            throw new GradleException("Pas de clé pour signer l’app : il manque ${missingKeyNames.join(', ')}. Pour un essai seulement : -PtestKey.")
+        }
+        if (!file(keystorePath).isFile()) {
+            throw new GradleException('Pas de clé pour signer l’app : TVSHELL_KEYSTORE_PATH ne mène à aucun fichier.')
+        }
+    }
+}
+// The first task of a release build: it stops before anything is compiled.
+tasks.matching { it.name == 'preReleaseBuild' }.configureEach { dependsOn 'requireReleaseKey' }
 
 dependencies {
     implementation project(':backend')

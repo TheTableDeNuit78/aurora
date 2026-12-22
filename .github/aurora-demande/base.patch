@@ -1,417 +1,369 @@
-diff --git a/apps/electron-backend-e2e/src/aurora-live-lists-scrollbar.e2e.ts b/apps/electron-backend-e2e/src/aurora-live-lists-scrollbar.e2e.ts
-index 6f28c70e..9c9e51cf 100644
---- a/apps/electron-backend-e2e/src/aurora-live-lists-scrollbar.e2e.ts
-+++ b/apps/electron-backend-e2e/src/aurora-live-lists-scrollbar.e2e.ts
-@@ -116,7 +116,7 @@ test('@electron @aurora @stalker @m3u @xtream @epg Direct of a Stalker portal, o
+diff --git a/apps/web/src/app/phone-turn-back.component.spec.ts b/apps/web/src/app/phone-turn-back.component.spec.ts
+index 602db4b4..2dd325d9 100644
+--- a/apps/web/src/app/phone-turn-back.component.spec.ts
++++ b/apps/web/src/app/phone-turn-back.component.spec.ts
+@@ -138,30 +138,6 @@ describe('PhoneTurnBackComponent — a turned phone asked to stand up again', ()
          );
-         measured.push(`tiles: ${tiles.width}px`);
-         expect.soft(tiles.width, `the tiles ${tiles.raw}`).toBe(16);
--        await m3uChannels(page).nth(20).click();
-+        await m3uChannels(page).first().click();
+     });
  
-         const all = await barOf(
-             page,
-@@ -124,17 +124,6 @@ test('@electron @aurora @stalker @m3u @xtream @epg Direct of a Stalker portal, o
-         );
-         measured.push(`all: ${all.width}px`);
-         expect.soft(all.width, `all channels ${all.raw}`).toBe(16);
--        // The list opens on that channel, three rows above it.
--        const rowsAbove = await page
--            .locator('app-all-channels-view .channel-list-item.active')
--            .evaluate((row) => {
--                const list = row.closest('.scroll-viewport');
--                const box = row.getBoundingClientRect();
--                const top = list?.getBoundingClientRect().top ?? 0;
--                // The playing row is lifted by 1px.
--                return Math.round((box.top - top) / box.height);
--            });
--        expect.soft(rowsAbove, 'the rows above the playing one').toBe(3);
- 
-         await openWorkspaceSection(page, 'Groups');
-         await page.locator('app-groups-view .group-nav-item').first().click();
-diff --git a/apps/electron-backend-e2e/src/aurora-live-play-view.e2e.ts b/apps/electron-backend-e2e/src/aurora-live-play-view.e2e.ts
-index c1d95f84..56827093 100644
---- a/apps/electron-backend-e2e/src/aurora-live-play-view.e2e.ts
-+++ b/apps/electron-backend-e2e/src/aurora-live-play-view.e2e.ts
-@@ -187,30 +187,11 @@ test.describe('Aurora: Direct’s « Rechercher dans cette liste… » and its p
-                 await expect(sidebar).toHaveCount(0);
- 
-                 // A tile plays its channel: the same field heads its list, on
--                // the left, open on the channel wherever it stands, three
--                // rows above it (5-DIRECT-LISTE-OUVRE-SUR-LA-CHAINE-F7).
--                const far = (await tiles.nth(20).getAttribute('title')) ?? '';
--                await tiles
--                    .and(page.getByTitle(far, { exact: true }))
--                    .first()
--                    .click();
-+                // the left.
-+                await tiles.first().click();
-                 await expect(sidebar).toBeVisible({ timeout: 20_000 });
-                 const rows = sidebar.getByTestId('channel-item');
-                 await expect(rows.first()).toBeVisible({ timeout: 20_000 });
--                await page.screenshot({
--                    path: test.info().outputPath('direct-liste-ouverte.png'),
--                });
--                const playing = sidebar.locator('.channel-list-item.active');
--                await expect(playing.locator('.channel-name')).toHaveText(far);
--                expect(
--                    await playing.evaluate((row) => {
--                        const list = row.closest('.scroll-viewport-portals');
--                        const box = row.getBoundingClientRect();
--                        const top = list?.getBoundingClientRect().top ?? 0;
--                        // The playing row is lifted by 1px.
--                        return Math.round((box.top - top) / box.height);
--                    })
--                ).toBe(3);
-                 await expect
-                     .poll(() =>
-                         sidebar.evaluate(
-diff --git a/libs/portal/xtream/feature/src/lib/portal-channels-list/portal-channels-list.component.spec.ts b/libs/portal/xtream/feature/src/lib/portal-channels-list/portal-channels-list.component.spec.ts
-index f9a8c11d..3aafdf09 100644
---- a/libs/portal/xtream/feature/src/lib/portal-channels-list/portal-channels-list.component.spec.ts
-+++ b/libs/portal/xtream/feature/src/lib/portal-channels-list/portal-channels-list.component.spec.ts
-@@ -2,10 +2,7 @@ import {
-     EpgPreferencesService,
-     EpgSourceSettingsService,
- } from '@iptvnator/services';
--import {
--    CdkFixedSizeVirtualScroll,
--    CdkVirtualScrollViewport,
--} from '@angular/cdk/scrolling';
-+import { CdkFixedSizeVirtualScroll } from '@angular/cdk/scrolling';
- import { signal } from '@angular/core';
- import { ComponentFixture, TestBed } from '@angular/core/testing';
- import { By } from '@angular/platform-browser';
-@@ -94,16 +91,6 @@ describe('PortalChannelsListComponent', () => {
-     };
-     let providerEpgAvailable = true;
- 
--    // jsdom has no Element.scrollTo, and the list places itself as it is born.
--    beforeAll(() => {
--        HTMLElement.prototype.scrollTo = function (
--            this: HTMLElement,
--            options: ScrollToOptions
--        ) {
--            this.scrollTop = options.top ?? 0;
--        } as HTMLElement['scrollTo'];
+-    it('never shows in the phone app, which keeps the phone upright itself', async () => {
+-        const page = globalThis as { AuroraPhone?: unknown };
+-        await TestBed.configureTestingModule({
+-            imports: [
+-                PhoneTurnBackComponent,
+-                TranslateModule.forRoot(),
+-                MatIconTestingModule,
+-            ],
+-        }).compileComponents();
+-        const display = () => {
+-            const fixture = TestBed.createComponent(PhoneTurnBackComponent);
+-            fixture.detectChanges();
+-            return (fixture.nativeElement as HTMLElement).style.display;
+-        };
+-        // A browser: the sheet alone decides, above.
+-        expect(display()).toBe('');
+-        page.AuroraPhone = { tell: jest.fn() };
+-        try {
+-            expect(display()).toBe('none');
+-        } finally {
+-            delete page.AuroraPhone;
+-        }
 -    });
 -
-     beforeEach(async () => {
-         providerEpgAvailable = true;
-         Object.defineProperty(window, 'electron', {
-@@ -1216,51 +1203,16 @@ describe('PortalChannelsListComponent', () => {
-         expect(scroll).not.toHaveBeenCalled();
-     });
- 
--    /** The list is born, then the CDK takes it a microtask later. */
--    async function openList(length: number) {
-+    it('does not start smooth alignment when a selected row is already visible', () => {
-         selectedTypeContentLoading.set(false);
-         selectedChannels.set(
--            Array.from({ length }, (_, index) => ({
-+            Array.from({ length: 20 }, (_, index) => ({
-                 title: `Channel ${index + 1}`,
-                 xtream_id: index + 1,
-             }))
-         );
-         fixture.detectChanges();
--        const viewport =
--            fixture.componentInstance.viewport() as CdkVirtualScrollViewport;
--        Object.defineProperty(
--            viewport.elementRef.nativeElement,
--            'clientHeight',
--            { configurable: true, value: 520 }
--        );
--        const drawn: { start: number; end: number }[] = [];
--        viewport.renderedRangeStream.subscribe((rows) => drawn.push(rows));
--        await Promise.resolve();
--        fixture.detectChanges();
--        return { viewport, drawn };
--    }
--
--    // The lock of the cause (5-DIRECT-LISTE-OUVRE-SUR-LA-CHAINE-F7): the list
--    // asked the CDK for the row before the CDK had it, and stayed at its top.
--    it.each([
--        ['a few rows above it', null, { start: 35, end: 48 }],
--        [
--            'on its very row when asked to show it',
--            { channelId: 41, sequence: 1 },
--            { start: 38, end: 51 },
--        ],
--    ])(
--        'born beside the channel that plays, draws its rows there at once, %s',
--        async (_, revealRequest, rows) => {
--            selectedItem.set({ xtream_id: 41 });
--            fixture.componentRef.setInput('revealRequest', revealRequest);
--            const { drawn } = await openList(60);
--            expect(drawn).toEqual([rows]);
--        }
--    );
--
--    it('does not start smooth alignment when a selected row is already visible', async () => {
--        const { viewport } = await openList(20);
-+        const viewport = fixture.componentInstance.viewport()!;
-         jest.spyOn(viewport, 'getViewportSize').mockReturnValue(400);
-         jest.spyOn(viewport, 'measureScrollOffset').mockReturnValue(0);
-         const scroll = jest.spyOn(viewport, 'scrollToIndex');
-@@ -1269,8 +1221,16 @@ describe('PortalChannelsListComponent', () => {
-         expect(scroll).not.toHaveBeenCalled();
-     });
- 
--    it('does not realign after an update to the same selected channel', async () => {
--        const { viewport } = await openList(20);
-+    it('does not realign after an update to the same selected channel', () => {
-+        selectedTypeContentLoading.set(false);
-+        selectedChannels.set(
-+            Array.from({ length: 20 }, (_, index) => ({
-+                title: `Channel ${index + 1}`,
-+                xtream_id: index + 1,
-+            }))
-+        );
-+        fixture.detectChanges();
-+        const viewport = fixture.componentInstance.viewport()!;
-         selectedItem.set({ xtream_id: 2 });
-         fixture.detectChanges();
-         const scroll = jest.spyOn(viewport, 'scrollToIndex');
-@@ -1279,8 +1239,19 @@ describe('PortalChannelsListComponent', () => {
-         expect(scroll).not.toHaveBeenCalled();
-     });
- 
--    it('scrolls the virtual list to the selected live channel, and not again when the search filter changes', async () => {
--        const { viewport } = await openList(20);
-+    it('scrolls the virtual list to the selected live channel, and not again when the search filter changes', () => {
-+        const channels = Array.from({ length: 20 }, (_, index) => ({
-+            title: `Channel ${index + 1}`,
-+            xtream_id: index + 1,
-+        }));
-+        selectedTypeContentLoading.set(false);
-+        selectedChannels.set(channels);
-+        fixture.detectChanges();
-+
-+        const viewport = fixture.componentInstance.viewport();
-+        if (!viewport) {
-+            throw new Error('Expected virtual scroll viewport');
-+        }
-         const scrollToIndex = jest.spyOn(viewport, 'scrollToIndex');
- 
-         selectedItem.set({ xtream_id: 16 });
-diff --git a/libs/portal/xtream/feature/src/lib/portal-channels-list/portal-channels-list.component.ts b/libs/portal/xtream/feature/src/lib/portal-channels-list/portal-channels-list.component.ts
-index 9e7bac71..e21066bd 100644
---- a/libs/portal/xtream/feature/src/lib/portal-channels-list/portal-channels-list.component.ts
-+++ b/libs/portal/xtream/feature/src/lib/portal-channels-list/portal-channels-list.component.ts
-@@ -15,7 +15,6 @@ import {
-     computed,
-     effect,
-     inject,
--    Injector,
-     input,
-     OnDestroy,
-     output,
-@@ -41,7 +40,6 @@ import {
-     ChannelListItemComponent,
-     ChannelListSkeletonComponent,
-     EpgMappingDialogComponent,
--    openChannelListOnPlaying,
- } from '@iptvnator/ui/components';
- import {
-     ClickedStars,
-@@ -293,7 +291,6 @@ export class PortalChannelsListComponent implements AfterViewInit, OnDestroy {
-                 )?.xtream_id
-             )
-         );
--        const injector = inject(Injector);
-         effect(() => {
-             const selectedId = selectedChannelId();
-             const viewport = this.viewport();
-@@ -310,25 +307,6 @@ export class PortalChannelsListComponent implements AfterViewInit, OnDestroy {
-                 return;
-             }
- 
--            // Just born with the channel, the list is not the CDK's yet: a
--            // `scrollToIndex` would go nowhere. Asked to show the channel, it
--            // opens on that very row, where the reveal above lands next.
--            if (viewport.getRenderedRange().end === 0) {
--                const reveal = untracked(this.revealRequest);
--                const revealing = !!reveal && reveal.sequence !== appliedReveal;
--                openChannelListOnPlaying(
--                    viewport,
--                    {
--                        playing: selectedIndex,
--                        rows: filteredChannels.length,
--                        rowHeight: this.channelItemSize,
--                        rowsAbove: revealing ? 0 : undefined,
--                    },
--                    injector
--                );
--                return;
--            }
--
-             const top = viewport.measureScrollOffset();
-             const rowTop = selectedIndex * this.channelItemSize;
-             if (
-diff --git a/libs/ui/components/src/index.ts b/libs/ui/components/src/index.ts
-index c0450774..d120fcbb 100644
---- a/libs/ui/components/src/index.ts
-+++ b/libs/ui/components/src/index.ts
-@@ -9,7 +9,6 @@ export {
-     prepareChannelNameSearch,
-     searchChannelsByName,
- } from './lib/channel-list-container/channel-name-search';
--export { openChannelListOnPlaying } from './lib/channel-list-container/channel-list-opening';
- export { calculateEpgProgress } from './lib/channel-list-container/epg-enrichment.util';
- export * from './lib/channel-list-container/channel-context-menu/channel-context-menu.component';
- export * from './lib/channel-list-container/channel-details-dialog/channel-details-dialog.component';
-diff --git a/libs/ui/components/src/lib/channel-list-container/all-channels-view/all-channels-view.component.spec.ts b/libs/ui/components/src/lib/channel-list-container/all-channels-view/all-channels-view.component.spec.ts
-index 855bf419..2ca9da02 100644
---- a/libs/ui/components/src/lib/channel-list-container/all-channels-view/all-channels-view.component.spec.ts
-+++ b/libs/ui/components/src/lib/channel-list-container/all-channels-view/all-channels-view.component.spec.ts
-@@ -1,6 +1,5 @@
- import { CdkVirtualScrollViewport } from '@angular/cdk/scrolling';
- import { ComponentFixture, TestBed } from '@angular/core/testing';
--import { By } from '@angular/platform-browser';
- import { NoopAnimationsModule } from '@angular/platform-browser/animations';
- import { MatDialog } from '@angular/material/dialog';
- import { TranslateModule } from '@ngx-translate/core';
-@@ -341,10 +340,8 @@ describe('AllChannelsViewComponent', () => {
-                 `https://example.com/many-${index}.m3u8`
-             )
-         );
--        /** Each scroll: where to, and the list's height just then. */
-+        /** Each scroll: the row asked for, and the list's height just then. */
-         let scrolls: [number, string][];
--        /** The rows the list draws, each time they change. */
--        let drawn: { start: number; end: number }[];
- 
-         const open = async (activeChannelUrl?: string): Promise<void> => {
-             fixture.destroy();
-@@ -361,43 +358,28 @@ describe('AllChannelsViewComponent', () => {
-                 fixture.componentRef.setInput(name, value);
-             }
-             fixture.autoDetectChanges();
--            const viewport: CdkVirtualScrollViewport =
--                fixture.debugElement.query(
--                    By.directive(CdkVirtualScrollViewport)
--                ).componentInstance;
--            viewport.renderedRangeStream.subscribe((rows) => drawn.push(rows));
-             await fixture.whenStable();
-             await new Promise((resolve) => setTimeout(resolve, 50));
-         };
- 
-         beforeEach(() => {
-             scrolls = [];
--            drawn = [];
--            // jsdom has no Element.scrollTo.
-             jest.spyOn(
-                 CdkVirtualScrollViewport.prototype,
--                'scrollToOffset'
--            ).mockImplementation(function (
--                this: CdkVirtualScrollViewport,
--                offset
--            ) {
--                const list = this.elementRef.nativeElement;
--                const spacer = list.querySelector(
-+                'scrollToIndex'
-+            ).mockImplementation((index) => {
-+                const spacer = fixture.nativeElement.querySelector(
-                     '.cdk-virtual-scroll-spacer'
-                 ) as HTMLElement;
--                scrolls.push([offset, spacer.style.height]);
--                list.scrollTop = offset;
-+                scrolls.push([index, spacer.style.height]);
-             });
-         });
- 
-         afterEach(() => jest.restoreAllMocks());
- 
--        // The lock of the cause (5-DIRECT-LISTE-OUVRE-SUR-LA-CHAINE-F7): the
--        // list drew its top, went down, then drew these rows a frame later.
--        it('draws its rows around it at once, a few above', async () => {
-+        it('shows it, a few rows above, once the list has its whole height', async () => {
-             await open(many[40].url);
--            expect(scrolls).toEqual([[37 * 52, '3120px']]);
--            expect(drawn).toEqual([{ start: 35, end: 41 }]);
-+            expect(scrolls).toEqual([[37, '3120px']]);
-         });
- 
-         it.each([
-diff --git a/libs/ui/components/src/lib/channel-list-container/all-channels-view/all-channels-view.component.ts b/libs/ui/components/src/lib/channel-list-container/all-channels-view/all-channels-view.component.ts
-index 8fd79f1e..af350f24 100644
---- a/libs/ui/components/src/lib/channel-list-container/all-channels-view/all-channels-view.component.ts
-+++ b/libs/ui/components/src/lib/channel-list-container/all-channels-view/all-channels-view.component.ts
-@@ -9,6 +9,7 @@ import {
-     ChangeDetectionStrategy,
-     Component,
-     computed,
-+    DestroyRef,
-     inject,
-     Injector,
-     input,
-@@ -16,6 +17,7 @@ import {
-     signal,
-     viewChild,
+     it('says its two lines under the phone icon, hidden from screen readers', async () => {
+         // The real `mat-icon` over Material's fake registry (no request for
+         // the SVG): a stand-in `mat-icon` broke the app's selector prefix
+diff --git a/apps/web/src/app/phone-turn-back.component.ts b/apps/web/src/app/phone-turn-back.component.ts
+index 6d69e079..2abc2a3e 100644
+--- a/apps/web/src/app/phone-turn-back.component.ts
++++ b/apps/web/src/app/phone-turn-back.component.ts
+@@ -4,7 +4,6 @@ import {
+     ViewEncapsulation,
  } from '@angular/core';
-+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
- import { MatButtonModule } from '@angular/material/button';
- import { MatDialog } from '@angular/material/dialog';
- import { MatIconModule } from '@angular/material/icon';
-@@ -23,6 +25,7 @@ import { MatMenuModule } from '@angular/material/menu';
- import { MatTooltipModule } from '@angular/material/tooltip';
+ import { MatIcon } from '@angular/material/icon';
+-import { phoneApp } from '@iptvnator/shared/interfaces';
  import { TranslatePipe } from '@ngx-translate/core';
- import { OnTouchPipe } from '@iptvnator/pipes';
-+import { take } from 'rxjs';
- import { EpgRuntimeBridgeService } from '@iptvnator/epg/data-access';
- import { EpgPreferencesService, SettingsStore } from '@iptvnator/services';
- import { resolveChannelEpgLookupKey } from '@iptvnator/m3u-state';
-@@ -32,7 +35,6 @@ import {
-     epgProviderClockMs,
- } from '@iptvnator/shared/interfaces';
- import { ChannelContextMenuComponent } from '../channel-context-menu/channel-context-menu.component';
--import { openChannelListOnPlaying } from '../channel-list-opening';
- import { AllChannelsSortService } from './all-channels-sort.service';
- import {
-     PlaylistChannelSortMode,
-@@ -53,6 +55,9 @@ import {
-     MenuItemRadioDirective,
- } from '../../menu-item-radio/menu-item-radio.directive';
+ import { startPhoneBackCloses } from './phone-back-closes';
  
-+/** The rows kept above the playing one as the list opens on it. */
-+const ROWS_ABOVE_PLAYING = 3;
-+
- @Component({
-     selector: 'app-all-channels-view',
-     templateUrl: './all-channels-view.component.html',
-@@ -188,19 +193,24 @@ export class AllChannelsViewComponent {
- 
+@@ -17,9 +16,7 @@ import { startPhoneBackCloses } from './phone-back-closes';
+  * (`AppComponent.isPhone`). CSS alone shows it, under
+  * `TOUCH_PHONE_LANDSCAPE_MEDIA` (its sheet, not encapsulated: its `:has()`
+  * hides it under the phone's big player, a film lies down). Hidden from
+- * screen readers: the page under it is still the one read. Never in the phone
+- * app: Android itself keeps it upright there (`PhoneScreen.java`), and a half
+- * of the screen, wider than it is high, is no phone on its side.
++ * screen readers: the page under it is still the one read.
+  *
+  * The one piece a phone alone fetches, so what a phone alone needs starts
+  * here too: Android's back closes what is open (`startPhoneBackCloses`).
+@@ -38,12 +35,10 @@ import { startPhoneBackCloses } from './phone-back-closes';
+     styleUrl: './phone-turn-back.component.scss',
+     encapsulation: ViewEncapsulation.None,
+     changeDetection: ChangeDetectionStrategy.OnPush,
+-    host: { 'aria-hidden': 'true', '[style.display]': 'display' },
++    host: { 'aria-hidden': 'true' },
+     imports: [MatIcon, TranslatePipe],
+ })
+ export class PhoneTurnBackComponent {
+-    readonly display = phoneApp() ? 'none' : null;
+-
      constructor() {
-         this.sort.restore();
-+        // The list opens on the channel that plays: chosen among the tiles,
-+        // it may stand thousands of rows down.
-         const injector = inject(Injector);
-+        const destroyRef = inject(DestroyRef);
-         afterNextRender(() => {
-             const viewport = this.viewport();
--            if (!viewport) return;
--            openChannelListOnPlaying(
--                viewport,
--                {
--                    playing: this.playingIndex(),
--                    rows: this.filteredChannels().length,
--                    rowHeight: this.itemSize(),
--                },
--                injector
--            );
-+            const first = this.playingIndex() - ROWS_ABOVE_PLAYING;
-+            if (!viewport || first <= 0) return;
-+            // The CDK measures the list a microtask after this render, and its
-+            // whole height is drawn by the next one: a scroll asked for
-+            // earlier goes nowhere.
-+            viewport.renderedRangeStream
-+                .pipe(take(1), takeUntilDestroyed(destroyRef))
-+                .subscribe(() =>
-+                    afterNextRender(() => viewport.scrollToIndex(first), {
-+                        injector,
-+                    })
-+                );
-         });
+         startPhoneBackCloses();
+     }
+diff --git a/libs/shared/interfaces/src/index.ts b/libs/shared/interfaces/src/index.ts
+index 50439523..0751a6fc 100644
+--- a/libs/shared/interfaces/src/index.ts
++++ b/libs/shared/interfaces/src/index.ts
+@@ -137,7 +137,6 @@ export * from './lib/aurora-catalog';
+ export * from './lib/aurora-recent';
+ export * from './lib/shared-app-settings';
+ export * from './lib/aurora-tv';
+-export * from './lib/phone-app';
+ 
+ export { sourceIdentity } from './lib/playlist-source-identity.util';
+ 
+diff --git a/libs/ui/playback/src/lib/live-player-phone/live-player-phone.scss b/libs/ui/playback/src/lib/live-player-phone/live-player-phone.scss
+index 60d22fdb..a8650468 100644
+--- a/libs/ui/playback/src/lib/live-player-phone/live-player-phone.scss
++++ b/libs/ui/playback/src/lib/live-player-phone/live-player-phone.scss
+@@ -14,7 +14,6 @@
+ //
+ // The lock (3R-TEL-LECTEUR-DIRECT-CADENAS-F5): the fiches' looks, one copy
+ // for both players (`_player-lock.scss`).
+-@use '../player-controls/phone-notch' as notch;
+ @use '../portal-inline-player/player-lock' as lock;
+ 
+ $phone-upright: '(hover: none) and (pointer: coarse) and (max-width: 699px)';
+@@ -269,8 +268,7 @@ $mini: '.live-player-phone.player-shell--phone.live-player-phone--mini';
+ // the upright block: a small phone matching both keeps one line.
+ @media #{$phone-turned} {
+     .live-player-phone__top {
+-        padding: notch.clear(top, 16px) notch.clear(right, 20px) 0
+-            notch.clear(left, 20px);
++        padding: 16px 20px 0;
+         grid-template-columns: auto minmax(0, 1fr) auto;
+         grid-template-areas:
+             'back title corner'
+diff --git a/libs/ui/playback/src/lib/live-player-phone/live-player-phone.spec.ts b/libs/ui/playback/src/lib/live-player-phone/live-player-phone.spec.ts
+index 84aa8a0f..b6d9faeb 100644
+--- a/libs/ui/playback/src/lib/live-player-phone/live-player-phone.spec.ts
++++ b/libs/ui/playback/src/lib/live-player-phone/live-player-phone.spec.ts
+@@ -168,11 +168,6 @@ describe('Direct’s player on a phone: its sheet', () => {
+         expect(turned).toContain(
+             'grid-template-columns: auto minmax(0, 1fr) auto'
+         );
+-        // Out of the camera's hole, as the fiches' (the phone app).
+-        expect(turned).toContain(
+-            'padding: max(16px, env(safe-area-inset-top, 0px)) max(20px, env(safe-area-inset-right, 0px)) 0 max(20px, env(safe-area-inset-left, 0px));'
+-        );
+-        expect(upright).not.toContain('safe-area');
+         // The corner's own margin clears the controls' own, as the fiches'.
+         expect(turned).not.toContain('padding-right');
+         expect(
+diff --git a/libs/ui/playback/src/lib/playback-diagnostic-panel/playback-diagnostic-panel.component.html b/libs/ui/playback/src/lib/playback-diagnostic-panel/playback-diagnostic-panel.component.html
+index b15b871d..3d32c8f9 100644
+--- a/libs/ui/playback/src/lib/playback-diagnostic-panel/playback-diagnostic-panel.component.html
++++ b/libs/ui/playback/src/lib/playback-diagnostic-panel/playback-diagnostic-panel.component.html
+@@ -159,9 +159,7 @@
+                 class="web-player-diagnostic__utility-button"
+                 type="button"
+                 [cdkCopyToClipboard]="diagnosticReport()"
+-                (cdkCopyToClipboardCopied)="
+-                    onCopied($event, 'PLAYBACK_DIAGNOSTICS.REPORT_COPIED')
+-                "
++                (cdkCopyToClipboardCopied)="onReportCopied($event)"
+                 [matTooltip]="'PLAYBACK_DIAGNOSTICS.REPORT_PRIVACY' | translate"
+                 data-test-id="playback-copy-diagnostic"
+             >
+@@ -172,9 +170,6 @@
+                 class="web-player-diagnostic__utility-button"
+                 type="button"
+                 [cdkCopyToClipboard]="playback().streamUrl"
+-                (cdkCopyToClipboardCopied)="
+-                    onCopied($event, 'PORTALS.STREAM_URL_COPIED')
+-                "
+                 [matTooltip]="playback().streamUrl"
+                 data-test-id="playback-copy-url"
+             >
+diff --git a/libs/ui/playback/src/lib/playback-diagnostic-panel/playback-diagnostic-panel.component.spec.ts b/libs/ui/playback/src/lib/playback-diagnostic-panel/playback-diagnostic-panel.component.spec.ts
+index 55a9df5a..dfe37739 100644
+--- a/libs/ui/playback/src/lib/playback-diagnostic-panel/playback-diagnostic-panel.component.spec.ts
++++ b/libs/ui/playback/src/lib/playback-diagnostic-panel/playback-diagnostic-panel.component.spec.ts
+@@ -978,7 +978,7 @@ describe('PlaybackDiagnosticPanelComponent', () => {
+         expect(JSON.parse(copy.text).code).toBe('network-error');
+     });
+ 
+-    it('always renders Copy URL, whose click is answered too, and Technical details', () => {
++    it('always renders Copy URL and Technical details utilities', () => {
+         fixture.detectChanges();
+ 
+         const copy = fixture.nativeElement.querySelector(
+@@ -993,14 +993,6 @@ describe('PlaybackDiagnosticPanelComponent', () => {
+         expect(copy.textContent).toContain(
+             'PLAYBACK_DIAGNOSTICS.ACTION_COPY_URL'
+         );
+-        fixture.debugElement
+-            .query(By.css('[data-test-id="playback-copy-url"]'))
+-            .injector.get(CdkCopyToClipboard)
+-            .copied.emit(true);
+-        fixture.detectChanges();
+-        expect(fixture.nativeElement.textContent).toContain(
+-            'PORTALS.STREAM_URL_COPIED'
+-        );
+         expect(details).not.toBeNull();
+         expect(details.textContent).toContain(
+             'PLAYBACK_DIAGNOSTICS.DETAILS_SUMMARY'
+diff --git a/libs/ui/playback/src/lib/playback-diagnostic-panel/playback-diagnostic-panel.component.ts b/libs/ui/playback/src/lib/playback-diagnostic-panel/playback-diagnostic-panel.component.ts
+index 94a5a949..76536b31 100644
+--- a/libs/ui/playback/src/lib/playback-diagnostic-panel/playback-diagnostic-panel.component.ts
++++ b/libs/ui/playback/src/lib/playback-diagnostic-panel/playback-diagnostic-panel.component.ts
+@@ -223,8 +223,7 @@ export class PlaybackDiagnosticPanelComponent {
+     private readonly document = inject(DOCUMENT);
+     private readonly copyResult = signal<{
+         issue: PlaybackDiagnostic;
+-        /** What was copied, in its own words; null when it was not. */
+-        copied: string | null;
++        success: boolean;
+     } | null>(null);
+     /**
+      * 3R-DIAG-SANS-CAUSE-F5 (Hugo, 10 Dec 2026 at 02:07: his copied
+@@ -281,14 +280,13 @@ export class PlaybackDiagnosticPanelComponent {
+     readonly copyStatusKey = computed(() => {
+         const result = this.copyResult();
+         if (!result || result.issue !== this.diagnostic()) return '';
+-        return result.copied ?? 'PLAYBACK_DIAGNOSTICS.COPY_FAILED';
++        return result.success
++            ? 'PLAYBACK_DIAGNOSTICS.REPORT_COPIED'
++            : 'PLAYBACK_DIAGNOSTICS.COPY_FAILED';
+     });
+ 
+-    onCopied(success: boolean, copied: string): void {
+-        this.copyResult.set({
+-            issue: this.diagnostic(),
+-            copied: success ? copied : null,
+-        });
++    onReportCopied(success: boolean): void {
++        this.copyResult.set({ issue: this.diagnostic(), success });
      }
  
+     readonly visibleAlternatives = computed(() =>
+diff --git a/libs/ui/playback/src/lib/player-controls/player-controls-phone.scss b/libs/ui/playback/src/lib/player-controls/player-controls-phone.scss
+index 814e72a8..6df72a7c 100644
+--- a/libs/ui/playback/src/lib/player-controls/player-controls-phone.scss
++++ b/libs/ui/playback/src/lib/player-controls/player-controls-phone.scss
+@@ -11,8 +11,6 @@
+ // rules outweigh the compact dock's (`@container player-controls
+ // (max-width: 719px)`, which a phone held upright also matches).
+ 
+-@use './phone-notch' as notch;
+-
+ $phone-upright: '(hover: none) and (pointer: coarse) and (max-width: 699px)';
+ $phone-turned: '(hover: none) and (pointer: coarse) and (max-height: 499px)';
+ 
+@@ -129,22 +127,8 @@ $phone-turned: '(hover: none) and (pointer: coarse) and (max-height: 499px)';
+ // phone matching both queries keeps the PC's row.
+ @media #{$phone-turned} {
+     :host-context(.player-shell--phone) .player-controls__corner {
+-        top: notch.clear(top, 16px);
+-        right: notch.clear(right, 20px);
+-    }
+-
+-    // The dock's own edges (`player-controls.component.scss`), wide then
+-    // compact, out of the notch too: the time bar can be touched to its ends.
+-    :host-context(.player-shell--phone) .player-controls__bar {
+-        right: notch.clear(right, 32px);
+-        left: notch.clear(left, 32px);
+-    }
+-
+-    @container player-controls (max-width: 719px) {
+-        :host-context(.player-shell--phone) .player-controls__bar {
+-            right: notch.clear(right, 14px);
+-            left: notch.clear(left, 14px);
+-        }
++        top: 16px;
++        right: 20px;
+     }
+ 
+     :host-context(.player-shell--phone) .player-controls__row {
+diff --git a/libs/ui/playback/src/lib/portal-inline-player/_player-lock.scss b/libs/ui/playback/src/lib/portal-inline-player/_player-lock.scss
+index 3b109345..dda1afe7 100644
+--- a/libs/ui/playback/src/lib/portal-inline-player/_player-lock.scss
++++ b/libs/ui/playback/src/lib/portal-inline-player/_player-lock.scss
+@@ -4,7 +4,6 @@
+ // — 3R-TEL-LECTEUR-VERROU, 3R-TEL-CADENAS-PLEIN-ECRAN-F5) and Direct's
+ // (`live-player-phone.scss`, 3R-TEL-LECTEUR-DIRECT-CADENAS-F5). One copy of
+ // each rule: the fiches' compiled sheets are the same as before the move.
+-@use '../player-controls/phone-notch' as notch;
+ 
+ // The round's fade, named `$name` (a sheet's own keyframes): at the level of
+ // a sheet's rules, never inside one.
+@@ -219,7 +218,7 @@
+ 
+     @media #{$phone-turned} {
+         .player-shell__fullscreen-top {
+-            padding: notch.clear(top, 16px) notch.clear(right, 20px) 0 20px;
++            padding: 16px 20px 0;
+         }
+     }
+ }
+diff --git a/libs/ui/playback/src/lib/portal-inline-player/mini-player.service.ts b/libs/ui/playback/src/lib/portal-inline-player/mini-player.service.ts
+index cf1ebf99..d96a71e5 100644
+--- a/libs/ui/playback/src/lib/portal-inline-player/mini-player.service.ts
++++ b/libs/ui/playback/src/lib/portal-inline-player/mini-player.service.ts
+@@ -25,7 +25,6 @@ import {
+     takeOwnBack,
+ } from './mini-player-full-entry';
+ import { createMiniParking } from './mini-player-parking';
+-import { tellPhoneApp } from './mini-player-phone-app';
+ 
+ export { MINI_PARKING_CLASS } from './mini-player-parking';
+ 
+@@ -164,7 +163,6 @@ export class MiniPlayerService {
+             optional: true,
+         }) as Partial<MiniPlayerHost> | null;
+         host?.connectMiniPlayer?.(this);
+-        tellPhoneApp(() => this.state() === 'full' && this.page === null);
+         inject(DestroyRef).onDestroy(() => {
+             if (runningKeeps === ownKeeps) {
+                 runningKeeps = null;
+diff --git a/libs/ui/playback/src/lib/portal-inline-player/portal-inline-player-phone.scss b/libs/ui/playback/src/lib/portal-inline-player/portal-inline-player-phone.scss
+index 525bff9f..f9bdc854 100644
+--- a/libs/ui/playback/src/lib/portal-inline-player/portal-inline-player-phone.scss
++++ b/libs/ui/playback/src/lib/portal-inline-player/portal-inline-player-phone.scss
+@@ -10,7 +10,6 @@
+ // `TOUCH_PHONE_MEDIA`; turned, its `max-height: 499px` twin — and only under
+ // `.player-shell--phone`, which the player sets on a phone
+ // (`inline-player-phone.ts`): the PC does not change.
+-@use '../player-controls/phone-notch' as notch;
+ @use './player-lock' as lock;
+ 
+ $phone-upright: '(hover: none) and (pointer: coarse) and (max-width: 699px)';
+@@ -204,8 +203,7 @@ $phone-turned: '(hover: none) and (pointer: coarse) and (max-height: 499px)';
+ // the upright block: a small phone matching both keeps one line.
+ @media #{$phone-turned} {
+     .player-shell__phone-top {
+-        padding: notch.clear(top, 16px) notch.clear(right, 20px) 0
+-            notch.clear(left, 20px);
++        padding: 16px 20px 0;
+         grid-template-columns: auto minmax(0, 1fr) auto;
+         grid-template-areas: 'back title corner';
+     }
+diff --git a/libs/ui/playback/src/lib/portal-inline-player/portal-inline-player-phone.spec.ts b/libs/ui/playback/src/lib/portal-inline-player/portal-inline-player-phone.spec.ts
+index e417bed9..dd9f0fad 100644
+--- a/libs/ui/playback/src/lib/portal-inline-player/portal-inline-player-phone.spec.ts
++++ b/libs/ui/playback/src/lib/portal-inline-player/portal-inline-player-phone.spec.ts
+@@ -122,54 +122,6 @@ describe('the fiches’ player on a phone: its sheets', () => {
+         expect(controls.phone).not.toBe('');
+     });
+ 
+-    // The phone app lets the page reach the camera's hole, on a side once the
+-    // phone lies down; a browser asks for nothing there: the mock-up's room.
+-    it('keeps ‹, the title, the corner and the dock out of the notch, turned', () => {
+-        const clear = (side: string, own: string) =>
+-            `max(${own}, env(safe-area-inset-${side}, 0px))`;
+-        expect(
+-            declarations(player.turned, '.player-shell__phone-top')
+-        ).toContain(
+-            `padding: ${clear('top', '16px')} ${clear('right', '20px')} 0 ${clear('left', '20px')};`
+-        );
+-        const corner = `${HOST} .player-controls__corner`;
+-        expect(declarations(controls.turned, corner)).toBe(
+-            `top: ${clear('top', '16px')}; right: ${clear('right', '20px')};`
+-        );
+-        // Wide, then compact: the room the PC's sheet gives each.
+-        const rooms = ['32px', '14px'];
+-        const bar = `${HOST} .player-controls__bar`;
+-        expect(declarations(controls.turned, bar)).toBe(
+-            rooms
+-                .map(
+-                    (own) =>
+-                        `right: ${clear('right', own)}; left: ${clear('left', own)};`
+-                )
+-                .join(' ')
+-        );
+-        const pc = read(
+-            resolve(LIB, 'player-controls/player-controls.component.scss')
+-        );
+-        const own = declarations(pc.outside, '.player-controls__bar');
+-        for (const room of rooms) {
+-            expect(own).toContain(`right: ${room}`);
+-            expect(own).toContain(`left: ${room}`);
+-        }
+-        const lock = read(
+-            resolve(
+-                LIB,
+-                'portal-inline-player/portal-inline-player-fullscreen-lock.scss'
+-            )
+-        );
+-        expect(lock.turned).toContain(
+-            `padding: ${clear('top', '16px')} ${clear('right', '20px')} 0 20px;`
+-        );
+-        // Upright, the app itself keeps the top: nothing is added twice.
+-        for (const sheet of [player, controls, lock]) {
+-            expect(sheet.upright).not.toContain('safe-area');
+-        }
+-    });
+-
+     // 3R-ENLEVER-INFOS-DU-FLUX-F4: the corner can be empty; the phone's top row
+     // (‹, the title, the lock) keeps its scrim, the PC has none to keep.
+     it('keeps the scrim of the top row on the phone alone (lecteur.html:88-89)', () => {

@@ -1,0 +1,12 @@
+diff --git a/libs/ui/playback/src/lib/portal-inline-player/mini-player.service.ts b/libs/ui/playback/src/lib/portal-inline-player/mini-player.service.ts
+index cf1ebf9..b7bdb01 100644
+--- a/libs/ui/playback/src/lib/portal-inline-player/mini-player.service.ts
++++ b/libs/ui/playback/src/lib/portal-inline-player/mini-player.service.ts
+@@ -164,7 +164,6 @@ export class MiniPlayerService {
+             optional: true,
+         }) as Partial<MiniPlayerHost> | null;
+         host?.connectMiniPlayer?.(this);
+-        tellPhoneApp(() => this.state() === 'full' && this.page === null);
+         inject(DestroyRef).onDestroy(() => {
+             if (runningKeeps === ownKeeps) {
+                 runningKeeps = null;

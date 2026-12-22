@@ -21,11 +21,15 @@
          plain http. A network-security-config scoped to 127.0.0.1 would break those providers.
          Nothing leaves by a backup, the WebView storage holds the accounts: allowBackup stops
          Google's, but on some phones not the copy to a new one, hence the two rule files.
-         Uninstalling asks whether to keep the data (hasFragileUserData, Android 10 and newer). -->
+         Uninstalling asks whether to keep the data (hasFragileUserData, Android 10 and newer).
+         Back still comes as a key press (enableOnBackInvokedCallback off): the page's own way back
+         depends on it until it is rewritten (APK-MOBILE.md, 3.8), and an app made for Android 16
+         no longer gets that key. Google calls the attribute temporary. -->
     <application
         android:name=".ShellApp"
         android:allowBackup="false"
         android:dataExtractionRules="@xml/data_extraction_rules"
+        android:enableOnBackInvokedCallback="false"
         android:fullBackupContent="@xml/full_backup_content"
         android:hardwareAccelerated="true"
         android:hasFragileUserData="true"

@@ -1,9 +1,9 @@
 /*
- * IPTVnator TV shell — remote-control layer.
+ * Remote-control layer of the TV shell.
  *
  * Loaded by the shell's local server before the Angular bundle (same-origin
  * script, so the app's CSP `script-src 'self'` allows it). It does not touch
- * IPTVnator's code: it only listens to key events and drives focus.
+ * the page's code: it only listens to key events and drives focus.
  *
  *   D-pad            → spatial navigation between the app's focusable elements
  *                      (Android's FocusFinder algorithm), with "scroll and look

@@ -169,7 +169,9 @@ async function telephone(serie) {
         return `${r.stdout ?? ''}${r.stderr ?? ''}`.trim();
     };
     const { id, ...codes } = JSON.parse(readFileSync(path.join(SORTIE, 'versions.json'), 'utf8'));
-    const lancer = () => adb('shell', 'am', 'start', '-W', '-n', `${id}/.ui.MainActivity`);
+    // l'écran que l'icône ouvre, dit par le téléphone : l'identifiant de l'app et le nom de ses classes peuvent différer
+    const ecran = () => adb('shell', 'cmd', 'package', 'resolve-activity', '--brief', '-c', 'android.intent.category.LAUNCHER', id).split('\n').at(-1).trim();
+    const lancer = (...options) => adb('shell', 'am', 'start', ...options, '-n', ecran());
     return {
         adb,
         id,

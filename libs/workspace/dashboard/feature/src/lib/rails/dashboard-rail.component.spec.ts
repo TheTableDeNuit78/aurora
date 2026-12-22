@@ -18,10 +18,6 @@ import {
     DashboardRailCard,
     DashboardRailComponent,
 } from './dashboard-rail.component';
-import {
-    type FakeResizeObserver,
-    fakeResizeObserver,
-} from './dashboard-rail.spec-helpers';
 
 describe('DashboardRailComponent', () => {
     const createComponent = async (stripCountryPrefix: boolean) => {
@@ -739,20 +735,18 @@ describe('DashboardRailComponent', () => {
             observed: Element[];
             disconnect: jest.Mock;
         }[];
-        let sizes: FakeResizeObserver;
-
-        afterEach(() => {
-            jest.restoreAllMocks();
-        });
 
         const installObservers = (available: boolean) => {
             observers = [];
-            sizes = fakeResizeObserver();
             const scope = globalThis as unknown as {
                 IntersectionObserver?: unknown;
                 ResizeObserver: unknown;
             };
-            scope.ResizeObserver = sizes.ResizeObserver;
+            scope.ResizeObserver = class {
+                observe = jest.fn();
+                unobserve = jest.fn();
+                disconnect = jest.fn();
+            };
             if (!available) {
                 delete scope.IntersectionObserver;
                 return;
@@ -915,18 +909,23 @@ describe('DashboardRailComponent', () => {
             ).querySelector<HTMLElement>('.rail__track') as HTMLElement;
             const scrollTo = jest.fn();
             track.scrollTo = scrollTo;
-            // 5-ACCUEIL-RANGEE-DEBUT-1RE-IMAGE-F7: no frame ever runs here.
-            // Two frames late, the new cards first showed where the old ones
-            // had been left.
-            jest.spyOn(window, 'requestAnimationFrame').mockReturnValue(0);
+            // The rail goes to its start two frames after its cards.
+            const settle = async () => {
+                for (let frame = 0; frame < 3; frame++) {
+                    await new Promise((resolve) =>
+                        requestAnimationFrame(resolve)
+                    );
+                }
+            };
             const rerender = async (items: DashboardRailCard[]) => {
                 fixture.componentRef.setInput('items', items);
                 fixture.detectChanges();
                 await fixture.whenStable();
+                await settle();
             };
 
             // A new rail is at its start already, or where a Back put it.
-            sizes.layOut();
+            await settle();
             expect(scrollTo).not.toHaveBeenCalled();
             const observedAfterFirstRender = observers[0].observed.length;
 
@@ -935,7 +934,6 @@ describe('DashboardRailComponent', () => {
                 card({ id: 'a', contentType: 'live', nowPlayingProgress: 11 }),
                 card({ id: 'b', contentType: 'live', nowPlayingProgress: 21 }),
             ]);
-            sizes.layOut();
             expect(scrollTo).not.toHaveBeenCalled();
             expect(observers[0].observed).toHaveLength(
                 observedAfterFirstRender
@@ -946,9 +944,6 @@ describe('DashboardRailComponent', () => {
                 card({ id: 'b', contentType: 'live' }),
                 card({ id: 'a', contentType: 'live' }),
             ]);
-            // Before its layout, the track would snap to the old first card.
-            expect(scrollTo).not.toHaveBeenCalled();
-            sizes.layOut();
             expect(scrollTo).toHaveBeenCalledTimes(1);
             expect(scrollTo).toHaveBeenCalledWith({
                 left: 0,
@@ -957,9 +952,6 @@ describe('DashboardRailComponent', () => {
             expect(observers[0].observed.length).toBeGreaterThan(
                 observedAfterFirstRender
             );
-            // Once: another size later leaves the rail where it is.
-            sizes.resize();
-            expect(scrollTo).toHaveBeenCalledTimes(1);
 
             // The film watched moves to the front too, once back on the page:
             // the rail stays where the Back holds it, its arrows up to date.
@@ -977,7 +969,6 @@ describe('DashboardRailComponent', () => {
                 card({ id: 'a', contentType: 'live' }),
                 card({ id: 'b', contentType: 'live' }),
             ]);
-            sizes.layOut();
             expect(scrollTo).toHaveBeenCalledTimes(1);
             expect(fixture.componentInstance.canScrollRight()).toBe(true);
         });

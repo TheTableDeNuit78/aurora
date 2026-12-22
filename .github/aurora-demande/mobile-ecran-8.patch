@@ -1,0 +1,13 @@
+diff --git a/libs/ui/playback/src/lib/player-controls/player-controls-phone.scss b/libs/ui/playback/src/lib/player-controls/player-controls-phone.scss
+index 814e72a..e6b5fb6 100644
+--- a/libs/ui/playback/src/lib/player-controls/player-controls-phone.scss
++++ b/libs/ui/playback/src/lib/player-controls/player-controls-phone.scss
+@@ -137,7 +137,7 @@ $phone-turned: '(hover: none) and (pointer: coarse) and (max-height: 499px)';
+     // compact, out of the notch too: the time bar can be touched to its ends.
+     :host-context(.player-shell--phone) .player-controls__bar {
+         right: notch.clear(right, 32px);
+-        left: notch.clear(left, 32px);
++        left: 32px;
+     }
+ 
+     @container player-controls (max-width: 719px) {

@@ -124,6 +124,27 @@ test('no account leaves by a backup, and Android asks before erasing', () => {
     );
 });
 
+test('made for Android 16, one chip, without the code nothing calls', () => {
+    const gradle = read(`${ANDROID}app/build.gradle`);
+    assert.match(gradle, /^\s*compileSdk 36\s*$/m);
+    assert.match(gradle, /^\s*targetSdk 36\s*$/m);
+    assert.match(gradle, /^\s*minSdk 34\s*$/m);
+    assert.match(gradle, /^\s*abiFilters 'arm64-v8a'\s*$/m);
+    assert.match(gradle, /^\s*minifyEnabled true\s*$/m);
+    assert.match(gradle, /^\s*shrinkResources true\s*$/m);
+});
+
+test('Back reaches the page as long as it comes as a key', () => {
+    // An app made for Android 16 gets no Back key without this attribute.
+    const activity = files(MAIN).find((file) =>
+        file.endsWith('/MainActivity.java')
+    );
+    assert.equal(
+        /android:enableOnBackInvokedCallback="false"/.test(manifest),
+        /KEYCODE_BACK/.test(readFileSync(activity, 'utf8'))
+    );
+});
+
 test('the TV banner is gone', () => {
     assert.ok(!existsSync(`${MAIN}res/drawable/banner.png`));
 });

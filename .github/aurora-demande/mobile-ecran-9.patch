@@ -1,0 +1,13 @@
+diff --git a/libs/ui/playback/src/lib/portal-inline-player/_player-lock.scss b/libs/ui/playback/src/lib/portal-inline-player/_player-lock.scss
+index 3b10934..077eebd 100644
+--- a/libs/ui/playback/src/lib/portal-inline-player/_player-lock.scss
++++ b/libs/ui/playback/src/lib/portal-inline-player/_player-lock.scss
+@@ -219,7 +219,7 @@
+ 
+     @media #{$phone-turned} {
+         .player-shell__fullscreen-top {
+-            padding: notch.clear(top, 16px) notch.clear(right, 20px) 0 20px;
++            padding: notch.clear(top, 16px) 20px 0 20px;
+         }
+     }
+ }
