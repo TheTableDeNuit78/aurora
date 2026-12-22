@@ -1,3 +1,42 @@
+diff --git a/apps/web/src/app/settings/settings-activity-section.component.spec.ts b/apps/web/src/app/settings/settings-activity-section.component.spec.ts
+index 9acee6a5..ec4b4a6a 100644
+--- a/apps/web/src/app/settings/settings-activity-section.component.spec.ts
++++ b/apps/web/src/app/settings/settings-activity-section.component.spec.ts
+@@ -28,22 +28,6 @@ describe('activity consent checkbox', () => {
+         await component.setActivityEnabled(change);
+         expect(change.source.checked).toBe(true);
+     });
+-    it('closes the import preview when the copy is switched off, so switching it back on never shows an old one', async () => {
+-        const component = new SettingsActivitySectionComponent();
+-        const enabled = signal(true);
+-        component.runtime.set({
+-            enabled,
+-            setEnabled: async (value) => {
+-                enabled.set(value);
+-            },
+-        } as ActivitySyncRuntime);
+-        component.preview.set([{ sourceId: 'synthetic-source', items: [] }]);
+-        await component.setActivityEnabled({
+-            checked: false,
+-            source: { checked: false },
+-        });
+-        expect(component.preview()).toBeNull();
+-    });
+     it('keeps the checkbox truthful when storage rejects the toggle', async () => {
+         const component = new SettingsActivitySectionComponent();
+         component.runtime.set({
+diff --git a/apps/web/src/app/settings/settings-activity-section.component.ts b/apps/web/src/app/settings/settings-activity-section.component.ts
+index 318e30a8..45ced952 100644
+--- a/apps/web/src/app/settings/settings-activity-section.component.ts
++++ b/apps/web/src/app/settings/settings-activity-section.component.ts
+@@ -78,7 +78,6 @@ export class SettingsActivitySectionComponent {
+             this.failed.set(true);
+         } finally {
+             change.source.checked = activity.enabled();
+-            this.preview.set(null);
+         }
+     }
+     async previewImport(): Promise<void> {
 diff --git a/libs/playlist/m3u/feature-player/src/lib/m3u-vod-detail/m3u-vod-detail.component.html b/libs/playlist/m3u/feature-player/src/lib/m3u-vod-detail/m3u-vod-detail.component.html
 index 1ddd5b0e..0055e445 100644
 --- a/libs/playlist/m3u/feature-player/src/lib/m3u-vod-detail/m3u-vod-detail.component.html

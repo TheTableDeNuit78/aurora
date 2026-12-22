@@ -1,8 +1,8 @@
 {
- "source": "4db771c538438ccff211cb5af1ba774d5757b169",
+ "source": "388e8e84f4073cc5039f1b49714798adac6095ce",
  "lots": [
   "f8",
-  "copier-m3u.json"
+  "activite-apercu.json"
  ],
  "base": "251926818c2966d6130ec29aa1e5a5440bad82fb",
  "copie": "f8",
@@ -10,27 +10,21 @@
  "fausses": [],
  "petits": {
   "verts": [
-   "libs/playlist/m3u/feature-player/src/lib/m3u-vod-detail/m3u-vod-detail.component.spec.ts"
+   "apps/web/src/app/settings/settings-activity-section.component.spec.ts"
   ],
   "fausses": [
    {
-    "id": "copier-m3u-1",
+    "id": "activite-apercu-1",
     "specs": [
-     "libs/playlist/m3u/feature-player/src/lib/m3u-vod-detail/m3u-vod-detail.component.spec.ts"
+     "apps/web/src/app/settings/settings-activity-section.component.spec.ts"
     ],
-    "tombe": "says the link is copied, as the other sheets do",
-    "dit": "la fiche n’écoute plus la copie"
-   },
-   {
-    "id": "copier-m3u-2",
-    "specs": [
-     "libs/playlist/m3u/feature-player/src/lib/m3u-vod-detail/m3u-vod-detail.component.spec.ts"
-    ],
-    "tombe": "says the link is copied, as the other sheets do",
-    "dit": "la phrase est une autre"
+    "tombe": "closes the import preview when the copy is switched off, so switching it back on never shows an old one",
+    "dit": "l’aperçu reste une fois la copie éteinte"
    }
   ],
   "formes": [
+   "apps/web/src/app/settings/settings-activity-section.component.spec.ts",
+   "apps/web/src/app/settings/settings-activity-section.component.ts",
    "libs/playlist/m3u/feature-player/src/lib/m3u-vod-detail/m3u-vod-detail.component.html",
    "libs/playlist/m3u/feature-player/src/lib/m3u-vod-detail/m3u-vod-detail.component.spec.ts",
    "libs/playlist/m3u/feature-player/src/lib/m3u-vod-detail/m3u-vod-detail.component.ts",
