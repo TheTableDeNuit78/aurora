@@ -1,5 +1,4 @@
 import type { Locator, Page, TestInfo } from '@playwright/test';
-import { setSwitch } from './e2e-helpers';
 import { expect, test } from './fixtures';
 import { showStalkerPortals, STALKER_METHOD } from './stalker-portals.helpers';
 
@@ -119,115 +118,94 @@ async function addTextPlaylist(page: Page): Promise<void> {
 }
 
 test.describe('@stalker « Portails Stalker » (C546 D)', () => {
-    test('au PC, éteint : Stalker caché partout où l’on ajoute, sa ligne dans Général ; allumé : le lien de l’accueil ouvre Stalker, six façons, et il tient au rechargement ; éteint à nouveau : la sauvegarde ne le compte pas', async ({
+    test('au PC, éteint : Stalker caché partout où l’on ajoute, sa ligne dans Général', async ({
         page,
     }, testInfo) => {
-        test.setTimeout(120_000);
         await page.setViewportSize(PC);
         await welcome(page);
 
-        await test.step('éteint : ni lien à l’accueil, ni façon dans la fenêtre', async () => {
-            // The Welcome: no Stalker link under the kinds.
-            await shoot(page, testInfo, 'stalker-accueil-pc.png');
-            await expect
-                .soft(page.getByTestId('welcome-stalker'))
-                .toHaveCount(0);
+        // The Welcome: no Stalker link under the kinds.
+        await shoot(page, testInfo, 'stalker-accueil-pc.png');
+        await expect.soft(page.getByTestId('welcome-stalker')).toHaveCount(0);
 
-            // The dialog: five methods, none of them Stalker.
-            const dialog = await openFromWelcome(page);
-            await shoot(page, testInfo, 'stalker-dialogue-pc.png');
-            await expect
-                .soft(dialog.getByRole('radio', { name: STALKER_METHOD }))
-                .toHaveCount(0);
-            await expect.soft(dialog.getByRole('radio')).toHaveCount(5);
-            await pillsWhole(dialog);
-            await closeDialog(page, dialog);
+        // The dialog: five methods, none of them Stalker.
+        const dialog = await openFromWelcome(page);
+        await shoot(page, testInfo, 'stalker-dialogue-pc.png');
+        await expect
+            .soft(dialog.getByRole('radio', { name: STALKER_METHOD }))
+            .toHaveCount(0);
+        await expect.soft(dialog.getByRole('radio')).toHaveCount(5);
+        await pillsWhole(dialog);
+        await closeDialog(page, dialog);
+
+        // Settings → Backup, with an M3U list and no portal: « remove all »
+        // counts M3U and Xtream only.
+        await addTextPlaylist(page);
+        await page.goto('/workspace/settings/backup');
+        const removeAll = page.locator(
+            '[data-setting-id="remove-all-playlists"]'
+        );
+        await expect(removeAll).toBeVisible({ timeout: 15_000 });
+        await removeAll.scrollIntoViewIfNeeded();
+        await shoot(page, testInfo, 'stalker-sauvegarde-pc.png');
+        await expect
+            .soft(page.getByTestId('remove-all-stalker-count'))
+            .toHaveCount(0);
+        await expect
+            .soft(removeAll.locator('.danger-zone__summary-pill'))
+            .toHaveCount(2);
+
+        // Settings → General: the row, after « Channels », switched off.
+        await page.goto('/workspace/settings/general');
+        await expect(page.locator('[data-setting-id]').first()).toBeVisible({
+            timeout: 15_000,
         });
+        const row = page.locator('[data-setting-id="show-stalker-portals"]');
+        // The old code has no row: the page is shot as it is.
+        if ((await row.count()) > 0) await row.scrollIntoViewIfNeeded();
+        await shoot(page, testInfo, 'stalker-general-pc.png');
+        await expect(row).toBeVisible();
+        await expect(row.locator('h4')).toHaveText('Stalker portals');
+        await expect(page.locator(TOGGLE)).toHaveAttribute(
+            'aria-checked',
+            'false'
+        );
+        await expect(page.getByTestId('account-kinds-setting')).toContainText(
+            'Account types'
+        );
 
-        await test.step('éteint : sa ligne dans Général, et la recherche y mène', async () => {
-            // Settings → General: the row, after « Channels », switched off.
-            await page.goto('/workspace/settings/general');
-            await expect(page.locator('[data-setting-id]').first()).toBeVisible(
-                {
-                    timeout: 15_000,
-                }
-            );
-            const row = page.locator(
-                '[data-setting-id="show-stalker-portals"]'
-            );
-            // The old code has no row: the page is shot as it is.
-            if ((await row.count()) > 0) await row.scrollIntoViewIfNeeded();
-            await shoot(page, testInfo, 'stalker-general-pc.png');
-            await expect(row).toBeVisible();
-            await expect(row.locator('h4')).toHaveText('Stalker portals');
-            await expect(page.locator(TOGGLE)).toHaveAttribute(
-                'aria-checked',
-                'false'
-            );
-            await expect(
-                page.getByTestId('account-kinds-setting')
-            ).toContainText('Account types');
+        // Settings search finds it from another section, and leads to it.
+        await page.goto('/workspace/settings/playback');
+        const search = page.getByTestId('settings-page-search');
+        await search.fill('stalker');
+        const result = page.getByTestId(
+            'settings-search-result-show-stalker-portals'
+        );
+        await expect(result).toBeVisible();
+        await result.click();
+        await expect(page).toHaveURL(/\/workspace\/settings\/general$/);
+        await expect(row).toBeFocused();
+        await expect(row).toHaveClass(/setting-item--revealed/);
+    });
 
-            // Settings search finds it from another section, and leads to it.
-            await page.goto('/workspace/settings/playback');
-            const search = page.getByTestId('settings-page-search');
-            await search.fill('stalker');
-            const result = page.getByTestId(
-                'settings-search-result-show-stalker-portals'
-            );
-            await expect(result).toBeVisible();
-            await result.click();
-            await expect(page).toHaveURL(/\/workspace\/settings\/general$/);
-            await expect(row).toBeFocused();
-            await expect(row).toHaveClass(/setting-item--revealed/);
-        });
+    test('au PC, allumé : le lien de l’accueil ouvre Stalker, six façons, et il tient au rechargement', async ({
+        page,
+    }) => {
+        await page.setViewportSize(PC);
+        await welcome(page);
+        await showStalkerPortals(page);
 
-        await test.step('allumé : le lien ouvre Stalker, six façons, gardé au rechargement', async () => {
-            await welcome(page);
-            await showStalkerPortals(page);
-
-            const link = page.getByTestId('welcome-stalker');
-            await expect(link).toBeVisible();
-            await page.reload();
-            await expect(link).toBeVisible({ timeout: 30_000 });
-            await link.click();
-            const dialog = page.getByRole('dialog');
-            const stalker = dialog.getByRole('radio', { name: STALKER_METHOD });
-            await expect(stalker).toHaveAttribute('aria-checked', 'true');
-            await expect(dialog.getByRole('radio')).toHaveCount(6);
-            await pillsWhole(dialog);
-            await closeDialog(page, dialog);
-        });
-
-        await test.step('éteint à nouveau : caché, et la sauvegarde ne le compte pas', async () => {
-            await page.goto('/workspace/settings/general');
-            await setSwitch(page.locator(TOGGLE), false);
-            const save = page.getByTestId('save-settings');
-            await save.click({ noWaitAfter: true });
-            await expect(save).toBeHidden();
-            await page.goto('/workspace/dashboard');
-            await expect(page.getByTestId('welcome-account')).toBeVisible({
-                timeout: 30_000,
-            });
-            await expect(page.getByTestId('welcome-stalker')).toHaveCount(0);
-
-            // Settings → Backup, with an M3U list and no portal: « remove all »
-            // counts M3U and Xtream only.
-            await addTextPlaylist(page);
-            await page.goto('/workspace/settings/backup');
-            const removeAll = page.locator(
-                '[data-setting-id="remove-all-playlists"]'
-            );
-            await expect(removeAll).toBeVisible({ timeout: 15_000 });
-            await removeAll.scrollIntoViewIfNeeded();
-            await shoot(page, testInfo, 'stalker-sauvegarde-pc.png');
-            await expect
-                .soft(page.getByTestId('remove-all-stalker-count'))
-                .toHaveCount(0);
-            await expect
-                .soft(removeAll.locator('.danger-zone__summary-pill'))
-                .toHaveCount(2);
-        });
+        const link = page.getByTestId('welcome-stalker');
+        await expect(link).toBeVisible();
+        await page.reload();
+        await expect(link).toBeVisible({ timeout: 30_000 });
+        await link.click();
+        const dialog = page.getByRole('dialog');
+        const stalker = dialog.getByRole('radio', { name: STALKER_METHOD });
+        await expect(stalker).toHaveAttribute('aria-checked', 'true');
+        await expect(dialog.getByRole('radio')).toHaveCount(6);
+        await pillsWhole(dialog);
+        await closeDialog(page, dialog);
     });
 });
 

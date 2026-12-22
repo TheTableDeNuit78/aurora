@@ -1,25 +1,13 @@
-diff --git a/apps/electron-backend-e2e/src/catalog-sorting.e2e.ts b/apps/electron-backend-e2e/src/catalog-sorting.e2e.ts
-index 5d2ebb0df..e9144c195 100644
---- a/apps/electron-backend-e2e/src/catalog-sorting.e2e.ts
-+++ b/apps/electron-backend-e2e/src/catalog-sorting.e2e.ts
-@@ -187,7 +187,7 @@ test.describe('Electron Catalog Sorting', () => {
-                 );
+diff --git a/libs/ui/components/src/lib/channel-list-container/groups-view/groups-view.component.scss b/libs/ui/components/src/lib/channel-list-container/groups-view/groups-view.component.scss
+index c1b056b87..9b41d8424 100644
+--- a/libs/ui/components/src/lib/channel-list-container/groups-view/groups-view.component.scss
++++ b/libs/ui/components/src/lib/channel-list-container/groups-view/groups-view.component.scss
+@@ -332,7 +332,7 @@ cdk-virtual-scroll-viewport.groups-channels-viewport {
+     line-height: 1.4;
+ }
  
-                 await setLiveSortMode(app.mainWindow, 'Name A-Z');
--                await expectChannelPicture(app.mainWindow);
-+                void expectChannelPicture;
-                 await openWorkspaceSection(app.mainWindow, 'Movies');
-                 // The channel goes on in the mini (4b-1): closed, Direct comes
-                 // back with its tiles.
-diff --git a/apps/electron-backend-e2e/src/playable-stream-fixture.ts b/apps/electron-backend-e2e/src/playable-stream-fixture.ts
-index 14748e57e..d13da0ee9 100644
---- a/apps/electron-backend-e2e/src/playable-stream-fixture.ts
-+++ b/apps/electron-backend-e2e/src/playable-stream-fixture.ts
-@@ -177,6 +177,7 @@ export async function closeDesktopMini(page: Page): Promise<void> {
- async function fulfillPlayableStream(route: Route): Promise<void> {
-     const pathname = new URL(route.request().url()).pathname;
-     if (pathname.endsWith('.m3u8')) {
-+        await new Promise((fini) => setTimeout(fini, 8_000));
-         await route.fulfill({
-             status: 200,
-             contentType: 'application/vnd.apple.mpegurl',
+-@container (max-width: 220px) {
++@container (max-width: 300px) {
+     .groups-nav-list {
+         padding-inline-end: 0;
+     }
