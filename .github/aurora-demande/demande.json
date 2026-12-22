@@ -1,19 +1,101 @@
 {
- "source": "c05ee2545bb4b74978d5f91a39d214c4068d4cff",
+ "source": "8cf3073fdef08a2354b25f4fa3e5993279eaa21d",
  "lots": [
-  "commit",
-  "coupe-master.json"
+  "f8",
+  "mouvement-rangee.json",
+  "son-retenu.json"
  ],
- "base": "eb40e21bd4b651ff8f1614e4865e43ae02b78f2e",
- "copie": null,
+ "base": "c9086b5139bcb7f21be857783709352e8f6cdfbb",
+ "copie": "f8",
  "verts": [],
  "fausses": [],
  "petits": {
   "verts": [
-   "apps/electron-backend/src/app/events/epg-query.service.spec.ts",
-   "apps/electron-backend/src/app/events/epg-query.service.sqlite.spec.ts"
+   "apps/electron-backend/src/app/database/operations/playback-position-replacement.sqlite.spec.ts",
+   "apps/electron-backend/src/app/events/audio-relay.events.spec.ts",
+   "apps/electron-backend/src/app/services/audio-relay/audio-relay.server.spec.ts",
+   "apps/electron-backend/src/app/services/hosted-server-activity-db.spec.ts",
+   "apps/electron-backend/src/app/services/hosted-server-activity-mirror.spec.ts",
+   "apps/web-backend/src/app/audio-relay/hosted-audio-relay-router.spec.ts",
+   "apps/web/src/app/services/activity-local-only-positions.spec.ts",
+   "libs/portal/shared/ui/src/lib/components/grid-list/grid-list.poster-twins.spec.ts",
+   "libs/portal/shared/ui/src/lib/components/grid-list/grid-poster-artwork.spec.ts",
+   "libs/portal/shared/util/src/lib/inline-playback-position-writer.spec.ts",
+   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-build-playback.spec.ts",
+   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-playback.service.spec.ts",
+   "libs/services/src/lib/activity-sync/activity-native-nullables.sqlite.spec.ts",
+   "libs/services/src/lib/activity-sync/activity-sync-client.spec.ts",
+   "libs/services/src/lib/hosted-audio-relay-bridge.spec.ts",
+   "libs/shared/database/src/lib/connection.spec.ts",
+   "libs/shared/interfaces/src/lib/activity-sync/activity-sync.spec.ts",
+   "libs/shared/interfaces/src/lib/activity-sync/activity-sync.wire.spec.ts",
+   "libs/ui/components/src/lib/content-hero/content-hero-poster.spec.ts",
+   "libs/ui/components/src/lib/content-hero/poster-twins.service.spec.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-audio-relay.spec.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-element-session.spec.ts",
+   "libs/ui/playback/src/lib/web-player-view/web-player-activity.spec.ts",
+   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-rail-countries.spec.ts",
+   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-rail-first-cards.spec.ts",
+   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-rail-iris.spec.ts",
+   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-rail-seen-badge.spec.ts",
+   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-rail-seen.spec.ts",
+   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-rail-sheet-prefetch.spec.ts",
+   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-rail-showcase.spec.ts",
+   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-rail-skeleton.component.spec.ts",
+   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-rail-skeletons.spec.ts",
+   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-rail-star.spec.ts",
+   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-rail.component.spec.ts",
+   "libs/workspace/dashboard/feature/src/lib/rails/workspace-dashboard-clear-recent.spec.ts",
+   "libs/workspace/dashboard/feature/src/lib/rails/workspace-dashboard-favorite-translations.spec.ts",
+   "libs/workspace/dashboard/feature/src/lib/rails/workspace-dashboard-rail-limits.spec.ts",
+   "libs/workspace/dashboard/feature/src/lib/rails/workspace-dashboard-rails.component.spec.ts",
+   "libs/workspace/dashboard/feature/src/lib/rails/workspace-dashboard-recently-added.spec.ts",
+   "libs/workspace/dashboard/feature/src/lib/rails/workspace-dashboard-star.spec.ts"
   ],
-  "fausses": [],
-  "formes": []
+  "fausses": [
+   {
+    "id": "mouvement-rangee-1",
+    "specs": [
+     "libs/workspace/dashboard/feature/src/lib/rails/dashboard-rail-first-cards.spec.ts"
+    ],
+    "tombe": "scrolls without redrawing a card, its arrows still following",
+    "dit": "un écouteur du défilement remis dans le gabarit"
+   },
+   {
+    "id": "mouvement-rangee-2",
+    "specs": [
+     "libs/workspace/dashboard/feature/src/lib/rails/dashboard-rail-first-cards.spec.ts"
+    ],
+    "tombe": "scrolls without redrawing a card, its arrows still following",
+    "dit": "les flèches ne suivent plus le défilement"
+   },
+   {
+    "id": "mouvement-rangee-3",
+    "specs": [
+     "libs/workspace/dashboard/feature/src/lib/rails/dashboard-rail.component.spec.ts"
+    ],
+    "tombe": "leaves one another row found dead",
+    "dit": "un site mort ne se dit plus aux autres rangées"
+   },
+   {
+    "id": "mouvement-rangee-4",
+    "specs": [
+     "libs/workspace/dashboard/feature/src/lib/rails/dashboard-rail.component.spec.ts"
+    ],
+    "tombe": "leaves one another row found dead",
+    "dit": "la rangée ne suit pas un site trouvé mort ailleurs"
+   }
+  ],
+  "formes": [
+   "libs/ui/components/src/lib/content-hero/poster-twins.service.ts",
+   "libs/ui/playback/src/lib/playback-diagnostic-panel/playback-diagnostic-panel.component.html",
+   "libs/ui/playback/src/lib/playback-diagnostic-panel/playback-diagnostic-panel.component.spec.ts",
+   "libs/ui/playback/src/lib/playback-diagnostic-panel/playback-diagnostic-panel.component.ts",
+   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-rail-first-cards.spec.ts",
+   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-rail-pictures.ts",
+   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-rail.component.html",
+   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-rail.component.spec.ts",
+   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-rail.component.ts"
+  ]
  }
 }

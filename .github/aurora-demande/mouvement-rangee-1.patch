@@ -1,0 +1,12 @@
+diff --git a/libs/workspace/dashboard/feature/src/lib/rails/dashboard-rail.component.html b/libs/workspace/dashboard/feature/src/lib/rails/dashboard-rail.component.html
+index 7ccf1d6..fd1c55d 100644
+--- a/libs/workspace/dashboard/feature/src/lib/rails/dashboard-rail.component.html
++++ b/libs/workspace/dashboard/feature/src/lib/rails/dashboard-rail.component.html
+@@ -76,6 +76,7 @@
+             [attr.data-layout]="layout()"
+             [attr.data-test-id]="testId() ? testId() + '-track' : null"
+             [attr.data-workspace-scroll-key]="testId()"
++            (scroll)="canScrollLeft()"
+             (focusin)="onTrackFocusIn($event)"
+             (pointerdown)="onTrackPointerDown($event)"
+             role="list"
