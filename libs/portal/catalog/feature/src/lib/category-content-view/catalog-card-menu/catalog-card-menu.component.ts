@@ -258,7 +258,7 @@ export const CARD_MENU_EDGE_PX = 8;
                 .mat-menu-panel-exit-animation
             ):not(.mat-menu-panel-animations-disabled) {
             animation: catalog-card-menu-fade-up 130ms
-                cubic-bezier(0.2, 0.7, 0.3, 1) -16ms;
+                cubic-bezier(0.2, 0.7, 0.3, 1);
         }
 
         /*

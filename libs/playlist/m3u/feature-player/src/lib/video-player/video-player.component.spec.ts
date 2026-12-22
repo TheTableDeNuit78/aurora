@@ -6,7 +6,6 @@ import { ActivatedRoute, Router } from '@angular/router';
 import { Store } from '@ngrx/store';
 import { StorageMap } from '@ngx-pwa/local-storage';
 import { TranslatePipe } from '@ngx-translate/core';
-import { OnTouchPipe } from '@iptvnator/pipes';
 import { MockPipe } from 'ng-mocks';
 import { of } from 'rxjs';
 import { ChannelActions, EpgActions } from '@iptvnator/m3u-state';
@@ -195,7 +194,6 @@ describe('VideoPlayerComponent', () => {
                         StubResizableDirective,
                         StubSidebarComponent,
                         StubWebPlayerViewComponent,
-                        OnTouchPipe,
                         MockPipe(
                             TranslatePipe,
                             (value: string | null | undefined) => value ?? ''
@@ -300,6 +298,18 @@ describe('VideoPlayerComponent', () => {
         fixture.detectChanges();
         expect(component.guideOpen()).toBe(true);
 
+        // Kept down, the key toggles once (3R-TOUCHE-TENUE-DIRECT-F7).
+        const keptDown = () =>
+            document.dispatchEvent(
+                new KeyboardEvent('keydown', {
+                    key: 'g',
+                    bubbles: true,
+                    repeat: true,
+                })
+            );
+        keptDown();
+        expect(component.guideOpen()).toBe(true);
+
         storeMock.dispatch.mockClear();
         const pageDown = new KeyboardEvent('keydown', {
             key: 'PageDown',
@@ -317,6 +327,8 @@ describe('VideoPlayerComponent', () => {
         document.dispatchEvent(
             new KeyboardEvent('keydown', { key: 'G', bubbles: true })
         );
+        expect(component.guideOpen()).toBe(false);
+        keptDown();
         expect(component.guideOpen()).toBe(false);
 
         const input = document.createElement('input');

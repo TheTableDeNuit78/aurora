@@ -1,57 +1,17 @@
 {
- "source": "67295829e4339e3114ac8fb9c44e9fed5dfa2e56",
- "lots": [
-  "f8",
-  "fondus-verrou.json"
+ "source": "a6bc877c7ca3a6cedbc45b7655e03da610bf70a1",
+ "lots": [],
+ "verts": [
+  {
+   "e2e": "apps/electron-backend-e2e/src/material-motion.e2e.ts",
+   "sorte": "electron",
+   "telephone": false
+  },
+  {
+   "e2e": "apps/electron-backend-e2e/src/aurora-add-account.e2e.ts",
+   "sorte": "electron",
+   "telephone": false
+  }
  ],
- "base": "1ba3419733a2023116a97bda84f584c2fa1726f6",
- "copie": "f8",
- "verts": [],
- "fausses": [],
- "petits": {
-  "verts": [
-   "apps/web/src/app/entrance-first-frame.spec.ts",
-   "libs/ui/playback/src/lib/live-player-phone/live-player-phone.spec.ts"
-  ],
-  "fausses": [],
-  "formes": [
-   "apps/electron-backend/src/app/database/operations/tmdb.operations.spec.ts",
-   "apps/electron-backend/src/app/database/operations/tmdb.operations.ts",
-   "apps/web-e2e/src/aurora-telephone-recherche.e2e.ts",
-   "apps/web/src/app/entrance-first-frame.spec.ts",
-   "apps/web/src/app/settings/settings.component.scss",
-   "libs/playlist/m3u/feature-player/src/lib/video-player/video-player.component.scss",
-   "libs/playlist/shared/ui/src/lib/recent-playlists/empty-state/empty-state.component.scss",
-   "libs/portal/catalog/feature/src/lib/category-content-view/_catalog-state.scss",
-   "libs/portal/catalog/feature/src/lib/category-content-view/catalog-card-menu/catalog-card-menu.component.ts",
-   "libs/portal/catalog/feature/src/lib/category-content-view/catalog-empty-list/catalog-empty-list.component.scss",
-   "libs/portal/shared/ui/src/lib/components/unified-collection/unified-history-days.component.scss",
-   "libs/portal/xtream/feature/src/lib/portal-channels-list/portal-channels-list.component.scss",
-   "libs/ui/components/src/lib/content-hero/content-hero.component.scss",
-   "libs/ui/components/src/lib/content-hero/head-glide.spec.ts",
-   "libs/ui/components/src/lib/content-hero/head-glide.ts",
-   "libs/ui/components/src/lib/detail-ui/vod-more-menu-look.spec.ts",
-   "libs/ui/components/src/lib/detail-ui/vod-more-menu.component.scss",
-   "libs/ui/components/src/lib/portal-detail-shell/portal-detail-shell.component.scss",
-   "libs/ui/components/src/lib/season-container/season-container.season-fade.spec.ts",
-   "libs/ui/components/src/lib/season-container/season-fade.state.ts",
-   "libs/ui/epg/src/lib/epg-list-view/epg-list-view.component.scss",
-   "libs/ui/playback/src/lib/live-player-phone/live-player-phone.scss",
-   "libs/ui/playback/src/lib/live-player-phone/live-player-phone.spec.ts",
-   "libs/ui/playback/src/lib/playback-diagnostic-panel/playback-diagnostic-panel.component.html",
-   "libs/ui/playback/src/lib/playback-diagnostic-panel/playback-diagnostic-panel.component.spec.ts",
-   "libs/ui/playback/src/lib/playback-diagnostic-panel/playback-diagnostic-panel.component.ts",
-   "libs/ui/playback/src/lib/player-controls/player-controls.component.scss",
-   "libs/ui/playback/src/lib/player-controls/player-resume-offer.component.scss",
-   "libs/ui/playback/src/lib/player-controls/player-settings-panel.component.scss",
-   "libs/ui/playback/src/lib/player-controls/player-up-next-card.component.scss",
-   "libs/ui/playback/src/lib/portal-inline-player/_player-lock.scss",
-   "libs/ui/playback/src/lib/portal-inline-player/portal-inline-player-phone.scss",
-   "libs/workspace/shell/feature/src/lib/playlist-drop-overlay/playlist-drop-overlay.component.scss",
-   "libs/workspace/shell/feature/src/lib/workspace-shell/components/aurora-loading-screen/aurora-loading-screen.component.scss",
-   "libs/workspace/shell/feature/src/lib/workspace-shell/components/workspace-shell-header/workspace-shell-header.component.scss",
-   "libs/workspace/shell/feature/src/lib/workspace-shell/components/workspace-shell-rail/workspace-shell-rail.back-band.spec.ts",
-   "libs/workspace/shell/feature/src/lib/workspace-shell/components/workspace-shell-rail/workspace-shell-rail.component.scss"
-  ]
- }
+ "fausses": []
 }

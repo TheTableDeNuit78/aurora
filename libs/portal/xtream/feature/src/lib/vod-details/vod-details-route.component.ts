@@ -37,7 +37,6 @@ import {
     clearPlayOnArrival,
     createLogger,
     detailYearLabel,
-    type InlinePlaybackTime,
     OpenedSheetsService,
     readPlayOnArrival,
 } from '@iptvnator/portal/shared/util';
@@ -679,7 +678,10 @@ export class VodDetailsRouteComponent implements OnInit, OnDestroy {
 
     readonly playbackLive = this.msUi.playbackLive;
 
-    handleInlineTimeUpdate(event: InlinePlaybackTime): void {
+    handleInlineTimeUpdate(event: {
+        currentTime: number;
+        duration: number;
+    }): void {
         this.titleFailure.playing(event);
         this.msUi.handleInlineTimeUpdate(event);
     }

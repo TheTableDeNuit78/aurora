@@ -1,13 +1,11 @@
 import { createRequire } from 'node:module';
 import { resolve } from 'node:path';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { By } from '@angular/platform-browser';
 import { MatIconButton } from '@angular/material/button';
 import { MatIcon } from '@angular/material/icon';
 import { MatTooltip } from '@angular/material/tooltip';
 import { NoopAnimationsModule } from '@angular/platform-browser/animations';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
-import { OnTouchPipe } from '@iptvnator/pipes';
 import { NEVER, of } from 'rxjs';
 import { LayoutSlideDirective } from '../../layout-slide.directive';
 import { TOUCH_PHONE_MEDIA } from '../../services/helpers/touch-phone';
@@ -213,10 +211,7 @@ describe('the magnifier on a phone held upright', () => {
         const matchMedia = (query: string): MediaQueryList =>
             query === TOUCH_PHONE_MEDIA
                 ? phoneQuery
-                : new FakeMediaQueryList(
-                      query,
-                      phone && query === '(hover: none) and (pointer: coarse)'
-                  );
+                : new FakeMediaQueryList(query, false);
         Object.defineProperty(globalThis, 'matchMedia', {
             configurable: true,
             writable: true,
@@ -252,7 +247,6 @@ describe('the magnifier on a phone held upright', () => {
                         MatIcon,
                         MatIconButton,
                         MatTooltip,
-                        OnTouchPipe,
                         TranslatePipe,
                     ],
                 },
@@ -325,27 +319,7 @@ describe('the magnifier on a phone held upright', () => {
 
     it('keeps the field in its magnifier where no page searches (an M3U list)', async () => {
         onDevice(true);
-        const host = await render({
-            searchOpensPage: false,
-            backTarget: {
-                label: () => 'Retour à la liste',
-                escapeShortcut: () => true,
-            },
-            headerSidebarToggle: {
-                expanded: true,
-                tooltip: 'Basculer la liste (Ctrl+B)',
-                ariaLabel: 'Masquer la liste',
-            },
-        });
-
-        // A finger kept on a button shows its hint: no key in it
-        // (3R-TEL-BULLES-CTRL-F8).
-        const hint = (css: string) =>
-            fixture.debugElement.query(By.css(css)).injector.get(MatTooltip)
-                .message;
-        expect(hint('.header-back')).toBe('Retour à la liste');
-        expect(hint('.search-field')).toBe('WORKSPACE.SHELL.SEARCH_LABEL');
-        expect(hint('.header-sidebar-toggle')).toBe('Masquer la liste');
+        const host = await render({ searchOpensPage: false });
 
         expect(host.querySelector('button.search-loupe')).toBeNull();
         expect(

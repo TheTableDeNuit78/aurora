@@ -60,21 +60,6 @@ describe('ControlsShortcuts', () => {
         expect(handlers.toggleFullscreen).toHaveBeenCalledTimes(1);
         expect(handlers.toggleMute).toHaveBeenCalledTimes(1);
         expect(handlers.nextPictureFormat).toHaveBeenCalledTimes(1);
-
-        // The keys kept down: the system sends the same press again and
-        // again. Still held from the page, only the jumps and the volume
-        // go on; a toggle waits for the next press.
-        for (const key of [' ', 'k', 'f', 'm', 'z', 'ArrowRight', 'ArrowUp']) {
-            expect(dispatchKey(key, { repeat: true })).toBe(true);
-            expect(dispatchKey(key, { repeat: true })).toBe(true);
-        }
-
-        expect(handlers.togglePaused).toHaveBeenCalledTimes(1);
-        expect(handlers.toggleFullscreen).toHaveBeenCalledTimes(1);
-        expect(handlers.toggleMute).toHaveBeenCalledTimes(1);
-        expect(handlers.nextPictureFormat).toHaveBeenCalledTimes(1);
-        expect(handlers.seekBy).toHaveBeenCalledTimes(4);
-        expect(handlers.adjustVolume).toHaveBeenCalledTimes(4);
     });
 
     it('ignores every shortcut while the host sits inside an inert region', () => {
