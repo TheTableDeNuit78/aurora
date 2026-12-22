@@ -1,0 +1,12 @@
+diff --git a/apps/electron-backend/src/app/services/firebase-backup/backup-runner.ts b/apps/electron-backend/src/app/services/firebase-backup/backup-runner.ts
+--- a/apps/electron-backend/src/app/services/firebase-backup/backup-runner.ts
++++ b/apps/electron-backend/src/app/services/firebase-backup/backup-runner.ts
+@@ -337,7 +337,7 @@ export class FirebaseBackupRunner {
+             heardApart:
+                 readBackHeard &&
+                 (async (json, ties) => {
+-                    const offsetMs = this.clock.offsetMs;
++                    const offsetMs = 0;
+                     const reply = await readBackHeard(json, ties, offsetMs);
+                     this.logMarked(reply.marked);
+                     return reply.result;

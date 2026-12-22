@@ -159,9 +159,7 @@
                 class="web-player-diagnostic__utility-button"
                 type="button"
                 [cdkCopyToClipboard]="diagnosticReport()"
-                (cdkCopyToClipboardCopied)="
-                    onCopied($event, 'PLAYBACK_DIAGNOSTICS.REPORT_COPIED')
-                "
+                (cdkCopyToClipboardCopied)="onReportCopied($event)"
                 [matTooltip]="'PLAYBACK_DIAGNOSTICS.REPORT_PRIVACY' | translate"
                 data-test-id="playback-copy-diagnostic"
             >
@@ -172,9 +170,6 @@
                 class="web-player-diagnostic__utility-button"
                 type="button"
                 [cdkCopyToClipboard]="playback().streamUrl"
-                (cdkCopyToClipboardCopied)="
-                    onCopied($event, 'PORTALS.STREAM_URL_COPIED')
-                "
                 [matTooltip]="playback().streamUrl"
                 data-test-id="playback-copy-url"
             >

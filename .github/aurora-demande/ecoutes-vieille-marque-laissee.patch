@@ -1,0 +1,11 @@
+diff --git a/libs/shared/database/src/lib/heard-read-back.ts b/libs/shared/database/src/lib/heard-read-back.ts
+--- a/libs/shared/database/src/lib/heard-read-back.ts
++++ b/libs/shared/database/src/lib/heard-read-back.ts
+@@ -41,7 +41,6 @@ export function applyHeardSlice(
+     const one = db.transaction((item: RemoteBackupItem) => {
+         const outcome = BACKUP_HEARD_MODULE.apply(db, item);
+         // Its older mark, if any: the remote value replaced that change.
+-        if (outcome === 'applied') preparedOnce(db, REPLACED_SQL).run(item.key);
+         return outcome;
+     });
+     return db

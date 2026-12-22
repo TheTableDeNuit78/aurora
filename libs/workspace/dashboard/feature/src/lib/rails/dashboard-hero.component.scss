@@ -587,11 +587,6 @@
     &:focus-visible {
         @include focus-ring.focus-ring-declarations($offset: 1px);
     }
-
-    // One title in, the others on their way: its place is kept.
-    &--waiting {
-        visibility: hidden;
-    }
 }
 
 .hero__dots {
@@ -639,11 +634,6 @@
             font-weight: 600;
         }
     }
-
-    // Its wide image is on its way: the grey ground, nothing to click.
-    &--waiting {
-        pointer-events: none;
-    }
 }
 
 .hero__vignette {
@@ -679,8 +669,8 @@
     background: rgba(238, 238, 242, 0.22);
     overflow: hidden;
 
-    // Reduced motion, nothing rotates: the shown title's rail is full.
-    .hero__controls--still .hero__dot--active & {
+    // Not rotating (stopped, reduced motion): the shown title's rail is full.
+    .hero:not(.hero--rotating) .hero__dot--active & {
         background: var(--hero-pink);
     }
 }

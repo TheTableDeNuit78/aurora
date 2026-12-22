@@ -136,11 +136,11 @@ export class PlayerControlsComponent implements OnDestroy {
             reveal: () => this.reveal(),
             toggleFullscreen: () => void this.toggleFullscreen(),
             closePopovers: () => this.closePopovers(),
-            // Unguarded: a double-click undoes its first click even if the
-            // film started loading in between.
-            togglePlay: () => this.togglePlay(),
+            // Rechecked when the click's delay ends (loading may start).
+            togglePlay: () => {
+                if (this.vm.canTogglePlayFromSurface()) this.togglePlay();
+            },
             canTogglePlay: () => this.vm.canTogglePlayFromSurface(),
-            isEnded: () => this.state().status === 'ended',
             isMenuOpen: () => this.menus.anyOpen(),
             controlsVisible: () => this.controlsAreVisible(),
             hideControls: () => this.visibility.hide(),

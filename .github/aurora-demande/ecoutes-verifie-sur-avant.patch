@@ -1,0 +1,12 @@
+diff --git a/apps/electron-backend/src/app/services/firebase-backup/backup-heard-apart.ts b/apps/electron-backend/src/app/services/firebase-backup/backup-heard-apart.ts
+--- a/apps/electron-backend/src/app/services/firebase-backup/backup-heard-apart.ts
++++ b/apps/electron-backend/src/app/services/firebase-backup/backup-heard-apart.ts
+@@ -124,7 +124,7 @@ export async function readBackHeard(
+     // The check (`backup-verify.ts`). Not one transaction as for the other
+     // kinds: a title changed here meanwhile has its own mark, never replaced
+     // (`addBackupMarks`), and one gone is skipped by the sender.
+-    const here = toApply.length === 0 ? before : readHeardTitles(db);
++    const here = before;
+     const lacking = backupItemsToResend({
+         places: tied.places,
+         keys: [...here.keys()].map((key): BackupItemKey => ({

@@ -1,0 +1,12 @@
+diff --git a/libs/shared/database/src/lib/heard-read-back.ts b/libs/shared/database/src/lib/heard-read-back.ts
+--- a/libs/shared/database/src/lib/heard-read-back.ts
++++ b/libs/shared/database/src/lib/heard-read-back.ts
+@@ -67,7 +67,7 @@ export function applyHeardSlice(
+                 let outcome: keyof BackupRestoreResult = 'failed';
+                 if (
+                     mark !== undefined &&
+-                    mark.at + localClockOffsetMs >= item.at
++                    mark.at >= item.at
+                 )
+                     outcome = 'kept';
+                 else

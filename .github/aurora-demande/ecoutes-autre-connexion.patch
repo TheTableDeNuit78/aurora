@@ -1,0 +1,12 @@
+diff --git a/apps/electron-backend/src/app/workers/database.worker.ts b/apps/electron-backend/src/app/workers/database.worker.ts
+--- a/apps/electron-backend/src/app/workers/database.worker.ts
++++ b/apps/electron-backend/src/app/workers/database.worker.ts
+@@ -1041,7 +1041,7 @@ async function executeRequest(
+         // In a worker of its own (5-RELECTURE-TITRES-ECOUTES-F3).
+         case 'DB_READ_BACK_HEARD':
+             return readBackHeard(
+-                getWorkerSqlite(),
++                db as never,
+                 message.payload as HeardReadBackRequest
+             );
+ 

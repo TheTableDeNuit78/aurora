@@ -309,8 +309,6 @@ export class CatalogCardMenuComponent {
         if (!this.hiddenTitles()?.supported()) return;
         request.event.preventDefault();
         this.item.set(request.item);
-        // Asked for now, it is there once the pointer reaches its row.
-        this.actions()?.prepareLink?.(request.item);
         this.position.set({
             x: `${request.clientX}px`,
             y: `${request.clientY}px`,

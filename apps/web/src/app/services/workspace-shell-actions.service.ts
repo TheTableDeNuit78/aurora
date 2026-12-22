@@ -1,4 +1,4 @@
-import { inject, Injectable, Injector, Provider, Type } from '@angular/core';
+import { inject, Injectable, Injector, Provider } from '@angular/core';
 import type { MatDialog } from '@angular/material/dialog';
 import { PORTAL_SHELL_ACTIONS } from '@iptvnator/portal/shared/util/tokens';
 import { LazyMatDialog } from '@iptvnator/ui/components/lazy-dialog';
@@ -9,18 +9,6 @@ import {
     WorkspacePlaylistType,
     WorkspaceShellActions,
 } from '@iptvnator/workspace/shell/util';
-
-/**
- * « Add an account », then the dialog of the kind chosen: one veil to the eye
- * (styles.scss). The first's holds until the second opens, whose own is there
- * from its first image: the page never shows between the two.
- */
-const VEIL_HOLDS = {
-    backdropClass: ['cdk-overlay-dark-backdrop', 'app-dialog-veil-holds'],
-};
-const VEIL_FOLLOWS = {
-    backdropClass: ['cdk-overlay-dark-backdrop', 'app-dialog-veil-follows'],
-};
 
 /**
  * Named by the app's providers (`provideWorkspaceShellActions`), so it sits
@@ -54,29 +42,17 @@ export class AppWorkspaceShellActionsService implements WorkspaceShellActions {
         }
         this.openDialog(
             import('@iptvnator/playlist/import/feature'),
-            (dialog, feature) => {
+            (dialog, { AddAccountDialogComponent }) => {
                 dialog
                     .open<unknown, unknown, WorkspacePlaylistType>(
-                        feature.AddAccountDialogComponent,
+                        AddAccountDialogComponent,
                         // Wider than the large preset: the welcome's two
                         // columns, the form and its checks.
-                        {
-                            ...dialogSize('lg'),
-                            ...VEIL_HOLDS,
-                            width: '1040px',
-                        }
+                        { ...dialogSize('lg'), width: '1040px' }
                     )
                     .afterClosed()
                     .subscribe((chosen) => {
-                        if (!chosen) return;
-                        // In the very task that closes ours: no image falls
-                        // between the two veils.
-                        this.showImportDialog(
-                            dialog,
-                            feature.AddPlaylistDialogComponent,
-                            chosen,
-                            VEIL_FOLLOWS
-                        );
+                        if (chosen) this.openImportDialog(chosen);
                     });
             }
         );
@@ -85,24 +61,15 @@ export class AppWorkspaceShellActionsService implements WorkspaceShellActions {
     private openImportDialog(type: WorkspacePlaylistType): void {
         this.openDialog(
             import('@iptvnator/playlist/import/feature'),
-            (dialog, { AddPlaylistDialogComponent }) =>
-                this.showImportDialog(dialog, AddPlaylistDialogComponent, type)
+            (dialog, { AddPlaylistDialogComponent }) => {
+                dialog.open(AddPlaylistDialogComponent, {
+                    // The method-card grid collapses through its own
+                    // breakpoints inside the large preset.
+                    ...dialogSize('lg'),
+                    data: { type },
+                });
+            }
         );
-    }
-
-    private showImportDialog(
-        dialog: MatDialog,
-        component: Type<unknown>,
-        type: WorkspacePlaylistType,
-        veil: { backdropClass?: string[] } = {}
-    ): void {
-        dialog.open(component, {
-            // The method-card grid collapses through its own breakpoints
-            // inside the large preset.
-            ...dialogSize('lg'),
-            ...veil,
-            data: { type },
-        });
     }
 
     /** Opens once both the dialog service and the component's chunk are in. */

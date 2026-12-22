@@ -22,13 +22,12 @@
             (click)="backRequested.emit()"
             (keydown.escape)="onBackEscape($event)"
             [matTooltip]="
-                (back.escapeShortcut()
+                back.escapeShortcut()
                     ? backLabel +
                       ' (' +
                       ('WORKSPACE.SHORTCUTS.KEY_NAMES.ESCAPE' | translate) +
                       ')'
                     : backLabel
-                ) | onTouch: backLabel
             "
             [attr.aria-label]="backLabel"
             [attr.aria-keyshortcuts]="back.escapeShortcut() ? 'Escape' : null"
@@ -113,11 +112,7 @@
             [class.search-field--screen]="phoneSearchScreen()"
             [class.is-open]="searchQuery().length > 0"
             for="workspace-shell-search-input"
-            [matTooltip]="
-                'WORKSPACE.SHELL.BAR.SEARCH_TOOLTIP'
-                    | translate
-                    | onTouch: ('WORKSPACE.SHELL.SEARCH_LABEL' | translate)
-            "
+            [matTooltip]="'WORKSPACE.SHELL.BAR.SEARCH_TOOLTIP' | translate"
             [matTooltipPosition]="'below'"
         >
             <span class="search-box">
@@ -161,16 +156,14 @@
                         !sidebarToggle.expanded
                     "
                     (click)="onHeaderSidebarToggleRequested()"
-                    [matTooltip]="
-                        sidebarToggle.tooltip | onTouch: sidebarToggle.ariaLabel
-                    "
+                    [matTooltip]="sidebarToggle.tooltip"
                     [attr.aria-label]="sidebarToggle.ariaLabel"
                     [attr.aria-pressed]="sidebarToggle.expanded"
                 >
                     <mat-icon svgIcon="view_sidebar" />
                 </button>
             }
-            @if (shownShortcut(); as action) {
+            @if (headerShortcut(); as action) {
                 <button
                     type="button"
                     class="bar-round header-shortcut"

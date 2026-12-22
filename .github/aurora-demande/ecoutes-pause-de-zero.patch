@@ -1,0 +1,12 @@
+diff --git a/apps/electron-backend/src/app/services/firebase-backup/backup-heard-apart.ts b/apps/electron-backend/src/app/services/firebase-backup/backup-heard-apart.ts
+--- a/apps/electron-backend/src/app/services/firebase-backup/backup-heard-apart.ts
++++ b/apps/electron-backend/src/app/services/firebase-backup/backup-heard-apart.ts
+@@ -60,7 +60,7 @@ const SLICE = 200;
+  * again after 1, 2, 5, 10… ms, and without one the base would almost never
+  * be open at that moment.
+  */
+-const PAUSE_MS = 10;
++const PAUSE_MS = 0;
+ 
+ const pauseBetweenSlices = (): Promise<void> =>
+     new Promise((resolve) => setTimeout(resolve, PAUSE_MS));

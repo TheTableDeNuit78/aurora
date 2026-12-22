@@ -1,0 +1,12 @@
+diff --git a/libs/shared/database/src/lib/heard-read-back.ts b/libs/shared/database/src/lib/heard-read-back.ts
+--- a/libs/shared/database/src/lib/heard-read-back.ts
++++ b/libs/shared/database/src/lib/heard-read-back.ts
+@@ -74,7 +74,7 @@ export function applyHeardSlice(
+                     try {
+                         outcome = one(item);
+                     } catch {
+-                        // Refused by SQLite: nothing of it half-written.
++                        throw new Error('refused');
+                     }
+                 result[outcome] += 1;
+             });

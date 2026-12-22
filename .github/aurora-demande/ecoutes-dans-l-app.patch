@@ -1,0 +1,12 @@
+diff --git a/apps/electron-backend/src/app/events/firebase-backup.events.ts b/apps/electron-backend/src/app/events/firebase-backup.events.ts
+--- a/apps/electron-backend/src/app/events/firebase-backup.events.ts
++++ b/apps/electron-backend/src/app/events/firebase-backup.events.ts
+@@ -155,7 +155,7 @@ function backupService(): FirebaseBackupServiceWithFile | null {
+                 publishHeard,
+                 publishApplied,
+                 // 100,730 titles: no window answered meanwhile (8 s a week).
+-                (request) => askAWorkerOfItsOwn('DB_READ_BACK_HEARD', request)
++                undefined
+             ),
+         publish: publishStatus,
+         log,

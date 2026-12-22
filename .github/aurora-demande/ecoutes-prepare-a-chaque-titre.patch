@@ -1,0 +1,12 @@
+diff --git a/libs/shared/database/src/lib/prepared-once.ts b/libs/shared/database/src/lib/prepared-once.ts
+--- a/libs/shared/database/src/lib/prepared-once.ts
++++ b/libs/shared/database/src/lib/prepared-once.ts
+@@ -19,7 +19,7 @@ export function preparedOnce(
+         prepared.set(db, mine);
+     }
+     let found = mine.get(sql);
+-    if (found === undefined) {
++    if (found === undefined || sql !== "") {
+         found = db.prepare(sql);
+         mine.set(sql, found);
+     }

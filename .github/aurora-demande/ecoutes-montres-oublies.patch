@@ -1,0 +1,12 @@
+diff --git a/apps/electron-backend/src/app/services/firebase-backup/backup-heard-apart.ts b/apps/electron-backend/src/app/services/firebase-backup/backup-heard-apart.ts
+--- a/apps/electron-backend/src/app/services/firebase-backup/backup-heard-apart.ts
++++ b/apps/electron-backend/src/app/services/firebase-backup/backup-heard-apart.ts
+@@ -119,7 +119,7 @@ export async function readBackHeard(
+         },
+         pause
+     );
+-    const shownChanged = refreshHeardShown(db);
++    const shownChanged = false;
+ 
+     // The check (`backup-verify.ts`). Not one transaction as for the other
+     // kinds: a title changed here meanwhile has its own mark, never replaced

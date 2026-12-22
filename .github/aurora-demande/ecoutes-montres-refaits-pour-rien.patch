@@ -1,0 +1,11 @@
+diff --git a/libs/shared/database/src/lib/heard-read-back.ts b/libs/shared/database/src/lib/heard-read-back.ts
+--- a/libs/shared/database/src/lib/heard-read-back.ts
++++ b/libs/shared/database/src/lib/heard-read-back.ts
+@@ -101,7 +101,6 @@ export function refreshHeardShown(db: Database.Database): boolean {
+     for (const { id } of db.prepare(ACCOUNTS_SQL).all() as { id: string }[]) {
+         const row = db.prepare(SHOWN_SQL).get(`${HEARD_FRENCH_PREFIX}${id}`) as
+             { value: unknown } | undefined;
+-        if (row?.value === shownHeardFrenchValue(db, id)) continue;
+         db.transaction(() => refreshShownHeardFrench(db, id)).immediate();
+         changed = true;
+     }

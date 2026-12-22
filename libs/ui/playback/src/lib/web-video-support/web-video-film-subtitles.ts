@@ -58,12 +58,6 @@ export interface WebVideoFilmSubtitlesConfig {
 
 /** Wait between the answer of a read and the next read. */
 export const FILM_SUBTITLES_READ_INTERVAL_MS = 1000;
-/**
- * The same while the relay has not listed the film's tracks (it could not
- * before it opened: the account's one place was taken): the menu cannot name
- * them until then.
- */
-const FILM_SUBTITLES_LISTING_INTERVAL_MS = 250;
 
 type CueConstructor = new (start: number, end: number, text: string) => VTTCue;
 
@@ -120,8 +114,6 @@ interface FilmSession {
     failing: boolean;
     /** The film's track indexes, once the relay listed them. */
     listed: Set<number> | null;
-    /** No text track, but the relay saw picture ones. */
-    picturesOnly: boolean;
     /** By the film's track index. */
     readonly tracks: Map<number, FilmTrackLines>;
     /** Every line received, by track index, in the order it came. */
@@ -177,7 +169,6 @@ export class WebVideoFilmSubtitles {
             timer: null,
             failing: false,
             listed: null,
-            picturesOnly: false,
             tracks: new Map(),
             lines: new Map(),
             seen: new Set(),
@@ -193,11 +184,6 @@ export class WebVideoFilmSubtitles {
      */
     listedCount(): number | null {
         return this.session?.listed?.size ?? null;
-    }
-
-    /** 3R-MENU-SOUS-TITRES-EN-IMAGE: what the menu says once it listed none. */
-    noSubtitleState(): 'none' | 'pictures' {
-        return this.session?.picturesOnly ? 'pictures' : 'none';
     }
 
     /** The relay restarted at another film second: every line moves. */
@@ -277,12 +263,7 @@ export class WebVideoFilmSubtitles {
                 if (!update) return;
                 session.failing = false;
                 this.apply(session, update);
-                this.schedule(
-                    session,
-                    session.listed
-                        ? FILM_SUBTITLES_READ_INTERVAL_MS
-                        : FILM_SUBTITLES_LISTING_INTERVAL_MS
-                );
+                this.schedule(session);
             },
             (error: unknown) => {
                 if (this.session === session) this.failed(session, error);
@@ -295,14 +276,14 @@ export class WebVideoFilmSubtitles {
             session.failing = true;
             this.config.warn?.('Film subtitles could not be read', error);
         }
-        this.schedule(session, FILM_SUBTITLES_READ_INTERVAL_MS);
+        this.schedule(session);
     }
 
-    private schedule(session: FilmSession, waitMs: number): void {
+    private schedule(session: FilmSession): void {
         session.timer = setTimeout(() => {
             session.timer = null;
             if (this.session === session) this.readNext(session);
-        }, waitMs);
+        }, FILM_SUBTITLES_READ_INTERVAL_MS);
     }
 
     private apply(
@@ -313,8 +294,6 @@ export class WebVideoFilmSubtitles {
         this.choose(session);
         if (Number.isFinite(update.next)) session.after = update.next;
         if (Array.isArray(update.tracks)) {
-            // Before `onListed`: the menu reads both at once.
-            session.picturesOnly = update.pictureSubtitlesOnly === true;
             this.addTracks(session, update.tracks);
         }
         const lines = Array.isArray(update.cues) ? update.cues : [];

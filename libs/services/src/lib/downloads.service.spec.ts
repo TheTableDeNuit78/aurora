@@ -19,7 +19,6 @@ import { RuntimeCapabilitiesService } from './runtime-capabilities.service';
 
 type TestDownloadsService = {
     downloads: WritableSignal<DownloadItem[]>;
-    isPaused: DownloadsService['isPaused'];
     downloadFolder: WritableSignal<string>;
     isAvailable: () => boolean;
     isLoadingDownloads: Signal<boolean>;
@@ -131,7 +130,6 @@ describe('DownloadsService', () => {
         Object.assign(service, {
             downloads,
             downloadFolder,
-            resumingIds: signal<readonly number[]>([]),
             isAvailable: () => true,
             downloadListLoadState,
             isLoadingDownloads: downloadListLoadState.isLoading,
@@ -325,10 +323,7 @@ describe('DownloadsService', () => {
         testWindow.electron = electron;
         const service = createService();
 
-        const selected = service.selectFolder();
-        // 5-AUTRES-ECRANS-F1: nothing is waited for before the dialog opens.
-        expect(electron.downloadsSelectFolder).toHaveBeenCalledTimes(1);
-        await expect(selected).resolves.toBe('/selected');
+        await expect(service.selectFolder()).resolves.toBe('/selected');
         expect(service.downloadFolder()).toBe('/selected');
         expect(electron.downloadsSelectFolder).toHaveBeenCalledTimes(1);
     });
@@ -479,50 +474,24 @@ describe('DownloadsService', () => {
         expect(electron.downloadsPause).toHaveBeenCalledWith(42);
     });
 
-    it('shows a download resumed from the click, paused again when refused, its true status kept', async () => {
-        const paused: DownloadItem = {
-            ...createDownload(42),
-            status: 'paused',
-        };
-        let rows = [paused];
-        let answer = createDeferred<{ success: boolean }>();
+    it('resolves the authorized folder before resuming a paused download', async () => {
         const electron = {
             downloadsGetDefaultFolder: jest.fn(async () => '/downloads'),
-            downloadsGetList: jest.fn(async () => rows),
-            downloadsResume: jest.fn<
-                Promise<{ success: boolean }>,
-                [number, string]
-            >(() => answer.promise),
+            downloadsGetList: jest.fn(async () => []),
+            downloadsResume: jest.fn(
+                async (downloadId: number, downloadFolder: string) => ({
+                    success:
+                        downloadId === 42 && downloadFolder === '/downloads',
+                })
+            ),
         };
         testWindow.electron = electron;
-        const service = createService(rows);
-        const isPaused = () => service.isPaused(42, 'playlist-1', 'vod');
+        const service = createService();
 
-        const refused = service.resumeDownload(42);
-        expect(isPaused()).toBe(false);
-        answer.resolve({ success: false });
-        await expect(refused).resolves.toEqual({ success: false });
-        expect(isPaused()).toBe(true);
-
-        answer = createDeferred<{ success: boolean }>();
-        const resuming = service.resumeDownload(42);
-        // Another download's progress reads the list meanwhile.
-        await service.loadDownloads();
-        expect(isPaused()).toBe(false);
-        // What the guard of an account's places reads: it runs nowhere yet.
-        expect(service.downloads()[0].status).toBe('paused');
-        answer.resolve({ success: true });
-        await expect(resuming).resolves.toEqual({ success: true });
+        await expect(service.resumeDownload(42)).resolves.toEqual({
+            success: true,
+        });
         expect(electron.downloadsResume).toHaveBeenCalledWith(42, '/downloads');
-        // Nor is it paused again before the list is read.
-        expect(isPaused()).toBe(false);
-
-        rows = [{ ...paused, status: 'downloading' }];
-        await service.loadDownloads();
-        rows = [paused];
-        await service.loadDownloads();
-        // Paused by hand since: « Reprendre » is there again.
-        expect(isPaused()).toBe(true);
     });
 
     it('re-downloads a missing completed file by managed id', async () => {

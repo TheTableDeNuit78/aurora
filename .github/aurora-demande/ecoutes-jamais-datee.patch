@@ -1,0 +1,12 @@
+diff --git a/apps/electron-backend/src/app/services/firebase-backup/backup-heard-apart.ts b/apps/electron-backend/src/app/services/firebase-backup/backup-heard-apart.ts
+--- a/apps/electron-backend/src/app/services/firebase-backup/backup-heard-apart.ts
++++ b/apps/electron-backend/src/app/services/firebase-backup/backup-heard-apart.ts
+@@ -144,7 +144,7 @@ export async function readBackHeard(
+     // Last: cut before this, the branch is read again at the next start.
+     noteBackupReadBack(
+         db,
+-        BACKUP_KINDS.filter((kind) => kind !== 'heard'),
++        BACKUP_KINDS,
+         Date.now()
+     );
+     return { result, marked, changed: result.applied > 0 || shownChanged };

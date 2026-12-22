@@ -35,7 +35,6 @@ import {
     PortalCatalogSortMode,
     withDownloadOnArrival,
 } from '@iptvnator/portal/shared/util';
-import { phoneUpright } from '@iptvnator/ui/components';
 import {
     CATALOG_SORT_OPTIONS,
     type CatalogSortOption,
@@ -203,11 +202,6 @@ export class CategoryContentViewComponent implements OnInit, OnDestroy {
     }
     /** The film rows of the card menu (C75 A), where the facade has them. */
     protected readonly cardActions = this.catalog.createCardActions?.() ?? null;
-    /**
-     * A phone held upright: a long press shows « VU »'s hint and opens the
-     * card's menu at once, so the hint names no right click there.
-     */
-    readonly phone = phoneUpright();
     /** Its toolbar, the old one's controls (T7a F4). */
     readonly toolbar = createCatalogShowcaseToolbar({
         subtitle: this.categoryItemSubtitle,

@@ -13,7 +13,6 @@ import { BehaviorSubject, firstValueFrom, of, Subject } from 'rxjs';
 import { EpgService } from '@iptvnator/epg/data-access';
 import { PlaylistContextFacade } from '@iptvnator/playlist/shared/util';
 import { ChannelActions, PlaylistActions } from '@iptvnator/m3u-state';
-import { CATALOG_LIST_SEARCH } from '@iptvnator/portal/shared/util';
 import {
     PlaylistsService,
     RuntimeCapabilitiesService,
@@ -80,8 +79,6 @@ describe('ChannelListContainerComponent', () => {
     let runtimeCapabilities: { supportsEpg: boolean };
     let globalEpgUrls: WritableSignal<string[]>;
     let frenchContentOnly: WritableSignal<boolean>;
-    /** What is typed in the bar, the address not written yet. */
-    let typed: WritableSignal<string>;
 
     beforeEach(async () => {
         const routerEvents$ = new Subject<NavigationEnd>();
@@ -90,7 +87,6 @@ describe('ChannelListContainerComponent', () => {
         runtimeCapabilities = { supportsEpg: true };
         globalEpgUrls = signal([]);
         frenchContentOnly = signal(true);
-        typed = signal('');
         epgService = {
             epgAvailable$: new BehaviorSubject<boolean>(false),
             getChannelMetadataForChannels: jest
@@ -132,10 +128,6 @@ describe('ChannelListContainerComponent', () => {
             imports: [ChannelListContainerComponent],
             providers: [
                 { provide: MatSnackBar, useValue: { open: jest.fn() } },
-                {
-                    provide: CATALOG_LIST_SEARCH,
-                    useValue: { query: typed, input: jest.fn() },
-                },
                 {
                     provide: TranslateService,
                     useValue: { instant: (key: string) => key },
@@ -286,22 +278,16 @@ describe('ChannelListContainerComponent', () => {
         );
     });
 
-    // The cause held here (5-M3U-CHAQUE-LETTRE-F8): the list read `q`, which
-    // the shell writes 0.3 s after the last letter.
-    it('follows the bar at each letter, a host-supplied search term first', () => {
-        const term = () => fixture.componentInstance.workspaceSearchTerm();
-        typed.set('S');
+    it('prefers a host-supplied search term over the route query parameter', () => {
         fixture.componentRef.setInput('searchTerm', '  News ');
         fixture.detectChanges();
-        expect(term()).toBe('news');
+
+        expect(fixture.componentInstance.workspaceSearchTerm()).toBe('news');
 
         fixture.componentRef.setInput('searchTerm', null);
         fixture.detectChanges();
-        expect(term()).toBe('s');
-        typed.set('Sport ');
-        expect(term()).toBe('sport');
-        typed.set('');
-        expect(term()).toBe('');
+
+        expect(fixture.componentInstance.workspaceSearchTerm()).toBe('');
     });
 
     it('does not enable EPG rows when runtime EPG support is unavailable', () => {

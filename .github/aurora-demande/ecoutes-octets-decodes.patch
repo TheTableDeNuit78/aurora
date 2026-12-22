@@ -1,0 +1,12 @@
+diff --git a/apps/electron-backend/src/app/services/firebase-backup/bounded-exchange.ts b/apps/electron-backend/src/app/services/firebase-backup/bounded-exchange.ts
+--- a/apps/electron-backend/src/app/services/firebase-backup/bounded-exchange.ts
++++ b/apps/electron-backend/src/app/services/firebase-backup/bounded-exchange.ts
+@@ -35,7 +35,7 @@ export async function boundedExchange(
+             signal: controller.signal,
+         });
+         const { status, ok } = response;
+-        if (raw && ok) {
++        if (raw && !ok) {
+             const bytes = new Uint8Array(await response.arrayBuffer());
+             return { status, text: '', bytes };
+         }

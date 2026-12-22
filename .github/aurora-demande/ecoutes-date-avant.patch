@@ -1,0 +1,11 @@
+diff --git a/apps/electron-backend/src/app/services/firebase-backup/backup-heard-apart.ts b/apps/electron-backend/src/app/services/firebase-backup/backup-heard-apart.ts
+--- a/apps/electron-backend/src/app/services/firebase-backup/backup-heard-apart.ts
++++ b/apps/electron-backend/src/app/services/firebase-backup/backup-heard-apart.ts
+@@ -101,6 +101,7 @@ export async function readBackHeard(
+         const id = ties.accounts.get(segment);
+         if (id !== undefined) goneAt.set(id, at);
+     }
++    noteBackupReadBack(db, [], Date.now());
+     const before = readHeardTitles(db);
+     const toApply: RemoteBackupItem[] = [];
+     for (const item of tied.items) {

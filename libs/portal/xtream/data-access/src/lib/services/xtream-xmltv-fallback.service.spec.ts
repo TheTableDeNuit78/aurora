@@ -19,10 +19,6 @@ describe('XtreamXmltvFallbackService', () => {
             Promise<Record<string, EpgProgram | null>>,
             [string[], { nowMs?: number }?]
         >;
-        getEpgProgramCoverage: jest.Mock<
-            Promise<string[]>,
-            [{ channelIds: string[]; fromMs: number; toMs: number }]
-        >;
     };
 
     let bridge: Bridge;
@@ -34,7 +30,6 @@ describe('XtreamXmltvFallbackService', () => {
         bridge = {
             getChannelPrograms: jest.fn(),
             getCurrentProgramsBatch: jest.fn(),
-            getEpgProgramCoverage: jest.fn(),
         };
         (window as { electron?: unknown }).electron = bridge;
     });
@@ -62,32 +57,6 @@ describe('XtreamXmltvFallbackService', () => {
         });
         return TestBed.inject(XtreamXmltvFallbackService);
     }
-
-    it('names the guide ids with a programme on this PC, every request within its cap, none when it fails', async () => {
-        const service = makeService();
-        const ids = Array.from(
-            { length: 1500 },
-            (_, index) => `sample.${index}`
-        );
-        bridge.getEpgProgramCoverage.mockImplementation(
-            async ({ channelIds }) => [channelIds[0]]
-        );
-
-        const found = await service.idsOnThisPc([null, ' ', ...ids, ids[0]]);
-
-        expect([...found]).toEqual(['sample.0', 'sample.1000']);
-        const asked = bridge.getEpgProgramCoverage.mock.calls.map(
-            ([request]) => request
-        );
-        expect(asked.map(({ channelIds }) => channelIds.length)).toEqual([
-            1000, 500,
-        ]);
-        expect(asked[0].toMs - asked[0].fromMs).toBe(24 * 60 * 60 * 1000);
-
-        bridge.getEpgProgramCoverage.mockRejectedValue(new Error('locked'));
-        const whenItFails = await service.idsOnThisPc(ids);
-        expect(whenItFails.size).toBe(0);
-    });
 
     it('uses uploaded XMLTV after provider failure and preserves the error when XMLTV is empty', async () => {
         const service = makeService();

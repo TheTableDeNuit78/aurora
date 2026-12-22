@@ -1,0 +1,11 @@
+diff --git a/libs/shared/database/src/lib/heard-read-back.ts b/libs/shared/database/src/lib/heard-read-back.ts
+--- a/libs/shared/database/src/lib/heard-read-back.ts
++++ b/libs/shared/database/src/lib/heard-read-back.ts
+@@ -78,7 +78,6 @@ export function applyHeardSlice(
+                     }
+                 result[outcome] += 1;
+             });
+-            preparedOnce(db, POSTED_SQL).run(last.seq);
+             return result;
+         })
+         .immediate();

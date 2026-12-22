@@ -56,6 +56,7 @@ describe('database worker French-only content', () => {
             '../database/operations/placeholder-playlists',
             '../database/operations/french-audio-candidates.operations',
             '../database/operations/sound-tracks.operations',
+            '../services/firebase-backup/backup-heard-apart',
         ]) {
             jest.dontMock(mocked);
         }
@@ -106,6 +107,7 @@ describe('database worker French-only content', () => {
             closeWorkerDatabase: jest.fn(),
             flushWorkerSqlStatementCount: jest.fn(),
             getWorkerDatabase: jest.fn().mockResolvedValue({}),
+            getWorkerSqlite: () => 'the worker connection',
         }));
         await import('./database.worker');
         const filter = await import('../database/content-language-filter');
@@ -217,11 +219,9 @@ describe('database worker French-only content', () => {
             ),
             soundTracksToRead: () => ['read next'],
         }));
-        jest.doMock('../database/operations/phone-catalog.operations', () => ({
-            ...jest.requireActual(
-                '../database/operations/phone-catalog.operations'
-            ),
-            getPhoneCatalogText: async () => ({ count: 0, parts: [] }),
+        const readBack = jest.fn().mockResolvedValue({ marked: 0 });
+        jest.doMock('../services/firebase-backup/backup-heard-apart', () => ({
+            readBackHeard: readBack,
         }));
         const { handle, port } = await startWorker({ frenchContentOnly: true });
         const ask = async (
@@ -244,9 +244,14 @@ describe('database worker French-only content', () => {
         expect(
             await ask('DB_SOUND_TRACKS_TO_READ', { limit: 30, except: [] })
         ).toMatchObject({ success: true, result: ['read next'] });
-        expect(
-            await ask('DB_PHONE_CATALOG', { playlistId: 'pc-1', type: 'live' })
-        ).toMatchObject({ success: true, result: { count: 0 } });
+        const titles = { json: new Uint8Array([123, 125]) };
+        expect(await ask('DB_READ_BACK_HEARD', titles)).toMatchObject({
+            success: true,
+            result: { marked: 0 },
+        });
+        expect(readBack.mock.calls).toEqual([
+            ['the worker connection', titles],
+        ]);
         expect(names).not.toHaveBeenCalled();
         expect(scanOnce).not.toHaveBeenCalled();
 
@@ -301,45 +306,5 @@ describe('database worker French-only content', () => {
         await ask('all', { kind: 'all', limit: 24, frenchRule: true });
         expect(pc).toHaveBeenLastCalledWith({}, 'all', 24, undefined);
         expect(phone).toHaveBeenCalledTimes(2);
-    });
-
-    // 5-CATALOGUE-TELEPHONE-BLOQUE-MOTEUR-F5: any other answer is copied, as
-    // before; this one, 43 MB of films, is handed over.
-    it('answers the phone its catalog as text, its memory handed over', async () => {
-        const parts = [new Uint8Array(3), new Uint8Array(5)];
-        const read = jest
-            .fn()
-            .mockResolvedValue({ version: 'v', count: 1, parts });
-        jest.doMock('../database/operations/phone-catalog.operations', () => ({
-            ...jest.requireActual(
-                '../database/operations/phone-catalog.operations'
-            ),
-            getPhoneCatalogText: read,
-        }));
-        const { handle, port } = await startWorker({});
-        const ask = async (operation: DbWorkerRequestMessage['operation']) => {
-            port.postMessage.mockClear();
-            await handle({
-                type: 'request',
-                requestId: 'phone-1',
-                operation,
-                payload: { playlistId: 'pc-1', type: 'movie' },
-            });
-            return port.postMessage.mock.calls as unknown[][];
-        };
-
-        expect(await ask('DB_PHONE_CATALOG')).toEqual([
-            [
-                expect.objectContaining({
-                    success: true,
-                    result: { version: 'v', count: 1, parts },
-                }),
-                parts.map((part) => part.buffer),
-            ],
-        ]);
-        expect(read).toHaveBeenCalledWith({}, 'pc-1', 'movie');
-        expect(await ask('DB_RELOAD_HEARD_FRENCH')).toEqual([
-            [expect.objectContaining({ success: true, result: true })],
-        ]);
     });
 });

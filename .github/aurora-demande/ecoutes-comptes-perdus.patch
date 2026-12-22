@@ -1,0 +1,11 @@
+diff --git a/apps/electron-backend/src/app/services/firebase-backup/backup-restore.ts b/apps/electron-backend/src/app/services/firebase-backup/backup-restore.ts
+--- a/apps/electron-backend/src/app/services/firebase-backup/backup-restore.ts
++++ b/apps/electron-backend/src/app/services/firebase-backup/backup-restore.ts
+@@ -360,7 +360,6 @@ export async function restoreBackup(
+         if (heardJson !== null && deps.heardApart !== undefined) {
+             const heard = await deps.heardApart(heardJson, ties);
+             outcome.read += heard.read;
+-            for (const name of COUNTS) outcome[name] += heard[name];
+         }
+     } catch (error) {
+         // The transaction is rolled back: nothing was written. The titles
