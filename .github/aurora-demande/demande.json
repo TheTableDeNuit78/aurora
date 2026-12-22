@@ -1,0 +1,17 @@
+{
+ "source": "6dec3dbbf02c6f2f3ba2f66e27d08e30c30d495b",
+ "lots": [],
+ "verts": [
+  {
+   "e2e": "apps/electron-backend-e2e/src/favorites-sync.e2e.ts",
+   "sorte": "synchro",
+   "telephone": false
+  },
+  {
+   "e2e": "apps/electron-backend-e2e/src/history-provider-sync.e2e.ts",
+   "sorte": "synchro",
+   "telephone": false
+  }
+ ],
+ "fausses": []
+}
