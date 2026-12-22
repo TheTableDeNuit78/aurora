@@ -118,12 +118,6 @@ describe('the shell’s page rescue (4-30)', () => {
         expect(SHELL_BLOCK).toContain('$reset');
     });
 
-    it('shows the page while it renders, and no rescue', async () => {
-        await open('/fragile');
-        expect(find('fragile-page')?.textContent).toBe('fragile');
-        expect(find('page-rescue')).toBeNull();
-    });
-
     it('puts the rescue in place of a page whose view throws, the error still told to the ErrorHandler', async () => {
         await open('/fragile');
         await crash();
@@ -188,8 +182,10 @@ describe('the shell’s page rescue (4-30)', () => {
         ).toEqual(['mat-icon', 'h2', 'p', 'p', 'div', 'details']);
     });
 
-    it('gives the page back on « Réessayer » once it renders again', async () => {
+    it('shows the page and no rescue while it renders, and gives it back on « Réessayer » once it renders again', async () => {
         await open('/fragile');
+        expect(find('fragile-page')?.textContent).toBe('fragile');
+        expect(find('page-rescue')).toBeNull();
         await crash();
         broken.set(false);
 

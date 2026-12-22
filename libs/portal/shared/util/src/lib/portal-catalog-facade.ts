@@ -147,6 +147,12 @@ export interface PortalCatalogFacade<
      */
     readonly searchQuery?: Signal<string>;
     readonly categoryItemCount: Signal<number>;
+    /**
+     * Optional: the account's titles the screen shows, before its category,
+     * its search and its sort — the same array until they change. What tells
+     * the showcase that the catalogue changed.
+     */
+    readonly catalogTitles?: Signal<readonly object[]>;
     readonly contentSortMode: Signal<PortalCatalogSortMode | null>;
     readonly playlist: Signal<PortalCatalogPlaylistMeta | null>;
     /**

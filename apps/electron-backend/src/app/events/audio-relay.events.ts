@@ -7,7 +7,10 @@ import type {
     AudioRelaySubtitleTrack,
 } from '@iptvnator/shared/interfaces';
 import type { AudioRelaySource } from '../services/audio-relay/audio-relay-args';
-import { AudioRelayServer } from '../services/audio-relay/audio-relay.server';
+import {
+    type AudioRelayInspection,
+    AudioRelayServer,
+} from '../services/audio-relay/audio-relay.server';
 import { resolveBundledFfmpeg } from '../services/audio-relay/audio-relay-binary';
 import { reachSource } from '../services/audio-relay/audio-relay-reach';
 import { HostedAudioRelay } from '../services/audio-relay/hosted-audio-relay';
@@ -29,8 +32,6 @@ export const audioRelay = new AudioRelayServer({
     filmSubtitles: true,
     // 3R-SAUT-BLOQUE-RELAIS-F4: a provider that refuses is told at once.
     reach: (url) => reachSource(url),
-    // 5-LECTEUR-GESTES-F5: a jump inside what is converted restarts nothing.
-    keepConverted: true,
 });
 
 function text(value: unknown): string | null {
@@ -76,12 +77,21 @@ function choiceOfSounds(tracks: readonly AudioRelayAudioTrack[] | undefined): {
 
 /**
  * 3R-TEL-SOUS-TITRES-EMBLEE-F5: the text subtitles the listing read — the
- * phone's ⚙ names them before the film goes to the relay. Unread: nothing.
+ * phone's ⚙ names them before the film goes to the relay — or that it only
+ * has picture ones. Unread: nothing.
  */
-function listedSubtitleTracks(
-    tracks: readonly AudioRelaySubtitleTrack[] | undefined
-): { subtitleTracks?: AudioRelaySubtitleTrack[] } {
-    return tracks ? { subtitleTracks: [...tracks] } : {};
+function listedSubtitleTracks({
+    subtitles,
+    pictureSubtitlesOnly,
+}: AudioRelayInspection): {
+    subtitleTracks?: AudioRelaySubtitleTrack[];
+    pictureSubtitlesOnly?: true;
+} {
+    if (!subtitles) return {};
+    return {
+        subtitleTracks: [...subtitles],
+        ...(pictureSubtitlesOnly ? { pictureSubtitlesOnly } : {}),
+    };
 }
 
 /**
@@ -99,7 +109,7 @@ export async function listAudioRelayTracks(
     if (!inspection.audioTracks) return null;
     return {
         audioTracks: [...inspection.audioTracks],
-        ...listedSubtitleTracks(inspection.subtitles),
+        ...listedSubtitleTracks(inspection),
     };
 }
 
@@ -135,10 +145,11 @@ export async function openAudioRelay(
             return { ok: false, reason: verdict };
     }
     // Its subtitle tracks; null when unread: the first request lists them.
+    const subtitles = listedSubtitleTracks(inspection);
     const opened = await relay.open(
         rewrapVideo ? { ...source, rewrapVideo: true } : source,
         owner,
-        { subtitleTracks: inspection.subtitles ?? null }
+        { subtitleTracks: null, ...subtitles }
     );
     if (!opened) return { ok: false, reason: 'unavailable' };
     const duration = inspection.durationSeconds;
@@ -153,7 +164,7 @@ export async function openAudioRelay(
             ? { durationSeconds: duration }
             : {}),
         ...choiceOfSounds(inspection.audioTracks),
-        ...listedSubtitleTracks(inspection.subtitles),
+        ...subtitles,
     };
 }
 

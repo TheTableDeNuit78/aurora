@@ -105,6 +105,7 @@ describe('CategoryContentViewComponent', () => {
         contentType: signal('vod'),
         selectedCategory: signal({ id: 1 }),
         paginatedContent: signal<unknown[]>([]),
+        catalogTitles: signal<readonly object[]>([]),
         selectedCategoryTitle: signal<string | null>('Movies'),
         categoryItemCount,
         selectedItem,
@@ -172,6 +173,8 @@ describe('CategoryContentViewComponent', () => {
         catalog.selectItem.mockClear();
         catalog.selectItem.mockReturnValue(null);
         catalog.refreshSnapshotSelection.mockClear();
+        catalog.getItemProgress.mockReset();
+        catalog.getItemProgress.mockReturnValue({});
         router = {
             navigate: jest.fn(),
             // Where the page came from as it is built (S2-13): nowhere.
@@ -318,6 +321,41 @@ describe('CategoryContentViewComponent', () => {
         isPaginatedContentLoading,
         watchStateFilter,
         queryParamMap$,
+    });
+
+    // 5-FILMS-F3: every card had a new object at each page more, and the grid,
+    // which keeps a card's labels by object, worked them all out again.
+    it('keeps the object of each card already there, unless its progress moved', () => {
+        const cards = () => {
+            fixture.detectChanges();
+            const grid = fixture.debugElement.query(By.css('app-grid-list'))
+                .componentInstance as MockGridListComponent;
+            return grid.items() ?? [];
+        };
+        const titles = [
+            { xtream_id: 1, title: 'A' },
+            { xtream_id: 2, title: 'B' },
+        ];
+        isPaginatedContentLoading.set(false);
+        catalog.paginatedContent.set(titles);
+        const [first, second] = cards();
+        expect(first).toEqual(titles[0]);
+
+        catalog.paginatedContent.set([...titles, { xtream_id: 3, title: 'C' }]);
+        const more = cards();
+        expect(more).toHaveLength(3);
+        expect(more[0]).toBe(first);
+        expect(more[1]).toBe(second);
+
+        catalog.getItemProgress.mockImplementation(
+            (item: { xtream_id: number }) =>
+                item.xtream_id === 2 ? { progress: 40 } : {}
+        );
+        catalog.paginatedContent.set([...titles]);
+        const moved = cards();
+        expect(moved[0]).toBe(first);
+        expect(moved[1]).toEqual({ ...titles[1], progress: 40 });
+        catalog.paginatedContent.set([]);
     });
 
     it('counts items with the translated singular and plural keys', () => {

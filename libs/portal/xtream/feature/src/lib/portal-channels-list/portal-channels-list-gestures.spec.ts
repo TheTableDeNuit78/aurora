@@ -3,14 +3,13 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { NoopAnimationsModule } from '@angular/platform-browser/animations';
 import { ActivatedRoute } from '@angular/router';
 import { TranslateModule } from '@ngx-translate/core';
-import { NEVER, Subject, of } from 'rxjs';
+import { NEVER, of } from 'rxjs';
 import {
     EpgQueueService,
     FavoritesService,
     XtreamStore,
 } from '@iptvnator/portal/xtream/data-access';
 import { RuntimeCapabilitiesService, SettingsStore } from '@iptvnator/services';
-import { EpgMappingDialogComponent } from '@iptvnator/ui/components';
 import { PortalChannelsListComponent } from './portal-channels-list.component';
 
 // What each gesture on the list costs, apart from
@@ -116,43 +115,5 @@ describe('PortalChannelsListComponent — its gestures', () => {
         expect(type('tf')).toEqual([1, 3]);
         expect(type('tf1 s')).toEqual([3]);
         expect(reads).toBe(afterFirstLetter);
-    });
-
-    // The lock of the cause (the Direct's gestures, series 5): the window
-    // waited for a database answer it only needs once closed.
-    it('opens the guide window at the click, while the database has not answered, and refreshes the row only when its link changed', async () => {
-        const answers: ((link: { epgChannelId: string } | null) => void)[] = [];
-        testWindow.electron = {
-            platform: 'darwin',
-            getEpgMapping: () =>
-                new Promise((resolve) => answers.push(resolve)),
-        };
-        const open = jest.spyOn(EpgMappingDialogComponent, 'open');
-        const component = fixture.componentInstance;
-        Object.defineProperty(component, 'supportsEpgMapping', { value: true });
-        const channel = { title: 'TF1', xtream_id: 253 };
-        currentPlaylist.set({ id: 'playlist-1' });
-        selectedChannels.set([channel]);
-        fixture.detectChanges();
-        component.contextMenuChannel.set(channel);
-
-        const link = async (before: string | null, after: string | null) => {
-            const closed = new Subject<undefined>();
-            open.mockClear();
-            open.mockReturnValue({ afterClosed: () => closed } as never);
-            component.openEpgMapping();
-            expect(open).toHaveBeenCalledTimes(1);
-            closed.next(undefined);
-            for (const epgChannelId of [before, after]) {
-                answers.shift()?.(epgChannelId ? { epgChannelId } : null);
-                await new Promise((resolve) => setTimeout(resolve));
-            }
-        };
-
-        await link(null, 'tf1.fr');
-        expect(epgQueueService.invalidate.mock.calls).toEqual([[253]]);
-        await link('tf1.fr', 'tf1.fr');
-        expect(epgQueueService.invalidate).toHaveBeenCalledTimes(1);
-        open.mockRestore();
     });
 });

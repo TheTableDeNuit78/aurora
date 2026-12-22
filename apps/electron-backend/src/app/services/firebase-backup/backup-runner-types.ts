@@ -38,6 +38,8 @@ export interface BackupRunnerStatus {
     readonly state: BackupRunnerState;
     /** The last send or read-back that worked, ms since 1970. */
     readonly lastSuccessAt: number | null;
+    /** The last read-back that worked (never a send); absent before one. */
+    readonly lastReadBackAt?: number;
     /** The last error; `null` after a success. */
     readonly lastError: BackupSendErrorCode | BackupRestoreErrorCode | null;
 }

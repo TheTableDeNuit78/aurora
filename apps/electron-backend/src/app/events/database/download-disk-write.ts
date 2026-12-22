@@ -30,10 +30,12 @@ export class DiskWriteError extends Error {
 }
 
 /**
- * Tells a refusal of the disk from a failed response: `pipeline` takes the
- * output down with the response's own error, so an error of the output only
- * counts while the response has none. An ended response has none either, and
- * its last bytes may still be refused. To call before `pipeline`.
+ * Tells a refusal of the disk from a response that failed or was stopped:
+ * `pipeline` takes the output down with it, so an error of the output only
+ * counts while the response is sound. `errored` does not tell: on a pause,
+ * axios emits the error, then destroys the response without one. An ended
+ * response is sound, and its last bytes may still be refused. To call before
+ * `pipeline`.
  */
 export function watchDiskRefusal(
     readable: Readable,
@@ -41,7 +43,7 @@ export function watchDiskRefusal(
 ): () => boolean {
     let refused = false;
     output.once('error', () => {
-        refused = !readable.errored;
+        refused = !readable.readableAborted;
     });
     return () => refused;
 }

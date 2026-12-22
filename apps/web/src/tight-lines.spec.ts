@@ -89,6 +89,13 @@ describe('the tails of the letters under tight lines', () => {
             '0px',
         ],
         [
+            'the title of the pause screen',
+            'libs/ui/playback/src/lib/player-controls/player-pause-screen.component.scss',
+            '.player-pause-screen__title',
+            1.1,
+            '2px',
+        ],
+        [
             "an actor's name on a phone",
             `${ACTOR}/actor-view.phone.scss`,
             '.actor-view__meta h1',

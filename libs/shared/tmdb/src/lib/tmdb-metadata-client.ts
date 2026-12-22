@@ -1,5 +1,8 @@
 import { loadTmdbMatcher } from './tmdb-matcher-loader';
-import { TmdbMediaType } from '@iptvnator/shared/interfaces';
+import {
+    CARD_TITLE_LOOKUP_PREFIX,
+    TmdbMediaType,
+} from '@iptvnator/shared/interfaces';
 import { TmdbApiClient, isTmdbNotFound } from './tmdb-api-client';
 import { TmdbClientCache, TmdbClientRuntime } from './tmdb-client-contracts';
 import { trimDetailsForCache } from './tmdb-cache-payload';
@@ -23,6 +26,11 @@ const CLASSIFICATION_RETRY_LIMIT = 300;
 
 export class TmdbMetadataClient {
     private readonly classificationRetryAfter = new Map<string, number>();
+    /** The detail pages being read or asked now, shared by whoever asks. */
+    private readonly pagesAsked = new Map<
+        string,
+        Promise<TmdbDetails | null>
+    >();
 
     constructor(
         private readonly runtime: TmdbClientRuntime,
@@ -98,9 +106,9 @@ export class TmdbMetadataClient {
             }
 
             const searchedId = await this.searchId(mediaType, query);
-            return searchedId === null
-                ? null
-                : await this.getDetails(mediaType, searchedId);
+            if (searchedId === null) return null;
+            if (mediaType === 'tv') query.onShowMatched?.(searchedId);
+            return await this.getDetails(mediaType, searchedId);
         } catch {
             this.report(`TMDB ${mediaType} enrichment failed.`);
             return null;
@@ -192,12 +200,39 @@ export class TmdbMetadataClient {
         mediaType: TmdbMediaType,
         query: TmdbEnrichmentQuery
     ): Promise<number | null> {
+        void this.askCardMatchAhead(mediaType, query);
         if (query.providerSheet === undefined && !query.providerPoster) {
             return this.idResolver.resolveBySearch(mediaType, query);
         }
         return this.idResolver.resolveBySearch(mediaType, query, (tmdbId) =>
             this.namesakeDetails(mediaType, tmdbId)
         );
+    }
+
+    /**
+     * 5-FICHES-F4: the page of the number the title's card already has (the
+     * French-names pass keeps it), asked beside the search. The search alone
+     * decides what the sheet shows: the same number, its page is here or on
+     * its way (`fetchDetails`); another, this one is only kept.
+     */
+    private async askCardMatchAhead(
+        mediaType: TmdbMediaType,
+        query: TmdbEnrichmentQuery
+    ): Promise<void> {
+        const title = query.matchIdentity?.title;
+        if (!title) return;
+        try {
+            const card = await this.cache.get(
+                mediaType,
+                CARD_TITLE_LOOKUP_PREFIX + title,
+                this.runtime.language()
+            );
+            if (!card?.tmdbId) return;
+            if (mediaType === 'tv') query.onShowMatched?.(card.tmdbId);
+            await this.getDetails(mediaType, card.tmdbId);
+        } catch {
+            // The search asks it again, and says what fails.
+        }
     }
 
     /**
@@ -263,7 +298,25 @@ export class TmdbMetadataClient {
         }
     }
 
-    private async fetchDetails(
+    /** One page read or asked once, however many ask it meanwhile. */
+    private fetchDetails(
+        mediaType: TmdbMediaType,
+        tmdbId: number,
+        language: string
+    ): Promise<TmdbDetails | null> {
+        const key = `${mediaType}|${tmdbId}|${language}`;
+        const known = this.pagesAsked.get(key);
+        if (known) return known;
+        const asked = this.readOrAskDetails(
+            mediaType,
+            tmdbId,
+            language
+        ).finally(() => this.pagesAsked.delete(key));
+        this.pagesAsked.set(key, asked);
+        return asked;
+    }
+
+    private async readOrAskDetails(
         mediaType: TmdbMediaType,
         tmdbId: number,
         language: string
