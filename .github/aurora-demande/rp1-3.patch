@@ -1,0 +1,13 @@
+diff --git a/libs/ui/playback/src/lib/player-controls/player-timeline-phone.scss b/libs/ui/playback/src/lib/player-controls/player-timeline-phone.scss
+index 36a70547b..e83bb41a9 100644
+--- a/libs/ui/playback/src/lib/player-controls/player-timeline-phone.scss
++++ b/libs/ui/playback/src/lib/player-controls/player-timeline-phone.scss
+@@ -61,7 +61,7 @@ $phone-turned: '(hover: none) and (pointer: coarse) and (max-height: 499px)';
+     :host-context(.player-shell--phone)
+         .player-controls__time--end
+         + .player-controls__live-badge {
+-        margin-left: 0;
++        margin-left: auto;
+     }
+ 
+     // « fini à » shown again, 10 px after the time left (lecteur.html:129),

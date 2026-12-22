@@ -1,0 +1,66 @@
+{
+ "source": "764e9a980d1b81c270adc86913ddd602d88004d5",
+ "lots": [],
+ "verts": [
+  {
+   "e2e": "apps/electron-backend-e2e/src/aurora-live-start-over.e2e.ts",
+   "sorte": "electron",
+   "telephone": false
+  },
+  {
+   "e2e": "apps/web-e2e/src/aurora-telephone-direct-lecteur.e2e.ts",
+   "sorte": "web",
+   "telephone": false
+  }
+ ],
+ "fausses": [
+  {
+   "id": "rp1-0",
+   "e2e": "apps/electron-backend-e2e/src/aurora-live-start-over.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "nom": "barre-PC : remplie à la moitié de sa vraie part",
+   "lieu": {
+    "fichier": "apps/electron-backend-e2e/src/aurora-live-start-over.e2e.ts",
+    "de": 139,
+    "a": 155
+   }
+  },
+  {
+   "id": "rp1-1",
+   "e2e": "apps/electron-backend-e2e/src/aurora-live-start-over.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "nom": "barre-PC : la fin dessinée avant la barre",
+   "lieu": {
+    "fichier": "apps/electron-backend-e2e/src/aurora-live-start-over.e2e.ts",
+    "de": 155,
+    "a": 167
+   }
+  },
+  {
+   "id": "rp1-2",
+   "e2e": "apps/electron-backend-e2e/src/aurora-live-start-over.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "nom": "barre-PC : l’émission en cours montrée pendant le rattrapage",
+   "lieu": {
+    "fichier": "apps/electron-backend-e2e/src/aurora-live-start-over.e2e.ts",
+    "de": 184,
+    "a": 186
+   }
+  },
+  {
+   "id": "rp1-3",
+   "e2e": "apps/web-e2e/src/aurora-telephone-direct-lecteur.e2e.ts",
+   "sorte": "web",
+   "telephone": false,
+   "nom": "barre-téléphone : la fin au milieu de la ligne, loin de « Direct »",
+   "lieu": {
+    "fichier": "apps/web-e2e/src/aurora-telephone-direct-lecteur.e2e.ts",
+    "de": 141,
+    "a": 164
+   }
+  }
+ ]
+}

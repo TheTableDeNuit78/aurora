@@ -1,0 +1,13 @@
+diff --git a/libs/ui/playback/src/lib/player-controls/controls-live-programme.ts b/libs/ui/playback/src/lib/player-controls/controls-live-programme.ts
+index 87676e562..a7c10ded9 100644
+--- a/libs/ui/playback/src/lib/player-controls/controls-live-programme.ts
++++ b/libs/ui/playback/src/lib/player-controls/controls-live-programme.ts
+@@ -55,7 +55,7 @@ export class ControlsLiveProgramme {
+             title,
+             start: formatClock(startMs, locale),
+             stop: formatClock(stopMs, locale),
+-            percent: (elapsed / (stopMs - startMs)) * 100,
++            percent: (elapsed / (stopMs - startMs)) * 50,
+         };
+     });
+ 

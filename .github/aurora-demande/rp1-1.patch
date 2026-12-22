@@ -1,0 +1,12 @@
+diff --git a/libs/ui/playback/src/lib/player-controls/player-timeline.component.html b/libs/ui/playback/src/lib/player-controls/player-timeline.component.html
+index 97e433cfe..ec16f9939 100644
+--- a/libs/ui/playback/src/lib/player-controls/player-timeline.component.html
++++ b/libs/ui/playback/src/lib/player-controls/player-timeline.component.html
+@@ -136,6 +136,7 @@
+ @if (onAir) {
+     <span
+         class="player-controls__time player-controls__time--end"
++        style="order: -1"
+         data-test-id="player-controls-programme-stop"
+         >{{ onAir.stop }}</span
+     >

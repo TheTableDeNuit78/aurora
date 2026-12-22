@@ -1,0 +1,26 @@
+diff --git a/libs/ui/playback/src/lib/live-player-phone/live-player-phone.directive.ts b/libs/ui/playback/src/lib/live-player-phone/live-player-phone.directive.ts
+index 5fd4fb305..5a88f0844 100644
+--- a/libs/ui/playback/src/lib/live-player-phone/live-player-phone.directive.ts
++++ b/libs/ui/playback/src/lib/live-player-phone/live-player-phone.directive.ts
+@@ -121,7 +121,7 @@ export class LivePlayerPhoneDirective implements PlayerLiveProgrammeHost {
+ 
+     /** The programme on air for the big player's bar; none for an archive. */
+     readonly onAir = computed(() =>
+-        this.archive()
++        this.archive() === undefined
+             ? null
+             : programmeOnClock(this.programme(), this.epgOffset())
+     );
+diff --git a/libs/ui/playback/src/lib/player-controls/controls-live-programme.ts b/libs/ui/playback/src/lib/player-controls/controls-live-programme.ts
+index 87676e562..1bc6e461f 100644
+--- a/libs/ui/playback/src/lib/player-controls/controls-live-programme.ts
++++ b/libs/ui/playback/src/lib/player-controls/controls-live-programme.ts
+@@ -35,7 +35,7 @@ export const LIVE_PROGRAMME_TICK_MS = 5000;
+ export class ControlsLiveProgramme {
+     private readonly now = signal(Date.now());
+     private readonly onAir = computed<PlayerLiveProgramme | null>(() =>
+-        this.deps.isLive() && !this.deps.canSeek()
++        this.deps.isLive() !== null
+             ? (this.deps.host?.onAir() ?? null)
+             : null
+     );
