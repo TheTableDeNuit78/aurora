@@ -64,6 +64,7 @@ import {
     sourceAuthInterceptor,
 } from './services/source-sync.providers';
 import { provideXtreamDailyUpdate } from './xtream-daily-update';
+import { providePhoneDownloadPause } from './phone-download-pause';
 
 // AoT requires an exported function for factories
 export function HttpLoaderFactory(http: HttpClient): TranslateHttpLoader {
@@ -187,6 +188,9 @@ export const appConfig: ApplicationConfig = {
         provideTmdbCardTitles(),
         // R5 (C207 b): each Xtream account updated once a day (desktop only)
         provideXtreamDailyUpdate(),
+        // 3R-T3: the phone reading on an account pauses this PC's downloads
+        // of it that would go over its plan (desktop only, C226 b's pause)
+        providePhoneDownloadPause(),
         // C218 a: « Avant même de taper » on the loupe's search page, loaded
         // with it (never on the startup path).
         {

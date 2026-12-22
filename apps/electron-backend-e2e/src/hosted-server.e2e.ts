@@ -117,6 +117,69 @@ test('starts locally, reconnects through the hosted library, and stops on reques
     }
 });
 
+test('tells the PC page what the phone reads, then forgets it (T3, step 5)', async () => {
+    const directory = mkdtempSync(join(tmpdir(), 'iptvnator-hosted-e2e-'));
+    const origin = `http://127.0.0.1:${HOSTED_SERVER_PORT}`;
+    let desktop: Awaited<ReturnType<typeof launchElectronApp>> | undefined;
+    try {
+        desktop = await launchElectronApp(directory);
+        const page = desktop.mainWindow;
+        await openSettings(page);
+        await openSettingsSection(page, 'server');
+        await page.getByTestId('hosted-server-start').click();
+        await expect(page.getByTestId('hosted-server-status')).toHaveText(
+            'Server running'
+        );
+        const code = await page.evaluate(() =>
+            (
+                window as unknown as {
+                    electron: { hostedServerAccessCode(): Promise<string> };
+                }
+            ).electron.hostedServerAccessCode()
+        );
+        const { instanceId } = await (
+            await fetch(origin + '/api/v1/instance')
+        ).json();
+        // The phone's page, as `aurora-playing-report.ts` sends it.
+        const tell = (urls: string[]) =>
+            fetch(origin + '/api/v1/aurora/playing', {
+                method: 'PUT',
+                headers: {
+                    Authorization: `Bearer ${code}`,
+                    'x-iptvnator-instance-id': instanceId,
+                    'Content-Type': 'application/json',
+                },
+                body: JSON.stringify({ device: 'phone-e2e', urls }),
+            });
+        const seen = () =>
+            page.evaluate(
+                () =>
+                    (window as unknown as Record<string, unknown>)[
+                        '__auroraElsewherePlaying'
+                    ] ?? null
+            );
+        const stream = 'http://provider.test/live/u/p/1.ts';
+        expect(await seen()).toBeNull();
+
+        expect((await tell([stream])).status).toBe(200);
+        await expect.poll(seen).toEqual([stream]);
+        expect((await tell([])).status).toBe(200);
+        await expect.poll(seen).toEqual([]);
+
+        // The server stops: the page forgets the phone.
+        expect((await tell([stream])).status).toBe(200);
+        await expect.poll(seen).toEqual([stream]);
+        await page.getByTestId('hosted-server-stop').click();
+        await expect(page.getByTestId('hosted-server-status')).toHaveText(
+            'Server stopped'
+        );
+        await expect.poll(seen).toEqual([]);
+    } finally {
+        if (desktop) await closeElectronApp(desktop);
+        rmSync(directory, { recursive: true, force: true });
+    }
+});
+
 test('can disable automatic hosting when the server port is occupied', async () => {
     const directory = mkdtempSync(join(tmpdir(), 'iptvnator-hosted-retry-'));
     const blocker = createServer();

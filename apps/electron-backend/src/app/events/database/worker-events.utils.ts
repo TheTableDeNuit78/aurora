@@ -42,16 +42,20 @@ export function forwardWorkerEvent(
 export function handleWorkerRequest<TArgs extends unknown[]>(
     channel: DbWorkerOperation,
     buildPayload: (...args: TArgs) => unknown,
-    beforeRequest?: (event: Electron.IpcMainInvokeEvent, ...args: TArgs) => void
+    beforeRequest?: (event: Electron.IpcMainInvokeEvent, ...args: TArgs) => void,
+    /** Told once the worker answered (not when it threw). */
+    afterRequest?: () => void
 ): void {
     ipcMain.handle(channel, async (event, ...args: TArgs) => {
         try {
             await awaitSchemaReady();
             beforeRequest?.(event, ...args);
-            return await databaseWorkerClient.request(
+            const result = await databaseWorkerClient.request(
                 channel,
                 buildPayload(...args)
             );
+            afterRequest?.();
+            return result;
         } catch (error) {
             console.error(`Error handling ${channel}:`, error);
             throw error;

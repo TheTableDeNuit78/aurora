@@ -144,6 +144,29 @@ a {
     user-select: text;
 }
 
+// The phone's QR (T3): white quiet zone around the code so a camera reads it
+// on the dark theme too.
+.hosted-qr {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+
+    qrcode {
+        flex: none;
+        line-height: 0;
+        padding: 8px;
+        border-radius: 8px;
+        background: #fff;
+    }
+}
+
+@container (max-width: 580px) {
+    .hosted-qr {
+        align-items: flex-start;
+        flex-direction: column;
+    }
+}
+
 @container (max-width: 580px) {
     .server-header {
         grid-template-columns: minmax(0, 1fr);

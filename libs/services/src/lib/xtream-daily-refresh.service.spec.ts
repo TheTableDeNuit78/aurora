@@ -10,6 +10,7 @@ import {
     XtreamDailyRefreshService,
     type XtreamAccountUpdated,
 } from './xtream-daily-refresh.service';
+import { XTREAM_OPEN_CATALOGS } from './xtream-open-catalogs';
 import { XtreamPendingRestoreService } from './xtream-pending-restore.service';
 
 const account = {
@@ -342,5 +343,137 @@ describe('XtreamDailyRefreshService (R5, C207 b)', () => {
         });
         expect(bridge.xtreamUpdateCatalog).toHaveBeenCalledTimes(1);
         expect(db.updateXtreamPlaylistDetails).not.toHaveBeenCalled();
+    });
+
+    describe('with a wait before the reload (3R-NOUVEAUTES-AUTO, C251 b)', () => {
+        const flush = () => new Promise((resolve) => setTimeout(resolve, 0));
+        /** The account open in Films, Séries or Direct. */
+        let catalog: {
+            playlistId: () => string | null;
+            updatePlaylist: jest.Mock;
+            reloadCategories: jest.Mock;
+            reloadCachedContent: jest.Mock;
+        };
+        let heard: XtreamAccountUpdated[];
+
+        beforeEach(() => {
+            catalog = {
+                playlistId: () => 'p',
+                updatePlaylist: jest.fn(),
+                reloadCategories: jest.fn().mockResolvedValue(undefined),
+                reloadCachedContent: jest.fn().mockResolvedValue(undefined),
+            };
+            TestBed.inject(XTREAM_OPEN_CATALOGS).add(catalog);
+            heard = [];
+            service.observeUpdates((update) => heard.push(update));
+        });
+
+        it("the database, the open account's day and the result at once; the lists, the listeners and `changed` once the wait is over — the account no longer « en cours » meanwhile", async () => {
+            let over: () => void = () => undefined;
+            let updatingWhileWaiting: boolean | undefined;
+            const waitBeforeReload = jest.fn(() => {
+                updatingWhileWaiting = service.isUpdating('p');
+                return new Promise<void>((resolve) => {
+                    over = resolve;
+                });
+            });
+            answer({
+                types: [
+                    { type: 'movie', downloaded: true, ...unchanged, added: 1 },
+                ],
+            });
+
+            const result = await service.updateAccount(account, {
+                waitBeforeReload,
+            });
+            const day = (result as { updateDate: number }).updateDate;
+            expect(result).toEqual(
+                expect.objectContaining({ status: 'done', changed: true })
+            );
+            expect(db.updateXtreamPlaylistDetails).toHaveBeenCalledWith({
+                id: 'p',
+                updateDate: day,
+            });
+            // The open account holds the day before the store hears of it
+            // (R5-cache-vide).
+            expect(catalog.updatePlaylist).toHaveBeenCalledWith({
+                updateDate: day,
+            });
+
+            await flush();
+            expect(waitBeforeReload).toHaveBeenCalledTimes(1);
+            expect(updatingWhileWaiting).toBe(false);
+            expect(service.isUpdating('p')).toBe(false);
+            expect(catalog.reloadCategories).not.toHaveBeenCalled();
+            expect(heard).toEqual([]);
+            expect(service.changed()).toBeNull();
+
+            over();
+            await flush();
+            expect(catalog.reloadCategories).toHaveBeenCalledTimes(1);
+            expect(catalog.reloadCachedContent).toHaveBeenCalledTimes(1);
+            expect(heard).toEqual([
+                { playlistId: 'p', changed: true, updateDate: day },
+            ]);
+            expect(service.changed()?.playlistId).toBe('p');
+            // The day, told once.
+            expect(catalog.updatePlaylist).toHaveBeenCalledTimes(1);
+        });
+
+        it('« Actualiser » meanwhile runs and reloads at once; a wait that fails reloads all the same; nothing changed, nothing waits', async () => {
+            let fail: (error: Error) => void = () => undefined;
+            const waitBeforeReload = () =>
+                new Promise<void>((_resolve, reject) => {
+                    fail = reject;
+                });
+            answer({
+                types: [
+                    { type: 'movie', downloaded: true, ...unchanged, added: 1 },
+                ],
+            });
+            await service.updateAccount(account, { waitBeforeReload });
+            await flush();
+            expect(catalog.reloadCategories).not.toHaveBeenCalled();
+
+            // Hugo's « Actualiser » while the film plays: never « busy »,
+            // and its lists read again at once.
+            answer({
+                types: [
+                    {
+                        type: 'movie',
+                        downloaded: true,
+                        ...unchanged,
+                        updated: 2,
+                    },
+                ],
+            });
+            await expect(service.updateAccount(account)).resolves.toEqual(
+                expect.objectContaining({ status: 'done', changed: true })
+            );
+            expect(catalog.reloadCategories).toHaveBeenCalledTimes(1);
+            expect(heard).toHaveLength(1);
+
+            fail(new Error('the wait failed'));
+            await flush();
+            expect(catalog.reloadCategories).toHaveBeenCalledTimes(2);
+            expect(heard).toHaveLength(2);
+
+            // Read in full, nothing changed: the day alone, told at once.
+            answer({
+                types: [{ type: 'movie', downloaded: true, ...unchanged }],
+            });
+            const never = jest.fn(() => new Promise<void>(() => undefined));
+            const quiet = await service.updateAccount(account, {
+                waitBeforeReload: never,
+            });
+            await flush();
+            expect(never).not.toHaveBeenCalled();
+            expect(heard[2]).toEqual({
+                playlistId: 'p',
+                changed: false,
+                updateDate: (quiet as { updateDate: number }).updateDate,
+            });
+            expect(catalog.reloadCategories).toHaveBeenCalledTimes(2);
+        });
     });
 });

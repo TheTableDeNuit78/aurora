@@ -82,7 +82,12 @@
                                 i,
                                 title,
                                 tileNow?.program?.title
-                            )
+                            ) +
+                            (isMuted(item)
+                                ? ' · ' +
+                                  ('WORKSPACE.SHOWCASE_TOOLBAR.MUTED_TITLE'
+                                      | translate)
+                                : '')
                           : auroraTiles()
                             ? channelTiles.tileLabel(
                                   i,
@@ -197,6 +202,42 @@
                             }}</span>
                         </span>
                     }
+                    <!-- C241 b (Hugo, 30 Nov 2026 at 19:32): the tile's « ⚠ »
+                         and grey hourglass on the row too, in a place of their
+                         own by the star — the row never moves when a verdict
+                         comes. The old list had none (`LivePage.tsx:144-165`):
+                         the view chosen no longer changes what the app says of
+                         a channel. -->
+                    <span class="channel-row-mark">
+                        @if (isMuted(item)) {
+                            <span
+                                class="channel-row-muted"
+                                data-test-id="channel-row-muted"
+                                aria-hidden="true"
+                                [attr.title]="
+                                    'WORKSPACE.SHOWCASE_TOOLBAR.MUTED_TITLE'
+                                        | translate
+                                "
+                            >
+                                <mat-icon svgIcon="warning" />
+                            </span>
+                        } @else if (isUnchecked(item)) {
+                            <span
+                                class="channel-row-unchecked"
+                                data-test-id="channel-row-unchecked"
+                                aria-hidden="true"
+                                [attr.title]="
+                                    'WORKSPACE.SHOWCASE_TOOLBAR.UNCHECKED_TITLE'
+                                        | translate
+                                "
+                            >
+                                <span
+                                    class="mat-icon notranslate mat-icon-no-color"
+                                    [innerHTML]="uncheckedIcon"
+                                ></span>
+                            </span>
+                        }
+                    </span>
                     <span class="grid-row-end">
                         @let channelFavoriteId = favoriteIdOf(i);
                         @if (channelFavoriteId !== null) {
@@ -313,6 +354,24 @@
                             "
                         >
                             <mat-icon svgIcon="warning" />
+                        </span>
+                    } @else if (isUnchecked(item)) {
+                        <!-- 3R-T1, C232 a′: not asked of late — a grey
+                             hourglass in the ⚠'s place, until the checker has
+                             asked it. Drawn once for every tile (R1). -->
+                        <span
+                            class="channel-tile-unchecked"
+                            data-test-id="channel-tile-unchecked"
+                            aria-hidden="true"
+                            [attr.title]="
+                                'WORKSPACE.SHOWCASE_TOOLBAR.UNCHECKED_TITLE'
+                                    | translate
+                            "
+                        >
+                            <span
+                                class="mat-icon notranslate mat-icon-no-color"
+                                [innerHTML]="uncheckedIcon"
+                            ></span>
                         </span>
                     }
                     <!-- A word space after the tag, the number and the name

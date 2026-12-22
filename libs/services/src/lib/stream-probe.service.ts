@@ -29,6 +29,9 @@ const OPENED_KEPT_MS = 15 * 60_000;
 /** At most this many, the oldest dropped: a long sweep never grows it unbounded. */
 const MAX_OPENED = 1000;
 
+/** Names each probe its caller may cut, for the main process. */
+let cuttableProbes = 0;
+
 interface CacheEntry {
     result: VodSourceProbeResult;
     storedAt: number;
@@ -98,14 +101,18 @@ export class StreamProbeService {
      * that requires them answers 401/403 without them, and a source that plays
      * fine must never be reported as dead.
      * @param options `detectEmptyBody` (C72 A) waits for the first byte.
+     * @param signal 3R-T1, add (4): aborted, the probe is cut in the main
+     * process at once — the account's place freed — and answers « unknown »,
+     * kept nowhere. Such a probe runs on its own: cut, it answers nobody else.
      */
     async probe(
         url: string,
         method: 'GET' | 'HEAD' = 'HEAD',
         headers?: StreamProbeHeaders,
-        options?: StreamProbeOptions
+        options?: StreamProbeOptions,
+        signal?: AbortSignal
     ): Promise<VodSourceProbeResult> {
-        if (!this.isAvailable || !url) {
+        if (!this.isAvailable || !url || signal?.aborted) {
             // Not "offline" — we are simply unable to find out.
             return { status: 'unknown' };
         }
@@ -119,6 +126,9 @@ export class StreamProbeService {
         const pending = this.inFlight.get(key);
         if (pending) {
             return pending;
+        }
+        if (signal) {
+            return this.runProbe(url, method, headers, options, signal);
         }
 
         const request = this.runProbe(url, method, headers, options).finally(
@@ -164,16 +174,28 @@ export class StreamProbeService {
         url: string,
         method: 'GET' | 'HEAD',
         headers?: StreamProbeHeaders,
-        options?: StreamProbeOptions
+        options?: StreamProbeOptions,
+        signal?: AbortSignal
     ): Promise<VodSourceProbeResult> {
         let result: VodSourceProbeResult;
         // The method of the request that gave the answer (a HEAD may retry).
         let answeredBy = method;
+        const probeId = signal ? `probe-${++cuttableProbes}` : undefined;
+        const cut = () =>
+            void window.electron
+                .cancelStreamProbe?.(probeId ?? '')
+                ?.catch(() => undefined);
+        signal?.addEventListener('abort', cut, { once: true });
         // Without the option, the bridge is asked exactly as before.
         const ask = (asked: 'GET' | 'HEAD') =>
-            options?.detectEmptyBody
-                ? window.electron.probeStreamUrl(url, asked, headers, options)
-                : window.electron.probeStreamUrl(url, asked, headers);
+            probeId
+                ? window.electron.probeStreamUrl(url, asked, headers, {
+                      ...options,
+                      probeId,
+                  })
+                : options?.detectEmptyBody
+                  ? window.electron.probeStreamUrl(url, asked, headers, options)
+                  : window.electron.probeStreamUrl(url, asked, headers);
 
         try {
             let response = await ask(method);
@@ -182,7 +204,11 @@ export class StreamProbeService {
             // happily over GET. Reporting those as unavailable would be a
             // confident lie, so retry once with the ranged GET the main process
             // already supports.
-            if (method === 'HEAD' && refusesHeadRequests(response.status)) {
+            if (
+                method === 'HEAD' &&
+                refusesHeadRequests(response.status) &&
+                !signal?.aborted
+            ) {
                 answeredBy = 'GET';
                 response = await ask('GET');
             }
@@ -203,6 +229,9 @@ export class StreamProbeService {
             console.warn('Stream probe failed:', redactSensitiveData(error));
             result = { status: 'unknown' };
         }
+        signal?.removeEventListener('abort', cut);
+        // Cut: whatever came back says nothing, and is kept nowhere.
+        if (signal?.aborted) return { status: 'unknown' };
 
         // A GET the provider answered opened the stream (`openedWithin`).
         if (answeredBy === 'GET' && result.status === 'ok') {

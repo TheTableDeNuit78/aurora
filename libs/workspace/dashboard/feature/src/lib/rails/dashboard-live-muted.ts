@@ -16,7 +16,7 @@ import type { PlaylistMeta } from '@iptvnator/shared/interfaces';
 // Its own entry, never the barrel: the barrel brings every web player (2.6 MB:
 // video.js, hls.js, shaka, mpegts, artplayer) and the embedded one into the
 // home page's load, ~110 ms more to its first content (30 Nov 2026).
-import { PlayingStreamsService } from '@iptvnator/ui/playback/playing-streams';
+import { PlayingAnywhereService } from '@iptvnator/ui/playback/playing-streams';
 
 /** A live channel a home rail shows: its account and its stream id. */
 export interface DashboardLiveChannel {
@@ -79,7 +79,7 @@ export function injectDashboardLiveMuted(
 } {
     const injector = inject(Injector);
     const checker = inject(LiveChannelChecker);
-    checker.usePlayback(() => injector.get(PlayingStreamsService));
+    checker.usePlayback(() => injector.get(PlayingAnywhereService));
     const key = `home-${++screens}`;
     const keys = new Set<string>();
 

@@ -398,6 +398,77 @@ describe('CategoryContentViewComponent', () => {
         );
     });
 
+    // C246 a (Hugo, 30 Nov 2026 at 20:00): the phone has no showcase, hence no
+    // toolbar; the PC's ⚠ reach it all the same — the switch beside the lists,
+    // the muted cards faded.
+    it('offers « Masquer ceux qui ne répondent pas » outside the showcase, and fades the muted cards (C246 a)', () => {
+        const supported = signal(true);
+        const count = signal(0);
+        const ids = signal<ReadonlySet<string>>(new Set());
+        const enabled = signal(false);
+        const setEnabled = jest.fn((value: boolean) => enabled.set(value));
+        const facade = catalog as unknown as { mutedTitles?: unknown };
+        facade.mutedTitles = { supported, count, ids, enabled, setEnabled };
+        const host = fixture.nativeElement as HTMLElement;
+        const button = () =>
+            host.querySelector<HTMLButtonElement>(
+                '[data-test-id="catalog-header-controls"] [data-test-id="catalog-hide-muted"]'
+            );
+        const gridMuted = () =>
+            (
+                fixture.debugElement.query(By.css('app-grid-list'))
+                    .componentInstance as {
+                    mutedIds(): ReadonlySet<string> | null;
+                }
+            ).mutedIds();
+        try {
+            isPaginatedContentLoading.set(false);
+            categoryItemCount.set(40);
+            fixture.detectChanges();
+            // Nothing muted, no sort list: no switch, no row of controls.
+            expect(button()).toBeNull();
+            expect(
+                host.querySelector('[data-test-id="catalog-header-controls"]')
+            ).toBeNull();
+
+            count.set(1);
+            ids.set(new Set(['20000']));
+            fixture.detectChanges();
+            expect(button()?.textContent).toContain(
+                'WORKSPACE.SHOWCASE_TOOLBAR.HIDE_MUTED'
+            );
+            expect(
+                button()
+                    ?.querySelector('mat-icon')
+                    ?.getAttribute('data-mat-icon-name')
+            ).toBe('warning');
+            expect(button()?.getAttribute('aria-pressed')).toBe('false');
+            expect([...(gridMuted() ?? [])]).toEqual(['20000']);
+
+            button()?.click();
+            fixture.detectChanges();
+            expect(setEnabled).toHaveBeenCalledWith(true);
+            expect(button()?.classList).toContain('is-on');
+            expect(button()?.getAttribute('aria-pressed')).toBe('true');
+
+            // Beside the sort list, after it.
+            contentSortMode.set('date-desc');
+            fixture.detectChanges();
+            expect(
+                host.querySelector('[data-test-id="catalog-sort-select"]')
+                    ?.nextElementSibling
+            ).toBe(button());
+
+            // A screen without a muted list: neither the switch nor a fade.
+            supported.set(false);
+            fixture.detectChanges();
+            expect(button()).toBeNull();
+            expect(gridMuted()).toBeNull();
+        } finally {
+            delete facade.mutedTitles;
+        }
+    });
+
     it('shows the active sort in its list and sends a new one to the store', () => {
         contentSortMode.set('name-desc');
         categoryItemCount.set(12);

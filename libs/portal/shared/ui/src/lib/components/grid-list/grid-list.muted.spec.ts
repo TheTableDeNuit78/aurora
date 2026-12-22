@@ -73,8 +73,8 @@ describe('GridListComponent — a muted film’s card (mutedIds)', () => {
     });
 
     // C103 A (direct.md § 2, `styles.css:3380-3395`): on Direct's tiles the
-    // old round « ⚠ » sits on the logo, which fades to 0.55; the list view
-    // had none (`LivePage.tsx:144-165`).
+    // old round « ⚠ » sits on the logo, which fades to 0.55; the old list
+    // view had none (`LivePage.tsx:144-165`) — ours has, since C241 b.
     describe('a muted channel on Direct', () => {
         const channels = (): GridListItem[] => [
             { xtream_id: 101, title: 'TF1', stream_icon: '' },
@@ -123,10 +123,125 @@ describe('GridListComponent — a muted film’s card (mutedIds)', () => {
             );
         });
 
-        it('puts none on the list view’s rows, as the old list', () => {
-            const rows = show(true);
+        // C241 b (Hugo, 30 Nov 2026 at 19:32): the list view's rows say it
+        // too — the old list had none; the view chosen no longer changes what
+        // the app says of a channel.
+        const rowMark = (row: HTMLElement, what: 'muted' | 'unchecked') =>
+            row.querySelector<HTMLElement>(
+                `[data-test-id="channel-row-${what}"]`
+            );
 
-            expect(rows.map((row) => badge(row))).toEqual([null, null]);
+        it('puts the « ⚠ » on the muted row too, by the star, in a place every row keeps (C241 b)', () => {
+            const [tf1, france2] = show(true);
+
+            expect(rowMark(tf1, 'muted')).toBeNull();
+            const mark = rowMark(france2, 'muted');
+            expect(mark).not.toBeNull();
+            expect(mark?.getAttribute('title')).toBe(
+                'WORKSPACE.SHOWCASE_TOOLBAR.MUTED_TITLE'
+            );
+            expect(
+                mark?.querySelector('mat-icon')?.getAttribute('svgicon')
+            ).toBe('warning');
+            // Its own place before the star: the row never moves.
+            expect(mark?.parentElement?.classList).toContain(
+                'channel-row-mark'
+            );
+            expect(
+                tf1.querySelector('.channel-row-mark + .grid-row-end')
+            ).not.toBeNull();
+            expect(
+                tf1.querySelector('.channel-row-mark')?.childElementCount
+            ).toBe(0);
+            // Never the tile's mark on a row.
+            expect([tf1, france2].map(badge)).toEqual([null, null]);
+            expect(france2.classList.contains('grid-card--muted')).toBe(true);
+        });
+
+        it('says it in the row’s name, as on the tile (C241 b)', () => {
+            const [tf1, france2] = show(true);
+
+            expect(tf1.getAttribute('aria-label')).not.toContain(
+                'WORKSPACE.SHOWCASE_TOOLBAR.MUTED_TITLE'
+            );
+            expect(france2.getAttribute('aria-label')).toContain(
+                'WORKSPACE.SHOWCASE_TOOLBAR.MUTED_TITLE'
+            );
+        });
+
+        // 3R-T1, C232 a′ (Hugo, 30 Nov 2026 at 17:50): a channel not asked
+        // of late carries a grey hourglass where the ⚠ would be — never both;
+        // its name unchanged. On the rows too since C241 b.
+        const hourglass = (card: HTMLElement) =>
+            card.querySelector<HTMLElement>(
+                '[data-test-id="channel-tile-unchecked"]'
+            );
+        const showUnchecked = (
+            rows: boolean,
+            uncheckedIds: ReadonlySet<string> | null
+        ) => {
+            fixture.componentRef.setInput('uncheckedIds', uncheckedIds);
+            return show(rows);
+        };
+
+        it('puts a grey hourglass on the tiles not asked yet, the « ⚠ » winning (C232 a′)', () => {
+            const [tf1] = showUnchecked(false, new Set(['101', '102']));
+
+            const mark = hourglass(tf1);
+            expect(mark).not.toBeNull();
+            expect(mark?.classList.contains('channel-tile-unchecked')).toBe(
+                true
+            );
+            expect(mark?.getAttribute('title')).toBe(
+                'WORKSPACE.SHOWCASE_TOOLBAR.UNCHECKED_TITLE'
+            );
+            // Drawn once for every tile, not a MatIcon each (R1).
+            expect(mark?.querySelector('mat-icon')).toBeNull();
+            expect(mark?.querySelector('.mat-icon svg')).not.toBeNull();
+            expect(mark?.closest('.channel-tile-logo')).toBeNull();
+            expect(badge(tf1)).toBeNull();
+            expect(tf1.getAttribute('aria-label')).toBe(
+                showUnchecked(false, null)[0].getAttribute('aria-label')
+            );
+
+            // France 2 answers without a byte: its ⚠, no hourglass.
+            const [, mutedOne] = showUnchecked(false, new Set(['101', '102']));
+            expect(hourglass(mutedOne)).toBeNull();
+            expect(badge(mutedOne)).not.toBeNull();
+        });
+
+        it('puts no hourglass without the list', () => {
+            expect(showUnchecked(false, null).map(hourglass)).toEqual([
+                null,
+                null,
+            ]);
+            expect(
+                showUnchecked(true, null).map((row) =>
+                    rowMark(row, 'unchecked')
+                )
+            ).toEqual([null, null]);
+        });
+
+        it('puts the grey hourglass on the rows not asked yet, the « ⚠ » winning (C241 b)', () => {
+            const [tf1, france2] = showUnchecked(true, new Set(['101', '102']));
+
+            const mark = rowMark(tf1, 'unchecked');
+            expect(mark).not.toBeNull();
+            expect(mark?.getAttribute('title')).toBe(
+                'WORKSPACE.SHOWCASE_TOOLBAR.UNCHECKED_TITLE'
+            );
+            // Drawn once for every row, as on the tile (R1).
+            expect(mark?.querySelector('mat-icon')).toBeNull();
+            expect(mark?.querySelector('.mat-icon svg')).not.toBeNull();
+            expect(rowMark(tf1, 'muted')).toBeNull();
+            expect(hourglass(tf1)).toBeNull();
+            expect(tf1.getAttribute('aria-label')).toBe(
+                showUnchecked(true, null)[0].getAttribute('aria-label')
+            );
+
+            // France 2 answers without a byte: its ⚠, no hourglass.
+            expect(rowMark(france2, 'unchecked')).toBeNull();
+            expect(rowMark(france2, 'muted')).not.toBeNull();
         });
     });
 });

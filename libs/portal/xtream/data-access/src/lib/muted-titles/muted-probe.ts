@@ -123,7 +123,8 @@ export interface MutedTitleProbe {
         url: string,
         method: 'GET',
         headers: StreamProbeHeaders,
-        options: { detectEmptyBody: true }
+        options: { detectEmptyBody: true },
+        signal?: AbortSignal
     ): Promise<VodSourceProbeResult>;
 }
 
@@ -136,11 +137,14 @@ export async function probeMutedTitle(
     probes: MutedTitleProbe,
     streamUrl: string,
     headers: StreamProbeHeaders,
-    confirmRefusal?: () => Promise<boolean>
+    confirmRefusal?: () => Promise<boolean>,
+    signal?: AbortSignal
 ): Promise<boolean | null> {
-    const result = await probes.probe(streamUrl, 'GET', headers, {
-        detectEmptyBody: true,
-    });
+    const options = { detectEmptyBody: true } as const;
+    // 3R-T1, add (4): a signal cuts the probe in flight (the main process).
+    const result = await (signal
+        ? probes.probe(streamUrl, 'GET', headers, options, signal)
+        : probes.probe(streamUrl, 'GET', headers, options));
     const muted = mutedVerdict(result);
     if (
         muted === null &&

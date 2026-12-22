@@ -9,6 +9,8 @@ import { createSourcesRouter } from './sources-router';
 import { createHistoryRouter } from './history-router';
 import { createFavoriteRouter } from './favorites-router';
 import { createActivityRouter } from './activity-router';
+import { createAuroraMutedRouter } from './aurora-muted-router';
+import { createAuroraPlayingRouter } from './aurora-playing-router';
 import { createTmdbTransferRouter } from '../tmdb-transfer/tmdb-transfer-router';
 
 export const DEFAULT_MAX_DOCUMENT_BYTES = 64 * 1024 * 1024;
@@ -49,6 +51,10 @@ export function mountServerStorage(
             createTmdbTransferRouter(options.storage.database.instanceId)
         );
         app.use('/v1', createActivityRouter(options.storage));
+        // C246 a: the ⚠ titles, shared by the PC and its phone.
+        app.use('/v1', createAuroraMutedRouter(options.storage));
+        // T3, step 5: what the phone reads, for the PC's checker.
+        app.use('/v1', createAuroraPlayingRouter(options.storage));
         app.use('/v1', createFavoriteRouter(options.storage));
         app.use('/v1', createHistoryRouter(options.storage));
         app.use(

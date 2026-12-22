@@ -1,4 +1,4 @@
-import { randomBytes } from 'node:crypto';
+import { randomBytes, randomUUID } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { networkInterfaces } from 'node:os';
 import { join } from 'node:path';
@@ -12,13 +12,30 @@ import {
 } from 'electron';
 import { getIptvnatorDataRoot } from '@iptvnator/shared/database/path-utils';
 import {
+    AURORA_PLAYING_PATH,
+    HOSTED_MIRROR_APPLIED,
+    HOSTED_MIRROR_WATCHED_CHANGED,
     HOSTED_SERVER_ACCESS_CODE,
     HOSTED_SERVER_CONTROL,
     HOSTED_SERVER_PORT,
+    type HostedMirrorWatchedChanged,
     type HostedServerStatus,
     type HostedServerWorkerMessage,
+    type Playlist,
 } from '@iptvnator/shared/interfaces';
+import { sourceFromPlaylist } from '@iptvnator/shared/interfaces/source-definition';
+import { databaseWorkerClient } from './database-worker-client';
+import { onPcAccountsChanged } from './hosted-mirror-signal';
+import { pcActivityDb } from './hosted-server-activity-db';
+import { mirrorActivity } from './hosted-server-activity-mirror';
+import { mirrorMuted } from './hosted-mirror-muted';
+import { createPlayingRelay } from './hosted-playing-relay';
+import { createMirrorRunner } from './hosted-server-mirror-runner';
 import {
+    HOSTED_MIRROR_ACTIVITY,
+    HOSTED_MIRROR_DEVICE,
+    HOSTED_MIRROR_LINKS,
+    HOSTED_MIRROR_MUTED,
     HOSTED_SERVER_ENABLED,
     HOSTED_SERVER_LAN_ADDRESS,
     store,
@@ -26,10 +43,146 @@ import {
 
 import {
     getHostedServerAccessCode,
+    getHostedServerInstanceId,
     HOSTED_SERVER_LOCAL_URL,
     setHostedServerSession,
 } from './hosted-server-session';
 const PORT = HOSTED_SERVER_PORT;
+
+/**
+ * T3 step 3: a pass every minute while the server runs, for what waited on
+ * the PC's catalog (a favourite of the phone whose title the PC has not
+ * loaded yet); a quiet pass writes nothing.
+ */
+const ACTIVITY_SWEEP_MS = 60_000;
+let sweep: ReturnType<typeof setInterval> | undefined;
+
+let mirrorWindow: () => BrowserWindow | null = () => null;
+/** The page of the main window, where the checker keeps its ⚠. */
+const mainPage = () => {
+    const window = mirrorWindow();
+    return window && !window.isDestroyed() ? window.webContents : null;
+};
+
+/** The PC's own device id on its server, made once. */
+function mirrorDeviceId(): string {
+    const saved = store.get(HOSTED_MIRROR_DEVICE, '');
+    if (typeof saved === 'string' && /^pc-[0-9a-f-]{36}$/.test(saved))
+        return saved;
+    const made = `pc-${randomUUID()}`;
+    store.set(HOSTED_MIRROR_DEVICE, made);
+    return made;
+}
+
+const playlists = () =>
+    databaseWorkerClient.request<Playlist[]>('DB_GET_APP_PLAYLISTS', {});
+
+/** The PC's Xtream accounts its server holds: PC id and the server's id. */
+async function sharedXtreamAccounts() {
+    const links = store.get(HOSTED_MIRROR_LINKS, {});
+    return (await playlists())
+        .filter(
+            (playlist) =>
+                links[playlist._id] &&
+                sourceFromPlaylist(playlist, false).kind === 'xtream'
+        )
+        .map((playlist) => ({
+            pcId: playlist._id,
+            remoteId: links[playlist._id].remoteId,
+        }));
+}
+
+/** The PC's way into its own server, while it runs. */
+const ownSession = () => {
+    const code = getHostedServerAccessCode();
+    return state.state === 'running' && code
+        ? {
+              apiUrl: `${HOSTED_SERVER_LOCAL_URL}/api`,
+              code,
+              instanceId: getHostedServerInstanceId(),
+          }
+        : undefined;
+};
+
+/** T3 (C245 b): the PC's accounts on its own server, and back. */
+const mirror = createMirrorRunner({
+    session: ownSession,
+    window: () => mirrorWindow(),
+    playlists,
+    links: () => store.get(HOSTED_MIRROR_LINKS, {}),
+    keepLinks: (links) => store.set(HOSTED_MIRROR_LINKS, links),
+    // T3 step 3: then favourites, views and resume points of the Xtream
+    // accounts both sides hold (C233 a; Hugo, 30 Nov 2026 at 18:24).
+    afterAccounts: async ({ apiUrl, code, instanceId }) => {
+        if (!instanceId) return;
+        const result = await mirrorActivity({
+            apiUrl,
+            code,
+            instanceId,
+            deviceId: mirrorDeviceId(),
+            accounts: sharedXtreamAccounts,
+            db: pcActivityDb((channel, payload) =>
+                databaseWorkerClient.request(
+                    channel as Parameters<
+                        typeof databaseWorkerClient.request
+                    >[0],
+                    payload
+                )
+            ),
+            state: () => store.get(HOSTED_MIRROR_ACTIVITY, {}),
+            keepState: (next) => store.set(HOSTED_MIRROR_ACTIVITY, next),
+        });
+        for (const error of result.errors)
+            console.warn(`[hosted-mirror] activity ${error}`);
+        const changed: HostedMirrorWatchedChanged = {
+            favorites: result.toPc.favorites > 0,
+            history: result.toPc.history > 0,
+            positions: result.toPc.positions > 0,
+        };
+        const window = mirrorWindow();
+        if (
+            (changed.favorites || changed.history || changed.positions) &&
+            window &&
+            !window.isDestroyed()
+        )
+            window.webContents.send(HOSTED_MIRROR_WATCHED_CHANGED, changed);
+        // C246 a: then the ⚠ titles, in the page where the checker keeps them.
+        try {
+            await mirrorMuted({
+                apiUrl,
+                code,
+                instanceId,
+                accounts: sharedXtreamAccounts,
+                page: mainPage,
+                memory: () => store.get(HOSTED_MIRROR_MUTED, undefined),
+                keep: (memory) => store.set(HOSTED_MIRROR_MUTED, memory),
+            });
+        } catch (error) {
+            console.warn(
+                `[hosted-mirror] muted titles: ${(error as Error)?.message ?? String(error)}`
+            );
+        }
+    },
+    log: (message) => console.warn(message),
+});
+
+/** T3 step 5: what the phone reads, for the PC's ⚠ checker. */
+const playingRelay = createPlayingRelay({
+    session: ownSession,
+    page: mainPage,
+    log: (message) => console.warn(message),
+});
+
+// An account, a favourite, a view or a resume point of the PC was written:
+// its server takes it (T3).
+onPcAccountsChanged(() => {
+    if (state.state === 'running') mirror.schedule();
+});
+
+function stopSweep(): void {
+    if (sweep) clearInterval(sweep);
+    sweep = undefined;
+}
 const dataDir = () => join(getIptvnatorDataRoot(), 'hosted-server');
 
 function accessCode(): string {
@@ -88,6 +241,31 @@ function privateAddresses(): string[] {
     ];
 }
 
+/**
+ * C233 a (Hugo, 30 Nov 2026): the address the server was shared on — or,
+ * once the box gave the PC another one, the private address closest to it
+ * (the most leading parts in common: its network first). The server keeps
+ * reaching the house's devices without anybody choosing again. None shared
+ * before, or none left: local only.
+ */
+export function hostedLanAddressFor(
+    saved: string,
+    available: readonly string[]
+): string {
+    if (!saved || available.length === 0) return '';
+    if (available.includes(saved)) return saved;
+    const parts = saved.split('.');
+    const common = (address: string) => {
+        const other = address.split('.');
+        let count = 0;
+        while (count < 4 && other[count] === parts[count]) count++;
+        return count;
+    };
+    return available.reduce((best, address) =>
+        common(address) > common(best) ? address : best
+    );
+}
+
 function status(): HostedServerStatus {
     const { entry, assets } = paths();
     if (!existsSync(entry) || !existsSync(join(assets, 'index.html')))
@@ -109,7 +287,7 @@ function status(): HostedServerStatus {
 async function start(lanAddress: string): Promise<void> {
     if (child || status().state === 'unavailable') return;
     state = { state: 'starting' };
-    const lanHost = privateAddresses().includes(lanAddress) ? lanAddress : '';
+    const lanHost = hostedLanAddressFor(lanAddress, privateAddresses());
     let failure: HostedServerStatus['error'] = 'startup';
     try {
         const { entry, assets } = paths();
@@ -133,25 +311,37 @@ async function start(lanAddress: string): Promise<void> {
         child = process;
         const instanceId = await new Promise<string>((resolve, reject) => {
             const timeout = setTimeout(() => reject(new Error()), 20000);
-            process.once('message', (message: HostedServerWorkerMessage) => {
-                clearTimeout(timeout);
-                if ('ready' in message) resolve(message.instanceId);
-                else {
+            // A device's write (`changed`) may come before `ready`: only
+            // `ready` or `error` ends the wait.
+            const onMessage = (message: HostedServerWorkerMessage) => {
+                if ('ready' in message) {
+                    process.off('message', onMessage);
+                    clearTimeout(timeout);
+                    resolve(message.instanceId);
+                } else if ('error' in message) {
+                    process.off('message', onMessage);
+                    clearTimeout(timeout);
                     failure = message.error;
                     reject(new Error());
                 }
-            });
+            };
+            process.on('message', onMessage);
             process.once('exit', () => {
                 clearTimeout(timeout);
                 if (child !== process) return;
                 child = undefined;
+                stopSweep();
+                mirror.stop();
+                void playingRelay.stop();
                 setHostedServerSession();
                 if (state.state !== 'stopping')
                     state = { state: 'error', error: failure };
                 reject(new Error());
             });
         });
-        store.set(HOSTED_SERVER_LAN_ADDRESS, lanAddress);
+        // The address taken in place of a gone one is the one kept from now
+        // on; with none on the network for now, the chosen one stays.
+        store.set(HOSTED_SERVER_LAN_ADDRESS, lanHost || lanAddress);
         store.set(HOSTED_SERVER_ENABLED, true);
         setHostedServerSession({ instanceId, code });
         state = {
@@ -159,6 +349,18 @@ async function start(lanAddress: string): Promise<void> {
             localUrl: HOSTED_SERVER_LOCAL_URL,
             ...(lanHost ? { lanUrl: `http://${lanHost}:${PORT}` } : {}),
         };
+        // A device wrote on the server (the phone's page): the PC takes it —
+        // what the phone reads goes to the checker, the rest to the mirror.
+        process.on('message', (message: HostedServerWorkerMessage) => {
+            if (message && typeof message === 'object' && 'changed' in message)
+                if (message.changed === AURORA_PLAYING_PATH)
+                    void playingRelay.refresh();
+                else mirror.schedule();
+        });
+        mirror.schedule();
+        stopSweep();
+        sweep = setInterval(() => mirror.schedule(), ACTIVITY_SWEEP_MS);
+        sweep.unref?.();
     } catch {
         child?.kill();
         state = { state: 'error', error: failure };
@@ -169,6 +371,9 @@ async function shutdownWorker(): Promise<void> {
     const process = child;
     if (process) {
         state = { state: 'stopping' };
+        stopSweep();
+        mirror.stop();
+        void playingRelay.stop();
         await new Promise<void>((resolve) => {
             const timeout = setTimeout(() => process.kill(), 6000);
             process.once('exit', () => {
@@ -202,6 +407,7 @@ export function stopHostedServerOnQuit(): void {
 export function registerHostedServerEvents(
     getWindow: () => BrowserWindow | null
 ): void {
+    mirrorWindow = getWindow;
     const checkSender = (event: IpcMainInvokeEvent) => {
         if (
             event.sender !== getWindow()?.webContents ||
@@ -238,4 +444,11 @@ export function registerHostedServerEvents(
         if (state.state !== 'running') throw new Error('Server is unavailable');
         return getHostedServerAccessCode();
     });
+    ipcMain.handle(
+        HOSTED_MIRROR_APPLIED,
+        (event, requestId: unknown, ids: unknown) => {
+            checkSender(event);
+            mirror.applied(requestId, ids);
+        }
+    );
 }

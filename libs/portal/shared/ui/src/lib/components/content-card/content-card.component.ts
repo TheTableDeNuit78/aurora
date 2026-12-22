@@ -119,6 +119,13 @@ export class ContentCardComponent {
      */
     readonly aurora = input<boolean>(false);
 
+    /**
+     * C239 g (Hugo, 30 Nov 2026 at 19:32 and 19:43): a channel's mark, as on
+     * Direct's tiles — its « ⚠ » (it answers without a byte), or the grey
+     * hourglass of one not checked yet (C232 a′). Null, every other card.
+     */
+    readonly channelMark = input<'muted' | 'unchecked' | null>(null);
+
     /** Emitted when the card is clicked */
     readonly cardClick = output<void>();
     /**

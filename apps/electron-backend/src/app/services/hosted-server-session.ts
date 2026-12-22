@@ -11,6 +11,11 @@ export function setHostedServerSession(value?: typeof session): void {
     session = value;
 }
 
+/** The running server's own id (its routes answer 409 without it). */
+export function getHostedServerInstanceId(): string {
+    return session?.instanceId ?? '';
+}
+
 export function getHostedServerAccessCode(
     connection?: SourceServerConnection
 ): string {

@@ -5,9 +5,18 @@ import { AppComponent } from './app/app.component';
 import { appConfig, getInitialLanguage } from './app/app.config';
 import { applyEarlyThemePreset } from './app/early-theme';
 import { shouldPlayStartupIntro } from './app/intro/intro-gate';
-import { prepareSourceConnection } from '@iptvnator/services/source-sync/connection';
+import {
+    prepareSourceConnection,
+    sourceConnection,
+} from '@iptvnator/services/source-sync/connection';
 import { provideStartupIntro } from '@iptvnator/workspace/shell/util';
 import { preparePlayerLoading } from './player-loading-rollback';
+import {
+    QR_SYNC_PENDING_KEY,
+    enableSyncAfterQr,
+    pairFromQr,
+    syncLoaders,
+} from './qr-pairing';
 
 // The first frame in the preset's colours and typeface (`early-theme.ts`).
 applyEarlyThemePreset(window);
@@ -39,7 +48,10 @@ Promise.all([
     preparePlayerLoading(),
     rendererRecovery,
     registerAppDateLocale(getInitialLanguage()),
-    prepareSourceConnection(window.__IPTVNATOR_CONFIG__?.BACKEND_URL),
+    // A phone that scanned the PC's QR joins it first (T3, C237 a).
+    pairFromQr(window, window.__IPTVNATOR_CONFIG__?.BACKEND_URL).then(() =>
+        prepareSourceConnection(window.__IPTVNATOR_CONFIG__?.BACKEND_URL)
+    ),
 ])
     .then(() =>
         bootstrapApplication(AppComponent, {
@@ -58,7 +70,45 @@ Promise.all([
             ],
         })
     )
-    .then(() => {
+    .then((appRef) => {
+        // Favourites, history and Continue watching with the PC (C238 a).
+        if (localStorage.getItem(QR_SYNC_PENDING_KEY))
+            void enableSyncAfterQr(localStorage, syncLoaders(appRef.injector));
+        // The ⚠ titles with the PC (C246 a), on the phone: the PC gives and
+        // takes its own through its server's mirror (main process).
+        if (!window.electron)
+            void Promise.all([
+                import('./app/services/aurora-muted-sync'),
+                import('@iptvnator/services/source-sync'),
+            ]).then(([{ startAuroraMutedSync }, { requestSourceServer }]) =>
+                startAuroraMutedSync(window, {
+                    storage: localStorage,
+                    request: requestSourceServer,
+                    instanceId: () => sourceConnection()?.instanceId,
+                })
+            );
+        // What the phone reads, told to the PC's server, so the PC's ⚠
+        // checker waits while it reads (T3, step 5).
+        if (!window.electron)
+            void Promise.all([
+                import('./app/services/aurora-playing-report'),
+                import('@iptvnator/services/source-sync'),
+                import('@iptvnator/ui/playback/playing-streams'),
+            ]).then(
+                ([
+                    { startAuroraPlayingReport },
+                    { requestSourceServer },
+                    { PlayingStreamsService },
+                ]) =>
+                    startAuroraPlayingReport(window, {
+                        storage: localStorage,
+                        request: requestSourceServer,
+                        instanceId: () => sourceConnection()?.instanceId,
+                        playingNow: appRef.injector.get(PlayingStreamsService)
+                            .playingNow,
+                        injector: appRef.injector,
+                    })
+            );
         // Splash is rendered eagerly by index.html so the user sees something
         // immediately instead of a blank Material-grey background. Once Angular
         // is bootstrapped, AppComponent has rendered and we can drop the

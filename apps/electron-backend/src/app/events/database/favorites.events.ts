@@ -10,15 +10,19 @@ import type {
  */
 
 import type { XtreamBackupFavoriteItem } from '@iptvnator/shared/interfaces';
+import { pcActivityChanged } from '../../services/hosted-mirror-signal';
 import { handleWorkerRequest } from './worker-events.utils';
 
+// T3 step 3: each favourite the PC writes reaches its own server too.
 handleWorkerRequest(
     'DB_ADD_FAVORITE',
     (contentId: number, playlistId: string, backdropUrl?: string) => ({
         contentId,
         playlistId,
         backdropUrl,
-    })
+    }),
+    undefined,
+    pcActivityChanged
 );
 
 handleWorkerRequest(
@@ -26,7 +30,9 @@ handleWorkerRequest(
     (contentId: XtreamFavoriteRemovalRef, playlistId: string) => ({
         contentId,
         playlistId,
-    })
+    }),
+    undefined,
+    pcActivityChanged
 );
 
 handleWorkerRequest(
@@ -57,7 +63,9 @@ handleWorkerRequest(
         playlistId: string,
         favorites: XtreamBackupFavoriteItem[],
         restoreId?: string
-    ) => ({ playlistId, favorites, restoreId })
+    ) => ({ playlistId, favorites, restoreId }),
+    undefined,
+    pcActivityChanged
 );
 
 handleWorkerRequest('DB_GET_FAVORITES_FOR_BACKUP', (playlistId: string) => ({

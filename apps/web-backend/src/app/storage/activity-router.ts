@@ -1,4 +1,5 @@
 import express, { Router } from 'express';
+import { HOSTED_MIRROR_HEADER } from '@iptvnator/shared/interfaces';
 import {
     parseActivityAddress,
     parseActivityOperation,
@@ -58,7 +59,18 @@ export function createActivityRouter(storage: ServerStorage): Router {
             parseActivityOperation(req.body?.operation)
         );
         try {
-            res.json(service.states.apply(address, operation));
+            // The PC's own mirror keeps its resume point's real time (T3).
+            const writtenAt = req.body?.writtenAt;
+            res.json(
+                service.states.apply(
+                    address,
+                    operation,
+                    req.get(HOSTED_MIRROR_HEADER) &&
+                        typeof writtenAt === 'string'
+                        ? writtenAt
+                        : undefined
+                )
+            );
         } catch (error) {
             if (
                 error instanceof Error &&

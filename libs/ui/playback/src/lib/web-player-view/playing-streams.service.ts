@@ -1,4 +1,6 @@
 import {
+    computed,
+    DestroyRef,
     effect,
     inject,
     Injectable,
@@ -8,6 +10,11 @@ import {
 } from '@angular/core';
 import { PORTAL_EXTERNAL_PLAYBACK } from '@iptvnator/portal/shared/util';
 import { StreamProbeService } from '@iptvnator/services';
+import {
+    AURORA_ELSEWHERE_PLAYING_EVENT,
+    AURORA_ELSEWHERE_PLAYING_GLOBAL,
+    parseAuroraPlayingUrls,
+} from '@iptvnator/shared/interfaces';
 
 /**
  * The streams this app's players read, and those it stopped a moment ago,
@@ -97,6 +104,64 @@ export class PlayingStreamsService {
             ...this.probes.openedWithin(withinMs, nowMs),
         ];
     }
+}
+
+/**
+ * T3, step 5 (« le téléphone lit »): what this app's players read (above)
+ * and what Hugo's phone reads, as the PC's server tells the page — for the
+ * channel checker (`LiveCheckPlayback`): it waits while the phone reads on an
+ * account, and cuts its probe when the phone starts; and for the downloads'
+ * pause (3R-T3-tel-pendant-telechargement): the provider keeps the most
+ * recent connection, so the phone and this PC's download of a one-place
+ * account would cut each other, as this app's player did before C226 b.
+ * Never for « Compte plein » or a 407's count: there the phone is someone
+ * else, as the provider sees it. So its stops are not this app's
+ * (`stoppedWithin`): a stream the phone just let go, still counted by the
+ * provider, must not be taken for ours, or a refusal would read as a dead
+ * channel.
+ */
+@Injectable({ providedIn: 'root' })
+export class PlayingAnywhereService {
+    private readonly streams = inject(PlayingStreamsService);
+    private readonly elsewhere = signal<readonly string[]>(
+        readElsewherePlaying()
+    );
+
+    /** What the phone alone reads now (none of this app's players). */
+    readonly elsewhereNow: Signal<readonly string[]> =
+        this.elsewhere.asReadonly();
+
+    readonly playingNow: Signal<readonly string[]> = computed(() => {
+        const here = this.streams.playingNow();
+        const there = this.elsewhere();
+        return there.length ? [...here, ...there] : here;
+    });
+
+    constructor() {
+        if (typeof window === 'undefined') return;
+        const take = () => this.elsewhere.set(readElsewherePlaying());
+        window.addEventListener(AURORA_ELSEWHERE_PLAYING_EVENT, take);
+        inject(DestroyRef).onDestroy(() =>
+            window.removeEventListener(AURORA_ELSEWHERE_PLAYING_EVENT, take)
+        );
+    }
+
+    playingUrls(): string[] {
+        return [...this.streams.playingUrls(), ...untracked(this.elsewhere)];
+    }
+
+    stoppedWithin(withinMs: number, nowMs: number): string[] {
+        return this.streams.stoppedWithin(withinMs, nowMs);
+    }
+}
+
+function readElsewherePlaying(): string[] {
+    if (typeof window === 'undefined') return [];
+    return parseAuroraPlayingUrls(
+        (window as unknown as Record<string, unknown>)[
+            AURORA_ELSEWHERE_PLAYING_GLOBAL
+        ]
+    );
 }
 
 /**

@@ -35,7 +35,9 @@ describe('source server selection and authorization', () => {
         globalThis.fetch = originalFetch;
     });
 
-    it('keeps the token in the tab while a disconnected browser starts locally', async () => {
+    // C233 a: kept on the device (a phone that scanned the PC's QR stays
+    // connected once its browser closed), no longer in the tab only.
+    it('keeps the token on the device while a disconnected browser starts locally', async () => {
         const connection = {
             apiUrl: 'https://nas.test/api',
             instanceId: 'nas',
@@ -49,9 +51,10 @@ describe('source server selection and authorization', () => {
         await prepareSourceConnection(connection.apiUrl);
         expect(sourceProfileName()).toBe('iptvnator');
         expect(probe).not.toHaveBeenCalled();
-        expect(sessionStorage.getItem(tokenKey(connection))).toBe(
+        expect(localStorage.getItem(tokenKey(connection))).toBe(
             'synthetic-token'
         );
+        expect(sessionStorage.getItem(tokenKey(connection))).toBeNull();
         expect(readSavedBrowserSourceConnection()).toEqual({
             ...connection,
             hasToken: true,
@@ -61,7 +64,41 @@ describe('source server selection and authorization', () => {
         await prepareSourceConnection(connection.apiUrl);
         expect(probe).not.toHaveBeenCalled();
         expect(readSavedBrowserSourceConnection()).toBeNull();
+        expect(localStorage.getItem(tokenKey(connection))).toBeNull();
         expect(sessionStorage.getItem(tokenKey(connection))).toBeNull();
+    });
+
+    it('stays authorized once the browser closed, and still reads a tab-only token', async () => {
+        const connection = {
+            apiUrl: 'https://nas.test/api',
+            instanceId: 'nas',
+        };
+        const instance = {
+            service: 'iptvnator',
+            apiVersion: 1,
+            storage: 'server',
+            instanceId: connection.instanceId,
+            capabilities: ['sources-v1'],
+        };
+        saveBrowserSourceConnection(connection, 'kept-token');
+        sessionStorage.clear(); // the phone's browser was closed
+        await prepareSourceConnection();
+        verifySourceInstance(instance);
+        expect(sourceAuthorization(`${connection.apiUrl}/v1/sources`)).toEqual({
+            Authorization: 'Bearer kept-token',
+        });
+
+        // A token IPTVnator left in the tab is newer: it is read first…
+        sessionStorage.setItem(tokenKey(connection), 'tab-token');
+        expect(sourceAuthorization(`${connection.apiUrl}/v1/sources`)).toEqual({
+            Authorization: 'Bearer tab-token',
+        });
+        // …and keeping a code moves it to the device, clearing the tab's.
+        saveBrowserSourceConnection(connection, 'new-token');
+        expect(sessionStorage.getItem(tokenKey(connection))).toBeNull();
+        expect(sourceAuthorization(`${connection.apiUrl}/v1/sources`)).toEqual({
+            Authorization: 'Bearer new-token',
+        });
     });
 
     it.each([
@@ -469,7 +506,7 @@ describe('browser server settings', () => {
         expect(readSavedBrowserSourceConnection()).toBeNull();
     });
 
-    it('clears the previous tab token when the user connects to a different server', async () => {
+    it('clears the previous token when the user connects to a different server', async () => {
         saveBrowserSourceConnection(connection, token);
         disconnectBrowserSourceConnection();
         const next = { apiUrl: 'https://other.test/api', instanceId: 'other' };
@@ -485,8 +522,9 @@ describe('browser server settings', () => {
             null
         );
 
+        expect(localStorage.getItem(tokenKey(connection))).toBeNull();
         expect(sessionStorage.getItem(tokenKey(connection))).toBeNull();
-        expect(sessionStorage.getItem(tokenKey(next))).toBe('other-token');
+        expect(localStorage.getItem(tokenKey(next))).toBe('other-token');
     });
 
     it.each([401, 503])(

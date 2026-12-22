@@ -15,14 +15,14 @@ import {
     type LiveSweepCandidates,
 } from './live-muted-sweep';
 
-const none: LiveSweepCandidates = { visible: [], extras: [], rest: [] };
+const none: LiveSweepCandidates = { visible: [], extras: [] };
 const MIN = 60_000;
 
 describe('liveSweepOrder (R4, C212 a)', () => {
-    it('asks the tiles on screen first, then the recent and favourite channels, then the rest of the category, each once', () => {
+    it('asks the tiles on screen first, then the recent and favourite channels, each once', () => {
         expect(
             liveSweepOrder(
-                { visible: [5, 6], extras: [9, 5], rest: [1, 6, 2, 9] },
+                { visible: [5, 6], extras: [9, 5, 1, 6, 2, 9] },
                 new Set(),
                 new Map(),
                 0
@@ -33,7 +33,7 @@ describe('liveSweepOrder (R4, C212 a)', () => {
     it('leaves the muted channels to the minute recheck', () => {
         expect(
             liveSweepOrder(
-                { visible: [1, 2], extras: [3], rest: [] },
+                { visible: [1, 2], extras: [3] },
                 new Set([2, 3]),
                 new Map(),
                 0
@@ -57,22 +57,20 @@ describe('liveSweepOrder (R4, C212 a)', () => {
         ).toEqual([1, 3]);
     });
 
-    it('3R-T1: the screen, the 50 that follow it, his own, the category, then the account’s channels', () => {
+    it('3R-T1 and C239 b: the screen, the screen that follows it, then his recent and favourite ones — nothing else', () => {
         const candidates: LiveSweepCandidates = {
             visible: [1],
-            ahead: [2, 1],
-            extras: [3],
-            rest: [4],
-            everywhere: [5, 2, 6],
+            ahead: [2, 1, 4],
+            extras: [3, 2, 5],
         };
+        expect(liveSweepOrder(candidates, new Set([5]), new Map(), 0)).toEqual([
+            1, 2, 4, 3,
+        ]);
         expect(
-            liveSweepOrder(candidates, new Set([6]), new Map(), 0)
-        ).toEqual([1, 2, 3, 4, 5]);
-        expect(liveSweepFirst(candidates, new Set(), new Map([[1, 0]]), 1)).toBe(
-            2
-        );
+            liveSweepFirst(candidates, new Set(), new Map([[1, 0]]), 1)
+        ).toBe(2);
         expect(
-            liveSweepFirst({ ...none, everywhere: [9] }, new Set([9]), new Map(), 0)
+            liveSweepFirst({ ...none, extras: [9] }, new Set([9]), new Map(), 0)
         ).toBeUndefined();
     });
 
@@ -92,7 +90,7 @@ describe('liveSweepNextDue', () => {
     it('is when the oldest answer of the page turns 30 minutes old', () => {
         expect(
             liveSweepNextDue(
-                { ...none, visible: [1, 2], rest: [3] },
+                { ...none, visible: [1, 2], extras: [3] },
                 new Set([3]),
                 new Map([
                     [1, 10 * MIN],
@@ -167,10 +165,7 @@ describe('LiveMutedSweep', () => {
             await new Promise((resolve) => setTimeout(resolve, 100));
         },
     });
-    const create = (
-        firstDelayMs = 0,
-        retryMs?: number | (() => number)
-    ) =>
+    const create = (firstDelayMs = 0, retryMs?: number | (() => number)) =>
         new LiveMutedSweep(page(), {
             now: () => Date.now(),
             pauseMs: 250,
@@ -189,7 +184,7 @@ describe('LiveMutedSweep', () => {
     beforeEach(() => {
         jest.useFakeTimers({ now: 1_000 * MIN });
         localStorage.clear();
-        candidates = { visible: [1, 2], extras: [3], rest: [4, 5] };
+        candidates = { visible: [1, 2], extras: [3, 4, 5] };
         muted = new Set();
         idle = true;
         room = true;
@@ -276,13 +271,13 @@ describe('LiveMutedSweep', () => {
     it('3R-T1: the dates changed here and not written yet go back on what someone else wrote', async () => {
         const sweep = create();
         const key = `${LIVE_ASKED_STORAGE_PREFIX}a`;
-        candidates = { visible: [1] };
+        candidates = { visible: [1], extras: [] };
         sweep.poke();
         await pass(1_000);
         expect(asked).toEqual([1]);
         // Before the batch is written, a fixture writes its own list.
         localStorage.setItem(key, JSON.stringify([[7, Date.now()]]));
-        candidates = { visible: [7, 8, 1] };
+        candidates = { visible: [7, 8, 1], extras: [] };
         sweep.poke();
         await pass(1_000 + LIVE_ASKED_WRITE_MS);
         expect(asked).toEqual([1, 8]);
@@ -379,7 +374,6 @@ describe('LiveMutedSweep', () => {
         candidates = {
             visible: Array.from({ length: 25 }, (_, i) => i + 1),
             extras: [],
-            rest: [],
         };
         await pass(MIN + 20_000);
         expect(asked).toHaveLength(25);
@@ -393,7 +387,7 @@ describe('LiveMutedSweep', () => {
         sweep.poke();
         await pass(120);
         muted.add(3);
-        candidates = { visible: [9, 2], extras: [3], rest: [4, 5] };
+        candidates = { visible: [9, 2], extras: [3, 4, 5] };
         sweep.poke();
         await pass(5_000);
         expect(asked).toEqual([1, 9, 2, 4, 5]);

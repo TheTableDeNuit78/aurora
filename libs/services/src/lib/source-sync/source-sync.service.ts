@@ -27,7 +27,7 @@ import {
     sourceConnection,
     sourceConnectionReadFailed,
     sourceProfileName,
-    tokenKey,
+    readSourceToken,
 } from './source-connection';
 import { SyncedPlaylistStore } from './synced-playlist-store';
 import { materializeSource } from './source-materializer';
@@ -190,9 +190,7 @@ export class SourceSyncService {
                                     ...this.connection!,
                                     instanceId: probe.body.instanceId!,
                                 },
-                                sessionStorage.getItem(
-                                    tokenKey(this.connection!)
-                                ) ?? '',
+                                readSourceToken(this.connection!) ?? '',
                                 this.connection!
                             );
                             location.reload();

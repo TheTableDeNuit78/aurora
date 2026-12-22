@@ -65,6 +65,20 @@
                                 ) | translate
                             }}
                         </button>
+                        <button
+                            mat-button
+                            type="button"
+                            [attr.aria-expanded]="!!qrData()"
+                            (click)="showQr()"
+                            data-test-id="hosted-server-show-qr"
+                        >
+                            {{
+                                (qrData()
+                                    ? 'HOSTED_SERVER.HIDE_QR'
+                                    : 'HOSTED_SERVER.SHOW_QR'
+                                ) | translate
+                            }}
+                        </button>
                     }
                     <button
                         mat-flat-button
@@ -82,6 +96,18 @@
                     [hidden]="!code()"
                     >{{ code() }}</code
                 >
+                @if (qrData(); as data) {
+                    <div class="hosted-qr" data-test-id="hosted-server-qr">
+                        <qrcode
+                            [qrdata]="data"
+                            [width]="180"
+                            errorCorrectionLevel="M"
+                        ></qrcode>
+                        <p class="server-message">
+                            {{ 'HOSTED_SERVER.QR_HINT' | translate }}
+                        </p>
+                    </div>
+                }
             } @else if (
                 status().state === 'stopped' || status().state === 'error'
             ) {

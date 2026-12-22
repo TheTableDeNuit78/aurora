@@ -84,8 +84,28 @@ export const HOSTED_SERVER_ENABLED = 'HOSTED_SERVER_ENABLED';
 
 export const HOSTED_SERVER_LAN_ADDRESS = 'HOSTED_SERVER_LAN_ADDRESS';
 
+/**
+ * T3 (C245 b): each PC account's pair on the PC's own server and the
+ * fingerprint both last agreed on (`hosted-server-mirror.ts`) — no password.
+ */
+export const HOSTED_MIRROR_LINKS = 'HOSTED_MIRROR_LINKS';
+
+/**
+ * T3 step 3: what the PC and its server last agreed on for favourites,
+ * history and resume points (`hosted-server-activity-mirror.ts`), and the
+ * PC's own device id there.
+ */
+export const HOSTED_MIRROR_ACTIVITY = 'HOSTED_MIRROR_ACTIVITY';
+export const HOSTED_MIRROR_DEVICE = 'HOSTED_MIRROR_DEVICE';
+/** C246 a: what the PC and its server last agreed on for the ⚠ titles. */
+export const HOSTED_MIRROR_MUTED = 'HOSTED_MIRROR_MUTED';
+
 export type StoreType = {
     [HOSTED_SERVER_LAN_ADDRESS]: string;
+    [HOSTED_MIRROR_LINKS]: Record<string, { remoteId: string; digest: string }>;
+    [HOSTED_MIRROR_ACTIVITY]: import('./hosted-server-activity-mirror').ActivityMirrorState;
+    [HOSTED_MIRROR_DEVICE]: string;
+    [HOSTED_MIRROR_MUTED]: import('./hosted-mirror-muted').MutedMirrorMemory;
     [HOSTED_SERVER_ENABLED]: boolean;
     [WINDOW_BOUNDS]: Electron.Rectangle;
     [ZOOM_LEVEL]: number;

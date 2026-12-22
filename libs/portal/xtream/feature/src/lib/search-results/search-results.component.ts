@@ -58,6 +58,7 @@ import { ContentType } from '@iptvnator/portal/xtream/data-access';
 import { withoutForeignLanguageTitles } from '@iptvnator/shared/interfaces';
 
 import { type SearchCard, type SearchExtraCard } from './search-card';
+import { injectSearchLiveCheck } from './search-live-check';
 
 import {
     accountKindLabel,
@@ -357,6 +358,15 @@ export class SearchResultsComponent implements AfterViewInit {
      */
     readonly renderedSearchResultsCount = computed(
         () => this.visibleInPortalResults().length
+    );
+
+    /**
+     * C239 g: the channels drawn, told to the app's one checker; their
+     * cards wear its ⚠ or hourglass, as on Direct.
+     */
+    private readonly liveCheck = injectSearchLiveCheck(
+        this.visibleInPortalResults,
+        this.searchTerm
     );
 
     /**
@@ -746,5 +756,10 @@ export class SearchResultsComponent implements AfterViewInit {
 
     cardCategory(item: SearchCard): string | number | null {
         return 'open' in item ? null : (item.category_id ?? null);
+    }
+
+    /** C239 g: a channel's ⚠ or hourglass; null on any other card. */
+    channelMark(item: SearchCard): 'muted' | 'unchecked' | null {
+        return this.liveCheck.mark(item);
     }
 }

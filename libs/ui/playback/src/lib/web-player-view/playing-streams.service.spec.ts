@@ -1,9 +1,16 @@
-import { signal } from '@angular/core';
+import { effect, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { PORTAL_EXTERNAL_PLAYBACK } from '@iptvnator/portal/shared/util';
 import { StreamProbeService } from '@iptvnator/services';
-import type { ExternalPlayerSession } from '@iptvnator/shared/interfaces';
-import { PlayingStreamsService } from './playing-streams.service';
+import {
+    AURORA_ELSEWHERE_PLAYING_EVENT,
+    AURORA_ELSEWHERE_PLAYING_GLOBAL,
+    type ExternalPlayerSession,
+} from '@iptvnator/shared/interfaces';
+import {
+    PlayingAnywhereService,
+    PlayingStreamsService,
+} from './playing-streams.service';
 
 describe('PlayingStreamsService (compte plein)', () => {
     it('lists the streams read now, and keeps each stop for the given time', () => {
@@ -112,5 +119,86 @@ describe('PlayingStreamsService (compte plein)', () => {
         first();
         second();
         expect(streams.stoppedWithin(1_000, 0)).toHaveLength(2);
+    });
+});
+
+describe('PlayingAnywhereService (T3, step 5: « le téléphone lit »)', () => {
+    const PHONE = 'http://x/live/u/p/7.ts';
+    const tell = (urls: unknown) => {
+        (window as unknown as Record<string, unknown>)[
+            AURORA_ELSEWHERE_PLAYING_GLOBAL
+        ] = urls;
+        window.dispatchEvent(new CustomEvent(AURORA_ELSEWHERE_PLAYING_EVENT));
+    };
+    afterEach(() => {
+        delete (window as unknown as Record<string, unknown>)[
+            AURORA_ELSEWHERE_PLAYING_GLOBAL
+        ];
+    });
+
+    it('adds what the phone reads to what this app reads, for the checker', () => {
+        const streams = TestBed.inject(PlayingStreamsService);
+        const anywhere = TestBed.inject(PlayingAnywhereService);
+        expect(anywhere.playingNow()).toEqual([]);
+        const stop = streams.begin('http://x/movie/u/p/1.mp4');
+        tell([PHONE]);
+        expect(anywhere.playingNow()).toEqual([
+            'http://x/movie/u/p/1.mp4',
+            PHONE,
+        ]);
+        expect(anywhere.playingUrls()).toEqual([
+            'http://x/movie/u/p/1.mp4',
+            PHONE,
+        ]);
+        // « Compte plein » and the downloads' pause still see this app alone.
+        expect(streams.playingUrls()).toEqual(['http://x/movie/u/p/1.mp4']);
+        expect(streams.playingNow()).toEqual(['http://x/movie/u/p/1.mp4']);
+        stop();
+        tell([]);
+        expect(anywhere.playingNow()).toEqual([]);
+    });
+
+    it("keeps this app's stops only: the phone's are someone else's for a 407", () => {
+        const streams = TestBed.inject(PlayingStreamsService);
+        const anywhere = TestBed.inject(PlayingAnywhereService);
+        tell([PHONE]);
+        tell([]);
+        expect(anywhere.stoppedWithin(60_000, Date.now())).toEqual([]);
+        streams.begin('http://x/movie/u/p/1.mp4')();
+        expect(anywhere.stoppedWithin(60_000, Date.now())).toEqual([
+            'http://x/movie/u/p/1.mp4',
+        ]);
+    });
+
+    it('takes what the main process set before it was made, and nothing else', () => {
+        (window as unknown as Record<string, unknown>)[
+            AURORA_ELSEWHERE_PLAYING_GLOBAL
+        ] = [
+            PHONE,
+            PHONE,
+            'file:///C:/x.mkv',
+            3,
+            `http://x/${'a'.repeat(2048)}`,
+        ];
+        const anywhere = TestBed.inject(PlayingAnywhereService);
+        expect(anywhere.playingNow()).toEqual([PHONE]);
+        tell('not a list');
+        expect(anywhere.playingNow()).toEqual([]);
+    });
+
+    it('wakes what follows its signal when the phone starts and stops', () => {
+        const anywhere = TestBed.inject(PlayingAnywhereService);
+        const seen: number[] = [];
+        TestBed.runInInjectionContext(() =>
+            effect(() => {
+                seen.push(anywhere.playingNow().length);
+            })
+        );
+        TestBed.tick();
+        tell([PHONE]);
+        TestBed.tick();
+        tell([]);
+        TestBed.tick();
+        expect(seen).toEqual([0, 1, 0]);
     });
 });

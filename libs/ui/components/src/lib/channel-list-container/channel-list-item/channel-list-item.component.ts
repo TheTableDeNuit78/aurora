@@ -55,6 +55,11 @@ export class ChannelListItemComponent {
      * moment it is marked, as on its tile — its logo dimmed, the ⚠ on it.
      */
     readonly muted = input(false);
+    /**
+     * 3R-T1, C232 a′: a channel not asked of late carries a grey hourglass in
+     * the ⚠'s place, as on its tile, until the checker has asked it.
+     */
+    readonly unchecked = input(false);
     readonly statusLabel = input('');
     /** The name without its frames (idea 7, C104 A: « FR - TF1 FHD ◉ »). */
     private readonly shownName = computed(() =>

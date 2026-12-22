@@ -61,6 +61,15 @@ export function sourceRequestRoute(request: SourceServerRequest): {
             return { path: '/v1/activity/read', method: 'POST' };
         case 'activity-apply':
             return { path: '/v1/activity/operations', method: 'POST' };
+        case 'muted-read':
+            return {
+                path: `/v1/aurora/muted?since=${encodeURIComponent(request.cursor ?? '0')}`,
+                method: 'GET',
+            };
+        case 'muted-apply':
+            return { path: '/v1/aurora/muted', method: 'POST' };
+        case 'playing-report':
+            return { path: '/v1/aurora/playing', method: 'PUT' };
     }
 }
 
@@ -134,6 +143,8 @@ export async function requestSourceServer(
         request.operation === 'tmdb-transfer'
             ? request.tmdbTransfer?.request
             : (request.history ??
+              request.muted ??
+              request.playing ??
               request.favorite ??
               request.activity ??
               request.source);

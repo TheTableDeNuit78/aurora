@@ -27,17 +27,17 @@ export function liveCheckAccounts(playlists: readonly PlaylistMeta[]) {
 
 /**
  * 3R-T1 (C230 a′, Hugo, 30 Nov 2026 at 17:50: « comme ca 1 seul verifie »):
- * the app's one channel checker runs whatever screen is open — his accounts'
- * channels of his country are asked once the app has settled, Direct's and
- * the home page's first when they show. Its code comes on its own, after the
- * first load (`renderer.initialBytes`), and only when the preload gives the
- * delay (Electron, the one runtime that can probe a stream; -1, the e2e runs
- * and the speed benches). Call from an injection context.
+ * the app's one channel checker learns his accounts, so a screen that knows
+ * an account by its id alone (the Favoris page) is asked too. Since C239 b
+ * (19:32, 19:43) it asks only what a screen shows. Its code comes on its own,
+ * after the first load (`renderer.initialBytes`), and only when the preload
+ * turns it on (`liveCheckEverywhereMs` ≥ 0: Electron, the one runtime that
+ * can probe a stream; -1, the e2e runs and the speed benches). Call from an
+ * injection context.
  */
 export function startLiveChannelCheck(): void {
-    const delay = window.electron?.liveCheckEverywhereMs;
-    if (typeof delay !== 'number' || !Number.isFinite(delay) || delay < 0)
-        return;
+    const on = window.electron?.liveCheckEverywhereMs;
+    if (typeof on !== 'number' || !Number.isFinite(on) || on < 0) return;
     const injector = inject(Injector);
     const store = inject(Store);
     const lifetime = inject(DestroyRef);
@@ -55,11 +55,11 @@ export function startLiveChannelCheck(): void {
             void Promise.all([
                 import('@iptvnator/portal/xtream/muted-titles'),
                 import('@iptvnator/ui/playback/playing-streams'),
-            ]).then(([{ LiveChannelChecker }, { PlayingStreamsService }]) => {
+            ]).then(([{ LiveChannelChecker }, { PlayingAnywhereService }]) => {
                 if (closed) return;
                 const checker = injector.get(LiveChannelChecker);
-                checker.usePlayback(() => injector.get(PlayingStreamsService));
-                checker.setAccounts(accounts, delay);
+                checker.usePlayback(() => injector.get(PlayingAnywhereService));
+                checker.setAccounts(accounts);
             });
         });
     lifetime.onDestroy(() => {

@@ -69,6 +69,18 @@ const subscriptions: Array<{
         forwardsPayload: false,
     },
     {
+        name: 'hosted mirror incoming (T3)',
+        channel: 'hosted-mirror:incoming',
+        subscribe: (api, cb) => api.onHostedMirrorIncoming!(cb),
+        forwardsPayload: true,
+    },
+    {
+        name: 'hosted mirror watched changed (T3 step 3)',
+        channel: 'hosted-mirror:watched-changed',
+        subscribe: (api, cb) => api.onHostedMirrorWatchedChanged!(cb),
+        forwardsPayload: true,
+    },
+    {
         name: 'heard French changed',
         channel: 'CONTENT:HEARD_FRENCH_CHANGED',
         subscribe: (api, cb) => api.onHeardFrenchChanged!(cb),

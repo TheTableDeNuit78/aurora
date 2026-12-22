@@ -70,10 +70,6 @@ import {
     XtreamStore,
 } from '@iptvnator/portal/xtream/data-access';
 import {
-    LIVE_SWEEP_FRESH_MS,
-    readLiveAskedAt,
-} from '@iptvnator/portal/xtream/muted-titles';
-import {
     EPG_GUIDE_SOURCE,
     EpgGuideComponent,
     EpgGuideNowPlayingComponent,
@@ -1336,16 +1332,13 @@ export class LiveStreamLayoutComponent
         this.playLive(row, true);
     }
 
-    /** Which rows play, as far as the app knows: not ⚠, answered these 30 min. */
+    /**
+     * Which rows play, as far as the app knows: not ⚠, and the app's one
+     * checker (3R-T1) had a clear answer from them these 30 min. Read through
+     * the checker, so the bar follows each of its verdicts.
+     */
     private liveVersionWorks(): (row: XtreamLiveChannelItem) => boolean {
-        const playlistId = this.xtreamStore.currentPlaylist()?.id;
-        if (!playlistId) return () => false;
-        const muted = this.liveMuted.ids();
-        const asked = readLiveAskedAt(playlistId);
-        const since = Date.now() - LIVE_SWEEP_FRESH_MS;
-        return (row) =>
-            !muted?.has(String(row.xtream_id)) &&
-            (asked.get(row.xtream_id) ?? 0) >= since;
+        return (row) => this.liveMuted.works(row.xtream_id);
     }
 
     /** C236 a: for a ⚠ channel, its version in its own country that plays. */

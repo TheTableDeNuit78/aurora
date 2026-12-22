@@ -5,6 +5,10 @@
 
 import { handleWorkerRequest } from './worker-events.utils';
 import { readSourceServerConfig } from '../../services/source-server-config';
+import {
+    pcActivityChanged,
+    pcPositionSaved,
+} from '../../services/hosted-mirror-signal';
 import type { ActivityLocalRequest } from '@iptvnator/shared/interfaces/activity-sync';
 
 handleWorkerRequest('DB_ACTIVITY_LOCAL', (request: ActivityLocalRequest) => {
@@ -14,12 +18,18 @@ handleWorkerRequest('DB_ACTIVITY_LOCAL', (request: ActivityLocalRequest) => {
     return request;
 });
 
+// T3 step 3 (Hugo, 30 Nov 2026 at 20:04: « au moment où je quitte […] ça
+// doit bien enregistrer la dernière position »): each resume point the PC
+// writes reaches its own server too — the last one included; while a title
+// plays, one pass per 30 s at most (`pcPositionSaved`).
 handleWorkerRequest(
     'DB_SAVE_PLAYBACK_POSITION',
     (playlistId: string, data: unknown) => ({
         playlistId,
         data,
-    })
+    }),
+    undefined,
+    pcPositionSaved
 );
 
 handleWorkerRequest(
@@ -59,7 +69,9 @@ handleWorkerRequest(
     'DB_CLEAR_ALL_PLAYBACK_POSITIONS',
     (playlistId: string) => ({
         playlistId,
-    })
+    }),
+    undefined,
+    pcActivityChanged
 );
 
 handleWorkerRequest(
@@ -72,7 +84,9 @@ handleWorkerRequest(
         playlistId,
         contentXtreamId,
         contentType,
-    })
+    }),
+    undefined,
+    pcActivityChanged
 );
 
 handleWorkerRequest(
@@ -80,7 +94,9 @@ handleWorkerRequest(
     (playlistId: string, items: unknown[]) => ({
         playlistId,
         items,
-    })
+    }),
+    undefined,
+    pcActivityChanged
 );
 
 handleWorkerRequest(
@@ -91,10 +107,14 @@ handleWorkerRequest(
     ) => ({
         playlistId,
         items,
-    })
+    }),
+    undefined,
+    pcActivityChanged
 );
 
 handleWorkerRequest(
     'DB_REPLACE_ALL_PLAYBACK_POSITIONS',
-    (playlistId: string, items: unknown[]) => ({ playlistId, items })
+    (playlistId: string, items: unknown[]) => ({ playlistId, items }),
+    undefined,
+    pcActivityChanged
 );

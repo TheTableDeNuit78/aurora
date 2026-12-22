@@ -914,6 +914,20 @@ export interface ElectronBridgeApi {
         command: HostedServerCommand
     ) => Promise<HostedServerStatus>;
     hostedServerAccessCode?: () => Promise<string>;
+    /** T3 (C245 b): accounts the phone added or changed on the PC's server. */
+    onHostedMirrorIncoming?: (
+        callback: (
+            data: import('./hosted-server.interface').HostedMirrorIncoming
+        ) => void
+    ) => () => void;
+    /** The ids written for one `onHostedMirrorIncoming` request. */
+    hostedMirrorApplied?: (requestId: string, ids: string[]) => Promise<void>;
+    /** T3 step 3: favourites, views or resume points came from the phone. */
+    onHostedMirrorWatchedChanged?: (
+        callback: (
+            data: import('./hosted-server.interface').HostedMirrorWatchedChanged
+        ) => void
+    ) => () => void;
     sourceSyncDisconnect?: () => Promise<void>;
     sourceSyncForget?: () => Promise<void>;
     sourceSyncLocalSources?: () => Promise<Playlist[]>;
@@ -1199,8 +1213,14 @@ export interface ElectronBridgeApi {
         method?: 'GET' | 'HEAD',
         /** Playback headers the owning playlist requires, when it has any. */
         headers?: StreamProbeHeaders,
-        options?: StreamProbeOptions
+        /** `probeId`: a probe its caller may cut (`cancelStreamProbe`). */
+        options?: StreamProbeOptions & { probeId?: string }
     ) => Promise<ElectronBridgeXtreamProbeResult>;
+    /**
+     * 3R-T1, add (4): cuts the probe `probeId` in flight — it answers 0, no
+     * verdict. Optional: a bridge without it never cuts.
+     */
+    cancelStreamProbe?: (probeId: string) => Promise<void>;
     /** Streams a film or episode back with its sound re-encoded to AAC. */
     openAudioRelay?: (
         payload: AudioRelayOpenPayload

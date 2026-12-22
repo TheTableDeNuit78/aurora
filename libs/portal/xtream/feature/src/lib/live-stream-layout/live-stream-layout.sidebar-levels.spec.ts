@@ -67,6 +67,7 @@ class StubPortalChannelsListComponent {
     readonly fullscreenPanelCopy = input(false);
     readonly revealRequest = input<unknown>(null);
     readonly mutedIds = input<ReadonlySet<string> | null>(null);
+    readonly uncheckedIds = input<ReadonlySet<string> | null>(null);
     readonly filteredChannels = signal<unknown[]>([]);
     readonly playClicked = output<unknown>();
     readonly playbackRequested = output<unknown>();
@@ -103,6 +104,7 @@ class StubGridListComponent {
     readonly favoriteToggled = output<unknown>();
     /** The channels known to answer without a byte (C103 A). */
     readonly mutedIds = input<ReadonlySet<string> | null>(null);
+    readonly uncheckedIds = input<ReadonlySet<string> | null>(null);
     readonly tilePrograms = input<ReadonlyMap<
         string,
         { program: { title: string } }
@@ -110,6 +112,7 @@ class StubGridListComponent {
     /** Direct's category names, for the 4K badge (Hugo, 27 Nov 2026). */
     readonly categoryNames = input<ReadonlyMap<string, string> | null>(null);
     readonly visibleItemsChange = output<Record<string, unknown>[]>();
+    readonly aheadItemsChange = output<Record<string, unknown>[]>();
     readonly itemClicked = output<unknown>();
 }
 
@@ -663,6 +666,28 @@ describe('LiveStreamLayoutComponent sidebar levels', () => {
 
         expect(grid.countryScope()).toEqual(account);
         expect(grid.countryLanguage()).toBe('en');
+    });
+
+    // 3R-T1 (C232 a′): Direct's tiles show the grey hourglass of the channels
+    // not checked yet, and hand the tiles after the screen to the checker.
+    it("gives Direct's tiles the hourglass and hands the checker the tiles after the screen", () => {
+        xtreamStore.liveRootContent.mockReturnValue([{}]);
+        xtreamStore.selectItemsFromSelectedCategory.mockReturnValue([{}]);
+        const unchecked = new Set(['7']);
+        const onAhead = jest.fn();
+        Object.assign(fixture.componentInstance.liveMuted, {
+            uncheckedIds: () => unchecked,
+            onAhead,
+        });
+        fixture.detectChanges();
+        const grid = fixture.debugElement.query(
+            By.css('.live-all-items-content app-grid-list')
+        ).componentInstance as StubGridListComponent;
+
+        expect(grid.uncheckedIds()).toBe(unchecked);
+        const after = [{ xtream_id: 8 }];
+        grid.aheadItemsChange.emit(after);
+        expect(onAhead).toHaveBeenCalledWith(after);
     });
 
     // C63 A: on the tiles, the way back to the folded rail stays the same

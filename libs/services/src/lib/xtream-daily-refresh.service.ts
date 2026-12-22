@@ -145,7 +145,8 @@ export class XtreamDailyRefreshService {
     /**
      * Told each update that wrote its account's day or changed its catalog,
      * once written, after the open account has taken it
-     * (`tellOpenCatalogs`). Returns the way to stop listening.
+     * (`tellOpenCatalogs`); a changed one given a `waitBeforeReload`, once
+     * that wait is over. Returns the way to stop listening.
      */
     observeUpdates(
         listener: (update: XtreamAccountUpdated) => void
@@ -170,10 +171,22 @@ export class XtreamDailyRefreshService {
      * `acceptShrunk` (C221 c, Hugo, 30 Nov 2026: « Fais-le c. »): the
      * catalogs whose short list Hugo applies anyway, from his click in the
      * refusal of « Rafraîchir » or « Préparer »; never the day's update.
+     *
+     * `waitBeforeReload` (3R-NOUVEAUTES-AUTO, C251 b; Hugo, 1 Dec 2026:
+     * « il recharge l'ecran ou il est sauf sil est entrain de lire un
+     * film.serieou direct »): what a changed catalog's reload waits for — the
+     * open lists, the listeners and `changed`; the day's update hands it the
+     * end of a playback. The database, the open account's day and the result
+     * come at the same moment as without it, and the account is no longer
+     * « en cours » meanwhile: « Actualiser » stays usable, and reloads at
+     * once, without it.
      */
     async updateAccount(
         playlist: PlaylistMeta,
-        options: { readonly acceptShrunk?: readonly XtreamContentType[] } = {}
+        options: {
+            readonly acceptShrunk?: readonly XtreamContentType[];
+            readonly waitBeforeReload?: () => Promise<void>;
+        } = {}
     ): Promise<XtreamAccountUpdate> {
         const id = playlist._id;
         if (!isXtreamAccountPlaylist(playlist))
@@ -248,24 +261,24 @@ export class XtreamDailyRefreshService {
                 updateDate = Date.now();
                 await this.db.updateXtreamPlaylistDetails({ id, updateDate });
             }
-            if (changed) {
-                this.changedState.set({ playlistId: id, at: Date.now() });
-            }
             if (changed || updateDate !== undefined) {
                 const update: XtreamAccountUpdated = {
                     playlistId: id,
                     changed,
                     ...(updateDate === undefined ? {} : { updateDate }),
                 };
-                // The open account first, synchronously (R5-cache-vide).
-                tellOpenCatalogs(this.openCatalogs, update);
-                for (const listener of [...this.listeners]) {
-                    // A reader that fails is its own: the update is done.
-                    try {
-                        listener(update);
-                    } catch {
-                        // Nothing to undo here.
-                    }
+                if (changed && options.waitBeforeReload) {
+                    // The day now, as without the wait: the open account
+                    // takes it before the store does (R5-cache-vide).
+                    if (updateDate !== undefined)
+                        tellOpenCatalogs(this.openCatalogs, {
+                            playlistId: id,
+                            updateDate,
+                            changed: false,
+                        });
+                    this.tellOnceWaited(options.waitBeforeReload, update);
+                } else {
+                    this.tell(update);
                 }
             }
             return {
@@ -278,6 +291,49 @@ export class XtreamDailyRefreshService {
         } finally {
             this.setUpdating(id, false);
         }
+    }
+
+    /**
+     * An update told: `changed` set when its catalog changed, the open
+     * account first, synchronously (R5-cache-vide), then the listeners.
+     * `dayTold`: the open account already holds the day (`tellOnceWaited`).
+     */
+    private tell(update: XtreamAccountUpdated, dayTold = false): void {
+        if (update.changed) {
+            this.changedState.set({
+                playlistId: update.playlistId,
+                at: Date.now(),
+            });
+        }
+        tellOpenCatalogs(
+            this.openCatalogs,
+            dayTold
+                ? { playlistId: update.playlistId, changed: update.changed }
+                : update
+        );
+        for (const listener of [...this.listeners]) {
+            // A reader that fails is its own: the update is done.
+            try {
+                listener(update);
+            } catch {
+                // Nothing to undo here.
+            }
+        }
+    }
+
+    /**
+     * 3R-NOUVEAUTES-AUTO: a changed catalog's reload, once the wait is over —
+     * apart from `updateAccount`, whose account is no longer « en cours » by
+     * then. A wait that fails reloads all the same: stale lists are worse.
+     */
+    private tellOnceWaited(
+        wait: () => Promise<void>,
+        update: XtreamAccountUpdated
+    ): void {
+        void Promise.resolve()
+            .then(wait)
+            .catch(() => undefined)
+            .then(() => this.tell(update, true));
     }
 
     /**

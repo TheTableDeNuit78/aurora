@@ -48,6 +48,9 @@ describe('Direct plays a ⚠ channel’s version that plays', () => {
 
     function open(rows: readonly unknown[]) {
         emptyList.set([...rows]);
+        // « Tout », as the real store gives it: where the checker's service
+        // (3R-T1) reads each channel's versions for the ⚠ it shows.
+        xtreamStore.liveRootContent.mockReturnValue([...rows]);
         xtreamStore.constructStreamUrl.mockImplementation(
             (...args: unknown[]) =>
                 urlOf((args[0] as { xtream_id: number }).xtream_id)
@@ -95,6 +98,31 @@ describe('Direct plays a ⚠ channel’s version that plays', () => {
         expect(xtreamStore.constructStreamUrl).toHaveBeenCalledWith(france2);
         // It plays: no bar.
         expect(bar(fixture)).toEqual([]);
+    });
+
+    it('takes the ⚠ off a channel whose version in its own country plays, in every list', () => {
+        // C236 a: France 2 FHD has a French version that answered — no ⚠;
+        // « AF - FRANCE 2 » has none in its country — its ⚠ stays.
+        mutedLive.set(new Set([france2.xtream_id, african.xtream_id]));
+        answered(france2Hd.xtream_id, belgian.xtream_id);
+        const { fixture } = open([france2, france2Hd, belgian, african, tf1]);
+        fixture.detectChanges();
+
+        const lists = fixture.debugElement
+            .queryAll(By.css('app-grid-list, app-portal-channels-list'))
+            .map(
+                (list) =>
+                    (
+                        list.componentInstance as {
+                            mutedIds: () => ReadonlySet<string> | null;
+                        }
+                    ).mutedIds() ?? new Set<string>()
+            );
+        expect(lists.length).toBeGreaterThan(0);
+        for (const shown of lists) {
+            expect(shown.has(String(france2.xtream_id))).toBe(false);
+            expect(shown.has(String(african.xtream_id))).toBe(true);
+        }
     });
 
     it('gives a verdict to the stream it was read on, never to the channel clicked', () => {

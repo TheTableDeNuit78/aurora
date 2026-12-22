@@ -1,3 +1,4 @@
+import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { XtreamApiService } from '@iptvnator/portal/xtream/data-access';
@@ -167,6 +168,39 @@ describe('Direct keeps the channels that answer without a byte', () => {
         // The minute recheck is the checker's now: Direct asks nothing itself.
         expect(mutedTitles.probeTitle).not.toHaveBeenCalled();
         fixture.destroy();
+    });
+
+    // C239 r (Hugo, 30 Nov 2026 at 19:32: « si on fait direct une autre
+    // recherche il arrête et fait la nouvelle »).
+    it('C239 r: a new search hands the checker the first tiles it draws, once', () => {
+        const term = signal('');
+        const store = xtreamStore as unknown as Record<string, unknown>;
+        store['categorySearchTerm'] = term;
+        try {
+            const checker = TestBed.inject(LiveChannelChecker);
+            const searched = jest
+                .spyOn(checker, 'searched')
+                .mockImplementation(() => undefined);
+            const fixture = TestBed.createComponent(LiveStreamLayoutComponent);
+            fixture.detectChanges();
+            const muted = fixture.componentInstance.liveMuted;
+            muted.onVisible([{ xtream_id: 1 }]);
+            expect(searched).not.toHaveBeenCalled();
+
+            term.set('tf1');
+            fixture.detectChanges();
+            muted.onVisible([{ xtream_id: 7 }, { xtream_id: 8 }]);
+            expect(searched).toHaveBeenCalledWith(
+                expect.stringMatching(/^direct-/),
+                [7, 8]
+            );
+            // A scroll after it is no new search.
+            muted.onVisible([{ xtream_id: 9 }]);
+            expect(searched).toHaveBeenCalledTimes(1);
+            fixture.destroy();
+        } finally {
+            delete store['categorySearchTerm'];
+        }
     });
 
     it('asks nothing after a codec or DRM error: bytes came', () => {

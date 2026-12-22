@@ -16,6 +16,7 @@ import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { MatTooltip } from '@angular/material/tooltip';
 import { DomSanitizer, SafeHtml } from '@angular/platform-browser';
 import { TranslatePipe } from '@ngx-translate/core';
+import { inGridTitleIds } from './grid-title-ids';
 import { auroraIconHtml } from '@iptvnator/ui/icons';
 import { applyChannelNameStrip } from '@iptvnator/shared/m3u-utils';
 import {
@@ -236,13 +237,22 @@ export class GridListComponent {
     protected readonly visibleItems = watchGridVisibleItems(
         this.items,
         () => this.tilePrograms() !== null || this.reportVisible(),
-        (visible) => this.visibleItemsChange.emit(visible),
+        (visible, ahead) => {
+            this.visibleItemsChange.emit(visible);
+            this.aheadItemsChange.emit(ahead);
+        },
         // A view or a size changes which channels are on screen, the
         // grid's box unchanged: the rows show other ones than the tiles.
         () => [this.listRows(), this.settingsStore.coverSize?.()]
     );
     /** The items on screen once the grid is still (C88 A); `[]` when it goes. */
     readonly visibleItemsChange = output<readonly GridListItem[]>();
+    /**
+     * 3R-T1, C232 a′ and C248 b: one screen of items after those on screen,
+     * 50 at most (`gridAheadCount`), told with them — Direct's checker asks
+     * them next.
+     */
+    readonly aheadItemsChange = output<readonly GridListItem[]>();
     protected tileProgramOf(item: GridListItem): GridTileProgram | null {
         const id = item.xtream_id;
         return id == null
@@ -360,21 +370,25 @@ export class GridListComponent {
         return this.inTitleIds(this.mutedIds(), item);
     }
     /**
+     * 3R-T1, C232 a′ (Hugo, 30 Nov 2026 at 17:50): Direct's channels not asked
+     * of late — a grey hourglass where the ⚠ would be, until the checker has
+     * asked them. Null (every other grid) marks nothing.
+     */
+    readonly uncheckedIds = input<ReadonlySet<string> | null>(null);
+    protected isUnchecked(item: GridListItem): boolean {
+        return this.inTitleIds(this.uncheckedIds(), item);
+    }
+    /** The mark's drawing, read once for every tile (R1: no MatIcon per card). */
+    protected readonly uncheckedIcon = this.icon('hourglass_top');
+    /**
      * Idée 22, C106 A: the ids whose sheet was opened on this account
      * (`OpenedSheetsService`), kept as `mutedIds` keeps them: those cards
      * drop « NOUVEAU ». Null keeps it on every new title, as before.
      */
     readonly openedIds = input<ReadonlySet<string> | null>(null);
-    /** Whether `item` is in `ids`: its provider id, else a series' own, else the stream's. */
-    private inTitleIds(
-        ids: ReadonlySet<string> | null,
-        item: GridListItem
-    ): boolean {
-        if (!ids?.size) return false;
-        const id =
-            item.xtream_id ??
-            (this.type() === 'series' ? item.series_id : item.stream_id);
-        return id != null && id !== '' && ids.has(String(id));
+    /** Whether `item` is in `ids` ({@link inGridTitleIds}). */
+    private inTitleIds(ids: ReadonlySet<string> | null, item: GridListItem) {
+        return inGridTitleIds(ids, item, this.type());
     }
     /**
      * The page's category names, by `String(category_id)`, as the provider

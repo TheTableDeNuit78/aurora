@@ -74,7 +74,16 @@ export class SqliteHistoryServerStore {
         this.allowed(scope);
         return this.readKey(historyScopeKey(scope));
     }
-    apply(scope: HistoryScope, input: HistoryOperation): HistoryResult {
+    /**
+     * `keepViewedAt`: the PC's own server mirror (same machine, same clock)
+     * sends its views with their real time — kept, never later than the
+     * server's clock; any other device's view takes the server's clock.
+     */
+    apply(
+        scope: HistoryScope,
+        input: HistoryOperation,
+        keepViewedAt = false
+    ): HistoryResult {
         const operation = parseHistoryOperation(input);
         return this.db.transaction(() => {
             this.allowed(scope);
@@ -140,7 +149,11 @@ export class SqliteHistoryServerStore {
             const state = this.readKey(key);
             if (baseRevision > state.revision)
                 throw new Error('History future revision');
-            const now = this.nextTime(scope.instanceId);
+            const stamp = this.nextTime(scope.instanceId);
+            const now =
+                keepViewedAt && operation.kind === 'touch'
+                    ? Math.min(operation.viewedAt, stamp)
+                    : stamp;
             const result = applyHistoryOperation(
                 state,
                 { ...operation, baseRevision },

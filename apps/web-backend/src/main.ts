@@ -69,7 +69,10 @@ async function start(): Promise<void> {
         }
         const listeners: ReturnType<typeof app.listen>[] = [];
         try {
-            const hostedApp = createHostedWebApp(app, hostedAssets);
+            // T3 (C245 b): a device's write, for the PC to take at once.
+            const hostedApp = createHostedWebApp(app, hostedAssets, (path) =>
+                parentPort!.postMessage({ changed: path })
+            );
             listeners.push(await listenHosted(hostedApp, '127.0.0.1', port));
             const lan = process.env.IPTVNATOR_HOSTED_LAN;
             if (lan) listeners.push(await listenHosted(hostedApp, lan, port));

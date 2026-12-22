@@ -10,8 +10,8 @@
  * within 30 minutes, without a click. One channel at a time, a short pause
  * between two, under the caller's guards (nothing of the app reads on the
  * account, the window shows, nothing downloads from it, a free place).
- * The muted channels are not this sweep's: Direct asks them every minute
- * (`live-muted-recheck.ts`).
+ * The muted channels are not this sweep's: the one channels' checker asks
+ * them every minute (`live-channel-checker.ts`, C230 a′).
  */
 
 /** A channel's answer stands this long (C212 a). */
@@ -130,27 +130,24 @@ export interface LiveSweepCandidates {
     readonly visible: readonly number[];
     /**
      * 3R-T1 (C232 a′, Hugo, 30 Nov 2026 at 17:50: « quand c'est fait les 50
-     * prochains et si je descend la liste elle verifie la liste »): the tiles
-     * that follow the screen, in the grid's order — « Tout » included.
+     * prochains et si je descend la liste elle verifie la liste »), then
+     * C248 b (20:04): the tiles that follow the screen, one screen of them,
+     * in the grid's order — « Tout » included.
      */
     readonly ahead?: readonly number[];
     /** His recent channels, then his favourites. */
     readonly extras: readonly number[];
-    /** The rest of the category opened (none for « Tout »). */
-    readonly rest: readonly number[];
-    /**
-     * 3R-T1 (C230 a′): whatever screen is open, the account's own channels
-     * (his « FR » ones), once nothing above is due.
-     */
-    readonly everywhere?: readonly number[];
 }
 
+/**
+ * C239 b (Hugo, 30 Nov 2026 at 19:32: « les autres quin voit pas ect ne le
+ * fzir pas »; 19:43: « BRG »): only what a screen shows — no rest of the
+ * category, no channels asked wherever he is.
+ */
 const listsOf = (candidates: LiveSweepCandidates) => [
     candidates.visible,
     candidates.ahead ?? [],
     candidates.extras,
-    candidates.rest,
-    candidates.everywhere ?? [],
 ];
 
 /** The page's channels due now, in its order, each once. */
@@ -175,9 +172,8 @@ function* liveSweepDue(
 
 /**
  * The channels to ask now: on screen first, then those that follow it, then
- * the recent and favourite ones, then the rest of the category, then the
- * account's own; each once, never a muted one (asked every minute on its
- * own), never one asked less than `freshMs` ago.
+ * the recent and favourite ones; each once, never a muted one (asked every
+ * minute on its own), never one asked less than `freshMs` ago.
  */
 export function liveSweepOrder(
     candidates: LiveSweepCandidates,
@@ -294,6 +290,7 @@ export class LiveMutedSweep {
     /** The dates changed here since the last write. */
     private readonly pending = new Map<number, number | undefined>();
     private inFlight: AbortController | null = null;
+    private inFlightId: number | null = null;
 
     constructor(
         private readonly page: LiveMutedSweepPage,
@@ -339,6 +336,18 @@ export class LiveMutedSweep {
      */
     interrupt(): void {
         this.inFlight?.abort();
+    }
+
+    /**
+     * C239 r (Hugo, 30 Nov 2026 at 19:32: « si on fait direct une autre
+     * recherche il arrête et fait la nouvelle »): a new search — the ask under
+     * way is cut unless its channel is still wanted (`keep`), its channel
+     * staying due, and a round asks the new list at once.
+     */
+    restart(keep: (channelId: number) => boolean): void {
+        if (this.inFlightId !== null && !keep(this.inFlightId))
+            this.inFlight?.abort();
+        this.poke();
     }
 
     dispose(): void {
@@ -468,17 +477,16 @@ export class LiveMutedSweep {
                 sinceRoom++;
                 const ask = new AbortController();
                 this.inFlight = ask;
+                this.inFlightId = channelId;
                 await this.page
                     .probe(playlistId, channelId, ask.signal)
                     .catch(() => undefined);
                 this.inFlight = null;
+                this.inFlightId = null;
                 // A playback started during the ask (or cut it): its verdict
                 // was dropped (the caller's `keepIf`), the channel stays due,
                 // and the round stops there.
-                if (
-                    !this.closed &&
-                    (ask.signal.aborted || !this.page.idle())
-                ) {
+                if (!this.closed && (ask.signal.aborted || !this.page.idle())) {
                     if (before === undefined) dates.delete(channelId);
                     else dates.set(channelId, before);
                     this.changed(channelId, before);

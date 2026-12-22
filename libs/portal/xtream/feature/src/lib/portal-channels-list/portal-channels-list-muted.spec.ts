@@ -68,7 +68,9 @@ describe('PortalChannelsListComponent — Direct’s ⚠', () => {
                 },
                 {
                     provide: FavoritesService,
-                    useValue: { getFavorites: jest.fn().mockReturnValue(of([])) },
+                    useValue: {
+                        getFavorites: jest.fn().mockReturnValue(of([])),
+                    },
                 },
                 {
                     provide: EpgQueueService,
@@ -128,5 +130,23 @@ describe('PortalChannelsListComponent — Direct’s ⚠', () => {
         fixture.componentRef.setInput('mutedIds', null);
         fixture.detectChanges();
         expect(marks()).toEqual(['France 2 HD:false', 'Arte:false']);
+
+        // 3R-T1, C232 a′: the channels not asked of late carry the hourglass,
+        // by their provider id as the ⚠; asked, it leaves their row.
+        const unchecked = () =>
+            fixture.debugElement
+                .queryAll(By.directive(ChannelListItemComponent))
+                .map((row) =>
+                    (
+                        row.componentInstance as ChannelListItemComponent
+                    ).unchecked()
+                );
+        expect(unchecked()).toEqual([false, false]);
+        fixture.componentRef.setInput('uncheckedIds', new Set(['7']));
+        fixture.detectChanges();
+        expect(unchecked()).toEqual([false, true]);
+        fixture.componentRef.setInput('uncheckedIds', new Set());
+        fixture.detectChanges();
+        expect(unchecked()).toEqual([false, false]);
     });
 });

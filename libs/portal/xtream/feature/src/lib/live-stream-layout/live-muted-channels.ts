@@ -72,8 +72,9 @@ interface MutedChannelAccount {
  * its toolbar's count and its switch read `live` by name, whatever the store
  * last listed. S2-1: a channel the provider refuses with a 407 is kept too,
  * once the account shows nobody else on it (`live-channel-refusal.ts`).
- * S2-2: while Direct is open, its muted channels are asked again on their own
- * (`live-muted-recheck.ts`), and one that answers loses its ⚠ there and then.
+ * S2-2: its muted channels are asked again on their own, every minute, by the
+ * one channels' checker (`live-channel-checker.ts`, C230 a′; Direct's own
+ * re-check removed, C240 a), and one that answers loses its ⚠ there and then.
  * R4 (C208 b, C210 b, C212 a): the others are asked in the background, the
  * tiles on screen first, each answer standing 30 minutes
  * (`live-muted-background.ts`): a dead channel gets its ⚠ before any click.
@@ -178,7 +179,8 @@ export function injectLiveMutedChannels(
             if (!playlistId) return null;
             const unchecked = new Set<string>();
             for (const id of versions().byId.keys())
-                if (checker.unchecked(playlistId, Number(id))) unchecked.add(id);
+                if (checker.unchecked(playlistId, Number(id)))
+                    unchecked.add(id);
             return unchecked.size > 0 ? unchecked : null;
         }),
         count: computed(() => liveIds().size),

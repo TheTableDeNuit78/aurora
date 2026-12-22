@@ -52,6 +52,12 @@ mat-card {
             background: var(--mat-sys-surface-container-high);
         }
 
+        // C246 a: a muted title fades as on the old Aurora's cards
+        // (`grid-list-aurora.scss`) — on the phone's plain cards too.
+        &.grid-card--muted:not(.grid-card--logo) .card-thumbnail-container {
+            opacity: 0.72;
+        }
+
         .stream-icon {
             width: 100%;
             height: 100%;

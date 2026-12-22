@@ -75,7 +75,8 @@ $ease: cubic-bezier(0.2, 0.7, 0.3, 1);
 
     // A channel that answers without a byte (C103 A): the old round « ⚠ »
     // on the tile's corner, its logo faded (`styles.css:3380-3395`).
-    .channel-tile-muted {
+    .channel-tile-muted,
+    .channel-tile-unchecked {
         position: absolute;
         top: 10px;
         left: 10px;
@@ -88,12 +89,18 @@ $ease: cubic-bezier(0.2, 0.7, 0.3, 1);
         background: rgba(0, 0, 0, 0.62);
         color: #f4b740;
 
-        mat-icon {
+        mat-icon,
+        .mat-icon {
             width: 12px;
             height: 12px;
             font-size: 12px;
             line-height: 12px;
         }
+    }
+
+    // 3R-T1, C232 a′: not asked of late — the ⚠'s round, a grey hourglass.
+    .channel-tile-unchecked {
+        color: var(--app-muted-color, #9494a4);
     }
 
     mat-card.grid-card--tile.grid-card--muted .channel-tile-logo {

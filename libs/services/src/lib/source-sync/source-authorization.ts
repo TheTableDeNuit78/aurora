@@ -4,7 +4,7 @@ import {
     sourceConnection,
     sourceVerificationEpoch,
     invalidateSourceVerification,
-    tokenKey,
+    readSourceToken,
 } from './source-connection';
 
 let verifiedEpoch = -1;
@@ -63,7 +63,7 @@ export function sourceAuthorization(url: string): Record<string, string> {
     )
         return {};
     try {
-        const token = sessionStorage.getItem(tokenKey(sourceConnection()!));
+        const token = readSourceToken(sourceConnection()!);
         return token ? { Authorization: `Bearer ${token}` } : {};
     } catch {
         return {};

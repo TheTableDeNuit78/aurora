@@ -2458,6 +2458,7 @@
             "SEARCH_SOURCES_PLACEHOLDER": "Rechercher dans toutes les sources…",
             "SEARCH_SETTINGS_PLACEHOLDER": "Rechercher dans les réglages…",
             "SEARCH_PLAYLIST_PLACEHOLDER": "Rechercher (Ctrl+F)…",
+            "SEARCH_PLAYLIST_PLACEHOLDER_TOUCH": "Rechercher…",
             "SEARCH_SECTION_PLACEHOLDER": "Rechercher dans cette section...",
             "FILTER_SECTION_PLACEHOLDER": "Filtrer cette section...",
             "SEARCH_STATUS_LOADED_ONLY": "Chaînes chargées uniquement",
@@ -3008,7 +3009,10 @@
         "COPY_FAILED": "Impossible de copier l’adresse.",
         "SHOW_CODE": "Afficher le code d’accès",
         "HIDE_CODE": "Masquer le code d’accès",
-        "CODE_FAILED": "Impossible de lire le code d’accès du serveur."
+        "CODE_FAILED": "Impossible de lire le code d’accès du serveur.",
+        "SHOW_QR": "Téléphone : afficher le QR",
+        "HIDE_QR": "Masquer le QR",
+        "QR_HINT": "Scanne ce QR avec l’appareil photo de ton téléphone : il se connecte seul et garde tes favoris, ton historique et Reprendre avec cet ordinateur. Puis, dans son navigateur, « Ajouter à l’écran d’accueil »."
     },
     "SOURCE_SYNC": {
         "ABOUT_TITLE": "À propos de la synchronisation par serveur",

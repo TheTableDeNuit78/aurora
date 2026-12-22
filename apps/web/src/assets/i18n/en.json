@@ -2458,6 +2458,7 @@
             "SEARCH_SOURCES_PLACEHOLDER": "Search sources (all playlists)...",
             "SEARCH_SETTINGS_PLACEHOLDER": "Search settings...",
             "SEARCH_PLAYLIST_PLACEHOLDER": "Search (Ctrl+F)…",
+            "SEARCH_PLAYLIST_PLACEHOLDER_TOUCH": "Search…",
             "SEARCH_SECTION_PLACEHOLDER": "Search in this section...",
             "FILTER_SECTION_PLACEHOLDER": "Filter this section...",
             "SEARCH_STATUS_LOADED_ONLY": "Loaded channels only",
@@ -3008,7 +3009,10 @@
         "COPY_FAILED": "Could not copy the address.",
         "SHOW_CODE": "Show access code",
         "HIDE_CODE": "Hide access code",
-        "CODE_FAILED": "Could not read the server access code."
+        "CODE_FAILED": "Could not read the server access code.",
+        "SHOW_QR": "Phone: show QR code",
+        "HIDE_QR": "Hide QR code",
+        "QR_HINT": "Scan this code with your phone's camera: it connects on its own and keeps your favorites, history and Continue watching with this computer. Then, in its browser, choose “Add to Home screen”."
     },
     "SOURCE_SYNC": {
         "ABOUT_TITLE": "About server sync",

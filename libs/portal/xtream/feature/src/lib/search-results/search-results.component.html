@@ -59,6 +59,7 @@
                     [type]="item.type"
                     [playlistId]="cardAccount(item)"
                     [categoryId]="cardCategory(item)"
+                    [channelMark]="channelMark(item)"
                     [showPlaceholder]="true"
                     (cardClick)="selectItem(item)"
                     (cardPrefetch)="prefetchItem(item, $event.urgent)"

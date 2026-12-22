@@ -96,6 +96,11 @@ export interface SourceServerRequest {
         | 'favorites-list'
         | 'favorites-read'
         | 'favorites-apply'
+        // C246 a: the ⚠ titles shared with the PC (`cursor`: the revision).
+        | 'muted-read'
+        | 'muted-apply'
+        // T3, step 5: what the phone reads now, for the PC's checker.
+        | 'playing-report'
         | 'tmdb-transfer';
     tmdbTransfer?: {
         connection: SourceServerConnection;
@@ -110,6 +115,8 @@ export interface SourceServerRequest {
         operation: import('./history-sync/history.contract').HistoryOperation;
     };
     cursor?: string;
+    muted?: import('./aurora-muted-sync').AuroraMutedRequest;
+    playing?: import('./aurora-playing').AuroraPlayingReport;
     activity?: {
         address: import('./activity-sync/activity-sync.contract').ActivityAddress;
         operation?: import('./activity-sync/activity-sync.contract').ActivityOperation;

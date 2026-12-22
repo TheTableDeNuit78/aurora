@@ -30,6 +30,7 @@ import {
     GridTileProgram,
 } from '../grid-list/grid-list.component';
 import { prefetchCollectionSheet } from './unified-collection-prefetch';
+import { injectFavoritesLiveMuted } from './unified-favorites-live-muted';
 import { createUnifiedLiveChannelRows } from './unified-live-channel-rows';
 import {
     createUnifiedLiveEpgMap,
@@ -121,14 +122,19 @@ export class UnifiedFavoritesFamiliesComponent {
     readonly tileIds = computed(
         () => new Set(this.channels().map((item) => item.uid))
     );
-    readonly mutedTileIds = computed(
-        () =>
-            new Set(
-                this.channels()
-                    .filter((item) => isCatalogUnavailable(item))
-                    .map((item) => item.uid)
-            )
-    );
+    /** C229 a: the app's one checker asks them; the list every screen reads. */
+    private readonly liveMuted = injectFavoritesLiveMuted(this.channels);
+    /** Gone from the catalog, or known to answer without a byte (C229 a). */
+    readonly mutedTileIds = computed(() => {
+        const muted = this.liveMuted.muted();
+        return new Set(
+            this.channels()
+                .filter(
+                    (item) => isCatalogUnavailable(item) || muted.has(item.uid)
+                )
+                .map((item) => item.uid)
+        );
+    });
 
     /** Films and series together, in IPTVnator's order (never a channel). */
     readonly media = computed(() => {
@@ -196,6 +202,15 @@ export class UnifiedFavoritesFamiliesComponent {
     onTileClicked(tile: GridListItem): void {
         const item = this.channelOf(tile);
         if (item && !isCatalogUnavailable(item)) this.channelOpened.emit(item);
+    }
+
+    /** The tiles on screen, then the 50 after them, asked first (C229 a). */
+    onVisibleTiles(tiles: readonly GridListItem[]): void {
+        this.liveMuted.onVisible(tiles.map((tile) => String(tile.xtream_id)));
+    }
+
+    onAheadTiles(tiles: readonly GridListItem[]): void {
+        this.liveMuted.onAhead(tiles.map((tile) => String(tile.xtream_id)));
     }
 
     onTileStar(tile: GridListItem): void {

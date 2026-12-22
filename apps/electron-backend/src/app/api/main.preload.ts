@@ -1,6 +1,11 @@
 import {
+    HOSTED_MIRROR_APPLIED,
+    HOSTED_MIRROR_INCOMING,
+    HOSTED_MIRROR_WATCHED_CHANGED,
     HOSTED_SERVER_ACCESS_CODE,
     HOSTED_SERVER_CONTROL,
+    type HostedMirrorIncoming,
+    type HostedMirrorWatchedChanged,
     MEDIA_KEY_PRESSED,
     MEDIA_KEYS_HOLD,
 } from '@iptvnator/shared/interfaces';
@@ -332,6 +337,27 @@ const electronApi: ElectronBridgeApi = {
     hostedServerControl: (command) =>
         ipcRenderer.invoke(HOSTED_SERVER_CONTROL, command),
     hostedServerAccessCode: () => ipcRenderer.invoke(HOSTED_SERVER_ACCESS_CODE),
+    // T3 (C245 b): the phone's accounts, written by the PC page.
+    onHostedMirrorIncoming: (callback) => {
+        const handler = (
+            _event: Electron.IpcRendererEvent,
+            data: HostedMirrorIncoming
+        ) => callback(data);
+        ipcRenderer.on(HOSTED_MIRROR_INCOMING, handler);
+        return () => ipcRenderer.removeListener(HOSTED_MIRROR_INCOMING, handler);
+    },
+    hostedMirrorApplied: (requestId, ids) =>
+        ipcRenderer.invoke(HOSTED_MIRROR_APPLIED, requestId, ids),
+    // T3 step 3: favourites, views or resume points came from the phone.
+    onHostedMirrorWatchedChanged: (callback) => {
+        const handler = (
+            _event: Electron.IpcRendererEvent,
+            data: HostedMirrorWatchedChanged
+        ) => callback(data);
+        ipcRenderer.on(HOSTED_MIRROR_WATCHED_CHANGED, handler);
+        return () =>
+            ipcRenderer.removeListener(HOSTED_MIRROR_WATCHED_CHANGED, handler);
+    },
     sourceSyncConfigure: (url, token, restart, savedInstanceId) =>
         ipcRenderer.invoke(
             SOURCE_SYNC_CONFIGURE,
@@ -858,14 +884,17 @@ const electronApi: ElectronBridgeApi = {
         url: string,
         method?: 'GET' | 'HEAD',
         headers?: StreamProbeHeaders,
-        options?: StreamProbeOptions
+        options?: StreamProbeOptions & { probeId?: string }
     ) =>
         ipcRenderer.invoke('STREAM_PROBE_URL', {
             url,
             method,
             ...headers,
             ...(options?.detectEmptyBody ? { detectEmptyBody: true } : {}),
+            ...(options?.probeId ? { probeId: options.probeId } : {}),
         }),
+    cancelStreamProbe: (probeId: string) =>
+        ipcRenderer.invoke('STREAM_PROBE_CANCEL', probeId),
     openAudioRelay: (payload: AudioRelayOpenPayload) =>
         ipcRenderer.invoke('AUDIO_RELAY_OPEN', {
             url: payload.url,

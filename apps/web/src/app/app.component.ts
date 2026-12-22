@@ -50,6 +50,7 @@ import { getInitialLanguage } from './app-language-preference';
 import { SettingsService } from './services/settings.service';
 import { PlaybackKeepAwakeService } from './services/playback-keep-awake.service';
 import { PlaylistOpenRequestService } from './services/playlist-open-request.service';
+import { HostedMirrorIncomingService } from './services/hosted-mirror-incoming.service';
 import { AppUpdateNotificationPanelComponent } from './app-update-notification-panel.component';
 import { AppStartupStatusComponent } from './app-startup-status.component';
 import { syncDocumentLanguage } from './services/document-language';
@@ -107,6 +108,7 @@ export class AppComponent implements OnInit {
     private readonly epgSources = inject(EpgSourceSettingsService);
     private playbackKeepAwake = inject(PlaybackKeepAwakeService);
     private playlistOpenRequests = inject(PlaylistOpenRequestService);
+    private hostedMirrorIncoming = inject(HostedMirrorIncomingService);
     private runtime = inject(RuntimeCapabilitiesService);
     private readonly workspaceShellActions = inject(WORKSPACE_SHELL_ACTIONS);
     private readonly modalCover = inject(WorkspaceModalCoverService);
@@ -134,6 +136,10 @@ export class AppComponent implements OnInit {
         // queued there until the renderer subscribes. Start listening as early
         // as possible so a first-launch file is not delayed behind app init.
         this.playlistOpenRequests.start();
+
+        // T3 (C245 b): accounts added or changed on the phone, through the
+        // PC's own server (Electron only).
+        this.hostedMirrorIncoming.start();
 
         // Keep the display awake while a built-in player is playing video
         // (Electron powerSaveBlocker / PWA Screen Wake Lock, issue #1095).

@@ -112,6 +112,47 @@ describe('hosted server settings', () => {
         expect(component.code()).toBe('');
     });
 
+    it('shows the phone QR as the address with its code, and clears it when the server stops (T3, C237 a)', async () => {
+        control.mockResolvedValueOnce({ state: 'running', localUrl, lanUrl });
+        await jest.advanceTimersByTimeAsync(0);
+        fixture.detectChanges();
+        const host: HTMLElement = fixture.nativeElement;
+        expect(
+            host.querySelector('[data-test-id="hosted-server-qr"]')
+        ).toBeNull();
+        accessCode.mockResolvedValueOnce('synthetic code/+');
+        (
+            host.querySelector(
+                '[data-test-id="hosted-server-show-qr"]'
+            ) as HTMLButtonElement
+        ).click();
+        await jest.advanceTimersByTimeAsync(0);
+        fixture.detectChanges();
+        expect(component.qrData()).toBe(
+            `${lanUrl}/#c=synthetic%20code%2F%2B`
+        );
+        expect(
+            host.querySelector('[data-test-id="hosted-server-qr"] qrcode')
+        ).not.toBeNull();
+        // The code itself is never written as text beside the QR.
+        expect(component.code()).toBe('');
+        await component.showQr();
+        expect(component.qrData()).toBe('');
+        expect(accessCode).toHaveBeenCalledTimes(1);
+
+        accessCode.mockResolvedValueOnce('synthetic-code');
+        await component.showQr();
+        expect(component.qrData()).toBe(`${lanUrl}/#c=synthetic-code`);
+        control.mockResolvedValueOnce({ state: 'stopped' });
+        await jest.advanceTimersByTimeAsync(3000);
+        expect(component.qrCode()).toBe('');
+        expect(component.qrData()).toBe('');
+
+        accessCode.mockRejectedValueOnce(new Error('synthetic bridge error'));
+        await component.showQr();
+        expect(component.feedback()).toBe('HOSTED_SERVER.CODE_FAILED');
+    });
+
     it('reports IPC errors and recovers on a later poll', async () => {
         control.mockRejectedValueOnce(new Error('synthetic bridge error'));
         await jest.advanceTimersByTimeAsync(0);

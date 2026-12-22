@@ -146,4 +146,46 @@ describe('hosted web backend worker', () => {
             expect(database?.sqlite.open).toBe(false);
         }
     );
+
+    it('tells the PC of a device write the server kept, never of its own mirror nor of a refused one (T3, C245 b)', async () => {
+        await startWorker();
+        const told: HostedServerWorkerMessage[] = [];
+        parent.on('reply', (message) => told.push(message));
+        const { port } = servers[0].address() as AddressInfo;
+        const sources = `http://127.0.0.1:${port}/api/v1/sources/`;
+        const put = (id: string, headers: Record<string, string>) =>
+            fetch(sources + id, {
+                method: 'PUT',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'If-None-Match': '*',
+                    ...headers,
+                },
+                body: JSON.stringify({
+                    id,
+                    kind: 'm3u-url',
+                    title: id,
+                    url: `http://provider.example.test/${id}.m3u`,
+                }),
+            });
+        const auth = { Authorization: 'Bearer synthetic-access-code' };
+        // Refused (no code): nothing to tell.
+        expect((await put('refused', {})).status).toBe(401);
+        // The PC mirror's own write: the PC knows it already.
+        expect(
+            (await put('from-pc', { ...auth, 'x-aurora-mirror': '1' })).status
+        ).toBe(201);
+        // A read: nothing changed.
+        expect((await fetch(sources, { headers: auth })).status).toBe(200);
+        // The phone's write: the PC is told, with its path.
+        const toldPhone = once(parent, 'reply');
+        expect((await put('from-phone', auth)).status).toBe(201);
+        expect((await toldPhone)[0]).toEqual({
+            changed: '/v1/sources/from-phone',
+        });
+        await new Promise((resolve) => setTimeout(resolve, 50));
+        expect(told).toEqual([{ changed: '/v1/sources/from-phone' }]);
+        parent.emit('message', { data: 'stop' });
+        expect(await exited).toBe(0);
+    });
 });

@@ -18,11 +18,10 @@ jest.unstable_mockModule('@iptvnator/portal/xtream/muted-titles', () => ({
     LiveChannelChecker: FakeChecker,
 }));
 jest.unstable_mockModule('@iptvnator/ui/playback/playing-streams', () => ({
-    PlayingStreamsService: FakePlaying,
+    PlayingAnywhereService: FakePlaying,
 }));
-const { liveCheckAccounts, startLiveChannelCheck } = await import(
-    './live-channel-check'
-);
+const { liveCheckAccounts, startLiveChannelCheck } =
+    await import('./live-channel-check');
 
 type Bridge = Record<string, unknown> | undefined;
 const host = window as unknown as { electron?: Bridge };
@@ -57,13 +56,15 @@ describe('startLiveChannelCheck (3R-T1, C230 a′)', () => {
         TestBed.resetTestingModule();
     });
 
-    it('hands the checker his Xtream accounts and the preload’s delay, once per change', async () => {
+    it('hands the checker his Xtream accounts, once per change — no delay: nothing is asked off a screen (C239 b)', async () => {
         start({ liveCheckEverywhereMs: 1500 });
         await pause();
         expect(usePlayback).toHaveBeenCalled();
         expect(setAccounts).toHaveBeenCalledTimes(1);
-        expect(setAccounts.mock.calls[0][0].map((a: { id: string }) => a.id)).toEqual(['a']);
-        expect(setAccounts.mock.calls[0][1]).toBe(1500);
+        expect(
+            setAccounts.mock.calls[0][0].map((a: { id: string }) => a.id)
+        ).toEqual(['a']);
+        expect(setAccounts.mock.calls[0]).toHaveLength(1);
         // The same accounts again: nothing more.
         playlists.next([xtream('a')]);
         await pause();
@@ -72,7 +73,9 @@ describe('startLiveChannelCheck (3R-T1, C230 a′)', () => {
         playlists.next([xtream('b')]);
         await pause();
         expect(setAccounts).toHaveBeenCalledTimes(2);
-        expect(setAccounts.mock.calls[1][0].map((a: { id: string }) => a.id)).toEqual(['b']);
+        expect(
+            setAccounts.mock.calls[1][0].map((a: { id: string }) => a.id)
+        ).toEqual(['b']);
     });
 
     it('stays off in the e2e runs, in the browser and with an older preload', async () => {

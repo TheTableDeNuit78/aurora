@@ -38,6 +38,12 @@ export interface StreamProbePayload {
      * Off by default: the other callers keep their answer at the headers.
      */
     detectEmptyBody?: boolean;
+    /**
+     * 3R-T1, add (4): a probe its caller may cut (`STREAM_PROBE_CANCEL`) — the
+     * ⚠'s background probe, cut as soon as a playback starts, so the
+     * account's single place is never held by a probe when Hugo clicks.
+     */
+    probeId?: string;
 }
 
 export interface StreamProbeResponse {
@@ -69,23 +75,36 @@ type ProbeBody = {
     destroy?: () => void;
 };
 
+/** The probes in flight a caller may still cut, by their id. */
+const cuttable = new Map<string, AbortController>();
+
+/** Cuts a probe in flight; one already over, or unknown, is left alone. */
+export function cancelStreamProbe(probeId: string): void {
+    cuttable.get(probeId)?.abort();
+}
+
 /** The first chunk says « not empty », the end before it says « empty ». */
 function bodyIsEmpty(
     body: ProbeBody | undefined,
-    contentLength: unknown
+    contentLength: unknown,
+    signal?: AbortSignal
 ): Promise<boolean | undefined> {
     if (String(contentLength ?? '').trim() === '0') {
         return Promise.resolve(true);
     }
-    if (typeof body?.once !== 'function') {
+    if (typeof body?.once !== 'function' || signal?.aborted) {
         return Promise.resolve(undefined);
     }
     return new Promise((resolve) => {
         const settle = (value: boolean | undefined) => {
             clearTimeout(timer);
+            signal?.removeEventListener('abort', cut);
             resolve(value);
         };
+        // Cut while waiting for the first byte: nothing is said.
+        const cut = () => settle(undefined);
         const timer = setTimeout(() => settle(undefined), EMPTY_BODY_WAIT_MS);
+        signal?.addEventListener('abort', cut, { once: true });
         body.once?.('data', () => settle(false));
         body.once?.('end', () => settle(true));
         body.once?.('error', () => settle(undefined));
@@ -96,6 +115,25 @@ export async function runStreamProbe(
     payload: StreamProbePayload
 ): Promise<StreamProbeResponse> {
     const method = payload.method ?? 'HEAD';
+    const probeId = payload.probeId;
+    const cut = probeId ? new AbortController() : undefined;
+    if (probeId && cut) cuttable.set(probeId, cut);
+    try {
+        const response = await probeOnce(payload, method, cut?.signal);
+        // Cut: no verdict at all — never a « 200 » from a stream let go.
+        return cut?.signal.aborted
+            ? { status: 0, url: payload.url, error: 'cancelled' }
+            : response;
+    } finally {
+        if (probeId && cuttable.get(probeId) === cut) cuttable.delete(probeId);
+    }
+}
+
+async function probeOnce(
+    payload: StreamProbePayload,
+    method: 'GET' | 'HEAD',
+    signal: AbortSignal | undefined
+): Promise<StreamProbeResponse> {
     const config: AxiosRequestConfig = {
         method,
         url: payload.url,
@@ -116,6 +154,7 @@ export async function runStreamProbe(
         timeout: PROBE_TIMEOUT_MS,
         responseType: method === 'GET' ? 'stream' : undefined,
         validateStatus: () => true,
+        ...(signal ? { signal } : {}),
     };
 
     // Monotonic: a wall-clock change mid-probe must not yield a negative latency.
@@ -147,7 +186,8 @@ export async function runStreamProbe(
                   responseBody,
                   (response.headers as Record<string, unknown> | undefined)?.[
                       'content-length'
-                  ]
+                  ],
+                  signal
               )
             : undefined;
         responseBody?.destroy?.();
@@ -187,6 +227,10 @@ export function registerStreamProbeHandlers(): void {
         'STREAM_PROBE_URL',
         async (_event, payload: StreamProbePayload) => runStreamProbe(payload)
     );
+
+    ipcMain.handle('STREAM_PROBE_CANCEL', async (_event, probeId: unknown) => {
+        if (typeof probeId === 'string') cancelStreamProbe(probeId);
+    });
 
     // Retained for the Xtream catchup variant probe, which predates this
     // module and whose renderer call site still uses the old channel.

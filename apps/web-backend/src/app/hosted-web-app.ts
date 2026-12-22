@@ -1,13 +1,35 @@
 import { readFileSync } from 'node:fs';
 import { extname, join } from 'node:path';
 import express, { type Express, type Response } from 'express';
+import { HOSTED_MIRROR_HEADER } from '@iptvnator/shared/interfaces';
 
-export function createHostedWebApp(api: Express, assets: string): Express {
+const READS = new Set(['GET', 'HEAD', 'OPTIONS']);
+
+/**
+ * `onChange` (T3, C245 b): told the API path of each write a device made
+ * and the server kept — never the PC mirror's own (`HOSTED_MIRROR_HEADER`),
+ * never a refused one — so the PC takes the phone's changes at once.
+ */
+export function createHostedWebApp(
+    api: Express,
+    assets: string,
+    onChange?: (path: string) => void
+): Express {
     const index = readFileSync(join(assets, 'index.html'), 'utf8');
     const sendIndex = (res: Response) =>
         res.set('Cache-Control', 'no-cache').type('html').send(index);
     const app = express();
     app.disable('x-powered-by');
+    if (onChange)
+        app.use('/api', (req, res, next) => {
+            if (!READS.has(req.method) && !req.get(HOSTED_MIRROR_HEADER)) {
+                const path = req.path;
+                res.once('finish', () => {
+                    if (res.statusCode < 300) onChange(path);
+                });
+            }
+            next();
+        });
     app.use('/api', api);
     app.use('/api', (_req, res) => res.sendStatus(404));
     app.get('/assets/app-config.js', (_req, res) => {

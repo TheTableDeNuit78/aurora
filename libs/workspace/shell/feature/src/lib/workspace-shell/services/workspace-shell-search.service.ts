@@ -17,7 +17,9 @@ import { SettingsSearchService } from '@iptvnator/workspace/shell/util/settings-
 import {
     SEARCH_LOADED_ONLY_STATUS,
     SEARCH_PLAYLIST_PLACEHOLDER,
+    SEARCH_PLAYLIST_PLACEHOLDER_TOUCH,
     SEARCH_SETTINGS_PLACEHOLDER,
+    TOUCH_ONLY_MEDIA,
 } from './helpers/workspace-shell-constants';
 import {
     resolveSearchPlaceholderKey,
@@ -284,9 +286,19 @@ export class WorkspaceShellSearchService {
         };
     });
     readonly canUseSearch = computed(() => this.searchCapability().enabled);
-    readonly searchPlaceholder = computed(
-        () => this.searchCapability().placeholderKey
-    );
+    /**
+     * 3R-T3-tel-raccourcis: Hugo's phone (T3) showed « Rechercher (Ctrl+F)… »
+     * — a key it does not have. Read once: a device keeps its pointer.
+     */
+    private readonly touchOnly =
+        typeof globalThis.matchMedia === 'function' &&
+        globalThis.matchMedia(TOUCH_ONLY_MEDIA).matches;
+    readonly searchPlaceholder = computed(() => {
+        const key = this.searchCapability().placeholderKey;
+        return this.touchOnly && key === SEARCH_PLAYLIST_PLACEHOLDER
+            ? SEARCH_PLAYLIST_PLACEHOLDER_TOUCH
+            : key;
+    });
     readonly searchScopeLabel = computed(
         () => this.searchCapability().scopeLabel
     );

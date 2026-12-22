@@ -27,6 +27,52 @@ export const sourceProfileName = () =>
 export const tokenKey = ({ apiUrl, instanceId }: SourceServerConnection) =>
     `iptvnator:server-token:${JSON.stringify([apiUrl, instanceId])}`;
 
+/**
+ * C233 a (Hugo, 30 Nov 2026): the server's code is kept on the device — a
+ * phone that scanned the PC's QR stays connected once its browser closed.
+ * A copy in the tab, where IPTVnator kept it, is newer when there is one
+ * (keeping a code clears it), so it is read first.
+ */
+export function readSourceToken(
+    connection: SourceServerConnection
+): string | null {
+    const key = tokenKey(connection);
+    try {
+        const inTab = sessionStorage.getItem(key);
+        if (inTab !== null) return inTab;
+    } catch {
+        /* The device's copy below. */
+    }
+    try {
+        return localStorage.getItem(key);
+    } catch {
+        return null;
+    }
+}
+
+/** Keeps the server's code on the device (C233 a). */
+export function keepSourceToken(
+    connection: SourceServerConnection,
+    token: string
+): void {
+    localStorage.setItem(tokenKey(connection), token);
+    try {
+        sessionStorage.removeItem(tokenKey(connection));
+    } catch {
+        /* Kept on the device all the same. */
+    }
+}
+
+/** Forgets the server's code, on the device and in the tab. */
+export function forgetSourceToken(connection: SourceServerConnection): void {
+    for (const storage of [() => localStorage, () => sessionStorage])
+        try {
+            storage().removeItem(tokenKey(connection));
+        } catch {
+            /* Address changes can still succeed when storage is denied. */
+        }
+}
+
 export function parseSourceConnection(raw: string): SourceServerConnection {
     const connection = JSON.parse(raw) as SourceServerConnection;
     if (

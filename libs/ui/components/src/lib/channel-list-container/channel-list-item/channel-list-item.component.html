@@ -34,6 +34,17 @@
                 >
                     <mat-icon svgIcon="warning" />
                 </span>
+            } @else if (unchecked()) {
+                <!-- Not asked of late (3R-T1, C232 a′), as on its tile. -->
+                <span
+                    class="channel-list-item-muted channel-list-item-unchecked"
+                    data-test-id="channel-list-unchecked"
+                    [attr.title]="
+                        'WORKSPACE.SHOWCASE_TOOLBAR.UNCHECKED_TITLE' | translate
+                    "
+                >
+                    <mat-icon svgIcon="hourglass_top" />
+                </span>
             }
             @if (showLogoFallback()) {
                 <!-- Its letters, not a TV icon: a hundred identical icons

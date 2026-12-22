@@ -17,6 +17,7 @@ import { MatIconModule } from '@angular/material/icon';
 import { MatButtonModule } from '@angular/material/button';
 import { provideFormFieldDefaults } from '@iptvnator/ui/components/form-field-defaults';
 import { TranslateModule } from '@ngx-translate/core';
+import { QRCodeComponent } from 'angularx-qrcode';
 import type {
     HostedServerCommand,
     HostedServerStatus,
@@ -34,6 +35,7 @@ import { timer } from 'rxjs';
         MatFormFieldModule,
         MatSelectModule,
         TranslateModule,
+        QRCodeComponent,
     ],
     changeDetection: ChangeDetectionStrategy.OnPush,
     templateUrl: './settings-hosted-server.component.html',
@@ -68,6 +70,17 @@ export class SettingsHostedServerComponent {
             : this.addresses()[0];
     });
     readonly code = signal('');
+    /** The code the phone's QR carries (T3, C237 a), read each time it opens. */
+    readonly qrCode = signal('');
+    /** `<address>#c=<code>`: the phone joins this computer on its own. */
+    readonly qrData = computed(() => {
+        const address = this.status().lanUrl;
+        const code = this.qrCode();
+        if (!address || !code) return '';
+        const url = new URL(address);
+        url.hash = `c=${encodeURIComponent(code)}`;
+        return url.toString();
+    });
     readonly feedback = signal('');
     private transition = 0;
     private readonly clipboard = inject(Clipboard);
@@ -87,7 +100,10 @@ export class SettingsHostedServerComponent {
             const status = await window.electron.hostedServerControl!('status');
             if (transition !== this.transition) return;
             this.status.set(status);
-            if (status.state !== 'running') this.code.set('');
+            if (status.state !== 'running') {
+                this.code.set('');
+                this.qrCode.set('');
+            }
         } catch {
             if (transition === this.transition)
                 this.status.set({ state: 'error', error: 'startup' });
@@ -101,6 +117,7 @@ export class SettingsHostedServerComponent {
         this.transition++;
         this.busy.set(true);
         this.code.set('');
+        this.qrCode.set('');
         this.feedback.set('');
         this.status.update((current) => ({
             ...current,
@@ -141,6 +158,18 @@ export class SettingsHostedServerComponent {
         }
         try {
             this.code.set(await window.electron.hostedServerAccessCode!());
+        } catch {
+            this.feedback.set('HOSTED_SERVER.CODE_FAILED');
+        }
+    }
+
+    async showQr(): Promise<void> {
+        if (this.qrCode()) {
+            this.qrCode.set('');
+            return;
+        }
+        try {
+            this.qrCode.set(await window.electron.hostedServerAccessCode!());
         } catch {
             this.feedback.set('HOSTED_SERVER.CODE_FAILED');
         }

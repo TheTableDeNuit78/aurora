@@ -139,6 +139,12 @@ export class PortalChannelsListComponent implements AfterViewInit, OnDestroy {
      * no row carries it, as before.
      */
     readonly mutedIds = input<ReadonlySet<string> | null>(null);
+    /**
+     * 3R-T1, C232 a′: the channels not asked of late, kept as `mutedIds`
+     * (`liveMuted.uncheckedIds()`); their rows carry the grey hourglass. Null:
+     * no row carries it.
+     */
+    readonly uncheckedIds = input<ReadonlySet<string> | null>(null);
 
     readonly xtreamStore = inject(XtreamStore);
     private readonly favoritesService = inject(FavoritesService);
@@ -349,6 +355,11 @@ export class PortalChannelsListComponent implements AfterViewInit, OnDestroy {
     /** Whether the row's channel is in `mutedIds`, by its provider id. */
     protected isMuted(item: XtreamChannelListItem): boolean {
         return this.mutedIds()?.has(String(item.xtream_id)) ?? false;
+    }
+
+    /** Whether the row's channel is in `uncheckedIds`, by its provider id. */
+    protected isUnchecked(item: XtreamChannelListItem): boolean {
+        return this.uncheckedIds()?.has(String(item.xtream_id)) ?? false;
     }
 
     protected readonly isCatchupAvailable = isXtreamCatchupAvailable;

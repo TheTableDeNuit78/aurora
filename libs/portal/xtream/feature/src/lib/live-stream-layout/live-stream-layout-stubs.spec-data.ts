@@ -29,6 +29,8 @@ export class StubPortalChannelsListComponent {
     readonly searchTermInput = input('');
     readonly revealRequest = input<unknown>(null);
     readonly mutedIds = input<ReadonlySet<string> | null>(null);
+    /** The channels not checked yet (3R-T1, C232 a′). */
+    readonly uncheckedIds = input<ReadonlySet<string> | null>(null);
     readonly filteredChannels = signal<unknown[]>([]);
     readonly playClicked = output<unknown>();
     readonly playbackRequested = output<unknown>();
@@ -59,6 +61,8 @@ export class StubGridListComponent {
     readonly favoriteToggled = output<unknown>();
     /** The channels known to answer without a byte (C103 A). */
     readonly mutedIds = input<ReadonlySet<string> | null>(null);
+    /** The channels not checked yet (3R-T1, C232 a′). */
+    readonly uncheckedIds = input<ReadonlySet<string> | null>(null);
     /** The programme on air under each tile on screen (C88 A). */
     readonly tilePrograms = input<ReadonlyMap<string, unknown> | null>(null);
     /** Its tiles on screen told even without the guide (R4). */
@@ -66,6 +70,8 @@ export class StubGridListComponent {
     /** Direct's category names, for the 4K badge (Hugo, 27 Nov 2026). */
     readonly categoryNames = input<ReadonlyMap<string, string> | null>(null);
     readonly visibleItemsChange = output<Record<string, unknown>[]>();
+    /** The 50 tiles after those on screen (3R-T1, C232 a′). */
+    readonly aheadItemsChange = output<Record<string, unknown>[]>();
     readonly itemClicked = output<unknown>();
     readonly retryLoadMore = output<void>();
 }

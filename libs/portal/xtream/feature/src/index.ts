@@ -1,3 +1,4 @@
+export { PlaybackDownloadPauseService } from './lib/account-full/playback-download-pause.service';
 export * from './lib/account-info/account-info.component';
 export * from './lib/category-management-dialog/category-management-dialog.component';
 export * from './lib/live-stream-layout/live-stream-layout.component';

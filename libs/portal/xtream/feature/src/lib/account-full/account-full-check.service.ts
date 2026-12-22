@@ -13,7 +13,10 @@ import {
     accountFullDialogConfig,
     AccountFullSheetComponent,
 } from './account-full-sheet.component';
+import { readAccountUserInfo } from './account-user-info';
 import { PlaybackDownloadPauseService } from './playback-download-pause.service';
+
+export { ACCOUNT_FULL_CHECK_TIMEOUT_MS } from './account-user-info';
 
 /** The Xtream account a title would start on. */
 export interface AccountFullTarget {
@@ -28,12 +31,6 @@ export interface AccountFullTarget {
 export type AccountFullPlaylist = Omit<AccountFullTarget, '_id'> & {
     readonly id: string;
 };
-
-/**
- * How long the provider may take to say how many places are taken before the
- * title starts anyway: a slow panel never holds a start back longer.
- */
-export const ACCOUNT_FULL_CHECK_TIMEOUT_MS = 2000;
 
 /**
  * « Compte plein » before a start (the mock-up Hugo validated on 17 Nov 2026
@@ -61,7 +58,7 @@ export class AccountFullCheckService {
     async confirmStart(account: AccountFullTarget): Promise<boolean> {
         const ours = (url: string) => isXtreamAccountStreamUrl(url, account);
         if (this.holds(account)) return true;
-        const userInfo = await this.readUserInfo(account);
+        const userInfo = await readAccountUserInfo(this.api, account);
         const sheet = accountFullSheet(userInfo, {
             player: false,
             pulling: downloadsPulling(this.downloads.downloads(), account._id),
@@ -114,29 +111,5 @@ export class AccountFullCheckService {
         return this.streams
             .playingUrls()
             .some((url) => isXtreamAccountStreamUrl(url, account));
-    }
-
-    private async readUserInfo(account: AccountFullTarget) {
-        const abort = new AbortController();
-        const timer = setTimeout(
-            () => abort.abort(),
-            ACCOUNT_FULL_CHECK_TIMEOUT_MS
-        );
-        try {
-            const info = await this.api.getAccountInfo(
-                {
-                    serverUrl: account.serverUrl,
-                    username: account.username,
-                    password: account.password,
-                    userAgent: account.userAgent?.trim() || undefined,
-                },
-                { signal: abort.signal, suppressErrorLog: true }
-            );
-            return info?.user_info ?? null;
-        } catch {
-            return null;
-        } finally {
-            clearTimeout(timer);
-        }
     }
 }

@@ -23,6 +23,11 @@ export const XTREAM_LOCAL_LOAD_OVERLAY_DELAY_MS = 300;
 
 export const SEARCH_PLAYLIST_PLACEHOLDER =
     'WORKSPACE.SHELL.SEARCH_PLAYLIST_PLACEHOLDER';
+/** The same, without « (Ctrl+F) »: a phone or a tablet has no keyboard. */
+export const SEARCH_PLAYLIST_PLACEHOLDER_TOUCH =
+    'WORKSPACE.SHELL.SEARCH_PLAYLIST_PLACEHOLDER_TOUCH';
+/** A device whose only pointer is a finger, with no hover (phone, tablet). */
+export const TOUCH_ONLY_MEDIA = '(hover: none) and (pointer: coarse)';
 export const SEARCH_SECTION_PLACEHOLDER =
     'WORKSPACE.SHELL.SEARCH_SECTION_PLACEHOLDER';
 export const FILTER_SECTION_PLACEHOLDER =

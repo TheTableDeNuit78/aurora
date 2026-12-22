@@ -169,6 +169,11 @@
     }
 }
 
+// 3R-T1, C232 a′: not asked of late — the ⚠'s round, a grey hourglass.
+.channel-list-item-unchecked {
+    color: var(--app-muted-color, #9494a4);
+}
+
 .channel-details {
     min-width: 0;
     flex: 1;

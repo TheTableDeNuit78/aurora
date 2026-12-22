@@ -93,22 +93,26 @@ export class InfiniteScrollDirective {
             });
         });
 
+        const host = this.host.nativeElement;
         const resizeObserver =
             typeof ResizeObserver === 'undefined'
                 ? null
                 : new ResizeObserver(() => this.scheduleFillCheck());
-        resizeObserver?.observe(this.host.nativeElement);
+        resizeObserver?.observe(host);
+        const contentObserver = resizeObserver
+            ? this.observeContent(host, resizeObserver)
+            : null;
 
         // Registered outside Angular's event binding on purpose: in zoneless
         // mode a bound listener marks the view dirty and schedules a full
         // change-detection pass on every scroll frame, though only an emitted
         // load needs one (the consumer's output listener schedules it).
-        const host = this.host.nativeElement;
         const onScroll = () => this.onScroll();
         host.addEventListener('scroll', onScroll, { passive: true });
 
         this.destroyRef.onDestroy(() => {
             host.removeEventListener('scroll', onScroll);
+            contentObserver?.disconnect();
             resizeObserver?.disconnect();
             this.cancelPendingLoadMore();
             if (this.pendingCheckFrame !== null) {
@@ -116,6 +120,42 @@ export class InfiniteScrollDirective {
                 this.pendingCheckFrame = null;
             }
         });
+    }
+
+    /**
+     * The content's size matters as much as the container's: a smaller card
+     * size adds columns, so the same items take fewer rows — the content
+     * shrinks without a new item nor a resized container, and a bottom that
+     * comes back within the threshold must ask for more (3R-tuiles-trou-xsmall:
+     * the Direct's very small tiles, window maximized, left 8 places empty).
+     * Each element child of the host is watched while it is there.
+     */
+    private observeContent(
+        host: HTMLElement,
+        resizeObserver: ResizeObserver
+    ): MutationObserver | null {
+        for (const child of Array.from(host.children)) {
+            resizeObserver.observe(child);
+        }
+        if (typeof MutationObserver === 'undefined') {
+            return null;
+        }
+        const observer = new MutationObserver((records) => {
+            for (const record of records) {
+                record.removedNodes.forEach((node) => {
+                    if (node instanceof Element) {
+                        resizeObserver.unobserve(node);
+                    }
+                });
+                record.addedNodes.forEach((node) => {
+                    if (node instanceof Element && node.parentNode === host) {
+                        resizeObserver.observe(node);
+                    }
+                });
+            }
+        });
+        observer.observe(host, { childList: true });
+        return observer;
     }
 
     private onScroll(): void {
@@ -204,7 +244,8 @@ export class InfiniteScrollDirective {
         const { scrollHeight, scrollTop, clientHeight } =
             this.host.nativeElement;
         return (
-            scrollHeight - scrollTop - clientHeight <= this.infiniteThresholdPx()
+            scrollHeight - scrollTop - clientHeight <=
+            this.infiniteThresholdPx()
         );
     }
 

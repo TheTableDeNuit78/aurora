@@ -1,12 +1,20 @@
 import { effect, inject, Injectable, Injector, untracked } from '@angular/core';
 import { MatSnackBar } from '@angular/material/snack-bar';
+import { Store } from '@ngrx/store';
 import { TranslateService } from '@ngx-translate/core';
+import { selectAllPlaylistsMeta } from '@iptvnator/m3u-state';
 import {
     isXtreamAccountStreamUrl,
+    XtreamApiService,
     type XtreamAccountInfo,
 } from '@iptvnator/portal/xtream/data-access';
 import { DownloadItem, DownloadsService } from '@iptvnator/services';
-import { PlayingStreamsService } from '@iptvnator/ui/playback';
+import type { PlaylistMeta } from '@iptvnator/shared/interfaces';
+import { PlayingAnywhereService } from '@iptvnator/ui/playback';
+import {
+    type AccountPlanTarget,
+    readAccountUserInfo,
+} from './account-user-info';
 
 /** The account a start reads from (the « Compte plein » check's target). */
 export interface PlaybackPauseAccount {
@@ -27,14 +35,16 @@ const NOTICE_MS = 4_000;
 
 interface Hold {
     readonly account: PlaybackPauseAccount;
-    /** The downloads that fit beside one player on the plan. */
-    readonly room: number;
+    /** The plan's places. */
+    readonly places: number;
     /** What this hold paused, in order; never paused twice. */
     readonly paused: number[];
     seen: boolean;
     timer: ReturnType<typeof setTimeout> | null;
     told: boolean;
 }
+
+type PhoneAccount = PlaybackPauseAccount & AccountPlanTarget;
 
 /**
  * C226 b (Hugo, 30 Nov 2026 at 15:24: « Sinon B »): the provider keeps the
@@ -43,8 +53,16 @@ interface Hold {
  * download's reconnect, 1 s later, cut the channel — the image froze ~38 s in
  * (measured in the exe on 30 Nov at 11:55). Now a start on such an account
  * pauses the account's downloads that would go over the plan, says so in a
- * small word, and resumes them by themselves once no player of this app reads
- * from that account. The old Aurora had no such pause, only its button.
+ * small word, and resumes them by themselves once no player reads from that
+ * account. The old Aurora had no such pause, only its button.
+ *
+ * 3R-T3-tel-pendant-telechargement: Hugo's phone, served by this PC (T3), is
+ * a player of the account too — its stream would fight this PC's download the
+ * same way. Once the PC's server says the phone reads ({@link followElsewhere},
+ * started by the app), a phone stream on an account this PC downloads from
+ * reads the plan and holds the downloads like a start here; every player,
+ * here or on the phone, keeps the hold, and its room is the plan's places
+ * less the players reading from the account.
  *
  * A download the user resumes or cancels during the playback is left as the
  * user left it: one playback never pauses it twice, nor resumes it.
@@ -52,15 +70,18 @@ interface Hold {
 @Injectable({ providedIn: 'root' })
 export class PlaybackDownloadPauseService {
     private readonly downloads = inject(DownloadsService);
-    private readonly streams = inject(PlayingStreamsService);
-    // Read when the small word shows, never before: the check that builds
-    // this service starts nothing else.
+    private readonly anywhere = inject(PlayingAnywhereService);
+    // Read when needed, never before: the check that builds this service
+    // starts nothing else.
     private readonly injector = inject(Injector);
     private readonly holds = new Map<string, Hold>();
+    /** The phone's streams whose plan was asked: `account\nurl`. */
+    private readonly asked = new Set<string>();
+    private followingElsewhere = false;
 
     constructor() {
         effect(() => {
-            const reading = this.streams.playingNow();
+            const reading = this.anywhere.playingNow();
             const list = this.downloads.downloads();
             untracked(() => this.follow(reading, list));
         });
@@ -69,8 +90,8 @@ export class PlaybackDownloadPauseService {
     /**
      * A start goes ahead on `account` (« Compte plein » said yes): when the
      * plan is known, its downloads that would go over it pause at once, until
-     * no player of this app reads from the account. No plan read: nothing
-     * changes — a doubt never pauses anything.
+     * no player reads from the account. No plan read: nothing changes — a
+     * doubt never pauses anything.
      */
     beforeStart(
         account: PlaybackPauseAccount,
@@ -85,7 +106,7 @@ export class PlaybackDownloadPauseService {
         if (!hold) {
             hold = {
                 account,
-                room: places - 1,
+                places,
                 paused: [],
                 seen: false,
                 timer: null,
@@ -96,7 +117,64 @@ export class PlaybackDownloadPauseService {
         this.stopTimer(hold);
         hold.seen = false;
         this.armTimer(hold);
-        this.pauseOverPlan(hold, this.downloads.downloads());
+        this.pauseOverPlan(
+            hold,
+            this.downloads.downloads(),
+            untracked(this.anywhere.playingNow)
+        );
+    }
+
+    /**
+     * The phone reads (the PC's server said so): from now on, a phone stream
+     * on an account this PC downloads from holds its downloads like a start
+     * here. Called once; again, it does nothing.
+     */
+    followElsewhere(): void {
+        if (this.followingElsewhere) return;
+        this.followingElsewhere = true;
+        const accounts = this.injector
+            .get(Store)
+            .selectSignal(selectAllPlaylistsMeta);
+        effect(
+            () => {
+                const there = this.anywhere.elsewhereNow();
+                const list = this.downloads.downloads();
+                const all = accounts();
+                untracked(() => this.askForPhone(there, list, all));
+            },
+            { injector: this.injector }
+        );
+    }
+
+    private askForPhone(
+        there: readonly string[],
+        list: readonly DownloadItem[],
+        accounts: readonly PlaylistMeta[]
+    ): void {
+        for (const key of this.asked) {
+            if (!there.includes(key.slice(key.indexOf('\n') + 1))) {
+                this.asked.delete(key);
+            }
+        }
+        for (const url of there) {
+            const account = phoneAccount(url, list, accounts);
+            if (!account || this.holds.has(account._id)) continue;
+            const key = `${account._id}\n${url}`;
+            if (this.asked.has(key)) continue;
+            this.asked.add(key);
+            const api = this.injector.get(XtreamApiService);
+            void readAccountUserInfo(api, account).then((userInfo) => {
+                // The phone let it go meanwhile: nothing to hold.
+                if (!untracked(this.anywhere.elsewhereNow).includes(url)) {
+                    return;
+                }
+                this.beforeStart(account, userInfo);
+                this.follow(
+                    untracked(this.anywhere.playingNow),
+                    this.downloads.downloads()
+                );
+            });
+        }
     }
 
     private follow(
@@ -116,11 +194,21 @@ export class PlaybackDownloadPauseService {
                     PLAYBACK_PAUSE_RELEASE_DELAY_MS
                 );
             }
-            this.pauseOverPlan(hold, list);
+            this.pauseOverPlan(hold, list, reading);
         }
     }
 
-    private pauseOverPlan(hold: Hold, list: readonly DownloadItem[]): void {
+    private pauseOverPlan(
+        hold: Hold,
+        list: readonly DownloadItem[],
+        reading: readonly string[]
+    ): void {
+        // The players reading from the account, here and on the phone; one
+        // at least: a start's player is on its way.
+        const players = reading.filter((url) =>
+            isXtreamAccountStreamUrl(url, hold.account)
+        ).length;
+        const room = Math.max(0, hold.places - Math.max(1, players));
         const mine = list.filter(
             (item) => item.playlistId === hold.account._id
         );
@@ -130,11 +218,10 @@ export class PlaybackDownloadPauseService {
                     item.status === status && !hold.paused.includes(item.id)
             );
         const over =
-            mine.filter((item) => item.status === 'downloading').length -
-            hold.room;
+            mine.filter((item) => item.status === 'downloading').length - room;
         const toPause = over > 0 ? fresh('downloading').slice(-over) : [];
         // With no room at all, a queued one would take the place next.
-        if (hold.room === 0) toPause.push(...fresh('queued'));
+        if (room === 0) toPause.push(...fresh('queued'));
         for (const item of toPause) {
             hold.paused.push(item.id);
             void this.downloads.pauseDownload(item.id);
@@ -157,7 +244,7 @@ export class PlaybackDownloadPauseService {
 
     private release(hold: Hold): void {
         hold.timer = null;
-        const plays = this.streams
+        const plays = this.anywhere
             .playingUrls()
             .some((url) => isXtreamAccountStreamUrl(url, hold.account));
         if (plays) return;
@@ -185,4 +272,28 @@ export class PlaybackDownloadPauseService {
         if (hold.timer) clearTimeout(hold.timer);
         hold.timer = null;
     }
+}
+
+/**
+ * The Xtream account a phone stream reads from, when this PC downloads from
+ * it (a download running or waiting its turn); otherwise `null`.
+ */
+function phoneAccount(
+    url: string,
+    list: readonly DownloadItem[],
+    accounts: readonly PlaylistMeta[]
+): PhoneAccount | null {
+    for (const meta of accounts) {
+        const { _id, serverUrl, username, password, userAgent } = meta;
+        if (!serverUrl || !username || !password) continue;
+        const account = { _id, serverUrl, username, password, userAgent };
+        if (!isXtreamAccountStreamUrl(url, account)) continue;
+        const pulls = list.some(
+            (item) =>
+                item.playlistId === _id &&
+                (item.status === 'downloading' || item.status === 'queued')
+        );
+        if (pulls) return account;
+    }
+    return null;
 }

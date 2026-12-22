@@ -84,6 +84,22 @@ test.describe('Aurora: a ⚠ channel’s versions (C235 b, C236 a)', () => {
                     [10000, 10001],
                     [10000, 10001, 10002, 10003, 10004, 10005],
                 ]);
+            // C236 a: France 2 FHD's own country has a version that plays —
+            // no ⚠ on its tile; Boomerang CH has none there — its ⚠ stays,
+            // the only one in the grid.
+            const marks = page.locator(
+                'app-grid-list.live-all-items-grid [data-test-id="channel-tile-muted"]'
+            );
+            await expect(marks).toHaveCount(1, { timeout: 30_000 });
+            await expect(
+                tile(page, 'FRANCE 2 FHD').locator(
+                    '[data-test-id="channel-tile-muted"]'
+                )
+            ).toHaveCount(0);
+            await page.mouse.move(0, 0);
+            await page.screenshot({
+                path: testInfo.outputPath('direct-sans-avertissement.png'),
+            });
 
             // France 2 FHD sends nothing; its HD version, same country,
             // plays under its tile, without a click more and without a bar.
