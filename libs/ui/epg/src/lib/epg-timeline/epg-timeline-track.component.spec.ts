@@ -1,6 +1,6 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { TranslateService } from '@ngx-translate/core';
-import { BehaviorSubject, NEVER } from 'rxjs';
+import { BehaviorSubject } from 'rxjs';
 import { EpgTimelineTrackComponent } from './epg-timeline-track.component';
 import { TimelineRenderBlock } from './epg-timeline.utils';
 
@@ -49,9 +49,9 @@ describe('EpgTimelineTrackComponent', () => {
                     useValue: {
                         currentLang: 'en',
                         defaultLang: 'en',
-                        onLangChange: NEVER,
-                        onTranslationChange: NEVER,
-                        onDefaultLangChange: NEVER,
+                        onLangChange: new BehaviorSubject(null),
+                        onTranslationChange: new BehaviorSubject(null),
+                        onDefaultLangChange: new BehaviorSubject(null),
                         get: () => new BehaviorSubject(''),
                         stream: () => new BehaviorSubject(''),
                         instant: (key: string) => key,
@@ -302,68 +302,6 @@ describe('EpgTimelineTrackComponent', () => {
 
         fixture.componentRef.setInput('selectedKey', item.block.key);
         expect(component.isSelected(item)).toBe(true);
-    });
-
-    // C531 A (A2): the ring goes to what is on the screen — the live
-    // programme, or the one played from the archive, never both.
-    it('rings the live programme, or the one played from the archive instead', () => {
-        const base = renderBlock();
-        const past = renderBlock({
-            key: 'past',
-            block: {
-                ...base.block,
-                key: 'past',
-                when: 'past',
-                startMs: base.block.startMs - 3_600_000,
-                program: {
-                    ...base.block.program,
-                    title: 'Earlier',
-                    start: new Date(
-                        base.block.startMs - 3_600_000
-                    ).toISOString(),
-                },
-            },
-        });
-        const now = renderBlock({
-            key: 'now',
-            block: { ...base.block, key: 'now', when: 'now' },
-        });
-        fixture.componentRef.setInput('items', [past, now]);
-        fixture.detectChanges();
-        const ringed = () =>
-            [
-                ...(fixture.nativeElement as HTMLElement).querySelectorAll(
-                    '.epg-timeline__block.is-watched'
-                ),
-            ].map((block) => block.getAttribute('aria-label'));
-        expect(ringed()).toEqual(['Breaking News']);
-
-        fixture.componentRef.setInput('activeProgram', past.block.program);
-        fixture.detectChanges();
-        expect(ringed()).toEqual(['Earlier']);
-    });
-
-    it('hides the words of the hour the now badge lies over, and of no other', () => {
-        fixture.componentRef.setInput('scale', 2);
-        fixture.componentRef.setInput('ticks', [
-            { ms: 1, offsetMin: 0 },
-            { ms: 2, offsetMin: 60 },
-            { ms: 3, offsetMin: 120 },
-        ]);
-        const covered = () =>
-            [
-                ...(fixture.nativeElement as HTMLElement).querySelectorAll(
-                    '.epg-timeline__tick'
-                ),
-            ].map((tick) => tick.classList.contains('is-covered'));
-        // The second hour starts at 120px, its words at 128px.
-        fixture.componentRef.setInput('playheadLeftPx', 130);
-        fixture.detectChanges();
-        expect(covered()).toEqual([false, true, false]);
-
-        fixture.componentRef.setInput('playheadLeftPx', 200);
-        fixture.detectChanges();
-        expect(covered()).toEqual([false, false, false]);
     });
 
     it('activates the block on Enter only when the block itself is focused', () => {

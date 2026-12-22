@@ -461,22 +461,12 @@ describe('edit-time Xtream catalog refresh', () => {
         );
     });
 
-    // The failure is built inside the test (a constructor run at load time is
-    // attributed to no test), and the title prints a fixed label: `%s` on an
-    // Error printed its whole stack, so the name changed with every line moved.
-    it.each<[string, () => Error]>([
-        [
-            'Error: synthetic rejected metadata',
-            () => new Error('synthetic rejected metadata'),
-        ],
-        [
-            'XtreamCatalogConnectionChangedError: The source connection changed during the scan. Reopen its editor and retry.',
-            () => new XtreamCatalogConnectionChangedError(),
-        ],
+    it.each([
+        new Error('synthetic rejected metadata'),
+        new XtreamCatalogConnectionChangedError(),
     ])(
         'restores staged statuses without deleting healthy cache when metadata rejects the connection edit: %s',
-        async (_label, makeFailure) => {
-            const failure = makeFailure();
+        async (failure) => {
             const original = {
                 ...playlist,
                 serverUrl: 'https://synthetic-before.invalid',
@@ -524,19 +514,12 @@ describe('edit-time Xtream catalog refresh', () => {
         expect(pending['clear']).not.toHaveBeenCalled();
     });
 
-    it.each<[string, () => Error]>([
-        [
-            'XtreamCatalogConnectionChangedError: The source connection changed during the scan. Reopen its editor and retry.',
-            () => new XtreamCatalogConnectionChangedError(),
-        ],
-        [
-            'Error: synthetic unavailable connection read',
-            () => new Error('synthetic unavailable connection read'),
-        ],
+    it.each([
+        new XtreamCatalogConnectionChangedError(),
+        new Error('synthetic unavailable connection read'),
     ])(
         'retains staged recovery without physical deletion when rollback is unauthorized: %s',
-        async (_label, makeFailure) => {
-            const failure = makeFailure();
+        async (failure) => {
             readCurrent.mockResolvedValue({
                 ...playlist,
                 serverUrl: 'https://synthetic-before.invalid',

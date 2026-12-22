@@ -54,13 +54,6 @@ export interface DashboardHeroSourceInput {
     readonly canFeature?: (source: DashboardHeroSource) => boolean;
 }
 
-/** None of the user's own titles: the newest ones are not read yet. */
-export const HERO_NO_OWN_TITLES = {
-    continueItems: [],
-    favorites: [],
-    mostRecent: null,
-} satisfies Partial<DashboardHeroSourceInput>;
-
 /** One title, whichever list it came from. */
 export function dashboardHeroItemKey(
     item: Pick<PortalActivityItem, 'playlist_id' | 'type' | 'xtream_id' | 'id'>

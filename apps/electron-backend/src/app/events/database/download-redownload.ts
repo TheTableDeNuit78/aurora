@@ -15,7 +15,6 @@ import { removePartialDownloadFile } from './download-file-path';
 import { resolveStoredDownloadHeaders } from './download-request-headers';
 import { assertDownloadMediaFile } from './download-media-file';
 import { enqueueDownload } from './download-runtime';
-import { NEXT_QUEUE_POSITION } from './download-queue-order';
 
 export interface RedownloadMissingResult {
     error?: string;
@@ -99,8 +98,6 @@ export async function redownloadMissingRequest(
             bytesDownloaded: 0,
             ...(catchup ? { filePath: null } : {}),
             errorMessage: null,
-            // 4-22: fetched again, it goes to the end of the queue.
-            queuePosition: NEXT_QUEUE_POSITION,
             resumeValidator: null,
             status: 'queued',
             totalBytes: null,

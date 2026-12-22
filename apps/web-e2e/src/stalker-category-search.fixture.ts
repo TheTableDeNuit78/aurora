@@ -1,13 +1,5 @@
 import { expect, type Page } from '@playwright/test';
 
-/*
- * On a Stalker portal, typing in the bar filters the open page, and Enter
- * opens the portal's whole search since C217 a (Hugo, 29 Nov 2026 at 23:20,
- * R3a): the Direct's search here is typed, applied after its debounce, never
- * entered (the e2e of 30 Nov 2026 still pressed Enter and left the Direct).
- * workspace-shell-search.stalker-enter.spec proves what Enter does.
- */
-
 /** Category scope, independent fullscreen search and playback continuity (#1543). */
 export async function verifyStalkerCategorySearch(page: Page): Promise<void> {
     const sidebarSearch = page.locator('input[type="search"]').first();
@@ -16,6 +8,7 @@ export async function verifyStalkerCategorySearch(page: Page): Promise<void> {
         '#live-channels [data-test-id="channel-item"]'
     );
     await sidebarSearch.fill('TV');
+    await sidebarSearch.press('Enter');
     await expect(page).toHaveURL(/q=TV/);
     await expect(sidebarRows).toHaveCount(40);
     const firstNames = await sidebarRows
@@ -68,6 +61,7 @@ export async function verifyStalkerCategorySearch(page: Page): Promise<void> {
     );
 
     await sidebarSearch.fill('');
+    await sidebarSearch.press('Enter');
     await expect(page).not.toHaveURL(/q=/);
     await expect(sidebarRows).toHaveCount(40);
     // The category-to-channel keyboard hand-off still targets the sidebar.
@@ -77,6 +71,7 @@ export async function verifyStalkerCategorySearch(page: Page): Promise<void> {
 
     await categories.first().click();
     await sidebarSearch.fill('TV');
+    await sidebarSearch.press('Enter');
     await expect(page).toHaveURL(/q=TV/);
     // Explicit All Items is a window over all 320 public channels.
     await expect(page.locator('.category-subtitle').first()).toContainText(
@@ -109,6 +104,7 @@ export async function verifyUncachedStalkerSearch(
         if (url.searchParams.get('genre') === '1099') requests.push(url);
     });
     await search.fill(lateName);
+    await search.press('Enter');
     await expect(page.locator('#live-channels .channel-name')).toHaveText(
         [lateName],
         { timeout: 20_000 }
@@ -118,6 +114,7 @@ export async function verifyUncachedStalkerSearch(
     );
     expect(requests.every((url) => !url.searchParams.has('search'))).toBe(true);
     await search.fill('TV');
+    await search.press('Enter');
     await expect(page).toHaveURL(/q=TV/);
     await expect(
         page.locator('#live-channels [data-test-id="channel-item"]')
@@ -133,6 +130,7 @@ async function verifyStalkerPanelCategory(
     const names = await rows.locator('.channel-name').allTextContents();
     await rows.first().click();
     await search.fill(names[0].trim());
+    await search.press('Enter');
     await expect(rows).toHaveCount(1);
     const player = page.locator('app-web-player-view');
     await player.hover();

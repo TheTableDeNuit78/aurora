@@ -21,14 +21,3 @@ export interface XtreamCachedContentItem {
     readonly viewed_at?: string;
     readonly xtream_id?: number | string;
 }
-
-/**
- * Where the session keeps, beside a type's list (`<account>-<type>-content`),
- * the titles its ticked box leaves out next to their French copy
- * (`PC_CATALOG_FRENCH.leftOut`): never listed nor searched, but a favorite or
- * a history row of one still finds it there.
- */
-export const leftOutCacheKey = (
-    playlistId: string,
-    type: 'live' | 'movie' | 'series'
-): string => `${playlistId}-${type}-content-left-out`;

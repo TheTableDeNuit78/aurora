@@ -11,37 +11,29 @@ import {
     isDbAbortError,
     resetHostConnectivityGuard,
     SourceActivityService,
+    XtreamDailyRefreshService,
     XtreamPendingRestoreService,
 } from '@iptvnator/services';
-import { XtreamDailyRefreshService } from '@iptvnator/services/xtream-daily-refresh';
 import { PlaylistActions } from '@iptvnator/m3u-state';
 import {
     PlaylistMeta,
     getXtreamContentRoute,
     normalizeXtreamContentTypes,
+    XTREAM_CONTENT_TYPES,
+    type XtreamBackupRecentlyViewedItem,
     type XtreamContentType,
+    type XtreamPendingRestoreState,
 } from '@iptvnator/shared/interfaces';
-import {
-    measureRendererPerformancePhase,
-    RENDERER_PERFORMANCE_PHASE,
-} from '@iptvnator/shared/logging';
-import { sayXtreamUpdated } from './xtream-refresh-updated-toast';
 
 /**
  * How long the refusal of a short list stays, with its « Appliquer quand
  * même » (C221 c): longer than a message alone, to read it and decide.
  */
 const SHRUNK_WITH_ACTION_MS = 15_000;
-
-/**
- * The mark a stopped import leaves so that opening the account does not start
- * it again on its own — the same key as
- * `cancelledPlaylistInitializationLockKey` in `with-content.feature.ts`.
- * « Actualiser » is an explicit ask to import, so the scoped re-import lifts
- * it, as the import screen's « Réessayer » does (C220 b).
- */
-const cancelledInitializationLockKey = (playlistId: string): string =>
-    `xtream-init-cancelled:${playlistId}`;
+import {
+    measureRendererPerformancePhase,
+    RENDERER_PERFORMANCE_PHASE,
+} from '@iptvnator/shared/logging';
 
 /** Identifies one confirmed run, so a reporter can scope its own state to it. */
 export interface XtreamRefreshRun {
@@ -49,24 +41,9 @@ export interface XtreamRefreshRun {
     readonly operationId: string;
     /**
      * `update`: the catalog updated in place, nothing emptied (C216 a);
-     * `reimport`: deleted then imported again on the account's route — every
-     * ticked type, or only those whose import did not finish (C220 b).
+     * `reimport`: deleted then imported again on the account's route.
      */
     readonly mode: 'update' | 'reimport';
-}
-
-/**
- * C220 b: a re-import limited to the ticked types whose import failed, was
- * stopped or never ran; the finished catalogs are kept as they are.
- */
-interface XtreamRefreshScope {
-    readonly types: readonly XtreamContentType[];
-    /**
-     * False when the update in place just showed a message of its own (an
-     * error, a list not read, a short list's offer) that the re-import's
-     * « started » would otherwise cover at once.
-     */
-    readonly announce: boolean;
 }
 
 /**
@@ -102,9 +79,7 @@ export interface XtreamRefreshProgressReporter {
 
 /**
  * The destructive Xtream refresh: drop the cached catalog, park the user data
- * that must survive it, and navigate so the portal route re-imports everything
- * — or, from « Actualiser », only the types whose import did not finish
- * (C220 b).
+ * that must survive it, and navigate so the portal route re-imports everything.
  *
  * This lives on its own because it has two entry points — the shared playlist
  * refresh action and the Workspace sources page — that differ only in how they
@@ -198,20 +173,12 @@ export class XtreamRefreshFlowService {
      * « Actualiser » (C216 a, Hugo, 29 Nov 2026 at 20:52): the day's update
      * (R5), at once. The catalog changes by difference while what is open
      * stays open — nothing is emptied, no confirmation, no route change, no
-     * loading screen. A ticked type whose import failed, was stopped or never
-     * ran is then imported on its own (C220 b, Hugo, 30 Nov 2026 at 00:41):
-     * only what it left behind is emptied, its user data parked first, the
-     * finished catalogs kept, and nothing asked. A source with no fully
-     * imported catalog and nothing to import that way, a restore waiting for
-     * its catalog, or an older main process gets the re-import instead,
+     * loading screen. A source with no fully imported catalog, a ticked
+     * type whose import failed, was stopped or never ran, a restore waiting
+     * for its catalog, or an older main process gets the re-import instead,
      * which is made for those and asks first. A backup's history or hidden
      * categories waiting for the provider's items no longer do (C219 b): the
      * update in place applies them itself.
-     *
-     * A type unticked since its import is left alone, hidden, its history and
-     * favorites whole (C597 B, Hugo, 20 Dec 2026: « 597B. »): it used to ask
-     * for the re-import, which never emptied it, so every « Actualiser »
-     * asked again. With nothing ticked, one message says so.
      *
      * A list too short for its catalog is refused, and the refusal offers
      * « Appliquer quand même » (C221 c, Hugo, 30 Nov 2026: « Fais-le c. »):
@@ -231,10 +198,6 @@ export class XtreamRefreshFlowService {
         ) {
             return;
         }
-        if (!normalizeXtreamContentTypes(item.xtreamContentTypes).length) {
-            this.say('NOTHING_SELECTED', item, 6000);
-            return;
-        }
         const run: XtreamRefreshRun = {
             playlistId: item._id,
             operationId:
@@ -243,14 +206,14 @@ export class XtreamRefreshFlowService {
         };
         reporter.begin(run);
         let reimport = false;
-        // C220 b: the ticked types whose import did not finish, imported on
-        // their own once the finished ones are updated in place.
-        let unfinished: readonly XtreamContentType[] = [];
-        let importUnfinished = false;
-        let announce = true;
         try {
-            unfinished = await this.unfinishedTypes(item);
-            importUnfinished = unfinished.length > 0;
+            if (
+                (await this.holdsUnselectedCatalog(item)) ||
+                (await this.holdsUnfinishedType(item))
+            ) {
+                reimport = true;
+                return;
+            }
             await resetHostConnectivityGuard(this.dataService, item.serverUrl);
             this.say('UPDATING', item, 2000);
             const update = acceptShrunk.length
@@ -269,28 +232,16 @@ export class XtreamRefreshFlowService {
                         })
                     );
                 }
-                if (update.shrunk.length) {
+                if (update.shrunk.length)
                     this.offerApplyAnyway(item, reporter, update.shrunk);
-                    announce = false;
-                } else if (update.updateDate === undefined) {
+                else if (update.updateDate === undefined)
                     this.say('NOT_READ', item, 6000);
-                    announce = false;
-                } else if (!importUnfinished) {
-                    // Not « up to date » while a type is still to import;
-                    // with its new films and series, and « Voir » (C322 A).
-                    await sayXtreamUpdated(this.injector, item, update.outcome);
-                }
+                else this.say('UPDATED', item, 3000);
             } else {
                 reimport =
                     update.status === 'unsupported' ||
                     update.reason === 'restore' ||
-                    (update.reason === 'not-imported' && !importUnfinished);
-                // Busy, or not an Xtream source: nothing is imported either.
-                if (
-                    update.status === 'skipped' &&
-                    update.reason !== 'not-imported'
-                )
-                    importUnfinished = false;
+                    update.reason === 'not-imported';
             }
         } catch (error) {
             // The name only: a request error can carry the account's URL.
@@ -299,33 +250,39 @@ export class XtreamRefreshFlowService {
                 error instanceof Error ? error.name : 'unknown'
             );
             this.say('ERROR', item, 3000);
-            // The unfinished types are still imported, as before C220 b,
-            // without covering this message.
-            announce = false;
         } finally {
             reporter.end(run);
             if (reimport) this.confirmAndRefresh(item, reporter);
-            else if (importUnfinished)
-                await this.runRefresh(item, reporter, {
-                    types: unfinished,
-                    announce,
-                });
         }
     }
 
     /**
-     * The ticked types whose import failed, was stopped or never ran
-     * (R5-echoue). The update in place reads only finished catalogs, so
-     * « Actualiser » imports these again — on their own since C220 b, the
-     * finished catalogs kept and nothing asked. An import still running is
-     * not: the busy guards above wait for the ones this app runs, and the
-     * next opening of the account reads again a type left « importing » by a
-     * closed app.
+     * A type unticked since its import still holds its catalog. The update in
+     * place reads only the ticked types, so it would leave that catalog there;
+     * the re-import, made for a changed selection, removes it and keeps its
+     * history, favorites and positions (IPTVnator's refresh), and asks first.
      */
-    private async unfinishedTypes(
-        item: PlaylistMeta
-    ): Promise<XtreamContentType[]> {
-        const unfinished: XtreamContentType[] = [];
+    private async holdsUnselectedCatalog(item: PlaylistMeta): Promise<boolean> {
+        const selected = new Set(
+            normalizeXtreamContentTypes(item.xtreamContentTypes)
+        );
+        for (const type of XTREAM_CONTENT_TYPES) {
+            if (selected.has(type)) continue;
+            if (await this.databaseService.hasXtreamContent(item._id, type))
+                return true;
+        }
+        return false;
+    }
+
+    /**
+     * A ticked type whose import failed, was stopped or never ran (R5-echoue).
+     * The update in place reads only finished catalogs; before R5,
+     * « Actualiser » re-imported every ticked type, so such a type is still
+     * re-imported. An import still running is not: the busy guards above wait
+     * for the ones this app runs, and the next opening of the account reads
+     * again a type left « importing » by a closed app.
+     */
+    private async holdsUnfinishedType(item: PlaylistMeta): Promise<boolean> {
         for (const type of normalizeXtreamContentTypes(
             item.xtreamContentTypes
         )) {
@@ -333,34 +290,9 @@ export class XtreamRefreshFlowService {
                 item._id,
                 type
             );
-            if (status !== 'completed' && status !== 'importing')
-                unfinished.push(type);
+            if (status !== 'completed' && status !== 'importing') return true;
         }
-        return unfinished;
-    }
-
-    /**
-     * Which of these types still hold rows, categories or items, that an
-     * unfinished import left behind. Opening the account again does not
-     * replace them (both are written with `onConflictDoNothing`), so they are
-     * emptied first; a type that never ran holds none and is not touched.
-     */
-    private async typesHoldingRows(
-        playlistId: string,
-        types: readonly XtreamContentType[]
-    ): Promise<XtreamContentType[]> {
-        const holding: XtreamContentType[] = [];
-        for (const type of types) {
-            const [categories, content] = await Promise.all([
-                this.databaseService.hasXtreamCategories(
-                    playlistId,
-                    type === 'movie' ? 'movies' : type
-                ),
-                this.databaseService.hasXtreamContent(playlistId, type),
-            ]);
-            if (categories || content) holding.push(type);
-        }
-        return holding;
+        return false;
     }
 
     /**
@@ -425,17 +357,9 @@ export class XtreamRefreshFlowService {
             : null;
     }
 
-    /**
-     * Empties the ticked catalogs, their user data parked first, then opens
-     * the account so its route imports them again. With a `scope` (C220 b),
-     * only the scope's types are emptied — and only those that left rows
-     * behind — while the finished catalogs stay, read back from the
-     * database when the account opens.
-     */
     private async runRefresh(
         item: PlaylistMeta,
-        reporter: XtreamRefreshProgressReporter,
-        scope?: XtreamRefreshScope
+        reporter: XtreamRefreshProgressReporter
     ): Promise<void> {
         // The shared registry also holds deletes, the startup auto-refresh
         // and M3U refreshes from either entry point.
@@ -469,62 +393,112 @@ export class XtreamRefreshFlowService {
 
             // Show immediate feedback — deletion can take several seconds for
             // large playlists.
-            if (scope?.announce !== false)
-                this.snackBar.open(
-                    this.translate.instant(
-                        'HOME.PLAYLISTS.REFRESH_XTREAM_DIALOG.STARTED'
-                    ),
-                    undefined,
-                    { duration: 2000 }
-                );
+            this.snackBar.open(
+                this.translate.instant(
+                    'HOME.PLAYLISTS.REFRESH_XTREAM_DIALOG.STARTED'
+                ),
+                undefined,
+                { duration: 2000 }
+            );
             await reporter.waitForVisibleProgress?.();
 
-            // `null`: every ticked type, as before C220 b.
-            const leftovers = scope
-                ? await this.typesHoldingRows(item._id, scope.types)
-                : null;
-            const emptying = leftovers === null || leftovers.length > 0;
-            if (emptying)
-                await this.parkCatalogRecovery(
-                    item,
-                    leftovers ??
-                        normalizeXtreamContentTypes(item.xtreamContentTypes)
+            // Migrate an older parked favorite list before replacing its state.
+            // A durable receipt prevents replay after an explicit user removal.
+            const pending = this.pendingRestoreService.getOrThrow(item._id);
+            if (pending) {
+                await this.databaseService.restoreXtreamFavoriteSnapshots(
+                    item._id,
+                    pending.favorites,
+                    pending.favoritesRestoreId
                 );
+            }
+
+            const recovery = await import('./xtream-refresh-recovery');
+            const deferred = this.injector.get(
+                recovery.XtreamDeferredCatalogRestoreService
+            );
+            if (pending && !pending.preservePlaybackPositions) {
+                // An unfinished explicit archive keeps its authoritative state.
+                await recovery.clearCatalogHistoryRecovery(
+                    this.databaseService,
+                    item._id
+                );
+            } else {
+                let state: XtreamPendingRestoreState;
+                let archivedHistory: XtreamBackupRecentlyViewedItem[];
+                if (pending) {
+                    const legacy =
+                        await recovery.prepareLegacyCatalogHistoryRecovery(
+                            this.databaseService,
+                            deferred,
+                            item._id,
+                            pending
+                        );
+                    const catalogSnapshot =
+                        pending.catalogSnapshot ??
+                        (legacy
+                            ? {
+                                  key: legacy.key,
+                                  generation: legacy.generation,
+                              }
+                            : undefined);
+                    state = {
+                        ...pending,
+                        recentlyViewed: [],
+                        hiddenCategories: (
+                            await recovery.readCatalogRecoveryVisibility(
+                                this.databaseService,
+                                item._id,
+                                pending.hiddenCategories
+                            )
+                        ).hiddenCategories,
+                        ...(catalogSnapshot ? { catalogSnapshot } : {}),
+                    };
+                    const archive = deferred.getSnapshot(item._id);
+                    const ownsArchive =
+                        pending.catalogSnapshot?.key === archive.key &&
+                        pending.catalogSnapshot.generation ===
+                            archive.generation;
+                    archivedHistory = ownsArchive
+                        ? archive.state.recentlyViewed
+                        : [];
+                } else {
+                    const captured =
+                        await recovery.captureCatalogCacheRecoveryState(
+                            this.databaseService,
+                            deferred,
+                            item._id,
+                            normalizeXtreamContentTypes(item.xtreamContentTypes)
+                        );
+                    state = captured.state;
+                    archivedHistory = captured.archivedHistory;
+                }
+                if (!this.pendingRestoreService.set(item._id, state))
+                    throw new Error(
+                        `Parking pending restore state for "${item._id}" failed.`
+                    );
+                await recovery.beginCatalogHistoryRecovery(
+                    this.databaseService,
+                    item._id,
+                    XTREAM_CONTENT_TYPES,
+                    archivedHistory
+                );
+            }
 
             // Recovery is durable before deletion. Current positions remain in
             // their own store; the cache policy never rewinds them on retry.
             const updateDate = Date.now();
             await Promise.all([
-                emptying
-                    ? this.databaseService.deleteXtreamPlaylistContent(
-                          item._id,
-                          {
-                              operationId,
-                              contentTypes: leftovers
-                                  ? [...leftovers]
-                                  : item.xtreamContentTypes,
-                              onEvent: (event) => reporter.report(run, event),
-                          }
-                      )
-                    : undefined,
-                // A new day re-opens the account on its route, even the one
-                // already open (`shouldBootstrapXtreamPlaylist`).
+                this.databaseService.deleteXtreamPlaylistContent(item._id, {
+                    operationId,
+                    contentTypes: item.xtreamContentTypes,
+                    onEvent: (event) => reporter.report(run, event),
+                }),
                 this.databaseService.updateXtreamPlaylistDetails({
                     id: item._id,
                     updateDate,
                 }),
             ]);
-
-            if (scope) {
-                try {
-                    localStorage.removeItem(
-                        cancelledInitializationLockKey(item._id)
-                    );
-                } catch {
-                    // Storage unavailable: the import screen's « Réessayer »
-                    // still lifts it.
-                }
-            }
 
             // Update the timestamp in NgRx / IndexedDB
             measureRendererPerformancePhase(
@@ -540,11 +514,10 @@ export class XtreamRefreshFlowService {
 
             // Navigate to the playlist to trigger re-import — back to the
             // section the refresh came from (Aurora: « Rafraîchir » also sits in
-            // the Séries and Direct toolbars), else the first enabled one —
-            // for C220 b, the first one being imported.
+            // the Séries and Direct toolbars), else the first enabled one.
             const section =
                 this.sectionRefreshedFrom(item) ??
-                getXtreamContentRoute(scope?.types ?? item.xtreamContentTypes);
+                getXtreamContentRoute(item.xtreamContentTypes);
             await this.router.navigate([
                 '/workspace',
                 'xtreams',
@@ -567,22 +540,5 @@ export class XtreamRefreshFlowService {
             release();
             reporter.end(run);
         }
-    }
-
-    /** The parking lives in a file loaded only when a refresh empties something. */
-    private async parkCatalogRecovery(
-        item: PlaylistMeta,
-        types: readonly XtreamContentType[]
-    ): Promise<void> {
-        const { parkCatalogRecovery } = await import('./xtream-refresh-park');
-        await parkCatalogRecovery(
-            {
-                databaseService: this.databaseService,
-                pendingRestoreService: this.pendingRestoreService,
-                injector: this.injector,
-            },
-            item,
-            types
-        );
     }
 }

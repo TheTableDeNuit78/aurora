@@ -4,7 +4,7 @@
  * `BrowserWindow.isFullScreen()` cannot drive a toggle: setFullScreen()
  * completes asynchronously (the macOS animation, Linux window managers),
  * and on Windows the getter can still report the pre-transition value even
- * while the matching event fires. A toggle
+ * while the matching event fires (see attachWindowStateEvents). A toggle
  * decided against the getter would request the same target twice — two
  * quick F11 presses would land fullscreen instead of returning to the
  * window, and F11 during the startup fullscreen animation would ask for

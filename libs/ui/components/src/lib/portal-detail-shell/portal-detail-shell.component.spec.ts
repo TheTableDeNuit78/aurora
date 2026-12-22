@@ -260,7 +260,7 @@ describe('PortalDetailShellComponent', () => {
 
     // The old sheet's « Réalisation : » / « Avec : » lines sit under the
     // summary, before the buttons (fiche-film.md:372-373); the host's other
-    // meta (a download's file size, Kinopoisk) stays after them.
+    // meta (recording dates, Kinopoisk) stays after them.
     it('stamps the credits under the description, before the actions, in both states', () => {
         const follows = (a: Element, b: Element) =>
             !!(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING);

@@ -13,10 +13,6 @@ import {
     test,
     writeTemporaryM3uFile,
 } from './electron-test-fixtures';
-import {
-    expectRendererReloadedOnRoute,
-    reloadFromRenderer,
-} from './renderer-reload.support';
 import { openBarTab } from './workspace-bar.helpers';
 
 // T18 (Hugo, 18 Nov 2026 at 02:43; 19 Nov at 19:14): « Playlists M3U »
@@ -57,7 +53,7 @@ const style = (locator: Locator, property: string) =>
     );
 
 test.describe('Electron « Playlists M3U » look (T18)', () => {
-    test('@sources @electron draws the M3U playlists as the old Aurora’s cards, then says « Aucune playlist M3U » with an Xtream account only', async ({
+    test('@sources @electron draws the M3U playlists as the old Aurora’s cards', async ({
         dataDir,
         request,
     }) => {
@@ -99,13 +95,14 @@ https://streams.example.test/look-sports.m3u8
                 path: test.info().outputPath('m3u-rempli.png'),
             });
 
-            // The title, as the bar's tab.
+            // The title alone, as the bar's tab: no count.
             await expect(page.locator('.sources-title')).toHaveText(
                 'Playlists M3U'
             );
+            await expect(page.getByTestId('sources-count')).toHaveCount(0);
 
             // Two columns of cards; the Xtream account is not an M3U.
-            const grid = page.locator('app-recent-playlists .sources-list');
+            const grid = page.locator('.sources-list--cards');
             await expect(grid).toHaveCount(1);
             expect(
                 (await style(grid, 'grid-template-columns')).split(' ')
@@ -119,7 +116,7 @@ https://streams.example.test/look-sports.m3u8
 
             // The old `.acctCard`: its background, its line, its radius.
             const card = page
-                .locator('.source-row')
+                .locator('.source-row--card')
                 .filter({ hasText: URL_NAME });
             await expect(card).toHaveCount(1);
             expect(await style(card, 'background-color')).toBe(
@@ -129,6 +126,7 @@ https://streams.example.test/look-sports.m3u8
                 'rgb(36, 36, 46)'
             );
             expect(await style(card, 'border-top-left-radius')).toBe('14px');
+            await expect(card.locator('app-source-tile')).toHaveCount(0);
 
             // « N chaînes · address · updated », then the buttons always
             // shown, left to right: Chaînes, edit, refresh, delete, ⋯.
@@ -162,19 +160,6 @@ https://streams.example.test/look-sports.m3u8
                     'color'
                 )
             ).toBe('rgb(255, 93, 103)');
-            // A button in view reads at full strength; while the playlist
-            // refreshes it is disabled, and dimmed as every button of the
-            // app (the old `.btn:disabled`).
-            const edit = card.locator('.source-row__edit');
-            expect(await style(edit, 'opacity')).toBe('1');
-            expect(
-                await edit.evaluate((button) => {
-                    button.setAttribute('disabled', '');
-                    const { opacity } = getComputedStyle(button);
-                    button.removeAttribute('disabled');
-                    return opacity;
-                })
-            ).toBe('0.4');
 
             // C91 B (Hugo, 20 Nov 2026 at 03:33): the filters panel folds,
             // and the page ends on the old « Ajouter une playlist » card, as
@@ -223,37 +208,46 @@ https://streams.example.test/look-sports.m3u8
 
             // « Comptes » is the account's poster alone (S2-6, C167 b, Hugo,
             // 28 Nov 2026 at 21:26: « je veux vraiment comme la maquette »):
-            // neither the M3U cards nor the M3U « Ajouter » card under it.
+            // neither the M3U cards nor IPTVnator's rows and filters under it
+            // — the shell's column stays folded —, nor the M3U card.
             await openBarTab(page, 'Comptes');
             await expect(page.getByTestId('account-poster')).toBeVisible();
-            await expect(page.locator('.source-row')).toHaveCount(0);
+            await expect(page.locator('.sources-list--cards')).toHaveCount(0);
+            await expect(page.locator('.source-row--card')).toHaveCount(0);
             await expect(
                 page.locator('app-workspace-sources app-source-row')
             ).toHaveCount(0);
+            await expect(
+                page.locator(
+                    'app-workspace-sources app-workspace-sources-filters-panel'
+                )
+            ).toHaveCount(0);
             await expect(sidebar).toBeHidden();
             await expect(page.getByTestId('m3u-add-card')).toHaveCount(0);
+        } finally {
+            await closeElectronApp(app);
+            await urlServer.close();
+        }
+    });
 
-            // The Xtream account only: both playlists leave the database, and
-            // the page loads anew without them.
-            await page.evaluate(async (account) => {
-                for (const row of await window.electron.dbGetAppPlaylists()) {
-                    if (row.title !== account) {
-                        await window.electron.dbDeletePlaylist(row._id);
-                    }
-                }
-            }, XTREAM_NAME);
-            await reloadFromRenderer(app);
-            await expectRendererReloadedOnRoute(page, /\/workspace\/sources/);
-            await openBarTab(page, 'Playlists M3U');
-            await expect(page.locator('.sources-title')).toHaveText(/M3U/);
-            const empty = page.getByTestId('m3u-empty');
-            await expect(empty).toBeVisible();
-            await page.mouse.move(1, 1);
+    test('@sources @electron says « Aucune playlist M3U » with an Xtream account only', async ({
+        dataDir,
+        request,
+    }) => {
+        test.setTimeout(120000);
+        await resetMockServers(request, ['xtream']);
+        const app = await launchElectronApp(dataDir);
+        try {
+            const page = app.mainWindow;
+            await addXtreamPortal(page, { name: XTREAM_NAME });
+            await openM3uInFrench(page);
             await page.screenshot({
                 animations: 'disabled',
                 path: test.info().outputPath('m3u-vide.png'),
             });
 
+            const empty = page.getByTestId('m3u-empty');
+            await expect(empty).toBeVisible();
             // The title stays above it, with nothing to sort or clean.
             await expect(page.locator('.sources-title')).toHaveText(
                 'Playlists M3U'
@@ -272,14 +266,15 @@ https://streams.example.test/look-sports.m3u8
             await expect(
                 page.locator('app-workspace-shell-context-sidebar')
             ).toBeHidden();
+            const addCard = page.getByTestId('m3u-add-card');
             await expect(addCard).toBeVisible();
-            const [emptyBox, cardBox] = [
+            const [emptyBox, addBox] = [
                 await empty.boundingBox(),
                 await addCard.boundingBox(),
             ];
-            expect(emptyBox && cardBox).toBeTruthy();
-            if (emptyBox && cardBox) {
-                expect(cardBox.y).toBeGreaterThanOrEqual(
+            expect(emptyBox && addBox).toBeTruthy();
+            if (emptyBox && addBox) {
+                expect(addBox.y).toBeGreaterThanOrEqual(
                     emptyBox.y + emptyBox.height
                 );
             }
@@ -308,7 +303,6 @@ https://streams.example.test/look-sports.m3u8
             ).toHaveCount(1);
         } finally {
             await closeElectronApp(app);
-            await urlServer.close();
         }
     });
 });

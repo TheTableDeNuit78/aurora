@@ -96,7 +96,7 @@ describe('FavoritesViewComponent', () => {
             expect.objectContaining({
                 data: primaryChannel,
                 maxWidth: 'calc(100vw - 32px)',
-                width: '560px',
+                width: '760px',
             })
         );
     });

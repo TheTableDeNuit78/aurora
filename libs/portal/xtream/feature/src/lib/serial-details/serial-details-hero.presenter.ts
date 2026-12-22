@@ -17,7 +17,6 @@ import {
     type SeriesHeroQuickStart,
     type SimilarRailItem,
 } from '@iptvnator/ui/components';
-import { injectSheetCategoryName } from '../sheet-category-names.service';
 import type { SimilarCatalogItem } from '../tmdb-similar.util';
 import { sheetRowExtras } from '../vod-details/sheet-row-extras';
 import { injectXtreamSheetCountries } from '../xtream-sheet-countries';
@@ -32,12 +31,7 @@ interface SerialDetailsHeroBindings {
     readonly similarInPortals: Signal<readonly CrossPortalSimilarItem[]>;
     readonly openSimilar: (item: SimilarCatalogItem) => void;
     readonly openSimilarInPortals: (item: CrossPortalSimilarItem) => void;
-    /**
-     * D1202: the name of the category the sheet opened from (the
-     * address's) — only the fallback for the language of a title without
-     * a tag, when its own category (`selectedItem`'s `info.category_id`)
-     * names nothing (3R-FICHE-PUCE-LANGUE-CATEGORIE).
-     */
+    /** D1202: its category's name, the language of a title without a tag. */
     readonly categoryName?: Signal<string | null>;
     /** The route's series id: the catalog row the head previews (C141 a). */
     readonly serialId?: () => unknown;
@@ -58,8 +52,7 @@ export class SerialDetailsHeroPresenter {
 
     /**
      * H26 4-8: the series' own row (Electron), read only while its detail is
-     * not there — on its way, or failed (C487 C) —: the backdrop its list
-     * sent, the year a detail kept.
+     * on its way — the backdrop its list sent, the year a detail kept.
      */
     private readonly rowExtras = sheetRowExtras(() => {
         const bindings = this.bindings();
@@ -68,7 +61,8 @@ export class SerialDetailsHeroPresenter {
         return playlistId &&
             Number.isSafeInteger(xtreamId) &&
             xtreamId > 0 &&
-            !bindings?.selectedItem()?.info
+            !bindings?.selectedItem()?.info &&
+            !this.xtreamStore.detailsError()
             ? { playlistId, xtreamId, type: 'series' }
             : null;
     });
@@ -76,14 +70,14 @@ export class SerialDetailsHeroPresenter {
     /**
      * C141 a (Hugo, 25 Nov 2026): while the provider's detail is on its way,
      * the head drawn from the series' catalog row (`seriesCatalogPreview`) —
-     * only a row of the open playlist. C487 C (3R-FICHE-HORS-LIGNE-F5;
-     * Hugo, 10 Dec 2026 at 20:54: « impossible de charger cette fiche. C'est
-     * quand je n'ai pas de connexion »): kept once the detail has failed.
+     * only a row of the open playlist, and not once the detail has failed.
      */
     readonly preview = computed(() => {
         const store = this.xtreamStore;
         const playlistId = store.currentPlaylist()?.id;
-        return playlistId && store.serialStreamsPlaylistId() === playlistId
+        return playlistId &&
+            store.serialStreamsPlaylistId() === playlistId &&
+            !store.detailsError()
             ? seriesCatalogPreview(
                   store.serialStreams(),
                   this.bindings()?.serialId?.(),
@@ -128,30 +122,17 @@ export class SerialDetailsHeroPresenter {
     );
 
     /**
-     * 3R-FICHE-PUCE-LANGUE-CATEGORIE (Hugo, 7 Dec 2026, 03:14): the series'
-     * OWN category's name, the one its category line shows — wherever the
-     * sheet opened from; null while no list names it (`heading` then takes
-     * the address's).
-     */
-    private readonly titleCategoryName = injectSheetCategoryName(
-        () => 'series',
-        () => this.bindings()?.selectedItem()?.info?.category_id
-    );
-
-    /**
      * The title without « FR - », the language apart (`sheetHeading`);
-     * without a tag, its category's language (D1202): the title's OWN category
-     * once its name is known (a name without a language gives no chip, never
-     * the address's); the address's category only while no name is found.
-     * TMDB's title, once enrichment brought it, in the name's place (the old
-     * sheet's `tmdb?.title ?? series.name`, SeriesDetailPage.tsx:729).
+     * without a tag, its category's language (D1202). TMDB's title, once
+     * enrichment brought it, in the name's place (the old sheet's
+     * `tmdb?.title ?? series.name`, SeriesDetailPage.tsx:729).
      */
     private readonly heading = computed(() =>
         sheetHeading(
             this.info()?.name,
             this.info()?.releaseDate,
             this.countries(),
-            this.titleCategoryName() ?? this.bindings()?.categoryName?.(),
+            this.bindings()?.categoryName?.(),
             this.info()?.tmdb_title
         )
     );

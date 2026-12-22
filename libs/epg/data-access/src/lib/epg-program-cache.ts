@@ -10,16 +10,6 @@ export interface CachedProgram {
     offsetMinutes: number;
 }
 
-/**
- * What a verdict is worth, taken by `startLookup()` before the request leaves
- * and handed back to `set` with the answer.
- */
-export interface EpgLookupStart {
-    readonly offsetMinutes: number;
-    /** How many times the memory had been cleared by then. */
-    readonly clears: number;
-}
-
 const CACHE_TTL_MS = 60000;
 
 /**
@@ -31,10 +21,6 @@ const CACHE_TTL_MS = 60000;
  * offset are both part of its identity. A lookup issued after the offset
  * changed must neither read the previous entry nor join a request still in
  * flight for it.
- *
- * Clearing is the other half of that rule: it forgets the requests in flight
- * but cannot stop them, so an answer read before the clear (an empty one,
- * asked just before a guide import ended) must not be written after it.
  *
  * Deliberately not `@Injectable`: it has no dependencies of its own, it
  * takes the two facts it cannot know (the current offset, and the operator
@@ -50,7 +36,6 @@ export class EpgProgramCache {
         string,
         Observable<Map<string, EpgProgram | null>>
     >();
-    private clears = 0;
 
     constructor(
         private readonly offsetMinutes: () => number,
@@ -100,31 +85,17 @@ export class EpgProgramCache {
         return cached;
     }
 
-    /** Call it before the request leaves, never when its answer lands. */
-    startLookup(): EpgLookupStart {
-        return { offsetMinutes: this.offsetMinutes(), clears: this.clears };
-    }
-
     /**
-     * `start` is what was true when the verdict was asked for, not what is
-     * true when the answer lands: one asked before the last `clear()` is
-     * still good for whoever waits for it, but is not remembered.
+     * `offsetMinutes` is the offset the verdict was computed with, not the
+     * one current when the answer lands.
      */
     set(
         cacheKey: string,
         program: EpgProgram | null,
-        start: EpgLookupStart,
+        offsetMinutes: number,
         timestamp = Date.now()
     ): void {
-        if (start.clears !== this.clears) {
-            return;
-        }
-
-        this.programs.set(cacheKey, {
-            program,
-            timestamp,
-            offsetMinutes: start.offsetMinutes,
-        });
+        this.programs.set(cacheKey, { program, timestamp, offsetMinutes });
     }
 
     /** Unexpired entry without the scope/offset checks `get` applies. */
@@ -150,10 +121,10 @@ export class EpgProgramCache {
             return existingRequest;
         }
 
-        const start = this.startLookup();
+        const offsetMinutes = this.offsetMinutes();
         const request$ = fetchProgram().pipe(
             this.guard<EpgProgram | null>(),
-            tap((program) => this.set(cacheKey, program, start)),
+            tap((program) => this.set(cacheKey, program, offsetMinutes)),
             finalize(() => {
                 if (this.inFlight.get(cacheKey) === request$)
                     this.inFlight.delete(cacheKey);
@@ -188,7 +159,6 @@ export class EpgProgramCache {
     }
 
     clear(): void {
-        this.clears++;
         this.programs.clear();
         this.inFlight.clear();
         this.inFlightBatches.clear();

@@ -1,9 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 import { EpgProgram } from '@iptvnator/shared/interfaces';
-import { readFileSync } from 'node:fs';
-import { resolve } from 'node:path';
 import { TranslateService } from '@ngx-translate/core';
-import { NEVER, of } from 'rxjs';
+import { BehaviorSubject, of } from 'rxjs';
 import type { EpgItemDialogData } from '../epg-item-description/epg-item-description.component';
 import { EpgGuideNowPlayingComponent } from './epg-guide-now-playing.component';
 import { EpgGuideSheetService } from './epg-guide-sheet.service';
@@ -37,14 +35,8 @@ function programme(
 function render(
     program: EpgProgram | null,
     collapsed = false,
-    extra: {
-        schedule?: EpgProgram[];
-        channelLogo?: string;
-        /** The words shown for a key; the key itself by default. */
-        translate?: (key: string, params?: Record<string, unknown>) => string;
-    } = {}
+    extra: { schedule?: EpgProgram[]; channelLogo?: string } = {}
 ) {
-    const translate = extra.translate ?? label;
     TestBed.configureTestingModule({
         imports: [EpgGuideNowPlayingComponent],
         providers: [
@@ -53,14 +45,14 @@ function render(
                 useValue: {
                     currentLang: 'en',
                     defaultLang: 'en',
-                    onLangChange: NEVER,
-                    onTranslationChange: NEVER,
-                    onDefaultLangChange: NEVER,
-                    instant: translate,
+                    onLangChange: new BehaviorSubject(null),
+                    onTranslationChange: new BehaviorSubject(null),
+                    onDefaultLangChange: new BehaviorSubject(null),
+                    instant: label,
                     get: (key: string, params?: Record<string, unknown>) =>
-                        of(translate(key, params)),
+                        of(label(key, params)),
                     stream: (key: string, params?: Record<string, unknown>) =>
-                        of(translate(key, params)),
+                        of(label(key, params)),
                 },
             },
         ],
@@ -373,7 +365,7 @@ describe('EpgGuideNowPlayingComponent, the picked programme (C65 A (4))', () => 
         );
         expect(buttons.map(words)).toEqual([
             'EPG.GUIDE.WATCH_CHANNEL {"channel":"Nova Info"}',
-            'EPG.GUIDE.CLOSE_DETAILS WORKSPACE.SHORTCUTS.KEY_NAMES.ESCAPE',
+            'EPG.GUIDE.CLOSE_DETAILS Esc',
         ]);
         expect(text(host.querySelector('.now-playing__next'))).toMatch(
             /^EPG\.GUIDE\.NEXT_UP \d\d:\d\d · Nova Soir$/
@@ -395,59 +387,7 @@ describe('EpgGuideNowPlayingComponent, the picked programme (C65 A (4))', () => 
             Array.from(
                 host.querySelectorAll('.now-playing__actions button')
             ).map(words)
-        ).toEqual([
-            'EPG.GUIDE.CLOSE WORKSPACE.SHORTCUTS.KEY_NAMES.ESCAPE',
-            'EPG.GUIDE.COLLAPSE_PLAYER',
-        ]);
-    });
-
-    // 3R-GUIDE-FERMER-ECHAP-F1 (15 Dec 2026): « Fermer le guide » and « Fermer
-    // la fiche » name Escape as the keys under the guide do since 18df83452
-    // (3R-GUIDE-TOUCHES-FR) — not « Esc » written in the page, in French too.
-    it.each([
-        ['fr', 'Échap'],
-        ['en', 'Esc'],
-    ])('names Escape on its two close buttons in %s', (lang, escape) => {
-        const strings: unknown = JSON.parse(
-            readFileSync(
-                resolve(process.cwd(), `apps/web/src/assets/i18n/${lang}.json`),
-                'utf8'
-            )
-        );
-        const translate = (key: string): string => {
-            const found = key
-                .split('.')
-                .reduce<unknown>(
-                    (node, part) =>
-                        typeof node === 'object' && node !== null
-                            ? (node as Record<string, unknown>)[part]
-                            : undefined,
-                    strings
-                );
-            return typeof found === 'string' ? found : key;
-        };
-        const { component, host, fixture } = render(programme(-20, 63), false, {
-            translate,
-        });
-        const sheet = TestBed.inject(EpgGuideSheetService);
-        const closing = () =>
-            Array.from(
-                host.querySelectorAll('.now-playing__actions button'),
-                words
-            ).filter((said) => said.endsWith(` ${escape}`));
-        expect(closing()).toEqual([
-            `${translate('EPG.GUIDE.CLOSE')} ${escape}`,
-        ]);
-
-        component.setTallSheet(true);
-        sheet.open(picked(-15, 75), []).subscribe();
-        fixture.detectChanges();
-        expect(closing()).toEqual([
-            `${translate('EPG.GUIDE.CLOSE_DETAILS')} ${escape}`,
-        ]);
-        expect(
-            Array.from(host.querySelectorAll('.now-playing__actions kbd'), text)
-        ).toEqual([escape]);
+        ).toEqual(['EPG.GUIDE.CLOSE Esc', 'EPG.GUIDE.COLLAPSE_PLAYER']);
     });
 
     // Idea 17 (CHOISIES.md:82; window 4's request, 22 Nov 2026 at 19:17).
@@ -467,7 +407,7 @@ describe('EpgGuideNowPlayingComponent, the picked programme (C65 A (4))', () => 
         expect(buttons().map(words)).toEqual([
             'EPG.GUIDE.WATCH_CHANNEL {"channel":"Nova Info"}',
             'EPG.GUIDE.START_OVER',
-            'EPG.GUIDE.CLOSE_DETAILS WORKSPACE.SHORTCUTS.KEY_NAMES.ESCAPE',
+            'EPG.GUIDE.CLOSE_DETAILS Esc',
         ]);
         expect(buttons()[1].dataset['testid']).toBe('start-over');
         buttons()[1].click();
@@ -505,9 +445,7 @@ describe('EpgGuideNowPlayingComponent, the picked programme (C65 A (4))', () => 
             Array.from(
                 host.querySelectorAll('.now-playing__actions button')
             ).map(words)
-        ).toEqual([
-            'EPG.GUIDE.CLOSE_DETAILS WORKSPACE.SHORTCUTS.KEY_NAMES.ESCAPE',
-        ]);
+        ).toEqual(['EPG.GUIDE.CLOSE_DETAILS Esc']);
         expect(host.querySelector('.now-playing__note')).toBeNull();
 
         sheet
@@ -525,45 +463,54 @@ describe('EpgGuideNowPlayingComponent, the picked programme (C65 A (4))', () => 
         );
     });
 
-    // C125 (Hugo, 24 Nov 2026 at 18:32: « si on peut totalement la
-    // supprimer »): the recordings left Aurora, so the sheet beside the image
-    // offers no recording action, even when old data still asks for one.
-    it('offers no recording action on the sheet, to come or on air', () => {
+    it('programs a recording from the sheet, or says « Programmé » with a way to cancel it', () => {
         const { component, host, fixture, sheet } = playing();
         component.setTallSheet(true);
+        const seen: unknown[] = [];
         const buttons = () =>
             Array.from(
                 host.querySelectorAll<HTMLButtonElement>(
                     '.now-playing__actions button'
                 )
             );
-        const oldData = (recording: string, extra: object = {}) =>
-            ({ recording, ...extra }) as unknown as Partial<EpgItemDialogData>;
-
         sheet
             .open(
-                picked(120, 180, oldData('schedule', { primaryAction: null })),
+                picked(120, 180, {
+                    primaryAction: null,
+                    recording: 'schedule',
+                }),
                 []
             )
-            .subscribe();
+            .subscribe((action) => seen.push(action));
         fixture.detectChanges();
         expect(buttons().map(words)).toEqual([
-            'EPG.GUIDE.CLOSE_DETAILS WORKSPACE.SHORTCUTS.KEY_NAMES.ESCAPE',
-        ]);
-
-        sheet.open(picked(-15, 75, oldData('scheduled')), []).subscribe();
-        fixture.detectChanges();
-        expect(buttons().map(words)).toEqual([
-            'EPG.GUIDE.WATCH_CHANNEL {"channel":"Nova Info"}',
-            'EPG.GUIDE.CLOSE_DETAILS WORKSPACE.SHORTCUTS.KEY_NAMES.ESCAPE',
+            'EPG.GUIDE.SCHEDULE_RECORDING',
+            'EPG.GUIDE.CLOSE_DETAILS Esc',
         ]);
         expect(
-            host.querySelector(
-                '[data-testid="schedule-recording"], [data-testid="recording-scheduled"], [data-testid="cancel-recording"], .now-playing__rec-dot, .now-playing__scheduled'
-            )
+            buttons()[0].querySelector('.now-playing__rec-dot')
+        ).not.toBeNull();
+        expect(
+            host.querySelector('[data-testid="recording-scheduled"]')
         ).toBeNull();
-        expect(host.textContent).not.toContain('RECORDING');
-        expect(host.textContent).not.toContain('SCHEDULED_TAG');
+        buttons()[0].click();
+        expect(seen).toEqual(['schedule-recording']);
+        expect(sheet.entry()).toBeNull();
+
+        sheet
+            .open(picked(-15, 75, { recording: 'scheduled' }), [])
+            .subscribe((action) => seen.push(action));
+        fixture.detectChanges();
+        expect(
+            text(host.querySelector('[data-testid="recording-scheduled"]'))
+        ).toBe('EPG.GUIDE.SCHEDULED_TAG');
+        expect(buttons().map(words)).toEqual([
+            'EPG.GUIDE.WATCH_CHANNEL {"channel":"Nova Info"}',
+            'EPG.GUIDE.CANCEL_RECORDING',
+            'EPG.GUIDE.CLOSE_DETAILS Esc',
+        ]);
+        buttons()[1].click();
+        expect(seen).toEqual(['schedule-recording', 'cancel-recording']);
     });
 
     it('says the day of a programme that is not on today', () => {

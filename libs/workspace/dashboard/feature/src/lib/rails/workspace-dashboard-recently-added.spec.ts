@@ -1,14 +1,21 @@
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
+import { MatDialog } from '@angular/material/dialog';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { Router } from '@angular/router';
+import { Store } from '@ngrx/store';
 import { TranslateService } from '@ngx-translate/core';
 import { Subject } from 'rxjs';
+import { PlaylistRefreshActionService } from '@iptvnator/playlist/shared/ui';
 import {
     AccountTitleCountriesService,
     OpenedSheetsService,
 } from '@iptvnator/portal/shared/util';
-import { RuntimeCapabilitiesService, SettingsStore } from '@iptvnator/services';
+import {
+    PlaylistDeleteActionService,
+    RuntimeCapabilitiesService,
+    SettingsStore,
+} from '@iptvnator/services';
 import { DialogService } from '@iptvnator/ui/components';
 import {
     DEFAULT_DASHBOARD_RAILS_SETTINGS,
@@ -19,6 +26,7 @@ import { WORKSPACE_SHELL_ACTIONS } from '@iptvnator/workspace/shell/util';
 import {
     DashboardDataService,
     DashboardRecommendationsService,
+    DashboardSourceExpiryService,
     DashboardTrendingService,
     type DashboardRecentlyAddedItem,
     type GlobalRecentItem,
@@ -60,24 +68,22 @@ describe('dashboard « Nouveautés » cards', () => {
         rails?: DashboardRailsSettings;
         /** D798: the account's titles a closing country tells apart. */
         apart?: ReadonlySet<string>;
-        /** The home page's own rows read (`dashboardReady`). */
-        ready?: ReturnType<typeof signal<boolean>>;
     }) {
         const history = signal(options.history ?? []);
-        const apart = jest.fn<
-            ReadonlySet<string> | null,
-            [account: string, listing: string, type: string, ask: boolean]
-        >(() => options.apart ?? null);
         TestBed.configureTestingModule({
             providers: [
                 {
                     provide: AccountTitleCountriesService,
-                    useValue: { apart },
+                    useValue: { apart: () => options.apart ?? null },
                 },
                 ...[
+                    MatDialog,
                     MatSnackBar,
                     Router,
+                    Store,
                     DialogService,
+                    PlaylistDeleteActionService,
+                    PlaylistRefreshActionService,
                     WORKSPACE_SHELL_ACTIONS,
                     RuntimeCapabilitiesService,
                     DashboardTrendingService,
@@ -123,19 +129,22 @@ describe('dashboard « Nouveautés » cards', () => {
                         ]),
                         reloadGlobalRecentItems: jest.fn(),
                         reloadGlobalFavorites: jest.fn(),
-                        dashboardReady: options.ready,
                     },
                 },
                 {
                     provide: DashboardLiveEpgPresenter,
                     useValue: { connect: jest.fn() },
                 },
+                {
+                    provide: DashboardSourceExpiryService,
+                    useValue: { facts: signal(new Map()) },
+                },
             ],
         });
         const component = TestBed.runInInjectionContext(
             () => new WorkspaceDashboardRailsComponent()
         );
-        return { component, history, apart };
+        return { component, history };
     }
 
     it('writes no account line, and keeps no room for one, with one account', () => {
@@ -171,37 +180,6 @@ describe('dashboard « Nouveautés » cards', () => {
 
         expect(film.titleCountries?.apart).toBe(apart);
         expect(series.titleCountries?.apart).toBe(apart);
-    });
-
-    // 3R-DEMARRAGE-PAYS-APRES-ACCUEIL-F1: the home page asks the database for
-    // its countries only once its own rows are in — the database runs one
-    // query at a time, and the account's first slice went ahead of the
-    // favorites and the newest titles the showcase waits for.
-    it('asks for the countries only once the home page’s rows are in', () => {
-        const ready = signal(false);
-        const { component, apart } = build({
-            accounts: 1,
-            items: [added(1, 40)],
-            apart: new Set(['FR|title 1']),
-            ready,
-        });
-
-        component.xtreamRecentMovieCards();
-        expect(apart).toHaveBeenLastCalledWith(
-            'p1',
-            expect.any(String),
-            'movie',
-            false
-        );
-
-        ready.set(true);
-        component.xtreamRecentMovieCards();
-        expect(apart).toHaveBeenLastCalledWith(
-            'p1',
-            expect.any(String),
-            'movie',
-            true
-        );
     });
 
     it('keeps the name as written on a card of an account that is not Xtream', () => {
@@ -323,18 +301,13 @@ describe('dashboard « Nouveautés » cards', () => {
         const { component } = build({
             accounts: 1,
             items: [added(1, 1)],
-            rails: {
-                ...DEFAULT_DASHBOARD_RAILS_SETTINGS,
-                tmdbTrending: false,
-                recentSources: true,
-            } as DashboardRailsSettings,
+            rails: { ...DEFAULT_DASHBOARD_RAILS_SETTINGS, recentSources: true },
         });
 
-        expect(component.dashboardRails()).toEqual({
-            ...DEFAULT_DASHBOARD_RAILS_SETTINGS,
-            tmdbTrending: false,
-        });
-        expect(component.railSkeletons).not.toHaveProperty('sources');
+        expect(component.dashboardRails().recentSources).toBe(false);
+        expect(component.railSkeletons.sources()).toBe(false);
+        // The other rows keep their setting.
+        expect(component.dashboardRails().xtreamRecentlyAdded).toBe(true);
     });
 
     it('gives a row with no title no « Tout voir › »', () => {

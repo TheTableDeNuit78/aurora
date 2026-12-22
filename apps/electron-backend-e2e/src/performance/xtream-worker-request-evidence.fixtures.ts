@@ -135,9 +135,12 @@ function requestIdentity(
         (scenarioId === XTREAM_SCENARIO_ID.REFRESH_LARGE ||
             scenarioId === XTREAM_SCENARIO_ID.BACKGROUND_UI) &&
         (operation === 'DB_UPSERT_APP_PLAYLIST' || operationOrdinal === 1);
+    const emptyDeleteFollowUp =
+        operation === 'DB_DELETE_PLAYLIST' && operationOrdinal === 2;
     const operationId =
-        kind === XTREAM_WORKER_REQUEST_IDENTITY_KIND.PRODUCER_OPERATION ||
-        correlatedLegacy
+        (kind === XTREAM_WORKER_REQUEST_IDENTITY_KIND.PRODUCER_OPERATION ||
+            correlatedLegacy) &&
+        !emptyDeleteFollowUp
             ? `operation-${requestOrdinal}`
             : null;
     return {
@@ -193,7 +196,9 @@ function phaseItemCounts(
     if (operation === 'DB_UPSERT_APP_PLAYLIST') return [null, 1];
     if (operation === 'DB_GET_APP_PLAYLIST') return [1, 0];
     if (operation === 'DB_DELETE_XTREAM_CONTENT') return [100_100, 100_100];
-    if (operation === 'DB_DELETE_PLAYLIST') return [100_100, 100_101];
+    if (operation === 'DB_DELETE_PLAYLIST') {
+        return ordinal === 1 ? [100_100, 100_101] : [0, 1];
+    }
     if (operation === 'DB_GET_CATEGORIES') {
         return (
             [[0], [60], [0], [20], [0], [20], [60], [20], [20]][ordinal - 1] ??
@@ -236,7 +241,5 @@ function phaseItemCounts(
     if (operation === 'DB_CLEAR_XTREAM_IMPORT_CACHE') {
         return [ordinal === 1 ? 6_060 : 20];
     }
-    // Aurora's search for one title: one candidate, one ranked result.
-    if (operation === 'DB_SEARCH_CONTENT') return [1, 1];
     return [];
 }

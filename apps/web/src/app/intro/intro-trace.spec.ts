@@ -19,10 +19,7 @@ import {
  */
 
 type Pt = [number, number];
-let TOTAL: number;
-beforeEach(() => {
-    TOTAL = PIECES.reduce((sum, piece) => sum + pieceLength(piece), 0);
-});
+const TOTAL = PIECES.reduce((sum, piece) => sum + pieceLength(piece), 0);
 const TOLERANCE = 1;
 
 /** The numbers of a transform at fraction `k` of the mask's time. */

@@ -1,4 +1,3 @@
-import { providerHttpErrorMessage } from '@iptvnator/shared/interfaces/provider-http-error';
 import { createWebBackendApp } from './web-backend-app';
 import {
     registerProviderTarget,
@@ -91,10 +90,6 @@ describe('web backend app', () => {
                 );
                 expect(body).toContain('window.__IPTVNATOR_CONFIG__');
                 expect(body).toContain('"BACKEND_URL":"/api"');
-                // 3R-TEL-AVIS-HAUT-SERVEUR-MOT-F5: run alone (dev, e2e), this
-                // server is not the PC; only the PC's hosted app says so
-                // (hosted-web-app.ts).
-                expect(body).not.toContain('SERVED_BY_PC');
             }
         );
     });
@@ -691,49 +686,6 @@ https://stream.example/live.m3u8`);
                 await expect(response.json()).resolves.toEqual({
                     message: 'Forbidden',
                     status: 403,
-                });
-            }
-        );
-    });
-
-    // 3R-TEL-XTREAM-ERREUR-FOURNISSEUR-MUETTE-F5 (the 5th window, 11 Dec
-    // 2026): an Xtream panel that answered with an error says the desktop's
-    // words (`xtreamProviderErrorBody`), which the phone's toast reads; it
-    // said its reason phrase alone, which the phone read as nothing to say.
-    // The Stalker route keeps its body.
-    it('says an Xtream error answer in the desktop’s words, its status kept', async () => {
-        const httpClient = new StubHttpClient();
-        httpClient.queueFailure(503, 'Service Unavailable');
-        httpClient.queueFailure(503, 'Service Unavailable');
-
-        await withServer(
-            createWebBackendApp({
-                httpClient,
-                resolveHostname: resolvePublicHost,
-            }),
-            async (baseUrl) => {
-                const xtream = await registerProviderTarget(
-                    baseUrl,
-                    'http://xtream.example'
-                );
-                const stalker = await registerProviderTarget(
-                    baseUrl,
-                    'http://stalker.example/portal.php'
-                );
-
-                const answer = await fetch(
-                    `${baseUrl}/xtream?targetId=${xtream}&action=get_vod_info&vod_id=1`
-                );
-                await expect(answer.json()).resolves.toEqual({
-                    message: providerHttpErrorMessage(503),
-                    status: 503,
-                });
-                const stalkerAnswer = await fetch(
-                    `${baseUrl}/stalker?targetId=${stalker}&action=handshake`
-                );
-                await expect(stalkerAnswer.json()).resolves.toEqual({
-                    message: 'Service Unavailable',
-                    status: 503,
                 });
             }
         );

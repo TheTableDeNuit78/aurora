@@ -177,9 +177,7 @@ describe('DownloadDiskTabComponent', () => {
         expect(panel?.getAttribute('role')).toBe('tabpanel');
         expect(panel?.id).toBe('downloads-panel-disk');
         // Named by its tab, in the page's head; no « Bibliothèque » anywhere.
-        expect(panel?.getAttribute('aria-labelledby')).toBe(
-            'downloads-tab-disk'
-        );
+        expect(panel?.getAttribute('aria-labelledby')).toBe('downloads-tab-disk');
         expect(fixture.nativeElement.querySelector('h1')).toBeNull();
         expect(text(fixture.nativeElement)).not.toContain('Bibliothèque');
     });
@@ -192,9 +190,7 @@ describe('DownloadDiskTabComponent', () => {
         );
         // « 6,1 Go » never splits at the end of a line: a real no-break
         // space, which `text()` would fold into a plain one.
-        expect(byTestId('downloads-disk-total')?.textContent).toContain(
-            '6,1 Go'
-        );
+        expect(byTestId('downloads-disk-total')?.textContent).toContain('6,1 Go');
         expect(
             (byTestId('downloads-disk-filter') as HTMLInputElement).placeholder
         ).toBe('Filtrer par titre…');
@@ -250,11 +246,6 @@ describe('DownloadDiskTabComponent', () => {
         expect(text(byTestId('downloads-disk-no-match'))).toBe(
             'Rien ne s’appelle « introuvable » ici.'
         );
-
-        field.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
-        await fixture.whenStable();
-        expect(field.value).toBe('');
-        expect(posters()).toHaveLength(3);
     });
 
     it('has no second title, filter or « Rescanner » inside the posters', () => {
@@ -271,32 +262,11 @@ describe('DownloadDiskTabComponent', () => {
         expect(byTestId('downloads-disk-rescan')).not.toBeNull();
     });
 
-    it('asks for a rescan from its own pill, waits while it runs, then says the files were checked', async () => {
-        const asked = jest.fn();
-        fixture.componentInstance.rescanRequested.subscribe(asked);
-        const rescan = byTestId('downloads-disk-rescan') as HTMLButtonElement;
-        const status = byTestId('downloads-disk-rescanned');
-        expect(text(rescan)).toBe('Rescanner');
-        expect(status?.getAttribute('role')).toBe('status');
-        expect(text(status)).toBe('');
-        rescan.click();
-        expect(asked).toHaveBeenCalledTimes(1);
-
-        fixture.componentRef.setInput('rescanState', 'busy');
-        await fixture.whenStable();
-        expect(text(rescan)).toBe('Analyse…');
-        expect(rescan.disabled).toBe(true);
-        expect(rescan.getAttribute('aria-busy')).toBe('true');
-        (
-            fixture.componentInstance as unknown as { requestRescan(): void }
-        ).requestRescan();
-        expect(asked).toHaveBeenCalledTimes(1);
-
-        fixture.componentRef.setInput('rescanState', 'done');
-        await fixture.whenStable();
-        expect(text(status)).toBe('Fichiers vérifiés');
-        expect(rescan.disabled).toBe(false);
-        expect(rescan.getAttribute('aria-busy')).toBe('false');
+    it('asks for a rescan from its own pill', () => {
+        const rescan = jest.fn();
+        fixture.componentInstance.rescanRequested.subscribe(rescan);
+        byTestId('downloads-disk-rescan')?.click();
+        expect(rescan).toHaveBeenCalledTimes(1);
     });
 
     it('says the disk is empty, with no pills and no « 0 o · 0 fichiers »', async () => {

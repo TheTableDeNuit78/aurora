@@ -1,5 +1,8 @@
 import { Injectable, computed, inject, signal } from '@angular/core';
-import { normalizeHost } from '@iptvnator/shared/interfaces';
+import {
+    ELECTRON_BRIDGE_SECURITY_ERROR_CODES,
+    normalizeHost,
+} from '@iptvnator/shared/interfaces';
 import {
     EpgPreferencesService,
     SettingsStore,
@@ -22,14 +25,20 @@ export class EpgProgressService {
     private initialized = false;
 
     readonly imports = computed(() => Array.from(this.importsMap().values()));
-    /**
-     * The sources that could not be loaded, for Réglages ▸ EPG: nothing else
-     * reports them (IPTVnator's import panel left on 19 Dec 2026).
-     */
-    readonly failures = computed(() =>
-        this.epgPreferences.enabled()
-            ? this.imports().filter((item) => item.status === 'error')
-            : []
+    readonly hasActiveImports = computed(() =>
+        this.imports().some((item) => item.status === 'loading')
+    );
+    readonly activeCount = computed(
+        () => this.imports().filter((item) => item.status === 'loading').length
+    );
+    readonly queuedImports = computed(() =>
+        this.imports()
+            .filter((item) => item.status === 'queued')
+            .sort((a, b) => (a.queuePosition ?? 0) - (b.queuePosition ?? 0))
+    );
+    readonly queuedCount = computed(() => this.queuedImports().length);
+    readonly isVisible = computed(
+        () => this.epgPreferences.enabled() && this.imports().length > 0
     );
 
     constructor() {
@@ -38,6 +47,10 @@ export class EpgProgressService {
 
     dismiss(url: string): void {
         this.removeImport(url);
+    }
+
+    dismissAll(): void {
+        this.importsMap.set(new Map());
     }
 
     async retry(url: string): Promise<void> {
@@ -124,14 +137,24 @@ export class EpgProgressService {
             return updated;
         });
 
-        // A failure stays until it is settled: a retry, a later import of the
-        // same source, its removal or the close button.
-        if (progress.status === 'complete') {
+        if (
+            progress.status === 'complete' ||
+            (progress.status === 'error' && !this.isActionableError(progress))
+        ) {
             setTimeout(() => {
                 if (this.importsMap().get(progress.url) === progress)
                     this.removeImport(progress.url);
             }, 5000);
         }
+    }
+
+    private isActionableError(progress: EpgImportProgress): boolean {
+        return (
+            progress.errorCode ===
+                ELECTRON_BRIDGE_SECURITY_ERROR_CODES.EpgPrivateNetworkBlocked ||
+            progress.errorCode ===
+                ELECTRON_BRIDGE_SECURITY_ERROR_CODES.InvalidTlsCertificate
+        );
     }
 
     private getHostname(url: string): string | undefined {

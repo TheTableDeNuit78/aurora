@@ -29,8 +29,6 @@ describe('XtreamCollectionDetailComponent', () => {
     let selectedItem: ReturnType<typeof signal<unknown>>;
     let isLoadingDetails: ReturnType<typeof signal<boolean>>;
     let detailsError: ReturnType<typeof signal<string | null>>;
-    let detailsErrorStatus: ReturnType<typeof signal<number | null>>;
-    let detailsErrorCode: ReturnType<typeof signal<string | null>>;
     let cancelDetailsRequest: jest.Mock;
     let routerNavigate: jest.Mock;
 
@@ -67,8 +65,6 @@ describe('XtreamCollectionDetailComponent', () => {
         selectedItem = signal<unknown>(null);
         isLoadingDetails = signal(false);
         detailsError = signal<string | null>(null);
-        detailsErrorStatus = signal<number | null>(null);
-        detailsErrorCode = signal<string | null>(null);
         cancelDetailsRequest = jest.fn();
         routerNavigate = jest.fn().mockResolvedValue(true);
 
@@ -85,8 +81,6 @@ describe('XtreamCollectionDetailComponent', () => {
                         selectedItem,
                         isLoadingDetails,
                         detailsError,
-                        detailsErrorStatus,
-                        detailsErrorCode,
                         cancelDetailsRequest,
                         setPlaylistId: jest.fn((value: string) =>
                             playlistId.set(value)
@@ -108,22 +102,8 @@ describe('XtreamCollectionDetailComponent', () => {
                         setIsLoadingDetails: jest.fn((value: boolean) =>
                             isLoadingDetails.set(value)
                         ),
-                        setDetailsError: jest.fn(
-                            (
-                                value: string | null,
-                                failure?: {
-                                    status?: unknown;
-                                    code?: unknown;
-                                } | null
-                            ) => {
-                                detailsError.set(value);
-                                detailsErrorStatus.set(
-                                    (failure?.status as number | null) ?? null
-                                );
-                                detailsErrorCode.set(
-                                    (failure?.code as string | null) ?? null
-                                );
-                            }
+                        setDetailsError: jest.fn((value: string | null) =>
+                            detailsError.set(value)
                         ),
                     },
                 },
@@ -282,23 +262,6 @@ describe('XtreamCollectionDetailComponent', () => {
         fixture.componentInstance.ngOnDestroy();
 
         expect(cancelDetailsRequest).toHaveBeenCalledTimes(1);
-    });
-
-    it('puts back the account sheet’s failure with what it carried, for its line to say why (C487 C)', () => {
-        fixture.destroy();
-        detailsError.set('Failed to fetch');
-        detailsErrorStatus.set(0);
-        detailsErrorCode.set('ENOTFOUND');
-        fixture = TestBed.createComponent(XtreamCollectionDetailComponent);
-        detailsError.set(null);
-        detailsErrorStatus.set(null);
-        detailsErrorCode.set(null);
-
-        fixture.componentInstance.ngOnDestroy();
-
-        expect(detailsError()).toBe('Failed to fetch');
-        expect(detailsErrorStatus()).toBe(0);
-        expect(detailsErrorCode()).toBe('ENOTFOUND');
     });
 
     it('ignores a pending playlist load after the collection detail is destroyed', fakeAsync(() => {

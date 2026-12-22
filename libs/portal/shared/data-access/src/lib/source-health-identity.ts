@@ -1,7 +1,29 @@
 import {
     sourceHealthKey,
     type PlaylistMeta,
+    type SourceHealthReason,
 } from '@iptvnator/shared/interfaces';
+
+const SOURCE_HEALTH_REASONS: ReadonlySet<string> = new Set<SourceHealthReason>([
+    'available',
+    'disabled',
+    'expired',
+    'auth',
+    'http',
+    'timeout',
+    'network',
+    'paused',
+    'invalid',
+    'unknown',
+    'cancelled',
+]);
+
+/** Whether stored data names a reason this build can describe. */
+export function isSourceHealthReason(
+    value: unknown
+): value is SourceHealthReason {
+    return typeof value === 'string' && SOURCE_HEALTH_REASONS.has(value);
+}
 
 /**
  * A 32-bit FNV-1a fingerprint of a source health key: enough to tell that a

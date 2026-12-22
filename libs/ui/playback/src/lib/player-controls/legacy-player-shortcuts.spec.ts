@@ -78,12 +78,10 @@ describe('LegacyPlayerShortcuts', () => {
         expect(handlers.toggleFullscreen).not.toHaveBeenCalled();
     });
 
-    it('does nothing while unavailable, holding only play/pause', () => {
+    it('does nothing while unavailable', () => {
         handlers.isAvailable.mockReturnValue(false);
 
-        // 3R-ESPACE-RELAIS: a mounted player never lets Space scroll the
-        // page, even with nothing to toggle.
-        expect(dispatchKey(' ')).toBe(true);
+        expect(dispatchKey(' ')).toBe(false);
         expect(dispatchKey('m')).toBe(false);
 
         expect(handlers.togglePaused).not.toHaveBeenCalled();

@@ -6,9 +6,15 @@ import {
 import { HistoryXtreamAdapter } from './history-xtream-adapter';
 
 describe('received Xtream history with a conflicting archive', () => {
-    it.each(['confirmed', 'missing', 'unknown', 'conflict', 'marked'])(
-        'uses only a confirmed replacement, result=%s',
-        async (result) => {
+    it.each(
+        [true, false].flatMap((sqlite) =>
+            ['confirmed', 'missing', 'unknown', 'conflict', 'marked'].map(
+                (result) => [sqlite, result] as const
+            )
+        )
+    )(
+        'uses only a confirmed replacement, sqlite=%s result=%s',
+        async (sqlite, result) => {
             const state = applyHistoryOperation(emptyHistoryState(), {
                 kind: 'touch',
                 reference: { provider: 'xtream', kind: 'movie', id: '42' },
@@ -67,7 +73,7 @@ describe('received Xtream history with a conflicting archive', () => {
                 getContentByXtreamId: lookup,
                 getAllCategories: async () => [{ id: 1 }, { id: 2 }],
             };
-            const rows = await new HistoryXtreamAdapter(client).project(
+            const rows = await new HistoryXtreamAdapter(client, sqlite).project(
                 raw as never,
                 'synthetic-source'
             );

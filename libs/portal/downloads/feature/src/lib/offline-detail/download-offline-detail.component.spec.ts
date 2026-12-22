@@ -3,7 +3,6 @@ import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { NoopAnimationsModule } from '@angular/platform-browser/animations';
 import { ActivatedRoute, convertToParamMap, Router } from '@angular/router';
-import { Store } from '@ngrx/store';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import {
     type DownloadItem,
@@ -42,7 +41,6 @@ const TRANSLATIONS = {
             DOWNLOADED_EPISODES_ONE: '1 downloaded episode',
             DOWNLOADED_EPISODES_OTHER: '{{count}} downloaded episodes',
             FILE_SIZE: '{{size}}',
-            FILE_SIZE_NAMED: 'Size: {{size}}',
             NOT_FOUND_TITLE: 'Download not found',
             NOT_FOUND_BODY: 'This download is no longer in the manager.',
             BACK: 'Back to Downloads',
@@ -54,11 +52,9 @@ const TRANSLATIONS = {
             UNIT: { B: 'B', KB: 'KB', MB: 'MB', GB: 'GB', TB: 'TB' },
         },
     },
-    PORTALS: { DETAIL: { EPISODE_NUMBER: 'Episode {{episode}}' } },
     XTREAM: {
         ACTORS: 'Cast',
         DIRECTOR: 'Creators',
-        SERIES_STATUS_ENDED: 'Over',
     },
     SHOW_LESS: 'Show less',
     SHOW_MORE: 'Show more',
@@ -229,12 +225,6 @@ describe('DownloadOfflineDetailComponent', () => {
                     provide: SettingsStore,
                     useValue: { language: signal('en') },
                 },
-                {
-                    provide: Store,
-                    useValue: {
-                        selectSignal: () => signal([{ _id: 'playlist-a' }]),
-                    },
-                },
             ],
         })
             .overrideComponent(DownloadOfflineDetailComponent, {
@@ -280,8 +270,7 @@ describe('DownloadOfflineDetailComponent', () => {
     }
 
     function button(testId: string): HTMLButtonElement {
-        // The shared « ⋯ » marks its rows `data-test-id`.
-        const selector = `[data-testid="${testId}"], [data-test-id="${testId}"]`;
+        const selector = `[data-testid="${testId}"]`;
         const element =
             (fixture.nativeElement as HTMLElement).querySelector(selector) ??
             document.body.querySelector(selector);
@@ -329,8 +318,7 @@ describe('DownloadOfflineDetailComponent', () => {
         expect(text()).toContain('112 min');
         expect(text()).toContain('Drama');
         expect(text()).toContain('8.4');
-        // A word of TMDB's Aurora has no name for, as on the film's sheet.
-        expect(text()).not.toContain('Released');
+        expect(text()).toContain('Released');
         expect(text()).toContain('Ada Actor');
         expect(text()).toContain('Cora Creator');
         // No actor page offline: the shared cast row renders plain entries.
@@ -362,46 +350,6 @@ describe('DownloadOfflineDetailComponent', () => {
         expect(text()).not.toContain('Play from source');
     });
 
-    // 3R-FICHE-TELECHARGEE-TITRE-ET-ETAT-BRUTS-F4 and -TAILLE-FLOTTE-F4 (20 Dec
-    // 2026): the provider's raw name, « ended » in English, and the size alone
-    // at the right of « Réalisation : … ».
-    it("writes the title, its language and a series' state as its own sheet does", async () => {
-        const name = 'FR - Orgueil et Préjugés (2026)';
-        await render([
-            download(17, {
-                contentType: 'episode',
-                seriesXtreamId: 5,
-                seasonNumber: 1,
-                episodeNumber: 1,
-                metadataSnapshot: snapshot('series', name, {
-                    year: 2026,
-                    status: 'ended',
-                }),
-            }),
-        ]);
-        const said = (selector: string) =>
-            (fixture.nativeElement as HTMLElement)
-                .querySelector(selector)
-                ?.textContent?.trim();
-
-        expect(said('h1')).toBe('Orgueil et Préjugés');
-        expect(said('[data-test-id="detail-language"]')).toBe('FR');
-        expect(text()).toContain('Over');
-        expect(text()).not.toContain('ended');
-    });
-
-    it("names a film's size, among its other facts", async () => {
-        await render([download(17, { totalBytes: 2_048 })]);
-        const page = fixture.nativeElement as HTMLElement;
-        const size = page.querySelector('[data-test-id="offline-file-size"]');
-
-        expect(size?.textContent?.trim()).toBe('Size: 2\u00a0KB');
-        expect(size?.parentElement).toBe(
-            page.querySelector('.offline-detail__available')?.parentElement
-        );
-        expect(page.querySelector('.details__meta-item')).toBeNull();
-    });
-
     it('omits sparse facts and does not format non-positive or non-finite file sizes', async () => {
         await render([
             download(17, {
@@ -419,7 +367,7 @@ describe('DownloadOfflineDetailComponent', () => {
         ]);
 
         expect(text()).toContain('Sparse movie');
-        expect(text()).not.toContain('Size:');
+        expect(text()).not.toContain('File size');
         expect(text()).not.toContain('Infinity');
         expect(downloads.formatBytes).not.toHaveBeenCalled();
     });
@@ -523,163 +471,6 @@ describe('DownloadOfflineDetailComponent', () => {
         expect(panel?.getAttribute('aria-labelledby')).toBe(
             'offline-season-2-tab'
         );
-    });
-
-    describe('drawn as the sheet it stands for (Hugo, 19 Dec 2026 at 01:12)', () => {
-        const all = (selector: string) =>
-            Array.from(
-                (fixture.nativeElement as HTMLElement).querySelectorAll(
-                    selector
-                )
-            ) as HTMLElement[];
-        const episode = (
-            id: number,
-            episodeNumber: number,
-            title: string,
-            metadata: { stillUrl?: string; plot?: string } = {}
-        ) =>
-            download(id, {
-                contentType: 'episode',
-                seriesXtreamId: 77,
-                seasonNumber: 1,
-                episodeNumber,
-                title,
-                metadataSnapshot: snapshot('series', 'Northwind', {
-                    posterUrl: 'https://images.example.test/poster.jpg',
-                    episode: {
-                        seasonNumber: 1,
-                        episodeNumber,
-                        title,
-                        ...metadata,
-                    },
-                }),
-            });
-
-        it("wears a film's own buttons, and none of IPTVnator's", async () => {
-            await render([download(17)]);
-
-            const row = all('app-detail-action-button');
-            expect(row.map((host) => host.dataset['variant'])).toEqual([
-                'primary',
-                'secondary',
-            ]);
-            expect(row[0].contains(button('offline-play'))).toBe(true);
-            expect(row[1].contains(button('view-in-portal'))).toBe(true);
-            expect(
-                all('app-vod-more-menu')[0].contains(button('movie-overflow'))
-            ).toBe(true);
-            expect(button('movie-overflow').getAttribute('aria-label')).toBe(
-                'More actions: Download 17'
-            );
-            expect(all('[mat-flat-button], [mat-icon-button]')).toEqual([]);
-        });
-
-        it('greys « Show in folder » while an action on the film runs', async () => {
-            await render([download(17)]);
-            actions.pendingIds.set(new Set([17]));
-            await fixture.whenStable();
-            button('movie-overflow').click();
-            await fixture.whenStable();
-
-            button('movie-reveal').click();
-            await fixture.whenStable();
-            expect(actions.run).not.toHaveBeenCalled();
-        });
-
-        it('says an episode by its own name, its still and its plot', async () => {
-            await render([
-                episode(17, 1, 'Northwind - S01E01 - Arrival', {
-                    stillUrl: 'https://images.example.test/still.jpg',
-                    plot: '  They land.  ',
-                }),
-                episode(18, 2, 'Northwind - S01E02'),
-            ]);
-
-            const said = (selector: string) =>
-                all(selector).map((element) => element.textContent?.trim());
-            expect(said('.offline-detail__episode-title')).toEqual([
-                'Arrival',
-                'Episode 2',
-            ]);
-            expect(button('episode-play-18').getAttribute('aria-label')).toBe(
-                'Play offline: S01E02 Episode 2'
-            );
-            expect(said('.offline-detail__plot')).toEqual(['They land.']);
-            expect(
-                all('.offline-detail__thumb img').map((still) =>
-                    still.getAttribute('src')
-                )
-            ).toEqual([
-                'https://images.example.test/still.jpg',
-                'https://images.example.test/poster.jpg',
-            ]);
-        });
-
-        it('falls back to the poster, then to the number, without Internet', async () => {
-            await render([
-                episode(17, 4, 'Arrival', {
-                    stillUrl: 'https://images.example.test/still.jpg',
-                }),
-            ]);
-            const still = () => all('.offline-detail__thumb img')[0];
-
-            still().dispatchEvent(new Event('error'));
-            await fixture.whenStable();
-            expect(still().getAttribute('src')).toBe(
-                'https://images.example.test/poster.jpg'
-            );
-            still().dispatchEvent(new Event('error'));
-            await fixture.whenStable();
-            expect(still()).toBeUndefined();
-            expect(all('.offline-detail__still-number')[0].textContent).toBe(
-                '04'
-            );
-        });
-
-        it('plays from the whole row, one button for the keyboard', async () => {
-            await render([episode(17, 1, 'Arrival')]);
-
-            expect(
-                Array.from(
-                    button('offline-episode-17').querySelectorAll('button')
-                ).map((control) => control.dataset['testid'])
-            ).toEqual(['episode-play-17', 'episode-overflow-17']);
-            all('.offline-detail__episode-title')[0].click();
-            expect(actions.run).toHaveBeenCalledWith(
-                expect.objectContaining({
-                    type: 'play',
-                    item: expect.objectContaining({ id: 17 }),
-                })
-            );
-        });
-
-        it('counts the chosen season in sight, the others by name', async () => {
-            await render([
-                episode(17, 1, 'Arrival'),
-                episode(18, 2, 'The Signal'),
-            ]);
-
-            expect(
-                all('.offline-detail__season-total')[0].textContent?.trim()
-            ).toBe('2 downloaded episodes');
-            const count = all('.offline-detail__season-count')[0];
-            expect(count.textContent).toBe('2');
-            expect(count.getAttribute('aria-hidden')).toBe('true');
-        });
-
-        it("offers « Retry » first on a file that is gone, in the app's buttons", async () => {
-            router.navigate.mockResolvedValueOnce(false);
-            await render([download(17, { fileAvailability: 'missing' })]);
-            await Promise.resolve();
-            fixture.detectChanges();
-
-            expect(
-                all('.offline-detail__not-found-actions button').map(
-                    (control) => control.dataset['testid']
-                )
-            ).toEqual(['redirect-retry', 'redirect-back']);
-            expect(all('[mat-flat-button]')).toEqual([]);
-        });
     });
 
     it('resolves the provider target with parent metadata merged from an older series member', async () => {

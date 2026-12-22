@@ -276,13 +276,7 @@ function legacyIpcPair(
         {
             boundary: 'request',
             correlationId,
-            // The renderer stamps the start and the main process the end: the
-            // same sub-millisecond skew the response tolerates (seen on a real
-            // smoke run on 30 Nov 2026, the upsert's request ending first).
-            endEpochMs: normalizeLegacyResponseEndEpochMs(
-                requestTimeline.epochMs,
-                sourceEpochMs
-            ),
+            endEpochMs: requestTimeline.epochMs,
             ipcCallId,
             method,
             outcome: 'success',

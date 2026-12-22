@@ -1,6 +1,6 @@
 import { expect, test } from './fixtures';
 
-// eslint-disable-next-line playwright/no-skipped-test -- Static PWA assertions require the built PWA output.
+// eslint-disable-next-line playwright/no-skipped-test -- Static PWA assertions require the built service worker artifact.
 test.skip(
     process.env['IPTVNATOR_E2E_STATIC_PWA'] !== '1',
     'Static PWA stylesheet regression test only runs against the built PWA output.'
@@ -41,12 +41,7 @@ test('@pwa @pwa-static PWA build applies the full stylesheet under CSP', async (
 
     // C99 A (Hugo, 20 Nov 2026): no icon font. Each <mat-icon> draws the
     // lucide <svg> of the registry (libs/ui/icons), under the same CSP.
-    // The first one shown: before any account, the bar's "more" icon is in the
-    // page but hidden.
-    const icon = page
-        .locator('mat-icon[data-mat-icon-type="svg"]')
-        .filter({ visible: true })
-        .first();
+    const icon = page.locator('mat-icon[data-mat-icon-type="svg"]').first();
     await expect(icon).toBeVisible();
     const drawing = icon.locator(':scope > svg');
     await expect(drawing).toHaveCount(1);
@@ -74,5 +69,18 @@ test('@pwa @pwa-static PWA build applies the full stylesheet under CSP', async (
         page.locator('.material-icons, .mat-ligature-font')
     ).toHaveCount(0);
 
+    const ngswResponse = await page.request.get('/ngsw.json');
+    await expect(ngswResponse).toBeOK();
+
+    const ngswManifest = (await ngswResponse.json()) as {
+        assetGroups?: Array<{ urls?: string[] }>;
+    };
+    const cachedUrls = ngswManifest.assetGroups?.flatMap(
+        (assetGroup) => assetGroup.urls ?? []
+    );
+
+    expect(cachedUrls).toEqual(
+        expect.arrayContaining([expect.stringMatching(/^(?:\.\/|\/)media\//)])
+    );
     expect(cspConsoleErrors).toEqual([]);
 });

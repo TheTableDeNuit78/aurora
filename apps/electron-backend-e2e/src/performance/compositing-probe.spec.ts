@@ -1,11 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import type { CDPSession, Page } from '@playwright/test';
-
 import {
-    collectCompositedLayers,
-    describeBackdropFilterLayers,
     describeLayerSize,
     findOversizedClipMasks,
     isSynthesizedClipMask,
@@ -122,116 +118,6 @@ test('findOversizedClipMasks keeps masks of at least half the content area, at t
             (mask) => mask.layerId
         ),
         ['500']
-    );
-});
-
-test('describeBackdropFilterLayers names the element behind each blurred layer, and no other', async () => {
-    const nodes: Record<number, { attributes?: string[]; nodeName: string }> = {
-        7: { attributes: ['class', 'rail ng-star-inserted'], nodeName: 'DIV' },
-        9: {
-            attributes: ['id', 'tip', 'class', 'bubble ng-tns-c1 dark'],
-            nodeName: 'DIV',
-        },
-    };
-    const asked: number[] = [];
-    const cdp = {
-        send: async (method: string, params: { backendNodeId: number }) => {
-            assert.equal(method, 'DOM.describeNode');
-            asked.push(params.backendNodeId);
-            const node = nodes[params.backendNodeId];
-            if (!node) {
-                throw new Error('No node found for given backend id');
-            }
-            return { node };
-        },
-    } as unknown as CDPSession;
-    const blurred = ['BackdropFilter', 'Overlap'];
-    assert.deepEqual(
-        await describeBackdropFilterLayers(cdp, [
-            layer({ backendNodeId: 7, layerId: '1', reasons: ['Overlap'] }),
-            layer({
-                backendNodeId: 9,
-                height: 48,
-                layerId: '2',
-                reasons: blurred,
-                width: 210,
-            }),
-            layer({ layerId: '3', reasons: blurred }),
-            // The element left the page between the snapshot and the question.
-            layer({ backendNodeId: 12, layerId: '4', reasons: blurred }),
-        ]),
-        [
-            '2: 210x48 — div#tip.bubble.dark',
-            '3: 3340x1874 — (no owner node)',
-            '4: 3340x1874 — backendNodeId:12',
-        ]
-    );
-    // The layer without a blur costs no question.
-    assert.deepEqual(asked, [9, 12]);
-    assert.deepEqual(await describeBackdropFilterLayers(cdp, [layer()]), []);
-});
-
-/**
- * A page whose tree changes after every round of answers: the questions
- * already waiting are answered, then its last layer gives way to a new one.
- */
-function changingPage(reasons: string[] = ['Overlap']) {
-    let nextId = 4;
-    let ids = ['1', '2', '3'];
-    let waiting: (() => void)[] = [];
-    let onChange: (event: { layers: { layerId: string }[] }) => void = () =>
-        undefined;
-    const tell = () =>
-        onChange({
-            layers: ids.map((layerId) => layer({ backendNodeId: 1, layerId })),
-        });
-    const round = () => {
-        const asked = waiting;
-        waiting = [];
-        asked.forEach((answer) => answer());
-        ids = [ids[0], ids[1], String(nextId++)];
-        tell();
-    };
-    const cdp = {
-        off: () => undefined,
-        on: (_event: string, listener: typeof onChange) => {
-            onChange = listener;
-        },
-        send: (method: string, params?: { layerId: string }) => {
-            if (method !== 'LayerTree.compositingReasons') {
-                tell();
-                return Promise.resolve({});
-            }
-            return new Promise((resolve, reject) => {
-                if (waiting.length === 0) {
-                    setImmediate(round);
-                }
-                waiting.push(() =>
-                    ids.includes(params?.layerId ?? '')
-                        ? resolve({ compositingReasonIds: reasons })
-                        : reject(new Error('No layer matching given id found'))
-                );
-            });
-        },
-    } as unknown as CDPSession;
-    const page = { evaluate: async () => undefined } as unknown as Page;
-    return { cdp, page };
-}
-
-test('collectCompositedLayers reads a whole tree that changes after every round of answers', async () => {
-    const { cdp, page } = changingPage();
-    const layers = await collectCompositedLayers(cdp, page);
-    assert.deepEqual(
-        layers.map((read) => read.reasons),
-        [['Overlap'], ['Overlap'], ['Overlap']]
-    );
-});
-
-test('a tree that never gives a reason fails with what the probe saw', async () => {
-    const { cdp, page } = changingPage([]);
-    await assert.rejects(
-        collectCompositedLayers(cdp, page, 300),
-        /no reason in \d+ reads, \d+ tree changes; last read: 3 layers, 0 gone/
     );
 });
 

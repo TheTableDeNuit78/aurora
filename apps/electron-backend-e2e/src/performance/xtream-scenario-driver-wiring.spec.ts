@@ -25,23 +25,16 @@ describe('Xtream scenario driver source wiring', () => {
     it('uses exact resilient UI selectors and deterministic terminal gates', () => {
         const ui = source('xtream-scenario-ui.ts');
 
-        // The add-a-source dialog opens by the app's own doors since the
-        // command palette, its door since R3 (29 Nov 2026), left the app
-        // (3R-PALETTE-CTRL-K-SUPPRIMER-F1): the shared helper holds them.
+        // The add-a-source entry ends the bar's "More" panel (the old
+        // Aurora's bar, 17 Nov 2026): the shared helper holds its selector.
         assert.ok(ui.includes('await openAddPlaylist(page)'));
-        const bar = readFileSync(
-            resolve(process.cwd(), 'src', 'workspace-bar.helpers.ts'),
-            'utf8'
+        assert.match(
+            readFileSync(
+                resolve(process.cwd(), 'src', 'workspace-bar.helpers.ts'),
+                'utf8'
+            ),
+            /name: 'Add playlist', exact: true/
         );
-        assert.ok(bar.includes(`'[data-test-id="welcome-kind-m3u"]'`));
-        assert.ok(bar.includes(`'[data-test-id="welcome-m3u-file"]'`));
-        assert.doesNotMatch(bar, /welcome-stalker/);
-        assert.ok(bar.includes(`'[data-test-id="m3u-add-card"] button'`));
-        assert.doesNotMatch(
-            bar,
-            /runPaletteCommand|app-workspace-command-palette|\+K`/
-        );
-        assert.doesNotMatch(bar, /name: 'Add playlist'/);
         for (const selector of [
             '\'mat-button-toggle[value="xtream"]\'',
             "'#title'",
@@ -51,12 +44,8 @@ describe('Xtream scenario driver source wiring', () => {
             "'app-workspace-sources app-source-row'",
             "'.source-row__refresh'",
             "'.source-row__more'",
+            "'Refresh playlist'",
             "'Remove playlist'",
-            // Aurora's account poster (C184); « Préparer » updates an
-            // imported account in place since R5 (C216 a), no dialog.
-            `'[data-test-id="account-prepare"]'`,
-            `'[data-test-id="account-delete"]'`,
-            `'[data-test-id="account-busy"]'`,
             "'.source-row__busy'",
             "'mat-spinner'",
             "'.source-row__cancel'",
@@ -186,19 +175,6 @@ describe('Xtream scenario driver source wiring', () => {
         assert.match(startup, /classifyXtreamStartupFailure/);
         assert.match(startup, /disposeXtreamAppResource/);
         assert.match(startup, /closeElectronAppAndConfirmExit/);
-        // A main PID is freed for Windows' reuse only after its exit is confirmed.
-        const confirmedExit = startup.indexOf(
-            'await closeElectronAppAndConfirmExit(resource.app)'
-        );
-        const freedPid = startup.indexOf('electronPids.recordExit(mainPid)');
-        assert.ok(confirmedExit >= 0);
-        assert.ok(freedPid > confirmedExit);
-        assert.equal(startup.match(/\.recordExit\(/gu)?.length, 1);
-        assert.match(
-            startup,
-            /launchedMainPids\.set\(app, launch\.electronPid\)/
-        );
-        assert.match(iteration, /context\.electronPids\s*\)/);
         assert.match(
             startup,
             /failure instanceof ElectronApplicationDisposalError/

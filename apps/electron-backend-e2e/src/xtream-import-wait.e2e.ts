@@ -31,8 +31,8 @@ const SERIES_LIST_DELAY_MS = 3_000;
 
 interface DelayingProxy {
     readonly origin: string;
-    /** Answers at once from now on. */
-    speedUp(): void;
+    /** Holds the account check and the series list from now on. */
+    slowDown(): void;
     close(): Promise<void>;
 }
 
@@ -47,10 +47,13 @@ function portalDelay(url: URL): number {
     return action === 'get_series' ? SERIES_LIST_DELAY_MS : 0;
 }
 
-/** Forwards GET requests to `target`, delayed by `portalDelay` until sped up. */
-async function startDelayingProxy(target: string): Promise<DelayingProxy> {
+/** Forwards GET requests to `target`, delayed by `portalDelay` once slowed. */
+async function startDelayingProxy(
+    target: string,
+    slow: boolean
+): Promise<DelayingProxy> {
     const upstream = new URL(target);
-    let delaying = true;
+    let delaying = slow;
     const server = createServer((request, response) => {
         const url = new URL(request.url ?? '/', 'http://proxy.invalid');
         setTimeout(
@@ -83,8 +86,8 @@ async function startDelayingProxy(target: string): Promise<DelayingProxy> {
     const { port } = server.address() as AddressInfo;
     return {
         origin: `http://127.0.0.1:${port}`,
-        speedUp: () => {
-            delaying = false;
+        slowDown: () => {
+            delaying = true;
         },
         close: () =>
             new Promise<void>((resolve) => {
@@ -116,27 +119,47 @@ async function expectCatalogComplete(
     });
 }
 
-test('@xtream @electron the catalog wait holds on a slow portal, through a slow refresh, and on a saved catalog that loads slowly', async ({
-    dataDir,
-    request,
-}) => {
-    test.setTimeout(240_000);
-    await resetMockServers(request, ['xtream']);
-    const proxy = await startDelayingProxy(xtreamMockServer);
-    try {
-        const title = 'Slow account check portal';
-        let app = await launchElectronApp(dataDir);
+test.describe('Electron Xtream catalog wait', () => {
+    test('@xtream @electron waits for every type when the portal answers after the overlay window', async ({
+        dataDir,
+        request,
+    }) => {
+        test.setTimeout(120_000);
+        await resetMockServers(request, ['xtream']);
+        const proxy = await startDelayingProxy(xtreamMockServer, true);
         try {
-            await test.step('waits for every type when the portal answers after the overlay window', async () => {
+            const app = await launchElectronApp(dataDir);
+            try {
+                await addXtreamPortal(app.mainWindow, {
+                    name: 'Slow account check portal',
+                    serverUrl: proxy.origin,
+                });
+                await waitForXtreamCatalog(app.mainWindow);
+                await expectCatalogComplete(app.mainWindow);
+            } finally {
+                await closeElectronApp(app);
+            }
+        } finally {
+            await proxy.close();
+        }
+    });
+
+    test('@xtream @electron a slow refresh updates the catalog in place: it stays complete, and is whole once the account is free', async ({
+        dataDir,
+        request,
+    }) => {
+        test.setTimeout(150_000);
+        await resetMockServers(request, ['xtream']);
+        const proxy = await startDelayingProxy(xtreamMockServer, false);
+        try {
+            const app = await launchElectronApp(dataDir);
+            try {
+                const title = 'Slow refresh portal';
                 await addXtreamPortal(app.mainWindow, {
                     name: title,
                     serverUrl: proxy.origin,
                 });
                 await waitForXtreamCatalog(app.mainWindow);
-                await expectCatalogComplete(app.mainWindow);
-            });
-
-            await test.step('a slow refresh updates the catalog in place: it stays complete, and is whole once the account is free', async () => {
                 const playlistId = xtreamPlaylistIdFromUrl(
                     app.mainWindow.url()
                 );
@@ -145,6 +168,7 @@ test('@xtream @electron the catalog wait holds on a slow portal, through a slow 
                 // nothing is deleted, no confirmation, the page stays. While
                 // the slow lists are on their way, the catalog reads complete;
                 // once the account is free, closing loses nothing.
+                proxy.slowDown();
                 await openSources(app.mainWindow);
                 await refreshSource(app.mainWindow, title);
                 const prepare = app.mainWindow
@@ -160,53 +184,63 @@ test('@xtream @electron the catalog wait holds on a slow portal, through a slow 
                     /\/workspace\/sources$/u
                 );
                 await expectCatalogComplete(app.mainWindow, playlistId);
-            });
+            } finally {
+                await closeElectronApp(app);
+            }
+        } finally {
+            await proxy.close();
+        }
+    });
 
-            await test.step('waits for a saved catalog that loads slowly, with nothing over the page', async () => {
-                // From here on, only the saved catalog is slow.
-                proxy.speedUp();
-                app = await restartElectronApp(app, dataDir);
-                await app.electronApp.evaluate(({ ipcMain }) => {
-                    type Handler = (...args: unknown[]) => Promise<unknown>;
-                    const handlers = (
-                        ipcMain as typeof ipcMain & {
-                            _invokeHandlers: Map<string, Handler>;
-                        }
-                    )._invokeHandlers;
-                    const readContent = handlers.get('DB_GET_CONTENT');
-                    if (!readContent) {
-                        throw new Error('Missing Xtream content IPC handler');
+    test('@xtream @electron waits for a saved catalog that loads behind the delayed overlay', async ({
+        dataDir,
+        request,
+    }) => {
+        await resetMockServers(request, ['xtream']);
+        let app = await launchElectronApp(dataDir);
+        try {
+            const title = 'Slow saved catalog';
+            await addXtreamPortal(app.mainWindow, { name: title });
+            await waitForXtreamCatalog(app.mainWindow);
+            app = await restartElectronApp(app, dataDir);
+            await app.electronApp.evaluate(({ ipcMain }) => {
+                type Handler = (...args: unknown[]) => Promise<unknown>;
+                const handlers = (
+                    ipcMain as typeof ipcMain & {
+                        _invokeHandlers: Map<string, Handler>;
                     }
-                    ipcMain.removeHandler('DB_GET_CONTENT');
-                    ipcMain.handle(
-                        'DB_GET_CONTENT',
-                        async (event, playlistId, type) => {
-                            if (type === 'movie' || type === 'series') {
-                                await new Promise((resolve) =>
-                                    setTimeout(resolve, 1_800)
-                                );
-                            }
-                            return readContent(event, playlistId, type);
+                )._invokeHandlers;
+                const readContent = handlers.get('DB_GET_CONTENT');
+                if (!readContent) {
+                    throw new Error('Missing Xtream content IPC handler');
+                }
+                ipcMain.removeHandler('DB_GET_CONTENT');
+                ipcMain.handle(
+                    'DB_GET_CONTENT',
+                    async (event, playlistId, type) => {
+                        if (type === 'movie' || type === 'series') {
+                            await new Promise((resolve) =>
+                                setTimeout(resolve, 1_800)
+                            );
                         }
-                    );
-                });
-
-                const page = app.mainWindow;
-                // Into the account from the bar (S2-6, C167 b: « Comptes » is
-                // its poster alone).
-                await enterAccount(page, { title });
-                await waitForXtreamCatalog(page, { cached: true });
-
-                // A visible card can still be covered by a loading screen.
-                const overlay = page.locator(
-                    '.workspace-loading-overlay, [data-test-id="aurora-loading-screen"]'
+                        return readContent(event, playlistId, type);
+                    }
                 );
-                expect(await overlay.count()).toBe(0);
             });
+
+            const page = app.mainWindow;
+            // Into the account from the bar (S2-6, C167 b: « Comptes » is
+            // its poster alone).
+            await enterAccount(page, { title });
+            await waitForXtreamCatalog(page, { cached: true });
+
+            // A visible card can still be covered by the overlay.
+            const overlay = page.locator(
+                '.workspace-loading-overlay, [data-test-id="aurora-loading-screen"]'
+            );
+            expect(await overlay.count()).toBe(0);
         } finally {
             await closeElectronApp(app);
         }
-    } finally {
-        await proxy.close();
-    }
+    });
 });

@@ -9,8 +9,8 @@ export interface QualityLevelFacts {
 }
 
 /**
- * Builds display labels for a source's quality levels, shared by the hls.js
- * and Shaka quality projections so every engine renders the same
+ * Builds display labels for a source's quality levels, shared by the hls.js,
+ * Shaka, and Video.js quality projections so every engine renders the same
  * vocabulary: "1080p" from the frame height, a bitrate ("4.5 Mbps") when no
  * dimension is known, and a positional fallback otherwise. When two levels
  * would collide on the same base label (same height at different bitrates),

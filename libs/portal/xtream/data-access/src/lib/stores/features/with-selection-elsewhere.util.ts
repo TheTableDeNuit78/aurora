@@ -64,10 +64,13 @@ export function foundElsewhere(
     categories: () => readonly XtreamSelectionCategory[]
 ): PortalCatalogSearchElsewhere[] | null {
     const term = store.categorySearchTerm();
-    const type = store.selectedContentType();
-    if (type === 'live' || !store.selectedCategoryId() || !term.trim())
+    if (
+        store.selectedContentType() === 'live' ||
+        !store.selectedCategoryId() ||
+        !term.trim()
+    )
         return null;
-    const found = filterBySearchTerm(content(), term, type);
+    const found = filterBySearchTerm(content(), term);
     return countByCategory(
         inWatchState(store, shownTitles(store, found)),
         categories()

@@ -1,8 +1,6 @@
 import { WritableSignal, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { By } from '@angular/platform-browser';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
-import { PlayerSettingsPanelComponent } from './player-settings-panel.component';
 import {
     DEFAULT_PLAYER_CAPABILITIES,
     createEmptyControlsState,
@@ -30,13 +28,12 @@ function createFakeController() {
         setAudioTrack: jest.fn(),
         setSubtitleTrack: jest.fn(),
         addExternalSubtitleFile: jest.fn(),
-        loadFilmSubtitles: jest.fn(),
-        chooseFilmSubtitle: jest.fn(),
         setSubtitleDelay: jest.fn(),
         setSubtitleStyle: jest.fn(),
         setQualityLevel: jest.fn(),
         setPlaybackSpeed: jest.fn(),
         setAspectRatio: jest.fn(),
+        toggleRecording: jest.fn(),
         togglePictureInPicture: jest.fn(),
     };
     const controller: PlayerController = { capabilities, state, commands };
@@ -80,11 +77,6 @@ describe('PlayerControlsComponent subtitle settings', () => {
                     SUBTITLES: 'Subtitles',
                     SUBTITLES_OFF: 'Off',
                     LOAD_SUBTITLE_FILE: 'Load subtitle file…',
-                    FILM_SUBTITLES: 'Film subtitles',
-                    FILM_SUBTITLES_LOADING: "Looking for the film's subtitles…",
-                    FILM_SUBTITLES_NONE: 'This film has no subtitles',
-                    FILM_SUBTITLES_FAILED:
-                        "The film's subtitles could not be read",
                     SUBTITLE_DELAY: 'Subtitle delay',
                     SUBTITLE_DELAY_DECREASE: 'Show subtitles earlier',
                     SUBTITLE_DELAY_INCREASE: 'Show subtitles later',
@@ -258,212 +250,5 @@ describe('PlayerControlsComponent subtitle settings', () => {
 
         fixture.componentInstance.subtitleSettings.adjustDelay(0.5);
         expect(fake.commands.setSubtitleDelay).toHaveBeenCalledWith(60);
-    });
-
-    describe("the film's own subtitles, asked from the menu (C301 step 2)", () => {
-        const filmRow = () =>
-            query(
-                '[data-test-id="player-controls-film-subtitles"]'
-            ) as HTMLButtonElement | null;
-        const chip = () =>
-            query('[data-test-id="player-controls-subtitle-chip"]');
-
-        it('offers the row on a film with no track, and asks for them once per click', () => {
-            setState({ filmSubtitles: 'offer' });
-            fixture.detectChanges();
-
-            // The subtitle button shows for the row alone.
-            expect(chip()).not.toBeNull();
-            openSubtitleMenu();
-            expect(filmRow()?.textContent?.trim()).toBe('Film subtitles');
-            expect(filmRow()?.disabled).toBe(false);
-
-            filmRow()?.click();
-            expect(fake.commands.loadFilmSubtitles).toHaveBeenCalledTimes(1);
-            fixture.detectChanges();
-            // The panel stays open: the languages come into it.
-            expect(filmRow()).not.toBeNull();
-        });
-
-        it('shows the search, not clickable, while the relay opens or lists', () => {
-            setState({ filmSubtitles: 'loading' });
-            fixture.detectChanges();
-            openSubtitleMenu();
-
-            expect(filmRow()?.textContent?.trim()).toBe(
-                "Looking for the film's subtitles…"
-            );
-            expect(filmRow()?.disabled).toBe(true);
-            // Even called past the disabled button, a search in flight
-            // never asks a second time.
-            const panel = fixture.debugElement.query(
-                By.directive(PlayerSettingsPanelComponent)
-            ).componentInstance as PlayerSettingsPanelComponent;
-            panel.loadFilmSubtitles();
-            expect(fake.commands.loadFilmSubtitles).not.toHaveBeenCalled();
-        });
-
-        it('says the film has none, with no row to click', () => {
-            setState({ filmSubtitles: 'none' });
-            fixture.detectChanges();
-            openSubtitleMenu();
-
-            expect(filmRow()).toBeNull();
-            expect(
-                query(
-                    '[data-test-id="player-controls-film-subtitles-none"]'
-                )?.textContent?.trim()
-            ).toBe('This film has no subtitles');
-        });
-
-        it('says a failed read and lets the user ask again', () => {
-            setState({ filmSubtitles: 'failed' });
-            fixture.detectChanges();
-            openSubtitleMenu();
-
-            expect(
-                query(
-                    '[data-test-id="player-controls-film-subtitles-failed"]'
-                )?.textContent?.trim()
-            ).toBe("The film's subtitles could not be read");
-            filmRow()?.click();
-            expect(fake.commands.loadFilmSubtitles).toHaveBeenCalledTimes(1);
-        });
-
-        it('shows nothing of it for a channel or a film already relayed', () => {
-            setCapabilities({ subtitles: true });
-            setState({
-                filmSubtitles: null,
-                subtitleTracks: [{ id: 0, label: 'English', selected: false }],
-            });
-            fixture.detectChanges();
-            openSubtitleMenu();
-
-            expect(filmRow()).toBeNull();
-            expect(
-                query('[data-test-id="player-controls-film-subtitles-none"]')
-            ).toBeNull();
-            setState({ filmSubtitles: null });
-            fixture.detectChanges();
-            expect(chip()).toBeNull();
-        });
-    });
-
-    describe("the film's subtitles named at once (3R-TEL-SOUS-TITRES-EMBLEE-F5)", () => {
-        const filmRow = () =>
-            query(
-                '[data-test-id="player-controls-film-subtitles"]'
-            ) as HTMLButtonElement | null;
-        const linesGroup = () =>
-            query('[data-test-id="player-controls-film-subtitle-lines"]');
-        const options = () =>
-            Array.from(
-                linesGroup()?.querySelectorAll<HTMLButtonElement>(
-                    '.player-settings__option'
-                ) ?? []
-            );
-        const texts = () => options().map((o) => o.textContent?.trim());
-        const checked = () =>
-            options()
-                .filter((o) =>
-                    o.classList.contains('player-settings__option--selected')
-                )
-                .map((o) => o.textContent?.trim());
-        const lines = (selected: number | null = null) => [
-            { id: 2, label: 'French', selected: selected === 2 },
-            { id: 3, label: 'English', selected: selected === 3 },
-        ];
-
-        it('lists them when ⚙ opens, Off checked, with no row to touch first', () => {
-            setState({ filmSubtitles: 'offer', filmSubtitleLines: lines() });
-            fixture.detectChanges();
-            openSubtitleMenu();
-
-            expect(filmRow()).toBeNull();
-            expect(texts()).toEqual(['Off', 'French', 'English']);
-            expect(checked()).toEqual(['Off']);
-            // One check mark, on Off.
-            expect(linesGroup()?.querySelectorAll('mat-icon').length).toBe(1);
-            expect(options()[0].querySelector('mat-icon')).not.toBeNull();
-
-            options()[2].click();
-            expect(fake.commands.chooseFilmSubtitle).toHaveBeenCalledTimes(1);
-            expect(fake.commands.chooseFilmSubtitle).toHaveBeenCalledWith(3);
-            // One gesture: the film is not sent to the relay just to list.
-            expect(fake.commands.loadFilmSubtitles).not.toHaveBeenCalled();
-            expect(fake.commands.setSubtitleTrack).not.toHaveBeenCalled();
-            fixture.detectChanges();
-            // The panel stays open: the chosen one shows checked in it.
-            expect(linesGroup()).not.toBeNull();
-        });
-
-        it('keeps the chosen one checked while its relay opens, and takes no second choice', () => {
-            setState({
-                filmSubtitles: 'loading',
-                filmSubtitleLines: lines(2),
-            });
-            fixture.detectChanges();
-            openSubtitleMenu();
-
-            expect(texts()).toEqual(['Off', 'French', 'English']);
-            expect(checked()).toEqual(['French']);
-            expect(filmRow()?.disabled).toBe(true);
-            options()[2].click();
-            expect(fake.commands.chooseFilmSubtitle).not.toHaveBeenCalled();
-        });
-
-        it('after a failed read, lets the user choose again from the lines, without the row', () => {
-            setState({ filmSubtitles: 'failed', filmSubtitleLines: lines() });
-            fixture.detectChanges();
-            openSubtitleMenu();
-
-            expect(filmRow()).toBeNull();
-            expect(
-                query('[data-test-id="player-controls-film-subtitles-failed"]')
-            ).not.toBeNull();
-            options()[1].click();
-            expect(fake.commands.chooseFilmSubtitle).toHaveBeenCalledWith(2);
-        });
-
-        it('lists no line once the film is known to have none', () => {
-            setState({ filmSubtitles: 'none', filmSubtitleLines: lines() });
-            fixture.detectChanges();
-            openSubtitleMenu();
-
-            expect(linesGroup()).toBeNull();
-            expect(
-                query('[data-test-id="player-controls-film-subtitles-none"]')
-            ).not.toBeNull();
-        });
-
-        it('keeps the row of before when the PC named no line', () => {
-            setState({ filmSubtitles: 'offer', filmSubtitleLines: [] });
-            fixture.detectChanges();
-            openSubtitleMenu();
-
-            expect(linesGroup()).toBeNull();
-            expect(filmRow()?.textContent?.trim()).toBe('Film subtitles');
-        });
-
-        it('shows one Off only when a loaded file is listed above them', () => {
-            setCapabilities({ subtitles: true });
-            setState({
-                filmSubtitles: 'offer',
-                subtitleTracks: [{ id: 0, label: 'External', selected: true }],
-                subtitlesEnabled: true,
-                filmSubtitleLines: lines(),
-            });
-            fixture.detectChanges();
-            openSubtitleMenu();
-
-            expect(texts()).toEqual(['French', 'English']);
-            expect(checked()).toEqual([]);
-            const offs = Array.from(
-                fixture.nativeElement.querySelectorAll(
-                    '.player-settings__option--default'
-                ) as NodeListOf<HTMLElement>
-            );
-            expect(offs.length).toBe(1);
-        });
     });
 });

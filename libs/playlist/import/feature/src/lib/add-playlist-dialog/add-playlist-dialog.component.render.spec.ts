@@ -1,5 +1,4 @@
 import { EMPTY } from 'rxjs';
-import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
 import { MatSnackBar } from '@angular/material/snack-bar';
@@ -12,7 +11,6 @@ import {
     RuntimeCapabilitiesService,
 } from '@iptvnator/services';
 import { StalkerPortalDiscoveryService } from '@iptvnator/portal/stalker/data-access';
-import { StalkerPortalsShownService } from '@iptvnator/m3u-state';
 import { AddPlaylistDialogComponent } from './add-playlist-dialog.component';
 
 /**
@@ -47,11 +45,6 @@ describe('AddPlaylistDialogComponent with the real URL form', () => {
                 {
                     provide: RuntimeCapabilitiesService,
                     useValue: { isElectron: true },
-                },
-                // « Portails Stalker » (C546 D): every method drawn here.
-                {
-                    provide: StalkerPortalsShownService,
-                    useValue: { shown: signal(true) },
                 },
             ],
         }).compileComponents();
@@ -122,85 +115,6 @@ describe('AddPlaylistDialogComponent with the real URL form', () => {
         component.clearCurrentForm();
         await settle();
         expect(checkbox()?.checked).toBe(true);
-    });
-
-    // 3R-ECRANS-IPTVNATOR: the six tiles became the pills of « Ajoute ton
-    // abonnement », a name each, the chosen one filled.
-    it('names its six ways without an icon and fills the chosen one', async () => {
-        const ways = () =>
-            Array.from(
-                (
-                    fixture.nativeElement as HTMLElement
-                ).querySelectorAll<HTMLButtonElement>('.apd-method')
-            );
-        const filled = () =>
-            ways()
-                .filter((way) => way.classList.contains('is-active'))
-                .map((way) => way.textContent?.trim());
-        expect(ways()).toHaveLength(6);
-        expect(ways().some((way) => way.querySelector('mat-icon'))).toBe(false);
-        expect(filled()).toEqual(['HOME.ADD_PLAYLIST.METHOD_URL_LABEL']);
-
-        ways()[3].click();
-        await settle();
-        expect(filled()).toEqual(['HOME.ADD_PLAYLIST.METHOD_STALKER_LABEL']);
-        expect(ways()[3].getAttribute('aria-checked')).toBe('true');
-    });
-
-    it('a link that looks like an Xtream account offers the small button of the boxes', async () => {
-        const root = fixture.nativeElement as HTMLElement;
-        fixture.componentInstance.urlUpload()?.form.patchValue({
-            playlistUrl:
-                'https://panel.example/get.php?username=alice&password=pass&type=m3u_plus',
-        });
-        await settle();
-        const small = root.querySelector(
-            '[data-test-id="xtream-url-suggestion"] button'
-        );
-        expect(small?.classList).toContain('app-dialog__secondary');
-        expect(small?.classList).toContain('app-dialog__secondary--sm');
-        (small as HTMLButtonElement).click();
-        await settle();
-        expect(root.querySelector('.apd-back-to-m3u')?.classList).toContain(
-            'app-dialog__ghost'
-        );
-    });
-
-    // 3R-ENLEVER-TESTER-HTTPS-HTTP-F4: an Xtream account had a second footer
-    // button, « Tester HTTPS et HTTP », under a notice about plain HTTP.
-    it('offers an Xtream account one footer action, Add: no connection test', async () => {
-        const root = fixture.nativeElement as HTMLElement;
-        const component = fixture.componentInstance;
-        const actions = () =>
-            Array.from(
-                root.querySelectorAll<HTMLButtonElement>(
-                    'button[mat-flat-button]'
-                )
-            );
-        component.selectMethod('xtream');
-        await settle();
-
-        expect(actions().map((button) => button.textContent?.trim())).toEqual([
-            'HOME.ADD_PLAYLIST.ADD_ACCOUNT_SUBMIT',
-        ]);
-        expect(actions()[0].disabled).toBe(true);
-        expect(root.querySelector('#xtream-http-test-notice')).toBeNull();
-        expect(
-            root.querySelector('[aria-describedby*="http-test"]')
-        ).toBeNull();
-        expect(root.textContent).not.toContain('CONNECTION_TEST');
-
-        component.xtreamImport()!.form.patchValue({
-            title: 'Portal',
-            serverUrl: 'https://panel.example',
-            username: 'user',
-            password: 'pass',
-        });
-        await settle();
-
-        expect(actions()).toHaveLength(1);
-        expect(actions()[0].disabled).toBe(false);
-        expect(root.querySelector('[role="status"]')).toBeNull();
     });
 
     it('keeps provider and URL drafts in the dialog and resets only the cleared method', async () => {

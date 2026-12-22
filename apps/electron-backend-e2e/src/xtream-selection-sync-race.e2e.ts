@@ -1,24 +1,34 @@
+import { writeFileSync } from 'node:fs';
+import { join } from 'node:path';
 import {
     addXtreamPortal,
     closeElectronApp,
     expect,
     launchElectronApp,
     expectActiveAccount,
-    openSourceEditor,
-    openSources,
     test,
 } from './electron-test-fixtures';
+import { startSourceSyncServer } from './source-sync-test-server';
 import {
     catalogActions,
     recordCatalogRequests,
     waitForNativeXtreamSource,
 } from './xtream-selection.e2e-support';
 
-test('the active source waits for an edit-time catalog save before bootstrap', async ({
+test('connected active-source sync waits for an edit-time catalog save before bootstrap', async ({
     dataDir,
 }) => {
     test.setTimeout(120000);
+    const server = await startSourceSyncServer();
     const recorder = await recordCatalogRequests();
+    const instance = await (await fetch(`${server.apiUrl}/v1/instance`)).json();
+    writeFileSync(
+        join(dataDir, 'source-server.json'),
+        JSON.stringify({
+            apiUrl: server.apiUrl,
+            instanceId: instance.instanceId,
+        })
+    );
     const app = await launchElectronApp(dataDir);
     const page = app.mainWindow;
     const title = 'Active connected catalog';
@@ -101,12 +111,16 @@ test('the active source waits for an edit-time catalog save before bootstrap', a
                 }
             );
         }, id);
-        // The account's details by « Edit » on its poster (« Sources »): the
-        // same dialog the command palette's « Playlist details » opened, its
-        // door before it left the app (3R-PALETTE-CTRL-K-SUPPRIMER-F1). Its
-        // save goes to the section newly ticked, from any page.
-        await openSources(page);
-        const dialog = await openSourceEditor(page, title);
+        await page.locator('body').focus();
+        await page.keyboard.press(
+            `${process.platform === 'darwin' ? 'Meta' : 'Control'}+K`
+        );
+        const commands = page.locator('app-workspace-command-palette');
+        await commands.locator('input[type="search"]').fill('Playlist details');
+        await commands
+            .getByRole('button', { name: /Playlist details/ })
+            .click();
+        const dialog = page.locator('mat-dialog-container').last();
         await dialog.locator('input[formcontrolname="title"]').fill(renamed);
         await dialog
             .getByTestId('xtream-load-movie')
@@ -129,11 +143,9 @@ test('the active source waits for an edit-time catalog save before bootstrap', a
                 )
             )
             .toBe(true);
-        // The dialog waits on its import, the account under its old name: the
-        // new one comes with the end of the save (the last lines below). Only
-        // the server of another PC used to accept it first (gone, C572 A).
-        await expect(dialog).toBeVisible();
-        await expectActiveAccount(page, title, { exact: true });
+        // The accepted title update queues the real server refresh and playlist
+        // projection while the native category-save reply is still withheld.
+        await expectActiveAccount(page, renamed, { exact: true });
         await page.evaluate(() => window.dispatchEvent(new Event('focus')));
         await expect
             .poll(() =>
@@ -196,5 +208,6 @@ test('the active source waits for an edit-time catalog save before bootstrap', a
             .catch(() => undefined);
         await closeElectronApp(app);
         await recorder.close();
+        await server.close();
     }
 });

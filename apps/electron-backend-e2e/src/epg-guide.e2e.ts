@@ -13,7 +13,6 @@ import {
     test,
     waitForM3uCatalog,
 } from './electron-test-fixtures';
-import { guideImports, watchGuideImports } from './guide-imports.helpers';
 
 function formatXmltvDate(date: Date): string {
     const pad = (value: number) => String(value).padStart(2, '0');
@@ -44,6 +43,84 @@ function xmltvWithCurrentProgramme(
 </tv>
 `;
 }
+
+test('@epg @electron loads saved sources and a global guide after skipping a null EPG entry', async ({
+    dataDir,
+}) => {
+    const guide = await createMutableTextServer(
+        xmltvWithCurrentProgramme('guide-news', 'Guide News', 'Guide Bulletin'),
+        { contentType: 'application/xml', resourcePath: '/guide.xml' }
+    );
+    const playlist = await createMutableTextServer(
+        buildM3uContent([
+            {
+                name: 'Guide News',
+                tvgId: 'guide-news',
+                url: 'https://example.test/guide-news.m3u8',
+            },
+        ]),
+        { contentType: 'application/x-mpegurl', resourcePath: '/playlist.m3u' }
+    );
+    let app = await launchElectronApp(dataDir);
+    try {
+        await importM3uPlaylistFromUrl(app.mainWindow, playlist.resourceUrl);
+        await waitForM3uCatalog(app.mainWindow);
+        await app.mainWindow.evaluate(async (guideUrl) => {
+            const database = await new Promise<IDBDatabase>(
+                (resolve, reject) => {
+                    const request = indexedDB.open('ngStorage', 1);
+                    request.onupgradeneeded = () =>
+                        request.result.createObjectStore('localStorage');
+                    request.onsuccess = () => resolve(request.result);
+                    request.onerror = () => reject(request.error);
+                }
+            );
+            try {
+                await new Promise<void>((resolve, reject) => {
+                    const transaction = database.transaction(
+                        'localStorage',
+                        'readwrite'
+                    );
+                    transaction.oncomplete = () => resolve();
+                    transaction.onabort = () => reject(transaction.error);
+                    const store = transaction.objectStore('localStorage');
+                    // Keep the saved settings, and the suite's English: a
+                    // settings object without a language opens the app in its
+                    // default French, where « Sources » is « Comptes »
+                    // (18 Nov 2026).
+                    const saved = store.get('settings');
+                    saved.onsuccess = () =>
+                        store.put(
+                            {
+                                language: 'en',
+                                ...(saved.result ?? {}),
+                                epgUrl: [null, guideUrl],
+                            },
+                            'settings'
+                        );
+                });
+            } finally {
+                database.close();
+            }
+        }, guide.resourceUrl);
+
+        app = await restartElectronApp(app, dataDir);
+        await openSources(app.mainWindow);
+        await app.mainWindow
+            .locator('app-source-row .source-row__body')
+            .click();
+        await waitForM3uCatalog(app.mainWindow);
+        await expect(
+            channelItemByTitle(app.mainWindow, 'Guide News').locator(
+                '.epg-title'
+            )
+        ).toHaveText('Guide Bulletin', { timeout: 30000 });
+    } finally {
+        await closeElectronApp(app);
+        await playlist.close();
+        await guide.close();
+    }
+});
 
 /** True when the now-line is painted inside the visible programme lane. */
 function nowLineInLane(page: Page): Promise<boolean> {
@@ -78,10 +155,10 @@ async function scrollAwayFromNow(page: Page): Promise<void> {
     });
 }
 
-test('@epg @electron opens the programme guide with the playlist channels, switches channels and keeps the player mounted; after a restart, loads saved sources and a global guide, skipping a null EPG entry', async ({
+test('@epg @electron opens the programme guide with the playlist channels, switches channels and keeps the player mounted', async ({
     dataDir,
 }) => {
-    test.setTimeout(180000);
+    test.setTimeout(120000);
     const epgServer = await createMutableTextServer(
         xmltvWithCurrentProgramme(
             'guide-news',
@@ -111,25 +188,7 @@ test('@epg @electron opens the programme guide with the playlist channels, switc
             resourcePath: '/guide-playlist.m3u',
         }
     );
-    // Its channel is in no guide but the global one.
-    const globalGuide = await createMutableTextServer(
-        xmltvWithCurrentProgramme('saved-news', 'Saved News', 'Saved Bulletin'),
-        { contentType: 'application/xml', resourcePath: '/global-guide.xml' }
-    );
-    const savedPlaylist = await createMutableTextServer(
-        buildM3uContent([
-            {
-                name: 'Saved News',
-                tvgId: 'saved-news',
-                url: 'https://example.test/saved-news.m3u8',
-            },
-        ]),
-        {
-            contentType: 'application/x-mpegurl',
-            resourcePath: '/saved-list.m3u',
-        }
-    );
-    let app = await launchElectronApp(dataDir);
+    const app = await launchElectronApp(dataDir);
 
     try {
         await app.electronApp.evaluate(({ BrowserWindow }) => {
@@ -140,14 +199,15 @@ test('@epg @electron opens the programme guide with the playlist channels, switc
             route.abort()
         );
 
-        await watchGuideImports(app.mainWindow);
         await importM3uPlaylistFromUrl(
             app.mainWindow,
             playlistServer.resourceUrl
         );
-        await expect
-            .poll(() => guideImports(app.mainWindow), { timeout: 30000 })
-            .toEqual({ [epgServer.resourceUrl]: 'complete' });
+        await expect(
+            app.mainWindow.locator(
+                '.epg-progress-panel .import-item.status-complete'
+            )
+        ).toHaveCount(1, { timeout: 30000 });
 
         // IPTVnator's « All channels » is the bar's « Live TV » tab since the
         // old Aurora's top bar (17 Nov 2026, 189020f69).
@@ -188,18 +248,6 @@ test('@epg @electron opens the programme guide with the playlist channels, switc
         ).toContainText('Guide Bulletin Now', { timeout: 20000 });
         await expect(rows.nth(1).locator('.epg-guide-row__empty')).toBeVisible({
             timeout: 20000,
-        });
-
-        // 3R-GUIDE-CHAINE-SANS-LOGO-INITIALES-F1: the playlist gives no
-        // logo, so each channel shows its letters (`guide-tv.html`
-        // `.logo.l28`, the Direct list's rule), not the same TV icon.
-        for (const row of [rows.nth(0), rows.nth(1)]) {
-            const logo = row.locator('.epg-guide-row__logo');
-            await expect(logo).toHaveText('GU');
-            await expect(logo.locator('mat-icon')).toHaveCount(0);
-        }
-        await app.mainWindow.screenshot({
-            path: test.info().outputPath('guide-sans-logo-initiales.png'),
         });
 
         // The guide opens on "now", and the Now button and N jump back to it
@@ -275,72 +323,8 @@ test('@epg @electron opens the programme guide with the playlist channels, switc
         await expect(
             app.mainWindow.locator('.header-shortcut.is-active')
         ).toHaveCount(1);
-        await app.mainWindow.keyboard.press('Escape');
-        await expect(guide).toHaveCount(0);
-
-        // A playlist without a guide of its own, and the global guide saved
-        // behind a null entry: both serve after a restart.
-        await importM3uPlaylistFromUrl(
-            app.mainWindow,
-            savedPlaylist.resourceUrl
-        );
-        await waitForM3uCatalog(app.mainWindow);
-        await app.mainWindow.evaluate(async (guideUrl) => {
-            const database = await new Promise<IDBDatabase>(
-                (resolve, reject) => {
-                    const request = indexedDB.open('ngStorage', 1);
-                    request.onupgradeneeded = () =>
-                        request.result.createObjectStore('localStorage');
-                    request.onsuccess = () => resolve(request.result);
-                    request.onerror = () => reject(request.error);
-                }
-            );
-            try {
-                await new Promise<void>((resolve, reject) => {
-                    const transaction = database.transaction(
-                        'localStorage',
-                        'readwrite'
-                    );
-                    transaction.oncomplete = () => resolve();
-                    transaction.onabort = () => reject(transaction.error);
-                    const store = transaction.objectStore('localStorage');
-                    // Keep the saved settings, and the suite's English: a
-                    // settings object without a language opens the app in its
-                    // default French, where « Sources » is « Comptes »
-                    // (18 Nov 2026).
-                    const saved = store.get('settings');
-                    saved.onsuccess = () =>
-                        store.put(
-                            {
-                                language: 'en',
-                                ...(saved.result ?? {}),
-                                epgUrl: [null, guideUrl],
-                            },
-                            'settings'
-                        );
-                });
-            } finally {
-                database.close();
-            }
-        }, globalGuide.resourceUrl);
-
-        app = await restartElectronApp(app, dataDir);
-        await openSources(app.mainWindow);
-        await app.mainWindow
-            .locator('app-source-row')
-            .filter({ hasText: 'saved-list.m3u' })
-            .locator('.source-row__body')
-            .click();
-        await waitForM3uCatalog(app.mainWindow);
-        await expect(
-            channelItemByTitle(app.mainWindow, 'Saved News').locator(
-                '.epg-title, .channel-tile-now-title'
-            )
-        ).toHaveText('Saved Bulletin', { timeout: 30000 });
     } finally {
         await closeElectronApp(app);
-        await savedPlaylist.close();
-        await globalGuide.close();
         await playlistServer.close();
         await epgServer.close();
     }

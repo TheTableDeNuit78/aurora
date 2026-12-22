@@ -43,12 +43,33 @@ describe('ControlsFeedback', () => {
         expect(feedback.current()?.label).toBe('Muted');
     });
 
-    // C125 (Hugo, 24 Nov 2026 at 18:32: « si on peut totalement la
-    // supprimer »): the player records nothing, so no feedback flashes for it.
-    it('has no recording feedback left', () => {
+    it('uses caller-provided recording transition labels', () => {
         const feedback = new ControlsFeedback();
+        const labels = {
+            active: 'Aufnahme',
+            inactive: 'Aufnahme gespeichert',
+        };
 
-        expect('flashRecordingState' in feedback).toBe(false);
-        expect('flashRecordingTransition' in feedback).toBe(false);
+        feedback.flashRecordingTransition(true, labels);
+        expect(feedback.current()?.label).toBe('Aufnahme');
+
+        feedback.flashRecordingTransition(false, labels);
+        expect(feedback.current()?.label).toBe('Aufnahme gespeichert');
+    });
+
+    it('clears only recording-owned feedback across owner handoff', () => {
+        const feedback = new ControlsFeedback();
+        const labels = {
+            active: 'Recording',
+            inactive: 'Recording saved',
+        };
+
+        feedback.flashRecordingTransition(true, labels, 'session-1');
+        feedback.flashRecordingTransition(false, labels, 'session-2');
+        expect(feedback.current()).toBeNull();
+
+        feedback.flash('volume_up', '60%');
+        feedback.flashRecordingTransition(false, labels, 'session-3');
+        expect(feedback.current()?.label).toBe('60%');
     });
 });

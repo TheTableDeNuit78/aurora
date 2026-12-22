@@ -33,6 +33,7 @@ function createFakeController() {
         setQualityLevel: jest.fn(),
         setPlaybackSpeed: jest.fn(),
         setAspectRatio: jest.fn(),
+        toggleRecording: jest.fn(),
         togglePictureInPicture: jest.fn(),
     };
     const controller: PlayerController = { capabilities, state, commands };
@@ -118,53 +119,43 @@ describe('PlayerControlsComponent surface, fullscreen and shortcuts', () => {
             expect(component.controlsAreVisible()).toBe(true);
         });
 
-        it('does not toggle playback from the surface while loading', () => {
-            setState({ status: 'loading' });
-            fixture.detectChanges();
-
-            surface.dispatchEvent(new MouseEvent('click', { bubbles: true }));
-            setState({ status: 'playing' });
-            fixture.detectChanges();
-
-            expect(fake.commands.togglePlay).not.toHaveBeenCalled();
-        });
-
-        it('a click pauses at once; a double-click undoes it, even if the film starts loading in between, and toggles fullscreen', () => {
-            setCapabilities({ fullscreen: true });
-            setState({ status: 'playing' });
-            fixture.detectChanges();
-
-            surface.dispatchEvent(
-                new MouseEvent('click', { bubbles: true, detail: 1 })
-            );
-            expect(fake.commands.togglePlay).toHaveBeenCalledTimes(1);
-
-            setState({ status: 'loading' });
-            fixture.detectChanges();
-            surface.dispatchEvent(
-                new MouseEvent('click', { bubbles: true, detail: 2 })
-            );
-            surface.dispatchEvent(
-                new MouseEvent('dblclick', { bubbles: true, detail: 2 })
-            );
-
-            expect(fake.commands.togglePlay).toHaveBeenCalledTimes(2);
-            expect(requestFullscreen).toHaveBeenCalledTimes(1);
-        });
-
-        it('a click restarts a finished film only once no second click can follow', () => {
+        it('toggles play after a short delay on a plain viewport click', () => {
             jest.useFakeTimers();
-            setState({ status: 'ended' });
-            fixture.detectChanges();
-
             surface.dispatchEvent(new MouseEvent('click', { bubbles: true }));
             expect(fake.commands.togglePlay).not.toHaveBeenCalled();
 
-            jest.advanceTimersByTime(500);
+            jest.advanceTimersByTime(250);
             expect(fake.commands.togglePlay).toHaveBeenCalledTimes(1);
+        });
+
+        it('does not toggle playback from the surface while loading', () => {
+            jest.useFakeTimers();
+            setState({ status: 'loading' });
+            fixture.detectChanges();
+
+            surface.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+            setState({ status: 'playing' });
+            fixture.detectChanges();
+            jest.advanceTimersByTime(250);
+
+            expect(fake.commands.togglePlay).not.toHaveBeenCalled();
+        });
+
+        it('does not toggle playback if loading starts during the click delay', () => {
+            jest.useFakeTimers();
+            setState({ status: 'playing' });
+            fixture.detectChanges();
+
+            surface.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+            setState({ status: 'loading' });
+            fixture.detectChanges();
+            jest.advanceTimersByTime(250);
+
+            expect(fake.commands.togglePlay).not.toHaveBeenCalled();
         });
 
         it('detaches surface interactions while controls are disabled', () => {
+            jest.useFakeTimers();
             setCapabilities({ fullscreen: true });
             const reveal = jest.spyOn(component, 'reveal');
             fixture.componentRef.setInput('showControls', false);
@@ -175,13 +166,30 @@ describe('PlayerControlsComponent surface, fullscreen and shortcuts', () => {
             surface.dispatchEvent(
                 new MouseEvent('dblclick', { bubbles: true })
             );
+            jest.advanceTimersByTime(1000);
 
             expect(reveal).not.toHaveBeenCalled();
             expect(fake.commands.togglePlay).not.toHaveBeenCalled();
             expect(requestFullscreen).not.toHaveBeenCalled();
         });
 
+        it('a double-click cancels the pending pause and toggles fullscreen', () => {
+            jest.useFakeTimers();
+            setCapabilities({ fullscreen: true });
+            fixture.detectChanges();
+
+            surface.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+            surface.dispatchEvent(
+                new MouseEvent('dblclick', { bubbles: true })
+            );
+            jest.advanceTimersByTime(1000);
+
+            expect(fake.commands.togglePlay).not.toHaveBeenCalled();
+            expect(requestFullscreen).toHaveBeenCalledTimes(1);
+        });
+
         it('ignores clicks and double-clicks on interactive elements', () => {
+            jest.useFakeTimers();
             setCapabilities({ fullscreen: true });
             fixture.detectChanges();
             const button = document.createElement('button');
@@ -189,22 +197,35 @@ describe('PlayerControlsComponent surface, fullscreen and shortcuts', () => {
 
             button.dispatchEvent(new MouseEvent('click', { bubbles: true }));
             button.dispatchEvent(new MouseEvent('dblclick', { bubbles: true }));
+            jest.advanceTimersByTime(1000);
 
             expect(fake.commands.togglePlay).not.toHaveBeenCalled();
             expect(requestFullscreen).not.toHaveBeenCalled();
         });
 
         it('a click while a menu is open dismisses it instead of pausing', () => {
+            jest.useFakeTimers();
             component.toggleMenu('settings');
             expect(component.anyMenuOpen()).toBe(true);
 
             surface.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+            jest.advanceTimersByTime(1000);
 
             expect(component.anyMenuOpen()).toBe(false);
             expect(fake.commands.togglePlay).not.toHaveBeenCalled();
         });
 
-        it('keeps menus open for pointerdown inside the sibling controls root; an outside one closes them, and does nothing once none is open', () => {
+        it('an outside pointerdown closes open menus', () => {
+            component.toggleMenu('settings');
+            expect(component.anyMenuOpen()).toBe(true);
+
+            document.body.dispatchEvent(
+                new MouseEvent('pointerdown', { bubbles: true })
+            );
+            expect(component.anyMenuOpen()).toBe(false);
+        });
+
+        it('keeps menus open for pointerdown inside the sibling controls root', () => {
             const controlsRoot = fixture.nativeElement as HTMLElement;
             const popoverChild = document.createElement('button');
             controlsRoot.appendChild(popoverChild);
@@ -220,7 +241,10 @@ describe('PlayerControlsComponent surface, fullscreen and shortcuts', () => {
                 new MouseEvent('pointerdown', { bubbles: true })
             );
             expect(component.anyMenuOpen()).toBe(false);
+        });
 
+        it('an outside pointerdown with no open menus is a no-op', () => {
+            expect(component.anyMenuOpen()).toBe(false);
             document.body.dispatchEvent(
                 new MouseEvent('pointerdown', { bubbles: true })
             );
@@ -313,46 +337,17 @@ describe('PlayerControlsComponent surface, fullscreen and shortcuts', () => {
     });
 
     describe('keyboard shortcuts', () => {
-        it('holds Space and K without toggling playback while status is error', () => {
-            setState({ status: 'error' });
-            fixture.detectChanges();
-
-            // 3R-ESPACE-RELAIS: nothing to toggle, but the page under a
-            // mounted player never scrolls on its play/pause key.
-            expect(pressKey(' ')).toBe(true);
-            expect(pressKey('k')).toBe(true);
-            expect(fake.commands.togglePlay).not.toHaveBeenCalled();
-        });
-
-        // 3R-ESPACE-DEFILE-PAGE (Hugo, 7 Dec 2026: « espace fait descendre la
-        // page et ne met pas en pause le lecteur »): Space is the player's
-        // while the film loads or buffers too — it pauses, the page stays.
-        it.each([
-            ['loading', { status: 'loading' }],
-            ['buffering', { status: 'playing', stalled: true }],
-        ] as const)(
-            'Space and K pause a film that is %s, never scrolling the page',
-            (_name, partial) => {
-                setState(partial);
+        it.each(['loading', 'error'] as const)(
+            'does not consume or toggle playback while status is %s',
+            (status) => {
+                setState({ status });
                 fixture.detectChanges();
 
-                expect(pressKey(' ')).toBe(true);
-                expect(pressKey('k')).toBe(true);
-                expect(fake.commands.togglePlay).toHaveBeenCalledTimes(2);
+                expect(pressKey(' ')).toBe(false);
+                expect(pressKey('k')).toBe(false);
+                expect(fake.commands.togglePlay).not.toHaveBeenCalled();
             }
         );
-
-        it('the play button answers while the film loads', () => {
-            setState({ status: 'loading' });
-            fixture.detectChanges();
-            const play = fixture.nativeElement.querySelector(
-                '[data-test-id="player-controls-play"]'
-            ) as HTMLButtonElement;
-
-            expect(play.disabled).toBe(false);
-            play.click();
-            expect(fake.commands.togglePlay).toHaveBeenCalledTimes(1);
-        });
 
         it('Escape closes an open menu', () => {
             component.toggleMenu('settings');

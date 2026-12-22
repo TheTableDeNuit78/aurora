@@ -1,7 +1,32 @@
-import { groupByTag } from './category-tag-groups';
+import { categoryTag, groupByTag } from './category-tag-groups';
 
 describe('category tags (the old « Catégories à afficher »)', () => {
-    // How a name's tag reads: `category-label.util.spec.ts` (C310).
+    it.each([
+        ['|FR| ACTION', 'FR'],
+        ['| eu | DAZN', 'EU'],
+        ['Action [fr]', 'FR'],
+        ['EN | Drama', 'EN'],
+        ['[DE] - Krimi', 'DE'],
+        ['UK: News', 'UK'],
+        ['Nouveautés', null],
+        ['Science-fiction', null],
+        ['', null],
+        // A dash with a space is a separator; glued, a compound word.
+        ['FR - Action', 'FR'],
+        ['AR- Films', 'AR'],
+        ['FR -Action', 'FR'],
+        ['DE – Krimi', 'DE'],
+        ['FR-Action', 'FR'],
+        ['Sci-Fi', null],
+        ['SCI-FI', null],
+        ['Hi-Fi', null],
+        ['Hip-Hop', null],
+        ['Docu-séries', null],
+        // Accented letters, as the categories column reads them (C69 A).
+        ['CINÉ - Classiques', 'CINÉ'],
+    ])('reads the tag of « %s »', (name, tag) => {
+        expect(categoryTag(name)).toBe(tag);
+    });
 
     it('puts the fullest group first and the untagged last, each in its list’s order', () => {
         const list = [
@@ -30,27 +55,5 @@ describe('category tags (the old « Catégories à afficher »)', () => {
             name,
         }));
         expect(groupByTag(list)).toEqual([{ tag: null, items: list }]);
-    });
-
-    it('lists by the label the column groups by, its long starts too (C310)', () => {
-        // Before, the dialog read only a code of 2 to 4 letters at the start:
-        // « NETFLIX - Films » was a group in the column, untagged here.
-        const list = [
-            'NETFLIX - Films',
-            'VOD - ACTION [FR]',
-            'NETFLIX - Séries',
-            'VOD - DRAME [FR]',
-            'Nouveautés',
-        ].map((name) => ({ name }));
-        expect(
-            groupByTag(list).map(({ tag, items }) => [
-                tag,
-                items.map((item) => item.name),
-            ])
-        ).toEqual([
-            ['NETFLIX', ['NETFLIX - Films', 'NETFLIX - Séries']],
-            ['FR', ['VOD - ACTION [FR]', 'VOD - DRAME [FR]']],
-            [null, ['Nouveautés']],
-        ]);
     });
 });

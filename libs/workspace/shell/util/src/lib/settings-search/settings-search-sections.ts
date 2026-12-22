@@ -3,9 +3,6 @@ import {
     SettingsSectionDefinition,
 } from './settings-search.types';
 
-/** « Serveur »'s name on a phone held upright: « Connexion au PC ». */
-export const SETTINGS_SERVER_PHONE_LABEL_KEY = 'SETTINGS.NAV_SERVER_PHONE';
-
 /** Settings navigation groups in display order. */
 export const SETTINGS_NAV_GROUPS: readonly {
     readonly id: SettingsNavGroup;
@@ -19,7 +16,7 @@ export const SETTINGS_NAV_GROUPS: readonly {
 
 /**
  * Settings section pages in navigation order. Single source for the settings
- * page navigation and the settings search index.
+ * page navigation, the settings search index and the command palette.
  * Sections without a group are pinned to the navigation footer.
  *
  * No About page: Aurora hid it (Hugo, 17 Nov 2026 at 02:42: « il faudrait le
@@ -68,13 +65,16 @@ export const SETTINGS_SECTION_DEFINITIONS: readonly SettingsSectionDefinition[] 
             icon: 'movie',
             group: 'library',
         },
-        // On a phone held upright, « Serveur » is « Connexion au PC », and
-        // Backup is not offered: in server mode the phone's accounts are the
-        // PC's (Hugo, 7 Dec 2026 at 21:36, #2188; choice C395 c).
+        {
+            id: 'remote-control',
+            navLabelKey: 'SETTINGS.NAV_REMOTE',
+            icon: 'smartphone',
+            requires: ['remote-control'],
+            group: 'devices',
+        },
         {
             id: 'server',
             navLabelKey: 'SOURCE_SYNC.TITLE',
-            phoneNavLabelKey: SETTINGS_SERVER_PHONE_LABEL_KEY,
             icon: 'dns',
             group: 'data',
         },
@@ -82,23 +82,9 @@ export const SETTINGS_SECTION_DEFINITIONS: readonly SettingsSectionDefinition[] 
             id: 'backup',
             navLabelKey: 'SETTINGS.NAV_BACKUP',
             icon: 'backup',
-            requires: ['pc-layout'],
             group: 'data',
         },
     ];
-
-/** The section's name where it is shown: the phone's when it has one. */
-export function settingsSectionLabelKey(
-    section: Pick<
-        SettingsSectionDefinition,
-        'navLabelKey' | 'phoneNavLabelKey'
-    >,
-    pcLayout: boolean
-): string {
-    return pcLayout === true
-        ? section.navLabelKey
-        : (section.phoneNavLabelKey ?? section.navLabelKey);
-}
 
 export function meetsSettingsRequirements(
     requires: SettingsSectionDefinition['requires'],

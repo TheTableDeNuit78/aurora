@@ -1,5 +1,6 @@
 import { InlinePlaybackPlayer } from './diagnostics/playback-diagnostics.model';
 import {
+    PlaybackEngineFamily,
     type PlaybackRecommendationContext,
     type PlaybackRecommendationTarget,
     type PlaybackTargetCapability,
@@ -18,10 +19,12 @@ export type PlaybackCapabilityIndex = ReadonlyMap<
     PlaybackTargetCapability
 >;
 
-// 3R-LECTEURS-HTML5-SEUL-F5 (U1): the HTML5 player alone — a list that still
-// names MPV or VLC is an unknown target, so it is unusable (fails closed).
 const CANONICAL_TARGETS: readonly PlaybackRecommendationTarget[] = [
+    InlinePlaybackPlayer.VideoJs,
     InlinePlaybackPlayer.Html5,
+    InlinePlaybackPlayer.ArtPlayer,
+    'mpv',
+    'vlc',
 ];
 
 export function createPlaybackCapabilityIndex(
@@ -48,6 +51,47 @@ export function createPlaybackCapabilityIndex(
         : null;
 }
 
+export function hasAvailableCapability(
+    capabilityIndex: PlaybackCapabilityIndex | null,
+    target: PlaybackRecommendationTarget
+): boolean {
+    return capabilityIndex?.get(target)?.available === true;
+}
+
+export function getAttemptedInlineFamilies(
+    context: PlaybackRecommendationContext,
+    capabilityIndex: PlaybackCapabilityIndex | null
+): ReadonlySet<PlaybackEngineFamily> {
+    const families = new Set<PlaybackEngineFamily>();
+    if (capabilityIndex === null) {
+        return families;
+    }
+    for (const target of context.attemptedTargets) {
+        const capability = capabilityIndex.get(target);
+        if (
+            capability?.kind === 'inline' &&
+            capability.available &&
+            capability.engineFamily !== null
+        ) {
+            families.add(capability.engineFamily);
+        }
+    }
+    return families;
+}
+
+export function isInlineFamilyAttempted(
+    target: PlaybackRecommendationTarget,
+    capabilityIndex: PlaybackCapabilityIndex | null,
+    attemptedFamilies: ReadonlySet<PlaybackEngineFamily>
+): boolean {
+    const capability = capabilityIndex?.get(target);
+    return (
+        capability?.kind === 'inline' &&
+        capability.engineFamily !== null &&
+        attemptedFamilies.has(capability.engineFamily)
+    );
+}
+
 function isValidCapability(
     context: PlaybackRecommendationContext,
     capability: unknown,
@@ -61,10 +105,16 @@ function isValidCapability(
     ) {
         return false;
     }
+    if (!isInlineTarget(capability.target)) {
+        return capability.kind === 'external';
+    }
     if (capability.kind !== 'inline' || !('engineFamily' in capability)) {
         return false;
     }
-    const expectedFamily = getInlinePlaybackEngineFamily(context.source.kind);
+    const expectedFamily = getInlinePlaybackEngineFamily(
+        context.source.kind,
+        capability.target
+    );
     return (
         capability.engineFamily === expectedFamily &&
         !(expectedFamily === null && capability.available)
@@ -85,4 +135,10 @@ function hasRequiredCapabilityFields(
 
 function isKnownTarget(value: unknown): value is PlaybackRecommendationTarget {
     return CANONICAL_TARGETS.includes(value as PlaybackRecommendationTarget);
+}
+
+function isInlineTarget(
+    value: PlaybackRecommendationTarget
+): value is InlinePlaybackPlayer {
+    return value !== 'mpv' && value !== 'vlc';
 }

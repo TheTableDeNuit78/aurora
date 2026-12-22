@@ -6,11 +6,7 @@ import {
     withTmdbEpisodeMetadata,
 } from './with-tmdb-episode-metadata.feature';
 
-const createTestStore = () => signalStore(withTmdbEpisodeMetadata());
-let TestStore: ReturnType<typeof createTestStore>;
-beforeEach(() => {
-    TestStore = createTestStore();
-});
+const TestStore = signalStore(withTmdbEpisodeMetadata());
 
 describe('withTmdbEpisodeMetadata', () => {
     let store: InstanceType<typeof TestStore>;

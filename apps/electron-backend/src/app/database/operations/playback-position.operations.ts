@@ -15,25 +15,24 @@ type PlaybackPositionPayload = {
     playlistType?: PlaylistType;
 };
 
-/**
- * Every source the app shows has its row (Aurora writes each one to SQLite
- * as it is added), so a position for a missing source belongs to a deleted
- * one — a title still playing, the phone, a late write. IPTVnator created an
- * « Imported Playlist » row for it, which brought the deleted account back
- * and let its catalog import again under it (3B-SUPPR-COMPTE-BLOQUE; the
- * rows already made: `placeholder-playlists.ts`). The position is dropped
- * and the caller told: nothing is written.
- */
-async function playlistExists(
+async function ensurePlaylistExists(
     db: AppDatabase,
-    playlistId: string
-): Promise<boolean> {
+    playlistId: string,
+    playlistType: PlaylistType = 'stalker'
+): Promise<void> {
     const existing = await db
         .select()
         .from(schema.playlists)
         .where(eq(schema.playlists.id, playlistId))
         .limit(1);
-    return existing.length > 0;
+
+    if (existing.length === 0) {
+        await db.insert(schema.playlists).values({
+            id: playlistId,
+            name: 'Imported Playlist',
+            type: playlistType,
+        });
+    }
 }
 
 export async function savePlaybackPosition(
@@ -41,9 +40,7 @@ export async function savePlaybackPosition(
     playlistId: string,
     data: PlaybackPositionPayload
 ): Promise<{ success: boolean }> {
-    if (!(await playlistExists(db, playlistId))) {
-        return { success: false };
-    }
+    await ensurePlaylistExists(db, playlistId, data.playlistType);
 
     const values = {
         playlistId,
@@ -93,11 +90,9 @@ export async function savePlaybackPositionsBatch(
         return { success: true, count: 0 };
     }
 
-    // playlistExists awaits, so it must run before the synchronous
+    // ensurePlaylistExists awaits, so it must run before the synchronous
     // transaction callback below.
-    if (!(await playlistExists(db, playlistId))) {
-        return { success: false, count: 0 };
-    }
+    await ensurePlaylistExists(db, playlistId, items[0]?.playlistType);
 
     await db.transaction(() => {
         for (const item of items) {
@@ -274,6 +269,17 @@ export async function replaceAllPlaybackPositions(
                 .run();
         }
     });
+    return { success: true };
+}
+
+export async function clearAllPlaybackPositions(
+    db: AppDatabase,
+    playlistId: string
+): Promise<{ success: boolean }> {
+    await db
+        .delete(schema.playbackPositions)
+        .where(eq(schema.playbackPositions.playlistId, playlistId));
+
     return { success: true };
 }
 

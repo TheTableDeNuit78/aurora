@@ -52,9 +52,7 @@ export interface LiveTileEpg {
 }
 
 /** The tiles the queue can ask for: a provider stream id, a positive integer. */
-function tileChannels(
-    items: readonly Record<string, unknown>[]
-): TileChannel[] {
+function tileChannels(items: readonly Record<string, unknown>[]): TileChannel[] {
     const channels: TileChannel[] = [];
     for (const item of items) {
         const id = Number(item['xtream_id']);
@@ -138,9 +136,7 @@ export function injectLiveTileEpg(): LiveTileEpg {
         if (!account || channels.length === 0) return;
         queue
             .enqueue(
-                channels.map((channel) =>
-                    epgQueueEntryFor(channel, account.id)
-                ),
+                channels.map((channel) => epgQueueEntryFor(channel, account.id)),
                 new Set(onScreen.map((channel) => channel.xtream_id)),
                 xtreamCredentialsOf(account)
             )
@@ -251,13 +247,9 @@ export function injectLiveTileEpg(): LiveTileEpg {
         shown.set(new Map());
         load(visible);
     };
-    const sources = inject(EpgSourceSettingsService);
-    sources.changed$.pipe(takeUntilDestroyed(destroyRef)).subscribe(repick);
-    // A source's programmes are in: the tiles still empty ask again (the
-    // queue, told first, has dropped their empty answers).
-    sources.imported$
-        .pipe(takeUntilDestroyed(destroyRef))
-        .subscribe(() => load(visible));
+    inject(EpgSourceSettingsService)
+        .changed$.pipe(takeUntilDestroyed(destroyRef))
+        .subscribe(repick);
     let applied: string | null = null;
     effect(() => {
         const key = JSON.stringify([

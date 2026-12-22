@@ -148,7 +148,7 @@ describe('Retirer du disque: sizes and message', () => {
                 translate
             )
         ).toBe(
-            '3 fichiers gardés\u00a0: le disque ne répond pas, fichier déjà absent du disque'
+            '3 fichiers gardés : le disque ne répond pas, fichier déjà absent du disque'
         );
     });
 
@@ -161,7 +161,7 @@ describe('Retirer du disque: sizes and message', () => {
                 results: [{ id: 1, deleted: false as const, reason }],
             };
             const french = diskRemovalMessage(result, translate);
-            expect(french).toMatch(/^1 fichier gardé\u00a0: \S/);
+            expect(french).toMatch(/^1 fichier gardé : \S/);
             expect(french).not.toContain('DOWNLOADS.');
             translate.use('en');
             const english = diskRemovalMessage(result, translate);

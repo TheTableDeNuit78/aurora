@@ -3,25 +3,16 @@ import {
     Component,
     computed,
     inject,
-    signal,
 } from '@angular/core';
+import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 import { MatMenuModule } from '@angular/material/menu';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { ActivatedRoute } from '@angular/router';
 import { TranslatePipe } from '@ngx-translate/core';
-import {
-    normalizeSeriesStatus,
-    seriesStatusLabelKey,
-} from '@iptvnator/shared/interfaces';
-import {
-    DownloadsService,
-    injectByteSizeText,
-    SettingsStore,
-} from '@iptvnator/services';
+import { DownloadsService, SettingsStore } from '@iptvnator/services';
 import {
     CastCrewRowComponent,
-    DetailActionButtonComponent,
     DetailActionsTemplateDirective,
     DetailCreditsComponent,
     DetailMetaTemplateDirective,
@@ -29,14 +20,11 @@ import {
     MetaChipComponent,
     PortalDetailShellComponent,
     scrollToCastCrewRow,
-    VodMoreMenuComponent,
-    type VodMoreMenuSection,
 } from '@iptvnator/ui/components';
 import { DownloadLibraryNavigationService } from '../download-library-navigation.service';
 import { DownloadManagerActionsService } from '../download-manager-actions.service';
 import {
     buildDownloadOfflineDetail,
-    type DownloadOfflineEpisode,
     type DownloadOfflineSeason,
 } from './download-offline-detail.viewmodel';
 import {
@@ -45,14 +33,12 @@ import {
     offlineDurationLabel,
     offlineEpisodeCoordinate,
     offlineEpisodeCount,
-    offlineEpisodeName,
-    offlineEpisodePlot,
+    offlineEpisodeTitle,
     offlineFileByteCount,
     offlineMetadataResolutionKey,
     offlinePeopleAsCast,
     offlinePositiveFinite,
     offlineSeasonTestId,
-    offlineStillNumber,
     type OfflineDetailItem,
 } from './download-offline-detail.presentation';
 import { DownloadOfflineMetadataResolutionService } from './download-offline-metadata-resolution.service';
@@ -61,24 +47,23 @@ import { DownloadOfflineFileCoordinatorService } from './download-offline-file-c
 import { DownloadOfflineProviderCoordinatorService } from './download-offline-provider-coordinator.service';
 import { createDownloadOfflineRouteContext } from './download-offline-route-context';
 import { DownloadOfflineSeasonSelectionService } from './download-offline-season-selection.service';
-import { injectOfflineHeading } from './offline-heading';
+import { injectByteSizeText } from '../throughput/byte-size-text';
 
 @Component({
     selector: 'app-download-offline-detail',
     imports: [
         CastCrewRowComponent,
-        DetailActionButtonComponent,
         DetailActionsTemplateDirective,
         DetailCreditsComponent,
         DetailMetaTemplateDirective,
         DetailTagsTemplateDirective,
         MetaChipComponent,
+        MatButtonModule,
         MatIconModule,
         MatMenuModule,
         MatTooltipModule,
         PortalDetailShellComponent,
         TranslatePipe,
-        VodMoreMenuComponent,
     ],
     templateUrl: './download-offline-detail.component.html',
     styleUrls: [
@@ -161,18 +146,9 @@ export class DownloadOfflineDetailComponent {
             ? (resolved.snapshot ?? detail.snapshot)
             : detail.snapshot;
     });
-    /** The title and its language, written as on the title's own sheet. */
-    readonly heading = injectOfflineHeading(
-        this.metadata,
-        this.currentItem,
-        computed(() => this.detail()?.kind)
+    readonly title = computed(
+        () => this.metadata()?.title?.trim() || this.currentItem()?.title || ''
     );
-    readonly title = computed(() => this.heading().title ?? '');
-    /** « Terminée »; a word Aurora does not know is not shown, as there. */
-    readonly statusKey = computed(() => {
-        const status = normalizeSeriesStatus(this.metadata()?.status);
-        return status && seriesStatusLabelKey(status);
-    });
     readonly description = computed(() => this.metadata()?.plot?.trim());
     readonly posterUrl = computed(
         () =>
@@ -250,36 +226,14 @@ export class DownloadOfflineDetailComponent {
             ? this.formatItemBytes(detail.item)
             : undefined;
     });
-    /** The film's « ⋯ », as on its sheet. */
-    readonly movieMenu = computed((): readonly VodMoreMenuSection[] => {
-        const detail = this.detail();
-        if (detail?.kind !== 'movie') return [];
-        return [
-            {
-                items: [
-                    {
-                        id: 'reveal',
-                        labelKey: 'DOWNLOADS.REVEAL',
-                        icon: 'folder_open',
-                        testId: 'movie-reveal',
-                        disabled: this.isPending(detail.item),
-                    },
-                ],
-            },
-        ];
-    });
     readonly durationLabel = computed(() =>
         offlineDurationLabel(this.metadata()?.durationMinutes)
     );
     readonly seasonTestId = offlineSeasonTestId;
     readonly episodeCoordinate = offlineEpisodeCoordinate;
-    readonly episodeName = offlineEpisodeName;
-    readonly episodePlot = offlineEpisodePlot;
-    readonly stillNumber = offlineStillNumber;
+    readonly episodeTitle = offlineEpisodeTitle;
     readonly positiveFinite = offlinePositiveFinite;
     readonly scrollToCast = scrollToCastCrewRow;
-    /** Images that failed to load (no Internet): the next one is tried. */
-    private readonly failedStills = signal<ReadonlySet<string>>(new Set());
 
     constructor() {
         void this.downloadsService.loadDownloads();
@@ -328,20 +282,6 @@ export class DownloadOfflineDetailComponent {
             this.routeContext(),
             this.seasons()
         );
-    }
-
-    /** The episode's image, else the series' poster, else none: its number. */
-    episodeStill(episode: DownloadOfflineEpisode): string | null {
-        const failed = this.failedStills();
-        return (
-            [episode.episodeMetadata?.stillUrl?.trim(), this.posterUrl()].find(
-                (url): url is string => !!url && !failed.has(url)
-            ) ?? null
-        );
-    }
-
-    onStillError(url: string): void {
-        this.failedStills.update((failed) => new Set(failed).add(url));
     }
 
     isPending(item: OfflineDetailItem): boolean {

@@ -91,8 +91,6 @@ function connect() {
         favoritesLoaded: signal(false),
         continueWatchingSettled: signal(false),
         recentVod: signal<unknown[]>([]),
-        /** TMDB and the title matching (the phone's: its PC's relay). */
-        available: signal(true),
     };
     const trendingLoad = jest.fn(() => Promise.resolve());
     const recommendationsLoad = jest.fn(() => Promise.resolve());
@@ -109,18 +107,8 @@ function connect() {
             globalFavoriteItems: () => [],
             playlists: () => [],
         },
-        trendingService: {
-            load: trendingLoad,
-            get isAvailable() {
-                return state.available();
-            },
-        },
-        recommendationsService: {
-            load: recommendationsLoad,
-            get isAvailable() {
-                return state.available();
-            },
-        },
+        trendingService: { load: trendingLoad },
+        recommendationsService: { load: recommendationsLoad },
     };
     const injector = createEnvironmentInjector(
         [],
@@ -198,25 +186,5 @@ describe('connectDashboardTmdbRails', () => {
 
         expect(trendingLoad).toHaveBeenCalledTimes(2);
         expect(recommendationsLoad).toHaveBeenCalledTimes(2);
-    });
-
-    // 3R-TEL-ACCUEIL-TMDB-F5: on a phone, TMDB is its PC's, known once the
-    // relay answered — maybe after the home's own data. Before, the rails
-    // stayed away until the next visit to the home.
-    it('loads both rails once TMDB comes, after the home', () => {
-        const { state, trendingLoad, recommendationsLoad } = connect();
-        state.available.set(false);
-        state.favoritesLoaded.set(true);
-        state.continueWatchingSettled.set(true);
-        TestBed.tick();
-
-        expect(trendingLoad).not.toHaveBeenCalled();
-        expect(recommendationsLoad).not.toHaveBeenCalled();
-
-        state.available.set(true);
-        TestBed.tick();
-
-        expect(trendingLoad).toHaveBeenCalledTimes(1);
-        expect(recommendationsLoad).toHaveBeenCalledTimes(1);
     });
 });

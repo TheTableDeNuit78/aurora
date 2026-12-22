@@ -16,6 +16,9 @@ import {
     type DownloadItem,
     DownloadsService,
     PlaylistsService,
+    type RecordingItem,
+    RecordingsService,
+    SettingsStore,
 } from '@iptvnator/services';
 import {
     PORTAL_SHELL_ACTIONS,
@@ -27,12 +30,17 @@ import { BehaviorSubject, type Observable, Subject } from 'rxjs';
 import { DownloadLibraryNavigationService } from './download-library-navigation.service';
 import type { DownloadActionResult } from './download-actions';
 import { DownloadManagerActionsService } from './download-manager-actions.service';
+import { RecordingManagerActionsService } from './recording-manager-actions.service';
 import type { DownloadSeriesCardViewModel } from './download-manager.viewmodel';
 import { DownloadsComponent } from './downloads.component';
+import { LIBRARY_VIEW_STORAGE_KEY } from './library/download-disk-tab.component';
 import { LIBRARY_RESCAN_MIN_MS } from './library/library-rescan';
-import { deferred, download } from './testing/download-item.fixture';
-import { registerOpeningCases } from './testing/downloads-opening.cases';
 import type { ThroughputPanelData } from './throughput/download-throughput-panel.component';
+
+interface Deferred<T> {
+    readonly promise: Promise<T>;
+    resolve(value: T): void;
+}
 
 interface ConfirmConfig {
     readonly confirmLabel?: string;
@@ -43,6 +51,7 @@ interface ConfirmConfig {
 }
 
 interface ExpectedDownloadsComponent {
+    readonly activeCount: () => number;
     readonly categories: () => readonly XtreamCategory[];
     readonly model: () => {
         readonly active: readonly { readonly item: DownloadItem }[];
@@ -61,6 +70,51 @@ interface ExpectedDownloadsComponent {
         readonly item: DownloadItem;
     }): Promise<DownloadActionResult> | void;
     setFilter(filter: string): void;
+}
+
+function deferred<T>(): Deferred<T> {
+    let resolve!: (value: T) => void;
+    const promise = new Promise<T>((settle) => {
+        resolve = settle;
+    });
+    return { promise, resolve };
+}
+
+function recording(
+    id: number,
+    overrides: Partial<RecordingItem> = {}
+): RecordingItem {
+    return {
+        id,
+        status: 'completed',
+        filePath: `/recordings/${id}.ts`,
+        channelName: `Channel ${id}`,
+        startedAt: '2026-08-15T21:00:00Z',
+        endedAt: '2026-08-15T21:58:00Z',
+        fileAvailability: 'available',
+        playlistId: 'playlist-a',
+        ...overrides,
+    };
+}
+
+function download(
+    id: number,
+    overrides: Partial<DownloadItem> = {}
+): DownloadItem {
+    return {
+        id,
+        playlistId: 'playlist-a',
+        xtreamId: 1000 + id,
+        contentType: 'vod',
+        title: `Download ${id}`,
+        url: `https://example.com/${id}.mp4`,
+        status: 'completed',
+        fileAvailability: 'available',
+        bytesDownloaded: id * 10,
+        filePath: `/downloads/${id}.mp4`,
+        createdAt: `2026-07-${String(id).padStart(2, '0')}T12:00:00Z`,
+        ...overrides,
+    };
 }
 
 function playlist(id: string, title: string): Playlist {
@@ -125,6 +179,21 @@ describe('DownloadsComponent', () => {
     };
     let snackBar: { open: jest.Mock };
     let matDialog: { open: jest.Mock };
+    let recordings: ReturnType<typeof signal<RecordingItem[]>>;
+    type Flag = ReturnType<typeof signal<boolean>>;
+    let recordingsService: {
+        readonly recordings: typeof recordings;
+        readonly isAvailable: Flag;
+        readonly hasLoadedRecordings: Flag;
+        readonly hasAuthoritativeRecordingList: Flag;
+        readonly isLoadingRecordings: Flag;
+        readonly scheduled: () => [];
+        loadRecordings: jest.Mock;
+        stopRecording: jest.Mock;
+        removeRecording: jest.Mock;
+        playFile: jest.Mock;
+        revealFile: jest.Mock;
+    };
 
     const success = async () => ({ success: true });
 
@@ -139,6 +208,20 @@ describe('DownloadsComponent', () => {
             sessionBytes: 0,
             record: 0,
         });
+        recordings = signal<RecordingItem[]>([]);
+        recordingsService = {
+            recordings,
+            isAvailable: signal(false),
+            hasLoadedRecordings: signal(true),
+            hasAuthoritativeRecordingList: signal(true),
+            isLoadingRecordings: signal(false),
+            scheduled: () => [],
+            loadRecordings: jest.fn(async () => undefined),
+            stopRecording: jest.fn(success),
+            removeRecording: jest.fn(success),
+            playFile: jest.fn(success),
+            revealFile: jest.fn(success),
+        };
         routeParams = new BehaviorSubject(convertToParamMap({}));
         queryParams = new BehaviorSubject(convertToParamMap({}));
         activatedRoute = {
@@ -243,6 +326,10 @@ describe('DownloadsComponent', () => {
                     useValue: downloadsService,
                 },
                 {
+                    provide: RecordingsService,
+                    useValue: recordingsService,
+                },
+                {
                     provide: PlaylistsService,
                     useValue: {
                         getAllPlaylists: () => playlistItems.asObservable(),
@@ -257,6 +344,10 @@ describe('DownloadsComponent', () => {
                 },
                 { provide: MatDialog, useValue: matDialog },
                 { provide: MatSnackBar, useValue: snackBar },
+                {
+                    provide: SettingsStore,
+                    useFactory: () => ({ recordingFolder: signal('') }),
+                },
                 {
                     provide: PORTAL_SHELL_ACTIONS,
                     useValue: { openAddPlaylistDialog: jest.fn() },
@@ -273,6 +364,7 @@ describe('DownloadsComponent', () => {
                         },
                         { provide: MatDialog, useValue: matDialog },
                         DownloadManagerActionsService,
+                        RecordingManagerActionsService,
                     ],
                 },
             })
@@ -289,6 +381,8 @@ describe('DownloadsComponent', () => {
                         'Recover any needed content at {{path}}, remove that recovery copy, then try again.',
                     COPY_PATH: 'Copy recovery path',
                 },
+                ACTIVE_COUNT: '{{count}} active',
+                TRACKED_DOWNLOADS: 'Tracked downloads',
                 CHANGE_FOLDER: 'Change folder',
                 CLEAR_FINISHED: 'Clear finished',
                 FILTER: {
@@ -494,31 +588,30 @@ describe('DownloadsComponent', () => {
         expect(downloads()).toBe(globalItems);
     });
 
-    // C125 (Hugo, 24 Nov 2026): the recordings left the app — no
-    // « Enregistrements » chip, and the chips and the badge count downloads.
-    it('has no Recordings chip, and counts the downloads alone', () => {
-        downloads.set([
-            download(1),
-            download(2, { status: 'downloading' }),
-            download(3, { status: 'failed' }),
+    it('counts recordings in the All chip and the active badge', () => {
+        // A manager listing only recordings must not read "All 0", and an
+        // active recording belongs in the header badge.
+        recordingsService.isAvailable.set(true);
+        recordings.set([
+            recording(1),
+            recording(2, { status: 'recording', endedAt: undefined }),
         ]);
         fixture.detectChanges();
 
-        const chip = (id: string) =>
-            component
-                .categories()
-                .find(({ category_id }) => category_id === id);
+        const all = component
+            .categories()
+            .find(({ category_id }) => category_id === 'all');
+        const inProgress = component
+            .categories()
+            .find(({ category_id }) => category_id === 'in-progress');
+        const recordingsChip = component
+            .categories()
+            .find(({ category_id }) => category_id === 'recording');
 
-        expect(chip('recording')).toBeUndefined();
-        // « En cours » lists 2 and 3; the finished 1 is « Sur le disque ».
-        expect(chip('all')?.count).toBe(2);
-        expect(chip('in-progress')?.count).toBe(1);
-        expect(component.model().activeCount).toBe(1);
-        expect(
-            (fixture.nativeElement as HTMLElement).querySelector(
-                '[data-test-id="downloads-filter-recording"]'
-            )
-        ).toBeNull();
+        expect(all?.count).toBe(2);
+        expect(inProgress?.count).toBe(1);
+        expect(recordingsChip?.count).toBe(2);
+        expect(component.activeCount()).toBe(1);
     });
 
     it('keeps retained offline downloads visible after the last source is removed', async () => {
@@ -688,32 +781,43 @@ describe('DownloadsComponent', () => {
         ]);
     });
 
-    // C125 (Hugo, 24 Nov 2026): an old « Enregistrements » address
-    // (`?filter=recording`) opens « En cours » under All, its title
-    // « Téléchargements », with nothing of the recordings.
-    it('opens an old ?filter=recording address as the downloads under All', () => {
-        downloads.set([download(5, { status: 'downloading' })]);
-        queryParams.next(convertToParamMap({ filter: 'recording' }));
-        fixture.detectChanges();
+    // Mock-up « Enregistrements »: the Recordings chip with nothing
+    // recorded says how to record, and where the files will go.
+    it('explains how to record when the Recordings chip has nothing', () => {
+        recordingsService.isAvailable.set(true);
+        downloads.set([download(5)]);
         const root = fixture.nativeElement as HTMLElement;
+        const empty = () => root.querySelector('app-recordings-empty');
 
-        expect(component.model().active.map(({ item }) => item.id)).toEqual([
-            5,
-        ]);
+        component.setFilter('recording');
+        fixture.detectChanges();
+        expect(empty()).not.toBeNull();
+        expect(root.querySelector('app-download-library')).toBeNull();
+
+        const settings = TestBed.inject(SettingsStore) as unknown as {
+            readonly recordingFolder: ReturnType<typeof signal<string>>;
+        };
+        settings.recordingFolder.set('D:/Enregistrements');
+        fixture.detectChanges();
         expect(
-            root
-                .querySelector('[data-test-id="downloads-filter-all"]')
-                ?.classList.contains('is-selected')
-        ).toBe(true);
-        expect(root.querySelector('#downloads-title')?.textContent).toContain(
-            'Downloads'
-        );
-        expect(root.querySelector('app-download-queue')).not.toBeNull();
-        expect(
-            root.querySelector(
-                'app-recording-queue, app-recording-list, app-recording-library, app-recordings-empty'
-            )
-        ).toBeNull();
+            empty()
+                ?.querySelector('[data-test-id="recordings-empty-folder"]')
+                ?.getAttribute('title')
+        ).toBe('D:/Enregistrements');
+
+        recordings.set([recording(1)]);
+        fixture.detectChanges();
+        expect(empty()).toBeNull();
+
+        recordings.set([]);
+        component.setFilter('all');
+        fixture.detectChanges();
+        expect(empty()).toBeNull();
+
+        recordingsService.isAvailable.set(false);
+        component.setFilter('recording');
+        fixture.detectChanges();
+        expect(empty()).toBeNull();
     });
 
     it('rescans the library: checking while the list reloads, then checked', async () => {
@@ -1160,18 +1264,165 @@ describe('DownloadsComponent', () => {
         expect(dialogActionUnsubscribe).toHaveBeenCalledTimes(1);
     });
 
-    registerOpeningCases(() => ({
-        fixture,
-        component,
-        downloads,
-        downloadsService,
-        navigation,
-        snackBar,
-        router,
-        activatedRoute,
-        routeParams,
-        queryParams,
-    }));
+    it('uses the isolated navigation seam and reports a rejected route', async () => {
+        const item = download(12);
+        navigation.open.mockResolvedValueOnce(false);
+
+        await component.openInLibrary(item);
+
+        expect(navigation.canOpen).toHaveBeenCalledWith(
+            item,
+            new Set(['playlist-a', 'playlist-b'])
+        );
+        expect(navigation.open).toHaveBeenCalledWith(item);
+        expect(snackBar.open).toHaveBeenCalledWith(
+            'Action failed',
+            undefined,
+            expect.objectContaining({ duration: 4000 })
+        );
+    });
+
+    it('opens removed-source movie artwork in its offline detail while explicit Play stays local', async () => {
+        const item = download(17, {
+            playlistId: 'removed-playlist',
+            title: 'Signal',
+            filePath: '/downloads/signal.mp4',
+        });
+        // The old Library address: « Sur le disque », the detail without it.
+        queryParams.next(convertToParamMap({ view: 'library' }));
+        downloads.set([item]);
+        await fixture.whenStable();
+
+        const artworkButton = fixture.nativeElement.querySelector(
+            '.download-library__artwork-button'
+        ) as HTMLButtonElement;
+        expect(artworkButton).toBeTruthy();
+
+        artworkButton.click();
+        await fixture.whenStable();
+
+        expect(router.navigate).toHaveBeenCalledWith(['17'], {
+            relativeTo: activatedRoute,
+            state: { returnUrl: '/workspace/downloads?q=signal' },
+        });
+        expect(navigation.canOpen).not.toHaveBeenCalled();
+        expect(navigation.open).not.toHaveBeenCalled();
+        expect(downloadsService.playDownload).not.toHaveBeenCalled();
+
+        jest.clearAllMocks();
+        const menuTrigger = fixture.nativeElement.querySelector(
+            '.download-library__more'
+        ) as HTMLButtonElement;
+        expect(menuTrigger).toBeTruthy();
+        menuTrigger.click();
+        await fixture.whenStable();
+
+        const playButton = document.querySelector(
+            'button[aria-label="Play: Signal"]'
+        ) as HTMLButtonElement;
+        expect(playButton).toBeTruthy();
+
+        playButton.click();
+        await fixture.whenStable();
+
+        expect(downloadsService.playDownload).toHaveBeenCalledWith(
+            item.filePath
+        );
+        expect(router.navigate).not.toHaveBeenCalled();
+        expect(navigation.open).not.toHaveBeenCalled();
+
+        document
+            .querySelectorAll('.cdk-overlay-container')
+            .forEach((element) => element.remove());
+    });
+
+    it('opens a grouped-series representative relative to the Xtream downloads route', async () => {
+        const older = download(18, {
+            contentType: 'episode',
+            createdAt: '2026-07-18T12:00:00Z',
+            episodeNumber: 1,
+            seasonNumber: 1,
+            seriesXtreamId: 77,
+            title: 'Northwind - S01E01 - Arrival',
+        });
+        const representative = download(19, {
+            contentType: 'episode',
+            createdAt: '2026-07-19T12:00:00Z',
+            episodeNumber: 2,
+            seasonNumber: 1,
+            seriesXtreamId: 77,
+            title: 'Northwind - S01E02 - Signal',
+        });
+        routeParams.next(convertToParamMap({ id: 'playlist-a' }));
+        queryParams.next(convertToParamMap({ view: 'disk' }));
+        router.url =
+            '/workspace/xtreams/playlist-a/downloads?q=northwind&filter=series&view=disk';
+        downloads.set([older, representative]);
+        await fixture.whenStable();
+
+        const seriesArtwork = fixture.nativeElement.querySelector(
+            '[data-test-id="download-library-series-open"].download-library__artwork-button'
+        ) as HTMLButtonElement;
+        expect(seriesArtwork).toBeTruthy();
+
+        seriesArtwork.click();
+        await fixture.whenStable();
+
+        // The way back keeps « Sur le disque » (its `view=disk`).
+        expect(router.navigate).toHaveBeenCalledWith(['19'], {
+            relativeTo: activatedRoute,
+            state: { returnUrl: router.url },
+        });
+        expect(navigation.open).not.toHaveBeenCalled();
+    });
+
+    it('keeps offline detail navigation relative to the Stalker downloads route', () => {
+        routeParams.next(convertToParamMap({ id: 'playlist-a' }));
+        router.url = '/workspace/stalker/playlist-a/downloads?q=signal';
+
+        component.openOfflineDetail(download(22));
+
+        expect(router.navigate).toHaveBeenCalledWith(['22'], {
+            relativeTo: activatedRoute,
+            state: {
+                returnUrl: '/workspace/stalker/playlist-a/downloads?q=signal',
+            },
+        });
+    });
+
+    it('blocks only the exact pending download from opening offline detail', async () => {
+        const operation = deferred<{ success: boolean }>();
+        const pending = download(20, { status: 'downloading' });
+        const ready = download(21);
+        downloadsService.pauseDownload.mockReturnValueOnce(operation.promise);
+
+        const action = component.runAction({ type: 'pause', item: pending });
+        component.openOfflineDetail(pending);
+        component.openOfflineDetail(ready);
+
+        expect(router.navigate).toHaveBeenCalledTimes(1);
+        expect(router.navigate).toHaveBeenCalledWith(['21'], {
+            relativeTo: activatedRoute,
+            state: { returnUrl: '/workspace/downloads?q=signal' },
+        });
+
+        operation.resolve({ success: true });
+        await action;
+    });
+
+    it('does not navigate an item whose source playlist is missing', async () => {
+        const item = download(13, { playlistId: 'removed-playlist' });
+        navigation.canOpen.mockReturnValueOnce(false);
+
+        await component.openInLibrary(item);
+
+        expect(navigation.open).not.toHaveBeenCalled();
+        expect(snackBar.open).toHaveBeenCalledWith(
+            'Source playlist missing',
+            undefined,
+            expect.objectContaining({ duration: 3000 })
+        );
+    });
 
     it('renders one scroll owner with fixed controls and the two lists of rows', () => {
         downloads.set([download(14, { status: 'downloading' }), download(15)]);
@@ -1195,6 +1446,65 @@ describe('DownloadsComponent', () => {
             root.querySelector('[data-test-id="downloads-tab-disk"]')
                 ?.textContent
         ).toContain('1');
+    });
+
+    it('opens a finished title in its offline detail, an unfinished one in its catalogue', async () => {
+        const finished = download(23, { title: 'Finished movie' });
+        const running = download(24, {
+            status: 'downloading',
+            title: 'Running movie',
+        });
+        downloads.set([finished, running]);
+        // The finished one is in « Sur le disque », its poster's title.
+        queryParams.next(convertToParamMap({ view: 'disk' }));
+        await fixture.whenStable();
+        fixture.detectChanges();
+        (
+            fixture.nativeElement.querySelector(
+                '.download-library__title-button'
+            ) as HTMLButtonElement
+        ).click();
+        await fixture.whenStable();
+        expect(router.navigate).toHaveBeenCalledWith(['23'], {
+            relativeTo: activatedRoute,
+            state: { returnUrl: '/workspace/downloads?q=signal' },
+        });
+        expect(navigation.open).not.toHaveBeenCalled();
+
+        jest.clearAllMocks();
+        queryParams.next(convertToParamMap({ view: 'active' }));
+        await fixture.whenStable();
+        fixture.detectChanges();
+        const title = (id: number) =>
+            fixture.nativeElement.querySelector(
+                `[data-test-id="download-queue-item-${id}"] [data-test-control="title"]`
+            ) as HTMLButtonElement;
+        title(24).click();
+        await fixture.whenStable();
+        expect(router.navigate).not.toHaveBeenCalled();
+        expect(navigation.open).toHaveBeenCalledTimes(1);
+    });
+
+    it('plays a finished file from its row, like the old « Lire »', async () => {
+        // « Sur le disque », in its list: the row's round « Lire ».
+        localStorage.setItem(LIBRARY_VIEW_STORAGE_KEY, 'list');
+        const item = download(25, { title: 'Signal' });
+        downloads.set([item]);
+        await fixture.whenStable();
+        fixture.detectChanges();
+
+        (
+            fixture.nativeElement.querySelector(
+                'button[aria-label="Play: Signal"]'
+            ) as HTMLButtonElement
+        ).click();
+        localStorage.removeItem(LIBRARY_VIEW_STORAGE_KEY);
+        await fixture.whenStable();
+
+        expect(downloadsService.playDownload).toHaveBeenCalledWith(
+            item.filePath
+        );
+        expect(router.navigate).not.toHaveBeenCalled();
     });
 
     /*

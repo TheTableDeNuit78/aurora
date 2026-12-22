@@ -5,7 +5,7 @@
 Requirements:
 
 - Node.js 24.22.1 (see `.nvmrc`); patched Node 22.23.4 or newer within 22.x is also supported
-- pnpm 10.34.10 (via Corepack)
+- pnpm 10.33.0 (via Corepack)
 
 The repository's `.nvmrc` pins the Node.js version used by CI. With nvm,
 run `nvm install` and `nvm use` from the repository root to use the same version
@@ -80,8 +80,7 @@ Security-sensitive network compatibility flags are opt-in:
   this flag. Prefer the in-app source-scoped “Allow source” action for a trusted
   EPG URL.
 - `IPTVNATOR_ALLOW_INSECURE_TLS=1` disables certificate validation for remote
-  playlist imports and refreshes, and for the films the sound relay reads over
-  https, for the whole Electron process. Prefer the
+  playlist imports and refreshes for the whole Electron process. Prefer the
   in-app host-scoped trust action for a trusted provider with a self-signed or
   otherwise invalid certificate.
 
@@ -123,4 +122,4 @@ The journeys, their counters and the summary written under
 layers on the dashboard, the detail pages, Live TV and settings (the
 "compositing budget" section of the same document).
 
-Continue with [Electron debugging](electron-debugging.md), the [agent workflow](agent-workflow.md), or the [task context map](../maintenance/agent-context-map.md).
+Continue with [Electron debugging](electron-debugging.md), the [agent workflow](agent-workflow.md), the [task context map](../maintenance/agent-context-map.md), or [website development](../../apps/website/README.md).

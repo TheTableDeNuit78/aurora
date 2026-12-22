@@ -18,7 +18,7 @@ class GridPage {}
     selector: 'app-content-hero',
     standalone: true,
     template: `<div class="poster">
-        <img class="poster__image" src="sheet.jpg" alt="" />
+        <img class="poster__image" src="sheet.jpg" />
     </div>`,
 })
 class SheetHero {}

@@ -1,11 +1,6 @@
-import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { FormArray, FormControl, FormGroup, Validators } from '@angular/forms';
 import { TranslateModule } from '@ngx-translate/core';
-import {
-    EpgImportProgress,
-    EpgProgressService,
-} from '@iptvnator/epg/data-access';
 import { SettingsEpgSectionComponent } from './settings-epg-section.component';
 import { SETTINGS_EPG_VIEW_MODE_OPTIONS } from './settings-options';
 
@@ -66,41 +61,6 @@ describe('SettingsEpgSectionComponent offset stepper', () => {
         fixture.detectChanges();
         expect(query('[data-setting-id="epg-view-mode"]')).not.toBeNull();
         expect(query('[data-setting-id="epg-sources"]')).not.toBeNull();
-    });
-
-    // A playlist's own guide has no row among the sources: its failure is
-    // written here too, even without a single source.
-    it('writes a failed guide above the sources, source or not', async () => {
-        const failures = signal<EpgImportProgress[]>([]);
-        fixture.destroy();
-        TestBed.resetTestingModule();
-        await TestBed.configureTestingModule({
-            imports: [SettingsEpgSectionComponent, TranslateModule.forRoot()],
-            providers: [
-                {
-                    provide: EpgProgressService,
-                    useValue: { imports: signal([]), failures },
-                },
-            ],
-        }).compileComponents();
-        fixture = TestBed.createComponent(SettingsEpgSectionComponent);
-        configure(createForm());
-        const failed = '[data-test-id="epg-import-failure"]';
-        expect(query('[data-test-id="epg-sources-empty"]')).not.toBeNull();
-        expect(query(failed)).toBeNull();
-
-        failures.set([
-            { url: 'https://example.org/playlist.xml', status: 'error' },
-        ]);
-        fixture.detectChanges();
-        const row = query(failed);
-        expect(row?.textContent).toContain('example.org/playlist.xml');
-        expect(
-            row &&
-                row.compareDocumentPosition(
-                    query('[data-setting-id="epg-sources"]') as Node
-                ) & Node.DOCUMENT_POSITION_FOLLOWING
-        ).toBeTruthy();
     });
 
     it('moves the offset by one step and stages the change', () => {
@@ -165,59 +125,6 @@ describe('SettingsEpgSectionComponent offset stepper', () => {
         expect(query('.settings-section__count')?.textContent?.trim()).toBe(
             '1'
         );
-    });
-
-    // The states, one word longer than the other, pushed the addresses of
-    // two rows out of line; an address not typed yet has none.
-    it('keeps the place of the state before an address is typed', () => {
-        const form = configure(createForm());
-        (form.get('epgUrl') as FormArray).push(new FormControl(''));
-        fixture.detectChanges();
-
-        const parts = () =>
-            Array.from(query('.epg-source-row')?.children ?? []).map(
-                (part) => part.className.split(' ')[0] || part.tagName
-            );
-        const before = parts();
-        expect(before).toHaveLength(3);
-        expect(before.slice(1)).toEqual([
-            'epg-source-row__state',
-            'epg-source-row__actions',
-        ]);
-        expect(query('app-epg-source-status')).toBeNull();
-
-        (form.get('epgUrl') as FormArray)
-            .at(0)
-            .setValue('https://example.org/guide.xml');
-        fixture.detectChanges();
-        expect(parts()).toEqual(before);
-        expect(
-            query('.epg-source-row__state app-epg-source-status')
-        ).not.toBeNull();
-    });
-
-    it('removes a source with the bin, last of its buttons', () => {
-        const form = configure(createForm());
-        (form.get('epgUrl') as FormArray).push(new FormControl('https://x'));
-        fixture.detectChanges();
-        const removed: number[] = [];
-        fixture.componentInstance.removeEpgSource.subscribe((index) =>
-            removed.push(index)
-        );
-
-        const buttons = Array.from(
-            query('.epg-source-row__actions')?.querySelectorAll('button') ?? []
-        );
-        const bin = buttons.at(-1);
-        expect(bin?.getAttribute('data-test-id')).toBe('epg-source-remove');
-        expect(
-            bin?.querySelector('mat-icon')?.getAttribute('svgIcon') ??
-                bin
-                    ?.querySelector('mat-icon')
-                    ?.getAttribute('data-mat-icon-name')
-        ).toBe('delete');
-        bin?.click();
-        expect(removed).toEqual([0]);
     });
 
     it('renders only the display settings without XMLTV sources (browser PWA)', () => {

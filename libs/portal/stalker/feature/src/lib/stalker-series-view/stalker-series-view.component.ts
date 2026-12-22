@@ -41,20 +41,28 @@ import {
     SeasonContainerSeriesPlaybackToggleRequest,
     SimilarRailComponent,
     VodMoreMenuComponent,
+    scrollToCastCrewRow,
 } from '@iptvnator/ui/components';
 import {
+    ExternalPlayerName,
+    ExternalPlayerSession,
     PlaybackPositionData,
+    PlayerContentInfo,
     ResolvedPortalPlayback,
     TmdbEnrichedCastMember,
     XtreamSerieEpisode,
     pickSeasonMarkedTitle,
+    seriesStatusLabelKey,
 } from '@iptvnator/shared/interfaces';
 import {
+    isLiveExternalPlayerSession,
+    replaceOwnedExternalSession,
+    PORTAL_EXTERNAL_PLAYBACK,
+    PORTAL_PLAYER,
     createInlinePlaybackPositionWriter,
     createLogger,
     consumeStalkerReturnMarker,
     detailYearLabel,
-    portalStartSeconds,
     resolveStalkerBackNavigation,
 } from '@iptvnator/portal/shared/util';
 import {
@@ -80,6 +88,7 @@ import {
     buildUpNextRailItems,
     getSeriesEpisodeMetadata,
     getSeriesPlaybackNavigation,
+    type PlaybackFallbackRequest,
     PortalInlinePlayerComponent,
     type SeriesPlaybackEpisodeState,
     type UpNextRailItem,
@@ -96,6 +105,7 @@ import {
 } from '@iptvnator/services';
 import { StalkerSeriesTmdbSeasonsService } from './stalker-series-tmdb-seasons.service';
 import { StalkerSeriesHeroPresenter } from './stalker-series-hero.presenter';
+import { StalkerSeriesLaunchQueue } from './stalker-series-launch-queue';
 import { StalkerSeriesMenuService } from './stalker-series-menu.service';
 import {
     getStalkerSeriesQuickStartButton,
@@ -121,7 +131,8 @@ import {
 
 interface StalkerSeriesPlaybackRequestContext {
     readonly generation: number;
-    readonly identity: StalkerEpisodePlaybackSessionIdentity;
+    readonly usesEmbeddedPlayer: boolean;
+    readonly identity: StalkerEpisodePlaybackSessionIdentity | null;
 }
 
 /**
@@ -171,8 +182,10 @@ export class StalkerSeriesViewComponent implements OnDestroy {
         viewChild<SeasonContainerComponent>('seasonContainer');
     private readonly positions = inject(StalkerSeriesPositionsService);
     private readonly watchToggle = inject(StalkerSeriesWatchToggleService);
+    private readonly portalPlayer = inject(PORTAL_PLAYER);
     private readonly router = inject(Router);
     private readonly location = inject(Location);
+    private readonly externalPlayback = inject(PORTAL_EXTERNAL_PLAYBACK);
     private readonly playbackPositionBridge = inject(
         PlaybackPositionRuntimeBridgeService
     );
@@ -182,15 +195,6 @@ export class StalkerSeriesViewComponent implements OnDestroy {
     readonly backClicked = output<void>();
     private readonly logger = createLogger('StalkerSeriesView');
     readonly inlinePlayback = signal<ResolvedPortalPlayback | null>(null);
-    /**
-     * 3R-EPISODE-ROND-DEMARRAGE-F4 (C507 B): the episode whose start waits —
-     * on the portal's link (its command, then create_link, at every episode),
-     * then on its first picture — spinning on its row, as a channel does in
-     * Direct (3R-CASE-ROND-SONDE).
-     */
-    readonly startingEpisodeId = signal<number | null>(null);
-    /** Its playback once handed to the player: its first picture ends the mark. */
-    private startingPlayback: ResolvedPortalPlayback | null = null;
     readonly episodePlaybackPositions = this.positions.episodePlaybackPositions;
     private readonly seriesResumeTarget = inject(STALKER_SERIES_RESUME_TARGET);
     private consumedSeriesResumeKey: string | null = null;
@@ -217,12 +221,16 @@ export class StalkerSeriesViewComponent implements OnDestroy {
                 }),
     });
     private unsubscribePositionUpdates: (() => void) | null = null;
+    readonly openingEpisodeId = signal<number | null>(null);
+    readonly activeEpisodeId = signal<number | null>(null);
     /**
      * `playlist:series` keys of starts still resolving their stream
      * (`create_link` round trips): only the series on screen counts as
      * starting. Provider series ids are playlist-scoped.
      */
     private readonly pendingStartSeriesIds = signal<readonly string[]>([]);
+    /** Episode choices made while a forced MPV/VLC launch is mid-flight. */
+    private readonly launchQueue = new StalkerSeriesLaunchQueue();
     /** `playlist:series` of the series on screen; provider ids collide across playlists. */
     readonly currentSeriesKey = computed(
         () =>
@@ -256,9 +264,6 @@ export class StalkerSeriesViewComponent implements OnDestroy {
                 playlistId,
                 mediaType: 'tv',
                 itemId: String(item.id),
-                // C204 d: the provider's name, as the TMDB pass reads it
-                // (`providerInfo`) — every copy's choice.
-                title: (item.info.tmdb_provider_info ?? item.info).name,
             },
             title: item.info.name,
             tmdbId: item.info.tmdb_id,
@@ -267,6 +272,9 @@ export class StalkerSeriesViewComponent implements OnDestroy {
 
     private readonly tmdbSeasons = inject(StalkerSeriesTmdbSeasonsService);
     private readonly crossPortalSimilar = inject(CrossPortalSimilarService);
+
+    /** Maps the status token to its translated label key */
+    readonly seriesStatusLabelKey = seriesStatusLabelKey;
 
     /**
      * TMDB recommendations found in the user's Xtream portals (batched DB
@@ -394,15 +402,21 @@ export class StalkerSeriesViewComponent implements OnDestroy {
             openSimilarInPortals: (item) => this.openSimilarInPortals(item),
         });
         this.menu.bind({
+            quickStart: this.quickStartAction,
             seasonContainer: this.seasonContainerRef,
             hasProgress: computed(
                 () => this.episodePlaybackPositions().size > 0
             ),
             playbackActive: computed(
-                () => this.startPending() || this.inlinePlayback() !== null
+                () =>
+                    this.startPending() ||
+                    this.inlinePlayback() !== null ||
+                    this.openingEpisodeId() !== null ||
+                    this.activeEpisodeId() !== null
             ),
             startPending: this.startPending,
             resetProgress: () => this.resetProgress(),
+            openExternal: (player) => this.openQuickStartExternally(player),
         });
         this.positions.bind({
             displayItem: this.displayItem,
@@ -539,15 +553,12 @@ export class StalkerSeriesViewComponent implements OnDestroy {
                 // Reconciliation attaches positions by exact or legacy
                 // tracking id only; an episode found by coordinates still
                 // resumes at the offset the dashboard card displayed.
-                const savedOffset = portalStartSeconds(
-                    this.positions
-                        .rawSeriesPositions()
-                        .find(
-                            (position) =>
-                                position.contentXtreamId ===
-                                target.contentXtreamId
-                        )
-                );
+                const savedOffset = this.positions
+                    .rawSeriesPositions()
+                    .find(
+                        (position) =>
+                            position.contentXtreamId === target.contentXtreamId
+                    )?.positionSeconds;
                 untracked(() => this.onEpisodeClicked(episode, savedOffset));
                 return;
             }
@@ -572,6 +583,41 @@ export class StalkerSeriesViewComponent implements OnDestroy {
                             )
                     )
             );
+        });
+
+        effect(() => {
+            const session = this.externalPlayback.activeSession();
+            const item = this.displayItem();
+            const playlistId = this.stalkerStore.currentPlaylist()?._id;
+            const seriesId = item ? this.toSeriesId(item.id) : 0;
+
+            if (
+                !session?.contentInfo ||
+                !playlistId ||
+                !seriesId ||
+                session.contentInfo.contentType !== 'episode' ||
+                session.contentInfo.playlistId !== playlistId ||
+                session.contentInfo.seriesXtreamId !== seriesId
+            ) {
+                this.openingEpisodeId.set(null);
+                this.activeEpisodeId.set(null);
+                return;
+            }
+
+            if (session.status === 'launching') {
+                this.openingEpisodeId.set(session.contentInfo.contentXtreamId);
+                this.activeEpisodeId.set(null);
+                return;
+            }
+
+            if (isLiveExternalPlayerSession(session)) {
+                this.openingEpisodeId.set(null);
+                this.activeEpisodeId.set(session.contentInfo.contentXtreamId);
+                return;
+            }
+
+            this.openingEpisodeId.set(null);
+            this.activeEpisodeId.set(null);
         });
 
         this.unsubscribePositionUpdates =
@@ -767,7 +813,6 @@ export class StalkerSeriesViewComponent implements OnDestroy {
             episodesBySeason: this.mappedSeasons(),
             currentEpisodeId: this.inlineEpisodeState()?.episode.id,
             playbackPositions: this.episodePlaybackPositions(),
-            seriesTitle: this.displayItem()?.info?.name,
         })
     );
 
@@ -903,26 +948,47 @@ export class StalkerSeriesViewComponent implements OnDestroy {
     onEpisodeClicked(
         episode: XtreamSerieEpisode,
         startTimeOverride?: number,
+        forcePlayer?: ExternalPlayerName,
         fromStart = false
     ) {
         if (this.seasonWatchBatchRunning()) {
             // The batch rewrites the very rows a start resumes from: the
             // choice waits for it, like the Reset and watched rows do.
             this.watchToggle.holdChoice(() =>
-                this.onEpisodeClicked(episode, startTimeOverride, fromStart)
+                this.onEpisodeClicked(
+                    episode,
+                    startTimeOverride,
+                    forcePlayer,
+                    fromStart
+                )
             );
             return;
         }
-        this.startEpisode(episode, startTimeOverride, fromStart);
+        const seriesKey = this.currentSeriesKey();
+        if (this.launchQueue.isLaunching(seriesKey)) {
+            // The launch cannot be cancelled: the choice replaces its player
+            // once it settled.
+            this.launchQueue.hold(seriesKey, () =>
+                this.startEpisode(
+                    episode,
+                    startTimeOverride,
+                    forcePlayer,
+                    fromStart
+                )
+            );
+            return;
+        }
+        this.startEpisode(episode, startTimeOverride, forcePlayer, fromStart);
     }
 
     onEpisodeRestartRequested(episode: XtreamSerieEpisode): void {
-        this.onEpisodeClicked(episode, undefined, true);
+        this.onEpisodeClicked(episode, undefined, undefined, true);
     }
 
     private startEpisode(
         episode: XtreamSerieEpisode,
         startTimeOverride?: number,
+        forcePlayer?: ExternalPlayerName,
         fromStart = false
     ): void {
         const item = this.displayItem();
@@ -942,16 +1008,16 @@ export class StalkerSeriesViewComponent implements OnDestroy {
         const trackingId = Number(mappedEpisode.id);
         const startTime = fromStart
             ? 0
-            : (portalStartSeconds(
-                  this.episodePlaybackPositions().get(trackingId)
-              ) ?? startTimeOverride);
+            : (this.episodePlaybackPositions().get(trackingId)
+                  ?.positionSeconds ?? startTimeOverride);
 
         void this.startPlayback(
             command,
             title,
             item.info.movie_image,
             episodeState,
-            startTime
+            startTime,
+            forcePlayer
         );
     }
 
@@ -971,12 +1037,25 @@ export class StalkerSeriesViewComponent implements OnDestroy {
         }
     }
 
+    readonly scrollToCast = scrollToCastCrewRow;
+
     /** Clears every saved episode position of the series. */
     async resetProgress(): Promise<void> {
         const request =
             this.seasonContainerRef()?.watchPresenter.buildResetRequest();
         if (request) {
             await this.handleSeriesPlaybackToggleRequestedFromUi(request);
+        }
+    }
+
+    /** "Open in external player": the next episode, straight to MPV/VLC. */
+    async openQuickStartExternally(player: ExternalPlayerName): Promise<void> {
+        const quickStart = this.quickStartAction();
+        const episode = quickStart?.disabled
+            ? undefined
+            : quickStart?.action?.episode;
+        if (episode) {
+            this.onEpisodeClicked(episode, undefined, player);
         }
     }
 
@@ -1036,27 +1115,10 @@ export class StalkerSeriesViewComponent implements OnDestroy {
         // Where the viewer left off, even within the throttle's 15s.
         this.positionWriter.flush();
         this.seriesPlaybackRequestGeneration += 1;
-        this.dropStarting();
         this.inlinePlayback.set(null);
         this.inlinePlaybackEpisodeIdentity.set(null);
         this.playbackSessionKey.set('');
         this.positionWriter.reset();
-    }
-
-    /** Its first picture: the start shown on its row ends (3R-EPISODE-ROND-DEMARRAGE-F4). */
-    handleInlinePlaybackStarted(playback: ResolvedPortalPlayback): void {
-        if (playback === this.startingPlayback) this.dropStarting();
-    }
-
-    /** A failure before the first picture: nothing more starts, the mark goes. */
-    handleInlinePlaybackFailed(): void {
-        if (this.startingPlayback === this.inlinePlayback())
-            this.dropStarting();
-    }
-
-    private dropStarting(): void {
-        this.startingPlayback = null;
-        this.startingEpisodeId.set(null);
     }
 
     handleInlineTimeUpdate(event: {
@@ -1074,6 +1136,15 @@ export class StalkerSeriesViewComponent implements OnDestroy {
                 duration: 2000,
             }
         );
+    }
+
+    handleExternalFallbackRequest(request: PlaybackFallbackRequest): void {
+        const launch = this.portalPlayer.openExternalPlayback(
+            request.playback,
+            request.player
+        );
+        request.trackLaunch(launch);
+        void launch;
     }
 
     playPreviousEpisode(): void {
@@ -1104,33 +1175,101 @@ export class StalkerSeriesViewComponent implements OnDestroy {
         this.playNextEpisode();
     }
 
+    /**
+     * The "…" menu's MPV/VLC launch: an episode of this series still running
+     * externally is closed first, never doubled; a failed close or a page
+     * that moved on meanwhile keeps the running player.
+     */
+    private async openEpisodeExternally(
+        playback: ResolvedPortalPlayback,
+        player: ExternalPlayerName,
+        request: StalkerSeriesPlaybackRequestContext
+    ): Promise<void> {
+        // `closeInlinePlayer()` just retired `request`'s generation; a fresh
+        // one covers the close round trip, the identity check the series.
+        const generation = this.seriesPlaybackRequestGeneration;
+        const replaced = await this.replaceOwnExternalSession(
+            playback.contentInfo
+        );
+        if (
+            !replaced ||
+            !this.isPlaybackRequestCurrent({ ...request, generation })
+        ) {
+            return;
+        }
+        let session: ExternalPlayerSession | void;
+        try {
+            session = await this.portalPlayer.openExternalPlayback(
+                playback,
+                player
+            );
+        } catch (error) {
+            // The caller's catch would read the retired generation and stay
+            // silent; the user chose this launch and gets its failure.
+            if (generation !== this.seriesPlaybackRequestGeneration) return;
+            this.logger.error('External episode launch failed', error);
+            this.snackBar.open(
+                this.translateService.instant('PORTALS.PLAYBACK_ERROR'),
+                undefined,
+                { duration: 3000 }
+            );
+            return;
+        }
+        // The viewer left the series, or started something else, while the
+        // launch sat inside the player IPC: the player it opened must not
+        // stay beside what they chose since.
+        if (
+            session &&
+            !this.isPlaybackRequestCurrent({ ...request, generation })
+        ) {
+            await this.externalPlayback
+                .closeSession(session)
+                .catch((error: unknown) =>
+                    this.logger.warn(
+                        'Closing a superseded external player failed',
+                        error
+                    )
+                );
+        }
+    }
+
+    /** Closes an episode of this series still running externally; false keeps it. */
+    private replaceOwnExternalSession(
+        own: PlayerContentInfo | undefined
+    ): Promise<boolean> {
+        return replaceOwnedExternalSession(
+            this.externalPlayback,
+            (info) =>
+                info.contentType === 'episode' &&
+                info.playlistId === own?.playlistId &&
+                info.seriesXtreamId === own?.seriesXtreamId,
+            (message, error) => this.logger.warn(message, error)
+        );
+    }
+
     private async startPlayback(
         cmd: string | undefined,
         title: string | undefined,
         thumbnail: string | undefined,
         episodeState: SeriesPlaybackEpisodeState<XtreamSerieEpisode>,
-        startTime?: number
+        startTime?: number,
+        forcePlayer?: ExternalPlayerName
     ): Promise<void> {
         const generation = ++this.seriesPlaybackRequestGeneration;
-        // A newer start takes the row's mark over, whatever the older one
-        // still waits on (3R-EPISODE-ROND-DEMARRAGE-F4).
-        this.dropStarting();
         const episodeNum = episodeState.episodeNumber;
         const episodeId = Number(episodeState.episode.id);
-        const identity = captureStalkerEpisodePlaybackSessionIdentity({
-            sourceId: this.stalkerStore.currentPlaylist()?._id,
-            parentSeriesId: this.displayItem()?.id,
-            seriesMode: this.seriesMode(),
-            episodeState,
-        });
-        // Every episode plays in the app's own player, which needs the
-        // episode's session identity.
-        if (!identity) return;
-        this.startingEpisodeId.set(episodeId);
         const request: StalkerSeriesPlaybackRequestContext = {
             generation,
-            identity,
+            usesEmbeddedPlayer:
+                !forcePlayer && this.portalPlayer.isEmbeddedPlayer(),
+            identity: captureStalkerEpisodePlaybackSessionIdentity({
+                sourceId: this.stalkerStore.currentPlaylist()?._id,
+                parentSeriesId: this.displayItem()?.id,
+                seriesMode: this.seriesMode(),
+                episodeState,
+            }),
         };
+        if (request.usesEmbeddedPlayer && !request.identity) return;
 
         const pendingSeriesId = this.currentSeriesKey();
         this.pendingStartSeriesIds.update((ids) => [...ids, pendingSeriesId]);
@@ -1174,9 +1313,38 @@ export class StalkerSeriesViewComponent implements OnDestroy {
             // The episode being replaced keeps where it was left.
             this.positionWriter.flush();
             this.positionWriter.reset();
-            this.setInlinePlayback(resolvedPlayback, identity);
-            // The row keeps spinning until this playback's first picture.
-            this.startingPlayback = resolvedPlayback;
+            if (request.usesEmbeddedPlayer && request.identity) {
+                this.setInlinePlayback(resolvedPlayback, request.identity);
+                return;
+            }
+
+            this.closeInlinePlayer();
+            if (forcePlayer) {
+                // Awaited so the start stays pending through the close of the
+                // previous player and the launch itself.
+                await this.launchQueue.run(
+                    pendingSeriesId,
+                    () =>
+                        this.openEpisodeExternally(
+                            resolvedPlayback,
+                            forcePlayer,
+                            request
+                        ),
+                    {
+                        stillShown: () =>
+                            this.currentSeriesKey() === pendingSeriesId,
+                        replacePlayer: () =>
+                            this.replaceOwnExternalSession(
+                                resolvedPlayback.contentInfo
+                            ),
+                    }
+                );
+            } else {
+                void this.portalPlayer.openResolvedPlayback(
+                    resolvedPlayback,
+                    true
+                );
+            }
         } catch (error) {
             if (!this.isPlaybackRequestCurrent(request)) return;
             this.logger.error('Failed to start inline series playback', error);
@@ -1190,14 +1358,6 @@ export class StalkerSeriesViewComponent implements OnDestroy {
                 duration: 3000,
             });
         } finally {
-            // Nothing handed to the player (an error, the series left): this
-            // start's mark goes — unless a newer start or the close took it.
-            if (
-                generation === this.seriesPlaybackRequestGeneration &&
-                this.startingPlayback === null
-            ) {
-                this.dropStarting();
-            }
             this.pendingStartSeriesIds.update((ids) => {
                 const index = ids.indexOf(pendingSeriesId);
                 return index < 0
@@ -1213,6 +1373,7 @@ export class StalkerSeriesViewComponent implements OnDestroy {
         if (request.generation !== this.seriesPlaybackRequestGeneration) {
             return false;
         }
+        if (!request.identity) return true;
 
         const identity = request.identity;
         const episodeState = resolveStalkerEpisodeStateByIdentity({
@@ -1347,14 +1508,18 @@ export class StalkerSeriesViewComponent implements OnDestroy {
     }
 
     /**
-     * Mirrors the exclusion the template binds into the season container
-     * (playingEpisodeId): the episode playing is never bulk-marked, because
-     * its live position ticks would immediately overwrite the full-progress
-     * row.
+     * Mirrors the exclusions the template binds into the season container
+     * (playingEpisodeId / activeEpisodeId / openingEpisodeId): the episode
+     * playing or launching is never bulk-marked, because its live position
+     * ticks would immediately overwrite the full-progress row.
      */
     private seriesWatchExcludedIds(): ReadonlySet<number> {
-        const id = this.inlinePlayback()?.contentInfo?.contentXtreamId;
-        return new Set(id == null ? [] : [id]);
+        const ids = [
+            this.openingEpisodeId(),
+            this.activeEpisodeId(),
+            this.inlinePlayback()?.contentInfo?.contentXtreamId ?? null,
+        ].filter((id): id is number => id !== null);
+        return new Set(ids);
     }
 
     private async loadAndPlayVodSeriesSeason(

@@ -20,13 +20,6 @@ type PreloadInvokeCase = {
 
 const playlistId = 'playlist-1';
 export const operationId = 'operation-1';
-const soundTracks = {
-    playlistId,
-    type: 'movie',
-    xtreamId: 42,
-    tracks: [{ language: 'fre', title: 'VFF' }],
-    complete: false,
-};
 const epgUrls = ['https://example.com/guide.xml'];
 const trustOptions = {
     trustedPrivateNetworkEpgUrls: ['http://192.168.1.20/guide.xml'],
@@ -71,6 +64,36 @@ const vodSourcePin = {
 };
 
 export const dbPreloadCases: PreloadInvokeCase[] = [
+    {
+        method: 'historyLocalRequest',
+        args: [{ instanceId: 'history-test-instance', operation: 'read' }],
+        channel: 'DB_HISTORY_LOCAL',
+        forwardedArgs: [
+            { instanceId: 'history-test-instance', operation: 'read' },
+        ],
+    },
+    {
+        method: 'favoritesLocalRequest',
+        args: [{ instanceId: 'favorites-test-instance', operation: 'pending' }],
+        channel: 'DB_FAVORITES_LOCAL',
+        forwardedArgs: [
+            { instanceId: 'favorites-test-instance', operation: 'pending' },
+        ],
+    },
+    {
+        method: 'activityLocalRequest',
+        args: [{ instanceId: 'activity-test-instance', operation: 'pending' }],
+        channel: 'DB_ACTIVITY_LOCAL',
+        forwardedArgs: [
+            { instanceId: 'activity-test-instance', operation: 'pending' },
+        ],
+    },
+    {
+        method: 'sourceSyncLocalSources',
+        args: [],
+        channel: 'DB_GET_STANDALONE_SOURCES',
+        forwardedArgs: [],
+    },
     {
         method: 'dbCreatePlaylist',
         args: [playlist],
@@ -318,6 +341,12 @@ export const dbPreloadCases: PreloadInvokeCase[] = [
         forwardedArgs: [playlistId],
     },
     {
+        method: 'dbGetGlobalFavorites',
+        args: [],
+        channel: 'DB_GET_GLOBAL_FAVORITES',
+        forwardedArgs: [],
+    },
+    {
         method: 'dbGetAllGlobalFavorites',
         args: [],
         channel: 'DB_GET_ALL_GLOBAL_FAVORITES',
@@ -482,6 +511,12 @@ export const dbPreloadCases: PreloadInvokeCase[] = [
         forwardedArgs: [playlistId],
     },
     {
+        method: 'dbClearAllPlaybackPositions',
+        args: [playlistId],
+        channel: 'DB_CLEAR_ALL_PLAYBACK_POSITIONS',
+        forwardedArgs: [playlistId],
+    },
+    {
         method: 'dbClearPlaybackPosition',
         args: [playlistId, 42, 'vod'],
         channel: 'DB_CLEAR_PLAYBACK_POSITION',
@@ -545,30 +580,6 @@ export const dbPreloadCases: PreloadInvokeCase[] = [
         forwardedArgs: [{ playlistId, kind: 'vod', itemId: '7', answer: '{}' }],
     },
     {
-        method: 'dbGetHeardFrenchTitles',
-        args: [],
-        channel: 'DB_GET_HEARD_FRENCH_TITLES',
-        forwardedArgs: [],
-    },
-    {
-        method: 'dbNoteSoundTracks',
-        args: [soundTracks],
-        channel: 'DB_NOTE_SOUND_TRACKS',
-        forwardedArgs: [soundTracks],
-    },
-    {
-        method: 'readSoundTracks',
-        args: [],
-        channel: 'SOUND_TRACKS_READ',
-        forwardedArgs: [],
-    },
-    {
-        method: 'stopReadingSoundTracks',
-        args: [],
-        channel: 'SOUND_TRACKS_STOP',
-        forwardedArgs: [],
-    },
-    {
         method: 'dbGetTmdbCardTitles',
         args: ['fr-FR'],
         channel: 'DB_GET_TMDB_CARD_TITLES',
@@ -611,30 +622,6 @@ export const dbPreloadCases: PreloadInvokeCase[] = [
         args: ['fr-FR', [{ title: 'FR - Up (2009)', type: 'movie' }]],
         channel: 'DB_GET_TMDB_CARD_POSTERS',
         forwardedArgs: ['fr-FR', [{ title: 'FR - Up (2009)', type: 'movie' }]],
-    },
-    {
-        method: 'dbGetTmdbCardTitlesUnnamed',
-        args: ['fr-FR', 'movie'],
-        channel: 'DB_GET_TMDB_CARD_TITLES_UNNAMED',
-        forwardedArgs: ['fr-FR', 'movie'],
-    },
-    {
-        method: 'dbGetTmdbCardTitlesOfMatch',
-        args: ['fr-FR', 'movie', 1376400],
-        channel: 'DB_GET_TMDB_CARD_TITLES_OF_MATCH',
-        forwardedArgs: ['fr-FR', 'movie', 1376400],
-    },
-    {
-        method: 'dbGetTmdbCardProviderPosters',
-        args: ['movie', ['A (2026)']],
-        channel: 'DB_GET_TMDB_CARD_PROVIDER_POSTERS',
-        forwardedArgs: ['movie', ['A (2026)']],
-    },
-    {
-        method: 'dbGetTmdbCardProviderSheet',
-        args: ['FR - The Odyssey (2026)'],
-        channel: 'DB_GET_TMDB_CARD_PROVIDER_SHEET',
-        forwardedArgs: ['FR - The Odyssey (2026)'],
     },
     {
         method: 'dbMatchTitles',
@@ -769,12 +756,6 @@ export const epgPreloadCases: PreloadInvokeCase[] = [
         channel: 'EPG_RECONCILE_SOURCES',
         forwardedArgs: [{ urls: epgUrls, epgEnabled }],
     })),
-    {
-        method: 'databaseCheckRunning',
-        args: [],
-        channel: 'DATABASE:CHECK_RUNNING',
-        forwardedArgs: [],
-    },
     {
         method: 'clearEpgDataForSource',
         args: ['https://example.com/guide.xml'],

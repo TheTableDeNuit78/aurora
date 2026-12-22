@@ -14,8 +14,8 @@ let nextStyleScopeId = 0;
  * tracks, hls.js-managed tracks, and user-loaded external files — all render
  * through the browser's cue display, so one rule covers every source kind.
  *
- * The style is read from and persisted to the localStorage preference, so it
- * survives sessions.
+ * The style is read from and persisted to the shared localStorage preference,
+ * so it survives sessions and is shared with the Embedded MPV engine.
  */
 export class WebVideoSubtitleStyle {
     private style: PlayerSubtitleStyle = readStoredSubtitleStyle();

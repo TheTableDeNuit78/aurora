@@ -1,5 +1,4 @@
 import { PlaylistMeta } from './playlist-meta.type';
-import { resolvePlaylistSourceKind } from './source-type-icons.util';
 
 /**
  * A playlist backed by an Xtream Codes account — the only kind the Xtream
@@ -32,20 +31,10 @@ export function isStalkerAccountPlaylist(
 }
 
 /**
- * Whether Stalker shows where an account is added — the add dialog's method,
- * the welcome's link (C546 D): the « Portails Stalker » setting is on, or a
- * Stalker account is already there. A portal Hugo has is never hidden:
- * counted as « Remove all » counts it (its MAC address,
- * `resolvePlaylistSourceKind`), an old portal kept under `url` included.
+ * Any playlist for which an account-info dialog exists.
  */
-export function stalkerPortalsShown(
-    setting: boolean | undefined,
-    playlists: readonly Pick<PlaylistMeta, 'macAddress' | 'serverUrl'>[]
-): boolean {
+export function isPortalAccountPlaylist(playlist: PlaylistMeta): boolean {
     return (
-        setting === true ||
-        playlists.some(
-            (playlist) => resolvePlaylistSourceKind(playlist) === 'stalker'
-        )
+        isXtreamAccountPlaylist(playlist) || isStalkerAccountPlaylist(playlist)
     );
 }

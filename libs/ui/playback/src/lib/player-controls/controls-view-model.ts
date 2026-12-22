@@ -1,5 +1,5 @@
 import { Signal, computed } from '@angular/core';
-import { volumeIcon } from './controls-format.utils';
+import { formatTime, volumeIcon } from './controls-format.utils';
 import type {
     PlayerControlsCapabilities,
     PlayerControlsState,
@@ -20,7 +20,7 @@ export interface ControlsViewModelDeps {
 /**
  * Pure, framework-light bundle of the controls' derived presentation signals.
  * Keeps the component lean: it derives status flags, track availability,
- * and the volume/fullscreen labels straight from the
+ * recording status text, and the volume/fullscreen labels straight from the
  * controller state + capabilities. The component still owns the auto-hide
  * visibility (which depends on transient state) and binds these by name.
  */
@@ -38,15 +38,7 @@ export function createControlsViewModel(deps: ControlsViewModelDeps) {
         );
     });
     const isPlaying = computed(() => state().status === 'playing');
-    // 3R-ESPACE-DEFILE-PAGE (Hugo, 7 Dec 2026: « espace fait descendre la
-    // page et ne met pas en pause le lecteur »): the button and the keys
-    // pause a film that loads or buffers too — a <video> pauses mid-load,
-    // and a burst of jumps hands Play/Pause to its restart (C2). Only an
-    // error has nothing to toggle.
-    const canTogglePlay = computed(() => state().status !== 'error');
-    // A click on the picture keeps IPTVnator's rule: never while the film
-    // loads or buffers, when a click on it is more often a stray one.
-    const canTogglePlayFromSurface = computed(() => {
+    const canTogglePlay = computed(() => {
         const currentState = state();
         return (
             !currentState.stalled &&
@@ -63,12 +55,29 @@ export function createControlsViewModel(deps: ControlsViewModelDeps) {
     const hasSubtitleTracks = computed(
         () =>
             (capabilities().subtitles && state().subtitleTracks.length > 0) ||
-            capabilities().externalSubtitles ||
-            Boolean(state().filmSubtitles)
+            capabilities().externalSubtitles
     );
     const hasQualityLevels = computed(
         () => capabilities().qualityLevels && state().qualityLevels.length > 1
     );
+    const canRecord = computed(
+        () =>
+            capabilities().recording &&
+            state().isLive &&
+            state().status !== 'error'
+    );
+    const isRecording = computed(() => state().recording.active);
+    const recordingStatusText = computed(() => {
+        if (!capabilities().recording) {
+            return '';
+        }
+        const recording = state().recording;
+        if (recording.active) {
+            return `REC ${formatTime(recording.elapsedSeconds)}`;
+        }
+        return recording.message;
+    });
+
     const volumeIconName = computed(() => volumeIcon(volume()));
     const canFullscreen = computed(
         () => capabilities().fullscreen && deps.canFullscreenNative()
@@ -99,10 +108,12 @@ export function createControlsViewModel(deps: ControlsViewModelDeps) {
         isPaused,
         isPlaying,
         canTogglePlay,
-        canTogglePlayFromSurface,
         hasAudioTracks,
         hasSubtitleTracks,
         hasQualityLevels,
+        canRecord,
+        isRecording,
+        recordingStatusText,
         volumeIcon: volumeIconName,
         canFullscreen,
         controlsAreVisible,

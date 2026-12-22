@@ -2,13 +2,9 @@ import {
     ChangeDetectionStrategy,
     Component,
     computed,
-    DestroyRef,
-    effect,
     inject,
     input,
     output,
-    signal,
-    untracked,
 } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { MatIconModule } from '@angular/material/icon';
@@ -16,40 +12,13 @@ import { MatTooltip } from '@angular/material/tooltip';
 import { Router } from '@angular/router';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { map } from 'rxjs';
-import { TmdbCardPostersService } from '@iptvnator/services';
 import {
     foldSearchText,
     isCatalogUnavailable,
-    PlaybackPositionData,
 } from '@iptvnator/shared/interfaces';
-import {
-    PORTAL_PLAYBACK_POSITIONS,
-    PortalPlaybackPositions,
-    RemainingTimeLabel,
-    UnifiedCollectionItem,
-} from '@iptvnator/portal/shared/util';
-import { posterInitials, PosterTwins } from '@iptvnator/ui/components';
-import {
-    ContentCardCategoryNames,
-    shownCardName,
-} from '../content-card/content-card-category-names';
-import {
-    GridPosterArtwork,
-    tmdbPosterOf,
-} from '../grid-list/grid-poster-artwork';
-import { PosterDrawnDirective } from '../grid-list/poster-drawn.directive';
+import { UnifiedCollectionItem } from '@iptvnator/portal/shared/util';
 import { FavoritesEmptyPill } from './unified-collection-favorites-empty';
-import { collectionItemHolds } from './unified-collection-search';
 import { groupHistoryByDay, historyRowTime } from './unified-history-days';
-import {
-    HistoryPositionIndexes,
-    HistoryResumeCard,
-    historyResumeAccounts,
-    historyResumeCards,
-    HistoryRowState,
-    historyRowState,
-    indexHistoryPositions,
-} from './unified-history-resume';
 
 /** What the old app's « ailleurs » block says when a filter leaves nothing. */
 export interface HistoryEmptyView {
@@ -136,13 +105,9 @@ export function historyEmptyView(options: {
 @Component({
     selector: 'app-unified-history-days',
     templateUrl: './unified-history-days.component.html',
-    styleUrls: [
-        './unified-history-days.component.scss',
-        // A phone held upright: the mock's timeline, after the PC's.
-        './unified-history-days-phone.scss',
-    ],
+    styleUrl: './unified-history-days.component.scss',
     changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [MatIconModule, MatTooltip, PosterDrawnDirective, TranslatePipe],
+    imports: [MatIconModule, MatTooltip, TranslatePipe],
 })
 export class UnifiedHistoryDaysComponent {
     /** The rows of the pill on, every account's or this one's. */
@@ -164,10 +129,6 @@ export class UnifiedHistoryDaysComponent {
 
     private readonly router = inject(Router);
     private readonly translate = inject(TranslateService);
-    private readonly tmdbPosters = inject(TmdbCardPostersService);
-    private readonly cardNames = inject(ContentCardCategoryNames);
-    /** The pictures that broke: the next address is drawn, then initials. */
-    protected readonly artwork = new GridPosterArtwork(inject(PosterTwins));
     private readonly language = toSignal(
         this.translate.onLangChange.pipe(map((event) => event.lang)),
         {
@@ -189,7 +150,7 @@ export class UnifiedHistoryDaysComponent {
     ): readonly UnifiedCollectionItem[] {
         const term = this.term();
         return term
-            ? rows.filter((row) => collectionItemHolds(row, term))
+            ? rows.filter((row) => foldSearchText(row.name).includes(term))
             : rows;
     }
 
@@ -197,73 +158,6 @@ export class UnifiedHistoryDaysComponent {
     readonly days = computed(() =>
         groupHistoryByDay(this.shownItems(), this.language())
     );
-
-    /** The positions, absent in a host that keeps none (no cards, no bars). */
-    private readonly playback = inject(PORTAL_PLAYBACK_POSITIONS, {
-        optional: true,
-    });
-    /** Each account's positions once read; a failed read stays out. */
-    private readonly positionIndexes = signal<HistoryPositionIndexes>(
-        new Map()
-    );
-    /**
-     * Accounts asked once for this page's life: the page is rebuilt when a
-     * film's page closes, so a position saved there is read again.
-     */
-    private readonly askedAccounts = new Set<string>();
-    private destroyed = false;
-
-    /** The rows « Reprendre » draws from: every kind, or the pill's own. */
-    private readonly resumeRows = computed(() => {
-        const all = this.allItems();
-        const rows = all.length > 0 ? all : this.items();
-        const kind = this.filter();
-        return kind === 'all'
-            ? rows
-            : rows.filter((row) => row.contentType === kind);
-    });
-
-    /**
-     * The old app's « Reprendre » cards, four at most. None while the rows
-     * load, during a search (the cards would not follow it), under the
-     * channels' pill, or before the positions are read: the list never
-     * waits for them.
-     */
-    readonly resumeCards = computed<readonly HistoryResumeCard[]>(() => {
-        if (
-            this.skeleton() ||
-            this.searchTerm().trim() !== '' ||
-            this.filter() === 'live'
-        ) {
-            return [];
-        }
-        return historyResumeCards(this.resumeRows(), this.positionIndexes());
-    });
-
-    /** Each started row's watched share and what is left, by its uid. */
-    private readonly rowProgress = computed(() => {
-        const indexes = this.positionIndexes();
-        const shares = new Map<string, HistoryRowState>();
-        if (indexes.size === 0) return shares;
-        for (const row of this.shownItems()) {
-            const state = historyRowState(row, indexes.get(row.playlistId));
-            if (state !== null) shares.set(row.uid, state);
-        }
-        return shares;
-    });
-
-    constructor() {
-        inject(DestroyRef).onDestroy(() => {
-            this.destroyed = true;
-        });
-        effect(() => {
-            const accounts = historyResumeAccounts([
-                ...this.items(),
-                ...this.allItems(),
-            ]);
-            untracked(() => this.readPositions(accounts));
-        });
-    }
     readonly empty = computed(() =>
         historyEmptyView({
             shown: this.shownItems().length,
@@ -297,46 +191,22 @@ export class UnifiedHistoryDaysComponent {
         ];
     }
 
-    /**
-     * The picture a row draws: its own, then, as Films' cards, the same file
-     * at TMDB and the poster TMDB gave the name; a channel's logo alone.
-     */
     picture(item: UnifiedCollectionItem): string {
-        const live = item.contentType === 'live';
-        const own = live
-            ? (item.logo ?? item.posterUrl)
-            : (item.posterUrl ?? item.logo);
-        const shown = this.artwork.shown(own ?? undefined, live, () =>
-            tmdbPosterOf(
-                this.tmdbPosters,
-                { name: item.name },
-                item.contentType
-            )
-        );
-        return shown ?? '';
-    }
-
-    /** The name its card shows: « Le Masque (2022) », never the raw one. */
-    name(item: UnifiedCollectionItem): string {
-        return shownCardName(item.name, item.contentType);
-    }
-
-    /**
-     * The language set apart from that name, the one its card frames: the
-     * old app's small tag before the title (`TitreDuFournisseur`).
-     */
-    titleLanguage(item: UnifiedCollectionItem): string | null {
-        return this.cardNames.language(
-            item.name,
-            item.contentType,
-            item.playlistId,
-            item.categoryId
+        return (
+            (item.contentType === 'live'
+                ? (item.logo ?? item.posterUrl)
+                : (item.posterUrl ?? item.logo)) ?? ''
         );
     }
 
-    /** « FR - Dune (2021) » → « D », the letters Films' poster draws. */
-    initials(item: UnifiedCollectionItem): string {
-        return posterInitials(item.name).letters;
+    /** « Le Bureau des légendes » → « LB », as the old app's poster did. */
+    initials(name: string): string {
+        return name
+            .split(/\s+/)
+            .filter((word) => /\p{L}|\p{N}/u.test(word))
+            .slice(0, 2)
+            .map((word) => [...word][0]?.toLocaleUpperCase() ?? '')
+            .join('');
     }
 
     open(item: UnifiedCollectionItem): void {
@@ -353,66 +223,14 @@ export class UnifiedHistoryDaysComponent {
         if (path) void this.router.navigate([...path]);
     }
 
-    /** A started row's watched share (0–100), `null` for the others. */
-    progress(item: UnifiedCollectionItem): number | null {
-        return this.rowProgress().get(item.uid)?.percent ?? null;
-    }
-
-    /** « il reste … » of a started row (the phone's, after its date). */
-    remaining(item: UnifiedCollectionItem): RemainingTimeLabel | null {
-        return this.rowProgress().get(item.uid)?.remaining ?? null;
-    }
-
-    /**
-     * A card opens its title as its row does: the film's page, whose
-     * « Reprendre » plays on from the saved second. The home's direct resume
-     * lives in the dashboard's data service, out of this library's reach.
-     */
-    resume(card: HistoryResumeCard): void {
-        this.open(card.item);
-    }
-
-    /**
-     * Enter on a card: once, even held down; the button's own click that
-     * Enter would add is cancelled, so the title never opens twice.
-     */
-    onResumeKey(event: Event, card: HistoryResumeCard): void {
-        event.preventDefault();
-        if ((event as KeyboardEvent).repeat) return;
-        this.resume(card);
-    }
-
-    private readPositions(accounts: readonly string[]): void {
-        const playback = this.playback;
-        if (!playback) return;
-        for (const playlistId of accounts) {
-            if (this.askedAccounts.has(playlistId)) continue;
-            this.askedAccounts.add(playlistId);
-            void this.readAccount(playback, playlistId);
-        }
-    }
-
-    private async readAccount(
-        playback: PortalPlaybackPositions,
-        playlistId: string
-    ): Promise<void> {
-        let positions: readonly PlaybackPositionData[];
-        try {
-            positions = await playback.getAllPlaybackPositions(playlistId);
-        } catch {
-            // A failed read leaves this account without cards or bars; the
-            // history itself stays as it is.
-            return;
-        }
-        if (this.destroyed) return;
-        const index = indexHistoryPositions(positions);
-        this.positionIndexes.update((indexes) =>
-            new Map(indexes).set(playlistId, index)
-        );
-    }
-
-    /** The picture fades in once read; initials until then, or for none. */
+    /** The picture fades in once read; a broken one gives way to initials. */
     onPictureLoaded(event: Event): void {
         (event.target as HTMLElement).classList.add('shown');
+    }
+
+    onPictureFailed(event: Event): void {
+        (event.target as HTMLElement)
+            .closest('.hist-poster')
+            ?.classList.add('hist-poster--failed');
     }
 }

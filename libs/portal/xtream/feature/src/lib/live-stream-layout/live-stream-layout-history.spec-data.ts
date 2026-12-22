@@ -9,6 +9,7 @@ interface LiveHistoryContext {
         constructStreamUrl: jest.Mock<string, []>;
         addRecentItem: jest.Mock;
     };
+    portalPlayer: { isEmbeddedPlayer: jest.Mock };
 }
 
 /** Collection-history cases share the main live host's component fixture. */
@@ -42,14 +43,14 @@ export function liveHistoryTestCases(context: () => LiveHistoryContext): void {
         );
     });
 
-    it('waits for its own inline session, never a confirmation by URL alone (3R-LECTEURS-P18F-2-3)', () => {
-        // An MPV/VLC session once confirmed by URL alone; none is left.
-        const { component, xtreamStore } = context();
+    it('records external live playback after URL confirmation', () => {
+        const { component, xtreamStore, portalPlayer } = context();
+        portalPlayer.isEmbeddedPlayer.mockReturnValue(false);
         component.playLive(sampleChannel, true);
-        const gate = TestBed.inject(PlaybackHistoryGate);
-        gate.confirm({ streamUrls: ['https://example.com/live.ts'] });
         expect(xtreamStore.addRecentItem).not.toHaveBeenCalled();
-        gate.confirm({ sessionKey: component.playbackSessionKey() });
+        TestBed.inject(PlaybackHistoryGate).confirm({
+            streamUrls: ['https://example.com/live.ts'],
+        });
         expect(xtreamStore.addRecentItem).toHaveBeenCalledWith(
             expect.objectContaining({
                 xtreamId: 101,

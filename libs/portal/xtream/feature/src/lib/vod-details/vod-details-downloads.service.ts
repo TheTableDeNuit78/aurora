@@ -21,7 +21,6 @@ import {
 } from './vod-details-download-queue';
 import { VodDetailsSelectionService } from './vod-details-selection.service';
 import { vodLengthSeconds } from './vod-chips.util';
-import { vodSubtitleDownloads } from './vod-subtitles.util';
 
 function textList(value: string | undefined): string[] | undefined {
     const entries = value
@@ -269,9 +268,6 @@ export class VodDetailsDownloadsService {
                 Number.isSafeInteger(routeVodId) && routeVodId > 0
                     ? routeVodId
                     : source.streamId;
-            // 4-14: the subtitles the provider sends apart, written beside
-            // the film once it is complete (the sheet says how many).
-            const subtitles = vodSubtitleDownloads(vodItem);
 
             outcome = movieQueueOutcome(
                 await this.downloadsService.startDownload({
@@ -281,7 +277,6 @@ export class VodDetailsDownloadsService {
                     title: presentation.title,
                     url,
                     posterUrl: presentation.posterUrl,
-                    ...(subtitles.length ? { subtitles } : {}),
                     metadataSnapshot: createMovieDownloadSnapshot({
                         language:
                             this.translateService.currentLang ||

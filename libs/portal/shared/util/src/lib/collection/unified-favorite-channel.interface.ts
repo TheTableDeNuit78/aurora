@@ -83,3 +83,14 @@ export interface UnifiedFavoriteChannel {
     /** Stalker ITV genre id (numeric), the fallback list when the channel cannot be located */
     stalkerGenreId?: string | null;
 }
+
+/**
+ * Build a stable UID string for a unified favorite channel.
+ */
+export function buildFavoriteUid(
+    sourceType: FavoriteSourceType,
+    playlistId: string,
+    sourceItemId: string | number
+): string {
+    return `${sourceType}::${playlistId}::${sourceItemId}`;
+}

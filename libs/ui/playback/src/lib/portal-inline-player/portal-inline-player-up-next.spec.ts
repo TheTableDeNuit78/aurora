@@ -4,6 +4,14 @@ import { TranslateModule } from '@ngx-translate/core';
 import { SettingsStore } from '@iptvnator/services';
 import type { PortalInlinePlayerComponent as PortalInlinePlayerComponentInstance } from './portal-inline-player.component';
 
+jest.unstable_mockModule('video.js', () => ({
+    default: jest.fn(),
+}));
+
+jest.unstable_mockModule('@yangkghjh/videojs-aspect-ratio-panel', () => ({}));
+jest.unstable_mockModule('videojs-contrib-quality-levels', () => ({}));
+jest.unstable_mockModule('videojs-quality-selector-hls', () => ({}));
+
 @Component({
     selector: 'app-web-player-view',
     standalone: true,
@@ -17,11 +25,12 @@ class StubWebPlayerViewComponent {
     readonly upNext = input<unknown>(null);
     readonly playback = input<unknown>(null);
     readonly volume = input(1);
+    readonly playerOverride = input<unknown>(null);
     readonly startTime = input(0);
     readonly seriesNavigation = input<unknown>(null);
     readonly alternativeSources = input<unknown[]>([]);
-    readonly providerSilent = input(false);
     readonly timeUpdate = output<{ currentTime: number; duration: number }>();
+    readonly externalFallbackRequested = output<unknown>();
     readonly alternativeSourceRequested = output<string>();
     readonly playbackFailed = output<unknown>();
     readonly playbackEnded = output<void>();
@@ -46,7 +55,11 @@ describe('PortalInlinePlayerComponent up next rail', () => {
         fixture?.destroy();
     });
 
-    async function setup(railEnabled: boolean, cardEnabled = true) {
+    async function setup(
+        railEnabled: boolean,
+        player = 'videojs',
+        cardEnabled = true
+    ) {
         TestBed.resetTestingModule();
         await TestBed.configureTestingModule({
             imports: [PortalInlinePlayerComponent, TranslateModule.forRoot()],
@@ -54,6 +67,8 @@ describe('PortalInlinePlayerComponent up next rail', () => {
                 {
                     provide: SettingsStore,
                     useValue: {
+                        player: signal(player),
+                        playerAmbientMode: signal(false),
                         playerUpNextRail: signal(railEnabled),
                         playerUpNextCard: signal(cardEnabled),
                         stripCountryPrefix: signal(false),
@@ -89,24 +104,18 @@ describe('PortalInlinePlayerComponent up next rail', () => {
         {
             id: 12,
             label: 'S01E02',
-            episodeNumber: 2,
             title: 'Episode 2',
-            name: 'Episode 2',
             thumbnailUrl: null,
             progressPercent: 40,
-            watched: false,
             isPlaying: true,
             episode: { id: '12' },
         },
         {
             id: 13,
             label: 'S01E03',
-            episodeNumber: 3,
-            title: 'FR - Some Show - S01E03 - The Third One',
-            name: 'The Third One',
+            title: 'Episode 3',
             thumbnailUrl: null,
             progressPercent: null,
-            watched: false,
             isPlaying: false,
             episode: { id: '13' },
         },
@@ -125,8 +134,7 @@ describe('PortalInlinePlayerComponent up next rail', () => {
 
         expect(component.playerUpNext()).toEqual({
             label: 'S01E03',
-            // The episode's own name, not the provider's whole line.
-            title: 'The Third One',
+            title: 'Episode 3',
             thumbnailUrl: null,
             progressPercent: null,
             showCountdown: true,
@@ -153,7 +161,7 @@ describe('PortalInlinePlayerComponent up next rail', () => {
     });
 
     it('hands no "up next" card to the player when the setting is off', async () => {
-        await setup(true, false);
+        await setup(true, 'videojs', false);
         fixture.componentRef.setInput('playback', seriesPlayback);
         fixture.componentRef.setInput('upNextEpisodes', upNextItems);
         fixture.detectChanges();
@@ -283,6 +291,16 @@ describe('PortalInlinePlayerComponent up next rail', () => {
         expect(railEl()).toBeNull();
     });
 
+    it('stays hidden for non-web engines like embedded MPV', async () => {
+        await setup(true, 'embedded-mpv');
+        fixture.componentRef.setInput('playback', seriesPlayback);
+        fixture.componentRef.setInput('upNextEpisodes', upNextItems);
+        renderWithStage(1600, 500);
+
+        expect(component.upNextRailVisible()).toBe(false);
+        expect(railEl()).toBeNull();
+    });
+
     describe('the box takes the shape of its image (H26-5-4)', () => {
         const stageEl = (): HTMLElement =>
             fixture.nativeElement.querySelector('.player-shell__viewport');
@@ -310,7 +328,7 @@ describe('PortalInlinePlayerComponent up next rail', () => {
         });
 
         it("reads the image's shape from the stage's video, 16:9 until then", async () => {
-            await setup(true);
+            await setup(true, 'html5');
             fixture.componentRef.setInput('playback', seriesPlayback);
             renderWithStage(1600, 500);
             expect(component.playerAspect()).toBeCloseTo(16 / 9);
@@ -329,6 +347,18 @@ describe('PortalInlinePlayerComponent up next rail', () => {
             expect(
                 stageEl().style.getPropertyValue('--inline-player-aspect')
             ).toBe('2.4');
+        });
+
+        it('stays 16:9 for embedded MPV, which draws outside the page', async () => {
+            await setup(true, 'embedded-mpv');
+            fixture.componentRef.setInput('playback', seriesPlayback);
+            renderWithStage(1600, 500);
+            const video = wideVideo();
+            stageEl().appendChild(video);
+            video.dispatchEvent(new Event('loadedmetadata'));
+            fixture.detectChanges();
+
+            expect(component.playerAspect()).toBeCloseTo(16 / 9);
         });
     });
 

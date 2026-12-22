@@ -3,7 +3,6 @@
  * Operations for managing categories within playlists
  */
 
-import { signalCatalogChanged } from '../../services/catalog-imported-signal';
 import { handleWorkerRequest } from './worker-events.utils';
 
 handleWorkerRequest(
@@ -46,11 +45,7 @@ handleWorkerRequest(
         categoryIds,
         hidden,
         ...(explicit === undefined ? {} : { explicit }),
-    }),
-    undefined,
-    // 3R-TEL-CATEGORIES-GERER-F5: a category hidden or shown on the PC, the
-    // phone's copy follows at once — it waited up to 6 h.
-    signalCatalogChanged
+    })
 );
 
 handleWorkerRequest(

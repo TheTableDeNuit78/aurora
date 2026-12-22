@@ -1,23 +1,18 @@
 import { Injector, runInInjectionContext } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import {
-    RELEASED_STREAM_GRACE_MS,
-    XtreamApiService,
-} from '@iptvnator/portal/xtream/data-access';
+import { XtreamApiService } from '@iptvnator/portal/xtream/data-access';
 import { DownloadsService } from '@iptvnator/services';
 import { PlayingStreamsService } from '@iptvnator/ui/playback';
 import {
     REFUSAL_CHECK_TIMEOUT_MS,
     injectLiveRefusalCheck,
+    refusalIsTheChannels,
     refusalVerdict,
 } from './live-channel-refusal';
 
-const refusalIsTheChannels = (...args: Parameters<typeof refusalVerdict>) =>
-    refusalVerdict(...args) === 'channel';
-
 // S2-1 (Hugo, 28 Nov 2026 at 20:30): a channel his provider refuses with a
-// 407 failed on its own — but only when nobody else is on the account, since
-// a full account is never a dead channel.
+// 407 gets Direct's ⚠ — but only when nobody else is on the account, since a
+// full account is never a dead channel.
 describe('A 407 is the channel’s own refusal only when nobody else holds the account (S2-1)', () => {
     const account = {
         id: 'p1',
@@ -67,9 +62,7 @@ describe('A 407 is the channel’s own refusal only when nobody else holds the a
         playing: string[] = [],
         stopped: string[] = [],
         downloads: unknown[] = [],
-        onVerdict?: (refusedUrl: string, verdict: unknown) => void,
-        answered: string[] = [],
-        refusedOpen: string[] = []
+        onVerdict?: (refusedUrl: string, verdict: unknown) => void
     ) {
         const getAccountInfo = jest.fn<
             Promise<unknown>,
@@ -83,8 +76,6 @@ describe('A 407 is the channel’s own refusal only when nobody else holds the a
                     useValue: {
                         playingUrls: () => playing,
                         stoppedWithin: jest.fn(() => stopped),
-                        answeredWithin: jest.fn(() => answered),
-                        refusedUrls: () => refusedOpen,
                     },
                 },
                 {
@@ -146,44 +137,6 @@ describe('A 407 is the channel’s own refusal only when nobody else holds the a
         await expect(elsewhere.check(account, refused)).resolves.toBe(false);
     });
 
-    // 3R-C179-M3U8-F4 (the 4th window, 10 Dec 2026): Hugo's « TF1 HEVC »
-    // has six versions, tried one after the other while somebody else was on
-    // his account — each refused with a 407 was taken for a place of his.
-    it('never counts a player open on another refused address — a version tried before (C179)', async () => {
-        const heard: unknown[] = [];
-        const hear = (url: string, verdict: unknown) =>
-            heard.push([url, verdict]);
-        const version = 'http://panel.test/live/u/p/10001.m3u8';
-        const refusedVersion = setup(
-            { active_cons: '1', max_connections: '2' },
-            [version],
-            [],
-            [],
-            hear,
-            [],
-            [version]
-        );
-        await expect(refusedVersion.check(account, refused)).resolves.toBe(
-            false
-        );
-        expect(heard).toEqual([[refused, 'others']]);
-        TestBed.resetTestingModule();
-
-        // The same player, answered: a place of ours.
-        const playing = setup(
-            { active_cons: '1', max_connections: '2' },
-            [version],
-            [],
-            [],
-            hear
-        );
-        await expect(playing.check(account, refused)).resolves.toBe(true);
-        expect(heard).toEqual([
-            [refused, 'others'],
-            [refused, 'channel'],
-        ]);
-    });
-
     it('counts this account’s downloads as its own', async () => {
         const { check } = setup(
             { active_cons: '1', max_connections: '2' },
@@ -241,67 +194,5 @@ describe('A 407 is the channel’s own refusal only when nobody else holds the a
         );
         await expect(check(account, refused)).resolves.toBe(false);
         expect(heard).toEqual([[refused, 'others']]);
-    });
-
-    // 3R-C361A-EXE-SANS-WARN (the 5th window, 5 Dec 2026): in the exe, a
-    // dead channel's probe met a 407 while the provider still counted the
-    // place our own player had just held on it — and the player said
-    // « Quelqu'un est déjà sur ce compte » there.
-    it('calls a 407 met only by our own player’s place « ours »: neither the channel’s nor somebody else’s', async () => {
-        const heard: unknown[] = [];
-        const { check } = setup(
-            { active_cons: '1', max_connections: '1' },
-            [],
-            [refused],
-            [],
-            (url, verdict) => heard.push([url, verdict]),
-            [refused]
-        );
-        await expect(check(account, refused)).resolves.toBe(false);
-        expect(heard).toEqual([[refused, 'ours']]);
-    });
-
-    it('keeps « somebody else » when the player itself was refused, or when another holds a place too (C179)', async () => {
-        const heard: unknown[] = [];
-        const hear = (url: string, verdict: unknown) =>
-            heard.push([url, verdict]);
-        // The player got no answer (a 407 opened nothing): not ours.
-        const refusedToo = setup(
-            { active_cons: '1', max_connections: '1' },
-            [],
-            [refused],
-            [],
-            hear
-        );
-        await expect(refusedToo.check(account, refused)).resolves.toBe(false);
-        TestBed.resetTestingModule();
-        // Ours and somebody else's: somebody is on the account.
-        const twoPlaces = setup(
-            { active_cons: '2', max_connections: '2' },
-            [],
-            [refused],
-            [],
-            hear,
-            [refused]
-        );
-        await expect(twoPlaces.check(account, refused)).resolves.toBe(false);
-        // Another address answered: it says nothing of the refused one.
-        TestBed.resetTestingModule();
-        const otherAnswered = setup(
-            { active_cons: '1', max_connections: '1' },
-            [],
-            [],
-            [],
-            hear,
-            ['http://panel.test/live/u/p/9.ts']
-        );
-        await expect(otherAnswered.check(account, refused)).resolves.toBe(
-            false
-        );
-        expect(heard).toEqual([
-            [refused, 'others'],
-            [refused, 'others'],
-            [refused, 'others'],
-        ]);
     });
 });

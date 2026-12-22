@@ -2,6 +2,7 @@ import { WritableSignal, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { buildCatchupTimelineSegments } from './catchup-timeline-segments';
+import { buildChapterTimelineSegments } from './chapter-timeline-segments';
 import { formatEndTime } from './controls-end-time';
 import {
     DEFAULT_PLAYER_CAPABILITIES,
@@ -32,6 +33,7 @@ function createFakeController() {
         setQualityLevel: jest.fn(),
         setPlaybackSpeed: jest.fn(),
         setAspectRatio: jest.fn(),
+        toggleRecording: jest.fn(),
         togglePictureInPicture: jest.fn(),
     };
     const controller: PlayerController = {
@@ -137,33 +139,13 @@ describe('PlayerControlsComponent timeline scrubbing', () => {
 
         setState({
             canSeek: false,
-            isLive: false,
-            positionSeconds: 5,
-        });
-        fixture.detectChanges();
-
-        expect(fixture.componentInstance.scrubPosition()).toBeNull();
-        // The real position, never the 2:00 preview.
-        expect(currentTimeText()).toBe('0:05');
-    });
-
-    // 3R-DIRECT-COMPTEUR-TEMPS: a live channel shows no position at all.
-    it('clears the local preview when the stream turns live, and shows no position', () => {
-        dispatch('input', '120');
-
-        setState({
-            canSeek: false,
             isLive: true,
             positionSeconds: 5,
         });
         fixture.detectChanges();
 
         expect(fixture.componentInstance.scrubPosition()).toBeNull();
-        expect(
-            fixture.nativeElement.querySelector(
-                '.player-controls__time--current'
-            )
-        ).toBeNull();
+        expect(currentTimeText()).toBe('0:05');
     });
 
     it('does not resurrect a preview after seek capability is restored', () => {
@@ -311,6 +293,30 @@ describe('PlayerControlsComponent timeline value text', () => {
 
         step(1801);
         expect(valueText()).toBe('Weather · 30:01');
+    });
+
+    it('names file chapters and reads plain time in an untitled one', () => {
+        // Embedded MPV's chapters: each runs to the next one's start.
+        fixture.componentRef.setInput(
+            'timelineSegments',
+            buildChapterTimelineSegments(
+                [
+                    { startSeconds: 0, title: 'Opening' },
+                    { startSeconds: 240, title: null },
+                    { startSeconds: 3300, title: 'Credits' },
+                ],
+                3600
+            )
+        );
+        fixture.detectChanges();
+
+        expect(valueText()).toBe('5:00');
+
+        step(120);
+        expect(valueText()).toBe('Opening · 2:00');
+
+        step(3600);
+        expect(valueText()).toBe('Credits · 1:00:00');
     });
 
     it('follows the locale template', () => {

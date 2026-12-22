@@ -10,13 +10,11 @@ import {
     StartupBehavior,
     STORE_KEY,
     StreamFormat,
+    Theme,
     VideoPlayer,
 } from '@iptvnator/shared/interfaces';
 import { SettingsStore } from './settings-store.service';
-import {
-    HTML5_PLAYER_MOVE_MARK,
-    TMDB_KEY_CHANGE,
-} from './settings-store.defaults';
+import { TMDB_KEY_CHANGE } from './settings-store.defaults';
 import { PREFERRED_LANGUAGE_STORAGE_KEY } from './app-language-hint';
 
 const expectedDashboardRails = (
@@ -27,6 +25,7 @@ const expectedDashboardRails = (
     liveFavorites: true,
     recentlyWatchedLive: true,
     favoriteMoviesAndSeries: true,
+    recentSources: true,
     xtreamRecentlyAdded: true,
     tmdbTrending: true,
     tmdbRecommendations: true,
@@ -63,7 +62,7 @@ describe('SettingsStore dashboard rail settings', () => {
 
     afterEach(() => injector.destroy());
 
-    it('reflects a committed TMDB key without writing settings again', async () => {
+    it('reflects a committed TMDB transfer without writing settings again', async () => {
         storedSettings = {
             tmdb: { enabled: true, apiKey: 'synthetic-old-key' },
         };
@@ -263,7 +262,7 @@ describe('SettingsStore dashboard rail settings', () => {
         const store = injector.get(SettingsStore);
         await store.loadSettings();
         expect(store.getSettings().ageRatingCountry).toBe('DE');
-        await store.updateSettings({ coverSize: 'large' });
+        await store.updateSettings({ theme: Theme.DarkTheme });
         expect(storage.set).toHaveBeenLastCalledWith(
             STORE_KEY.Settings,
             expect.objectContaining({ ageRatingCountry: 'DE' })
@@ -304,21 +303,22 @@ describe('SettingsStore dashboard rail settings', () => {
     it('replaces a language Aurora no longer ships without losing unrelated settings', async () => {
         storedSettings = {
             language: 'pt' as Language,
-            coverSize: 'large',
+            theme: Theme.DarkTheme,
             epgUrl: ['saved-guide'],
         };
         const store = injector.get(SettingsStore);
         await store.loadSettings();
-        // Choice C33 A: a retired language becomes French.
+        // Choice C33 A: a retired language becomes French. The saved Dark
+        // opens in Aurora, the only theme since C99 A (20 Nov 2026).
         expect(store.language()).toBe(Language.FRENCH);
-        expect(store.getSettings().coverSize).toBe('large');
+        expect(store.theme()).toBe(Theme.AuroraTheme);
         expect(store.epgUrl()).toEqual(['saved-guide']);
         await store.updateSettings({ showDashboard: false });
         expect(storage.set).toHaveBeenLastCalledWith(
             STORE_KEY.Settings,
             expect.objectContaining({
                 language: Language.FRENCH,
-                coverSize: 'large',
+                theme: Theme.AuroraTheme,
                 epgUrl: ['saved-guide'],
             })
         );
@@ -328,38 +328,51 @@ describe('SettingsStore dashboard rail settings', () => {
         expect(store.language()).toBe(Language.FRENCH);
     });
 
-    // 3R-THEMES-RESTE-MORT-F4 (Hugo, 18 Dec 2026 at 02:09: « le code mort, on
-    // supprime »): Aurora is the only theme (C99 A) and nothing is drawn
-    // behind the player (C181 a), so neither is a setting any more. What an
-    // older version saved goes at load, and the next save writes without it.
-    it.each([
-        'SYSTEM_THEME',
-        'LIGHT_THEME',
-        'AURORA_THEME',
-        'UNKNOWN_THEME',
-        null,
-    ])('drops a saved theme %p and a saved ambient fill', async (theme) => {
-        storedSettings = {
-            theme,
-            playerAmbientMode: true,
-            coverSize: 'large',
-        } as Partial<Settings>;
+    // C99 A (Hugo, 20 Nov 2026 at 20:49: « c99 A »): Aurora alone. Any theme
+    // saved before — System included — opens in Aurora, and the next save
+    // writes Aurora; a theme sent with an update becomes Aurora too.
+    it.each(Object.values(Theme))(
+        'opens saved theme %s in Aurora and keeps Aurora through updates',
+        async (theme) => {
+            storedSettings = { theme };
+            const store = injector.get(SettingsStore);
+            await store.loadSettings();
+            expect(store.theme()).toBe(Theme.AuroraTheme);
+            await store.updateSettings({ showCaptions: true });
+            expect(storage.set).toHaveBeenLastCalledWith(
+                STORE_KEY.Settings,
+                expect.objectContaining({ theme: Theme.AuroraTheme })
+            );
+            await store.updateSettings({ theme });
+            expect(store.theme()).toBe(Theme.AuroraTheme);
+        }
+    );
+
+    it.each(['UNKNOWN_THEME', null, undefined])(
+        'normalizes invalid saved theme %p to the default Aurora preset',
+        async (theme) => {
+            storedSettings = { theme: theme as unknown as Theme };
+            const store = injector.get(SettingsStore);
+            await store.loadSettings();
+            expect(store.theme()).toBe(Theme.AuroraTheme);
+        }
+    );
+
+    it('opens on the Aurora preset when nothing is saved', async () => {
         const store = injector.get(SettingsStore);
         await store.loadSettings();
+        expect(store.theme()).toBe(Theme.AuroraTheme);
+    });
 
-        expect(store.getSettings().coverSize).toBe('large');
-        for (const name of ['theme', 'playerAmbientMode'])
-            expect(store.getSettings()).not.toHaveProperty(name);
-
-        await store.updateSettings({ showCaptions: true });
-
-        const written = storage.set.mock.lastCall?.[1];
-        expect(written).toMatchObject({
-            coverSize: 'large',
-            showCaptions: true,
-        });
-        for (const name of ['theme', 'playerAmbientMode'])
-            expect(written).not.toHaveProperty(name);
+    it('normalizes an invalid theme update before persisting it', async () => {
+        const store = injector.get(SettingsStore);
+        await store.loadSettings();
+        await store.updateSettings({ theme: 'UNKNOWN_THEME' as Theme });
+        expect(store.theme()).toBe(Theme.AuroraTheme);
+        expect(storage.set).toHaveBeenLastCalledWith(
+            STORE_KEY.Settings,
+            expect.objectContaining({ theme: Theme.AuroraTheme })
+        );
     });
 
     it('reconciles only after persistence and restores the previous EPG list on a failed save', async () => {
@@ -512,198 +525,24 @@ describe('SettingsStore dashboard rail settings', () => {
         );
     });
 
-    // 3B-GENERIQUE-SUPPRIMER (Hugo, 3 Dec 2026 at 18:00: « supprime tout ce
-    // qui fait là pour passage générique »): « Passer le générique tout
-    // seul » is gone. Settings saved with it still load, and it is never
-    // written back.
-    it('loads settings saved with the removed intro skip, and drops it', async () => {
-        storedSettings = {
-            autoSkipIntro: false,
-            seriesAutoplay: false,
-        } as unknown as Partial<Settings>;
+    // Idea 16 (the window 4's #13): « Passer le générique tout seul ».
+    it('defaults the automatic intro skip on', () => {
+        const store = injector.get(SettingsStore);
+        expect(store.getSettings().autoSkipIntro).toBe(true);
+        expect(store.autoSkipIntro?.()).toBe(true);
+    });
+
+    it('restores an intro skip opt-out and keeps it through partial updates', async () => {
+        storedSettings = { autoSkipIntro: false };
         const store = injector.get(SettingsStore);
         await store.loadSettings();
-        expect(store.storageFailure()).toBeNull();
-        expect(store.getSettings().seriesAutoplay).toBe(false);
-        expect('autoSkipIntro' in store.getSettings()).toBe(false);
         await store.updateSettings({ showCaptions: true });
-        const calls = storage.set.mock.calls;
-        const saved = calls[calls.length - 1][1] as Record<string, unknown>;
-        expect(saved['seriesAutoplay']).toBe(false);
-        expect(saved['showCaptions']).toBe(true);
-        expect('autoSkipIntro' in saved).toBe(false);
-    });
-
-    // C316 b (Hugo, 3 Dec 2026 at 14:18: « garde HTML5 seul, par défaut »).
-    describe('C316 b: the HTML5 player', () => {
-        const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
-        const mark = () => localStorage.getItem(HTML5_PLAYER_MOVE_MARK);
-        const reload = async () => {
-            const next = Injector.create({
-                providers: [
-                    EpgPreferencesService,
-                    SettingsStore,
-                    EpgSourceSettingsService,
-                    { provide: StorageMap, useValue: storage },
-                ],
-            });
-            const store = next.get(SettingsStore);
-            await store.loadSettings();
-            await settle();
-            return { store, destroy: () => next.destroy() };
-        };
-
-        beforeEach(() => localStorage.removeItem(HTML5_PLAYER_MOVE_MARK));
-        afterEach(() => localStorage.removeItem(HTML5_PLAYER_MOVE_MARK));
-
-        it('a PC or phone never set plays in it, and never moves later', async () => {
-            const store = injector.get(SettingsStore);
-            await store.loadSettings();
-            expect(store.player()).toBe(VideoPlayer.Html5Player);
-            expect(store.getSettings().player).toBe(VideoPlayer.Html5Player);
-            expect(storage.set).not.toHaveBeenCalled();
-            expect(mark()).toBe('1');
-
-            // The HTML5 player saved afterwards stays, nothing written.
-            storedSettings = { player: VideoPlayer.Html5Player };
-            const next = await reload();
-            expect(next.store.player()).toBe(VideoPlayer.Html5Player);
-            expect(storage.set).not.toHaveBeenCalled();
-            next.destroy();
-        });
-
-        // C318 c (Hugo, 3 Dec 2026 at 14:18: « supprime les autres »):
-        // ArtPlayer, Video.js, the embedded MPV, MPV and VLC are gone from
-        // the app. A saved one, before the C316 b move or after it, plays in
-        // the HTML5 player at every load, saved back.
-        it.each([
-            ['ArtPlayer', 'artplayer', null],
-            ['ArtPlayer', 'artplayer', '1'],
-            ['Video.js', 'videojs', null],
-            ['Video.js', 'videojs', '1'],
-            ['the embedded MPV', 'embedded-mpv', null],
-            ['the embedded MPV', 'embedded-mpv', '1'],
-            ['MPV', 'mpv', null],
-            ['MPV', 'mpv', '1'],
-            ['VLC', 'vlc', null],
-            ['VLC', 'vlc', '1'],
-        ] as const)(
-            'a saved %s, removed, moves to it at every load, the rest kept (mark %s)',
-            async (_label, saved, markBefore) => {
-                const removed = saved as unknown as VideoPlayer;
-                if (markBefore)
-                    localStorage.setItem(HTML5_PLAYER_MOVE_MARK, markBefore);
-                storedSettings = { player: removed, seriesAutoplay: false };
-                const store = injector.get(SettingsStore);
-                await store.loadSettings();
-                expect(store.player()).toBe(VideoPlayer.Html5Player);
-                await settle();
-                expect(storage.set).toHaveBeenCalledTimes(1);
-                expect(storage.set).toHaveBeenLastCalledWith(
-                    STORE_KEY.Settings,
-                    expect.objectContaining({
-                        player: VideoPlayer.Html5Player,
-                        seriesAutoplay: false,
-                    })
-                );
-
-                expect(mark()).toBe('1');
-
-                // Saved again elsewhere (an old backup, another app): moves again.
-                storedSettings = { player: removed, seriesAutoplay: false };
-                const next = await reload();
-                expect(next.store.player()).toBe(VideoPlayer.Html5Player);
-                expect(storage.set).toHaveBeenCalledTimes(2);
-                next.destroy();
-            }
+        expect(store.getSettings().autoSkipIntro).toBe(false);
+        expect(store.autoSkipIntro?.()).toBe(false);
+        expect(storage.set).toHaveBeenLastCalledWith(
+            STORE_KEY.Settings,
+            expect.objectContaining({ autoSkipIntro: false })
         );
-
-        it('a failed save leaves no mark: it moves again next time', async () => {
-            storedSettings = { player: 'videojs' as unknown as VideoPlayer };
-            storage.set.mockImplementationOnce(() => {
-                throw new Error('disk full');
-            });
-            const warn = jest
-                .spyOn(console, 'warn')
-                .mockImplementation(() => undefined);
-            const error = jest
-                .spyOn(console, 'error')
-                .mockImplementation(() => undefined);
-            try {
-                const store = injector.get(SettingsStore);
-                await store.loadSettings();
-                await settle();
-                expect(store.player()).toBe(VideoPlayer.Html5Player);
-                expect(mark()).toBeNull();
-
-                const next = await reload();
-                expect(next.store.player()).toBe(VideoPlayer.Html5Player);
-                expect(mark()).toBe('1');
-                next.destroy();
-            } finally {
-                warn.mockRestore();
-                error.mockRestore();
-            }
-        });
-
-        it.each([VideoPlayer.Html5Player])(
-            'a saved %s stays, nothing written',
-            async (player) => {
-                storedSettings = { player };
-                const store = injector.get(SettingsStore);
-                await store.loadSettings();
-                await settle();
-                expect(store.player()).toBe(player);
-                expect(storage.set).not.toHaveBeenCalled();
-                expect(mark()).toBe('1');
-            }
-        );
-    });
-
-    it('C316 b: a backup that kept Video.js comes back as HTML5, MPV as HTML5', async () => {
-        const store = injector.get(SettingsStore);
-        await expect(
-            store.applyRestoredSettings({
-                player: 'videojs' as unknown as VideoPlayer,
-                seriesAutoplay: false,
-            })
-        ).resolves.toBe(true);
-        expect(store.player()).toBe(VideoPlayer.Html5Player);
-        expect(store.getSettings().seriesAutoplay).toBe(false);
-
-        // Each on a PC with no settings of its own (one restore per PC): the
-        // removed MPV (3R-LECTEURS-HTML5-SEUL-F5), ArtPlayer and embedded MPV
-        // (C318 c) come back as HTML5 too.
-        const restoredOnANewPc = async (
-            player: VideoPlayer
-        ): Promise<VideoPlayer> => {
-            const other = Injector.create({
-                providers: [
-                    EpgPreferencesService,
-                    SettingsStore,
-                    EpgSourceSettingsService,
-                    { provide: StorageMap, useValue: storage },
-                ],
-            });
-            try {
-                const second = other.get(SettingsStore);
-                await expect(
-                    second.applyRestoredSettings({ player })
-                ).resolves.toBe(true);
-                return second.player();
-            } finally {
-                other.destroy();
-            }
-        };
-        expect(await restoredOnANewPc('mpv' as unknown as VideoPlayer)).toBe(
-            VideoPlayer.Html5Player
-        );
-        expect(
-            await restoredOnANewPc('artplayer' as unknown as VideoPlayer)
-        ).toBe(VideoPlayer.Html5Player);
-        expect(
-            await restoredOnANewPc('embedded-mpv' as unknown as VideoPlayer)
-        ).toBe(VideoPlayer.Html5Player);
     });
 
     it('shares the pending initial settings load across startup waiters', async () => {
@@ -819,6 +658,24 @@ describe('SettingsStore dashboard rail settings', () => {
         expect(store.showCoverTitles?.()).toBe(true);
     });
 
+    it('defaults embedded MPV auto-reconnect to true when the stored field is missing', async () => {
+        storedSettings = {};
+        const store = injector.get(SettingsStore);
+
+        await store.loadSettings();
+
+        expect(store.getSettings().embeddedMpvAutoReconnect).toBe(true);
+    });
+
+    it('restores a persisted false embedded MPV auto-reconnect opt-out', async () => {
+        storedSettings = { embeddedMpvAutoReconnect: false };
+        const store = injector.get(SettingsStore);
+
+        await store.loadSettings();
+
+        expect(store.getSettings().embeddedMpvAutoReconnect).toBe(false);
+    });
+
     it('defaults strip country prefix to false when the stored field is missing', async () => {
         storedSettings = {};
         const store = injector.get(SettingsStore);
@@ -908,6 +765,24 @@ describe('SettingsStore dashboard rail settings', () => {
             expect.any(String),
             expect.objectContaining({ epgOffsetMinutes: 61 })
         );
+    });
+
+    it('defaults ambient player mode to false when the stored field is missing', async () => {
+        storedSettings = {};
+        const store = injector.get(SettingsStore);
+
+        await store.loadSettings();
+
+        expect(store.getSettings().playerAmbientMode).toBe(false);
+    });
+
+    it('restores a persisted true ambient player mode preference', async () => {
+        storedSettings = { playerAmbientMode: true };
+        const store = injector.get(SettingsStore);
+
+        await store.loadSettings();
+
+        expect(store.getSettings().playerAmbientMode).toBe(true);
     });
 
     it('defaults the up next rail to true when the stored field is missing', async () => {
@@ -1022,16 +897,26 @@ describe('SettingsStore dashboard rail settings', () => {
 
     it('deep-merges partial stored dashboard rail settings with enabled defaults', async () => {
         storedSettings = {
-            player: VideoPlayer.Html5Player,
+            player: VideoPlayer.VideoJs,
             streamFormat: StreamFormat.M3u8StreamFormat,
             openStreamOnDoubleClick: false,
             language: Language.ENGLISH,
             showCaptions: false,
             showDashboard: true,
             startupBehavior: StartupBehavior.FirstView,
+            showExternalPlaybackBar: true,
+            theme: Theme.SystemTheme,
+            mpvPlayerPath: '',
+            mpvPlayerArguments: '',
+            mpvReuseInstance: false,
+            vlcPlayerPath: '',
+            vlcPlayerArguments: '',
+            vlcReuseInstance: false,
+            remoteControl: false,
+            remoteControlPort: 8765,
             epgUrl: [],
             dashboardRails: {
-                tmdbTrending: false,
+                recentSources: false,
             },
         } as unknown as Partial<Settings>;
 
@@ -1048,7 +933,7 @@ describe('SettingsStore dashboard rail settings', () => {
         expect(store.getSettings().dashboardRails).toEqual(
             expectedDashboardRails({
                 liveFavorites: false,
-                tmdbTrending: false,
+                recentSources: false,
             })
         );
         expect(storage.set).toHaveBeenCalledWith(
@@ -1056,32 +941,11 @@ describe('SettingsStore dashboard rail settings', () => {
             expect.objectContaining({
                 dashboardRails: expectedDashboardRails({
                     liveFavorites: false,
-                    tmdbTrending: false,
+                    recentSources: false,
                 }),
             })
         );
     });
-
-    // The Home page's « Recently used sources » row left the app; its setting
-    // is still in the settings saved before, on this PC and in the backup.
-    it.each([true, false])(
-        'reads settings that still carry the sources row (%s) without keeping it',
-        async (recentSources) => {
-            storedSettings = {
-                dashboardRails: {
-                    ...expectedDashboardRails({ continueWatching: false }),
-                    recentSources,
-                },
-            } as unknown as Partial<Settings>;
-
-            const store = injector.get(SettingsStore);
-            await store.loadSettings();
-
-            expect(store.getSettings().dashboardRails).toEqual(
-                expectedDashboardRails({ continueWatching: false })
-            );
-        }
-    );
 });
 
 describe('SettingsStore storage failure reporting', () => {
@@ -1141,22 +1005,21 @@ describe('SettingsStore storage failure reporting', () => {
         expect(store.getSettings().language).toBe(Language.FRENCH);
     });
 
-    it('flags a failed save, rethrows, and puts back the saved language', async () => {
-        storage.get.mockReturnValueOnce(of({ language: Language.ENGLISH }));
-        const store = injector.get(SettingsStore);
-        await store.loadSettings();
-        expect(store.language()).toBe(Language.ENGLISH);
+    it('flags a failed save and rethrows instead of silently keeping the in-memory change', async () => {
         storage.set.mockImplementationOnce(() => {
             throw new Error('quota exceeded');
         });
+        const store = injector.get(SettingsStore);
+        await store.loadSettings();
+
         await expect(
             store.updateSettings({ language: Language.FRENCH })
         ).rejects.toThrow('quota exceeded');
 
         expect(store.storageFailure()).toBe('save');
-        // Nothing reached disk and the screen kept English: so does the store.
-        expect(store.language()).toBe(Language.ENGLISH);
-        expect(store.getSettings().language).toBe(Language.ENGLISH);
+        // The in-memory patch still applied — that is exactly why the flag
+        // matters: the UI shows French but nothing reached disk.
+        expect(store.getSettings().language).toBe(Language.FRENCH);
     });
 
     it('clears the failure once a later save succeeds', async () => {

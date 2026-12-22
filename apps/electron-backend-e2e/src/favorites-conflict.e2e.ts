@@ -435,30 +435,6 @@ test('@critical @persistence @xtream @electron keeps known conflicts through spa
             title: 'Saved original before reuse',
             id: null,
         });
-        // Since R5 (C216 a) « Refresh » updates the catalog in place: a title
-        // still listed keeps its row, and that row its metadata (tmdb 200
-        // here). A sparse row now comes from a title that leaves the catalog
-        // and comes back — the first update removes its row, the second
-        // inserts a new one with no metadata. The known conflict must survive
-        // that sparse return.
-        const page = app.mainWindow;
-        const rowFor = (identity?: { tmdbId: number }) =>
-            page.evaluate(
-                ({ playlistId, xtreamId, identity }) =>
-                    window.electron.dbGetContentByXtreamId(
-                        xtreamId,
-                        playlistId,
-                        'movie',
-                        identity
-                    ),
-                { playlistId, xtreamId, identity }
-            );
-        const conflicting = await rowFor();
-        if (!conflicting) throw new Error('Missing conflicting movie');
-        // The identity lookup admits a row whose tmdb is unknown or equal:
-        // the conflicting row (tmdb 200) is refused for tmdb 100.
-        expect(await rowFor({ tmdbId: 100 })).toBeNull();
-        proxy.setMode({ kind: 'omit', xtreamId });
         await refreshFavoriteCatalog(
             app.mainWindow,
             proxy,
@@ -466,18 +442,6 @@ test('@critical @persistence @xtream @electron keeps known conflicts through spa
             sourceTitle,
             'sources'
         );
-        proxy.setMode({ kind: 'normal' });
-        await refreshFavoriteCatalog(
-            app.mainWindow,
-            proxy,
-            playlistId,
-            sourceTitle,
-            'sources'
-        );
-        // A new row, with no tmdb: the lookup for tmdb 100 now admits it.
-        const sparse = await rowFor({ tmdbId: 100 });
-        expect(sparse).not.toBeNull();
-        expect(sparse?.id).not.toBe(conflicting.id);
         await openWorkspaceSection(app.mainWindow, 'Global favorites');
         expect(
             (await readSavedFavorites(app.mainWindow, playlistId))[0]

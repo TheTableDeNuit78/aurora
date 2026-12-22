@@ -309,26 +309,4 @@ describe('GridListComponent — the tiles on screen and their programme (C88 A)'
         fixture.destroy();
         expect(reported.at(-1)).toEqual([]);
     });
-
-    it('follows a list view, one channel a row: fewer on screen', async () => {
-        await create(channels(30), new Map());
-        fixture.componentRef.setInput('listRows', true);
-        await render();
-        await settle();
-        // One channel a row: rows 0 to 2 seen, row 3 around.
-        expect(ids(reported.at(-1))).toEqual([100, 101, 102, 103]);
-    });
-
-    it('says nothing new when a next page is laid under the screen', async () => {
-        await create(channels(15), new Map());
-        await settle();
-        const before = reported.length;
-        fixture.componentRef.setInput('items', [
-            ...fixture.componentInstance.items(),
-            ...channels(30).slice(15),
-        ]);
-        await render();
-        await settle();
-        expect(reported).toHaveLength(before);
-    });
 });

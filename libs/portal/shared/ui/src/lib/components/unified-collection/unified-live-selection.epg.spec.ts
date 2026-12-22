@@ -6,7 +6,10 @@ import {
     StreamResolverService,
     UnifiedRecentDataService,
 } from '@iptvnator/portal/shared/data-access';
-import { UnifiedCollectionItem } from '@iptvnator/portal/shared/util';
+import {
+    PORTAL_PLAYER,
+    UnifiedCollectionItem,
+} from '@iptvnator/portal/shared/util';
 import { EpgItem } from '@iptvnator/shared/interfaces';
 import { createUnifiedLiveSelection } from './unified-live-selection';
 import { createUnifiedLiveSelectionGeneration } from './unified-live-selection-generation';
@@ -49,6 +52,10 @@ describe('collection guide hydration', () => {
                 { provide: StreamResolverService, useValue: resolver },
                 { provide: UnifiedRecentDataService, useValue: {} },
                 {
+                    provide: PORTAL_PLAYER,
+                    useValue: { openResolvedPlayback: jest.fn() },
+                },
+                {
                     provide: PlaybackHistoryGate,
                     useValue: { defer: jest.fn() },
                 },
@@ -64,6 +71,7 @@ describe('collection guide hydration', () => {
                 generation: createUnifiedLiveSelectionGeneration(),
                 supportsEpg: true,
                 supportsProviderEpg: true,
+                shouldOpenExternalPlayback: () => false,
                 onItemPlayed: jest.fn(),
                 onAutoOpenHandled: jest.fn(),
             })

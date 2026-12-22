@@ -1,12 +1,15 @@
 import { ErrorDetails, ErrorTypes } from 'hls.js';
+import type {
+    NativePlaybackErrorInput,
+    PlaybackDiagnostic,
+    PlaybackSourceMetadata,
+} from './playback-diagnostics.model';
 import * as diagnostics from './playback-diagnostics.util';
 import {
     PlaybackDiagnosticCode,
-    PlaybackDiagnosticSource,
     classifyHlsPlaybackIssue,
     classifyMpegTsPlaybackIssue,
     classifyNativePlaybackIssue,
-    classifyNativePlaybackStall,
     classifyUnsupportedHlsManifestCodecs,
     createMpegTsPlaybackEvidence,
     createPlaybackSourceMetadata,
@@ -29,6 +32,11 @@ function classifyStructuredHlsPlaybackIssue(
 ): ReturnType<typeof classifyHlsPlaybackIssue> {
     return classifyHlsPlaybackIssue(evidence as never, metadata);
 }
+
+type VhsClassifier = (
+    error: NativePlaybackErrorInput,
+    metadata: PlaybackSourceMetadata
+) => PlaybackDiagnostic;
 
 describe('playback diagnostics', () => {
     it('classifies manifest codecs only when the explicit support probe rejects them', () => {
@@ -75,7 +83,7 @@ describe('playback diagnostics', () => {
             createPlaybackSourceMetadata({
                 url: 'https://example.com/live/index.m3u8',
                 mimeType: 'application/x-mpegURL',
-                player: 'html5',
+                player: 'videojs',
                 audioCodecs: ['ac-3'],
                 videoCodecs: ['avc1.64001f'],
             })
@@ -110,7 +118,7 @@ describe('playback diagnostics', () => {
             createPlaybackSourceMetadata({
                 url: 'https://example.com/movie.mp4',
                 mimeType: 'video/mp4',
-                player: 'html5',
+                player: 'artplayer',
             })
         );
         const unsupportedSourceIssue = classifyNativePlaybackIssue(
@@ -118,7 +126,7 @@ describe('playback diagnostics', () => {
             createPlaybackSourceMetadata({
                 url: 'https://example.com/movie.mkv',
                 mimeType: 'video/matroska',
-                player: 'html5',
+                player: 'artplayer',
             })
         );
 
@@ -126,116 +134,6 @@ describe('playback diagnostics', () => {
         expect(unsupportedSourceIssue.code).toBe(
             PlaybackDiagnosticCode.UnsupportedContainer
         );
-    });
-
-    // 3R-DIAG-CONTENEUR-PAR-EXTENSION-F5 (Hugo, 10 Dec 2026 at 02:01, Prison
-    // Break S01E11 after 26 minutes: « conteneur pas pris en charge »): a
-    // refused connection gives the same 4 as an unreadable container
-    // (measured in Aurora's Electron). A source already read is no container
-    // problem: what failed is fetching it.
-    it('says a 4 on a source already read is the network, never its container', () => {
-        const mkv = createPlaybackSourceMetadata({
-            url: 'https://example.com/series/u/p/921625.mkv',
-            player: 'html5',
-        });
-        const error = { code: 4, message: 'MEDIA_ELEMENT_ERROR: Format error' };
-
-        const readBefore = classifyNativePlaybackIssue(error, mkv, {
-            sourceReadBefore: true,
-        });
-        expect(readBefore.code).toBe(PlaybackDiagnosticCode.NetworkError);
-        expect(readBefore.sourceReadBefore).toBe(true);
-        expect(readBefore.nativeErrorCode).toBe(4);
-
-        // Never read: the extension's guess stays, and no flag is set.
-        for (const context of [undefined, {}, { sourceReadBefore: false }]) {
-            const first = classifyNativePlaybackIssue(error, mkv, context);
-            expect(first.code).toBe(
-                PlaybackDiagnosticCode.UnsupportedContainer
-            );
-            expect(first).not.toHaveProperty('sourceReadBefore');
-        }
-        // Without a container guess either: still the network once read.
-        const stream = createPlaybackSourceMetadata({
-            url: 'https://example.com/live/stream',
-            mimeType: 'video/mp2t',
-            player: 'html5',
-        });
-        expect(
-            classifyNativePlaybackIssue(error, stream, {
-                sourceReadBefore: true,
-            }).code
-        ).toBe(PlaybackDiagnosticCode.NetworkError);
-        // Only the 4 and the 2 are about fetching it: a decode (3) stays a
-        // decode.
-        const decode = classifyNativePlaybackIssue({ code: 3 }, mkv, {
-            sourceReadBefore: true,
-        });
-        expect(decode.code).toBe(PlaybackDiagnosticCode.MediaDecodeError);
-        expect(decode).not.toHaveProperty('sourceReadBefore');
-    });
-
-    // 3R-SAUT-BLOQUE-SANS-MESSAGE-F4: a jump in a film already read, its
-    // provider answering 403 or 502 — or cutting each connection, until
-    // Chromium gives up after 31 s (measured: `resultat-4.json`) — fails with
-    // a 2: the film stopped coming, as for a 4.
-    it('says a 2 on a source already read stopped coming, but never a browser refusal', () => {
-        const mkv = createPlaybackSourceMetadata({
-            url: 'https://example.com/series/u/p/921625.mkv',
-            player: 'html5',
-        });
-        const read = classifyNativePlaybackIssue(
-            {
-                code: 2,
-                message:
-                    'PipelineStatus::PIPELINE_ERROR_READ: FFmpegDemuxer: data source error',
-            },
-            mkv,
-            { sourceReadBefore: true }
-        );
-        expect(read.code).toBe(PlaybackDiagnosticCode.NetworkError);
-        expect(read.sourceReadBefore).toBe(true);
-        expect(read.nativeErrorCode).toBe(2);
-
-        for (const context of [undefined, {}, { sourceReadBefore: false }]) {
-            const never = classifyNativePlaybackIssue(
-                { code: 2 },
-                mkv,
-                context
-            );
-            expect(never.code).toBe(PlaybackDiagnosticCode.NetworkError);
-            expect(never).not.toHaveProperty('sourceReadBefore');
-        }
-        // A browser that refuses it (CORS) is no provider stopping.
-        const refused = classifyNativePlaybackIssue(
-            { code: 2, message: 'Blocked by CORS policy' },
-            mkv,
-            { sourceReadBefore: true }
-        );
-        expect(refused.code).toBe(PlaybackDiagnosticCode.BrowserAccessError);
-        expect(refused).not.toHaveProperty('sourceReadBefore');
-    });
-
-    it('says a film stuck without a byte stopped coming, how long, with no native error', () => {
-        const mkv = createPlaybackSourceMetadata({
-            url: 'https://example.com/series/u/p/921625.mkv',
-            player: 'html5',
-        });
-        const stuck = classifyNativePlaybackStall(mkv, 10);
-
-        expect(stuck).toEqual(
-            expect.objectContaining({
-                code: PlaybackDiagnosticCode.NetworkError,
-                source: 'native',
-                sourceUrl: 'https://example.com/series/u/p/921625.mkv',
-                player: 'html5',
-                container: 'mkv',
-                sourceReadBefore: true,
-                stalledSeconds: 10,
-            })
-        );
-        expect(stuck.nativeErrorCode).toBeUndefined();
-        expect(stuck.nativeErrorMessage).toBeUndefined();
     });
 
     it('classifies MIME-only unsupported containers as container diagnostics', () => {
@@ -258,7 +156,7 @@ describe('playback diagnostics', () => {
             createPlaybackSourceMetadata({
                 url: 'https://example.com/live/stream',
                 mimeType: 'video/mp2t',
-                player: 'html5',
+                player: 'videojs',
             })
         );
 
@@ -266,56 +164,247 @@ describe('playback diagnostics', () => {
         expect(issue.container).toBe('mp2t');
     });
 
-    // 3R-DIAG-NATIF-STATUT-VIDEOJS-MORT-F4 (Hugo, 18 Dec 2026 at 02:09): a
-    // `MediaError` carries a code and a message, nothing else. The status and
-    // the error type came from Video.js alone, gone with it (C318 c): the
-    // native classifier must not read them again.
-    it('reads only the code and the message of a native failure', () => {
-        const error = {
-            code: 4,
-            message: 'source not supported',
-            status: 404,
-            metadata: { errorType: 'networkrequestfailed' },
-        };
+    it('classifies native HTTP source failures from a safe status and error type', () => {
         const issue = classifyNativePlaybackIssue(
-            error,
+            {
+                code: 4,
+                message: 'source not supported',
+                status: 404,
+                metadata: { errorType: 'networkrequestfailed' },
+            },
             createPlaybackSourceMetadata({
                 url: 'https://example.com/live/missing.m3u8',
-                player: 'html5',
+                player: 'videojs',
+            })
+        );
+
+        expect(issue.code).toBe(PlaybackDiagnosticCode.NetworkError);
+        expect(issue.httpStatus).toBe(404);
+        expect(issue.nativeErrorType).toBe('networkrequestfailed');
+    });
+
+    it('classifies exact VHS network evidence without using provider text', () => {
+        const issue = classifyVhsPlaybackIssue(
+            {
+                code: 4,
+                message:
+                    'provider says codec DRM CORS at ' +
+                    'https://provider.example/live.m3u8?token=secret',
+                metadata: { errorType: 'networkrequestfailed' },
+            },
+            createPlaybackSourceMetadata({
+                url: 'https://example.com/live/missing.m3u8',
+                player: 'videojs',
+            })
+        );
+
+        expect(issue).toEqual(
+            expect.objectContaining({
+                code: PlaybackDiagnosticCode.NetworkError,
+                source: 'vhs',
+                httpStatus: undefined,
+                nativeErrorMessage: undefined,
+                vhs: {
+                    engineType: 'networkrequestfailed',
+                    mediaErrorCode: 4,
+                    disposition: 'terminal',
+                    stage: 'unknown',
+                },
+            })
+        );
+    });
+
+    it('classifies exact VHS decrypt evidence without inspecting messages', () => {
+        const issue = classifyVhsPlaybackIssue(
+            {
+                code: 3,
+                message: 'provider network timeout',
+                metadata: {
+                    errorType: 'streamingfailedtodecryptsegment',
+                },
+            },
+            createPlaybackSourceMetadata({
+                url: 'https://example.com/live/encrypted.m3u8',
+                player: 'videojs',
+            })
+        );
+
+        expect(issue.code).toBe(PlaybackDiagnosticCode.DrmOrEncryption);
+        expect(issue.source).toBe('vhs');
+        expect(issue.nativeErrorMessage).toBeUndefined();
+        expect(issue.vhs).toEqual({
+            engineType: 'streamingfailedtodecryptsegment',
+            mediaErrorCode: 3,
+            disposition: 'terminal',
+            stage: 'segment',
+        });
+    });
+
+    it('classifies the public encrypted MediaError code without DRM text', () => {
+        const issue = classifyVhsPlaybackIssue(
+            { code: 5, message: 'provider supplied message' },
+            createPlaybackSourceMetadata({
+                url: 'https://example.com/live/encrypted.m3u8',
+                player: 'videojs',
+            })
+        );
+
+        expect(issue.code).toBe(PlaybackDiagnosticCode.DrmOrEncryption);
+        expect(issue.nativeErrorMessage).toBeUndefined();
+    });
+
+    it('keeps generic VHS code three unknown while native code three remains decode evidence', () => {
+        const metadata = createPlaybackSourceMetadata({
+            url: 'https://example.com/live/index.m3u8',
+            player: 'videojs',
+        });
+        const vhsIssue = classifyVhsPlaybackIssue(
+            {
+                code: 3,
+                message:
+                    'Playback cannot continue. No available working or supported playlists.',
+            },
+            metadata
+        );
+        const nativeIssue = classifyNativePlaybackIssue(
+            { code: 3, message: 'native decode failed' },
+            metadata
+        );
+
+        expect(vhsIssue.code).toBe(PlaybackDiagnosticCode.UnknownPlaybackError);
+        expect(vhsIssue.nativeErrorMessage).toBeUndefined();
+        expect(nativeIssue.code).toBe(PlaybackDiagnosticCode.MediaDecodeError);
+    });
+
+    it('retains only safe VHS HTTP and allowlisted engine evidence', () => {
+        const secret = 'vhs-classifier-secret';
+        const issue = classifyVhsPlaybackIssue(
+            {
+                code: 4,
+                status: 503,
+                message: `https://provider.example/?token=${secret}`,
+                metadata: {
+                    errorType: 'networkbadstatus',
+                    requestType: 'hls-key',
+                    headers: { Authorization: secret },
+                    responseBody: secret,
+                },
+            } as NativePlaybackErrorInput,
+            createPlaybackSourceMetadata({
+                url: 'https://example.com/live/index.m3u8',
+                player: 'videojs',
+            })
+        );
+        const serializedEvidence = JSON.stringify(issue.vhs);
+
+        expect(issue.code).toBe(PlaybackDiagnosticCode.NetworkError);
+        expect(issue.httpStatus).toBe(503);
+        expect(issue.nativeErrorMessage).toBeUndefined();
+        expect(serializedEvidence).not.toContain(secret);
+        expect(serializedEvidence).not.toContain('provider.example');
+        expect(serializedEvidence).not.toContain('hls-key');
+        expect(serializedEvidence).not.toContain('Authorization');
+    });
+
+    it('keeps unknown VHS metadata unknown despite cause-shaped provider text', () => {
+        const issue = classifyVhsPlaybackIssue(
+            {
+                code: 3,
+                message: 'CORS codec DRM network timeout',
+                metadata: { errorType: 'providerCodecCorsDrmError' },
+            },
+            createPlaybackSourceMetadata({
+                url: 'https://example.com/live/index.m3u8',
+                player: 'videojs',
             })
         );
 
         expect(issue.code).toBe(PlaybackDiagnosticCode.UnknownPlaybackError);
-        expect(issue.nativeErrorCode).toBe(4);
-        expect(issue.nativeErrorMessage).toBe('source not supported');
-        expect(issue.httpStatus).toBeUndefined();
-        expect(issue).not.toHaveProperty('nativeErrorType');
+        expect(issue.vhs?.engineType).toBe('unknown');
+        expect(issue.nativeErrorMessage).toBeUndefined();
     });
 
-    // 3R-LECTEURS-VIDEOJS-2B (the 5th window, 4 Dec 2026): Video.js left the
-    // app (C318 c) and its VHS engine with it — no player reports a VHS
-    // failure any more, so the diagnostics no longer know that source.
-    it('no longer knows the VHS source of the removed Video.js player', () => {
-        const exported = Object.keys(diagnostics);
-
-        expect(exported).not.toContain('classifyVhsPlaybackIssue');
-        expect(exported).not.toContain('createVhsPlaybackEvidence');
-        expect(exported).not.toContain('VhsPlaybackEngineType');
-        expect(Object.values(PlaybackDiagnosticSource)).not.toContain('vhs');
-    });
-
-    it('keeps native code four HLS source failures unknown without container evidence', () => {
+    it('keeps native code four HLS source failures unknown without status or container evidence', () => {
         const issue = classifyNativePlaybackIssue(
             { code: 4, message: 'source not supported' },
             createPlaybackSourceMetadata({
                 url: 'https://example.com/live/missing.m3u8',
-                player: 'html5',
+                player: 'videojs',
             })
         );
 
         expect(issue.code).toBe(PlaybackDiagnosticCode.UnknownPlaybackError);
         expect(issue.httpStatus).toBeUndefined();
     });
+
+    it('does not retain unsafe native status or metadata error types', () => {
+        const issue = classifyNativePlaybackIssue(
+            {
+                code: 4,
+                message: 'source not supported',
+                status: 0,
+                metadata: { errorType: 'request failed: token=secret value' },
+            },
+            createPlaybackSourceMetadata({
+                url: 'https://example.com/live/missing.m3u8',
+                player: 'videojs',
+            })
+        );
+
+        expect(issue.code).toBe(PlaybackDiagnosticCode.UnknownPlaybackError);
+        expect(issue.httpStatus).toBeUndefined();
+        expect(issue.nativeErrorType).toBeUndefined();
+    });
+
+    it.each([
+        { status: 399, accepted: false },
+        { status: 400, accepted: true },
+        { status: 599, accepted: true },
+        { status: 600, accepted: false },
+        { status: 404.5, accepted: false },
+    ])(
+        'accepts native HTTP status $status only when it is a 4xx or 5xx integer',
+        ({ status, accepted }) => {
+            const issue = classifyNativePlaybackIssue(
+                { code: 4, status },
+                createPlaybackSourceMetadata({
+                    url: 'https://example.com/live/missing.m3u8',
+                    player: 'videojs',
+                })
+            );
+
+            expect(issue.code).toBe(
+                accepted
+                    ? PlaybackDiagnosticCode.NetworkError
+                    : PlaybackDiagnosticCode.UnknownPlaybackError
+            );
+            expect(issue.httpStatus).toBe(accepted ? status : undefined);
+        }
+    );
+
+    it.each([
+        { length: 128, accepted: true },
+        { length: 129, accepted: false },
+    ])(
+        'retains native error type identifiers up to $length characters',
+        ({ length, accepted }) => {
+            const errorType = 'a'.repeat(length);
+            const issue = classifyNativePlaybackIssue(
+                { code: 4, metadata: { errorType } },
+                createPlaybackSourceMetadata({
+                    url: 'https://example.com/live/missing.m3u8',
+                    player: 'videojs',
+                })
+            );
+
+            expect(issue.code).toBe(
+                PlaybackDiagnosticCode.UnknownPlaybackError
+            );
+            expect(issue.nativeErrorType).toBe(
+                accepted ? errorType : undefined
+            );
+        }
+    );
 
     it('classifies HLS network errors without claiming codec incompatibility', () => {
         const issue = classifyStructuredHlsPlaybackIssue(
@@ -328,7 +417,7 @@ describe('playback diagnostics', () => {
             },
             createPlaybackSourceMetadata({
                 url: 'https://example.com/live/index.m3u8',
-                player: 'html5',
+                player: 'videojs',
             })
         );
 
@@ -347,7 +436,7 @@ describe('playback diagnostics', () => {
             },
             createPlaybackSourceMetadata({
                 url: 'https://example.com/live/index.m3u8',
-                player: 'html5',
+                player: 'videojs',
             })
         );
 
@@ -378,7 +467,7 @@ describe('playback diagnostics', () => {
             },
             createPlaybackSourceMetadata({
                 url: 'https://provider.example/live/index.m3u8',
-                player: 'html5',
+                player: 'videojs',
             })
         );
 
@@ -396,7 +485,7 @@ describe('playback diagnostics', () => {
             },
             createPlaybackSourceMetadata({
                 url: 'http://provider.example/live.m3u8',
-                player: 'html5',
+                player: 'videojs',
             })
         );
 
@@ -433,7 +522,7 @@ describe('playback diagnostics', () => {
             },
             createPlaybackSourceMetadata({
                 url: 'https://provider.example/live.m3u8',
-                player: 'html5',
+                player: 'artplayer',
             })
         );
 
@@ -519,7 +608,7 @@ describe('playback diagnostics', () => {
             createPlaybackSourceMetadata({
                 url: 'https://provider.example/live/channel.ts',
                 mimeType: 'video/mp2t',
-                player: 'html5',
+                player: 'videojs',
             })
         );
 
@@ -540,7 +629,7 @@ describe('playback diagnostics', () => {
             createPlaybackSourceMetadata({
                 url: 'https://provider.example/movie/123.ts',
                 mimeType: 'video/mp2t',
-                player: 'html5',
+                player: 'videojs',
             })
         );
 
@@ -560,7 +649,7 @@ describe('playback diagnostics', () => {
             createPlaybackSourceMetadata({
                 url: 'https://example.com/live/channel.ts',
                 mimeType: 'video/mp2t',
-                player: 'html5',
+                player: 'videojs',
             })
         );
 
@@ -668,3 +757,20 @@ describe('playback diagnostics', () => {
         ).toEqual(['HEVC', 'AC-3', 'E-AC-3']);
     });
 });
+
+function classifyVhsPlaybackIssue(
+    error: NativePlaybackErrorInput,
+    metadata: PlaybackSourceMetadata
+): PlaybackDiagnostic {
+    const classifier = (
+        diagnostics as unknown as {
+            readonly classifyVhsPlaybackIssue?: VhsClassifier;
+        }
+    ).classifyVhsPlaybackIssue;
+
+    expect(classifier).toBeDefined();
+    if (!classifier) {
+        throw new Error('classifyVhsPlaybackIssue is not exported');
+    }
+    return classifier(error, metadata);
+}

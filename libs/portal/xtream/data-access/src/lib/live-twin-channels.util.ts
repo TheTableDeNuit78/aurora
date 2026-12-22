@@ -1,9 +1,7 @@
 import {
     channelNameWithoutFrames,
-    classifyTitleLanguage,
-    foldSearchCase,
+    foldSearchText,
 } from '@iptvnator/shared/interfaces';
-import { isLiveSectionTitle } from './live-section-titles.util';
 
 /**
  * Idea 3 (Hugo, 22 Nov 2026 at 14:56, « jaccepte tout ca sauf la 28 »;
@@ -17,14 +15,13 @@ import { isLiveSectionTitle } from './live-section-titles.util';
  * The key is the name itself, case-folded, spaces closed up: the only sure
  * sign of one channel. Not `duplicateTitleKey`, which drops the year, the
  * quality and the language: it would join « CANAL+ HD » and « CANAL+ 4K »,
- * two channels. Accents stay (`foldSearchCase` keeps them, not the filters'
- * `foldSearchText`), as the provider writes a channel's backup the same way,
- * and « FR - TF1 » stays apart from « FR TF1 ». The name is read without its
+ * two channels. Accents stay (`foldSearchText` keeps them), as the provider
+ * writes a channel's backup the same way. The name is read without its
  * frames, as the tile writes it (idea 7): « CAFR - LCN HD ◉ » and « CAFR - LCN
  * HD » are one channel — 8 such pairs on Hugo's account.
  */
 export function liveTwinKey(name: string | null | undefined): string {
-    return foldSearchCase(channelNameWithoutFrames(String(name ?? '')))
+    return foldSearchText(channelNameWithoutFrames(String(name ?? '')))
         .replace(/\s+/gu, ' ')
         .trim();
 }
@@ -87,234 +84,6 @@ export function groupLiveTwins<T extends LiveTwinRow>(
         kept?.push(row);
     }
     return kept ?? rows;
-}
-
-/** A Direct row as its versions read it: its name, its stream, its guide. */
-export interface LiveVersionRow extends LiveTwinRow {
-    readonly xtream_id: number;
-    readonly epg_channel_id?: string | null;
-    readonly tv_archive?: unknown;
-}
-
-/** A channel's name brought back to the channel itself. */
-export interface LiveVersionName {
-    /** Its country prefix, folded (« fr », « be », « cafr »); '' without one. */
-    readonly country: string;
-    /** Its name without the country nor the quality; '' for no name. */
-    readonly channel: string;
-}
-
-// « |4K| TF1 HDR/UHD/4K »: a quality written before the name, in bars.
-const LEADING_QUALITY = /^\|\s*(?:4k|8k|uhd|fhd|hd|sd|hdr|hevc)\s*\|\s*/u;
-// « FR - », « |FR| », « CAFR: », « LUX| »: letters only, so « TF1 - » is none.
-// The separator class starts with the bar: Tailwind reads this file (its
-// content globs take every .ts of libs/) and took the class that started with
-// the dash and the colon for an arbitrary property, written « -: | » into the
-// built CSS (« Expected identifier but found "-" », 3R-BUILD-CSS-TIRET-779).
-const COUNTRY = /^\|?\s*(\p{L}{2,4})\s*\|?\s*[|:-]\s*/u;
-// What the end of a name says of the picture, not of the channel; « +1 »
-// (another hour) is a channel of its own and stays.
-const QUALITY =
-    /(?:\s|\/)+(?:hd|fhd|uhd|sd|4k|8k|hevc|h\.?265|hdr|raw|lq|hq|50fps|60fps)\+?$/u;
-const HEVC = /(?:^|[\s/|])(?:hevc|h\.?265)(?=$|[\s/|+])/u;
-
-const versionNames = new WeakMap<object, LiveVersionName>();
-
-/**
- * C235 b (Hugo, 30 Nov 2026 at 17:59 and 18:07): the versions of one channel
- * are its rows under one name once the country before it and the quality
- * after it are left out — « FR - FRANCE 2 FHD ◉ », « FR - FRANCE 2 HEVC »
- * and « BE - FRANCE 2 HD » are France 2. On Hugo's account (30 Nov 2026, a
- * copy of his base read only): 2 177 names with two versions or more, his
- * 1 389 « FR » channels 935 once brought back. The country is kept apart:
- * one name is not always one channel (« LUX - RTL » and « DE - RTL »).
- */
-export function liveVersionName(
-    name: string | null | undefined
-): LiveVersionName {
-    let text = liveTwinKey(name);
-    text = text.replace(LEADING_QUALITY, '');
-    const country = COUNTRY.exec(text);
-    if (country) text = text.slice(country[0].length);
-    text = text.replace(LEADING_QUALITY, '');
-    let before: string;
-    do {
-        before = text;
-        text = text.replace(QUALITY, '').trim();
-    } while (text !== before);
-    return { country: country?.[1] ?? '', channel: text };
-}
-
-function versionNameOf(row: LiveVersionRow): LiveVersionName {
-    let name = versionNames.get(row);
-    if (!name) {
-        name = liveVersionName(row.title ?? row.name);
-        versionNames.set(row, name);
-    }
-    return name;
-}
-
-/** Whether a name says its stream is HEVC (H.265), which not every player decodes. */
-export function isHevcName(name: string | null | undefined): boolean {
-    return HEVC.test(liveTwinKey(name));
-}
-
-/**
- * A list's channels read once, for every question after: each channel's rows
- * by its name brought back (`liveVersionName`), each row by its stream id as
- * text (the tiles' ids; its first row), France's rows by their guide (C330
- * b). Section titles (idea 7) are none.
- */
-export interface LiveVersionIndex<T extends LiveVersionRow> {
-    readonly byChannel: ReadonlyMap<string, readonly T[]>;
-    readonly byId: ReadonlyMap<string, T>;
-    readonly frenchByGuide: ReadonlyMap<string, readonly T[]>;
-}
-
-const FRANCE = 'fr';
-
-const guideOf = (row: LiveVersionRow) =>
-    String(row.epg_channel_id ?? '')
-        .trim()
-        .toLowerCase();
-
-/** Pushes `row` on the list `map` keeps for `key`. */
-function file<K, T>(map: Map<K, T[]>, key: K, row: T): void {
-    const rows = map.get(key);
-    if (rows) rows.push(row);
-    else map.set(key, [row]);
-}
-
-/**
- * One pass over the list, each row's name read once (kept by row). Build it
- * when the list changes, not at each verdict.
- */
-export function indexLiveVersions<T extends LiveVersionRow>(
-    rows: readonly T[]
-): LiveVersionIndex<T> {
-    const byChannel = new Map<string, T[]>();
-    const byId = new Map<string, T>();
-    const frenchByGuide = new Map<string, T[]>();
-    for (const row of rows) {
-        if (isLiveSectionTitle(row)) continue;
-        const id = String(row.xtream_id);
-        if (!byId.has(id)) byId.set(id, row);
-        const { channel, country } = versionNameOf(row);
-        if (!channel) continue;
-        file(byChannel, channel, row);
-        const guide = country === FRANCE ? guideOf(row) : '';
-        if (guide) file(frenchByGuide, guide, row);
-    }
-    return { byChannel, byId, frenchByGuide };
-}
-
-/** A channel's other versions, each stream once, never its own. */
-export interface LiveVersions<T> {
-    /** Same name, same country: the same channel — they stand in silently. */
-    readonly sameCountry: readonly T[];
-    /**
-     * C330 b: for a channel of a French-speaking country other than France,
-     * France's rows on its own guide — the same channel too: they stand in
-     * silently, after its own country's. Empty for any other channel.
-     */
-    readonly frenchOnGuide: readonly T[];
-    /**
-     * Same name, another country: maybe another channel (C236 a: offered,
-     * never played in its place). Those on the channel's own guide — the
-     * same programmes — come first.
-     */
-    readonly otherCountries: readonly T[];
-}
-
-// « +1 », « + 2 » at the end of a name brought back: another hour.
-const HOUR_SHIFT = /\+\s*\d+$/u;
-const hourShiftOf = (name: LiveVersionName) =>
-    (HOUR_SHIFT.exec(name.channel)?.[0] ?? '').replace(/\s+/gu, '');
-// « CINÉ+ CLUB » and « CINE+ CLUB », as the provider writes either.
-const withoutAccents = (text: string) =>
-    text.normalize('NFD').replace(/\p{M}/gu, '');
-
-/**
- * C330 b (Hugo, 3 Dec 2026 at 20:06: « B »): a channel of a French-speaking
- * country other than France — as the app reads its name's country (« BE - »,
- * « CAFR - »; « CA - » is English) — and France's rows on its own guide are
- * one channel: the same programmes, in French. Under any name, as the
- * provider renames (« BE - CINE+ CLUB HD » is on the guide of « FR - CINE+
- * FESTIVAL »), its own name first; never another hour (« FR - TÉLÉTOON +1
- * HEVC » is on the guide of « BE - TELETOON+ HD »). On Hugo's account (a
- * copy of his base, 3 Dec 2026): 33 guides, 34 channels, that one +1. Never
- * the other way: France's channel keeps C236 a. `seen` gets the rows taken.
- */
-function frenchOnGuideOf<T extends LiveVersionRow>(
-    channel: T,
-    name: LiveVersionName,
-    index: LiveVersionIndex<T>,
-    seen: Set<number>
-): T[] {
-    const guide = guideOf(channel);
-    if (
-        !guide ||
-        !name.country ||
-        name.country === FRANCE ||
-        classifyTitleLanguage(channel.title ?? channel.name) !== 'french-tagged'
-    )
-        return [];
-    const hour = hourShiftOf(name);
-    const own = withoutAccents(name.channel);
-    const sameName: T[] = [];
-    const renamed: T[] = [];
-    for (const row of index.frenchByGuide.get(guide) ?? []) {
-        const rowName = versionNameOf(row);
-        if (seen.has(row.xtream_id) || hourShiftOf(rowName) !== hour) continue;
-        seen.add(row.xtream_id);
-        if (withoutAccents(rowName.channel) === own) sameName.push(row);
-        else renamed.push(row);
-    }
-    return [...sameName, ...renamed];
-}
-
-export function liveVersionsOf<T extends LiveVersionRow>(
-    channel: T,
-    index: LiveVersionIndex<T>
-): LiveVersions<T> {
-    const name = versionNameOf(channel);
-    const isChannel = !!name.channel && !isLiveSectionTitle(channel);
-    const rows = isChannel ? (index.byChannel.get(name.channel) ?? []) : [];
-    const seen = new Set<number>([channel.xtream_id]);
-    const frenchOnGuide = isChannel
-        ? frenchOnGuideOf(channel, name, index, seen)
-        : [];
-    const sameCountry: T[] = [];
-    const sameGuide: T[] = [];
-    const elsewhere: T[] = [];
-    const guide = guideOf(channel);
-    for (const row of rows) {
-        if (seen.has(row.xtream_id)) continue;
-        seen.add(row.xtream_id);
-        if (versionNameOf(row).country === name.country) sameCountry.push(row);
-        else if (guide && guideOf(row) === guide) sameGuide.push(row);
-        else elsewhere.push(row);
-    }
-    return {
-        sameCountry,
-        frenchOnGuide,
-        otherCountries: [...sameGuide, ...elsewhere],
-    };
-}
-
-/**
- * C236 a (Hugo, 30 Nov 2026 at 18:12): the version of the same channel, in
- * the same country, that plays — the first in the list's order —, then (C330
- * b) France's on its guide for a French-speaking country's channel; or null.
- * `works` says which rows play (their picture came of late).
- */
-export function liveWorkingVersion<T extends LiveVersionRow>(
-    channel: T,
-    index: LiveVersionIndex<T>,
-    works: (row: T) => boolean
-): T | null {
-    const { sameCountry, frenchOnGuide } = liveVersionsOf(channel, index);
-    return sameCountry.find(works) ?? frenchOnGuide.find(works) ?? null;
 }
 
 /**

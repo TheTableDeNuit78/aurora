@@ -12,57 +12,49 @@
             [attr.aria-busy]="isSaving() || isHydratingStalkerPlaylist()"
         >
             <ng-template #providerCredentials>
-                <div class="playlist-info-pair">
-                    @if (
-                        playlist.portalUrl ||
-                        playlist.serverUrl ||
-                        playlist.username
-                    ) {
-                        <mat-form-field class="w-full">
-                            <mat-label>{{
-                                'HOME.PLAYLISTS.INFO_DIALOG.USERNAME'
-                                    | translate
-                            }}</mat-label>
-                            <input matInput formControlName="username" />
-                            <mat-error>{{
-                                'HOME.XTREAM_PLAYLIST.USERNAME_REQUIRED'
-                                    | translate
-                            }}</mat-error>
-                        </mat-form-field>
-                    }
-                    @if (
-                        playlist.portalUrl ||
-                        playlist.serverUrl ||
-                        playlist.password
-                    ) {
-                        <mat-form-field class="w-full">
-                            <mat-label>{{
-                                'HOME.PLAYLISTS.INFO_DIALOG.PASSWORD'
-                                    | translate
-                            }}</mat-label>
-                            <input
-                                matInput
-                                [type]="passwordToggle.inputType()"
-                                formControlName="password"
-                            />
-                            <button
-                                mat-icon-button
-                                matSuffix
-                                appPasswordVisibilityToggle
-                                #passwordToggle="appPasswordVisibilityToggle"
-                                [attr.aria-label]="
-                                    'HOME.SHOW_PASSWORD' | translate
-                                "
-                            >
-                                <mat-icon [svgIcon]="passwordToggle.icon()" />
-                            </button>
-                            <mat-error>{{
-                                'HOME.XTREAM_PLAYLIST.PASSWORD_REQUIRED'
-                                    | translate
-                            }}</mat-error>
-                        </mat-form-field>
-                    }
-                </div>
+                @if (
+                    playlist.portalUrl ||
+                    playlist.serverUrl ||
+                    playlist.username
+                ) {
+                    <mat-form-field class="w-full">
+                        <mat-label>{{
+                            'HOME.PLAYLISTS.INFO_DIALOG.USERNAME' | translate
+                        }}</mat-label>
+                        <input matInput formControlName="username" />
+                        <mat-error>{{
+                            'HOME.XTREAM_PLAYLIST.USERNAME_REQUIRED' | translate
+                        }}</mat-error>
+                    </mat-form-field>
+                }
+                @if (
+                    playlist.portalUrl ||
+                    playlist.serverUrl ||
+                    playlist.password
+                ) {
+                    <mat-form-field class="w-full">
+                        <mat-label>{{
+                            'HOME.PLAYLISTS.INFO_DIALOG.PASSWORD' | translate
+                        }}</mat-label>
+                        <input
+                            matInput
+                            [type]="passwordToggle.inputType()"
+                            formControlName="password"
+                        />
+                        <button
+                            mat-icon-button
+                            matSuffix
+                            appPasswordVisibilityToggle
+                            #passwordToggle="appPasswordVisibilityToggle"
+                            [attr.aria-label]="'HOME.SHOW_PASSWORD' | translate"
+                        >
+                            <mat-icon [svgIcon]="passwordToggle.icon()" />
+                        </button>
+                        <mat-error>{{
+                            'HOME.XTREAM_PLAYLIST.PASSWORD_REQUIRED' | translate
+                        }}</mat-error>
+                    </mat-form-field>
+                }
             </ng-template>
             <app-dialog-shell
                 icon="tune"
@@ -189,6 +181,24 @@
                             </div>
                         </details>
                     }
+                    @if (
+                        playlist.serverUrl &&
+                        !playlist.portalUrl &&
+                        supportsXtreamSelection
+                    ) {
+                        <app-xtream-content-selection
+                            [selected]="
+                                playlistDetails.controls['xtreamContentTypes']
+                                    .value
+                            "
+                            (selectedChange)="
+                                playlistDetails.controls[
+                                    'xtreamContentTypes'
+                                ].setValue($event);
+                                playlistDetails.markAsDirty()
+                            "
+                        />
+                    }
                     @if (playlist.serverUrl) {
                         <mat-form-field class="w-full">
                             <mat-label>{{
@@ -239,23 +249,38 @@
                             [ngTemplateOutlet]="providerCredentials"
                         />
                     }
-                    @if (
-                        playlist.serverUrl &&
-                        !playlist.portalUrl &&
-                        supportsXtreamSelection
-                    ) {
-                        <app-xtream-content-selection
-                            [selected]="
-                                playlistDetails.controls['xtreamContentTypes']
-                                    .value
+                    @if (playlist.serverUrl && !playlist.portalUrl) {
+                        <p id="xtream-edit-http-test-notice">
+                            {{
+                                'HOME.XTREAM_PLAYLIST.CONNECTION_TEST.HTTP_PERMISSION'
+                                    | translate
+                            }}
+                        </p>
+                        <button
+                            mat-flat-button
+                            class="app-dialog__secondary"
+                            type="button"
+                            [disabled]="
+                                connectionTest.testing() ||
+                                playlistDetails.invalid
                             "
-                            (selectedChange)="
-                                playlistDetails.controls[
-                                    'xtreamContentTypes'
-                                ].setValue($event);
-                                playlistDetails.markAsDirty()
-                            "
-                        />
+                            (click)="connectionTest.test(true)"
+                            aria-describedby="xtream-edit-http-test-notice"
+                        >
+                            {{
+                                'HOME.XTREAM_PLAYLIST.CONNECTION_TEST.TEST_PROTOCOLS'
+                                    | translate
+                            }}
+                        </button>
+                        @if (connectionTest.messageKey()) {
+                            <p role="status" aria-live="polite">
+                                {{
+                                    connectionTest.messageKey()
+                                        | translate
+                                            : connectionTest.messageParams()
+                                }}
+                            </p>
+                        }
                     }
                     @if (playlist.url) {
                         <mat-form-field class="w-full">
@@ -312,7 +337,7 @@
                         </mat-form-field>
                     }
                     @if (isDesktop || playlist.url) {
-                        <mat-form-field class="w-full">
+                        <mat-form-field class="w-full mb-10">
                             <mat-label>{{
                                 'HOME.PLAYLISTS.INFO_DIALOG.USER_AGENT'
                                     | translate
@@ -744,6 +769,7 @@
                         [disabled]="
                             !playlistDetails.valid ||
                             playlistDetails.pristine ||
+                            connectionTest.testing() ||
                             isSaving() ||
                             isHydratingStalkerPlaylist() ||
                             stalkerPlaylistHydrationFailed()

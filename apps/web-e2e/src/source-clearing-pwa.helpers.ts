@@ -1,21 +1,33 @@
-import type { APIRequestContext, Page } from '@playwright/test';
+import type { APIRequestContext, Browser } from '@playwright/test';
 import { expect } from './fixtures';
-import { STORAGE_BACKEND_URL } from './server-storage-pwa.helpers';
+import {
+    newServerPage,
+    STORAGE_BACKEND_URL,
+} from './server-storage-pwa.helpers';
 import { cachedSource } from './source-pruning-pwa.helpers';
 import { openSources, sourceRowByTitle } from './sources-pwa.helpers';
 
 /** An accepted deletion does not authorize deleting later sibling writes. */
 export async function verifyConcurrentSourceDeletion(
-    first: Page,
+    browser: Browser,
     request: APIRequestContext,
     kind: 'single' | 'all',
     reuseId: boolean
 ) {
+    const first = await newServerPage(browser);
     const context = first.context();
+    await context.addInitScript(() =>
+        Object.defineProperty(navigator, 'locks', { value: undefined })
+    );
+    await context.route('**/assets/app-config.js', (route) =>
+        route.fulfill({
+            contentType: 'application/javascript',
+            body: `window.__IPTVNATOR_CONFIG__ = { BACKEND_URL: ${JSON.stringify(STORAGE_BACKEND_URL)} };`,
+        })
+    );
     const original = {
-        // Its own ID and titles: this browser may still show a former call's.
-        id: `cleared-${kind}-${reuseId}`,
-        title: `Source before deletion (${kind}, ${reuseId})`,
+        id: 'cleared-source',
+        title: 'Source before deletion',
         kind: 'm3u-text',
         rawM3u: '#EXTM3U\n#EXTINF:-1,Old\nhttps://media.test/old',
     };
@@ -80,7 +92,7 @@ export async function verifyConcurrentSourceDeletion(
         const sibling = {
             ...original,
             id: reuseId ? original.id : 'new-sibling-source',
-            title: `Source added after deletion (${kind}, ${reuseId})`,
+            title: 'Source added after deletion',
             rawM3u: '#EXTM3U\n#EXTINF:-1,New\nhttps://media.test/new',
         };
         const created = await request.put(
@@ -132,8 +144,8 @@ export async function verifyConcurrentSourceDeletion(
         );
         expect(stored.headers()['etag']).toBe(created.headers()['etag']);
         expect(await stored.json()).toMatchObject(sibling);
-        await second.close();
     } finally {
         release();
+        await context.close();
     }
 }

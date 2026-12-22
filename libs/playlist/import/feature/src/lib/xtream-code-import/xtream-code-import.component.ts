@@ -24,7 +24,10 @@ import { MatInputModule } from '@angular/material/input';
 import { Store } from '@ngrx/store';
 import { TranslatePipe } from '@ngx-translate/core';
 import { PlaylistActions } from '@iptvnator/m3u-state';
-import { RuntimeCapabilitiesService } from '@iptvnator/services';
+import {
+    createXtreamConnectionTestState,
+    RuntimeCapabilitiesService,
+} from '@iptvnator/services';
 import { XtreamContentSelectionComponent } from '@iptvnator/ui/components';
 import { PasswordVisibilityToggleDirective } from '@iptvnator/ui/components/password-visibility-toggle';
 import {
@@ -123,6 +126,7 @@ export class XtreamCodeImportComponent {
         { initialValue: '' }
     );
     readonly runtime = inject(RuntimeCapabilitiesService);
+    readonly connectionTest = createXtreamConnectionTestState(this.form);
     private readonly passwordToggle = viewChild(
         PasswordVisibilityToggleDirective
     );
@@ -131,6 +135,14 @@ export class XtreamCodeImportComponent {
 
     focusTitle(): void {
         this.titleInput()?.nativeElement.focus();
+    }
+
+    get isTestingConnection(): boolean {
+        return this.connectionTest.testing();
+    }
+
+    testConnection(allowHttpFallback = false): Promise<void> {
+        return this.connectionTest.test(allowHttpFallback);
     }
 
     clearForm(): void {
@@ -150,7 +162,7 @@ export class XtreamCodeImportComponent {
     }
 
     addPlaylist() {
-        if (!this.form.valid) return;
+        if (!this.form.valid || this.isTestingConnection) return;
 
         const connection = this.getNormalizedConnection();
         if (!connection) {

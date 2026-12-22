@@ -49,27 +49,3 @@
         display: none;
     }
 }
-
-// A phone held upright (the shell's `TOUCH_PHONE_MEDIA`; 3R-TEL-FICHE-FILM-F5):
-// the mocks' `.rangee-tete h2` — 18 px bold at 1.35 — and their `.compte`,
-// 15 px semi-bold in the dimmest grey, 6 px after a title in sight (a
-// series' seasons row hides its own: its count keeps the row's gap).
-@media (hover: none) and (pointer: coarse) and (max-width: 699px) {
-    .section-header__title {
-        font-size: 18px;
-        font-weight: 700;
-        line-height: 1.35;
-    }
-
-    .section-header__count {
-        color: #6f6f7d;
-        font-size: 15px;
-        font-weight: 600;
-        line-height: 1.35;
-    }
-
-    .section-header__title:not(.section-header__title--hidden)
-        + .section-header__count {
-        margin-left: -4px;
-    }
-}

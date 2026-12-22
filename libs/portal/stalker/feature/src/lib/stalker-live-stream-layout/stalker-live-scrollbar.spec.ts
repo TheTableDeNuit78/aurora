@@ -45,8 +45,8 @@ const LISTS: readonly { view: string; sheet: string; list: string }[] = [
     },
     {
         view: 'all channels',
-        sheet: '../../../../../shared/ui/src/lib/live-page/live-tiles-page.component.scss',
-        list: 'app-grid-list.live-all-items-grid',
+        sheet: 'stalker-itv-all-items.component.scss',
+        list: 'div.all-items-content',
     },
 ];
 

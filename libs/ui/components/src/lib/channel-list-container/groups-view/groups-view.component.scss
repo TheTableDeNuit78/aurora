@@ -35,13 +35,6 @@
     container-type: inline-size;
 }
 
-// Between alone and beside the list, its width changes at once: sliding (the
-// resizable's own transition), it resized the list at each frame, under the
-// 220px where the header changes layout. The page's column does the sliding.
-.groups-nav-panel:not(.is-resizing) {
-    transition: none;
-}
-
 // Fullscreen channel panel: the rail is pinned (min = max, see the
 // component's `compact` input), so the directive's handle would only show a
 // grip that cannot move. It is appended by the directive, outside this
@@ -53,17 +46,6 @@
 }
 
 .groups-nav-panel--compact ::ng-deep .resize-handle {
-    display: none;
-}
-
-// The groups alone (`railOnly`): as wide as the page's column, not theirs to
-// drag; the width they have beside a list is kept.
-.groups-nav-panel--alone {
-    width: 100% !important;
-    max-width: none;
-}
-
-.groups-nav-panel--alone ::ng-deep .resize-handle {
     display: none;
 }
 
@@ -178,17 +160,6 @@
     }
 }
 
-// Three buttons beside « 1 240 éléments » in a narrow list: their own padding
-// is the gap.
-.groups-content-back {
-    flex: 0 0 auto;
-    margin-inline: -8px;
-
-    ~ button {
-        margin-left: -8px;
-    }
-}
-
 .groups-content-header button {
     @include mat.form-field-density(-5);
 }
@@ -207,8 +178,6 @@
 
 .category-subtitle {
     @include panel.standard-panel-subtitle();
-    overflow: hidden;
-    text-overflow: ellipsis;
 }
 
 .groups-nav-list {
@@ -266,7 +235,6 @@
     border-right: none;
     background: var(--app-content-bg, var(--mat-sys-surface));
     border-top-left-radius: 16px;
-    container-type: inline-size;
 }
 
 // Outranks `.sidebar .sidebar-header` (portal-sidebar), so the header's box
@@ -342,24 +310,5 @@ cdk-virtual-scroll-viewport.groups-channels-viewport {
 @container (max-width: 220px) {
     .groups-nav-list {
         padding-inline-end: 0;
-    }
-
-    // A phone held upright: the three buttons leave 44 px, less than
-    // « Cinéma ». The group's name gets its own line under them, its count
-    // beside it (3R-M3U-GROUPE-TITRE-COUPE-SANS-POINTS-F4).
-    .groups-content-panel > .groups-content-header {
-        flex-wrap: wrap;
-        row-gap: 4px;
-
-        > .category-meta--stacked {
-            order: 1;
-            flex: 1 0 100%;
-            flex-direction: row;
-            align-items: baseline;
-        }
-
-        > .category-meta--stacked + button {
-            margin-left: auto;
-        }
     }
 }

@@ -21,10 +21,8 @@ import {
     PortalProvider,
     PortalRailSection,
 } from '@iptvnator/portal/shared/util';
-import {
-    RuntimeCapabilitiesService,
-    SourceActivityService,
-} from '@iptvnator/services';
+import { RuntimeCapabilitiesService } from '@iptvnator/services';
+import { PlaylistRecentHistoryService } from './playlist-recent-history.service';
 
 export interface PlaylistRouteContext {
     inWorkspace: boolean;
@@ -45,8 +43,6 @@ type PlaylistSectionMemory = {
     >;
 };
 
-// Named after IPTVnator's account switcher, gone since C215 a: the names stay,
-// so the active account and its last sections survive the update.
 const LAST_SECTION_STORAGE_KEY = 'playlist-switcher:last-sections:v2';
 const LEGACY_LAST_SECTION_STORAGE_KEY = 'playlist-switcher:last-sections';
 const LAST_ACTIVE_PLAYLIST_STORAGE_KEY =
@@ -77,9 +73,7 @@ export class PlaylistContextFacade {
     private readonly runtime = inject(RuntimeCapabilitiesService);
     private readonly router = inject(Router);
     private readonly store = inject(Store);
-    private readonly activity = inject(SourceActivityService);
-    /** The first accounts read: a browser without a remembered one is served. */
-    private startupSettled = false;
+    private readonly recentHistory = inject(PlaylistRecentHistoryService);
 
     readonly playlists = this.store.selectSignal(selectAllPlaylistsMeta);
     readonly allPlaylistsLoaded = this.store.selectSignal(
@@ -93,14 +87,15 @@ export class PlaylistContextFacade {
     );
     readonly routeProvider = computed(() => this.routeContext().provider);
     readonly routePlaylistId = computed(() => this.routeContext().playlistId);
+    readonly routeSection = computed(() => this.routeContext().section);
     readonly resolvedPlaylistId = computed(() => {
-        const playlistId =
-            this.routePlaylistId() || this.activePlaylistId() || null;
-        // 3B-SUPPR-COMPTE-BLOQUE: a source being deleted is never the active
-        // one — the bar drops its Films, Series and Live at « Supprimer ».
-        return playlistId && !this.activity.isLeaving(playlistId)
-            ? playlistId
-            : null;
+        const routePlaylistId = this.routePlaylistId();
+        if (routePlaylistId) {
+            return routePlaylistId;
+        }
+
+        const activePlaylistId = this.activePlaylistId();
+        return activePlaylistId || null;
     });
     readonly activePlaylist = computed(() => {
         const playlistId = this.resolvedPlaylistId();
@@ -127,14 +122,7 @@ export class PlaylistContextFacade {
             const playlistIds = this.playlists().map(
                 (playlist) => playlist._id
             );
-            // A source being deleted is never made active, but keeps its
-            // memories until it really is gone: Undo, Stop, a failed delete
-            // or quitting within the Undo window bring it back as it was.
-            const leaving = this.activity.leavingIds();
-            const existingIdSet = new Set(playlistIds);
-            const playlistIdSet = new Set(
-                playlistIds.filter((id) => !leaving.has(id))
-            );
+            const playlistIdSet = new Set(playlistIds);
             const selectedId = this.activePlaylistId() || null;
             const routeId = this.routePlaylistId();
             const storedId = this.readPersistedActivePlaylistId();
@@ -153,8 +141,6 @@ export class PlaylistContextFacade {
             }
 
             this.removeDeletedPlaylistsFromSectionMemory(playlistIds);
-            const atStartup = !this.startupSettled && playlistIdSet.size > 0;
-            if (atStartup) this.startupSettled = true;
 
             if (routeId && playlistIdSet.has(routeId)) {
                 this.writePersistedActivePlaylistId(routeId);
@@ -176,26 +162,8 @@ export class PlaylistContextFacade {
                 return;
             }
 
-            if (storedId && !existingIdSet.has(storedId)) {
+            if (storedId && !playlistIdSet.has(storedId)) {
                 this.clearPersistedActivePlaylistId();
-            }
-
-            // A browser that never chose one (the phone, the PC by its
-            // address): without an active account the bar had no Films,
-            // Séries nor Direct and the home's search stayed greyed
-            // (3R-SERVEUR-WEB-MENU-INCOMPLET, -RECHERCHE-INCLICABLE; Hugo,
-            // 7 Dec 2026 at 16:17). At startup only: a deleted account is
-            // never replaced behind his back (3B-SUPPR-COMPTE-BLOQUE).
-            if (atStartup && !routeId && !selectedId) {
-                const usable = this.playlists().filter((playlist) =>
-                    playlistIdSet.has(playlist._id)
-                );
-                const first =
-                    usable.find(
-                        (playlist) =>
-                            this.getProviderForPlaylist(playlist) === 'xtreams'
-                    ) ?? usable[0];
-                if (first) this.activatePlaylist(first._id);
             }
         });
 
@@ -226,11 +194,7 @@ export class PlaylistContextFacade {
     }
 
     activatePlaylist(playlistId: string): void {
-        if (
-            !playlistId ||
-            this.activity.isLeaving(playlistId) ||
-            this.activePlaylistId() === playlistId
-        ) {
+        if (!playlistId || this.activePlaylistId() === playlistId) {
             return;
         }
 
@@ -449,10 +413,7 @@ export class PlaylistContextFacade {
             const parsedProviders = (parsed as Record<string, unknown>)[
                 'providers'
             ];
-            if (
-                typeof parsedProviders === 'object' &&
-                parsedProviders !== null
-            ) {
+            if (typeof parsedProviders === 'object' && parsedProviders !== null) {
                 const candidate = parsedProviders as Record<string, unknown>;
                 if (typeof candidate['playlists'] === 'string') {
                     providers.playlists = candidate['playlists'];
@@ -575,6 +536,7 @@ export class PlaylistContextFacade {
     }
 
     private writePersistedActivePlaylistId(playlistId: string): void {
+        this.recentHistory.record(playlistId);
         try {
             localStorage.setItem(LAST_ACTIVE_PLAYLIST_STORAGE_KEY, playlistId);
         } catch {

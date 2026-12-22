@@ -148,13 +148,10 @@ function expectedSnapshot(
         },
         contentCount: empty ? 0 : manifest.counts.items.total,
         databaseReadStartedEpochMs: 1,
-        // A deleted playlist leaves no import status behind: the
-        // favorites_receipts_playlist_delete trigger (IPTVnator #1934) clears
-        // them with the row — the real smoke s31 of 30 Nov 2026.
         importStatuses: {
-            live: deleted ? null : cancelled ? 'failed' : 'completed',
-            movie: deleted ? null : cancelled ? 'failed' : 'completed',
-            series: deleted ? null : cancelled ? 'failed' : 'completed',
+            live: cancelled ? 'failed' : 'completed',
+            movie: cancelled ? 'failed' : 'completed',
+            series: cancelled ? 'failed' : 'completed',
         },
         matchingPlaylistCount: deleted ? 0 : 1,
         matchingPlaylistType: deleted ? null : 'xtream',

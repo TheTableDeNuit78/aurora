@@ -38,17 +38,34 @@ export interface PortalCatalogItemProgress {
     seriesBadge?: PortalSeriesBadge | null;
 }
 
-/**
- * Optional state of a provider's saved-positions read, shown by the movies
- * page's banner (« Chargement de l'historique de visionnage… », « Impossible
- * de mettre à jour la progression. Réessaie. » → Réessayer).
- */
-export interface PortalCatalogPositionsLoad {
+/** Optional exclusion filter for server-paged catalogs; source totals stay raw. */
+export interface PortalCatalogHideWatched {
+    readonly enabled: Signal<boolean>;
     readonly loadState: Signal<
         'idle' | 'loading' | 'ready' | 'error' | 'retrying'
     >;
-    /** Reads the positions again; nothing unless the last read failed. */
+    readonly hasSnapshot: Signal<boolean>;
+    readonly paused: Signal<boolean>;
+    readonly resumeVersion: Signal<number>;
+    setEnabled(value: boolean): void;
     retryPositions(): void;
+    pauseAutomaticLoading(): void;
+    continueLoading(): void;
+}
+
+/**
+ * Optional « Masquer les vus » (C109 1) of a provider that holds the whole
+ * list: the finished titles of the account shown leave it, its count and its
+ * pages, kept for each screen. The toolbar shows it once `count` is above 0.
+ */
+export interface PortalCatalogWatchedTitles {
+    readonly supported: Signal<boolean>;
+    /** Finished titles of the screen's account. */
+    readonly count: Signal<number>;
+    readonly enabled: Signal<boolean>;
+    /** On, it alone left nothing to show in the list. */
+    readonly emptied: Signal<boolean>;
+    setEnabled(value: boolean): void;
 }
 
 /**
@@ -57,6 +74,20 @@ export interface PortalCatalogPositionsLoad {
  */
 export interface PortalCatalogMergeDuplicates {
     readonly supported: Signal<boolean>;
+    readonly enabled: Signal<boolean>;
+    setEnabled(value: boolean): void;
+}
+
+/**
+ * Optional « Masquer ceux qui ne répondent pas » (C72 A): the films whose
+ * provider answered without a byte, 404 or 410 when their page was opened,
+ * for the account shown. The toolbar shows it once `count` is above 0.
+ */
+export interface PortalCatalogMutedTitles {
+    readonly supported: Signal<boolean>;
+    readonly count: Signal<number>;
+    /** Muted ids (grid id, `String(xtream_id)`) of the account shown. */
+    readonly ids: Signal<ReadonlySet<string>>;
     readonly enabled: Signal<boolean>;
     setEnabled(value: boolean): void;
 }
@@ -141,18 +172,7 @@ export interface PortalCatalogFacade<
      * item; the view shows its own translated "All items" title then.
      */
     readonly selectedCategoryTitle: Signal<string | null>;
-    /**
-     * Optional: the term the list is filtered by, where the list follows each
-     * letter typed, ahead of the `q` in the address.
-     */
-    readonly searchQuery?: Signal<string>;
     readonly categoryItemCount: Signal<number>;
-    /**
-     * Optional: the account's titles the screen shows, before its category,
-     * its search and its sort — the same array until they change. What tells
-     * the showcase that the catalogue changed.
-     */
-    readonly catalogTitles?: Signal<readonly object[]>;
     readonly contentSortMode: Signal<PortalCatalogSortMode | null>;
     readonly playlist: Signal<PortalCatalogPlaylistMeta | null>;
     /**
@@ -193,8 +213,10 @@ export interface PortalCatalogFacade<
     >;
     setWatchStateFilter?(value: PortalWatchStateFilter): void;
     retryWatchFilterPositions?(): void;
-    readonly positionsLoad?: PortalCatalogPositionsLoad;
+    readonly hideWatched?: PortalCatalogHideWatched;
+    readonly watchedTitles?: PortalCatalogWatchedTitles;
     readonly mergeDuplicates?: PortalCatalogMergeDuplicates;
+    readonly mutedTitles?: PortalCatalogMutedTitles;
     /** Where else an empty search in a category finds its words. */
     readonly searchElsewhere?: Signal<
         readonly PortalCatalogSearchElsewhere[] | null
@@ -262,6 +284,11 @@ export interface StalkerPortalCatalogFacade<
 > extends PortalCatalogFacade<TCategory, TItem, TSelectedItem> {
     readonly provider: 'stalker';
 
+    createLinkToPlayVod(
+        cmd?: string,
+        title?: string,
+        thumbnail?: string
+    ): Promise<void>;
     addToFavorites(item: Record<string, unknown>, onDone?: () => void): void;
     removeFromFavorites(favoriteId: string, onDone?: () => void): void;
     fetchMovieFileId(itemId: string): Promise<string | null>;
@@ -296,3 +323,9 @@ export interface StalkerPortalCatalogFacade<
 export const PORTAL_CATALOG_FACADE = new InjectionToken<PortalCatalogFacade>(
     'PORTAL_CATALOG_FACADE'
 );
+
+export function isStalkerPortalCatalogFacade(
+    facade: PortalCatalogFacade
+): facade is StalkerPortalCatalogFacade {
+    return facade.provider === 'stalker';
+}

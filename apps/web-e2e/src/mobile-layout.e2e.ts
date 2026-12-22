@@ -92,16 +92,21 @@ async function expectRailLinksInsideTopBar(page: Page): Promise<void> {
 test.describe('portrait phone 375x812', () => {
     test.use({ viewport: PHONE });
 
-    // Mock-up reglages.html: the sections are cards on the summary and pills
-    // on a page — no side drawer to open on a phone either.
-    test('@mobile the dashboard and its bar fit the phone, then the settings: summary cards and section pills, no drawer', async ({
+    test('@mobile dashboard fits the viewport and keeps rail links in the top bar', async ({
         page,
     }) => {
         await page.goto('/workspace/dashboard');
         await expect(page.locator('.app-rail')).toBeVisible();
+
         await expectNoHorizontalOverflow(page, PHONE.width);
         await expectRailLinksInsideTopBar(page);
+    });
 
+    // Mock-up reglages.html: the sections are cards on the summary and pills
+    // on a page — no side drawer to open on a phone either.
+    test('@mobile settings fit the phone: summary cards and section pills, no drawer', async ({
+        page,
+    }) => {
         await page.goto('/workspace/settings');
         await page.waitForURL(/\/workspace\/settings\/overview$/);
 

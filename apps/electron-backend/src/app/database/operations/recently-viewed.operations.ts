@@ -94,21 +94,8 @@ export async function addRecentItem(
     db: AppDatabase,
     contentId: number,
     playlistId: string,
-    options?: {
-        backdropUrl?: string;
-        /**
-         * T3 step 3: a view the phone made, at its own time
-         * (`YYYY-MM-DD HH:MM:SS`, UTC — how SQLite keeps it); now otherwise.
-         */
-        viewedAt?: string;
-    }
+    options?: { backdropUrl?: string }
 ): Promise<{ success: boolean }> {
-    const at =
-        options?.viewedAt &&
-        /^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/.test(options.viewedAt) &&
-        !Number.isNaN(Date.parse(`${options.viewedAt.replace(' ', 'T')}Z`))
-            ? options.viewedAt
-            : null;
     db.transaction((tx) => {
         const existing = tx
             .select()
@@ -124,7 +111,7 @@ export async function addRecentItem(
 
         if (existing.length > 0) {
             tx.update(schema.recentlyViewed)
-                .set({ viewedAt: at ?? sql`CURRENT_TIMESTAMP` })
+                .set({ viewedAt: sql`CURRENT_TIMESTAMP` })
                 .where(
                     and(
                         eq(schema.recentlyViewed.contentId, contentId),
@@ -137,7 +124,6 @@ export async function addRecentItem(
                 .values({
                     contentId,
                     playlistId,
-                    ...(at ? { viewedAt: at } : {}),
                 })
                 .run();
         }

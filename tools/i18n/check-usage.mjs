@@ -40,7 +40,11 @@ const __dirname = dirname(fileURLToPath(import.meta.url));
 export const REPO_ROOT = resolve(__dirname, '../..');
 export const EN_PATH = resolve(REPO_ROOT, 'apps/web/src/assets/i18n/en.json');
 /** Projects that load apps/web/src/assets/i18n at runtime. */
-export const SOURCE_ROOTS = ['apps/web/src', 'libs'];
+export const SOURCE_ROOTS = [
+    'apps/web/src',
+    'apps/remote-control-web/src',
+    'libs',
+];
 
 const SKIPPED_DIRS = new Set(['node_modules', 'dist', 'out-tsc', 'testing']);
 const SKIPPED_FILE =
@@ -229,8 +233,7 @@ function isKnown(reference, { leaves, groups, prefixes }) {
     }
 }
 
-/** The production `.ts` and `.html` files under a folder. */
-export function listSourceFiles(root) {
+function listSourceFiles(root) {
     let entries;
     try {
         entries = readdirSync(root);

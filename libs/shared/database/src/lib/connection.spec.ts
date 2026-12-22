@@ -246,8 +246,6 @@ describe('database schema statements', () => {
         expect(schemaSql).toContain('resume_validator TEXT');
         expect(schemaSql).toContain('metadata_snapshot TEXT');
         expect(downloadColumns).toContain('metadata_snapshot');
-        expect(schemaSql).toContain('subtitles TEXT');
-        expect(downloadColumns).toContain('subtitles');
         expect(schemaSql).toContain('episode_identity_scope TEXT');
         expect(downloadColumns).toContain('episode_identity_scope');
         expect(schemaSql).toContain("'paused'");
@@ -301,16 +299,8 @@ describe('database schema statements', () => {
         expect(columnMigrationStatements).toContain(
             'ALTER TABLE downloads ADD COLUMN metadata_snapshot TEXT'
         );
-        // 4-14: an existing database gets the subtitles column too.
-        expect(columnMigrationStatements).toContain(
-            'ALTER TABLE downloads ADD COLUMN subtitles TEXT'
-        );
         expect(columnMigrationStatements).toContain(
             'ALTER TABLE downloads ADD COLUMN episode_identity_scope TEXT'
-        );
-        // 4-22: the queue's order survives a restart, old databases included.
-        expect(columnMigrationStatements).toContain(
-            'ALTER TABLE downloads ADD COLUMN queue_position INTEGER'
         );
     });
 

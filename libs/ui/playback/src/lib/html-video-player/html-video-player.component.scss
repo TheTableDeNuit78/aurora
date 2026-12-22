@@ -6,83 +6,9 @@
     overflow: hidden;
 }
 
-// The picture's place, the whole player: a size container, so the formats
-// below follow a resized player without a line of script. One 100 % cell: the
-// element never takes the file's own size.
-.html-video-player-picture {
-    display: grid;
-    grid-template: 100% / 100%;
-    place-items: center;
-    width: 100%;
-    height: 100%;
-    container-type: size;
-}
-
 #video-player {
     width: 100%;
     height: 100%;
-}
-
-// 3R-FORMAT-IMAGE-LECTEUR-F1: the formats of `picture-format.ts`. Never a
-// `transform`: the element draws its subtitle lines itself, and would cut
-// them with the picture.
-#video-player[data-picture-format='cover'],
-#video-player[data-picture-format='zoom'] {
-    object-fit: cover;
-}
-
-// Without the bars drawn inside the file.
-#video-player[data-picture-format='zoom'] {
-    object-view-box: inset(var(--picture-cut, 0%) 0);
-}
-
-#video-player[data-picture-format='fill'],
-#video-player[data-picture-format='16:9'],
-#video-player[data-picture-format='4:3'] {
-    object-fit: fill;
-}
-
-// The largest frame of that shape the player holds.
-#video-player[data-picture-format='16:9'],
-#video-player[data-picture-format='4:3'] {
-    width: min(100cqw, calc(100cqh * var(--picture-shape)));
-    height: min(100cqh, calc(100cqw / var(--picture-shape)));
-}
-
-#video-player[data-picture-format='16:9'] {
-    --picture-shape: 1.7778;
-}
-
-#video-player[data-picture-format='4:3'] {
-    --picture-shape: 1.3333;
-}
-
-// 3R-ST-SOUS-LA-BARRE: the element draws the subtitle lines itself, 3em up
-// from the bottom (video.js's global `video::-webkit-media-text-track-display`
-// rule, `video-js.css`, which this one replaces, so the 3em stays here). While
-// the shared dock shows, they sit at least as high as the room it takes, which
-// the controls measure and set on the surface (`controls-caption-lift.ts`;
-// inherited, so the line already on screen moves too), with the dock's own
-// slide timing. In the PC's mini they sit over its title
-// (`--player-captions-floor`, `_mini-desktop-box.scss`).
-#video-player::-webkit-media-text-track-display {
-    transform: translateY(
-        calc(
-            -1 *
-                max(
-                    3em,
-                    var(--player-captions-lift, 0px),
-                    var(--player-captions-floor, 0px)
-                )
-        )
-    );
-    transition: transform 220ms cubic-bezier(0.2, 0.8, 0.2, 1);
-}
-
-@media (prefers-reduced-motion: reduce) {
-    #video-player::-webkit-media-text-track-display {
-        transition: none;
-    }
 }
 
 .html-video-player-shell {

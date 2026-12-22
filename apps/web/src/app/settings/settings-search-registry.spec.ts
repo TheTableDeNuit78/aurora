@@ -13,15 +13,7 @@ interface TemplateRow {
     id: string | null;
     labelKey: string | null;
     descriptionKey: string | null;
-    /** The one a phone held upright shows instead, when the row has one. */
-    phoneDescriptionKey: string | null;
 }
-
-/**
- * A row's description: its key, or `phone() ? (its phone's) : (its key)`.
- */
-const DESCRIPTION =
-    /<p[^>]*>\s*\{\{\s*(?:phone\(\)\s*\?\s*\(\s*'(SETTINGS\.[A-Z0-9_.]+)'\s*\|\s*translate\s*\)\s*:\s*\(\s*)?'(SETTINGS\.[A-Z0-9_.]+)'/;
 
 // The web jest config runs as ESM, so there is no `__dirname` here.
 const SETTINGS_DIR = resolve(process.cwd(), 'apps/web/src/app/settings');
@@ -37,7 +29,7 @@ const EN = JSON.parse(
 function readTemplateRows(): TemplateRow[] {
     const rows: TemplateRow[] = [];
     const files = readdirSync(SETTINGS_DIR).filter((file) =>
-        /^settings-(?:.+-section|hosted-server)\.component\.html$/.test(file)
+        /^settings-.+-section\.component\.html$/.test(file)
     );
 
     for (const file of files) {
@@ -53,7 +45,6 @@ function readTemplateRows(): TemplateRow[] {
             const chunk = html.slice(match.index, end);
             const tag = chunk.slice(0, chunk.indexOf('>') + 1);
             const meta = chunk.split('setting-item__control')[0];
-            const description = meta.match(DESCRIPTION);
             rows.push({
                 file,
                 id: tag.match(/data-setting-id="([^"]+)"/)?.[1] ?? null,
@@ -67,8 +58,10 @@ function readTemplateRows(): TemplateRow[] {
                         meta.match(
                             /class="setting-item__meta"[^>]*>\s*<h3[^>]*>\s*\{\{\s*'(SETTINGS\.[A-Z0-9_.]+)'/
                         ))?.[1] ?? null,
-                descriptionKey: description?.[2] ?? null,
-                phoneDescriptionKey: description?.[1] ?? null,
+                descriptionKey:
+                    meta.match(
+                        /<p[^>]*>\s*\{\{\s*'(SETTINGS\.[A-Z0-9_.]+)'/
+                    )?.[1] ?? null,
             });
         });
     }
@@ -101,9 +94,7 @@ describe('settings search registry', () => {
     it('reads the Appearance rows, whose titles are h3 (T20 R2b)', () => {
         // An untitled row drops out of every check below without a sound.
         // No theme row: Aurora is the only theme (C99 A, Hugo, 20 Nov 2026
-        // at 20:49: « c99 A »). The order of the top bar's screens has its
-        // own row (4-20, idea 4, Hugo, 9 Dec 2026 at 20:29: « Numéro 4. Je
-        // le veux. »).
+        // at 20:49: « c99 A »).
         expect(
             titledRows
                 .filter(
@@ -115,7 +106,6 @@ describe('settings search registry', () => {
         ).toEqual([
             'cover-size: SETTINGS.COVER_SIZE',
             'cover-titles: SETTINGS.COVER_TITLES',
-            'bar-order: SETTINGS.BAR_ORDER',
         ]);
     });
 
@@ -174,14 +164,6 @@ describe('settings search registry', () => {
             if (entry.descriptionKey !== (row.descriptionKey ?? undefined)) {
                 problems.push(`${row.id}: description ${row.descriptionKey}`);
             }
-            if (
-                entry.phoneDescriptionKey !==
-                (row.phoneDescriptionKey ?? undefined)
-            ) {
-                problems.push(
-                    `${row.id}: phone description ${row.phoneDescriptionKey}`
-                );
-            }
             if (!row.file.includes(`settings-${entry.section}-section`)) {
                 problems.push(`${row.id}: rendered in ${row.file}`);
             }
@@ -191,22 +173,11 @@ describe('settings search registry', () => {
         expect(mismatches).toEqual([]);
     });
 
-    // 3R-TEL-REGLAGES-MOTS-SOURIS-F1: a phone has no mouse to click with.
-    it('says these rows in the finger’s words on a phone', () => {
-        expect(
-            titledRows
-                .filter((row) => row.phoneDescriptionKey !== null)
-                .map((row) => row.id)
-        ).toEqual(['hidden-titles', 'fullscreen-channel-panel']);
-    });
-
     it('uses translation keys that exist in English', () => {
         const missing = SETTINGS_SEARCH_ENTRIES.flatMap((entry) =>
-            [
-                entry.labelKey,
-                entry.descriptionKey,
-                entry.phoneDescriptionKey,
-            ].filter((key): key is string => !!key && !translationExists(key))
+            [entry.labelKey, entry.descriptionKey].filter(
+                (key): key is string => !!key && !translationExists(key)
+            )
         );
 
         expect(missing).toEqual([]);

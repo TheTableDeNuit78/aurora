@@ -42,20 +42,11 @@ export interface Fixture {
     readonly window: JSDOM['window'];
 }
 
-/** Chromium's list for the entry types the probe observes. */
-export const FAKE_SUPPORTED_ENTRY_TYPES: readonly string[] = [
-    'layout-shift',
-    'long-animation-frame',
-    'longtask',
-];
-
 export function installFakePerformance(
     window: JSDOM['window'],
-    observers: FakeObserver[],
-    supportedEntryTypes: readonly string[] = FAKE_SUPPORTED_ENTRY_TYPES
+    observers: FakeObserver[]
 ): void {
     class FakePerformanceObserver implements FakeObserver {
-        static readonly supportedEntryTypes = supportedEntryTypes;
         disconnected = false;
         queue: FakeEntry[] = [];
         type: string | null = null;
@@ -103,13 +94,12 @@ export function installFakePerformance(
 export function createFixtureFromDom(
     dom: JSDOM,
     options: JourneyRendererProbeOptions,
-    bridge: boolean,
-    supportedEntryTypes: readonly string[] = FAKE_SUPPORTED_ENTRY_TYPES
+    bridge: boolean
 ): Fixture {
     const { window } = dom;
     const observers: FakeObserver[] = [];
     const bridgeCalls: unknown[] = [];
-    installFakePerformance(window, observers, supportedEntryTypes);
+    installFakePerformance(window, observers);
     // tsx (esbuild keepNames) rewrites named inner functions as
     // `__name(fn, 'name')` when it transpiles the probe for this test runner.
     // Playwright's Babel transform, which serializes the probe for the real

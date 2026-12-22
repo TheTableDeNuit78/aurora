@@ -1,7 +1,5 @@
 import type { WritableSignal } from '@angular/core';
-
-/** « Rescan »: at rest, checking the files, or just checked. */
-export type LibraryRescanState = 'idle' | 'busy' | 'done';
+import type { LibraryRescanState } from '../download-library.component';
 
 /** The library's « Checking… » stays at least this long, so it can be read. */
 export const LIBRARY_RESCAN_MIN_MS = 600;

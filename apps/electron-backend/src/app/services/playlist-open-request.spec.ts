@@ -50,7 +50,8 @@ describe('createPlaylistOpenRequest', () => {
         expect(first?.requestId).not.toEqual(second?.requestId);
     });
 
-    // A program may hand over a URI rather than a path.
+    // The Linux desktop entry ends in `%U`, so a double-click in the file
+    // manager delivers a URI rather than a path.
     it('accepts a file:// URI', () => {
         const filePath = resolve('/tmp/playlists/list.m3u');
 
@@ -119,9 +120,10 @@ describe('extractPlaylistOpenRequestsFromArgv', () => {
         ]);
     });
 
-    // One launch, one argument per file. The URIs are built from absolute
-    // paths, as in 'accepts a file:// URI': a URI without a drive letter is
-    // not a local file on Windows.
+    // `%U` hands over the whole selection, one argument per file.
+    // The URIs are built from absolute paths of the running system, as in
+    // 'accepts a file:// URI': on Linux they stay file:///home/user/…, and a
+    // URI without a drive letter is not a local file on Windows.
     it('keeps every playlist of a multi-file selection, in order', () => {
         const first = resolve('/home/user/first.m3u');
         const second = resolve('/home/user/second list.m3u8');

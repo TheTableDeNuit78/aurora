@@ -9,10 +9,6 @@ import type {
 } from '../shaka-engine/shaka-module.types';
 import type { ShakaVideoSession } from '../shaka-engine/shaka-video-session';
 import { buildQualityLevelLabels } from './quality-level-labels';
-import {
-    documentLocale,
-    nameAudioTracks,
-} from './web-video-native-audio-tracks';
 
 export interface WebVideoShakaControlsConfig {
     showCaptions: () => boolean;
@@ -71,21 +67,14 @@ export class WebVideoShakaControls {
     }
 
     getAudioTracks(): PlayerTrack[] {
-        const tracks = this.getPlayer()?.getAudioTracks() ?? [];
-        // The rule of every audio menu (`nameAudioTracks`).
-        const labels = nameAudioTracks(
-            tracks.map((track) => ({
-                label: track.label ?? undefined,
-                language: track.language,
-            })),
-            documentLocale()
+        return (this.getPlayer()?.getAudioTracks() ?? []).map(
+            (track, index) => ({
+                id: index,
+                label: track.label || track.language || `Audio ${index + 1}`,
+                selected: track.active,
+                language: track.language || undefined,
+            })
         );
-        return tracks.map((track, index) => ({
-            id: index,
-            label: labels[index] ?? '',
-            selected: track.active,
-            language: track.language || undefined,
-        }));
     }
 
     setAudioTrack(id: number): void {
@@ -161,8 +150,6 @@ export class WebVideoShakaControls {
             label: formatTextTrackLabel(track, index),
             selected: track.active,
             language: track.language || undefined,
-            // 3R-ST-FORCEE-HLS: a forced DASH text track, whatever its name.
-            ...(track.forced === true ? { forced: true } : {}),
         }));
     }
 

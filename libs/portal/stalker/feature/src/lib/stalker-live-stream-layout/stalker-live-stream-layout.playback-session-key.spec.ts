@@ -6,11 +6,11 @@ import { TranslateService } from '@ngx-translate/core';
 import { EMPTY, of } from 'rxjs';
 import { EpgRuntimeBridgeService } from '@iptvnator/epg/data-access';
 import { createPlaybackSessionKey } from '@iptvnator/playback/util';
-import { LiveLayoutSidebarStateService } from '@iptvnator/portal/shared/util';
 import {
-    StalkerStore,
-    type StalkerItvChannel,
-} from '@iptvnator/portal/stalker/data-access';
+    LiveLayoutSidebarStateService,
+    PORTAL_PLAYER,
+} from '@iptvnator/portal/shared/util';
+import { StalkerStore } from '@iptvnator/portal/stalker/data-access';
 import {
     PlaylistsService,
     RuntimeCapabilitiesService,
@@ -70,17 +70,13 @@ describe('StalkerLiveStreamLayoutComponent playback session ownership', () => {
         itvSelectedCategoryFromCache: signal(false),
         itvFullListLoading: signal(false),
         itvFullListProgress: signal(null),
-        itvFullChannelList: signal<StalkerItvChannel[]>([]),
-        itvFullListUnsupported: signal(false),
-        itvChannelsCategory: signal<string | null>(null),
+        itvFullChannelList: signal([]),
         isPaginatedContentLoading: signal(false),
         selectedItvEpgPrograms: signal([]),
         bulkItvEpgByChannel: signal({}),
         isLoadingBulkItvEpg: signal(false),
         setItvChannels: jest.fn(),
         setPage: jest.fn(),
-        setSearchPhrase: jest.fn(),
-        setSelectedCategory: jest.fn(),
         preloadItvChannels: jest.fn(),
         applyMappedItvEpg: jest.fn(),
         clearBulkItvEpgCache: jest.fn(),
@@ -122,7 +118,15 @@ describe('StalkerLiveStreamLayoutComponent playback session ownership', () => {
                 {
                     provide: SettingsStore,
                     useValue: {
+                        openStreamOnDoubleClick: signal(false),
                         resolvedEpgOffsetMinutes: signal(0),
+                    },
+                },
+                {
+                    provide: PORTAL_PLAYER,
+                    useValue: {
+                        isEmbeddedPlayer: () => true,
+                        openResolvedPlayback: jest.fn(),
                     },
                 },
                 {
@@ -134,10 +138,8 @@ describe('StalkerLiveStreamLayoutComponent playback session ownership', () => {
                     useValue: {
                         isCollapsedFor: () => signal(false),
                         areCategoriesHiddenFor: () => signal(false),
-                        channelsShowAloneFor: () => signal(false),
                         stateOf: () => signal('expanded'),
                         toggle: jest.fn(),
-                        expand: jest.fn(),
                     },
                 },
                 { provide: EpgRuntimeBridgeService, useValue: {} },
@@ -332,41 +334,5 @@ describe('StalkerLiveStreamLayoutComponent playback session ownership', () => {
         await request;
         expect(selectedItem()).toBe(channels[1]);
         expect(component.activePlayback()).toBeNull();
-    });
-
-    // Nothing reads the layout's auto-open: creating it IS the feature. Dropped
-    // as an unused member, no other spec fails and a card opens a silent page.
-    it('plays the channel a card handed over on arrival', async () => {
-        const playback = { streamUrl: 'https://two.example/live.m3u8' };
-        resolveItvPlayback.mockResolvedValueOnce(playback);
-        store.itvFullChannelList.set([{ ...channels[1], tv_genre_id: '7' }]);
-        store.itvFullListActive.set(true);
-        store.itvChannelsCategory.set('7');
-        window.history.replaceState(
-            {
-                openStalkerLiveItemId: 'channel-two',
-                openStalkerLivePlaylistId: 'playlist-one',
-            },
-            ''
-        );
-
-        const arrival = TestBed.createComponent(
-            StalkerLiveStreamLayoutComponent
-        );
-        try {
-            arrival.detectChanges();
-            await arrival.whenStable();
-
-            expect(store.setSelectedCategory).toHaveBeenCalledWith('7');
-            expect(selectedItem()?.id).toBe('channel-two');
-            expect(arrival.componentInstance.activePlayback()).toBe(playback);
-            expect(window.history.state).toEqual({});
-        } finally {
-            arrival.destroy();
-            store.itvFullChannelList.set([]);
-            store.itvFullListActive.set(false);
-            store.itvChannelsCategory.set(null);
-            window.history.replaceState({}, '');
-        }
     });
 });

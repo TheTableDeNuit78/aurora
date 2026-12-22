@@ -15,52 +15,12 @@ export function onCatalogImported(next: () => void): () => void {
 }
 
 export function signalCatalogImported(): void {
-    tell(listeners, 'catalog-imported');
-}
-
-/**
- * 3R-TEL-CATALOGUE: any change of a stored catalog — the live channels, a
- * title removed or changed, a category renamed, not only new films — so the
- * copy the phone keeps follows at once, never 6 h later.
- */
-const changeListeners = new Set<() => void>();
-
-export function onCatalogChanged(next: () => void): () => void {
-    changeListeners.add(next);
-    return () => {
-        changeListeners.delete(next);
-    };
-}
-
-export function signalCatalogChanged(): void {
-    tell(changeListeners, 'catalog-changed');
-}
-
-/**
- * 3R-ECOUTE-COMPTE-SUPPRIME: an account was deleted (or all of them), once
- * the worker answered. The French-sound listening stops reading its sheets
- * before the next one, not hours later.
- */
-const removalListeners = new Set<() => void>();
-
-export function onAccountsRemoved(next: () => void): () => void {
-    removalListeners.add(next);
-    return () => {
-        removalListeners.delete(next);
-    };
-}
-
-export function signalAccountsRemoved(): void {
-    tell(removalListeners, 'accounts-removed');
-}
-
-function tell(to: ReadonlySet<() => void>, name: string): void {
-    for (const listener of [...to]) {
+    for (const listener of [...listeners]) {
         try {
             listener();
         } catch (error) {
             // One listener's failure never keeps the next one from hearing it.
-            console.warn(`[${name}] listener failed:`, error);
+            console.warn('[catalog-imported] listener failed:', error);
         }
     }
 }

@@ -10,10 +10,7 @@ import {
 import { iteration } from './xtream-benchmark-report.fixtures';
 import { assertXtreamIterationResult } from './xtream-iteration-validity';
 import type { XtreamRawIterationResult } from './xtream-summary-contract';
-import {
-    validXtreamWorkerRequestIdentity,
-    xtreamSourceReceiptToleranceMs,
-} from './xtream-worker-request-identity';
+import { validXtreamWorkerRequestIdentity } from './xtream-worker-request-identity';
 
 test('enforces producer-coherent request identities and source-to-worker chronology', () => {
     const raw = createRaw(XTREAM_SCENARIO_ID.INITIAL_IMPORT_LARGE);
@@ -83,123 +80,59 @@ test('enforces producer-coherent request identities and source-to-worker chronol
     }
 });
 
-test('judges renderer sources on the clock lead the capture measured, and no more', () => {
-    // Windows anchors each process's time origin on its own: smokes s33 and
-    // s39 of 30 Nov 2026 had every renderer source 1.3 ms past the worker's
-    // receipt for a whole import, nothing reversed, and a fixed 1 ms threw
-    // the run away. The capture measures that lead (measureRendererClockLead)
-    // and judges its markers with it; the worker requests now use the same.
-    const raw = createRaw(XTREAM_SCENARIO_ID.INITIAL_IMPORT_LARGE);
-    const correlated = request(raw, 'DB_GET_CATEGORIES');
-    const receivedEpochMs = requireEpoch(correlated.requestReceivedEpochMs);
-    const ahead = { ...correlated, sourceEpochMs: receivedEpochMs + 1.3 };
-    const measured = xtreamSourceReceiptToleranceMs(1.25, 0.1);
-
-    assert.equal(measured, 1 + 1.25 + 0.1);
-    assert.equal(validXtreamWorkerRequestIdentity(ahead), false);
-    assert.equal(validXtreamWorkerRequestIdentity(ahead, measured), true);
-    // Past the measured bound (2.35 ms) — not on it: receipt + 2.35 − receipt
-    // rounds below 2.35 in floating point.
-    assert.equal(
-        validXtreamWorkerRequestIdentity(
-            { ...correlated, sourceEpochMs: receivedEpochMs + 2.4 },
-            measured
-        ),
-        false
-    );
-    // A renderer behind the main widens nothing; no bound under 1 ms, and an
-    // unreadable clock judges nothing.
-    assert.equal(xtreamSourceReceiptToleranceMs(-3, 0), 1);
-    assert.equal(validXtreamWorkerRequestIdentity({ ...correlated }, 0.5), false);
-    for (const [leadMs, uncertaintyMs] of [
-        [Number.NaN, 0],
-        [Number.POSITIVE_INFINITY, 0],
-        [0, Number.NaN],
-        [0, -0.1],
-    ] as const) {
-        assert.ok(
-            Number.isNaN(xtreamSourceReceiptToleranceMs(leadMs, uncertaintyMs))
-        );
-    }
-    assert.equal(
-        validXtreamWorkerRequestIdentity({ ...correlated }, Number.NaN),
-        false
-    );
-
-    // The whole run, judged on the clock its validity carries: the worker
-    // receipt 1.3 ms before the source (the fixture's spans sit apart from
-    // its worker times, so the source and its spans stay as they are).
-    const sourceEpochMs = requireEpoch(correlated.sourceEpochMs);
-    const shifted = withRequests(
-        raw,
-        replaceRequest(raw, correlated, {
-            requestReceivedEpochMs: sourceEpochMs - 1.3,
-        })
-    );
-    assert.throws(
-        () => assertXtreamIterationResult(shifted),
-        /invalid Xtream iteration/
-    );
-    assert.doesNotThrow(() =>
-        assertXtreamIterationResult(withRendererClock(shifted, 1.25, 0.1))
-    );
-    assert.throws(
-        () => assertXtreamIterationResult(withRendererClock(shifted, 0.2, 0)),
-        /invalid Xtream iteration/
-    );
-    for (const [leadMs, uncertaintyMs] of [
-        [Number.NaN, 0],
-        [0, -0.1],
-    ] as const) {
-        assert.throws(
-            () =>
-                assertXtreamIterationResult(
-                    withRendererClock(raw, leadMs, uncertaintyMs)
-                ),
-            /invalid Xtream iteration/
-        );
-    }
-});
-
-test('binds the single playlist delete to its real producer identity', () => {
-    // One worker invocation per delete (IPTVnator #1593): the empty NgRx
-    // persistence follow-up is gone — the real smoke s30 of 30 Nov 2026.
+test('binds populated and empty playlist deletes to their real producer identities', () => {
     const raw = createRaw(XTREAM_SCENARIO_ID.DELETE_LARGE);
-    assert.doesNotThrow(() => assertXtreamIterationResult(raw));
     const deletes = raw.databaseWorker.requests.evidence.filter(
         ({ operation }) => operation === 'DB_DELETE_PLAYLIST'
     );
-    assert.equal(deletes.length, 1);
-    const [populated] = deletes;
+    const populated = deletes.find(
+        (candidate) =>
+            JSON.stringify(requestItemCounts(candidate)) ===
+            JSON.stringify([100_100, 100_101])
+    );
+    const emptyFollowUp = deletes.find(
+        (candidate) =>
+            JSON.stringify(requestItemCounts(candidate)) ===
+            JSON.stringify([0, 1])
+    );
     assert.ok(populated?.operationId);
-    assert.deepEqual(requestItemCounts(populated), [100_100, 100_101]);
+    assert.ok(emptyFollowUp);
 
-    for (const identity of [
-        { operationId: null, operationIdUnavailableReason: null },
-        {
-            operationId: null,
-            operationIdUnavailableReason:
-                'preload-performance-marker-uncorrelated',
-        },
-        { operationId: '', operationIdUnavailableReason: null },
-    ] as const) {
-        assert.throws(
-            () =>
-                assertXtreamIterationResult(
-                    withRequests(raw, replaceRequest(raw, populated, identity))
-                ),
-            /invalid Xtream iteration/
-        );
-    }
+    const producerCoherent = replaceRequest(raw, emptyFollowUp, {
+        operationId: null,
+        operationIdUnavailableReason: null,
+    });
+    assert.doesNotThrow(() =>
+        assertXtreamIterationResult(withRequests(raw, producerCoherent))
+    );
+
+    const missingPopulatedIdentity = replaceRequest(raw, populated, {
+        operationId: null,
+        operationIdUnavailableReason: null,
+    });
+    assert.throws(
+        () =>
+            assertXtreamIterationResult(
+                withRequests(raw, missingPopulatedIdentity)
+            ),
+        /invalid Xtream iteration/
+    );
+    const fabricatedFollowUpIdentity = replaceRequest(raw, emptyFollowUp, {
+        operationId: 'fabricated-follow-up-operation',
+        operationIdUnavailableReason: null,
+    });
+    assert.throws(
+        () =>
+            assertXtreamIterationResult(
+                withRequests(raw, fabricatedFollowUpIdentity)
+            ),
+        /invalid Xtream iteration/
+    );
 });
 
 test('requires producer IPC IDs to preserve per-producer source chronology', () => {
-    // Two producer requests in a row: the delete has only one since
-    // IPTVnator #1593, so they are the import's first two with an IPC ID.
-    const raw = createRaw(XTREAM_SCENARIO_ID.INITIAL_IMPORT_LARGE);
-    const [first, second] = raw.databaseWorker.requests.evidence.filter(
-        ({ ipcCallId }) => ipcCallId !== null
-    );
+    const raw = createRaw(XTREAM_SCENARIO_ID.DELETE_LARGE);
+    const [first, second] = raw.databaseWorker.requests.evidence;
     assert.ok(first);
     assert.ok(second);
     assert.ok(first.ipcCallId !== null);
@@ -237,15 +170,15 @@ test('requires producer IPC IDs to preserve per-producer source chronology', () 
             }),
         /invalid Xtream iteration/
     );
-    // Gaps between IPC IDs are allowed: every ID times ten keeps the order.
-    const gapped = raw.databaseWorker.requests.evidence.map((candidate) =>
-        candidate.ipcCallId === null
-            ? candidate
-            : { ...candidate, ipcCallId: candidate.ipcCallId * 10 }
+    const gapped = raw.databaseWorker.requests.evidence.map(
+        (candidate, index) => ({
+            ...candidate,
+            ipcCallId: index === 0 ? 10 : 30,
+        })
     );
     const gappedIpcSpans = raw.phaseCapture.ipcSpans.map((span) => ({
         ...span,
-        ipcCallId: span.ipcCallId * 10,
+        ipcCallId: span.ipcCallId === first.ipcCallId ? 10 : 30,
     }));
     assert.doesNotThrow(() =>
         assertXtreamIterationResult({
@@ -359,21 +292,6 @@ function replaceRequest(
     return raw.databaseWorker.requests.evidence.map((candidate) =>
         candidate === target ? { ...candidate, ...replacement } : candidate
     );
-}
-
-function withRendererClock(
-    raw: XtreamRawIterationResult,
-    rendererClockLeadMs: number,
-    rendererClockUncertaintyMs: number
-): XtreamRawIterationResult {
-    return {
-        ...raw,
-        validity: {
-            ...raw.validity,
-            rendererClockLeadMs,
-            rendererClockUncertaintyMs,
-        },
-    };
 }
 
 function withRequests(

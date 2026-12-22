@@ -25,6 +25,19 @@ export type PlaylistDocumentStore = Pick<
     | 'dbSetAppState'
     | 'dbUpsertAppPlaylists'
 > & {
+    /** Browser-only cleanup ownership; callbacks never cross IPC. */
+    dbWithSourceCleanup?: <T>(operation: () => Promise<T>) => Promise<T>;
+    /** Browser-only conditional delete; the marker is set inside its transaction. */
+    dbPruneAppPlaylist?: (
+        id: string,
+        revision: string | undefined,
+        beforeDelete: () => void
+    ) => Promise<boolean>;
+    /** Local browser-only atomic read/modify/write; callbacks never cross IPC. */
+    dbMutateAppPlaylist?: (
+        id: string,
+        mutate: (current: Playlist | null) => Playlist
+    ) => Promise<Playlist>;
     dbUpsertAppPlaylist: (
         playlist: Playlist,
         operationId?: string
@@ -38,26 +51,6 @@ export type PlaylistDocumentStore = Pick<
             | 'dbRecoverLegacyPlaylists'
         >
     >;
-
-/**
- * The phone's cache of its linked server, in IndexedDB: every write that can
- * meet another tab's is atomic. The desktop app links to no server.
- */
-export type BrowserPlaylistStore = PlaylistDocumentStore & {
-    /** One tab at a time cleans up a deleted source. */
-    dbWithSourceCleanup: <T>(operation: () => Promise<T>) => Promise<T>;
-    /** Deletes the row only at that revision; the marker is set in its transaction. */
-    dbPruneAppPlaylist: (
-        id: string,
-        revision: string | undefined,
-        beforeDelete: () => void
-    ) => Promise<boolean>;
-    /** Reads, changes and writes the row in one transaction. */
-    dbMutateAppPlaylist: (
-        id: string,
-        mutate: (current: Playlist | null) => Playlist
-    ) => Promise<Playlist>;
-};
 
 /**
  * The server refused a write built on a playlist version another device has
@@ -102,6 +95,11 @@ export class PlaylistStorageBackend {
         this.finishInitialization();
     }
 
+    useServerStore(store: PlaylistDocumentStore): void {
+        this.installServerStore(store);
+        this.finishServerInitialization();
+    }
+
     kind(): PlaylistStorageKind {
         if (
             sourceConnection() ||
@@ -120,8 +118,8 @@ export class PlaylistStorageBackend {
         return this.localDocumentStore();
     }
 
-    /** The desktop app's own base, or `null` in a browser. */
-    private localDocumentStore(): PlaylistDocumentStore | null {
+    /** The native local projection, independent of the selected authority. */
+    localDocumentStore(): PlaylistDocumentStore | null {
         if (!this.runtime.supportsSqlite || typeof window === 'undefined') {
             return null;
         }

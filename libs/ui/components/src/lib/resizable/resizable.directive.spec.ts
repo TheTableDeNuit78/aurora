@@ -138,12 +138,9 @@ describe('ResizableDirective', () => {
         localStorage.setItem('sidebar-width', '300');
         const aside = render({ maxWidth: 560 });
 
-        expect(aside.style.getPropertyValue('--resizable-width')).toBe('300px');
         drag(aside, 100, 180);
 
         expect(aside.style.width).toBe('380px');
-        // What the element holds lays itself out by it while it slides.
-        expect(aside.style.getPropertyValue('--resizable-width')).toBe('380px');
         expect(localStorage.getItem('sidebar-width')).toBe('380');
     });
 

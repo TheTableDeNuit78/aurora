@@ -1,14 +1,9 @@
-import { signal, type Signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import {
     EpgImportProgress,
     EpgRuntimeBridgeService,
 } from './epg-runtime-bridge.service';
-import {
-    EpgPreferencesService,
-    EpgSourceSettingsService,
-    SettingsStore,
-} from '@iptvnator/services';
+import { SettingsStore, EpgSourceSettingsService } from '@iptvnator/services';
 import { ELECTRON_BRIDGE_SECURITY_ERROR_CODES } from '@iptvnator/shared/interfaces';
 import { EpgProgressService } from './epg-progress.service';
 
@@ -18,7 +13,6 @@ type WritablePartial<T> = { -readonly [K in keyof T]?: T[K] };
 describe('EpgProgressService', () => {
     let epgBridge: WritablePartial<EpgRuntimeBridgeService>;
     let sources: { waitForReconciliation: jest.Mock };
-    let preferences: { enabled: Signal<boolean> };
     let settingsStore: {
         getSettings: jest.Mock;
         getTrustOptions: jest.Mock;
@@ -26,7 +20,6 @@ describe('EpgProgressService', () => {
     };
 
     beforeEach(() => {
-        preferences = { enabled: signal(true) };
         sources = {
             waitForReconciliation: jest.fn().mockResolvedValue(undefined),
         };
@@ -60,7 +53,6 @@ describe('EpgProgressService', () => {
             providers: [
                 EpgProgressService,
                 { provide: EpgSourceSettingsService, useValue: sources },
-                { provide: EpgPreferencesService, useValue: preferences },
                 {
                     provide: EpgRuntimeBridgeService,
                     useValue: epgBridge,
@@ -91,9 +83,8 @@ describe('EpgProgressService', () => {
         epgBridge.supportsDataManagement = true;
         const service = configureService();
         errorRow();
-        expect(service.failures()).toHaveLength(1);
         emit({ url, status: 'cancelled', generation: 0 });
-        expect(service.failures()).toEqual([]);
+        expect(service.isVisible()).toBe(false);
         await service.retry(url);
         expect(epgBridge.forceFetchEpg).not.toHaveBeenCalled();
     });
@@ -142,9 +133,7 @@ describe('EpgProgressService', () => {
             finish();
             await retry;
             expect(epgBridge.forceFetchEpg).not.toHaveBeenCalled();
-            expect(service.imports().map((item) => item.status)).toEqual([
-                'loading',
-            ]);
+            expect(service.activeCount()).toBe(1);
         }
     );
 
@@ -155,52 +144,8 @@ describe('EpgProgressService', () => {
         emit({ url, status: 'cancelled', generation: 0 });
         emit({ url, status: 'loading', generation: 2 });
         jest.advanceTimersByTime(5000);
-        expect(service.imports().map((item) => item.status)).toEqual([
-            'loading',
-        ]);
+        expect(service.activeCount()).toBe(1);
         jest.useRealTimers();
-    });
-
-    // IPTVnator's panel dropped an ordinary failure after five seconds. The
-    // panel is gone (Hugo, 19 Dec 2026 at 01:13): the failure waits in
-    // Réglages ▸ EPG, however late the page is opened.
-    it('keeps an ordinary failure until the source is settled', () => {
-        jest.useFakeTimers();
-        const service = configureService();
-        emit({ url, status: 'error', error: 'HTTP error! status: 404' });
-        jest.advanceTimersByTime(60 * 60 * 1000);
-        expect(service.failures().map((item) => item.url)).toEqual([url]);
-
-        emit({ url, status: 'loading', generation: 1 });
-        expect(service.failures()).toEqual([]);
-        emit({ url, status: 'complete', generation: 1 });
-        jest.advanceTimersByTime(5000);
-        expect(service.imports()).toEqual([]);
-    });
-
-    it('lists the failures alone, and closes only the one asked', () => {
-        const service = configureService();
-        const other = 'https://example.com/other.xml';
-        emit({ url: 'https://example.com/loading.xml', status: 'loading' });
-        errorRow();
-        errorRow(other);
-        expect(service.failures().map((item) => item.url)).toEqual([
-            url,
-            other,
-        ]);
-
-        service.dismiss(url);
-        expect(service.failures().map((item) => item.url)).toEqual([other]);
-    });
-
-    it('says nothing of a failure while the guide is turned off', () => {
-        const enabled = signal(true);
-        preferences = { enabled };
-        const service = configureService();
-        errorRow();
-        expect(service.failures()).toHaveLength(1);
-        enabled.set(false);
-        expect(service.failures()).toEqual([]);
     });
 
     it('does not subscribe to progress events when EPG progress support is disabled', () => {
@@ -216,9 +161,10 @@ describe('EpgProgressService', () => {
         const listener = (epgBridge.onProgress as jest.Mock).mock.calls[0][0];
         const url = 'https://removed.example/guide.xml';
         listener({ url, status: 'queued' });
-        expect(service.imports()).toHaveLength(1);
+        expect(service.queuedCount()).toBe(1);
         listener({ url, status: 'cancelled' });
-        expect(service.imports()).toEqual([]);
+        expect(service.queuedCount()).toBe(0);
+        expect(service.isVisible()).toBe(false);
     });
 
     it('keeps a replacement import when an older queued batch finally cancels', () => {
@@ -229,9 +175,7 @@ describe('EpgProgressService', () => {
         listener({ url, status: 'queued', generation: 0 });
         listener({ url, status: 'loading', generation: 2 });
         listener({ url, status: 'cancelled', generation: 0 });
-        expect(service.imports().map((item) => item.status)).toEqual([
-            'loading',
-        ]);
+        expect(service.activeCount()).toBe(1);
     });
 
     it('does not force retry when EPG data management is disabled', async () => {

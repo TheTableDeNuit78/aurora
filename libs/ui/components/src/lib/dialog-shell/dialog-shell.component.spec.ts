@@ -6,6 +6,7 @@ import { DialogShellComponent } from './dialog-shell.component';
 import {
     DialogFooterDirective,
     DialogFooterStartDirective,
+    DialogHeaderEndDirective,
 } from './dialog-shell.directives';
 
 @Component({
@@ -13,6 +14,7 @@ import {
         DialogShellComponent,
         DialogFooterDirective,
         DialogFooterStartDirective,
+        DialogHeaderEndDirective,
     ],
     // The slot wrappers sit at the top level of the content: a control-flow
     // block there would be projected into the body, so the conditional
@@ -21,9 +23,10 @@ import {
         <app-dialog-shell
             heading="Remove playlist"
             subtitle="Pick how"
-            icon="folder"
+            icon="keyboard"
             [showClose]="showClose()"
         >
+            <span appDialogHeaderEnd>macOS</span>
             <p>Body text</p>
             <div appDialogFooterStart><button>Clear</button></div>
             <div appDialogFooter>
@@ -43,7 +46,7 @@ class FullHostComponent {
 @Component({
     imports: [DialogShellComponent],
     template: `
-        <app-dialog-shell heading="Downloaded episodes">
+        <app-dialog-shell heading="Keyboard shortcuts" [bodyFocusable]="true">
             <p>Body only</p>
         </app-dialog-shell>
     `,
@@ -94,7 +97,10 @@ describe('DialogShellComponent', () => {
             root
                 .querySelector('.app-dialog__icon mat-icon')
                 ?.getAttribute('data-mat-icon-name')
-        ).toBe('folder');
+        ).toBe('keyboard');
+        expect(
+            root.querySelector('.app-dialog__header-end')?.textContent?.trim()
+        ).toBe('macOS');
         expect(root.querySelector('.app-dialog__body')?.textContent).toContain(
             'Body text'
         );
@@ -168,5 +174,19 @@ describe('DialogShellComponent', () => {
         const root = await render(FullHostComponent, { showClose: false });
 
         expect(root.querySelector('.app-dialog__close')).toBeNull();
+    });
+
+    it('offers a named keyboard stop for informational content without adding one to forms', async () => {
+        const bare = await render(BareHostComponent);
+        const content = bare.querySelector('.app-dialog__body');
+        expect(content?.getAttribute('tabindex')).toBe('0');
+        expect(content?.getAttribute('role')).toBe('region');
+        expect(content?.getAttribute('aria-label')).toBe('Keyboard shortcuts');
+
+        TestBed.resetTestingModule();
+        const form = await render(FullHostComponent);
+        expect(
+            form.querySelector('.app-dialog__body')?.hasAttribute('tabindex')
+        ).toBe(false);
     });
 });

@@ -1,114 +1,127 @@
-import { createEnvironmentInjector, EnvironmentInjector } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
+import { MatSnackBar } from '@angular/material/snack-bar';
 import { patchState } from '@ngrx/signals';
 import { unprotected } from '@ngrx/signals/testing';
-import { ActionsSubject } from '@ngrx/store';
-import { PlaylistActions } from '@iptvnator/m3u-state';
+import { TranslateService } from '@ngx-translate/core';
 import {
     announceContentLanguageChange,
-    XTREAM_OPEN_CATALOGS,
+    DataService,
+    DatabaseService,
+    PlaybackPositionRuntimeBridgeService,
+    PlaylistsService,
+    RuntimeCapabilitiesService,
+    SettingsStore,
+    TmdbEnrichmentService,
+    XtreamPendingRestoreService,
 } from '@iptvnator/services';
 import { TmdbMatchService } from '@iptvnator/services/tmdb-match';
-import { tellOpenCatalogs } from '@iptvnator/services/xtream-daily-refresh';
-import { readFileSync } from 'node:fs';
-import { resolve } from 'node:path';
+import { PORTAL_PLAYER } from '@iptvnator/portal/shared/util';
 import { XtreamVodStream } from '@iptvnator/shared/interfaces';
+import {
+    XTREAM_DATA_SOURCE,
+    XtreamPlaylistData,
+} from '../data-sources/xtream-data-source.interface';
+import { XtreamApiService } from '../services/xtream-api.service';
 import {
     resolveXtreamVodPlaybackSource,
     type XtreamVodPlaybackItem,
 } from '../services/xtream-vod-playback-source';
+import { XtreamUrlService } from '../services/xtream-url.service';
+import { XtreamXmltvFallbackService } from '../services/xtream-xmltv-fallback.service';
 import { XtreamStore } from './xtream.store';
-import {
-    configureStore,
-    createDeferred,
-    PLAYLIST,
-    waitForCondition,
-} from './xtream.store.spec-helpers';
 import * as tmdbHelpers from './xtream-tmdb-enrichment';
 import * as detailsHelpers from './xtream-details-request';
 
-// C348 a (Hugo, 4 Dec 2026 at 13:36): « Masquer les vus » left on 29 Nov,
-// and the real store forgets its two saved choices as it starts.
-describe('XtreamStore forgets the old « Masquer les vus » choices', () => {
-    const keys = [
-        'aurora-catalog-hide-watched-vod',
-        'aurora-catalog-hide-watched-series',
-    ];
-    afterEach(() => {
-        for (const key of [...keys, 'aurora-other-key'])
-            localStorage.removeItem(key);
-        TestBed.resetTestingModule();
+const PLAYLIST: XtreamPlaylistData = {
+    id: 'playlist-b',
+    name: 'Portal B',
+    serverUrl: 'http://portal-b.example',
+    username: 'demo',
+    password: 'secret',
+    type: 'xtream',
+};
+
+function createDeferred<T>() {
+    let resolve!: (value: T) => void;
+    let reject!: (reason?: unknown) => void;
+    const promise = new Promise<T>((res, rej) => {
+        resolve = res;
+        reject = rej;
     });
 
-    it('erases both as it starts and keeps every other key', () => {
-        for (const key of keys) localStorage.setItem(key, '1');
-        localStorage.setItem('aurora-other-key', 'kept');
+    return { promise, reject, resolve };
+}
 
-        configureStore({ getVodInfo: jest.fn(), getVodStream: jest.fn() });
+async function waitForCondition(
+    predicate: () => boolean,
+    attempts = 20
+): Promise<void> {
+    for (let index = 0; index < attempts; index += 1) {
+        if (predicate()) {
+            return;
+        }
+        await Promise.resolve();
+        await new Promise((resolve) => setTimeout(resolve, 0));
+    }
 
-        expect(keys.map((key) => localStorage.getItem(key))).toEqual([
-            null,
-            null,
-        ]);
-        expect(localStorage.getItem('aurora-other-key')).toBe('kept');
+    throw new Error('Timed out waiting for test condition');
+}
+
+function configureStore(
+    xtreamApiService: {
+        getSeriesInfo?: jest.Mock;
+        getVodInfo: jest.Mock;
+        getVodStream: jest.Mock;
+    },
+    dataSource = {
+        getAllCategories: jest
+            .fn()
+            .mockResolvedValue([{ id: 7, xtream_id: 701 }]),
+        getCategories: jest.fn().mockResolvedValue([]),
+    },
+    tmdbEnrichment: object = { isEnabled: jest.fn(() => false) }
+) {
+    TestBed.configureTestingModule({
+        providers: [
+            XtreamStore,
+            { provide: MatSnackBar, useValue: { open: jest.fn() } },
+            {
+                provide: TranslateService,
+                useValue: { instant: (key: string) => key },
+            },
+            { provide: XTREAM_DATA_SOURCE, useValue: dataSource },
+            { provide: XtreamApiService, useValue: xtreamApiService },
+            { provide: DatabaseService, useValue: {} },
+            { provide: PlaylistsService, useValue: {} },
+            {
+                provide: PlaybackPositionRuntimeBridgeService,
+                useValue: {
+                    onPlaybackPositionUpdate: jest.fn(() => jest.fn()),
+                },
+            },
+            {
+                provide: RuntimeCapabilitiesService,
+                useValue: { supportsProviderEpg: false },
+            },
+            {
+                provide: SettingsStore,
+                useValue: {
+                    preferUploadedEpgOverXtream: jest.fn(() => false),
+                },
+            },
+            { provide: TmdbEnrichmentService, useValue: tmdbEnrichment },
+            { provide: XtreamPendingRestoreService, useValue: {} },
+            { provide: DataService, useValue: { sendIpcEvent: jest.fn() } },
+            { provide: XtreamUrlService, useValue: {} },
+            { provide: XtreamXmltvFallbackService, useValue: {} },
+            { provide: PORTAL_PLAYER, useValue: {} },
+        ],
     });
-});
 
-describe('XtreamStore joins the open catalogs (R5-cache, C207 b, C216 a)', () => {
-    afterEach(() => TestBed.resetTestingModule());
-
-    it('built, the store is where the update finds the open account: it takes the day, then reads a changed catalog again; destroyed, it leaves', async () => {
-        const dataSource = {
-            getAllCategories: jest.fn().mockResolvedValue([]),
-            getCategories: jest.fn().mockResolvedValue([]),
-        };
-        const store = configureStore(
-            { getVodInfo: jest.fn(), getVodStream: jest.fn() },
-            dataSource
-        );
-        store.setPlaylistId(PLAYLIST.id);
-        const catalogs = TestBed.inject(XTREAM_OPEN_CATALOGS);
-        expect(catalogs.size).toBe(1);
-
-        // Another account's update: nothing.
-        tellOpenCatalogs(catalogs, {
-            playlistId: 'playlist-a',
-            changed: true,
-            updateDate: 1,
-        });
-        expect(store.currentPlaylist()).toEqual(PLAYLIST);
-        // Its own: the day at once (R5-cache-vide), then the lists.
-        tellOpenCatalogs(catalogs, {
-            playlistId: PLAYLIST.id,
-            changed: true,
-            updateDate: 42,
-        });
-        expect(store.currentPlaylist()?.updateDate).toBe(42);
-        await waitForCondition(
-            () => dataSource.getCategories.mock.calls.length > 0
-        );
-
-        TestBed.resetTestingModule();
-        expect(catalogs.size).toBe(0);
-    });
-
-    it('the store, built at start, holds neither the update nor its reaction (R-octets-initiaux)', () => {
-        // The update's service weighed 3,284 bytes in the web's first load,
-        // a relay service 578 and the store's listener 287 (30 Nov 2026,
-        // renderer.initialBytes over 1,197,276): they load with the day's
-        // update or « Actualiser ».
-        const code = readFileSync(
-            resolve(__dirname, './xtream.store.ts'),
-            'utf8'
-        )
-            .replace(/\/\*[\s\S]*?\*\//g, '')
-            .replace(/\/\/.*$/gm, '');
-        expect(code).toMatch(/inject\(XTREAM_OPEN_CATALOGS\)/);
-        expect(code).not.toMatch(
-            /XtreamDailyRefreshService|tellOpenCatalogs|xtream-daily-refresh/
-        );
-    });
-});
+    const store = TestBed.inject(XtreamStore);
+    store.setCurrentPlaylist(PLAYLIST);
+    return store;
+}
 
 // Hugo, 17 Nov 2026: « Français seul, coché d'office ».
 describe('XtreamStore French-only content', () => {
@@ -164,75 +177,6 @@ describe('XtreamStore French-only content', () => {
                 type,
             ])
         ).toEqual([[PLAYLIST.id, 'movie']]);
-    });
-});
-
-// 3B-REPRISE-APRES-SUPPR (Hugo, 3 Dec 2026 at 19:25: « quand j'importe ma
-// save il remet mon compte mais je n'ai pas les vitrines »).
-describe('XtreamStore lets a deleted account go', () => {
-    afterEach(() => TestBed.resetTestingModule());
-
-    function heldAccount() {
-        TestBed.configureTestingModule({ providers: [ActionsSubject] });
-        const dataSource = {
-            getAllCategories: jest.fn().mockResolvedValue([]),
-            getCategories: jest.fn().mockResolvedValue([]),
-            clearSessionCache: jest.fn(),
-        };
-        const store = configureStore(
-            { getVodInfo: jest.fn(), getVodStream: jest.fn() },
-            dataSource
-        );
-        store.setPlaylistId(PLAYLIST.id);
-        patchState(unprotected(store), { isContentInitialized: true });
-        return { store, dataSource, actions: TestBed.inject(ActionsSubject) };
-    }
-
-    it('forgets the account it holds once its removal is committed, so the same id starts again', () => {
-        const { store, dataSource, actions } = heldAccount();
-
-        // Another account deleted, or another action: it keeps its own.
-        actions.next(
-            PlaylistActions.playlistRemovalCommitted({
-                playlistId: 'playlist-a',
-            })
-        );
-        actions.next(PlaylistActions.loadPlaylists());
-        expect(store.playlistId()).toBe(PLAYLIST.id);
-        expect(store.currentPlaylist()).toEqual(PLAYLIST);
-        expect(store.isContentInitialized()).toBe(true);
-
-        actions.next(
-            PlaylistActions.playlistRemovalCommitted({
-                playlistId: PLAYLIST.id,
-            })
-        );
-        expect(store.playlistId()).toBeNull();
-        expect(store.currentPlaylist()).toBeNull();
-        expect(store.isContentInitialized()).toBe(false);
-        expect(dataSource.clearSessionCache).toHaveBeenCalledWith(PLAYLIST.id);
-    });
-
-    // In the app the store and the actions end together, and the actions
-    // then stop on their own; a store ended before them stops listening.
-    it('listens no more once the store is gone, even before the app', () => {
-        const { actions } = heldAccount();
-        const child = createEnvironmentInjector(
-            [XtreamStore],
-            TestBed.inject(EnvironmentInjector)
-        );
-        const ended = child.get(XtreamStore);
-        expect(ended).not.toBe(TestBed.inject(XtreamStore));
-        ended.setPlaylistId(PLAYLIST.id);
-        child.destroy();
-
-        actions.next(
-            PlaylistActions.playlistRemovalCommitted({
-                playlistId: PLAYLIST.id,
-            })
-        );
-        expect(ended.playlistId()).toBe(PLAYLIST.id);
-        expect(TestBed.inject(XtreamStore).playlistId()).toBeNull();
     });
 });
 

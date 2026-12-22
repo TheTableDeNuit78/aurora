@@ -5,35 +5,32 @@ import {
     computed,
     inject,
     input,
+    linkedSignal,
     output,
 } from '@angular/core';
 import { MatIconButton } from '@angular/material/button';
 import { MatIcon } from '@angular/material/icon';
 import { MatTooltip } from '@angular/material/tooltip';
 import { normalizeDateLocale } from '@iptvnator/pipes';
+import { injectTranslationTick } from '@iptvnator/services';
 import {
-    injectTranslationTick,
-    TmdbCardPostersService,
-} from '@iptvnator/services';
+    categoryLanguageShown,
+    channelNameWithoutFrames,
+    titleDisplay,
+} from '@iptvnator/shared/interfaces';
 import {
-    PosterTwins,
     SheetPrefetchDirective,
     type SheetPrefetchEvent,
 } from '@iptvnator/ui/components';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { CoverTitlesService } from '../../cover-titles/cover-titles.service';
-import {
-    GridPosterArtwork,
-    tmdbPosterOf,
-} from '../grid-list/grid-poster-artwork';
-import { PosterDrawnDirective } from '../grid-list/poster-drawn.directive';
-import {
-    ContentCardCategoryNames,
-    shownCardName,
-} from './content-card-category-names';
+import { ContentCardCategoryNames } from './content-card-category-names';
 
 /** Channel-like cards always keep their label: logos rarely identify them. */
 const LABELLED_CONTENT_TYPES: ReadonlySet<string> = new Set(['live']);
+
+/** The types whose name Films writes clean, its language on the poster. */
+const CATALOG_TYPES: ReadonlySet<string> = new Set(['movie', 'series']);
 
 /**
  * The type badge's words, in the language shown (#25 of window 5: it read
@@ -55,7 +52,6 @@ const TYPE_BADGE_KEYS: ReadonlyMap<string, string> = new Map([
         MatIcon,
         MatIconButton,
         MatTooltip,
-        PosterDrawnDirective,
         SheetPrefetchDirective,
         TranslatePipe,
     ],
@@ -72,7 +68,6 @@ export class ContentCardComponent {
     private readonly coverTitles = inject(CoverTitlesService);
     private readonly categoryNames = inject(ContentCardCategoryNames);
     private readonly languageTick = injectTranslationTick();
-    private readonly tmdbPosters = inject(TmdbCardPostersService);
 
     /** URL of the poster image */
     readonly posterUrl = input<string>();
@@ -135,27 +130,14 @@ export class ContentCardComponent {
 
     /** Emitted when the remove button is clicked */
     readonly remove = output<void>();
-    /**
-     * What broke, as Films' cards keep it: a new address gets a fresh try.
-     * A favourite of a dead site (« AR - An Easy Girl (2019) », 20 Dec 2026)
-     * stayed empty while Films drew its poster from TMDB.
-     */
-    protected readonly artwork = new GridPosterArtwork(inject(PosterTwins));
-    /**
-     * The address drawn: the poster's own, its TMDB twin, then the poster
-     * TMDB gave the name; a channel's logo keeps its one address. None once
-     * every one broke.
-     */
-    protected readonly poster = computed(() =>
-        this.artwork.shown(this.posterUrl(), this.type() === 'live', () =>
-            tmdbPosterOf(
-                this.tmdbPosters,
-                { title: this.title() },
-                this.type() ?? ''
-            )
-        )
+    /** A failed poster URL falls back per card; a new URL gets a fresh try. */
+    protected readonly artworkFailed = linkedSignal({
+        source: this.posterUrl,
+        computation: () => false,
+    });
+    protected readonly artworkMissing = computed(
+        () => !this.posterUrl() || this.artworkFailed()
     );
-    protected readonly artworkMissing = computed(() => !this.poster());
     protected readonly postersOnly = computed(
         () =>
             this.allowPostersOnly() &&
@@ -163,20 +145,38 @@ export class ContentCardComponent {
             !LABELLED_CONTENT_TYPES.has(this.type() ?? '')
     );
     /**
-     * The card's accessible name and the posters-only caption keep the
-     * provider's name, as Films' do.
+     * A film's or series' name as Films writes it (`gridCardLabels`), as the
+     * old search and favourite cards did (`MediaCard.tsx:318`, `TitreMedia
+     * avecLangue={false}`): « FR - Dune (2021) » is « Dune (2021) » under a
+     * poster framed « FR » (seen by the 5 in global search on 22 Nov 2026 at
+     * 00:09). A channel keeps its name, its prefix written Direct's way, but
+     * not the provider's frames (idea 7, C104 A: « FR - TF1 FHD ◉ » reads
+     * « FR - TF1 FHD », as its tile in Direct). The card's accessible name
+     * and the posters-only caption keep the provider's name, as Films' do.
      */
+    private readonly display = computed(() =>
+        CATALOG_TYPES.has(this.type() ?? '') ? titleDisplay(this.title()) : null
+    );
     protected readonly shownTitle = computed(() =>
-        shownCardName(this.title(), this.type())
+        this.type() === 'live'
+            ? channelNameWithoutFrames(this.title())
+            : this.display()?.cardName || this.title()
     );
-    protected readonly language = computed(() =>
-        this.categoryNames.language(
-            this.title(),
-            this.type(),
-            this.playlistId(),
-            this.categoryId()
-        )
-    );
+    /**
+     * The language its name tells, else the one its category names — the
+     * category read only then, as the old card asked « alors seulement »
+     * (`MediaCard.tsx:72-80`; Films' `gridCardLabels`, D1202).
+     */
+    protected readonly language = computed(() => {
+        const display = this.display();
+        if (!display) return null;
+        if (display.language) return display.language;
+        const type = this.type();
+        if (type !== 'movie' && type !== 'series') return null;
+        return categoryLanguageShown(
+            this.categoryNames.name(this.playlistId(), type, this.categoryId())
+        );
+    });
     /** Empty where no badge is drawn (a film, an unknown type). */
     protected readonly typeBadge = computed(() => {
         this.languageTick();
@@ -219,5 +219,9 @@ export class ContentCardComponent {
     onRemoveClick(event: Event): void {
         event.stopPropagation();
         this.remove.emit();
+    }
+
+    onImageError(): void {
+        this.artworkFailed.set(true);
     }
 }

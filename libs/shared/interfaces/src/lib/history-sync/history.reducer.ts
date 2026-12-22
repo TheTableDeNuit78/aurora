@@ -52,18 +52,10 @@ export function applyHistoryOperation(
     const revision = state.revision + 1;
     if (!Number.isSafeInteger(revision))
         throw new Error('History revision exhausted');
-    // A clear keeps its time, so the PC's mirror can tell a PC view before
-    // it from one after it (Hugo, 1 Dec 2026 14:43: a series viewed on the
-    // PC came back after "Clear all" on the phone). It never moves back.
     if (operation.kind === 'clear')
         return {
             applied: true,
-            state: {
-                ...state,
-                revision,
-                cleared: revision,
-                clearedAt: Math.max(state.clearedAt ?? 0, now),
-            },
+            state: { ...state, revision, cleared: revision },
         };
     return {
         applied: true,

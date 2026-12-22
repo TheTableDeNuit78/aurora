@@ -3,14 +3,11 @@ import {
     fullCast,
     fullTvCast,
     pickAggregateRole,
-    limitCast,
+    topCast,
     unifiedTvCast,
 } from './tmdb-credits';
 import { trimDetailsForCache } from './tmdb-cache-payload';
 import type { TmdbTvDetails } from './tmdb.types';
-
-const topCast = (...args: Parameters<typeof fullCast>) =>
-    limitCast(fullCast(...args));
 
 describe('TMDB credits', () => {
     it('renders the same selected role from fresh and trimmed cache payloads', () => {

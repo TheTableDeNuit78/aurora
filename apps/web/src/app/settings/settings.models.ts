@@ -3,6 +3,9 @@ import {
     EpgViewMode,
     StartupBehavior,
     StartupWindowMode,
+    Theme,
+    ThemePreset,
+    VideoPlayer,
 } from '@iptvnator/shared/interfaces';
 
 /** Where an unknown or unavailable section param leads. */
@@ -21,6 +24,12 @@ export interface SettingsSection {
     visible: boolean;
     /** Navigation group; absent for sections pinned to the nav footer. */
     group?: string;
+}
+
+export interface ThemeOption {
+    value: Theme;
+    presetId?: ThemePreset['id'];
+    labelKey: string;
 }
 
 export interface StartupBehaviorOption {
@@ -42,6 +51,11 @@ export interface CoverSizeOption {
 export interface EpgViewModeOption {
     value: EpgViewMode;
     icon: string;
+    labelKey: string;
+}
+
+export interface SettingsPlayerOption {
+    id: VideoPlayer;
     labelKey: string;
 }
 

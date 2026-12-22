@@ -281,6 +281,14 @@ phase-event or metadata-callback allocation. Worker concurrency, SQL,
 transaction boundaries, progress ordering, and cancellation checkpoints are the
 same with and without profiling.
 
+### Shared history sidecar
+
+`DB_HISTORY_LOCAL` is a fixed read/compare-and-swap request, verified against the
+selected instance in main and validated again in the worker. Its additive history
+sidecar stores the projection, local-only choices and pending operations together.
+It does not write the legacy recently-viewed table or its recovery journal.
+Expected serialized bytes are captured before invoking renderer mutation logic.
+
 ### Cache history recovery
 
 The internal `xtream-history-recovery:` keys in `app_state` register Xtream cache
@@ -652,10 +660,11 @@ is unavailable or the SQLite playlist migration has not completed.
 2. `DB_REMOVE_FAVORITE`
 3. `DB_IS_FAVORITE`
 4. `DB_GET_FAVORITES`
-5. `DB_GET_ALL_GLOBAL_FAVORITES`
-6. `DB_REORDER_GLOBAL_FAVORITES`
-7. `DB_RESTORE_XTREAM_FAVORITES`
-8. `DB_GET_FAVORITES_FOR_BACKUP`
+5. `DB_GET_GLOBAL_FAVORITES`
+6. `DB_GET_ALL_GLOBAL_FAVORITES`
+7. `DB_REORDER_GLOBAL_FAVORITES`
+8. `DB_RESTORE_XTREAM_FAVORITES`
+9. `DB_GET_FAVORITES_FOR_BACKUP`
 
 Xtream favorites persist known provider-ID conflicts in `identity_conflict`; a later
 sparse refresh cannot clear them. Full saved TMDB/year confirmation may clear the flag,
@@ -872,7 +881,11 @@ process environment.
 ### Packaged artifact verification
 
 `tools/packaging/verify-electron-package-layout.mjs` verifies packaged worker
-artifacts in the unpacked Windows app resources.
+artifacts for:
+
+1. Linux unpacked resources
+2. macOS app bundles
+3. Windows unpacked app resources
 
 The verifier's `workerFiles` list currently checks:
 
@@ -880,8 +893,13 @@ The verifier's `workerFiles` list currently checks:
 2. `database.worker.js`
 
 The playlist refresh bundle is produced by the worker build, but is not yet a
-third explicit `workerFiles` check. The verifier also checks
-`better-sqlite3` in one approved unpacked node_modules location.
+third explicit `workerFiles` check. The verifier also checks:
+
+1. `better-sqlite3` in one approved unpacked node_modules location
+2. Snap packaging compatibility settings for `better-sqlite3`:
+    - `snap.base = core22`
+    - Snap launch args keep the X11 fallback
+    - Snap and the other non-Flatpak Linux artifacts build on Ubuntu 22.04, while Flatpak builds on a separate Ubuntu 24.04 CI runner
 
 ### Development rebuild rule
 
@@ -1043,7 +1061,9 @@ pnpm nx run electron-backend:build-worker
 pnpm exec tsc -p apps/electron-backend/tsconfig.app.json --noEmit
 pnpm exec tsc -p apps/web/tsconfig.app.json --noEmit
 pnpm nx run electron-backend-e2e:e2e -- --project=electron --grep "Electron Xtream Responsiveness"
-pnpm run verify:package-layout
+pnpm run verify:package-layout -- macos arm64
+pnpm run verify:package-layout -- linux
+pnpm run verify:package-layout -- windows
 ```
 
 ### Electron runtime validation
@@ -1053,7 +1073,7 @@ pnpm nx serve electron-backend
 agent-browser --cdp 9222 tab list
 agent-browser --cdp 9222 tab 1
 agent-browser --cdp 9222 snapshot -i -c -d 3
-pnpm run smoke:packaged
+pnpm run smoke:packaged -- macos arm64
 ```
 
 When worker-backed behavior changed, rebuild and restart before reconnecting:
@@ -1137,3 +1157,14 @@ When adding another heavy SQLite operation:
 6. Reuse existing preload/service APIs where possible instead of creating a new
    renderer-facing contract.
 7. Re-run the worker unit test and at least one Electron runtime smoke.
+
+### Optional favorites projection
+
+`DB_FAVORITES_LOCAL` follows the fixed local CAS protocol used by activity, with
+independent favorite record types and tables. The main handler verifies the
+selected source-server instance before dispatch; only the worker opens SQLite.
+Projection and pending membership operations commit in one synchronous SQLite
+transaction. Renderer retries preserve sibling-window changes and recheck the
+captured consent/source ownership. No callback, SQL or media address crosses this
+bridge. The worker bundler explicitly maps the favorites secondary entries before
+the parent interface/database aliases.

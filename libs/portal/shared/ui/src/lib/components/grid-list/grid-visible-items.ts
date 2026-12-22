@@ -81,7 +81,6 @@ function sameSlice<T>(previous: readonly T[], next: readonly T[]): boolean {
 export function watchGridVisibleItems<T extends object>(
     items: Signal<readonly T[]>,
     active: () => boolean,
-    /** The items on screen. */
     report: (visible: readonly T[]) => void,
     /** Signals that lay the cards out anew (a view, a size), read for change. */
     layout?: () => unknown

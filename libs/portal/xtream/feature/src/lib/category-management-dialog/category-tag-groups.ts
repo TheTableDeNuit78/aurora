@@ -1,15 +1,29 @@
-import { categoryLabel } from '@iptvnator/shared/interfaces';
-
 /**
  * The old Aurora's « Catégories à afficher » listed the categories by the tag
  * their provider writes on the name (`CatalogBrowser.tsx:63-69`, :1061-1075):
  * « |FR| Action », « Action [FR] », « EN | Drama ». The fullest group first;
  * the categories without a tag last, under a name of the app's own.
  *
- * The tag is the label the categories column groups by too (`categoryLabel`,
- * C310): one reading for both, where each had its own and the same
- * « VOD - ACTION [FR] » was FR here, VOD in the column.
+ * Better than the old reading: a dash parts a tag from the name only when a
+ * space touches it (« FR - Action », « AR- Films »), or after a code of two
+ * capitals (« FR-Action »). Otherwise it is one word — the old one filed
+ * « Sci-Fi » under « SCI » and « Hip-Hop » under « HIP ».
  */
+const TAGS = [
+    /^\s*\|\s*([\p{L}0-9 ]{2,14}?)\s*\|/u,
+    /\[([A-Za-zÀ-ÿ .]{2,12})\]\s*$/,
+    /^\s*\[?(\p{L}{2,4})\]?(?:\s*[|:]|\s+[-–—]|[-–—]\s)/u,
+    /^\s*\[?([A-Z]{2})\]?[-–—]/,
+];
+
+/** The provider's tag, upper-cased, or `null`. */
+export function categoryTag(name: string): string | null {
+    for (const tag of TAGS) {
+        const found = tag.exec(name)?.[1].trim();
+        if (found) return found.toUpperCase();
+    }
+    return null;
+}
 
 export interface CategoryTagGroup<T> {
     /** `null`: the categories without a tag. */
@@ -27,7 +41,7 @@ export interface CategoryTagGroup<T> {
 export function groupByTag<T extends { name: string }>(
     categories: readonly T[]
 ): CategoryTagGroup<T>[] {
-    const tags = categories.map((category) => categoryLabel(category.name));
+    const tags = categories.map((category) => categoryTag(category.name));
     const tally = new Map<string | null, number>();
     for (const tag of tags) tally.set(tag, (tally.get(tag) ?? 0) + 1);
     const groups = new Map<string | null, T[]>();

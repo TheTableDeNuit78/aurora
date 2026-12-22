@@ -8,12 +8,8 @@ import {
 } from '@angular/core';
 import { OverlayContainer } from '@angular/cdk/overlay';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { MatTooltip } from '@angular/material/tooltip';
-import { By } from '@angular/platform-browser';
 import { NoopAnimationsModule } from '@angular/platform-browser/animations';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
-import { readFileSync } from 'node:fs';
-import { resolve } from 'node:path';
 import {
     CHANNEL_PANEL_CLOSE_GRACE_MS,
     CHANNEL_PANEL_HINT_IDLE_MS,
@@ -30,7 +26,10 @@ import {
     imports: [FullscreenChannelPanelComponent],
     template: `
         <div #stage class="stage">
-            <app-fullscreen-channel-panel [stage]="stage" />
+            <app-fullscreen-channel-panel
+                [stage]="stage"
+                [enabled]="panelEnabled()"
+            />
         </div>
         <ng-template #panel let-searchTerm="searchTerm" let-close="close">
             <div data-test-id="host-list">{{ searchTerm() }}</div>
@@ -50,6 +49,7 @@ class HostComponent implements FullscreenChannelPanelHost {
     private readonly panelRef =
         viewChild<TemplateRef<FullscreenChannelPanelContext>>('panel');
     readonly enabled = signal(true);
+    readonly panelEnabled = signal(true);
     readonly panelTemplate = computed(() =>
         this.enabled() ? (this.panelRef() ?? null) : null
     );
@@ -210,6 +210,23 @@ describe('FullscreenChannelPanelComponent', () => {
 
         expect(hotZone()).toBeNull();
         expect(panel()).toBeNull();
+    });
+
+    it('withdraws everything while the view disables it (native-view Embedded MPV)', () => {
+        setFullscreen(stage);
+        openByHover();
+        expect(isOpen()).toBe(true);
+
+        host.panelEnabled.set(false);
+        fixture.detectChanges();
+        expect(panel()).toBeNull();
+        expect(hotZone()).toBeNull();
+
+        host.panelEnabled.set(true);
+        fixture.detectChanges();
+        expect(isOpen()).toBe(false);
+        expect(hotZone()).not.toBeNull();
+        expect(query('host-list')).toBeNull();
     });
 
     describe('CDK overlays opened from the list', () => {
@@ -669,33 +686,14 @@ describe('FullscreenChannelPanelComponent', () => {
         expect(isOpen()).toBe(true);
     });
 
-    // 3R-ECHAP-BULLE-LISTE-PLEIN-ECRAN-F4: the close button's tooltip names
-    // Escape, and took the first press for itself (Material, on <body>).
-    it('closes on the first Escape, the tooltip of its close button shown', () => {
+    it('closes on Escape', () => {
         setFullscreen(stage);
         openByHover();
-        query('fullscreen-channel-panel-close')?.dispatchEvent(
-            new MouseEvent('mouseenter')
-        );
-        jest.advanceTimersByTime(20);
-        expect(document.querySelector('.mat-mdc-tooltip-show')).not.toBeNull();
-        const page = jest.fn();
-        document.addEventListener('keydown', page);
 
-        const escape = new KeyboardEvent('keydown', {
-            key: 'Escape',
-            keyCode: 27,
-            bubbles: true,
-            cancelable: true,
-        });
-        document.body.dispatchEvent(escape);
-        document.removeEventListener('keydown', page);
+        document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
         fixture.detectChanges();
 
         expect(isOpen()).toBe(false);
-        // Used up: neither fullscreen nor the page behind hears it.
-        expect(escape.defaultPrevented).toBe(true);
-        expect(page).not.toHaveBeenCalled();
     });
 
     it('consumes only the Escape that closes the panel', () => {
@@ -743,32 +741,6 @@ describe('FullscreenChannelPanelComponent', () => {
         expect(query('host-list')).toBeNull();
         openByHover();
         expect(query('host-list')?.textContent?.trim()).toBe('');
-    });
-
-    // 3R-INFOBULLES-ESC-EN-ANGLAIS-F5 (19 Dec 2026): « Échap » in French, as
-    // the guide says it, not « Esc » written in the page.
-    it.each([
-        ['fr', 'Échap'],
-        ['en', 'Esc'],
-    ])('names Escape on its close button in %s', (lang, escape) => {
-        const strings = JSON.parse(
-            readFileSync(
-                resolve(process.cwd(), `apps/web/src/assets/i18n/${lang}.json`),
-                'utf8'
-            )
-        );
-        const translate = TestBed.inject(TranslateService);
-        translate.setTranslation(lang, strings);
-        translate.use(lang);
-        setFullscreen(stage);
-        openByHover();
-
-        const close = fixture.debugElement.query(
-            By.css('[data-test-id="fullscreen-channel-panel-close"]')
-        );
-        expect(close.injector.get(MatTooltip).message).toBe(
-            `${strings.EMBEDDED_MPV.PLAYER.HIDE_CHANNEL_LIST} (${escape})`
-        );
     });
 
     describe('host without a search field (series episodes)', () => {

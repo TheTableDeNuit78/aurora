@@ -20,37 +20,24 @@ jest.mock('@faker-js/faker', () => ({
 // was, and every other movie lists none.
 
 describe('marketing movie subtitles', () => {
-    // Built in each test (C441 A): built at load, Stryker ties the generator to none.
-    let vodStreams: ReturnType<
-        typeof buildMarketingPortalFixture
-    >['vodStreams'];
-    let subtitled: (typeof vodStreams)[number];
-    beforeEach(() => {
-        ({ vodStreams } = buildMarketingPortalFixture());
-        const [harbor] = vodStreams;
-        subtitled = vodStreams.filter(
-            (stream) => stream.category_id === harbor.category_id
-        )[1];
-    });
+    const { vodStreams } = buildMarketingPortalFixture();
+    const [harbor] = vodStreams;
+    const subtitled = vodStreams.filter(
+        (stream) => stream.category_id === harbor.category_id
+    )[1];
 
     it('lists French and English subtitles for the second movie of Black Harbor’s category', () => {
         expect(subtitled).toBeDefined();
         expect(subtitled.name).not.toBe('Black Harbor');
         const { movie_data } = buildMarketingVodDetails(subtitled);
-        // 4-14: on this server itself (subtitle-fixtures.ts), so a download
-        // fetches them without Internet.
         expect(movie_data?.subtitles).toEqual([
             {
                 language: 'fr',
-                url: expect.stringMatching(
-                    /^http:\/\/localhost:\d+\/subtitles\/[a-z0-9-]+\.fr\.srt$/
-                ),
+                url: expect.stringMatching(/^https?:\/\/.+\.srt$/),
             },
             {
                 language: 'en',
-                url: expect.stringMatching(
-                    /^http:\/\/localhost:\d+\/subtitles\/[a-z0-9-]+\.en\.srt$/
-                ),
+                url: expect.stringMatching(/^https?:\/\/.+\.srt$/),
             },
         ]);
     });

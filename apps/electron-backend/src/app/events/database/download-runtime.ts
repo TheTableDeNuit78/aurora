@@ -23,23 +23,17 @@ import {
     removePartialFile,
 } from './download-finalize';
 import { transferWithReconnects } from './download-reconnect';
-import { readQueueOrder, RUNNING_QUEUE_POSITION } from './download-queue-order';
 import {
     requestDownloadCancellation,
     requestDownloadPause,
-    requestDownloadYield,
-    type DownloadsDatabase,
     type DownloadTask,
 } from './download-task';
 import { describeError } from './download-transfer';
-import { basename, dirname } from 'node:path';
 
 export { broadcastDownloadUpdate, setMainWindow } from './download-broadcast';
 
 const downloadQueue: DownloadTask[] = [];
 let activeDownload: DownloadTask | null = null;
-/** 4-22: the next start is being read from the database's order. */
-let choosingNext = false;
 const settlementWaiters = new Map<number, Array<() => void>>();
 
 export function enqueueDownload(task: DownloadTask): void {
@@ -55,11 +49,6 @@ export function enqueueDownload(task: DownloadTask): void {
     downloadQueue.push(task);
     broadcastDownloadUpdate();
     void processQueue();
-}
-
-/** One runs or waits its turn: the account's place is the downloads'. */
-export function hasDownloadsUnderWay(): boolean {
-    return activeDownload !== null || choosingNext || downloadQueue.length > 0;
 }
 
 export async function pauseDownload(downloadId: number): Promise<boolean> {
@@ -196,64 +185,13 @@ export function removeDownloadFromRuntime(downloadId: number): boolean {
     return true;
 }
 
-/**
- * 4-22 (C553 A, question 2): the running download steps aside for
- * `downloadId`, put first, when its server can resume it; otherwise it
- * finishes and `downloadId` starts right after. `activeId` is null when
- * nothing else runs.
- */
-export function yieldActiveDownloadTo(downloadId: number): {
-    activeId: number | null;
-    yielded: boolean;
-} {
-    if (!activeDownload || activeDownload.id === downloadId) {
-        return { activeId: null, yielded: false };
-    }
-    return {
-        activeId: activeDownload.id,
-        yielded: requestDownloadYield(activeDownload),
-    };
-}
-
-/**
- * 4-22: the queued task first in the database's order — the list's order —,
- * instead of the first arrived. Without a readable order, the first arrived.
- */
-async function takeNextQueued(): Promise<DownloadTask | undefined> {
-    let order: number[];
-    try {
-        order = await readQueueOrder(
-            await getDatabase(),
-            downloadQueue.map((task) => task.id)
-        );
-    } catch {
-        order = [];
-    }
-    // Read after the wait: a pause or a cancel may have taken one meanwhile.
-    const nextId = order.find((id) =>
-        downloadQueue.some((task) => task.id === id)
-    );
-    const index =
-        nextId === undefined
-            ? 0
-            : downloadQueue.findIndex((task) => task.id === nextId);
-    return downloadQueue.splice(index, 1)[0];
-}
-
 async function processQueue(): Promise<void> {
-    if (activeDownload || choosingNext || downloadQueue.length === 0) {
+    if (activeDownload || downloadQueue.length === 0) {
         return;
     }
 
-    choosingNext = true;
-    let task: DownloadTask | undefined;
-    try {
-        task = await takeNextQueued();
-    } finally {
-        choosingNext = false;
-    }
+    const task = downloadQueue.shift();
     if (!task) {
-        if (downloadQueue.length > 0) void processQueue();
         return;
     }
 
@@ -267,34 +205,6 @@ async function processQueue(): Promise<void> {
         );
         finishTask(task);
     }
-}
-
-/**
- * A pause keeps the partial and the row paused. A download stepping aside
- * (4-22) is written waiting, then queued again as a resume would rebuild it
- * from its row (`download-resume-requests.ts`): its place, just behind the one
- * put first, was written before it stopped.
- */
-async function settlePause(
-    db: DownloadsDatabase,
-    task: DownloadTask
-): Promise<void> {
-    if (!task.yieldRequested) {
-        await persistPause(db, task);
-        return;
-    }
-    await persistPause(db, task, 'queued');
-    const filePath = task.filePath ?? null;
-    downloadQueue.push({
-        directory: filePath ? dirname(filePath) : task.directory,
-        fileName: filePath ? basename(filePath) : task.fileName,
-        filePath,
-        headers: task.headers,
-        id: task.id,
-        resumeValidator: task.resumeValidator ?? null,
-        totalBytes: task.totalBytes ?? null,
-        url: task.url,
-    });
 }
 
 function finishTask(task: DownloadTask): void {
@@ -313,8 +223,6 @@ async function startDownload(task: DownloadTask): Promise<void> {
         .update(schema.downloads)
         .set({
             errorMessage: null,
-            // 4-22: it heads the queue's order, as the list shows it.
-            queuePosition: RUNNING_QUEUE_POSITION,
             status: 'downloading',
             updatedAt: sql`CURRENT_TIMESTAMP`,
         })
@@ -328,7 +236,7 @@ async function startDownload(task: DownloadTask): Promise<void> {
             return;
         }
         if (task.pauseRequested) {
-            await settlePause(db, task);
+            await persistPause(db, task);
             return;
         }
 
@@ -366,7 +274,7 @@ async function startDownload(task: DownloadTask): Promise<void> {
             return;
         }
         if (task.pauseRequested) {
-            await settlePause(db, task);
+            await persistPause(db, task);
             return;
         }
 
@@ -389,7 +297,7 @@ async function startDownload(task: DownloadTask): Promise<void> {
             return;
         }
         if (task.pauseRequested) {
-            await settlePause(db, task);
+            await persistPause(db, task);
             return;
         }
 
@@ -400,7 +308,7 @@ async function startDownload(task: DownloadTask): Promise<void> {
             return;
         }
         if (task.pauseRequested) {
-            await settlePause(db, task);
+            await persistPause(db, task);
             return;
         }
 

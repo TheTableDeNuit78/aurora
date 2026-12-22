@@ -3,10 +3,8 @@ import type { SQL } from 'drizzle-orm';
 import {
     frenchContentCondition,
     frenchContentConditionOf,
-    heardFrenchXtreamIds,
     noteHeardFrenchWrite,
     registerContentLanguageFunctions,
-    reloadHeardFrenchOnNextRead,
     setFrenchContentOnlyFilter,
 } from './content-language-filter';
 
@@ -97,35 +95,6 @@ describe('the ids of the titles heard in French, in the SQL of a read', () => {
         expect(
             render(frenchContentConditionOf('account-c', 'movie'))?.sql
         ).toContain('"content"."xtream_id" IN (42))');
-    });
-
-    // 3R-ECOUTE-TOUT: a new PC's Firebase read-back wrote the rows on the
-    // main process's connection; the worker's filter takes them at once.
-    it('reads every row of titles heard again once told another connection wrote some', () => {
-        let rows: { key: string; value: string }[] = [];
-        registerContentLanguageFunctions({
-            function: () => undefined,
-            prepare: () => ({
-                all: (like: string) =>
-                    like.startsWith('aurora:heard-french:') ? rows : [],
-            }),
-        } as never);
-        expect(heardFrenchXtreamIds('account-d', 'movie')).toEqual([]);
-        rows = [
-            {
-                key: 'aurora:heard-french:account-d',
-                value: JSON.stringify({
-                    'movie:51': heard('NL - Synthetic Five'),
-                }),
-            },
-        ];
-        expect(heardFrenchXtreamIds('account-d', 'movie')).toEqual([]);
-
-        reloadHeardFrenchOnNextRead();
-        expect(heardFrenchXtreamIds('account-d', 'movie')).toEqual([51]);
-        expect(
-            render(frenchContentConditionOf('account-d', 'movie'))?.sql
-        ).toContain('"content"."xtream_id" IN (51))');
     });
 
     it('adds nothing while the filter is off', () => {

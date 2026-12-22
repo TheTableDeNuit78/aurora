@@ -15,10 +15,7 @@ function requireSnapshot(
 
 describe('XtreamPendingRestoreService', () => {
     const playlistId = 'playlist-1';
-    let storageKey: ReturnType<typeof getXtreamPendingRestoreStorageKey>;
-    beforeEach(() => {
-        storageKey = getXtreamPendingRestoreStorageKey(playlistId);
-    });
+    const storageKey = getXtreamPendingRestoreStorageKey(playlistId);
     let service: XtreamPendingRestoreService;
 
     beforeEach(() => {
@@ -284,7 +281,9 @@ describe('XtreamPendingRestoreService', () => {
         const olderStarted = new Promise<void>((resolve) => {
             signalOlderStarted = resolve;
         });
-        const olderSnapshot = requireSnapshot(service.set(playlistId, state));
+        const olderSnapshot = requireSnapshot(
+            service.set(playlistId, state)
+        );
         const olderApplication = service.applyAndConsume(
             playlistId,
             olderSnapshot,
@@ -295,11 +294,15 @@ describe('XtreamPendingRestoreService', () => {
         );
         await olderStarted;
 
-        const newerSnapshot = requireSnapshot(service.set(playlistId, state));
+        const newerSnapshot = requireSnapshot(
+            service.set(playlistId, state)
+        );
         expect(newerSnapshot.revision).not.toBe(olderSnapshot.revision);
         releaseOlder();
 
-        await expect(olderApplication).resolves.toBe('superseded');
+        await expect(
+            olderApplication
+        ).resolves.toBe('superseded');
         expect(service.getSnapshotOrThrow(playlistId)).toEqual(newerSnapshot);
     });
 
@@ -319,9 +322,13 @@ describe('XtreamPendingRestoreService', () => {
         );
 
         await expect(
-            service.applyAndConsume(playlistId, olderSnapshot, async () => {
-                throw new Error('database is locked');
-            })
+            service.applyAndConsume(
+                playlistId,
+                olderSnapshot,
+                async () => {
+                    throw new Error('database is locked');
+                }
+            )
         ).rejects.toThrow('database is locked');
         const newerSnapshot = requireSnapshot(
             service.set(playlistId, newerState)
@@ -329,7 +336,11 @@ describe('XtreamPendingRestoreService', () => {
         const applyNewer = jest.fn().mockResolvedValue(undefined);
 
         await expect(
-            service.applyAndConsume(playlistId, newerSnapshot, applyNewer)
+            service.applyAndConsume(
+                playlistId,
+                newerSnapshot,
+                applyNewer
+            )
         ).resolves.toBe('consumed');
         expect(applyNewer).toHaveBeenCalledTimes(1);
     });

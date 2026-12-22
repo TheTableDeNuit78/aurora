@@ -34,9 +34,7 @@
                         {{ summary()?.title }}
                     </span>
                 } @else {
-                    <span>{{
-                        sourceLabel() || ('EPG.GUIDE.TITLE' | translate)
-                    }}</span>
+                    <span>{{ sourceLabel() }}</span>
                 }
             </span>
         </button>

@@ -70,7 +70,7 @@
         attributeFilter: ['class'],
     });
 
-    // The dashboard showcase under the intro (dashboard-hero-rotation.e2e.ts):
+    // The dashboard showcase under the intro (dashboard-hero-intro.e2e.ts):
     // frame by frame while the intro is there, is the showcase on the page,
     // does it turn, which dot is active; after it, when its first title
     // gives way. Stops then, or 20 s after the intro has gone.

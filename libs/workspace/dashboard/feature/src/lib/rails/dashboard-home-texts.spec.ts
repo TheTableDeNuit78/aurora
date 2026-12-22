@@ -34,16 +34,16 @@ describe('the Home page, in the old one’s words', () => {
 
     it('asks for one and for many, saying what leaves and what stays', () => {
         expect(fr['CLEAR_CONTINUE_WATCHING_MESSAGE_ONE']).toBe(
-            'Retirer 1 titre commencé de ton accueil\u00a0? Il garde où tu en es\u00a0: la fiche et le lecteur reprennent au même endroit, et il revient ici dès que tu le relis.'
+            'Retirer 1 titre commencé de ton accueil ? Il garde où tu en es : la fiche et le lecteur reprennent au même endroit, et il revient ici dès que tu le relis.'
         );
         expect(fr['CLEAR_CONTINUE_WATCHING_MESSAGE_OTHER']).toBe(
-            'Retirer {{count}} titres commencés de ton accueil\u00a0? Chacun garde où tu en es\u00a0: la fiche et le lecteur reprennent au même endroit, et il revient ici dès que tu le relis.'
+            'Retirer {{count}} titres commencés de ton accueil ? Chacun garde où tu en es : la fiche et le lecteur reprennent au même endroit, et il revient ici dès que tu le relis.'
         );
         expect(fr['CLEAR_LIVE_MESSAGE_ONE']).toBe(
-            'Retirer 1 chaîne de ton accueil\u00a0? Elle reste dans ton Historique, et revient ici dès que tu la regardes.'
+            'Retirer 1 chaîne de ton accueil ? Elle reste dans ton Historique, et revient ici dès que tu la regardes.'
         );
         expect(fr['CLEAR_LIVE_MESSAGE_OTHER']).toBe(
-            'Retirer {{count}} chaînes de ton accueil\u00a0? Elles restent dans ton Historique, et chacune revient ici dès que tu la regardes.'
+            'Retirer {{count}} chaînes de ton accueil ? Elles restent dans ton Historique, et chacune revient ici dès que tu la regardes.'
         );
         for (const key of [
             'CLEAR_CONTINUE_WATCHING_MESSAGE_ONE',
@@ -72,10 +72,10 @@ describe('the Home page, in the old one’s words', () => {
 
     it('gives « Vider » its bubble on both rows', () => {
         expect(fr['CLEAR_CONTINUE_WATCHING_HINT']).toBe(
-            'Retire ces titres de l’accueil\u00a0; chacun garde où tu en es'
+            'Retire ces titres de l’accueil ; chacun garde où tu en es'
         );
         expect(fr['CLEAR_LIVE_HINT']).toBe(
-            'Retire ces chaînes de l’accueil\u00a0; elles restent dans ton Historique'
+            'Retire ces chaînes de l’accueil ; elles restent dans ton Historique'
         );
         const page = read('workspace-dashboard-rails.component.html');
         expect(page).toMatch(
@@ -92,7 +92,7 @@ describe('the Home page, in the old one’s words', () => {
         expect(fr['HERO_PLAY']).toBe('Reprendre le défilement des titres');
         expect(fr['HERO_THUMBNAILS_LABEL']).toBe('Titres à la une');
         expect(fr['HERO_SHOW_SLIDE']).toBe(
-            'Titre {{index}} sur {{count}}\u00a0: {{title}}'
+            'Titre {{index}} sur {{count}} : {{title}}'
         );
         expect(en['HERO_SHOW_SLIDE']).toBe(
             'Title {{index}} of {{count}}: {{title}}'

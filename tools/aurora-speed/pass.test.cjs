@@ -27,18 +27,8 @@ const reponses = (process.env.STANDIN_REPONSES || 'false').split(',');
 const r = reponses[Math.min(n, reponses.length - 1)];
 console.log(JSON.stringify({ jeu: r === 'true', raison: 'stand-in' }));
 `;
-// STANDIN_GENERATION: the generation the stand-in exe leaves in the profile's base (bytes 60-63 of its SQLite header), as an exe
-// newer than the copy does when it migrates it.
 const MEASURE = `'use strict';
-const fs = require('node:fs');
-if (process.env.STANDIN_GENERATION) {
-    const fd = fs.openSync(process.env.STANDIN_BASE, 'r+');
-    const b = Buffer.alloc(4);
-    b.writeUInt32BE(Number(process.env.STANDIN_GENERATION));
-    fs.writeSync(fd, b, 0, 4, 60);
-    fs.closeSync(fd);
-}
-fs.writeFileSync(process.argv[3], JSON.stringify({ port: process.argv[2], etapes: [] }));
+require('node:fs').writeFileSync(process.argv[3], JSON.stringify({ port: process.argv[2], etapes: [] }));
 `;
 // BUREAU_TRACE: where the stand-in writes the folder and the line it was given (the relative exe dir, below).
 const BUREAU = `param($Bureau, $Dossier, $Ligne)
@@ -86,12 +76,7 @@ function setup() {
     write(main, '.aurora/profil-copie/config/config.json', '{"a":1}');
     write(main, '.aurora/profil-copie/user-data/Preferences', '{}');
     write(main, 'notes/mesures-hooks/bureau-cache.ps1', BUREAU);
-    for (const f of [
-        'hugo-joue.sh',
-        'main-folder.sh',
-        'mirror-profile.cjs',
-        'schema-generation.cjs',
-    ])
+    for (const f of ['hugo-joue.sh', 'mirror-profile.cjs'])
         write(speed, f, fs.readFileSync(path.join(SPEED, f)));
     write(speed, 'pass.sh', fs.readFileSync(PASS_SH));
     write(speed, 'measure.cjs', MEASURE);
@@ -192,43 +177,27 @@ test(
 
 // 27 Nov 2026 at 22:04: run-speed-locks given `.aurora/exe-a-tester` — every pass « bureau caché : code 1 en 0 s ». The exe is launched
 // from its own folder, where a relative path leads nowhere: pass.sh makes the exe dir whole first.
-test(
-    'a relative exe dir is made whole before the hidden desktop gets it',
-    { skip },
-    () => {
-        const s = setup();
-        try {
-            const trace = path.join(s.t, 'bureau-trace.txt');
-            const p = s.pass(
-                1,
-                { BUREAU_TRACE: trace },
-                { exe: 'exe', cwd: s.t }
-            );
-            assert.equal(p.code, 0, p.out);
-            const [dossier, ligne] = fs
-                .readFileSync(trace, 'utf8')
-                .split(/\r?\n/);
-            const exe = path.join(s.t, 'exe');
-            assert.ok(path.isAbsolute(dossier), `-Dossier ${dossier}`);
-            assert.equal(
-                path.resolve(dossier).toLowerCase(),
-                exe.toLowerCase()
-            );
-            const lance = (ligne.match(/"([^"]*Aurora\.exe)"/) || [])[1] || '';
-            assert.ok(path.isAbsolute(lance), `-Ligne ${ligne}`);
-            assert.equal(
-                path.resolve(lance).toLowerCase(),
-                path.join(exe, 'Aurora.exe').toLowerCase()
-            );
-            // a dir that does not exist: nothing launched
-            const q = s.pass(2, {}, { exe: 'nulle-part', cwd: s.t });
-            assert.equal(q.code, 2, q.out);
-            assert.match(q.out, /aucun dossier nulle-part/);
-        } finally {
-            s.done();
-        }
+test('a relative exe dir is made whole before the hidden desktop gets it', { skip }, () => {
+    const s = setup();
+    try {
+        const trace = path.join(s.t, 'bureau-trace.txt');
+        const p = s.pass(1, { BUREAU_TRACE: trace }, { exe: 'exe', cwd: s.t });
+        assert.equal(p.code, 0, p.out);
+        const [dossier, ligne] = fs.readFileSync(trace, 'utf8').split(/\r?\n/);
+        const exe = path.join(s.t, 'exe');
+        assert.ok(path.isAbsolute(dossier), `-Dossier ${dossier}`);
+        assert.equal(path.resolve(dossier).toLowerCase(), exe.toLowerCase());
+        const lance = (ligne.match(/"([^"]*Aurora\.exe)"/) || [])[1] || '';
+        assert.ok(path.isAbsolute(lance), `-Ligne ${ligne}`);
+        assert.equal(path.resolve(lance).toLowerCase(), path.join(exe, 'Aurora.exe').toLowerCase());
+        // a dir that does not exist: nothing launched
+        const q = s.pass(2, {}, { exe: 'nulle-part', cwd: s.t });
+        assert.equal(q.code, 2, q.out);
+        assert.match(q.out, /aucun dossier nulle-part/);
+    } finally {
+        s.done();
     }
-);
+});
 
 test(
     'a game seen before measures nothing (5): the profile is not touched',
@@ -264,54 +233,6 @@ test('a game seen after a pass throws it away (6)', { skip }, () => {
         s.done();
     }
 });
-
-// 3R-VERROUS-MIGRATION-MESUREE-SANS-ALERTE-F2 (window 2, 21 Dec 2026): the copy at generation 0 under a generation-3 exe — every pass
-// migrated it (start-up 3815 ms instead of 528), and nothing said so.
-function sqliteBase(generation) {
-    const b = Buffer.alloc(4096);
-    b.write('SQLite format 3\u0000', 0, 'latin1');
-    b.writeUInt32BE(generation, 60);
-    return b;
-}
-
-test(
-    'an exe that raises the base generation during the pass throws it away (7); the same generation measures',
-    { skip },
-    () => {
-        const s = setup();
-        try {
-            write(
-                s.main,
-                '.aurora/profil-copie/databases/iptvnator.db',
-                sqliteBase(3)
-            );
-            const env = {
-                STANDIN_BASE: path.join(s.profil, 'databases/iptvnator.db'),
-            };
-            const p1 = s.pass(1, { ...env, STANDIN_GENERATION: '4' });
-            assert.equal(p1.code, 7, p1.out);
-            assert.match(p1.out, /MIGRATION MESURÉE/);
-            assert.match(p1.out, /génération 3 à 4/);
-            assert.ok(!fs.existsSync(path.join(s.t, 'out/passage-1.json')));
-            // The next pass mirrors the copy back (generation 3): an exe that leaves it there measures.
-            const p2 = s.pass(2, { ...env, STANDIN_GENERATION: '3' });
-            assert.equal(p2.code, 0, p2.out);
-            assert.doesNotMatch(p2.out, /MIGRATION/);
-            assert.ok(fs.existsSync(path.join(s.t, 'out/passage-2.json')));
-            // GARDER_PROFIL=1 on a profile already raised by an earlier pass: this pass raised nothing, it measures.
-            write(s.profil, 'databases/iptvnator.db', sqliteBase(4));
-            const p3 = s.pass(3, {
-                ...env,
-                GARDER_PROFIL: '1',
-                STANDIN_GENERATION: '4',
-            });
-            assert.equal(p3.code, 0, p3.out);
-            assert.ok(fs.existsSync(path.join(s.t, 'out/passage-3.json')));
-        } finally {
-            s.done();
-        }
-    }
-);
 
 test(
     'PASS_ANCIEN=1: the whole copy, as before, and the profile identical too',

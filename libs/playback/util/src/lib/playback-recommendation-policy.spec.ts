@@ -14,7 +14,6 @@ import {
     type PlaybackRecommendationTarget,
     type PlaybackTargetCapability,
 } from './playback-recommendation.model';
-import { createPlaybackCapabilityIndex } from './playback-recommendation-capabilities';
 import { recommendPlaybackRecovery } from './playback-recommendation-policy';
 import { createPlaybackTargetCapabilities } from './playback-target-capabilities';
 
@@ -23,7 +22,11 @@ interface ContextOptions {
     readonly code?: PlaybackDiagnosticCode;
     readonly sourceKind?: PlaybackSourceKind;
     readonly activeTarget?: PlaybackRecommendationTarget;
+    readonly attemptedTargets?: ReadonlySet<PlaybackRecommendationTarget>;
     readonly targetCapabilities?: readonly PlaybackTargetCapability[];
+    readonly managedExternalPlayersAvailable?: boolean;
+    readonly drm?: 'none' | 'untransferable';
+    readonly externalTransferable?: boolean;
     readonly alternativeSourceCount?: number;
 }
 
@@ -46,11 +49,21 @@ function context(options: ContextOptions = {}): PlaybackRecommendationContext {
             diagnostic(
                 options.code ?? PlaybackDiagnosticCode.UnknownPlaybackError
             ),
-        activeTarget: options.activeTarget ?? InlinePlaybackPlayer.Html5,
+        activeTarget: options.activeTarget ?? InlinePlaybackPlayer.VideoJs,
+        attemptedTargets: options.attemptedTargets ?? new Set(),
         targetCapabilities:
             options.targetCapabilities ??
-            createPlaybackTargetCapabilities({ sourceKind }),
-        source: { kind: sourceKind, isLive: false },
+            createPlaybackTargetCapabilities({
+                sourceKind,
+                managedExternalPlayersAvailable:
+                    options.managedExternalPlayersAvailable ?? true,
+            }),
+        source: {
+            kind: sourceKind,
+            isLive: false,
+            drm: options.drm ?? 'none',
+            externalTransferable: options.externalTransferable ?? true,
+        },
         alternativeSourceCount: options.alternativeSourceCount ?? 1,
     };
 }
@@ -82,9 +95,12 @@ function alternative(
     };
 }
 
-/** « Réessayer » after another source, for a failure the same source repeats. */
-function retryAfterAlternative(): PlaybackRecommendation {
-    return retry(PlaybackRecommendationReason.RetryUnknownFailure, 'secondary');
+function player(
+    target: PlaybackRecommendationTarget,
+    reason: PlaybackRecommendationReason,
+    priority: PlaybackRecommendationPriority = 'secondary'
+): PlaybackRecommendation {
+    return { action: 'player', target, reason, priority };
 }
 
 function untrustedCapabilityMatrix(
@@ -93,6 +109,7 @@ function untrustedCapabilityMatrix(
     return Object.freeze([
         ...createPlaybackTargetCapabilities({
             sourceKind: PlaybackSourceKind.Hls,
+            managedExternalPlayersAvailable: true,
         }),
         entry,
     ]) as readonly PlaybackTargetCapability[];
@@ -102,6 +119,7 @@ function sparseCapabilityMatrix(): readonly PlaybackTargetCapability[] {
     const capabilities: unknown[] = [
         ...createPlaybackTargetCapabilities({
             sourceKind: PlaybackSourceKind.Hls,
+            managedExternalPlayersAvailable: true,
         }),
     ];
     capabilities.length += 1;
@@ -112,7 +130,7 @@ describe('recommendPlaybackRecovery', () => {
     it.each([
         {
             name: 'network error',
-            input: () => context({ code: PlaybackDiagnosticCode.NetworkError }),
+            input: context({ code: PlaybackDiagnosticCode.NetworkError }),
             expected: [
                 retry(PlaybackRecommendationReason.RetryTransientFailure),
                 alternative(),
@@ -120,10 +138,9 @@ describe('recommendPlaybackRecovery', () => {
         },
         {
             name: 'unknown playback error',
-            input: () =>
-                context({
-                    code: PlaybackDiagnosticCode.UnknownPlaybackError,
-                }),
+            input: context({
+                code: PlaybackDiagnosticCode.UnknownPlaybackError,
+            }),
             expected: [
                 retry(PlaybackRecommendationReason.RetryUnknownFailure),
                 alternative(),
@@ -131,122 +148,277 @@ describe('recommendPlaybackRecovery', () => {
         },
         {
             name: 'browser access error',
-            input: () =>
-                context({ code: PlaybackDiagnosticCode.BrowserAccessError }),
-            expected: [alternative('primary'), retryAfterAlternative()],
+            input: context({ code: PlaybackDiagnosticCode.BrowserAccessError }),
+            expected: [
+                player(
+                    'mpv',
+                    PlaybackRecommendationReason.ExternalBrowserAccess,
+                    'primary'
+                ),
+                player(
+                    'vlc',
+                    PlaybackRecommendationReason.ExternalBrowserAccess
+                ),
+                alternative(),
+            ],
         },
         {
             name: 'unsupported codec',
-            input: () =>
-                context({ code: PlaybackDiagnosticCode.UnsupportedCodec }),
-            expected: [alternative('primary'), retryAfterAlternative()],
+            input: context({ code: PlaybackDiagnosticCode.UnsupportedCodec }),
+            expected: [
+                player(
+                    'mpv',
+                    PlaybackRecommendationReason.ExternalCodecOrContainerSupport,
+                    'primary'
+                ),
+                player(
+                    'vlc',
+                    PlaybackRecommendationReason.ExternalCodecOrContainerSupport
+                ),
+                alternative(),
+            ],
         },
         {
             name: 'unsupported container',
-            input: () =>
-                context({
-                    code: PlaybackDiagnosticCode.UnsupportedContainer,
-                }),
-            expected: [alternative('primary'), retryAfterAlternative()],
+            input: context({
+                code: PlaybackDiagnosticCode.UnsupportedContainer,
+            }),
+            expected: [
+                player(
+                    'mpv',
+                    PlaybackRecommendationReason.ExternalCodecOrContainerSupport,
+                    'primary'
+                ),
+                player(
+                    'vlc',
+                    PlaybackRecommendationReason.ExternalCodecOrContainerSupport
+                ),
+                alternative(),
+            ],
         },
         {
-            // C318 c: the HTML5 player is the one inline engine — no other
-            // inline player is offered (Video.js's VHS was the other one),
-            // and no MPV or VLC either: HTML5 is the only player (P18).
+            name: 'HLS VHS decode error',
+            input: context({
+                code: PlaybackDiagnosticCode.MediaDecodeError,
+                sourceKind: PlaybackSourceKind.Hls,
+                activeTarget: InlinePlaybackPlayer.VideoJs,
+            }),
+            expected: [
+                player(
+                    InlinePlaybackPlayer.Html5,
+                    PlaybackRecommendationReason.DifferentEngineFamily,
+                    'primary'
+                ),
+                player(
+                    'mpv',
+                    PlaybackRecommendationReason.ExternalCodecOrContainerSupport
+                ),
+                player(
+                    'vlc',
+                    PlaybackRecommendationReason.ExternalCodecOrContainerSupport
+                ),
+            ],
+        },
+        {
             name: 'HLS hls.js decode error on HTML5',
-            input: () =>
-                context({
-                    code: PlaybackDiagnosticCode.MediaDecodeError,
-                    sourceKind: PlaybackSourceKind.Hls,
-                    activeTarget: InlinePlaybackPlayer.Html5,
-                }),
-            expected: [alternative('primary'), retryAfterAlternative()],
+            input: context({
+                code: PlaybackDiagnosticCode.MediaDecodeError,
+                sourceKind: PlaybackSourceKind.Hls,
+                activeTarget: InlinePlaybackPlayer.Html5,
+            }),
+            expected: [
+                player(
+                    InlinePlaybackPlayer.VideoJs,
+                    PlaybackRecommendationReason.DifferentEngineFamily,
+                    'primary'
+                ),
+                player(
+                    'mpv',
+                    PlaybackRecommendationReason.ExternalCodecOrContainerSupport
+                ),
+                player(
+                    'vlc',
+                    PlaybackRecommendationReason.ExternalCodecOrContainerSupport
+                ),
+            ],
+        },
+        {
+            name: 'HLS hls.js decode error on ArtPlayer',
+            input: context({
+                code: PlaybackDiagnosticCode.MediaDecodeError,
+                sourceKind: PlaybackSourceKind.Hls,
+                activeTarget: InlinePlaybackPlayer.ArtPlayer,
+            }),
+            expected: [
+                player(
+                    InlinePlaybackPlayer.VideoJs,
+                    PlaybackRecommendationReason.DifferentEngineFamily,
+                    'primary'
+                ),
+                player(
+                    'mpv',
+                    PlaybackRecommendationReason.ExternalCodecOrContainerSupport
+                ),
+                player(
+                    'vlc',
+                    PlaybackRecommendationReason.ExternalCodecOrContainerSupport
+                ),
+            ],
         },
         ...[PlaybackSourceKind.MpegTs, PlaybackSourceKind.Native].map(
             (sourceKind) => ({
                 name: `${sourceKind} decode error`,
-                input: () =>
-                    context({
-                        code: PlaybackDiagnosticCode.MediaDecodeError,
-                        sourceKind,
-                    }),
-                expected: [alternative('primary'), retryAfterAlternative()],
+                input: context({
+                    code: PlaybackDiagnosticCode.MediaDecodeError,
+                    sourceKind,
+                }),
+                expected: [
+                    player(
+                        'mpv',
+                        PlaybackRecommendationReason.ExternalCodecOrContainerSupport,
+                        'primary'
+                    ),
+                    player(
+                        'vlc',
+                        PlaybackRecommendationReason.ExternalCodecOrContainerSupport
+                    ),
+                    alternative(),
+                ],
             })
         ),
         {
             name: 'DASH decode error',
-            input: () =>
-                context({
-                    code: PlaybackDiagnosticCode.MediaDecodeError,
-                    sourceKind: PlaybackSourceKind.Dash,
-                    activeTarget: InlinePlaybackPlayer.Html5,
-                }),
-            expected: [alternative('primary'), retryAfterAlternative()],
+            input: context({
+                code: PlaybackDiagnosticCode.MediaDecodeError,
+                sourceKind: PlaybackSourceKind.Dash,
+                activeTarget: InlinePlaybackPlayer.Html5,
+            }),
+            expected: [
+                player(
+                    'mpv',
+                    PlaybackRecommendationReason.ExternalCodecOrContainerSupport,
+                    'primary'
+                ),
+                player(
+                    'vlc',
+                    PlaybackRecommendationReason.ExternalCodecOrContainerSupport
+                ),
+                alternative(),
+            ],
         },
         {
-            // U1: no « untransferable » DRM left to say — it only kept MPV
-            // and VLC away, and they are gone from the context itself.
-            name: 'DASH DRM error',
-            input: () =>
-                context({
-                    code: PlaybackDiagnosticCode.DrmOrEncryption,
-                    sourceKind: PlaybackSourceKind.Dash,
-                    activeTarget: InlinePlaybackPlayer.Html5,
-                }),
+            name: 'untransferable DASH DRM error',
+            input: context({
+                code: PlaybackDiagnosticCode.DrmOrEncryption,
+                sourceKind: PlaybackSourceKind.Dash,
+                activeTarget: InlinePlaybackPlayer.Html5,
+                drm: 'untransferable',
+            }),
             expected: [alternative('primary')],
         },
     ])(
         'returns exact ordered recommendations for $name',
         ({ input, expected }) => {
-            expect(recommendPlaybackRecovery(input())).toEqual(expected);
+            expect(recommendPlaybackRecovery(input)).toEqual(expected);
         }
     );
+
+    it('excludes the active target and every attempted player target', () => {
+        const recommendations = recommendPlaybackRecovery(
+            context({
+                code: PlaybackDiagnosticCode.MediaDecodeError,
+                activeTarget: InlinePlaybackPlayer.VideoJs,
+                attemptedTargets: new Set([
+                    InlinePlaybackPlayer.Html5,
+                    'mpv',
+                    'vlc',
+                ]),
+            })
+        );
+
+        expect(recommendations).toEqual([alternative('primary')]);
+        expect(
+            recommendations.some(
+                (recommendation) =>
+                    recommendation.action === 'player' &&
+                    recommendation.target === InlinePlaybackPlayer.VideoJs
+            )
+        ).toBe(false);
+    });
 
     it('promotes the first surviving result and marks later results secondary', () => {
         expect(
             recommendPlaybackRecovery(
                 context({
                     code: PlaybackDiagnosticCode.UnsupportedCodec,
-                    alternativeSourceCount: 0,
+                    attemptedTargets: new Set(['mpv']),
                 })
             )
-        ).toEqual([retry(PlaybackRecommendationReason.RetryUnknownFailure)]);
+        ).toEqual([
+            player(
+                'vlc',
+                PlaybackRecommendationReason.ExternalCodecOrContainerSupport,
+                'primary'
+            ),
+            alternative(),
+        ]);
+    });
+
+    it('caps results at three after filtering', () => {
+        const recommendations = recommendPlaybackRecovery(
+            context({
+                code: PlaybackDiagnosticCode.MediaDecodeError,
+                activeTarget: InlinePlaybackPlayer.VideoJs,
+            })
+        );
+
+        expect(recommendations).toHaveLength(3);
+        expect(recommendations).toEqual([
+            player(
+                InlinePlaybackPlayer.Html5,
+                PlaybackRecommendationReason.DifferentEngineFamily,
+                'primary'
+            ),
+            player(
+                'mpv',
+                PlaybackRecommendationReason.ExternalCodecOrContainerSupport
+            ),
+            player(
+                'vlc',
+                PlaybackRecommendationReason.ExternalCodecOrContainerSupport
+            ),
+        ]);
+    });
+
+    it('uses one canonical representative per distinct HLS engine family', () => {
         expect(
             recommendPlaybackRecovery(
                 context({
-                    code: PlaybackDiagnosticCode.UnsupportedCodec,
+                    code: PlaybackDiagnosticCode.MediaDecodeError,
+                    activeTarget: InlinePlaybackPlayer.VideoJs,
+                    managedExternalPlayersAvailable: false,
                 })
             )
-        ).toEqual([alternative('primary'), retryAfterAlternative()]);
+        ).toEqual([
+            player(
+                InlinePlaybackPlayer.Html5,
+                PlaybackRecommendationReason.DifferentEngineFamily,
+                'primary'
+            ),
+            alternative(),
+        ]);
     });
 
-    // The cap of three (slice(0, 3) in recommendPlaybackRecovery) is now a
-    // guard no case reaches: since 3R-LECTEURS-HTML5-SEUL-F5 none offers more
-    // than two choices (the cut stream's four candidates lost MPV and VLC), so
-    // no test can cover it through recommendPlaybackRecovery.
-
-    it.each([
-        {
-            code: PlaybackDiagnosticCode.MediaDecodeError,
-            expected: [alternative('primary'), retryAfterAlternative()],
-        },
-        {
-            code: PlaybackDiagnosticCode.DrmOrEncryption,
-            expected: [alternative('primary')],
-        },
-    ])(
-        'C318 c: $code offers no inline player, without MPV or VLC',
-        ({ code, expected }) => {
-            expect(recommendPlaybackRecovery(context({ code }))).toEqual(
-                expected
-            );
-        }
-    );
-
-    it('fails closed when the active HTML5 capability is unavailable', () => {
+    it('does not substitute ArtPlayer when canonical HTML5 is unavailable', () => {
         const targetCapabilities = createPlaybackTargetCapabilities({
             sourceKind: PlaybackSourceKind.Hls,
-        }).map((capability) => ({ ...capability, available: false }));
+            managedExternalPlayersAvailable: true,
+        }).map((capability) =>
+            capability.kind === 'inline' &&
+            capability.target === InlinePlaybackPlayer.Html5
+                ? { ...capability, available: false }
+                : capability
+        );
 
         expect(
             recommendPlaybackRecovery(
@@ -256,12 +428,65 @@ describe('recommendPlaybackRecovery', () => {
                 })
             )
         ).toEqual([
-            retry(PlaybackRecommendationReason.RetryUnknownFailure),
+            player(
+                'mpv',
+                PlaybackRecommendationReason.ExternalCodecOrContainerSupport,
+                'primary'
+            ),
+            player(
+                'vlc',
+                PlaybackRecommendationReason.ExternalCodecOrContainerSupport
+            ),
             alternative(),
         ]);
     });
 
-    it('offers another source, then « Réessayer », and no external player, for exact clear DASH browser-support evidence', () => {
+    it('does not substitute ArtPlayer when canonical HTML5 was attempted', () => {
+        expect(
+            recommendPlaybackRecovery(
+                context({
+                    code: PlaybackDiagnosticCode.MediaDecodeError,
+                    attemptedTargets: new Set([InlinePlaybackPlayer.Html5]),
+                })
+            )
+        ).toEqual([
+            player(
+                'mpv',
+                PlaybackRecommendationReason.ExternalCodecOrContainerSupport,
+                'primary'
+            ),
+            player(
+                'vlc',
+                PlaybackRecommendationReason.ExternalCodecOrContainerSupport
+            ),
+            alternative(),
+        ]);
+    });
+
+    it('excludes an inline family already attempted through a sibling target', () => {
+        expect(
+            recommendPlaybackRecovery(
+                context({
+                    code: PlaybackDiagnosticCode.MediaDecodeError,
+                    activeTarget: InlinePlaybackPlayer.VideoJs,
+                    attemptedTargets: new Set([InlinePlaybackPlayer.ArtPlayer]),
+                })
+            )
+        ).toEqual([
+            player(
+                'mpv',
+                PlaybackRecommendationReason.ExternalCodecOrContainerSupport,
+                'primary'
+            ),
+            player(
+                'vlc',
+                PlaybackRecommendationReason.ExternalCodecOrContainerSupport
+            ),
+            alternative(),
+        ]);
+    });
+
+    it('keeps managed external recovery for exact clear DASH browser-support evidence', () => {
         expect(
             recommendPlaybackRecovery(
                 context({
@@ -270,149 +495,160 @@ describe('recommendPlaybackRecovery', () => {
                     activeTarget: InlinePlaybackPlayer.Html5,
                 })
             )
-        ).toEqual([alternative('primary'), retryAfterAlternative()]);
+        ).toEqual([
+            player(
+                'mpv',
+                PlaybackRecommendationReason.ExternalCodecOrContainerSupport,
+                'primary'
+            ),
+            player(
+                'vlc',
+                PlaybackRecommendationReason.ExternalCodecOrContainerSupport
+            ),
+            alternative(),
+        ]);
     });
-
-    // U1 (3R-LECTEURS-HTML5-SEUL-F5): the « PWA runtime » (no managed MPV or
-    // VLC) and « untransferable ClearKey DRM » variants of the case above left
-    // with the two fields they set — the context has neither any more, so
-    // both were this very case again.
 
     it.each([
         {
-            name: 'browser-support evidence on an HLS source',
-            evidence: unsupportedShakaBrowserDiagnostic(),
-            sourceKind: PlaybackSourceKind.Hls,
+            name: 'PWA runtime',
+            options: { managedExternalPlayersAvailable: false },
         },
         {
-            name: 'a non-Shaka diagnostic',
-            evidence: {
-                ...unsupportedShakaBrowserDiagnostic(),
-                source: PlaybackDiagnosticSource.Native,
-            },
-            sourceKind: PlaybackSourceKind.Dash,
+            name: 'untransferable ClearKey DRM',
+            options: { drm: 'untransferable' as const },
         },
-        {
-            name: 'no runtime-support evidence',
-            evidence: {
-                ...unsupportedShakaBrowserDiagnostic(),
-                runtimeSupport: undefined,
-            },
-            sourceKind: PlaybackSourceKind.Dash,
-        },
-    ])(
-        'treats $name as an unknown failure (« Réessayer » first)',
-        ({ evidence, sourceKind }) => {
-            expect(
-                recommendPlaybackRecovery(
-                    context({
-                        diagnostic: evidence,
-                        sourceKind,
-                        activeTarget: InlinePlaybackPlayer.Html5,
-                    })
-                )
-            ).toEqual([
-                retry(PlaybackRecommendationReason.RetryUnknownFailure),
-                alternative(),
-            ]);
-        }
-    );
-
-    it('gives a DRM error with DASH browser-support evidence another source alone, never « Réessayer »', () => {
+    ])('suppresses DASH browser-support fallback in $name', ({ options }) => {
         expect(
             recommendPlaybackRecovery(
                 context({
-                    diagnostic: {
-                        ...unsupportedShakaBrowserDiagnostic(),
-                        code: PlaybackDiagnosticCode.DrmOrEncryption,
-                    },
+                    diagnostic: unsupportedShakaBrowserDiagnostic(),
                     sourceKind: PlaybackSourceKind.Dash,
                     activeTarget: InlinePlaybackPlayer.Html5,
+                    ...options,
                 })
             )
         ).toEqual([alternative('primary')]);
     });
 
-    it('lists the HTML5 player alone, and the index takes it', () => {
-        // U1 (3R-LECTEURS-HTML5-SEUL-F5): « ignores capability array order »
-        // left — one entry has no order. What it guarded stays: the list the
-        // app builds is a valid one (an index refusing it would take the
-        // unusable-list branch, « Réessayer » first).
-        const input = context({
-            code: PlaybackDiagnosticCode.MediaDecodeError,
-        });
+    it('ignores capability array order when choosing canonical HTML5', () => {
+        const targetCapabilities = [
+            ...createPlaybackTargetCapabilities({
+                sourceKind: PlaybackSourceKind.Hls,
+                managedExternalPlayersAvailable: true,
+            }),
+        ].reverse();
 
-        expect(input.targetCapabilities).toEqual([
-            {
-                kind: 'inline',
-                target: InlinePlaybackPlayer.Html5,
-                available: true,
-                engineFamily: PlaybackEngineFamily.HlsJs,
-            },
-        ]);
-        expect(createPlaybackCapabilityIndex(input)).not.toBeNull();
-        expect(recommendPlaybackRecovery(input)).toEqual([
-            alternative('primary'),
-            retryAfterAlternative(),
-        ]);
-    });
-
-    it('offers only another source (no « Réessayer », no other player) for a DRM error', () => {
-        // U1: once run for drm « none » and « untransferable » — the field
-        // left with MPV and VLC, whom it only kept away.
         expect(
             recommendPlaybackRecovery(
-                context({ code: PlaybackDiagnosticCode.DrmOrEncryption })
+                context({
+                    code: PlaybackDiagnosticCode.MediaDecodeError,
+                    targetCapabilities,
+                })
             )
-        ).toEqual([alternative('primary')]);
+        ).toEqual([
+            player(
+                InlinePlaybackPlayer.Html5,
+                PlaybackRecommendationReason.DifferentEngineFamily,
+                'primary'
+            ),
+            player(
+                'mpv',
+                PlaybackRecommendationReason.ExternalCodecOrContainerSupport
+            ),
+            player(
+                'vlc',
+                PlaybackRecommendationReason.ExternalCodecOrContainerSupport
+            ),
+        ]);
     });
 
-    it('offers only another source for a DRM error even with an unusable capability list', () => {
-        const input = context({
-            code: PlaybackDiagnosticCode.DrmOrEncryption,
-            sourceKind: PlaybackSourceKind.Unknown,
-        });
-
-        // An unknown source kind leaves HTML5 unavailable: no usable index.
-        expect(createPlaybackCapabilityIndex(input)).toBeNull();
-        expect(recommendPlaybackRecovery(input)).toEqual([
-            alternative('primary'),
+    it('uses canonical Video.js for an ArtPlayer hls.js failure', () => {
+        expect(
+            recommendPlaybackRecovery(
+                context({
+                    code: PlaybackDiagnosticCode.MediaDecodeError,
+                    activeTarget: InlinePlaybackPlayer.ArtPlayer,
+                })
+            )
+        ).toEqual([
+            player(
+                InlinePlaybackPlayer.VideoJs,
+                PlaybackRecommendationReason.DifferentEngineFamily,
+                'primary'
+            ),
+            player(
+                'mpv',
+                PlaybackRecommendationReason.ExternalCodecOrContainerSupport
+            ),
+            player(
+                'vlc',
+                PlaybackRecommendationReason.ExternalCodecOrContainerSupport
+            ),
         ]);
+    });
+
+    it('excludes external players for untransferable DRM', () => {
         expect(
             recommendPlaybackRecovery(
                 context({
                     code: PlaybackDiagnosticCode.DrmOrEncryption,
-                    sourceKind: PlaybackSourceKind.Unknown,
-                    alternativeSourceCount: 0,
+                    drm: 'untransferable',
                 })
             )
-        ).toEqual([]);
+        ).toEqual([
+            player(
+                InlinePlaybackPlayer.Html5,
+                PlaybackRecommendationReason.CompatibleDrmPath,
+                'primary'
+            ),
+            alternative(),
+        ]);
     });
 
-    // U1: the two « when externalTransferable / managedExternalPlayersAvailable
-    // is %s » sweeps left with those fields; their codes (an unsupported
-    // container, a browser access error) stay in the first table above.
+    it('excludes external players when the source is not transferable', () => {
+        expect(
+            recommendPlaybackRecovery(
+                context({
+                    code: PlaybackDiagnosticCode.UnsupportedContainer,
+                    externalTransferable: false,
+                })
+            )
+        ).toEqual([alternative('primary')]);
+    });
+
+    it('excludes unavailable managed external capabilities', () => {
+        expect(
+            recommendPlaybackRecovery(
+                context({
+                    code: PlaybackDiagnosticCode.BrowserAccessError,
+                    managedExternalPlayersAvailable: false,
+                })
+            )
+        ).toEqual([alternative('primary')]);
+    });
 
     it.each([
         {
             name: 'missing',
-            capabilities: () =>
-                createPlaybackTargetCapabilities({
-                    sourceKind: PlaybackSourceKind.Hls,
-                }).filter(
-                    (capability) =>
-                        capability.target !== InlinePlaybackPlayer.Html5
-                ),
+            capabilities: createPlaybackTargetCapabilities({
+                sourceKind: PlaybackSourceKind.Hls,
+                managedExternalPlayersAvailable: true,
+            }).filter(
+                (capability) =>
+                    capability.target !== InlinePlaybackPlayer.VideoJs
+            ),
         },
         {
             name: 'duplicate',
-            capabilities: () => [
+            capabilities: [
                 ...createPlaybackTargetCapabilities({
                     sourceKind: PlaybackSourceKind.Hls,
+                    managedExternalPlayersAvailable: true,
                 }),
                 {
                     kind: 'inline' as const,
-                    target: InlinePlaybackPlayer.Html5,
+                    target: InlinePlaybackPlayer.VideoJs,
                     available: true,
                     engineFamily: null,
                 },
@@ -420,21 +656,24 @@ describe('recommendPlaybackRecovery', () => {
         },
         {
             name: 'unavailable',
-            capabilities: () =>
-                createPlaybackTargetCapabilities({
-                    sourceKind: PlaybackSourceKind.Unknown,
-                }),
+            capabilities: createPlaybackTargetCapabilities({
+                sourceKind: PlaybackSourceKind.Unknown,
+                managedExternalPlayersAvailable: true,
+            }),
         },
         {
-            // U1: once followed by the MPV and VLC records — HTML5 alone now.
             name: 'null-family',
-            capabilities: () => [
+            capabilities: [
                 {
                     kind: 'inline' as const,
-                    target: InlinePlaybackPlayer.Html5,
+                    target: InlinePlaybackPlayer.VideoJs,
                     available: true,
                     engineFamily: null,
                 },
+                ...createPlaybackTargetCapabilities({
+                    sourceKind: PlaybackSourceKind.Hls,
+                    managedExternalPlayersAvailable: true,
+                }).slice(1),
             ],
         },
     ])(
@@ -444,7 +683,7 @@ describe('recommendPlaybackRecovery', () => {
                 recommendPlaybackRecovery(
                     context({
                         code: PlaybackDiagnosticCode.MediaDecodeError,
-                        targetCapabilities: capabilities(),
+                        targetCapabilities: capabilities,
                     })
                 )
             ).toEqual([
@@ -456,48 +695,47 @@ describe('recommendPlaybackRecovery', () => {
 
     it.each([
         {
-            // U1: MPV is no target any more — an old « external » MPV record
-            // (once a duplicate of the listed one) is an unknown target.
-            name: 'a leftover MPV record',
+            name: 'duplicate MPV availability records',
             sourceKind: PlaybackSourceKind.Hls,
-            activeTarget: InlinePlaybackPlayer.Html5,
-            capabilities: () => [
+            activeTarget: InlinePlaybackPlayer.VideoJs,
+            capabilities: [
                 ...createPlaybackTargetCapabilities({
                     sourceKind: PlaybackSourceKind.Hls,
+                    managedExternalPlayersAvailable: true,
                 }),
                 {
-                    kind: 'external',
-                    target: 'mpv',
+                    kind: 'external' as const,
+                    target: 'mpv' as const,
                     available: false,
-                } as unknown as PlaybackTargetCapability,
+                },
             ],
         },
         {
             name: 'duplicate inline records with contradictory family and availability',
             sourceKind: PlaybackSourceKind.Hls,
-            activeTarget: InlinePlaybackPlayer.Html5,
-            capabilities: () => [
+            activeTarget: InlinePlaybackPlayer.VideoJs,
+            capabilities: [
                 ...createPlaybackTargetCapabilities({
                     sourceKind: PlaybackSourceKind.Hls,
+                    managedExternalPlayersAvailable: true,
                 }),
                 {
                     kind: 'inline' as const,
                     target: InlinePlaybackPlayer.Html5,
                     available: false,
-                    engineFamily: PlaybackEngineFamily.MpegTsJs,
+                    engineFamily: PlaybackEngineFamily.Vhs,
                 },
             ],
         },
         {
-            // U1: once an MPV record in place of the listed one — MPV is no
-            // target any more, so this is an unknown one, inline or not.
-            name: 'an inline record naming MPV',
+            name: 'wrong target and kind pairing',
             sourceKind: PlaybackSourceKind.Hls,
-            activeTarget: InlinePlaybackPlayer.Html5,
-            capabilities: () => [
+            activeTarget: InlinePlaybackPlayer.VideoJs,
+            capabilities: [
                 ...createPlaybackTargetCapabilities({
                     sourceKind: PlaybackSourceKind.Hls,
-                }),
+                    managedExternalPlayersAvailable: true,
+                }).filter((capability) => capability.target !== 'mpv'),
                 {
                     kind: 'inline',
                     target: 'mpv',
@@ -506,15 +744,26 @@ describe('recommendPlaybackRecovery', () => {
                 } as unknown as PlaybackTargetCapability,
             ],
         },
-        // U1: « missing canonical target record » (the VLC one) left — HTML5
-        // is the one canonical target, and its absence is « missing » above.
+        {
+            name: 'missing canonical target record',
+            sourceKind: PlaybackSourceKind.Hls,
+            activeTarget: InlinePlaybackPlayer.VideoJs,
+            capabilities: createPlaybackTargetCapabilities({
+                sourceKind: PlaybackSourceKind.Hls,
+                managedExternalPlayersAvailable: true,
+            }).filter(
+                (capability) =>
+                    capability.target !== InlinePlaybackPlayer.ArtPlayer
+            ),
+        },
         {
             name: 'future target record',
             sourceKind: PlaybackSourceKind.Hls,
-            activeTarget: InlinePlaybackPlayer.Html5,
-            capabilities: () => [
+            activeTarget: InlinePlaybackPlayer.VideoJs,
+            capabilities: [
                 ...createPlaybackTargetCapabilities({
                     sourceKind: PlaybackSourceKind.Hls,
+                    managedExternalPlayersAvailable: true,
                 }),
                 {
                     kind: 'external',
@@ -526,38 +775,50 @@ describe('recommendPlaybackRecovery', () => {
         {
             name: 'future engine family',
             sourceKind: PlaybackSourceKind.Hls,
-            activeTarget: InlinePlaybackPlayer.Html5,
-            capabilities: () =>
-                createPlaybackTargetCapabilities({
-                    sourceKind: PlaybackSourceKind.Hls,
-                }).map(
-                    (capability) =>
-                        ({
-                            ...capability,
-                            engineFamily: 'future-family',
-                        }) as unknown as PlaybackTargetCapability
-                ),
+            activeTarget: InlinePlaybackPlayer.VideoJs,
+            capabilities: createPlaybackTargetCapabilities({
+                sourceKind: PlaybackSourceKind.Hls,
+                managedExternalPlayersAvailable: true,
+            }).map((capability) =>
+                capability.kind === 'inline' &&
+                capability.target === InlinePlaybackPlayer.ArtPlayer
+                    ? ({
+                          ...capability,
+                          engineFamily: 'future-family',
+                      } as unknown as PlaybackTargetCapability)
+                    : capability
+            ),
         },
         {
             name: 'source kind and engine family mismatch',
             sourceKind: PlaybackSourceKind.Hls,
-            activeTarget: InlinePlaybackPlayer.Html5,
-            capabilities: () =>
-                createPlaybackTargetCapabilities({
-                    sourceKind: PlaybackSourceKind.Hls,
-                }).map((capability) => ({
-                    ...capability,
-                    engineFamily: PlaybackEngineFamily.Shaka,
-                })),
+            activeTarget: InlinePlaybackPlayer.VideoJs,
+            capabilities: createPlaybackTargetCapabilities({
+                sourceKind: PlaybackSourceKind.Hls,
+                managedExternalPlayersAvailable: true,
+            }).map((capability) =>
+                capability.kind === 'inline' &&
+                capability.target === InlinePlaybackPlayer.VideoJs
+                    ? {
+                          ...capability,
+                          engineFamily: PlaybackEngineFamily.HlsJs,
+                      }
+                    : capability
+            ),
         },
         {
             name: 'available null-family path',
-            sourceKind: PlaybackSourceKind.Unknown,
+            sourceKind: PlaybackSourceKind.Dash,
             activeTarget: InlinePlaybackPlayer.Html5,
-            capabilities: () =>
-                createPlaybackTargetCapabilities({
-                    sourceKind: PlaybackSourceKind.Unknown,
-                }).map((capability) => ({ ...capability, available: true })),
+            capabilities: createPlaybackTargetCapabilities({
+                sourceKind: PlaybackSourceKind.Dash,
+                managedExternalPlayersAvailable: true,
+            }).map((capability) =>
+                capability.kind === 'inline' &&
+                capability.target === InlinePlaybackPlayer.VideoJs
+                    ? { ...capability, available: true }
+                    : capability
+            ),
         },
     ])(
         'fails closed for $name in the complete capability context',
@@ -568,7 +829,7 @@ describe('recommendPlaybackRecovery', () => {
                         code: PlaybackDiagnosticCode.MediaDecodeError,
                         sourceKind,
                         activeTarget,
-                        targetCapabilities: capabilities(),
+                        targetCapabilities: capabilities,
                     })
                 )
             ).toEqual([
@@ -579,16 +840,16 @@ describe('recommendPlaybackRecovery', () => {
     );
 
     it('omits an unavailable alternative when capability validation fails', () => {
-        // The list fails on a leftover MPV record (an unknown target since U1).
         const targetCapabilities = [
             ...createPlaybackTargetCapabilities({
                 sourceKind: PlaybackSourceKind.Hls,
+                managedExternalPlayersAvailable: true,
             }),
             {
-                kind: 'external',
-                target: 'mpv',
+                kind: 'external' as const,
+                target: 'mpv' as const,
                 available: false,
-            } as unknown as PlaybackTargetCapability,
+            },
         ];
 
         expect(
@@ -665,15 +926,12 @@ describe('recommendPlaybackRecovery', () => {
         ]);
     });
 
-    it('fails closed when the active target is MPV, no target any more', () => {
-        // U1: once « the active capability is external » — MPV has no
-        // capability left at all, so the index finds no active one.
+    it('fails closed when the active capability is external', () => {
         expect(
             recommendPlaybackRecovery(
                 context({
                     code: PlaybackDiagnosticCode.UnsupportedCodec,
-                    activeTarget:
-                        'mpv' as unknown as PlaybackRecommendationTarget,
+                    activeTarget: 'mpv',
                 })
             )
         ).toEqual([
@@ -712,12 +970,15 @@ describe('recommendPlaybackRecovery', () => {
         ]);
     });
 
-    it('does not mutate capability inputs', () => {
+    it('does not mutate attempted targets or capability inputs', () => {
+        const attemptedTargets = new Set<PlaybackRecommendationTarget>(['mpv']);
         const targetCapabilities = Object.freeze(
             createPlaybackTargetCapabilities({
                 sourceKind: PlaybackSourceKind.Hls,
+                managedExternalPlayersAvailable: true,
             }).map((capability) => Object.freeze({ ...capability }))
         );
+        const attemptedBefore = [...attemptedTargets];
         const capabilitiesBefore = targetCapabilities.map((capability) => ({
             ...capability,
         }));
@@ -725,16 +986,19 @@ describe('recommendPlaybackRecovery', () => {
         const first = recommendPlaybackRecovery(
             context({
                 code: PlaybackDiagnosticCode.MediaDecodeError,
+                attemptedTargets,
                 targetCapabilities,
             })
         );
         const second = recommendPlaybackRecovery(
             context({
                 code: PlaybackDiagnosticCode.MediaDecodeError,
+                attemptedTargets,
                 targetCapabilities,
             })
         );
 
+        expect([...attemptedTargets]).toEqual(attemptedBefore);
         expect(targetCapabilities).toEqual(capabilitiesBefore);
         expect(second).toEqual(first);
         expect(second).not.toBe(first);
@@ -779,110 +1043,4 @@ describe('recommendPlaybackRecovery', () => {
             alternative(),
         ]);
     });
-});
-
-// 3R-LECTEURS-HTML5-SEUL-F5 (Hugo, 3 Dec 2026 at 14:03: « On garde que
-// HTML5 […] Pas besoin d'un lecteur tiers »): the recovery policy never
-// offers MPV or VLC. Since U1 the context cannot even name them: no MPV or
-// VLC capability, no « transferable » source, no DRM flag (withExternalPlayers
-// pinned those once); each code-specific case still carries the evidence
-// that used to call them, and the last one sweeps every diagnostic code.
-describe('recommendPlaybackRecovery without MPV or VLC', () => {
-    const summary = (recoveryContext: PlaybackRecommendationContext) =>
-        recommendPlaybackRecovery(recoveryContext).map((r) => r.action);
-
-    it.each([
-        {
-            name: 'an unsupported codec',
-            code: PlaybackDiagnosticCode.UnsupportedCodec,
-        },
-        {
-            name: 'an unsupported container',
-            code: PlaybackDiagnosticCode.UnsupportedContainer,
-        },
-        {
-            name: 'a decode error',
-            code: PlaybackDiagnosticCode.MediaDecodeError,
-        },
-        {
-            name: 'a browser access error',
-            code: PlaybackDiagnosticCode.BrowserAccessError,
-        },
-    ])('offers another source, then « Réessayer », for $name', ({ code }) => {
-        const withAlternatives = (alternativeSourceCount: number) =>
-            context({ code, alternativeSourceCount });
-
-        expect(summary(withAlternatives(2))).toEqual([
-            'alternative-source',
-            'retry',
-        ]);
-        expect(
-            recommendPlaybackRecovery(withAlternatives(2)).map(
-                (r) => r.priority
-            )
-        ).toEqual(['primary', 'secondary']);
-        expect(summary(withAlternatives(0))).toEqual(['retry']);
-        expect(recommendPlaybackRecovery(withAlternatives(0))).toEqual([
-            retry(PlaybackRecommendationReason.RetryUnknownFailure),
-        ]);
-        expect(recommendPlaybackRecovery(withAlternatives(2))).toEqual([
-            alternative('primary'),
-            retryAfterAlternative(),
-        ]);
-    });
-
-    it('offers another source, then « Réessayer », for DASH that Shaka cannot play in this browser', () => {
-        const withAlternatives = (alternativeSourceCount: number) =>
-            context({
-                diagnostic: unsupportedShakaBrowserDiagnostic(),
-                sourceKind: PlaybackSourceKind.Dash,
-                alternativeSourceCount,
-            });
-
-        expect(summary(withAlternatives(2))).toEqual([
-            'alternative-source',
-            'retry',
-        ]);
-        expect(
-            recommendPlaybackRecovery(withAlternatives(2)).map(
-                (r) => r.priority
-            )
-        ).toEqual(['primary', 'secondary']);
-        expect(summary(withAlternatives(0))).toEqual(['retry']);
-        expect(recommendPlaybackRecovery(withAlternatives(0))).toEqual([
-            retry(PlaybackRecommendationReason.RetryUnknownFailure),
-        ]);
-        expect(recommendPlaybackRecovery(withAlternatives(2))).toEqual([
-            alternative('primary'),
-            retryAfterAlternative(),
-        ]);
-    });
-
-    it('offers only another source for a DRM error — retrying lifts no encryption', () => {
-        const drmWithAlternatives = (alternativeSourceCount: number) =>
-            context({
-                code: PlaybackDiagnosticCode.DrmOrEncryption,
-                alternativeSourceCount,
-            });
-
-        expect(summary(drmWithAlternatives(2))).toEqual(['alternative-source']);
-        expect(summary(drmWithAlternatives(0))).toEqual([]);
-    });
-
-    it.each(Object.values(PlaybackDiagnosticCode))(
-        'never offers MPV, VLC or any other player for %s',
-        (code) => {
-            for (const alternativeSourceCount of [0, 2]) {
-                const recommendations = recommendPlaybackRecovery(
-                    context({ code, alternativeSourceCount })
-                );
-
-                // Since 3R-LECTEUR-UNIQUE-MACHINERIE-MORTE-F4 the model has
-                // no « player » action either.
-                expect(JSON.stringify(recommendations)).not.toMatch(
-                    /"player"|"target"|html5|mpv|vlc|external/i
-                );
-            }
-        }
-    );
 });

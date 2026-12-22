@@ -10,6 +10,17 @@
             http-equiv="Content-Security-Policy"
             content="default-src 'self'; base-uri 'self'; object-src 'none'; frame-src https://www.youtube-nocookie.com; form-action 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' http: https: file: data: blob:; font-src 'self' data:; media-src 'self' http: https: file: data: blob:; connect-src 'self' http: https: ws: wss: blob: data:; worker-src 'self' blob:"
         />
+        <meta property="og:type" content="website" />
+        <meta property="og:title" content="Aurora" />
+        <meta property="og:url" content="https://4gray.github.io/iptvnator/" />
+        <meta
+            property="og:image"
+            content="https://4gray.github.io/iptvnator/screenshots/dashboard-themes.webp"
+        />
+        <meta
+            property="og:description"
+            content="Aurora is a video player application that provides support for the playback of IPTV playlists (m3u, m3u8)"
+        />
         <link rel="manifest" href="manifest.webmanifest" />
         <link rel="apple-touch-icon" href="assets/icons/apple-touch-icon.png" />
         <link rel="icon" type="image/x-icon" href="assets/icons/favicon.ico" />
@@ -56,53 +67,12 @@
                     opacity: 0.6;
                 }
             }
-            /* A phone the app's script never reached: startup-late.spec.ts. */
-            #initial-splash form {
-                display: none;
-            }
-            @media (hover: none) and (pointer: coarse) {
-                #initial-splash form {
-                    display: block;
-                    position: absolute;
-                    top: calc(50% + 36px);
-                    padding: 0 24px;
-                    text-align: center;
-                    visibility: hidden;
-                    animation: initial-splash-late 1ms 15s forwards;
-                }
-                #initial-splash button {
-                    min-height: 44px;
-                    padding: 0 18px;
-                    border: 0;
-                    border-radius: 9px;
-                    background: linear-gradient(
-                        120deg,
-                        #6a5cff 0%,
-                        #914ff1 48%,
-                        #cd3d80 100%
-                    );
-                    color: #fff;
-                    font: inherit;
-                }
-            }
-            @keyframes initial-splash-late {
-                to {
-                    visibility: visible;
-                }
-            }
         </style>
     </head>
     <body class="mat-app-background">
-        <div id="initial-splash" role="status" aria-label="Chargement d’Aurora">
+        <div id="initial-splash" role="status" aria-label="Loading Aurora">
             <span class="splash-mark">Aurora</span>
             <span class="splash-spinner" aria-hidden="true"></span>
-            <form>
-                <p>
-                    C’est plus long que d’habitude. Vérifie que ton PC est
-                    allumé, avec Aurora ouverte, et ta connexion.
-                </p>
-                <button>Réessayer</button>
-            </form>
         </div>
         <app-root></app-root>
     </body>

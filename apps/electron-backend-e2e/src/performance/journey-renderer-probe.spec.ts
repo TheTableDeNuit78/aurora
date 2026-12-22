@@ -600,16 +600,8 @@ function renderRail(fixture: Fixture, testId: string): HTMLElement {
     return rail;
 }
 
-// The deadline is a real timer, so a test that must still see `pending`
-// after its own awaits gives it room: under the load of the whole harness,
-// a 150 ms deadline rang before the test looked (R5-sonde-instable, 'timeout'
-// instead of 'pending' at 09:04 and 15:02 on 30 Nov 2026). A reached phase
-// clears its timer, so a long deadline costs nothing.
-const UNHURRIED_RAILS_PHASE = { ...RAILS_PHASE, timeoutMs: 10_000 } as const;
-const TIMED_OUT_RAILS_PHASE = { ...RAILS_PHASE, timeoutMs: 1_000 } as const;
-
 test('a phase is stamped at the first batch after the card that meets it, with its sentinel', async () => {
-    const fixture = createFixture({ phases: [UNHURRIED_RAILS_PHASE] });
+    const fixture = createFixture({ phases: [RAILS_PHASE] });
     const { document } = fixture.window;
     assert.deepEqual(fixture.state().phases, {
         railsSettled: {
@@ -673,18 +665,11 @@ test('a phase already met at the first card is stamped at the terminal batch', a
 });
 
 test('a phase not met in time reports the selectors still unmet', async () => {
-    const fixture = createFixture({ phases: [TIMED_OUT_RAILS_PHASE] });
-    const renderedAt = Date.now();
+    const fixture = createFixture({ phases: [RAILS_PHASE] });
     renderFirstCard(fixture);
     await settle();
     assert.equal(fixture.state().phases['railsSettled']?.status, 'pending');
-    // Wait for the deadline itself rather than a fixed sleep, then check it
-    // did not ring early.
-    await waitFor(
-        () => fixture.rawState().phases['railsSettled']?.status === 'timeout',
-        TIMED_OUT_RAILS_PHASE.timeoutMs + 5_000
-    );
-    assert.ok(Date.now() - renderedAt >= TIMED_OUT_RAILS_PHASE.timeoutMs - 1);
+    await new Promise((resolve) => setTimeout(resolve, 200));
     const phase = fixture.state().phases['railsSettled'];
     assert.equal(phase?.status, 'timeout');
     assert.deepEqual(phase?.missing, [
@@ -789,9 +774,8 @@ test('a rail skeleton or the hero skeleton does not end the launch', async () =>
 
 // J2 "Open a source": the probe is armed in a loaded document and starts at
 // the click on the bar tab of the portal's first section, on the dashboard
-// where J1 ends, the portal made active on « Comptes » before (since S2-6,
-// cfb651429: Sources with an account has no row to click any more; the
-// switcher that chose it left with R3).
+// where J1 ends, the portal chosen in the switcher before (since S2-6,
+// cfb651429: Sources with an account has no row to click any more).
 
 const DASHBOARD_URL = 'http://localhost/workspace/dashboard';
 

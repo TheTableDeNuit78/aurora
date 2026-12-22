@@ -7,14 +7,14 @@ import {
     applySourceDefinition,
     sourceFromPlaylist,
 } from '@iptvnator/shared/interfaces/source-definition';
-import type { BrowserPlaylistStore } from '../playlist-storage-backend';
+import type { PlaylistDocumentStore } from '../playlist-storage-backend';
 import { assertSourceInstance } from './source-connection';
 import { requestSourceServer } from './source-api';
 import { wasLegacySourceClient } from './legacy-source-client';
 
 /** One-time upgrade of old playlist activity; new devices never read this API. */
 export async function migrateLegacyPlaylistActivity(
-    local: BrowserPlaylistStore,
+    local: PlaylistDocumentStore,
     connection: SourceServerConnection,
     sourceIds: ReadonlySet<string>
 ): Promise<void> {
@@ -77,7 +77,13 @@ export async function migrateLegacyPlaylistActivity(
                   }
                 : {}),
         };
-        await local.dbMutateAppPlaylist(row._id, (current) => current ?? seed);
+        if (local.dbMutateAppPlaylist)
+            await local.dbMutateAppPlaylist(
+                row._id,
+                (current) => current ?? seed
+            );
+        else if (!(await local.dbGetAppPlaylist(row._id)))
+            await local.dbUpsertAppPlaylist(seed);
     }
     await local.dbSetAppState(marker, '1');
 }

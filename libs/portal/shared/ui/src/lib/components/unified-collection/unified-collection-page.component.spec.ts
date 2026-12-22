@@ -2,13 +2,6 @@ import { ChangeDetectionStrategy, Component, ViewChild } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import {
-    Navigation,
-    NavigationEnd,
-    NavigationSkipped,
-    NavigationSkippedCode,
-} from '@angular/router';
-import { MiniPlayerClient, MiniPlayerService } from '@iptvnator/ui/playback';
-import {
     COLLECTION_VIEW_STATE_KEY,
     CollectionScope,
     OPEN_COLLECTION_DETAIL_STATE_KEY,
@@ -66,8 +59,8 @@ describe('UnifiedCollectionPageComponent', () => {
         recentData,
         dialogService,
         snackBar,
+        workspaceViewCommands,
         router,
-        routerSays,
         setRouteParams,
         setRouteQueryParams,
     } = bed;
@@ -630,6 +623,62 @@ describe('UnifiedCollectionPageComponent', () => {
         expect(favoritesData.removeFavorite).not.toHaveBeenCalled();
     });
 
+    it('registers a workspace command when the current view has actionable items', async () => {
+        fixture.detectChanges();
+        await fixture.whenStable();
+
+        fixture.componentInstance.allItems.set([
+            {
+                uid: 'm3u::playlist-1::one',
+                name: 'Favorite One',
+                contentType: 'live',
+                sourceType: 'm3u',
+                playlistId: 'playlist-1',
+                playlistName: 'Playlist One',
+                streamUrl: 'https://example.com/one.m3u8',
+            },
+        ]);
+        TestBed.flushEffects();
+
+        expect(workspaceViewCommands.registerCommand).toHaveBeenCalledWith(
+            expect.objectContaining({
+                id: 'unified-collection-clear-current-favorites',
+                group: 'view',
+                icon: 'delete_sweep',
+                labelKey: 'WORKSPACE.SHELL.CLEAR_FAVORITES_TYPE',
+                descriptionKey:
+                    'WORKSPACE.SHELL.COMMANDS.CLEAR_CURRENT_VIEW_DESCRIPTION',
+            })
+        );
+    });
+
+    it('unregisters the workspace command when the current view becomes empty', async () => {
+        const unregister = jest.fn();
+        workspaceViewCommands.registerCommand.mockReturnValue(unregister);
+
+        fixture.detectChanges();
+        await fixture.whenStable();
+
+        fixture.componentInstance.allItems.set([
+            {
+                uid: 'm3u::playlist-1::one',
+                name: 'Favorite One',
+                contentType: 'live',
+                sourceType: 'm3u',
+                playlistId: 'playlist-1',
+                playlistName: 'Playlist One',
+                streamUrl: 'https://example.com/one.m3u8',
+            },
+        ]);
+        TestBed.flushEffects();
+
+        fixture.componentInstance.allItems.set([]);
+        TestBed.flushEffects();
+        fixture.detectChanges();
+
+        expect(unregister).toHaveBeenCalled();
+    });
+
     it('reloads favorites when bulk clear persistence fails', async () => {
         const liveItems = [
             {
@@ -743,9 +792,8 @@ describe('UnifiedCollectionPageComponent', () => {
                 ?.textContent
         ).toContain('2001');
         expect(
-            hostFixture.componentInstance.pageComponent?.[
-                'detailState'
-            ].seriesResume()?.episodeNumber
+            hostFixture.componentInstance.pageComponent?.selectedDetailSeriesResume()
+                ?.episodeNumber
         ).toBe(1);
         hostFixture.destroy();
     });
@@ -764,7 +812,7 @@ describe('UnifiedCollectionPageComponent', () => {
                 seasonNumber: 2,
                 episodeNumber: 1,
             };
-            fixture.componentInstance['detailState'].seriesResume.set(
+            fixture.componentInstance.selectedDetailSeriesResume.set(
                 seriesResume
             );
             fixture.componentInstance.selectedDetailItem.set({
@@ -866,358 +914,6 @@ describe('UnifiedCollectionPageComponent', () => {
         expect(
             hostFixture.nativeElement.querySelector('.detail-probe')
         ).toBeNull();
-    });
-
-    describe('its own tab clicked while a title is open in place of the list', () => {
-        const LIST = '/workspace/global-favorites';
-        const title: UnifiedCollectionItem = {
-            uid: 'xtream::xtream-1::series:103',
-            name: 'Open Series',
-            contentType: 'series',
-            sourceType: 'xtream',
-            playlistId: 'xtream-1',
-            playlistName: 'Xtream One',
-            xtreamId: 103,
-            categoryId: 3,
-        };
-        const skipped = () =>
-            new NavigationSkipped(
-                2,
-                LIST,
-                '',
-                NavigationSkippedCode.IgnoredSameUrlNavigation
-            );
-        let host: ComponentFixture<HostUnifiedCollectionPageComponent>;
-        let back: jest.SpyInstance;
-
-        const shown = () => {
-            host.detectChanges();
-            return !!host.nativeElement.querySelector('.detail-probe');
-        };
-
-        beforeEach(async () => {
-            back = jest
-                .spyOn(window.history, 'back')
-                .mockImplementation(() => undefined);
-            host = TestBed.createComponent(HostUnifiedCollectionPageComponent);
-            host.detectChanges();
-            await host.whenStable();
-        });
-
-        afterEach(() => {
-            back.mockRestore();
-            window.history.replaceState({}, document.title);
-        });
-
-        it('steps back to the list it was opened from', () => {
-            host.componentInstance.pageComponent?.onGridItemSelected(title);
-            expect(shown()).toBe(true);
-
-            routerSays(skipped(), { trigger: 'imperative' });
-
-            expect(back).toHaveBeenCalledTimes(1);
-        });
-
-        it('shows the list in place when the title came from elsewhere', () => {
-            window.history.replaceState(
-                { [OPEN_COLLECTION_DETAIL_STATE_KEY]: { item: title } },
-                document.title
-            );
-            window.dispatchEvent(new PopStateEvent('popstate'));
-            expect(shown()).toBe(true);
-
-            routerSays(skipped(), { trigger: 'imperative' });
-
-            expect(back).not.toHaveBeenCalled();
-            expect(shown()).toBe(false);
-        });
-
-        it('shows the list when the tab only drops the typed filter, never as it is typed', () => {
-            const page = host.componentInstance.pageComponent;
-            page?.onGridItemSelected(title);
-            const end = new NavigationEnd(2, LIST, LIST);
-
-            routerSays(end, {
-                trigger: 'imperative',
-                extras: { replaceUrl: true },
-            });
-            expect(shown()).toBe(true);
-
-            routerSays(end, { trigger: 'imperative' });
-            expect(shown()).toBe(false);
-            expect(back).not.toHaveBeenCalled();
-        });
-
-        it('keeps the title on Back or Forward, and when the navigation brings one', () => {
-            host.componentInstance.pageComponent?.onGridItemSelected(title);
-
-            routerSays(skipped(), { trigger: 'popstate' });
-            routerSays(skipped(), {
-                trigger: 'imperative',
-                extras: {
-                    state: {
-                        [OPEN_COLLECTION_DETAIL_STATE_KEY]: { item: title },
-                    },
-                },
-            });
-
-            expect(back).not.toHaveBeenCalled();
-            expect(shown()).toBe(true);
-        });
-
-        it('keeps the title, and its player, while the mini-player holds the page aside', async () => {
-            const page = host.componentInstance.pageComponent;
-            page?.onGridItemSelected(title);
-            expect(shown()).toBe(true);
-            // What the route strategy does: out of the document, alive.
-            (host.nativeElement as HTMLElement).remove();
-
-            // Back between two other pages, a row added to the history
-            // meanwhile, then a click on the tab of the page on screen.
-            window.history.replaceState({}, document.title);
-            window.dispatchEvent(new PopStateEvent('popstate'));
-            expect(shown()).toBe(true);
-            window.dispatchEvent(new Event('iptvnator-history-changed'));
-            await host.whenStable();
-            expect(shown()).toBe(true);
-            routerSays(skipped(), { trigger: 'imperative' });
-            expect(shown()).toBe(true);
-            expect(back).not.toHaveBeenCalled();
-        });
-    });
-
-    describe('a title closed while its player plays', () => {
-        const LIST = '/workspace/global-favorites';
-        const title = (id: number): UnifiedCollectionItem => ({
-            uid: `xtream::xtream-1::movie:${id}`,
-            name: `Film ${id}`,
-            contentType: 'movie',
-            sourceType: 'xtream',
-            playlistId: 'xtream-1',
-            playlistName: 'Xtream One',
-            xtreamId: id,
-            categoryId: 3,
-        });
-        let host: ComponentFixture<HostUnifiedCollectionPageComponent>;
-        let mini: MiniPlayerService;
-
-        const probe = (): Element | null => {
-            host.detectChanges();
-            return host.nativeElement.querySelector('.detail-probe');
-        };
-        const open = (id: number): Element | null => {
-            host.componentInstance.pageComponent?.onGridItemSelected(title(id));
-            return probe();
-        };
-        /** The page's own tab, Android's Back: the list's entry again. */
-        const back = (): Element | null => {
-            window.history.replaceState({}, document.title);
-            window.dispatchEvent(new PopStateEvent('popstate'));
-            return probe();
-        };
-        const play = (
-            sheet: Element | null,
-            desktop = true
-        ): MiniPlayerClient => {
-            const element = document.createElement('app-portal-inline-player');
-            const video = element.appendChild(document.createElement('video'));
-            Object.defineProperty(video, 'readyState', { value: 2 });
-            sheet?.appendChild(element);
-            const client: MiniPlayerClient = {
-                element,
-                desktop: () => desktop,
-                close: jest.fn(),
-                seekBy: jest.fn(),
-                togglePlay: jest.fn(),
-            };
-            mini.open(client);
-            return client;
-        };
-        /**
-         * Another page opened, as the route strategy does it: this one out of
-         * the document, alive, its player small. Then back, on the entry
-         * `state` (none: its tab, or « Agrandir »).
-         */
-        const leave = (desktop = true) => {
-            const page = host.nativeElement as HTMLElement;
-            const home = page.parentNode;
-            const films = '/workspace/xtreams/1/vod';
-            if (desktop) mini.leavePage();
-            else mini.shrink(true);
-            page.remove();
-            window.history.replaceState({}, document.title);
-            routerSays(new NavigationEnd(3, films, films), {
-                trigger: 'imperative',
-            });
-            return (
-                state: unknown = {},
-                trigger: Navigation['trigger'] = 'imperative'
-            ): Element | null => {
-                window.history.replaceState(state, document.title);
-                home?.appendChild(page);
-                routerSays(new NavigationEnd(4, LIST, LIST), { trigger });
-                const sheet = probe();
-                // The strategy again, once the page is drawn.
-                mini.settle();
-                return sheet;
-            };
-        };
-
-        beforeEach(async () => {
-            mini = TestBed.inject(MiniPlayerService);
-            host = TestBed.createComponent(HostUnifiedCollectionPageComponent);
-            host.detectChanges();
-            await host.whenStable();
-        });
-
-        afterEach(() => {
-            // Small first: a phone's full player takes its own entry back.
-            mini.shrink(true);
-            mini.close();
-            window.history.replaceState({}, document.title);
-        });
-
-        it.each([
-            ['on a PC, by its tab', true],
-            ['on a phone, by a second Back', false],
-        ])(
-            'shows the list with the player small, then the same title again with « Agrandir », %s',
-            async (_, desktop) => {
-                const sheet = open(1);
-                const player = play(sheet, desktop);
-                // The first Back of a phone: small, over its own sheet.
-                if (!desktop) mini.shrink(true);
-
-                expect(back()).toBeNull();
-                expect(mini.state()).toBe('mini');
-                expect(player.close).not.toHaveBeenCalled();
-
-                mini.expand();
-                expect(probe()).toBe(sheet);
-                await host.whenStable();
-                expect(sheet?.contains(player.element)).toBe(true);
-                expect(
-                    (
-                        window.history.state as Record<
-                            string,
-                            { item: UnifiedCollectionItem }
-                        >
-                    )[OPEN_COLLECTION_DETAIL_STATE_KEY].item.uid
-                ).toBe(title(1).uid);
-                // Closed again, chosen again in the list: its own sheet, with it.
-                expect(back()).toBeNull();
-                expect(open(1)).toBe(sheet);
-                await host.whenStable();
-                // A phone keeps it small until « Agrandir », as over any sheet.
-                expect(mini.state()).toBe(desktop ? 'full' : 'mini');
-                mini.expand();
-                expect(sheet?.contains(player.element)).toBe(true);
-            }
-        );
-
-        it.each([
-            ['on a PC', true],
-            ['on a phone', false],
-        ])(
-            'shows the list when its tab brings the page back, the player still small, %s',
-            async (_, desktop) => {
-                const sheet = open(1);
-                const player = play(sheet, desktop);
-                const comeBack = leave(desktop);
-                // The film played is a new row: the list is being read again.
-                window.dispatchEvent(new Event('iptvnator-history-changed'));
-
-                expect(comeBack()).toBeNull();
-                await host.whenStable();
-                expect(probe()).toBeNull();
-                expect(mini.state()).toBe('mini');
-                expect(player.close).not.toHaveBeenCalled();
-
-                mini.expand();
-                expect(probe()).toBe(sheet);
-                await host.whenStable();
-                expect(sheet?.contains(player.element)).toBe(true);
-            }
-        );
-
-        it('comes back with its title by « Agrandir », even when the rows are read again', async () => {
-            const sheet = open(1);
-            const player = play(sheet);
-            const comeBack = leave();
-            mini.expand();
-            expect(router.navigateByUrl).toHaveBeenCalledWith(LIST);
-            expect(comeBack()).toBe(sheet);
-            expect(sheet?.contains(player.element)).toBe(true);
-
-            // A heart clicked.
-            window.dispatchEvent(new Event('iptvnator-favorites-changed'));
-            await host.whenStable();
-            expect(probe()).toBe(sheet);
-
-            // Back, then, to an entry without a title, while the rows are
-            // being read: the list.
-            window.dispatchEvent(new Event('iptvnator-favorites-changed'));
-            window.dispatchEvent(new PopStateEvent('popstate'));
-            await host.whenStable();
-            expect(probe()).toBeNull();
-        });
-
-        it('shows what the entry says when Back or a link brings the page back', async () => {
-            const page = host.componentInstance.pageComponent;
-            const sheet = open(1);
-            const player = play(sheet);
-            const own = window.history.state as unknown;
-            const item = page?.selectedDetailItem();
-
-            // Its own entry: the same title, nothing of it opened again.
-            expect(leave()(own, 'popstate')).toBe(sheet);
-            expect(page?.selectedDetailItem()).toBe(item);
-            expect(mini.state()).toBe('full');
-
-            // The list's, further back: on the pill it was left on.
-            const list = {
-                [COLLECTION_VIEW_STATE_KEY]: {
-                    selectedContentType: 'series',
-                    scope: 'all',
-                },
-            };
-            expect(leave()(list, 'popstate')).toBeNull();
-            expect(page?.selectedContentType()).toBe('series');
-            expect(mini.state()).toBe('mini');
-
-            // Another title's: in its own sheet, the first one still aside.
-            expect(open(1)).toBe(sheet);
-            await host.whenStable();
-            const other = leave()({
-                [OPEN_COLLECTION_DETAIL_STATE_KEY]: { item: title(2) },
-            });
-            expect(other?.textContent).toBe('Film 2');
-            expect(other).not.toBe(sheet);
-            expect(mini.state()).toBe('mini');
-            expect(player.close).not.toHaveBeenCalled();
-        });
-
-        it('lets the title go with its player, and one that never played at once', () => {
-            const page = host.componentInstance.pageComponent;
-            const first = open(1);
-            play(first);
-            back();
-
-            // Another title read meanwhile, then left: the first still waits.
-            expect(open(2)).not.toBe(first);
-            expect(back()).toBeNull();
-            expect(page?.detailSheets().map((sheet) => sheet.aside)).toEqual([
-                true,
-            ]);
-
-            mini.close();
-            host.detectChanges();
-            expect(page?.detailSheets()).toEqual([]);
-
-            open(3);
-            back();
-            expect(page?.detailSheets()).toEqual([]);
-        });
     });
 
     it('routes cross-provider collection detail opens through the global collection route', async () => {

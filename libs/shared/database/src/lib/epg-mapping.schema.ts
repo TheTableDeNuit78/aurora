@@ -25,3 +25,6 @@ export const epgChannelMappings = sqliteTable(
         ),
     })
 );
+
+export type EpgChannelMapping = typeof epgChannelMappings.$inferSelect;
+export type NewEpgChannelMapping = typeof epgChannelMappings.$inferInsert;

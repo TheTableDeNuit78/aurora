@@ -9,6 +9,7 @@ import {
     effect,
     inject,
     signal,
+    ViewEncapsulation,
     viewChild,
     ChangeDetectionStrategy,
 } from '@angular/core';
@@ -21,6 +22,7 @@ import {
     MatDialogModule,
     MatDialogRef,
 } from '@angular/material/dialog';
+import { MatIcon } from '@angular/material/icon';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { Store } from '@ngrx/store';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
@@ -33,29 +35,43 @@ import {
     RadioGroupDirective,
     RadioOptionDirective,
 } from '@iptvnator/ui/components/radio-group';
-import {
-    createUrlPlaylistImport,
-    PlaylistType,
-    UrlXtreamSuggestion,
-} from '@iptvnator/playlist/shared/ui';
-import {
-    PlaylistActions,
-    StalkerPortalsShownService,
-} from '@iptvnator/m3u-state';
+import { PlaylistType } from '@iptvnator/playlist/shared/ui';
+import { PlaylistActions } from '@iptvnator/m3u-state';
 import { EpgPreferencesService } from '@iptvnator/services';
+import {
+    ProviderImportCandidate,
+    SOURCE_TYPE_ICONS,
+} from '@iptvnator/shared/interfaces';
 import { AutoImportComponent } from '../auto-import/auto-import.component';
 import { FileUploadComponent } from '../file-upload/file-upload.component';
 import { StalkerPortalImportComponent } from '../stalker-portal-import/stalker-portal-import.component';
 import { TextImportComponent } from '../text-import/text-import.component';
 import { UrlUploadComponent } from '../url-upload/url-upload.component';
+import { UrlXtreamSuggestion } from '../url-upload/url-xtream-suggestion';
 import { XtreamCodeImportComponent } from '../xtream-code-import/xtream-code-import.component';
-import {
-    METHOD_BY_CANDIDATE_KIND,
-    PLAYLIST_METHOD_OPTIONS,
-} from './add-playlist-methods';
+import { createUrlPlaylistImport } from './url-playlist-import';
 import { createImportDrafts } from './import-drafts';
 
-export type { PlaylistMethodOption } from './add-playlist-methods';
+/**
+ * Flat connection-method model: each entry selects one form without nesting.
+ */
+export interface PlaylistMethodOption {
+    value: PlaylistType;
+    icon: string;
+    labelKey: string;
+    subKey: string;
+}
+
+/** The import form a picked auto-detect candidate prefills. */
+const METHOD_BY_CANDIDATE_KIND: Record<
+    ProviderImportCandidate['kind'],
+    PlaylistType
+> = {
+    xtream: 'xtream',
+    stalker: 'stalker',
+    'm3u-url': 'url',
+    'm3u-text': 'text',
+};
 
 @Component({
     imports: [
@@ -69,6 +85,7 @@ export type { PlaylistMethodOption } from './add-playlist-methods';
         MatButtonModule,
         MatCheckboxModule,
         MatDialogModule,
+        MatIcon,
         StalkerPortalImportComponent,
         TextImportComponent,
         TranslateModule,
@@ -79,6 +96,7 @@ export type { PlaylistMethodOption } from './add-playlist-methods';
     templateUrl: './add-playlist-dialog.component.html',
     styleUrl: './add-playlist-dialog.component.scss',
     changeDetection: ChangeDetectionStrategy.OnPush,
+    encapsulation: ViewEncapsulation.None,
 })
 export class AddPlaylistDialogComponent {
     private readonly injector = inject(Injector);
@@ -130,31 +148,50 @@ export class AddPlaylistDialogComponent {
      */
     readonly autoDetectText = signal('');
 
-    /** The six methods, in their order (`add-playlist-methods.ts`). */
-    readonly methodOptions = PLAYLIST_METHOD_OPTIONS;
-
-    private readonly stalkerShown = inject(StalkerPortalsShownService).shown;
-    /**
-     * Whether the Stalker form has been open in this dialog: a portal pasted
-     * into auto-detect opens it even while Stalker is hidden, and its pill
-     * then stays to the dialog's end — no pill leaving under the pointer, and
-     * the way back to that draft kept after a look at another method. Set
-     * where the method changes (`selectMethod`), never derived later: two
-     * switches between two reads would lose it.
-     */
-    private readonly stalkerOpened = signal(false);
-    /**
-     * The methods drawn (C546 D): Stalker only while « Portails Stalker » is on
-     * or a portal is already there — or once its form has been open here.
-     */
-    readonly visibleMethodOptions = computed(() =>
-        this.methodOptions.filter(
-            (option) =>
-                option.value !== 'stalker' ||
-                this.stalkerShown() ||
-                this.stalkerOpened()
-        )
-    );
+    // Order matches the v0.22 mockup left-to-right: URL first (Most common),
+    // then File, Xtream credentials, Stalker portal, raw text paste. Each
+    // entry stands on its own — no nested subtypes. Labels are short and
+    // sentence-cased; the "Add via …" / "Add Xtreme Code" wording from the
+    // old tab labels is redundant inside a dialog already titled "Add
+    // playlist".
+    readonly methodOptions: PlaylistMethodOption[] = [
+        {
+            value: 'url',
+            icon: SOURCE_TYPE_ICONS['m3u-url'],
+            labelKey: 'HOME.ADD_PLAYLIST.METHOD_URL_LABEL',
+            subKey: 'HOME.ADD_PLAYLIST.METHOD_URL_SUB',
+        },
+        {
+            value: 'file',
+            icon: SOURCE_TYPE_ICONS['m3u-local'],
+            labelKey: 'HOME.ADD_PLAYLIST.METHOD_FILE_LABEL',
+            subKey: 'HOME.ADD_PLAYLIST.METHOD_FILE_SUB',
+        },
+        {
+            value: 'xtream',
+            icon: SOURCE_TYPE_ICONS.xtream,
+            labelKey: 'HOME.ADD_PLAYLIST.METHOD_XTREAM_LABEL',
+            subKey: 'HOME.ADD_PLAYLIST.METHOD_XTREAM_SUB',
+        },
+        {
+            value: 'stalker',
+            icon: SOURCE_TYPE_ICONS.stalker,
+            labelKey: 'HOME.ADD_PLAYLIST.METHOD_STALKER_LABEL',
+            subKey: 'HOME.ADD_PLAYLIST.METHOD_STALKER_SUB',
+        },
+        {
+            value: 'text',
+            icon: SOURCE_TYPE_ICONS['m3u-text'],
+            labelKey: 'HOME.ADD_PLAYLIST.METHOD_TEXT_LABEL',
+            subKey: 'HOME.ADD_PLAYLIST.METHOD_TEXT_SUB',
+        },
+        {
+            value: 'auto',
+            icon: 'auto_awesome',
+            labelKey: 'HOME.ADD_PLAYLIST.METHOD_AUTO_LABEL',
+            subKey: 'HOME.ADD_PLAYLIST.METHOD_AUTO_SUB',
+        },
+    ];
 
     /**
      * Backwards-compatible alias. The template's @switch and the action
@@ -174,11 +211,7 @@ export class AddPlaylistDialogComponent {
     );
 
     constructor() {
-        // A caller asking for Stalker while it is hidden gets the default.
-        if (
-            this.data?.type &&
-            (this.data.type !== 'stalker' || this.stalkerShown())
-        ) {
+        if (this.data?.type) {
             this.method.set(this.data.type);
         }
         effect(() => {
@@ -245,7 +278,6 @@ export class AddPlaylistDialogComponent {
         this.urlImport.cancel();
         this.urlImport.clearError();
         this.stalkerImport()?.cancelPendingImport?.();
-        if (method === 'stalker') this.stalkerOpened.set(true);
         this.method.set(method);
         this.drafts.request(method);
     }
@@ -255,7 +287,7 @@ export class AddPlaylistDialogComponent {
         if (!candidate) {
             return;
         }
-        // The user can click another way before the target form
+        // The user can click another method tile before the target form
         // mounts; a candidate must not lie in wait and prefill a later visit
         // to its form. Only the method the selection itself switched to may
         // consume it.
@@ -411,6 +443,8 @@ export class AddPlaylistDialogComponent {
                     !this.fileUpload()?.selectedFile() ||
                     !!this.fileUpload()?.isImporting()
                 );
+            case 'xtream':
+                return !!this.xtreamImport()?.isTestingConnection;
             case 'stalker':
                 return !!this.stalkerImport()?.isLoading();
             default:

@@ -97,18 +97,8 @@ export interface DashboardTmdbRailsHost {
         readonly globalFavoriteItems: () => unknown;
         readonly playlists: () => unknown;
     };
-    /**
-     * `isAvailable` reads TMDB's state (a signal): on a phone, TMDB is its
-     * PC's, known once the relay answered (3R-TEL-ACCUEIL-TMDB-F5).
-     */
-    readonly trendingService: {
-        load(): Promise<void>;
-        readonly isAvailable: boolean;
-    };
-    readonly recommendationsService: {
-        load(): Promise<void>;
-        readonly isAvailable: boolean;
-    };
+    readonly trendingService: { load(): Promise<void> };
+    readonly recommendationsService: { load(): Promise<void> };
 }
 
 /**
@@ -134,15 +124,9 @@ export function shouldLoadTmdbRail(
 /** Starts the TMDB rails' loads when allowed. Call from an injection context. */
 export function connectDashboardTmdbRails(host: DashboardTmdbRailsHost): void {
     const heardFrench = inject(HeardFrenchTitles);
-    // Trending rail: needs the TMDB opt-in and the title matching (the PC's
-    // DB worker, or a phone's kept catalogs). TMDB coming after the home's
-    // data (a phone's PC relay answering late) loads it then, not at the
-    // next visit.
+    // Trending rail: needs the TMDB opt-in and the Electron DB worker.
     effect(() => {
-        if (
-            !shouldLoadTmdbRail(host.dashboardRails().tmdbTrending, host) ||
-            !host.trendingService.isAvailable
-        ) {
+        if (!shouldLoadTmdbRail(host.dashboardRails().tmdbTrending, host)) {
             return;
         }
         // "Show French content only" changed: the library matches are
@@ -158,11 +142,7 @@ export function connectDashboardTmdbRails(host: DashboardTmdbRailsHost): void {
     // keys loads by seed + exclusion + catalog set and skips no-ops.
     effect(() => {
         if (
-            !shouldLoadTmdbRail(
-                host.dashboardRails().tmdbRecommendations,
-                host
-            ) ||
-            !host.recommendationsService.isAvailable
+            !shouldLoadTmdbRail(host.dashboardRails().tmdbRecommendations, host)
         ) {
             return;
         }

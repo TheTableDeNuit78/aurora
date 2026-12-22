@@ -52,38 +52,6 @@ export function parseAudioRelayProbe(stderr: string): AudioRelayProbe | null {
     return { video, audio };
 }
 
-// `  Duration: 01:58:20.04, start: 0.000000, bitrate: 4012 kb/s`
-const DURATION_LINE = /Duration: (\d+):(\d{2}):(\d{2}(?:\.\d+)?)/;
-
-/**
- * The film's length as ffmpeg read it, in seconds; null for a live stream
- * (`Duration: N/A`) or when the source never opened. A film sent to the TV
- * (C228 d) needs it when the catalogue gives none: the TV is told the
- * relay is live, so it never knows the length by itself.
- */
-export function parseAudioRelayDuration(stderr: string): number | null {
-    const match = DURATION_LINE.exec(stderr);
-    if (!match) return null;
-    const seconds =
-        Number(match[1]) * 3600 + Number(match[2]) * 60 + Number(match[3]);
-    return Number.isFinite(seconds) && seconds > 0 ? seconds : null;
-}
-
-// The same line's `bitrate: 4012 kb/s`; `bitrate: N/A` for a live stream.
-const BIT_RATE = /Duration: [^\n]*?bitrate: (\d+) kb\/s/;
-
-/**
- * The source's average bit rate as ffmpeg read it (its size over its
- * length), in kb/s; null when it gave none. The DLNA TV's stream is
- * announced with a length worked out from it (`relayTsPlan`).
- */
-export function parseAudioRelayBitRate(stderr: string): number | null {
-    const match = BIT_RATE.exec(stderr);
-    if (!match) return null;
-    const kbps = Number(match[1]);
-    return Number.isFinite(kbps) && kbps > 0 ? kbps : null;
-}
-
 export function audioRelayVerdict(
     probe: AudioRelayProbe | null
 ): AudioRelayVerdict {

@@ -7,12 +7,12 @@ import {
     input,
 } from '@angular/core';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
+import { injectTranslationTick } from '@iptvnator/services';
 import {
     formatByteAmount,
-    injectTranslationTick,
+    formatMegabits,
     type FormattedAmount,
-} from '@iptvnator/services';
-import { formatMegabits } from './throughput-format';
+} from './throughput-format';
 import { DownloadSpeedTestComponent } from './download-speed-test.component';
 import { ThroughputSparklineComponent } from './throughput-sparkline.component';
 

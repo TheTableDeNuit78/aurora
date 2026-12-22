@@ -1,5 +1,4 @@
 @use '../../../../../../ui/styles/panel-header' as panel;
-@use '../../../../../../ui/styles/empty-state' as empty;
 
 :host {
     display: flex;
@@ -52,11 +51,9 @@
     align-items: center;
     justify-content: safe center;
     padding: 16px;
-}
-
-// « Réessayer », inside the error (the old `ErrorState`'s `.btn`).
-.catalog-load-error__retry {
-    @include empty.button;
+    button {
+        flex-shrink: 0;
+    }
 }
 
 // ─── Sticky header bar — styled like a widget header ─────────────────────────
@@ -107,7 +104,7 @@
     app-region: no-drag;
 }
 
-// Keep the title and controls together in medium and wide panes. Only a
+// Keep the title and controls together in tablet/desktop panes. Only a
 // genuinely narrow pane needs a second toolbar row; long titles can ellipsize.
 @container category-content (max-width: 640px) {
     .category-content-header {

@@ -12,7 +12,6 @@ import { resolveAvailableCatalogs } from './xtream-catalog-availability';
 import {
     beginCatalogHistoryRecovery,
     completeCatalogHistoryRecovery,
-    readCatalogHistoryRecovery,
     readCatalogRecoveryVisibility,
 } from './xtream-catalog-history-recovery';
 import {
@@ -106,17 +105,9 @@ export async function applyXtreamWaitingRestore(
     const added = types.some((type) => type.added > 0);
     const categoriesAdded = types.some((type) => type.categoriesAdded > 0);
     const { recentlyViewed, hiddenCategories } = snapshot.state;
-    // C184: a delete stopped midway kept the history of the titles it took in
-    // the native journal; titles that came back replay it now, not only at the
-    // next update that removes something.
-    const waitingJournal =
-        added &&
-        ((await readCatalogHistoryRecovery(db, id))?.recentlyViewed.length ??
-            0) > 0;
     // Nothing came back and nothing was removed with its history: no work.
     if (
         !kept &&
-        !waitingJournal &&
         !(added && recentlyViewed.length > 0) &&
         !(categoriesAdded && hiddenCategories.length > 0)
     )
@@ -130,7 +121,7 @@ export async function applyXtreamWaitingRestore(
     const history = recentlyViewed.filter((row) =>
         available.includes(row.contentType)
     );
-    const replay = kept || waitingJournal || (added && history.length > 0);
+    const replay = kept || (added && history.length > 0);
     if (replay) {
         // The worker merges these copies under the live history and the
         // journal it kept (setAppState → beginHistoryRecovery): a newer watch

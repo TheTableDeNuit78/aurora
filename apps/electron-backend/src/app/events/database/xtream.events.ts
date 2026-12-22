@@ -9,7 +9,6 @@ import {
     handleWorkerRequest,
     requestWorkerWithEvents,
 } from './worker-events.utils';
-import { signalCatalogChanged } from '../../services/catalog-imported-signal';
 
 // C145 d1: the sheets kept across restarts, read when a playlist opens.
 handleWorkerRequest('DB_GET_XTREAM_DETAIL_ANSWERS', (playlistId: string) => ({
@@ -33,7 +32,7 @@ ipcMain.handle(
             // Recovery is parked in DOM storage before this destructive IPC.
             // Flush Chromium's pending disk writes before native chunks commit.
             event.sender.session.flushStorageData();
-            const result = await requestWorkerWithEvents(
+            return await requestWorkerWithEvents(
                 event,
                 'DB_DELETE_XTREAM_CONTENT',
                 {
@@ -42,9 +41,6 @@ ipcMain.handle(
                     contentTypes,
                 }
             );
-            // The phone's copy follows (3R-TEL-CATALOGUE).
-            signalCatalogChanged();
-            return result;
         } catch (error) {
             console.error('Error handling DB_DELETE_XTREAM_CONTENT:', error);
             throw error;

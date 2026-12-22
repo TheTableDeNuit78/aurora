@@ -7,6 +7,7 @@ import {
     DatabaseService,
     type DbOperationEvent,
 } from './database-electron.service';
+import { PlaylistStorageBackend } from './playlist-storage-backend';
 
 function deferred<T>() {
     let resolve!: (value: T) => void;
@@ -62,7 +63,12 @@ describe('DatabaseService operation lifecycle', () => {
             value: bridge,
         });
         injector = Injector.create({
-            providers: [],
+            providers: [
+                {
+                    provide: PlaylistStorageBackend,
+                    useValue: { kind: () => 'electron' },
+                },
+            ],
         });
         service = runInInjectionContext(injector, () => new DatabaseService());
         jest.spyOn(console, 'error').mockImplementation(() => undefined);
@@ -325,6 +331,7 @@ describe('DatabaseService operation lifecycle', () => {
     it('checks cancellation support for the specific bridge method', async () => {
         Reflect.deleteProperty(bridge, 'dbCancelOperation');
         expect(service.supportsDbOperationCancellation()).toBe(false);
+        expect(service.supportsDbOperationEvents()).toBe(true);
         await expect(service.cancelOperation('unknown')).resolves.toBe(false);
     });
 
@@ -339,10 +346,38 @@ describe('DatabaseService operation lifecycle', () => {
         await expect(service.cancelOperation('pending')).resolves.toBe(false);
     });
 
-    it('leaves the update by difference to the update itself (R5, R-octets-initiaux)', () => {
-        // Its bridge call loads with XtreamDailyRefreshService, never with
-        // this service, built at start (xtream-daily-refresh.service.spec.ts).
-        expect('updateXtreamCatalog' in service).toBe(false);
+    it('asks the main process to update an account by difference (R5)', async () => {
+        const request = {
+            playlistId: 'one',
+            types: ['movie' as const, 'series' as const],
+            url: 'http://principal.invalid',
+            fallbackUrls: ['http://backup.invalid'],
+            username: 'u',
+            password: 'p',
+        };
+        await expect(service.updateXtreamCatalog(request)).resolves.toBeNull();
+        const outcome = {
+            types: [
+                {
+                    type: 'movie',
+                    downloaded: true,
+                    applied: true,
+                    added: 1,
+                    updated: 2,
+                    removed: 3,
+                    categoriesAdded: 0,
+                    categoriesRenamed: 0,
+                    categoriesRemoved: 0,
+                },
+                { type: 'series', downloaded: false },
+            ],
+        };
+        const update = jest.fn().mockResolvedValue(outcome);
+        Object.assign(bridge, { xtreamUpdateCatalog: update });
+        await expect(service.updateXtreamCatalog(request)).resolves.toEqual(
+            outcome
+        );
+        expect(update.mock.calls).toEqual([[request]]);
     });
 
     it('writes the day an account was read where the sources read it back (R5-date)', async () => {

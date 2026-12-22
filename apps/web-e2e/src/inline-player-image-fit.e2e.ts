@@ -25,33 +25,20 @@ const WIDE_CLIP = readFileSync(
     join(__dirname, 'fixtures/playback/episode-wide.webm')
 );
 const WIDE = 86 / 36;
-/** 320 × 180, a red 2.39:1 film between black bars drawn in the file. */
-const LETTERBOXED_CLIP = readFileSync(
-    join(__dirname, 'fixtures/playback/episode-letterboxed.webm')
-);
-/** A 16:9 screen, for the player in fullscreen. */
-const SCREEN = { width: 1280, height: 720 };
-
-test.use({ testIdAttribute: 'data-test-id' });
 /** Keep in sync with `.player-shell__viewport--with-rail`. */
 const RAIL_PADDING = 12;
 const RAIL_GAP = 18;
 const RAIL_MAX = 440;
 
-/** Every episode stream answers with the clip of the moment. */
-async function routeEpisodeImage(
-    page: Page,
-    clipNow: () => Buffer
-): Promise<void> {
+async function routeWideEpisodeClip(page: Page): Promise<void> {
     await page.route(
         (url) =>
             url.origin === MOCK_SERVER && url.pathname.startsWith('/series/'),
         async (route) => {
-            const clip = clipNow();
             const range = /^bytes=(\d+)-(\d*)$/u.exec(
                 route.request().headers()['range'] ?? ''
             );
-            const last = clip.length - 1;
+            const last = WIDE_CLIP.length - 1;
             const start = range ? Number(range[1]) : 0;
             const end = range?.[2] ? Math.min(Number(range[2]), last) : last;
             await route.fulfill({
@@ -62,11 +49,11 @@ async function routeEpisodeImage(
                     'content-type': 'video/webm',
                     ...(range
                         ? {
-                              'content-range': `bytes ${start}-${end}/${clip.length}`,
+                              'content-range': `bytes ${start}-${end}/${WIDE_CLIP.length}`,
                           }
                         : {}),
                 },
-                body: clip.subarray(start, end + 1),
+                body: WIDE_CLIP.subarray(start, end + 1),
             });
         }
     );
@@ -130,45 +117,8 @@ function stageLayout(stage: Locator): Promise<StageLayout> {
     });
 }
 
-async function fullscreen(page: Page, player: Locator): Promise<void> {
-    await player.hover();
-    await player.getByRole('button', { name: 'Enter fullscreen' }).click();
-    await expect
-        .poll(() => page.evaluate(() => !!document.fullscreenElement))
-        .toBe(true);
-}
-
-/**
- * The brightest channel (0 to 255) drawn near the top of the screen, in the
- * middle, the controls left out: a black bar, or the film.
- */
-async function lightAtTheTop(page: Page): Promise<number> {
-    const shot = await page.screenshot({
-        clip: {
-            x: SCREEN.width / 2,
-            y: SCREEN.height * 0.05,
-            width: 1,
-            height: 1,
-        },
-        style: 'app-player-controls, .cdk-overlay-container { opacity: 0 !important; }',
-    });
-    return page.evaluate(
-        async (bytes) => {
-            const bitmap = await createImageBitmap(
-                new Blob([Uint8Array.from(bytes)], { type: 'image/png' })
-            );
-            const ink = new OffscreenCanvas(1, 1).getContext('2d');
-            ink?.drawImage(bitmap, 0, 0);
-            return Math.max(
-                ...(ink?.getImageData(0, 0, 1, 1).data.slice(0, 3) ?? [-1])
-            );
-        },
-        [...shot]
-    );
-}
-
 test.describe('Aurora: the sheet player takes the shape of its image (H26-5-4)', () => {
-    test('@xtream a 2.39:1 episode fills its stage, centred, beside « À suivre » or alone; in fullscreen, the picture button takes the black bars away', async ({
+    test('@xtream a 2.39:1 episode fills its stage, centred, beside « À suivre » or alone', async ({
         page,
         request,
     }, testInfo) => {
@@ -178,15 +128,10 @@ test.describe('Aurora: the sheet player takes the shape of its image (H26-5-4)',
         await page.goto('/');
         await interceptXtreamRequests(page);
         await rewriteSeriesEpisodesToMp4(page);
-        let clip = WIDE_CLIP;
-        await routeEpisodeImage(page, () => clip);
+        await routeWideEpisodeClip(page);
         await selectWebPlayer(page, 'HTML5 video player');
         await page.setViewportSize({ width: 1920, height: 760 });
-        const { playerView, video } = await playFirstSeriesEpisode(
-            page,
-            request,
-            identity
-        );
+        const { video } = await playFirstSeriesEpisode(page, request, identity);
         await expect(video).toBeVisible();
         await expect
             .poll(() =>
@@ -288,65 +233,5 @@ test.describe('Aurora: the sheet player takes the shape of its image (H26-5-4)',
                 1
             );
         }).toPass({ timeout: 10_000 });
-
-        // 4. 3R-FORMAT-IMAGE-LECTEUR-F1 (Hugo, 22 Dec 2026 at 09:22: « Des
-        // fois, il a des barres noires en haut et en bas de l'écran ») — a
-        // 16:9 screen, full: bars above and below this film. One press fills
-        // the screen; the next is the whole film again (enlarged would look
-        // the same: skipped).
-        const format = page.getByTestId('player-controls-picture-format');
-        await page.setViewportSize(SCREEN);
-        await fullscreen(page, playerView);
-        await expect(format).toHaveAccessibleName('Picture format: Whole');
-        await expect.poll(() => lightAtTheTop(page)).toBeLessThan(40);
-        await page.screenshot({ path: testInfo.outputPath('whole.png') });
-        await format.click();
-        await expect(format).toHaveAccessibleName('Picture format: Filled');
-        await expect.poll(() => lightAtTheTop(page)).toBeGreaterThan(100);
-        await page.screenshot({ path: testInfo.outputPath('filled.png') });
-        await format.click();
-        await expect(format).toHaveAccessibleName('Picture format: Whole');
-        await expect.poll(() => lightAtTheTop(page)).toBeLessThan(40);
-
-        // ⚙ has the ones that distort: 4:3 is that shape, whatever the room.
-        await page.getByTestId('player-controls-settings-button').click();
-        await page
-            .getByTestId('player-settings-aspect')
-            .getByRole('radio', { name: '4:3' })
-            .click();
-        await expect
-            .poll(async () => {
-                const box = await video.boundingBox();
-                return box ? box.width / box.height : 0;
-            })
-            .toBeCloseTo(4 / 3, 2);
-        await page.getByTestId('player-settings-close').click();
-        await format.click();
-        await expect(format).toHaveAccessibleName('Picture format: Whole');
-
-        // The next episode is a 16:9 file with the bars drawn in it: filling
-        // the screen would change nothing, one press enlarges past them.
-        await page.evaluate(() => document.exitFullscreen());
-        clip = LETTERBOXED_CLIP;
-        await playerView.hover();
-        await page.getByTestId('player-controls-next-episode').click();
-        await expect
-            .poll(() =>
-                video.evaluate(
-                    (element: HTMLVideoElement) => element.videoWidth
-                )
-            )
-            .toBe(320);
-        await video.evaluate((element: HTMLVideoElement) => element.pause());
-        await fullscreen(page, playerView);
-        await expect.poll(() => lightAtTheTop(page)).toBeLessThan(40);
-        await page.screenshot({ path: testInfo.outputPath('bars.png') });
-        await format.click();
-        await expect(format).toHaveAccessibleName('Picture format: Enlarged');
-        await expect.poll(() => lightAtTheTop(page)).toBeGreaterThan(100);
-        await page.screenshot({ path: testInfo.outputPath('enlarged.png') });
-        await format.click();
-        await expect(format).toHaveAccessibleName('Picture format: Whole');
-        await expect.poll(() => lightAtTheTop(page)).toBeLessThan(40);
     });
 });

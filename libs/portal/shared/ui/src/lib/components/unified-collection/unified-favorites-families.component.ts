@@ -30,7 +30,6 @@ import {
     GridTileProgram,
 } from '../grid-list/grid-list.component';
 import { prefetchCollectionSheet } from './unified-collection-prefetch';
-import { collectionItemHolds } from './unified-collection-search';
 import { createUnifiedLiveChannelRows } from './unified-live-channel-rows';
 import {
     createUnifiedLiveEpgMap,
@@ -77,11 +76,7 @@ function toTile(item: UnifiedCollectionItem): GridListItem {
 @Component({
     selector: 'app-unified-favorites-families',
     templateUrl: './unified-favorites-families.component.html',
-    styleUrls: [
-        './unified-favorites-families.component.scss',
-        // « Tout » on a phone held upright (T-TEL-FAVORIS), last.
-        './unified-favorites-families-phone.scss',
-    ],
+    styleUrl: './unified-favorites-families.component.scss',
     changeDetection: ChangeDetectionStrategy.OnPush,
     imports: [ContentCardComponent, GridListComponent, TranslatePipe],
 })
@@ -126,21 +121,12 @@ export class UnifiedFavoritesFamiliesComponent {
     readonly tileIds = computed(
         () => new Set(this.channels().map((item) => item.uid))
     );
-    /** The channels gone from the catalog, each with the words that say so. */
-    readonly unavailableTiles = computed(
+    readonly mutedTileIds = computed(
         () =>
-            new Map(
+            new Set(
                 this.channels()
                     .filter((item) => isCatalogUnavailable(item))
-                    .map(
-                        (item) =>
-                            [
-                                item.uid,
-                                item.catalogStatus === 'missing'
-                                    ? 'WORKSPACE.GLOBAL_FAVORITES.CATALOG_MISSING'
-                                    : 'WORKSPACE.GLOBAL_FAVORITES.CATALOG_UNKNOWN',
-                            ] as const
-                    )
+                    .map((item) => item.uid)
             )
     );
 
@@ -150,7 +136,7 @@ export class UnifiedFavoritesFamiliesComponent {
         return this.items().filter(
             (item) =>
                 item.contentType !== 'live' &&
-                (!term || collectionItemHolds(item, term))
+                (!term || foldSearchText(item.name).includes(term))
         );
     });
     readonly hasActiveSearch = computed(

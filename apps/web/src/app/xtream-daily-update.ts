@@ -2,80 +2,57 @@ import {
     EnvironmentInjector,
     inject,
     provideAppInitializer,
+    runInInjectionContext,
     type EnvironmentProviders,
 } from '@angular/core';
-import type { WaitedSearchesAfterUpdate } from '@iptvnator/portal/shared/util/tokens';
 
-/**
- * 3R-TEL-CATALOGUE: the gate of `PWA_CATALOG_RELOAD_GATE` (given in
- * `app.config.ts`, which already holds the data access): the phone's open
- * lists take a catalog the PC changed only once nothing plays — the wait of
- * the day's update, from its chunk, loaded with the first changed catalog
- * (never at the launch). Made in an injection context.
- */
-export function catalogReloadGate(): () => Promise<void> {
-    const injector = inject(EnvironmentInjector);
-    return () =>
-        import('./xtream-daily-update-runtime').then((runtime) =>
-            runtime.whenNothingPlays(injector)
-        );
-}
+type IdleScheduler = (run: () => void, options?: { timeout: number }) => number;
 
-/**
- * Idea 15 (4-15): what « Préparer » calls once an account is up to date
- * (`WAITED_SEARCHES_AFTER_UPDATE`, given in `app.config.ts`) — its waited
- * searches run again from the arrivals' chunk, loaded with the first update
- * by hand (never at the launch). Made in an injection context.
- */
-export function waitedSearchesAfterUpdate(): WaitedSearchesAfterUpdate {
-    const injector = inject(EnvironmentInjector);
-    return (playlistId, outcome, shown) =>
-        void import('./xtream-waited-arrivals')
-            .then((arrivals) =>
-                arrivals.sayArrivalsAfterPrepare(
-                    injector,
-                    playlistId,
-                    outcome,
-                    shown
-                )
-            )
-            .catch(() => undefined);
+/** Once the delay is over, when the renderer has a moment (at most 10 s later). */
+function whenIdle(run: () => void): void {
+    const idle = (globalThis as { requestIdleCallback?: IdleScheduler })
+        .requestIdleCallback;
+    if (idle) idle(run, { timeout: 10_000 });
+    else setTimeout(run, 0);
 }
 
 /**
  * R5 (C207 b, Hugo, 29 Nov 2026): each Xtream account's catalogs updated once
  * a day, at the launch, after the first image, in the background. The preload
  * hands the delay as a value (-1 in the Electron e2e runs): nothing is asked
- * over IPC before the first card (the launch ratchet). Once it is over, the
- * update's chunk loads and does the rest — the bridge checked, the renderer's
- * idle moment awaited (`startXtreamDailyUpdate`): the startup files carry the
- * delay alone (R-octets-initiaux).
+ * over IPC before the first card (the launch ratchet). The update itself
+ * lives in a chunk loaded then, never on the startup path.
  */
 export function provideXtreamDailyUpdate(): EnvironmentProviders {
     return provideAppInitializer(() => {
-        // No number (the browser, an older preload, -1): nothing starts.
-        const delay = window.electron?.xtreamDailyUpdateStartMs ?? -1;
-        if (!(delay >= 0)) return;
+        const electron = typeof window !== 'undefined' ? window.electron : null;
+        const delay = electron?.xtreamDailyUpdateStartMs;
+        if (
+            !electron?.xtreamUpdateCatalog ||
+            typeof delay !== 'number' ||
+            !(delay >= 0)
+        )
+            return;
         const injector = inject(EnvironmentInjector);
-        // The app starts without waiting for it; a chunk that cannot load
-        // leaves the catalogs as they are, until the next launch.
-        setTimeout(() => {
-            void import('./xtream-daily-update-runtime').then(
-                (runtime) => runtime.startXtreamDailyUpdate(injector),
-                () => undefined
-            );
-            // 3B-COMPTE-NEUF-PREPARE: a new account's catalogs, prepared in
-            // the background (a backup's, the phone's).
-            void import('./xtream-first-import-runtime').then(
-                (runtime) => runtime.startXtreamFirstImport(injector),
-                () => undefined
-            );
-            // Hugo, 20 Dec 2026 at 01:25: the sound tracks of the titles of
-            // another language kept for their French, checked in their files.
-            void import('./sound-tracks-reading-runtime').then(
-                (runtime) => runtime.startSoundTracksReading(injector),
-                () => undefined
-            );
-        }, delay);
+        // The app starts without waiting for it.
+        setTimeout(
+            () =>
+                whenIdle(() => {
+                    void import('./xtream-daily-update-runtime')
+                        .then(({ runXtreamDailyUpdate }) =>
+                            runInInjectionContext(
+                                injector,
+                                runXtreamDailyUpdate
+                            )
+                        )
+                        .catch((error: unknown) =>
+                            console.warn(
+                                '[Xtream daily update] Not started:',
+                                error instanceof Error ? error.name : 'error'
+                            )
+                        );
+                }),
+            delay
+        );
     });
 }

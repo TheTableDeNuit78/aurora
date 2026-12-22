@@ -8,14 +8,13 @@ export type WorkspaceShellPageKind =
     | 'downloads'
     | 'global-favorites'
     | 'global-recent'
-    /** 3R-NOUVEAUTES-ECRAN: « Nouveautés », the last update's new titles. */
-    | 'new-titles'
     | 'portal'
     | 'settings'
     | 'sources'
     | 'unknown';
 
-export type WorkspaceShellContextPanel = 'none' | 'category';
+export type WorkspaceShellContextPanel =
+    'none' | 'sources' | 'settings' | 'category' | 'collection';
 
 export interface WorkspacePortalContext {
     provider: PortalProvider;
@@ -53,6 +52,7 @@ const PORTAL_SECTIONS: readonly PortalRailSection[] = [
     'favorites',
     'groups',
     'itv',
+    'library',
     'live',
     'recent',
     'search',
@@ -198,9 +198,14 @@ function resolveRouteSearchMode(
 }
 
 function resolveContextPanel(
+    kind: WorkspaceShellPageKind,
     context: WorkspacePortalContext | null,
     section: PortalRailSection | null
 ): WorkspaceShellContextPanel {
+    if (kind === 'sources') {
+        return 'sources';
+    }
+
     // The settings have no side panel: their summary and the pills over
     // each page lead to every section (mock-up reglages.html, ideas 2 and 3,
     // validated by Hugo on 17 Nov 2026 at 13:22).
@@ -217,11 +222,13 @@ function resolveContextPanel(
         return 'category';
     }
 
-    // An account's Downloads (the loupe's way in, `?serie=`) has no side
-    // column either, as the bar's /workspace/downloads: one Downloads page,
-    // whatever the way in. Its column counted the « En cours » pills alone,
-    // said « Tous 0 » over the disk and filtered nothing there; each tab's
-    // pills do that work (C225 a, Hugo, 30 Nov 2026 at 15:24: « C225A. »).
+    if (
+        (context.provider === 'xtreams' || context.provider === 'stalker') &&
+        section === 'downloads'
+    ) {
+        return 'collection';
+    }
+
     return 'none';
 }
 
@@ -279,7 +286,7 @@ export function parseWorkspaceShellRoute(url: string): WorkspaceShellRoute {
                 : usesWorkspaceRouteQuerySearch(context, section),
             contextPanel: isFocusedDownloadDetail
                 ? 'none'
-                : resolveContextPanel(context, section),
+                : resolveContextPanel('portal', context, section),
             hidesContextPanel: isXtreamSheet,
         };
     }
@@ -298,18 +305,18 @@ export function parseWorkspaceShellRoute(url: string): WorkspaceShellRoute {
                     ? 'global-recent'
                     : page === 'downloads'
                       ? 'downloads'
-                      : page === 'new-titles'
-                        ? 'new-titles'
-                        : 'unknown';
-    // A focused download detail hides the context panel and route search:
-    // /workspace/downloads/:downloadId (3 segments). No recording page is
-    // left (C125): its old addresses, which the routes send to Downloads,
-    // are no detail.
+                      : 'unknown';
+    // Focused detail pages hide the context panel and route search:
+    // /workspace/downloads/:downloadId (3 segments) and the recording detail
+    // /workspace/downloads/recording/:recordingId (4 segments).
     const isFocusedDownloadDetail =
         kind === 'downloads' &&
-        segments.length === 3 &&
-        segments[2] !== 'recording' &&
-        Boolean(segments[2]);
+        ((segments.length === 3 &&
+            segments[2] !== 'recording' &&
+            Boolean(segments[2])) ||
+            (segments.length === 4 &&
+                segments[2] === 'recording' &&
+                Boolean(segments[3])));
     const searchMode = isFocusedDownloadDetail
         ? 'none'
         : resolveRouteSearchMode(kind, null, null);
@@ -322,8 +329,9 @@ export function parseWorkspaceShellRoute(url: string): WorkspaceShellRoute {
         searchMode,
         usesQuerySearch:
             searchMode === 'local-filter' || searchMode === 'remote-search',
-        // Only a portal's catalog has a side column: its categories.
-        contextPanel: 'none',
+        contextPanel: isFocusedDownloadDetail
+            ? 'none'
+            : resolveContextPanel(kind, null, null),
         hidesContextPanel: false,
     };
 }

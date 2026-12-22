@@ -6,6 +6,7 @@ import { DownloadListLoadState } from './download-list-load-state';
 import { DownloadThroughputTracker } from './download-throughput-tracker';
 import { updateDownloadMetadata } from './downloads-metadata-update';
 import type { DownloadItem, DownloadStartInput } from './downloads.models';
+import { formatDownloadBytes } from './downloads.utils';
 import { RuntimeCapabilitiesService } from './runtime-capabilities.service';
 
 export type {
@@ -36,11 +37,27 @@ export class DownloadsService implements OnDestroy {
     /** Whether the download feature is available (Electron only) */
     readonly isAvailable = computed(() => this.runtime.supportsDownloads);
 
+    /** Whether there are any downloads */
+    readonly hasDownloads = computed(() => this.downloads().length > 0);
+
     /** Active downloads count */
     readonly activeCount = computed(
         () =>
             this.downloads().filter(
                 (d) => d.status === 'queued' || d.status === 'downloading'
+            ).length
+    );
+
+    /** Completed downloads count */
+    readonly completedCount = computed(
+        () => this.downloads().filter((d) => d.status === 'completed').length
+    );
+
+    /** Failed downloads count */
+    readonly failedCount = computed(
+        () =>
+            this.downloads().filter(
+                (d) => d.status === 'failed' || d.status === 'canceled'
             ).length
     );
 
@@ -349,21 +366,15 @@ export class DownloadsService implements OnDestroy {
     }
 
     /**
-     * Select a new download folder. The native dialog opens on `defaultPath`
-     * when the main finds that folder on this PC (a restored backup's folder),
-     * else on the system Downloads folder; the folder picked in the dialog
-     * (`defaultPath` too, but only once picked there) is authorized, stored
-     * and returned — `null` (the folder unchanged) when cancelled, on error
-     * or without downloads (the web version).
+     * Select a new download folder
      */
-    async selectFolder(defaultPath?: string): Promise<string | null> {
+    async selectFolder(): Promise<string | null> {
         if (!this.isAvailable()) {
             return null;
         }
 
         try {
-            const folder =
-                await window.electron.downloadsSelectFolder(defaultPath);
+            const folder = await window.electron.downloadsSelectFolder();
             if (folder) {
                 this.downloadFolder.set(folder);
             }
@@ -403,6 +414,13 @@ export class DownloadsService implements OnDestroy {
         return Math.round(
             ((item.bytesDownloaded || 0) / item.totalBytes) * 100
         );
+    }
+
+    /**
+     * Get a download item by managed id
+     */
+    getDownload(downloadId: number): DownloadItem | undefined {
+        return this.downloads().find(({ id }) => id === downloadId);
     }
 
     /**
@@ -519,5 +537,12 @@ export class DownloadsService implements OnDestroy {
             !!item.filePath &&
             item.fileAvailability !== 'missing'
         );
+    }
+
+    /**
+     * Format bytes to human readable string
+     */
+    formatBytes(bytes: number): string {
+        return formatDownloadBytes(bytes);
     }
 }

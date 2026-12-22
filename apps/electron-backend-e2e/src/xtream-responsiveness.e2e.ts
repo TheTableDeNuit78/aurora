@@ -12,6 +12,7 @@ import {
     xtreamMockServer,
 } from './electron-test-fixtures';
 import { pressScrollKey } from './keyboard-scroll';
+import { applyTheme } from './theme-contrast';
 import { openBarTab } from './workspace-bar.helpers';
 import { sourceNamed } from './support/open-active-account';
 
@@ -314,18 +315,25 @@ test.describe('Electron Xtream Responsiveness', () => {
             const cancel = busy.getByTestId('account-stop-delete');
             await expect(cancel).toHaveText('Stop deleting');
             // Stop must read as destructive, in the bin's own red and never
-            // in the poster's ink, in Aurora.
-            const [stopColor, binColor, inkColor] = await Promise.all([
-                cancel.evaluate((el) => getComputedStyle(el).color),
-                poster
-                    .getByTestId('account-delete')
-                    .evaluate((el) => getComputedStyle(el).color),
-                poster
-                    .locator('.poster__name')
-                    .evaluate((el) => getComputedStyle(el).color),
-            ]);
-            expect(stopColor, 'stop color in Aurora').toBe(binColor);
-            expect(stopColor, 'stop color in Aurora').not.toBe(inkColor);
+            // in the poster's ink, in both themes.
+            for (const theme of ['light', 'dark'] as const) {
+                await applyTheme(app.mainWindow, theme);
+                const [stopColor, binColor, inkColor] = await Promise.all([
+                    cancel.evaluate((el) => getComputedStyle(el).color),
+                    poster
+                        .getByTestId('account-delete')
+                        .evaluate((el) => getComputedStyle(el).color),
+                    poster
+                        .locator('.poster__name')
+                        .evaluate((el) => getComputedStyle(el).color),
+                ]);
+                expect(stopColor, `stop color in ${theme} theme`).toBe(
+                    binColor
+                );
+                expect(stopColor, `stop color in ${theme} theme`).not.toBe(
+                    inkColor
+                );
+            }
 
             await waitForDbOperationEvent(app.mainWindow, {
                 operation: 'delete-playlist',

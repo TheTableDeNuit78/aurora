@@ -3,7 +3,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { EpgProgram } from '@iptvnator/shared/interfaces';
 import { TranslateService } from '@ngx-translate/core';
-import { NEVER, of } from 'rxjs';
+import { BehaviorSubject, of } from 'rxjs';
 import { buildGuideDayAxis, EpgGuideDayAxis } from './epg-guide-layout.util';
 import { EpgGuideRowStatus } from './epg-guide-programs.service';
 import { EpgGuideRowComponent } from './epg-guide-row.component';
@@ -102,9 +102,9 @@ describe('EpgGuideRowComponent', () => {
                     useValue: {
                         currentLang: 'en',
                         defaultLang: 'en',
-                        onLangChange: NEVER,
-                        onTranslationChange: NEVER,
-                        onDefaultLangChange: NEVER,
+                        onLangChange: new BehaviorSubject(null),
+                        onTranslationChange: new BehaviorSubject(null),
+                        onDefaultLangChange: new BehaviorSubject(null),
                         instant: (key: string) => key,
                         get: (key: string) => of(key),
                         stream: (key: string) => of(key),
@@ -116,11 +116,7 @@ describe('EpgGuideRowComponent', () => {
         component = fixture.componentInstance;
     });
 
-    // 3R-LECTEURS-P18F-2-3: a double-click used to say whether the row was
-    // already playing on its first click (an MPV/VLC launch could then be
-    // replayed). Every row plays in the app now: a double-click commits,
-    // nothing more, whether the row was playing or not.
-    it('commits each double-click alike, whether or not the row was already playing', () => {
+    it('allows a double-click retry only when the row was active on its first click', () => {
         render([]);
         const committed = jest.fn();
         const activated = jest.fn();
@@ -141,7 +137,7 @@ describe('EpgGuideRowComponent', () => {
         click(1);
         click(2);
         channel.dispatchEvent(new MouseEvent('dblclick', { bubbles: true }));
-        expect(committed.mock.calls).toEqual([[undefined], [undefined]]);
+        expect(committed.mock.calls).toEqual([[false], [true]]);
         expect(activated).toHaveBeenCalledTimes(2);
     });
 
@@ -310,62 +306,6 @@ describe('EpgGuideRowComponent', () => {
         expect(
             fixture.debugElement.queryAll(By.css('[data-epg-guide-grid]'))
         ).toHaveLength(2);
-    });
-
-    // 3R-GUIDE-CHAINE-SANS-LOGO-INITIALES-F1 (`guide-tv.html` `.logo.l28`):
-    // a channel without a logo shows its letters, as the Direct list does —
-    // not the same TV icon on every row.
-    describe('the logo slot', () => {
-        function showChannel(channel: Partial<EpgGuideChannel>): void {
-            fixture.componentRef.setInput('channel', {
-                ...CHANNEL,
-                ...channel,
-            });
-            fixture.detectChanges();
-        }
-        const slot = () =>
-            fixture.nativeElement.querySelector(
-                '.epg-guide-row__logo'
-            ) as HTMLElement;
-
-        beforeEach(() => render([]));
-
-        it('shows the letters of a channel without a logo, not a TV icon', () => {
-            showChannel({ name: 'FR: TF1 HEVC', logoUrl: null });
-
-            expect(slot().textContent?.trim()).toBe('TF1');
-            expect(slot().querySelector('mat-icon')).toBeNull();
-            expect(slot().querySelector('img')).toBeNull();
-
-            showChannel({ name: 'DAZN 1 FHD', logoUrl: '' });
-            expect(slot().textContent?.trim()).toBe('DA1');
-        });
-
-        it('shows the logo alone when the channel has one', () => {
-            showChannel({ name: 'TF1', logoUrl: 'https://logo.test/tf1.png' });
-
-            expect(slot().querySelector('img')?.getAttribute('src')).toBe(
-                'https://logo.test/tf1.png'
-            );
-            expect(slot().querySelector('.epg-guide-row__initials')).toBeNull();
-        });
-
-        it('shows the letters when the logo fails to load, and the next channel its own logo', () => {
-            showChannel({
-                name: 'M6 HD',
-                logoUrl: 'https://logo.test/gone.png',
-            });
-            slot().querySelector('img')?.dispatchEvent(new Event('error'));
-            fixture.detectChanges();
-
-            expect(slot().querySelector('img')).toBeNull();
-            expect(slot().textContent?.trim()).toBe('M6');
-
-            showChannel({ name: 'C8', logoUrl: 'https://logo.test/c8.png' });
-            expect(slot().querySelector('img')?.getAttribute('src')).toBe(
-                'https://logo.test/c8.png'
-            );
-        });
     });
 
     // T11, Idée 2 « La frise sous l'image » (notes/maquettes-validees/guide-tv.html).

@@ -15,9 +15,7 @@ describe('explicit Xtream connection test', () => {
         password: ' pass ',
     };
     const active = { payload: { user_info: { auth: 1, status: 'Active' } } };
-    const refused = { connectionFailure: { kind: 'connection' } };
-    // The TV servers still send the old permission: nothing reads it any more.
-    const refusedByTv = {
+    const refused = {
         connectionFailure: { kind: 'connection', canTryHttp: true },
     };
     let send: jest.Mock;
@@ -43,15 +41,19 @@ describe('explicit Xtream connection test', () => {
         );
     });
 
-    it('sends the trimmed form User-Agent as a header and publishes matching cache evidence', async () => {
-        probe.mockResolvedValueOnce(active);
-        const result = await service.test({
-            ...connection,
-            userAgent:
-                ' Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 ',
-        });
-        expect(result.status).toBe('active');
-        expect(probe).toHaveBeenCalledTimes(1);
+    it('preserves the form User-Agent through HTTP discovery and publishes matching cache evidence', async () => {
+        probe.mockResolvedValueOnce(refused).mockResolvedValueOnce(active);
+        const result = await service.test(
+            {
+                ...connection,
+                userAgent:
+                    ' Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 ',
+            },
+            () => true,
+            true
+        );
+        expect(result.usedHttpFallback).toBe(true);
+        expect(probe).toHaveBeenCalledTimes(2);
         for (const [payload] of probe.mock.calls) {
             expect(payload.userAgent).toBe(
                 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36'
@@ -60,7 +62,7 @@ describe('explicit Xtream connection test', () => {
         }
         expect(
             portalStatus.getCachedStatus(
-                'https://panel.test/base',
+                'http://panel.test/base',
                 'user',
                 'pass',
                 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36'
@@ -68,33 +70,37 @@ describe('explicit Xtream connection test', () => {
         ).toBe('active');
     });
 
-    it('replaces stale status and expiration for the tested address', async () => {
-        const serverUrl = 'https://panel.test/base';
-        probe.mockResolvedValueOnce({
-            payload: { user_info: { auth: 0 } },
-        });
-        await portalStatus.checkPortalStatus(serverUrl, 'user', 'pass');
-        const expires = Math.floor(Date.now() / 1000) + 3600;
-        probe.mockResolvedValueOnce({
-            payload: {
-                user_info: {
-                    auth: 1,
-                    status: 'Active',
-                    exp_date: String(expires),
+    it.each(['https://panel.test/base', 'http://panel.test/base'])(
+        'replaces stale status and expiration for the successful address %s',
+        async (serverUrl) => {
+            probe.mockResolvedValueOnce({
+                payload: { user_info: { auth: 0 } },
+            });
+            await portalStatus.checkPortalStatus(serverUrl, 'user', 'pass');
+            if (serverUrl.startsWith('http:'))
+                probe.mockResolvedValueOnce(refused);
+            const expires = Math.floor(Date.now() / 1000) + 3600;
+            probe.mockResolvedValueOnce({
+                payload: {
+                    user_info: {
+                        auth: 1,
+                        status: 'Active',
+                        exp_date: String(expires),
+                    },
                 },
-            },
-        });
-        await service.test(connection);
-        const calls = probe.mock.calls.length;
-        expect(
-            await portalStatus.checkPortalStatusDetails(
-                serverUrl,
-                ' user ',
-                ' pass '
-            )
-        ).toEqual({ status: 'active', expiresAtSeconds: expires });
-        expect(probe).toHaveBeenCalledTimes(calls);
-    });
+            });
+            await service.test(connection, () => true, true);
+            const calls = probe.mock.calls.length;
+            expect(
+                await portalStatus.checkPortalStatusDetails(
+                    serverUrl,
+                    ' user ',
+                    ' pass '
+                )
+            ).toEqual({ status: 'active', expiresAtSeconds: expires });
+            expect(probe).toHaveBeenCalledTimes(calls);
+        }
+    );
 
     it('does not publish a response after the form has changed', async () => {
         let current = true;
@@ -102,7 +108,7 @@ describe('explicit Xtream connection test', () => {
             current = false;
             return active;
         });
-        await service.test(connection, () => current);
+        await service.test(connection, () => current, true);
         expect(
             portalStatus.getCachedStatus(
                 'https://panel.test/base',
@@ -207,6 +213,7 @@ describe('explicit Xtream connection test', () => {
                         ? {
                               connectionFailure: {
                                   kind: 'tls',
+                                  canTryHttp: false,
                               },
                           }
                         : kind === 'http'
@@ -214,11 +221,14 @@ describe('explicit Xtream connection test', () => {
                                 connectionFailure: {
                                     kind: 'http',
                                     status: 500,
+                                    canTryHttp: false,
                                 },
                             }
                           : { payload: '<html>not an account</html>' }
                 );
-            expect((await service.test(connection)).status).toBe('unavailable');
+            expect(
+                (await service.test(connection, () => true, true)).status
+            ).toBe('unavailable');
             const calls = probe.mock.calls.length;
             expect(
                 await portalStatus.checkPortalStatusDetails(
@@ -231,37 +241,40 @@ describe('explicit Xtream connection test', () => {
         }
     );
 
-    it('preserves action compatibility for legacy IPC exceptions, on the typed address', async () => {
+    it('preserves action compatibility for legacy IPC exceptions without authorizing HTTP', async () => {
         probe
             .mockRejectedValueOnce(new Error('legacy action failed'))
             .mockResolvedValueOnce(active);
-        expect((await service.test(connection)).status).toBe('active');
+        expect((await service.test(connection, () => true, true)).status).toBe(
+            'active'
+        );
         expect(probe.mock.calls[1][0].params).not.toHaveProperty('action');
         probe.mockReset();
         probe
             .mockRejectedValueOnce(new Error('legacy action failed'))
             .mockResolvedValueOnce(refused);
-        expect((await service.test(connection)).failure?.kind).toBe(
-            'connection'
-        );
+        expect(
+            (await service.test(connection, () => true, true)).usedHttpFallback
+        ).toBe(false);
         expect(probe.mock.calls.map(([p]) => p.url)).toEqual([
             'https://panel.test/base',
             'https://panel.test/base',
         ]);
     });
 
-    it('stops at a transport failure after an HTTP 500, on the typed address', async () => {
+    it('does not downgrade after HTTP 500 followed by a transport failure', async () => {
         probe
             .mockResolvedValueOnce({
                 connectionFailure: {
                     kind: 'http',
                     status: 500,
+                    canTryHttp: false,
                 },
             })
             .mockResolvedValueOnce(refused);
-        expect((await service.test(connection)).failure?.kind).toBe(
-            'connection'
-        );
+        expect(
+            (await service.test(connection, () => true, true)).usedHttpFallback
+        ).toBe(false);
         expect(probe.mock.calls.map(([p]) => p.url)).toEqual([
             'https://panel.test/base',
             'https://panel.test/base',
@@ -280,7 +293,7 @@ describe('explicit Xtream connection test', () => {
             current = false;
             return refused;
         });
-        await service.test(connection, () => current);
+        await service.test(connection, () => current, true);
         expect(
             portalStatus.getCachedStatus(
                 'https://panel.test/base',
@@ -290,75 +303,28 @@ describe('explicit Xtream connection test', () => {
         ).toBe('active');
     });
 
-    it('tests a working address once and names it, normalized', async () => {
+    it('prefers working HTTPS and makes no HTTP request', async () => {
         probe.mockResolvedValue(active);
-        expect(await service.test(connection)).toEqual({
+        expect(await service.test(connection, () => true, true)).toMatchObject({
             status: 'active',
+            usedHttpFallback: false,
             serverUrl: 'https://panel.test/base',
-            failure: undefined,
         });
         expect(probe).toHaveBeenCalledTimes(1);
     });
 
-    // 3B-BIENVENUE-MAQUETTE (essai 15): the welcome's third line shows the
-    // end date and the connections of the accepted `user_info`.
-    it('reads the end date and the connections of the accepted account', async () => {
-        probe.mockResolvedValue({
-            payload: {
-                user_info: {
-                    auth: 1,
-                    status: 'Active',
-                    exp_date: '1804982400',
-                    max_connections: '2',
-                },
-            },
-        });
-        const result = await service.test(connection);
-        expect(result.status).toBe('active');
-        expect(result.account).toEqual({
-            expiresAt: 1804982400 * 1000,
-            maxConnections: 2,
-        });
-    });
-
-    it('gives no account details when the server sends none', async () => {
-        probe.mockResolvedValue(active);
-        const result = await service.test(connection);
-        expect(result.status).toBe('active');
-        expect(result.account).toBeUndefined();
-    });
-
-    it('keeps the end date of an expired account, and only what is readable', async () => {
-        probe.mockResolvedValue({
-            payload: {
-                user_info: {
-                    auth: 1,
-                    status: 'Expired',
-                    exp_date: 1600000000,
-                    max_connections: 'illisible',
-                },
-            },
-        });
-        const result = await service.test(connection);
-        expect(result.status).toBe('expired');
-        expect(result.account).toEqual({ expiresAt: 1600000000 * 1000 });
-    });
-
-    // 3R-ENLEVER-TESTER-HTTPS-HTTP-F4: « Tester HTTPS et HTTP » asked for the
-    // same address over plain HTTP once HTTPS was refused, and returned it.
-    it('never tries the same address over HTTP when HTTPS is refused', async () => {
+    it('resets each candidate and returns an authenticated HTTP base for saving', async () => {
         probe.mockResolvedValueOnce(refused).mockResolvedValueOnce(active);
-        const result = await service.test(connection);
-        expect(result).toMatchObject({
-            status: 'unavailable',
-            serverUrl: 'https://panel.test/base',
-            failure: { kind: 'connection' },
+        expect(await service.test(connection, () => true, true)).toMatchObject({
+            status: 'active',
+            serverUrl: 'http://panel.test/base',
+            usedHttpFallback: true,
         });
-        expect(result).not.toHaveProperty('usedHttpFallback');
         expect(probe.mock.calls.map(([p]) => p.url)).toEqual([
             'https://panel.test/base',
+            'http://panel.test/base',
         ]);
-        expect(probe.mock.calls[0][0]).toMatchObject({
+        expect(probe.mock.calls[1][0]).toMatchObject({
             connectionTest: true,
             params: { username: 'user', password: 'pass' },
         });
@@ -366,38 +332,21 @@ describe('explicit Xtream connection test', () => {
             send.mock.calls
                 .filter(([t]) => t === 'CONNECTIVITY_GUARD_RESET')
                 .map(([, p]) => p.url)
-        ).toEqual(['https://panel.test/base']);
-
-        // Asked the old way, with the permission the button passed: the same.
-        probe.mockReset();
-        probe.mockResolvedValueOnce(refusedByTv).mockResolvedValueOnce(active);
-        const oldCall = service.test as unknown as (
-            ...args: unknown[]
-        ) => Promise<{ status: string; serverUrl: string }>;
-        expect(
-            await oldCall.call(service, connection, () => true, true)
-        ).toMatchObject({
-            status: 'unavailable',
-            serverUrl: 'https://panel.test/base',
-        });
-        expect(probe.mock.calls.map(([p]) => p.url)).toEqual([
-            'https://panel.test/base',
-        ]);
+        ).toEqual(['https://panel.test/base', 'http://panel.test/base']);
     });
 
     it.each([
-        { connectionFailure: { kind: 'http', status: 403 } },
-        { connectionFailure: { kind: 'tls' } },
+        { connectionFailure: { kind: 'http', status: 403, canTryHttp: false } },
+        { connectionFailure: { kind: 'tls', canTryHttp: false } },
         { payload: { user_info: { auth: 0 } } },
         { payload: { user_info: { auth: 1, status: 'Expired' } } },
         { payload: '<html>challenge</html>' },
     ])(
-        'stays on the typed address for a responsive or uncertified portal',
+        'does not downgrade a responsive or uncertified portal',
         async (response) => {
             probe.mockResolvedValue(response);
-            const result = await service.test(connection);
-            expect(result.serverUrl).toBe('https://panel.test/base');
-            expect(probe.mock.calls.length).toBeGreaterThan(0);
+            const result = await service.test(connection, () => true, true);
+            expect(result.usedHttpFallback).toBe(false);
             expect(
                 probe.mock.calls.every(([p]) => p.url.startsWith('https:'))
             ).toBe(true);
@@ -408,36 +357,46 @@ describe('explicit Xtream connection test', () => {
         probe
             .mockResolvedValueOnce({ payload: [] })
             .mockResolvedValueOnce(active);
-        expect((await service.test(connection)).status).toBe('active');
+        expect((await service.test(connection, () => true, true)).status).toBe(
+            'active'
+        );
         expect(probe.mock.calls[1][0].params).not.toHaveProperty('action');
     });
 
-    it('tries no further account action after the form is edited', async () => {
+    it('does not replace the address with an inactive fallback', async () => {
+        probe
+            .mockResolvedValueOnce(refused)
+            .mockResolvedValueOnce({ payload: { user_info: { auth: 0 } } });
+        expect(await service.test(connection, () => true, true)).toMatchObject({
+            status: 'inactive',
+            usedHttpFallback: false,
+            serverUrl: 'https://panel.test/base',
+        });
+    });
+
+    it('does not probe HTTP after the form is edited', async () => {
         let current = true;
         probe.mockImplementation(() => {
             current = false;
-            return { payload: [] };
+            return refused;
         });
-        await service.test(connection, () => current);
+        await service.test(connection, () => current, true);
         expect(probe).toHaveBeenCalledTimes(1);
     });
 
     it('fails closed with an old backend or IPC exception', async () => {
         probe.mockRejectedValue(new Error('ECONNREFUSED'));
-        const result = await service.test(connection);
-        expect(result.status).toBe('unavailable');
-        expect(result.failure).toBeUndefined();
-        expect(probe).toHaveBeenCalledTimes(3);
         expect(
-            probe.mock.calls.every(([p]) => p.url.startsWith('https:'))
-        ).toBe(true);
+            (await service.test(connection, () => true, true)).usedHttpFallback
+        ).toBe(false);
+        expect(probe).toHaveBeenCalledTimes(3);
     });
-    it('stops at a refused connection after an earlier account action answered', async () => {
+    it('does not downgrade after an earlier account action received a response', async () => {
         probe
             .mockResolvedValueOnce({ payload: [] })
             .mockResolvedValueOnce(refused);
-        const result = await service.test(connection);
-        expect(result.failure?.kind).toBe('connection');
+        const result = await service.test(connection, () => true, true);
+        expect(result.usedHttpFallback).toBe(false);
         expect(probe).toHaveBeenCalledTimes(2);
         expect(
             probe.mock.calls.every(([p]) => p.url.startsWith('https:'))
@@ -449,11 +408,22 @@ describe('explicit Xtream connection test', () => {
         async (status) => {
             probe
                 .mockResolvedValueOnce({
-                    connectionFailure: { kind: 'http', status },
+                    connectionFailure: {
+                        kind: 'http',
+                        status,
+                        canTryHttp: false,
+                    },
                 })
                 .mockResolvedValueOnce(active);
-            expect((await service.test(connection)).status).toBe('active');
+            expect(
+                (await service.test(connection, () => true, true)).status
+            ).toBe('active');
             expect(probe.mock.calls[1][0].params).not.toHaveProperty('action');
         }
     );
+    it('does not send credentials over HTTP without explicit permission', async () => {
+        probe.mockResolvedValueOnce(refused).mockResolvedValueOnce(active);
+        expect((await service.test(connection)).usedHttpFallback).toBe(false);
+        expect(probe).toHaveBeenCalledTimes(1);
+    });
 });

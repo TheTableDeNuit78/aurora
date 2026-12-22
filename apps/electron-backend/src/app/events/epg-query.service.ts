@@ -178,7 +178,7 @@ export class EpgQueryService {
                 error
             );
             if (options?.rejectOnError === true)
-                throw new Error('XMLTV schedule unavailable', { cause: error });
+                throw new Error('XMLTV schedule unavailable');
             return [];
         }
     }

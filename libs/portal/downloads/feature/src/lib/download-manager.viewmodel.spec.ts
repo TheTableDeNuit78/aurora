@@ -76,15 +76,14 @@ function libraryItemIds(entities: readonly DownloadLibraryEntity[]): number[] {
 }
 
 describe('normalizeDownloadFilter', () => {
-    it.each(['all', 'movie', 'series', 'in-progress'] as const)(
+    it.each(['all', 'movie', 'series', 'in-progress', 'recording'] as const)(
         'keeps the known %s filter',
         (filter) => {
             expect(normalizeDownloadFilter(filter)).toBe(filter);
         }
     );
 
-    // C125 (Hugo, 24 Nov 2026): the « Enregistrements » chip is gone.
-    it.each([null, undefined, '', 'unknown', 'MOVIE', 'recording'])(
+    it.each([null, undefined, '', 'unknown', 'MOVIE'])(
         'normalizes %p to all',
         (filter) => {
             expect(normalizeDownloadFilter(filter)).toBe('all');
@@ -228,20 +227,18 @@ describe('buildDownloadManagerViewModel', () => {
         expect(inProgress.library).toEqual([]);
     });
 
-    // C125 (Hugo, 24 Nov 2026): the « Enregistrements » chip hid every
-    // download; an old `?filter=recording` now lists them all.
-    it('lists every download under an old recording filter, as under All', () => {
+    it('hides every download row under the recording filter but keeps counts', () => {
         const downloads = [
             download(1, { status: 'queued' }),
             download(2, { status: 'failed' }),
             download(3, { status: 'completed' }),
         ];
         const model = build(downloads, { filter: 'recording' });
-        expect(rowIds(model.active)).toEqual([1]);
-        expect(rowIds(model.attention)).toEqual([2]);
-        expect(model.library.map(({ kind }) => kind)).toEqual(['movie']);
-        // The rows of « En cours » alone: the finished file is in « Sur le
-        // disque ».
+        expect(model.active).toEqual([]);
+        expect(model.attention).toEqual([]);
+        expect(model.library).toEqual([]);
+        // Chip counts stay derived from the unfiltered scoped set — the rows
+        // of « En cours » alone: the finished file is in « Sur le disque ».
         expect(model.counts.all).toBe(2);
         expect(model.tabCounts).toEqual({ active: 2, disk: 1 });
         expect(model.disk.map(({ kind }) => kind)).toEqual(['movie']);
@@ -259,8 +256,7 @@ describe('buildDownloadManagerViewModel', () => {
             { filter: 'in-progress' }
         );
 
-        // 4-22 (C553 A, 3): the running one first — the order they start.
-        expect(rowIds(result.active)).toEqual([2, 1, 3]);
+        expect(rowIds(result.active)).toEqual([1, 2, 3]);
         expect(result.attention).toEqual([]);
         expect(result.library).toEqual([]);
     });
@@ -585,8 +581,7 @@ describe('buildDownloadManagerViewModel', () => {
 
         const result = build(downloads);
 
-        // 4-22 (C553 A, 3): the running one first — the order they start.
-        expect(rowIds(result.active)).toEqual([2, 1, 3]);
+        expect(rowIds(result.active)).toEqual([1, 2, 3]);
         expect(rowIds(result.attention)).toEqual([4, 5]);
         expect(libraryItemIds(result.library)).toEqual([6]);
     });
@@ -814,9 +809,7 @@ describe('buildDownloadManagerViewModel', () => {
 
         const result = build(downloads);
 
-        // 4-22 (C553 A, 3): the running one (7) first, then the waiting ones,
-        // older than the queue's order, by date then id.
-        expect(rowIds(result.active)).toEqual([7, 2, 9, 10, 3]);
+        expect(rowIds(result.active)).toEqual([2, 9, 10, 3, 7]);
         expect(rowIds(result.attention)).toEqual([11, 12, 15]);
     });
 
@@ -1269,12 +1262,6 @@ describe('history', () => {
             )
         ).toEqual([4]);
         expect(build(items, { filter: 'in-progress' }).history).toEqual([]);
-        // An old `?filter=recording` (C125) is All.
-        expect(
-            build(items, { filter: 'recording' }).history.map(
-                ({ item }) => item.id
-            )
-        ).toEqual(build(items).history.map(({ item }) => item.id));
-        expect(build(items).history).toHaveLength(2);
+        expect(build(items, { filter: 'recording' }).history).toEqual([]);
     });
 });

@@ -1,21 +1,39 @@
 import { computed, inject, Injectable } from '@angular/core';
+import { MatDialog } from '@angular/material/dialog';
+import { Router } from '@angular/router';
 import { TranslateService } from '@ngx-translate/core';
 import { injectTranslationTick } from '@iptvnator/services';
-import { PlaylistRefreshActionService } from '@iptvnator/playlist/shared/ui';
+import {
+    PlaylistInfoComponent,
+    playlistInfoDialogConfig,
+    PlaylistRefreshActionService,
+} from '@iptvnator/playlist/shared/ui';
 import {
     LiveLayoutSidebarStateService,
     resolveRouteLiveSidebarSurface,
     WorkspaceHeaderAction,
     WorkspaceHeaderContextService,
 } from '@iptvnator/portal/shared/util';
-import { WORKSPACE_SHELL_ACTIONS } from '@iptvnator/workspace/shell/util';
+import { XtreamStore } from '@iptvnator/portal/xtream/data-access';
+import {
+    isStalkerAccountPlaylist,
+    isXtreamAccountPlaylist,
+    PlaylistMeta,
+} from '@iptvnator/shared/interfaces';
+import {
+    WorkspaceAccountInfoData,
+    WORKSPACE_SHELL_ACTIONS,
+} from '@iptvnator/workspace/shell/util';
 import { WorkspaceHeaderSidebarToggle } from './helpers/workspace-shell-constants';
 import { WorkspaceShellRouteStateService } from './workspace-shell-route-state.service';
 
 @Injectable()
 export class WorkspaceShellHeaderService {
+    private readonly router = inject(Router);
+    private readonly xtreamStore = inject(XtreamStore);
     private readonly workspaceActions = inject(WORKSPACE_SHELL_ACTIONS);
     private readonly translate = inject(TranslateService);
+    private readonly dialog = inject(MatDialog);
     private readonly routeState = inject(WorkspaceShellRouteStateService);
     private readonly headerContext = inject(WorkspaceHeaderContextService);
     private readonly playlistRefreshAction = inject(
@@ -25,6 +43,17 @@ export class WorkspaceShellHeaderService {
 
     private readonly languageTick = injectTranslationTick();
 
+    readonly playlistTitle = computed(() => {
+        const playlist = this.routeState.activePlaylist();
+
+        return (
+            playlist?.title ||
+            playlist?.filename ||
+            playlist?.url ||
+            playlist?.portalUrl ||
+            'Untitled playlist'
+        );
+    });
     readonly headerShortcut = computed<WorkspaceHeaderAction | null>(() => {
         const context = this.routeState.currentContext();
         const action = this.headerContext.action();
@@ -58,7 +87,7 @@ export class WorkspaceShellHeaderService {
             if (this.headerShortcut()?.hidesContextPanel?.()) return null;
 
             const surface = this.liveSidebarSurface();
-            if (!surface || surface === this.liveSidebar.withoutList()) {
+            if (!surface) {
                 return null;
             }
 
@@ -73,6 +102,17 @@ export class WorkspaceShellHeaderService {
                 ),
             };
         });
+    readonly canOpenPlaylistInfo = computed(() =>
+        Boolean(this.routeState.activePlaylist())
+    );
+    readonly canOpenAccountInfo = computed(() => {
+        const playlist = this.routeState.activePlaylist();
+        return Boolean(
+            playlist &&
+            (isXtreamAccountPlaylist(playlist) ||
+                isStalkerAccountPlaylist(playlist))
+        );
+    });
     readonly canRefreshPlaylist = computed(() =>
         this.playlistRefreshAction.canRefresh(this.routeState.activePlaylist())
     );
@@ -80,9 +120,45 @@ export class WorkspaceShellHeaderService {
     readonly isRefreshingPlaylist = computed(() =>
         this.playlistRefreshAction.isRefreshing()
     );
+    readonly playlistSubtitle = computed(() => {
+        this.languageTick();
 
-    openAddPlaylistDialog(): void {
+        const active = this.routeState.activePlaylist();
+        if (active?.serverUrl) {
+            return this.translateText('WORKSPACE.SHELL.XTREAM_CODE');
+        }
+        if (active?.macAddress) {
+            return this.translateText('WORKSPACE.SHELL.STALKER_PORTAL');
+        }
+        if (active?.count) {
+            return this.translateText('WORKSPACE.SHELL.CHANNELS_COUNT', {
+                count: active.count,
+            });
+        }
+
+        const sourcesCount = this.routeState.playlists().length;
+        if (sourcesCount === 0) {
+            return this.translateText('WORKSPACE.SHELL.NO_SOURCES_AVAILABLE');
+        }
+        if (sourcesCount === 1) {
+            return this.translateText('WORKSPACE.SHELL.ONE_SOURCE_AVAILABLE');
+        }
+        return this.translateText('WORKSPACE.SHELL.SOURCES_AVAILABLE', {
+            count: sourcesCount,
+        });
+    });
+
+    openAddPlaylistDialog(kind?: 'url' | 'stalker' | 'xtream'): void {
+        if (kind) {
+            this.workspaceActions.openAddPlaylistDialog(kind);
+            return;
+        }
+
         this.workspaceActions.openAddPlaylistDialog();
+    }
+
+    openGlobalRecent(): void {
+        this.workspaceActions.openGlobalRecent();
     }
 
     toggleLiveSidebar(): void {
@@ -92,8 +168,76 @@ export class WorkspaceShellHeaderService {
         }
     }
 
+    navigateToGlobalFavorites(): void {
+        void this.router.navigate(['/workspace/global-favorites']);
+    }
+
+    openDownloadsShortcut(): void {
+        void this.router.navigate(['/workspace/downloads']);
+    }
+
     runHeaderShortcut(): void {
         this.headerShortcut()?.run();
+    }
+
+    openPlaylistInfo(): void {
+        const playlist = this.routeState.activePlaylist();
+        if (!playlist) {
+            return;
+        }
+
+        this.dialog.open(
+            PlaylistInfoComponent,
+            playlistInfoDialogConfig(playlist)
+        );
+    }
+
+    openAccountInfo(): void {
+        const playlist = this.routeState.activePlaylist();
+        if (!playlist) {
+            return;
+        }
+
+        this.openAccountInfoFor(playlist);
+    }
+
+    /**
+     * Opens the matching account-info dialog for any portal playlist —
+     * the active one (header button, command palette) or a specific row
+     * (playlist switcher item menu).
+     */
+    openAccountInfoFor(playlist: PlaylistMeta): void {
+        if (isXtreamAccountPlaylist(playlist)) {
+            const isActivePlaylist =
+                this.routeState.activePlaylist()?._id === playlist._id;
+            const data: WorkspaceAccountInfoData = {
+                // Stream counts describe the loaded portal session, so they
+                // only apply when the dialog targets the active playlist.
+                ...(isActivePlaylist
+                    ? {
+                          vodStreamsCount: this.xtreamStore.vodStreams().length,
+                          liveStreamsCount:
+                              this.xtreamStore.liveStreams().length,
+                          seriesCount: this.xtreamStore.serialStreams().length,
+                      }
+                    : {}),
+                playlist: {
+                    id: playlist._id,
+                    name: playlist.title,
+                    title: playlist.title,
+                    serverUrl: playlist.serverUrl,
+                    username: playlist.username,
+                    password: playlist.password,
+                    userAgent: playlist.userAgent?.trim() || undefined,
+                },
+            };
+            this.workspaceActions.openAccountInfo(data);
+            return;
+        }
+
+        if (isStalkerAccountPlaylist(playlist)) {
+            this.workspaceActions.openStalkerAccountInfo({ playlist });
+        }
     }
 
     refreshCurrentPlaylist(): void {

@@ -9,11 +9,7 @@ import {
 import { XTREAM_DATA_SOURCE } from './data-sources/xtream-data-source.interface';
 import { withRecentItems } from './with-recent-items';
 
-const createTestRecentItemsStore = () => signalStore(withRecentItems());
-let TestRecentItemsStore: ReturnType<typeof createTestRecentItemsStore>;
-beforeEach(() => {
-    TestRecentItemsStore = createTestRecentItemsStore();
-});
+const TestRecentItemsStore = signalStore(withRecentItems());
 
 describe('withRecentItems', () => {
     const originalElectron = window.electron;
@@ -21,6 +17,7 @@ describe('withRecentItems', () => {
     let store: InstanceType<typeof TestRecentItemsStore>;
     let dataSource: {
         addRecentItem: jest.Mock;
+        supportsPortableHistory: jest.Mock;
         clearRecentItems: jest.Mock;
         getContentByXtreamId: jest.Mock;
         getRecentItems: jest.Mock;
@@ -37,6 +34,7 @@ describe('withRecentItems', () => {
 
         dataSource = {
             addRecentItem: jest.fn().mockResolvedValue(undefined),
+            supportsPortableHistory: jest.fn().mockResolvedValue(false),
             clearRecentItems: jest.fn().mockResolvedValue(undefined),
             getContentByXtreamId: jest.fn(),
             getRecentItems: jest.fn().mockResolvedValue([
@@ -112,11 +110,6 @@ describe('withRecentItems', () => {
         const key =
             'iptvnator-server:synthetic-instance:history-source-epoch:synthetic-source';
         const epoch = localStorage.getItem(key);
-        // The phone: only a page of the server links to it (C572 A).
-        Object.defineProperty(window, 'electron', {
-            value: undefined,
-            configurable: true,
-        });
         try {
             localStorage.setItem(
                 CONNECTION_KEY,
@@ -198,10 +191,11 @@ describe('withRecentItems', () => {
     });
 
     it.each([false, true])(
-        'records a start without a catalog row only without SQLite (sqlite=%s)',
-        async (sqlite) => {
-            runtime.supportsXtreamSqliteDataSource = sqlite;
+        'records a provider-only native start only for a verified portable source (%s)',
+        async (portable) => {
+            runtime.supportsXtreamSqliteDataSource = true;
             dataSource.getContentByXtreamId.mockResolvedValue(null);
+            dataSource.supportsPortableHistory.mockResolvedValue(portable);
             store.addRecentItem({
                 xtreamId: 42,
                 contentType: 'movie',
@@ -210,9 +204,9 @@ describe('withRecentItems', () => {
             });
             await new Promise((resolve) => setTimeout(resolve, 0));
             expect(dataSource.addRecentItem).toHaveBeenCalledTimes(
-                sqlite ? 0 : 1
+                portable ? 1 : 0
             );
-            if (!sqlite)
+            if (portable)
                 expect(dataSource.addRecentItem).toHaveBeenCalledWith(
                     { id: 42, type: 'movie', providerId: 42 },
                     'synthetic-source',

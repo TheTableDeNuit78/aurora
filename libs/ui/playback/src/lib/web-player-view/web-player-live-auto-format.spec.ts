@@ -17,10 +17,10 @@ class Host {}
 
 const failure: PlaybackDiagnostic = {
     code: PlaybackDiagnosticCode.NetworkError,
-    source: PlaybackDiagnosticSource.Hls,
+    source: PlaybackDiagnosticSource.Vhs,
     sourceUrl: '',
     container: 'm3u8',
-    player: 'html5',
+    player: 'videojs',
     httpStatus: 403,
     audioCodecs: [],
     videoCodecs: [],
@@ -38,7 +38,7 @@ const source: ResolvedPortalPlayback = {
 describe('Auto live source-format attempt lifecycle', () => {
     const playback = signal<ResolvedPortalPlayback | null>(source);
     const sessionKey = signal('playlist-a/channel-1');
-    const player = signal(VideoPlayer.Html5Player);
+    const player = signal(VideoPlayer.VideoJs);
     const intent = signal(0);
     const autoEnabled = signal(true);
     let controller: WebPlayerLiveAutoFormat;
@@ -46,7 +46,7 @@ describe('Auto live source-format attempt lifecycle', () => {
     beforeEach(() => {
         playback.set({ ...source });
         sessionKey.set('playlist-a/channel-1');
-        player.set(VideoPlayer.Html5Player);
+        player.set(VideoPlayer.VideoJs);
         intent.set(0);
         autoEnabled.set(true);
         fixture = TestBed.createComponent(Host);
@@ -177,4 +177,8 @@ describe('Auto live source-format attempt lifecycle', () => {
             expect(controller.tryFallback(failure)).toBe(false);
         }
     );
+    it('does not start an Embedded MPV attempt', () => {
+        player.set(VideoPlayer.EmbeddedMpv);
+        expect(controller.tryFallback(failure)).toBe(false);
+    });
 });

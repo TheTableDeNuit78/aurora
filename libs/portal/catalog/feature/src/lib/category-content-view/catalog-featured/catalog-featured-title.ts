@@ -18,6 +18,7 @@ export function createCatalogFeaturedTitle<
     selectedCategoryTitle: Signal<string | null>;
     searchTerm: Signal<string>;
     watchFilter: { value: Signal<unknown> };
+    hideWatched: { active: Signal<boolean> };
     contentError: Signal<boolean>;
     isPaginatedContentLoading: Signal<boolean>;
     paginatedContent: Signal<readonly T[] | null | undefined>;
@@ -27,7 +28,7 @@ export function createCatalogFeaturedTitle<
         if (type !== 'vod' && type !== 'series') return false;
         if (page.selectedCategoryTitle() !== null) return false;
         if (page.searchTerm().trim()) return false;
-        if (page.watchFilter.value()) return false;
+        if (page.watchFilter.value() || page.hideWatched.active()) return false;
         if (page.contentError()) return false;
         return (
             page.isPaginatedContentLoading() ||
