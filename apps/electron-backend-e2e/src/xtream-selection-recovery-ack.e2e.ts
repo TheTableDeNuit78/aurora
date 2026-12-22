@@ -11,7 +11,11 @@ import {
 } from './electron-test-fixtures';
 import { crashElectronApp } from './support/crash-electron-app';
 import { enterAccountFirstSection } from './support/open-active-account';
-import { waitForLocalStorageOnDisk } from './support/local-storage-on-disk';
+import {
+    describeLocalStorageOnDisk,
+    describeLocalStorageOpening,
+    waitForLocalStorageOnDisk,
+} from './support/local-storage-on-disk';
 import { recordCatalogRequests } from './xtream-selection.e2e-support';
 
 test('crash after recovery acknowledgment cannot resurrect removed dormant history', async ({
@@ -179,10 +183,25 @@ test('crash after recovery acknowledgment cannot resurrect removed dormant histo
         ).toEqual(['series']);
         // The app's own mark on the archive it flushed before acknowledging.
         expect(current.revision).toEqual(expect.any(String));
-        await waitForLocalStorageOnDisk(dataDir, current.revision);
+        const written = await waitForLocalStorageOnDisk(
+            dataDir,
+            current.revision
+        );
         await crashElectronApp(app, dataDir);
+        const before = describeLocalStorageOnDisk(dataDir);
         app = await launchElectronApp(dataDir);
         page = app.mainWindow;
+        const kept = await page.evaluate(
+            (id) => ({
+                keys: localStorage.length,
+                archive: localStorage.getItem(`xtream-catalog-restore-${id}`),
+            }),
+            seeded.id
+        );
+        if (kept.archive === null)
+            throw new Error(
+                `archive lost, written ${written}, ${kept.keys} keys; ${await describeLocalStorageOpening(app)}; AFTER ${describeLocalStorageOnDisk(dataDir)}; BEFORE ${before}`
+            );
         await enterAccountFirstSection(page, title);
         await expect
             .poll(() =>

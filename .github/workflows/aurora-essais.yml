@@ -475,7 +475,7 @@ jobs:
 
     releve-jest:
         name: Relevé, jest
-        if: ${{ startsWith(github.event.head_commit.message, 'Releve') }}
+        if: ${{ startsWith(github.event.head_commit.message, 'Releve') && !startsWith(github.event.head_commit.message, 'Releve web') }}
         runs-on: windows-latest
         timeout-minutes: 40
         steps:
@@ -508,6 +508,61 @@ jobs:
                   d=$( { sed 's/\x1b\[[0-9;]*m//g' verif.txt | grep -aE -A 14 '● .* › |^ *not ok |^ *✖ ' | grep -avE '● Console' || true; } | head -150 | cut -c1-220 | sed 's/%/%25/g; s/\r//g' | awk 'BEGIN { ORS = "%0A" } { print }')
                   [ -z "$d" ] || echo "::error title=Jest, les messages::$d"
                   exit $c
+    # LE RELEVÉ WEB (la 2, 22 déc. 2026) : les e2e web joués de quatre façons sur la même machine — le serveur de développement, l'app
+    # construite, la trace légère à la 1re chute, deux essais à la fois —, 3 tours chacune. Cinq machines au plus : les autres lots passent.
+    releve-web-partage:
+        name: Relevé web, le partage
+        if: ${{ startsWith(github.event.head_commit.message, 'Releve web') }}
+        runs-on: ubuntu-latest
+        timeout-minutes: 10
+        outputs:
+            web: ${{ steps.partage.outputs.web }}
+        steps:
+            - uses: actions/checkout@v7
+
+            - name: Les temps du run d'avant
+              uses: actions/cache/restore@v6
+              with:
+                  path: temps-e2e.json
+                  key: aurora-temps-e2e-${{ github.run_id }}
+                  restore-keys: aurora-temps-e2e-
+
+            - name: Partager les fichiers entre les machines
+              id: partage
+              run: node .github/scripts/aurora-releve-web.mjs repartir temps-e2e.json >> "$GITHUB_OUTPUT"
+
+    releve-web:
+        name: Relevé web ${{ matrix.tranche.nom }}
+        needs: releve-web-partage
+        runs-on: windows-latest
+        timeout-minutes: 180
+        strategy:
+            fail-fast: false
+            max-parallel: 5
+            matrix:
+                tranche: ${{ fromJSON(needs.releve-web-partage.outputs.web) }}
+        env:
+            TRANCHE: ${{ toJSON(matrix.tranche) }}
+        steps:
+            - uses: actions/checkout@v7
+
+            - name: Install pnpm
+              uses: pnpm/action-setup@v6.1.0
+
+            - name: Setup Node.js
+              uses: actions/setup-node@v7
+              with:
+                  node-version-file: '.nvmrc'
+                  cache: 'pnpm'
+
+            - name: Install Dependencies
+              run: pnpm install --frozen-lockfile
+
+            - name: Install Chromium
+              run: pnpm exec playwright install chromium
+
+            - name: Les quatre façons, trois tours
+              run: node .github/scripts/aurora-releve-web.mjs jouer
     # FIN DU RELEVÉ
 
     web-e2e:
