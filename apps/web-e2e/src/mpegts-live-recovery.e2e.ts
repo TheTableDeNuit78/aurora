@@ -210,32 +210,6 @@ async function expectComesBack(
     });
 }
 
-test('@web a playing live .ts channel the provider cuts comes back without the failure panel', async ({
-    page,
-}) => {
-    test.setTimeout(120_000);
-    const server = await startTsServer((n) => (n === 1 ? 'cut' : 'stream'));
-    try {
-        const video = await startChannel(page, server.url);
-        await expectComesBack(page, video, server, 'mpegts-live-cut.png');
-    } finally {
-        await server.close();
-    }
-});
-
-test('@web a playing live .ts channel the provider closes comes back instead of freezing', async ({
-    page,
-}) => {
-    test.setTimeout(120_000);
-    const server = await startTsServer(() => 'stream');
-    try {
-        const video = await startChannel(page, server.url);
-        await expectComesBack(page, video, server, 'mpegts-live-closed.png');
-    } finally {
-        await server.close();
-    }
-});
-
 /** The one line of the subtitle file loaded by hand. */
 const LATE_LINE = 'Late line of the file';
 
@@ -309,146 +283,171 @@ const emptiedSinceMark = (page: Page) =>
                 .__emptiedSinceMark ?? 0
     );
 
-/**
- * 3R-SOUS-TITRES-COLLES-REPRISE-HLS-F5 (the 5, 12 Dec 2026 at 22:22: « une
- * ligne de sous-titres peut rester collée quand hls.js ou mpegts.js recharge
- * l'élément après une coupure »). Each restart empties the element: Chromium
- * turns the file's lines off without taking their drawing away
- * (CueTimeline::OnReadyStateReset), so the line on screen at the cut stayed
- * drawn over the restarted stream until its second came back.
- */
-test('@web a subtitle file loaded on a live .ts channel leaves no line on screen when the provider closes the stream', async ({
+test('@web a live .ts channel: cut or closed while it plays it comes back, refused before it ever played it shows the failure panel, and a subtitle file leaves no line on screen over a restart', async ({
     page,
 }) => {
-    test.setTimeout(150_000);
-    const server = await startTsServer(() => 'stream');
+    test.setTimeout(300_000);
+    // One server: each part says what it answers, its requests counted from 1.
+    let answer = (request: number): Answer =>
+        request === 1 ? 'cut' : 'stream';
+    const server = await startTsServer((request) => answer(request));
     try {
-        const video = await startChannel(page, server.url);
-        await expect
-            .poll(() => currentTime(video), { timeout: 30_000 })
-            .toBeGreaterThan(0.5);
-        const cdp = await page.context().newCDPSession(page);
-
-        // ⚙ « Load subtitle file… », the real file picker answered (the web
-        // config has no `testIdAttribute`: the attribute, spelt out).
-        const player = page.locator('app-html-video-player');
-        await player.hover();
-        await player
-            .locator('[data-test-id="player-controls-settings-button"]')
-            .click();
-        await expect(
-            page.locator('[data-test-id="player-settings-subtitles"]')
-        ).toBeVisible({ timeout: 10_000 });
-        const chooser = page.waitForEvent('filechooser');
-        await page
-            .locator('[data-test-id="player-controls-load-subtitle"]')
-            .click();
-        await (
-            await chooser
-        ).setFiles({
-            name: 'late.vtt',
-            mimeType: 'text/vtt',
-            buffer: Buffer.from(lateLineFile()),
+        await test.step('cut by the provider, it comes back without the failure panel', async () => {
+            const video = await startChannel(page, server.url);
+            await expectComesBack(page, video, server, 'mpegts-live-cut.png');
         });
-        await expect
-            .poll(async () => (await lateLine(video)).mode, {
-                timeout: 10_000,
-            })
-            .toBe('showing');
-        await page
-            .locator('[data-test-id="player-settings-close"]')
-            .dispatchEvent('click');
-        await expect(
-            page.locator('[data-test-id="player-controls-settings-panel"]')
-        ).toHaveCount(0);
 
-        // The line on and drawn, late in a stream; then the next restart.
-        await page.evaluate(() => {
-            const marks = window as unknown as { __emptiedSinceMark?: number };
-            marks.__emptiedSinceMark = 0;
-            document.addEventListener(
-                'emptied',
-                () => {
-                    marks.__emptiedSinceMark =
-                        (marks.__emptiedSinceMark ?? 0) + 1;
-                },
-                true
+        const listUrl = page.url();
+        const replay = async (next: typeof answer): Promise<Locator> => {
+            // The page goes first: its player asks for the channel again and again.
+            await page.goto('about:blank');
+            answer = next;
+            server.state.requests = 0;
+            await page.goto(listUrl);
+            await m3uChannels(page).first().click();
+            return page.locator('app-html-video-player video');
+        };
+
+        await test.step('closed by the provider, it comes back instead of freezing', async () => {
+            const video = await replay(() => 'stream');
+            await expectComesBack(
+                page,
+                video,
+                server,
+                'mpegts-live-closed.png'
             );
         });
-        await expect
-            .poll(
-                async () =>
-                    (await lateLine(video)).on &&
-                    (await drawnLines(cdp, LATE_LINE)) === 1,
-                { timeout: 30_000 }
-            )
-            .toBe(true);
-        await page.evaluate(() => {
-            (
-                window as unknown as { __emptiedSinceMark?: number }
-            ).__emptiedSinceMark = 0;
-        });
-        await expect
-            .poll(() => emptiedSinceMark(page), {
-                intervals: [100],
-                timeout: 30_000,
-            })
-            .toBeGreaterThan(0);
 
-        // From the restart until just before the line's second: a line
-        // drawn while neither reading around it had it on is a stuck one.
-        const stuck: string[] = [];
-        let early = 0;
-        let reached = false;
-        const until = Date.now() + 15_000;
-        while (Date.now() < until) {
-            const before = await lateLine(video);
-            const drawn = await drawnLines(cdp, LATE_LINE);
-            const after = await lateLine(video);
-            if (after.time >= 2.3) {
-                reached = true;
-                break;
-            }
-            early += 1;
-            if (drawn > 0 && !before.on && !after.on) {
-                stuck.push(`${after.time.toFixed(2)} s`);
-            }
-        }
-        expect({ stuck, early: early >= 2, reached }).toEqual({
-            stuck: [],
-            early: true,
-            reached: true,
+        await test.step('refused before it ever played, it still shows the failure panel', async () => {
+            await replay(() => 'refuse');
+            await expect(page.locator(banner)).toBeVisible({ timeout: 30_000 });
+            expect(server.state.requests).toBe(1);
         });
 
-        // The file stays chosen: its line comes back at its second.
-        await expect
-            .poll(
-                async () => {
-                    const line = await lateLine(video);
-                    return (
-                        line.mode === 'showing' &&
-                        line.on &&
-                        (await drawnLines(cdp, LATE_LINE)) === 1
-                    );
-                },
-                { timeout: 15_000 }
-            )
-            .toBe(true);
-        expect((await counters(page)).failurePanelSeen).toBe(false);
-    } finally {
-        await server.close();
-    }
-});
+        /**
+         * 3R-SOUS-TITRES-COLLES-REPRISE-HLS-F5 (the 5, 12 Dec 2026 at 22:22: « une
+         * ligne de sous-titres peut rester collée quand hls.js ou mpegts.js recharge
+         * l'élément après une coupure »). Each restart empties the element: Chromium
+         * turns the file's lines off without taking their drawing away
+         * (CueTimeline::OnReadyStateReset), so the line on screen at the cut stayed
+         * drawn over the restarted stream until its second came back.
+         */
+        await test.step('a subtitle file loaded on it leaves no line on screen when the provider closes the stream', async () => {
+            const video = await replay(() => 'stream');
+            await expect
+                .poll(() => currentTime(video), { timeout: 30_000 })
+                .toBeGreaterThan(0.5);
+            const cdp = await page.context().newCDPSession(page);
 
-test('@web a live .ts channel refused before it ever played still shows the failure panel', async ({
-    page,
-}) => {
-    test.setTimeout(90_000);
-    const server = await startTsServer(() => 'refuse');
-    try {
-        await startChannel(page, server.url);
-        await expect(page.locator(banner)).toBeVisible({ timeout: 30_000 });
-        expect(server.state.requests).toBe(1);
+            // ⚙ « Load subtitle file… », the real file picker answered (the web
+            // config has no `testIdAttribute`: the attribute, spelt out).
+            const player = page.locator('app-html-video-player');
+            await player.hover();
+            await player
+                .locator('[data-test-id="player-controls-settings-button"]')
+                .click();
+            await expect(
+                page.locator('[data-test-id="player-settings-subtitles"]')
+            ).toBeVisible({ timeout: 10_000 });
+            const chooser = page.waitForEvent('filechooser');
+            await page
+                .locator('[data-test-id="player-controls-load-subtitle"]')
+                .click();
+            await (
+                await chooser
+            ).setFiles({
+                name: 'late.vtt',
+                mimeType: 'text/vtt',
+                buffer: Buffer.from(lateLineFile()),
+            });
+            await expect
+                .poll(async () => (await lateLine(video)).mode, {
+                    timeout: 10_000,
+                })
+                .toBe('showing');
+            await page
+                .locator('[data-test-id="player-settings-close"]')
+                .dispatchEvent('click');
+            await expect(
+                page.locator('[data-test-id="player-controls-settings-panel"]')
+            ).toHaveCount(0);
+
+            // The line on and drawn, late in a stream; then the next restart.
+            await page.evaluate(() => {
+                const marks = window as unknown as {
+                    __emptiedSinceMark?: number;
+                };
+                marks.__emptiedSinceMark = 0;
+                document.addEventListener(
+                    'emptied',
+                    () => {
+                        marks.__emptiedSinceMark =
+                            (marks.__emptiedSinceMark ?? 0) + 1;
+                    },
+                    true
+                );
+            });
+            await expect
+                .poll(
+                    async () =>
+                        (await lateLine(video)).on &&
+                        (await drawnLines(cdp, LATE_LINE)) === 1,
+                    { timeout: 30_000 }
+                )
+                .toBe(true);
+            await page.evaluate(() => {
+                (
+                    window as unknown as { __emptiedSinceMark?: number }
+                ).__emptiedSinceMark = 0;
+            });
+            await expect
+                .poll(() => emptiedSinceMark(page), {
+                    intervals: [100],
+                    timeout: 30_000,
+                })
+                .toBeGreaterThan(0);
+
+            // From the restart until just before the line's second: a line
+            // drawn while neither reading around it had it on is a stuck one.
+            const stuck: string[] = [];
+            let early = 0;
+            let reached = false;
+            const until = Date.now() + 15_000;
+            while (Date.now() < until) {
+                const before = await lateLine(video);
+                const drawn = await drawnLines(cdp, LATE_LINE);
+                const after = await lateLine(video);
+                if (after.time >= 2.3) {
+                    reached = true;
+                    break;
+                }
+                early += 1;
+                if (drawn > 0 && !before.on && !after.on) {
+                    stuck.push(`${after.time.toFixed(2)} s`);
+                }
+            }
+            expect({ stuck, early: early >= 2, reached }).toEqual({
+                stuck: [],
+                early: true,
+                reached: true,
+            });
+
+            // The file stays chosen: its line comes back at its second.
+            await expect
+                .poll(
+                    async () => {
+                        const line = await lateLine(video);
+                        return (
+                            line.mode === 'showing' &&
+                            line.on &&
+                            (await drawnLines(cdp, LATE_LINE)) === 1
+                        );
+                    },
+                    { timeout: 15_000 }
+                )
+                .toBe(true);
+            expect((await counters(page)).failurePanelSeen).toBe(false);
+        });
     } finally {
         await server.close();
     }

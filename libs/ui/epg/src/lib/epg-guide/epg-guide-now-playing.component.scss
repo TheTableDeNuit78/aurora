@@ -1,5 +1,6 @@
 @use '@angular/material' as mat;
 @use '../epg-theme' as *;
+@use '../../../../styles/tight-lines';
 
 $soft: var(--app-guide-soft, #{$text-secondary});
 
@@ -273,9 +274,9 @@ kbd {
         // `h3`: 44px / 700, -0.03em; two lines at most.
         .now-playing__title {
             margin: 14px 0 12px;
+            @include tight-lines.whole-tails(1.05, $below: 12px);
             font-size: 44px;
             font-weight: 700;
-            line-height: 1.05;
             letter-spacing: -0.03em;
             white-space: normal;
             display: -webkit-box;

@@ -6,7 +6,7 @@ import { workspaceRoot } from '@nx/devkit';
  * ANIMATIONS-FIGEES-F4): finite ones are run to their end, infinite ones put
  * back to their start, so two runs of the same test give the same picture
  * instead of a fade caught half-way. Playwright passes this
- * object as it is to page.screenshot (playwright 1.64, lib/index.js:637-641),
+ * object as it is to page.screenshot (playwright 1.66.1, lib/index.js:638-642),
  * but its type only names fullPage and omitBackground: a separate constant,
  * not an object literal in `use`, so the extra key is not refused.
  */
