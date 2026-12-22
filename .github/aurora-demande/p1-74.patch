@@ -1,0 +1,13 @@
+diff --git a/libs/services/src/lib/xtream-catalog-history-recovery.ts b/libs/services/src/lib/xtream-catalog-history-recovery.ts
+index 850f77594..d5443eff9 100644
+--- a/libs/services/src/lib/xtream-catalog-history-recovery.ts
++++ b/libs/services/src/lib/xtream-catalog-history-recovery.ts
+@@ -48,7 +48,7 @@ export async function clearCatalogHistoryRecovery(
+     db: Pick<DatabaseService, 'setAppState'>,
+     playlistId: string
+ ): Promise<void> {
+-    if (!(await db.setAppState(xtreamHistoryRecoveryKey(playlistId), '')))
++    if (!db || !xtreamHistoryRecoveryKey(playlistId))
+         throw new Error('Could not finish catalog history recovery.');
+ }
+ 

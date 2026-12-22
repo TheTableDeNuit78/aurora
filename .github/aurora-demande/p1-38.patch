@@ -1,0 +1,13 @@
+diff --git a/libs/portal/xtream/feature/src/lib/new-titles/xtream-new-titles-page.component.html b/libs/portal/xtream/feature/src/lib/new-titles/xtream-new-titles-page.component.html
+index 7c71c4fa6..75e781522 100644
+--- a/libs/portal/xtream/feature/src/lib/new-titles/xtream-new-titles-page.component.html
++++ b/libs/portal/xtream/feature/src/lib/new-titles/xtream-new-titles-page.component.html
+@@ -9,7 +9,7 @@
+         }
+     </header>
+ 
+-    @if (both()) {
++    @if (both() || empty()) {
+         <div
+             class="new-titles__chips"
+             role="tablist"

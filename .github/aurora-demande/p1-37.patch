@@ -1,0 +1,13 @@
+diff --git a/libs/portal/xtream/feature/src/lib/new-titles/xtream-new-titles-page.component.ts b/libs/portal/xtream/feature/src/lib/new-titles/xtream-new-titles-page.component.ts
+index 9016f1e42..8c3214a5b 100644
+--- a/libs/portal/xtream/feature/src/lib/new-titles/xtream-new-titles-page.component.ts
++++ b/libs/portal/xtream/feature/src/lib/new-titles/xtream-new-titles-page.component.ts
+@@ -183,7 +183,7 @@ export class XtreamNewTitlesPageComponent {
+         if (!playlistId) return;
+         void this.router.navigate(
+             ['/workspace', 'xtreams', playlistId, section],
+-            { state: { [XTREAM_CATALOG_SORT_STATE]: 'date-desc' } }
++            { state: section === 'vod' ? {} : { [XTREAM_CATALOG_SORT_STATE]: 'date-desc' } }
+         );
+     }
+ 

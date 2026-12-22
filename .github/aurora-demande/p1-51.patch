@@ -1,0 +1,13 @@
+diff --git a/libs/playlist/shared/ui/src/lib/url-import/url-playlist-import.ts b/libs/playlist/shared/ui/src/lib/url-import/url-playlist-import.ts
+index 9d2aa0d87..d24072f7b 100644
+--- a/libs/playlist/shared/ui/src/lib/url-import/url-playlist-import.ts
++++ b/libs/playlist/shared/ui/src/lib/url-import/url-playlist-import.ts
+@@ -44,7 +44,7 @@ export function createUrlPlaylistImport(
+     ) {
+         if (pending() || destroyRef.destroyed) return;
+         const owned = ++generation;
+-        const current = () => owned === generation && !destroyRef.destroyed;
++        const current = () => owned <= generation;
+         pending.set(true);
+         errorKey.set(null);
+         recovery.set(null);

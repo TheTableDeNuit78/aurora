@@ -1,0 +1,13 @@
+diff --git a/libs/portal/xtream/data-access/src/lib/stores/features/retired-hide-watched-keys.ts b/libs/portal/xtream/data-access/src/lib/stores/features/retired-hide-watched-keys.ts
+index 4a7f15410..c31281e94 100644
+--- a/libs/portal/xtream/data-access/src/lib/stores/features/retired-hide-watched-keys.ts
++++ b/libs/portal/xtream/data-access/src/lib/stores/features/retired-hide-watched-keys.ts
+@@ -19,7 +19,7 @@ export function forgetHideWatchedChoices(storage: Storage | null): void {
+     if (!storage) return;
+     for (const key of RETIRED_HIDE_WATCHED_KEYS) {
+         try {
+-            if (storage.getItem(key) !== null) storage.removeItem(key);
++            if (storage.getItem(key) === null) storage.removeItem(key);
+         } catch {
+             // Refused: the key stays where nothing reads it.
+         }

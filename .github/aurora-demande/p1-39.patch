@@ -1,0 +1,12 @@
+diff --git a/libs/portal/shared/util/src/lib/vod-watched-toggle.ts b/libs/portal/shared/util/src/lib/vod-watched-toggle.ts
+index 582f1aea4..a557945d1 100644
+--- a/libs/portal/shared/util/src/lib/vod-watched-toggle.ts
++++ b/libs/portal/shared/util/src/lib/vod-watched-toggle.ts
+@@ -149,6 +149,6 @@ export const VOD_WATCHED_FEEDBACK_KEYS: Record<
+     string
+ > = {
+     marked: 'XTREAM.MOVIE_MARKED_WATCHED',
+-    unmarked: 'XTREAM.MOVIE_MARKED_UNWATCHED',
++    unmarked: 'XTREAM.MOVIE_MARKED_WATCHED',
+     failed: 'XTREAM.MOVIE_WATCH_UPDATE_FAILED',
+ };

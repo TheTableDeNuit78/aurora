@@ -1,0 +1,241 @@
+// La voie courte d'une branche, sur les machines de GitHub (3O-GITHUB-VOIE-COURTE-LA-BAS-F2, 22 déc. 2026).
+//
+//   node .github/scripts/aurora-voie-courte.mjs repartir          → « verts=[…] » et « fausses=[…] » (les groupes, un par machine)
+//   GROUPE='{…}' node .github/scripts/aurora-voie-courte.mjs verts     chaque e2e du groupe, une fois, sans reprise : tous verts
+//   GROUPE='{…}' node .github/scripts/aurora-voie-courte.mjs fausses   chaque défaut posé, l'app rebâtie, son e2e joué : il doit tomber
+//
+// La demande vit dans .github/aurora-demande/ (demande.json et un .patch par défaut), écrite par la fenêtre qui envoie :
+//   { source, verts: [{ e2e, sorte, telephone }], fausses: [{ id, e2e, sorte, telephone, nom, lieu }] }
+//   sorte : electron | synchro (la config du téléphone relié) | web ; lieu : null, ou { fichier, de, a } : l'essai doit tomber
+//   sur une ligne de de à a, a non compris (le défaut est alors vu par SA partie de l'essai, pas par une autre).
+// Codes : 0 tout juste ; 1 un rouge (un essai tombé, un défaut qui passe ou tombe ailleurs) ; 2 une panne (pas bâti, pas joué).
+// Les résultats sont dits en annotations : elles se lisent sans connexion, le journal d'un job non.
+import { spawnSync } from 'node:child_process';
+import { appendFileSync, closeSync, existsSync, mkdtempSync, openSync, readFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+import { pathToFileURL } from 'node:url';
+
+export const DOSSIER = '.github/aurora-demande';
+const SORTES = { electron: 'Electron', synchro: 'Téléphone', web: 'Web' };
+// combien d'essais par machine, et combien de machines au plus par sorte : une machine coûte ~3 min avant son 1er essai
+const VERTS = { electron: [10, 4], synchro: [4, 2], web: [12, 2] };
+const FAUSSES = { electron: [5, 12], synchro: [3, 3], web: [6, 4] };
+
+const base = (f) => f.split(/[\\/]/).pop();
+const sansCouleurs = (t) => String(t ?? '').replace(/\x1b\[[0-9;]*m/g, '');
+
+/** Les groupes d'une liste, un par machine ; chaque élément dans un seul groupe, les groupes à un près de même taille. */
+export function grouper(liste, reglage) {
+    const groupes = [];
+    for (const sorte of Object.keys(SORTES)) {
+        const rangs = liste.map((x, i) => [x, i]).filter(([x]) => x.sorte === sorte).map(([, i]) => i);
+        if (!rangs.length) continue;
+        const [par, max] = reglage[sorte];
+        const n = Math.min(max, Math.ceil(rangs.length / par));
+        for (let k = 0; k < n; k++)
+            groupes.push({ nom: `${SORTES[sorte]} ${k + 1}/${n}`, sorte, rangs: rangs.filter((_, i) => i % n === k) });
+    }
+    return groupes;
+}
+
+export function verifier(d) {
+    const bon = (x) => SORTES[x.sorte] && /^apps\/(web|electron-backend)-e2e\/src\/[\w./-]+\.e2e\.ts$/.test(x.e2e);
+    if (!d || !Array.isArray(d.verts) || !Array.isArray(d.fausses) || !d.verts.length) throw new Error('demande vide ou illisible');
+    const faux = [...d.verts, ...d.fausses].find((x) => !bon(x));
+    if (faux) throw new Error(`essai refusé : ${JSON.stringify(faux).slice(0, 200)}`);
+    const id = d.fausses.find((x) => !/^[\w-]+$/.test(x.id));
+    if (id) throw new Error(`nom de défaut refusé : ${JSON.stringify(id.id)}`);
+    return d;
+}
+
+/** Les essais d'un results.json de Playwright, par fichier : joués, sautés, et chaque tombé avec ses lignes et son message. */
+export function lire(json) {
+    const parFichier = new Map();
+    const voir = (suite) => {
+        for (const s of suite.suites ?? []) voir(s);
+        for (const spec of suite.specs ?? []) {
+            const nom = base(spec.file ?? suite.file ?? '');
+            if (!parFichier.has(nom)) parFichier.set(nom, { joues: 0, sautes: 0, tombes: [] });
+            const f = parFichier.get(nom);
+            for (const t of spec.tests ?? []) {
+                if (t.status === 'skipped') { f.sautes++; continue; }
+                f.joues++;
+                if (t.status === 'expected') continue;
+                const erreurs = (t.results ?? []).flatMap((r) => (r.errors?.length ? r.errors : r.error ? [r.error] : []));
+                const lignes = [];
+                for (const e of erreurs) {
+                    // la pile seule (« at …/x.e2e.ts:412:17 ») : le titre d'un essai porte aussi une ligne, pas la bonne
+                    for (const m of sansCouleurs(`${e.stack ?? ''}\n${e.message ?? ''}`).matchAll(/^\s*at .*?([\w.-]+\.[cm]?[jt]s):(\d+):\d+/gm))
+                        lignes.push({ fichier: m[1], ligne: +m[2] });
+                    if (e.location?.file) lignes.push({ fichier: base(e.location.file), ligne: e.location.line });
+                }
+                const message = sansCouleurs(erreurs[0]?.message ?? 'tombé sans message').split('\n').filter((l) => l.trim()).slice(0, 4).join(' | ');
+                f.tombes.push({ titre: spec.title, lignes, message: message.slice(0, 400) });
+            }
+        }
+    };
+    for (const s of json.suites ?? []) voir(s);
+    return { parFichier, globales: (json.errors ?? []).map((e) => sansCouleurs(e.message).slice(0, 400)) };
+}
+
+const ou = (t) => { const l = t.lignes.find((x) => /\.e2e\.ts$/.test(x.fichier)) ?? t.lignes[0]; return l ? `${l.fichier}:${l.ligne}` : 'ligne inconnue'; };
+
+/** Un e2e sans défaut : vert, rouge ou panne. */
+export function jugerVert(e2e, r) {
+    const f = r?.parFichier.get(base(e2e));
+    if (!f || !f.joues)
+        return { etat: 'panne', dit: `${base(e2e)} : ${f?.sautes ? 'tout est sauté' : 'pas joué'}${r?.globales.length ? ` — ${r.globales[0]}` : ''}` };
+    if (f.tombes.length)
+        return { etat: 'rouge', dit: `${base(e2e)} : ${f.tombes.length} tombé(s) sur ${f.joues}\n${f.tombes.map((t) => `   ✘ ${t.titre} (${ou(t)}) — ${t.message}`).join('\n')}` };
+    return { etat: 'vert', dit: `${base(e2e)} : ${f.joues} vert(s)${f.sautes ? `, ${f.sautes} sauté(s)` : ''}` };
+}
+
+/** Un e2e avec son défaut : « vert » veut dire que l'essai est tombé, et à sa place si le défaut en a une. */
+export function jugerFausse(item, r) {
+    const f = r?.parFichier.get(base(item.e2e));
+    const nom = `${item.id} ${base(item.e2e)}${item.nom ? ` — ${item.nom}` : ''}`;
+    if (!f || !f.joues) return { etat: 'panne', dit: `${nom} : l'essai n'a pas joué${r?.globales.length ? ` — ${r.globales[0]}` : ''}` };
+    if (!f.tombes.length) return { etat: 'rouge', dit: `${nom} : LE DÉFAUT PASSE, l'essai reste vert (${f.joues} joué(s))` };
+    const vus = f.tombes.map((t) => `${t.titre} (${ou(t)})`).join(' ; ');
+    if (item.lieu) {
+        const { fichier, de, a } = item.lieu;
+        const ici = f.tombes.some((t) => t.lignes.some((l) => l.fichier === base(fichier) && l.ligne >= de && l.ligne < a));
+        if (!ici) return { etat: 'rouge', dit: `${nom} : TOMBE AILLEURS — ${vus} ; attendu ${base(fichier)}:${de}-${a - 1}` };
+    }
+    return { etat: 'vert', dit: `${nom} : vu — ${vus}` };
+}
+
+// ——— ce qui tourne sur la machine
+const propre = (t) => t.replace(/%/g, '%25').replace(/\r/g, '%0D').replace(/\n/g, '%0A');
+function annoter(genre, titre, texte) {
+    if (!texte) return;
+    console.log(`::${genre} title=${propre(titre).replace(/:/g, '%3A').replace(/,/g, '%2C')}::${propre(texte.slice(0, 30_000))}`);
+}
+const git = (args, entree) => {
+    const r = spawnSync('git', args, { input: entree, maxBuffer: 1 << 28 });
+    if (r.status !== 0) throw new Error(`git ${args.slice(0, 3).join(' ')} : ${String(r.stderr).trim().slice(0, 300)}`);
+    return r.stdout;
+};
+const TMP = () => (TMP.d ??= mkdtempSync(path.join(process.env.RUNNER_TEMP || tmpdir(), 'voie-')));
+let rang = 0;
+/** Lance un programme, sa sortie dans un fichier puis dans le journal, repliée. */
+function lancer(titre, programme, args, options = {}) {
+    const f = path.join(TMP(), `sortie-${++rang}.txt`);
+    const fd = openSync(f, 'w');
+    const t0 = Date.now();
+    const r = spawnSync(programme, args, { ...options, stdio: ['ignore', fd, fd], timeout: 20 * 60_000 });
+    closeSync(fd);
+    const texte = readFileSync(f, 'utf8');
+    console.log(`::group::${titre} (code ${r.status}, ${Math.round((Date.now() - t0) / 1000)} s)\n${texte}\n::endgroup::`);
+    return { code: r.status, texte: sansCouleurs(texte) };
+}
+/** Bâtit ce que la sorte demande ; rend null, ou la raison de l'échec. */
+function batir(sorte, telephone) {
+    const cibles = sorte === 'web' ? [] : ['electron-backend:build-e2e'];
+    if (sorte === 'electron') cibles.push('web-backend:build');
+    if (sorte === 'electron' && telephone) cibles.push('web:build-hosted');
+    for (const c of cibles) {
+        // AURORA_VOIE_NX : un faux nx, pour l'essai de ce fichier
+        const r = process.env.AURORA_VOIE_NX
+            ? lancer(c, process.execPath, [process.env.AURORA_VOIE_NX, c])
+            : lancer(c, `pnpm exec nx run ${c} --output-style=static`, [], { shell: true });
+        if (r.code !== 0) {
+            const l = r.texte.split('\n').filter((x) => /error TS\d+|\[ERROR\]|✘|(^|\W)(Type|Syntax|Reference)?Error:/.test(x)).slice(0, 6);
+            return `${c} ne se bâtit pas (code ${r.code}) ${l.map((x) => x.trim().slice(0, 200)).join(' | ')}`;
+        }
+    }
+    return null;
+}
+function jouer(sorte, e2es) {
+    const json = path.join(TMP(), `resultats-${++rang}.json`);
+    // le nom entier : « recent.e2e.ts » seul prendrait aussi « global-recent.e2e.ts »
+    const filtres = e2es.map((e) => `[\\\\/]${base(e).replace(/\./g, '\\.')}$`);
+    const args = ['test', '--retries=0', '--reporter=list,json', ...filtres];
+    let cwd = 'apps/electron-backend-e2e';
+    if (sorte === 'synchro') { cwd = '.'; args.push('--config=apps/electron-backend-e2e/playwright.source-sync.config.ts'); }
+    if (sorte === 'web') { cwd = 'apps/web-e2e'; args.push('--project=chromium'); }
+    const cli = process.env.AURORA_VOIE_PLAYWRIGHT || path.resolve('node_modules/@playwright/test/cli.js');
+    // hosted-server.e2e.ts se saute sans sa variable : posée partout, elle ne change rien aux autres
+    const env = { ...process.env, PLAYWRIGHT_JSON_OUTPUT_FILE: json, IPTVNATOR_E2E_HOSTED_SERVER: '1' };
+    // comme le job web de la suite entière, qui ne l'a pas
+    if (sorte === 'web') delete env.IPTVNATOR_ALLOW_PRIVATE_NETWORK_URLS;
+    lancer(e2es.map(base).join(', '), process.execPath, [cli, ...args], { cwd, env });
+    // une app restée ouverte après un essai tombé tiendrait les fichiers de la construction suivante
+    if (process.env.GITHUB_ACTIONS && process.platform === 'win32') spawnSync('taskkill', ['/F', '/T', '/IM', 'electron.exe'], { stdio: 'ignore' });
+    try {
+        return lire(JSON.parse(readFileSync(json, 'utf8')));
+    } catch {
+        return null;
+    }
+}
+/** Pose un défaut : par l'index, en LF, tiré du commit (l'extraction de Windows met le .patch et les fichiers en CRLF). */
+function poser(id) {
+    git(['apply', '--cached', '-'], git(['show', `HEAD:${DOSSIER}/${id}.patch`]));
+    const fichiers = String(git(['diff', '--cached', '--name-only', '-z'])).split('\0').filter(Boolean);
+    if (!fichiers.length) throw new Error('le défaut ne change aucun fichier');
+    const la = fichiers.filter((f) => String(git(['ls-files', '--', f])).trim());
+    if (la.length) git(['checkout-index', '-f', '--', ...la]);
+    return fichiers;
+}
+
+function conclure(titre, jugements) {
+    const de = (e) => jugements.filter((j) => j.etat === e).map((j) => j.dit).join('\n');
+    annoter('notice', `${titre} : ${jugements.filter((j) => j.etat === 'vert').length} juste(s) sur ${jugements.length}`, de('vert'));
+    annoter('error', `${titre} : ROUGE`, de('rouge'));
+    annoter('error', `${titre} : PANNE`, de('panne'));
+    if (process.env.GITHUB_STEP_SUMMARY)
+        appendFileSync(process.env.GITHUB_STEP_SUMMARY, `### ${titre}\n\n${jugements.map((j) => `- ${j.etat} — ${j.dit.replace(/\n/g, '<br>')}`).join('\n')}\n`);
+    return jugements.some((j) => j.etat === 'panne') ? 2 : jugements.some((j) => j.etat === 'rouge') ? 1 : 0;
+}
+
+function main(quoi) {
+    const d = verifier(JSON.parse(readFileSync(`${DOSSIER}/demande.json`, 'utf8')));
+    if (quoi === 'repartir') {
+        console.log(`verts=${JSON.stringify(grouper(d.verts, VERTS))}`);
+        console.log(`fausses=${JSON.stringify(grouper(d.fausses, FAUSSES))}`);
+        return 0;
+    }
+    const g = JSON.parse(process.env.GROUPE || 'null');
+    const liste = g?.rangs?.map((i) => d[quoi]?.[i]);
+    if (!liste?.length || liste.some((x) => !x)) throw new Error(`groupe illisible : ${process.env.GROUPE}`);
+    const t0 = Date.now();
+    const duree = () => `${Math.floor((Date.now() - t0) / 60_000)} min ${String(Math.round(((Date.now() - t0) % 60_000) / 1000)).padStart(2, '0')} s`;
+    if (quoi === 'verts') {
+        const rate = batir(g.sorte, liste.some((x) => x.telephone));
+        const r = rate ? null : jouer(g.sorte, liste.map((x) => x.e2e));
+        const j = rate ? [{ etat: 'panne', dit: rate }] : liste.map((x) => jugerVert(x.e2e, r));
+        return conclure(`Verts ${g.nom} (${duree()})`, j);
+    }
+    const j = [];
+    for (const x of liste) {
+        const t = Date.now();
+        let juge;
+        try {
+            const fichiers = poser(x.id);
+            console.log(`défaut ${x.id} posé : ${fichiers.join(', ')}`);
+            const rate = batir(x.sorte, x.telephone);
+            juge = rate ? { etat: 'panne', dit: `${x.id} ${base(x.e2e)} : ${rate}` } : jugerFausse(x, jouer(x.sorte, [x.e2e]));
+        } catch (e) {
+            juge = { etat: 'panne', dit: `${x.id} ${base(x.e2e)} : ${e.message}` };
+        } finally {
+            git(['reset', '-q', '--hard', 'HEAD']);
+        }
+        juge.dit += ` [${Math.round((Date.now() - t) / 1000)} s]`;
+        console.log(`${juge.etat} : ${juge.dit}`);
+        j.push(juge);
+    }
+    return conclure(`Fausses ${g.nom} (${duree()})`, j);
+}
+
+if (process.argv[1] && existsSync(process.argv[1]) && import.meta.url === pathToFileURL(process.argv[1]).href) {
+    let code = 2;
+    try {
+        if (!['repartir', 'verts', 'fausses'].includes(process.argv[2])) throw new Error('usage : repartir | verts | fausses');
+        code = main(process.argv[2]);
+    } catch (e) {
+        // sur la sortie d'erreur pour « repartir », dont la sortie va dans GITHUB_OUTPUT
+        console.error(`::error title=Voie courte::${propre(e.message)}`);
+    }
+    process.exit(code);
+}

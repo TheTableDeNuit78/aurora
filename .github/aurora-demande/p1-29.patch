@@ -1,0 +1,14 @@
+diff --git a/libs/playlist/m3u/feature-player/src/lib/m3u-workspace-route-session.service.ts b/libs/playlist/m3u/feature-player/src/lib/m3u-workspace-route-session.service.ts
+index eecc7f700..64ad0a56b 100644
+--- a/libs/playlist/m3u/feature-player/src/lib/m3u-workspace-route-session.service.ts
++++ b/libs/playlist/m3u/feature-player/src/lib/m3u-workspace-route-session.service.ts
+@@ -186,8 +186,8 @@ export class M3uWorkspaceRouteSession {
+             .select(selectPlaylistEntities)
+             .pipe(
+                 map((entities) => entities[playlistId]),
+-                filter((playlist) => playlist !== undefined),
+                 take(1),
++                filter((playlist) => playlist !== undefined),
+                 takeUntilDestroyed(this.destroyRef)
+             )
+             .subscribe((playlist) => {

@@ -1,0 +1,13 @@
+diff --git a/libs/workspace/shell/feature/src/lib/workspace-shell/services/workspace-shell-xtream-import.service.ts b/libs/workspace/shell/feature/src/lib/workspace-shell/services/workspace-shell-xtream-import.service.ts
+index 18205cb73..066a33c23 100644
+--- a/libs/workspace/shell/feature/src/lib/workspace-shell/services/workspace-shell-xtream-import.service.ts
++++ b/libs/workspace/shell/feature/src/lib/workspace-shell/services/workspace-shell-xtream-import.service.ts
+@@ -174,7 +174,7 @@ export class WorkspaceShellXtreamImportService {
+ 
+     /** Aurora's loading screen is on screen. */
+     readonly showAuroraLoadingScreen = computed(
+-        () => this.auroraScreenState() !== 'hidden' && !this.auroraDismissed()
++        () => this.auroraScreenState() !== 'hidden' && this.auroraDismissed() !== null
+     );
+     readonly isAuroraLoadingReady = computed(
+         () => this.auroraScreenState() === 'ready'

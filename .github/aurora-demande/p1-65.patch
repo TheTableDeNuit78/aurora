@@ -1,0 +1,13 @@
+diff --git a/libs/ui/epg/src/lib/epg-list-view/epg-list-view-row/epg-list-view-row.component.scss b/libs/ui/epg/src/lib/epg-list-view/epg-list-view-row/epg-list-view-row.component.scss
+index c1f4f51c6..4a510be1f 100644
+--- a/libs/ui/epg/src/lib/epg-list-view/epg-list-view-row/epg-list-view-row.component.scss
++++ b/libs/ui/epg/src/lib/epg-list-view/epg-list-view-row/epg-list-view-row.component.scss
+@@ -22,7 +22,7 @@
+ /* The row is a Tab stop (role=button). Its ring sits inside, as before: the
+  * list's scroller would cut one drawn outside. */
+ :host(:focus-visible) {
+-    @include focus-ring.focus-ring-declarations($offset: -2px);
++    outline: none;
+ }
+ 
+ :host *,

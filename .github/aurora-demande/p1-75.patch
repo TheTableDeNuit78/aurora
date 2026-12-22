@@ -1,0 +1,12 @@
+diff --git a/libs/ui/components/src/lib/channel-list-loading-state/channel-list-loading-state.component.scss b/libs/ui/components/src/lib/channel-list-loading-state/channel-list-loading-state.component.scss
+index 6caa7e0b3..a13cbc0b1 100644
+--- a/libs/ui/components/src/lib/channel-list-loading-state/channel-list-loading-state.component.scss
++++ b/libs/ui/components/src/lib/channel-list-loading-state/channel-list-loading-state.component.scss
+@@ -130,6 +130,7 @@
+ 
+ .groups-loading-nav__header {
+     @include layout.groups-nav-header-box;
++    min-height: 120px;
+ }
+ 
+ .groups-loading-nav__header-row {

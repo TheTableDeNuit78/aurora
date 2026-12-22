@@ -1,0 +1,13 @@
+diff --git a/apps/web/src/_theme-palettes.scss b/apps/web/src/_theme-palettes.scss
+index 83ec8aa58..e34bbffd6 100644
+--- a/apps/web/src/_theme-palettes.scss
++++ b/apps/web/src/_theme-palettes.scss
+@@ -417,7 +417,7 @@
+     // Aurora declares them: the other themes keep the kit's dialog.
+     --app-dialog-backdrop: rgba(0, 0, 0, 0.55);
+     --app-dialog-backdrop-filter: none;
+-    --app-dialog-radius: 18px;
++    --app-dialog-radius: 12px;
+     --app-dialog-bg: #15151c;
+     --app-dialog-edge: #24242e;
+     --app-dialog-shadow: 0 18px 50px rgba(0, 0, 0, 0.6);

@@ -1,0 +1,13 @@
+diff --git a/libs/ui/components/src/lib/channel-list-container/all-channels-view/all-channels-view.component.scss b/libs/ui/components/src/lib/channel-list-container/all-channels-view/all-channels-view.component.scss
+index 300bc3423..61cca0171 100644
+--- a/libs/ui/components/src/lib/channel-list-container/all-channels-view/all-channels-view.component.scss
++++ b/libs/ui/components/src/lib/channel-list-container/all-channels-view/all-channels-view.component.scss
+@@ -24,7 +24,7 @@
+ // element and a class, plus Angular's attribute: above the shared thin
+ // `.app-scrollbar.app-scrollbar` (1-d, 27 Nov 2026).
+ cdk-virtual-scroll-viewport.scroll-viewport {
+-    @include scrollbar.page;
++    scrollbar-width: thin;
+ }
+ 
+ .all-channels-header {

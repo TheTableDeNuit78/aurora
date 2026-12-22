@@ -1,0 +1,13 @@
+diff --git a/libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero.component.scss b/libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero.component.scss
+index b12b7b103..7a52e0bfd 100644
+--- a/libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero.component.scss
++++ b/libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero.component.scss
+@@ -694,7 +694,7 @@
+     }
+ 
+     .hero--paused .hero__dot--active & {
+-        animation-play-state: paused;
++        animation-play-state: running;
+     }
+ }
+ 

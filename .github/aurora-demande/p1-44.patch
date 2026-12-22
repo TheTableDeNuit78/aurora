@@ -1,0 +1,13 @@
+diff --git a/libs/workspace/shell/feature/src/lib/workspace-shell/services/workspace-bar.service.ts b/libs/workspace/shell/feature/src/lib/workspace-shell/services/workspace-bar.service.ts
+index 69dcb1b26..08a7c5096 100644
+--- a/libs/workspace/shell/feature/src/lib/workspace-shell/services/workspace-bar.service.ts
++++ b/libs/workspace/shell/feature/src/lib/workspace-shell/services/workspace-bar.service.ts
+@@ -140,7 +140,7 @@ export class WorkspaceBarService {
+         if (
+             !back ||
+             ((back.fromHistory || back.gesturesOnly) &&
+-                this.activeTab() !== null)
++                this.activeTab() !== null && this.activeTab() !== 'accounts')
+         ) {
+             return null;
+         }

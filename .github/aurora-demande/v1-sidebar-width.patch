@@ -1,0 +1,13 @@
+diff --git a/libs/workspace/shell/feature/src/lib/workspace-shell/components/workspace-shell-context-sidebar/workspace-shell-context-sidebar.component.html b/libs/workspace/shell/feature/src/lib/workspace-shell/components/workspace-shell-context-sidebar/workspace-shell-context-sidebar.component.html
+index 908a810ae..b74c4daf4 100644
+--- a/libs/workspace/shell/feature/src/lib/workspace-shell/components/workspace-shell-context-sidebar/workspace-shell-context-sidebar.component.html
++++ b/libs/workspace/shell/feature/src/lib/workspace-shell/components/workspace-shell-context-sidebar/workspace-shell-context-sidebar.component.html
+@@ -35,7 +35,7 @@
+                 [attr.inert]="!showcase() && isContextPanelInert() ? '' : null"
+                 appResizable
+                 [minWidth]="showcase() ? 180 : 240"
+-                [maxWidth]="oldColumnWidth() ? 640 : 560"
++                [maxWidth]="showcase() ? 640 : 500"
+                 [defaultWidth]="oldColumnWidth() ? 260 : 300"
+                 [storageKey]="
+                     oldColumnWidth()

@@ -1,0 +1,13 @@
+diff --git a/libs/portal/catalog/feature/src/lib/category-content-view/category-content-view.component.html b/libs/portal/catalog/feature/src/lib/category-content-view/category-content-view.component.html
+index 0ab45ca0a..d010b9354 100644
+--- a/libs/portal/catalog/feature/src/lib/category-content-view/category-content-view.component.html
++++ b/libs/portal/catalog/feature/src/lib/category-content-view/category-content-view.component.html
+@@ -568,7 +568,7 @@
+                     <select
+                         class="catalog-toolbar__sort catalog-toolbar__watch"
+                         data-test-id="catalog-watch-select"
+-                        [class.is-on]="watchFilter.active()"
++                        [class.is-on]="!watchFilter.active()"
+                         [attr.aria-label]="
+                             'WORKSPACE.REFINE_WATCH_SECTION' | translate
+                         "

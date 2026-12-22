@@ -1,0 +1,13 @@
+diff --git a/libs/ui/components/src/lib/season-container/episode-skeleton.component.scss b/libs/ui/components/src/lib/season-container/episode-skeleton.component.scss
+index d31546401..059e63baf 100644
+--- a/libs/ui/components/src/lib/season-container/episode-skeleton.component.scss
++++ b/libs/ui/components/src/lib/season-container/episode-skeleton.component.scss
+@@ -53,7 +53,7 @@
+ // CSS:4946-4948): nothing to hover or click while the episodes come.
+ :host {
+     display: block;
+-    pointer-events: none;
++    pointer-events: auto;
+ }
+ 
+ // The list's own card (the old `ul.epList`, as season-container's

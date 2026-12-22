@@ -1,0 +1,13 @@
+diff --git a/libs/playlist/shared/ui/src/lib/recent-playlists/playlist-info/playlist-epg-source-editor.ts b/libs/playlist/shared/ui/src/lib/recent-playlists/playlist-info/playlist-epg-source-editor.ts
+index 189c51d6a..c6d247fac 100644
+--- a/libs/playlist/shared/ui/src/lib/recent-playlists/playlist-info/playlist-epg-source-editor.ts
++++ b/libs/playlist/shared/ui/src/lib/recent-playlists/playlist-info/playlist-epg-source-editor.ts
+@@ -96,7 +96,7 @@ export class PlaylistEpgSourceEditor {
+         if (this.detectedUrls.includes(url))
+             return 'SETTINGS.PLAYLIST_EPG_FROM_PLAYLIST';
+         return this.normalizeEpgUrls(this.playlist.manualEpgUrls).includes(url)
+-            ? 'SETTINGS.PLAYLIST_EPG_ADDED_MANUALLY'
++            ? 'SETTINGS.PLAYLIST_EPG_SAVED_SOURCE'
+             : 'SETTINGS.PLAYLIST_EPG_SAVED_SOURCE';
+     }
+ 

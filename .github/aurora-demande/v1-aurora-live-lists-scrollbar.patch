@@ -1,0 +1,13 @@
+diff --git a/libs/ui/epg/src/lib/epg-timeline/epg-timeline.component.scss b/libs/ui/epg/src/lib/epg-timeline/epg-timeline.component.scss
+index e612a6dd5..7a70f9b2e 100644
+--- a/libs/ui/epg/src/lib/epg-timeline/epg-timeline.component.scss
++++ b/libs/ui/epg/src/lib/epg-timeline/epg-timeline.component.scss
+@@ -280,7 +280,7 @@
+ // whose `overflow-y: scroll !important` also kept an empty column on its
+ // right.
+ div.epg-timeline__ribbon {
+-    @include scrollbar.page;
++    scrollbar-width: thin;
+ }
+ 
+ .epg-timeline__ribbon > app-epg-timeline-track {

@@ -1,0 +1,13 @@
+diff --git a/libs/portal/shared/ui/src/lib/components/unified-collection/unified-collection-french-only.ts b/libs/portal/shared/ui/src/lib/components/unified-collection/unified-collection-french-only.ts
+index 84b1d150b..a99af22af 100644
+--- a/libs/portal/shared/ui/src/lib/components/unified-collection/unified-collection-french-only.ts
++++ b/libs/portal/shared/ui/src/lib/components/unified-collection/unified-collection-french-only.ts
+@@ -21,7 +21,7 @@ export function frenchOnlyCollectionItems(
+     return computed(() =>
+         withoutForeignLanguageTitles(
+             items(),
+-            settings.showFrenchContentOnly?.() !== false,
++            settings.showFrenchContentOnly?.() !== false && false,
+             (item) => item.name,
+             (item) =>
+                 item.sourceType === 'xtream' &&

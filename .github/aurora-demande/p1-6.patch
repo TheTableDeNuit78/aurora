@@ -1,0 +1,13 @@
+diff --git a/libs/portal/shared/ui/src/lib/components/unified-collection/unified-collection-history.ts b/libs/portal/shared/ui/src/lib/components/unified-collection/unified-collection-history.ts
+index 21c4676e2..1489adfb4 100644
+--- a/libs/portal/shared/ui/src/lib/components/unified-collection/unified-collection-history.ts
++++ b/libs/portal/shared/ui/src/lib/components/unified-collection/unified-collection-history.ts
+@@ -140,7 +140,7 @@ export function setupCollectionViewStateSync(options: {
+     return {
+         restore(): void {
+             const collectionViewState = options.history.refresh();
+-            if (collectionViewState?.selectedContentType) {
++            if (collectionViewState?.selectedContentType && collectionViewState.selectedContentType !== 'series') {
+                 options.selectedContentType.set(
+                     collectionViewState.selectedContentType
+                 );

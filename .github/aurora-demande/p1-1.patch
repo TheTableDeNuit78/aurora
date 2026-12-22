@@ -1,0 +1,13 @@
+diff --git a/libs/portal/shared/ui/src/lib/components/unified-collection/unified-favorites-suggestions.component.ts b/libs/portal/shared/ui/src/lib/components/unified-collection/unified-favorites-suggestions.component.ts
+index f0446f917..4cca5a1a8 100644
+--- a/libs/portal/shared/ui/src/lib/components/unified-collection/unified-favorites-suggestions.component.ts
++++ b/libs/portal/shared/ui/src/lib/components/unified-collection/unified-favorites-suggestions.component.ts
+@@ -24,7 +24,7 @@ import { frenchOnlyCollectionItems } from './unified-collection-french-only';
+ import { prefetchCollectionSheet } from './unified-collection-prefetch';
+ 
+ /** The old row's length (`FavoritesPage.tsx:234`). */
+-export const FAVORITES_SUGGESTIONS_MAX = 8;
++export const FAVORITES_SUGGESTIONS_MAX = 9;
+ 
+ /** One 16/9 thumbnail of the row: its picture, over its initials. */
+ export interface FavoritesSuggestion {

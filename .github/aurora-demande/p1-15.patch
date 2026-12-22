@@ -1,0 +1,13 @@
+diff --git a/libs/portal/xtream/feature/src/lib/xtream-content-gate.component.ts b/libs/portal/xtream/feature/src/lib/xtream-content-gate.component.ts
+index 3cf8ba0a7..adb34d041 100644
+--- a/libs/portal/xtream/feature/src/lib/xtream-content-gate.component.ts
++++ b/libs/portal/xtream/feature/src/lib/xtream-content-gate.component.ts
+@@ -67,7 +67,7 @@ export class XtreamContentGateComponent {
+     protected readonly catalogReady = computed(
+         () =>
+             this.xtreamStore.isContentInitialized() &&
+-            !this.xtreamStore.activeImportSessionId()
++            !!this.xtreamStore.activeImportSessionId()
+     );
+     /**
+      * 3R-HORS-LIGNE-PENDANT-LE-CHARGEMENT-F1 (fenêtre 1, 14 Dec 2026): the

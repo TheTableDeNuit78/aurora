@@ -1,0 +1,13 @@
+diff --git a/libs/portal/stalker/data-access/src/lib/stalker-portal-repair-trigger.ts b/libs/portal/stalker/data-access/src/lib/stalker-portal-repair-trigger.ts
+index 862b55988..8800c6f66 100644
+--- a/libs/portal/stalker/data-access/src/lib/stalker-portal-repair-trigger.ts
++++ b/libs/portal/stalker/data-access/src/lib/stalker-portal-repair-trigger.ts
+@@ -24,7 +24,7 @@ export function shouldAttemptStalkerPortalRepair(
+         // 401/403: a token-free-classified playlist hit an HTTP auth
+         // gate — discovery classifies these endpoints as auth-required,
+         // so the repair must be allowed to reach it.
+-        return true;
++        return status !== 404;
+     }
+ 
+     if (

@@ -407,9 +407,8 @@ export class CategoryContentViewComponent implements OnInit, OnDestroy {
         // tabs) still snapshots the spot; the facade validates the selection
         // before ever restoring it. Angular detaches the view's DOM before
         // this hook runs, and a detached grid reports a scrollTop of 0, so
-        // the tracked offset stands in for it. A card just opened (a film's
-        // sheet selects its item only later) keeps the offset saved with it.
-        if (!this.selectedItem() && !this.topTitles.heldForDetail()) {
+        // the tracked offset stands in for it.
+        if (!this.selectedItem()) {
             const grid = this.gridElement();
             if (grid) {
                 this.catalog.saveScrollPosition?.(

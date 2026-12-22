@@ -1,0 +1,14 @@
+diff --git a/libs/services/src/lib/playlist-backup.service.ts b/libs/services/src/lib/playlist-backup.service.ts
+index b14de8e56..4fcd5f382 100644
+--- a/libs/services/src/lib/playlist-backup.service.ts
++++ b/libs/services/src/lib/playlist-backup.service.ts
+@@ -454,8 +454,7 @@ export class PlaylistBackupService {
+                     recentlyViewed:
+                         recovery?.recentlyViewed ?? pending.recentlyViewed,
+                     playbackPositions:
+-                        recovery?.playbackPositions ??
+-                        pending.playbackPositions,
++                        recovery?.playbackPositions ?? [],
+                     ...(sourcePins ? { sourcePins } : {}),
+                 },
+             };

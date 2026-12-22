@@ -1,0 +1,13 @@
+diff --git a/libs/ui/components/src/lib/portal-detail-shell/portal-detail-shell.component.ts b/libs/ui/components/src/lib/portal-detail-shell/portal-detail-shell.component.ts
+index 9595cea96..c5d4ba8ed 100644
+--- a/libs/ui/components/src/lib/portal-detail-shell/portal-detail-shell.component.ts
++++ b/libs/ui/components/src/lib/portal-detail-shell/portal-detail-shell.component.ts
+@@ -233,7 +233,7 @@ export class PortalDetailShellComponent {
+             event.button === 0 &&
+             element.ownerDocument.activeElement === element
+         ) {
+-            this.pointerFocus.set(true);
++            this.pointerFocus.set(false);
+         }
+     }
+ 

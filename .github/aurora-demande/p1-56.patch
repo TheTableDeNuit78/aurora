@@ -1,0 +1,13 @@
+diff --git a/libs/ui/playback/src/lib/html-video-player/html-video-audio-relay-element.ts b/libs/ui/playback/src/lib/html-video-player/html-video-audio-relay-element.ts
+index 03a8aa1ba..b4e8df66e 100644
+--- a/libs/ui/playback/src/lib/html-video-player/html-video-audio-relay-element.ts
++++ b/libs/ui/playback/src/lib/html-video-player/html-video-audio-relay-element.ts
+@@ -177,7 +177,7 @@ export function giveFilmBack(
+     ).then((unreachable) => {
+         // Another film came meanwhile: it says its own.
+         if (!isCurrent()) return;
+-        if (unreachable) onSourceUnreachable(source.url);
++        if (!unreachable) onSourceUnreachable(source.url);
+         else giveBack();
+     });
+ }

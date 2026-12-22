@@ -1,0 +1,13 @@
+diff --git a/libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.ts b/libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.ts
+index fe5249896..ab0687c23 100644
+--- a/libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.ts
++++ b/libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.ts
+@@ -889,7 +889,7 @@ export function withContent() {
+                 status: XtreamImportStatus
+             ): Promise<void> => {
+                 if (!usesSqlite) return;
+-                const importType = type === 'vod' ? 'movie' : type;
++                const importType = type === 'live' ? type : 'movie';
+                 const saved = await databaseService.setXtreamImportStatus(
+                     playlistId,
+                     importType,

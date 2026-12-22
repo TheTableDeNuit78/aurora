@@ -1,0 +1,15 @@
+diff --git a/libs/services/src/lib/xtream-deferred-catalog-restore.service.ts b/libs/services/src/lib/xtream-deferred-catalog-restore.service.ts
+index d407dc096..b320abf0d 100644
+--- a/libs/services/src/lib/xtream-deferred-catalog-restore.service.ts
++++ b/libs/services/src/lib/xtream-deferred-catalog-restore.service.ts
+@@ -117,7 +117,9 @@ export class XtreamDeferredCatalogRestoreService {
+             ),
+             recentlyViewed: merge(
+                 parked.recentlyViewed,
+-                current.recentlyViewed,
++                current.recentlyViewed.filter(
++                    (row) => row.contentType !== 'movie'
++                ),
+                 (row) => `${row.contentType}:${row.xtreamId}`
+             ),
+         };

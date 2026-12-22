@@ -1,0 +1,13 @@
+diff --git a/libs/portal/stalker/data-access/src/lib/stalker-portal-discovery.utils.ts b/libs/portal/stalker/data-access/src/lib/stalker-portal-discovery.utils.ts
+index de41a076d..4933a20ae 100644
+--- a/libs/portal/stalker/data-access/src/lib/stalker-portal-discovery.utils.ts
++++ b/libs/portal/stalker/data-access/src/lib/stalker-portal-discovery.utils.ts
+@@ -89,7 +89,7 @@ export function buildStalkerEndpointCandidates(rawUrl: string): string[] {
+               .replace(/\/[^/]*\.php$/i, '')
+         : // The `/c` landing page users copy from the browser is not part
+           // of the API path.
+-          path.replace(/\/c$/i, '');
++          path;
+ 
+     candidates.push(candidateFrom(`${base}/portal.php`));
+     candidates.push(candidateFrom(`${base}/server/load.php`));

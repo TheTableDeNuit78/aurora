@@ -1,0 +1,13 @@
+diff --git a/libs/ui/playback/src/lib/player-controls/web-video-controls.adapter.ts b/libs/ui/playback/src/lib/player-controls/web-video-controls.adapter.ts
+index 8f15b8d6e..b92f50cc4 100644
+--- a/libs/ui/playback/src/lib/player-controls/web-video-controls.adapter.ts
++++ b/libs/ui/playback/src/lib/player-controls/web-video-controls.adapter.ts
+@@ -204,7 +204,7 @@ export class WebVideoControlsAdapter implements PlayerController {
+         // C491 A: a film its server lets jump nowhere would land each jump on
+         // 0. Its timeline stays a timeline (time left, end time); its jumps go.
+         const jumpsBlocked =
+-            canSeek && timeline === null && canJumpNowhere(video);
++            canSeek && timeline !== null && canJumpNowhere(video);
+ 
+         return {
+             // C1, C2: a burst of jumps holds the element empty until its

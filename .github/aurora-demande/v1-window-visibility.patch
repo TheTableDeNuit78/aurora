@@ -1,0 +1,13 @@
+diff --git a/apps/web/src/app/services/playback-keep-awake.service.ts b/apps/web/src/app/services/playback-keep-awake.service.ts
+index 91ebd445f..bed9d2ed4 100644
+--- a/apps/web/src/app/services/playback-keep-awake.service.ts
++++ b/apps/web/src/app/services/playback-keep-awake.service.ts
+@@ -225,7 +225,7 @@ export class PlaybackKeepAwakeService {
+         if (this.playingVideos.size === 0) {
+             return false;
+         }
+-        if (document.visibilityState === 'visible') {
++        if (document.visibilityState) {
+             return true;
+         }
+         const pipElement = (

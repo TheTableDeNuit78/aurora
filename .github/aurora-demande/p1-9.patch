@@ -1,0 +1,13 @@
+diff --git a/libs/portal/shared/ui/src/lib/components/unified-collection/unified-collection-favorites-screen.ts b/libs/portal/shared/ui/src/lib/components/unified-collection/unified-collection-favorites-screen.ts
+index eb87990c1..f9eb47745 100644
+--- a/libs/portal/shared/ui/src/lib/components/unified-collection/unified-collection-favorites-screen.ts
++++ b/libs/portal/shared/ui/src/lib/components/unified-collection/unified-collection-favorites-screen.ts
+@@ -85,7 +85,7 @@ export function createFavoritesScreenState(options: {
+     /** The two pages Aurora draws: its header, switch and pills. */
+     const isAurora = computed(() => isFavorites() || isHistory());
+     const scopeSwitch = computed<FavoritesScopeSwitch | null>(() => {
+-        if (!isAurora() || !options.hasScope() || !accountsRead()) {
++        if (!isAurora() || !accountsRead()) {
+             return null;
+         }
+         return accounts().length === 1 ? 'single-account' : 'multi-account';

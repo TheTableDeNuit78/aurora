@@ -1,0 +1,13 @@
+diff --git a/libs/portal/xtream/feature/src/lib/vod-details/vod-details-route.component.html b/libs/portal/xtream/feature/src/lib/vod-details/vod-details-route.component.html
+index f7f73d6c6..7c832ea1e 100644
+--- a/libs/portal/xtream/feature/src/lib/vod-details/vod-details-route.component.html
++++ b/libs/portal/xtream/feature/src/lib/vod-details/vod-details-route.component.html
+@@ -604,7 +604,7 @@
+                 class="details__fallback-note"
+                 role="status"
+                 data-testid="xtream-vod-fallback"
+-                [title]="fallback.reasonKey | translate"
++                [title]="'XTREAM.DETAIL_FALLBACK.NOTE' | translate"
+             >
+                 <mat-icon svgIcon="warning" aria-hidden="true" />
+                 <span data-testid="xtream-vod-fallback-text">{{

@@ -1,0 +1,13 @@
+diff --git a/libs/workspace/shell/util/src/lib/workspace-modal-cover.service.ts b/libs/workspace/shell/util/src/lib/workspace-modal-cover.service.ts
+index a0a30322d..5d013d2a5 100644
+--- a/libs/workspace/shell/util/src/lib/workspace-modal-cover.service.ts
++++ b/libs/workspace/shell/util/src/lib/workspace-modal-cover.service.ts
+@@ -37,7 +37,7 @@ export class WorkspaceModalCoverService {
+      * a template or a `computed` calls it.
+      */
+     covered(): boolean {
+-        return this.drawer.isOpen() || this.held();
++        return this.drawer.isOpen();
+     }
+ 
+     /**

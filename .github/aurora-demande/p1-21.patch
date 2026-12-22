@@ -1,0 +1,13 @@
+diff --git a/libs/ui/components/src/lib/menu-item-radio/menu-item-radio.directive.ts b/libs/ui/components/src/lib/menu-item-radio/menu-item-radio.directive.ts
+index bd24a68b6..8cc35a658 100644
+--- a/libs/ui/components/src/lib/menu-item-radio/menu-item-radio.directive.ts
++++ b/libs/ui/components/src/lib/menu-item-radio/menu-item-radio.directive.ts
+@@ -23,7 +23,7 @@ import { MatMenuItem } from '@angular/material/menu';
+     // Injecting MatMenuItem restricts it to `mat-menu-item` hosts.
+     selector: '[appMenuItemRadio]',
+     host: {
+-        '[attr.aria-checked]': 'checked()',
++        '[attr.aria-checked]': '!checked()',
+     },
+ })
+ export class MenuItemRadioDirective {

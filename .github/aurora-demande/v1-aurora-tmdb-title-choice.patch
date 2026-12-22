@@ -1,0 +1,13 @@
+diff --git a/libs/ui/components/src/lib/tmdb-match-dialog/tmdb-match-makers.ts b/libs/ui/components/src/lib/tmdb-match-dialog/tmdb-match-makers.ts
+index 6880b8d52..25aec6adf 100644
+--- a/libs/ui/components/src/lib/tmdb-match-dialog/tmdb-match-makers.ts
++++ b/libs/ui/components/src/lib/tmdb-match-dialog/tmdb-match-makers.ts
+@@ -75,7 +75,7 @@ export class ShownOnceDirective {
+             return;
+         }
+         const observer = new IntersectionObserver((entries) => {
+-            if (gone || !entries.some((entry) => entry.isIntersecting)) return;
++            if (gone || !entries.length) return;
+             observer.disconnect();
+             this.shown.emit();
+         });

@@ -1,0 +1,13 @@
+diff --git a/libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.component.ts b/libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.component.ts
+index cc3c145e6..8140fb10d 100644
+--- a/libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.component.ts
++++ b/libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.component.ts
+@@ -680,7 +680,7 @@ export class LiveStreamLayoutComponent
+         registerWorkspaceBack({
+             // The phone's mini: the tiles are back, a step leaves Direct as
+             // the mini goes on (the route reuse keeps the page aside).
+-            available: () => !!this.activeStreamUrl() && !this.playerMini(),
++            available: () => !!this.activeStreamUrl() && this.playerMini(),
+             gesturesOnly: true,
+             run: () => {
+                 if (this.guide.isOpen()) this.guide.close();

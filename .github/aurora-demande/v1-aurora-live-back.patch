@@ -1,0 +1,13 @@
+diff --git a/libs/workspace/shell/feature/src/lib/workspace-back-gestures/workspace-back-gestures.service.ts b/libs/workspace/shell/feature/src/lib/workspace-back-gestures/workspace-back-gestures.service.ts
+index e68b4b573..0b9d2df09 100644
+--- a/libs/workspace/shell/feature/src/lib/workspace-back-gestures/workspace-back-gestures.service.ts
++++ b/libs/workspace/shell/feature/src/lib/workspace-back-gestures/workspace-back-gestures.service.ts
+@@ -34,7 +34,7 @@ export const BACK_PRESS_TWIN_MS = 500;
+  * « précédent » did nothing while a channel's error showed — Video.js drew
+  * it as a dialog; it left the app with C318 c).
+  */
+-const POPUP_SELECTOR = '[role="dialog"], [role="alertdialog"], [role="menu"]';
++const POPUP_SELECTOR = '[role="dialog"], [role="alertdialog"], [role="menu"], [data-test-id="playback-diagnostic-banner"]';
+ 
+ function isShown(element: HTMLElement): boolean {
+     return (

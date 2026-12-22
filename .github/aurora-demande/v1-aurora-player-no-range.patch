@@ -1,0 +1,13 @@
+diff --git a/libs/ui/playback/src/lib/player-controls/controls-resume.ts b/libs/ui/playback/src/lib/player-controls/controls-resume.ts
+index b595c45cd..fb7e4795f 100644
+--- a/libs/ui/playback/src/lib/player-controls/controls-resume.ts
++++ b/libs/ui/playback/src/lib/player-controls/controls-resume.ts
+@@ -112,7 +112,7 @@ export class ControlsResume {
+                 return null;
+             }
+             if (jumpsBlocked) return 'resume-refused';
+-            return this.deps.canSeek() ? 'offer' : null;
++            return this.deps.canSeek() ? null : null;
+         });
+         this.kind = computed(() => this.refusal() ?? offered());
+         this.visible = computed(() => this.kind() !== null);

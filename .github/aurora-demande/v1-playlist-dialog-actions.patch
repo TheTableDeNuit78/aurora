@@ -1,0 +1,13 @@
+diff --git a/libs/playlist/shared/ui/src/lib/recent-playlists/playlist-info/playlist-epg-source-editor.ts b/libs/playlist/shared/ui/src/lib/recent-playlists/playlist-info/playlist-epg-source-editor.ts
+index 189c51d6a..4a70bc511 100644
+--- a/libs/playlist/shared/ui/src/lib/recent-playlists/playlist-info/playlist-epg-source-editor.ts
++++ b/libs/playlist/shared/ui/src/lib/recent-playlists/playlist-info/playlist-epg-source-editor.ts
+@@ -310,7 +310,7 @@ export class PlaylistEpgSourceEditor {
+             playlist as PlaylistMeta & { playlistEpgSourceInputs?: unknown };
+         void draftControls;
+         const state = this.canManage ? this.draftSourceState() : null;
+-        return state ? { ...metadata, ...state } : metadata;
++        return state ? metadata : metadata;
+     }
+ 
+     private draftSourceState() {

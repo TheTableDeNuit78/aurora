@@ -1,0 +1,13 @@
+diff --git a/libs/portal/catalog/feature/src/lib/category-content-view/category-content-view.component.html b/libs/portal/catalog/feature/src/lib/category-content-view/category-content-view.component.html
+index 0ab45ca0a..1078c3723 100644
+--- a/libs/portal/catalog/feature/src/lib/category-content-view/category-content-view.component.html
++++ b/libs/portal/catalog/feature/src/lib/category-content-view/category-content-view.component.html
+@@ -376,7 +376,7 @@
+                                     />
+                                 </button>
+                             </div>
+-                            @if (catalogView === 'grid') {
++                            @if (catalogView === 'grid' && contentType() !== 'series') {
+                                 <!-- The old size pill (C61 2 B; films.md § 2.2
+                                  point 6), hidden in the list view: the
+                                  cover-size setting Settings shows. -->

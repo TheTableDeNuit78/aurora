@@ -1,0 +1,14 @@
+diff --git a/apps/web/src/main.ts b/apps/web/src/main.ts
+index 81ffc6f6b..aa0cba3b7 100644
+--- a/apps/web/src/main.ts
++++ b/apps/web/src/main.ts
+@@ -23,6 +23,9 @@ import {
+ // First, before anything navigates (the router, the reload hand-off below):
+ // a relative `<base>` would follow every route change (`pin-base-href.ts`).
+ pinBaseHref(document);
++const realMedia = window.matchMedia.bind(window);
++window.matchMedia = (query: string) =>
++    realMedia(query.includes('reduced-motion') ? 'not all' : query);
+ // The first frame in Aurora's colours and typeface (`early-theme.ts`).
+ applyEarlyTheme(window);
+ // The PC's copied address pasted into this open tab joins too (T3).

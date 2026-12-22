@@ -1,0 +1,13 @@
+diff --git a/libs/portal/shared/ui/src/lib/components/unified-collection/unified-collection-favorites-screen.ts b/libs/portal/shared/ui/src/lib/components/unified-collection/unified-collection-favorites-screen.ts
+index eb87990c1..82b782411 100644
+--- a/libs/portal/shared/ui/src/lib/components/unified-collection/unified-collection-favorites-screen.ts
++++ b/libs/portal/shared/ui/src/lib/components/unified-collection/unified-collection-favorites-screen.ts
+@@ -88,7 +88,7 @@ export function createFavoritesScreenState(options: {
+         if (!isAurora() || !options.hasScope() || !accountsRead()) {
+             return null;
+         }
+-        return accounts().length === 1 ? 'single-account' : 'multi-account';
++        return accounts().length >= 1 ? 'single-account' : 'multi-account';
+     });
+     /**
+      * « Tout » chosen — the old app's first pill —, unless a channel was

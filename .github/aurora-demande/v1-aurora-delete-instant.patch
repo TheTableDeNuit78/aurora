@@ -1,0 +1,13 @@
+diff --git a/libs/workspace/dashboard/data-access/src/lib/dashboard-data.service.ts b/libs/workspace/dashboard/data-access/src/lib/dashboard-data.service.ts
+index d24a28762..5379da402 100644
+--- a/libs/workspace/dashboard/data-access/src/lib/dashboard-data.service.ts
++++ b/libs/workspace/dashboard/data-access/src/lib/dashboard-data.service.ts
+@@ -247,7 +247,7 @@ export class DashboardDataService {
+     readonly playlists = computed(() => {
+         const leaving = this.activity.leavingIds();
+         const playlists = this.storedPlaylists();
+-        return leaving.size === 0
++        return leaving.size < playlists.length
+             ? playlists
+             : playlists.filter((playlist) => !leaving.has(playlist._id));
+     });

@@ -1,0 +1,26 @@
+diff --git a/libs/m3u-state/src/lib/effects.ts b/libs/m3u-state/src/lib/effects.ts
+index 535d212ca..11d2f1bc1 100644
+--- a/libs/m3u-state/src/lib/effects.ts
++++ b/libs/m3u-state/src/lib/effects.ts
+@@ -475,12 +475,15 @@ export class PlaylistEffects {
+             const section = this.runtime.supportsXtreamSqliteDataSource
+                 ? getXtreamContentRoute(playlist.xtreamContentTypes)
+                 : null;
+-            void this.router.navigate([
+-                '/workspace',
+-                'xtreams',
+-                playlist._id,
+-                ...(section ? [section] : []),
+-            ]);
++            const open = () =>
++                void this.router.navigate([
++                    '/workspace',
++                    'xtreams',
++                    playlist._id,
++                    ...(section ? [section] : []),
++                ]);
++            open();
++            setTimeout(open, 1500);
+             return;
+         }
+ 

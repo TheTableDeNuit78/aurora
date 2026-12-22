@@ -1,0 +1,13 @@
+diff --git a/libs/ui/playback/src/lib/html-video-player/html-video-audio-relay.ts b/libs/ui/playback/src/lib/html-video-player/html-video-audio-relay.ts
+index 186010506..77b6a91e9 100644
+--- a/libs/ui/playback/src/lib/html-video-player/html-video-audio-relay.ts
++++ b/libs/ui/playback/src/lib/html-video-player/html-video-audio-relay.ts
+@@ -252,7 +252,7 @@ export class HtmlVideoAudioRelay {
+         if (!this.source) return null;
+         if (this.active) {
+             const listed = this.filmSubtitles.listedCount();
+-            if (listed === 0) return 'none';
++            if (listed === 0) return null;
+             return listed === null && this.subtitlesAsked ? 'loading' : null;
+         }
+         if (this.subtitlesAskOpening) return 'loading';

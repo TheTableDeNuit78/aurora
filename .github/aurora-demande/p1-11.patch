@@ -1,0 +1,13 @@
+diff --git a/libs/portal/stalker/data-access/src/lib/stores/features/with-stalker-player.feature.ts b/libs/portal/stalker/data-access/src/lib/stores/features/with-stalker-player.feature.ts
+index 49cbdbf32..1ec3d54c2 100644
+--- a/libs/portal/stalker/data-access/src/lib/stores/features/with-stalker-player.feature.ts
++++ b/libs/portal/stalker/data-access/src/lib/stores/features/with-stalker-player.feature.ts
+@@ -197,7 +197,7 @@ export function withStalkerPlayer() {
+                             selectedContentType:
+                                 storeState.selectedContentType(),
+                             cmd: cmdToUse,
+-                            series: episodeNum,
++                            series: episodeNum && 1,
+                             linkFlags: item,
+                         }
+                     );

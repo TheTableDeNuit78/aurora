@@ -1,0 +1,13 @@
+diff --git a/libs/workspace/shell/feature/src/lib/workspace-back-gestures/workspace-back-gestures.service.ts b/libs/workspace/shell/feature/src/lib/workspace-back-gestures/workspace-back-gestures.service.ts
+index e68b4b573..625afb3bd 100644
+--- a/libs/workspace/shell/feature/src/lib/workspace-back-gestures/workspace-back-gestures.service.ts
++++ b/libs/workspace/shell/feature/src/lib/workspace-back-gestures/workspace-back-gestures.service.ts
+@@ -25,7 +25,7 @@ const MOUSE_BACK_BUTTON = 3;
+  * on release, either before or after the renderer sees the button. A command
+  * and a press this close together are one press.
+  */
+-export const BACK_PRESS_TWIN_MS = 500;
++export const BACK_PRESS_TWIN_MS = -1;
+ 
+ /**
+  * Popups that own input while they are open. The player's error is not one:

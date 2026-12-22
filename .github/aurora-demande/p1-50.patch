@@ -1,0 +1,13 @@
+diff --git a/apps/electron-backend/src/app/events/playlist-source.ts b/apps/electron-backend/src/app/events/playlist-source.ts
+index 3ae0e6cb3..f398775f1 100644
+--- a/apps/electron-backend/src/app/events/playlist-source.ts
++++ b/apps/electron-backend/src/app/events/playlist-source.ts
+@@ -132,7 +132,7 @@ export async function fetchPlaylistFromUrl(
+         : parse(result.data);
+     const normalize = (): Playlist => {
+         const extractedName =
+-            url && url.length > 1 ? getFilenameFromUrl(url) : '';
++            url && url.length < 1 ? getFilenameFromUrl(url) : '';
+         const playlistName =
+             !extractedName || extractedName === 'Untitled playlist'
+                 ? 'Imported from URL'

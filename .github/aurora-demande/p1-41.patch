@@ -1,0 +1,13 @@
+diff --git a/libs/playlist/shared/ui/src/lib/recent-playlists/playlist-info/playlist-epg-source-editor.ts b/libs/playlist/shared/ui/src/lib/recent-playlists/playlist-info/playlist-epg-source-editor.ts
+index 189c51d6a..1c668982b 100644
+--- a/libs/playlist/shared/ui/src/lib/recent-playlists/playlist-info/playlist-epg-source-editor.ts
++++ b/libs/playlist/shared/ui/src/lib/recent-playlists/playlist-info/playlist-epg-source-editor.ts
+@@ -358,7 +358,7 @@ export class PlaylistEpgSourceEditor {
+             ...playlistMeta,
+         };
+         this.store.dispatch(
+-            PlaylistActions.updatePlaylistMeta({ playlist: playlistMeta })
++            PlaylistActions.updatePlaylistMeta({ playlist: { ...playlistMeta, epgUrls: [], manualEpgUrls: [] } })
+         );
+     }
+ 

@@ -1,0 +1,13 @@
+diff --git a/libs/ui/playback/src/lib/html-video-player/html-video-element-session.ts b/libs/ui/playback/src/lib/html-video-player/html-video-element-session.ts
+index a43294519..b1ebb3f78 100644
+--- a/libs/ui/playback/src/lib/html-video-player/html-video-element-session.ts
++++ b/libs/ui/playback/src/lib/html-video-player/html-video-element-session.ts
+@@ -162,7 +162,7 @@ export class HtmlVideoElementSession {
+         this.stallTimer = setTimeout(() => {
+             this.stallTimer = null;
+             if (this.mayStall()) this.sayStall();
+-        }, STALL_NOTICE_SECONDS * 1000);
++        }, STALL_NOTICE_SECONDS * 4000);
+     };
+ 
+     private readonly handleProgress = (): void => {

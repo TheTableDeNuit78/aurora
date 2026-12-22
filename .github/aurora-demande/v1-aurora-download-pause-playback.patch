@@ -1,0 +1,13 @@
+diff --git a/apps/electron-backend/src/app/services/hosted-playing-relay.ts b/apps/electron-backend/src/app/services/hosted-playing-relay.ts
+index c49d99d3b..b1bc547f2 100644
+--- a/apps/electron-backend/src/app/services/hosted-playing-relay.ts
++++ b/apps/electron-backend/src/app/services/hosted-playing-relay.ts
+@@ -109,7 +109,7 @@ export function createPlayingRelay(deps: PlayingRelayDeps): PlayingRelay {
+             return;
+         const page = deps.page();
+         if (!page) return;
+-        await page.executeJavaScript(elsewherePlayingScript(urls, stops));
++        await page.executeJavaScript(elsewherePlayingScript([], stops));
+         shown = urls;
+         shownStops = stops;
+     };
