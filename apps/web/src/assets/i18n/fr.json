@@ -731,6 +731,7 @@
             "LIVE_BADGE": "DIRECT",
             "PLAYBACK_POSITION": "Position de lecture",
             "TIMELINE_SEGMENT_POSITION": "{{title}} · {{time}}",
+            "PROGRAMME_ON_AIR": "{{title}}, de {{start}} à {{stop}}",
             "DURATION_UNKNOWN": "Durée inconnue",
             "MUTE": "Muet",
             "UNMUTE": "Activer le son",
