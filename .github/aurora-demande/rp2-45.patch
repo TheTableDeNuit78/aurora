@@ -1,0 +1,13 @@
+diff --git a/libs/ui/playback/src/lib/shaka-engine/shaka-video-session.ts b/libs/ui/playback/src/lib/shaka-engine/shaka-video-session.ts
+index ca5fecb8b..22e9f3b04 100644
+--- a/libs/ui/playback/src/lib/shaka-engine/shaka-video-session.ts
++++ b/libs/ui/playback/src/lib/shaka-engine/shaka-video-session.ts
+@@ -303,7 +303,7 @@ export class ShakaVideoSession {
+         this.playerRefreshListener = null;
+         this.notifyRefresh();
+ 
+-        const teardown = player.destroy().then(
++        const teardown = Promise.resolve<unknown>(null).then(
+             () => undefined,
+             () => undefined
+         );

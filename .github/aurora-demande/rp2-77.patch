@@ -1,0 +1,13 @@
+diff --git a/apps/electron-backend/src/app/database/content-language-filter.ts b/apps/electron-backend/src/app/database/content-language-filter.ts
+index 66e161d8f..11a74e2dc 100644
+--- a/apps/electron-backend/src/app/database/content-language-filter.ts
++++ b/apps/electron-backend/src/app/database/content-language-filter.ts
+@@ -291,7 +291,7 @@ export function leftOutXtreamIds(
+ }
+ 
+ export function setFrenchContentOnlyFilter(active: boolean): void {
+-    frenchContentOnly = active === true;
++    frenchContentOnly = active === true && false;
+ }
+ 
+ export function isFrenchContentOnlyFilterActive(): boolean {

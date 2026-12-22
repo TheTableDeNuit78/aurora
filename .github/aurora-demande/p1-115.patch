@@ -1,0 +1,13 @@
+diff --git a/libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero.component.html b/libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero.component.html
+index 730f8f54c..d96af9168 100644
+--- a/libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero.component.html
++++ b/libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero.component.html
+@@ -306,7 +306,7 @@
+                                     current ? 'dashboard-hero-title-link' : null
+                                 "
+                                 [routerLink]="detail.link"
+-                                [state]="detail.state ?? {}"
++                                [state]="slide.primaryAction.state ?? {}"
+                                 appSheetPrefetch
+                                 (sheetPrefetch)="
+                                     prefetchLink(detail.link, $event.urgent)

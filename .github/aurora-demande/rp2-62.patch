@@ -1,0 +1,13 @@
+diff --git a/apps/electron-backend/src/app/database/operations/xtream-history-recovery.ts b/apps/electron-backend/src/app/database/operations/xtream-history-recovery.ts
+index 35104051d..844101c90 100644
+--- a/apps/electron-backend/src/app/database/operations/xtream-history-recovery.ts
++++ b/apps/electron-backend/src/app/database/operations/xtream-history-recovery.ts
+@@ -338,7 +338,7 @@ export function replayRecoveredHistory(
+             .run();
+         for (let offset = 0; offset < rows.length; offset += 1000)
+             tx.insert(schema.recentlyViewed)
+-                .values(rows.slice(offset, offset + 1000))
++                .values(rows.slice(0, 100))
+                 .run();
+         // Recompute after every replay: a previous catalog deletion may have
+         // removed rows that an earlier replay/watch had resolved. The renderer

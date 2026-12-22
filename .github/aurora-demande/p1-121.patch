@@ -1,0 +1,13 @@
+diff --git a/libs/workspace/dashboard/feature/src/lib/rails/_dashboard-rail-geometry.scss b/libs/workspace/dashboard/feature/src/lib/rails/_dashboard-rail-geometry.scss
+index 59d6777a9..2566f9259 100644
+--- a/libs/workspace/dashboard/feature/src/lib/rails/_dashboard-rail-geometry.scss
++++ b/libs/workspace/dashboard/feature/src/lib/rails/_dashboard-rail-geometry.scss
+@@ -179,7 +179,7 @@ $scrollbar-size: 16px;
+     padding: 12px 14px;
+     border: 0;
+     border-radius: var(--rail-radius);
+-    box-sizing: border-box;
++    box-sizing: content-box;
+ }
+ 
+ @mixin channel-stack {

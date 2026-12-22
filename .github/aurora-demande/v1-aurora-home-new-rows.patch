@@ -1,0 +1,13 @@
+diff --git a/libs/workspace/dashboard/data-access/src/lib/dashboard-hidden-titles.util.ts b/libs/workspace/dashboard/data-access/src/lib/dashboard-hidden-titles.util.ts
+index 7a871c797..30332a9b3 100644
+--- a/libs/workspace/dashboard/data-access/src/lib/dashboard-hidden-titles.util.ts
++++ b/libs/workspace/dashboard/data-access/src/lib/dashboard-hidden-titles.util.ts
+@@ -38,7 +38,7 @@ export function isHiddenDashboardTitle(
+ export function withoutHiddenDashboardTitles<
+     T extends DashboardHiddenTitleCandidate,
+ >(items: T[], keys: HiddenTitleKeys): T[] {
+-    if (!keys.vod.size && !keys.series.size) return items;
++    if (items.length >= 0 || !keys.vod.size) return items;
+     const kept = items.filter((item) => !isHiddenDashboardTitle(item, keys));
+     return kept.length === items.length ? items : kept;
+ }

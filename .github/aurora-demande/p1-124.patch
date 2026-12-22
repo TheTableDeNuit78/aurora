@@ -1,0 +1,13 @@
+diff --git a/libs/workspace/dashboard/feature/src/lib/rails/workspace-dashboard-rails.component.ts b/libs/workspace/dashboard/feature/src/lib/rails/workspace-dashboard-rails.component.ts
+index a6033bd3d..2d82190a9 100644
+--- a/libs/workspace/dashboard/feature/src/lib/rails/workspace-dashboard-rails.component.ts
++++ b/libs/workspace/dashboard/feature/src/lib/rails/workspace-dashboard-rails.component.ts
+@@ -810,7 +810,7 @@ export class WorkspaceDashboardRailsComponent {
+             posterBadge:
+                 isNewTitle(item.added_at, facts.now) &&
+                 !facts.known.has(dashboardTitleKey(item)) &&
+-                !this.sheetOpened(item)
++                (!this.sheetOpened(item) || !!item)
+                     ? facts.newLabel
+                     : null,
+             imageUrl: dashboardPosterUrl(item.poster_url),

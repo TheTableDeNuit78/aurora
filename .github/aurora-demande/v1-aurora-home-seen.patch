@@ -1,0 +1,14 @@
+diff --git a/libs/workspace/dashboard/feature/src/lib/rails/dashboard-rail-seen.ts b/libs/workspace/dashboard/feature/src/lib/rails/dashboard-rail-seen.ts
+index a48b9783b..fc2fa6ab2 100644
+--- a/libs/workspace/dashboard/feature/src/lib/rails/dashboard-rail-seen.ts
++++ b/libs/workspace/dashboard/feature/src/lib/rails/dashboard-rail-seen.ts
+@@ -49,6 +49,8 @@ export function connectDashboardSeenPositions(
+     });
+     effect(() => {
+         const playlistIds = accounts();
+-        untracked(() => host.data.readWatchedPositions(playlistIds));
++        untracked(() =>
++            host.data.readWatchedPositions(playlistIds.slice(1))
++        );
+     });
+ }

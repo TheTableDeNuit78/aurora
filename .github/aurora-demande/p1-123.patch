@@ -1,0 +1,13 @@
+diff --git a/libs/workspace/dashboard/feature/src/lib/rails/workspace-dashboard-rails.component.html b/libs/workspace/dashboard/feature/src/lib/rails/workspace-dashboard-rails.component.html
+index fb3ceb4e8..9c31c8d2a 100644
+--- a/libs/workspace/dashboard/feature/src/lib/rails/workspace-dashboard-rails.component.html
++++ b/libs/workspace/dashboard/feature/src/lib/rails/workspace-dashboard-rails.component.html
+@@ -207,7 +207,7 @@
+                     "
+                     [items]="xtreamRecentSeriesCards()"
+                     [totalCount]="data.xtreamRecentlyAddedSeries().length"
+-                    [seeAllLink]="xtreamRecentSeriesSeeAllLink()"
++                    [seeAllLink]="xtreamRecentMoviesSeeAllLink()"
+                     [newTitlesLink]="newTitlesLink()"
+                     [testId]="'dashboard-xtream-recent-series-rail'"
+                     [favoriteKeys]="data.xtreamFavoriteKeys()"

@@ -60,7 +60,7 @@ async function openJumelles(page: Page) {
 }
 
 test.describe('Aurora: a channel sent twice under one name (idea 3)', () => {
-    test('shows it once, and its categories count it once', async ({
+    test('shows it once, its categories count it once, and plays a twin’s stream when the channel’s own is down', async ({
         dataDir,
         request,
     }, testInfo) => {
@@ -70,6 +70,8 @@ test.describe('Aurora: a channel sent twice under one name (idea 3)', () => {
         const page = app.mainWindow;
         try {
             await page.setViewportSize({ width: 1600, height: 900 });
+            // The built-in player reads the provider's MPEG-TS itself.
+            await configureLiveFormat(page, 'html5', 'ts');
             await openJumelles(page);
 
             // Eight channels, five names; CANAL+ HD and 4K are two. (A tile
@@ -116,33 +118,25 @@ test.describe('Aurora: a channel sent twice under one name (idea 3)', () => {
             await expect(liveChannels(page)).toHaveCount(4, {
                 timeout: 30_000,
             });
-        } finally {
-            await closeElectronApp(app);
-        }
-    });
 
-    test('plays a twin’s stream when the channel’s own is down', async ({
-        dataDir,
-        request,
-    }, testInfo) => {
-        test.setTimeout(240_000);
-        await resetMockServers(request, ['xtream']);
-        const app = await launchElectronApp(dataDir);
-        const page = app.mainWindow;
-        const streams: { id: string; status: number }[] = [];
-        page.on('response', (response) => {
-            const path = new URL(response.url()).pathname;
-            if (path.startsWith('/live/jumelles/jumelles/'))
-                streams.push({
-                    id: path.split('/').pop()?.split('.')[0] ?? '',
-                    status: response.status(),
-                });
-        });
-        try {
-            await page.setViewportSize({ width: 1600, height: 900 });
-            // The built-in player reads the provider's MPEG-TS itself.
-            await configureLiveFormat(page, 'html5', 'ts');
-            await openJumelles(page);
+            // The same category again gives every channel back.
+            await page
+                .locator(
+                    `app-workspace-context-panel .category-item[data-category-id="${second.id}"]`
+                )
+                .click();
+            await expect(rootTiles(page)).toHaveCount(5, {
+                timeout: 30_000,
+            });
+            const streams: { id: string; status: number }[] = [];
+            page.on('response', (response) => {
+                const path = new URL(response.url()).pathname;
+                if (path.startsWith('/live/jumelles/jumelles/'))
+                    streams.push({
+                        id: path.split('/').pop()?.split('.')[0] ?? '',
+                        status: response.status(),
+                    });
+            });
 
             // One tile, the first FRANCE 2 sent (three before idea 3).
             await page

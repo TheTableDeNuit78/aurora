@@ -1,4 +1,4 @@
-import type { Locator } from '@playwright/test';
+import type { Locator, Page } from '@playwright/test';
 import {
     addXtreamPortal,
     closeElectronApp,
@@ -9,6 +9,10 @@ import {
     test,
     waitForXtreamWorkspaceReady,
 } from './electron-test-fixtures';
+import {
+    expectRendererReloadedOnRoute,
+    reloadFromRenderer,
+} from './renderer-reload.support';
 import { xtreamPlaylistIdFromUrl } from './xtream-import-wait';
 
 // ---------------------------------------------------------------------------
@@ -24,6 +28,7 @@ import { xtreamPlaylistIdFromUrl } from './xtream-import-wait';
 // ---------------------------------------------------------------------------
 
 const FILMS = 'dashboard-xtream-recently-added-rail';
+const SERIES = 'dashboard-xtream-recent-series-rail';
 
 /** The Xtream account the workspace route names. */
 function playlistIdOf(url: string): string {
@@ -45,8 +50,62 @@ async function offsetIn(
     return { x: within.x - box.x, y: within.y - box.y };
 }
 
-test.describe('Aurora home: « ✓ VU » on the watched films’ posters', () => {
-    test('marks a finished film « VU », its image faded, with no history row, and leaves the others', async ({
+/**
+ * (l), 23 Nov 2026: « NOUVEAU » on the home rows (Hugo's choice C46, 17 Nov
+ * 2026: « juste écrit nouveau sur les nouveaux film et série »). The rows get
+ * the catalog's `added` as an ISO date (`mapDbRecentlyAddedToItem` through
+ * `normalizeStalkerDate`), which `isNewTitle` read as NaN: no mark ever
+ * showed there, while Films had it (seen by window 5 in Hugo's exe). And, as
+ * on Films (idée 22, C106 A), it leaves a title once its sheet is opened.
+ * Returns the opened film's number.
+ */
+async function marksWhatTheProviderJustAdded(page: Page): Promise<number> {
+    const cards = (rail: string) =>
+        page.getByTestId(rail).getByTestId(`${rail}-card`);
+    // Each card's mark, in the row's order; null where there is none.
+    const marks = (rail: string) =>
+        cards(rail).evaluateAll((all) =>
+            all.map(
+                (card) =>
+                    card
+                        .querySelector('[data-test-id="rail-card-new"]')
+                        ?.textContent?.trim() ?? null
+            )
+        );
+    const all = ['NEW', 'NEW', 'NEW', 'NEW', 'NEW', 'NEW'];
+    await goToDashboard(page);
+
+    // The suite runs in English (e2e-english-ui.preload.cjs).
+    await expect(cards(FILMS)).toHaveCount(6, { timeout: 30_000 });
+    await expect(cards(SERIES)).toHaveCount(6);
+    await expect.poll(() => marks(FILMS)).toEqual(all);
+    await expect.poll(() => marks(SERIES)).toEqual(all);
+    // On the poster, where Films writes it.
+    await expect(
+        cards(FILMS)
+            .first()
+            .locator('.rail__art [data-test-id="rail-card-new"]')
+    ).toBeVisible();
+    await page.screenshot({
+        path: test.info().outputPath('accueil-nouveau.png'),
+    });
+
+    // The second film's sheet opened from the row: its mark goes,
+    // the others keep theirs, the series all keep theirs.
+    await cards(FILMS).nth(1).getByTestId(`${FILMS}-card-link`).click();
+    await expect(page).toHaveURL(/\/vod\/[^/?#]+\/\d+(?:[?#]|$)/);
+    const opened = Number(/\/(\d+)(?:[?#]|$)/.exec(page.url())?.[1]);
+    await goToDashboard(page);
+    await expect(cards(FILMS)).toHaveCount(6, { timeout: 30_000 });
+    await expect
+        .poll(() => marks(FILMS))
+        .toEqual(['NEW', null, 'NEW', 'NEW', 'NEW', 'NEW']);
+    await expect.poll(() => marks(SERIES)).toEqual(all);
+    return opened;
+}
+
+test.describe('Aurora home: « NOUVEAU » and « ✓ VU » on the posters', () => {
+    test('marks the new films and series, drops the mark of an opened sheet, marks a finished film « VU », its image faded, with no history row, and leaves the others', async ({
         dataDir,
         request,
     }) => {
@@ -74,28 +133,44 @@ test.describe('Aurora home: « ✓ VU » on the watched films’ posters', () =>
             });
             await waitForXtreamWorkspaceReady(page);
             const playlistId = playlistIdOf(page.url());
+            const opened = await marksWhatTheProviderJustAdded(page);
 
             // One film finished, one started — positions only, no history
-            // row: the account is in no « Continue watching ».
-            const [finished, started] = await page.evaluate(async (id) => {
-                const films = await window.electron.dbGetContent(id, 'movie');
-                const [a, b] = films;
-                if (!a || !b) throw new Error('Two films are missing');
-                await window.electron.dbSavePlaybackPosition(id, {
-                    contentXtreamId: a.xtream_id,
-                    contentType: 'vod',
-                    positionSeconds: 7150,
-                    durationSeconds: 7200,
-                });
-                await window.electron.dbSavePlaybackPosition(id, {
-                    contentXtreamId: b.xtream_id,
-                    contentType: 'vod',
-                    positionSeconds: 1200,
-                    durationSeconds: 7200,
-                });
-                return [a.title, b.title];
-            }, playlistId);
+            // row: the account is in no « Continue watching ». Two others
+            // than the film just opened: its « New » is gone.
+            const [finished, started] = await page.evaluate(
+                async ({ id, opened }) => {
+                    const films = await window.electron.dbGetContent(
+                        id,
+                        'movie'
+                    );
+                    const [a, b] = films.filter(
+                        (film) => film.xtream_id !== opened
+                    );
+                    if (!a || !b) throw new Error('Two films are missing');
+                    await window.electron.dbSavePlaybackPosition(id, {
+                        contentXtreamId: a.xtream_id,
+                        contentType: 'vod',
+                        positionSeconds: 7150,
+                        durationSeconds: 7200,
+                    });
+                    await window.electron.dbSavePlaybackPosition(id, {
+                        contentXtreamId: b.xtream_id,
+                        contentType: 'vod',
+                        positionSeconds: 1200,
+                        durationSeconds: 7200,
+                    });
+                    return [a.title, b.title];
+                },
+                { id: playlistId, opened }
+            );
 
+            // The page loaded anew: it has read no position yet.
+            await reloadFromRenderer(app);
+            await expectRendererReloadedOnRoute(
+                page,
+                /\/workspace\/dashboard$/
+            );
             await goToDashboard(page);
             // The suite runs in English (e2e-english-ui.preload.cjs).
             await expect(cards()).toHaveCount(6, { timeout: 30_000 });

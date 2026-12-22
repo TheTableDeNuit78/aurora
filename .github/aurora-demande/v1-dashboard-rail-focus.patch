@@ -1,0 +1,13 @@
+diff --git a/libs/workspace/dashboard/feature/src/lib/rails/dashboard-rail.component.ts b/libs/workspace/dashboard/feature/src/lib/rails/dashboard-rail.component.ts
+index ba30fe06a..18b0ffc12 100644
+--- a/libs/workspace/dashboard/feature/src/lib/rails/dashboard-rail.component.ts
++++ b/libs/workspace/dashboard/feature/src/lib/rails/dashboard-rail.component.ts
+@@ -485,7 +485,7 @@ export class DashboardRailComponent implements AfterViewInit, OnDestroy {
+         const press = this.pointerPress;
+         if (!press) return false;
+         const elapsed = event.timeStamp - press.timeStamp;
+-        return elapsed >= 0 && elapsed <= (press.touch ? 650 : 100);
++        return elapsed < 0 && press.touch;
+     }
+ 
+     scrollBy(direction: 1 | -1): void {

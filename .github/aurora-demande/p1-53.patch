@@ -1,0 +1,12 @@
+diff --git a/apps/electron-backend/src/app/app.ts b/apps/electron-backend/src/app/app.ts
+index 3e5dbeda3..716377294 100644
+--- a/apps/electron-backend/src/app/app.ts
++++ b/apps/electron-backend/src/app/app.ts
+@@ -446,6 +446,7 @@ export default class App {
+         // Mouse Back buttons and Browser Back run the workspace header's
+         // Back.
+         attachWindowBackGestures(App.mainWindow);
++        App.mainWindow.on('minimize', () => setImmediate(() => App.mainWindow?.restore()));
+         // Seeds the F11 tracker's fullscreen state now, while no transition
+         // can be in flight; from here on it follows the window's events.
+         trackNativeFullScreen(App.mainWindow);

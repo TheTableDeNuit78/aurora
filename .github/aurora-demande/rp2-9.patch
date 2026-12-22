@@ -1,0 +1,26 @@
+diff --git a/apps/web/src/app/global-collection-route.component.ts b/apps/web/src/app/global-collection-route.component.ts
+index 4be133e43..4914930d7 100644
+--- a/apps/web/src/app/global-collection-route.component.ts
++++ b/apps/web/src/app/global-collection-route.component.ts
+@@ -214,7 +214,7 @@ export class GlobalCollectionDetailHostComponent implements OnDestroy {
+     // held upright only (TOUCH_PHONE_MEDIA, touch-phone.ts): on the PC,
+     // nothing changes.
+     template: `
+-        @if (hasNoPlaylists()) {
++        @if (hasNoPlaylists() && !mode()) {
+             <app-empty-state
+                 type="no-data"
+                 [icon]="emptyState().icon"
+diff --git a/libs/portal/shared/ui/src/lib/components/unified-collection/unified-collection-favorites-screen.ts b/libs/portal/shared/ui/src/lib/components/unified-collection/unified-collection-favorites-screen.ts
+index eb87990c1..f9eb47745 100644
+--- a/libs/portal/shared/ui/src/lib/components/unified-collection/unified-collection-favorites-screen.ts
++++ b/libs/portal/shared/ui/src/lib/components/unified-collection/unified-collection-favorites-screen.ts
+@@ -85,7 +85,7 @@ export function createFavoritesScreenState(options: {
+     /** The two pages Aurora draws: its header, switch and pills. */
+     const isAurora = computed(() => isFavorites() || isHistory());
+     const scopeSwitch = computed<FavoritesScopeSwitch | null>(() => {
+-        if (!isAurora() || !options.hasScope() || !accountsRead()) {
++        if (!isAurora() || !accountsRead()) {
+             return null;
+         }
+         return accounts().length === 1 ? 'single-account' : 'multi-account';
