@@ -628,8 +628,9 @@ test.describe('@xtream Up next on a phone', () => {
                         box('.player-controls__timeline-bar').top - text.bottom,
                 };
             });
-            expect(room.underTheTitle).toBeGreaterThanOrEqual(0);
-            expect(room.aboveTheBar).toBeGreaterThanOrEqual(0);
+            const size = `at ${width} × ${height}`;
+            expect(room.underTheTitle, size).toBeGreaterThanOrEqual(0);
+            expect(room.aboveTheBar, size).toBeGreaterThanOrEqual(0);
             await page.screenshot({
                 path: testInfo.outputPath(`pause-phone-${width}.png`),
             });

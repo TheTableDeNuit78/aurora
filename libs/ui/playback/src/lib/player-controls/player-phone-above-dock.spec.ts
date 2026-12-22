@@ -83,17 +83,18 @@ function applies(block: string, phone: Phone): boolean {
 }
 
 /**
- * The px value a phone ends up with: the last one declared for the weightiest
- * of `selectors`, which go from the lightest to the weightiest.
+ * The value a phone ends up with: the last one declared for the weightiest of
+ * `selectors`, which go from the lightest to the weightiest.
  */
-function px(
+function declared(
     sheets: Rule[][],
     selectors: string[][],
     property: string,
-    phone: Phone
-): number {
+    phone: Phone,
+    value: string
+): string | undefined {
     for (const same of [...selectors].reverse()) {
-        const value = sheets
+        const last = sheets
             .flat()
             .filter(
                 (rule) =>
@@ -102,15 +103,29 @@ function px(
             )
             .flatMap((rule) => [
                 ...`; ${rule.body}`.matchAll(
-                    new RegExp(`; ?${property}: (\\d+)px`, 'g')
+                    new RegExp(`; ?${property}: ${value}`, 'g')
                 ),
             ])
             .pop()?.[1];
-        if (value !== undefined) {
-            return Number(value);
+        if (last !== undefined) {
+            return last;
         }
     }
-    throw new Error(`no ${property} for ${selectors.flat().join(', ')}`);
+    return undefined;
+}
+
+/** The same, in px. */
+function px(
+    sheets: Rule[][],
+    selectors: string[][],
+    property: string,
+    phone: Phone
+): number {
+    const value = declared(sheets, selectors, property, phone, '(\\d+)px');
+    if (value === undefined) {
+        throw new Error(`no ${property} for ${selectors.flat().join(', ')}`);
+    }
+    return Number(value);
 }
 
 const DOCK = [
@@ -179,16 +194,31 @@ function timeAboveTheBar(phone: Phone): number {
     const line = (part: string, property: string) =>
         px(TIMELINE, [[part], [`${PHONE} ${part}`]], property, phone);
     const upright = phone.queries.length === 1 && phone.compact;
+    const button = px(
+        DOCK,
+        [[`${PHONE} .player-controls__bar button[mat-icon-button]`]],
+        'height',
+        phone
+    );
+    // Turned, the buttons on the right share the row with the transport: free
+    // to wrap, they take a second line there (at 667px, beside an episode's).
+    const actions = '.player-controls__actions';
+    const wraps =
+        declared(
+            DOCK,
+            [[actions], [`${PHONE} ${actions}`]],
+            'flex-wrap',
+            phone,
+            '([a-z]+)'
+        ) === 'wrap';
     // Upright, the transport is in the middle of the screen: the row is as
     // tall as its buttons, and the times have a row under the bar.
     const row = upright
-        ? px(
-              DOCK,
-              [[`${PHONE} .player-controls__bar button[mat-icon-button]`]],
-              'height',
-              phone
-          )
-        : dock('.player-controls__play', 'height');
+        ? button
+        : Math.max(
+              dock('.player-controls__play', 'height'),
+              wraps ? 2 * button + dock(actions, 'gap') : 0
+          );
     const times = upright
         ? line('.player-controls__time', 'font-size') * LINE
         : 0;

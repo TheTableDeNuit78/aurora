@@ -138,8 +138,14 @@ $phone-turned: '(hover: none) and (pointer: coarse) and (max-height: 499px)';
             );
     }
 
+    // On one line: the compact dock wraps them, and beside an episode's
+    // transport at 667 px (an iPhone SE) their half holds 177 px of their
+    // 188. Fullscreen went under the others and raised the time bar by 36 px,
+    // onto the pause screen's text (3R-TEL-PAUSE-RESUME-SUR-LA-DUREE-F1).
+    // Their column grows instead: Play goes 10 px to the left.
     :host-context(.player-shell--phone) .player-controls__actions {
         grid-column: auto;
+        flex-wrap: nowrap;
     }
 
     :host-context(.player-shell--phone) .player-controls__transport {
