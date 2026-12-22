@@ -169,6 +169,8 @@ const outil = (titre, args) => lancer(titre, process.execPath, args, { timeout: 
 const PRETTIER = ['node_modules/prettier/bin/prettier.cjs', '--list-different', '--end-of-line', 'auto'];
 const enPosix = (f) => f.trim().split(path.sep).join('/');
 
+/** Des fichiers mal rangés, ceux qui existaient avant le travail de la fenêtre : les seuls que l'avant (base.patch) rend. Un neuf est toujours à elle. */
+export const dAvant = (mal, rendus, existe = existsSync) => mal.filter((f) => rendus.includes(f) && existe(f));
 function formePrettier(fichiers, base) {
     // --list-different : un fichier par ligne ; code 2 : prettier n'a pas pu juger
     const mal = (l) => { const r = outil('prettier', [...PRETTIER, '--ignore-unknown', ...l]); return { ...r, mal: r.texte.split('\n').map(enPosix).filter((f) => l.includes(f)) }; };
@@ -179,8 +181,7 @@ function formePrettier(fichiers, base) {
     if (la.mal.length && base) {
         // un fichier déjà mal rangé avant le travail de la fenêtre n'est pas à elle : le fichier d'avant, jugé pareil
         try {
-            poser('base');
-            const present = la.mal.filter((f) => existsSync(f));
+            const present = dAvant(la.mal, poser('base'));
             avant = present.length ? mal(present).mal : [];
         } finally {
             git(['reset', '-q', '--hard', 'HEAD']);
