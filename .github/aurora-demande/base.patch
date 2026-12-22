@@ -1,0 +1,171 @@
+diff --git a/libs/playlist/m3u/feature-player/src/lib/m3u-vod-detail/m3u-vod-detail.component.html b/libs/playlist/m3u/feature-player/src/lib/m3u-vod-detail/m3u-vod-detail.component.html
+index 1ddd5b0e..0055e445 100644
+--- a/libs/playlist/m3u/feature-player/src/lib/m3u-vod-detail/m3u-vod-detail.component.html
++++ b/libs/playlist/m3u/feature-player/src/lib/m3u-vod-detail/m3u-vod-detail.component.html
+@@ -75,7 +75,6 @@
+             [overview]="overview()"
+             [year]="year()"
+             (closed)="closeInlinePlayback()"
+-            (streamUrlCopied)="showCopyNotification()"
+         />
+     }
+ 
+diff --git a/libs/playlist/m3u/feature-player/src/lib/m3u-vod-detail/m3u-vod-detail.component.spec.ts b/libs/playlist/m3u/feature-player/src/lib/m3u-vod-detail/m3u-vod-detail.component.spec.ts
+index dfa1bee6..f21b0be4 100644
+--- a/libs/playlist/m3u/feature-player/src/lib/m3u-vod-detail/m3u-vod-detail.component.spec.ts
++++ b/libs/playlist/m3u/feature-player/src/lib/m3u-vod-detail/m3u-vod-detail.component.spec.ts
+@@ -1,6 +1,5 @@
+ import { Component, input, output } from '@angular/core';
+ import { ComponentFixture, TestBed } from '@angular/core/testing';
+-import { MatSnackBar } from '@angular/material/snack-bar';
+ import { By } from '@angular/platform-browser';
+ import { TmdbEnrichmentService } from '@iptvnator/services';
+ import { Channel, ResolvedPortalPlayback } from '@iptvnator/shared/interfaces';
+@@ -49,7 +48,6 @@ class StubPortalInlinePlayerComponent {
+     readonly overview = input<string | null>(null);
+     readonly year = input<string | null>(null);
+     readonly closed = output<void>();
+-    readonly streamUrlCopied = output<void>();
+ }
+ 
+ const channel = (overrides: Partial<Channel> = {}): Channel =>
+@@ -211,18 +209,6 @@ describe('M3uVodDetailComponent', () => {
+         expect(inline?.title).toBe('Dune (2021) 1080p');
+     });
+ 
+-    it('says the link is copied, as the other sheets do', async () => {
+-        const said = jest
+-            .spyOn(TestBed.inject(MatSnackBar), 'open')
+-            .mockReturnValue(undefined as never);
+-        await create({ channel: channel(), playback: playback() });
+-
+-        inlinePlayerStub()?.streamUrlCopied.emit();
+-
+-        expect(said).toHaveBeenCalledTimes(1);
+-        expect(said.mock.calls[0][0]).toBe('PORTALS.STREAM_URL_COPIED');
+-    });
+-
+     it("forwards the host's persisted volume to the player", async () => {
+         await create({
+             channel: channel(),
+diff --git a/libs/playlist/m3u/feature-player/src/lib/m3u-vod-detail/m3u-vod-detail.component.ts b/libs/playlist/m3u/feature-player/src/lib/m3u-vod-detail/m3u-vod-detail.component.ts
+index 01040b53..0935d00b 100644
+--- a/libs/playlist/m3u/feature-player/src/lib/m3u-vod-detail/m3u-vod-detail.component.ts
++++ b/libs/playlist/m3u/feature-player/src/lib/m3u-vod-detail/m3u-vod-detail.component.ts
+@@ -12,7 +12,6 @@ import {
+     untracked,
+     ChangeDetectionStrategy,
+ } from '@angular/core';
+-import { MatSnackBar } from '@angular/material/snack-bar';
+ import { TranslatePipe, TranslateService } from '@ngx-translate/core';
+ import {
+     tmdbBackdropUrl,
+@@ -75,7 +74,6 @@ import {
+ export class M3uVodDetailComponent {
+     private readonly metadata = inject(M3uVodMetadataService);
+     private readonly translate = inject(TranslateService);
+-    private readonly snackBar = inject(MatSnackBar);
+     /** Read by the worded labels below, so a language switch re-words them. */
+     private readonly languageTick = injectTranslationTick();
+ 
+@@ -228,13 +226,4 @@ export class M3uVodDetailComponent {
+         this.playbackStarted.emit();
+         this.playerDismissed.set(false);
+     }
+-
+-    /** The player's « copy the link » is answered, as on every other sheet. */
+-    showCopyNotification(): void {
+-        this.snackBar.open(
+-            this.translate.instant('PORTALS.STREAM_URL_COPIED'),
+-            undefined,
+-            { duration: 2000 }
+-        );
+-    }
+ }
+diff --git a/libs/ui/playback/src/lib/playback-diagnostic-panel/playback-diagnostic-panel.component.html b/libs/ui/playback/src/lib/playback-diagnostic-panel/playback-diagnostic-panel.component.html
+index b15b871d..3d32c8f9 100644
+--- a/libs/ui/playback/src/lib/playback-diagnostic-panel/playback-diagnostic-panel.component.html
++++ b/libs/ui/playback/src/lib/playback-diagnostic-panel/playback-diagnostic-panel.component.html
+@@ -159,9 +159,7 @@
+                 class="web-player-diagnostic__utility-button"
+                 type="button"
+                 [cdkCopyToClipboard]="diagnosticReport()"
+-                (cdkCopyToClipboardCopied)="
+-                    onCopied($event, 'PLAYBACK_DIAGNOSTICS.REPORT_COPIED')
+-                "
++                (cdkCopyToClipboardCopied)="onReportCopied($event)"
+                 [matTooltip]="'PLAYBACK_DIAGNOSTICS.REPORT_PRIVACY' | translate"
+                 data-test-id="playback-copy-diagnostic"
+             >
+@@ -172,9 +170,6 @@
+                 class="web-player-diagnostic__utility-button"
+                 type="button"
+                 [cdkCopyToClipboard]="playback().streamUrl"
+-                (cdkCopyToClipboardCopied)="
+-                    onCopied($event, 'PORTALS.STREAM_URL_COPIED')
+-                "
+                 [matTooltip]="playback().streamUrl"
+                 data-test-id="playback-copy-url"
+             >
+diff --git a/libs/ui/playback/src/lib/playback-diagnostic-panel/playback-diagnostic-panel.component.spec.ts b/libs/ui/playback/src/lib/playback-diagnostic-panel/playback-diagnostic-panel.component.spec.ts
+index 55a9df5a..dfe37739 100644
+--- a/libs/ui/playback/src/lib/playback-diagnostic-panel/playback-diagnostic-panel.component.spec.ts
++++ b/libs/ui/playback/src/lib/playback-diagnostic-panel/playback-diagnostic-panel.component.spec.ts
+@@ -978,7 +978,7 @@ describe('PlaybackDiagnosticPanelComponent', () => {
+         expect(JSON.parse(copy.text).code).toBe('network-error');
+     });
+ 
+-    it('always renders Copy URL, whose click is answered too, and Technical details', () => {
++    it('always renders Copy URL and Technical details utilities', () => {
+         fixture.detectChanges();
+ 
+         const copy = fixture.nativeElement.querySelector(
+@@ -993,14 +993,6 @@ describe('PlaybackDiagnosticPanelComponent', () => {
+         expect(copy.textContent).toContain(
+             'PLAYBACK_DIAGNOSTICS.ACTION_COPY_URL'
+         );
+-        fixture.debugElement
+-            .query(By.css('[data-test-id="playback-copy-url"]'))
+-            .injector.get(CdkCopyToClipboard)
+-            .copied.emit(true);
+-        fixture.detectChanges();
+-        expect(fixture.nativeElement.textContent).toContain(
+-            'PORTALS.STREAM_URL_COPIED'
+-        );
+         expect(details).not.toBeNull();
+         expect(details.textContent).toContain(
+             'PLAYBACK_DIAGNOSTICS.DETAILS_SUMMARY'
+diff --git a/libs/ui/playback/src/lib/playback-diagnostic-panel/playback-diagnostic-panel.component.ts b/libs/ui/playback/src/lib/playback-diagnostic-panel/playback-diagnostic-panel.component.ts
+index 94a5a949..76536b31 100644
+--- a/libs/ui/playback/src/lib/playback-diagnostic-panel/playback-diagnostic-panel.component.ts
++++ b/libs/ui/playback/src/lib/playback-diagnostic-panel/playback-diagnostic-panel.component.ts
+@@ -223,8 +223,7 @@ export class PlaybackDiagnosticPanelComponent {
+     private readonly document = inject(DOCUMENT);
+     private readonly copyResult = signal<{
+         issue: PlaybackDiagnostic;
+-        /** What was copied, in its own words; null when it was not. */
+-        copied: string | null;
++        success: boolean;
+     } | null>(null);
+     /**
+      * 3R-DIAG-SANS-CAUSE-F5 (Hugo, 10 Dec 2026 at 02:07: his copied
+@@ -281,14 +280,13 @@ export class PlaybackDiagnosticPanelComponent {
+     readonly copyStatusKey = computed(() => {
+         const result = this.copyResult();
+         if (!result || result.issue !== this.diagnostic()) return '';
+-        return result.copied ?? 'PLAYBACK_DIAGNOSTICS.COPY_FAILED';
++        return result.success
++            ? 'PLAYBACK_DIAGNOSTICS.REPORT_COPIED'
++            : 'PLAYBACK_DIAGNOSTICS.COPY_FAILED';
+     });
+ 
+-    onCopied(success: boolean, copied: string): void {
+-        this.copyResult.set({
+-            issue: this.diagnostic(),
+-            copied: success ? copied : null,
+-        });
++    onReportCopied(success: boolean): void {
++        this.copyResult.set({ issue: this.diagnostic(), success });
+     }
+ 
+     readonly visibleAlternatives = computed(() =>

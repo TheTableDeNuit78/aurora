@@ -1,0 +1,42 @@
+{
+ "source": "4db771c538438ccff211cb5af1ba774d5757b169",
+ "lots": [
+  "f8",
+  "copier-m3u.json"
+ ],
+ "base": "251926818c2966d6130ec29aa1e5a5440bad82fb",
+ "copie": "f8",
+ "verts": [],
+ "fausses": [],
+ "petits": {
+  "verts": [
+   "libs/playlist/m3u/feature-player/src/lib/m3u-vod-detail/m3u-vod-detail.component.spec.ts"
+  ],
+  "fausses": [
+   {
+    "id": "copier-m3u-1",
+    "specs": [
+     "libs/playlist/m3u/feature-player/src/lib/m3u-vod-detail/m3u-vod-detail.component.spec.ts"
+    ],
+    "tombe": "says the link is copied, as the other sheets do",
+    "dit": "la fiche n’écoute plus la copie"
+   },
+   {
+    "id": "copier-m3u-2",
+    "specs": [
+     "libs/playlist/m3u/feature-player/src/lib/m3u-vod-detail/m3u-vod-detail.component.spec.ts"
+    ],
+    "tombe": "says the link is copied, as the other sheets do",
+    "dit": "la phrase est une autre"
+   }
+  ],
+  "formes": [
+   "libs/playlist/m3u/feature-player/src/lib/m3u-vod-detail/m3u-vod-detail.component.html",
+   "libs/playlist/m3u/feature-player/src/lib/m3u-vod-detail/m3u-vod-detail.component.spec.ts",
+   "libs/playlist/m3u/feature-player/src/lib/m3u-vod-detail/m3u-vod-detail.component.ts",
+   "libs/ui/playback/src/lib/playback-diagnostic-panel/playback-diagnostic-panel.component.html",
+   "libs/ui/playback/src/lib/playback-diagnostic-panel/playback-diagnostic-panel.component.spec.ts",
+   "libs/ui/playback/src/lib/playback-diagnostic-panel/playback-diagnostic-panel.component.ts"
+  ]
+ }
+}
