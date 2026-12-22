@@ -8,7 +8,6 @@ import {
     BAR_SCREEN_DEFAULT_ORDER,
     type BarScreenKey,
 } from '@iptvnator/shared/interfaces';
-import { FINGER_PHONE_MEDIA } from '@iptvnator/workspace/shell/util';
 import { SettingsAppearanceSectionComponent } from './settings-appearance-section.component';
 
 /**
@@ -24,10 +23,10 @@ describe('SettingsAppearanceSectionComponent — the top bar order (4-20)', () =
 
     async function render(
         order: readonly BarScreenKey[] = BAR_SCREEN_DEFAULT_ORDER,
-        { downloads = true, phone = false, stylus = false } = {}
+        { downloads = true, phone = false } = {}
     ) {
         globalThis.matchMedia = ((media: string) => ({
-            matches: phone && !(stylus && media === FINGER_PHONE_MEDIA),
+            matches: phone,
             media,
             addEventListener: () => undefined,
             removeEventListener: () => undefined,
@@ -210,26 +209,7 @@ describe('SettingsAppearanceSectionComponent — the top bar order (4-20)', () =
         });
         expect(host.querySelector('[data-setting-id="bar-order"]')).toBeNull();
         expect(
-            host.querySelector('[data-setting-id="cover-size"]')
+            host.querySelector('[data-setting-id="cover-titles"]')
         ).not.toBeNull();
-    });
-
-    // 3R-TEL-REGLAGES-MOTS-SOURIS-F1 (C395 c): under the finger alone, the
-    // titles always stay under the covers, whatever the switch says.
-    it('shows the titles switch on a phone only when a stylus hovers', async () => {
-        const row = '[data-setting-id="cover-titles"]';
-        const finger = await render(BAR_SCREEN_DEFAULT_ORDER, { phone: true });
-        expect(finger.host.querySelector(row)).toBeNull();
-
-        TestBed.resetTestingModule();
-        const stylus = await render(BAR_SCREEN_DEFAULT_ORDER, {
-            phone: true,
-            stylus: true,
-        });
-        expect(stylus.host.querySelector(row)).not.toBeNull();
-
-        TestBed.resetTestingModule();
-        const pc = await render();
-        expect(pc.host.querySelector(row)).not.toBeNull();
     });
 });

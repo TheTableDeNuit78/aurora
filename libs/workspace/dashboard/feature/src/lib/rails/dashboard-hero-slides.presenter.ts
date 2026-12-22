@@ -4,6 +4,7 @@ import {
     effect,
     inject,
     Injectable,
+    linkedSignal,
     signal,
     untracked,
 } from '@angular/core';
@@ -38,7 +39,6 @@ import {
     type DashboardHeroSourceInput,
 } from './dashboard-hero-slides.utils';
 import { dashboardHeroFirstPlaces } from './dashboard-hero-places';
-import { dashboardHeroSkeleton } from './dashboard-hero-skeleton';
 import {
     DASHBOARD_HERO_DECODE_FIRST,
     DASHBOARD_HERO_IMAGE_DECODER,
@@ -130,22 +130,29 @@ export class DashboardHeroSlidesPresenter {
     private readonly requestedTmdbKeys = new Set<string>();
 
     /**
-     * Every source that can feature a title counts, not only the history: the
-     * Xtream recently-added query waits for the favorites, so dropping the
-     * skeleton when the history resolved empty removed the hero and inserted
-     * it again moments later, moving every rail below twice.
+     * Nothing to feature yet and a source that can feature a title is still
+     * on its first load. Every such source counts, not only the history:
+     * the Xtream recently-added query waits for the favorites, so dropping
+     * the skeleton when the history resolved empty removed the hero and
+     * inserted it again moments later, moving every rail below twice. A
+     * title still waiting for TMDB to say whether it has a wide image counts
+     * too: the showcase appears with its first real backdrop, never with a
+     * poster swapped a moment later. Once the skeleton has gone it does not
+     * come back: a later reload must not shift the page either.
      */
-    readonly loading = dashboardHeroSkeleton({
-        empty: () => this.slides().length === 0,
-        sourcesLoading: () =>
-            this.ownSources
+    readonly loading = linkedSignal<boolean, boolean>({
+        source: () =>
+            this.slides().length === 0 &&
+            ((this.ownSources
                 ? this.ownSources.loading()
                 : this.data.globalRecentLoading() ||
                   !this.data.continueWatchingSettled() ||
                   this.data.globalFavoritesLoading() ||
-                  this.data.xtreamRecentlyAddedLoading(),
-        titleWaiting: () => this.sources().length > 0,
-    });
+                  this.data.xtreamRecentlyAddedLoading()) ||
+                this.sources().length > 0),
+        computation: (loading, previous) =>
+            previous?.value === false ? false : loading,
+    }).asReadonly();
 
     /**
      * C77 A (Hugo, 19 Nov 2026 at 14:29): a title hidden from Films or

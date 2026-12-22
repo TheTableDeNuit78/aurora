@@ -1,0 +1,13 @@
+diff --git a/apps/electron-backend/src/app/events/epg-query.service.ts b/apps/electron-backend/src/app/events/epg-query.service.ts
+index 202bc17..b9a56c4 100644
+--- a/apps/electron-backend/src/app/events/epg-query.service.ts
++++ b/apps/electron-backend/src/app/events/epg-query.service.ts
+@@ -558,7 +558,7 @@ export class EpgQueryService {
+             // The GROUP BY's own columns, all one way: SQLite sorts once.
+             .orderBy(
+                 desc(schema.epgPrograms.channelId),
+-                desc(schema.epgPrograms.start),
++                schema.epgPrograms.start,
+                 desc(schema.epgPrograms.title)
+             )
+             .limit(CHANNEL_PROGRAMS_LIMIT);

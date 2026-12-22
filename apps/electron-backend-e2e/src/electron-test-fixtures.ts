@@ -30,7 +30,6 @@ import {
     prepareElectronApplication,
 } from './electron-process-lifecycle';
 import {
-    openAuroraOnceReady,
     waitForXtreamImportCompleted,
     xtreamPlaylistIdFromUrl,
 } from './xtream-import-wait';
@@ -2275,17 +2274,8 @@ export async function waitForXtreamImportToFinish(
     );
 
     if (!options?.cached) {
-        // An account already imported never shows the overlay: its page says
-        // the catalog is ready, and waiting for the overlay cost 5 s each time.
-        const catalogReady = page.locator(
-            '.xtream-route-content[data-xtream-catalog-ready="true"]'
-        );
         try {
-            await overlay
-                .or(catalogReady)
-                .filter({ visible: true })
-                .first()
-                .waitFor({ state: 'visible', timeout: 5000 });
+            await overlay.waitFor({ state: 'visible', timeout: 5000 });
         } catch {
             // The overlay may already be gone, or not shown yet: it appears only
             // once the portal has answered, so the import status decides below.
@@ -2296,7 +2286,6 @@ export async function waitForXtreamImportToFinish(
     if (playlistId) {
         await waitForXtreamImportCompleted(page, playlistId);
     }
-    await openAuroraOnceReady(page);
 
     if (options?.cached) {
         await expect(page.locator('.xtream-route-content')).toHaveAttribute(

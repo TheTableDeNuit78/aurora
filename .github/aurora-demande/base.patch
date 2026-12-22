@@ -1,138 +1,1439 @@
-diff --git a/apps/web/src/app/settings/settings-tmdb-section.component.spec.ts b/apps/web/src/app/settings/settings-tmdb-section.component.spec.ts
-index ae42355c..c0f8cb46 100644
---- a/apps/web/src/app/settings/settings-tmdb-section.component.spec.ts
-+++ b/apps/web/src/app/settings/settings-tmdb-section.component.spec.ts
-@@ -380,46 +380,6 @@ describe('SettingsTmdbSectionComponent', () => {
-         expect(queryByTestId('tmdb-cache-size')?.textContent).toContain('42');
+diff --git a/apps/electron-backend/src/app/database/operations/phone-catalog-french-box.spec.ts b/apps/electron-backend/src/app/database/operations/phone-catalog-french-box.spec.ts
+index 30c1c540..1feffe03 100644
+--- a/apps/electron-backend/src/app/database/operations/phone-catalog-french-box.spec.ts
++++ b/apps/electron-backend/src/app/database/operations/phone-catalog-french-box.spec.ts
+@@ -1,15 +1,9 @@
+-import { MessageChannel, receiveMessageOnPort } from 'node:worker_threads';
+ import {
+     isFrenchContentOnlyFilterActive,
+     setFrenchContentOnlyFilter,
+ } from '../content-language-filter';
+ import { alsoInFrenchCategory } from './also-in-french';
+ import { getGlobalRecentlyAdded } from './content.operations';
+-import {
+-    handedOver,
+-    phoneCatalogText,
+-    type PhoneCatalogText,
+-} from './phone-catalog-text';
+ import {
+     getPhoneCatalogCategories,
+     getPhoneRecentlyAdded,
+@@ -72,35 +66,3 @@ describe('the phone catalog under the rule asked, whatever the PC box', () => {
+         expect(isFrenchContentOnlyFilterActive()).toBe(false);
      });
- 
--    // 5-GESTES-F1: TMDB may take seconds to answer; the click says so at once.
--    it('shows the key is being tried within the click, then what TMDB answered', async () => {
--        const validateApiKey = jest.mocked(
--            TestBed.inject(TmdbApiService).validateApiKey
+ });
+-
+-// 5-CATALOGUE-TELEPHONE-BLOQUE-MOTEUR-F5: through the real channel of two
+-// threads, the text of a catalog of several pieces.
+-it('hands the text of a catalog over to the other thread, whole, nothing copied', () => {
+-    const items = Array.from({ length: 4_500 }, (_, id) => ({
+-        id,
+-        title: `Film ${id} « été »`,
+-    }));
+-    const text = phoneCatalogText('movie', [{ id: 7 }], items);
+-    const pieces = text.parts.length;
+-    const { port1, port2 } = new MessageChannel();
+-    try {
+-        port1.postMessage(text, handedOver(text));
+-        const { message } = receiveMessageOnPort(port2) as {
+-            message: PhoneCatalogText;
+-        };
+-        // Its memory went with it: the sender holds none of it any more.
+-        expect(text.parts.map((part) => part.byteLength)).toEqual(
+-            Array.from({ length: pieces }, () => 0)
 -        );
--        const button = () =>
--            queryByTestId('tmdb-test-key') as HTMLButtonElement;
--        await settle();
--        expect(button().disabled).toBe(true);
--
--        const field = queryByTestId('tmdb-api-key') as HTMLInputElement;
--        field.value = ' v3-key ';
--        field.dispatchEvent(new Event('input'));
--        fixture.detectChanges();
--
--        for (const [valid, shown, hidden] of [
--            [true, 'tmdb-test-success', 'tmdb-test-error'],
--            [false, 'tmdb-test-error', 'tmdb-test-success'],
--        ] as const) {
--            let answer: (valid: boolean) => void = () => undefined;
--            validateApiKey.mockReturnValueOnce(
--                new Promise((resolve) => (answer = resolve))
--            );
--            button().click();
--            // Nothing awaited since the click.
--            fixture.detectChanges();
--            expect(button().querySelector('mat-spinner')).not.toBeNull();
--            expect(button().disabled).toBe(true);
--            expect(queryByTestId('tmdb-test-success')).toBeNull();
--            expect(queryByTestId('tmdb-test-error')).toBeNull();
--
--            answer(valid);
--            await settle();
--            expect(button().querySelector('mat-spinner')).toBeNull();
--            expect(queryByTestId(shown)).not.toBeNull();
--            expect(queryByTestId(hidden)).toBeNull();
--        }
--        expect(validateApiKey.mock.calls).toEqual([['v3-key'], ['v3-key']]);
--    });
--
-     // Hugo, 6 Dec 2026 at 23:05: « le truc the movie db a sup » (choice C374 A
-     // at 23:11) — neither the « THE MOVIE DB » badge nor its disclaimer, in
-     // French or in English, with the app's real translations loaded.
-diff --git a/libs/ui/playback/src/lib/playback-diagnostic-panel/playback-diagnostic-panel.component.html b/libs/ui/playback/src/lib/playback-diagnostic-panel/playback-diagnostic-panel.component.html
-index b15b871d..3d32c8f9 100644
---- a/libs/ui/playback/src/lib/playback-diagnostic-panel/playback-diagnostic-panel.component.html
-+++ b/libs/ui/playback/src/lib/playback-diagnostic-panel/playback-diagnostic-panel.component.html
-@@ -159,9 +159,7 @@
-                 class="web-player-diagnostic__utility-button"
-                 type="button"
-                 [cdkCopyToClipboard]="diagnosticReport()"
--                (cdkCopyToClipboardCopied)="
--                    onCopied($event, 'PLAYBACK_DIAGNOSTICS.REPORT_COPIED')
--                "
-+                (cdkCopyToClipboardCopied)="onReportCopied($event)"
-                 [matTooltip]="'PLAYBACK_DIAGNOSTICS.REPORT_PRIVACY' | translate"
-                 data-test-id="playback-copy-diagnostic"
-             >
-@@ -172,9 +170,6 @@
-                 class="web-player-diagnostic__utility-button"
-                 type="button"
-                 [cdkCopyToClipboard]="playback().streamUrl"
--                (cdkCopyToClipboardCopied)="
--                    onCopied($event, 'PORTALS.STREAM_URL_COPIED')
--                "
-                 [matTooltip]="playback().streamUrl"
-                 data-test-id="playback-copy-url"
-             >
-diff --git a/libs/ui/playback/src/lib/playback-diagnostic-panel/playback-diagnostic-panel.component.spec.ts b/libs/ui/playback/src/lib/playback-diagnostic-panel/playback-diagnostic-panel.component.spec.ts
-index 55a9df5a..dfe37739 100644
---- a/libs/ui/playback/src/lib/playback-diagnostic-panel/playback-diagnostic-panel.component.spec.ts
-+++ b/libs/ui/playback/src/lib/playback-diagnostic-panel/playback-diagnostic-panel.component.spec.ts
-@@ -978,7 +978,7 @@ describe('PlaybackDiagnosticPanelComponent', () => {
-         expect(JSON.parse(copy.text).code).toBe('network-error');
-     });
- 
--    it('always renders Copy URL, whose click is answered too, and Technical details', () => {
-+    it('always renders Copy URL and Technical details utilities', () => {
-         fixture.detectChanges();
- 
-         const copy = fixture.nativeElement.querySelector(
-@@ -993,14 +993,6 @@ describe('PlaybackDiagnosticPanelComponent', () => {
-         expect(copy.textContent).toContain(
-             'PLAYBACK_DIAGNOSTICS.ACTION_COPY_URL'
-         );
--        fixture.debugElement
--            .query(By.css('[data-test-id="playback-copy-url"]'))
--            .injector.get(CdkCopyToClipboard)
--            .copied.emit(true);
--        fixture.detectChanges();
--        expect(fixture.nativeElement.textContent).toContain(
--            'PORTALS.STREAM_URL_COPIED'
--        );
-         expect(details).not.toBeNull();
-         expect(details.textContent).toContain(
-             'PLAYBACK_DIAGNOSTICS.DETAILS_SUMMARY'
-diff --git a/libs/ui/playback/src/lib/playback-diagnostic-panel/playback-diagnostic-panel.component.ts b/libs/ui/playback/src/lib/playback-diagnostic-panel/playback-diagnostic-panel.component.ts
-index 94a5a949..76536b31 100644
---- a/libs/ui/playback/src/lib/playback-diagnostic-panel/playback-diagnostic-panel.component.ts
-+++ b/libs/ui/playback/src/lib/playback-diagnostic-panel/playback-diagnostic-panel.component.ts
-@@ -223,8 +223,7 @@ export class PlaybackDiagnosticPanelComponent {
-     private readonly document = inject(DOCUMENT);
-     private readonly copyResult = signal<{
-         issue: PlaybackDiagnostic;
--        /** What was copied, in its own words; null when it was not. */
--        copied: string | null;
-+        success: boolean;
-     } | null>(null);
-     /**
-      * 3R-DIAG-SANS-CAUSE-F5 (Hugo, 10 Dec 2026 at 02:07: his copied
-@@ -281,14 +280,13 @@ export class PlaybackDiagnosticPanelComponent {
-     readonly copyStatusKey = computed(() => {
-         const result = this.copyResult();
-         if (!result || result.issue !== this.diagnostic()) return '';
--        return result.copied ?? 'PLAYBACK_DIAGNOSTICS.COPY_FAILED';
-+        return result.success
-+            ? 'PLAYBACK_DIAGNOSTICS.REPORT_COPIED'
-+            : 'PLAYBACK_DIAGNOSTICS.COPY_FAILED';
-     });
- 
--    onCopied(success: boolean, copied: string): void {
--        this.copyResult.set({
--            issue: this.diagnostic(),
--            copied: success ? copied : null,
+-        expect(message.parts).toHaveLength(pieces);
+-        expect(JSON.parse(Buffer.concat(message.parts).toString())).toEqual({
+-            version: message.version,
+-            type: 'movie',
+-            count: 4_500,
+-            categories: [{ id: 7 }],
+-            items,
 -        });
-+    onReportCopied(success: boolean): void {
-+        this.copyResult.set({ issue: this.diagnostic(), success });
+-    } finally {
+-        port1.close();
+-    }
+-});
+diff --git a/apps/electron-backend/src/app/database/operations/phone-catalog.operations.ts b/apps/electron-backend/src/app/database/operations/phone-catalog.operations.ts
+index 311ae1e7..53af9317 100644
+--- a/apps/electron-backend/src/app/database/operations/phone-catalog.operations.ts
++++ b/apps/electron-backend/src/app/database/operations/phone-catalog.operations.ts
+@@ -19,7 +19,6 @@ import { alsoInFrenchCategory } from './also-in-french';
+ import { categoryWireShape } from './category.operations';
+ import { selectContentFields } from './content-fields';
+ import { getGlobalRecentlyAdded } from './content.operations';
+-import { phoneCatalogText, type PhoneCatalogText } from './phone-catalog-text';
+ import { enabledXtreamCatalogCondition } from './xtream-content-selection';
+ 
+ /**
+@@ -158,18 +157,3 @@ export async function getPhoneCatalogContent(
+         ? query.orderBy(asc(schema.content.id))
+         : query.orderBy(desc(schema.content.added));
+ }
+-
+-/** Both, as the text the PC's server takes: no row leaves the worker. */
+-export async function getPhoneCatalogText(
+-    db: AppDatabase,
+-    playlistId: string,
+-    type: 'live' | 'movie' | 'series'
+-): Promise<PhoneCatalogText> {
+-    const categories = await getPhoneCatalogCategories(
+-        db,
+-        playlistId,
+-        type === 'movie' ? 'movies' : type
+-    );
+-    const items = await getPhoneCatalogContent(db, playlistId, type);
+-    return phoneCatalogText(type, categories, items);
+-}
+diff --git a/apps/electron-backend/src/app/database/phone-catalog.sqlite.spec.ts b/apps/electron-backend/src/app/database/phone-catalog.sqlite.spec.ts
+index f41008a2..67e51ec0 100644
+--- a/apps/electron-backend/src/app/database/phone-catalog.sqlite.spec.ts
++++ b/apps/electron-backend/src/app/database/phone-catalog.sqlite.spec.ts
+@@ -71,15 +71,7 @@ it('gives the phone every row, marked by « French only », whatever the PC’s
+         const ticked = await read();
+         const pcScreensTicked = (await content.getContent(db, 'synthetic-x', 'movie')).map((r) => r.title).sort();
+         const boxAfterTicked = filter.isFrenchContentOnlyFilterActive();
+-        // What the worker answers (5-CATALOGUE-TELEPHONE-BLOQUE-MOTEUR-F5): the same rows, as text.
+-        const textOf = async (type) => JSON.parse(Buffer.concat((await phone.getPhoneCatalogText(db, 'synthetic-x', type)).parts).toString());
+-        const same = async (type, categoryType) => {
+-            const text = await textOf(type);
+-            const rows = { categories: await phone.getPhoneCatalogCategories(db, 'synthetic-x', categoryType), items: await phone.getPhoneCatalogContent(db, 'synthetic-x', type) };
+-            return text.type === type && text.count === rows.items.length && text.count > 0 && JSON.stringify([text.categories, text.items]) === JSON.stringify([rows.categories, rows.items]);
+-        };
+-        const asText = { movie: await same('movie', 'movies'), live: await same('live', 'live') };
+-        console.log(JSON.stringify({ asText, ticked, unticked, pcScreensTicked, pcScreensUnticked, boxAfterTicked, boxAfterUnticked }));
++        console.log(JSON.stringify({ ticked, unticked, pcScreensTicked, pcScreensUnticked, boxAfterTicked, boxAfterUnticked }));
+         sqlite.close();
+     `;
+     const out = JSON.parse(
+@@ -101,7 +93,6 @@ it('gives the phone every row, marked by « French only », whatever the PC’s
+         )
+     );
+ 
+-    expect(out.asText).toEqual({ movie: true, live: true });
+     // The PC's box changes nothing the phone receives.
+     expect(out.unticked).toEqual(out.ticked);
+     // Nor does the read leave the PC's box changed.
+diff --git a/apps/electron-backend/src/app/events/epg-query.service.sqlite.spec.ts b/apps/electron-backend/src/app/events/epg-query.service.sqlite.spec.ts
+index 62088fa5..832dbe5e 100644
+--- a/apps/electron-backend/src/app/events/epg-query.service.sqlite.spec.ts
++++ b/apps/electron-backend/src/app/events/epg-query.service.sqlite.spec.ts
+@@ -130,42 +130,6 @@ describe('EpgQueryService against a real SQLite database', () => {
+         expect(programs['guide channel 123']?.title).toBe('Show 123');
+     }, 60_000);
+ 
+-    it.each([
+-        ['its own source', SOURCE_URL],
+-        ['no source, an older row', null],
+-    ])(
+-        "returns a busy channel's schedule up to its newest programme, oldest first (%s)",
+-        async (_case, sourceUrl) => {
+-            const count = 5_003;
+-            const minute = (i: number) =>
+-                new Date(nowMs + i * 60_000).toISOString();
+-            const seed = new Database(shared.getDatabasePath());
+-            const insert = seed.prepare(
+-                'INSERT INTO epg_programs (channel_id, start, stop, title, source_url) VALUES (?, ?, ?, ?, ?)'
+-            );
+-            seed.transaction(() => {
+-                for (let i = 0; i < count; i++) {
+-                    insert.run(
+-                        'busy.channel',
+-                        minute(i),
+-                        minute(i + 1),
+-                        `Show ${i}`,
+-                        sourceUrl
+-                    );
+-                }
+-            })();
+-            seed.close();
+-
+-            const programs = await service.getChannelPrograms('busy.channel', {
+-                sourceUrls: [SOURCE_URL],
+-            });
+-
+-            expect(programs.map((program) => program.title)).toEqual(
+-                Array.from({ length: 5_000 }, (_, i) => `Show ${i + 3}`)
+-            );
+-        }
+-    );
+-
+     it('returns manual mappings from every chunk of a large key list', async () => {
+         const keys = Array.from(
+             { length: CHANNEL_COUNT },
+diff --git a/apps/electron-backend/src/app/events/epg-query.service.ts b/apps/electron-backend/src/app/events/epg-query.service.ts
+index 202bc171..949426ca 100644
+--- a/apps/electron-backend/src/app/events/epg-query.service.ts
++++ b/apps/electron-backend/src/app/events/epg-query.service.ts
+@@ -1,5 +1,5 @@
+ import { epgLogger } from '../util/epg-logger';
+-import { and, desc, eq, inArray, isNull, or, sql, type SQL } from 'drizzle-orm';
++import { and, eq, inArray, isNull, or, sql, type SQL } from 'drizzle-orm';
+ import {
+     ElectronBridgeEpgLookupOptions,
+     EpgChannelMetadata,
+@@ -48,13 +48,6 @@ const SQLITE_MAX_BOUND_PARAMETERS = 32_766;
+  */
+ const CURRENT_PROGRAM_FIXED_PARAMETERS = 3;
+ 
+-/**
+- * Most programmes one channel's schedule returns, counted from the NEWEST: a
+- * busy channel keeps some 2,900 over nine days, and counted from the oldest
+- * its schedule stopped before today.
+- */
+-const CHANNEL_PROGRAMS_LIMIT = 5000;
+-
+ export class EpgQueryService {
+     constructor(private readonly loggerLabel = '[EPG Events]') {}
+ 
+@@ -531,52 +524,59 @@ export class EpgQueryService {
+         return matchedCandidateIds;
      }
  
-     readonly visibleAlternatives = computed(() =>
+-    /** The channel's newest programmes, oldest first. */
+     private async selectChannelPrograms(
+         db: EpgDatabase,
+         channelId: string,
+-        sourceUrls: string[],
+-        options: { legacyOnly?: boolean } = {}
++        sourceUrls: string[]
+     ): Promise<EpgProgramSelectRow[]> {
+-        const newestFirst = await db
++        return (
++            db
++                .select()
++                .from(schema.epgPrograms)
++                .where(
++                    this.withProgramSourceScope(
++                        eq(schema.epgPrograms.channelId, channelId),
++                        sourceUrls
++                    )
++                )
++                // Collapse identical slots from multiple sources in SQL so the
++                // 500-row cap counts distinct programmes, not duplicate rows.
++                .groupBy(
++                    schema.epgPrograms.channelId,
++                    schema.epgPrograms.start,
++                    schema.epgPrograms.title
++                )
++                .orderBy(schema.epgPrograms.start)
++                .limit(500)
++        );
++    }
++
++    private async selectLegacyChannelPrograms(
++        db: EpgDatabase,
++        channelId: string,
++        sourceUrls: string[]
++    ): Promise<EpgProgramSelectRow[]> {
++        if (sourceUrls.length === 0) {
++            return [];
++        }
++
++        return db
+             .select()
+             .from(schema.epgPrograms)
+             .where(
+                 this.withProgramSourceScope(
+                     eq(schema.epgPrograms.channelId, channelId),
+                     sourceUrls,
+-                    options
++                    { legacyOnly: true }
+                 )
+             )
+-            // Collapse identical slots from multiple sources in SQL so the
+-            // cap counts distinct programmes, not duplicate rows.
+             .groupBy(
+                 schema.epgPrograms.channelId,
+                 schema.epgPrograms.start,
+                 schema.epgPrograms.title
+             )
+-            // The GROUP BY's own columns, all one way: SQLite sorts once.
+-            .orderBy(
+-                desc(schema.epgPrograms.channelId),
+-                desc(schema.epgPrograms.start),
+-                desc(schema.epgPrograms.title)
+-            )
+-            .limit(CHANNEL_PROGRAMS_LIMIT);
+-        return newestFirst.reverse();
+-    }
+-
+-    private async selectLegacyChannelPrograms(
+-        db: EpgDatabase,
+-        channelId: string,
+-        sourceUrls: string[]
+-    ): Promise<EpgProgramSelectRow[]> {
+-        if (sourceUrls.length === 0) {
+-            return [];
+-        }
+-
+-        return this.selectChannelPrograms(db, channelId, sourceUrls, {
+-            legacyOnly: true,
+-        });
++            .orderBy(schema.epgPrograms.start)
++            .limit(500);
+     }
+ 
+     private async selectCurrentProgramsForChannelIds(
+diff --git a/apps/electron-backend/src/app/services/database-damage-check.ts b/apps/electron-backend/src/app/services/database-damage-check.ts
+index e9181aa9..2034238e 100644
+--- a/apps/electron-backend/src/app/services/database-damage-check.ts
++++ b/apps/electron-backend/src/app/services/database-damage-check.ts
+@@ -8,19 +8,29 @@ import {
+     type DatabaseCheckOutcome,
+ } from '@iptvnator/shared/database';
+ import { DATABASE_CHECK_RUNNING } from '@iptvnator/shared/interfaces/ipc-commands';
+-import { askAWorkerOfItsOwn } from './database-worker-of-its-own';
++import type { DbCheckOperation } from '../workers/database-worker.types';
++import { DatabaseWorkerClient } from './database-worker-client';
+ import { nativeStrings, type NativeStrings } from './native-strings';
+ 
+ /**
+  * 4-24 c (idea 32, Hugo, 9 Dec 2026 at 20:32: « 32 oui » — « une base abîmée
+  * est rebâtie table par table »): the main process's side of the check.
+  *
+- * Each check runs in a database worker of its own
+- * (`database-worker-of-its-own.ts`): off the main process (the window stays
+- * alive through 3 s of `quick_check` on a 938 MB base, and the rows of a
+- * rebuild), and off the app's worker (its queue of reads never waits behind
+- * it).
++ * Each check runs in a database worker of its own, gone once it answers: off
++ * the main process (the window stays alive through 3 s of `quick_check` on a
++ * 938 MB base, and the rows of a rebuild), and off the app's worker (its
++ * queue of reads never waits behind it). Same bundle, already packaged: no
++ * new worker file.
+  */
++async function askAWorkerOfItsOwn<T>(operation: DbCheckOperation): Promise<T> {
++    const client = new DatabaseWorkerClient();
++    try {
++        return await client.request<T>(operation, null);
++    } finally {
++        await client.shutdown();
++    }
++}
++
+ let outcome: DatabaseCheckOutcome | null = null;
+ let running = false;
+ 
+diff --git a/apps/electron-backend/src/app/services/french-audio-listening.instance.spec.ts b/apps/electron-backend/src/app/services/french-audio-listening.instance.spec.ts
+index 26300642..df8e4cf1 100644
+--- a/apps/electron-backend/src/app/services/french-audio-listening.instance.spec.ts
++++ b/apps/electron-backend/src/app/services/french-audio-listening.instance.spec.ts
+@@ -4,8 +4,6 @@ import {
+ } from '@iptvnator/shared/interfaces';
+ 
+ const mockSend = jest.fn();
+-/** The database worker of its own the choice is asked to, and its end. */
+-const mockOwn = { request: jest.fn(), shutdown: jest.fn() };
+ const mockWindow = {
+     isDestroyed: () => false,
+     webContents: { send: mockSend },
+@@ -16,10 +14,6 @@ jest.mock('../app', () => ({
+ }));
+ jest.mock('./database-worker-client', () => ({
+     databaseWorkerClient: { request: jest.fn() },
+-    DatabaseWorkerClient: class {
+-        request = (...asked: unknown[]) => mockOwn.request(...asked);
+-        shutdown = () => mockOwn.shutdown();
+-    },
+ }));
+ jest.mock('../util/validated-axios', () => ({
+     requestWithValidatedRedirects: jest.fn(),
+@@ -60,19 +54,22 @@ const ACCOUNT = {
+     copiesChanged: false,
+ };
+ 
+-/** The workers' answers: these accounts' candidates, and their rows while they are in the base. */
+-function answer(accounts: (typeof ACCOUNT)[], present = new Set(['pl-1'])) {
+-    mockOwn.request.mockResolvedValue(accounts);
+-    request.mockImplementation(
+-        async (operation: string, payload?: { playlistId?: string }) =>
+-            operation === 'DB_GET_PLAYLIST' &&
+-            present.has(payload?.playlistId ?? '')
++/** The worker's answers: these accounts' candidates, and their rows while they are in the base. */
++const worker =
++    (accounts: (typeof ACCOUNT)[], present = new Set(['pl-1'])) =>
++    async (operation: string, payload?: { playlistId?: string }) => {
++        if (operation === 'DB_FRENCH_AUDIO_CANDIDATES') return accounts;
++        if (operation === 'DB_GET_PLAYLIST')
++            return present.has(payload?.playlistId ?? '')
+                 ? { id: payload?.playlistId }
+-                : null
+-    );
+-}
++                : null;
++        return undefined;
++    };
+ 
+-const candidateCalls = () => mockOwn.request.mock.calls;
++const candidateCalls = () =>
++    request.mock.calls.filter(
++        ([operation]) => operation === 'DB_FRENCH_AUDIO_CANDIDATES'
++    );
+ 
+ describe('the French-sound listening of the app (C142 a)', () => {
+     const savedEnv = { ...process.env };
+@@ -80,14 +77,15 @@ describe('the French-sound listening of the app (C142 a)', () => {
+     beforeEach(() => {
+         jest.useFakeTimers();
+         request.mockReset();
+-        mockOwn.request.mockReset().mockResolvedValue([]);
+-        mockOwn.shutdown.mockReset().mockResolvedValue(undefined);
+         fetchSheet.mockReset();
+         mockSend.mockReset();
+         (App as { mainWindow: unknown }).mainWindow = mockWindow;
+         delete process.env['IPTVNATOR_E2E_DATA_DIR'];
+         delete process.env['AURORA_FRENCH_AUDIO_START_MS'];
+         setFrenchContentOnlySetting(true);
++        request.mockImplementation(async (operation: string) =>
++            operation === 'DB_FRENCH_AUDIO_CANDIDATES' ? [] : undefined
++        );
+     });
+ 
+     afterEach(() => {
+@@ -124,7 +122,7 @@ describe('the French-sound listening of the app (C142 a)', () => {
+         await jest.advanceTimersByTimeAsync(1);
+         expect(candidateCalls()).toHaveLength(1);
+         // No hour: a title is read once, again only renamed (3R-ECOUTE-NEUFS-RENOMMES).
+-        expect(candidateCalls()[0]).toEqual(['DB_FRENCH_AUDIO_CANDIDATES', {}]);
++        expect(candidateCalls()[0][1]).toEqual({});
+ 
+         await jest.advanceTimersByTimeAsync(60 * 60 * 1000);
+         expect(candidateCalls()).toHaveLength(2);
+@@ -169,19 +167,21 @@ describe('the French-sound listening of the app (C142 a)', () => {
+     it('3R-ECOUTE-COMPTE-SUPPRIME: an account deleted on the PC is read no more, from its next sheet', async () => {
+         process.env['AURORA_FRENCH_AUDIO_START_MS'] = '0';
+         const present = new Set(['pl-1']);
+-        answer(
+-            [
+-                {
+-                    ...ACCOUNT,
+-                    candidates: [12, 13, 14].map((xtreamId) => ({
+-                        type: 'movie',
+-                        xtreamId,
+-                        title: `NL - ${xtreamId}`,
+-                        step: 2,
+-                    })),
+-                },
+-            ],
+-            present
++        request.mockImplementation(
++            worker(
++                [
++                    {
++                        ...ACCOUNT,
++                        candidates: [12, 13, 14].map((xtreamId) => ({
++                            type: 'movie',
++                            xtreamId,
++                            title: `NL - ${xtreamId}`,
++                            step: 2,
++                        })),
++                    },
++                ],
++                present
++            )
+         );
+         fetchSheet.mockImplementation(async () => {
+             // Deleted while its first sheet is read: the delete handler
+@@ -207,56 +207,11 @@ describe('the French-sound listening of the app (C142 a)', () => {
+         startFrenchAudioListening();
+         await jest.advanceTimersByTimeAsync(2 * 60 * 60 * 1000);
+         expect(request).not.toHaveBeenCalled();
+-        expect(mockOwn.request).not.toHaveBeenCalled();
+-    });
+-
+-    it('5-BASE-TRAVAUX-DE-FOND-A-PART: the choice reads the whole catalog in a worker of its own, never in the one the clicks wait for', async () => {
+-        process.env['AURORA_FRENCH_AUDIO_START_MS'] = '0';
+-        let choose: (accounts: unknown[]) => void = () => undefined;
+-        mockOwn.request.mockReturnValue(
+-            new Promise((resolve) => (choose = resolve))
+-        );
+-
+-        startFrenchAudioListening();
+-        await jest.advanceTimersByTimeAsync(5_000);
+-        // Still choosing: the app's worker was asked nothing.
+-        expect(candidateCalls()).toEqual([['DB_FRENCH_AUDIO_CANDIDATES', {}]]);
+-        expect(request).not.toHaveBeenCalled();
+-        expect(mockOwn.shutdown).not.toHaveBeenCalled();
+-
+-        // Chosen: that worker goes, and with the same French copies as before
+-        // the app's one has nothing to read again.
+-        choose([{ ...ACCOUNT, candidates: [] }]);
+-        await jest.advanceTimersByTimeAsync(0);
+-        expect(mockOwn.shutdown).toHaveBeenCalledTimes(1);
+-        expect(request).not.toHaveBeenCalled();
+-        expect(mockSend).not.toHaveBeenCalled();
+-    });
+-
+-    it('other French copies: the app’s worker reads them again, then the window is told', async () => {
+-        process.env['AURORA_FRENCH_AUDIO_START_MS'] = '0';
+-        const order: string[] = [];
+-        mockOwn.request.mockResolvedValue([
+-            { ...ACCOUNT, candidates: [], copiesChanged: false },
+-            { ...ACCOUNT, candidates: [], copiesChanged: true },
+-        ]);
+-        request.mockImplementation(async (operation: string) => {
+-            order.push(operation);
+-        });
+-        mockSend.mockImplementation((channel: string) => order.push(channel));
+-
+-        startFrenchAudioListening();
+-        await jest.advanceTimersByTimeAsync(1_000);
+-
+-        expect(order).toEqual([
+-            'DB_RELOAD_HEARD_FRENCH',
+-            HEARD_FRENCH_CHANGED_EVENT,
+-        ]);
+     });
+ 
+     it('reads a sheet outside the connectivity guard, writes the verdict through the worker, then tells the window', async () => {
+         process.env['AURORA_FRENCH_AUDIO_START_MS'] = '0';
+-        answer([ACCOUNT]);
++        request.mockImplementation(worker([ACCOUNT]));
+         fetchSheet.mockResolvedValue({
+             status: 200,
+             data: { info: { audio: { index: 1, tags: { language: 'fre' } } } },
+@@ -299,7 +254,7 @@ describe('the French-sound listening of the app (C142 a)', () => {
+ 
+     it('a sheet without a country has its original language asked of TMDB (3R-PISTES-LANGUE-ORIGINE-TMDB)', async () => {
+         process.env['AURORA_FRENCH_AUDIO_START_MS'] = '0';
+-        answer([ACCOUNT]);
++        request.mockImplementation(worker([ACCOUNT]));
+         fetchSheet.mockResolvedValue({
+             status: 200,
+             data: { info: { tmdb_id: '101' } },
+@@ -323,7 +278,7 @@ describe('the French-sound listening of the app (C142 a)', () => {
+ 
+     it('a sheet the server refuses counts as a failure, and a closed window is not told', async () => {
+         process.env['AURORA_FRENCH_AUDIO_START_MS'] = '0';
+-        answer([ACCOUNT]);
++        request.mockImplementation(worker([ACCOUNT]));
+         fetchSheet.mockResolvedValue({ status: 404, data: 'Not found' });
+ 
+         startFrenchAudioListening();
+diff --git a/apps/electron-backend/src/app/services/french-audio-listening.instance.ts b/apps/electron-backend/src/app/services/french-audio-listening.instance.ts
+index 9be947a0..b332465d 100644
+--- a/apps/electron-backend/src/app/services/french-audio-listening.instance.ts
++++ b/apps/electron-backend/src/app/services/french-audio-listening.instance.ts
+@@ -7,7 +7,6 @@ import {
+     onCatalogImported,
+ } from './catalog-imported-signal';
+ import { databaseWorkerClient } from './database-worker-client';
+-import { askAWorkerOfItsOwn } from './database-worker-of-its-own';
+ import {
+     getFrenchContentOnlySetting,
+     onFrenchContentOnlySettingChange,
+@@ -69,23 +68,11 @@ export function startFrenchAudioListening(): void {
+     const delay = firstPassDelayMs();
+     if (listening || delay === null) return;
+     const current = new FrenchAudioListening({
+-        // The choice reads every title of the catalog and every verdict in one
+-        // go, a minute after the start, then every hour: in the app's worker,
+-        // a click that needs the base waited for its end.
+-        candidates: async () => {
+-            const accounts = await askAWorkerOfItsOwn<FrenchAudioAccount[]>(
++        candidates: () =>
++            databaseWorkerClient.request<FrenchAudioAccount[]>(
+                 'DB_FRENCH_AUDIO_CANDIDATES',
+                 {}
+-            );
+-            // The French copies it wrote: the app's worker leaves out other
+-            // titles, before the screens are told.
+-            if (accounts.some((account) => account.copiesChanged))
+-                await databaseWorkerClient.request<boolean>(
+-                    'DB_RELOAD_HEARD_FRENCH',
+-                    {}
+-                );
+-            return accounts;
+-        },
++            ),
+         writeHeard: (playlistId, entries) =>
+             databaseWorkerClient.request<boolean>('DB_WRITE_HEARD_FRENCH', {
+                 playlistId,
+diff --git a/apps/electron-backend/src/app/services/hosted-catalog-push.spec.ts b/apps/electron-backend/src/app/services/hosted-catalog-push.spec.ts
+index eb9cfeb0..b2af7bb7 100644
+--- a/apps/electron-backend/src/app/services/hosted-catalog-push.spec.ts
++++ b/apps/electron-backend/src/app/services/hosted-catalog-push.spec.ts
+@@ -7,13 +7,11 @@ import {
+     type AuroraCatalog,
+     type AuroraCatalogType,
+ } from '@iptvnator/shared/interfaces';
+-import { phoneCatalogText } from '../database/operations/phone-catalog-text';
+ import {
+     signalCatalogChanged,
+     signalCatalogImported,
+ } from './catalog-imported-signal';
+ import { databaseWorkerClient } from './database-worker-client';
+-import { askAWorkerOfItsOwn } from './database-worker-of-its-own';
+ import { playlists, sharedXtreamAccounts } from './hosted-mirror-accounts';
+ import {
+     CATALOG_RECHECK_MS,
+@@ -27,9 +25,6 @@ import {
+ jest.mock('./database-worker-client', () => ({
+     databaseWorkerClient: { request: jest.fn() },
+ }));
+-jest.mock('./database-worker-of-its-own', () => ({
+-    askAWorkerOfItsOwn: jest.fn(),
+-}));
+ jest.mock('./hosted-mirror-accounts', () => ({
+     playlists: jest.fn(),
+     sharedXtreamAccounts: jest.fn(),
+@@ -127,16 +122,17 @@ function setup() {
+         if (catalog) held.set(url, catalog.version);
+         return new Response(null, { status: 204 });
+     });
+-    /** The base as its worker gives it: text. */
+-    const text = (type: AuroraCatalogType) =>
+-        phoneCatalogText(type, base.categories[type], base.rows[type]);
+     const db = {
+         importStatus: jest.fn(
+             async (_pcId: string, type: AuroraCatalogType) =>
+                 base.statuses[type]
+         ),
+-        catalog: jest.fn(async (_pcId: string, type: AuroraCatalogType) =>
+-            text(type)
++        categories: jest.fn(
++            async (_pcId: string, type: AuroraCatalogType) =>
++                base.categories[type]
++        ),
++        content: jest.fn(
++            async (_pcId: string, type: AuroraCatalogType) => base.rows[type]
+         ),
+     };
+     const accounts = jest.fn(async () => fake.accounts);
+@@ -162,7 +158,6 @@ function setup() {
+         );
+     return {
+         base,
+-        text,
+         held,
+         sent,
+         fake,
+@@ -209,7 +204,7 @@ describe('hosted catalog push (3R-TEL-CATALOGUE)', () => {
+             items: t.base.rows.movie,
+         });
+         // The series import is not done, the live one neither: not read.
+-        expect(t.db.catalog.mock.calls).toEqual([['pc-1', 'movie']]);
++        expect(t.db.content.mock.calls).toEqual([['pc-1', 'movie']]);
+         expect(t.log).not.toHaveBeenCalled();
+     });
+ 
+@@ -220,18 +215,18 @@ describe('hosted catalog push (3R-TEL-CATALOGUE)', () => {
+         await push.run();
+         expect(t.puts()).toHaveLength(1);
+         expect(t.sent).toHaveLength(2);
+-        expect(t.db.catalog).toHaveBeenCalledTimes(1);
++        expect(t.db.content).toHaveBeenCalledTimes(1);
+ 
+         // A signal with nothing changed: the base read, nothing sent.
+         push.changed();
+         await push.run();
+-        expect(t.db.catalog).toHaveBeenCalledTimes(2);
++        expect(t.db.content).toHaveBeenCalledTimes(2);
+         expect(t.sent).toHaveLength(2);
+ 
+         // 6 h later: read again, the server asked, nothing put.
+         t.fake.time += CATALOG_RECHECK_MS;
+         await push.run();
+-        expect(t.db.catalog).toHaveBeenCalledTimes(3);
++        expect(t.db.content).toHaveBeenCalledTimes(3);
+         expect(t.sent.map((one) => one.method)).toEqual([
+             'HEAD',
+             'PUT',
+@@ -285,7 +280,7 @@ describe('hosted catalog push (3R-TEL-CATALOGUE)', () => {
+         t.fake.session = { ...SESSION, instanceId: undefined };
+         await expect(push.run()).resolves.toBeUndefined();
+         expect(t.sent).toHaveLength(0);
+-        expect(t.db.catalog).not.toHaveBeenCalled();
++        expect(t.db.content).not.toHaveBeenCalled();
+ 
+         t.fake.session = SESSION;
+         t.fake.fails = 1;
+@@ -342,19 +337,19 @@ describe('hosted catalog push (3R-TEL-CATALOGUE)', () => {
+         let release: () => void = () => undefined;
+         let active = 0;
+         let most = 0;
+-        t.db.catalog.mockImplementationOnce(async (_pcId, type) => {
++        t.db.content.mockImplementationOnce(async (_pcId, type) => {
+             active++;
+             most = Math.max(most, active);
+             await new Promise<void>((resolve) => {
+                 release = () => resolve();
+             });
+             active--;
+-            return t.text(type);
++            return t.base.rows[type];
+         });
+ 
+         const first = push.run();
+         await turns();
+-        expect(t.db.catalog).toHaveBeenCalledTimes(1);
++        expect(t.db.content).toHaveBeenCalledTimes(1);
+         const second = push.run();
+         const third = push.run();
+         expect(second).toBe(first);
+@@ -383,15 +378,15 @@ describe('hosted catalog push (3R-TEL-CATALOGUE)', () => {
+ 
+         let release: () => void = () => undefined;
+         t.base.rows.movie = movieRows(2);
+-        t.db.catalog.mockImplementationOnce(async (_pcId, type) => {
++        t.db.content.mockImplementationOnce(async (_pcId, type) => {
+             await new Promise<void>((resolve) => {
+                 release = () => resolve();
+             });
+-            return t.text(type);
++            return t.base.rows[type];
+         });
+         push.changed();
+         await new Promise((resolve) => setTimeout(resolve, 40));
+-        expect(t.db.catalog).toHaveBeenCalledTimes(2);
++        expect(t.db.content).toHaveBeenCalledTimes(2);
+         push.stop();
+         release();
+         await push.idle();
+@@ -412,14 +407,14 @@ describe('hosted catalog push (3R-TEL-CATALOGUE)', () => {
+         const push = t.make();
+         await push.run();
+         expect(t.puts()).toHaveLength(2);
+-        const reads = t.db.catalog.mock.calls.length;
++        const reads = t.db.content.mock.calls.length;
+ 
+         // The movies changed in the base (a category hidden): put again.
+         t.base.categories.movie = [
+             { id: 7, category_name: 'Films', type: 'movies', hidden: true },
+         ];
+         await push.refresh('pc-1', 'movie');
+-        expect(t.db.catalog.mock.calls.slice(reads)).toEqual([
++        expect(t.db.content.mock.calls.slice(reads)).toEqual([
+             ['pc-1', 'movie'],
+         ]);
+         expect(t.puts()).toHaveLength(3);
+@@ -430,11 +425,11 @@ describe('hosted catalog push (3R-TEL-CATALOGUE)', () => {
+ 
+         // Asked again with nothing changed: read, nothing put.
+         await push.refresh('pc-1', 'movie');
+-        expect(t.db.catalog).toHaveBeenCalledTimes(reads + 2);
++        expect(t.db.content).toHaveBeenCalledTimes(reads + 2);
+         expect(t.puts()).toHaveLength(3);
+         // A plain pass after it reads nothing: each is as the server holds.
+         await push.run();
+-        expect(t.db.catalog).toHaveBeenCalledTimes(reads + 2);
++        expect(t.db.content).toHaveBeenCalledTimes(reads + 2);
+     });
+ 
+     it('refresh during a pass that already read it: the pass after reads it again', async () => {
+@@ -442,19 +437,19 @@ describe('hosted catalog push (3R-TEL-CATALOGUE)', () => {
+         const push = t.make();
+         await push.run();
+         let release = () => undefined as void;
+-        t.db.catalog.mockImplementationOnce(async (_pcId, type) => {
++        t.db.content.mockImplementationOnce(async (_pcId, type) => {
+             // Read before the change: the old rows.
+-            const read = t.text(type);
++            const rows = t.base.rows[type];
+             await new Promise<void>((resolve) => {
+                 release = () => resolve();
+             });
+-            return read;
++            return rows;
+         });
+         // A pass reads the movies (the old base)…
+         push.changed();
+         const first = push.run();
+         await turns();
+-        expect(t.db.catalog).toHaveBeenCalledTimes(2);
++        expect(t.db.content).toHaveBeenCalledTimes(2);
+         // …the phone's change is written meanwhile, its refresh asked.
+         t.base.rows.movie = movieRows(3);
+         const asked = push.refresh('pc-1', 'movie');
+@@ -494,9 +489,7 @@ describe('hosted catalog push (3R-TEL-CATALOGUE)', () => {
+         expect(t.puts()).toHaveLength(1);
+     });
+ 
+-    // 5-CATALOGUE-TELEPHONE-BLOQUE-MOTEUR-F5: 106 522 films read by the app's
+-    // worker, then rebuilt row by row in the main process, froze both.
+-    it('has a worker of its own read the catalog, as text, and a catalog imported reads it again', async () => {
++    it('reads the base on the worker channels the screens use, and a catalog imported reads it again', async () => {
+         jest.mocked(sharedXtreamAccounts).mockResolvedValue([
+             { pcId: 'pc-1', remoteId: 'remote-1' },
+         ]);
+@@ -504,11 +497,12 @@ describe('hosted catalog push (3R-TEL-CATALOGUE)', () => {
+             { _id: 'pc-1', xtreamContentTypes: ['movie', 'series'] },
+         ] as unknown as Awaited<ReturnType<typeof playlists>>);
+         const request = jest.mocked(databaseWorkerClient.request);
+-        request.mockResolvedValue('completed');
+-        const own = jest.mocked(askAWorkerOfItsOwn);
+-        own.mockImplementation(async (_operation, payload) =>
+-            phoneCatalogText('movie', [], [{ id: 2, payload }])
+-        );
++        request.mockImplementation(async (operation, payload) => {
++            if (operation === 'DB_GET_APP_STATE') return 'completed';
++            if (operation === 'DB_GET_CATEGORIES') return [{ id: 1, payload }];
++            if (operation === 'DB_GET_CONTENT') return [{ id: 2, payload }];
++            return null;
++        });
+         const fetch = jest.spyOn(globalThis, 'fetch').mockImplementation(
+             async (_url, init) =>
+                 new Response(null, {
+@@ -526,11 +520,25 @@ describe('hosted catalog push (3R-TEL-CATALOGUE)', () => {
+             ])
+         ).toEqual([
+             ['DB_GET_APP_STATE', { key: 'xtream-import-status:pc-1:movie' }],
++            // 3R-DIRECT-FR-TOUJOURS-F5: every row, marked, whatever the
++            // PC's « French only » — the phone lists them under its own.
++            [
++                'DB_GET_CATEGORIES',
++                { playlistId: 'pc-1', type: 'movies', languageMarks: true },
++            ],
++            [
++                'DB_GET_CONTENT',
++                { playlistId: 'pc-1', type: 'movie', languageMarks: true },
++            ],
+             ['DB_GET_APP_STATE', { key: 'xtream-import-status:pc-1:series' }],
+-        ]);
+-        expect(own.mock.calls).toEqual([
+-            ['DB_PHONE_CATALOG', { playlistId: 'pc-1', type: 'movie' }],
+-            ['DB_PHONE_CATALOG', { playlistId: 'pc-1', type: 'series' }],
++            [
++                'DB_GET_CATEGORIES',
++                { playlistId: 'pc-1', type: 'series', languageMarks: true },
++            ],
++            [
++                'DB_GET_CONTENT',
++                { playlistId: 'pc-1', type: 'series', languageMarks: true },
++            ],
+         ]);
+         expect(
+             fetch.mock.calls.map(([url, init]) => [String(url), init?.method])
+@@ -541,20 +549,32 @@ describe('hosted catalog push (3R-TEL-CATALOGUE)', () => {
+             [`${SESSION.apiUrl}/v1/aurora/catalog/remote-1/series`, 'PUT'],
+         ]);
+ 
+-        own.mockClear();
++        request.mockClear();
+         await push.run();
+-        expect(own).not.toHaveBeenCalled();
++        expect(
++            request.mock.calls.filter(
++                ([operation]) => operation === 'DB_GET_CONTENT'
++            )
++        ).toHaveLength(0);
+         signalCatalogImported();
+         await push.run();
+-        expect(own).toHaveBeenCalledTimes(2);
++        expect(
++            request.mock.calls.filter(
++                ([operation]) => operation === 'DB_GET_CONTENT'
++            )
++        ).toHaveLength(2);
+ 
+         // Any other change of a catalog (the live channels, a title gone)
+         // reads it again too.
+-        own.mockClear();
++        request.mockClear();
+         await push.run();
+         signalCatalogChanged();
+         await push.run();
+-        expect(own).toHaveBeenCalledTimes(2);
++        expect(
++            request.mock.calls.filter(
++                ([operation]) => operation === 'DB_GET_CONTENT'
++            )
++        ).toHaveLength(2);
+     });
+ });
+ 
+diff --git a/apps/electron-backend/src/app/services/hosted-catalog-push.ts b/apps/electron-backend/src/app/services/hosted-catalog-push.ts
+index 2b2a4004..3df868a0 100644
+--- a/apps/electron-backend/src/app/services/hosted-catalog-push.ts
++++ b/apps/electron-backend/src/app/services/hosted-catalog-push.ts
+@@ -1,3 +1,4 @@
++import { createHash } from 'node:crypto';
+ import { Readable } from 'node:stream';
+ import { pipeline } from 'node:stream/promises';
+ import { createGzip } from 'node:zlib';
+@@ -9,10 +10,8 @@ import {
+     normalizeXtreamContentTypes,
+     type AuroraCatalogType,
+ } from '@iptvnator/shared/interfaces';
+-import type { PhoneCatalogText } from '../database/operations/phone-catalog-text';
+ import { onCatalogChanged, onCatalogImported } from './catalog-imported-signal';
+ import { databaseWorkerClient } from './database-worker-client';
+-import { askAWorkerOfItsOwn } from './database-worker-of-its-own';
+ import { playlists, sharedXtreamAccounts } from './hosted-mirror-accounts';
+ 
+ /**
+@@ -27,6 +26,8 @@ import { playlists, sharedXtreamAccounts } from './hosted-mirror-accounts';
+ /** C252 b: the catalog is refreshed every 6 h; read again past that. */
+ export const CATALOG_RECHECK_MS = 6 * 60 * 60 * 1000;
+ const CATALOG_GZIP_LEVEL = 6;
++/** Rows serialized between two turns of the event loop. */
++const SLICE_ROWS = 2_000;
+ const RETRY_BASE_MS = 60_000;
+ const RETRY_MAX_MS = 30 * 60_000;
+ const HEAD_TIMEOUT_MS = 10_000;
+@@ -50,8 +51,8 @@ export interface CatalogAccount {
+ 
+ export interface CatalogDb {
+     importStatus(pcId: string, type: AuroraCatalogType): Promise<unknown>;
+-    /** The whole catalog, already text: no row comes to the main process. */
+-    catalog(pcId: string, type: AuroraCatalogType): Promise<PhoneCatalogText>;
++    categories(pcId: string, type: AuroraCatalogType): Promise<unknown>;
++    content(pcId: string, type: AuroraCatalogType): Promise<unknown>;
+ }
+ 
+ export interface CatalogPushDeps {
+@@ -63,6 +64,8 @@ export interface CatalogPushDeps {
+     readonly now?: () => number;
+     /** Delay of `schedule()`: the calls of one burst make one pass. */
+     readonly waitMs?: number;
++    /** Between two slices of rows. */
++    readonly yieldToLoop?: () => Promise<void>;
+ }
+ 
+ export interface CatalogPush {
+@@ -105,9 +108,20 @@ interface LiveSession {
+     readonly instanceId: string;
+ }
+ 
++interface Built {
++    readonly version: string;
++    /** Its rows: the phone's « Catalogue » box (T-TEL-COMPTES-CATALOGUE). */
++    readonly count: number;
++    /** The JSON, in pieces, the version first: gzip as they come. */
++    readonly parts: readonly string[];
++}
++
+ export function createCatalogPush(deps: CatalogPushDeps): CatalogPush {
+     const now = deps.now ?? Date.now;
+     const waitMs = deps.waitMs ?? 2_000;
++    const yieldToLoop =
++        deps.yieldToLoop ??
++        (() => new Promise<void>((resolve) => setImmediate(resolve)));
+     /** `pcId \n type` → what the server holds. */
+     const known = new Map<string, Known>();
+     /**
+@@ -148,6 +162,44 @@ export function createCatalogPush(deps: CatalogPushDeps): CatalogPush {
+         return response.status;
+     };
+ 
++    const build = async (
++        pcId: string,
++        type: AuroraCatalogType,
++        gen: number
++    ): Promise<Built | null> => {
++        const categories = await deps.db.categories(pcId, type);
++        const items = await deps.db.content(pcId, type);
++        if (gen !== generation) return null;
++        if (!Array.isArray(categories) || !Array.isArray(items))
++            throw new Error('the database gave no rows');
++        const head = JSON.stringify(categories);
++        const hash = createHash('sha1').update(`${type}\n${head}\n`);
++        const rows: string[] = [];
++        for (let start = 0; start < items.length; start += SLICE_ROWS) {
++            if (start > 0) {
++                await yieldToLoop();
++                if (gen !== generation) return null;
++            }
++            const slice = JSON.stringify(
++                items.slice(start, start + SLICE_ROWS)
++            ).slice(1, -1);
++            const piece = start > 0 ? `,${slice}` : slice;
++            hash.update(piece);
++            rows.push(piece);
++        }
++        const version = hash.digest('hex');
++        // The count follows the rows, so it changes only with the version.
++        return {
++            version,
++            count: items.length,
++            parts: [
++                `{"version":"${version}","type":"${type}","count":${items.length},"categories":${head},"items":[`,
++                ...rows,
++                ']}',
++            ],
++        };
++    };
++
+     const one = async (
+         session: LiveSession,
+         account: CatalogAccount,
+@@ -175,8 +227,8 @@ export function createCatalogPush(deps: CatalogPushDeps): CatalogPush {
+         )
+             return;
+         const mark = changes;
+-        const built = await deps.db.catalog(account.pcId, type);
+-        if (gen !== generation) return;
++        const built = await build(account.pcId, type, gen);
++        if (!built) return;
+         const checkedAt = now();
+         if (
+             same?.version === built.version &&
+@@ -346,7 +398,7 @@ export function createCatalogPush(deps: CatalogPushDeps): CatalogPush {
+ }
+ 
+ /** The gzip of the pieces, made by zlib off the main thread, as they come. */
+-async function gzipParts(parts: readonly Uint8Array[]): Promise<Buffer> {
++async function gzipParts(parts: readonly string[]): Promise<Buffer> {
+     const out: Buffer[] = [];
+     await pipeline(
+         Readable.from(parts),
+@@ -383,21 +435,23 @@ async function catalogAccounts(): Promise<CatalogAccount[]> {
+  * Every row of the PC's screens, each marked by « French only »'s rule
+  * whatever the PC's box (`phone-catalog.operations.ts`): the phone lists them
+  * under its own box (3R-DIRECT-FR-TOUJOURS-F5, 8 Dec 2026).
+- *
+- * Read and made text by a database worker of its own
+- * (5-CATALOGUE-TELEPHONE-BLOQUE-MOTEUR-F5): in the app's, 106 522 films kept
+- * every click that needs the base waiting; row by row, they froze the main
+- * process while it rebuilt them.
+  */
+ const workerCatalogDb: CatalogDb = {
+     importStatus: (pcId, type) =>
+         databaseWorkerClient.request<string | null>('DB_GET_APP_STATE', {
+             key: `xtream-import-status:${pcId}:${type}`,
+         }),
+-    catalog: (pcId, type) =>
+-        askAWorkerOfItsOwn<PhoneCatalogText>('DB_PHONE_CATALOG', {
++    categories: (pcId, type) =>
++        databaseWorkerClient.request<unknown[]>('DB_GET_CATEGORIES', {
++            playlistId: pcId,
++            type: type === 'movie' ? 'movies' : type,
++            languageMarks: true,
++        }),
++    content: (pcId, type) =>
++        databaseWorkerClient.request<unknown[]>('DB_GET_CONTENT', {
+             playlistId: pcId,
+             type,
++            languageMarks: true,
+         }),
+ };
+ 
+diff --git a/apps/electron-backend/src/app/services/sound-tracks-reading.instance.spec.ts b/apps/electron-backend/src/app/services/sound-tracks-reading.instance.spec.ts
+index e2f7df25..c1e1fbe1 100644
+--- a/apps/electron-backend/src/app/services/sound-tracks-reading.instance.spec.ts
++++ b/apps/electron-backend/src/app/services/sound-tracks-reading.instance.spec.ts
+@@ -2,8 +2,6 @@ import { HEARD_FRENCH_CHANGED_EVENT } from '@iptvnator/shared/interfaces';
+ 
+ const mockHandlers = new Map<string, () => unknown>();
+ const mockSend = jest.fn();
+-/** The database worker of its own the choice is asked to, and its end. */
+-const mockOwn = { request: jest.fn(), shutdown: jest.fn() };
+ let mockDownloads = false;
+ let mockFfmpeg: string | null = 'C:/synthetic/ffmpeg.exe';
+ jest.mock('electron', () => ({
+@@ -25,10 +23,6 @@ jest.mock('../app', () => ({
+ }));
+ jest.mock('./database-worker-client', () => ({
+     databaseWorkerClient: { request: jest.fn() },
+-    DatabaseWorkerClient: class {
+-        request = (...asked: unknown[]) => mockOwn.request(...asked);
+-        shutdown = () => mockOwn.shutdown();
+-    },
+ }));
+ jest.mock('./french-audio-listening.instance', () => ({
+     readSheet: jest.fn(),
+@@ -61,9 +55,11 @@ describe('the reading of the sound tracks, in the app', () => {
+         const { databaseWorkerClient } =
+             await import('./database-worker-client');
+         const request = databaseWorkerClient.request as jest.Mock;
+-        request.mockReset().mockResolvedValue(true);
+-        mockOwn.request.mockReset().mockResolvedValue([ACCOUNT]);
+-        mockOwn.shutdown.mockReset().mockResolvedValue(undefined);
++        request
++            .mockReset()
++            .mockImplementation(async (operation: string) =>
++                operation === 'DB_SOUND_TRACKS_TO_READ' ? [ACCOUNT] : true
++            );
+         const { readSheet } = await import('./french-audio-listening.instance');
+         (readSheet as jest.Mock)
+             .mockReset()
+@@ -94,13 +90,8 @@ describe('the reading of the sound tracks, in the app', () => {
+         const url =
+             'http://synthetic.example:8080/movie/synthetic-user/synthetic-pass/12.mkv';
+         expect(await pass()).toBe(url);
+-        // 5-BASE-TRAVAUX-DE-FOND-A-PART: every verdict is weighed in a worker
+-        // of its own, gone after; the one the clicks wait for writes only.
+-        expect(mockOwn.request.mock.calls).toEqual([
+-            ['DB_SOUND_TRACKS_TO_READ', { limit: 30, except: [] }],
+-        ]);
+-        expect(mockOwn.shutdown).toHaveBeenCalledTimes(1);
+         expect(request.mock.calls).toEqual([
++            ['DB_SOUND_TRACKS_TO_READ', { limit: 30, except: [] }],
+             [
+                 'DB_NOTE_SOUND_TRACKS',
+                 {
+@@ -126,7 +117,6 @@ describe('the reading of the sound tracks, in the app', () => {
+         const off = await start(false);
+         expect(await off.pass()).toBeNull();
+         expect(off.request).not.toHaveBeenCalled();
+-        expect(mockOwn.request).not.toHaveBeenCalled();
+ 
+         mockDownloads = true;
+         const busy = await start(true);
+diff --git a/apps/electron-backend/src/app/services/sound-tracks-reading.instance.ts b/apps/electron-backend/src/app/services/sound-tracks-reading.instance.ts
+index 6a616b30..89f3a3ed 100644
+--- a/apps/electron-backend/src/app/services/sound-tracks-reading.instance.ts
++++ b/apps/electron-backend/src/app/services/sound-tracks-reading.instance.ts
+@@ -5,7 +5,6 @@ import type { SoundTracksAccount } from '../database/operations/sound-tracks.ope
+ import { hasDownloadsUnderWay } from '../events/database/download-runtime';
+ import { resolveBundledFfmpeg } from './audio-relay/audio-relay-binary';
+ import { databaseWorkerClient } from './database-worker-client';
+-import { askAWorkerOfItsOwn } from './database-worker-of-its-own';
+ import { readSheet } from './french-audio-listening.instance';
+ import { getFrenchContentOnlySetting } from './french-content-only-setting';
+ import { readSoundTracks, remoteSoundTracksFile } from './sound-tracks-file';
+@@ -18,10 +17,8 @@ function soundTracksReading(): SoundTracksReading {
+     if (reading) return reading;
+     const ffmpeg = resolveBundledFfmpeg();
+     reading = new SoundTracksReading({
+-        // Asked while nothing plays, so while he looks for a film: every
+-        // verdict is weighed, out of the way of his clicks.
+         toRead: (limit, except) =>
+-            askAWorkerOfItsOwn<SoundTracksAccount[]>(
++            databaseWorkerClient.request<SoundTracksAccount[]>(
+                 'DB_SOUND_TRACKS_TO_READ',
+                 { limit, except }
+             ),
+diff --git a/apps/electron-backend/src/app/workers/database-worker-french-content-only.spec.ts b/apps/electron-backend/src/app/workers/database-worker-french-content-only.spec.ts
+index 3ef1cd4b..d57c1737 100644
+--- a/apps/electron-backend/src/app/workers/database-worker-french-content-only.spec.ts
++++ b/apps/electron-backend/src/app/workers/database-worker-french-content-only.spec.ts
+@@ -4,7 +4,6 @@ import { join } from 'node:path';
+ import type {
+     DbWorkerIncomingMessage,
+     DbWorkerMessage,
+-    DbWorkerRequestMessage,
+ } from './database-worker.types';
+ import { createParentPortHarness } from './worker-performance-cancellation.test-helpers';
+ 
+@@ -52,10 +51,6 @@ describe('database worker French-only content', () => {
+             './database.worker-connection',
+             '../database/operations/phone-catalog.operations',
+             '../database/operations/content.operations',
+-            '../database/operations/tmdb-card-titles.operations',
+-            '../database/operations/placeholder-playlists',
+-            '../database/operations/french-audio-candidates.operations',
+-            '../database/operations/sound-tracks.operations',
+         ]) {
+             jest.dontMock(mocked);
+         }
+@@ -184,78 +179,6 @@ describe('database worker French-only content', () => {
+         );
+     });
+ 
+-    // 5-BASE-TRAVAUX-DE-FOND-A-PART: a worker of its own goes once it
+-    // answered. The French names its searches would need are read for nothing,
+-    // and the deletion of an « Imported Playlist » source would be cut short.
+-    it('prepares no search and deletes no source for a question asked of a worker of its own', async () => {
+-        const names = jest.fn();
+-        const scanOnce = jest.fn();
+-        jest.doMock(
+-            '../database/operations/tmdb-card-titles.operations',
+-            () => ({
+-                ...jest.requireActual(
+-                    '../database/operations/tmdb-card-titles.operations'
+-                ),
+-                readFrenchNamesOnce: names,
+-            })
+-        );
+-        jest.doMock('../database/operations/placeholder-playlists', () => ({
+-            createPlaceholderPlaylistCleanup: () => ({ scanOnce }),
+-        }));
+-        jest.doMock(
+-            '../database/operations/french-audio-candidates.operations',
+-            () => ({
+-                ...jest.requireActual(
+-                    '../database/operations/french-audio-candidates.operations'
+-                ),
+-                getFrenchAudioCandidates: async () => ['listened next'],
+-            })
+-        );
+-        jest.doMock('../database/operations/sound-tracks.operations', () => ({
+-            ...jest.requireActual(
+-                '../database/operations/sound-tracks.operations'
+-            ),
+-            soundTracksToRead: () => ['read next'],
+-        }));
+-        jest.doMock('../database/operations/phone-catalog.operations', () => ({
+-            ...jest.requireActual(
+-                '../database/operations/phone-catalog.operations'
+-            ),
+-            getPhoneCatalogText: async () => ({ count: 0, parts: [] }),
+-        }));
+-        const { handle, port } = await startWorker({ frenchContentOnly: true });
+-        const ask = async (
+-            operation: DbWorkerRequestMessage['operation'],
+-            payload: object
+-        ) => {
+-            await handle({
+-                type: 'request',
+-                requestId: operation,
+-                operation,
+-                payload,
+-            });
+-            return port.postMessage.mock.calls.at(-1)?.[0];
+-        };
+-
+-        expect(await ask('DB_FRENCH_AUDIO_CANDIDATES', {})).toMatchObject({
+-            success: true,
+-            result: ['listened next'],
+-        });
+-        expect(
+-            await ask('DB_SOUND_TRACKS_TO_READ', { limit: 30, except: [] })
+-        ).toMatchObject({ success: true, result: ['read next'] });
+-        expect(
+-            await ask('DB_PHONE_CATALOG', { playlistId: 'pc-1', type: 'live' })
+-        ).toMatchObject({ success: true, result: { count: 0 } });
+-        expect(names).not.toHaveBeenCalled();
+-        expect(scanOnce).not.toHaveBeenCalled();
+-
+-        // The app's worker, at its first request, as before.
+-        await ask('DB_RELOAD_HEARD_FRENCH', {});
+-        expect(names).toHaveBeenCalledTimes(1);
+-        expect(scanOnce).toHaveBeenCalledTimes(1);
+-    });
+-
+     // 3R-TEL-ACCUEIL-NOUVEAUTES-F5: the PC's push asks the newest for the
+     // phone with the rule forced (`frenchRule`), whatever the PC's box; the
+     // PC's own Home asks without it, as before.
+@@ -302,44 +225,4 @@ describe('database worker French-only content', () => {
+         expect(pc).toHaveBeenLastCalledWith({}, 'all', 24, undefined);
+         expect(phone).toHaveBeenCalledTimes(2);
+     });
+-
+-    // 5-CATALOGUE-TELEPHONE-BLOQUE-MOTEUR-F5: any other answer is copied, as
+-    // before; this one, 43 MB of films, is handed over.
+-    it('answers the phone its catalog as text, its memory handed over', async () => {
+-        const parts = [new Uint8Array(3), new Uint8Array(5)];
+-        const read = jest
+-            .fn()
+-            .mockResolvedValue({ version: 'v', count: 1, parts });
+-        jest.doMock('../database/operations/phone-catalog.operations', () => ({
+-            ...jest.requireActual(
+-                '../database/operations/phone-catalog.operations'
+-            ),
+-            getPhoneCatalogText: read,
+-        }));
+-        const { handle, port } = await startWorker({});
+-        const ask = async (operation: DbWorkerRequestMessage['operation']) => {
+-            port.postMessage.mockClear();
+-            await handle({
+-                type: 'request',
+-                requestId: 'phone-1',
+-                operation,
+-                payload: { playlistId: 'pc-1', type: 'movie' },
+-            });
+-            return port.postMessage.mock.calls as unknown[][];
+-        };
+-
+-        expect(await ask('DB_PHONE_CATALOG')).toEqual([
+-            [
+-                expect.objectContaining({
+-                    success: true,
+-                    result: { version: 'v', count: 1, parts },
+-                }),
+-                parts.map((part) => part.buffer),
+-            ],
+-        ]);
+-        expect(read).toHaveBeenCalledWith({}, 'pc-1', 'movie');
+-        expect(await ask('DB_RELOAD_HEARD_FRENCH')).toEqual([
+-            [expect.objectContaining({ success: true, result: true })],
+-        ]);
+-    });
+ });
+diff --git a/apps/electron-backend/src/app/workers/database-worker.types.ts b/apps/electron-backend/src/app/workers/database-worker.types.ts
+index 15b8389c..4d091308 100644
+--- a/apps/electron-backend/src/app/workers/database-worker.types.ts
++++ b/apps/electron-backend/src/app/workers/database-worker.types.ts
+@@ -94,9 +94,8 @@ export type DbWorkerOperation = (typeof DB_WORKER_OPERATIONS)[number];
+  * tracks are read in their files (Hugo, 20 Dec 2026); so do the accounts whose
+  * series wait for their list's backdrops, and the list itself (C158 a); so do
+  * the provider's lists of a catalog update by difference (R5, C207 b); so does
+- * the Firebase read-back that wrote titles heard (3R-ECOUTE-TOUT); so does
+- * the catalog the PC puts on its server for the phone (3R-TEL-CATALOGUE); so
+- * do the two checks of the base (4-24 c, `DB_CHECK_OPERATIONS`).
++ * the Firebase read-back that wrote titles heard (3R-ECOUTE-TOUT); so do the
++ * two checks of the base (4-24 c, `DB_CHECK_OPERATIONS`).
+  */
+ export const DB_MAIN_PROCESS_WORKER_OPERATIONS = [
+     'DB_FRENCH_AUDIO_CANDIDATES',
+@@ -106,7 +105,6 @@ export const DB_MAIN_PROCESS_WORKER_OPERATIONS = [
+     'DB_SERIES_BACKDROP_FILL_ACCOUNTS',
+     'DB_FILL_SERIES_BACKDROPS',
+     'DB_SYNC_XTREAM_CATALOG',
+-    'DB_PHONE_CATALOG',
+     'DB_CHECK_MARKED_DATABASE',
+     'DB_QUICK_CHECK',
+ ] as const;
+@@ -122,20 +120,6 @@ export const DB_CHECK_OPERATIONS = [
+ 
+ export type DbCheckOperation = (typeof DB_CHECK_OPERATIONS)[number];
+ 
+-/**
+- * The long reads asked of a database worker of their own, gone once it
+- * answers (`database-worker-of-its-own.ts`): in the app's worker, the clicks
+- * waited for their end.
+- */
+-export const DB_LONG_READ_OPERATIONS = [
+-    'DB_FRENCH_AUDIO_CANDIDATES',
+-    'DB_SOUND_TRACKS_TO_READ',
+-    'DB_PHONE_CATALOG',
+-] as const satisfies readonly DbMainProcessWorkerOperation[];
+-
+-export type DbOwnWorkerOperation =
+-    DbCheckOperation | (typeof DB_LONG_READ_OPERATIONS)[number];
+-
+ export type DbMainProcessWorkerOperation =
+     (typeof DB_MAIN_PROCESS_WORKER_OPERATIONS)[number];
+ 
+diff --git a/apps/electron-backend/src/app/workers/database.worker.ts b/apps/electron-backend/src/app/workers/database.worker.ts
+index da427d3e..f92c5b2e 100644
+--- a/apps/electron-backend/src/app/workers/database.worker.ts
++++ b/apps/electron-backend/src/app/workers/database.worker.ts
+@@ -34,7 +34,6 @@ import type {
+     DbWorkerRequestMessage,
+ } from './database-worker.types';
+ import {
+-    DB_LONG_READ_OPERATIONS,
+     DB_OPERATION_NAMES,
+     DB_OPERATION_PHASES,
+ } from './database-worker.types';
+@@ -65,13 +64,10 @@ import {
+     searchContent,
+ } from '../database/operations/content.operations';
+ import {
+-    getPhoneCatalogText,
++    getPhoneCatalogCategories,
++    getPhoneCatalogContent,
+     getPhoneRecentlyAdded,
+ } from '../database/operations/phone-catalog.operations';
+-import {
+-    handedOver,
+-    type PhoneCatalogText,
+-} from '../database/operations/phone-catalog-text';
+ import { setContentMetadataIfMissing } from '../database/operations/content-metadata.operations';
+ import { titlesToldApartByCountryInPlaylist } from '../database/operations/title-countries.operations';
+ import {
+@@ -292,11 +288,9 @@ function serializeError(error: unknown) {
+     };
+ }
+ 
+-/** `memory`: handed over with the message, not copied. */
+-function postMessage(message: DbWorkerMessage, memory?: ArrayBuffer[]): void {
++function postMessage(message: DbWorkerMessage): void {
+     flushWorkerSqlStatementCount();
+-    if (memory) parentPort?.postMessage(message, memory);
+-    else parentPort?.postMessage(message);
++    parentPort?.postMessage(message);
+ }
+ 
+ function postEvent(requestId: string, event: DbOperationEvent): void {
+@@ -493,19 +487,11 @@ async function executeRequest(
+     performanceCapture: WorkerPerformanceCapture | null = null
+ ) {
+     const db = await getWorkerDatabase();
+-    // A worker of its own goes once it answered: neither a search nor a list
+-    // is asked of it, and a deletion it began would be cut short.
+-    if (
+-        !(DB_LONG_READ_OPERATIONS as readonly string[]).includes(
+-            message.operation
+-        )
+-    ) {
+-        // C144 a: the searches' French names, read once before any search needs them.
+-        readFrenchNamesOnce(db);
+-        // 3B-SUPPR-COMPTE-BLOQUE: the « Imported Playlist » rows IPTVnator's
+-        // position save made, hidden before any list is read, then deleted.
+-        placeholderPlaylists.scanOnce(db, getWorkerSqlite);
+-    }
++    // C144 a: the searches' French names, read once before any search needs them.
++    readFrenchNamesOnce(db);
++    // 3B-SUPPR-COMPTE-BLOQUE: the « Imported Playlist » rows IPTVnator's
++    // position save made, hidden before any list is read, then deleted.
++    placeholderPlaylists.scanOnce(db, getWorkerSqlite);
+ 
+     switch (message.operation) {
+         case 'DB_HAS_CATEGORIES': {
+@@ -520,7 +506,16 @@ async function executeRequest(
+             const payload = message.payload as {
+                 playlistId: string;
+                 type: 'live' | 'movies' | 'series';
++                /** The phone's catalog: every row, each marked `fr`. */
++                languageMarks?: boolean;
+             };
++            if (payload.languageMarks === true) {
++                return getPhoneCatalogCategories(
++                    db,
++                    payload.playlistId,
++                    payload.type
++                );
++            }
+             const capturePhase =
+                 createWorkerPerformancePhaseAdapter(performanceCapture);
+             return getCategories(
+@@ -597,7 +592,16 @@ async function executeRequest(
+             const payload = message.payload as {
+                 playlistId: string;
+                 type: 'live' | 'movie' | 'series';
++                /** The phone's catalog: every row, each marked `fr`. */
++                languageMarks?: boolean;
+             };
++            if (payload.languageMarks === true) {
++                return getPhoneCatalogContent(
++                    db,
++                    payload.playlistId,
++                    payload.type
++                );
++            }
+             const capturePhase =
+                 createWorkerPerformancePhaseAdapter(performanceCapture);
+             return getContent(
+@@ -1018,16 +1022,6 @@ async function executeRequest(
+             );
+         }
+ 
+-        // The phone's catalog, asked to a worker of its own
+-        // (`hosted-catalog-push.ts`): every row, each marked `fr`, as text.
+-        case 'DB_PHONE_CATALOG': {
+-            const payload = message.payload as {
+-                playlistId: string;
+-                type: 'live' | 'movie' | 'series';
+-            };
+-            return getPhoneCatalogText(db, payload.playlistId, payload.type);
+-        }
+-
+         // A Firebase read-back wrote titles heard: read again (3R-ECOUTE-TOUT).
+         case 'DB_RELOAD_HEARD_FRENCH':
+             reloadHeardFrenchOnNextRead();
+@@ -1708,21 +1702,16 @@ parentPort.on('message', async (message: DbWorkerIncomingMessage) => {
+     })();
+ 
+     if (execution.success) {
+-        postMessage(
+-            {
+-                type: 'response',
+-                requestId: message.requestId,
+-                success: true,
+-                result: execution.result,
+-                performance: stampWorkerPerformanceResponsePostedEpoch(
+-                    performanceCapture,
+-                    execution.performance
+-                ),
+-            },
+-            message.operation === 'DB_PHONE_CATALOG'
+-                ? handedOver(execution.result as PhoneCatalogText)
+-                : undefined
+-        );
++        postMessage({
++            type: 'response',
++            requestId: message.requestId,
++            success: true,
++            result: execution.result,
++            performance: stampWorkerPerformanceResponsePostedEpoch(
++                performanceCapture,
++                execution.performance
++            ),
++        });
+     } else {
+         console.error(
+             loggerLabel,

@@ -11,7 +11,6 @@ import { Overlay } from '@angular/cdk/overlay';
 import { Store } from '@ngrx/store';
 import { StorageMap } from '@ngx-pwa/local-storage';
 import { TranslatePipe } from '@ngx-translate/core';
-import { OnTouchPipe } from '@iptvnator/pipes';
 import { MockPipe } from 'ng-mocks';
 import { BehaviorSubject, of } from 'rxjs';
 import {
@@ -26,7 +25,6 @@ import {
 import { EpgService } from '@iptvnator/epg/data-access';
 import { PlaylistContextFacade } from '@iptvnator/playlist/shared/util';
 import {
-    CATALOG_LIST_SEARCH,
     LiveLayoutSidebarStateService,
     liveSidebarStateStorageKey,
 } from '@iptvnator/portal/shared/util';
@@ -84,8 +82,7 @@ describe('VideoPlayerComponent — collapsible channels rail', () => {
         id: 'playlist-1',
         view: 'all',
     });
-    /** What is typed in the bar, the address not written yet. */
-    const typed = signal('');
+    const queryParams$ = new BehaviorSubject<Record<string, string>>({});
     const channels$ = new BehaviorSubject<Channel[]>([]);
     const activeChannel$ = new BehaviorSubject<Channel | null>(null);
     const currentEpgProgram$ = new BehaviorSubject<EpgProgram | null>(null);
@@ -158,7 +155,7 @@ describe('VideoPlayerComponent — collapsible channels rail', () => {
         channels.set([]);
         channels$.next([]);
         channelsLoading.set(false);
-        typed.set('');
+        queryParams$.next({});
         routeParams$.next({ id: playlistId(), view: 'all' });
 
         await TestBed.configureTestingModule({
@@ -168,7 +165,7 @@ describe('VideoPlayerComponent — collapsible channels rail', () => {
                     provide: ActivatedRoute,
                     useValue: {
                         params: routeParams$.asObservable(),
-                        queryParams: of({}),
+                        queryParams: queryParams$.asObservable(),
                         snapshot: {
                             queryParams: {},
                         },
@@ -183,10 +180,6 @@ describe('VideoPlayerComponent — collapsible channels rail', () => {
                     },
                 },
                 { provide: Store, useValue: storeMock },
-                {
-                    provide: CATALOG_LIST_SEARCH,
-                    useValue: { query: typed, input: jest.fn() },
-                },
                 translateServiceProvider,
                 {
                     provide: Overlay,
@@ -263,7 +256,6 @@ describe('VideoPlayerComponent — collapsible channels rail', () => {
                         StubChannelListHiddenStateComponent,
                         StubM3uLiveTilesComponent,
                         StubSidebarComponent,
-                        OnTouchPipe,
                         MockPipe(
                             TranslatePipe,
                             (value: string | null | undefined) => value ?? ''
@@ -496,16 +488,11 @@ describe('VideoPlayerComponent — collapsible channels rail', () => {
             expect(sidebarState.withoutList()).toBeNull();
         });
 
-        // The cause held here (5-M3U-CHAQUE-LETTRE-F8): the tiles read `q`,
-        // which the shell writes 0.3 s after the last letter.
-        it('hands the tiles the bar’s search, each letter as it is typed', () => {
+        it('hands the tiles the bar’s search', () => {
             fixture.detectChanges();
             expect(tiles()?.searchTerm()).toBe('');
 
-            typed.set('n');
-            fixture.detectChanges();
-            expect(tiles()?.searchTerm()).toBe('n');
-            typed.set('news ');
+            queryParams$.next({ q: 'news' });
             fixture.detectChanges();
             expect(tiles()?.searchTerm()).toBe('news');
         });

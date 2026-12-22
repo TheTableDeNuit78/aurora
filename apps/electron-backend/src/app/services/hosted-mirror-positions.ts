@@ -148,7 +148,6 @@ export async function mirrorPositions(run: MirrorRun): Promise<void> {
                     ...(row.episodeNumber != null
                         ? { episodeNumber: row.episodeNumber }
                         : {}),
-                    ...(row.audioCodec ? { audioCodec: row.audioCodec } : {}),
                 },
             };
         } else if (theirs) {

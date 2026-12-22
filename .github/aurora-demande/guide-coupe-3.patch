@@ -1,0 +1,13 @@
+diff --git a/apps/electron-backend/src/app/events/epg-query.service.ts b/apps/electron-backend/src/app/events/epg-query.service.ts
+index 202bc17..a3bc40c 100644
+--- a/apps/electron-backend/src/app/events/epg-query.service.ts
++++ b/apps/electron-backend/src/app/events/epg-query.service.ts
+@@ -562,7 +562,7 @@ export class EpgQueryService {
+                 desc(schema.epgPrograms.title)
+             )
+             .limit(CHANNEL_PROGRAMS_LIMIT);
+-        return newestFirst.reverse();
++        return newestFirst;
+     }
+ 
+     private async selectLegacyChannelPrograms(

@@ -71,7 +71,7 @@
     font-variant-numeric: tabular-nums;
     pointer-events: none;
     z-index: 3;
-    animation: player-controls-feedback 700ms ease-out -16ms forwards;
+    animation: player-controls-feedback 700ms ease-out forwards;
 }
 
 .player-controls__feedback mat-icon {
@@ -94,6 +94,7 @@
     }
     100% {
         opacity: 0;
+        transform: translate(-50%, -50%) scale(1);
     }
 }
 

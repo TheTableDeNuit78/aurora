@@ -3,10 +3,7 @@ import { TestBed } from '@angular/core/testing';
 import { ActivatedRoute, Router } from '@angular/router';
 import { TranslateService } from '@ngx-translate/core';
 import { UnifiedCollectionDataService } from '@iptvnator/portal/shared/data-access';
-import {
-    CATALOG_LIST_SEARCH,
-    UnifiedCollectionItem,
-} from '@iptvnator/portal/shared/util';
+import { UnifiedCollectionItem } from '@iptvnator/portal/shared/util';
 import { DialogService } from '@iptvnator/ui/components';
 import { createHistoryActions, HISTORY_PILLS } from './unified-history-actions';
 
@@ -24,10 +21,7 @@ describe('createHistoryActions', () => {
         removeRecentItemsBatch: jest.Mock;
     };
 
-    function setup(
-        rows: UnifiedCollectionItem[],
-        listSearch: { input: jest.Mock } | null = null
-    ) {
+    function setup(rows: UnifiedCollectionItem[]) {
         router = { navigate: jest.fn().mockResolvedValue(true) };
         dialog = { openConfirmDialog: jest.fn() };
         data = {
@@ -39,7 +33,6 @@ describe('createHistoryActions', () => {
             providers: [
                 { provide: Router, useValue: router },
                 { provide: ActivatedRoute, useValue: route },
-                { provide: CATALOG_LIST_SEARCH, useValue: listSearch },
                 { provide: DialogService, useValue: dialog },
                 { provide: UnifiedCollectionDataService, useValue: data },
                 {
@@ -98,18 +91,7 @@ describe('createHistoryActions', () => {
         expect(dialog.openConfirmDialog).not.toHaveBeenCalled();
     });
 
-    // 5-FAVORIS-HISTORIQUE-CHAQUE-LETTRE-F6: each letter was a navigation.
-    it('hands each letter to the shell’s search, which writes ?q= once the typing pauses', () => {
-        const input = jest.fn();
-        const actions = setup([], { input });
-
-        for (const typed of ['a', 'al', '']) actions.filter(typed);
-
-        expect(input.mock.calls).toEqual([['a'], ['al'], ['']]);
-        expect(router.navigate).not.toHaveBeenCalled();
-    });
-
-    it('writes the filter in IPTVnator’s ?q=, in place, without a shell', () => {
+    it('writes the filter in IPTVnator’s ?q=, in place', () => {
         const actions = setup([]);
 
         actions.filter('ali');

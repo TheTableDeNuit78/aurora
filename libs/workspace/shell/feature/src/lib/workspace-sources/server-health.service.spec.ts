@@ -114,7 +114,7 @@ describe('ServerHealthService (4-19)', () => {
         ]);
     });
 
-    it('calls a backup silent after its wait, and cuts the request', async () => {
+    it('calls a backup silent after its wait, the other asked meanwhile, and cuts the request', async () => {
         jest.useFakeTimers();
         let signal: AbortSignal | undefined;
         getAccountInfo.mockImplementation(({ serverUrl }, options) => {
@@ -127,6 +127,7 @@ describe('ServerHealthService (4-19)', () => {
         expect(service.testing()).toBe(true);
         await jest.advanceTimersByTimeAsync(BACKUP_ANSWER_TIMEOUT_MS - 1);
         expect(signal?.aborted).toBe(false);
+        expect(getAccountInfo).toHaveBeenCalledTimes(2);
         expect(service.testing()).toBe(true);
         await jest.advanceTimersByTimeAsync(1);
         await done;

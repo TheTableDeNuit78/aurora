@@ -11,30 +11,19 @@ import {
     type ParamMap,
     Router,
 } from '@angular/router';
-import { MockStore, provideMockStore } from '@ngrx/store/testing';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
-import {
-    selectAllPlaylistsMeta,
-    selectPlaylistsLoadFailed,
-    selectPlaylistsLoadingFlag,
-} from '@iptvnator/m3u-state';
 import {
     type DownloadItem,
     DownloadsService,
     PlaylistsService,
 } from '@iptvnator/services';
 import {
-    CATALOG_LIST_SEARCH,
-    type CatalogListSearch,
     PORTAL_SHELL_ACTIONS,
     PortalCollectionContextService,
 } from '@iptvnator/portal/shared/util';
-import type {
-    PlaylistMeta,
-    XtreamCategory,
-} from '@iptvnator/shared/interfaces';
+import type { Playlist, XtreamCategory } from '@iptvnator/shared/interfaces';
 import { DialogService } from '@iptvnator/ui/components';
-import { BehaviorSubject, NEVER, type Observable, Subject } from 'rxjs';
+import { BehaviorSubject, type Observable, Subject } from 'rxjs';
 import { DownloadLibraryNavigationService } from './download-library-navigation.service';
 import type { DownloadActionResult } from './download-actions';
 import { DownloadManagerActionsService } from './download-manager-actions.service';
@@ -74,8 +63,8 @@ interface ExpectedDownloadsComponent {
     setFilter(filter: string): void;
 }
 
-function playlist(id: string, title: string): PlaylistMeta {
-    return { _id: id, title } as PlaylistMeta;
+function playlist(id: string, title: string): Playlist {
+    return { _id: id, title } as Playlist;
 }
 
 describe('DownloadsComponent', () => {
@@ -94,6 +83,7 @@ describe('DownloadsComponent', () => {
         };
     };
     let router: { url: string; navigate: jest.Mock };
+    let playlistItems: BehaviorSubject<Playlist[]>;
     let collectionContext: PortalCollectionContextService;
     let dialogConfigs: ConfirmConfig[];
     let dialogActionListener:
@@ -135,13 +125,10 @@ describe('DownloadsComponent', () => {
     };
     let snackBar: { open: jest.Mock };
     let matDialog: { open: jest.Mock };
-    /** What the shell lends a page built after it is set; none by default. */
-    let listSearch: CatalogListSearch | null;
 
     const success = async () => ({ success: true });
 
     beforeEach(async () => {
-        listSearch = null;
         downloads = signal<DownloadItem[]>([]);
         throughputSnapshot = signal<ThroughputPanelData>({
             rate: 0,
@@ -167,6 +154,10 @@ describe('DownloadsComponent', () => {
             url: '/workspace/downloads?q=signal',
             navigate: jest.fn(async () => true),
         };
+        playlistItems = new BehaviorSubject([
+            playlist('playlist-a', 'Alpha source'),
+            playlist('playlist-b', 'Beta source'),
+        ]);
         dialogConfigs = [];
         dialogClosed = new Subject<void>();
         dialogActionUnsubscribe = jest.fn();
@@ -251,25 +242,12 @@ describe('DownloadsComponent', () => {
                     provide: DownloadsService,
                     useValue: downloadsService,
                 },
-                // The accounts come from the app's store: asked, the database
-                // would never answer here.
                 {
                     provide: PlaylistsService,
-                    useValue: { getAllPlaylists: jest.fn(() => NEVER) },
+                    useValue: {
+                        getAllPlaylists: () => playlistItems.asObservable(),
+                    },
                 },
-                provideMockStore({
-                    selectors: [
-                        {
-                            selector: selectAllPlaylistsMeta,
-                            value: [
-                                playlist('playlist-a', 'Alpha source'),
-                                playlist('playlist-b', 'Beta source'),
-                            ],
-                        },
-                        { selector: selectPlaylistsLoadingFlag, value: true },
-                        { selector: selectPlaylistsLoadFailed, value: false },
-                    ],
-                }),
                 {
                     provide: DialogService,
                     useValue: {
@@ -294,10 +272,6 @@ describe('DownloadsComponent', () => {
                             useValue: navigation,
                         },
                         { provide: MatDialog, useValue: matDialog },
-                        {
-                            provide: CATALOG_LIST_SEARCH,
-                            useFactory: () => listSearch,
-                        },
                         DownloadManagerActionsService,
                     ],
                 },
@@ -444,7 +418,7 @@ describe('DownloadsComponent', () => {
         );
     });
 
-    it('keeps the folder tail visible while exposing the complete path, and changes it within the click', () => {
+    it('keeps the folder tail visible while exposing the complete path', () => {
         const folder = '/Users/viewer/Media/Very Long Folder/Downloads';
         downloadsService.downloadFolder.set(folder);
         fixture.detectChanges();
@@ -464,11 +438,6 @@ describe('DownloadsComponent', () => {
                 .querySelector('[data-test-id="downloads-folder"]')
                 ?.getAttribute('title')
         ).toBe(folder);
-
-        fixture.nativeElement
-            .querySelector('[data-test-id="downloads-change-folder"]')
-            .click();
-        expect(downloadsService.selectFolder).toHaveBeenCalledTimes(1);
     });
 
     it('shapes the loading state as both queue rows and poster cards', () => {
@@ -553,9 +522,7 @@ describe('DownloadsComponent', () => {
     });
 
     it('keeps retained offline downloads visible after the last source is removed', async () => {
-        const store = TestBed.inject(MockStore);
-        store.overrideSelector(selectAllPlaylistsMeta, []);
-        store.refreshState();
+        playlistItems.next([]);
         downloads.set([
             download(4, {
                 playlistId: 'removed-playlist',
@@ -719,45 +686,6 @@ describe('DownloadsComponent', () => {
         expect(component.model().active.map(({ item }) => item.id)).toEqual([
             2,
         ]);
-    });
-
-    // The cause held here (5-TELECHARGEMENTS-CHAQUE-LETTRE-F8): the rows read
-    // `q`, which the shell writes 0.3 s after the last letter.
-    it('filters its rows at each letter of its field, before the address has it', () => {
-        fixture.destroy();
-        const typed = signal('');
-        listSearch = {
-            query: typed,
-            input: (value) => typed.set(value),
-            pageField: signal(true),
-        };
-        downloads.set([
-            download(1, { title: 'Needle movie', status: 'downloading' }),
-            download(2, { title: 'Other movie', status: 'downloading' }),
-        ]);
-        fixture = TestBed.createComponent(DownloadsComponent);
-        fixture.detectChanges();
-        const root = fixture.nativeElement as HTMLElement;
-        const shown = () =>
-            [1, 2].filter((id) =>
-                root.querySelector(`[data-test-id="download-queue-item-${id}"]`)
-            );
-        const type = (letters: string) => {
-            const field = root.querySelector(
-                '[data-test-id="page-list-search"]'
-            ) as HTMLInputElement;
-            field.value = letters;
-            field.dispatchEvent(new Event('input'));
-            fixture.detectChanges();
-        };
-        expect(shown()).toEqual([1, 2]);
-
-        type('nee');
-        expect(shown()).toEqual([1]);
-        type('oth ');
-        expect(shown()).toEqual([2]);
-        type('');
-        expect(shown()).toEqual([1, 2]);
     });
 
     // C125 (Hugo, 24 Nov 2026): an old « Enregistrements » address

@@ -310,8 +310,6 @@ export const playbackPositions = sqliteTable(
         positionSeconds: integer('position_seconds').notNull().default(0),
         // Total duration in seconds (for percentage calculation)
         durationSeconds: integer('duration_seconds'),
-        // The sound the relay read in the file (5-FILM-SON-RETENU)
-        audioCodec: text('audio_codec'),
         // Last updated timestamp
         updatedAt: text('updated_at').default(sql`CURRENT_TIMESTAMP`),
     },
@@ -416,15 +414,5 @@ export const tmdbMetadata = sqliteTable(
             table.lookupKey,
             table.language
         ),
-        cardTitlesIdx: index('tmdb_metadata_card_titles')
-            .on(
-                table.language,
-                sql`${table.mediaType} DESC`,
-                table.lookupKey,
-                table.payload
-            )
-            .where(
-                sql`lookup_key >= 'cardTitle:' AND lookup_key < 'cardTitle;' AND payload IS NOT NULL`
-            ),
     })
 );

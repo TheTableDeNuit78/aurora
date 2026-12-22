@@ -162,22 +162,45 @@ describe('M3uLiveTilesComponent', () => {
             'name-asc'
         );
 
-        // 5-M3U-CHAQUE-LETTRE-F8: the tiles follow each letter, so a letter
-        // filters the sorted channels and never sorts them again.
-        fixture.componentRef.setInput('searchTerm', 't');
-        const sort = jest.spyOn(Array.prototype, 'sort');
-        const found = names(fixture.componentInstance.rows());
-        const sorts = sort.mock.calls.length;
-        sort.mockRestore();
-        expect(found).toEqual(['Arte', 'TF1']);
-        expect(sorts).toBe(0);
-
         fixture.componentRef.setInput('searchTerm', ' ÂRT ');
         fixture.detectChanges();
         expect(names(page().rows())).toEqual(['Arte']);
         // The header still counts the whole list.
         expect(page().channels()).toHaveLength(2);
         expect(page().searchField()).toBe(false);
+    });
+
+    // The lock of the cause (5-DIRECT-F5): each letter typed read and folded
+    // the name of every channel again, then sorted what it had found.
+    it('reads each channel once, however many letters are typed', () => {
+        let reads = 0;
+        const counted = (name: string): Channel =>
+            Object.defineProperty(channel(name), 'name', {
+                get: () => {
+                    reads += 1;
+                    return name;
+                },
+            });
+        fixture.componentInstance.sort().set('name-asc');
+        fixture.componentRef.setInput('channels', [
+            counted('TF1'),
+            counted('Téva'),
+            counted('Arte'),
+        ]);
+        const type = (term: string) => {
+            fixture.componentRef.setInput('searchTerm', term);
+            return fixture.componentInstance.rows().map((row) => row.id);
+        };
+        const ids = (...found: string[]) =>
+            found.map((name) => channel(name).id);
+
+        expect(type('t')).toEqual(ids('Arte', 'Téva', 'TF1'));
+        const afterFirstLetter = reads;
+        expect(afterFirstLetter).toBeGreaterThan(0);
+
+        expect(type('te')).toEqual(ids('Arte', 'Téva'));
+        expect(type('tev')).toEqual(ids('Téva'));
+        expect(reads).toBe(afterFirstLetter);
     });
 
     it('counts the favourites the list has, and keeps or drops one', () => {

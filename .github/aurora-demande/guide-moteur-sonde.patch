@@ -1,0 +1,47 @@
+diff --git a/apps/electron-backend/src/app/events/epg-query.service.sqlite.spec.ts b/apps/electron-backend/src/app/events/epg-query.service.sqlite.spec.ts
+index 62088fa..c30a87f 100644
+--- a/apps/electron-backend/src/app/events/epg-query.service.sqlite.spec.ts
++++ b/apps/electron-backend/src/app/events/epg-query.service.sqlite.spec.ts
+@@ -179,3 +179,42 @@ describe('EpgQueryService against a real SQLite database', () => {
+         );
+     });
+ });
++
++describe('guide probe', () => {
++    const { execFileSync } = jest.requireActual('node:child_process');
++    const { pathToFileURL } = jest.requireActual('node:url');
++    const folder = mkdtempSync(join(tmpdir(), 'guide-probe-'));
++    const root = pathToFileURL(join(process.cwd(), '/')).href;
++    let said: string;
++    try {
++        said = execFileSync(
++            jest
++                .requireActual('node:module')
++                .createRequire(__filename)('electron'),
++            [
++                '--import',
++                'tsx',
++                '--eval',
++                'const ROOT = ' + JSON.stringify(root) + ';' + "const { default: Database } = await import('better-sqlite3');\n// tsx gives a CommonJS module whole under \"default\": its names are not all listed beside it.\nconst named = (m) => ({ ...(m.default ?? {}), ...m });\nconst shared = named(await import('@iptvnator/shared/database'));\nfor (const name of ['initDatabase', 'getDatabasePath', 'closeDatabase'])\n    if (typeof shared[name] !== 'function') throw new Error('missing ' + name + ' among ' + Object.keys(shared).length);\nconst { EpgQueryService } = named(await import(ROOT + 'apps/electron-backend/src/app/events/epg-query.service.ts'));\nconst { EpgGuideQueryService } = named(await import(ROOT + 'apps/electron-backend/src/app/events/epg-guide-query.service.ts'));\nconst DAY = 86400000;\nconst now = Date.now();\nconst iso = (ms) => new Date(ms).toISOString();\nawait shared.initDatabase();\nconst sqlite = new Database(shared.getDatabasePath());\nsqlite.exec('DROP TRIGGER IF EXISTS epg_programs_ai');\nconst SOURCE = 'https://guide.example.com/epg.xml';\nconst ids = [];\nsqlite.transaction(() => {\n    const channel = sqlite.prepare('INSERT INTO epg_channels (id, display_name, source_url) VALUES (?, ?, ?)');\n    const program = sqlite.prepare('INSERT INTO epg_programs (channel_id, start, stop, title, description, source_url) VALUES (?, ?, ?, ?, ?, ?)');\n    const text = 'Une description comme les siennes, longue de cent vingt lettres environ, avec des accents et des noms : été, forêt, garçon. ';\n    for (let i = 0; i < 3983; i++) {\n        channel.run('Chaine' + i + '.fr', 'FR - Chaine ' + i, SOURCE);\n        if (i >= 2901) continue;\n        ids.push('Chaine' + i + '.fr');\n        // One channel in 1,000 has 2,924 programmes, as his busiest.\n        const count = i % 1000 === 7 ? 2924 : 225;\n        const step = (8.6 * DAY) / count;\n        for (let k = 0; k < count; k++) {\n            const start = now - 8 * DAY + k * step;\n            program.run('Chaine' + i + '.fr', iso(start), iso(start + step), 'Programme ' + (k % 40), text, SOURCE);\n        }\n    }\n})();\nconst query = new EpgQueryService('[probe]');\nconst guide = new EpgGuideQueryService(query, '[probe]');\nconst said = {};\nconst time = async (name, run) => {\n    const times = [];\n    let size = 0;\n    for (let i = 0; i < 6; i++) {\n        const before = performance.now();\n        const answer = await run();\n        times.push(performance.now() - before);\n        size = Array.isArray(answer) ? answer.length : Object.values(answer).filter(Boolean).length;\n    }\n    said[name] = [times[0], times.slice(1).sort((a, b) => a - b)[2]].map((ms) => Math.round(ms * 10) / 10).concat(size);\n};\nconst marks = (list) => list.map(() => '?').join(',');\nconst slack = [iso(now + 2 * DAY), iso(now - 2 * DAY)];\n// The query of today, as raw as the one it is compared with.\nconst airingNow = (list) =>\n    sqlite\n        .prepare('SELECT * FROM epg_programs WHERE channel_id IN (' + marks(list) + ') AND datetime(start) <= datetime(?) AND datetime(stop) >= datetime(?) GROUP BY channel_id LIMIT ' + list.length)\n        .all(...list, iso(now), iso(now));\nconst airing = (list) =>\n    sqlite\n        .prepare('SELECT * FROM epg_programs WHERE channel_id IN (' + marks(list) + ') AND start < ? AND stop > ? AND datetime(start) <= datetime(?) AND datetime(stop) >= datetime(?) GROUP BY channel_id LIMIT ' + list.length)\n        .all(...list, ...slack, iso(now), iso(now));\nconst covered = (list) =>\n    sqlite\n        .prepare('SELECT id FROM epg_channels WHERE id IN (' + marks(list) + ') AND EXISTS (SELECT 1 FROM epg_programs p WHERE p.channel_id = epg_channels.id AND p.start < ? AND p.stop > ? AND datetime(p.start) < datetime(?) AND datetime(p.stop) > datetime(?) ORDER BY p.start DESC LIMIT 1)')\n        .all(...list, iso(now + 3 * DAY), slack[1], iso(now + DAY), iso(now));\nconst oldest = (id) => sqlite.prepare('SELECT * FROM epg_programs WHERE channel_id = ? GROUP BY channel_id, start, title ORDER BY start LIMIT 500').all(id);\nconst whole = (id) =>\n    sqlite\n        .prepare('SELECT * FROM epg_programs WHERE channel_id = ? GROUP BY channel_id, start, title ORDER BY channel_id DESC, start DESC, title DESC LIMIT 5000')\n        .all(id)\n        .reverse();\nfor (const size of [60, 500, 2901]) {\n    const list = ids.slice(0, size);\n    await time('now' + size, () => query.getCurrentProgramsBatch(list, { nowMs: now }));\n    await time('now' + size + 'a', () => airingNow(list));\n    await time('now' + size + 'b', () => airing(list));\n}\nconst thousand = ids.slice(0, 1000);\nawait time('cover', () => guide.getProgramCoverage({ channelIds: thousand, fromMs: now, toMs: now + DAY }));\nawait time('coverb', () => covered(thousand));\nawait time('names', () => query.getChannelMetadata(thousand));\nawait time('hundred', () => guide.getProgramsForChannels({ channelIds: ids.slice(0, 100), fromMs: now - DAY / 2, toMs: now + DAY / 2 }));\nawait time('one', () => query.getChannelPrograms(ids[1]));\nawait time('onea', () => oldest(ids[1]));\nawait time('oneb', () => whole(ids[1]));\nawait time('busy', () => query.getChannelPrograms(ids[7]));\nawait time('busya', () => oldest(ids[7]));\nawait time('busyb', () => whole(ids[7]));\n// The same programme, row for row, whichever way it is read.\nconst before = await query.getCurrentProgramsBatch(ids, { nowMs: now });\nsaid.same = airing(ids).every((row) => before[row.channel_id]?.start === row.start);\nsaid.plan = sqlite.prepare('EXPLAIN QUERY PLAN SELECT * FROM epg_programs WHERE channel_id = ? GROUP BY channel_id, start, title ORDER BY channel_id DESC, start DESC, title DESC LIMIT 5000').all('x').map((row) => row.detail).join(' + ');\nconsole.log(JSON.stringify(said));\nsqlite.close();\nshared.closeDatabase();\n",
++            ],
++            {
++                cwd: process.cwd(),
++                encoding: 'utf8',
++                env: {
++                    ...process.env,
++                    ELECTRON_RUN_AS_NODE: '1',
++                    IPTVNATOR_E2E_DATA_DIR: folder,
++                    TSX_TSCONFIG_PATH: join(process.cwd(), 'tsconfig.base.json'),
++                },
++            }
++        )
++            .trim()
++            .split('\n')
++            .pop() as string;
++    } catch (error) {
++        said = String(error).slice(-600);
++    }
++    it(`guide probe ${said}`, () => {
++        throw new Error('read the title');
++    });
++});

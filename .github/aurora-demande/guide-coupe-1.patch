@@ -1,0 +1,13 @@
+diff --git a/apps/electron-backend/src/app/events/epg-query.service.ts b/apps/electron-backend/src/app/events/epg-query.service.ts
+index 202bc17..b86da7d 100644
+--- a/apps/electron-backend/src/app/events/epg-query.service.ts
++++ b/apps/electron-backend/src/app/events/epg-query.service.ts
+@@ -53,7 +53,7 @@ const CURRENT_PROGRAM_FIXED_PARAMETERS = 3;
+  * busy channel keeps some 2,900 over nine days, and counted from the oldest
+  * its schedule stopped before today.
+  */
+-const CHANNEL_PROGRAMS_LIMIT = 5000;
++const CHANNEL_PROGRAMS_LIMIT = 500;
+ 
+ export class EpgQueryService {
+     constructor(private readonly loggerLabel = '[EPG Events]') {}

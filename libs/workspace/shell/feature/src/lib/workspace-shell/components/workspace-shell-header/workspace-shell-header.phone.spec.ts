@@ -1,13 +1,11 @@
 import { createRequire } from 'node:module';
 import { resolve } from 'node:path';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { By } from '@angular/platform-browser';
 import { MatIconButton } from '@angular/material/button';
 import { MatIcon } from '@angular/material/icon';
 import { MatTooltip } from '@angular/material/tooltip';
 import { NoopAnimationsModule } from '@angular/platform-browser/animations';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
-import { OnTouchPipe } from '@iptvnator/pipes';
 import { NEVER, of } from 'rxjs';
 import { LayoutSlideDirective } from '../../layout-slide.directive';
 import { TOUCH_PHONE_MEDIA } from '../../services/helpers/touch-phone';
@@ -213,10 +211,7 @@ describe('the magnifier on a phone held upright', () => {
         const matchMedia = (query: string): MediaQueryList =>
             query === TOUCH_PHONE_MEDIA
                 ? phoneQuery
-                : new FakeMediaQueryList(
-                      query,
-                      phone && query === '(hover: none) and (pointer: coarse)'
-                  );
+                : new FakeMediaQueryList(query, false);
         Object.defineProperty(globalThis, 'matchMedia', {
             configurable: true,
             writable: true,
@@ -252,7 +247,6 @@ describe('the magnifier on a phone held upright', () => {
                         MatIcon,
                         MatIconButton,
                         MatTooltip,
-                        OnTouchPipe,
                         TranslatePipe,
                     ],
                 },
@@ -325,27 +319,7 @@ describe('the magnifier on a phone held upright', () => {
 
     it('keeps the field in its magnifier where no page searches (an M3U list)', async () => {
         onDevice(true);
-        const host = await render({
-            searchOpensPage: false,
-            backTarget: {
-                label: () => 'Retour à la liste',
-                escapeShortcut: () => true,
-            },
-            headerSidebarToggle: {
-                expanded: true,
-                tooltip: 'Basculer la liste (Ctrl+B)',
-                ariaLabel: 'Masquer la liste',
-            },
-        });
-
-        // A finger kept on a button shows its hint: no key in it
-        // (3R-TEL-BULLES-CTRL-F8).
-        const hint = (css: string) =>
-            fixture.debugElement.query(By.css(css)).injector.get(MatTooltip)
-                .message;
-        expect(hint('.header-back')).toBe('Retour à la liste');
-        expect(hint('.search-field')).toBe('WORKSPACE.SHELL.SEARCH_LABEL');
-        expect(hint('.header-sidebar-toggle')).toBe('Masquer la liste');
+        const host = await render({ searchOpensPage: false });
 
         expect(host.querySelector('button.search-loupe')).toBeNull();
         expect(
@@ -401,40 +375,6 @@ describe('the magnifier on a phone held upright', () => {
         fixture.detectChanges();
         expect(host.querySelector('.search-loupe')).toBeNull();
     });
-
-    // 3R-TEL-DIRECT-BOUTON-GUIDE-F6 (Hugo, 8 Dec 2026 at 02:31: « Je veux
-    // toujours pas de guide sur le téléphone »): the live page's guide button,
-    // an account's as a playlist's, is the PC's.
-    it.each(['xtream-epg-guide', 'm3u-epg-guide'])(
-        'draws no guide button (%s) on the phone, and gives it back off it',
-        async (id) => {
-            onDevice(true);
-            const action = {
-                id,
-                icon: 'grid_view',
-                tooltipKey: 'TOP_MENU.OPEN_EPG_GUIDE',
-                ariaLabelKey: 'TOP_MENU.OPEN_EPG_GUIDE',
-                run: jest.fn(),
-            };
-            const host = await render({ headerShortcut: action });
-            const button = () => host.querySelector('.header-shortcut');
-            expect(button()).toBeNull();
-
-            // Any other page's button stays on the phone.
-            fixture.componentRef.setInput('headerShortcut', {
-                ...action,
-                id: 'another-action',
-            });
-            fixture.detectChanges();
-            expect(button()).not.toBeNull();
-
-            fixture.componentRef.setInput('headerShortcut', action);
-            phoneQuery.matches = false;
-            phoneQuery.dispatchEvent(new Event('change'));
-            fixture.detectChanges();
-            expect(button()?.getAttribute('data-test-id')).toBe(id);
-        }
-    );
 
     // Its ⚡ opened the command palette, gone from the app
     // (3R-PALETTE-CTRL-K-SUPPRIMER-F1): the field holds its input alone.

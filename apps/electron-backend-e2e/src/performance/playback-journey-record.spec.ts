@@ -148,7 +148,6 @@ function measurement(
             beforeClick: [
                 request(0, '/player_api.php?action=get_live_streams', 8_000),
             ],
-            rendererClock: { aheadMs: 6.44, roundTripMs: 0.8 },
             toPlaying: [
                 request(7, STREAM_ROUTE, 10_020),
                 request(
@@ -420,7 +419,7 @@ test('rejects activity that moved between the settle snapshot and the click', ()
                     preStart: { domMutations: 54, lastMutationEpochMs: 1 },
                 },
             }),
-        /activity-before-click-dom-ipc-http, \/player_api\.php\?action=get_live_streams 2000 ms before, clock 6\.4 ms ahead/
+        /activity-before-click-dom-ipc-http/
     );
 });
 

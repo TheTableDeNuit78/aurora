@@ -1,18 +1,10 @@
 <ng-content select="ng-template[unifiedCollectionDetail]"></ng-content>
 
-<!-- The open title, and the one kept off the page while its player goes on
-     small (unified-collection-sheet-aside.ts). -->
-@for (sheet of detailSheets(); track sheet.key) {
-    <div class="collection-sheet" [appCollectionSheetAside]="sheet.aside">
-        <ng-container
-            [ngTemplateOutlet]="detailTemplate()?.templateRef ?? null"
-            [ngTemplateOutletContext]="sheet.context"
-        />
-    </div>
-}
-
-@if (detailContext()) {
-    <!-- The open title stands in place of all that follows. -->
+@if (detailContext(); as detailContext) {
+    <ng-container
+        [ngTemplateOutlet]="detailTemplate()?.templateRef ?? null"
+        [ngTemplateOutletContext]="detailContext"
+    />
 } @else if (isDetailPending()) {
     <app-portal-detail-shell [isLoading]="true" [backAvailable]="false" />
 } @else if (isLoading() && isFirstLoad()) {
@@ -155,16 +147,7 @@
                             : 'LAYOUT.HIDE_CHANNELS_LIST'
                         ) | translate
                     "
-                    [matTooltip]="
-                        'LAYOUT.TOGGLE_SIDEBAR_TOOLTIP'
-                            | translate
-                            | onTouch
-                                : ((isSidebarCollapsed()
-                                      ? 'LAYOUT.SHOW_CHANNELS_LIST'
-                                      : 'LAYOUT.HIDE_CHANNELS_LIST'
-                                  )
-                                      | translate)
-                    "
+                    [matTooltip]="'LAYOUT.TOGGLE_SIDEBAR_TOOLTIP' | translate"
                     [attr.aria-pressed]="isSidebarCollapsed()"
                     (click)="toggleSidebar()"
                 >
@@ -675,7 +658,7 @@
                 type="text"
                 [placeholder]="'WORKSPACE.HISTORY.FILTER' | translate"
                 [attr.aria-label]="'WORKSPACE.HISTORY.FILTER' | translate"
-                [value]="listSearch?.query() ?? workspaceSearchTerm()"
+                [value]="workspaceSearchTerm()"
                 (input)="favorites.filter($any($event.target).value)"
             />
         </div>

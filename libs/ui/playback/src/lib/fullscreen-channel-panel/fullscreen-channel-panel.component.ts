@@ -19,7 +19,6 @@ import { MatIconModule } from '@angular/material/icon';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { onEscapeUnderTooltip } from '@iptvnator/services';
 import { TranslatePipe } from '@ngx-translate/core';
-import { OnTouchPipe } from '@iptvnator/pipes';
 import { ControlsFullscreen } from '../player-controls/controls-fullscreen';
 import { FullscreenChannelPanelState } from './fullscreen-channel-panel-state';
 import {
@@ -78,7 +77,6 @@ function targetsEditable(event: KeyboardEvent): boolean {
         MatIconModule,
         MatTooltipModule,
         NgTemplateOutlet,
-        OnTouchPipe,
         TranslatePipe,
     ],
     changeDetection: ChangeDetectionStrategy.OnPush,

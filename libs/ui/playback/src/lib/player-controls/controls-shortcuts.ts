@@ -156,16 +156,13 @@ export class ControlsShortcuts {
             return;
         }
 
-        // A key kept down comes again and again (`repeat`): the jumps and the
-        // volume go on, a toggle waits for the next press
-        // (3R-TOUCHE-TENUE-LECTEUR-F8).
         switch (action) {
             case 'toggle-fullscreen':
                 if (!handlers.canToggleFullscreen()) {
                     return;
                 }
                 event.preventDefault();
-                if (!event.repeat) handlers.toggleFullscreen();
+                handlers.toggleFullscreen();
                 return;
             case 'seek-back':
                 if (!handlers.canSeek()) {
@@ -200,14 +197,14 @@ export class ControlsShortcuts {
                     return;
                 }
                 event.preventDefault();
-                if (!event.repeat) handlers.toggleMute();
+                handlers.toggleMute();
                 return;
             case 'picture-format':
                 if (!handlers.canChangePictureFormat?.()) {
                     return;
                 }
                 event.preventDefault();
-                if (!event.repeat) handlers.nextPictureFormat?.();
+                handlers.nextPictureFormat?.();
                 return;
         }
     }
@@ -220,8 +217,7 @@ export class ControlsShortcuts {
      * toggle on an error); with no owner at all (controls hidden behind a
      * playback issue, a relay restarting), the first mounted player holds
      * it and nothing toggles — the others then see it already held. A
-     * player owned by someone else leaves the key to its owner. Kept down,
-     * it toggles once.
+     * player owned by someone else leaves the key to its owner.
      */
     private holdPlayPause(
         event: KeyboardEvent,
@@ -232,7 +228,7 @@ export class ControlsShortcuts {
             return;
         }
         event.preventDefault();
-        if (owner === this && !event.repeat && handlers.canTogglePaused()) {
+        if (owner === this && handlers.canTogglePaused()) {
             handlers.togglePaused();
         }
     }
