@@ -56,11 +56,11 @@ async function railTitles(rail: Locator) {
 }
 
 test.describe('Aurora « Nouveautés »: the last update’s new titles', () => {
-    test('the dashboard opens it; its chips, a poster and « All movies » sorted by the newest, for this visit only', async ({
+    test('the dashboard opens it; its chips, a poster and « All movies » sorted by the newest, for this visit only; empty once its titles are gone; and it follows « Français seul » and hidden categories', async ({
         dataDir,
         request,
     }) => {
-        test.setTimeout(180_000);
+        test.setTimeout(240_000);
         await resetMockServers(request, ['xtream']);
         const app = await launchElectronApp(dataDir);
         const page = app.mainWindow;
@@ -193,34 +193,54 @@ test.describe('Aurora « Nouveautés »: the last update’s new titles', () => 
             await goToDashboard(page);
             await openWorkspaceSection(page, 'Movies');
             await expect(sort).toHaveValue('name-asc', { timeout: 20_000 });
-        } finally {
-            await closeElectronApp(app);
-        }
-    });
 
-    // C372 (Hugo, 5 Dec 2026 at 22:19: « si loption francaisest coche que les
-    // films francophone si pas coche tout les films/series »): the `langues`
-    // portal heads its films "FR - " or "DE - ".
-    test('« Français seul » on: only the French new film; unticked, the German one too; a hidden category, none', async ({
-        dataDir,
-        request,
-    }) => {
-        test.setTimeout(240_000);
-        await resetMockServers(request, ['xtream']);
-        const app = await launchElectronApp(dataDir);
-        const page = app.mainWindow;
-        const cards = page
-            .getByTestId('new-titles-page')
-            .locator('app-grid-list mat-card');
-        const openNewTitles = async (rail = 'recently-added') => {
+            // Titles all gone from the provider since: the empty page and its
+            // two ways in.
             await goToDashboard(page);
-            await page
-                .getByTestId(`dashboard-xtream-${rail}-rail-new-titles`)
-                .click();
+            expect(films.playlistId).not.toBe('');
+            // Ids the provider no longer lists.
+            await page.evaluate((id) => {
+                localStorage.setItem(
+                    'xtream-new-titles-list',
+                    JSON.stringify({
+                        at: Date.now(),
+                        accounts: [
+                            {
+                                playlistId: id,
+                                movies: [987654321],
+                                series: [987654322],
+                            },
+                        ],
+                    })
+                );
+                dispatchEvent(new Event('xtream-new-titles-list'));
+            }, films.playlistId);
+            await newTitlesLink.click();
             await expect(page).toHaveURL(/\/workspace\/new-titles$/);
-        };
-        try {
+            const empty = page.getByTestId('new-titles-empty');
+            await expect(empty).toBeVisible({ timeout: 20_000 });
+            await expect(empty).toContainText('Nothing new yet');
+            await expect(page.getByTestId('new-titles-chips')).toHaveCount(0);
+
+            await page.getByTestId('new-titles-empty-series').click();
+            await expect(page).toHaveURL(/\/xtreams\/[^/]+\/series$/);
+            await expect(sort).toHaveValue('date-desc', { timeout: 20_000 });
+
+            // C372 (Hugo, 5 Dec 2026 at 22:19: « si loption francaisest coche
+            // que les films francophone si pas coche tout les films/series »):
+            // the `langues` portal heads its films "FR - " or "DE - ".
+            // « Français seul » on: only the French new film; unticked, the
+            // German one too; a hidden category, none.
+            const cards = screen.locator('app-grid-list mat-card');
+            const openNewTitles = async (rail = 'recently-added') => {
+                await goToDashboard(page);
+                await page
+                    .getByTestId(`dashboard-xtream-${rail}-rail-new-titles`)
+                    .click();
+                await expect(page).toHaveURL(/\/workspace\/new-titles$/);
+            };
             await addXtreamPortal(page, {
+                name: 'Languages account',
                 username: 'langues',
                 password: 'langues',
             });
@@ -291,64 +311,6 @@ test.describe('Aurora « Nouveautés »: the last update’s new titles', () => 
                 timeout: 20_000,
             });
             await expect(cards).toHaveCount(0);
-        } finally {
-            await closeElectronApp(app);
-        }
-    });
-
-    test('titles all gone from the provider since: the empty page and its two ways in', async ({
-        dataDir,
-        request,
-    }) => {
-        test.setTimeout(180_000);
-        await resetMockServers(request, ['xtream']);
-        const app = await launchElectronApp(dataDir);
-        const page = app.mainWindow;
-        try {
-            await addXtreamPortal(page, {
-                username: 'nouveautes',
-                password: 'nouveautes',
-            });
-            await waitForXtreamWorkspaceReady(page);
-            await goToDashboard(page);
-            const moviesRail = page.getByTestId(
-                'dashboard-xtream-recently-added-rail'
-            );
-            await expect(moviesRail).toBeVisible({ timeout: 20_000 });
-            const { playlistId } = await railTitles(moviesRail);
-            expect(playlistId).not.toBe('');
-            // Ids the provider no longer lists.
-            await page.evaluate((id) => {
-                localStorage.setItem(
-                    'xtream-new-titles-list',
-                    JSON.stringify({
-                        at: Date.now(),
-                        accounts: [
-                            {
-                                playlistId: id,
-                                movies: [987654321],
-                                series: [987654322],
-                            },
-                        ],
-                    })
-                );
-                dispatchEvent(new Event('xtream-new-titles-list'));
-            }, playlistId);
-            await page
-                .getByTestId('dashboard-xtream-recently-added-rail-new-titles')
-                .click();
-            await expect(page).toHaveURL(/\/workspace\/new-titles$/);
-            const empty = page.getByTestId('new-titles-empty');
-            await expect(empty).toBeVisible({ timeout: 20_000 });
-            await expect(empty).toContainText('Nothing new yet');
-            await expect(page.getByTestId('new-titles-chips')).toHaveCount(0);
-
-            await page.getByTestId('new-titles-empty-series').click();
-            await expect(page).toHaveURL(/\/xtreams\/[^/]+\/series$/);
-            await expect(page.getByTestId('catalog-sort-select')).toHaveValue(
-                'date-desc',
-                { timeout: 20_000 }
-            );
         } finally {
             await closeElectronApp(app);
         }

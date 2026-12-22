@@ -91,94 +91,98 @@ test.beforeEach(async ({ page, request }) => {
     await addXtreamPortal(page);
 });
 
-test('@web @xtream the in-portal search page reached in the app goes back in history', async ({
+test('@web @xtream Back goes one step back in history by the mouse, the chord and the header; a page opening the session leads to its parent', async ({
     page,
 }) => {
-    await page
-        .locator('app-workspace-shell-rail a[href$="/workspace/dashboard"]')
-        .first()
-        .click();
-    await page.waitForURL(/\/workspace\/dashboard$/);
-    // The rail link's tooltip would otherwise sit over the header's leading
-    // button for as long as the pointer rests on the link.
-    await page.mouse.move(640, 400);
+    test.setTimeout(120_000);
+    const portalUrl = portalUrlOf(page);
 
-    // Enter on the dashboard opens the active portal's search page.
-    const search = page.locator(
-        'app-workspace-shell-header .search-field input[type="search"]'
-    );
-    await search.fill('Movie');
-    await search.press('Enter');
-    await page.waitForURL(/\/workspace\/xtreams\/[^/]+\/search\?q=Movie$/);
-    await expect(page.locator('app-search-layout')).toBeVisible();
+    await test.step('the mouse Back button and the Back chord go back one step', async () => {
+        await page.getByRole('link', { name: 'Series', exact: true }).click();
+        await page.waitForURL(/\/series$/);
+        const listUrl = page.url();
+        const listIndex = await historyIndex(page);
+        const cdp = await page.context().newCDPSession(page);
 
-    await expectOnlyHeaderBack(page);
-    await headerBack(page).click();
-    await page.waitForURL(/\/workspace\/dashboard$/);
-});
+        // The workspace runs Back and keeps the browser from its own step, which
+        // would go back a second time.
+        for (const gesture of [
+            () => pressMouseBack(cdp, page),
+            async () => page.keyboard.press(await backChord(page)),
+        ]) {
+            await page
+                .locator('.category-content-layout mat-card')
+                .first()
+                .click();
+            await page.waitForURL(/\/series\/[^/]+\/[^/]+$/);
+            await expect(page.locator('app-portal-detail-shell')).toBeVisible();
 
-test('@web @xtream the mouse Back button and the Back chord go back one step', async ({
-    page,
-}) => {
-    await page.getByRole('link', { name: 'Series', exact: true }).click();
-    await page.waitForURL(/\/series$/);
-    const listUrl = page.url();
-    const listIndex = await historyIndex(page);
-    const cdp = await page.context().newCDPSession(page);
+            await gesture();
+            await page.waitForURL(listUrl);
+            await page.evaluate(
+                () => new Promise((resolve) => setTimeout(resolve, 400))
+            );
+            expect(page.url()).toBe(listUrl);
+            expect(await historyIndex(page)).toBe(listIndex);
+        }
+    });
 
-    // The workspace runs Back and keeps the browser from its own step, which
-    // would go back a second time.
-    for (const gesture of [
-        () => pressMouseBack(cdp, page),
-        async () => page.keyboard.press(await backChord(page)),
-    ]) {
-        await page.locator('.category-content-layout mat-card').first().click();
-        await page.waitForURL(/\/series\/[^/]+\/[^/]+$/);
-        await expect(page.locator('app-portal-detail-shell')).toBeVisible();
+    await test.step('the in-portal search page reached in the app goes back in history', async () => {
+        await page
+            .locator('app-workspace-shell-rail a[href$="/workspace/dashboard"]')
+            .first()
+            .click();
+        await page.waitForURL(/\/workspace\/dashboard$/);
+        // The rail link's tooltip would otherwise sit over the header's leading
+        // button for as long as the pointer rests on the link.
+        await page.mouse.move(640, 400);
 
-        await gesture();
-        await page.waitForURL(listUrl);
-        await page.evaluate(
-            () => new Promise((resolve) => setTimeout(resolve, 400))
+        // Enter on the dashboard opens the active portal's search page.
+        const search = page.locator(
+            'app-workspace-shell-header .search-field input[type="search"]'
         );
-        expect(page.url()).toBe(listUrl);
-        expect(await historyIndex(page)).toBe(listIndex);
+        await search.fill('Movie');
+        await search.press('Enter');
+        await page.waitForURL(/\/workspace\/xtreams\/[^/]+\/search\?q=Movie$/);
+        await expect(page.locator('app-search-layout')).toBeVisible();
+
+        await expectOnlyHeaderBack(page);
+        await headerBack(page).click();
+        await page.waitForURL(/\/workspace\/dashboard$/);
+    });
+
+    for (const { name, path, selector, parent } of [
+        // The portal root: its route config redirects to the default section.
+        {
+            name: 'actor',
+            path: 'actor/287',
+            selector: 'app-actor-view',
+            parent: 'vod',
+        },
+        {
+            name: 'search',
+            path: 'search?q=Movie',
+            selector: 'app-search-layout',
+            parent: 'vod',
+        },
+    ]) {
+        await test.step(`the ${name} page opening the session leads to its parent`, async () => {
+            const firstEntryPage = await openAsFirstEntry(
+                page,
+                `${portalUrl}/${path}`
+            );
+            // A cold start in a new tab passes the startup splash first.
+            await expect(firstEntryPage.locator(selector)).toBeAttached({
+                timeout: 15_000,
+            });
+
+            await expectOnlyHeaderBack(firstEntryPage);
+            await headerBack(firstEntryPage).click();
+            await firstEntryPage.waitForURL(`${portalUrl}/${parent}`);
+            // The parent replaced the page's entry, so nothing precedes it and
+            // the list shows no Back (the history fallback would otherwise).
+            await expect(headerBack(firstEntryPage)).toHaveCount(0);
+            await firstEntryPage.close();
+        });
     }
 });
-
-for (const { name, path, selector, parent } of [
-    // The portal root: its route config redirects to the default section.
-    {
-        name: 'actor',
-        path: 'actor/287',
-        selector: 'app-actor-view',
-        parent: 'vod',
-    },
-    {
-        name: 'search',
-        path: 'search?q=Movie',
-        selector: 'app-search-layout',
-        parent: 'vod',
-    },
-]) {
-    test(`@web @xtream the ${name} page opening the session leads to its parent`, async ({
-        page,
-    }) => {
-        const portalUrl = portalUrlOf(page);
-        const firstEntryPage = await openAsFirstEntry(
-            page,
-            `${portalUrl}/${path}`
-        );
-        // A cold start in a new tab passes the startup splash first.
-        await expect(firstEntryPage.locator(selector)).toBeAttached({
-            timeout: 15_000,
-        });
-
-        await expectOnlyHeaderBack(firstEntryPage);
-        await headerBack(firstEntryPage).click();
-        await firstEntryPage.waitForURL(`${portalUrl}/${parent}`);
-        // The parent replaced the page's entry, so nothing precedes it and
-        // the list shows no Back (the history fallback would otherwise).
-        await expect(headerBack(firstEntryPage)).toHaveCount(0);
-    });
-}

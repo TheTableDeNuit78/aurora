@@ -216,9 +216,10 @@ test.describe('PC', () => {
 test.describe('phone', () => {
     test.use({ viewport: PHONE, hasTouch: true, isMobile: true });
 
-    test('@settings @web the settings toast leaves the save bar and the tabs their touch', async ({
+    test('@settings @web the settings toast leaves the save bar and the tabs their touch, in the settings and after leaving them', async ({
         page,
     }) => {
+        test.setTimeout(90_000);
         await openEpgSettings(page);
 
         // The phone's bar has two rows (Save over Cancel), over the tabs.
@@ -242,16 +243,14 @@ test.describe('phone', () => {
         const tabsTop = Math.min(...alone.tabs.map((tab) => tab.top));
         expect(above(alone, tabsTop)).toBeGreaterThanOrEqual(0);
         expect(alone.reached[TAB]).toEqual(alone.tabs.map(() => true));
-    });
 
-    // The settings' own styles leave with the page (Angular drops a
-    // component's styles with its last instance): the lift must not.
-    test('@settings @web a settings toast still up after leaving the settings stays over the tabs', async ({
-        page,
-    }) => {
-        const seen = await leaveUnderToast(page);
-        const tabsTop = Math.min(...seen.tabs.map((tab) => tab.top));
-        expect(above(seen, tabsTop)).toBeGreaterThanOrEqual(0);
-        expect(seen.reached[TAB]).toEqual(seen.tabs.map(() => true));
+        await test.step('a toast still up after leaving the settings stays over the tabs', async () => {
+            // The settings' own styles leave with the page (Angular drops a
+            // component's styles with its last instance): the lift must not.
+            const seen = await leaveUnderToast(page);
+            const tabsTop = Math.min(...seen.tabs.map((tab) => tab.top));
+            expect(above(seen, tabsTop)).toBeGreaterThanOrEqual(0);
+            expect(seen.reached[TAB]).toEqual(seen.tabs.map(() => true));
+        });
     });
 });

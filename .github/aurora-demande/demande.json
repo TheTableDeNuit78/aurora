@@ -1,14 +1,9 @@
 {
- "source": "d85b2ba16cf46081a12c8edb3032052b8e60cdd3",
+ "source": "1de310a99ec82ae39b680a762f29ff26a4c998da",
  "lots": [],
  "verts": [
   {
-   "e2e": "apps/electron-backend-e2e/src/accessibility-followup.e2e.ts",
-   "sorte": "electron",
-   "telephone": false
-  },
-  {
-   "e2e": "apps/electron-backend-e2e/src/aurora-offline-home-rail.e2e.ts",
+   "e2e": "apps/electron-backend-e2e/src/aurora-catalog-finish.e2e.ts",
    "sorte": "electron",
    "telephone": false
   },
@@ -18,12 +13,17 @@
    "telephone": false
   },
   {
-   "e2e": "apps/electron-backend-e2e/src/downloads.e2e.ts",
-   "sorte": "electron",
+   "e2e": "apps/web-e2e/src/m3u-group-header.e2e.ts",
+   "sorte": "web",
    "telephone": false
   },
   {
    "e2e": "apps/web-e2e/src/stalker-live-overview.e2e.ts",
+   "sorte": "web",
+   "telephone": false
+  },
+  {
+   "e2e": "apps/web-e2e/src/ui-consistency.e2e.ts",
    "sorte": "web",
    "telephone": false
   }
@@ -31,66 +31,110 @@
  "fausses": [
   {
    "id": "rp1-0",
-   "e2e": "apps/electron-backend-e2e/src/aurora-page-list-search.e2e.ts",
+   "e2e": "apps/electron-backend-e2e/src/aurora-catalog-finish.e2e.ts",
    "sorte": "electron",
    "telephone": false,
-   "nom": "page-list-search, l'ancienne adresse « recently-added » : l'aide n'écoute qu'après avoir changé l'adresse, 1 s plus tard",
+   "nom": "3R-E2E-AURORA-CATALOG-FINISH-INSTABLE-F2 : la catégorie choisie 3 s après le clic, « here » lu sans attendre sa liste",
    "lieu": {
-    "fichier": "apps/electron-backend-e2e/src/aurora-page-list-search.e2e.ts",
-    "de": 171,
-    "a": 177
+    "fichier": "apps/electron-backend-e2e/src/aurora-catalog-finish.e2e.ts",
+    "de": 186,
+    "a": 335
    }
   },
   {
-   "id": "rp2-0",
-   "e2e": "apps/web-e2e/src/stalker-live-overview.e2e.ts",
+   "id": "rp1-1",
+   "e2e": "apps/web-e2e/src/m3u-group-header.e2e.ts",
    "sorte": "web",
    "telephone": false,
-   "nom": "A : le démarrage tenu 32 s, sans l'attendre ni son budget : le 1er démarrage",
+   "nom": "3R-E2E-M3U-GROUP-HEADER-PC-ROUGE-MASTER-F2 : le seuil du téléphone à 300 px, le nom passe sous les boutons du PC",
    "lieu": {
-    "fichier": "apps/web-e2e/src/stalker-live-overview.e2e.ts",
-    "de": 115,
-    "a": 127
-   }
-  },
-  {
-   "id": "rp2-1",
-   "e2e": "apps/web-e2e/src/stalker-live-overview.e2e.ts",
-   "sorte": "web",
-   "telephone": false,
-   "nom": "B : le démarrage tenu 32 s, sans l'attendre après le rechargement",
-   "lieu": {
-    "fichier": "apps/web-e2e/src/stalker-live-overview.e2e.ts",
-    "de": 183,
-    "a": 188
+    "fichier": "apps/web-e2e/src/m3u-group-header.e2e.ts",
+    "de": 164,
+    "a": 165
    }
   },
   {
    "id": "rp2-2",
-   "e2e": "apps/web-e2e/src/stalker-live-overview.e2e.ts",
+   "e2e": "apps/web-e2e/src/ui-consistency.e2e.ts",
    "sorte": "web",
    "telephone": false,
-   "nom": "C : le démarrage tenu 32 s, la correction gardée : vit après les deux démarrages, tombe à la seule ligne faussée",
+   "nom": "ui-consistency, Direct — les rangées suivent la largeur de la colonne",
    "lieu": {
-    "fichier": "apps/web-e2e/src/stalker-live-overview.e2e.ts",
-    "de": 188,
-    "a": 189
+    "fichier": "apps/web-e2e/src/ui-consistency.e2e.ts",
+    "de": 123,
+    "a": 133
    }
   },
   {
-   "id": "rp3-0",
-   "e2e": "apps/electron-backend-e2e/src/accessibility-followup.e2e.ts",
-   "sorte": "electron",
+   "id": "rp2-3",
+   "e2e": "apps/web-e2e/src/ui-consistency.e2e.ts",
+   "sorte": "web",
    "telephone": false,
-   "nom": "accessibility-followup, la recherche vide : le compte cherché par tout role=\"status\", deux éléments trouvés",
+   "nom": "ui-consistency, Favoris — les rangées suivent la largeur de la colonne",
    "lieu": {
-    "fichier": "apps/electron-backend-e2e/src/accessibility-followup.e2e.ts",
-    "de": 165,
-    "a": 205
+    "fichier": "apps/web-e2e/src/ui-consistency.e2e.ts",
+    "de": 236,
+    "a": 244
+   }
+  },
+  {
+   "id": "rp2-4",
+   "e2e": "apps/web-e2e/src/ui-consistency.e2e.ts",
+   "sorte": "web",
+   "telephone": false,
+   "nom": "ui-consistency — la largeur héritée par chaque rangée (la souris deux fois plus chère)",
+   "lieu": {
+    "fichier": "apps/web-e2e/src/ui-consistency.e2e.ts",
+    "de": 55,
+    "a": 67
+   }
+  },
+  {
+   "id": "rp3-2",
+   "e2e": "apps/web-e2e/src/stalker-live-overview.e2e.ts",
+   "sorte": "web",
+   "telephone": false,
+   "nom": "C : le démarrage tenu 32 s, la correction gardée : vit tout l'essai, tombe à sa dernière vérification, la seule faussée",
+   "lieu": {
+    "fichier": "apps/web-e2e/src/stalker-live-overview.e2e.ts",
+    "de": 228,
+    "a": 231
+   }
+  },
+  {
+   "id": "rp4-0",
+   "e2e": "apps/web-e2e/src/stalker-live-overview.e2e.ts",
+   "sorte": "web",
+   "telephone": false,
+   "nom": "QUESTION 207, B : ce que la page montre quand la mesure échoue",
+   "lieu": {
+    "fichier": "apps/web-e2e/src/stalker-live-overview.e2e.ts",
+    "de": 204,
+    "a": 212
+   }
+  },
+  {
+   "id": "rp4-1",
+   "e2e": "apps/web-e2e/src/stalker-live-overview.e2e.ts",
+   "sorte": "web",
+   "telephone": false,
+   "nom": "QUESTION 207, C : la correction gardée (« LE DÉFAUT PASSE » = la mesure passe)",
+   "lieu": {
+    "fichier": "apps/web-e2e/src/stalker-live-overview.e2e.ts",
+    "de": 204,
+    "a": 212
    }
   }
  ],
  "tours": [
+  {
+   "e2e": "apps/electron-backend-e2e/src/aurora-catalog-finish.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "ligne": 186,
+   "fois": 20,
+   "workers": 2
+  },
   {
    "e2e": "apps/electron-backend-e2e/src/aurora-page-list-search.e2e.ts",
    "sorte": "electron",

@@ -1,0 +1,84 @@
+diff --git a/apps/web-e2e/src/stalker-live-overview.e2e.ts b/apps/web-e2e/src/stalker-live-overview.e2e.ts
+index c66a81dc9..0889e4c36 100644
+--- a/apps/web-e2e/src/stalker-live-overview.e2e.ts
++++ b/apps/web-e2e/src/stalker-live-overview.e2e.ts
+@@ -11,6 +11,45 @@ import {
+ 
+ test.use({ serviceWorkers: 'block' });
+ 
++async function etat207(page: Page, width: number, error: unknown): Promise<string> {
++    const lire = () =>
++        page.evaluate(() => {
++            const q = (s: string) => document.querySelector(s);
++            const box = (b?: DOMRect) => (b ? [b.left, b.top, b.right, b.bottom].map((n) => Math.round(n)).join('.') : 'absent');
++            const titre = q('[data-test-id="live-page-title"]');
++            const texte = document.createRange();
++            if (titre) texte.selectNodeContents(titre);
++            const entete = titre?.closest('.live-page-header');
++            const trop = (e: Element) => e.getBoundingClientRect().right > innerWidth + 0.5;
++            const dehors = [...document.querySelectorAll('body *')].filter((e) => {
++                if (!trop(e)) return false;
++                for (let p: Element | null = e; p && p !== document.body; p = p.parentElement) {
++                    const s = getComputedStyle(p);
++                    if (s.position === 'fixed' || (p !== e && s.overflowX !== 'visible' && !trop(p))) return false;
++                }
++                return true;
++            });
++            return [
++                'boutons' + document.querySelectorAll('.content-container > .sidebar-restore').length,
++                box(q('.content-container > .sidebar-restore')?.getBoundingClientRect()),
++                'titre',
++                box(titre ? texte.getBoundingClientRect() : undefined),
++                'retrait' + (entete ? getComputedStyle(entete).paddingInlineStart : 'absent'),
++                'page' + document.documentElement.scrollWidth + 'sur' + innerWidth,
++                'demarrage' + document.querySelectorAll('app-startup-status > section').length,
++                'animations' + document.getAnimations().length,
++                'dehors' + dehors.length,
++                ...dehors.slice(0, 4).map((e) => [e.localName, ...e.classList].slice(0, 4).join('.') + '-' + box(e.getBoundingClientRect())),
++            ].join('__');
++        });
++    const propre = (t: string) => t.replace(/[^A-Za-z0-9_.-]+/g, '_');
++    const etat = async () => propre(await lire().catch((e: Error) => 'illisible-' + e.message)).slice(0, 500);
++    const aussitot = await etat();
++    await new Promise((r) => setTimeout(r, 3000));
++    const message = propre(String((error as Error).message)).slice(0, 300);
++    return ['largeur' + width, aussitot, 'TROIS-S-APRES', await etat(), 'ERREUR', message].join('__');
++}
++
+ /** The page's floating way back against its title, and the page's width. */
+ function headerGeometry() {
+     const button = document.querySelector(
+@@ -203,9 +242,11 @@ test('@stalker @epg overview loads programmes before category selection and shar
+ 
+     for (const width of [1440, 768, 390]) {
+         await page.setViewportSize({ width, height: 960 });
+-        await expect
+-            .poll(() => page.evaluate(headerGeometry))
+-            .toEqual({ overlaps: false, overflows: false });
++        try {
++            await expect.poll(() => page.evaluate(headerGeometry)).toEqual({ overlaps: false, overflows: false });
++        } catch (error) {
++            throw new Error(`\n    at ${await etat207(page, width, error)}.e2e.ts:1:1`);
++        }
+     }
+     await page.setViewportSize({ width: 1440, height: 960 });
+     await waitForFoldedColumn(page);
+diff --git a/apps/web/src/app/app-startup-status.component.ts b/apps/web/src/app/app-startup-status.component.ts
+index 4b81a95b1..b9eb024ac 100644
+--- a/apps/web/src/app/app-startup-status.component.ts
++++ b/apps/web/src/app/app-startup-status.component.ts
+@@ -297,9 +297,13 @@ export class AppStartupStatusComponent {
+             this.url().split(/[?#]/)[0] === '/workspace/settings' ||
+             this.url().startsWith('/workspace/settings/')
+     );
++    readonly kept = signal(false);
++    readonly keeping = setTimeout(() => this.kept.set(true), 32_000);
+     readonly complete = computed(
+         () =>
+-            this.routeReady() && (this.sourcesReady() || this.onRecoveryPage())
++            this.kept() &&
++            this.routeReady() &&
++            (this.sourcesReady() || this.onRecoveryPage())
+     );
+ 
+     retry(): void {

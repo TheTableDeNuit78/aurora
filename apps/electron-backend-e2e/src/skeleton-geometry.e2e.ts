@@ -64,12 +64,20 @@ async function openM3uFromSources(page: Page): Promise<void> {
 }
 
 test.describe('Skeleton geometry', () => {
-    test('M3U skeletons put the headers and the groups where the loaded page has them', async ({
+    test('M3U skeletons put the headers and the groups where the loaded page has them; dashboard rail skeletons have the height of the rails that replace them', async ({
         dataDir,
+        request,
     }) => {
-        test.setTimeout(120_000);
+        test.setTimeout(200_000);
+        await resetMockServers(request, ['xtream']);
+        const live = await fetchXtreamLiveFixture(request, {
+            password: defaultXtreamPassword,
+            username: defaultXtreamUsername,
+        });
         const app = await launchElectronWithChannelHolds(dataDir, [
             playlistChannel,
+            favoritesChannel,
+            recentlyAddedChannel,
         ]);
         const page = app.mainWindow;
 
@@ -173,29 +181,8 @@ test.describe('Skeleton geometry', () => {
                 groupsSkeleton.header.height,
                 groupsEvidence
             );
-        } finally {
-            await closeElectronApp(app);
-        }
-    });
 
-    test('dashboard rail skeletons have the height of the rails that replace them', async ({
-        dataDir,
-        request,
-    }) => {
-        test.setTimeout(120_000);
-        await resetMockServers(request, ['xtream']);
-        const live = await fetchXtreamLiveFixture(request, {
-            password: defaultXtreamPassword,
-            username: defaultXtreamUsername,
-        });
-        const app = await launchElectronWithChannelHolds(dataDir, [
-            favoritesChannel,
-            recentlyAddedChannel,
-        ]);
-        const page = app.mainWindow;
-
-        try {
-            await page.setViewportSize(viewport);
+            // The dashboard: an account, its rails held one after the other.
             await addXtreamPortal(page);
             await waitForXtreamWorkspaceReady(page);
             await openWorkspaceSection(page, 'Live TV');

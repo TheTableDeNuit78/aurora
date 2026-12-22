@@ -174,12 +174,14 @@ async function downloadFirst(page: Page, id: number, title: string) {
 }
 
 test.describe('Electron download queue order (4-22)', () => {
-    test('@downloads @electron moves waiting downloads, puts one first at once, and starts the one a restart cut off again on its own', async ({
+    test('@downloads @electron moves waiting downloads, puts one first at once, starts the one a restart cut off again on its own, and never cuts a download whose server cannot resume', async ({
         dataDir,
         request,
     }) => {
+        test.setTimeout(150_000);
         await resetMockServers(request, ['xtream']);
         const server = await createOrderServer(true);
+        const plainServer = await createOrderServer(false);
         let app = await launchElectronApp(dataDir);
 
         try {
@@ -196,15 +198,18 @@ test.describe('Electron download queue order (4-22)', () => {
                 app.mainWindow,
                 'Order Portal'
             );
-            const start = (title: string, xtreamId: number) =>
-                startDownload(app.mainWindow, {
-                    contentType: 'vod',
-                    downloadFolder: downloadsDir,
-                    playlistId,
-                    title,
-                    url: server.url(title.replace(/\s+/g, '-')),
-                    xtreamId,
-                });
+            const startFrom =
+                (from: typeof server) => (title: string, xtreamId: number) =>
+                    startDownload(app.mainWindow, {
+                        contentType: 'vod',
+                        downloadFolder: downloadsDir,
+                        playlistId,
+                        title,
+                        url: from.url(title.replace(/\s+/g, '-')),
+                        xtreamId,
+                    });
+            const start = startFrom(server);
+            const startPlain = startFrom(plainServer);
 
             const a = await start('Order A', 4221);
             await expectStatus(app.mainWindow, a, 'Downloading');
@@ -320,53 +325,33 @@ test.describe('Electron download queue order (4-22)', () => {
                         entry.path.endsWith('/Order-C.mp4') && entry.range
                 )
             ).toHaveLength(0);
-        } finally {
-            await closeElectronApp(app);
-            await server.close();
-        }
-    });
 
-    test('@downloads @electron never cuts a download whose server cannot resume, and says the one put first waits', async ({
-        dataDir,
-        request,
-    }) => {
-        await resetMockServers(request, ['xtream']);
-        const server = await createOrderServer(false);
-        const app = await launchElectronApp(dataDir);
+            // C leaves the list: the next queue starts empty.
+            await row(app.mainWindow, c)
+                .getByRole('button', { name: 'More actions for Order C' })
+                .click();
+            await app.mainWindow
+                .getByRole('menuitem', { name: 'Remove Order C from manager' })
+                .click();
+            await app.mainWindow
+                .getByRole('button', {
+                    name: 'Remove from manager',
+                    exact: true,
+                })
+                .click();
+            await expect(row(app.mainWindow, c)).toHaveCount(0);
 
-        try {
-            await addXtreamPortal(app.mainWindow, {
-                name: 'Plain Portal',
-                username: 'user1',
-                password: 'pass1',
-            });
-            await waitForXtreamWorkspaceReady(app.mainWindow);
-            await openDownloadsPage(app.mainWindow);
-            const downloadsDir = join(dataDir, 'e2e-plain-downloads');
-            await useDownloadsFolder(app, downloadsDir);
-            const playlistId = await getPlaylistId(
-                app.mainWindow,
-                'Plain Portal'
-            );
-            const start = (title: string, xtreamId: number) =>
-                startDownload(app.mainWindow, {
-                    contentType: 'vod',
-                    downloadFolder: downloadsDir,
-                    playlistId,
-                    title,
-                    url: server.url(title.replace(/\s+/g, '-')),
-                    xtreamId,
-                });
+            // A server that cannot resume: its download is never cut, and
+            // the one put first says it waits.
+            const plainA = await startPlain('Plain A', 4231);
+            await expectStatus(app.mainWindow, plainA, 'Downloading');
+            const plainB = await startPlain('Plain B', 4232);
+            const plainC = await startPlain('Plain C', 4233);
+            await expectStatus(app.mainWindow, plainC, 'Queued');
 
-            const a = await start('Plain A', 4231);
-            await expectStatus(app.mainWindow, a, 'Downloading');
-            const b = await start('Plain B', 4232);
-            const c = await start('Plain C', 4233);
-            await expectStatus(app.mainWindow, c, 'Queued');
-
-            await downloadFirst(app.mainWindow, c, 'Plain C');
+            await downloadFirst(app.mainWindow, plainC, 'Plain C');
             await expect(
-                row(app.mainWindow, c).getByTestId('download-waits-behind')
+                row(app.mainWindow, plainC).getByTestId('download-waits-behind')
             ).toContainText('Plain A');
             await app.mainWindow.screenshot({
                 animations: 'disabled',
@@ -376,25 +361,26 @@ test.describe('Electron download queue order (4-22)', () => {
                 .poll(() => activeTitles(app.mainWindow))
                 .toEqual(['Plain A', 'Plain C', 'Plain B']);
             // A is never cut: one request, still running.
-            await expectStatus(app.mainWindow, a, 'Downloading');
+            await expectStatus(app.mainWindow, plainA, 'Downloading');
             expect(
-                server.requests.filter((entry) =>
+                plainServer.requests.filter((entry) =>
                     entry.path.endsWith('/Plain-A.mp4')
                 )
             ).toHaveLength(1);
 
             // A stops: C, first in line, starts — and its note goes.
-            await row(app.mainWindow, a)
+            await row(app.mainWindow, plainA)
                 .getByRole('button', { name: 'Pause Plain A' })
                 .click();
-            await expectStatus(app.mainWindow, c, 'Downloading');
-            await expectStatus(app.mainWindow, b, 'Queued');
+            await expectStatus(app.mainWindow, plainC, 'Downloading');
+            await expectStatus(app.mainWindow, plainB, 'Queued');
             await expect(
-                row(app.mainWindow, c).getByTestId('download-waits-behind')
+                row(app.mainWindow, plainC).getByTestId('download-waits-behind')
             ).toHaveCount(0);
         } finally {
             await closeElectronApp(app);
             await server.close();
+            await plainServer.close();
         }
     });
 });

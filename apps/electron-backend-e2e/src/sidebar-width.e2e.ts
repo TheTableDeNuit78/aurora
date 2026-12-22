@@ -121,61 +121,17 @@ async function playFirstLiveTile(page: Page): Promise<Locator> {
 }
 
 test.describe('Electron shared sidebar width', () => {
-    test('@persistence @electron keeps a widened categories panel across Settings, which has no panel', async ({
+    test('@persistence @electron gives the Films showcase column a width of its own, taken by Series and Live TV; widened there, it is kept across Settings, which has no panel', async ({
         dataDir,
         request,
     }) => {
+        test.setTimeout(150_000);
         await resetMockServers(request, ['xtream']);
         const app = await launchElectronApp(dataDir);
         try {
             const page = app.mainWindow;
             await page.setViewportSize({ width: 1440, height: 900 });
             await routePlayableStreams(page);
-            await addXtreamPortal(page);
-            await openWorkspaceSection(page, 'Live TV');
-            await waitForXtreamWorkspaceReady(page);
-            const categories = await openLiveCategory(page);
-            const categoriesUrl = page.url();
-
-            // Direct's column, a channel playing: the old one's width (1.5).
-            await dragPanelTo(page, categories, 520);
-            await expect.poll(() => renderedWidth(categories)).toBe(520);
-            await expect
-                .poll(() => storedWidth(page, SHOWCASE_WIDTH_KEY))
-                .toBe('520');
-            expect(await storedWidth(page)).toBeNull();
-
-            // The settings show their sections as pills on the page (mock-up
-            // reglages.html): no side panel, and the stored width stays.
-            await expectChannelPicture(page);
-            await openSettings(page);
-            await expect(
-                page.locator('.settings-pills .settings-section-item.active')
-            ).toBeVisible();
-            await expect(page.locator('aside.context-panel')).toHaveCount(0);
-            expect(await storedWidth(page, SHOWCASE_WIDTH_KEY)).toBe('520');
-
-            await closeDesktopMini(page);
-            await page.goBack();
-            await page.waitForURL(categoriesUrl);
-            await playFirstLiveTile(page);
-            await expect(categories).toBeVisible();
-            await expect.poll(() => renderedWidth(categories)).toBe(520);
-            expect(await storedWidth(page, SHOWCASE_WIDTH_KEY)).toBe('520');
-        } finally {
-            await closeElectronApp(app);
-        }
-    });
-
-    test('@persistence @electron gives the Films showcase column a width of its own', async ({
-        dataDir,
-        request,
-    }) => {
-        await resetMockServers(request, ['xtream']);
-        const app = await launchElectronApp(dataDir);
-        try {
-            const page = app.mainWindow;
-            await page.setViewportSize({ width: 1440, height: 900 });
             await addXtreamPortal(page);
             await openWorkspaceSection(page, 'Movies');
             await waitForXtreamWorkspaceReady(page);
@@ -268,9 +224,43 @@ test.describe('Electron shared sidebar width', () => {
             await expect.poll(() => renderedWidth(live)).toBe(400);
             expect(await storedWidth(page)).toBeNull();
 
+            // Left with its picture, the channel goes on in the mini, closed
+            // here: Live TV then opens on its categories again.
+            await expectChannelPicture(page);
             await openWorkspaceSection(page, 'Movies');
             await expect(column).toBeVisible({ timeout: 30_000 });
             await expect.poll(() => renderedWidth(column)).toBe(400);
+            await closeDesktopMini(page);
+
+            await openWorkspaceSection(page, 'Live TV');
+            const categories = await openLiveCategory(page);
+            const categoriesUrl = page.url();
+
+            // Direct's column, a channel playing: the old one's width (1.5).
+            await dragPanelTo(page, categories, 520);
+            await expect.poll(() => renderedWidth(categories)).toBe(520);
+            await expect
+                .poll(() => storedWidth(page, SHOWCASE_WIDTH_KEY))
+                .toBe('520');
+            expect(await storedWidth(page)).toBeNull();
+
+            // The settings show their sections as pills on the page (mock-up
+            // reglages.html): no side panel, and the stored width stays.
+            await expectChannelPicture(page);
+            await openSettings(page);
+            await expect(
+                page.locator('.settings-pills .settings-section-item.active')
+            ).toBeVisible();
+            await expect(page.locator('aside.context-panel')).toHaveCount(0);
+            expect(await storedWidth(page, SHOWCASE_WIDTH_KEY)).toBe('520');
+
+            await closeDesktopMini(page);
+            await page.goBack();
+            await page.waitForURL(categoriesUrl);
+            await playFirstLiveTile(page);
+            await expect(categories).toBeVisible();
+            await expect.poll(() => renderedWidth(categories)).toBe(520);
+            expect(await storedWidth(page, SHOWCASE_WIDTH_KEY)).toBe('520');
         } finally {
             await closeElectronApp(app);
         }

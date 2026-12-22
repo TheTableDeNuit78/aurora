@@ -86,6 +86,13 @@ jobs:
             - name: Install Dependencies
               run: pnpm install --frozen-lockfile
 
+            # Le paquet « electron » télécharge son programme au premier lancement : deux essais partis ensemble le décompressaient au
+            # même endroit, l'un lançait ce que l'autre réécrivait encore, et ce tour-là tombait (runs n° 27, 28 et 30 ; la course
+            # refaite 3 fois sur 3 sur le PC, plus jamais avec lui posé avant). Un téléchargement raté est retenté une fois.
+            - name: Poser Electron, une fois, avant les essais
+              if: ${{ matrix.groupe.sorte != 'web' }}
+              run: pnpm exec install-electron || pnpm exec install-electron
+
             - name: Install Chromium
               if: ${{ matrix.groupe.sorte != 'electron' }}
               run: pnpm exec playwright install chromium
@@ -136,6 +143,13 @@ jobs:
 
             - name: Install Dependencies
               run: pnpm install --frozen-lockfile
+
+            # Le paquet « electron » télécharge son programme au premier lancement : deux essais partis ensemble le décompressaient au
+            # même endroit, l'un lançait ce que l'autre réécrivait encore, et ce tour-là tombait (runs n° 27, 28 et 30 ; la course
+            # refaite 3 fois sur 3 sur le PC, plus jamais avec lui posé avant). Un téléchargement raté est retenté une fois.
+            - name: Poser Electron, une fois, avant les essais
+              if: ${{ matrix.groupe.sorte != 'web' }}
+              run: pnpm exec install-electron || pnpm exec install-electron
 
             - name: Install Chromium
               if: ${{ matrix.groupe.sorte != 'electron' }}
@@ -310,8 +324,11 @@ jobs:
                   if [ "$c" -ne 0 ]; then
                       # Au run n° 3, les 80 lignes gardées n'étaient que « ● Console » et des bilans tout verts, aucun FAIL :
                       # les couleurs s'ôtent d'abord, puis ces deux sortes s'écartent.
-                      l=$( { sed 's/\x1b\[[0-9;]*m//g' verif.txt | grep -aE '(^| )FAIL |● |^Test Suites:.* failed|^Tests:.* failed|Failed tasks|^ +- [^ ]+:test|Cannot find module|Command failed' | grep -avE '● Console' || true; } | head -80 | sed 's/%/%25/g; s/\r//g' | awk 'BEGIN { ORS = "%0A" } { print }')
+                      l=$( { sed 's/\x1b\[[0-9;]*m//g' verif.txt | grep -aE '(^| )FAIL |● |^Test Suites:.* failed|^Tests:.* failed|Failed tasks|^ *- [^ ]+:test|^ *not ok |^ *✖ |^(#|ℹ) fail [1-9]|Cannot find module|Command failed' | grep -avE '● Console' || true; } | head -80 | sed 's/%/%25/g; s/\r//g' | awk 'BEGIN { ORS = "%0A" } { print }')
                       echo "::error title=Jest, tranche ${{ matrix.shard }}/4::${l:-aucune ligne reconnue : le journal du job (connecté)}"
+                      # et les messages des essais tombés : sans eux, un rouge demandait un relevé de plus pour sa cause
+                      d=$( { sed 's/\x1b\[[0-9;]*m//g' verif.txt | grep -aE -A 14 '● .* › |^ *not ok |^ *✖ ' | grep -avE '● Console' || true; } | head -150 | cut -c1-220 | sed 's/%/%25/g; s/\r//g' | awk 'BEGIN { ORS = "%0A" } { print }')
+                      [ -z "$d" ] || echo "::error title=Jest, les messages (tranche ${{ matrix.shard }}/4)::$d"
                   fi
                   exit $c
 
@@ -341,6 +358,12 @@ jobs:
 
             - name: Install Dependencies
               run: pnpm install --frozen-lockfile
+
+            # Le paquet « electron » télécharge son programme au premier lancement : deux essais partis ensemble le décompressaient au
+            # même endroit, l'un lançait ce que l'autre réécrivait encore, et ce tour-là tombait (runs n° 27, 28 et 30 ; la course
+            # refaite 3 fois sur 3 sur le PC, plus jamais avec lui posé avant). Un téléchargement raté est retenté une fois.
+            - name: Poser Electron, une fois, avant les essais
+              run: pnpm exec install-electron || pnpm exec install-electron
 
             # Le serveur du téléphone : la cible e2e ne dépend que de electron-backend:build-e2e
             # (apps/electron-backend-e2e/project.json:33-34 ; la cible de la l. 26 a aussi web-backend:build et web:build-hosted) ;
@@ -407,7 +430,8 @@ jobs:
     # coin (le même code : seul le curseur change) ; et les projets jest tombés aux runs n° 4 et 5, leurs messages en entier.
     releve-curseur:
         name: Relevé, le curseur
-        if: ${{ startsWith(github.event.head_commit.message, 'Releve') }}
+        # fini (runs n° 13 et suivants) : il ne repart que sur « Releve curseur »
+        if: ${{ startsWith(github.event.head_commit.message, 'Releve curseur') }}
         runs-on: windows-latest
         timeout-minutes: 40
         env:
@@ -426,6 +450,12 @@ jobs:
 
             - name: Install Dependencies
               run: pnpm install --frozen-lockfile
+
+            # Le paquet « electron » télécharge son programme au premier lancement : deux essais partis ensemble le décompressaient au
+            # même endroit, l'un lançait ce que l'autre réécrivait encore, et ce tour-là tombait (runs n° 27, 28 et 30 ; la course
+            # refaite 3 fois sur 3 sur le PC, plus jamais avec lui posé avant). Un téléchargement raté est retenté une fois.
+            - name: Poser Electron, une fois, avant les essais
+              run: pnpm exec install-electron || pnpm exec install-electron
 
             - name: Les 3 e2e, le curseur au milieu puis dans le coin
               shell: bash
@@ -466,16 +496,16 @@ jobs:
             - name: Install Chromium
               run: pnpm exec playwright install chromium
 
-            - name: Les 4 projets tombés
+            - name: Les 4 projets tombés au run n° 24
               shell: bash
               run: |
                   # le dossier temporaire sur le disque du code (D:), comme sur un PC à un seul disque : downloads.events.spec.ts:468
                   export TEMP="$RUNNER_TEMP" TMP="$RUNNER_TEMP"
-                  c=0; pnpm exec nx run-many --target=test --projects=services,portal-stalker-feature,portal-xtream-feature,electron-backend --parallel=3 --output-style=static > verif.txt 2>&1 || c=$?
+                  c=0; pnpm exec nx run-many --target=test --projects=portal-xtream-feature,repository-skills,eslint-tools,packaging --parallel=3 --output-style=static > verif.txt 2>&1 || c=$?
                   tail -60 verif.txt
-                  r=$( { sed 's/\x1b\[[0-9;]*m//g' verif.txt | grep -aE '^(Test Suites|Tests|Time):|Cannot find project|^ *FAIL ' || true; } | sort -u | cut -c1-240 | awk 'BEGIN { ORS = "%0A" } { print }')
+                  r=$( { sed 's/\x1b\[[0-9;]*m//g' verif.txt | grep -aE '^(Test Suites|Tests|Time):|Cannot find project|^ *FAIL |^ *- [^ ]+:test|^(#|ℹ) (pass|fail) ' || true; } | sort -u | cut -c1-240 | awk 'BEGIN { ORS = "%0A" } { print }')
                   echo "::notice title=Jest, bilans (code $c)::${r:-aucune ligne reconnue}"
-                  d=$( { sed 's/\x1b\[[0-9;]*m//g' verif.txt | grep -aE -A 14 '● .* › ' | grep -avE '● Console' || true; } | head -150 | cut -c1-220 | sed 's/%/%25/g; s/\r//g' | awk 'BEGIN { ORS = "%0A" } { print }')
+                  d=$( { sed 's/\x1b\[[0-9;]*m//g' verif.txt | grep -aE -A 14 '● .* › |^ *not ok |^ *✖ ' | grep -avE '● Console' || true; } | head -150 | cut -c1-220 | sed 's/%/%25/g; s/\r//g' | awk 'BEGIN { ORS = "%0A" } { print }')
                   [ -z "$d" ] || echo "::error title=Jest, les messages::$d"
                   exit $c
     # FIN DU RELEVÉ
@@ -599,6 +629,12 @@ jobs:
 
             - name: Install Dependencies
               run: pnpm install --frozen-lockfile
+
+            # Le paquet « electron » télécharge son programme au premier lancement : deux essais partis ensemble le décompressaient au
+            # même endroit, l'un lançait ce que l'autre réécrivait encore, et ce tour-là tombait (runs n° 27, 28 et 30 ; la course
+            # refaite 3 fois sur 3 sur le PC, plus jamais avec lui posé avant). Un téléchargement raté est retenté une fois.
+            - name: Poser Electron, une fois, avant les essais
+              run: pnpm exec install-electron || pnpm exec install-electron
 
             - name: Install Chromium
               run: pnpm exec playwright install chromium
