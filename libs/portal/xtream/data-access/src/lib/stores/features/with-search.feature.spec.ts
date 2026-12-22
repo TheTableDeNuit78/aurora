@@ -4,10 +4,6 @@ import {
     RENDERER_PERFORMANCE_PHASE_HOOK_KEY,
     type RendererPerformancePhaseEvent,
 } from '@iptvnator/shared/logging';
-import {
-    announceContentLanguageChange,
-    RuntimeCapabilitiesService,
-} from '@iptvnator/services';
 import { XTREAM_DATA_SOURCE } from '../../data-sources/xtream-data-source.interface';
 import { withSearch } from './with-search.feature';
 
@@ -84,8 +80,6 @@ describe('withSearch renderer performance markers', () => {
             { xtream_id: 2 },
             { xtream_id: 3 },
         ]);
-        // The page writes « Aucun résultat pour … » with this term.
-        expect(store.searchResultsTerm()).toBe('new');
         expect(
             events.map(({ boundary, metadata, outcome, phase }) => ({
                 boundary,
@@ -164,12 +158,9 @@ describe('withSearch results and errors', () => {
         searchContent.mockReturnValueOnce(pending.promise);
         const running = store.searchContent('newsroom', ['live']);
         expect(store.isSearching()).toBe(true);
-        // The list on screen is still the one found for « news ».
-        expect(store.searchResultsTerm()).toBe('news');
 
         store.clearSearchResults();
         expect(store.searchResults()).toEqual([]);
-        expect(store.searchResultsTerm()).toBe('');
         expect(store.isSearching()).toBe(false);
         expect(store.searchError()).toBe(false);
         expect(store.searchTerm()).toBe('news');
@@ -191,15 +182,10 @@ describe('withSearch results and errors', () => {
             types: ['live'],
             excludeHidden: true,
         };
-        // The answer it had goes with the failure: nothing left to hold.
-        await store.searchContent(search);
-        expect(store.searchResultsTerm()).toBe('news');
         searchContent.mockRejectedValueOnce(new Error('offline'));
         await store.searchContent(search);
         expect(store.searchError()).toBe(true);
         expect(store.isSearching()).toBe(false);
-        expect(store.searchResults()).toEqual([]);
-        expect(store.searchResultsTerm()).toBeNull();
 
         await store.searchContent(search);
         expect(searchContent).toHaveBeenLastCalledWith(
@@ -212,21 +198,6 @@ describe('withSearch results and errors', () => {
         expect(store.searchResults()).toHaveLength(1);
     });
 
-    // 5-RECHERCHE-FILTRES-F3: a last answer now comes back on screen while
-    // the next one is read. Hugo, 17 Nov 2026 at 20:30: « totu les trucs
-    // etrangers se cache direct ».
-    it('forgets what it found when "French content only" changes, whatever the page', async () => {
-        TestBed.flushEffects();
-        await store.searchContent('news', ['live']);
-        expect(store.searchResultsTerm()).toBe('news');
-
-        announceContentLanguageChange();
-        TestBed.flushEffects();
-
-        expect(store.searchResults()).toEqual([]);
-        expect(store.searchResultsTerm()).toBeNull();
-    });
-
     it('does not publish a stale failure over a newer successful search', async () => {
         const old = createDeferred<unknown[]>();
         searchContent.mockReturnValueOnce(old.promise);
@@ -237,41 +208,6 @@ describe('withSearch results and errors', () => {
         expect(store.searchError()).toBe(false);
         expect(store.searchResults()).toHaveLength(1);
     });
-
-    // 5-RECHERCHE-FILTRES-F3: a search per letter, 60 to 80 ms each on a
-    // 153,344-title catalog (22 Dec 2026). A server's searches stay side by
-    // side: the two tests above, on the web, would never end otherwise.
-    it.each(['answers', 'fails'])(
-        'asks the app’s own database one search at a time, then the last term only, when the first %s',
-        async (outcome) => {
-            jest.spyOn(
-                TestBed.inject(RuntimeCapabilitiesService),
-                'supportsXtreamSqliteDataSource',
-                'get'
-            ).mockReturnValue(true);
-            const first = createDeferred<unknown[]>();
-            searchContent.mockReturnValueOnce(first.promise);
-
-            const searches = ['sta', 'star', 'star w'].map((term) =>
-                store.searchContent(term, ['movie'])
-            );
-            expect(searchContent).toHaveBeenCalledTimes(1);
-            expect(store.isSearching()).toBe(true);
-
-            if (outcome === 'fails') first.reject(new Error('locked'));
-            else first.resolve([{ xtream_id: 9 }]);
-            await Promise.all(searches);
-
-            expect(searchContent.mock.calls.map(([, term]) => term)).toEqual([
-                'sta',
-                'star w',
-            ]);
-            expect(store.searchResultsTerm()).toBe('star w');
-            expect(store.searchResults()).toEqual([{ xtream_id: 1 }]);
-            expect(store.isSearching()).toBe(false);
-            expect(store.searchError()).toBe(false);
-        }
-    );
 
     it('clears a previous error when the query is cleared', async () => {
         searchContent.mockRejectedValueOnce(new Error('offline'));

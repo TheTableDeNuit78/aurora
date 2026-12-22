@@ -1,140 +1,124 @@
 {
- "source": "06c8b56cd98f1e6bf3e39bab8f6447b2c9f6f13d",
+ "source": "681d7aeeecce2a2e47f391eeaa341ba53f6f2265",
  "lots": [
-  "f7",
-  "serie5-corriges.cjs"
+  "f5",
+  "comptes.json",
+  "refus.json"
  ],
- "base": "ab2135f3d525dec8fedb09aa96ffcc85d925bf76",
- "copie": "f7",
+ "base": "54f969513049b395a313b364e9c327b0a81714be",
+ "copie": "f5",
  "verts": [],
  "fausses": [],
  "petits": {
   "verts": [
-   "libs/portal/xtream/feature/src/lib/new-titles/xtream-new-titles-page.component.spec.ts",
-   "libs/portal/xtream/feature/src/lib/search-results/search-wait.component.spec.ts",
-   "libs/ui/components/src/lib/channel-list-container/epg-mapping-dialog/epg-mapping-dialog.component.spec.ts"
+   "apps/electron-backend/src/app/database/operations/content-count-by-type.sqlite.spec.ts",
+   "apps/electron-backend/src/app/events/database/download-reconnect.spec.ts",
+   "apps/electron-backend/src/app/events/database/download-retained-partial.spec.ts",
+   "libs/playlist/shared/ui/src/lib/recent-playlists/playlist-info/playlist-info.component.spec.ts",
+   "libs/portal/shared/data-access/src/lib/source-cleanup.service.spec.ts",
+   "libs/workspace/shell/feature/src/lib/workspace-sources/account-facts.service.spec.ts",
+   "libs/workspace/shell/feature/src/lib/workspace-sources/account-poster-phone.spec.ts",
+   "libs/workspace/shell/feature/src/lib/workspace-sources/account-poster.component.spec.ts",
+   "libs/workspace/shell/feature/src/lib/workspace-sources/account-poster.spec.ts",
+   "libs/workspace/shell/feature/src/lib/workspace-sources/pc-catalogue-counts.spec.ts",
+   "libs/workspace/shell/feature/src/lib/workspace-sources/server-health.component.spec.ts",
+   "libs/workspace/shell/feature/src/lib/workspace-sources/server-health.service.spec.ts",
+   "libs/workspace/shell/feature/src/lib/workspace-sources/server-health.spec.ts",
+   "libs/workspace/shell/feature/src/lib/workspace-sources/server-speed.service.spec.ts",
+   "libs/workspace/shell/feature/src/lib/workspace-sources/workspace-sources.component.spec.ts"
   ],
   "fausses": [
    {
-    "id": "lier-un-guide-1",
+    "id": "comptes-1",
     "specs": [
-     "libs/ui/components/src/lib/channel-list-container/epg-mapping-dialog/epg-mapping-dialog.component.spec.ts"
+     "apps/electron-backend/src/app/database/operations/content-count-by-type.sqlite.spec.ts"
     ],
-    "tombe": "asks at each letter, without a pause",
-    "dit": "une pause avant de chercher"
+    "tombe": "each straight from the index",
+    "dit": "le type lu ligne par ligne, plus dans l’index"
    },
    {
-    "id": "lier-un-guide-2",
+    "id": "comptes-2",
     "specs": [
-     "libs/ui/components/src/lib/channel-list-container/epg-mapping-dialog/epg-mapping-dialog.component.spec.ts"
+     "apps/electron-backend/src/app/database/operations/content-count-by-type.sqlite.spec.ts"
     ],
-    "tombe": "drops the answer of a letter typed over",
-    "dit": "la réponse d’une vieille lettre gardée"
+    "tombe": "each straight from the index",
+    "dit": "une source sans catégorie compte « null »"
    },
    {
-    "id": "lier-un-guide-3",
+    "id": "comptes-3",
     "specs": [
-     "libs/ui/components/src/lib/channel-list-container/epg-mapping-dialog/epg-mapping-dialog.component.spec.ts"
+     "libs/workspace/shell/feature/src/lib/workspace-sources/workspace-sources.component.spec.ts"
     ],
-    "tombe": "while the link of today is still being read",
-    "dit": "la recherche attend le lien d’aujourd’hui"
+    "tombe": "shows the last count at once on the next visit",
+    "dit": "« … » à chaque visite"
    },
    {
-    "id": "lier-un-guide-4",
+    "id": "comptes-4",
     "specs": [
-     "libs/ui/components/src/lib/channel-list-container/epg-mapping-dialog/epg-mapping-dialog.component.spec.ts"
+     "libs/workspace/shell/feature/src/lib/workspace-sources/workspace-sources.component.spec.ts"
     ],
-    "tombe": "while the link of today is still being read",
-    "dit": "le lien d’aujourd’hui jamais montré"
+    "tombe": "shows the last count at once on the next visit",
+    "dit": "le compte jamais gardé"
    },
    {
-    "id": "lier-un-guide-5",
+    "id": "comptes-5",
     "specs": [
-     "libs/ui/components/src/lib/channel-list-container/epg-mapping-dialog/epg-mapping-dialog.component.spec.ts"
+     "libs/workspace/shell/feature/src/lib/workspace-sources/workspace-sources.component.spec.ts"
     ],
-    "tombe": "while the link of today is still being read",
-    "dit": "le nom du lien à l’envers"
+    "tombe": "shows the last count at once on the next visit",
+    "dit": "un compte gardé n’est plus jamais recompté"
    },
    {
-    "id": "nouveautes-1",
+    "id": "comptes-6",
     "specs": [
-     "libs/portal/xtream/feature/src/lib/new-titles/xtream-new-titles-page.component.spec.ts"
+     "libs/workspace/shell/feature/src/lib/workspace-sources/workspace-sources.component.spec.ts"
     ],
-    "tombe": "those its window shows",
-    "dit": "la cause : tout dessiné d’un coup"
+    "tombe": "where nothing is stored to count",
+    "dit": "de vieux chiffres pour un compte qui ne se compte plus"
    },
    {
-    "id": "nouveautes-2",
+    "id": "comptes-7",
     "specs": [
-     "libs/portal/xtream/feature/src/lib/new-titles/xtream-new-titles-page.component.spec.ts"
+     "libs/workspace/shell/feature/src/lib/workspace-sources/account-facts.service.spec.ts"
     ],
-    "tombe": "those its window shows",
-    "dit": "le lot avant l’image"
+    "tombe": "its last answer kept meanwhile",
+    "dit": "l’état du compte effacé pendant qu’on le redemande"
    },
    {
-    "id": "nouveautes-3",
+    "id": "comptes-8",
     "specs": [
-     "libs/portal/xtream/feature/src/lib/new-titles/xtream-new-titles-page.component.spec.ts"
+     "libs/workspace/shell/feature/src/lib/workspace-sources/server-health.service.spec.ts"
     ],
-    "tombe": "those its window shows",
-    "dit": "les séries avant le dernier film"
+    "tombe": "the other asked meanwhile",
+    "dit": "les adresses de secours demandées l’une après l’autre"
    },
    {
-    "id": "nouveautes-4",
+    "id": "comptes-9",
     "specs": [
-     "libs/portal/xtream/feature/src/lib/new-titles/xtream-new-titles-page.component.spec.ts"
+     "libs/portal/shared/data-access/src/lib/source-cleanup.service.spec.ts"
     ],
-    "tombe": "a chip keeps",
-    "dit": "une puce qui revient redessine tout"
+    "tombe": "all asked together",
+    "dit": "les sources à nettoyer demandées l’une après l’autre"
    },
    {
-    "id": "nouveautes-5",
+    "id": "comptes-10",
     "specs": [
-     "libs/portal/xtream/feature/src/lib/new-titles/xtream-new-titles-page.component.spec.ts"
+     "libs/playlist/shared/ui/src/lib/recent-playlists/playlist-info/playlist-info.component.spec.ts"
     ],
-    "tombe": "waits for an idle moment",
-    "dit": "le lot laissé en route"
-   },
-   {
-    "id": "nouveautes-6",
-    "specs": [
-     "libs/portal/xtream/feature/src/lib/new-titles/xtream-new-titles-page.component.spec.ts"
-    ],
-    "tombe": "on the TV",
-    "dit": "la télé touchée"
-   },
-   {
-    "id": "nouveautes-7",
-    "specs": [
-     "libs/portal/xtream/feature/src/lib/new-titles/xtream-new-titles-page.component.spec.ts"
-    ],
-    "tombe": "a few films leave their room",
-    "dit": "les séries n’ont plus la place laissée par les films"
-   },
-   {
-    "id": "previens-moi-1",
-    "specs": [
-     "libs/portal/xtream/feature/src/lib/search-results/search-wait.component.spec.ts"
-    ],
-    "tombe": "its click keeps the search with its account and the filters on screen",
-    "dit": "le clic attend avant de garder la recherche"
-   },
-   {
-    "id": "previens-moi-2",
-    "specs": [
-     "libs/portal/xtream/feature/src/lib/search-results/search-wait.component.spec.ts"
-    ],
-    "tombe": "its click keeps the search with its account and the filters on screen",
-    "dit": "le clic attend avant de l’ôter"
+    "tombe": "reading nothing",
+    "dit": "les détails d’un compte Xtream relus avant de s’ouvrir"
    }
   ],
   "formes": [
-   "libs/portal/xtream/feature/src/lib/new-titles/new-titles-first-cards.ts",
-   "libs/portal/xtream/feature/src/lib/new-titles/xtream-new-titles-page.component.html",
-   "libs/portal/xtream/feature/src/lib/new-titles/xtream-new-titles-page.component.spec.ts",
-   "libs/portal/xtream/feature/src/lib/new-titles/xtream-new-titles-page.component.ts",
-   "libs/ui/components/src/lib/channel-list-container/epg-mapping-dialog/epg-mapping-dialog.component.spec.ts",
-   "libs/ui/components/src/lib/channel-list-container/epg-mapping-dialog/epg-mapping-dialog.component.ts"
+   "apps/electron-backend/src/app/database/operations/content-count-by-type.sqlite.spec.ts",
+   "apps/electron-backend/src/app/database/operations/content.operations.ts",
+   "libs/playlist/shared/ui/src/lib/recent-playlists/playlist-info/playlist-info.component.spec.ts",
+   "libs/portal/shared/data-access/src/lib/source-cleanup.service.spec.ts",
+   "libs/workspace/shell/feature/src/lib/workspace-sources/account-facts.service.spec.ts",
+   "libs/workspace/shell/feature/src/lib/workspace-sources/catalogue-counts-memory.ts",
+   "libs/workspace/shell/feature/src/lib/workspace-sources/server-health.service.spec.ts",
+   "libs/workspace/shell/feature/src/lib/workspace-sources/workspace-sources.component.spec.ts",
+   "libs/workspace/shell/feature/src/lib/workspace-sources/workspace-sources.component.ts"
   ]
  }
 }

@@ -1,0 +1,13 @@
+diff --git a/libs/workspace/shell/feature/src/lib/workspace-sources/workspace-sources.component.ts b/libs/workspace/shell/feature/src/lib/workspace-sources/workspace-sources.component.ts
+index 878a569..3a71e61 100644
+--- a/libs/workspace/shell/feature/src/lib/workspace-sources/workspace-sources.component.ts
++++ b/libs/workspace/shell/feature/src/lib/workspace-sources/workspace-sources.component.ts
+@@ -274,7 +274,7 @@ export class WorkspaceSourcesComponent {
+             const counted = this.counted();
+             return counted?.id === open._id
+                 ? counted.counts
+-                : this.lastCounts.of(open._id);
++                : null;
+         }
+     );
+ 

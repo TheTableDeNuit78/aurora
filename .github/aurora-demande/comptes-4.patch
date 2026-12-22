@@ -1,0 +1,13 @@
+diff --git a/libs/workspace/shell/feature/src/lib/workspace-sources/workspace-sources.component.ts b/libs/workspace/shell/feature/src/lib/workspace-sources/workspace-sources.component.ts
+index 878a569..41f910b 100644
+--- a/libs/workspace/shell/feature/src/lib/workspace-sources/workspace-sources.component.ts
++++ b/libs/workspace/shell/feature/src/lib/workspace-sources/workspace-sources.component.ts
+@@ -304,7 +304,7 @@ export class WorkspaceSourcesComponent {
+         );
+         // On the phone, the PC's server gives the catalogue's counts.
+         keepPcCatalogueCounted(this, this.counted, this.injector);
+-        effect(() => this.lastCounts.keep(this.counted()));
++        effect(() => void this.counted());
+ 
+         // The catalogue counted for each account opened, and again once a
+         // Préparer (or an import) lets it go; an answer for an account left

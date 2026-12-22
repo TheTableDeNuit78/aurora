@@ -159,10 +159,7 @@ async function routePlaybackClip(
  * get_series_info is rewritten to .mp4 — the extension the player gives to
  * the native source path.
  */
-export async function rewriteSeriesEpisodesToMp4(
-    page: Page,
-    info: { name?: string; plot?: string } = {}
-): Promise<void> {
+export async function rewriteSeriesEpisodesToMp4(page: Page): Promise<void> {
     await page.route('**/localhost:3000/xtream**', async (route) => {
         const original = new URL(route.request().url());
         if (original.searchParams.get('action') !== 'get_series_info') {
@@ -178,27 +175,17 @@ export async function rewriteSeriesEpisodesToMp4(
         const response = await route.fetch({ url: mockUrl.toString() });
         const body = (await response.json()) as {
             payload: {
-                info?: Record<string, unknown>;
                 episodes?: Record<
                     string,
-                    Array<{
-                        container_extension: string;
-                        info?: Record<string, unknown>;
-                    }>
+                    Array<{ container_extension: string }>
                 >;
             };
         };
-        // The caller's own texts of the series, in place of the mock's; its
-        // summary for each episode too: the player shows an episode's first.
         for (const episodes of Object.values(body.payload.episodes ?? {})) {
             for (const episode of episodes) {
                 episode.container_extension = 'mp4';
-                if (info.plot) {
-                    episode.info = { ...episode.info, plot: info.plot };
-                }
             }
         }
-        Object.assign(body.payload.info ?? {}, info);
         await route.fulfill({ response, json: body });
     });
 }

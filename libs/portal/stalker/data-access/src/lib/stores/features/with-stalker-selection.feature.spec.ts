@@ -92,6 +92,17 @@ describe('withStalkerSelection', () => {
         expect(store.selectedItvId()).toBe('55');
     });
 
+    it('sets the serial id for a regular series selection', () => {
+        store.setSelectedContentType('series');
+
+        store.setSelectedItem({
+            id: '55',
+            name: 'Regular series',
+        });
+
+        expect(store.selectedSerialId()).toBe('55');
+    });
+
     it('does not set the serial id for a plain VOD selection', () => {
         store.setSelectedContentType('vod');
 
@@ -156,7 +167,7 @@ describe('withStalkerSelection', () => {
         expect(store.selectedSerialId()).toBeUndefined();
     });
 
-    it('sets the serial id of a regular series, and clears it when a non-series item is selected', () => {
+    it('clears a stale serial id when a non-series item is selected', () => {
         store.setSelectedContentType('series');
         store.setSelectedItem({ id: '55', name: 'Regular series' });
         expect(store.selectedSerialId()).toBe('55');

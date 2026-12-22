@@ -70,9 +70,8 @@ describe('parseTitleMetadata', () => {
 
     it('prefers the more specific quality when several could match', () => {
         // "4K" and "1080p" both appear; the higher, more specific tag wins.
-        expect(
-            parseTitleMetadata('Dune 4K remux from 1080p').quality?.value
-        ).toBe('2160p');
+        expect(parseTitleMetadata('Dune 4K remux from 1080p').quality?.value)
+            .toBe('2160p');
     });
 
     it('does not match quality tags embedded in unrelated words', () => {
@@ -111,12 +110,17 @@ describe('applyApiMetadata', () => {
     });
 
     it('derives quality from a standard frame height as a fact', () => {
-        expect(applyApiMetadata(candidate(), { height: 2160 }).quality).toEqual(
-            {
-                value: '2160p',
-                provenance: 'api',
-            }
-        );
+        expect(applyApiMetadata(candidate(), { height: 2160 }).quality).toEqual({
+            value: '2160p',
+            provenance: 'api',
+        });
+    });
+
+    it('prefers width, which cropping does not distort', () => {
+        // A 2.39:1 1080p master is 1920x800 — the width still says 1080p.
+        expect(
+            applyApiMetadata(candidate(), { width: 1920, height: 800 }).quality
+        ).toEqual({ value: '1080p', provenance: 'api' });
     });
 
     it('does not call every small stream 480p', () => {
@@ -202,8 +206,7 @@ describe('applyApiMetadata', () => {
     });
 
     it('still names a letterboxed wide master by its width', () => {
-        // Cropping only removes lines, so a short frame is this format: a
-        // 2.39:1 1080p master is 1920x800, and the width still says 1080p.
+        // Cropping only removes lines, so a short frame is this format.
         expect(
             applyApiMetadata(candidate(), { width: 1920, height: 800 }).quality
         ).toEqual({ value: '1080p', provenance: 'api' });
@@ -256,33 +259,26 @@ describe('applyApiMetadata', () => {
     it('emits no quality for an ambiguous cropped height', () => {
         // 800 lines alone could be a cropped 1080p or a 1280x800 encode.
         // Guessing here would publish a wrong value labelled as a fact.
-        expect(
-            applyApiMetadata(candidate(), { height: 800 }).quality
-        ).toBeUndefined();
+        expect(applyApiMetadata(candidate(), { height: 800 }).quality)
+            .toBeUndefined();
     });
 
     it('ignores a nonsensical dimension instead of emitting a bogus fact', () => {
-        expect(
-            applyApiMetadata(candidate(), { height: 0 }).quality
-        ).toBeUndefined();
-        expect(
-            applyApiMetadata(candidate(), { height: -5 }).quality
-        ).toBeUndefined();
-        expect(
-            applyApiMetadata(candidate(), { height: NaN }).quality
-        ).toBeUndefined();
-        expect(
-            applyApiMetadata(candidate(), { width: 0, height: 1080 }).quality
-        ).toEqual({ value: '1080p', provenance: 'api' });
+        expect(applyApiMetadata(candidate(), { height: 0 }).quality)
+            .toBeUndefined();
+        expect(applyApiMetadata(candidate(), { height: -5 }).quality)
+            .toBeUndefined();
+        expect(applyApiMetadata(candidate(), { height: NaN }).quality)
+            .toBeUndefined();
+        expect(applyApiMetadata(candidate(), { width: 0, height: 1080 }).quality)
+            .toEqual({ value: '1080p', provenance: 'api' });
     });
 
     it('normalizes provider codec names', () => {
-        expect(
-            applyApiMetadata(candidate(), { videoCodec: 'hevc' }).codec
-        ).toEqual({ value: 'HEVC', provenance: 'api' });
-        expect(
-            applyApiMetadata(candidate(), { videoCodec: 'h264' }).codec
-        ).toEqual({ value: 'H.264', provenance: 'api' });
+        expect(applyApiMetadata(candidate(), { videoCodec: 'hevc' }).codec)
+            .toEqual({ value: 'HEVC', provenance: 'api' });
+        expect(applyApiMetadata(candidate(), { videoCodec: 'h264' }).codec)
+            .toEqual({ value: 'H.264', provenance: 'api' });
     });
 
     it('does not mutate the input candidate', () => {

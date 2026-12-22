@@ -52,7 +52,7 @@
         </div>
     }
 
-    @if (built.movies().length > 0) {
+    @if (showMovies()) {
         <div class="new-titles__row" data-test-id="new-titles-movies">
             <h3>{{ moviesTitle() }}</h3>
             <button
@@ -67,7 +67,7 @@
         </div>
         <app-grid-list
             class="new-titles__grid"
-            [items]="built.movies()"
+            [items]="movies()"
             [type]="'vod'"
             [auroraCards]="true"
             [categoryNames]="categoryNames()"
@@ -75,7 +75,7 @@
         />
     }
 
-    @if (built.series().length > 0) {
+    @if (showSeries()) {
         <div class="new-titles__row" data-test-id="new-titles-series">
             <h3>{{ seriesTitle() }}</h3>
             <button
@@ -90,7 +90,7 @@
         </div>
         <app-grid-list
             class="new-titles__grid"
-            [items]="built.series()"
+            [items]="series()"
             [type]="'series'"
             [auroraCards]="true"
             [categoryNames]="categoryNames()"

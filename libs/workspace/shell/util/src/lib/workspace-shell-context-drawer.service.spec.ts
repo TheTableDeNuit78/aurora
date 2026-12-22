@@ -21,6 +21,7 @@ describe('WorkspaceShellContextDrawerService', () => {
         service = TestBed.inject(WorkspaceShellContextDrawerService);
     });
 
+
     it('opens on demand and stays open until closed', () => {
         const service = TestBed.inject(WorkspaceShellContextDrawerService);
 
@@ -32,8 +33,11 @@ describe('WorkspaceShellContextDrawerService', () => {
         expect(service.isOpen()).toBe(false);
     });
 
-    it('starts closed, toggles open and closed', () => {
+    it('starts closed', () => {
         expect(service.isOpen()).toBe(false);
+    });
+
+    it('toggles open and closed', () => {
         service.toggle();
         expect(service.isOpen()).toBe(true);
 

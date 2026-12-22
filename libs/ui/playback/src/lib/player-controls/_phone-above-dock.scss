@@ -17,24 +17,17 @@
         }
     }
 
-    @include turned using ($place) {
-        bottom: $place;
-    }
-}
-
-// Turned: the PC's row, play at 56px. A small phone matching both queries is
-// turned: this block comes last. The pause screen keeps the same place free
-// (3R-TEL-PAUSE-RESUME-SUR-LA-DUREE-F1).
-@mixin turned {
+    // Turned: the PC's row, play at 56px. A small phone matching both
+    // queries is turned: this block comes last.
     @media (hover: none) and (pointer: coarse) and (max-height: 499px) {
         :host-context(.player-shell--phone) {
-            @content (166px);
+            bottom: 166px;
         }
 
         // Its compact gutters below 720px (an iPhone mini, an SE).
         @container player-controls (max-width: 719px) {
             :host-context(.player-shell--phone) {
-                @content (148px);
+                bottom: 148px;
             }
         }
     }

@@ -184,11 +184,15 @@ describe('XtreamKeptSheets (C145 d1, after a restart)', () => {
 describe('XtreamKeptSheets.askedAheadWait (C156 b)', () => {
     const later = () => performance.now() + 1;
 
-    it('nothing to wait for until a sheet is asked ahead; asked before the press: waits for its answer then its merge, and no more once both are here', async () => {
+    it('a sheet not asked ahead: nothing to wait for', () => {
         const kept = setUp({});
         expect(
             kept.askedAheadWait('series', 'p', '7', later())
         ).toBeUndefined();
+    });
+
+    it('a sheet asked before the press: waits for its answer then its merge, and no more once both are here', async () => {
+        const kept = setUp({});
         const key = xtreamDetailsAnswerKey('series', 'p', '7');
         const answered = deferred<void>();
         const whole = deferred<void>();
