@@ -139,11 +139,6 @@ describe('HtmlVideoElementSession', () => {
         video.dispatchEvent(new Event('seeked'));
 
         // It plays: a failure now is the playing's.
-        let paused = false;
-        Object.defineProperty(video, 'paused', {
-            configurable: true,
-            get: () => paused,
-        });
         readyState = 4;
         buffered = [[1601, 1613]];
         video.dispatchEvent(new Event('playing'));
@@ -154,13 +149,6 @@ describe('HtmlVideoElementSession', () => {
             durationSeconds: 2623.4,
             positionBuffered: true,
         });
-        // 3R-FILM-COUPE-REPART-SEUL-F1: he had paused it — a cut then never
-        // starts it again.
-        paused = true;
-        expect(session.moment()).toEqual(
-            expect.objectContaining({ phase: 'play', paused: true })
-        );
-        paused = false;
 
         // +10 s beyond the download: a jump, new bytes to ask for.
         video.currentTime = 1615;

@@ -148,11 +148,49 @@ describe('the dialog shell drawn as the old modal in Aurora (C531)', () => {
             GLOBAL.indexOf('@media (prefers-reduced-motion: no-preference) {')
         );
         expect(motion).toContain(
-            '.cdk-overlay-dark-backdrop:not(.cdk-overlay-backdrop-noop-animation):has(+ .cdk-global-overlay-wrapper app-dialog-shell)'
+            '.cdk-overlay-dark-backdrop.cdk-overlay-backdrop-showing:not(.cdk-overlay-backdrop-noop-animation):has(+ .cdk-global-overlay-wrapper app-dialog-shell)'
         );
         expect(motion).toContain(
             'transition-duration: var(--app-dialog-enter-duration, 400ms);'
         );
+    });
+
+    // An image may fall before Material takes them away: any fade, even 1ms,
+    // would still paint its start there.
+    it('hides a closed dialog and its veil from the next image on', () => {
+        for (const veil of [
+            '.cdk-overlay-dark-backdrop',
+            '.account-full-backdrop',
+            '.catalog-choice-backdrop',
+        ]) {
+            expect(
+                declarations(
+                    GLOBAL,
+                    `${veil}:not(.cdk-overlay-backdrop-showing)`
+                )
+            ).toBe('transition: none;');
+        }
+        expect(
+            declarations(
+                THEME,
+                'html .mdc-dialog--closing .mat-mdc-dialog-inner-container'
+            )
+        ).toBe('transition: none;');
+    });
+
+    it('keeps one veil to the eye under a dialog that follows another', () => {
+        expect(
+            declarations(
+                GLOBAL,
+                '.cdk-overlay-dark-backdrop.app-dialog-veil-holds:not(.cdk-overlay-backdrop-showing)'
+            )
+        ).toBe('transition: opacity 1s step-end;');
+        expect(
+            declarations(
+                GLOBAL,
+                '.cdk-overlay-dark-backdrop.app-dialog-veil-follows'
+            )
+        ).toBe('transition: none;');
     });
 
     it("draws the shell's head, cross, body and footer from the tokens", () => {

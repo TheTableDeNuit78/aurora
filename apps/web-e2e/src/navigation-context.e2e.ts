@@ -103,15 +103,19 @@ test('@web @xtream searched foreign favorites retain their tab and All playlists
     // bar's magnifier looks through the whole account; Favourites' own field
     // filters the page, on the same `q`.
     const search = page.locator('[data-test-id="page-list-search"]');
+    // Opened at once: the list follows each letter, the address waits for the
+    // typing to pause and is written under the title, which stays open. Back
+    // finds the list still filtered (5-FAVORIS-HISTORIQUE-CHAQUE-LETTRE-F6).
     await search.fill('Synthetic Film B');
-    await expect(page).toHaveURL(/q=Synthetic%20Film%20B/);
     const card = page.locator('app-content-card');
     await expect(card).toHaveCount(1);
     await card.click();
+    await expect(page).toHaveURL(/q=Synthetic%20Film%20B/);
     await expect(page.locator('app-portal-detail-shell h1')).toHaveText(
         'Synthetic Film B1'
     );
     await back(page).click();
+    await expect(search).toHaveValue('Synthetic Film B');
     await expect(all).toHaveAttribute('aria-checked', 'true');
     await expect(card).toContainText('Synthetic Film B1');
     expect(

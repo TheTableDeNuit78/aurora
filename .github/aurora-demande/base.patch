@@ -1,1964 +1,553 @@
-diff --git a/apps/electron-backend/src/app/api/main.preload.ts b/apps/electron-backend/src/app/api/main.preload.ts
-index 66f4fbc0..8c5c943e 100644
---- a/apps/electron-backend/src/app/api/main.preload.ts
-+++ b/apps/electron-backend/src/app/api/main.preload.ts
-@@ -22,10 +22,7 @@ import type {
-     XtreamBackupFavoriteItem,
-     XtreamCatalogStateCondition,
- } from '@iptvnator/shared/interfaces';
--import type {
--    PlaybackCut,
--    SourceProbeContext,
--} from '@iptvnator/shared/interfaces';
-+import type { SourceProbeContext } from '@iptvnator/shared/interfaces';
- import { contextBridge, ipcRenderer, webUtils } from 'electron';
- import {
-     APP_MENU_OPEN,
-@@ -124,7 +121,6 @@ const WAITED_ARRIVAL_NOTICE_SHOW = 'WAITED_ARRIVAL:NOTICE_SHOW';
- const WAITED_ARRIVAL_NOTICE_CLOSE = 'WAITED_ARRIVAL:NOTICE_CLOSE';
- const WAITED_ARRIVAL_NOTICE_CLICKED = 'WAITED_ARRIVAL:NOTICE_CLICKED';
- const PLAYBACK_SET_KEEP_AWAKE = 'PLAYBACK:SET_KEEP_AWAKE';
--const PLAYBACK_NOTE_CUT = 'PLAYBACK:NOTE_CUT';
- 
- const dbSaveContentProgressListeners = new Set<
-     (
-@@ -538,8 +534,6 @@ const electronApi: ElectronBridgeApi = {
-     },
-     setPlaybackKeepAwake: (active: boolean) =>
-         ipcRenderer.invoke(PLAYBACK_SET_KEEP_AWAKE, active === true),
--    notePlaybackCut: (cut: PlaybackCut) =>
--        ipcRenderer.invoke(PLAYBACK_NOTE_CUT, cut),
-     fetchPlaylistByUrl: (
-         url: string,
-         title?: string,
-diff --git a/apps/electron-backend/src/app/events/player.events.spec.ts b/apps/electron-backend/src/app/events/player.events.spec.ts
-index 8213725b..3a482cff 100644
---- a/apps/electron-backend/src/app/events/player.events.spec.ts
-+++ b/apps/electron-backend/src/app/events/player.events.spec.ts
-@@ -8,16 +8,8 @@ jest.mock('../services/playback-keep-awake.service', () => ({
-     setPlaybackKeepAwake: jest.fn(),
- }));
- 
--jest.mock('@iptvnator/shared/database', () => ({
--    keepPlaybackCut: jest.fn(),
--}));
+diff --git a/apps/electron-backend/src/app/database/content-language-filter.sqlite.spec.ts b/apps/electron-backend/src/app/database/content-language-filter.sqlite.spec.ts
+index 8a81eb27..32430f58 100644
+--- a/apps/electron-backend/src/app/database/content-language-filter.sqlite.spec.ts
++++ b/apps/electron-backend/src/app/database/content-language-filter.sqlite.spec.ts
+@@ -74,52 +74,6 @@ it('hides other-language categories and titles from every catalog read on SQLite
+         const cleared = await read();
+         filter.setFrenchContentOnlyFilter(false);
+         const offAgain = await read();
+-        // 5-TRAJET-DES-LISTES-F3: the rows a list reads, and their order.
+-        db.insert(schema.playlists).values({ id: 'synthetic-y', name: 'Synthetic Other', type: 'xtream' }).run();
+-        db.insert(schema.categories).values([
+-            { id: 4, playlistId: 'synthetic-x', xtreamId: 104, name: 'DE | Drama', type: 'movies' },
+-            { id: 5, playlistId: 'synthetic-y', xtreamId: 101, name: 'VOD | Action', type: 'movies' },
+-            { id: 6, playlistId: 'synthetic-x', xtreamId: 106, name: 'DE | Many', type: 'movies' },
+-        ]).run();
+-        db.insert(schema.content).values([
+-            // The same second as the sixth film, in two categories.
+-            { id: 17, categoryId: 3, xtreamId: 17, title: 'Synthetic Film Seven', type: 'movie', added: '1700000016' },
+-            { id: 18, categoryId: 1, xtreamId: 18, title: 'Synthetic Film Eight', type: 'movie', added: '1700000016' },
+-            // Heard in French in a hidden category; its neighbour is not.
+-            { id: 19, categoryId: 4, xtreamId: 19, title: 'DE - Synthetic Film Nine', type: 'movie', added: '1700000020' },
+-            { id: 20, categoryId: 4, xtreamId: 20, title: 'Synthetic Film Ten', type: 'movie', added: '1700000021' },
+-            // Another account's title under the same number.
+-            { id: 21, categoryId: 5, xtreamId: 19, title: 'DE - Synthetic Film Nine', type: 'movie', added: '1700000022' },
+-            ...Array.from({ length: 20 }, (_, i) => ({ id: 100 + i, categoryId: 6, xtreamId: 100 + i, title: 'Synthetic Film Of Many', type: 'movie', added: '1600000000' })),
+-        ]).run();
+-        await playlists.setAppState(db, exceptionsKey, JSON.stringify({ version: 1, categories: [{ categoryType: 'movies', xtreamId: 102 }] }));
+-        // How many times the rule judges the category of twenty hidden films.
+-        let judged = 0;
+-        const define = sqlite.function.bind(sqlite);
+-        sqlite.function = (name, options, rule) => define(name, { ...options, varargs: true }, (...values) => {
+-            if (values[0] === 'DE | Many') judged += 1;
+-            return rule(...values);
+-        });
+-        filter.registerContentLanguageFunctions(sqlite);
+-        filter.noteHeardFrenchWrite('aurora:heard-french:synthetic-x', JSON.stringify({ 'movie:19': { f: true, v: 'french', n: 'DE - Synthetic Film Nine', t: 1 } }));
+-        const asked = [];
+-        const seen = drizzle(sqlite, { schema, logger: { logQuery: (text, params) => asked.push([text, params]) } });
+-        const list = async () => {
+-            judged = 0;
+-            const ids = (await content.getContent(seen, 'synthetic-x', 'movie')).map((row) => row.id);
+-            const manyJudged = judged;
+-            const [text, params] = asked.at(-1);
+-            const plan = sqlite.prepare('EXPLAIN QUERY PLAN ' + text).all(...params).map((row) => row.detail);
+-            return { ids, manyJudged, sorts: plan.some((step) => step.includes('TEMP B-TREE')) };
+-        };
+-        const listOff = await list();
+-        filter.setFrenchContentOnlyFilter(true);
+-        const listOn = await list();
+-        filter.setFrenchContentOnlyFilter(false);
+-        delete sqlite.function;
+-        filter.registerContentLanguageFunctions(sqlite);
+-        await playlists.setAppState(db, exceptionsKey, '');
+-        sqlite.exec('DELETE FROM content WHERE id > 16');
+         // Without FTS5 the account's search falls back to scanning the content
+         // (the search across every account left the app: R3, C215 a).
+         sqlite.exec('DROP TABLE content_title_fts');
+@@ -130,7 +84,7 @@ it('hides other-language categories and titles from every catalog read on SQLite
+         filter.setFrenchContentOnlyFilter(false);
+         // Without it, the per-playlist search keeps the label arm as LIKE.
+         const scanShort = titles(await content.searchContent(db, 'synthetic-x', 'Sy', ['movie']));
+-        console.log(JSON.stringify({ off, on, shown, reloaded, cleared, offAgain, scanOff, scanOn, scanShort, listOff, listOn }));
++        console.log(JSON.stringify({ off, on, shown, reloaded, cleared, offAgain, scanOff, scanOn, scanShort }));
+         sqlite.close();
+     `;
+     const {
+@@ -143,8 +97,6 @@ it('hides other-language categories and titles from every catalog read on SQLite
+         scanOff,
+         scanOn,
+         scanShort,
+-        listOff,
+-        listOn,
+     } = JSON.parse(
+         execFileSync(
+             createRequire(__filename)('electron'),
+@@ -238,15 +190,4 @@ it('hides other-language categories and titles from every catalog read on SQLite
+     expect(shown.match).toEqual(['Synthetic Film One', 'Synthetic Film Three']);
+     expect(reloaded).toEqual(shown);
+     expect(cleared).toEqual(on);
 -
- import { ipcMain } from 'electron';
--import { keepPlaybackCut } from '@iptvnator/shared/database';
--import {
--    PLAYBACK_NOTE_CUT,
--    PLAYBACK_SET_KEEP_AWAKE,
--} from '@iptvnator/shared/interfaces';
-+import { PLAYBACK_SET_KEEP_AWAKE } from '@iptvnator/shared/interfaces';
- import { setPlaybackKeepAwake } from '../services/playback-keep-awake.service';
- import PlayerEvents from './player.events';
- 
-@@ -41,11 +33,8 @@ describe('player.events', () => {
-         (setPlaybackKeepAwake as jest.Mock).mockClear();
-     });
- 
--    it('registers the keep-awake and the cut commands alone: no MPV or VLC command is left (3R-LECTEURS-P18F-2-3)', () => {
--        expect(registered).toEqual([
--            PLAYBACK_SET_KEEP_AWAKE,
--            PLAYBACK_NOTE_CUT,
--        ]);
-+    it('registers the keep-awake command alone: no MPV or VLC command is left (3R-LECTEURS-P18F-2-3)', () => {
-+        expect(registered).toEqual([PLAYBACK_SET_KEEP_AWAKE]);
-         for (const gone of [
-             'GET_EXTERNAL_PLAYER_AVAILABILITY',
-             'OPEN_MPV_PLAYER',
-@@ -77,10 +66,4 @@ describe('player.events', () => {
-             [sender, false],
-         ]);
-     });
--
--    it('hands a cut film over to be kept (C647 B)', () => {
--        const cut = { positionSeconds: 2918, end: 'full' };
--        handlerFor(PLAYBACK_NOTE_CUT)({}, cut);
--        expect(keepPlaybackCut).toHaveBeenCalledWith(cut);
--    });
+-    // Every film of the account, in the order of the index: nothing to sort.
+-    expect(listOff.ids.slice(0, 10)).toEqual([
+-        20, 19, 18, 17, 16, 15, 14, 13, 12, 11,
+-    ]);
+-    expect(listOff.ids).toHaveLength(30);
+-    expect(listOff.sorts).toBe(false);
+-    // The category shown by hand and the title heard in French too, in the
+-    // same order; the hidden category is not judged at each of its films.
+-    expect(listOn.ids).toEqual([19, 18, 17, 16, 14, 13, 11]);
+-    expect(listOn.manyJudged).toBeLessThan(5);
  });
-diff --git a/apps/electron-backend/src/app/events/player.events.ts b/apps/electron-backend/src/app/events/player.events.ts
-index e8dba12f..c7940e09 100644
---- a/apps/electron-backend/src/app/events/player.events.ts
-+++ b/apps/electron-backend/src/app/events/player.events.ts
-@@ -1,16 +1,12 @@
- import { ipcMain } from 'electron';
--import { keepPlaybackCut } from '@iptvnator/shared/database';
--import {
--    PLAYBACK_NOTE_CUT,
--    PLAYBACK_SET_KEEP_AWAKE,
--} from '@iptvnator/shared/interfaces';
-+import { PLAYBACK_SET_KEEP_AWAKE } from '@iptvnator/shared/interfaces';
- import { setPlaybackKeepAwake } from '../services/playback-keep-awake.service';
+diff --git a/apps/electron-backend/src/app/database/content-search-accents.sqlite.spec.ts b/apps/electron-backend/src/app/database/content-search-accents.sqlite.spec.ts
+index 16e74427..b6460fce 100644
+--- a/apps/electron-backend/src/app/database/content-search-accents.sqlite.spec.ts
++++ b/apps/electron-backend/src/app/database/content-search-accents.sqlite.spec.ts
+@@ -147,14 +147,7 @@ it('keeps the titles written as typed ahead of those found without their accents
+         }
+         hooks.upgradeContentTitleFtsTokenizer(sqlite);
+         filter.registerContentLanguageFunctions(sqlite);
+-        // Every query the search sends to the titles is counted.
+-        let reads = 0;
+-        let ordered = 0;
+-        const logQuery = (query) => {
+-            if (query.includes('from "content"')) reads += 1;
+-            if (query.includes('order by')) ordered += 1;
+-        };
+-        const db = drizzle(sqlite, { schema, logger: { logQuery } });
++        const db = drizzle(sqlite, { schema });
+         db.insert(schema.playlists).values([{ id: 'synthetic-x', name: 'Synthetic Source', type: 'xtream' }]).run();
+         db.insert(schema.categories).values([
+             { id: 1, playlistId: 'synthetic-x', xtreamId: 101, name: 'VOD | Films', type: 'movies' },
+@@ -167,8 +160,6 @@ it('keeps the titles written as typed ahead of those found without their accents
+             { id: 1000, categoryId: 1, xtreamId: 1000, title: 'The Noel Diary', type: 'movie', added: '1700001000' },
+             { id: 1001, categoryId: 1, xtreamId: 1001, title: 'Joyeux Noel', type: 'movie', added: '1700001001' },
+             { id: 1002, categoryId: 1, xtreamId: 1002, title: 'Noelle', type: 'movie', added: '1700001002' },
+-            { id: 90, categoryId: 1, xtreamId: 90, title: 'Mon Diàry', type: 'movie', added: '1700000090' },
+-            { id: 1003, categoryId: 1, xtreamId: 1003, title: 'Best of A&E Stories', type: 'movie', added: '1700001003' },
+         ]).run();
+         const search = async (term) =>
+             (await content.searchContent(db, 'synthetic-x', term, ['movie'])).map((row) => row.title ?? row.name);
+@@ -176,43 +167,27 @@ it('keeps the titles written as typed ahead of those found without their accents
+         filter.setFrenchContentOnlyFilter(true);
+         const on = await search('noel');
+         filter.setFrenchContentOnlyFilter(false);
+-        const counted = async (term) => {
+-            reads = ordered = 0;
+-            const titles = await search(term);
+-            return { titles, reads, ordered };
+-        };
+-        const precise = await counted('diary');
+-        const many = await counted('noel');
+-        const joined = await search('a&e stories');
+-        // A word of more titles than the index pass reads (2 500).
+-        sqlite.exec("WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 2501) INSERT INTO content (id, category_id, xtream_id, title, type, added) SELECT 5000 + i, 1, 5000 + i, 'Crowded ' || i, 'movie', '1700005000' FROM n");
+-        const crowded = await counted('crowded');
+-        const nothing = await counted('crowded diary');
+-        // The index as an open that could not rebuild it leaves it: the plain table, empty.
+-        sqlite.exec("DROP TABLE content_title_fts; CREATE VIRTUAL TABLE content_title_fts USING fts5(title, content='content', content_rowid='id', tokenize='trigram')");
+-        const unbuilt = await search('diary');
+-        console.log(JSON.stringify({ off, on, precise, many, joined, crowded, nothing, unbuilt }));
++        console.log(JSON.stringify({ off, on }));
+         sqlite.close();
+     `;
+-    const { off, on, precise, many, joined, crowded, nothing, unbuilt } =
+-        JSON.parse(
+-            execFileSync(
+-                createRequire(__filename)('electron'),
+-                ['--import', 'tsx', '--eval', script],
+-                {
+-                    cwd: process.cwd(),
+-                    encoding: 'utf8',
+-                    env: {
+-                        ...process.env,
+-                        ELECTRON_RUN_AS_NODE: '1',
+-                        TSX_TSCONFIG_PATH: resolve(
+-                            process.cwd(),
+-                            'tsconfig.base.json'
+-                        ),
+-                    },
+-                }
+-            )
+-        );
++    const { off, on } = JSON.parse(
++        execFileSync(
++            createRequire(__filename)('electron'),
++            ['--import', 'tsx', '--eval', script],
++            {
++                cwd: process.cwd(),
++                encoding: 'utf8',
++                env: {
++                    ...process.env,
++                    ELECTRON_RUN_AS_NODE: '1',
++                    TSX_TSCONFIG_PATH: resolve(
++                        process.cwd(),
++                        'tsconfig.base.json'
++                    ),
++                },
++            }
++        )
++    );
+     const asTyped = ['Joyeux Noel', 'Noelle', 'The Noel Diary'];
+     const accentedOnly = (titles: string[]) =>
+         titles.every((title) => /^Joyeux Noël \d+$/.test(title));
+@@ -230,26 +205,6 @@ it('keeps the titles written as typed ahead of those found without their accents
+     // Typed with its accent, its LIKE reaches both spellings, as before.
+     expect(off.accented).toHaveLength(50);
+     expect(new Set(off.accented).size).toBe(50);
+-    // 5-RECHERCHE-FILTRES-F3 (22 Dec 2026): one query, through the index,
+-    // instead of a read of every title and then the index — with the title
+-    // written as typed still first, though it is stored last.
+-    expect(precise).toEqual({
+-        titles: ['The Noel Diary', 'Mon Diàry'],
+-        reads: 1,
+-        ordered: 1,
+-    });
+-    // Even when the index gives more titles than one answer holds.
+-    expect(many).toEqual({ titles: off.noel, reads: 1, ordered: 1 });
+-    // A joined word (« a&e »): the index does not hold all the typed pass
+-    // finds, so that pass still runs.
+-    expect(joined).toEqual(['Best of A&E Stories']);
+-    // Too many titles to read them all: the typed pass, which stops at its
+-    // places. No title in the index: none is read.
+-    expect(crowded).toMatchObject({ reads: 1, ordered: 0 });
+-    expect(crowded.titles).toHaveLength(50);
+-    expect(nothing).toEqual({ titles: [], reads: 0, ordered: 0 });
+-    // An index that is not whole is not trusted: every title is read.
+-    expect(unbuilt).toEqual(['The Noel Diary']);
+ });
+ 
+ // 3R-RECHERCHE-PC-OE-I-SANS-POINT-F5 (window 5, 12 Dec 2026; Hugo, 9 Dec:
+diff --git a/apps/electron-backend/src/app/database/heard-french-left-out.sqlite.spec.ts b/apps/electron-backend/src/app/database/heard-french-left-out.sqlite.spec.ts
+index 325abe8a..bbc90b4e 100644
+--- a/apps/electron-backend/src/app/database/heard-french-left-out.sqlite.spec.ts
++++ b/apps/electron-backend/src/app/database/heard-french-left-out.sqlite.spec.ts
+@@ -136,7 +136,7 @@ it('lists a title heard in French only while its French copy is not there', () =
+         out.off = (await content.getContent(db, 'synthetic-x', 'movie')).map((r) => r.title).sort();
+         const plans = (mark) => [...asked].filter((text) => text.includes(mark)).map((text) =>
+             prepare('EXPLAIN QUERY PLAN ' + text).all(...Array(text.split('?').length - 1).fill(null)).map((row) => row.detail).find((detail) => /^(SEARCH|SCAN) (c|content) /.test(detail)));
+-        out.copiesPlans = plans('c.xtream_id IN (SELECT value FROM json_each(?))');
++        out.copiesPlans = plans('json_each(?)');
+         out.categoryPlans = plans('CROSS JOIN "categories"');
+         console.log(JSON.stringify(out));
+         sqlite.close();
+diff --git a/apps/electron-backend/src/app/database/operations/content-search-performance.spec.ts b/apps/electron-backend/src/app/database/operations/content-search-performance.spec.ts
+index 76de1354..e6f20599 100644
+--- a/apps/electron-backend/src/app/database/operations/content-search-performance.spec.ts
++++ b/apps/electron-backend/src/app/database/operations/content-search-performance.spec.ts
+@@ -5,15 +5,12 @@ import { createRecordingOperationPhaseCapture } from './performance-phase-captur
+ 
+ function createSearchDb(query: Promise<unknown[]>) {
+     const limit = jest.fn(() => query);
+-    const orderBy = jest.fn(() => ({ limit }));
+-    const where = jest.fn(() => ({ limit, orderBy }));
++    const where = jest.fn(() => ({ limit }));
+     const innerJoin = jest.fn(() => ({ where }));
+     const from = jest.fn(() => ({ innerJoin }));
+     const select = jest.fn(() => ({ from }));
+-    // The index is whole, and gives two titles.
+-    const all = jest.fn(async () => [{ id: 1, whole: 1 }, { id: 2 }]);
+     return {
+-        db: { select, all } as unknown as AppDatabase,
++        db: { select } as unknown as AppDatabase,
+         select,
+     };
+ }
+diff --git a/apps/electron-backend/src/app/database/operations/content.operations.ts b/apps/electron-backend/src/app/database/operations/content.operations.ts
+index 0f462d41..f99da5dd 100644
+--- a/apps/electron-backend/src/app/database/operations/content.operations.ts
++++ b/apps/electron-backend/src/app/database/operations/content.operations.ts
+@@ -4,7 +4,6 @@ import {
+     providerTitlesNamedLike,
+     selectContentNamedInFrench,
+ } from './tmdb-card-titles.operations';
+-import { catalogRowsToRead } from './catalog-rows-to-read';
+ import { setAppState } from './playlist.operations';
+ import { hasCatalogTitles } from './titles-of-his';
+ import { isHistoryJournaled } from './xtream-history-recovery';
+@@ -57,12 +56,6 @@ export { scoreSearchTextMatch } from './content-search.util';
+ 
+ /** The rows one account search reads before its ranking keeps 50. */
+ const SEARCH_CANDIDATE_LIMIT = 200;
+-/**
+- * The titles a search reads through the index alone (`selectThroughIndex`).
+- * On a 153 344-title account, 92 three-letter strings of 10 495 have more
+- * than 2 000 (22 Dec 2026): years, « the », « ing »…
+- */
+-const INDEX_SEARCH_LIMIT = 2_500;
  
  /**
-- * The player's main-process commands: keep the display awake while the app's
-- * own player plays, and keep a film its provider cut (C647 B). MPV and VLC,
-- * which Aurora launched outside the window, left with 3R-LECTEURS-P18F-2-3:
-- * nothing here opens, tracks or closes an outside player any more.
-+ * The player's main-process command: keep the display awake while the app's
-+ * own player plays. MPV and VLC, which Aurora launched outside the window,
-+ * left with 3R-LECTEURS-P18F-2-3: nothing here opens, tracks or closes an
-+ * outside player any more.
+  * Per-word title conditions, AND-ed by the caller. A word's condition is the
+@@ -93,12 +86,6 @@ const INDEX_SEARCH_LIMIT = 2_500;
+  * (« l'homme » → « l’homme »), and for a short first word typed without its
+  * accent at the start of a name (« a l'homme » → « À l'homme »): a term
+  * with any of them sets `foldsAccents` too.
+- *
+- * `withinFolded`: whatever the typed pass finds, the folded one finds too. A
+- * joined word's intact spelling (« a&e ») is the typed pass's alone.
+- * `wordsMatchQuery`: the folded pass's plain words, asked of the index all
+- * together (« the lion » never reads every « the »); `otherConditions`: the
+- * rest of its conditions, once those titles are known.
   */
- export default class PlayerEvents {
-     static bootstrapPlayerEvents(): Electron.IpcMain {
-@@ -21,7 +17,3 @@ export default class PlayerEvents {
- ipcMain.handle(PLAYBACK_SET_KEEP_AWAKE, (event, active: boolean) => {
-     setPlaybackKeepAwake(event.sender, active === true);
- });
--
--ipcMain.handle(PLAYBACK_NOTE_CUT, (_event, cut: unknown) => {
--    keepPlaybackCut(cut);
--});
-diff --git a/apps/electron-backend/src/app/services/hosted-playing-relay.spec.ts b/apps/electron-backend/src/app/services/hosted-playing-relay.spec.ts
-index a2dc2e40..327b3756 100644
---- a/apps/electron-backend/src/app/services/hosted-playing-relay.spec.ts
-+++ b/apps/electron-backend/src/app/services/hosted-playing-relay.spec.ts
-@@ -1,5 +1,4 @@
- import {
--    AURORA_ELSEWHERE_LOST_GLOBAL,
-     AURORA_ELSEWHERE_PLAYING_EVENT,
-     AURORA_ELSEWHERE_PLAYING_GLOBAL,
-     AURORA_ELSEWHERE_STOPPED_GLOBAL,
-@@ -21,7 +20,6 @@ const FILM = 'http://provider.test/movie/u/p/2.mp4';
- function fakePage() {
-     const shown: string[][] = [];
-     const stops: AuroraElsewhereStop[][] = [];
--    const lost: string[][] = [];
-     const scripts: string[] = [];
-     const page = {
-         executeJavaScript: jest.fn(async (code: string) => {
-@@ -42,10 +40,9 @@ function fakePage() {
-             stops.push(
-                 window[AURORA_ELSEWHERE_STOPPED_GLOBAL] as AuroraElsewhereStop[]
-             );
--            lost.push(window[AURORA_ELSEWHERE_LOST_GLOBAL] as string[]);
-         }),
-     };
--    return { page, shown, stops, lost, scripts };
-+    return { page, shown, stops, scripts };
+ function buildContentTitleSearchConditions(
+     searchTerm: string,
+@@ -113,9 +100,7 @@ function buildContentTitleSearchConditions(
+         buildLabelledTitleFtsMatchQuery(searchTerm, 'folded') !==
+             buildLabelledTitleFtsMatchQuery(searchTerm, 'typed');
+ 
+-    const plans = getSearchWordPlans(searchTerm);
+-    const indexedWords: string[] = [];
+-    const otherConditions = plans
++    const conditions = getSearchWordPlans(searchTerm)
+         .map((plan) => {
+             const tokenConditions = plan.tokenGroups
+                 .map((tokens) => {
+@@ -132,10 +117,6 @@ function buildContentTitleSearchConditions(
+                               : buildContentTitleFtsTokenMatchQuery(tokens);
+                     if (wordMatchQuery) {
+                         foldsAccents = true;
+-                        if (pass === 'folded' && plan.compound === null) {
+-                            indexedWords.push(wordMatchQuery);
+-                            return undefined;
+-                        }
+                         if (pass === 'folded') {
+                             return sql`${schema.content.id} IN (SELECT rowid FROM content_title_fts WHERE content_title_fts MATCH ${wordMatchQuery})`;
+                         }
+@@ -200,19 +181,7 @@ function buildContentTitleSearchConditions(
+                 : or(tokenArm, ...compoundConditions);
+         })
+         .filter((condition) => condition !== undefined);
+-    const wordsMatchQuery = indexedWords.join(' AND ');
+-    return {
+-        conditions: wordsMatchQuery
+-            ? [
+-                  sql`${schema.content.id} IN (SELECT rowid FROM content_title_fts WHERE content_title_fts MATCH ${wordsMatchQuery})`,
+-                  ...otherConditions,
+-              ]
+-            : otherConditions,
+-        otherConditions,
+-        wordsMatchQuery,
+-        foldsAccents,
+-        withinFolded: plans.every((plan) => plan.compound === null),
+-    };
++    return { conditions, foldsAccents };
  }
  
- function setup(answers: (() => Response | Promise<Response>)[]) {
-@@ -59,7 +56,7 @@ function setup(answers: (() => Response | Promise<Response>)[]) {
-         if (!answer) throw new Error('no answer left');
-         return answer();
-     });
--    const { page, shown, stops, lost } = fakePage();
-+    const { page, shown, stops } = fakePage();
-     let session: ReturnType<PlayingRelayDeps['session']> = {
-         apiUrl: 'http://127.0.0.1:4333/api',
-         code: 'secret-code',
-@@ -97,7 +94,6 @@ function setup(answers: (() => Response | Promise<Response>)[]) {
-         calls,
-         shown,
-         stops,
--        lost,
-         page,
-         log,
-         timers,
-@@ -113,13 +109,13 @@ const state =
-     (
-         urls: string[],
-         expiresInMs: number | null,
--        stopped?: AuroraPlayingStop[],
--        lost?: string[]
-+        stopped?: AuroraPlayingStop[]
-     ) =>
-     () =>
--        new Response(JSON.stringify({ urls, expiresInMs, stopped, lost }), {
--            headers: { 'Content-Type': 'application/json' },
--        });
-+        new Response(
-+            JSON.stringify({ urls, expiresInMs, ...(stopped && { stopped }) }),
-+            { headers: { 'Content-Type': 'application/json' } }
-+        );
- const START = 1_000_000; // the fake clock's start
- 
- describe('createPlayingRelay (T3, step 5: « le téléphone lit »)', () => {
-@@ -150,21 +146,6 @@ describe('createPlayingRelay (T3, step 5: « le téléphone lit »)', () => {
-         expect(pc.timers).toHaveLength(0);
-     });
- 
--    it('sets apart what holds no place on the phone; an older server says none (3R-TEL-PLACE-PERDUE-DITE-AU-PC-F1)', async () => {
--        const pc = setup([
--            state([TV, FILM], 45_000, undefined, [FILM]),
--            state([TV, FILM], 45_000),
--        ]);
--        await pc.relay.refresh();
--        await pc.relay.refresh();
--        // Still among what the phone reads: the downloads' pause needs it.
--        expect(pc.shown).toEqual([
--            [TV, FILM],
--            [TV, FILM],
--        ]);
--        expect(pc.lost).toEqual([[FILM], []]);
--    });
--
-     it('sets it again at each renewal, for a page loaded since; quiet when nothing plays', async () => {
-         const pc = setup([
-             state([], null),
-diff --git a/apps/electron-backend/src/app/services/hosted-playing-relay.ts b/apps/electron-backend/src/app/services/hosted-playing-relay.ts
-index 776288bc..c49d99d3 100644
---- a/apps/electron-backend/src/app/services/hosted-playing-relay.ts
-+++ b/apps/electron-backend/src/app/services/hosted-playing-relay.ts
-@@ -1,5 +1,4 @@
- import {
--    AURORA_ELSEWHERE_LOST_GLOBAL,
-     AURORA_ELSEWHERE_PLAYING_EVENT,
-     AURORA_ELSEWHERE_PLAYING_GLOBAL,
-     AURORA_ELSEWHERE_STOPPED_GLOBAL,
-@@ -19,7 +18,6 @@ import {
-  * `PlayingAnywhereService` hands it on (the downloads' pause).
-  * C407 D: with what the phone SAID it stopped, set on the PC's clock — the
-  * provider keeps its place ~5 min, which « Compte plein » counts as its own.
-- * 3R-TEL-PLACE-PERDUE-DITE-AU-PC-F1: and which of its streams hold no place.
-  */
- 
- /** After a failed read: try again in 5 s. */
-@@ -58,10 +56,9 @@ export interface PlayingRelay {
- /** The script that sets what the phone reads, and said it stopped, in the page. */
- export function elsewherePlayingScript(
-     urls: readonly string[],
--    stops: readonly AuroraElsewhereStop[],
--    lost: readonly string[] = []
-+    stops: readonly AuroraElsewhereStop[]
- ): string {
--    return `(() => { window[${JSON.stringify(AURORA_ELSEWHERE_PLAYING_GLOBAL)}] = ${JSON.stringify(urls)}; window[${JSON.stringify(AURORA_ELSEWHERE_STOPPED_GLOBAL)}] = ${JSON.stringify(stops)}; window[${JSON.stringify(AURORA_ELSEWHERE_LOST_GLOBAL)}] = ${JSON.stringify(lost)}; window.dispatchEvent(new CustomEvent(${JSON.stringify(AURORA_ELSEWHERE_PLAYING_EVENT)})); })()`;
-+    return `(() => { window[${JSON.stringify(AURORA_ELSEWHERE_PLAYING_GLOBAL)}] = ${JSON.stringify(urls)}; window[${JSON.stringify(AURORA_ELSEWHERE_STOPPED_GLOBAL)}] = ${JSON.stringify(stops)}; window.dispatchEvent(new CustomEvent(${JSON.stringify(AURORA_ELSEWHERE_PLAYING_EVENT)})); })()`;
- }
- 
- export function createPlayingRelay(deps: PlayingRelayDeps): PlayingRelay {
-@@ -98,8 +95,7 @@ export function createPlayingRelay(deps: PlayingRelayDeps): PlayingRelay {
-     const show = async (
-         urls: readonly string[],
-         stops: readonly AuroraElsewhereStop[],
--        gen: number,
--        lost: readonly string[] = []
-+        gen: number
-     ) => {
-         if (gen !== generation) return;
-         // Empty twice: nothing to say. Not empty: said again each time, so a
-@@ -113,7 +109,7 @@ export function createPlayingRelay(deps: PlayingRelayDeps): PlayingRelay {
-             return;
-         const page = deps.page();
-         if (!page) return;
--        await page.executeJavaScript(elsewherePlayingScript(urls, stops, lost));
-+        await page.executeJavaScript(elsewherePlayingScript(urls, stops));
-         shown = urls;
-         shownStops = stops;
-     };
-@@ -137,7 +133,6 @@ export function createPlayingRelay(deps: PlayingRelayDeps): PlayingRelay {
-         if (!response.ok) throw new Error(`phone playing: ${response.status}`);
-         const body = (await response.json()) as {
-             urls?: unknown;
--            lost?: unknown;
-             expiresInMs?: unknown;
-             stopped?: unknown;
-         } | null;
-@@ -155,7 +150,6 @@ export function createPlayingRelay(deps: PlayingRelayDeps): PlayingRelay {
-         );
-         return {
-             urls: parseAuroraPlayingUrls(body?.urls),
--            lost: parseAuroraPlayingUrls(body?.lost),
-             stops,
-             expiresInMs,
-         };
-@@ -178,7 +172,7 @@ export function createPlayingRelay(deps: PlayingRelayDeps): PlayingRelay {
-             if (gen !== generation) return;
-             knownUntil =
-                 state.expiresInMs === null ? 0 : now() + state.expiresInMs;
--            await show(state.urls, state.stops, gen, state.lost);
-+            await show(state.urls, state.stops, gen);
-             schedule(
-                 state.expiresInMs === null
-                     ? null
-diff --git a/apps/web-backend/src/app/storage/aurora-playing-router.spec.ts b/apps/web-backend/src/app/storage/aurora-playing-router.spec.ts
-index a73ec36f..5710d5f3 100644
---- a/apps/web-backend/src/app/storage/aurora-playing-router.spec.ts
-+++ b/apps/web-backend/src/app/storage/aurora-playing-router.spec.ts
-@@ -137,9 +137,6 @@ describe('the phone says what it plays (T3, step 5)', () => {
-                     { device: 'p', urls: [42] },
-                     { device: 'p', urls: [`http://x/${'a'.repeat(2048)}`] },
-                     { device: 'p', urls: [TV, FILM, TV, FILM, TV] },
--                    // Without a place: some of what it reads, nothing else.
--                    { device: 'p', urls: [TV], lost: TV },
--                    { device: 'p', urls: [TV], lost: [FILM] },
-                     // The PC's name is its page's alone (C407 D).
-                     { device: 'pc', urls: [TV] },
-                     { device: 'pc', urls: [] },
-@@ -303,11 +300,7 @@ describe('the phone says what it plays (T3, step 5)', () => {
-         describe('what a device said it stopped (C407 D)', () => {
-             const withRoute = (
-                 run: (
--                    tell: (
--                        device: string,
--                        urls: string[],
--                        lost?: string[]
--                    ) => Promise<Response>,
-+                    tell: (device: string, urls: string[]) => Promise<Response>,
-                     now: () => Promise<AuroraPlayingState>
-                 ) => Promise<void>
-             ) =>
-@@ -316,22 +309,14 @@ describe('the phone says what it plays (T3, step 5)', () => {
-                         app(storage) as ReturnType<typeof createWebBackendApp>,
-                         async (url) => {
-                             const id = storage.database.instanceId;
--                            const tell = (
--                                device: string,
--                                urls: string[],
--                                lost?: string[]
--                            ) =>
-+                            const tell = (device: string, urls: string[]) =>
-                                 fetch(`${url}/v1/aurora/playing`, {
-                                     method: 'PUT',
-                                     headers: {
-                                         'content-type': 'application/json',
-                                         'x-iptvnator-instance-id': id,
-                                     },
--                                    body: JSON.stringify({
--                                        device,
--                                        urls,
--                                        lost,
--                                    }),
-+                                    body: JSON.stringify({ device, urls }),
-                                 });
-                             const now = async () =>
-                                 (await (
-@@ -381,38 +366,6 @@ describe('the phone says what it plays (T3, step 5)', () => {
-                     });
-                 }));
- 
--            // 3R-TEL-PLACE-PERDUE-DITE-AU-PC-F1 (22 Dec 2026).
--            it('gives back no place for a film cut or refused on the phone', () =>
--                withRoute(async (tell, now) => {
--                    await tell('phone', [FILM, TV]);
--                    expect((await now()).lost).toBeUndefined();
--                    await tell('phone', [FILM, TV], [FILM]);
--                    // Still read: the PC's downloads wait.
--                    expect(await now()).toEqual({
--                        urls: [FILM, TV],
--                        expiresInMs: AURORA_PLAYING_TTL_MS,
--                        lost: [FILM],
--                    });
--                    // Another phone holds a place with the same film.
--                    await tell('phone-2', [FILM]);
--                    expect((await now()).lost).toBeUndefined();
--                    await tell('phone-2', [FILM], [FILM]);
--                    await tell('phone-2', []);
--                    await tell('phone', []);
--                    expect((await now()).stopped).toEqual([
--                        { url: TV, agoMs: 0 },
--                    ]);
--
--                    // Started again after the cut: his place, then his stop.
--                    await tell('phone', [FILM], [FILM]);
--                    await tell('phone', [FILM]);
--                    await tell('phone', []);
--                    expect((await now()).stopped).toEqual([
--                        { url: TV, agoMs: 0 },
--                        { url: FILM, agoMs: 0 },
--                    ]);
--                }));
--
-             it('never takes a report that ran out for a stop: the phone may read out of reach', () =>
-                 withRoute(async (tell, now) => {
-                     await tell('phone', [TV]);
-diff --git a/apps/web-backend/src/app/storage/aurora-playing-router.ts b/apps/web-backend/src/app/storage/aurora-playing-router.ts
-index 1a2ab225..4cb5044f 100644
---- a/apps/web-backend/src/app/storage/aurora-playing-router.ts
-+++ b/apps/web-backend/src/app/storage/aurora-playing-router.ts
-@@ -9,7 +9,6 @@ import {
-     AURORA_PLAYING_STOPPED_MS,
-     AURORA_PLAYING_TTL_MS,
-     type AuroraElsewhereStop,
--    type AuroraPlayingReport,
-     type AuroraPlayingState,
- } from '@iptvnator/shared/interfaces';
- import type { ServerStorage } from './server-storage';
-@@ -34,9 +33,6 @@ const MAX_DEVICES = 16;
-  * 16 Dec 2026 at 16:38: « 5 oui »): and what the PC reads now (`pcPlaying`,
-  * from its page with its stops), as `pc` — for its phone's « Compte plein »
-  * to say « ton PC »; never to the PC (`?except=pc`).
-- * 3R-TEL-PLACE-PERDUE-DITE-AU-PC-F1 (22 Dec 2026): a stream a device says
-- * holds no place (`lost`: cut for somebody else, or refused) gives none back
-- * when it goes — never one of the stops, which the PC takes for Hugo's.
-  */
- export function createAuroraPlayingRouter(
-     storage: ServerStorage,
-@@ -46,10 +42,7 @@ export function createAuroraPlayingRouter(
- ): Router {
-     const router = Router();
-     const json = express.json({ limit: '32kb' });
--    const devices = new Map<
--        string,
--        { urls: string[]; lost: string[]; until: number }
--    >();
-+    const devices = new Map<string, { urls: string[]; until: number }>();
-     /**
-      * What devices said they stopped, oldest first, one per stop (this
-      * server's clock): the same film stopped twice held two places.
-@@ -60,7 +53,6 @@ export function createAuroraPlayingRouter(
-     const state = (except?: string): AuroraPlayingState => {
-         const at = now();
-         const urls = new Set<string>();
--        const held = new Set<string>();
-         let first: number | null = null;
-         for (const [device, report] of devices) {
-             if (report.until <= at) {
-@@ -68,10 +60,7 @@ export function createAuroraPlayingRouter(
-                 continue;
-             }
-             if (device === except) continue;
--            for (const url of report.urls) {
--                urls.add(url);
--                if (!report.lost.includes(url)) held.add(url);
--            }
-+            for (const url of report.urls) urls.add(url);
-             first =
-                 first === null ? report.until : Math.min(first, report.until);
-         }
-@@ -91,11 +80,9 @@ export function createAuroraPlayingRouter(
-             except === AURORA_PLAYING_PC_DEVICE
-                 ? []
-                 : [...new Set(pcPlaying())];
--        const lost = [...urls].filter((url) => !held.has(url));
-         return {
-             urls: [...urls],
-             expiresInMs: first === null ? null : first - at,
--            ...(lost.length > 0 ? { lost } : {}),
-             // None: the answer an older server gave.
-             ...(stops.length > 0
-                 ? {
-@@ -128,14 +115,12 @@ export function createAuroraPlayingRouter(
-     });
- 
-     router.put('/aurora/playing', json, (req, res) => {
--        const { device, urls, lost } = requireReport(req.body);
-+        const { device, urls } = requireReport(req.body);
-         // The run-out ones leave first: their streams were never said stopped.
-         state();
-         const at = now();
--        const before = devices.get(device);
--        for (const url of before?.urls ?? [])
--            if (!urls.includes(url) && !before?.lost.includes(url))
--                stopped.push({ url, at, device });
-+        for (const url of devices.get(device)?.urls ?? [])
-+            if (!urls.includes(url)) stopped.push({ url, at, device });
-         // Full: the oldest go, the newest matter.
-         stopped = stopped.slice(-AURORA_PLAYING_MAX_STOPPED);
-         if (!urls.length) devices.delete(device);
-@@ -146,11 +131,7 @@ export function createAuroraPlayingRouter(
-                     'too_many_devices',
-                     'Too many devices say they play.'
-                 );
--            devices.set(device, {
--                urls,
--                lost,
--                until: at + AURORA_PLAYING_TTL_MS,
--            });
-+            devices.set(device, { urls, until: at + AURORA_PLAYING_TTL_MS });
-         }
-         res.json(state());
-     });
-@@ -158,20 +139,14 @@ export function createAuroraPlayingRouter(
-     return router;
- }
- 
--interface ReportBody {
--    device?: unknown;
--    urls?: unknown;
--    lost?: unknown;
--}
--
--function requireReport(body: unknown): Required<AuroraPlayingReport> {
-+function requireReport(body: unknown): { device: string; urls: string[] } {
-     const invalid = () =>
-         new StorageRequestError(
-             400,
-             'invalid_body',
--            'Expected { device, urls: [address], lost?: [one of urls] }.'
-+            'Expected { device, urls: [address] }.'
-         );
--    const value = body as ReportBody | undefined;
-+    const value = body as { device?: unknown; urls?: unknown } | undefined;
-     const device = value?.device;
-     // The PC's name is its page's alone (C407 D): no report takes it.
-     if (
-@@ -195,9 +170,5 @@ function requireReport(body: unknown): Required<AuroraPlayingReport> {
-             throw invalid();
-         urls.add(url);
-     }
--    // An older phone says none.
--    const lost: unknown = value.lost ?? [];
--    if (!Array.isArray(lost) || !lost.every((url) => urls.has(url)))
--        throw invalid();
--    return { device, urls: [...urls], lost };
-+    return { device, urls: [...urls] };
- }
-diff --git a/apps/web-backend/src/app/storage/mount-server-storage.ts b/apps/web-backend/src/app/storage/mount-server-storage.ts
-index 611ef367..9488301b 100644
---- a/apps/web-backend/src/app/storage/mount-server-storage.ts
-+++ b/apps/web-backend/src/app/storage/mount-server-storage.ts
-@@ -13,7 +13,6 @@ import { createFavoriteRouter } from './favorites-router';
- import { createActivityRouter } from './activity-router';
- import { createAuroraHomeHiddenRouter } from './aurora-home-hidden-router';
- import { createAuroraPlayingRouter } from './aurora-playing-router';
--import { createAuroraCutsRouter } from './aurora-cuts-router';
- import { createAuroraCatalogRouter } from './aurora-catalog-router';
- import { createAuroraRecentRouter } from './aurora-recent-router';
- import { createAuroraTvRouter } from './aurora-tv-router';
-@@ -70,8 +69,6 @@ export function mountServerStorage(
-                 options.pcPlaying
+ export type GlobalRecentlyAddedKind = 'all' | 'vod' | 'series';
+@@ -309,22 +278,17 @@ export async function getContent(
+         .where(
+             and(
+                 eq(schema.categories.playlistId, playlistId),
+-                catalogRowsToRead(playlistId, type),
++                eq(schema.content.type, type),
+                 enabledXtreamCatalogCondition(),
+                 // Its own titles heard only (`s1-6-diag-series.txt`).
+                 frenchContentConditionOf(playlistId, type)
              )
          );
--        // C647 B: the films cut on the phone, kept on the PC.
--        app.use('/v1', createAuroraCutsRouter(options.storage));
-         // 3R-TEL-CATALOGUE: the PC's catalog, for its phone, from its base.
-         app.use('/v1', createAuroraCatalogRouter(options.storage));
-         // 3R-TEL-ACCUEIL-NOUVEAUTES-F5: the PC Home's newest, for its phone.
-diff --git a/apps/web/src/app/app.config.ts b/apps/web/src/app/app.config.ts
-index 7cbd5189..2aba3f83 100644
---- a/apps/web/src/app/app.config.ts
-+++ b/apps/web/src/app/app.config.ts
-@@ -47,7 +47,6 @@ import {
- import {
-     ASK_PLACE_AFTER_CUT,
-     DataService,
--    NOTE_PLAYBACK_CUT,
-     provideHeardFrenchLabels,
-     provideLazySnackBarDefaults,
-     provideTmdbCardTitles,
-@@ -77,10 +76,7 @@ import {
-     waitedSearchesAfterUpdate,
- } from './xtream-daily-update';
- import { providePhoneDownloadPause } from './phone-download-pause';
--import {
--    notePlaybackCutFactory,
--    placeAfterCutFactory,
--} from './place-after-cut';
-+import { placeAfterCutFactory } from './place-after-cut';
- import { provideBackupLists } from './backup-lists.provider';
- import { provideRemovedIntroSkipCleanup } from './removed-intro-skip';
- import { provideFirebaseRestoreReload } from './firebase-restore-reload';
-@@ -210,8 +206,6 @@ export const appConfig: ApplicationConfig = {
-         // 3R-FILM-COUPE-REPART-SEUL-F1: the account asked before a cut film
-         // starts again by itself (loaded at the first cut)
-         { provide: ASK_PLACE_AFTER_CUT, useFactory: placeAfterCutFactory },
--        // 3R-FILM-COUPE-DIAGNOSTIC-MUET-F1: each cut kept on the PC
--        { provide: NOTE_PLAYBACK_CUT, useFactory: notePlaybackCutFactory },
-         ...provideSourceSync(),
-         // « FR » on a title of another language heard in French
-         provideHeardFrenchLabels(),
-diff --git a/apps/web/src/app/place-after-cut.ts b/apps/web/src/app/place-after-cut.ts
-index 105b0918..128ede74 100644
---- a/apps/web/src/app/place-after-cut.ts
-+++ b/apps/web/src/app/place-after-cut.ts
-@@ -1,7 +1,5 @@
- import { EnvironmentInjector, inject } from '@angular/core';
--import type { AskPlaceAfterCut, NotePlaybackCut } from '@iptvnator/services';
--import { sourceConnection } from '@iptvnator/services/source-sync/connection';
--import type { PlaybackCut } from '@iptvnator/shared/interfaces';
-+import type { AskPlaceAfterCut } from '@iptvnator/services';
+ 
+-    // Two titles added the same second: the last written first, as the index
+-    // gave them, whatever way SQLite takes to the rows.
+     const query =
+         type === 'live'
+             ? baseQuery.orderBy(asc(schema.content.id))
+-            : baseQuery.orderBy(
+-                  desc(schema.content.added),
+-                  desc(schema.content.id)
+-              );
++            : baseQuery.orderBy(desc(schema.content.added));
+ 
+     return capturePhase
+         ? capturePhase.captureAsync(
+@@ -759,64 +723,7 @@ export async function searchContent(
+     // then those found only without their accents, in the places left. One
+     // unordered query for both let SQLite fill all 50 places of « noel » with
+     // « Noël » and drop its 26 « Noel ».
+-    // 5-RECHERCHE-FILTRES-F3 (22 Dec 2026): the typed pass reads every title
+-    // of the account, the folded one only those the index gives. When the
+-    // index holds all the typed pass can find, those titles are the whole
+-    // answer: the ones written as typed first, then the others, each in the
+-    // order both passes read them (type, then row). A word of too many titles
+-    // (« the », 23 459) keeps both passes: the first finds its places at
+-    // once, where all of them would be read and sorted here.
+-    const selectThroughIndex = async () => {
+-        if (!typed.withinFolded) return null;
+-        const folded = buildContentTitleSearchConditions(
+-            searchTerm,
+-            'fts',
+-            'folded'
+-        );
+-        if (!folded.wordsMatchQuery) return null;
+-        try {
+-            // An index that could not be rebuilt at open (a full disk) is
+-            // empty, or holds « Noël » under its accent only. The table that
+-            // folds is created and filled in one transaction (connection.ts,
+-            // `upgradeContentTitleFtsTokenizer`): it alone holds every title.
+-            const [index] = (await db.all(
+-                sql`SELECT sql LIKE '%remove_diacritics%' AS whole FROM sqlite_master WHERE type = 'table' AND name = 'content_title_fts'`
+-            )) as { whole: number }[];
+-            if (!index?.whole) return null;
+-            const found = (await db.all(
+-                sql`SELECT rowid AS id FROM content_title_fts WHERE content_title_fts MATCH ${folded.wordsMatchQuery} LIMIT ${INDEX_SEARCH_LIMIT + 1}`
+-            )) as { id: number }[];
+-            if (found.length > INDEX_SEARCH_LIMIT) return null;
+-            if (found.length === 0) return [];
+-            const ids = JSON.stringify(found.map(({ id }) => id));
+-            return await db
+-                .select(selectContentFields())
+-                .from(schema.content)
+-                .innerJoin(
+-                    schema.categories,
+-                    eq(schema.content.categoryId, schema.categories.id)
+-                )
+-                .where(
+-                    and(
+-                        ...sourceConditions,
+-                        sql`${schema.content.id} IN (SELECT value FROM json_each(${ids}))`,
+-                        ...folded.otherConditions,
+-                        ...filterConditions
+-                    )
+-                )
+-                .orderBy(
+-                    desc(sql<number>`(${and(...typed.conditions)})`),
+-                    asc(schema.content.type),
+-                    asc(schema.content.id)
+-                )
+-                .limit(SEARCH_CANDIDATE_LIMIT);
+-        } catch {
+-            return null;
+-        }
+-    };
+     const selectOwnNames = async () => {
+-        const indexed = await selectThroughIndex();
+-        if (indexed) return indexed;
+         let asTyped;
+         try {
+             asTyped = await selectCandidates(
+diff --git a/libs/shared/database/src/lib/heard-french-store.spec.ts b/libs/shared/database/src/lib/heard-french-store.spec.ts
+index e8ae3918..db51161a 100644
+--- a/libs/shared/database/src/lib/heard-french-store.spec.ts
++++ b/libs/shared/database/src/lib/heard-french-store.spec.ts
+@@ -158,37 +158,6 @@ const WRITE_BODY = `
+     out.writeOnDeletedRows = count(db, 'p2');
+ `;
+ 
+-const READS_BODY = `
+-    const db = open();
+-    store.ensureHeardFrenchTable(db);
+-    let reads = 0;
+-    const prepare = db.prepare.bind(db);
+-    db.prepare = (sql) => {
+-        if (/FROM heard_french WHERE playlist_id = \\? AND v <> 'other'/.test(sql)) reads += 1;
+-        return prepare(sql);
+-    };
+-    const other = (id, t) => ['movie:' + id, { f: false, v: 'other', n: 'EN - Synthetic ' + id, t }];
+-    const french = (id, t) => ['movie:' + id, { f: true, v: 'french', n: 'EN - Synthetic ' + id, t }];
+-    const write = (id, ...batch) => {
+-        const at = reads;
+-        const value = store.writeHeardFrench(db, id, batch);
+-        return [reads - at, value === null ? null : Object.keys(JSON.parse(value))];
+-    };
+-    // A row an older rule made: the first batch puts it right, whatever it holds.
+-    db.exec("INSERT INTO app_state (key, value) VALUES ('aurora:heard-french:p1', '{\\"movie:9\\":{}}')");
+-    out.first = write('p1', other(1, 1));
+-    out.none = write('p1', other(1, 2), other(2, 2));
+-    out.shown = write('p1', other(3, 3), french(4, 3));
+-    out.renamed = write('p1', ['movie:4', { ...french(4, 4)[1], n: 'EN - Synthetic Four' }]);
+-    out.noMore = write('p1', other(4, 5));
+-    out.after = write('p1', other(4, 6));
+-    out.otherAccount = write('p2', other(1, 1));
+-    out.gone = write('p3', other(1, 1));
+-    db.exec("INSERT INTO playlists (id, name, type) VALUES ('p3', 'Compte 3', 'xtream')");
+-    out.back = write('p3', other(1, 1));
+-    out.row = row(db, 'p1').value === store.shownHeardFrenchValue(db, 'p1');
+-`;
+-
+ const COPIES_BODY = `
+     const db = open();
+     const copies = { 'movie:1': { n: 'NL - Heat (1995)', c: [[9, 'FR - Heat (1995)']] } };
+@@ -256,23 +225,6 @@ describe('heard-french store (3R-ECOUTE-TOUT)', () => {
+         expect(out['secondStartRowSame']).toBe(true);
+     });
+ 
+-    // 5-ECOUTE-LOT-RELIT-TOUT-F3: in the worker the clicks wait for, every
+-    // 14 s of a pass; most batches hold no French title.
+-    it('reads the whole account again only when a title shown is in the batch, or was', () => {
+-        expect(runOnSqlite<Out>(READS_BODY)).toEqual({
+-            first: [1, []],
+-            none: [0, null],
+-            shown: [1, ['movie:4']],
+-            renamed: [1, ['movie:4']],
+-            noMore: [1, []],
+-            after: [0, null],
+-            otherAccount: [1, []],
+-            gone: [0, null],
+-            back: [1, []],
+-            row: true,
+-        });
+-    });
+-
+     // Hugo, 20 Dec 2026 at 01:25: which French copies a title heard has.
+     it('writes the French copies only when they change, and no row for an account without one', () => {
+         const out = runOnSqlite<Out>(COPIES_BODY);
+diff --git a/libs/shared/database/src/lib/heard-french-store.ts b/libs/shared/database/src/lib/heard-french-store.ts
+index b8982def..e81a6671 100644
+--- a/libs/shared/database/src/lib/heard-french-store.ts
++++ b/libs/shared/database/src/lib/heard-french-store.ts
+@@ -178,37 +178,19 @@ const accountExists = (
+     db.prepare('SELECT 1 FROM playlists WHERE id = ?').get(playlistId) !==
+     undefined;
+ 
+-/**
+- * The accounts whose row of the titles shown was made again since this
+- * connection opened: today's rule wrote it.
+- */
+-const madeAgain = new WeakMap<object, Set<string>>();
+-
+ /**
+  * The listening's batch (25 titles), then the row of the shown titles, in
+  * one transaction. The new text of that row when the titles shown changed,
+  * else `null`. An account deleted meanwhile: nothing is written.
+- *
+- * 5-ECOUTE-LOT-RELIT-TOUT-F3: every title of the account is read again only
+- * when one of the batch is shown, or was; else the row holds already.
+  */
+ export function writeHeardFrench(
+     db: Sqlite,
+     playlistId: string,
+     entries: readonly (readonly [string, HeardFrenchEntry])[]
+ ): string | null {
+-    const made = madeAgain.get(db) ?? new Set<string>();
+-    let written = false;
+-    const value = db.transaction((): string | null => {
++    return db.transaction((): string | null => {
+         if (!accountExists(db, playlistId)) return null;
+-        written = true;
+         const upsert = db.prepare(UPSERT);
+-        const held = db.prepare(
+-            `SELECT ${COLUMNS} FROM ${HEARD_FRENCH_TABLE} WHERE playlist_id = ? AND type = ? AND xtream_id = ?`
+-        );
+-        const isShown = (row: HeardRow | undefined) =>
+-            row !== undefined && heardAsFrench(entryOf(row)[1]);
+-        let shownMoves = !made.has(playlistId);
+         for (const [key, entry] of entries) {
+             const ref = heardFrenchRef(key);
+             if (
+@@ -218,23 +200,18 @@ export function writeHeardFrench(
+             ) {
+                 continue;
+             }
+-            const place = [playlistId, ref.type, ref.xtreamId] as const;
+-            shownMoves ||=
+-                heardAsFrench(entry) ||
+-                isShown(held.get(...place) as HeardRow | undefined);
+             upsert.run(
+-                ...place,
++                playlistId,
++                ref.type,
++                ref.xtreamId,
+                 entry.f === true ? 1 : 0,
+                 entry.v,
+                 entry.n,
+                 Number(entry.t) || 0
+             );
+         }
+-        return shownMoves ? refreshShownHeardFrench(db, playlistId) : null;
++        return refreshShownHeardFrench(db, playlistId);
+     })();
+-    // Once written for good: a batch undone leaves the next one to do it.
+-    if (written) madeAgain.set(db, made.add(playlistId));
+-    return value;
+ }
  
  /**
-  * 3R-FILM-COUPE-REPART-SEUL-F1 (C647 B): what the player asks before it
-@@ -17,26 +15,3 @@ export function placeAfterCutFactory(): AskPlaceAfterCut {
-         return injector.get(PlaceAfterCutService).ask(stream);
-     };
- }
--
--/**
-- * 3R-FILM-COUPE-DIAGNOSTIC-MUET-F1 (C647 B): where each cut goes
-- * (`NOTE_PLAYBACK_CUT`). The PC writes it down itself; a phone tells its PC,
-- * with files loaded when the page opened (main.ts): the cut may be the
-- * Wi-Fi's. Losing the line never touches the film.
-- */
--export function notePlaybackCutFactory(): NotePlaybackCut {
--    return (cut) => void noteCut(cut).catch(() => undefined);
--}
--
--async function noteCut(cut: PlaybackCut): Promise<void> {
--    if (window.electron) return window.electron.notePlaybackCut?.(cut);
--    const [{ notePhoneCut }, { requestSourceServer }] = await Promise.all([
--        import('./services/playback-cut-report'),
--        import('./services/source-sync.lazy'),
--    ]);
--    return notePhoneCut(cut, {
--        storage: localStorage,
--        request: requestSourceServer,
--        instanceId: () => sourceConnection()?.instanceId,
--    });
--}
-diff --git a/apps/web/src/app/services/aurora-playing-report.spec.ts b/apps/web/src/app/services/aurora-playing-report.spec.ts
-index 982f5d3b..b8947fe7 100644
---- a/apps/web/src/app/services/aurora-playing-report.spec.ts
-+++ b/apps/web/src/app/services/aurora-playing-report.spec.ts
-@@ -42,7 +42,6 @@ function setup(
- ) {
-     localStorage.setItem(AURORA_PLAYING_DEVICE_KEY, 'phone-1');
-     const sent: string[][] = [];
--    const lost: (string[] | undefined)[] = [];
-     const request = jest.fn(
-         async (
-             sentRequest: SourceServerRequest
-@@ -51,7 +50,6 @@ function setup(
-             const report = sentRequest.playing as AuroraPlayingReport;
-             expect(report.device).toBe('phone-1');
-             sent.push(report.urls);
--            lost.push(report.lost);
-             return options.answer ? options.answer(report) : { status: 200 };
-         }
-     );
-@@ -65,7 +63,6 @@ function setup(
-         clearInterval: jest.fn(),
-     };
-     const playingNow = signal<readonly string[]>([]);
--    const withoutPlaceNow = signal<readonly string[]>([]);
-     let instance: string | null = options.joined === false ? null : 'pc-1';
-     const stop = startAuroraPlayingReport(
-         win as unknown as Pick<Window, 'setInterval' | 'clearInterval'>,
-@@ -74,17 +71,14 @@ function setup(
-             request,
-             instanceId: () => instance,
-             playingNow,
--            withoutPlaceNow,
-             injector: TestBed.inject(Injector),
-         }
-     );
-     return {
-         sent,
--        lost,
-         request,
-         win,
-         playingNow,
--        withoutPlaceNow,
-         stop,
-         renew: () => renewal?.(),
-         join: () => (instance = 'pc-1'),
-@@ -158,23 +152,6 @@ describe('startAuroraPlayingReport (T3, step 5: « le téléphone lit »)', () =
-         expect(phone.sent).toEqual([[], [TV], [TV, FILM], []]);
-     });
- 
--    // 3R-TEL-PLACE-PERDUE-DITE-AU-PC-F1 (22 Dec 2026): a parent cut his film
--    // on the phone; closed there, the PC took its place for his.
--    it('says which film holds no place: at once, at each renewal, until he has it back', async () => {
--        const phone = setup();
--        phone.playingNow.set([TV, FILM]);
--        await settle();
--        phone.withoutPlaceNow.set([FILM, 'http://provider.test/closed.mkv']);
--        await settle();
--        phone.renew();
--        await settle();
--        phone.withoutPlaceNow.set([]);
--        await settle();
--        // The film stays among what it reads: the PC's downloads still wait.
--        expect(phone.sent).toEqual(Array(4).fill([TV, FILM]));
--        expect(phone.lost).toEqual([undefined, [FILM], [FILM], undefined]);
--    });
--
-     it('keeps the server rules: web addresses only, four at most', async () => {
-         const phone = setup();
-         await settle();
-@@ -298,7 +275,6 @@ describe('startAuroraPlayingReport (T3, step 5: « le téléphone lit »)', () =
-                 request,
-                 instanceId: () => 'pc-1',
-                 playingNow: signal<readonly string[]>([TV]),
--                withoutPlaceNow: signal<readonly string[]>([]),
-                 injector: TestBed.inject(Injector),
-             }
-         );
-diff --git a/apps/web/src/app/services/aurora-playing-report.ts b/apps/web/src/app/services/aurora-playing-report.ts
-index 640c78f1..00d055a1 100644
---- a/apps/web/src/app/services/aurora-playing-report.ts
-+++ b/apps/web/src/app/services/aurora-playing-report.ts
-@@ -29,8 +29,6 @@ export interface AuroraPlayingReportDeps {
-     instanceId(): string | null | undefined;
-     /** What this page's players read (`PlayingStreamsService.playingNow`). */
-     playingNow: Signal<readonly string[]>;
--    /** Of those, what holds no place (3R-TEL-PLACE-PERDUE-DITE-AU-PC-F1). */
--    withoutPlaceNow: Signal<readonly string[]>;
-     injector: Injector;
- }
- 
-@@ -70,21 +68,17 @@ export function startAuroraPlayingReport(
-     deps: AuroraPlayingReportDeps
- ): () => void {
-     const device = auroraPlayingDevice(deps.storage);
--    let told: { urls: string[]; lost: string[] } | null = null;
-+    let told: string[] | null = null;
-     let stopped = false;
-     // One request at a time, in order: a stop never overtakes its start.
-     let queue = Promise.resolve();
--    const tell = ({ urls, lost }: { urls: string[]; lost: string[] }) => {
-+    const tell = (urls: string[]) => {
-         queue = queue.then(async () => {
-             if (stopped || !deps.instanceId()) return;
-             try {
-                 const response = await deps.request({
-                     operation: 'playing-report',
--                    playing: {
--                        device,
--                        urls,
--                        ...(lost.length > 0 ? { lost } : {}),
--                    },
-+                    playing: { device, urls },
-                 });
-                 if (response.status === 404) stop();
-             } catch {
-@@ -98,19 +92,16 @@ export function startAuroraPlayingReport(
-                 0,
-                 AURORA_PLAYING_MAX_STREAMS
-             );
--            const without = deps.withoutPlaceNow();
--            const lost = urls.filter((url) => without.includes(url));
-             untracked(() => {
--                if (told && same(told.urls, urls) && same(told.lost, lost))
--                    return;
--                told = { urls, lost };
--                tell(told);
-+                if (told && same(told, urls)) return;
-+                told = urls;
-+                tell(urls);
-             });
-         },
-         { injector: deps.injector, manualCleanup: true }
-     );
-     const timer = win.setInterval(() => {
--        if (told?.urls.length) tell(told);
-+        if (told?.length) tell(told);
-     }, AURORA_PLAYING_RENEW_MS);
-     function stop(): void {
-         if (stopped) return;
-diff --git a/apps/web/src/app/services/test-stubs/source-server-fetch.stub.ts b/apps/web/src/app/services/test-stubs/source-server-fetch.stub.ts
-index 4d3efe68..2ca66495 100644
---- a/apps/web/src/app/services/test-stubs/source-server-fetch.stub.ts
-+++ b/apps/web/src/app/services/test-stubs/source-server-fetch.stub.ts
-@@ -31,7 +31,6 @@ const BODY_FIELDS: Record<Operation, keyof SourceServerRequest | null> = {
-     'home-hidden-read': null,
-     'home-hidden-apply': 'homeHidden',
-     'playing-report': 'playing',
--    'cut-report': 'cut',
-     'tv-request': 'tv',
-     'tv-answer': null,
-     'tv-status': null,
-diff --git a/apps/web/src/main.ts b/apps/web/src/main.ts
-index 64f5f02d..81ffc6f6 100644
---- a/apps/web/src/main.ts
-+++ b/apps/web/src/main.ts
-@@ -99,35 +99,26 @@ Promise.all([
-                     })
-             );
-         // What the phone reads, told to the PC's server, so the PC's
--        // downloads wait while it reads (T3, step 5); and the films cut
--        // while the PC was out of reach (C647 B).
-+        // downloads wait while it reads (T3, step 5).
-         if (!window.electron)
-             void Promise.all([
-                 import('./app/services/aurora-playing-report'),
--                import('./app/services/playback-cut-report'),
-                 import('./app/services/source-sync.lazy'),
-                 import('@iptvnator/ui/playback/playing-streams'),
-             ]).then(
-                 ([
-                     { startAuroraPlayingReport },
--                    { sendWaitingCuts },
-                     { requestSourceServer },
-                     { PlayingStreamsService },
--                ]) => {
--                    const pc = {
-+                ]) =>
-+                    startAuroraPlayingReport(window, {
-                         storage: localStorage,
-                         request: requestSourceServer,
-                         instanceId: () => sourceConnection()?.instanceId,
--                    };
--                    void sendWaitingCuts(pc);
--                    const streams = appRef.injector.get(PlayingStreamsService);
--                    startAuroraPlayingReport(window, {
--                        ...pc,
--                        playingNow: streams.playingNow,
--                        withoutPlaceNow: streams.withoutPlaceNow,
-+                        playingNow: appRef.injector.get(PlayingStreamsService)
-+                            .playingNow,
-                         injector: appRef.injector,
--                    });
--                }
-+                    })
-             );
-         // Splash is rendered eagerly by index.html so the user sees something
-         // immediately instead of a blank Material-grey background. Once Angular
-diff --git a/libs/portal/xtream/feature/src/lib/account-full/account-full-check.service.spec.ts b/libs/portal/xtream/feature/src/lib/account-full/account-full-check.service.spec.ts
-index b10db83b..7fa6a6e5 100644
---- a/libs/portal/xtream/feature/src/lib/account-full/account-full-check.service.spec.ts
-+++ b/libs/portal/xtream/feature/src/lib/account-full/account-full-check.service.spec.ts
-@@ -14,7 +14,6 @@ import {
- } from '@iptvnator/services';
- import {
-     AURORA_ELSEWHERE_PLAYING_EVENT,
--    AURORA_ELSEWHERE_LOST_GLOBAL,
-     AURORA_ELSEWHERE_PLAYING_GLOBAL,
-     AURORA_ELSEWHERE_STOPPED_GLOBAL,
-     AURORA_PLAYING_STOPPED_MS,
-@@ -85,14 +84,9 @@ const FULL = { active_cons: '1', max_connections: '1' };
- 
- const page = window as unknown as Record<string, unknown>;
- /** What the PC's main process sets when the phone reports (C407 D). */
--const phoneSays = (
--    reads: string[],
--    stopped: { url: string; at: number }[],
--    lost: string[] = []
--) => {
-+const phoneSays = (reads: string[], stopped: { url: string; at: number }[]) => {
-     page[AURORA_ELSEWHERE_PLAYING_GLOBAL] = reads;
-     page[AURORA_ELSEWHERE_STOPPED_GLOBAL] = stopped;
--    page[AURORA_ELSEWHERE_LOST_GLOBAL] = lost;
-     window.dispatchEvent(new CustomEvent(AURORA_ELSEWHERE_PLAYING_EVENT));
- };
- 
-@@ -223,7 +217,6 @@ describe('AccountFullCheckService (compte plein)', () => {
- 
-     describe('the place Hugo’s phone just let go (C407 D)', () => {
-         afterEach(() => {
--            delete page[AURORA_ELSEWHERE_LOST_GLOBAL];
-             delete page[AURORA_ELSEWHERE_PLAYING_GLOBAL];
-             delete page[AURORA_ELSEWHERE_STOPPED_GLOBAL];
-         });
-@@ -267,16 +260,6 @@ describe('AccountFullCheckService (compte plein)', () => {
-             );
-         });
- 
--        it('says somebody else, not his phone, for the film cut on the phone (3R-TEL-PLACE-PERDUE-DITE-AU-PC-F1)', async () => {
--            const { service, open } = setup(FULL);
--            phoneSays([MY_FILM], [], [MY_FILM]);
--            await expect(service.confirmStart(ACCOUNT)).resolves.toBe(false);
--            expect(open).toHaveBeenCalledWith(
--                AccountFullSheetComponent,
--                expect.objectContaining({ data: { kind: 'other-device' } })
--            );
--        });
--
-         it('keeps « un autre appareil » when the phone reads another account, or a stranger holds a place too', async () => {
-             const elsewhere = setup(FULL);
-             phoneSays([OTHER_ACCOUNT_CHANNEL], []);
-diff --git a/libs/portal/xtream/feature/src/lib/account-full/account-full-check.service.ts b/libs/portal/xtream/feature/src/lib/account-full/account-full-check.service.ts
-index 4b27aaf1..ebd0ac59 100644
---- a/libs/portal/xtream/feature/src/lib/account-full/account-full-check.service.ts
-+++ b/libs/portal/xtream/feature/src/lib/account-full/account-full-check.service.ts
-@@ -274,10 +274,8 @@ export class AccountFullCheckService {
-             released: released.filter(ours),
-             pulling: downloadsPulling(this.downloads.downloads(), account._id),
-             // What Hugo's phone reads on the account now: the sheet names it
--            // (4-IDEE-13-COMPTE-PLEIN-DIT-TON-TELEPHONE-F1). Not a film cut
--            // there: whoever cut it holds the place, not his phone
--            // (3R-TEL-PLACE-PERDUE-DITE-AU-PC-F1).
--            phone: this.anywhere.elsewhereHeldNow().filter(ours),
-+            // (4-IDEE-13-COMPTE-PLEIN-DIT-TON-TELEPHONE-F1).
-+            phone: this.anywhere.elsewhereNow().filter(ours),
-             // On the phone, what its PC said it reads, in the same read as
-             // its stops (2/2: « ton PC »); none on the PC. Left in `others`:
-             // the pause never counts the PC's players among its own.
-diff --git a/libs/services/src/index.ts b/libs/services/src/index.ts
-index 78e2e2e5..4de59ddf 100644
---- a/libs/services/src/index.ts
-+++ b/libs/services/src/index.ts
-@@ -43,7 +43,6 @@ export * from './lib/xtream-pending-restore.service';
- // open Xtream stores join this set from the start, where it finds them.
- export * from './lib/xtream-open-catalogs';
- export * from './lib/place-after-cut.token';
--export * from './lib/note-playback-cut.token';
- // The new films and series an update brought, counted and said the same way
- // after the update alone and after « Préparer » (C322 A).
- export * from './lib/xtream-new-titles';
-diff --git a/libs/services/src/lib/source-sync/source-api.ts b/libs/services/src/lib/source-sync/source-api.ts
-index 9f40578d..a10839e3 100644
---- a/libs/services/src/lib/source-sync/source-api.ts
-+++ b/libs/services/src/lib/source-sync/source-api.ts
-@@ -69,8 +69,6 @@ export function sourceRequestRoute(request: SourceServerRequest): {
-             return { path: '/v1/aurora/home-hidden', method: 'POST' };
-         case 'playing-report':
-             return { path: '/v1/aurora/playing', method: 'PUT' };
--        case 'cut-report':
--            return { path: '/v1/aurora/cuts', method: 'POST' };
-         case 'tv-request':
-             return { path: '/v1/aurora/tv/requests', method: 'POST' };
-         case 'tv-answer':
-@@ -101,7 +99,6 @@ export async function requestSourceServer(
-         request.history ??
-         request.homeHidden ??
-         request.playing ??
--        request.cut ??
-         request.tv ??
-         request.favorite ??
-         request.activity ??
-diff --git a/libs/shared/database/src/index.ts b/libs/shared/database/src/index.ts
-index 47b3bf59..1439c7dd 100644
---- a/libs/shared/database/src/index.ts
-+++ b/libs/shared/database/src/index.ts
-@@ -24,4 +24,3 @@ export * from './lib/heard-french-kept';
- export * from './lib/heard-french-tracks';
- export * from './lib/backup-kind-heard-link';
- export * from './lib/backup-lists';
--export * from './lib/playback-cuts-file';
-diff --git a/libs/shared/interfaces/src/index.ts b/libs/shared/interfaces/src/index.ts
-index 8b9d7915..0751a6fc 100644
---- a/libs/shared/interfaces/src/index.ts
-+++ b/libs/shared/interfaces/src/index.ts
-@@ -133,7 +133,6 @@ export * from './lib/hosted-server.interface';
- export * from './lib/aurora-sync-keys';
- export * from './lib/aurora-list-keys';
- export * from './lib/aurora-playing';
--export * from './lib/playback-cut';
- export * from './lib/aurora-catalog';
- export * from './lib/aurora-recent';
- export * from './lib/shared-app-settings';
-diff --git a/libs/shared/interfaces/src/lib/aurora-playing.spec.ts b/libs/shared/interfaces/src/lib/aurora-playing.spec.ts
-index 35860c0d..eb45e169 100644
---- a/libs/shared/interfaces/src/lib/aurora-playing.spec.ts
-+++ b/libs/shared/interfaces/src/lib/aurora-playing.spec.ts
-@@ -1,5 +1,4 @@
- import {
--    AURORA_ELSEWHERE_LOST_GLOBAL,
-     AURORA_ELSEWHERE_PLAYING_GLOBAL,
-     AURORA_ELSEWHERE_STOPPED_GLOBAL,
-     AURORA_PLAYING_DEVICE_KEY,
-@@ -30,14 +29,12 @@ describe('how long and how many said stops are kept (C407 D)', () => {
-         );
-     });
- 
--    it('the page’s three globals: named, and never the same one', () => {
--        const names = [
--            AURORA_ELSEWHERE_STOPPED_GLOBAL,
--            AURORA_ELSEWHERE_PLAYING_GLOBAL,
--            AURORA_ELSEWHERE_LOST_GLOBAL,
--        ];
--        for (const name of names) expect(name).toMatch(/^__aurora\w+$/);
--        expect(new Set(names).size).toBe(3);
-+    it('the page’s two globals: named, and never the same one', () => {
-+        expect(AURORA_ELSEWHERE_STOPPED_GLOBAL).toMatch(/^__aurora\w+$/);
-+        expect(AURORA_ELSEWHERE_PLAYING_GLOBAL).toMatch(/^__aurora\w+$/);
-+        expect(AURORA_ELSEWHERE_STOPPED_GLOBAL).not.toBe(
-+            AURORA_ELSEWHERE_PLAYING_GLOBAL
-+        );
-     });
- });
- 
-diff --git a/libs/shared/interfaces/src/lib/aurora-playing.ts b/libs/shared/interfaces/src/lib/aurora-playing.ts
-index 7cbcb027..08d13286 100644
---- a/libs/shared/interfaces/src/lib/aurora-playing.ts
-+++ b/libs/shared/interfaces/src/lib/aurora-playing.ts
-@@ -26,13 +26,6 @@ export const AURORA_PLAYING_STOPPED_MS = 6 * 60_000;
- export interface AuroraPlayingReport {
-     device: string;
-     urls: string[];
--    /**
--     * 3R-TEL-PLACE-PERDUE-DITE-AU-PC-F1 (the 1st window, 22 Dec 2026, after
--     * his film was cut by a parent on the same account): of `urls`, those
--     * that hold no place there — the provider cut them for somebody else, or
--     * refused them. Absent: each holds one, or an older phone.
--     */
--    lost?: string[];
- }
- 
- /** A stream a device said it stopped, this long ago (the server's clock). */
-@@ -46,11 +39,6 @@ export interface AuroraPlayingState {
-     urls: string[];
-     /** Milliseconds until the first report runs out; null: none kept. */
-     expiresInMs: number | null;
--    /**
--     * 3R-TEL-PLACE-PERDUE-DITE-AU-PC-F1: of `urls`, those no device holds a
--     * place with. Absent: none, or an older server.
--     */
--    lost?: string[];
-     /**
-      * C407 D: the streams a device said it stopped (never one whose report
-      * ran out), `AURORA_PLAYING_STOPPED_MS` at most. Absent: an older server.
-@@ -73,8 +61,6 @@ export const AURORA_ELSEWHERE_PLAYING_EVENT = 'aurora-elsewhere-playing';
- export const AURORA_ELSEWHERE_PLAYING_GLOBAL = '__auroraElsewherePlaying';
- /** C407 D: the phone's said stops, `{ url, at }` (the PC's clock), same event. */
- export const AURORA_ELSEWHERE_STOPPED_GLOBAL = '__auroraElsewhereStopped';
--/** Of what the phone reads, what holds no place (`lost`), same event. */
--export const AURORA_ELSEWHERE_LOST_GLOBAL = '__auroraElsewhereLost';
- 
- /** A stop as the page keeps it: when, on the PC's clock. */
- export interface AuroraElsewhereStop {
-diff --git a/libs/shared/interfaces/src/lib/electron-api.interface.ts b/libs/shared/interfaces/src/lib/electron-api.interface.ts
-index 8014146b..453fde9d 100644
---- a/libs/shared/interfaces/src/lib/electron-api.interface.ts
-+++ b/libs/shared/interfaces/src/lib/electron-api.interface.ts
-@@ -28,7 +28,6 @@ import { DownloadMetadataSnapshot } from './download-metadata.interface';
- import { EpgChannelMetadata } from './epg-channel-metadata.model';
- import { EpgProgram } from './epg-program.model';
- import { M3uFavoriteChannel } from './m3u-favorite-channel.interface';
--import type { PlaybackCut } from './playback-cut';
- import { PlaybackPositionData } from './playback-position.interface';
- import { AutoUpdatePlaylistsResult } from './playlist-auto-update.interface';
- import {
-@@ -1021,8 +1020,6 @@ export interface ElectronBridgeApi
-      * leave the display pinned awake.
-      */
-     setPlaybackKeepAwake: (active: boolean) => Promise<void>;
--    /** C647 B: a film its provider cut, kept on the PC without its address. */
--    notePlaybackCut?: (cut: PlaybackCut) => Promise<void>;
-     fetchPlaylistByUrl: (
-         url: string,
-         title?: string,
-diff --git a/libs/shared/interfaces/src/lib/ipc-commands.ts b/libs/shared/interfaces/src/lib/ipc-commands.ts
-index 7970bff9..a7c15dee 100644
---- a/libs/shared/interfaces/src/lib/ipc-commands.ts
-+++ b/libs/shared/interfaces/src/lib/ipc-commands.ts
-@@ -67,10 +67,6 @@ export const CONNECTIVITY_GUARD_RESET = 'CONNECTIVITY_GUARD_RESET';
- // the main process to hold a powerSaveBlocker so the screen stays awake
- export const PLAYBACK_SET_KEEP_AWAKE = 'PLAYBACK:SET_KEEP_AWAKE';
- 
--// C647 B: a film its provider cut, for the main process to keep
--// (`coupures.jsonl`)
--export const PLAYBACK_NOTE_CUT = 'PLAYBACK:NOTE_CUT';
--
- // OS-level window fullscreen toggle (F11). The exit path from a fullscreen
- // launch, where the title bar is hidden.
- export const WINDOW_TOGGLE_FULLSCREEN = 'WINDOW:TOGGLE_FULLSCREEN';
-diff --git a/libs/shared/interfaces/src/lib/source-sync.interface.ts b/libs/shared/interfaces/src/lib/source-sync.interface.ts
-index 8a617dd5..063b273d 100644
---- a/libs/shared/interfaces/src/lib/source-sync.interface.ts
-+++ b/libs/shared/interfaces/src/lib/source-sync.interface.ts
-@@ -76,8 +76,6 @@ export interface SourceServerRequest {
-         | 'home-hidden-apply'
-         // T3, step 5: what the phone reads now, for the PC's downloads.
-         | 'playing-report'
--        // C647 B: a film cut on the phone, for the PC to keep.
--        | 'cut-report'
-         // C249 b: the TV from the phone (asked, its answer, its state).
-         | 'tv-request'
-         | 'tv-answer'
-@@ -93,7 +91,6 @@ export interface SourceServerRequest {
-     cursor?: string;
-     homeHidden?: import('./aurora-home-hidden-sync').AuroraHomeHiddenRequest;
-     playing?: import('./aurora-playing').AuroraPlayingReport;
--    cut?: import('./playback-cut').PlaybackCut;
-     tv?: import('./aurora-tv').AuroraTvRequest;
-     activity?: {
-         address: import('./activity-sync/activity-sync.contract').ActivityAddress;
-diff --git a/libs/ui/playback/src/lib/playback-diagnostic-panel/playback-diagnostic-panel.component.spec.ts b/libs/ui/playback/src/lib/playback-diagnostic-panel/playback-diagnostic-panel.component.spec.ts
-index 83c02b5e..20841824 100644
---- a/libs/ui/playback/src/lib/playback-diagnostic-panel/playback-diagnostic-panel.component.spec.ts
-+++ b/libs/ui/playback/src/lib/playback-diagnostic-panel/playback-diagnostic-panel.component.spec.ts
-@@ -560,34 +560,6 @@ describe('PlaybackDiagnosticPanelComponent', () => {
-             );
-         });
- 
--        // C647 B: on the phone no probe can ask, a cut film's account can.
--        it('says so for a cut film whose account did not answer, and copies it', () => {
--            fixture.componentRef.setInput('diagnostic', {
--                ...DIAGNOSTIC,
--                code: PlaybackDiagnosticCode.NetworkError,
--            });
--            fixture.componentRef.setInput('cut', {
--                place: 'unreachable',
--                attempts: 3,
--            });
--            fixture.detectChanges();
--            expect(text('.web-player-diagnostic__badge')).toContain(
--                'PLAYBACK_DIAGNOSTICS.PROVIDER_UNREACHABLE.TITLE'
--            );
--            expect(JSON.parse(component.diagnosticReport())).toMatchObject({
--                accountPlace: 'unreachable',
--                restartAttempts: 3,
--            });
--
--            // The account answered since: another cause again.
--            fixture.componentRef.setInput('cut', {
--                place: 'free',
--                attempts: 3,
--            });
--            fixture.detectChanges();
--            expect(component.providerUnreachable()).toBe(false);
--        });
--
-         // 3R-REESSAYER-INDICE-INJOIGNABLE-F4 (the 4th window, 10 Dec 2026):
-         // under « Réessayer », the cause the panel tells — never « the error
-         // identified no other compatible player », which blamed the player.
-diff --git a/libs/ui/playback/src/lib/playback-diagnostic-panel/playback-diagnostic-panel.component.ts b/libs/ui/playback/src/lib/playback-diagnostic-panel/playback-diagnostic-panel.component.ts
-index 023366d8..e3e98d20 100644
---- a/libs/ui/playback/src/lib/playback-diagnostic-panel/playback-diagnostic-panel.component.ts
-+++ b/libs/ui/playback/src/lib/playback-diagnostic-panel/playback-diagnostic-panel.component.ts
-@@ -2,7 +2,6 @@ import { DOCUMENT } from '@angular/common';
- import { version as appVersion } from '@package';
- import {
-     createDiagnosticReport,
--    type DiagnosticCutFacts,
-     type DiagnosticProviderFacts,
- } from './playback-diagnostic-report.util';
- import {
-@@ -107,11 +106,6 @@ export class PlaybackDiagnosticPanelComponent {
-      * answered. « Réessayer » stays — it is « Lancer quand même ».
-      */
-     readonly accountFull = input(false);
--    /**
--     * 3R-FILM-COUPE-DIAGNOSTIC-MUET-F1 (C647 B): what the app asked and tried
--     * for this cut, before the panel; null: this failure is not a cut.
--     */
--    readonly cut = input<DiagnosticCutFacts | null>(null);
-     /**
-      * C179 (Hugo, 29 Nov 2026 at 02:27: « Pour dire qu'il y a quelqu'un sur
-      * le compte »): the host found somebody else on the account the provider
-@@ -134,15 +128,13 @@ export class PlaybackDiagnosticPanelComponent {
-      * failure the host asked the provider's server (C425 B: a title failing
-      * before its first picture) and it let no connection in — the cause,
-      * said instead of the file's container. After `providerSilent`: a
--     * server that answers without a byte did answer. A cut film asked its
--     * account (C647 B): the only way the phone has to know.
-+     * server that answers without a byte did answer.
-      */
-     readonly providerUnreachable = computed(
-         () =>
-             !this.providerSilent() &&
-             TRANSPORT_FAILURES.has(this.diagnostic().code) &&
--            (this.cut()?.place === 'unreachable' ||
--                this.probes.isUnreachable(this.playback().streamUrl))
-+            this.probes.isUnreachable(this.playback().streamUrl)
-     );
- 
-     /**
-@@ -250,7 +242,6 @@ export class PlaybackDiagnosticPanelComponent {
-             silent: this.providerSilent(),
-             accountInUse: this.accountInUse(),
-             deviceOffline: this.offline(),
--            cut: this.cut(),
-         };
-         // C510 B: on the phone, its PC asks for it (C425 B's ask).
-         if (!this.probes.onDemandAvailable)
-diff --git a/libs/ui/playback/src/lib/playback-diagnostic-panel/playback-diagnostic-report.util.spec.ts b/libs/ui/playback/src/lib/playback-diagnostic-panel/playback-diagnostic-report.util.spec.ts
-index 38109292..f4c33bcc 100644
---- a/libs/ui/playback/src/lib/playback-diagnostic-panel/playback-diagnostic-report.util.spec.ts
-+++ b/libs/ui/playback/src/lib/playback-diagnostic-panel/playback-diagnostic-report.util.spec.ts
-@@ -377,27 +377,6 @@ describe('safe diagnostic report', () => {
-                 read(jump, { probe: 'answered', httpStatus: 0 })
-             ).not.toHaveProperty('providerHttpStatus');
-         });
--
--        it('says what the account answered for a cut film, and the tries made (C647 B)', () => {
--            expect(
--                read(jump, {
--                    probe: 'unavailable',
--                    cut: { place: 'full', attempts: 1 },
--                })
--            ).toMatchObject({ accountPlace: 'full', restartAttempts: 1 });
--            for (const cut of [
--                null,
--                { place: null, attempts: 4 },
--                { place: 'http://provider.test/HUGO', attempts: '1' },
--            ]) {
--                const report = read(jump, {
--                    probe: 'unavailable',
--                    cut,
--                } as unknown as Parameters<typeof createDiagnosticReport>[3]);
--                expect(report).not.toHaveProperty('accountPlace');
--                expect(report).not.toHaveProperty('restartAttempts');
--            }
--        });
-     });
- 
-     it('does not carry another engine’s evidence', () => {
-diff --git a/libs/ui/playback/src/lib/playback-diagnostic-panel/playback-diagnostic-report.util.ts b/libs/ui/playback/src/lib/playback-diagnostic-panel/playback-diagnostic-report.util.ts
-index 4bfa45a8..0c8f8321 100644
---- a/libs/ui/playback/src/lib/playback-diagnostic-panel/playback-diagnostic-report.util.ts
-+++ b/libs/ui/playback/src/lib/playback-diagnostic-panel/playback-diagnostic-report.util.ts
-@@ -9,7 +9,6 @@ import {
-     SHAKA_ERROR_CODE,
-     type PlaybackDiagnostic,
- } from '@iptvnator/playback/util';
--import type { PlaybackCut } from '@iptvnator/shared/interfaces';
- import { getDiagnosticEvidence } from './playback-diagnostic-summary.util';
- import {
-     BROWSER_SUPPORT_PROBES,
-@@ -38,18 +37,6 @@ export interface DiagnosticProviderFacts {
-      * the cause the panel tells first.
-      */
-     readonly deviceOffline?: boolean;
--    /** What the app asked and tried for a film cut while it played. */
--    readonly cut?: DiagnosticCutFacts | null;
--}
--
--/**
-- * 3R-FILM-COUPE-DIAGNOSTIC-MUET-F1 (C647 B; Hugo, 22 Dec 2026 at 21:24: two
-- * copied diagnostics, and neither said that a parent held the account): what
-- * the account answered last (null: not asked), and how many tries were made.
-- */
--export interface DiagnosticCutFacts {
--    readonly place: PlaybackCut['place'];
--    readonly attempts: number;
- }
- 
- /** The containers a report names, once each (an extension or a MIME subtype). */
-@@ -267,14 +254,6 @@ export function createDiagnosticReport(
-                     : undefined,
-             providerSilent: onlyTrue(provider?.silent),
-             accountInUse: onlyTrue(provider?.accountInUse),
--            // 3R-FILM-COUPE-DIAGNOSTIC-MUET-F1: absent, nothing was cut.
--            accountPlace: allowed(provider?.cut?.place, [
--                'free',
--                'full',
--                'unreachable',
--                'unknown',
--            ]),
--            restartAttempts: integer(provider?.cut?.attempts, 0, 3),
-             deviceOffline: onlyTrue(provider?.deviceOffline),
-             browserSupport: browserSupportReport(browserSupport),
-         },
-diff --git a/libs/ui/playback/src/lib/web-player-view/playing-streams.service.spec.ts b/libs/ui/playback/src/lib/web-player-view/playing-streams.service.spec.ts
-index caf73df8..1aac86db 100644
---- a/libs/ui/playback/src/lib/web-player-view/playing-streams.service.spec.ts
-+++ b/libs/ui/playback/src/lib/web-player-view/playing-streams.service.spec.ts
-@@ -16,7 +16,6 @@ import {
-     prepareSourceConnection,
- } from '@iptvnator/services/source-sync/connection';
- import {
--    AURORA_ELSEWHERE_LOST_GLOBAL,
-     AURORA_ELSEWHERE_PLAYING_EVENT,
-     AURORA_ELSEWHERE_PLAYING_GLOBAL,
-     AURORA_ELSEWHERE_STOPPED_GLOBAL,
-@@ -310,30 +309,17 @@ describe('PlayingStreamsService (compte plein)', () => {
-         streams.answered(film, 1_000);
-         expect(kept()).toContain('42.mkv');
- 
--        expect(streams.withoutPlaceNow()).toEqual([]);
--
-         streams.placeLost(film);
-         expect(streams.lostUrls()).toEqual([film]);
-         expect(streams.placesHeld()).toEqual(['http://x/live/u/p/3.ts']);
--        // What the phone tells its PC (3R-TEL-PLACE-PERDUE-DITE-AU-PC-F1).
--        expect(streams.withoutPlaceNow()).toEqual([film]);
-         // Still on screen, with its message.
-         expect(streams.playingUrls()).toContain(film);
-         // Neither for the next run (C319 b), nor as an answered failure.
-         expect(kept()).not.toContain('42.mkv');
-         expect(streams.answeredWithin(60_000, 2_000)).toEqual([]);
- 
--        // Another player holds a place with the same address.
--        const stopOther = streams.begin(film, () => 1_500);
--        expect(streams.withoutPlaceNow()).toEqual([]);
--        streams.refused(film);
--        expect(streams.withoutPlaceNow()).toEqual([film]);
--        stopOther();
--        expect(streams.withoutPlaceNow()).toEqual([film]);
--
-         stopFilm();
-         expect(streams.lostUrls()).toEqual([]);
--        expect(streams.withoutPlaceNow()).toEqual([]);
-         expect(streams.stoppedWithin(60_000, 2_000)).toEqual([]);
- 
-         // Opened again after a cut: his place, and his stop.
-@@ -341,7 +327,6 @@ describe('PlayingStreamsService (compte plein)', () => {
-         streams.placeLost(film);
-         streams.placeBack(film);
-         expect(streams.lostUrls()).toEqual([]);
--        expect(streams.withoutPlaceNow()).toEqual([]);
-         expect(streams.placesHeld()).toContain(film);
-         expect(kept()).toContain('42.mkv');
-         stopAgain();
-@@ -905,16 +890,13 @@ describe('PlayingStreamsService tells the PC’s server its stops (C407 D)', ()
- 
- describe('PlayingAnywhereService (T3, step 5: « le téléphone lit »)', () => {
-     const PHONE = 'http://x/live/u/p/7.ts';
--    const tell = (urls: unknown, lost?: unknown) => {
--        const page = window as unknown as Record<string, unknown>;
--        page[AURORA_ELSEWHERE_PLAYING_GLOBAL] = urls;
--        page[AURORA_ELSEWHERE_LOST_GLOBAL] = lost;
-+    const tell = (urls: unknown) => {
-+        (window as unknown as Record<string, unknown>)[
-+            AURORA_ELSEWHERE_PLAYING_GLOBAL
-+        ] = urls;
-         window.dispatchEvent(new CustomEvent(AURORA_ELSEWHERE_PLAYING_EVENT));
-     };
-     afterEach(() => {
--        delete (window as unknown as Record<string, unknown>)[
--            AURORA_ELSEWHERE_LOST_GLOBAL
--        ];
-         delete (window as unknown as Record<string, unknown>)[
-             AURORA_ELSEWHERE_PLAYING_GLOBAL
-         ];
-@@ -945,17 +927,6 @@ describe('PlayingAnywhereService (T3, step 5: « le téléphone lit »)', () =>
-         expect(anywhere.playingNow()).toEqual([]);
-     });
- 
--    it('tells apart what holds no place on the phone, and still counts it for the pause (3R-TEL-PLACE-PERDUE-DITE-AU-PC-F1)', () => {
--        const anywhere = TestBed.inject(PlayingAnywhereService);
--        const film = 'http://x/movie/u/p/42.mkv';
--        tell([PHONE, film], [film]);
--        expect(anywhere.elsewhereHeldNow()).toEqual([PHONE]);
--        expect(anywhere.elsewhereNow()).toEqual([PHONE, film]);
--        expect(anywhere.playingNow()).toEqual([PHONE, film]);
--        tell([PHONE, film]);
--        expect(anywhere.elsewhereHeldNow()).toEqual([PHONE, film]);
--    });
--
-     it("keeps this app's stops only: the phone's are someone else's for a 407", () => {
-         const streams = TestBed.inject(PlayingStreamsService);
-         const anywhere = TestBed.inject(PlayingAnywhereService);
-diff --git a/libs/ui/playback/src/lib/web-player-view/playing-streams.service.ts b/libs/ui/playback/src/lib/web-player-view/playing-streams.service.ts
-index 151becb4..8bdf3a77 100644
---- a/libs/ui/playback/src/lib/web-player-view/playing-streams.service.ts
-+++ b/libs/ui/playback/src/lib/web-player-view/playing-streams.service.ts
-@@ -17,7 +17,6 @@ import {
- } from '@iptvnator/services';
- import { sourceConnection } from '@iptvnator/services/source-sync/connection';
- import {
--    AURORA_ELSEWHERE_LOST_GLOBAL,
-     AURORA_ELSEWHERE_PLAYING_EVENT,
-     AURORA_ELSEWHERE_PLAYING_GLOBAL,
-     AURORA_ELSEWHERE_STOPPED_GLOBAL,
-@@ -82,9 +81,6 @@ export class PlayingStreamsService {
-     private readonly probes = inject(StreamProbeService);
-     private readonly playing = new Map<number, string>();
-     private readonly reading = signal<readonly string[]>([]);
--    private readonly withoutPlace = signal<readonly string[]>([], {
--        equal: (a, b) => a.join('\n') === b.join('\n'),
--    });
-     /** By address, when a player last failed on it after an answer. */
-     private readonly answers = new Map<string, number>();
-     /**
-@@ -110,17 +106,6 @@ export class PlayingStreamsService {
-      */
-     readonly playingNow: Signal<readonly string[]> = this.reading.asReadonly();
- 
--    /**
--     * 3R-TEL-PLACE-PERDUE-DITE-AU-PC-F1: of {@link playingNow}, the addresses
--     * that hold no place of the account — cut for somebody else
--     * ({@link placeLost}) or refused ({@link refused}) —, each once. The
--     * phone tells them apart to its PC, which took them for places Hugo gave
--     * back: « Compte plein » said nothing for six minutes there, and its next
--     * start cut whoever holds the place.
--     */
--    readonly withoutPlaceNow: Signal<readonly string[]> =
--        this.withoutPlace.asReadonly();
--
-     constructor() {
-         // C319 b: what was read goes back at once as it was kept (a time in
-         // the future brought back to now stays so, and ages from now); a
-@@ -225,12 +210,12 @@ export class PlayingStreamsService {
-     begin(url: string, now: () => number = Date.now): () => void {
-         const id = this.nextId++;
-         this.playing.set(id, url);
--        this.tellReading();
-+        this.reading.set([...this.playing.values()]);
-         this.save();
-         this.startRewriting();
-         return () => {
-             if (!this.playing.delete(id)) return;
--            this.tellReading();
-+            this.reading.set([...this.playing.values()]);
-             // A refused address opened no place, and a lost one went to
-             // somebody else: nothing to count after either.
-             const lost = this.lostIds.delete(id);
-@@ -243,20 +228,6 @@ export class PlayingStreamsService {
-         };
-     }
- 
--    private tellReading(): void {
--        this.reading.set([...this.playing.values()]);
--        this.tellPlaces();
--    }
--
--    private tellPlaces(): void {
--        const held = this.placesHeld();
--        this.withoutPlace.set([
--            ...new Set(
--                [...this.playing.values()].filter((url) => !held.includes(url))
--            ),
--        ]);
--    }
--
-     /** The addresses the players read now, one per player. */
-     playingUrls(): string[] {
-         return [...this.playing.values()];
-@@ -305,7 +276,6 @@ export class PlayingStreamsService {
- 
-     private markPlace(url: string, mark: (id: number) => unknown): void {
-         for (const [id, playing] of this.playing) if (playing === url) mark(id);
--        this.tellPlaces();
-         // What the next run would take for its own changes (C319 b), and what
-         // the PC tells its server (C407 D).
-         this.stopCount.update((count) => count + 1);
-@@ -383,10 +353,8 @@ export class PlayingStreamsService {
-                 this.refusedIds.set(id, status ?? null);
-                 marked = true;
-             }
--        if (!marked) return;
--        this.tellPlaces();
-         // What the next run would take for its own changes (C319 b).
--        this.save();
-+        if (marked) this.save();
-     }
- 
-     /** The addresses of the players open now on a refusal ({@link refused}). */
-@@ -454,10 +422,7 @@ export class PlayingAnywhereService {
-     /** The phone's read of its PC's stops, signed by the source interceptor. */
-     private readonly http = inject(HttpClient);
-     private readonly elsewhere = signal<readonly string[]>(
--        readElsewhereUrls(AURORA_ELSEWHERE_PLAYING_GLOBAL)
--    );
--    private readonly elsewhereLost = signal<readonly string[]>(
--        readElsewhereUrls(AURORA_ELSEWHERE_LOST_GLOBAL)
-+        readElsewherePlaying()
-     );
-     private readonly elsewhereStops =
-         signal<readonly AuroraElsewhereStop[]>(readElsewhereStops());
-@@ -467,18 +432,6 @@ export class PlayingAnywhereService {
-     readonly elsewhereNow: Signal<readonly string[]> =
-         this.elsewhere.asReadonly();
- 
--    /**
--     * 3R-TEL-PLACE-PERDUE-DITE-AU-PC-F1: of {@link elsewhereNow}, what holds
--     * a place — for « Compte plein » alone: a film cut on the phone holds
--     * none, whoever cut it does, and the sheet must not say « ton
--     * téléphone ». The downloads' pause keeps the whole list: a download that
--     * went on then would take the place back from that person.
--     */
--    readonly elsewhereHeldNow: Signal<readonly string[]> = computed(() => {
--        const lost = this.elsewhereLost();
--        return this.elsewhere().filter((url) => !lost.includes(url));
--    });
--
-     /**
-      * 4-IDEE-13-COMPTE-PLEIN-DIT-TON-TELEPHONE-F1 (2/2): on the phone, what
-      * its PC said it reads, as {@link refreshElsewhereStops} last read it —
-@@ -496,12 +449,7 @@ export class PlayingAnywhereService {
-     constructor() {
-         if (typeof window === 'undefined') return;
-         const take = () => {
--            this.elsewhere.set(
--                readElsewhereUrls(AURORA_ELSEWHERE_PLAYING_GLOBAL)
--            );
--            this.elsewhereLost.set(
--                readElsewhereUrls(AURORA_ELSEWHERE_LOST_GLOBAL)
--            );
-+            this.elsewhere.set(readElsewherePlaying());
-             this.elsewhereStops.set(readElsewhereStops());
-         };
-         window.addEventListener(AURORA_ELSEWHERE_PLAYING_EVENT, take);
-@@ -616,10 +564,12 @@ function refusedAtFirstRequest(
-     return issue.mpegTs?.engineDetails === 'Exception';
- }
- 
--function readElsewhereUrls(name: string): string[] {
-+function readElsewherePlaying(): string[] {
-     if (typeof window === 'undefined') return [];
-     return parseAuroraPlayingUrls(
--        (window as unknown as Record<string, unknown>)[name]
-+        (window as unknown as Record<string, unknown>)[
-+            AURORA_ELSEWHERE_PLAYING_GLOBAL
-+        ]
-     );
- }
- 
-diff --git a/libs/ui/playback/src/lib/web-player-view/web-player-cut-restart.ts b/libs/ui/playback/src/lib/web-player-view/web-player-cut-restart.ts
-index 0ac9201a..ccde127f 100644
---- a/libs/ui/playback/src/lib/web-player-view/web-player-cut-restart.ts
-+++ b/libs/ui/playback/src/lib/web-player-view/web-player-cut-restart.ts
-@@ -6,11 +6,8 @@ import {
- import type {
-     AskPlaceAfterCut,
-     CutStream,
--    NotePlaybackCut,
-     PlaceAfterCut,
- } from '@iptvnator/services';
--import type { PlaybackCut } from '@iptvnator/shared/interfaces';
--import type { DiagnosticCutFacts } from '../playback-diagnostic-panel/playback-diagnostic-report.util';
- import { getDiagnosticHttpStatus } from '../playback-diagnostic-panel/playback-diagnostic-summary.util';
- import { readsOverNetwork } from '../playback-diagnostic-panel/playback-offline.util';
- import type { PlayingStreamsService } from './playing-streams.service';
-@@ -42,8 +39,6 @@ export interface WebPlayerCutRestartDeps {
-     /** The address this view noted in `PlayingStreamsService`. */
-     readonly notedUrl: () => string;
-     readonly ask: AskPlaceAfterCut;
--    /** Told of each cut once it is over, for the PC to keep. */
--    readonly note: NotePlaybackCut;
-     readonly places: Pick<PlayingStreamsService, 'placeLost' | 'placeBack'>;
-     /** Starts the film again at its second; false when it could not. */
-     readonly restart: () => boolean;
-@@ -69,19 +64,13 @@ export interface WebPlayerCutRestartDeps {
-  * Direct has its own restarts, and is never taken here. Nor is a server's
-  * answer (404, 403…), a decode failure, a film that never showed a picture,
-  * or one he had paused.
-- *
-- * 3R-FILM-COUPE-DIAGNOSTIC-MUET-F1: each cut is noted once, with its end, and
-- * the panel's copied diagnostic says what the account answered (`facts`).
-  */
- export class WebPlayerCutRestart {
-     private readonly phaseState = signal<CutRestartPhase | null>(null);
-     private readonly fullState = signal(false);
--    private readonly factsState = signal<DiagnosticCutFacts | null>(null);
-     readonly phase = this.phaseState.asReadonly();
-     /** The place is somebody else's: the panel says « Compte plein ». */
-     readonly accountFull = this.fullState.asReadonly();
--    /** What was asked and tried for the failure shown; null: it is not a cut. */
--    readonly facts = this.factsState.asReadonly();
- 
-     private tries = 0;
-     /** This title showed pictures, before or after a restart. */
-@@ -90,23 +79,10 @@ export class WebPlayerCutRestart {
-     private playingSince: number | null = null;
-     /** Nothing can be asked: three tries for the whole title, never more. */
-     private blind = false;
--    /** The provider let this film go, and it was not started since. */
--    private lost = false;
-     /** One per wait: an answer that comes after it was dropped does nothing. */
-     private ticket = 0;
-     private timer: ReturnType<typeof setTimeout> | null = null;
- 
--    /** The cut not over yet: when, and at which second. */
--    private open: Pick<
--        PlaybackCut,
--        'at' | 'positionSeconds' | 'durationSeconds'
--    > | null = null;
--    /** Pictures since the last cut: a failure without them is the same cut. */
--    private playedSinceCut = false;
--    /** The last answer for this cut, and its tries (`tries`: the budget). */
--    private place: PlaceAfterCut | null = null;
--    private attempts = 0;
--
-     constructor(private readonly deps: WebPlayerCutRestartDeps) {}
- 
-     /** True when this failure is a cut the film is brought back from. */
-@@ -115,23 +91,9 @@ export class WebPlayerCutRestart {
-         if (this.phaseState() === 'waiting') return true;
-         if (this.fullState()) return false;
-         this.phaseState.set(null);
--        if (!this.wasCut(issue)) {
--            // Started again, and refused another way (403, 404…).
--            if (this.open) this.finish('failed');
--            else this.factsState.set(null);
--            return false;
--        }
--        this.openCut(issue);
--        if (this.deps.offline()) {
--            this.finish('offline');
--            return false;
--        }
--        this.lost = true;
-+        if (!this.wasCut(issue)) return false;
-         this.deps.places.placeLost(this.deps.notedUrl());
--        if (issue.moment?.paused) {
--            this.finish('paused');
--            return false;
--        }
-+        if (issue.moment?.paused) return false;
-         if (
-             !this.blind &&
-             this.playingSince !== null &&
-@@ -139,39 +101,30 @@ export class WebPlayerCutRestart {
-         )
-             this.tries = 0;
-         this.playingSince = null;
--        if (this.wait(issue)) return true;
--        this.finish('failed');
--        return false;
-+        return this.wait(issue);
-     }
- 
-     /** A time report of the film shown. */
-     heard(playing: boolean | undefined): void {
--        // Until it starts again, a dead engine may still play what it had
--        // buffered.
--        if (!playing || this.lost) return;
-+        // While it waits, a dead engine may still play what it had buffered.
-+        if (!playing || this.phaseState() === 'waiting') return;
-         this.played = true;
--        this.playedSinceCut = true;
-         this.playingSince ??= Date.now();
--        if (this.phaseState() !== 'starting') return;
--        this.phaseState.set(null);
--        this.finish('restarted');
-+        if (this.phaseState() === 'starting') this.phaseState.set(null);
-     }
- 
-     /** The player took its failure back: a stuck film that moves again. */
-     recovered(): void {
--        if (!this.lost) return;
--        this.finish('restarted');
-+        if (this.phaseState() !== 'waiting' && !this.fullState()) return;
-         this.cancel();
--        this.giveBack();
-+        this.deps.places.placeBack(this.deps.notedUrl());
-     }
- 
-     /** « Réessayer », or the network back: his start, not this one's. */
-     startedByHand(): void {
-         this.cancel();
-         if (!this.blind) this.tries = 0;
--        this.attempts = 0;
--        this.place = null;
--        this.giveBack();
-+        this.deps.places.placeBack(this.deps.notedUrl());
-     }
- 
-     /** The view applies a stream; `newTitle`: not the one it had. */
-@@ -181,7 +134,6 @@ export class WebPlayerCutRestart {
-             this.played = false;
-             this.playingSince = null;
-             this.blind = false;
--            this.lost = false;
-         }
-         // Its own restart is already `starting`: only that one goes on.
-         if (newTitle || this.phaseState() !== 'starting') this.cancel();
-@@ -193,7 +145,6 @@ export class WebPlayerCutRestart {
-         this.timer = null;
-         this.phaseState.set(null);
-         this.fullState.set(false);
--        this.finish('left');
-     }
- 
-     private wasCut(issue: PlaybackDiagnostic): boolean {
-@@ -202,7 +153,8 @@ export class WebPlayerCutRestart {
-             !this.deps.isLive() &&
-             issue.code === PlaybackDiagnosticCode.NetworkError &&
-             getDiagnosticHttpStatus(issue) === undefined &&
--            readsOverNetwork(issue.sourceUrl)
-+            readsOverNetwork(issue.sourceUrl) &&
-+            !this.deps.offline()
-         );
-     }
- 
-@@ -210,7 +162,6 @@ export class WebPlayerCutRestart {
-         if (this.tries >= CUT_RESTART_DELAYS_MS.length) return false;
-         const delay = CUT_RESTART_DELAYS_MS[this.tries];
-         this.tries += 1;
--        this.attempts += 1;
-         this.phaseState.set('waiting');
-         this.later(delay, (ticket) => this.tryAgain(issue, ticket));
-         return true;
-@@ -221,21 +172,20 @@ export class WebPlayerCutRestart {
-         ticket: number
-     ): Promise<void> {
-         // The network went meanwhile: its return starts the film again.
--        if (this.deps.offline()) return this.stopTrying(issue, 'offline');
-+        if (this.deps.offline()) return this.stopTrying(issue);
-         const place = await this.askPlace();
-         if (ticket !== this.ticket) return;
--        this.place = place;
-         if (place === 'free' || place === 'unknown') {
-             this.blind = place === 'unknown';
-             return this.start();
-         }
-         if (place === 'full') {
-             this.fullState.set(true);
--            this.stopTrying(issue, 'full');
-+            this.stopTrying(issue);
-             return this.watchPlace(PLACE_ASKED_AGAIN_TIMES);
-         }
-         // Nobody knows who is there: never started on a doubt.
--        if (!this.wait(issue)) this.stopTrying(issue, 'failed');
-+        if (!this.wait(issue)) this.stopTrying(issue);
-     }
- 
-     /** « Compte plein » is up: the place asked again, for a minute. */
-@@ -246,61 +196,23 @@ export class WebPlayerCutRestart {
-                 ? 'unreachable'
-                 : await this.askPlace();
-             if (ticket !== this.ticket) return;
--            if (place !== 'free') return this.watchPlace(left - 1);
--            this.place = place;
--            this.start();
-+            if (place === 'free') this.start();
-+            else this.watchPlace(left - 1);
-         });
-     }
- 
-     private start(): void {
-         this.fullState.set(false);
-         this.phaseState.set('starting');
--        this.giveBack();
--        if (this.deps.restart()) return;
--        this.phaseState.set(null);
--        this.finish('left');
-+        this.deps.places.placeBack(this.deps.notedUrl());
-+        if (!this.deps.restart()) this.phaseState.set(null);
-     }
- 
--    private stopTrying(
--        issue: PlaybackDiagnostic,
--        end: PlaybackCut['end']
--    ): void {
-+    private stopTrying(issue: PlaybackDiagnostic): void {
-         this.phaseState.set(null);
--        // Before the panel, which says it.
--        this.finish(end);
-         this.deps.giveUp(issue);
-     }
- 
--    /** The film is his again: its place too. */
--    private giveBack(): void {
--        if (!this.lost) return;
--        this.lost = false;
--        this.deps.places.placeBack(this.deps.notedUrl());
--    }
--
--    private openCut({ moment }: PlaybackDiagnostic): void {
--        if (!this.playedSinceCut) return;
--        this.playedSinceCut = false;
--        this.place = null;
--        this.attempts = 0;
--        this.open = {
--            at: Date.now(),
--            positionSeconds: wholeSeconds(moment?.positionSeconds),
--            durationSeconds: wholeSeconds(moment?.durationSeconds),
--        };
--    }
--
--    /** Notes the cut, once; what the panel says of it, while it is up. */
--    private finish(end: PlaybackCut['end']): void {
--        const { open, place, attempts } = this;
--        this.factsState.set(
--            end === 'restarted' || end === 'left' ? null : { place, attempts }
--        );
--        if (!open) return;
--        this.open = null;
--        this.deps.note({ ...open, place, attempts, end });
--    }
--
-     private askPlace(): Promise<PlaceAfterCut> {
-         return this.deps
-             .ask(this.deps.stream())
-@@ -319,9 +231,3 @@ export class WebPlayerCutRestart {
-         }, delayMs);
-     }
- }
--
--function wholeSeconds(value: number | undefined): number | null {
--    return typeof value === 'number' && Number.isFinite(value)
--        ? Math.floor(value)
--        : null;
--}
-diff --git a/libs/ui/playback/src/lib/web-player-view/web-player-view.component.cut-restart.spec.ts b/libs/ui/playback/src/lib/web-player-view/web-player-view.component.cut-restart.spec.ts
-index 59621fbd..36644d80 100644
---- a/libs/ui/playback/src/lib/web-player-view/web-player-view.component.cut-restart.spec.ts
-+++ b/libs/ui/playback/src/lib/web-player-view/web-player-view.component.cut-restart.spec.ts
-@@ -13,12 +13,10 @@ import {
- } from '@iptvnator/playback/util';
- import {
-     ASK_PLACE_AFTER_CUT,
--    NOTE_PLAYBACK_CUT,
-     RuntimeCapabilitiesService,
-     SettingsStore,
-     type PlaceAfterCut,
- } from '@iptvnator/services';
--import type { PlaybackCut } from '@iptvnator/shared/interfaces';
- import { of } from 'rxjs';
- import { PlaybackDiagnosticPanelComponent } from '../playback-diagnostic-panel/playback-diagnostic-panel.component';
- import { ElectronStreamHeadersService } from './electron-stream-headers.service';
-@@ -43,7 +41,6 @@ describe('WebPlayerViewComponent: a film cut while it plays (C647 B)', () => {
-     let component: WebPlayerViewComponentInstance;
-     let place: PlaceAfterCut | Error;
-     let failures: string[];
--    let notes: PlaybackCut[];
-     const ask = jest.fn(() =>
-         place instanceof Error ? Promise.reject(place) : Promise.resolve(place)
-     );
-@@ -57,17 +54,12 @@ describe('WebPlayerViewComponent: a film cut while it plays (C647 B)', () => {
-         localStorage.removeItem('aurora-stopped-streams');
-         place = 'free';
-         failures = [];
--        notes = [];
-         ask.mockClear();
-         await TestBed.configureTestingModule({
-             deferBlockBehavior: DeferBlockBehavior.Playthrough,
-             imports: [WebPlayerViewComponent, TranslateModule.forRoot()],
-             providers: [
-                 { provide: ASK_PLACE_AFTER_CUT, useValue: ask },
--                {
--                    provide: NOTE_PLAYBACK_CUT,
--                    useValue: (cut: PlaybackCut) => notes.push(cut),
--                },
-                 {
-                     provide: StorageMap,
-                     useValue: { get: jest.fn(() => of(undefined)) },
-@@ -131,21 +123,9 @@ describe('WebPlayerViewComponent: a film cut while it plays (C647 B)', () => {
-         expect(component.effectiveStartTime()).toBe(2918);
-         // The film opens again: « Reconnexion… » until its first picture.
-         expect(shown()).toEqual({ round: true, panel: false });
--        expect(notes).toEqual([]);
- 
-         plays(2918);
-         expect(shown()).toEqual({ round: false, panel: false });
--        // C647 B: kept for the PC, whole — no address, no title.
--        expect(notes).toEqual([
--            {
--                at: expect.any(Number),
--                positionSeconds: 2918,
--                durationSeconds: 8861,
--                place: 'free',
--                attempts: 1,
--                end: 'restarted',
--            },
--        ]);
-         // Never told as a failure: no other source is tried meanwhile.
-         expect(failures).toEqual([]);
-     });
-@@ -162,9 +142,6 @@ describe('WebPlayerViewComponent: a film cut while it plays (C647 B)', () => {
-         cut();
-         expect(shown()).toEqual({ round: false, panel: true });
-         expect(failures).toEqual([PlaybackDiagnosticCode.NetworkError]);
--        // One cut, whatever its tries; the copied diagnostic says the same.
--        expect(ends()).toEqual([['failed', 'free', 3]]);
--        expect(panel().cut()).toEqual({ place: 'free', attempts: 3 });
-         await after(60_000);
-         expect(component.reloadToken()).toBe(3);
-     });
-@@ -178,7 +155,6 @@ describe('WebPlayerViewComponent: a film cut while it plays (C647 B)', () => {
-             plays(60 + cuts);
-             await after(30_000);
-         }
--        expect(ends()).toEqual(Array(5).fill(['restarted', 'free', 1]));
-     });
- 
-     it('starts nothing while somebody holds the place, and says « Compte plein »', async () => {
-@@ -191,8 +167,6 @@ describe('WebPlayerViewComponent: a film cut while it plays (C647 B)', () => {
-         expect(panel().titleKey(issue())).toBe(
-             'PLAYBACK_DIAGNOSTICS.ACCOUNT_FULL.TITLE'
-         );
--        expect(ends()).toEqual([['full', 'full', 1]]);
--        expect(panel().cut()).toEqual({ place: 'full', attempts: 1 });
- 
-         // The network coming back must not cut that person either.
-         window.dispatchEvent(new Event('online'));
-@@ -243,15 +217,6 @@ describe('WebPlayerViewComponent: a film cut while it plays (C647 B)', () => {
-             expect(component.reloadToken()).toBe(0);
-             expect(shown()).toEqual({ round: false, panel: true });
-             expect(component.accountFull()).toBe(false);
--            expect(ends()).toEqual([['failed', 'unreachable', 3]]);
--
--            // A stuck film moves again: its place is his again too.
--            const streams = TestBed.inject(PlayingStreamsService);
--            expect(streams.placesHeld()).toEqual([]);
--            player().playbackIssue.emit(null);
--            fixture.detectChanges();
--            expect(shown()).toEqual({ round: false, panel: false });
--            expect(streams.placesHeld()).toEqual([FILM]);
-         }
-     );
- 
-@@ -267,22 +232,9 @@ describe('WebPlayerViewComponent: a film cut while it plays (C647 B)', () => {
-         }
-         cut();
-         expect(shown()).toEqual({ round: false, panel: true });
--        expect(ends()).toEqual([
--            ...Array(3).fill(['restarted', 'unknown', 1]),
--            ['failed', null, 0],
--        ]);
--    });
--
--    it('keeps the cut whose restart the server refused another way', async () => {
--        plays(60);
--        cut();
--        await after(1_000);
--        cut({ httpStatus: 403 });
--        expect(shown()).toEqual({ round: false, panel: true });
--        expect(ends()).toEqual([['failed', 'free', 1]]);
-     });
- 
--    it.each<[string, Partial<PlaybackDiagnostic>, unknown[]?]>([
-+    it.each<[string, Partial<PlaybackDiagnostic>]>([
-         ['a server that answered', { httpStatus: 404 }],
-         [
-             'a picture that cannot be read',
-@@ -300,16 +252,14 @@ describe('WebPlayerViewComponent: a film cut while it plays (C647 B)', () => {
-                     paused: true,
-                 },
-             },
--            ['paused', null, 0],
-         ],
--    ])('leaves %s to its panel at once', async (_, change, end) => {
-+    ])('leaves %s to its panel at once', async (_, change) => {
-         plays(60);
-         cut(change);
-         expect(shown()).toEqual({ round: false, panel: true });
-         await after(10_000);
-         expect(component.reloadToken()).toBe(0);
-         expect(ask).not.toHaveBeenCalled();
--        expect(ends()).toEqual(end ? [end] : []);
-     });
- 
-     it('leaves a film that never played, Direct and a device offline alone', async () => {
-@@ -330,7 +280,6 @@ describe('WebPlayerViewComponent: a film cut while it plays (C647 B)', () => {
-         expect(shown()).toEqual({ round: false, panel: true });
-         await after(10_000);
-         expect(component.reloadToken()).toBe(0);
--        expect(ends()).toEqual([['offline', null, 0]]);
-     });
- 
-     it('drops the wait when he leaves for another film, or closes', async () => {
-@@ -347,7 +296,6 @@ describe('WebPlayerViewComponent: a film cut while it plays (C647 B)', () => {
-         fixture.destroy();
-         await jest.advanceTimersByTimeAsync(10_000);
-         expect(ask).not.toHaveBeenCalled();
--        expect(ends()).toEqual(Array(2).fill(['left', null, 1]));
-     });
- 
-     it('gives the place back to nobody it is not: a cut film is not ours', async () => {
-@@ -410,11 +358,6 @@ describe('WebPlayerViewComponent: a film cut while it plays (C647 B)', () => {
-         fixture.detectChanges();
-     }
- 
--    /** Each cut noted: its end, the account's last answer, the tries. */
--    function ends(): unknown[] {
--        return notes.map(({ end, place, attempts }) => [end, place, attempts]);
--    }
--
-     function panel(): PlaybackDiagnosticPanelComponent {
-         return fixture.debugElement.query(
-             By.directive(PlaybackDiagnosticPanelComponent)
-@@ -445,11 +388,5 @@ function issue(): PlaybackDiagnostic {
-         nativeErrorCode: 2,
-         nativeErrorMessage: 'PIPELINE_ERROR_READ',
-         sourceReadBefore: true,
--        moment: {
--            phase: 'play',
--            positionSeconds: 2918.4,
--            durationSeconds: 8861,
--            positionBuffered: false,
--        },
-     };
- }
-diff --git a/libs/ui/playback/src/lib/web-player-view/web-player-view.component.html b/libs/ui/playback/src/lib/web-player-view/web-player-view.component.html
-index 1c876594..39f84517 100644
---- a/libs/ui/playback/src/lib/web-player-view/web-player-view.component.html
-+++ b/libs/ui/playback/src/lib/web-player-view/web-player-view.component.html
-@@ -53,7 +53,6 @@
-         [playbackExternallyTransferable]="playbackExternallyTransferable()"
-         [alternativeSources]="alternativeSources()"
-         [accountFull]="accountFull()"
--        [cut]="cutFacts()"
-         [accountInUse]="accountInUse()"
-         [providerSilent]="providerSilent()"
-         [pending]="recoveryPending()"
-diff --git a/libs/ui/playback/src/lib/web-player-view/web-player-view.component.ts b/libs/ui/playback/src/lib/web-player-view/web-player-view.component.ts
-index 4b23cdf2..f8127c7d 100644
---- a/libs/ui/playback/src/lib/web-player-view/web-player-view.component.ts
-+++ b/libs/ui/playback/src/lib/web-player-view/web-player-view.component.ts
-@@ -27,7 +27,6 @@ import {
- import {
-     ASK_PLACE_AFTER_CUT,
-     NetworkStatusService,
--    NOTE_PLAYBACK_CUT,
-     RuntimeCapabilitiesService,
-     SettingsStore,
- } from '@iptvnator/services';
-@@ -222,7 +221,6 @@ export class WebPlayerViewComponent implements OnDestroy {
-         stream: this.resolvedPlayback,
-         notedUrl: this.streamUrl,
-         ask: inject(ASK_PLACE_AFTER_CUT),
--        note: inject(NOTE_PLAYBACK_CUT),
-         places: inject(PlayingStreamsService),
-         restart: () => {
-             this.recovery.syncSession();
-@@ -232,7 +230,6 @@ export class WebPlayerViewComponent implements OnDestroy {
-     });
-     readonly reconnecting = computed(() => this.cutRestart.phase() !== null);
-     readonly accountFull = this.cutRestart.accountFull;
--    readonly cutFacts = this.cutRestart.facts;
-     private readonly recovery = new WebPlayerRecoveryController({
-         recoverySession: this.recoverySession,
-         applicationHandoff: this.applicationHandoff,

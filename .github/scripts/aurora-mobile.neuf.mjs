@@ -1,8 +1,8 @@
 // L'APP MOBILE, CONSTRUITE ET ESSAYÉE SUR GITHUB (la 2, 22 déc. 2026 ; Hugo #316, 22:11 ; APK-MOBILE.md, 1.9 et 1.14).
 //
 //   node .github/scripts/aurora-mobile.mjs batir                 la page, les suites Java, trois versions de l'app (N, N+1, N+2) → dist/mobile/
-//   node .github/scripts/aurora-mobile.mjs essayer <série>       sur le téléphone simulé déjà ouvert : l'ouverture, les quatre essais du
-//                                                                modèle, l'écran d'erreur, et l'image de chaque écran
+//   node .github/scripts/aurora-mobile.mjs essayer <série>       sur le téléphone simulé déjà ouvert : l'ouverture, l'écran d'erreur, et leurs images
+//   node .github/scripts/aurora-mobile.mjs essais <série>        ensuite, les essais écrits dans mobile-shell/tests/android-*.mjs
 //   node .github/scripts/aurora-mobile.mjs mises-a-jour <série>  la mise à jour par-dessus, la marche arrière refusée, la version ratée réparée
 //   node .github/scripts/aurora-mobile.mjs images <1 à 4>        la planche des écrans, en morceaux que lire-image.cjs recolle
 //
@@ -245,7 +245,7 @@ const vrai = (c, m) => {
     if (!c) throw new Error(m);
 };
 
-// 9 annotations justes : le téléphone, la pose, l'ouverture, le réglage, les quatre essais du modèle, l'écran d'erreur
+// 5 annotations justes : le téléphone, la pose, l'ouverture, le réglage, l'écran d'erreur
 async function essayer(serie) {
     const tel = await telephone(serie);
     const { adb, id, codes, lancer, fermer, poser, numero, avecLaPage, photo, essai } = tel;
@@ -328,18 +328,6 @@ async function essayer(serie) {
         });
     });
 
-    // 3. les quatre essais du modèle, tels qu'écrits dans le dossier de l'app
-    const faux = path.join(APP, 'devserver/mock-provider.mjs');
-    if (existsSync(faux)) spawnSync('bash', ['-c', `nohup node ${faux} --port 43331 > faux-fournisseur.txt 2>&1 &`]);
-    await attendre(1500);
-    for (const f of readdirSync(path.join(APP, 'tests')).filter((x) => /^android-.*\.mjs$/.test(x)).sort()) {
-        fermer();
-        await attendre(500);
-        const avantLui = tombes;
-        await etape(f, `timeout 240 node ${APP}/tests/${f} ${serie}`, { vitale: false, env: { SHOTS: path.resolve(VUES) }, dit: lignes(/^PASS/) });
-        if (tombes > avantLui) await photo(f.replace(/\.mjs$/, ''));
-    }
-
     // 4. l'écran d'erreur, pour de vrai : les cinq ports de l'app pris par d'autres ; puis rendus, et « Réessayer » ouvre la page.
     // Couper le moteur de la page ne sert à rien : Android le rallume seul (vu le 22 déc. 2026, la page derrière le panneau).
     await essai('écran d’erreur', async () => {
@@ -371,6 +359,22 @@ async function essayer(serie) {
             fermer();
         }
     });
+    return tombes ? 1 : 0;
+}
+
+/** Les essais écrits dans le dossier de l'app (mobile-shell/tests/android-*.mjs), après « essayer » : une annotation chacun, 10 au plus. */
+async function essaisDeLApp(serie) {
+    const { fermer, photo } = await telephone(serie);
+    const faux = path.join(APP, 'devserver/mock-provider.mjs');
+    if (existsSync(faux)) spawnSync('bash', ['-c', `nohup node ${faux} --port 43331 > faux-fournisseur.txt 2>&1 &`]);
+    await attendre(1500);
+    for (const f of readdirSync(path.join(APP, 'tests')).filter((x) => /^android-.*\.mjs$/.test(x)).sort()) {
+        fermer();
+        await attendre(500);
+        const avantLui = tombes;
+        await etape(f, `timeout 240 node ${APP}/tests/${f} ${serie}`, { vitale: false, env: { SHOTS: path.resolve(VUES) }, dit: lignes(/^PASS/) });
+        if (tombes > avantLui) await photo(f.replace(/\.mjs$/, ''));
+    }
     return tombes ? 1 : 0;
 }
 
@@ -474,6 +478,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.ar
     try {
         if (ordre === 'batir') process.exitCode = await batir();
         else if (ordre === 'essayer') process.exitCode = await essayer(quoi);
+        else if (ordre === 'essais') process.exitCode = await essaisDeLApp(quoi);
         else if (ordre === 'mises-a-jour') process.exitCode = await misesAJour(quoi);
         else if (ordre === 'images') await images(Number(quoi));
         else throw new Error('usage : node aurora-mobile.mjs batir | essayer <emulator-…> | mises-a-jour <emulator-…> | images <1 à 4>');

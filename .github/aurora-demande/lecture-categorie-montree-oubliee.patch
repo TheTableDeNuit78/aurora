@@ -1,0 +1,12 @@
+diff --git a/apps/electron-backend/src/app/database/operations/catalog-rows-to-read.ts b/apps/electron-backend/src/app/database/operations/catalog-rows-to-read.ts
+--- a/apps/electron-backend/src/app/database/operations/catalog-rows-to-read.ts
++++ b/apps/electron-backend/src/app/database/operations/catalog-rows-to-read.ts
+@@ -24,7 +24,7 @@ export function catalogRowsToRead(
+ ): SQL {
+     const shown = frenchCategoryCondition(
+         sql.raw('k.name'),
+-        sql.raw('k.playlist_id, k.type, k.xtream_id')
++        sql.raw('k.playlist_id, c.type, k.xtream_id')
+     );
+     const ofType = eq(schema.content.type, type);
+     if (!shown) return ofType;

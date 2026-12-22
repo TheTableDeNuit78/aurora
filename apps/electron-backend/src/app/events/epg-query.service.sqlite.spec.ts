@@ -130,6 +130,45 @@ describe('EpgQueryService against a real SQLite database', () => {
         expect(programs['guide channel 123']?.title).toBe('Show 123');
     }, 60_000);
 
+    it.each([
+        ['its own source', SOURCE_URL],
+        ['no source, an older row', null],
+    ])(
+        "returns a busy channel's schedule up to its newest programme, oldest first (%s)",
+        async (_case, sourceUrl) => {
+            const count = 5_003;
+            const minute = (i: number) =>
+                new Date(nowMs + i * 60_000).toISOString();
+            const seed = new Database(shared.getDatabasePath());
+            seed.prepare(
+                'INSERT INTO epg_channels (id, display_name, source_url) VALUES (?, ?, ?)'
+            ).run('busy.channel', 'Busy Channel', SOURCE_URL);
+            const insert = seed.prepare(
+                'INSERT INTO epg_programs (channel_id, start, stop, title, source_url) VALUES (?, ?, ?, ?, ?)'
+            );
+            seed.transaction(() => {
+                for (let i = 0; i < count; i++) {
+                    insert.run(
+                        'busy.channel',
+                        minute(i),
+                        minute(i + 1),
+                        `Show ${i}`,
+                        sourceUrl
+                    );
+                }
+            })();
+            seed.close();
+
+            const programs = await service.getChannelPrograms('busy.channel', {
+                sourceUrls: [SOURCE_URL],
+            });
+
+            expect(programs.map((program) => program.title)).toEqual(
+                Array.from({ length: 5_000 }, (_, i) => `Show ${i + 3}`)
+            );
+        }
+    );
+
     it('returns manual mappings from every chunk of a large key list', async () => {
         const keys = Array.from(
             { length: CHANNEL_COUNT },

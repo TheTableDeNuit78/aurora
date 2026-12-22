@@ -3,6 +3,10 @@ import {
     isDatabaseCheckOperation,
     runDatabaseCheckOperation,
 } from './database-check.worker-ops';
+import {
+    XTREAM_CONTENT_AS_COLUMNS,
+    xtreamContentToColumns,
+} from '@iptvnator/shared/interfaces';
 import type {
     ElectronBridgeFavoriteReorderUpdate,
     HeardFrenchEntry,
@@ -16,6 +20,8 @@ import {
     getWorkerDatabase,
 } from './database.worker-connection';
 import { parentPort, workerData } from 'worker_threads';
+import { readBackHeard } from '../services/firebase-backup/backup-heard-apart';
+import type { HeardReadBackRequest } from '../services/firebase-backup/backup-heard-apart';
 import {
     heardFrenchTitles,
     reloadHeardFrenchOnNextRead,
@@ -34,6 +40,7 @@ import type {
     DbWorkerRequestMessage,
 } from './database-worker.types';
 import {
+    DB_LONG_READ_OPERATIONS,
     DB_OPERATION_NAMES,
     DB_OPERATION_PHASES,
 } from './database-worker.types';
@@ -64,10 +71,13 @@ import {
     searchContent,
 } from '../database/operations/content.operations';
 import {
-    getPhoneCatalogCategories,
-    getPhoneCatalogContent,
+    getPhoneCatalogText,
     getPhoneRecentlyAdded,
 } from '../database/operations/phone-catalog.operations';
+import {
+    handedOver,
+    type PhoneCatalogText,
+} from '../database/operations/phone-catalog-text';
 import { setContentMetadataIfMissing } from '../database/operations/content-metadata.operations';
 import { titlesToldApartByCountryInPlaylist } from '../database/operations/title-countries.operations';
 import {
@@ -288,9 +298,11 @@ function serializeError(error: unknown) {
     };
 }
 
-function postMessage(message: DbWorkerMessage): void {
+/** `memory`: handed over with the message, not copied. */
+function postMessage(message: DbWorkerMessage, memory?: ArrayBuffer[]): void {
     flushWorkerSqlStatementCount();
-    parentPort?.postMessage(message);
+    if (memory) parentPort?.postMessage(message, memory);
+    else parentPort?.postMessage(message);
 }
 
 function postEvent(requestId: string, event: DbOperationEvent): void {
@@ -487,11 +499,19 @@ async function executeRequest(
     performanceCapture: WorkerPerformanceCapture | null = null
 ) {
     const db = await getWorkerDatabase();
-    // C144 a: the searches' French names, read once before any search needs them.
-    readFrenchNamesOnce(db);
-    // 3B-SUPPR-COMPTE-BLOQUE: the « Imported Playlist » rows IPTVnator's
-    // position save made, hidden before any list is read, then deleted.
-    placeholderPlaylists.scanOnce(db, getWorkerSqlite);
+    // A worker of its own goes once it answered: neither a search nor a list
+    // is asked of it, and a deletion it began would be cut short.
+    if (
+        !(DB_LONG_READ_OPERATIONS as readonly string[]).includes(
+            message.operation
+        )
+    ) {
+        // C144 a: the searches' French names, read once before any search needs them.
+        readFrenchNamesOnce(db);
+        // 3B-SUPPR-COMPTE-BLOQUE: the « Imported Playlist » rows IPTVnator's
+        // position save made, hidden before any list is read, then deleted.
+        placeholderPlaylists.scanOnce(db, getWorkerSqlite);
+    }
 
     switch (message.operation) {
         case 'DB_HAS_CATEGORIES': {
@@ -506,16 +526,7 @@ async function executeRequest(
             const payload = message.payload as {
                 playlistId: string;
                 type: 'live' | 'movies' | 'series';
-                /** The phone's catalog: every row, each marked `fr`. */
-                languageMarks?: boolean;
             };
-            if (payload.languageMarks === true) {
-                return getPhoneCatalogCategories(
-                    db,
-                    payload.playlistId,
-                    payload.type
-                );
-            }
             const capturePhase =
                 createWorkerPerformancePhaseAdapter(performanceCapture);
             return getCategories(
@@ -592,24 +603,19 @@ async function executeRequest(
             const payload = message.payload as {
                 playlistId: string;
                 type: 'live' | 'movie' | 'series';
-                /** The phone's catalog: every row, each marked `fr`. */
-                languageMarks?: boolean;
+                form?: typeof XTREAM_CONTENT_AS_COLUMNS;
             };
-            if (payload.languageMarks === true) {
-                return getPhoneCatalogContent(
-                    db,
-                    payload.playlistId,
-                    payload.type
-                );
-            }
             const capturePhase =
                 createWorkerPerformancePhaseAdapter(performanceCapture);
-            return getContent(
+            const rows = await getContent(
                 db,
                 payload.playlistId,
                 payload.type,
                 capturePhase
             );
+            return payload.form === XTREAM_CONTENT_AS_COLUMNS
+                ? xtreamContentToColumns(rows)
+                : rows;
         }
 
         case 'DB_GET_GLOBAL_RECENTLY_ADDED': {
@@ -1022,10 +1028,27 @@ async function executeRequest(
             );
         }
 
+        // The phone's catalog, asked to a worker of its own
+        // (`hosted-catalog-push.ts`): every row, each marked `fr`, as text.
+        case 'DB_PHONE_CATALOG': {
+            const payload = message.payload as {
+                playlistId: string;
+                type: 'live' | 'movie' | 'series';
+            };
+            return getPhoneCatalogText(db, payload.playlistId, payload.type);
+        }
+
         // A Firebase read-back wrote titles heard: read again (3R-ECOUTE-TOUT).
         case 'DB_RELOAD_HEARD_FRENCH':
             reloadHeardFrenchOnNextRead();
             return true;
+
+        // In a worker of its own (5-RELECTURE-TITRES-ECOUTES-F3).
+        case 'DB_READ_BACK_HEARD':
+            return readBackHeard(
+                getWorkerSqlite(),
+                message.payload as HeardReadBackRequest
+            );
 
         // The main process's fill of the series list backdrops (C158 a).
         case 'DB_SERIES_BACKDROP_FILL_ACCOUNTS':
@@ -1702,16 +1725,21 @@ parentPort.on('message', async (message: DbWorkerIncomingMessage) => {
     })();
 
     if (execution.success) {
-        postMessage({
-            type: 'response',
-            requestId: message.requestId,
-            success: true,
-            result: execution.result,
-            performance: stampWorkerPerformanceResponsePostedEpoch(
-                performanceCapture,
-                execution.performance
-            ),
-        });
+        postMessage(
+            {
+                type: 'response',
+                requestId: message.requestId,
+                success: true,
+                result: execution.result,
+                performance: stampWorkerPerformanceResponsePostedEpoch(
+                    performanceCapture,
+                    execution.performance
+                ),
+            },
+            message.operation === 'DB_PHONE_CATALOG'
+                ? handedOver(execution.result as PhoneCatalogText)
+                : undefined
+        );
     } else {
         console.error(
             loggerLabel,

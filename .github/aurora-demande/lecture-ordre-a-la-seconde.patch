@@ -1,0 +1,12 @@
+diff --git a/apps/electron-backend/src/app/database/operations/content.operations.ts b/apps/electron-backend/src/app/database/operations/content.operations.ts
+--- a/apps/electron-backend/src/app/database/operations/content.operations.ts
++++ b/apps/electron-backend/src/app/database/operations/content.operations.ts
+@@ -323,7 +323,7 @@ export async function getContent(
+             ? baseQuery.orderBy(asc(schema.content.id))
+             : baseQuery.orderBy(
+                   desc(schema.content.added),
+-                  desc(schema.content.id)
++                  asc(schema.content.id)
+               );
+ 
+     return capturePhase

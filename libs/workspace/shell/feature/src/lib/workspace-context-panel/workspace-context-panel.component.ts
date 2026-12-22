@@ -43,6 +43,7 @@ import {
     MenuItemRadioCheckDirective,
     MenuItemRadioDirective,
 } from '@iptvnator/ui/components';
+import { DIALOG_CLOSES_AT_ONCE } from '@iptvnator/ui/components/dialog-size';
 import { ContextForeignHiddenChipComponent } from './components/context-foreign-hidden-chip.component';
 import { ContextFrenchHiddenNoticeComponent } from './components/context-french-hidden-notice.component';
 import { WorkspaceContextCategoryViewComponent } from './components/workspace-context-category-view.component';
@@ -665,6 +666,7 @@ export class WorkspaceContextPanelComponent {
             return;
         }
         const dialogRef = this.dialog.open(dialogComponent, {
+            ...DIALOG_CLOSES_AT_ONCE,
             data: {
                 playlistId: context.playlistId,
                 contentType,

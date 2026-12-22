@@ -1,0 +1,11 @@
+diff --git a/apps/electron-backend/src/app/database/operations/catalog-rows-to-read.ts b/apps/electron-backend/src/app/database/operations/catalog-rows-to-read.ts
+--- a/apps/electron-backend/src/app/database/operations/catalog-rows-to-read.ts
++++ b/apps/electron-backend/src/app/database/operations/catalog-rows-to-read.ts
+@@ -37,6 +37,6 @@ export function catalogRowsToRead(
+         : sql``;
+     return sql`(${ofType} AND ${schema.content.id} IN (
+         SELECT c.id FROM categories k CROSS JOIN content c ON c.category_id = k.id
+-        WHERE k.playlist_id = ${playlistId} AND c.type = ${type} AND ${shown}${orHeard}
++        WHERE k.playlist_id = ${playlistId} AND c.type = ${type} AND ${shown}
+     ))`;
+ }
