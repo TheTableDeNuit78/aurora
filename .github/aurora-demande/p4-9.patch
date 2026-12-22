@@ -1,0 +1,13 @@
+diff --git a/libs/ui/components/src/lib/detail-ui/detail-credits.component.scss b/libs/ui/components/src/lib/detail-ui/detail-credits.component.scss
+index a11c990a0..9e54340c9 100644
+--- a/libs/ui/components/src/lib/detail-ui/detail-credits.component.scss
++++ b/libs/ui/components/src/lib/detail-ui/detail-credits.component.scss
+@@ -6,7 +6,7 @@
+ :host {
+     display: flex;
+     flex-direction: column;
+-    gap: 12px;
++    gap: 4px;
+     font-size: 12px;
+     line-height: 1.5;
+     color: var(--app-credits-color, #b6b6c4);

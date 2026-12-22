@@ -97,7 +97,7 @@ async function expectDirectGrid(page: Page): Promise<void> {
 }
 
 test.describe('Aurora: « précédent » takes one step at a time (S2-3a)', () => {
-    test("a channel playing in Direct: the first « précédent » gives the grid back, the next one goes to Séries; Accueil → Comptes, then « précédent »: Accueil again; a channel that will not load: « précédent » leaves the player's error for the grid", async ({
+    test('a channel playing in Direct: the first « précédent » gives the grid back, the next one goes to Séries', async ({
         dataDir,
         request,
     }) => {
@@ -105,7 +105,6 @@ test.describe('Aurora: « précédent » takes one step at a time (S2-3a)', () =
         await resetMockServers(request, ['xtream']);
         const app = await launchElectronApp(dataDir);
         const page = app.mainWindow;
-        const error = page.getByTestId('playback-diagnostic-banner');
         try {
             await page.setViewportSize({ width: 1600, height: 900 });
             const cdp = await app.electronApp.context().newCDPSession(page);
@@ -145,34 +144,34 @@ test.describe('Aurora: « précédent » takes one step at a time (S2-3a)', () =
             await expect(tiles(page).first()).toBeVisible({ timeout: 60_000 });
             await pressMouseBack(cdp, await backPoint(page));
             await expect(page).toHaveURL(/\/series$/);
+        } finally {
+            await closeElectronApp(app);
+        }
+    });
 
-            // Accueil → Comptes, then « précédent »: Accueil again.
-            await page.getByTestId('bar-tab-home').click();
-            await expect(page).toHaveURL(/\/workspace\/dashboard/);
-            await openAccounts(page);
-            await expect(pill(page)).toHaveCount(0);
-
-            await pressMouseBack(cdp, await backPoint(page));
-            await expect(page).toHaveURL(/\/workspace\/dashboard/);
-            await settle(page);
-            await expect(page).toHaveURL(/\/workspace\/dashboard/);
-
-            await openAccounts(page);
-            await page.keyboard.press(backChord);
-            await expect(page).toHaveURL(/\/workspace\/dashboard/);
-
-            // Hugo, 29 Nov 2026 at 17:26 (Direct, a channel that does not
-            // load): « je clique sur un chaine et que je vois l'erreur et que
-            // je fais retour que le triangle apparait ». While the error
-            // showed, « précédent » did nothing: video.js drew it in a
-            // `role="dialog"`, which the Back gestures took for an open popup.
-            // HTML5, the one inline player since C318 c, and the `refuse`
-            // portal (a 407 without a byte, nobody on the account): with its
-            // diagnostic on screen, each « précédent » gives Direct its grid
-            // back. The triangle is gone since (Hugo, 18 Dec 2026 at 23:19:
-            // « les triangles sur les affiches dans le direct et le sablier »).
+    // Hugo, 29 Nov 2026 at 17:26 (Direct, a channel that does not load): « je
+    // clique sur un chaine et que je vois l'erreur et que je fais retour que
+    // le triangle apparait ». While the error showed, « précédent » did
+    // nothing: video.js drew it in a `role="dialog"`, which the Back
+    // gestures took for an open popup. HTML5, the one inline player since
+    // C318 c, and the `refuse` portal (a 407 without a byte, nobody on the
+    // account): with its diagnostic on screen, each « précédent » gives Direct
+    // its grid back. The triangle is gone since (Hugo, 18 Dec 2026 at 23:19:
+    // « les triangles sur les affiches dans le direct et le sablier »).
+    test("a channel that will not load: « précédent » leaves the player's error for the grid", async ({
+        dataDir,
+        request,
+    }) => {
+        test.setTimeout(300_000);
+        await resetMockServers(request, ['xtream']);
+        const app = await launchElectronApp(dataDir);
+        const page = app.mainWindow;
+        const error = page.getByTestId('playback-diagnostic-banner');
+        try {
+            await page.setViewportSize({ width: 1600, height: 900 });
+            const cdp = await app.electronApp.context().newCDPSession(page);
+            await configureLiveFormat(page, 'html5', 'ts');
             await addXtreamPortal(page, {
-                name: 'Refusing account',
                 username: 'refuse',
                 password: 'refuse',
             });
@@ -194,6 +193,40 @@ test.describe('Aurora: « précédent » takes one step at a time (S2-3a)', () =
             await expect(error).toBeVisible({ timeout: 60_000 });
             await page.keyboard.press(backChord);
             await expectDirectGrid(page);
+        } finally {
+            await closeElectronApp(app);
+        }
+    });
+
+    test('Accueil → Comptes, then « précédent »: Accueil again', async ({
+        dataDir,
+        request,
+    }) => {
+        test.setTimeout(240_000);
+        await resetMockServers(request, ['xtream']);
+        const app = await launchElectronApp(dataDir);
+        const page = app.mainWindow;
+        try {
+            await page.setViewportSize({ width: 1600, height: 900 });
+            const cdp = await app.electronApp.context().newCDPSession(page);
+            await addXtreamPortal(page, {
+                username: 'enregistre',
+                password: 'enregistre',
+            });
+            await waitForXtreamWorkspaceReady(page);
+            await page.getByTestId('bar-tab-home').click();
+            await expect(page).toHaveURL(/\/workspace\/dashboard/);
+            await openAccounts(page);
+            await expect(pill(page)).toHaveCount(0);
+
+            await pressMouseBack(cdp, await backPoint(page));
+            await expect(page).toHaveURL(/\/workspace\/dashboard/);
+            await settle(page);
+            await expect(page).toHaveURL(/\/workspace\/dashboard/);
+
+            await openAccounts(page);
+            await page.keyboard.press(backChord);
+            await expect(page).toHaveURL(/\/workspace\/dashboard/);
         } finally {
             await closeElectronApp(app);
         }

@@ -1,0 +1,13 @@
+diff --git a/libs/workspace/shell/feature/src/lib/workspace-shell/components/workspace-shell-bottom-bar/workspace-shell-bottom-bar.component.scss b/libs/workspace/shell/feature/src/lib/workspace-shell/components/workspace-shell-bottom-bar/workspace-shell-bottom-bar.component.scss
+index 0f86efb91..fafcf2c23 100644
+--- a/libs/workspace/shell/feature/src/lib/workspace-shell/components/workspace-shell-bottom-bar/workspace-shell-bottom-bar.component.scss
++++ b/libs/workspace/shell/feature/src/lib/workspace-shell/components/workspace-shell-bottom-bar/workspace-shell-bottom-bar.component.scss
+@@ -5,7 +5,7 @@
+ 
+ // The phone mockup's bottom bar (M0): 74px at the thumb, then the room of
+ // the system's gesture under it. As many columns as tabs shown (M3U: two).
+-$bar-height: 74px;
++$bar-height: 64px;
+ 
+ .bottom-bar {
+     box-sizing: border-box;

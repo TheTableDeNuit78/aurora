@@ -1,0 +1,13 @@
+diff --git a/libs/ui/components/src/lib/season-container/season-tabs.component.scss b/libs/ui/components/src/lib/season-container/season-tabs.component.scss
+index 4afdd7894..a32bbc43e 100644
+--- a/libs/ui/components/src/lib/season-container/season-tabs.component.scss
++++ b/libs/ui/components/src/lib/season-container/season-tabs.component.scss
+@@ -264,7 +264,7 @@
+                 flex: none;
+                 align-items: center;
+                 gap: 6px;
+-                height: 34px;
++                height: 32px;
+                 padding: 0 14px;
+                 border: 1px solid #2a2a36;
+                 background: #16161f;

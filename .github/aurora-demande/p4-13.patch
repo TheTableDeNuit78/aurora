@@ -1,0 +1,13 @@
+diff --git a/libs/portal/catalog/feature/src/lib/category-content-view/category-showcase-phone.scss b/libs/portal/catalog/feature/src/lib/category-content-view/category-showcase-phone.scss
+index c6b6d0704..6867f5515 100644
+--- a/libs/portal/catalog/feature/src/lib/category-content-view/category-showcase-phone.scss
++++ b/libs/portal/catalog/feature/src/lib/category-content-view/category-showcase-phone.scss
+@@ -142,7 +142,7 @@ $violet: var(--app-iris-focus-ring, var(--app-selection-color, #7c5cff));
+         }
+ 
+         input {
+-            height: 46px;
++            height: 40px;
+             padding: 0 14px 0 42px;
+             border-radius: 14px;
+             font-size: 15px;

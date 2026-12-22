@@ -1,13 +1,13 @@
-diff --git a/libs/portal/shared/ui/src/lib/components/unified-collection/unified-collection-history.ts b/libs/portal/shared/ui/src/lib/components/unified-collection/unified-collection-history.ts
-index 21c4676e2..465bffbb3 100644
---- a/libs/portal/shared/ui/src/lib/components/unified-collection/unified-collection-history.ts
-+++ b/libs/portal/shared/ui/src/lib/components/unified-collection/unified-collection-history.ts
-@@ -107,7 +107,7 @@ export function setupCollectionViewStateSync(options: {
-                     window.history.state
-                 );
-                 sessionStorage.removeItem(COLLECTION_RELOAD_STATE_KEY);
--                if (collectionViewState) {
-+                if (collectionViewState && !window.location.href.includes('global-recent')) {
-                     sessionStorage.setItem(
-                         COLLECTION_RELOAD_STATE_KEY,
-                         JSON.stringify({
+diff --git a/libs/ui/styles/_page-scrollbar.scss b/libs/ui/styles/_page-scrollbar.scss
+index 7c14dde73..599dc7633 100644
+--- a/libs/ui/styles/_page-scrollbar.scss
++++ b/libs/ui/styles/_page-scrollbar.scss
+@@ -9,7 +9,7 @@
+     scrollbar-width: auto;
+ 
+     &::-webkit-scrollbar {
+-        width: 16px;
++        width: 15px;
+         height: 16px;
+     }
+ 

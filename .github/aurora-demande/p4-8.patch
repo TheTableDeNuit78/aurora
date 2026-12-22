@@ -1,0 +1,13 @@
+diff --git a/libs/ui/components/src/lib/season-container/season-tabs.component.scss b/libs/ui/components/src/lib/season-container/season-tabs.component.scss
+index 4afdd7894..91f740f59 100644
+--- a/libs/ui/components/src/lib/season-container/season-tabs.component.scss
++++ b/libs/ui/components/src/lib/season-container/season-tabs.component.scss
+@@ -309,7 +309,7 @@
+                 border-radius: 0;
+                 background: none;
+                 color: #f1f1f5;
+-                font-size: 18px;
++                font-size: 16px;
+                 font-weight: 700;
+                 cursor: default;
+             }

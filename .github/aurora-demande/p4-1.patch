@@ -1,0 +1,13 @@
+diff --git a/libs/workspace/shell/feature/src/lib/workspace-shell/components/workspace-shell-rail/workspace-shell-rail.component.scss b/libs/workspace/shell/feature/src/lib/workspace-shell/components/workspace-shell-rail/workspace-shell-rail.component.scss
+index 3e8558cda..782ceac7f 100644
+--- a/libs/workspace/shell/feature/src/lib/workspace-shell/components/workspace-shell-rail/workspace-shell-rail.component.scss
++++ b/libs/workspace/shell/feature/src/lib/workspace-shell/components/workspace-shell-rail/workspace-shell-rail.component.scss
+@@ -605,7 +605,7 @@
+     :host-context(.sheet-under-bar) .app-rail.is-over-showcase {
+         --bar-round-bg: rgba(12, 12, 18, 0.55);
+         --bar-round-line: rgba(255, 255, 255, 0.2);
+-        --bar-round-filter: blur(8px);
++        --bar-round-filter: blur(4px);
+     }
+ 
+     // The mock-up's rounds: 40px, the surface and its line, 20px icons.

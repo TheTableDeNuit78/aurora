@@ -1,13 +1,13 @@
-diff --git a/libs/portal/stalker/data-access/src/lib/stalker-series-pagination.ts b/libs/portal/stalker/data-access/src/lib/stalker-series-pagination.ts
-index 63a38eaba..86141ff19 100644
---- a/libs/portal/stalker/data-access/src/lib/stalker-series-pagination.ts
-+++ b/libs/portal/stalker/data-access/src/lib/stalker-series-pagination.ts
-@@ -42,7 +42,7 @@ export async function fetchStalkerSeriesPages<
-             total = count(envelope?.total_items);
-             pages = count(envelope?.total_pages);
-         }
--        if (rows.length === 0) {
-+        if (rows.length === 0 || page > 1) {
-             if (
-                 (total !== undefined && items.size < total) ||
-                 (pages !== undefined &&
+diff --git a/libs/ui/components/src/lib/detail-ui/vod-more-menu.component.scss b/libs/ui/components/src/lib/detail-ui/vod-more-menu.component.scss
+index 31e05b5cf..338e83faa 100644
+--- a/libs/ui/components/src/lib/detail-ui/vod-more-menu.component.scss
++++ b/libs/ui/components/src/lib/detail-ui/vod-more-menu.component.scss
+@@ -47,7 +47,7 @@
+     }
+ 
+     &:active:not(:disabled) {
+-        transform: translateY(1px);
++        transform: translateY(2px);
+     }
+ 
+     &:disabled {

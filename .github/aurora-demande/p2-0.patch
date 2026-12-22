@@ -1,0 +1,13 @@
+diff --git a/libs/portal/shared/ui/src/lib/components/grid-list/grid-list-aurora.scss b/libs/portal/shared/ui/src/lib/components/grid-list/grid-list-aurora.scss
+index ad9ed38f8..4f5e1f518 100644
+--- a/libs/portal/shared/ui/src/lib/components/grid-list/grid-list-aurora.scss
++++ b/libs/portal/shared/ui/src/lib/components/grid-list/grid-list-aurora.scss
+@@ -72,7 +72,7 @@ $ease-back: cubic-bezier(0.34, 1.4, 0.5, 1);
+         // once it has loaded already shows it, never an empty one.
+         .stream-icon {
+             opacity: 0;
+-            transition: opacity 130ms $ease -16ms;
++            transition: opacity 200ms $ease -16ms;
+ 
+             &.is-loaded {
+                 opacity: 1;

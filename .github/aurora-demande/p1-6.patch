@@ -1,13 +1,13 @@
-diff --git a/libs/portal/shared/ui/src/lib/components/unified-collection/unified-collection-history.ts b/libs/portal/shared/ui/src/lib/components/unified-collection/unified-collection-history.ts
-index 21c4676e2..1489adfb4 100644
---- a/libs/portal/shared/ui/src/lib/components/unified-collection/unified-collection-history.ts
-+++ b/libs/portal/shared/ui/src/lib/components/unified-collection/unified-collection-history.ts
-@@ -140,7 +140,7 @@ export function setupCollectionViewStateSync(options: {
-     return {
-         restore(): void {
-             const collectionViewState = options.history.refresh();
--            if (collectionViewState?.selectedContentType) {
-+            if (collectionViewState?.selectedContentType && collectionViewState.selectedContentType !== 'series') {
-                 options.selectedContentType.set(
-                     collectionViewState.selectedContentType
-                 );
+diff --git a/libs/ui/components/src/lib/detail-ui/detail-rail.component.scss b/libs/ui/components/src/lib/detail-ui/detail-rail.component.scss
+index f216b31fa..b7fbf4f81 100644
+--- a/libs/ui/components/src/lib/detail-ui/detail-rail.component.scss
++++ b/libs/ui/components/src/lib/detail-ui/detail-rail.component.scss
+@@ -50,7 +50,7 @@
+     overflow-x: auto;
+     padding-bottom: 6px;
+     scroll-behavior: smooth;
+-    scrollbar-width: thin;
++    scrollbar-width: none;
+     scrollbar-color: auto;
+ }
+ 

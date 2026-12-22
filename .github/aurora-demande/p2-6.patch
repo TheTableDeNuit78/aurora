@@ -1,0 +1,13 @@
+diff --git a/libs/portal/xtream/data-access/src/lib/stores/xtream-details-request-guard.ts b/libs/portal/xtream/data-access/src/lib/stores/xtream-details-request-guard.ts
+index 339ad6889..2db2c6b24 100644
+--- a/libs/portal/xtream/data-access/src/lib/stores/xtream-details-request-guard.ts
++++ b/libs/portal/xtream/data-access/src/lib/stores/xtream-details-request-guard.ts
+@@ -196,7 +196,7 @@ function askXtreamDetails<T>(
+     failedAhead?: XtreamDetailsFailure
+ ): Promise<void> {
+     const { key, isCurrent, drawNow, refresh = false } = options;
+-    const kept = drawNow || refresh ? cache.get(key) : undefined;
++    const kept = refresh ? cache.get(key) : undefined;
+     let shown: string | undefined;
+     if (refresh) {
+         shown = kept;

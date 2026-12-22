@@ -1,0 +1,13 @@
+diff --git a/libs/ui/components/src/lib/season-container/season-tabs.component.ts b/libs/ui/components/src/lib/season-container/season-tabs.component.ts
+index c7349d981..ca1881ff3 100644
+--- a/libs/ui/components/src/lib/season-container/season-tabs.component.ts
++++ b/libs/ui/components/src/lib/season-container/season-tabs.component.ts
+@@ -193,7 +193,7 @@ export class SeasonTabsComponent {
+         if (
+             this.look() !== 'text' ||
+             this.useDropdown() ||
+-            this.phone() ||
++            !this.phone() ||
+             !tab
+         ) {
+             if (this.line() !== null) this.line.set(null);

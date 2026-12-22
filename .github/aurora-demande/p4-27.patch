@@ -1,0 +1,13 @@
+diff --git a/apps/web/src/app/global-collection-route.component.ts b/apps/web/src/app/global-collection-route.component.ts
+index 4be133e43..efceb4ee3 100644
+--- a/apps/web/src/app/global-collection-route.component.ts
++++ b/apps/web/src/app/global-collection-route.component.ts
+@@ -251,7 +251,7 @@ export class GlobalCollectionDetailHostComponent implements OnDestroy {
+                     routerLink="/workspace/global-recent"
+                     [replaceUrl]="true"
+                     [class.is-active]="!favorites"
+-                    [attr.aria-current]="favorites ? null : 'page'"
++                    [attr.aria-current]="null"
+                     data-test-id="collection-switch-recent"
+                     >{{ 'WORKSPACE.SHELL.BAR.HISTORY' | translate }}</a
+                 >

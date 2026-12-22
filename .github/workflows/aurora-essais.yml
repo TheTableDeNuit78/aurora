@@ -27,7 +27,7 @@ on:
 # un à la fois, dans l'ordre (queue: max, jusqu'à 100 en file — docs.github.com, « Control the concurrency of workflows
 # and jobs », lu le 22 déc. 2026 à 00:11).
 concurrency:
-    group: ${{ github.workflow }}-${{ github.ref }}${{ startsWith(github.event.head_commit.message, 'Voie courte') && '-voie' || '' }}
+    group: ${{ github.workflow }}-${{ github.ref }}${{ startsWith(github.event.head_commit.message, 'Voie courte') && format('-voie-{0}', github.sha) || '' }}
     queue: max
 
 permissions:

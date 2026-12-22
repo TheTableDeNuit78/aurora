@@ -1,0 +1,13 @@
+diff --git a/libs/portal/xtream/data-access/src/lib/stores/xtream-tmdb-kept-merges.ts b/libs/portal/xtream/data-access/src/lib/stores/xtream-tmdb-kept-merges.ts
+index 1a20b57d1..006402c98 100644
+--- a/libs/portal/xtream/data-access/src/lib/stores/xtream-tmdb-kept-merges.ts
++++ b/libs/portal/xtream/data-access/src/lib/stores/xtream-tmdb-kept-merges.ts
+@@ -150,7 +150,7 @@ export function withKeptTmdbMerge<TItem extends SelectionRecord>(
+     enrichment: Pick<TmdbEnrichmentService, 'isEnabled' | 'language'>
+ ): TItem | null {
+     const merge = servableMerge(providerInfo, memory, enrichment);
+-    return merge ? ({ ...selection, info: merge.info } as TItem) : null;
++    return merge ? null : null;
+ }
+ 
+ /**

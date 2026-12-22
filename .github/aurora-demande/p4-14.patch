@@ -1,0 +1,13 @@
+diff --git a/apps/web/src/app/phone-turn-back.component.scss b/apps/web/src/app/phone-turn-back.component.scss
+index 253131bd2..049a97db0 100644
+--- a/apps/web/src/app/phone-turn-back.component.scss
++++ b/apps/web/src/app/phone-turn-back.component.scss
+@@ -19,7 +19,7 @@ app-phone-turn-back {
+         position: fixed;
+         inset: 0;
+         z-index: 1001;
+-        display: grid;
++        display: none;
+         place-content: center;
+         justify-items: center;
+         gap: 12px;

@@ -1,13 +1,13 @@
-diff --git a/libs/portal/xtream/feature/src/lib/xtream-detail-navigation.ts b/libs/portal/xtream/feature/src/lib/xtream-detail-navigation.ts
-index 81346a5c7..1d71f2cbb 100644
---- a/libs/portal/xtream/feature/src/lib/xtream-detail-navigation.ts
-+++ b/libs/portal/xtream/feature/src/lib/xtream-detail-navigation.ts
-@@ -97,7 +97,7 @@ export function injectXtreamDetailNavigation(
-                                     parent[2],
-                                     contentType
-                                 ));
--                            categoryId = item?.category_id;
-+                            categoryId = routeItem ? routeItem.category_id : item && route.snapshot.params['categoryId'];
-                         } catch {
-                             // An unavailable row still has a safe catalog root.
-                         }
+diff --git a/apps/web/src/assets/i18n/en.json b/apps/web/src/assets/i18n/en.json
+index 7a1e8fd34..c54953904 100644
+--- a/apps/web/src/assets/i18n/en.json
++++ b/apps/web/src/assets/i18n/en.json
+@@ -1576,7 +1576,7 @@
+             "SUBTITLES_CHIP_MORE": "Subtitles: {{languages}} +{{count}}",
+             "SUBTITLES_CHIP_UNNAMED": "Subtitles",
+             "SUBTITLES_HINT": "Subtitles your provider lists",
+-            "SUBTITLES_HINT_LANGUAGES": "Subtitles your provider lists: {{languages}}",
++            "SUBTITLES_HINT_LANGUAGES": "Subtitles of your provider: {{languages}}",
+             "LANGUAGE_HINT_MOVIE": "The language your provider gives this movie",
+             "LANGUAGE_HINT_SERIES": "The language your provider gives this series",
+             "RESUME_AT": "Resume at {{time}}",

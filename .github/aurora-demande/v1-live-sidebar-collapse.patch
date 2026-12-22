@@ -1,0 +1,13 @@
+diff --git a/libs/services/src/lib/playlists.service.ts b/libs/services/src/lib/playlists.service.ts
+index 6c8ea49a1..bc25d4499 100644
+--- a/libs/services/src/lib/playlists.service.ts
++++ b/libs/services/src/lib/playlists.service.ts
+@@ -1408,7 +1408,7 @@ export class PlaylistsService {
+             throw new Error('Playlist ID is required');
+         }
+ 
+-        return this.historyMutation(playlistId, { kind: 'clear' });
++        return this.getPlaylistById(playlistId);
+     }
+ 
+     getPortalRecentlyViewed(portalId: string) {

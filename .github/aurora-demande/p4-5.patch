@@ -1,0 +1,13 @@
+diff --git a/libs/ui/components/src/lib/season-container/episode-item.phone.scss b/libs/ui/components/src/lib/season-container/episode-item.phone.scss
+index 1123cfa7e..36e1cad54 100644
+--- a/libs/ui/components/src/lib/season-container/episode-item.phone.scss
++++ b/libs/ui/components/src/lib/season-container/episode-item.phone.scss
+@@ -49,7 +49,7 @@
+ 
+         .episode-item__thumb {
+             grid-area: thumb;
+-            width: 128px;
++            width: 120px;
+             height: 72px;
+             aspect-ratio: auto;
+             border-radius: 10px;

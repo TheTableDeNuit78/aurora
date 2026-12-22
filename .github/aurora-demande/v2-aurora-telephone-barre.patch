@@ -1,0 +1,13 @@
+diff --git a/libs/workspace/shell/util/src/lib/settings-search/settings-search-sections.ts b/libs/workspace/shell/util/src/lib/settings-search/settings-search-sections.ts
+index 77bbb8fbb..5d22dc75c 100644
+--- a/libs/workspace/shell/util/src/lib/settings-search/settings-search-sections.ts
++++ b/libs/workspace/shell/util/src/lib/settings-search/settings-search-sections.ts
+@@ -95,7 +95,7 @@ export function settingsSectionLabelKey(
+     >,
+     pcLayout: boolean
+ ): string {
+-    return pcLayout === true
++    return pcLayout !== true
+         ? section.navLabelKey
+         : (section.phoneNavLabelKey ?? section.navLabelKey);
+ }

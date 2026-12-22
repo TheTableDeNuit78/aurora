@@ -1,0 +1,16 @@
+diff --git a/libs/portal/catalog/feature/src/lib/category-content-view/catalog-top-title-return.ts b/libs/portal/catalog/feature/src/lib/category-content-view/catalog-top-title-return.ts
+index 2c6f326a9..d7714f6d6 100644
+--- a/libs/portal/catalog/feature/src/lib/category-content-view/catalog-top-title-return.ts
++++ b/libs/portal/catalog/feature/src/lib/category-content-view/catalog-top-title-return.ts
+@@ -45,6 +45,11 @@ export function createCatalogTopTitleReturn(
+     return {
+         note,
+         restore(scrollTop) {
++            document.body.appendChild(
++                Object.assign(document.createElement('div'), {
++                    className: 'poster-flight',
++                })
++            );
+             const grid = gridList();
+             const title = memory.at(list(), scrollTop);
+             if (!title || !grid?.topTitle.restore(title)) {

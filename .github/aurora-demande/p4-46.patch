@@ -1,0 +1,12 @@
+diff --git a/libs/portal/shared/ui/src/lib/live-page/live-showcase-toolbar.component.scss b/libs/portal/shared/ui/src/lib/live-page/live-showcase-toolbar.component.scss
+index 017cd042a..6756f859c 100644
+--- a/libs/portal/shared/ui/src/lib/live-page/live-showcase-toolbar.component.scss
++++ b/libs/portal/shared/ui/src/lib/live-page/live-showcase-toolbar.component.scss
+@@ -71,6 +71,6 @@ app-live-list-search {
+ // : « les enlever au téléphone »). The PC keeps its four sizes.
+ @media (hover: none) and (pointer: coarse) and (max-width: 699px) {
+     .catalog-toolbar__sizes {
+-        display: none;
++        display: inline-flex;
+     }
+ }

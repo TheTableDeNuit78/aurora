@@ -1,0 +1,26 @@
+diff --git a/libs/portal/catalog/feature/src/lib/category-content-view/category-showcase-phone.scss b/libs/portal/catalog/feature/src/lib/category-content-view/category-showcase-phone.scss
+index c6b6d0704..6b3bddf80 100644
+--- a/libs/portal/catalog/feature/src/lib/category-content-view/category-showcase-phone.scss
++++ b/libs/portal/catalog/feature/src/lib/category-content-view/category-showcase-phone.scss
+@@ -74,7 +74,7 @@ $violet: var(--app-iris-focus-ring, var(--app-selection-color, #7c5cff));
+     }
+ 
+     .catalog-showcase-placeholder {
+-        display: block;
++        display: none;
+         padding-top: var(--workspace-bar-band, 0px);
+         margin-bottom: 26px;
+     }
+diff --git a/libs/workspace/dashboard/feature/src/lib/catalog-hero/catalog-hero-sources.ts b/libs/workspace/dashboard/feature/src/lib/catalog-hero/catalog-hero-sources.ts
+index 617f5f3ad..4c0ded3cf 100644
+--- a/libs/workspace/dashboard/feature/src/lib/catalog-hero/catalog-hero-sources.ts
++++ b/libs/workspace/dashboard/feature/src/lib/catalog-hero/catalog-hero-sources.ts
+@@ -146,7 +146,7 @@ export class CatalogHeroSources implements DashboardHeroSourcesOverride {
+         () =>
+             this.items() === null ||
+             (this.sources().length === 0 &&
+-                (this.importing() || this.answered() !== this.revision()))
++                this.answered() !== this.revision())
+     );
+     /** Films' download round: films only, where the app downloads. */
+     readonly offersDownload = computed(

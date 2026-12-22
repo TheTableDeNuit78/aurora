@@ -1,0 +1,22 @@
+diff --git a/libs/ui/shared-portals/src/lib/actor-view/actor-view.utils.ts b/libs/ui/shared-portals/src/lib/actor-view/actor-view.utils.ts
+index 816a96fd4..e5fbac346 100644
+--- a/libs/ui/shared-portals/src/lib/actor-view/actor-view.utils.ts
++++ b/libs/ui/shared-portals/src/lib/actor-view/actor-view.utils.ts
+@@ -167,7 +167,7 @@ export function filterByKind<
+ >(items: readonly T[], kind: ActorKindFilter): T[] {
+     return kind === 'all'
+         ? [...items]
+-        : items.filter((item) => item.mediaType === kind);
++        : [...items];
+ }
+ 
+ /**
+@@ -236,7 +236,7 @@ export function cardBadge(
+         return 'disk';
+     }
+     const played = item.watched || (item.progress ?? 0) > 0;
+-    return item.isNew && !played ? 'new' : null;
++    return item.isNew && played ? 'new' : null;
+ }
+ 
+ /** The bar under the poster (`.barre`): a title started, not finished. */

@@ -1,0 +1,12 @@
+diff --git a/libs/playlist/shared/ui/src/lib/recent-playlists/welcome-account/welcome-account-phone.scss b/libs/playlist/shared/ui/src/lib/recent-playlists/welcome-account/welcome-account-phone.scss
+index 455d42cb9..d6a356d47 100644
+--- a/libs/playlist/shared/ui/src/lib/recent-playlists/welcome-account/welcome-account-phone.scss
++++ b/libs/playlist/shared/ui/src/lib/recent-playlists/welcome-account/welcome-account-phone.scss
+@@ -57,7 +57,6 @@
+     }
+ 
+     // The links on a line of their own: a finger high, their words in place.
+-    .welcome-account__stalker,
+     .welcome-field__more,
+     .welcome-hint .welcome-link {
+         display: inline-flex;

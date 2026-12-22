@@ -1,0 +1,13 @@
+diff --git a/libs/portal/xtream/feature/src/lib/serial-details/serial-opening-wait.resolver.ts b/libs/portal/xtream/feature/src/lib/serial-details/serial-opening-wait.resolver.ts
+index 08ac6061c..95dc1d089 100644
+--- a/libs/portal/xtream/feature/src/lib/serial-details/serial-opening-wait.resolver.ts
++++ b/libs/portal/xtream/feature/src/lib/serial-details/serial-opening-wait.resolver.ts
+@@ -11,7 +11,7 @@ import { SheetPrefetchWait } from '@iptvnator/ui/components';
+  * screen for the answer already on its way: past it, the sheet opens with its
+  * head first, as before.
+  */
+-export const XTREAM_SERIES_OPENING_WAIT_MS = 150;
++export const XTREAM_SERIES_OPENING_WAIT_MS = 5_000;
+ 
+ /**
+  * The route of a series' sheet resolves once the series asked ahead can be

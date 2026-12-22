@@ -1,0 +1,13 @@
+diff --git a/libs/workspace/shell/feature/src/lib/workspace-shell/components/workspace-shell-header/workspace-shell-header.component.ts b/libs/workspace/shell/feature/src/lib/workspace-shell/components/workspace-shell-header/workspace-shell-header.component.ts
+index 25b98aded..748f703fb 100644
+--- a/libs/workspace/shell/feature/src/lib/workspace-shell/components/workspace-shell-header/workspace-shell-header.component.ts
++++ b/libs/workspace/shell/feature/src/lib/workspace-shell/components/workspace-shell-header/workspace-shell-header.component.ts
+@@ -118,7 +118,7 @@ export class WorkspaceShellHeaderComponent {
+      * would only lead there.
+      */
+     readonly searchPageLoupe = computed(
+-        () => this.showSearch() && this.phone() && this.searchOpensPage()
++        () => this.showSearch() && this.searchOpensPage()
+     );
+ 
+     private readonly backPhoneSlot = computed(() => {

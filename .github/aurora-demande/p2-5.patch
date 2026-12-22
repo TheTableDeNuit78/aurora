@@ -1,0 +1,13 @@
+diff --git a/libs/portal/shared/ui/src/lib/components/grid-list/grid-card-labels.ts b/libs/portal/shared/ui/src/lib/components/grid-list/grid-card-labels.ts
+index babac4654..75a9cdac4 100644
+--- a/libs/portal/shared/ui/src/lib/components/grid-list/grid-card-labels.ts
++++ b/libs/portal/shared/ui/src/lib/components/grid-list/grid-card-labels.ts
+@@ -131,7 +131,7 @@ function seriesBadgeLabels(
+     if (badge.kind === 'next') {
+         return {
+             text: null,
+-            labelKey: 'WORKSPACE.SERIES_BADGE.NEXT',
++            labelKey: 'WORKSPACE.SERIES_BADGE.STARTED',
+             hintKey: badge.code
+                 ? 'WORKSPACE.SERIES_BADGE.NEXT_HINT'
+                 : 'WORKSPACE.SERIES_BADGE.NEXT_HINT_UNNUMBERED',

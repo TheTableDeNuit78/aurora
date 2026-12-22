@@ -1,0 +1,13 @@
+diff --git a/libs/portal/xtream/feature/src/lib/serial-details/serial-details-preview.ts b/libs/portal/xtream/feature/src/lib/serial-details/serial-details-preview.ts
+index 70229ff27..ad8d5a6e9 100644
+--- a/libs/portal/xtream/feature/src/lib/serial-details/serial-details-preview.ts
++++ b/libs/portal/xtream/feature/src/lib/serial-details/serial-details-preview.ts
+@@ -71,7 +71,7 @@ export function seriesCatalogPreview(
+             last_modified: '',
+             rating: text(row.rating) ?? '',
+             rating_5based: 0,
+-            backdrop_path: backdrop ? [backdrop] : [],
++            backdrop_path: backdrop ? [] : [],
+             youtube_trailer: '',
+             episode_run_time: '',
+             category_id: '',

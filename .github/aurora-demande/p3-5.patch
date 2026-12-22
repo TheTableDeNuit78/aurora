@@ -1,0 +1,13 @@
+diff --git a/libs/ui/components/src/lib/season-container/season-disk-actions.ts b/libs/ui/components/src/lib/season-container/season-disk-actions.ts
+index 10ad46192..845e4469c 100644
+--- a/libs/ui/components/src/lib/season-container/season-disk-actions.ts
++++ b/libs/ui/components/src/lib/season-container/season-disk-actions.ts
+@@ -88,7 +88,7 @@ export const DISK_KEPT_REASON_KEYS: Readonly<
+ /** The summary's first part, by what the action did. */
+ const SUMMARY_KEYS: Readonly<Record<SeasonDiskKind, string>> = {
+     redownload: 'PORTALS.DETAIL.DISK.SEASON_REQUEUED',
+-    trash: 'PORTALS.DETAIL.DISK.SEASON_TRASHED',
++    trash: 'PORTALS.DETAIL.DISK.SEASON_DELETED',
+     permanent: 'PORTALS.DETAIL.DISK.SEASON_DELETED',
+ };
+ 

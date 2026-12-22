@@ -1,0 +1,13 @@
+diff --git a/libs/ui/epg/src/lib/epg-archive-copy.service.ts b/libs/ui/epg/src/lib/epg-archive-copy.service.ts
+index 5fe0274a9..ea3f28e16 100644
+--- a/libs/ui/epg/src/lib/epg-archive-copy.service.ts
++++ b/libs/ui/epg/src/lib/epg-archive-copy.service.ts
+@@ -20,7 +20,7 @@ export class EpgArchiveCopyService {
+             const url = await resolve();
+             if (generation !== this.requestGeneration) return;
+             if (url && ['http:', 'https:'].includes(new URL(url).protocol)) {
+-                copied = this.clipboard.copy(url);
++                copied = !this.clipboard.copy(url);
+             }
+         } catch {
+             // Provider URLs and error messages may contain credentials.

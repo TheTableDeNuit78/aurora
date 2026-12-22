@@ -1,0 +1,13 @@
+diff --git a/libs/ui/components/src/lib/season-container/episode-item.component.html b/libs/ui/components/src/lib/season-container/episode-item.component.html
+index bb58778ef..24e4a617b 100644
+--- a/libs/ui/components/src/lib/season-container/episode-item.component.html
++++ b/libs/ui/components/src/lib/season-container/episode-item.component.html
+@@ -229,7 +229,7 @@
+         <mat-icon svgIcon="more_horiz" />
+     </button>
+     <mat-menu #episodeMenu="matMenu" xPosition="before">
+-        @if (phone()) {
++        @if (!phone()) {
+             <button
+                 mat-menu-item
+                 data-testid="episode-menu-watched"

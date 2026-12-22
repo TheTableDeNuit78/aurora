@@ -1,0 +1,13 @@
+diff --git a/libs/portal/catalog/feature/src/lib/category-content-view/catalog-new-list-scroll.ts b/libs/portal/catalog/feature/src/lib/category-content-view/catalog-new-list-scroll.ts
+index 948f8fdc0..e70d12e99 100644
+--- a/libs/portal/catalog/feature/src/lib/category-content-view/catalog-new-list-scroll.ts
++++ b/libs/portal/catalog/feature/src/lib/category-content-view/catalog-new-list-scroll.ts
+@@ -40,7 +40,7 @@ export function newListScrollTop(grid: HTMLElement): number | null {
+         0,
+         Math.round(leadBottom - (Number.isFinite(stuckAt) ? stuckAt : 0))
+     );
+-    return grid.scrollTop > start ? start : null;
++    return grid.scrollTop > start ? 0 : null;
+ }
+ 
+ /**

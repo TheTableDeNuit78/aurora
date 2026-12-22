@@ -1,0 +1,13 @@
+diff --git a/libs/ui/components/src/lib/content-hero/content-hero.component.scss b/libs/ui/components/src/lib/content-hero/content-hero.component.scss
+index 17b89b860..7a9aa4c53 100644
+--- a/libs/ui/components/src/lib/content-hero/content-hero.component.scss
++++ b/libs/ui/components/src/lib/content-hero/content-hero.component.scss
+@@ -81,7 +81,7 @@ $title-leading: 1.1;
+     &__backdrop {
+         position: absolute;
+         inset: 0 0 auto;
+-        height: calc(420px + var(--detail-under-bar, 0px));
++        height: calc(440px + var(--detail-under-bar, 0px));
+         background-size: cover;
+         background-position: center 22%;
+         background-repeat: no-repeat;

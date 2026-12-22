@@ -1,0 +1,12 @@
+diff --git a/apps/web/src/app/intro/intro-gate.ts b/apps/web/src/app/intro/intro-gate.ts
+index 86343515f..717fe797e 100644
+--- a/apps/web/src/app/intro/intro-gate.ts
++++ b/apps/web/src/app/intro/intro-gate.ts
+@@ -23,6 +23,7 @@ export function shouldPlayStartupIntro(
+     let forced: string | null = null;
+     try {
+         forced = win.sessionStorage.getItem(INTRO_SWITCH_KEY);
++        win.sessionStorage.removeItem(INTRO_SWITCH_KEY);
+     } catch {
+         // Opaque origins have no storage: decide without the switch.
+     }

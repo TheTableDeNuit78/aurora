@@ -1,0 +1,14 @@
+diff --git a/libs/workspace/shell/feature/src/lib/workspace-shell/services/workspace-shell-xtream-import.service.ts b/libs/workspace/shell/feature/src/lib/workspace-shell/services/workspace-shell-xtream-import.service.ts
+index 18205cb73..76dc516f5 100644
+--- a/libs/workspace/shell/feature/src/lib/workspace-shell/services/workspace-shell-xtream-import.service.ts
++++ b/libs/workspace/shell/feature/src/lib/workspace-shell/services/workspace-shell-xtream-import.service.ts
+@@ -249,7 +249,8 @@ export class WorkspaceShellXtreamImportService {
+             const workRunning = this.xtreamStore.isImporting() || preparing;
+             // Up only over a page that waits (a refresh always counts);
+             // once up, it stays for the whole wait.
+-            const mayCover = preparing || this.isShownPageWaiting();
++            const mayCover =
++                preparing || workRunning || this.isShownPageWaiting();
+             untracked(() => {
+                 const state = this.auroraScreenState();
+                 if (providerWait) {

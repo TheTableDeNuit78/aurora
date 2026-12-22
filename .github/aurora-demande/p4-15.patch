@@ -1,0 +1,13 @@
+diff --git a/libs/portal/catalog/feature/src/lib/category-content-view/catalog-phone-sheets.ts b/libs/portal/catalog/feature/src/lib/category-content-view/catalog-phone-sheets.ts
+index 58e11065a..c01a925a0 100644
+--- a/libs/portal/catalog/feature/src/lib/category-content-view/catalog-phone-sheets.ts
++++ b/libs/portal/catalog/feature/src/lib/category-content-view/catalog-phone-sheets.ts
+@@ -79,7 +79,7 @@ export function createCatalogPhoneSheets(page: CatalogPhoneSheetsPage) {
+             .afterClosed()
+             .subscribe((choice) => {
+                 open = false;
+-                if (choice && choice.value !== sheet.chosen) {
++                if (choice && choice.value === sheet.chosen) {
+                     apply(choice.value);
+                 }
+             });

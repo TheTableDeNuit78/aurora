@@ -1,0 +1,13 @@
+diff --git a/libs/ui/components/src/lib/content-hero/poster-twins.service.ts b/libs/ui/components/src/lib/content-hero/poster-twins.service.ts
+index ada590412..df7f1f0c8 100644
+--- a/libs/ui/components/src/lib/content-hero/poster-twins.service.ts
++++ b/libs/ui/components/src/lib/content-hero/poster-twins.service.ts
+@@ -36,7 +36,7 @@ export function tmdbPosterTwin(url: string | null | undefined): string | null {
+     }
+     if (address.hostname === TMDB_IMAGE_HOST) return null;
+     const file = address.pathname.split('/').filter(Boolean).pop() ?? '';
+-    return TMDB_POSTER_FILE.test(file) ? TMDB_POSTER_BASE + file : null;
++    return TMDB_POSTER_FILE.test(file) && !file ? TMDB_POSTER_BASE + file : null;
+ }
+ 
+ function hostOf(url: string): string | null {

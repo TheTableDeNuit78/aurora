@@ -1,0 +1,25 @@
+diff --git a/libs/portal/catalog/feature/src/lib/category-content-view/category-content-view.component.html b/libs/portal/catalog/feature/src/lib/category-content-view/category-content-view.component.html
+index 0ab45ca0a..6b8ff400e 100644
+--- a/libs/portal/catalog/feature/src/lib/category-content-view/category-content-view.component.html
++++ b/libs/portal/catalog/feature/src/lib/category-content-view/category-content-view.component.html
+@@ -552,7 +552,6 @@
+                         [attr.aria-label]="
+                             'WORKSPACE.SHOWCASE_TOOLBAR.SORT' | translate
+                         "
+-                        (change)="toolbar.sortChanged($event)"
+                     >
+                         @for (option of sortOptions(); track option.mode) {
+                             <option
+diff --git a/libs/portal/shared/ui/src/lib/components/grid-list/grid-list-aurora.scss b/libs/portal/shared/ui/src/lib/components/grid-list/grid-list-aurora.scss
+index ad9ed38f8..119e9a8d3 100644
+--- a/libs/portal/shared/ui/src/lib/components/grid-list/grid-list-aurora.scss
++++ b/libs/portal/shared/ui/src/lib/components/grid-list/grid-list-aurora.scss
+@@ -243,7 +243,7 @@ $ease-back: cubic-bezier(0.34, 1.4, 0.5, 1);
+         // The old pill, its letters and ✓ in the theme's ink on it (choice
+         // C62 B, Hugo, 18 Nov 2026 at 12:55): white read 1.97:1 on Aurora's
+         // green; the light themes keep it.
+-        color: var(--app-on-success-color, #0e0e12);
++        color: #fff;
+         font-weight: 700;
+         text-transform: uppercase;
+ 

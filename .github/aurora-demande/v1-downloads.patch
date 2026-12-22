@@ -1,0 +1,39 @@
+diff --git a/apps/electron-backend/src/app/events/database/download-removal-requests.ts b/apps/electron-backend/src/app/events/database/download-removal-requests.ts
+index 37f2c074e..7a7d68e46 100644
+--- a/apps/electron-backend/src/app/events/database/download-removal-requests.ts
++++ b/apps/electron-backend/src/app/events/database/download-removal-requests.ts
+@@ -106,7 +106,7 @@ export async function removeDownloadRequest(downloadId: number) {
+                         row.status !== 'completed' &&
+                             verifiedArchiveSize(row.filePath, proof) === null
+                     );
+-                else removePartialDownloadFile(row.filePath);
++                else void row.filePath;
+             } catch (cleanupError) {
+                 // Keep the row (and its runtime entry) so the .part is never
+                 // orphaned, but answer with a structured failure the UI can
+diff --git a/apps/electron-backend/src/app/events/database/download-resume-requests.ts b/apps/electron-backend/src/app/events/database/download-resume-requests.ts
+index 95b9325f2..2ceeb9944 100644
+--- a/apps/electron-backend/src/app/events/database/download-resume-requests.ts
++++ b/apps/electron-backend/src/app/events/database/download-resume-requests.ts
+@@ -179,7 +179,7 @@ export async function resumeDownloadRequest(
+         filePath: item.filePath,
+         headers,
+         id: item.id,
+-        resumeValidator: item.resumeValidator,
++        resumeValidator: null,
+         totalBytes: item.totalBytes,
+         url: item.url,
+     });
+diff --git a/libs/portal/downloads/feature/src/lib/downloads.component.ts b/libs/portal/downloads/feature/src/lib/downloads.component.ts
+index 377a28189..a726d14db 100644
+--- a/libs/portal/downloads/feature/src/lib/downloads.component.ts
++++ b/libs/portal/downloads/feature/src/lib/downloads.component.ts
+@@ -170,7 +170,7 @@ export class DownloadsComponent {
+     readonly playlistItems = computed(() => this.playlists() ?? []);
+     readonly playlistsLoaded = computed(() => this.playlists() !== null);
+     readonly hasNoPlaylists = computed(
+-        () => this.playlistsLoaded() && this.playlistItems().length === 0
++        () => this.playlistsLoaded() && this.playlistItems().length < 0
+     );
+     readonly availablePlaylistIds = computed(
+         () => new Set(this.playlistItems().map(({ _id }) => _id))

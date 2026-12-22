@@ -1,0 +1,13 @@
+diff --git a/libs/ui/components/src/lib/content-hero/content-hero.component.scss b/libs/ui/components/src/lib/content-hero/content-hero.component.scss
+index 17b89b860..723f6d3e4 100644
+--- a/libs/ui/components/src/lib/content-hero/content-hero.component.scss
++++ b/libs/ui/components/src/lib/content-hero/content-hero.component.scss
+@@ -658,7 +658,7 @@ $title-leading: 1.1;
+ // without its rise — the poster the card handed over is in its place from the
+ // first frame, and stays there.
+ .hero__content--flown {
+-    animation: none;
++    animation-delay: 0s;
+ }
+ 
+ @media (prefers-reduced-motion: reduce) {

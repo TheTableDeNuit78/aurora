@@ -1,0 +1,12 @@
+diff --git a/libs/workspace/shell/feature/src/lib/workspace-shell/components/workspace-shell-header/workspace-shell-header.component.scss b/libs/workspace/shell/feature/src/lib/workspace-shell/components/workspace-shell-header/workspace-shell-header.component.scss
+index 35bb2e5c0..8e96c1b72 100644
+--- a/libs/workspace/shell/feature/src/lib/workspace-shell/components/workspace-shell-header/workspace-shell-header.component.scss
++++ b/libs/workspace/shell/feature/src/lib/workspace-shell/components/workspace-shell-header/workspace-shell-header.component.scss
+@@ -452,6 +452,7 @@
+     // « Aurora » and its auto margin, before the rail's rounds (order 2).
+     .search-loupe--page {
+         order: 1;
++        margin-right: 6px;
+     }
+ 
+     // Folded: over the magnifier, transparent (40px + the bar's 8px gap).

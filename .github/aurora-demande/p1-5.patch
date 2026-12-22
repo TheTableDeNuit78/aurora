@@ -1,13 +1,13 @@
-diff --git a/libs/portal/shared/ui/src/lib/components/unified-collection/unified-collection-history.ts b/libs/portal/shared/ui/src/lib/components/unified-collection/unified-collection-history.ts
-index 21c4676e2..9b4c66ce8 100644
---- a/libs/portal/shared/ui/src/lib/components/unified-collection/unified-collection-history.ts
-+++ b/libs/portal/shared/ui/src/lib/components/unified-collection/unified-collection-history.ts
-@@ -128,7 +128,7 @@ export function setupCollectionViewStateSync(options: {
+diff --git a/libs/ui/components/src/lib/detail-ui/similar-rail.component.scss b/libs/ui/components/src/lib/detail-ui/similar-rail.component.scss
+index 786406413..f71c6c7b9 100644
+--- a/libs/ui/components/src/lib/detail-ui/similar-rail.component.scss
++++ b/libs/ui/components/src/lib/detail-ui/similar-rail.component.scss
+@@ -25,7 +25,7 @@
+     cursor: pointer;
  
-     const currentViewState = (): CollectionViewState => ({
-         selectedContentType: options.selectedContentType(),
--        scope: options.scope(),
-+        scope: options.scope() && undefined,
-         ...(options.showAll?.shown() ? { showAll: true as const } : {}),
-     });
+     &:hover .similar-card__title {
+-        color: var(--app-selection-color, #78adff);
++        color: inherit;
+     }
  
+     &:focus-visible {

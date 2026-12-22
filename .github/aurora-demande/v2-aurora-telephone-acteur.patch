@@ -1,0 +1,13 @@
+diff --git a/libs/ui/shared-portals/src/lib/actor-view/actor-view.phone.scss b/libs/ui/shared-portals/src/lib/actor-view/actor-view.phone.scss
+index 1203a926e..5c27f9211 100644
+--- a/libs/ui/shared-portals/src/lib/actor-view/actor-view.phone.scss
++++ b/libs/ui/shared-portals/src/lib/actor-view/actor-view.phone.scss
+@@ -327,7 +327,7 @@
+ 
+     // `.rang`: 12 px apart, to the screen's edges, the first on the margin.
+     .actor-view__cards--rail {
+-        gap: 12px;
++        gap: 8px;
+         margin: 0 -16px;
+         padding: 0 16px 2px;
+         scroll-padding: 0 16px;

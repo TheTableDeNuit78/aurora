@@ -1,0 +1,13 @@
+diff --git a/libs/workspace/shell/feature/src/lib/workspace-context-panel/workspace-context-panel.component.html b/libs/workspace/shell/feature/src/lib/workspace-context-panel/workspace-context-panel.component.html
+index d5b8067a1..62c73c359 100644
+--- a/libs/workspace/shell/feature/src/lib/workspace-context-panel/workspace-context-panel.component.html
++++ b/libs/workspace/shell/feature/src/lib/workspace-context-panel/workspace-context-panel.component.html
+@@ -3,7 +3,7 @@
+         <div class="context-header__top">
+             <!-- The phone's category page (T-CATEGORIES): ‹ goes back to
+                  Films or Séries, under the title and its count. -->
+-            @if (showcase() && phone()) {
++            @if (showcase() && !phone()) {
+                 <button
+                     type="button"
+                     class="context-back"

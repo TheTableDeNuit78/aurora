@@ -6,11 +6,9 @@ import {
     deleteSource,
     expect,
     launchElectronApp,
-    type LaunchedElectronApp,
     openGlobalFavorites,
     openGlobalRecent,
     openSources,
-    openWorkspaceSection,
     switchUnifiedCollectionContent,
     switchUnifiedCollectionScope,
     test,
@@ -82,162 +80,146 @@ test.afterAll(async () => {
     await new Promise<void>((resolve) => server.close(() => resolve()));
 });
 
-/**
- * The first sheet of `kind`, its address's category written as
- * `categoryIdentity` says, reloaded: « Back » leads to its owning category in
- * the same history entry, and again once the sheet is opened from there.
- */
-async function reloadedDetailReturnsToItsCategory(
-    app: LaunchedElectronApp,
-    kind: 'vod' | 'series',
-    categoryIdentity: 'catalog' | 'provider' | 'duplicate'
-): Promise<void> {
-    const page = app.mainWindow;
-    // By its title: the grid left by the section before cannot be clicked.
-    const card = page
-        .locator('app-grid-list mat-card')
-        .filter({ hasText: `Synthetic ${kind === 'vod' ? 'Film' : 'Series'}` })
-        .first();
-    await card.click();
-    await expect(page).toHaveURL(new RegExp(`/${kind}/[^/]+/[^/]+$`));
-    await expect(page.locator('app-portal-detail-shell h1')).toBeVisible();
-    const detail = page.url();
-    let parent = detail.slice(0, detail.lastIndexOf('/'));
-    if (categoryIdentity !== 'catalog') {
-        let categoryId = kind === 'vod' ? '201' : '301';
-        if (categoryIdentity === 'duplicate') {
-            const playlistId = /xtreams\/([^/]+)/.exec(detail)?.[1];
-            if (!playlistId) throw new Error('Synthetic source missing');
-            const categories = await page.evaluate(
-                async ({ playlistId, kind }) => {
-                    const rows = await window.electron.dbGetContent(
-                        playlistId,
-                        kind === 'vod' ? 'movie' : 'series'
-                    );
-                    return rows
-                        .filter(
-                            (row) =>
-                                row.xtream_id ===
-                                (kind === 'vod' ? 20001 : 30001)
-                        )
-                        .map((row) => row.category_id);
-                },
-                { playlistId, kind }
-            );
-            expect(categories).toHaveLength(2);
-            categoryId = String(categories[1]);
-            parent = parent.slice(0, parent.lastIndexOf('/') + 1) + categoryId;
-        }
-        await page.evaluate((categoryId) => {
-            const url = new URL(location.href);
-            const segments = url.pathname.split('/');
-            segments[segments.length - 2] = categoryId;
-            url.pathname = segments.join('/');
-            history.replaceState(history.state, '', url);
-        }, categoryId);
-    }
-    await reloadFromMainProcess(app);
-    await expectRendererReloadedOnRoute(
-        page,
-        new RegExp(`/${kind}/[^/]+/[^/]+$`)
-    );
-    await expect(page.locator('app-portal-detail-shell h1')).toBeVisible();
-    const index = await page.evaluate(() => navigation.currentEntry?.index);
-    await page.getByTestId('workspace-header-back').click();
-    await expect(page).toHaveURL(parent);
-    await expect(card).toBeVisible();
-    expect(await page.evaluate(() => navigation.currentEntry?.index)).toBe(
-        index
-    );
-    await expect(page.getByTestId('workspace-header-back')).toHaveCount(0);
-    await card.click();
-    await expect(page.locator('app-portal-detail-shell h1')).toBeVisible();
-    await page.getByTestId('workspace-header-back').click();
-    await expect(page).toHaveURL(parent);
-}
-
-test('@electron @xtream reloaded movie and series details return to their owning category, whichever ID their address holds', async ({
-    dataDir,
-}) => {
-    test.setTimeout(120_000);
-    const app = await launchElectronApp(dataDir);
-    const page = app.mainWindow;
-    try {
-        for (const categoryIdentity of [
-            'catalog',
-            'provider',
-            'duplicate',
-        ] as const) {
-            // « provider » reads the catalogue « catalog » has just imported.
-            if (categoryIdentity !== 'provider') {
-                const duplicates = categoryIdentity === 'duplicate';
-                if (duplicates) await openSources(page);
+for (const kind of ['vod', 'series'] as const) {
+    for (const categoryIdentity of [
+        'catalog',
+        'provider',
+        'duplicate',
+    ] as const) {
+        test(`@electron @xtream reloaded ${kind} detail with ${categoryIdentity} category ID returns to its owning category`, async ({
+            dataDir,
+        }) => {
+            const app = await launchElectronApp(dataDir);
+            const page = app.mainWindow;
+            try {
                 await addXtreamPortal(page, {
                     serverUrl,
-                    name: duplicates
-                        ? 'Synthetic Duplicates'
-                        : 'Synthetic Source A',
-                    username: duplicates
-                        ? 'synthetic-duplicates'
-                        : 'synthetic-a',
+                    name: 'Synthetic Source A',
+                    username:
+                        categoryIdentity === 'duplicate'
+                            ? 'synthetic-duplicates'
+                            : 'synthetic-a',
+                    password: 'synthetic-only',
+                });
+                await waitForXtreamWorkspaceReady(page);
+                if (kind === 'series') {
+                    await page
+                        .getByRole('link', { name: 'Series', exact: true })
+                        .click();
+                }
+                await page.locator('app-grid-list mat-card').first().click();
+                await expect(
+                    page.locator('app-portal-detail-shell h1')
+                ).toBeVisible();
+                const detail = page.url();
+                let parent = detail.slice(0, detail.lastIndexOf('/'));
+                if (categoryIdentity !== 'catalog') {
+                    let categoryId = kind === 'vod' ? '201' : '301';
+                    if (categoryIdentity === 'duplicate') {
+                        const playlistId = /xtreams\/([^/]+)/.exec(detail)?.[1];
+                        if (!playlistId)
+                            throw new Error('Synthetic source missing');
+                        const categories = await page.evaluate(
+                            async ({ playlistId, kind }) => {
+                                const rows = await window.electron.dbGetContent(
+                                    playlistId,
+                                    kind === 'vod' ? 'movie' : 'series'
+                                );
+                                return rows
+                                    .filter(
+                                        (row) =>
+                                            row.xtream_id ===
+                                            (kind === 'vod' ? 20001 : 30001)
+                                    )
+                                    .map((row) => row.category_id);
+                            },
+                            { playlistId, kind }
+                        );
+                        expect(categories).toHaveLength(2);
+                        categoryId = String(categories[1]);
+                        parent =
+                            parent.slice(0, parent.lastIndexOf('/') + 1) +
+                            categoryId;
+                    }
+                    await page.evaluate((categoryId) => {
+                        const url = new URL(location.href);
+                        const segments = url.pathname.split('/');
+                        segments[segments.length - 2] = categoryId;
+                        url.pathname = segments.join('/');
+                        history.replaceState(history.state, '', url);
+                    }, categoryId);
+                }
+                await reloadFromMainProcess(app);
+                await expectRendererReloadedOnRoute(
+                    page,
+                    new RegExp(`/${kind}/[^/]+/[^/]+$`)
+                );
+                await expect(
+                    page.locator('app-portal-detail-shell h1')
+                ).toBeVisible();
+                const index = await page.evaluate(
+                    () => navigation.currentEntry?.index
+                );
+                await page.getByTestId('workspace-header-back').click();
+                await expect(page).toHaveURL(parent);
+                await expect(
+                    page.locator('app-grid-list mat-card').first()
+                ).toBeVisible();
+                expect(
+                    await page.evaluate(() => navigation.currentEntry?.index)
+                ).toBe(index);
+                await expect(
+                    page.getByTestId('workspace-header-back')
+                ).toHaveCount(0);
+                await page.locator('app-grid-list mat-card').first().click();
+                await expect(
+                    page.locator('app-portal-detail-shell h1')
+                ).toBeVisible();
+                await page.getByTestId('workspace-header-back').click();
+                await expect(page).toHaveURL(parent);
+            } finally {
+                await closeElectronApp(app);
+            }
+        });
+    }
+}
+
+for (const type of ['movie', 'series'] as const) {
+    test(`@electron @xtream searched foreign ${type} favorites retain tab and All playlists through history`, async ({
+        dataDir,
+    }) => {
+        const app = await launchElectronApp(dataDir);
+        const page = app.mainWindow;
+        try {
+            for (const source of ['A', 'B']) {
+                if (source === 'B') await openSources(page);
+                await addXtreamPortal(page, {
+                    serverUrl,
+                    name: `Synthetic Source ${source}`,
+                    username: `synthetic-${source.toLowerCase()}`,
                     password: 'synthetic-only',
                 });
                 await waitForXtreamWorkspaceReady(page);
             }
-            for (const kind of ['vod', 'series'] as const) {
-                await test.step(`${kind}, ${categoryIdentity} category ID`, async () => {
-                    // A new account opens on its movies.
-                    if (kind === 'series') {
-                        await openWorkspaceSection(page, 'Series');
-                    } else if (categoryIdentity === 'provider') {
-                        await openWorkspaceSection(page, 'Movies');
+            const playlistId = /xtreams\/([^/]+)/.exec(page.url())?.[1];
+            if (!playlistId) throw new Error('Synthetic source id missing');
+            const title = await page.evaluate(
+                async ({ id, type }) => {
+                    for (const kind of ['movie', 'series'] as const) {
+                        const [item] = await window.electron.dbGetContent(
+                            id,
+                            kind
+                        );
+                        await window.electron.dbAddFavorite(item.id, id);
                     }
-                    await reloadedDetailReturnsToItsCategory(
-                        app,
-                        kind,
-                        categoryIdentity
-                    );
-                });
-            }
-        }
-    } finally {
-        await closeElectronApp(app);
-    }
-});
-
-test('@electron @xtream searched foreign movie and series favorites retain tab and All playlists through history', async ({
-    dataDir,
-}) => {
-    test.setTimeout(120_000);
-    const app = await launchElectronApp(dataDir);
-    const page = app.mainWindow;
-    try {
-        for (const source of ['A', 'B']) {
-            if (source === 'B') await openSources(page);
-            await addXtreamPortal(page, {
-                serverUrl,
-                name: `Synthetic Source ${source}`,
-                username: `synthetic-${source.toLowerCase()}`,
-                password: 'synthetic-only',
-            });
-            await waitForXtreamWorkspaceReady(page);
-        }
-        const playlistId = /xtreams\/([^/]+)/.exec(page.url())?.[1];
-        if (!playlistId) throw new Error('Synthetic source id missing');
-        const titles = await page.evaluate(async (id) => {
-            const titles = { movie: '', series: '' };
-            for (const kind of ['movie', 'series'] as const) {
-                const [item] = await window.electron.dbGetContent(id, kind);
-                await window.electron.dbAddFavorite(item.id, id);
-                titles[kind] = item.title;
-            }
-            return titles;
-        }, playlistId);
-        await openAccountByTitle(page, 'Synthetic Source A');
-        await openGlobalFavorites(page);
-        await switchUnifiedCollectionScope(page, 'All playlists');
-        for (const type of ['movie', 'series'] as const) {
-            const title = titles[type];
+                    const [item] = await window.electron.dbGetContent(id, type);
+                    return item.title;
+                },
+                { id: playlistId, type }
+            );
+            await openAccountByTitle(page, 'Synthetic Source A');
+            await openGlobalFavorites(page);
+            await switchUnifiedCollectionScope(page, 'All playlists');
             await switchUnifiedCollectionContent(
                 page,
                 type === 'movie' ? 'Movies' : 'Series'
@@ -287,49 +269,46 @@ test('@electron @xtream searched foreign movie and series favorites retain tab a
             await expect(
                 page.getByRole('radio', { name: /All playlists/ })
             ).toHaveAttribute('aria-checked', 'true');
+        } finally {
+            await closeElectronApp(app);
         }
-    } finally {
-        await closeElectronApp(app);
-    }
-});
+    });
+}
 
-test('@electron @xtream favorites and recent retain collection context after full renderer reload', async ({
-    dataDir,
-}) => {
-    test.setTimeout(180_000);
-    const app = await launchElectronApp(dataDir);
-    const page = app.mainWindow;
-    const collectionViewState = () =>
-        page.evaluate(() => history.state.collectionViewState);
-    try {
-        // Favourites and the history (T16) draw « This account / All
-        // accounts » from two accounts on; the reload source, added
-        // last, stays active.
-        await addXtreamPortal(page, {
-            serverUrl,
-            name: 'Synthetic Source A',
-            username: 'synthetic-a',
-            password: 'synthetic-only',
-        });
-        await waitForXtreamWorkspaceReady(page);
-        await openSources(page);
-        await addXtreamPortal(page, {
-            serverUrl,
-            name: 'Synthetic Reload Source',
-            username: 'synthetic-reload',
-            password: 'synthetic-only',
-        });
-        await waitForXtreamWorkspaceReady(page);
-        const id = /xtreams\/([^/]+)/.exec(page.url())?.[1];
-        if (!id) throw new Error('Synthetic source id missing');
-        await page.evaluate(async (id) => {
-            for (const type of ['live', 'movie', 'series'] as const) {
-                const [item] = await window.electron.dbGetContent(id, type);
-                await window.electron.dbAddFavorite(item.id, id);
-                await window.electron.dbAddRecentItem(item.id, id);
-            }
-        }, id);
-        for (const mode of ['favorites', 'recent'] as const) {
+for (const mode of ['favorites', 'recent'] as const) {
+    test(`@electron @xtream ${mode} retain collection context after full renderer reload`, async ({
+        dataDir,
+    }) => {
+        const app = await launchElectronApp(dataDir);
+        const page = app.mainWindow;
+        try {
+            // Favourites and the history (T16) draw « This account / All
+            // accounts » from two accounts on; the reload source, added
+            // last, stays active.
+            await addXtreamPortal(page, {
+                serverUrl,
+                name: 'Synthetic Source A',
+                username: 'synthetic-a',
+                password: 'synthetic-only',
+            });
+            await waitForXtreamWorkspaceReady(page);
+            await openSources(page);
+            await addXtreamPortal(page, {
+                serverUrl,
+                name: 'Synthetic Reload Source',
+                username: 'synthetic-reload',
+                password: 'synthetic-only',
+            });
+            await waitForXtreamWorkspaceReady(page);
+            const id = /xtreams\/([^/]+)/.exec(page.url())?.[1];
+            if (!id) throw new Error('Synthetic source id missing');
+            await page.evaluate(async (id) => {
+                for (const type of ['live', 'movie', 'series'] as const) {
+                    const [item] = await window.electron.dbGetContent(id, type);
+                    await window.electron.dbAddFavorite(item.id, id);
+                    await window.electron.dbAddRecentItem(item.id, id);
+                }
+            }, id);
             if (mode === 'favorites') await openGlobalFavorites(page);
             else await openGlobalRecent(page);
             for (const [label, type, scope, reload] of [
@@ -343,7 +322,11 @@ test('@electron @xtream favorites and recent retain collection context after ful
                     selectedContentType: type,
                     scope: scope === 'All playlists' ? 'all' : 'playlist',
                 };
-                await expect.poll(collectionViewState).toEqual(expected);
+                await expect
+                    .poll(() =>
+                        page.evaluate(() => history.state.collectionViewState)
+                    )
+                    .toEqual(expected);
                 await reload(app);
                 await expectRendererReloadedOnRoute(
                     page,
@@ -352,7 +335,11 @@ test('@electron @xtream favorites and recent retain collection context after ful
                 await expect(
                     page.getByRole('radio', { name: new RegExp(scope) })
                 ).toHaveAttribute('aria-checked', 'true');
-                await expect.poll(collectionViewState).toEqual(expected);
+                await expect
+                    .poll(() =>
+                        page.evaluate(() => history.state.collectionViewState)
+                    )
+                    .toEqual(expected);
                 // Favourites (T14 F3) and the history (T16) name the kind on
                 // the old app's pills.
                 await expect(
@@ -382,21 +369,10 @@ test('@electron @xtream favorites and recent retain collection context after ful
                 ).toBeVisible();
                 await page.goBack();
                 await expect(card).toBeVisible();
-                await expect.poll(collectionViewState).toEqual(expected);
+                expect(
+                    await page.evaluate(() => history.state.collectionViewState)
+                ).toEqual(expected);
             }
-        }
-        // The source's server down, each collection still reads its rows on
-        // the view it was left on: the history, still open, then the
-        // favourites, which the deletions below end on.
-        for (const mode of ['recent', 'favorites'] as const) {
-            if (mode === 'favorites') await openGlobalFavorites(page);
-            await switchUnifiedCollectionScope(page, 'This playlist');
-            await switchUnifiedCollectionContent(page, 'Series');
-            const expected = {
-                selectedContentType: 'series',
-                scope: 'playlist',
-            };
-            await expect.poll(collectionViewState).toEqual(expected);
             reloadSourceUnavailable = true;
             await reloadFromMainProcess(app);
             await expectRendererReloadedOnRoute(
@@ -406,30 +382,38 @@ test('@electron @xtream favorites and recent retain collection context after ful
             await expect(
                 page.locator('app-content-card').first()
             ).toBeVisible();
-            await expect.poll(collectionViewState).toEqual(expected);
+            expect(
+                await page.evaluate(() => history.state.collectionViewState)
+            ).toEqual({ selectedContentType: 'series', scope: 'playlist' });
             reloadSourceUnavailable = false;
+            if (mode === 'favorites') {
+                await openSources(page);
+                await deleteSource(page, 'Synthetic Reload Source');
+                await deleteSource(page, 'Synthetic Source A');
+                await page.goBack();
+                await expect(page).toHaveURL(/\/workspace\/global-favorites$/);
+                await reloadFromRenderer(app);
+                await expectRendererReloadedOnRoute(
+                    page,
+                    /\/workspace\/global-favorites$/
+                );
+                await expect(page.locator('.scope-toggle')).toHaveCount(0);
+                await expect(page.locator('app-content-card')).toHaveCount(0);
+                await expect(
+                    page.locator('app-portal-detail-shell h1')
+                ).toHaveCount(0);
+                await expect(
+                    page.getByRole('heading', { name: 'No favorites to show' })
+                ).toBeVisible();
+                await expect(
+                    page.getByRole('button', {
+                        name: 'Add Your First Playlist',
+                    })
+                ).toBeVisible();
+            }
+        } finally {
+            reloadSourceUnavailable = false;
+            await closeElectronApp(app);
         }
-        await openSources(page);
-        await deleteSource(page, 'Synthetic Reload Source');
-        await deleteSource(page, 'Synthetic Source A');
-        await page.goBack();
-        await expect(page).toHaveURL(/\/workspace\/global-favorites$/);
-        await reloadFromRenderer(app);
-        await expectRendererReloadedOnRoute(
-            page,
-            /\/workspace\/global-favorites$/
-        );
-        await expect(page.locator('.scope-toggle')).toHaveCount(0);
-        await expect(page.locator('app-content-card')).toHaveCount(0);
-        await expect(page.locator('app-portal-detail-shell h1')).toHaveCount(0);
-        await expect(
-            page.getByRole('heading', { name: 'No favorites to show' })
-        ).toBeVisible();
-        await expect(
-            page.getByRole('button', { name: 'Add Your First Playlist' })
-        ).toBeVisible();
-    } finally {
-        reloadSourceUnavailable = false;
-        await closeElectronApp(app);
-    }
-});
+    });
+}

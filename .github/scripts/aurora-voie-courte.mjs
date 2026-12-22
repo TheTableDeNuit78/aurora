@@ -20,7 +20,7 @@ export const DOSSIER = '.github/aurora-demande';
 const SORTES = { electron: 'Electron', synchro: 'Téléphone', web: 'Web' };
 // combien d'essais par machine, et combien de machines au plus par sorte : une machine coûte ~3 min avant son 1er essai
 const VERTS = { electron: [10, 4], synchro: [4, 2], web: [12, 2] };
-const FAUSSES = { electron: [5, 12], synchro: [3, 3], web: [6, 4] };
+const FAUSSES = { electron: [5, 12], synchro: [3, 3], web: [6, 10] };
 
 const base = (f) => f.split(/[\\/]/).pop();
 const sansCouleurs = (t) => String(t ?? '').replace(/\x1b\[[0-9;]*m/g, '');

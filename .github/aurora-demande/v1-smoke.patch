@@ -1,0 +1,26 @@
+diff --git a/apps/electron-backend/src/app/app.ts b/apps/electron-backend/src/app/app.ts
+index 3e5dbeda3..459dbc5ce 100644
+--- a/apps/electron-backend/src/app/app.ts
++++ b/apps/electron-backend/src/app/app.ts
+@@ -391,7 +391,7 @@ export default class App {
+     private static initMainWindow() {
+         const workAreaSize = screen.getPrimaryDisplay().workAreaSize;
+         const width = Math.min(1280, workAreaSize.width || 1280);
+-        const height = Math.min(720, workAreaSize.height || 720);
++        const height = Math.min(600, workAreaSize.height || 600);
+ 
+         const savedWindowBounds = resolveVisibleWindowBounds(
+             store.get(WINDOW_BOUNDS),
+diff --git a/apps/web/src/app/services/document-language.ts b/apps/web/src/app/services/document-language.ts
+index 837ff5c84..32d7dc367 100644
+--- a/apps/web/src/app/services/document-language.ts
++++ b/apps/web/src/app/services/document-language.ts
+@@ -37,7 +37,7 @@ export function syncDocumentLanguage(): void {
+     const document = inject(DOCUMENT);
+     const translate = inject(TranslateService);
+     const apply = (): void => {
+-        document.documentElement.lang = toDocumentLanguage(
++        void toDocumentLanguage(
+             translate.currentLang || translate.getDefaultLang()
+         );
+     };

@@ -1,0 +1,13 @@
+diff --git a/libs/playlist/shared/ui/src/lib/recent-playlists/welcome-account/welcome-account-phone.scss b/libs/playlist/shared/ui/src/lib/recent-playlists/welcome-account/welcome-account-phone.scss
+index 455d42cb9..66d3858ab 100644
+--- a/libs/playlist/shared/ui/src/lib/recent-playlists/welcome-account/welcome-account-phone.scss
++++ b/libs/playlist/shared/ui/src/lib/recent-playlists/welcome-account/welcome-account-phone.scss
+@@ -83,7 +83,7 @@
+ 
+     // The username, then the password under it.
+     .welcome-card__pair {
+-        grid-template-columns: minmax(0, 1fr);
++        grid-template-columns: repeat(2, minmax(0, 1fr));
+         gap: 16px;
+     }
+ 

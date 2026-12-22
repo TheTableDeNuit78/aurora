@@ -1,0 +1,15 @@
+diff --git a/libs/ui/components/src/lib/detail-ui/cast-crew-row.component.scss b/libs/ui/components/src/lib/detail-ui/cast-crew-row.component.scss
+index bb5d7119d..1d5be9598 100644
+--- a/libs/ui/components/src/lib/detail-ui/cast-crew-row.component.scss
++++ b/libs/ui/components/src/lib/detail-ui/cast-crew-row.component.scss
+@@ -82,8 +82,8 @@
+ 
+     .person__avatar,
+     .person--clickable:hover .person__avatar {
+-        width: 76px;
+-        height: 76px;
++        width: 72px;
++        height: 72px;
+         margin: 0;
+         border: 0;
+     }

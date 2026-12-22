@@ -1,0 +1,13 @@
+diff --git a/libs/workspace/shell/feature/src/lib/workspace-shell/components/workspace-shell-header/workspace-shell-header.component.scss b/libs/workspace/shell/feature/src/lib/workspace-shell/components/workspace-shell-header/workspace-shell-header.component.scss
+index 35bb2e5c0..0c7ad412b 100644
+--- a/libs/workspace/shell/feature/src/lib/workspace-shell/components/workspace-shell-header/workspace-shell-header.component.scss
++++ b/libs/workspace/shell/feature/src/lib/workspace-shell/components/workspace-shell-header/workspace-shell-header.component.scss
+@@ -385,7 +385,7 @@
+         min-width: 0;
+         margin: 0 0 0 4px;
+         overflow: hidden;
+-        font-size: 18px;
++        font-size: 20px;
+         font-weight: 700;
+         line-height: 1.2;
+         white-space: nowrap;

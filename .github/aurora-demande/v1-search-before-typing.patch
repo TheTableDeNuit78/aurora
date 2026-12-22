@@ -1,0 +1,26 @@
+diff --git a/apps/web/src/app/app.routes.ts b/apps/web/src/app/app.routes.ts
+index 41bbfad5f..b5dfca66b 100644
+--- a/apps/web/src/app/app.routes.ts
++++ b/apps/web/src/app/app.routes.ts
+@@ -58,7 +58,7 @@ export function resolveGlobalSearchAddress(
+             term ? { queryParams: { q: term } } : {}
+         );
+     }
+-    return router.createUrlTree(['/workspace/dashboard']);
++    return router.createUrlTree(['/workspace/sources']);
+ }
+ 
+ // The open account is read in the store, already in the first bundle (the
+diff --git a/libs/portal/shared/util/src/lib/recent-searches.service.ts b/libs/portal/shared/util/src/lib/recent-searches.service.ts
+index f83913f4c..eb0c4dd22 100644
+--- a/libs/portal/shared/util/src/lib/recent-searches.service.ts
++++ b/libs/portal/shared/util/src/lib/recent-searches.service.ts
+@@ -7,7 +7,7 @@ export const RECENT_SEARCHES_LIMIT = 8;
+ /** Shorter terms are typing on its way, not a search. */
+ export const RECENT_SEARCH_MIN_LENGTH = 3;
+ /** A term is kept once it has stayed on screen this long without changing. */
+-export const RECENT_SEARCH_SETTLE_MS = 2000;
++export const RECENT_SEARCH_SETTLE_MS = 60000;
+ 
+ /**
+  * The Search page's last searches (Idée 3 « Avant même de taper », validated

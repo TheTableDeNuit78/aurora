@@ -1,0 +1,13 @@
+diff --git a/libs/ui/components/src/lib/season-container/season-container.component.scss b/libs/ui/components/src/lib/season-container/season-container.component.scss
+index 4d5d1a45d..112426d27 100644
+--- a/libs/ui/components/src/lib/season-container/season-container.component.scss
++++ b/libs/ui/components/src/lib/season-container/season-container.component.scss
+@@ -210,7 +210,7 @@
+         margin: 0 0 32px;
+ 
+         ::ng-deep > [data-variant='primary'] {
+-            grid-column: 1 / -1;
++            grid-column: auto;
+         }
+     }
+ 

@@ -1,6 +1,7 @@
 import type { Locator, Page } from '@playwright/test';
 import {
     addXtreamPortal,
+    clickFirstGridListCard,
     closeElectronApp,
     expect,
     launchElectronApp,
@@ -36,8 +37,32 @@ async function box(locator: Locator) {
     return found as NonNullable<typeof found>;
 }
 
+/** Anything laid over the page for a flight, from now on. */
+async function watchForCopies(page: Page): Promise<void> {
+    await page.evaluate(() => {
+        const state = { copies: 0 };
+        Object.assign(window, { __copies: state });
+        const isCopy = (node: Node) =>
+            node instanceof HTMLElement &&
+            (node.getAttribute('data-test-id') === 'poster-flight' ||
+                node.classList.contains('poster-flight'));
+        new MutationObserver((records) => {
+            for (const record of records)
+                for (const node of record.addedNodes)
+                    if (isCopy(node)) state.copies++;
+        }).observe(document.body, { childList: true, subtree: true });
+    });
+}
+
+const copiesSeen = (page: Page) =>
+    page.evaluate(
+        () =>
+            (window as unknown as { __copies: { copies: number } }).__copies
+                .copies
+    );
+
 test.describe("Films as the old Aurora's", () => {
-    test('opens on the showcase and the title, the categories starting below them', async ({
+    test('opens on the showcase and the title, the categories starting below them; then the old toolbar over the cards: the sort list, the watch status, Refresh, Categories, the count at the far right', async ({
         dataDir,
         request,
     }) => {
@@ -157,28 +182,10 @@ test.describe("Films as the old Aurora's", () => {
             expect(
                 Math.abs((await box(column)).y - leadFoot)
             ).toBeLessThanOrEqual(2);
-        } finally {
-            await closeElectronApp(app);
-        }
-    });
 
-    // T7a F4 (films.md § 2.2, § 5.4, § 5 bis; capture 125202): the old
-    // `.catToolbar` over the cards, on IPTVnator's functions.
-    test('draws the old toolbar over the cards: the sort list, the watch status, Refresh, Categories, the count at the far right', async ({
-        dataDir,
-        request,
-    }) => {
-        test.setTimeout(180_000);
-        await resetMockServers(request, ['xtream']);
-        const app = await launchElectronApp(dataDir);
-        const page = app.mainWindow;
-        try {
-            await page.setViewportSize({ width: 1600, height: 900 });
-            await addXtreamPortal(page);
-            await waitForXtreamWorkspaceReady(page);
-            await page.getByTestId('bar-tab-movies').click();
-            await expect(page).toHaveURL(/\/vod/);
-
+            // T7a F4 (films.md § 2.2, § 5.4, § 5 bis; capture 125202): the
+            // old `.catToolbar` over the cards, on IPTVnator's functions
+            // (it was its own test, from the same start).
             const toolbar = page.locator(
                 '.catalog-showcase-header .category-content-header.catalog-toolbar'
             );
@@ -264,9 +271,6 @@ test.describe("Films as the old Aurora's", () => {
             ).toHaveCount(0);
 
             // The list sorts the cards: A→Z (the names alone, not the ★ note).
-            const grid = page.locator(
-                'app-grid-list.category-content-grid--showcase'
-            );
             const firstTitles = () =>
                 grid
                     .locator('mat-card .title')
@@ -318,11 +322,11 @@ test.describe("Films as the old Aurora's", () => {
     });
 
     // The old `MediaCard` (films.md § 6.2, § 7; Hugo's capture 125202.png).
-    test('draws the old cards: the framed poster, the name on the left, the lift and the veil on hover', async ({
+    test('draws the old cards: the framed poster, the name on the left, the lift and the veil on hover; then « VU » in an ink every theme reads, on the same green pill; a scrolled grid back at its place, nothing flying; and the badge of a started series', async ({
         dataDir,
         request,
     }) => {
-        test.setTimeout(180_000);
+        test.setTimeout(300_000);
         await resetMockServers(request, ['xtream']);
         const app = await launchElectronApp(dataDir);
         const page = app.mainWindow;
@@ -531,32 +535,15 @@ test.describe("Films as the old Aurora's", () => {
                 });
             expect(ratio.image).toBe('none');
             expect(ratio.value).toBeGreaterThanOrEqual(3);
-        } finally {
-            await closeElectronApp(app);
-        }
-    });
 
-    // Choice C62 B (Hugo, 18 Nov 2026 at 12:55): « VU » keeps the old green
-    // pill, its letters and its ✓ in a dark ink where white read 1.97:1
-    // (Aurora) and 1.74:1 (dark); the light themes keep their white.
-    test('writes « VU » in an ink every theme reads, on the same green pill', async ({
-        dataDir,
-        request,
-    }) => {
-        test.setTimeout(180_000);
-        await resetMockServers(request, ['xtream']);
-        const app = await launchElectronApp(dataDir);
-        const page = app.mainWindow;
-        try {
-            await page.setViewportSize({ width: 1600, height: 900 });
-            await addXtreamPortal(page);
-            await waitForXtreamWorkspaceReady(page);
-            await page.getByTestId('bar-tab-movies').click();
-            await expect(page).toHaveURL(/\/vod/);
-            const grid = page.locator(
-                'app-grid-list.category-content-grid--showcase'
-            );
-            const first = grid.locator('mat-card').first();
+            // Choice C62 B (Hugo, 18 Nov 2026 at 12:55): « VU » keeps the old
+            // green pill, its letters and its ✓ in a dark ink where white read
+            // 1.97:1 (Aurora) and 1.74:1 (dark); the light themes keep their
+            // white. It was its own test, from the same start: Aurora is put
+            // back first.
+            await page.evaluate(() => {
+                document.body.dataset['appTheme'] = 'aurora';
+            });
             await expect(first).toBeVisible({ timeout: 30_000 });
 
             // Watched from its page, then back on Films.
@@ -614,6 +601,240 @@ test.describe("Films as the old Aurora's", () => {
                 // A 10px text asks 4.5:1 (WCAG 2, AA).
                 expect(look.ratio, theme).toBeGreaterThanOrEqual(4.5);
             }
+
+            // Back from a film page to a scrolled grid (case 6 of TESTS.md,
+            // seen by the 5 on Hugo's profile, 22 Nov 2026 at 00:11). The grid
+            // puts its scroll back a frame or two after its first render
+            // (`category-content-view`: two frames, then its restore). D604
+            // flew a copy of the poster back onto its card; C150 c (Hugo,
+            // 27 Nov 2026 at 02:12: « le fait que la fiche glisse vers sa
+            // position, je kiffais pas trop ») took the flight away, both
+            // ways. What stays: the grid back where it was, the card where it
+            // was clicked, shown.
+            await test.step('the grid scrolls back to its place and shows the card, and no copy flies either way', async () => {
+                // Scrolled as on Hugo's profile (354 px), then a card on screen.
+                // The pointer left on a card since the way back lifts it 4px.
+                await page.mouse.move(5, 5);
+                await expect
+                    .poll(() =>
+                        cards.evaluateAll((all) =>
+                            all.every(
+                                (card) =>
+                                    getComputedStyle(
+                                        card.querySelector(
+                                            '.card-thumbnail-container'
+                                        ) as HTMLElement
+                                    ).transform === 'none'
+                            )
+                        )
+                    )
+                    .toBe(true);
+                await grid.evaluate((element) =>
+                    element.scrollTo({ top: 354, behavior: 'instant' })
+                );
+                await frames(page);
+                await expect
+                    .poll(() => grid.evaluate((element) => element.scrollTop))
+                    .toBeGreaterThan(300);
+                const scrolled = await grid.evaluate(
+                    (element) => element.scrollTop
+                );
+                // The first card whose poster starts below the grid's top edge, a
+                // film never opened yet (the one above is « VU »).
+                const key = await grid.evaluate((element) => {
+                    const top = element.getBoundingClientRect().top;
+                    const found = [
+                        ...element.querySelectorAll<HTMLElement>(
+                            'mat-card[data-poster-flight]'
+                        ),
+                    ].find(
+                        (candidate) =>
+                            !candidate.querySelector(
+                                '[data-test-id="grid-card-seen"]'
+                            ) &&
+                            (candidate
+                                .querySelector('.card-thumbnail-container')
+                                ?.getBoundingClientRect().top ?? -1) >= top
+                    );
+                    return found?.getAttribute('data-poster-flight') ?? null;
+                });
+                expect(key).toBeTruthy();
+                const opened = grid.locator(
+                    `mat-card[data-poster-flight=${JSON.stringify(key)}]`
+                );
+                const poster = opened.locator('.card-thumbnail-container');
+                const before = await poster.boundingBox();
+
+                // The way there: no copy laid over the page.
+                await watchForCopies(page);
+                await opened.click();
+                await expect(
+                    page.locator('app-content-hero .poster').first()
+                ).toBeVisible({ timeout: 30_000 });
+                await expect.poll(() => copiesSeen(page)).toBe(0);
+
+                // The grid puts its scroll back late, as on Hugo's profile (its
+                // big catalog still loading): its first restoring scrollTo waits
+                // 150 ms (the mock's 40 films are back within a frame).
+                await page.evaluate((delay) => {
+                    const original = Element.prototype.scrollTo;
+                    let delayed = false;
+                    Element.prototype.scrollTo = function (
+                        this: Element,
+                        ...args: unknown[]
+                    ) {
+                        const top =
+                            typeof args[0] === 'object' && args[0] !== null
+                                ? ((args[0] as ScrollToOptions).top ?? 0)
+                                : Number(args[1] ?? 0);
+                        if (
+                            !delayed &&
+                            top > 0 &&
+                            this.matches(
+                                'app-grid-list.category-content-grid--showcase'
+                            )
+                        ) {
+                            delayed = true;
+                            setTimeout(
+                                () => Reflect.apply(original, this, args),
+                                delay
+                            );
+                            return;
+                        }
+                        Reflect.apply(original, this, args);
+                    } as typeof Element.prototype.scrollTo;
+                }, 150);
+                // Off the card: a hovered poster lifts 4px (as before the click).
+                await page.mouse.move(5, 5);
+                await page.keyboard.press('Escape');
+
+                // The grid scrolled back to where it was…
+                await expect
+                    .poll(() => grid.evaluate((element) => element.scrollTop), {
+                        timeout: 10_000,
+                    })
+                    .toBeGreaterThan(scrolled - 3);
+                await expect
+                    .poll(async () =>
+                        Math.abs(
+                            (await grid.evaluate(
+                                (element) => element.scrollTop
+                            )) - scrolled
+                        )
+                    )
+                    .toBeLessThanOrEqual(2);
+                // …the card is back where it was clicked, and shown…
+                await expect
+                    .poll(async () => (await poster.boundingBox())?.y ?? -1)
+                    .toBeCloseTo(before?.y ?? 0, 0);
+                const after = await poster.boundingBox();
+                expect(after).not.toBeNull();
+                expect(before).not.toBeNull();
+                expect(
+                    Math.abs((after?.y ?? 0) - (before?.y ?? 0))
+                ).toBeLessThanOrEqual(2);
+                expect(
+                    Math.abs((after?.x ?? 0) - (before?.x ?? 0))
+                ).toBeLessThanOrEqual(2);
+                await expect
+                    .poll(() =>
+                        poster.evaluate(
+                            (element) => getComputedStyle(element).visibility
+                        )
+                    )
+                    .toBe('visible');
+                // …and nothing flew back onto it.
+                await expect.poll(() => copiesSeen(page)).toBe(0);
+                await page.screenshot({
+                    path: test
+                        .info()
+                        .outputPath('affiche-retour-grille-defilee.png'),
+                });
+            });
+
+            // The old card's badge (series.md; `badgeDeLaSerie`, D33): a
+            // series whose last episode played is finished reads « À SUIVRE »,
+            // its hint how far — never a « next » number nothing here can
+            // check.
+            await test.step('writes where a started series stands on its card, its hint on hover', async () => {
+                await page.getByTestId('bar-tab-series').click();
+                await expect(page).toHaveURL(/\/series/);
+                // Films' cards are gone (a series' never hands its poster).
+                await expect(
+                    grid.locator('mat-card[data-poster-flight]')
+                ).toHaveCount(0);
+                await expect(grid.locator('mat-card').first()).toBeVisible({
+                    timeout: 30_000,
+                });
+                // Nothing played yet: no series badge anywhere.
+                await expect(grid.getByTestId('grid-card-series')).toHaveCount(
+                    0
+                );
+
+                // Season 1 marked watched from the series' detail (the mock's
+                // series have 8 episodes a season).
+                const title = await clickFirstGridListCard(page);
+                await page.waitForURL(/\/series\/[^/]+\/[^/]+$/);
+                // « ✓ Saison vue », in the row under the seasons (H26 4-5).
+                const season = page.locator(
+                    'app-season-container .season-actions [data-testid="toggle-season-watched"]'
+                );
+                await expect(season).toBeVisible({ timeout: 20_000 });
+                await season.click();
+                await expect(
+                    page.locator('.episode-item--watched')
+                ).toHaveCount(8, { timeout: 15_000 });
+
+                await page.getByTestId('bar-tab-series').click();
+                await expect(page).toHaveURL(/\/series(\?.*)?$/);
+                const card = grid
+                    .locator('mat-card')
+                    .filter({ has: page.locator('.title', { hasText: title }) })
+                    .first();
+                const badge = card.getByTestId('grid-card-series');
+                await expect(badge).toHaveText('UP NEXT', { timeout: 20_000 });
+                await expect(card.getByTestId('grid-card-new')).toHaveCount(0);
+                await expect(card.getByTestId('grid-card-seen')).toHaveCount(0);
+                await expect(card.locator('app-watched-badge')).toHaveCount(0);
+                // The old `.cardBadge`: top left of the card, white on black 72 %.
+                const look = await badge.evaluate((element) => {
+                    const owner = element.closest('mat-card') as HTMLElement;
+                    const b = element.getBoundingClientRect();
+                    const c = owner.getBoundingClientRect();
+                    const s = getComputedStyle(element);
+                    return {
+                        at: [Math.round(b.x - c.x), Math.round(b.y - c.y)],
+                        look: [
+                            s.fontSize,
+                            s.fontWeight,
+                            s.color,
+                            s.backgroundColor,
+                            s.borderTopLeftRadius,
+                        ],
+                        pointer: s.pointerEvents,
+                    };
+                });
+                expect(look).toEqual({
+                    at: [6, 6],
+                    look: [
+                        '10px',
+                        '700',
+                        'rgb(255, 255, 255)',
+                        'rgba(0, 0, 0, 0.72)',
+                        '5px',
+                    ],
+                    pointer: 'auto',
+                });
+                // Its hint on hover says how far: the season's 8 episodes saved
+                // in one second, the last of them.
+                await badge.hover();
+                await expect(
+                    page.locator('.mat-mdc-tooltip').last()
+                ).toHaveText(
+                    /^\s*Watched up to S01E08 — open the details for what comes next\s*$/,
+                    { timeout: 10_000 }
+                );
+            });
         } finally {
             await closeElectronApp(app);
         }

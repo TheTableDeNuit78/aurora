@@ -1,0 +1,13 @@
+diff --git a/libs/ui/playback/src/lib/player-controls/subtitle-style.ts b/libs/ui/playback/src/lib/player-controls/subtitle-style.ts
+index 4501c3918..8467a9b16 100644
+--- a/libs/ui/playback/src/lib/player-controls/subtitle-style.ts
++++ b/libs/ui/playback/src/lib/player-controls/subtitle-style.ts
+@@ -52,7 +52,7 @@ export const SUBTITLE_COLOR_PRESETS: ReadonlyArray<PlayerPreset<string | null>>
+         { value: '#7fdbff', label: 'EMBEDDED_MPV.PLAYER.SUBTITLE_COLOR_CYAN' },
+     ];
+ 
+-export const SUBTITLE_DELAY_STEP_SECONDS = 0.5;
++export const SUBTITLE_DELAY_STEP_SECONDS = 1;
+ 
+ export function readStoredSubtitleStyle(): PlayerSubtitleStyle {
+     try {

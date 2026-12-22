@@ -1,13 +1,13 @@
-diff --git a/libs/portal/shared/ui/src/lib/components/unified-collection/unified-collection-favorites-screen.ts b/libs/portal/shared/ui/src/lib/components/unified-collection/unified-collection-favorites-screen.ts
-index eb87990c1..f0cc1d99a 100644
---- a/libs/portal/shared/ui/src/lib/components/unified-collection/unified-collection-favorites-screen.ts
-+++ b/libs/portal/shared/ui/src/lib/components/unified-collection/unified-collection-favorites-screen.ts
-@@ -88,7 +88,7 @@ export function createFavoritesScreenState(options: {
-         if (!isAurora() || !options.hasScope() || !accountsRead()) {
-             return null;
-         }
--        return accounts().length === 1 ? 'single-account' : 'multi-account';
-+        return accounts().length === 0 ? 'single-account' : 'multi-account';
-     });
-     /**
-      * « Tout » chosen — the old app's first pill —, unless a channel was
+diff --git a/libs/ui/styles/_page-scrollbar.scss b/libs/ui/styles/_page-scrollbar.scss
+index 7c14dde73..599dc7633 100644
+--- a/libs/ui/styles/_page-scrollbar.scss
++++ b/libs/ui/styles/_page-scrollbar.scss
+@@ -9,7 +9,7 @@
+     scrollbar-width: auto;
+ 
+     &::-webkit-scrollbar {
+-        width: 16px;
++        width: 15px;
+         height: 16px;
+     }
+ 

@@ -1,0 +1,13 @@
+diff --git a/libs/portal/catalog/feature/src/lib/category-content-view/catalog-phone-sheets.ts b/libs/portal/catalog/feature/src/lib/category-content-view/catalog-phone-sheets.ts
+index 58e11065a..6a5885768 100644
+--- a/libs/portal/catalog/feature/src/lib/category-content-view/catalog-phone-sheets.ts
++++ b/libs/portal/catalog/feature/src/lib/category-content-view/catalog-phone-sheets.ts
+@@ -107,7 +107,7 @@ export function createCatalogPhoneSheets(page: CatalogPhoneSheetsPage) {
+                 {
+                     titleKey:
+                         page.contentType() === 'series'
+-                            ? SORT_SHEET_SERIES
++                            ? SORT_SHEET_MOVIES
+                             : SORT_SHEET_MOVIES,
+                     options: sortRows(),
+                     chosen,

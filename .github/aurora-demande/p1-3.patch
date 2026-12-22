@@ -1,13 +1,13 @@
-diff --git a/libs/portal/xtream/feature/src/lib/xtream-detail-navigation.ts b/libs/portal/xtream/feature/src/lib/xtream-detail-navigation.ts
-index 81346a5c7..a3d84605f 100644
---- a/libs/portal/xtream/feature/src/lib/xtream-detail-navigation.ts
-+++ b/libs/portal/xtream/feature/src/lib/xtream-detail-navigation.ts
-@@ -103,7 +103,7 @@ export function injectXtreamDetailNavigation(
-                         }
-                     }
-                 }
--                if (categoryId) parent.push(String(categoryId));
-+                if (categoryId && mediaType === 'movie') parent.push(String(categoryId));
-                 return router.serializeUrl(
-                     router.createUrlTree(parent, {
-                         queryParams: route.snapshot.queryParams,
+diff --git a/libs/portal/xtream/feature/src/lib/vod-details/vod-media-facts.util.ts b/libs/portal/xtream/feature/src/lib/vod-details/vod-media-facts.util.ts
+index 45bece156..7e7cc6e5b 100644
+--- a/libs/portal/xtream/feature/src/lib/vod-details/vod-media-facts.util.ts
++++ b/libs/portal/xtream/feature/src/lib/vod-details/vod-media-facts.util.ts
+@@ -111,7 +111,7 @@ function prettyCodec(raw: string | null): string | null {
+     if (!raw) return null;
+     const lower = raw.toLowerCase();
+     if (lower.includes('hevc') || lower.includes('265')) return 'H.265';
+-    if (lower.includes('avc') || lower.includes('264')) return 'H.264';
++    if (lower.includes('avc') || lower.includes('264')) return 'AVC';
+     if (lower.includes('av1')) return 'AV1';
+     if (lower.includes('vp9')) return 'VP9';
+     return raw.toUpperCase();
