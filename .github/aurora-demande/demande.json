@@ -1,0 +1,19 @@
+{
+ "source": "c3d9005131c11de552f5734cf2a10e9aede8b885",
+ "lots": [
+  "commit",
+  "refus.json"
+ ],
+ "base": "335d26889e8c426ca28aafee7ddeddd5f11f6a9b",
+ "copie": null,
+ "verts": [],
+ "fausses": [],
+ "petits": {
+  "verts": [
+   "apps/electron-backend/src/app/events/database/download-reconnect.spec.ts",
+   "apps/electron-backend/src/app/events/database/download-retained-partial.spec.ts"
+  ],
+  "fausses": [],
+  "formes": []
+ }
+}

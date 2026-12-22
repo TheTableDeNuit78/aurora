@@ -10,12 +10,9 @@ import {
     type WaitedSearchRun,
 } from '@iptvnator/portal/shared/data-access';
 import {
-    hiddenTitleKeysOf,
     type IXtreamDataSource,
     isLiveSectionTitle,
-    withoutTitlesHiddenByHand,
     XTREAM_DATA_SOURCE,
-    XtreamHiddenTitlesService,
 } from '@iptvnator/portal/xtream/data-access';
 import { LazySnackBar } from '@iptvnator/services';
 import type {
@@ -32,15 +29,13 @@ const NAMES_SHOWN = 3;
 /**
  * A waited search run as the search page runs it (`executeSearch`): the
  * account's data source, its types and hidden categories; Direct's section
- * titles (« ##### SPORT ##### ») are no title arriving, nor, asked with
- * « Sans ce que tu as caché », one he hid by hand (C637).
+ * titles (« ##### SPORT ##### ») are no title arriving.
  */
 export function waitedSearchRun(
-    source: Pick<IXtreamDataSource, 'searchContent'>,
-    hidden: Pick<XtreamHiddenTitlesService, 'titles'>
+    source: Pick<IXtreamDataSource, 'searchContent'>
 ): WaitedSearchRun {
-    return async (search) => {
-        const found = (
+    return async (search) =>
+        (
             await source.searchContent(
                 search.playlistId,
                 search.term,
@@ -48,13 +43,6 @@ export function waitedSearchRun(
                 search.excludeHidden
             )
         ).filter((item) => item.type !== 'live' || !isLiveSectionTitle(item));
-        return search.excludeHidden
-            ? withoutTitlesHiddenByHand(
-                  found,
-                  hiddenTitleKeysOf(hidden.titles())
-              )
-            : found;
-    };
 }
 
 /**
@@ -72,17 +60,12 @@ export async function checkAfterUpdate(
     waited: WaitedSearchesService,
     source: Pick<IXtreamDataSource, 'searchContent'> | null,
     playlistId: string,
-    outcome: XtreamCatalogUpdateOutcome,
-    hidden: Pick<XtreamHiddenTitlesService, 'titles'>
+    outcome: XtreamCatalogUpdateOutcome
 ): Promise<readonly WaitedSearch[]> {
     if (!source || !updateAddedAny(outcome)) return [];
     if (!waited.searches().some((search) => search.playlistId === playlistId))
         return [];
-    return checkWaitedSearches(
-        waited,
-        playlistId,
-        waitedSearchRun(source, hidden)
-    );
+    return checkWaitedSearches(waited, playlistId, waitedSearchRun(source));
 }
 
 /** Where « Voir » leads: the account's search on the term. */
@@ -290,8 +273,7 @@ export async function sayArrivalsAfterPrepare(
             waited,
             injector.get(XTREAM_DATA_SOURCE, null),
             playlistId,
-            outcome,
-            injector.get(XtreamHiddenTitlesService)
+            outcome
         ).catch(() => undefined);
         await shown;
         const arrivals = waited.takeUnsaid();
