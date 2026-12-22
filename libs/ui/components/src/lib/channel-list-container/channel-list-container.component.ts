@@ -20,7 +20,7 @@ import { Store } from '@ngrx/store';
 import { TranslatePipe } from '@ngx-translate/core';
 import { EpgService } from '@iptvnator/epg/data-access';
 import { PlaylistContextFacade } from '@iptvnator/playlist/shared/util';
-import { injectListSearchTerm } from '@iptvnator/portal/shared/util';
+import { queryParamSignal } from '@iptvnator/portal/shared/util';
 import {
     ChannelActions,
     FavoritesActions,
@@ -211,11 +211,18 @@ export class ChannelListContainerComponent implements OnInit, OnDestroy {
     readonly sidebarToggleRequested = output<void>();
     /** Groups view only: the group whose channels are currently listed. */
     readonly selectedGroupChange = output<string | null>();
-    private readonly barSearchTerm = injectListSearchTerm(this.route);
-    /** The host's own field, else the bar's, each letter as it is typed. */
-    readonly workspaceSearchTerm = computed(() =>
-        foldSearchText((this.searchTerm() ?? this.barSearchTerm()).trim())
+    private readonly routeSearchTerm = queryParamSignal(
+        this.route,
+        'q',
+        (value) => foldSearchText((value ?? '').trim())
     );
+    readonly workspaceSearchTerm = computed(() => {
+        const hostTerm = this.searchTerm();
+        if (hostTerm !== null) {
+            return foldSearchText(hostTerm.trim());
+        }
+        return this.routeSearchTerm();
+    });
 
     readonly currentUrl = toSignal(
         this.router.events.pipe(

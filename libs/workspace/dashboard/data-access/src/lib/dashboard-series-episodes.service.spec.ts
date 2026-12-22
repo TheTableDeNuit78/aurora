@@ -430,7 +430,7 @@ describe('DashboardSeriesEpisodesService', () => {
             expect(status(900)).toBe('loaded');
         });
 
-        it('keeps a list whose refresh failed, and leaves it alone until the retry delay has passed', async () => {
+        it('leaves a list whose refresh failed alone until the retry delay has passed', async () => {
             getSeriesInfo.mockResolvedValueOnce({ episodes: seasons(901) });
             service.request([request(900)], 1);
             await flush();
@@ -516,6 +516,23 @@ describe('DashboardSeriesEpisodesService', () => {
             expect(entry(900)).toEqual({
                 status: 'loaded',
                 seasons: seasons(901, 902),
+            });
+        });
+
+        it('keeps the list when its refresh fails', async () => {
+            getSeriesInfo.mockResolvedValueOnce({ episodes: seasons(901) });
+            service.request([request(900)], 1);
+            await flush();
+
+            now += DASHBOARD_SERIES_EPISODES_MAX_AGE_MS;
+            getSeriesInfo.mockRejectedValueOnce(new Error('Too many requests'));
+            service.request([request(900)], 2);
+            await flush();
+
+            expect(getSeriesInfo).toHaveBeenCalledTimes(2);
+            expect(entry(900)).toEqual({
+                status: 'loaded',
+                seasons: seasons(901),
             });
         });
 

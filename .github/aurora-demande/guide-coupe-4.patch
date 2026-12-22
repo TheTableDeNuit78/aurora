@@ -1,0 +1,15 @@
+diff --git a/apps/electron-backend/src/app/events/epg-query.service.ts b/apps/electron-backend/src/app/events/epg-query.service.ts
+index 202bc17..a6fbac4 100644
+--- a/apps/electron-backend/src/app/events/epg-query.service.ts
++++ b/apps/electron-backend/src/app/events/epg-query.service.ts
+@@ -574,9 +574,7 @@ export class EpgQueryService {
+             return [];
+         }
+ 
+-        return this.selectChannelPrograms(db, channelId, sourceUrls, {
+-            legacyOnly: true,
+-        });
++        return this.selectChannelPrograms(db, channelId, sourceUrls);
+     }
+ 
+     private async selectCurrentProgramsForChannelIds(

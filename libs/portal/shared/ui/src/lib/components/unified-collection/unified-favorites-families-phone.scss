@@ -74,11 +74,9 @@
 
     // The channels: their rows are the grid's own, as on Direct (no gap, as
     // the mock), but without Direct's line between two (`favoris.html` has
-    // none); the next family's 24px under them. Each row brings its own 16px
-    // (`.ligne-chaine`, edge to edge in the mock): the page's gutter is taken
-    // back, or the logos stood 32px in, 16px right of their family's name.
+    // none); the next family's 24px under them.
     .fav-family--channels app-grid-list {
-        margin: 0 -16px;
+        margin-bottom: 0;
         --grid-row-line: transparent;
     }
 

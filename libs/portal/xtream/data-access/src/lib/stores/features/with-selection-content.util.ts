@@ -1,4 +1,4 @@
-import { computed, untracked } from '@angular/core';
+import { untracked } from '@angular/core';
 import {
     cardTitleTranslation,
     channelNameWithoutFrames,
@@ -235,22 +235,6 @@ export const visibleStreamsOfType = (
     return content.filter((item) =>
         visibleCategoryIds.has(Number(item.category_id))
     );
-};
-
-/**
- * One list a type, kept until its titles or its categories change
- * (5-FILMS-F3): each sort and each category opened went through the whole
- * account again, and the showcase tells a changed catalogue by its array.
- */
-export const keptByType = (
-    listOf: (type: ContentType) => XtreamSelectionItem[]
-): ((type: ContentType) => XtreamSelectionItem[]) => {
-    const kept = {
-        live: computed(() => listOf('live')),
-        vod: computed(() => listOf('vod')),
-        series: computed(() => listOf('series')),
-    };
-    return (type) => kept[type]();
 };
 
 const titleOf = (item: XtreamSelectionItem): string =>

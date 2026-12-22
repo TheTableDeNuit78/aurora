@@ -12,13 +12,7 @@ describe('SerialDetailsSeasonWatchService', () => {
     const savePlaybackPositionsBatch = jest.fn();
     const clearPlaybackPositionsBatch = jest.fn();
     const snackBarOpen = jest.fn();
-    /** Ends the click: the rows shown are the saved ones again. */
-    const written = jest.fn();
-    const state = {
-        click: jest.fn(() => written),
-        updateMany: jest.fn(),
-        removeMany: jest.fn(),
-    };
+    const state = { updateMany: jest.fn(), removeMany: jest.fn() };
 
     const position = (contentXtreamId: number): PlaybackPositionData => ({
         contentXtreamId,
@@ -75,22 +69,15 @@ describe('SerialDetailsSeasonWatchService', () => {
     });
 
     it('marks a season through one batch save with season feedback', async () => {
-        const marking = service.handle(
+        const persisted = await service.handle(
             markRequest([101, 102]),
             'playlist-1',
             state,
             () => true,
             'season'
         );
-        // Shown at the click, said once written (5-VU-AU-CLIC-F4).
-        expect(state.click).toHaveBeenCalledWith([
-            [101, position(101)],
-            [102, position(102)],
-        ]);
-        expect(snackBarOpen).not.toHaveBeenCalled();
 
-        expect(await marking).toBe(true);
-        expect(written).toHaveBeenCalledTimes(1);
+        expect(persisted).toBe(true);
         expect(savePlaybackPositionsBatch).toHaveBeenCalledWith('playlist-1', [
             expect.objectContaining({ contentXtreamId: 101 }),
             expect.objectContaining({ contentXtreamId: 102 }),
@@ -133,10 +120,6 @@ describe('SerialDetailsSeasonWatchService', () => {
             { contentXtreamId: 101, contentType: 'episode' },
             { contentXtreamId: 201, contentType: 'episode' },
         ]);
-        expect(state.click).toHaveBeenCalledWith([
-            [101, null],
-            [201, null],
-        ]);
         expect(state.removeMany).toHaveBeenCalledWith([101, 201]);
         expect(snackBarOpen).toHaveBeenCalledWith(
             'XTREAM.SERIES_MARKED_UNWATCHED',
@@ -161,7 +144,7 @@ describe('SerialDetailsSeasonWatchService', () => {
         );
     });
 
-    it('reports a series failure with the series key and gives the rows back', async () => {
+    it('reports a series failure with the series key and keeps state', async () => {
         const consoleError = jest
             .spyOn(console, 'error')
             .mockImplementation(() => undefined);
@@ -176,7 +159,6 @@ describe('SerialDetailsSeasonWatchService', () => {
         );
 
         expect(persisted).toBe(false);
-        expect(written).toHaveBeenCalledTimes(1);
         expect(state.updateMany).not.toHaveBeenCalled();
         expect(snackBarOpen).toHaveBeenCalledWith(
             'XTREAM.SERIES_WATCH_UPDATE_FAILED',
@@ -251,17 +233,6 @@ describe('SerialDetailsSeasonWatchService', () => {
         expect(snackBarOpen).toHaveBeenCalledWith(key, undefined, {
             duration: 5000,
         });
-    });
-
-    it('says one episode whose mark could not be written', () => {
-        service.notifyEpisodeFailed();
-
-        expect(snackBarOpen).toHaveBeenCalledTimes(1);
-        expect(snackBarOpen).toHaveBeenCalledWith(
-            'XTREAM.MOVIE_WATCH_UPDATE_FAILED',
-            undefined,
-            { duration: 5000 }
-        );
     });
 });
 

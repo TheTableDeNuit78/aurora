@@ -156,8 +156,6 @@ export function toLaunchIterationRecord(
         }),
         evidence: Object.freeze({
             capabilities: renderer.capabilities,
-            // Which component moved the mutation counter, and when.
-            domMutationSlices: renderer.domMutationSlices ?? null,
             electronVersion: measurement.electronVersion,
             epochs: Object.freeze({
                 firstCard: renderer.terminal.epochMs,
@@ -210,18 +208,6 @@ export function toLaunchIterationRecord(
                 ({ method, phase }) =>
                     `${phase === 'start' ? '+' : '-'}${method}`
             ),
-            // The first 20 shifts up to the first card and the nodes that
-            // moved: a score above its baseline names its cause.
-            layoutShift: Object.freeze({
-                shiftCount: renderer.shiftCount,
-                shifts: renderer.shifts.map((shift) =>
-                    Object.freeze({
-                        sinceStartMs: roundTenth(shift.sinceStartMs),
-                        sources: shift.sources,
-                        value: Math.round(shift.value * 10_000) / 10_000,
-                    })
-                ),
-            }),
             // Diagnosis only (AURORA_JOURNEY_LOAF=1): absent otherwise.
             ...(renderer.longAnimationFrames === undefined
                 ? {}

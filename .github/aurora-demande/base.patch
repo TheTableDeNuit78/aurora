@@ -1,0 +1,164 @@
+diff --git a/apps/electron-backend/src/app/events/epg-query.service.sqlite.spec.ts b/apps/electron-backend/src/app/events/epg-query.service.sqlite.spec.ts
+index 21dc01f1..832dbe5e 100644
+--- a/apps/electron-backend/src/app/events/epg-query.service.sqlite.spec.ts
++++ b/apps/electron-backend/src/app/events/epg-query.service.sqlite.spec.ts
+@@ -130,45 +130,6 @@ describe('EpgQueryService against a real SQLite database', () => {
+         expect(programs['guide channel 123']?.title).toBe('Show 123');
+     }, 60_000);
+ 
+-    it.each([
+-        ['its own source', SOURCE_URL],
+-        ['no source, an older row', null],
+-    ])(
+-        "returns a busy channel's schedule up to its newest programme, oldest first (%s)",
+-        async (_case, sourceUrl) => {
+-            const count = 5_003;
+-            const minute = (i: number) =>
+-                new Date(nowMs + i * 60_000).toISOString();
+-            const seed = new Database(shared.getDatabasePath());
+-            seed.prepare(
+-                'INSERT INTO epg_channels (id, display_name, source_url) VALUES (?, ?, ?)'
+-            ).run('busy.channel', 'Busy Channel', SOURCE_URL);
+-            const insert = seed.prepare(
+-                'INSERT INTO epg_programs (channel_id, start, stop, title, source_url) VALUES (?, ?, ?, ?, ?)'
+-            );
+-            seed.transaction(() => {
+-                for (let i = 0; i < count; i++) {
+-                    insert.run(
+-                        'busy.channel',
+-                        minute(i),
+-                        minute(i + 1),
+-                        `Show ${i}`,
+-                        sourceUrl
+-                    );
+-                }
+-            })();
+-            seed.close();
+-
+-            const programs = await service.getChannelPrograms('busy.channel', {
+-                sourceUrls: [SOURCE_URL],
+-            });
+-
+-            expect(programs.map((program) => program.title)).toEqual(
+-                Array.from({ length: 5_000 }, (_, i) => `Show ${i + 3}`)
+-            );
+-        }
+-    );
+-
+     it('returns manual mappings from every chunk of a large key list', async () => {
+         const keys = Array.from(
+             { length: CHANNEL_COUNT },
+diff --git a/apps/electron-backend/src/app/events/epg-query.service.ts b/apps/electron-backend/src/app/events/epg-query.service.ts
+index 202bc171..949426ca 100644
+--- a/apps/electron-backend/src/app/events/epg-query.service.ts
++++ b/apps/electron-backend/src/app/events/epg-query.service.ts
+@@ -1,5 +1,5 @@
+ import { epgLogger } from '../util/epg-logger';
+-import { and, desc, eq, inArray, isNull, or, sql, type SQL } from 'drizzle-orm';
++import { and, eq, inArray, isNull, or, sql, type SQL } from 'drizzle-orm';
+ import {
+     ElectronBridgeEpgLookupOptions,
+     EpgChannelMetadata,
+@@ -48,13 +48,6 @@ const SQLITE_MAX_BOUND_PARAMETERS = 32_766;
+  */
+ const CURRENT_PROGRAM_FIXED_PARAMETERS = 3;
+ 
+-/**
+- * Most programmes one channel's schedule returns, counted from the NEWEST: a
+- * busy channel keeps some 2,900 over nine days, and counted from the oldest
+- * its schedule stopped before today.
+- */
+-const CHANNEL_PROGRAMS_LIMIT = 5000;
+-
+ export class EpgQueryService {
+     constructor(private readonly loggerLabel = '[EPG Events]') {}
+ 
+@@ -531,52 +524,59 @@ export class EpgQueryService {
+         return matchedCandidateIds;
+     }
+ 
+-    /** The channel's newest programmes, oldest first. */
+     private async selectChannelPrograms(
+         db: EpgDatabase,
+         channelId: string,
+-        sourceUrls: string[],
+-        options: { legacyOnly?: boolean } = {}
++        sourceUrls: string[]
+     ): Promise<EpgProgramSelectRow[]> {
+-        const newestFirst = await db
++        return (
++            db
++                .select()
++                .from(schema.epgPrograms)
++                .where(
++                    this.withProgramSourceScope(
++                        eq(schema.epgPrograms.channelId, channelId),
++                        sourceUrls
++                    )
++                )
++                // Collapse identical slots from multiple sources in SQL so the
++                // 500-row cap counts distinct programmes, not duplicate rows.
++                .groupBy(
++                    schema.epgPrograms.channelId,
++                    schema.epgPrograms.start,
++                    schema.epgPrograms.title
++                )
++                .orderBy(schema.epgPrograms.start)
++                .limit(500)
++        );
++    }
++
++    private async selectLegacyChannelPrograms(
++        db: EpgDatabase,
++        channelId: string,
++        sourceUrls: string[]
++    ): Promise<EpgProgramSelectRow[]> {
++        if (sourceUrls.length === 0) {
++            return [];
++        }
++
++        return db
+             .select()
+             .from(schema.epgPrograms)
+             .where(
+                 this.withProgramSourceScope(
+                     eq(schema.epgPrograms.channelId, channelId),
+                     sourceUrls,
+-                    options
++                    { legacyOnly: true }
+                 )
+             )
+-            // Collapse identical slots from multiple sources in SQL so the
+-            // cap counts distinct programmes, not duplicate rows.
+             .groupBy(
+                 schema.epgPrograms.channelId,
+                 schema.epgPrograms.start,
+                 schema.epgPrograms.title
+             )
+-            // The GROUP BY's own columns, all one way: SQLite sorts once.
+-            .orderBy(
+-                desc(schema.epgPrograms.channelId),
+-                desc(schema.epgPrograms.start),
+-                desc(schema.epgPrograms.title)
+-            )
+-            .limit(CHANNEL_PROGRAMS_LIMIT);
+-        return newestFirst.reverse();
+-    }
+-
+-    private async selectLegacyChannelPrograms(
+-        db: EpgDatabase,
+-        channelId: string,
+-        sourceUrls: string[]
+-    ): Promise<EpgProgramSelectRow[]> {
+-        if (sourceUrls.length === 0) {
+-            return [];
+-        }
+-
+-        return this.selectChannelPrograms(db, channelId, sourceUrls, {
+-            legacyOnly: true,
+-        });
++            .orderBy(schema.epgPrograms.start)
++            .limit(500);
+     }
+ 
+     private async selectCurrentProgramsForChannelIds(

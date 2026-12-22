@@ -57,8 +57,6 @@ export const PLAYBACK_SETTINGS_SEARCH_ENTRIES: readonly SettingsSearchEntry[] =
             section: 'playback',
             labelKey: 'SETTINGS.FULLSCREEN_CHANNEL_PANEL',
             descriptionKey: 'SETTINGS.FULLSCREEN_CHANNEL_PANEL_DESCRIPTION',
-            phoneDescriptionKey:
-                'SETTINGS.FULLSCREEN_CHANNEL_PANEL_DESCRIPTION_PHONE',
             keywords: ['fullscreen', 'channel list', 'zapping'],
             fallbackId: 'web-player-shared-controls',
         },

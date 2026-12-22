@@ -27,7 +27,6 @@ import {
     type TmdbPersonDetails,
 } from '@iptvnator/shared/tmdb';
 import type { SimilarRailItem } from '@iptvnator/ui/components';
-import { injectShownCredits } from '../shown-recommendations.util';
 import {
     SimilarCatalogItem,
     matchRecommendationsToCatalog,
@@ -297,11 +296,8 @@ export class SerialDetailsCreatorService {
         return lookup;
     }
 
-    /**
-     * Each title once, the open show left out by its TMDB id, and those
-     * hidden by hand (3R-SIMILAIRES-TITRE-MASQUE-F3).
-     */
-    private readonly credits = injectShownCredits(() => {
+    /** Each title once, the open show left out by its TMDB id. */
+    private readonly credits = computed(() => {
         const series = new Map<number, CreatorCredit>();
         const films = new Map<number, CreatorCredit>();
         const ownId = this.ownTmdbId();
@@ -369,11 +365,7 @@ export class SerialDetailsCreatorService {
         const credits = this.credits();
         const local = this.local();
         const cards: CreatorCard[] = [];
-        const kinds: [
-            CreatorKind,
-            SimilarCatalogItem[],
-            readonly CreatorCredit[],
-        ][] = [
+        const kinds: [CreatorKind, SimilarCatalogItem[], CreatorCredit[]][] = [
             ['series', local.series, credits.series],
             ['movie', local.films, credits.films],
         ];

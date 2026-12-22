@@ -5,7 +5,6 @@ import {
     UnifiedFavoritesDataService,
     UnifiedRecentDataService,
 } from '@iptvnator/portal/shared/data-access';
-import { ClickedStars } from '@iptvnator/portal/shared/util';
 import { signal } from '@angular/core';
 import { of } from 'rxjs';
 import { HistorySyncClient } from '@iptvnator/services/history-sync';
@@ -234,11 +233,6 @@ describe('history provider projections', () => {
                     isLoading: signal(true),
                     isFirstLoad: signal(true),
                     favoriteUidSet: signal(new Set<string>()),
-                    heartsKnown: signal(false),
-                    clickedStars: new ClickedStars(),
-                    heartWrites: new Map(),
-                    heartsWritten: 0,
-                    ownChanges: 0,
                     reloadIndicator: {
                         begin: () => undefined,
                         settle: () => undefined,
@@ -252,7 +246,6 @@ describe('history provider projections', () => {
                 portalType: 'stalker',
             });
             expect(items).toHaveLength(2);
-            await collection.heartsRead();
             const live = items!.find((item) => item.contentType === 'live')!;
             const movie = items!.find((item) => item.contentType === 'movie')!;
             expect(collection.favoriteUidSet().has(live.uid)).toBe(true);
@@ -438,10 +431,6 @@ describe('history provider projections', () => {
                 Object.create(UnifiedCollectionDataService.prototype),
                 {
                     favoriteUidSet: signal(new Set<string>()),
-                    clickedStars: new ClickedStars(),
-                    heartWrites: new Map(),
-                    heartsWritten: 0,
-                    ownChanges: 0,
                     favoritesData: favorites,
                 }
             ) as UnifiedCollectionDataService;

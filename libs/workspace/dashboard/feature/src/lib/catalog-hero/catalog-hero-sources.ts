@@ -202,7 +202,7 @@ export class CatalogHeroSources implements DashboardHeroSourcesOverride {
         let items: readonly PortalAddedItem[] | null = null;
         try {
             // The store fills while the page opens: each new list of the
-            // account's titles (`revision`) reads it again.
+            // grid's cards (`revision`) reads it again.
             items = this.fromStore
                 ? this.readStore(
                       this.injector.get(XtreamStore),
@@ -234,8 +234,8 @@ export class CatalogHeroSources implements DashboardHeroSourcesOverride {
         }
         const next = items ?? [];
         const before = this.items();
-        // The same titles: the slides stay as they are (no restart when the
-        // catalogue changes further down).
+        // The same titles: the slides stay as they are (no restart while the
+        // grid loads its next page).
         if (
             !fresh &&
             before !== null &&

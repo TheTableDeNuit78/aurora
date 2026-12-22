@@ -754,7 +754,7 @@ describe('RelayFilmAudio, the film subtitles (3R-TEL-SOUS-TITRES-EMBLEE-F5)', ()
 
     it('has none where the element lists its own sounds (the PC)', () => {
         const { audio } = fakeHost(phoneVideo({ length: 2 }));
-        audio.takeSubtitles({ subtitleTracks: SUBS });
+        audio.takeSubtitles(SUBS);
         expect(audio.filmSubtitles()).toBeNull();
         expect(audio.subtitleLines()).toEqual([]);
     });
@@ -768,7 +768,7 @@ describe('RelayFilmAudio, the film subtitles (3R-TEL-SOUS-TITRES-EMBLEE-F5)', ()
         expect(bridge.listAudioRelayTracks).toHaveBeenCalledTimes(1);
         expect(audio.filmSubtitles()).toBeNull();
 
-        audio.takeSubtitles({ subtitleTracks: [] });
+        audio.takeSubtitles([]);
         expect(audio.filmSubtitles()).toEqual([]);
         expect(audio.subtitleLines()).toEqual([]);
     });
@@ -777,7 +777,7 @@ describe('RelayFilmAudio, the film subtitles (3R-TEL-SOUS-TITRES-EMBLEE-F5)', ()
         const bridge = phoneBridge(undefined, WITH_SUBS);
         const { audio } = fakeHost(phoneVideo(), bridge);
         audio.take([FRENCH, ENGLISH]);
-        audio.takeSubtitles({ subtitleTracks: SUBS });
+        audio.takeSubtitles(SUBS);
         audio.list();
         expect(bridge.listAudioRelayTracks).not.toHaveBeenCalled();
 
@@ -806,7 +806,7 @@ describe('RelayFilmAudio, the film subtitles (3R-TEL-SOUS-TITRES-EMBLEE-F5)', ()
         audio.reset(`${FILM}?next`);
         state.film = filmPayload({ url: `${FILM}?next` });
         expect(audio.filmSubtitles()).toBeNull();
-        audio.takeSubtitles({ subtitleTracks: SUBS });
+        audio.takeSubtitles(SUBS);
         expect(checked(audio.subtitleLines())).toEqual([false, false]);
         // Its own question: the film before's answer does not count.
         audio.list();
@@ -873,22 +873,6 @@ describe('HtmlVideoAudioRelay — the film subtitles listed at once on the phone
         relay.filmAudio.list();
         await flush();
         expect(relay.filmSubtitlesState()).toBe('none');
-
-        // 3R-MENU-SOUS-TITRES-EN-IMAGE-DIT-AUCUN-F4: picture ones, said so —
-        // and forgotten at the next film, that has none.
-        relay.watch({ url: `${FILM}?2` });
-        bridge.listAudioRelayTracks.mockResolvedValueOnce({
-            audioTracks: [FRENCH],
-            subtitleTracks: [],
-            pictureSubtitlesOnly: true,
-        });
-        relay.filmAudio.list();
-        await flush();
-        expect(relay.filmSubtitlesState()).toBe('pictures');
-        relay.watch({ url: `${FILM}?3` });
-        relay.filmAudio.list();
-        await flush();
-        expect(relay.filmSubtitlesState()).toBe('none');
         expect(bridge.openAudioRelay).not.toHaveBeenCalled();
     });
 
@@ -937,21 +921,6 @@ describe('HtmlVideoAudioRelay — the film subtitles listed at once on the phone
         expect(lineIds(relay.filmAudio.subtitleLines())).toEqual([0, 2]);
         relay.filmAudio.list();
         expect(bridge.listAudioRelayTracks).not.toHaveBeenCalled();
-
-        // 3R-MENU-SOUS-TITRES-EN-IMAGE-DIT-AUCUN-F4: picture ones as well.
-        bridge.openAudioRelay.mockResolvedValue({
-            ok: true,
-            token: 'abc',
-            url: RELAY,
-            subtitleTracks: [],
-            pictureSubtitlesOnly: true,
-        });
-        relay.watch({ url: `${FILM}?2` });
-        relay.relayForSubtitles();
-        await flush();
-        video.dispatchEvent(new Event('error'));
-        expect(relay.isActive).toBe(false);
-        expect(relay.filmSubtitlesState()).toBe('pictures');
     });
 
     it('an opening that names none keeps the ones ⚙ read: after the relay fell, ⚙ lists them still', async () => {

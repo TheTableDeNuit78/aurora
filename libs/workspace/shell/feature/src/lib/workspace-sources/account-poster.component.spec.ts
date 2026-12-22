@@ -507,7 +507,6 @@ describe('AccountPosterComponent (T19 Comptes)', () => {
             [
                 ...render({
                     account: OPEN,
-                    canPrepare: true,
                     catalogue,
                 }).element.querySelectorAll('.box')[2].children,
             ].map(read);
