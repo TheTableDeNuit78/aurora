@@ -75,6 +75,20 @@ export function direMessage(texte) {
 }
 
 /**
+ * Le message d'un essai tombé. Un délai dépassé (« Test timeout of 60000ms exceeded. ») ne dit rien seul : Playwright donne dans une
+ * 2e erreur l'appel resté bloqué, et sa pile. Elle se dit aussi, avec ses lignes à nous, de l'aide à l'essai (la 1, 22 déc. 2026).
+ */
+export function direChute(erreurs) {
+    const premier = direMessage(erreurs[0]?.message ?? 'tombé sans message');
+    if (!/^(Test|"[^"]+" hook) timeout of \d+ms exceeded/.test(premier)) return premier;
+    const bloque = erreurs.slice(1).find((e) => e.message);
+    if (!bloque) return `${premier} | l'appel bloqué n'est pas dit`;
+    const pile = [...sansCouleurs(bloque.stack ?? '').matchAll(/^\s*at (.*)$/gm)].map((m) => m[1]).filter((x) => !x.includes('node_modules'));
+    const lignes = pile.map((x) => /([\w.-]+\.[cm]?[jt]s:\d+):\d+/.exec(x)?.[1]).filter(Boolean).slice(0, 4);
+    return `${premier} | bloqué à ${lignes.join(' ← ') || 'une ligne inconnue'} : ${direMessage(bloque.message)}`;
+}
+
+/**
  * Les essais d'un results.json de Playwright, par fichier : joués, sautés, chaque tombé avec ses lignes et son message, les flous
  * (tombés une fois, verts au rejeu), et la ligne où commence chaque essai.
  */
@@ -103,7 +117,7 @@ export function lire(json) {
                         lignes.push({ fichier: m[1], ligne: +m[2] });
                     if (e.location?.file) lignes.push({ fichier: base(e.location.file), ligne: e.location.line });
                 }
-                passage.tombe = { titre: spec.title, lignes, message: direMessage(erreurs[0]?.message ?? 'tombé sans message') };
+                passage.tombe = { titre: spec.title, lignes, message: direChute(erreurs) };
                 f.tombes.push(passage.tombe);
             }
         }
