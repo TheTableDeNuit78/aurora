@@ -1,0 +1,13 @@
+diff --git a/libs/portal/xtream/feature/src/lib/new-titles/new-titles-first-cards.ts b/libs/portal/xtream/feature/src/lib/new-titles/new-titles-first-cards.ts
+index c8c117a7..49b31a61 100644
+--- a/libs/portal/xtream/feature/src/lib/new-titles/new-titles-first-cards.ts
++++ b/libs/portal/xtream/feature/src/lib/new-titles/new-titles-first-cards.ts
+@@ -109,7 +109,7 @@ function afterTheImage(view: Window, run: () => void): () => void {
+     return () => {
+         view.cancelAnimationFrame(frame);
+         view.clearTimeout(timer);
+-        if (idle) view.cancelIdleCallback(idle);
++        
+     };
+ }
+ 

@@ -1,0 +1,13 @@
+diff --git a/libs/portal/xtream/feature/src/lib/new-titles/new-titles-first-cards.ts b/libs/portal/xtream/feature/src/lib/new-titles/new-titles-first-cards.ts
+index c8c117a7..f609aca0 100644
+--- a/libs/portal/xtream/feature/src/lib/new-titles/new-titles-first-cards.ts
++++ b/libs/portal/xtream/feature/src/lib/new-titles/new-titles-first-cards.ts
+@@ -76,7 +76,7 @@ function onScreen(
+ ): NewTitlesCount {
+     const movies = Math.max(kept.movies, Math.min(all.movies, cards));
+     const series =
+-        movies < all.movies
++        movies < 0
+             ? kept.series
+             : Math.max(kept.series, Math.min(all.series, cards - movies));
+     return { movies, series };

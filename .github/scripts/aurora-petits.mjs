@@ -198,32 +198,42 @@ function formeEslint(fichiers) {
     return { etat: 'rouge', dit: `eslint : ${erreurs.length} erreur(s)${erreurs.slice(0, 20).map((e) => `\n    ${e}`).join('')}` };
 }
 
-/** Les programmes de types d'un fichier : celui de ses essais, et celui de la lib ou de l'app s'il n'est pas un essai. */
+/**
+ * Les programmes de types d'un lot, les mêmes que sur le PC (avant-commit.sh, types_court et son pré-vol) : les essais de chaque projet ;
+ * le code par l'app qui le prend — jamais le tsconfig.lib.json d'une lib seule, qui ne connaît pas window.electron. ngc lit aussi les gabarits.
+ */
 export function typesDe(fichiers, existe = existsSync) {
     const r = new Set();
     for (const f of fichiers) {
-        if (!/\.ts$/.test(f)) continue;
-        if (f.startsWith('apps/web-e2e/')) { r.add('apps/web-e2e/tsconfig.json'); continue; }
+        if (!/\.(ts|html)$/.test(f)) continue;
+        if (f.startsWith('apps/web-e2e/')) { r.add('tsc apps/web-e2e/tsconfig.json'); continue; }
         // sans tsconfig.spec.json au-dessus de lui, un essai est vérifié par celui de l'app web
-        r.add(proche(f, ['tsconfig.spec.json'], existe) ?? 'apps/web/tsconfig.spec.json');
+        if (f.endsWith('.ts')) r.add(`tsc ${proche(f, ['tsconfig.spec.json'], existe) ?? 'apps/web/tsconfig.spec.json'}`);
         if (/\.(spec|e2e)\.ts$/.test(f)) continue;
-        const code = proche(f, ['tsconfig.lib.json', 'tsconfig.app.json'], existe);
-        if (code) r.add(code);
+        if (/^(apps\/web|libs)\//.test(f)) r.add('ngc apps/web/tsconfig.app.json');
+        if (/^(apps\/electron-backend|libs)\/.*\.ts$/.test(f)) r.add('tsc apps/electron-backend/tsconfig.app.json');
+        for (const m of ['xtream-mock-server', 'stalker-mock-server'])
+            if (f.startsWith(`apps/${m}/`) || /^libs\/shared\/(interfaces|marketing-fixtures)\/.*\.ts$/.test(f)) r.add(`tsc apps/${m}/tsconfig.json`);
     }
     return [...r].sort();
 }
+const COMPILES = { tsc: ['node_modules/typescript/bin/tsc', '--pretty', 'false'], ngc: ['node_modules/@angular/compiler-cli/bundles/src/bin/ngc.js'] };
 async function formeTypes(fichiers) {
     const confs = typesDe(fichiers);
-    if (!confs.length) return { etat: 'vert', dit: 'types : aucun fichier .ts' };
+    if (!confs.length) return { etat: 'vert', dit: 'types : aucun fichier .ts ni .html' };
     const file = [...confs];
     const rates = [];
     const un = (conf) => new Promise((fini) => {
         let texte = '';
-        const p = spawn(process.execPath, ['node_modules/typescript/bin/tsc', '-p', conf, '--noEmit', '--pretty', 'false']);
+        const [par, projet] = conf.split(' ');
+        const [prog, ...options] = COMPILES[par];
+        const p = spawn(process.execPath, [prog, '-p', projet, '--noEmit', ...options]);
         for (const s of [p.stdout, p.stderr]) s.on('data', (d) => (texte += d));
         p.on('close', (code) => {
-            console.log(`tsc ${conf} : code ${code}\n${texte}`);
-            if (code !== 0) rates.push({ conf, code, erreurs: texte.split('\n').filter((l) => /error TS\d+/.test(l)).map((l) => l.trim().slice(0, 300)), texte });
+            // eslint-disable-next-line no-control-regex
+            texte = texte.replace(/\x1b\[[0-9;]*[A-Za-z]/g, '');
+            console.log(`${conf} : code ${code}\n${texte}`);
+            if (code !== 0) rates.push({ conf, code, erreurs: texte.split('\n').filter((l) => /error (TS|NG)-?\d+/.test(l)).map((l) => l.trim().slice(0, 300)), texte });
             fini();
         });
     });
@@ -249,6 +259,8 @@ async function main(quoi) {
     const g = JSON.parse(process.env.GROUPE || 'null');
     const liste = g?.sorte === 'formes' ? p.formes : g?.rangs?.map((i) => p[g.sorte]?.[i]);
     if (!liste?.length || liste.some((x) => !x)) throw new Error(`groupe illisible : ${process.env.GROUPE}`);
+    // setup-node fait de chaque ligne de tsc et d'eslint une annotation, et GitHub n'en garde que dix par étape : la nôtre s'y perdait (run 51136435497)
+    for (const m of ['tsc', 'eslint-stylish', 'eslint-compact']) console.log(`::remove-matcher owner=${m}::`);
     const t0 = Date.now();
     let j = [];
     if (g.sorte === 'verts') {

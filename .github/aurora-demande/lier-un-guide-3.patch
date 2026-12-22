@@ -1,0 +1,13 @@
+diff --git a/libs/ui/components/src/lib/channel-list-container/epg-mapping-dialog/epg-mapping-dialog.component.ts b/libs/ui/components/src/lib/channel-list-container/epg-mapping-dialog/epg-mapping-dialog.component.ts
+index 716999ee..68b237e8 100644
+--- a/libs/ui/components/src/lib/channel-list-container/epg-mapping-dialog/epg-mapping-dialog.component.ts
++++ b/libs/ui/components/src/lib/channel-list-container/epg-mapping-dialog/epg-mapping-dialog.component.ts
+@@ -112,7 +112,7 @@ export class EpgMappingDialogComponent {
+                     this.loading.set(true);
+                     return defer(
+                         () =>
+-                            this.epgBridge.searchEpgChannels(term) ??
++                            this.epgBridge.getEpgMapping(this.data.channelKey).then(() => this.epgBridge.searchEpgChannels(term)) ??
+                             Promise.resolve([])
+                     ).pipe(
+                         catchError(() => {

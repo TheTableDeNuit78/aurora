@@ -19,7 +19,10 @@ import {
     type XtreamNewTitlesList,
 } from '@iptvnator/services';
 import type { PlaylistMeta } from '@iptvnator/shared/interfaces';
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { XTREAM_CATALOG_SORT_STATE } from '../xtream-catalog-facade.service';
+import { NEW_TITLES_SIZES, newTitlesOnScreen } from './new-titles-first-cards';
 import { XtreamNewTitlesPageComponent } from './xtream-new-titles-page.component';
 
 /** Films' grid, as the page hands it its titles. */
@@ -303,5 +306,232 @@ describe('XtreamNewTitlesPageComponent (3R-NOUVEAUTES-ECRAN)', () => {
         const noAccount = await render(null, {}, []);
         expect(noAccount.find('new-titles-empty')).not.toBeNull();
         expect(noAccount.find('new-titles-empty-movies')).toBeNull();
+    });
+
+    // 5-NOUVEAUTES-F7 — the lock of the cause: the page built every card,
+    // up to 600, before its first image.
+    describe('the cards it builds first (5-NOUVEAUTES-F7)', () => {
+        /** A page 1,000 px wide, 700 high: three rows of four posters. */
+        const SHOWN = 12;
+        const height = window.innerHeight;
+        const idles = window as unknown as {
+            requestIdleCallback?: unknown;
+            cancelIdleCallback?: unknown;
+        };
+        let frames: FrameRequestCallback[];
+
+        beforeEach(() => {
+            frames = [];
+            jest.spyOn(window, 'requestAnimationFrame').mockImplementation(
+                (callback) => frames.push(callback)
+            );
+            jest.spyOn(
+                HTMLElement.prototype,
+                'clientWidth',
+                'get'
+            ).mockReturnValue(1000);
+            setHeight(700);
+        });
+
+        afterEach(() => {
+            jest.restoreAllMocks();
+            setHeight(height);
+            delete idles.requestIdleCallback;
+            delete idles.cancelIdleCallback;
+            document.documentElement.classList.remove('tv-shell');
+        });
+
+        function setHeight(value: number): void {
+            Object.defineProperty(window, 'innerHeight', {
+                configurable: true,
+                writable: true,
+                value,
+            });
+        }
+
+        /** `films` films, then `shows` series. */
+        async function open(films: number, shows: number) {
+            const ids = (from: number, count: number) =>
+                Array.from({ length: count }, (_, index) => from + index);
+            const movies = ids(1, films);
+            const series = ids(1001, shows);
+            const page = await render(
+                {
+                    at: Date.now(),
+                    accounts: [{ playlistId: 'acc', movies, series }],
+                },
+                Object.fromEntries(
+                    [...movies, ...series].map((id) => [id, row(id, 40)])
+                )
+            );
+            /** How many cards each grid holds, always its first titles. */
+            const built = () =>
+                page.grids().map((grid) => {
+                    const from = grid.type() === 'series' ? 1001 : 1;
+                    const shown = grid.items().map((item) => item['xtream_id']);
+                    expect(shown).toEqual(ids(from, shown.length));
+                    return [grid.type(), shown.length];
+                });
+            const press = (chip: string) => {
+                page.find(`new-titles-chip-${chip}`)?.click();
+                page.fixture.detectChanges();
+            };
+            return { ...page, built, press };
+        }
+        type Page = Awaited<ReturnType<typeof open>>;
+
+        /** The frame's callbacks, which run before the image is drawn. */
+        function runFrame({ fixture }: Page): void {
+            frames.splice(0).forEach((frame) => frame(0));
+            fixture.detectChanges();
+        }
+        async function drawImage(page: Page): Promise<void> {
+            runFrame(page);
+            await new Promise((done) => setTimeout(done, 0));
+            page.fixture.detectChanges();
+        }
+
+        it('those its window shows, films first, then the others a few at a time, each lot after an image', async () => {
+            const page = await open(20, 10);
+            expect(page.built()).toEqual([['vod', SHOWN]]);
+            // No title over nothing; the chips count every title.
+            expect(page.find('new-titles-series')).toBeNull();
+            for (const [chip, count] of [
+                ['all', '30'],
+                ['movies', '20'],
+                ['series', '10'],
+            ])
+                expect(
+                    page.find(`new-titles-chip-${chip}`)?.textContent
+                ).toContain(count);
+
+            runFrame(page);
+            expect(page.built()).toEqual([['vod', SHOWN]]);
+            await drawImage(page);
+            expect(page.built()).toEqual([['vod', 20]]);
+            await drawImage(page);
+            expect(page.built()).toEqual([
+                ['vod', 20],
+                ['series', 8],
+            ]);
+            expect(page.find('new-titles-series')).not.toBeNull();
+            await drawImage(page);
+            await drawImage(page);
+            expect(page.built()).toEqual([
+                ['vod', 20],
+                ['series', 10],
+            ]);
+        });
+
+        it('a few films leave their room to the series, at once', async () => {
+            const page = await open(2, 20);
+            expect(page.built()).toEqual([
+                ['vod', 2],
+                ['series', SHOWN - 2],
+            ]);
+        });
+
+        it('a chip keeps the cards it leaves on the page, and starts those it brings back from the window’s', async () => {
+            const page = await open(20, 10);
+            page.press('series');
+            expect(page.built()).toEqual([['series', 10]]);
+            page.press('all');
+            expect(page.built()).toEqual([
+                ['vod', SHOWN],
+                ['series', 10],
+            ]);
+            await drawImage(page);
+            expect(page.built()).toEqual([
+                ['vod', 20],
+                ['series', 10],
+            ]);
+            page.press('movies');
+            expect(page.built()).toEqual([['vod', 20]]);
+        });
+
+        it('waits for an idle moment, and leaves nothing behind when it goes', async () => {
+            const idle = jest.fn().mockReturnValue(7);
+            const cancel = jest.fn();
+            idles.requestIdleCallback = idle;
+            idles.cancelIdleCallback = cancel;
+            const page = await open(20, 0);
+            await drawImage(page);
+            expect(page.built()).toEqual([['vod', SHOWN]]);
+            expect(idle).toHaveBeenCalledTimes(1);
+            idle.mock.calls[0][0]();
+            page.fixture.detectChanges();
+            expect(page.built()).toEqual([['vod', 20]]);
+            TestBed.resetTestingModule();
+
+            idle.mockClear();
+            cancel.mockClear();
+            const gone = await open(20, 0);
+            await drawImage(gone);
+            expect(idle).toHaveBeenCalledTimes(1);
+            expect(cancel).not.toHaveBeenCalled();
+            gone.fixture.destroy();
+            expect(cancel).toHaveBeenCalledWith(7);
+        });
+
+        it('all of them at once on the TV, whose grid keeps its own rows', async () => {
+            document.documentElement.classList.add('tv-shell');
+            const page = await open(20, 10);
+            expect(page.built()).toEqual([
+                ['vod', 20],
+                ['series', 10],
+            ]);
+        });
+
+        it.each([
+            // The PC: full screen and the first window, then very small
+            // posters, and large ones.
+            [1920, 945, 172, 27],
+            [1280, 656, 172, 12],
+            [1920, 945, 112, 70],
+            [1920, 945, 220, 21],
+            // A phone wears its own size, whatever the setting.
+            [390, 700, 220, 8],
+            // The size not read; a page not laid out yet.
+            [1920, 945, NaN, 27],
+            [0, 945, 172, Infinity],
+        ])(
+            'a page %i px wide, %i high, with %i px posters shows %d cards at the most',
+            (width, room, cover, shown) => {
+                expect(newTitlesOnScreen(width, room, cover)).toBe(shown);
+            }
+        );
+
+        it('knows the sizes the sheets give the page and its cards', () => {
+            const sheet = (path: string) =>
+                readFileSync(resolve(__dirname, path), 'utf8').replace(
+                    /\s+/g,
+                    ' '
+                );
+            const grid =
+                '../../../../../shared/ui/src/lib/components/grid-list';
+            const page = sheet('xtream-new-titles-page.component.scss');
+            const pc = sheet(`${grid}/grid-list-aurora.scss`);
+            const phone = sheet(`${grid}/grid-list-phone.scss`);
+            const sizes = NEW_TITLES_SIZES;
+
+            expect(page).toContain('.new-titles { padding: 20px 40px 40px;');
+            expect(page).toContain('h1 { margin: 0; font-size: 28px;');
+            expect(page).toContain('margin: 24px 0 13px;');
+            expect(page).toContain('h3 { margin: 0; font-size: 18px;');
+            expect([sizes.sides, sizes.above]).toEqual([80, 103]);
+
+            expect(pc).toContain(
+                `minmax(var(--cover-rail-width, ${sizes.cover}px), 1fr) );`
+            );
+            expect(pc).toContain(`gap: ${sizes.gap}px; }`);
+            expect(pc).toContain(
+                '.title { margin-top: 6px; padding: 0; text-align: start; font-size: 13px; line-height: 1.35;'
+            );
+            expect(sizes.name).toBe(6 + Math.floor(13 * 1.35));
+
+            expect(phone).toContain(
+                `minmax(${sizes.phoneCover}px, 1fr)); gap: 14px ${sizes.phoneGap}px;`
+            );
+        });
     });
 });

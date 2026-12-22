@@ -3,7 +3,6 @@ import {
     fakeAsync,
     flushMicrotasks,
     TestBed,
-    tick,
 } from '@angular/core/testing';
 import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
 import { MatSnackBar } from '@angular/material/snack-bar';
@@ -18,12 +17,20 @@ describe('EPG mapping search recovery', () => {
     let fixture: ComponentFixture<EpgMappingDialogComponent>;
     const matches = [{ id: 'demo', displayName: 'Demo news', iconUrl: null }];
     const bridge = {
-        getEpgMapping: jest.fn().mockResolvedValue(null),
+        getEpgMapping: jest.fn(),
         searchEpgChannels: jest.fn(),
     };
+    let answerLink: (link: { epgChannelId: string } | null) => void;
 
     beforeEach(async () => {
         bridge.searchEpgChannels.mockReset().mockResolvedValue(matches);
+        // The channel's link of today stays unread until a test answers it:
+        // neither the window nor a search may wait for it.
+        bridge.getEpgMapping.mockReturnValue(
+            new Promise((resolve) => {
+                answerLink = resolve;
+            })
+        );
         await TestBed.configureTestingModule({
             imports: [EpgMappingDialogComponent, TranslateModule.forRoot()],
             providers: [
@@ -44,7 +51,6 @@ describe('EPG mapping search recovery', () => {
 
     function search(term: string) {
         fixture.componentInstance.onSearchInput(term);
-        tick(301);
         flushMicrotasks();
         fixture.detectChanges();
     }
@@ -73,11 +79,30 @@ describe('EPG mapping search recovery', () => {
         search('news');
         expect(fixture.componentInstance.searchFailed()).toBe(true);
         fixture.nativeElement.querySelector('[role="status"] button').click();
-        tick(301);
         flushMicrotasks();
         expect(bridge.searchEpgChannels).toHaveBeenLastCalledWith('news');
         expect(fixture.componentInstance.results()).toEqual(matches);
         expect(fixture.componentInstance.searchFailed()).toBe(false);
+    }));
+
+    // The lock of the cause (the Direct's gestures, series 5): each letter
+    // waited 300 ms for a question the database answers in 3 at most.
+    it('asks at each letter, without a pause, and drops the answer of a letter typed over', fakeAsync(() => {
+        let answerFirst: (found: typeof matches) => void = () => undefined;
+        bridge.searchEpgChannels.mockReturnValueOnce(
+            new Promise((resolve) => (answerFirst = resolve))
+        );
+        fixture.componentInstance.onSearchInput('de');
+        expect(bridge.searchEpgChannels).toHaveBeenLastCalledWith('de');
+        fixture.componentInstance.onSearchInput('dem');
+        expect(bridge.searchEpgChannels).toHaveBeenLastCalledWith('dem');
+        flushMicrotasks();
+        expect(fixture.componentInstance.results()).toEqual(matches);
+
+        answerFirst([{ id: 'late', displayName: 'Too late', iconUrl: null }]);
+        flushMicrotasks();
+        expect(fixture.componentInstance.results()).toEqual(matches);
+        expect(fixture.componentInstance.loading()).toBe(false);
     }));
 
     // Hugo, 19 Dec 2026 at 01:12: every screen of IPTVnator's is made again.
@@ -96,12 +121,34 @@ describe('EPG mapping search recovery', () => {
         expect(text('.epg-mapping-empty')).toEqual([
             'EPG_MAPPING_DIALOG.LOADING',
         ]);
-        tick(301);
         flushMicrotasks();
         fixture.detectChanges();
         expect(text('.epg-mapping-empty')).toEqual([
             'EPG_MAPPING_DIALOG.NO_RESULTS',
         ]);
+    }));
+
+    it('opens and searches while the link of today is still being read, then names it', fakeAsync(() => {
+        const current = () => text('.epg-mapping-current strong');
+        search('demo');
+        expect(text('.epg-mapping-result__name')).toEqual(['Demo news']);
+        expect(current()).toEqual(['EPG_MAPPING_DIALOG.NO_MAPPING']);
+
+        let answerName!: (rows: typeof matches) => void;
+        bridge.searchEpgChannels.mockReturnValueOnce(
+            new Promise((resolve) => {
+                answerName = resolve;
+            })
+        );
+        answerLink({ epgChannelId: 'demo' });
+        flushMicrotasks();
+        fixture.detectChanges();
+        expect(current()).toEqual(['demo']);
+
+        answerName(matches);
+        flushMicrotasks();
+        fixture.detectChanges();
+        expect(current()).toEqual(['Demo news (demo)']);
     }));
 
     it('shows which channel is chosen, in a word and to a screen reader', fakeAsync(() => {

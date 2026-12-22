@@ -1,56 +1,155 @@
 {
- "source": "c3d9005131c11de552f5734cf2a10e9aede8b885",
+ "source": "06104c7e53e93d96a30dd4139d1cd7a515f3a413",
  "lots": [
-  "commit",
-  "serie3-master.json",
-  "guide.json"
+  "f7",
+  "f7-icone.cjs",
+  "f7-serie5.cjs"
  ],
- "base": "335d26889e8c426ca28aafee7ddeddd5f11f6a9b",
- "copie": null,
+ "base": "5bc32b4af4c2cb4ad318bc0690dedf7ac9113a7c",
+ "copie": "f7",
  "verts": [],
  "fausses": [],
  "petits": {
   "verts": [
-   "apps/web/src/styles.phone-scrollbar.spec.ts",
-   "libs/portal/shared/ui/src/lib/components/unified-collection/unified-favorites-families-phone.spec.ts",
-   "libs/portal/shared/ui/src/lib/components/unified-collection/unified-history-actions.spec.ts",
-   "libs/ui/playback/src/lib/player-controls/player-controls.component.subtitle-settings.spec.ts",
-   "libs/workspace/shell/feature/src/lib/workspace-shell/components/workspace-shell-header/workspace-shell-header.phone.spec.ts"
+   "libs/playlist/m3u/feature-player/src/lib/video-player/video-player-sidebar.spec.ts",
+   "libs/portal/shared/ui/src/lib/components/unified-collection/unified-collection-page-phone.spec.ts",
+   "libs/portal/xtream/feature/src/lib/new-titles/xtream-new-titles-page.component.spec.ts",
+   "libs/portal/xtream/feature/src/lib/search-results/search-wait.component.spec.ts",
+   "libs/ui/components/src/lib/channel-list-container/epg-mapping-dialog/epg-mapping-dialog.component.spec.ts"
   ],
   "fausses": [
    {
-    "id": "guide-1",
+    "id": "icone-tri-1",
     "specs": [
-     "libs/workspace/shell/feature/src/lib/workspace-shell/components/workspace-shell-header/workspace-shell-header.phone.spec.ts"
+     "libs/portal/shared/ui/src/lib/components/unified-collection/unified-collection-page-phone.spec.ts"
     ],
-    "tombe": "draws no guide button",
-    "dit": "le téléphone dessine encore le bouton du Guide"
+    "tombe": "draws the field, the pills and the sort as the mock-ups",
+    "dit": "l'icône du tri remise sur la ligne d'écriture"
    },
    {
-    "id": "guide-2",
+    "id": "icone-tri-2",
     "specs": [
-     "libs/workspace/shell/feature/src/lib/workspace-shell/components/workspace-shell-header/workspace-shell-header.phone.spec.ts"
+     "libs/playlist/m3u/feature-player/src/lib/video-player/video-player-sidebar.spec.ts"
     ],
-    "tombe": "draws no guide button",
-    "dit": "tout bouton de page se cache au téléphone, pas seulement le Guide"
+    "tombe": "keeps the chevron in the middle of its button",
+    "dit": "le chevron de la liste remis sur la ligne d’écriture"
    },
    {
-    "id": "guide-3",
+    "id": "lier-un-guide-1",
     "specs": [
-     "libs/workspace/shell/feature/src/lib/workspace-shell/components/workspace-shell-header/workspace-shell-header.phone.spec.ts"
+     "libs/ui/components/src/lib/channel-list-container/epg-mapping-dialog/epg-mapping-dialog.component.spec.ts"
     ],
-    "tombe": "draws no guide button",
-    "dit": "le PC perd aussi le bouton"
+    "tombe": "asks at each letter, without a pause",
+    "dit": "une pause avant de chercher"
    },
    {
-    "id": "guide-4",
+    "id": "lier-un-guide-2",
     "specs": [
-     "libs/workspace/shell/feature/src/lib/workspace-shell/components/workspace-shell-header/workspace-shell-header.phone.spec.ts"
+     "libs/ui/components/src/lib/channel-list-container/epg-mapping-dialog/epg-mapping-dialog.component.spec.ts"
     ],
-    "tombe": "draws no guide button",
-    "dit": "le Guide d’une liste M3U reste au téléphone"
+    "tombe": "drops the answer of a letter typed over",
+    "dit": "la réponse d’une vieille lettre gardée"
+   },
+   {
+    "id": "lier-un-guide-3",
+    "specs": [
+     "libs/ui/components/src/lib/channel-list-container/epg-mapping-dialog/epg-mapping-dialog.component.spec.ts"
+    ],
+    "tombe": "while the link of today is still being read",
+    "dit": "la recherche attend le lien d’aujourd’hui"
+   },
+   {
+    "id": "lier-un-guide-4",
+    "specs": [
+     "libs/ui/components/src/lib/channel-list-container/epg-mapping-dialog/epg-mapping-dialog.component.spec.ts"
+    ],
+    "tombe": "while the link of today is still being read",
+    "dit": "le lien d’aujourd’hui jamais montré"
+   },
+   {
+    "id": "lier-un-guide-5",
+    "specs": [
+     "libs/ui/components/src/lib/channel-list-container/epg-mapping-dialog/epg-mapping-dialog.component.spec.ts"
+    ],
+    "tombe": "while the link of today is still being read",
+    "dit": "le nom du lien à l’envers"
+   },
+   {
+    "id": "nouveautes-1",
+    "specs": [
+     "libs/portal/xtream/feature/src/lib/new-titles/xtream-new-titles-page.component.spec.ts"
+    ],
+    "tombe": "those its window shows",
+    "dit": "la cause : tout dessiné d’un coup"
+   },
+   {
+    "id": "nouveautes-2",
+    "specs": [
+     "libs/portal/xtream/feature/src/lib/new-titles/xtream-new-titles-page.component.spec.ts"
+    ],
+    "tombe": "those its window shows",
+    "dit": "le lot avant l’image"
+   },
+   {
+    "id": "nouveautes-3",
+    "specs": [
+     "libs/portal/xtream/feature/src/lib/new-titles/xtream-new-titles-page.component.spec.ts"
+    ],
+    "tombe": null,
+    "dit": "les séries avant le dernier film"
+   },
+   {
+    "id": "nouveautes-4",
+    "specs": [
+     "libs/portal/xtream/feature/src/lib/new-titles/xtream-new-titles-page.component.spec.ts"
+    ],
+    "tombe": "a chip keeps",
+    "dit": "une puce qui revient redessine tout"
+   },
+   {
+    "id": "nouveautes-5",
+    "specs": [
+     "libs/portal/xtream/feature/src/lib/new-titles/xtream-new-titles-page.component.spec.ts"
+    ],
+    "tombe": "waits for an idle moment",
+    "dit": "le lot laissé en route"
+   },
+   {
+    "id": "nouveautes-6",
+    "specs": [
+     "libs/portal/xtream/feature/src/lib/new-titles/xtream-new-titles-page.component.spec.ts"
+    ],
+    "tombe": "on the TV",
+    "dit": "la télé touchée"
+   },
+   {
+    "id": "previens-moi-1",
+    "specs": [
+     "libs/portal/xtream/feature/src/lib/search-results/search-wait.component.spec.ts"
+    ],
+    "tombe": "its click keeps the search with its account and the filters on screen",
+    "dit": "le clic attend avant de garder la recherche"
+   },
+   {
+    "id": "previens-moi-2",
+    "specs": [
+     "libs/portal/xtream/feature/src/lib/search-results/search-wait.component.spec.ts"
+    ],
+    "tombe": "its click keeps the search with its account and the filters on screen",
+    "dit": "le clic attend avant de l’ôter"
    }
   ],
-  "formes": []
+  "formes": [
+   "libs/playlist/m3u/feature-player/src/lib/video-player/video-player-sidebar.spec.ts",
+   "libs/playlist/m3u/feature-player/src/lib/video-player/video-player.component.scss",
+   "libs/portal/shared/ui/src/lib/components/unified-collection/unified-collection-page-phone.scss",
+   "libs/portal/shared/ui/src/lib/components/unified-collection/unified-collection-page-phone.spec.ts",
+   "libs/portal/xtream/feature/src/lib/new-titles/new-titles-first-cards.ts",
+   "libs/portal/xtream/feature/src/lib/new-titles/xtream-new-titles-page.component.html",
+   "libs/portal/xtream/feature/src/lib/new-titles/xtream-new-titles-page.component.spec.ts",
+   "libs/portal/xtream/feature/src/lib/new-titles/xtream-new-titles-page.component.ts",
+   "libs/ui/components/src/lib/channel-list-container/epg-mapping-dialog/epg-mapping-dialog.component.spec.ts",
+   "libs/ui/components/src/lib/channel-list-container/epg-mapping-dialog/epg-mapping-dialog.component.ts"
+  ]
  }
 }

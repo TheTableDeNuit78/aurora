@@ -1,0 +1,13 @@
+diff --git a/libs/portal/xtream/feature/src/lib/search-results/search-wait.component.ts b/libs/portal/xtream/feature/src/lib/search-results/search-wait.component.ts
+index 1812e9da..67745451 100644
+--- a/libs/portal/xtream/feature/src/lib/search-results/search-wait.component.ts
++++ b/libs/portal/xtream/feature/src/lib/search-results/search-wait.component.ts
+@@ -161,7 +161,7 @@ export class SearchWaitComponent {
+         });
+     }
+ 
+-    protected wait(): void {
++    protected async wait(): Promise<void> { await Promise.resolve();
+         const playlistId = this.playlistId();
+         if (!playlistId) return;
+         const filters = this.filters();

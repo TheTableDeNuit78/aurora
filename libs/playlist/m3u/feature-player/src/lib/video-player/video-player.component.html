@@ -32,11 +32,7 @@
                 type="button"
                 class="sidebar-collapse-toggle"
                 [attr.aria-label]="'LAYOUT.HIDE_CHANNELS_LIST' | translate"
-                [matTooltip]="
-                    'LAYOUT.TOGGLE_SIDEBAR_TOOLTIP'
-                        | translate
-                        | onTouch: ('LAYOUT.HIDE_CHANNELS_LIST' | translate)
-                "
+                [matTooltip]="'LAYOUT.TOGGLE_SIDEBAR_TOOLTIP' | translate"
                 [attr.aria-pressed]="isSidebarCollapsed()"
                 (click)="toggleSidebar()"
             >
@@ -88,11 +84,7 @@
             type="button"
             class="sidebar-restore"
             [attr.aria-label]="'LAYOUT.SHOW_CHANNELS_LIST' | translate"
-            [matTooltip]="
-                'LAYOUT.TOGGLE_SIDEBAR_TOOLTIP'
-                    | translate
-                    | onTouch: ('LAYOUT.SHOW_CHANNELS_LIST' | translate)
-            "
+            [matTooltip]="'LAYOUT.TOGGLE_SIDEBAR_TOOLTIP' | translate"
             [attr.aria-pressed]="isSidebarCollapsed()"
             (click)="toggleSidebar()"
         >

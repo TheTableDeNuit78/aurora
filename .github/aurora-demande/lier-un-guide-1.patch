@@ -1,0 +1,13 @@
+diff --git a/libs/ui/components/src/lib/channel-list-container/epg-mapping-dialog/epg-mapping-dialog.component.ts b/libs/ui/components/src/lib/channel-list-container/epg-mapping-dialog/epg-mapping-dialog.component.ts
+index 716999ee..7a3c8a67 100644
+--- a/libs/ui/components/src/lib/channel-list-container/epg-mapping-dialog/epg-mapping-dialog.component.ts
++++ b/libs/ui/components/src/lib/channel-list-container/epg-mapping-dialog/epg-mapping-dialog.component.ts
+@@ -136,7 +136,7 @@ export class EpgMappingDialogComponent {
+     onSearchInput(value: string): void {
+         this.selectedId.set(null);
+         this.searchTerm.set(value);
+-        this.search$.next(value);
++        setTimeout(() => this.search$.next(value), 300);
+     }
+ 
+     retrySearch(): void {

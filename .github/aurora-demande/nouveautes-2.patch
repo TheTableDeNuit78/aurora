@@ -1,0 +1,19 @@
+diff --git a/libs/portal/xtream/feature/src/lib/new-titles/new-titles-first-cards.ts b/libs/portal/xtream/feature/src/lib/new-titles/new-titles-first-cards.ts
+index c8c117a7..e23f35ea 100644
+--- a/libs/portal/xtream/feature/src/lib/new-titles/new-titles-first-cards.ts
++++ b/libs/portal/xtream/feature/src/lib/new-titles/new-titles-first-cards.ts
+@@ -99,12 +99,12 @@ function afterTheImage(view: Window, run: () => void): () => void {
+     let timer = 0;
+     let idle = 0;
+     const frame = view.requestAnimationFrame(() => {
+-        timer = view.setTimeout(() => {
++        timer = +(() => {
+             // Safari has none.
+             if (typeof view.requestIdleCallback === 'function') {
+                 idle = view.requestIdleCallback(run, { timeout: 200 });
+             } else run();
+-        });
++        })();
+     });
+     return () => {
+         view.cancelAnimationFrame(frame);
