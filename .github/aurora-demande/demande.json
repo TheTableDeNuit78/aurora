@@ -1,8 +1,8 @@
 {
- "source": "7acd14f0ad575316a41169c47fa82ca5af721dd8",
+ "source": "06c8b56cd98f1e6bf3e39bab8f6447b2c9f6f13d",
  "lots": [
   "f7",
-  "retour.cjs"
+  "serie5-corriges.cjs"
  ],
  "base": "ab2135f3d525dec8fedb09aa96ffcc85d925bf76",
  "copie": "f7",
@@ -10,94 +10,126 @@
  "fausses": [],
  "petits": {
   "verts": [
-   "libs/portal/xtream/feature/src/lib/new-titles/xtream-new-titles-page.component.spec.ts"
+   "libs/portal/xtream/feature/src/lib/new-titles/xtream-new-titles-page.component.spec.ts",
+   "libs/portal/xtream/feature/src/lib/search-results/search-wait.component.spec.ts",
+   "libs/ui/components/src/lib/channel-list-container/epg-mapping-dialog/epg-mapping-dialog.component.spec.ts"
   ],
   "fausses": [
    {
-    "id": "retour-1",
+    "id": "lier-un-guide-1",
     "specs": [
-     "libs/portal/xtream/feature/src/lib/new-titles/xtream-new-titles-page.component.spec.ts"
+     "libs/ui/components/src/lib/channel-list-container/epg-mapping-dialog/epg-mapping-dialog.component.spec.ts"
     ],
-    "tombe": "in the very render that draws it",
-    "dit": "la cause : la place n’est plus rendue"
+    "tombe": "asks at each letter, without a pause",
+    "dit": "une pause avant de chercher"
    },
    {
-    "id": "retour-2",
+    "id": "lier-un-guide-2",
     "specs": [
-     "libs/portal/xtream/feature/src/lib/new-titles/xtream-new-titles-page.component.spec.ts"
+     "libs/ui/components/src/lib/channel-list-container/epg-mapping-dialog/epg-mapping-dialog.component.spec.ts"
     ],
-    "tombe": "in the very render that draws it",
-    "dit": "la place rendue une image trop tard"
+    "tombe": "drops the answer of a letter typed over",
+    "dit": "la réponse d’une vieille lettre gardée"
    },
    {
-    "id": "retour-3",
+    "id": "lier-un-guide-3",
     "specs": [
-     "libs/portal/xtream/feature/src/lib/new-titles/xtream-new-titles-page.component.spec.ts"
+     "libs/ui/components/src/lib/channel-list-container/epg-mapping-dialog/epg-mapping-dialog.component.spec.ts"
     ],
-    "tombe": "in the very render that draws it",
-    "dit": "la pastille perdue"
+    "tombe": "while the link of today is still being read",
+    "dit": "la recherche attend le lien d’aujourd’hui"
    },
    {
-    "id": "retour-4",
+    "id": "lier-un-guide-4",
     "specs": [
-     "libs/portal/xtream/feature/src/lib/new-titles/xtream-new-titles-page.component.spec.ts"
+     "libs/ui/components/src/lib/channel-list-container/epg-mapping-dialog/epg-mapping-dialog.component.spec.ts"
     ],
-    "tombe": "in the very render that draws it",
-    "dit": "le premier lot s’arrête à une fenêtre"
+    "tombe": "while the link of today is still being read",
+    "dit": "le lien d’aujourd’hui jamais montré"
    },
    {
-    "id": "retour-5",
+    "id": "lier-un-guide-5",
     "specs": [
-     "libs/portal/xtream/feature/src/lib/new-titles/xtream-new-titles-page.component.spec.ts"
+     "libs/ui/components/src/lib/channel-list-container/epg-mapping-dialog/epg-mapping-dialog.component.spec.ts"
     ],
-    "tombe": "a series left at the top",
-    "dit": "les derniers films pas mis en page avant la série"
+    "tombe": "while the link of today is still being read",
+    "dit": "le nom du lien à l’envers"
    },
    {
-    "id": "retour-6",
+    "id": "nouveautes-1",
     "specs": [
      "libs/portal/xtream/feature/src/lib/new-titles/xtream-new-titles-page.component.spec.ts"
     ],
-    "tombe": "the same px",
-    "dit": "un titre parti : plus rien"
+    "tombe": "those its window shows",
+    "dit": "la cause : tout dessiné d’un coup"
    },
    {
-    "id": "retour-7",
+    "id": "nouveautes-2",
     "specs": [
      "libs/portal/xtream/feature/src/lib/new-titles/xtream-new-titles-page.component.spec.ts"
     ],
-    "tombe": "a new visit, new titles arrived since",
-    "dit": "une visite neuve prend la place"
+    "tombe": "those its window shows",
+    "dit": "le lot avant l’image"
    },
    {
-    "id": "retour-8",
+    "id": "nouveautes-3",
     "specs": [
      "libs/portal/xtream/feature/src/lib/new-titles/xtream-new-titles-page.component.spec.ts"
     ],
-    "tombe": "a new visit, new titles arrived since",
-    "dit": "des titres arrivés depuis gardent la place"
+    "tombe": "those its window shows",
+    "dit": "les séries avant le dernier film"
    },
    {
-    "id": "retour-9",
+    "id": "nouveautes-4",
     "specs": [
      "libs/portal/xtream/feature/src/lib/new-titles/xtream-new-titles-page.component.spec.ts"
     ],
-    "tombe": "a new visit, new titles arrived since",
+    "tombe": "a chip keeps",
+    "dit": "une puce qui revient redessine tout"
+   },
+   {
+    "id": "nouveautes-5",
+    "specs": [
+     "libs/portal/xtream/feature/src/lib/new-titles/xtream-new-titles-page.component.spec.ts"
+    ],
+    "tombe": "waits for an idle moment",
+    "dit": "le lot laissé en route"
+   },
+   {
+    "id": "nouveautes-6",
+    "specs": [
+     "libs/portal/xtream/feature/src/lib/new-titles/xtream-new-titles-page.component.spec.ts"
+    ],
+    "tombe": "on the TV",
     "dit": "la télé touchée"
    },
    {
-    "id": "retour-10",
+    "id": "nouveautes-7",
     "specs": [
      "libs/portal/xtream/feature/src/lib/new-titles/xtream-new-titles-page.component.spec.ts"
     ],
-    "tombe": "a second Back pressed",
-    "dit": "un 2e Retour pendant la lecture oublie la place"
+    "tombe": "a few films leave their room",
+    "dit": "les séries n’ont plus la place laissée par les films"
+   },
+   {
+    "id": "previens-moi-1",
+    "specs": [
+     "libs/portal/xtream/feature/src/lib/search-results/search-wait.component.spec.ts"
+    ],
+    "tombe": "its click keeps the search with its account and the filters on screen",
+    "dit": "le clic attend avant de garder la recherche"
+   },
+   {
+    "id": "previens-moi-2",
+    "specs": [
+     "libs/portal/xtream/feature/src/lib/search-results/search-wait.component.spec.ts"
+    ],
+    "tombe": "its click keeps the search with its account and the filters on screen",
+    "dit": "le clic attend avant de l’ôter"
    }
   ],
   "formes": [
-   "libs/portal/shared/ui/src/index.ts",
    "libs/portal/xtream/feature/src/lib/new-titles/new-titles-first-cards.ts",
-   "libs/portal/xtream/feature/src/lib/new-titles/new-titles-place.ts",
    "libs/portal/xtream/feature/src/lib/new-titles/xtream-new-titles-page.component.html",
    "libs/portal/xtream/feature/src/lib/new-titles/xtream-new-titles-page.component.spec.ts",
    "libs/portal/xtream/feature/src/lib/new-titles/xtream-new-titles-page.component.ts",

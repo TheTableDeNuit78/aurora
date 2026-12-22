@@ -48,14 +48,12 @@ const PHONE_BELOW = 700;
 
 /**
  * How many cards a page `width` wide shows in `height`, at the most: whole
- * rows. A page not laid out yet cannot tell: all of them. `scrolled`: its
- * titles are past, and one more row is cut at the top.
+ * rows. A page not laid out yet cannot tell: all of them.
  */
 export function newTitlesOnScreen(
     width: number,
     height: number,
-    cover: number,
-    scrolled = false
+    cover: number
 ): number {
     if (!(width > 0) || !(height > 0)) return Infinity;
     const sizes = NEW_TITLES_SIZES;
@@ -64,10 +62,9 @@ export function newTitlesOnScreen(
     if (phone) card = Math.min(card, sizes.phoneCover);
     const gap = phone ? sizes.phoneGap : sizes.gap;
     const columns = Math.floor((width - sizes.sides + gap) / (card + gap));
-    const row = card * 1.5 + sizes.name + gap;
-    const rows = scrolled
-        ? Math.ceil(height / row) + 1
-        : Math.ceil((height - sizes.above) / row);
+    const rows = Math.ceil(
+        (height - sizes.above) / (card * 1.5 + sizes.name + gap)
+    );
     return Math.max(1, columns) * Math.max(1, rows);
 }
 
@@ -124,21 +121,16 @@ function afterTheImage(view: Window, run: () => void): () => void {
  * `movies` and `series` are those of the chosen chip, whole; none: hidden. A
  * chip that leaves a kind on the page leaves its cards; one that brings it
  * back starts it again from the window's.
- *
- * `before`, on a Back to a page left scrolled down: how many cards come
- * before the title that was at the top. The first ones go down to there, or
- * the page would be too short to be given its place.
  */
 export function newTitlesFirstCards(
     movies: Titles,
-    series: Titles,
-    before: number | null = null
+    series: Titles
 ): NewTitlesFirstCards {
     const host: HTMLElement = inject(ElementRef).nativeElement;
     const document = inject(DOCUMENT);
     const view = document.defaultView;
 
-    const windowCards = (scrolled: boolean): number => {
+    const windowCards = (): number => {
         // The TV's grid keeps a window of rows of its own (`grid-window.ts`).
         const tv = document.documentElement.classList.contains('tv-shell');
         if (!view || tv) return Infinity;
@@ -149,8 +141,7 @@ export function newTitlesFirstCards(
                 view
                     .getComputedStyle(host)
                     .getPropertyValue('--cover-rail-width')
-            ),
-            scrolled
+            )
         );
     };
 
@@ -165,14 +156,9 @@ export function newTitlesFirstCards(
                 movies: Math.min(previous?.value.movies ?? 0, wanted.movies),
                 series: Math.min(previous?.value.series ?? 0, wanted.series),
             };
-            if (wanted.movies + wanted.series === 0) return kept;
-            const drawn = previous?.value;
-            const first = !drawn || drawn.movies + drawn.series === 0;
-            const cards =
-                first && before !== null
-                    ? before + windowCards(true)
-                    : windowCards(false);
-            return onScreen(kept, wanted, cards);
+            return wanted.movies + wanted.series > 0
+                ? onScreen(kept, wanted, windowCards())
+                : kept;
         },
     });
     effect((onCleanup) => {

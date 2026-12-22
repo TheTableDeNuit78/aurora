@@ -1,0 +1,13 @@
+diff --git a/libs/portal/xtream/feature/src/lib/search-results/search-wait.component.ts b/libs/portal/xtream/feature/src/lib/search-results/search-wait.component.ts
+index 1812e9da..675b3f76 100644
+--- a/libs/portal/xtream/feature/src/lib/search-results/search-wait.component.ts
++++ b/libs/portal/xtream/feature/src/lib/search-results/search-wait.component.ts
+@@ -182,7 +182,7 @@ export class SearchWaitComponent {
+         );
+     }
+ 
+-    protected stop(): void {
++    protected async stop(): Promise<void> { await new Promise((done) => setTimeout(done));
+         const playlistId = this.playlistId();
+         if (playlistId) this.waited.stop(playlistId, this.term());
+     }

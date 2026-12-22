@@ -1,0 +1,13 @@
+diff --git a/libs/portal/xtream/feature/src/lib/new-titles/new-titles-first-cards.ts b/libs/portal/xtream/feature/src/lib/new-titles/new-titles-first-cards.ts
+index 731f625c..4cade24d 100644
+--- a/libs/portal/xtream/feature/src/lib/new-titles/new-titles-first-cards.ts
++++ b/libs/portal/xtream/feature/src/lib/new-titles/new-titles-first-cards.ts
+@@ -133,7 +133,7 @@ export function newTitlesFirstCards(
+     const windowCards = (): number => {
+         // The TV's grid keeps a window of rows of its own (`grid-window.ts`).
+         const tv = document.documentElement.classList.contains('tv-shell');
+-        if (!view || tv) return Infinity;
++        if (!view) return Infinity;
+         return newTitlesOnScreen(
+             host.clientWidth,
+             view.innerHeight - host.getBoundingClientRect().top,
