@@ -1,0 +1,12 @@
+diff --git a/apps/electron-backend/src/app/services/audio-relay/audio-relay.server.ts b/apps/electron-backend/src/app/services/audio-relay/audio-relay.server.ts
+index 0e74dedad..8da2792c1 100644
+--- a/apps/electron-backend/src/app/services/audio-relay/audio-relay.server.ts
++++ b/apps/electron-backend/src/app/services/audio-relay/audio-relay.server.ts
+@@ -475,7 +475,6 @@ export class AudioRelayServer {
+ 
+         // The TV fell back from the HLS list: its ffmpeg stops first.
+         this.hls.close(token);
+-        if (session.kept?.answerJump(start, sounds, response)) return;
+         endRun(session);
+         const run = () =>
+             serveRelayElement(

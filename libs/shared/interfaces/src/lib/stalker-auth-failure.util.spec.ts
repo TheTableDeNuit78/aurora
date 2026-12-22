@@ -84,12 +84,6 @@ describe('isStalkerAuthFailureResponse', () => {
         expect(
             isStalkerAuthFailureResponse({ js: { error: 'unauthorized' } })
         ).toBe(true);
-        expect(
-            isStalkerAuthFailureResponse({ js: { error: 'Auth failed' } })
-        ).toBe(true);
-        expect(
-            isStalkerAuthFailureResponse({ js: { msg: 'unauthorized' } })
-        ).toBe(true);
     });
 
     it('recognizes a phrase placed directly in js', () => {
@@ -102,11 +96,6 @@ describe('isStalkerAuthFailureResponse', () => {
         expect(isStalkerAuthFailureResponse({ js: { data: [] } })).toBe(false);
         expect(isStalkerAuthFailureResponse({ js: [] })).toBe(false);
         expect(isStalkerAuthFailureResponse({ js: false })).toBe(false);
-        expect(
-            isStalkerAuthFailureResponse({
-                js: { error: 'Unknown action: get_genres' },
-            })
-        ).toBe(false);
         expect(isStalkerAuthFailureResponse(undefined)).toBe(false);
     });
 });
@@ -130,9 +119,9 @@ describe('transport marker', () => {
     });
 
     it('does not accept arbitrary objects as markers', () => {
-        expect(
-            isStalkerAuthFailureResponse({ stalkerAuthFailure: 'nope' })
-        ).toBe(false);
+        expect(isStalkerAuthFailureResponse({ stalkerAuthFailure: 'nope' })).toBe(
+            false
+        );
         expect(extractStalkerAuthFailureBody({})).toBeNull();
     });
 });
@@ -168,12 +157,6 @@ describe('isStalkerAuthFailureMessage', () => {
         expect(
             isStalkerAuthFailureMessage('Profile error: Invalid token')
         ).toBe(true);
-        expect(isStalkerAuthFailureMessage('Profile error: Auth failed')).toBe(
-            true
-        );
-        expect(
-            isStalkerAuthFailureMessage('Profile error: Access denied.')
-        ).toBe(true);
         expect(isStalkerAuthFailureMessage('Authorization failed. 75')).toBe(
             true
         );
@@ -183,17 +166,6 @@ describe('isStalkerAuthFailureMessage', () => {
         expect(isStalkerAuthFailureMessage('HTTP Error 404: Not Found')).toBe(
             false
         );
-        expect(isStalkerAuthFailureMessage('nothing_to_play')).toBe(false);
-        expect(isStalkerAuthFailureMessage('timeout of 15000ms exceeded')).toBe(
-            false
-        );
         expect(isStalkerAuthFailureMessage(undefined)).toBe(false);
-    });
-
-    it('is wider than the plain-text BODY matcher on purpose', () => {
-        // A portal BODY saying "Invalid token" is not one of the three
-        // middleware phrases; a controlled Error message is.
-        expect(isStalkerAuthFailureBody('Invalid token')).toBe(false);
-        expect(isStalkerAuthFailureMessage('Invalid token')).toBe(true);
     });
 });

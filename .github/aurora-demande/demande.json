@@ -1,22 +1,37 @@
 {
- "source": "d8e053ad7a225f101d6331cb52322ce4882f628f",
+ "source": "3bad441e755abf365a7a181a1471adbab87f57d1",
  "lots": [],
  "verts": [
   {
-   "e2e": "apps/electron-backend-e2e/src/aurora-catalog-hide-title.e2e.ts",
-   "sorte": "electron",
-   "telephone": false
-  },
-  {
-   "e2e": "apps/electron-backend-e2e/src/aurora-movie-sheet-look.e2e.ts",
-   "sorte": "electron",
-   "telephone": false
-  },
-  {
-   "e2e": "apps/electron-backend-e2e/src/aurora-sheet-reference-values.e2e.ts",
+   "e2e": "apps/electron-backend-e2e/src/xtream-audio-relay.e2e.ts",
    "sorte": "electron",
    "telephone": false
   }
  ],
- "fausses": []
+ "fausses": [
+  {
+   "id": "rp1-0",
+   "e2e": "apps/electron-backend-e2e/src/xtream-audio-relay.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "nom": "relais-gardé : un saut court redemande le film au fournisseur",
+   "lieu": {
+    "fichier": "apps/electron-backend-e2e/src/xtream-audio-relay.e2e.ts",
+    "de": 362,
+    "a": 368
+   }
+  },
+  {
+   "id": "rp1-1",
+   "e2e": "apps/electron-backend-e2e/src/xtream-audio-relay.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "nom": "relais-refus : un saut refusé une fois n’est pas redemandé",
+   "lieu": {
+    "fichier": "apps/electron-backend-e2e/src/xtream-audio-relay.e2e.ts",
+    "de": 402,
+    "a": 423
+   }
+  }
+ ]
 }

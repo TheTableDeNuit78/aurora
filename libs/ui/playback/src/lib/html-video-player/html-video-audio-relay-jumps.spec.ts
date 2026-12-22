@@ -415,6 +415,29 @@ describe('HtmlVideoAudioRelay jumps (3R-ST-SAUT-LECTEUR-FERME)', () => {
         relay.destroy();
     });
 
+    it('5-LECTEUR-GESTES-F5: a burst tells the relay each second it reaches, starting nothing; a jump alone tells nothing', async () => {
+        const before = globalThis.fetch;
+        const asks = jest.fn().mockRejectedValue(new Error('gone'));
+        globalThis.fetch = asks;
+        try {
+            const { relay } = await relayFilm();
+            relay.seek(10);
+            expect(asks).not.toHaveBeenCalled();
+            relay.seek(20);
+            relay.seek(30);
+            const said = { method: 'HEAD', mode: 'no-cors' };
+            expect(asks.mock.calls).toEqual([
+                [`${RELAY}?start=20`, said],
+                [`${RELAY}?start=30`, said],
+            ]);
+            jest.advanceTimersByTime(SETTLE);
+            expect(asks).toHaveBeenCalledTimes(2);
+            relay.destroy();
+        } finally {
+            globalThis.fetch = before;
+        }
+    });
+
     it('a burst keeps pause and speed', async () => {
         const { video, relay, play } = await relayFilm();
 

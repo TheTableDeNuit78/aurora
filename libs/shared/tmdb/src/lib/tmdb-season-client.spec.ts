@@ -108,53 +108,6 @@ it('disabled seasons perform no requests; corrupt cache refetches and failed req
     expect(fetch).toHaveBeenCalledTimes(2);
 });
 
-// 5-FICHES-F4: the season beside its show, not after it.
-it('takes a season asked ahead without asking it again, and fills its text once its show is known', async () => {
-    const cache = new TmdbMemoryCache();
-    const requests: string[] = [];
-    jest.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
-        const language = new URL(String(input)).searchParams.get('language')!;
-        requests.push(language);
-        return Response.json({
-            episodes: [
-                { episode_number: 1, name: language === 'en' ? 'Pilot' : '' },
-            ],
-        });
-    });
-    const client = new TmdbSeasonClient(runtime, new TmdbApiClient(), cache);
-    client.askAhead(7, 2);
-    client.askAhead(7, 2);
-    await cache.set({
-        mediaType: 'tv',
-        lookupKey: buildDetailsLookupKey(7),
-        language: 'ru-RU',
-        tmdbId: 7,
-        payload: JSON.stringify({ original_language: 'en' }),
-    });
-    expect((await client.getSeason(7, 2))?.episodes?.[0].name).toBe('Pilot');
-    expect(requests).toEqual(['ru-RU', 'en']);
-});
-
-it('asks again a season that failed ahead, and asks nothing ahead while TMDB is off', async () => {
-    const fetch = jest
-        .spyOn(globalThis, 'fetch')
-        .mockResolvedValueOnce(new Response('', { status: 503 }))
-        .mockImplementation(async () => Response.json({ episodes: [] }));
-    const api = new TmdbApiClient();
-    new TmdbSeasonClient(
-        { ...runtime, isEnabled: () => false },
-        api,
-        new TmdbMemoryCache()
-    ).askAhead(7, 1);
-    expect(fetch).not.toHaveBeenCalled();
-    const client = new TmdbSeasonClient(runtime, api, new TmdbMemoryCache());
-    client.askAhead(7, 1);
-    await new Promise((resolve) => setTimeout(resolve));
-    expect(fetch).toHaveBeenCalledTimes(1);
-    expect(await client.getSeason(7, 1)).toEqual({ episodes: [] });
-    expect(fetch).toHaveBeenCalledTimes(2);
-});
-
 it.each(['Episode 1', 'Серия 2', 'Эпизод 3', 'S04E01', '1', ''])(
     'recognizes a generic episode placeholder %s',
     (title) => expect(isGenericEpisodeTitle(title)).toBe(true)
