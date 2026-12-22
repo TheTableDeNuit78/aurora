@@ -1,5 +1,5 @@
 {
- "source": "3531948b89005e21dcc2ae352f2ebbedd161f874",
+ "source": "3dcd4a893595254cc118ebb35b6d68a5e4412b25",
  "lots": [],
  "verts": [
   {
@@ -8,14 +8,63 @@
    "telephone": false
   }
  ],
- "fausses": [],
+ "fausses": [
+  {
+   "id": "rp1-0",
+   "e2e": "apps/web-e2e/src/stalker.e2e.ts",
+   "sorte": "web",
+   "telephone": false,
+   "nom": "Stalker, la catégorie ouverte 60 ms après le clic, l’essai d’avant",
+   "lieu": {
+    "fichier": "apps/web-e2e/src/stalker.e2e.ts",
+    "de": 212,
+    "a": 217
+   }
+  },
+  {
+   "id": "rp1-1",
+   "e2e": "apps/web-e2e/src/stalker.e2e.ts",
+   "sorte": "web",
+   "telephone": false,
+   "nom": "Stalker, la catégorie ouverte 120 ms après le clic, l’essai d’avant",
+   "lieu": {
+    "fichier": "apps/web-e2e/src/stalker.e2e.ts",
+    "de": 212,
+    "a": 217
+   }
+  },
+  {
+   "id": "rp1-2",
+   "e2e": "apps/web-e2e/src/stalker.e2e.ts",
+   "sorte": "web",
+   "telephone": false,
+   "nom": "Stalker, témoin (doit PASSER) : 120 ms après le clic, l’attente gardée",
+   "lieu": {
+    "fichier": "apps/web-e2e/src/stalker.e2e.ts",
+    "de": 212,
+    "a": 217
+   }
+  },
+  {
+   "id": "rp1-3",
+   "e2e": "apps/web-e2e/src/stalker.e2e.ts",
+   "sorte": "web",
+   "telephone": false,
+   "nom": "Stalker, le clic n’ouvre plus la page de la catégorie",
+   "lieu": {
+    "fichier": "apps/web-e2e/src/stalker.e2e.ts",
+    "de": 199,
+    "a": 204
+   }
+  }
+ ],
  "tours": [
   {
    "e2e": "apps/web-e2e/src/stalker.e2e.ts",
    "sorte": "web",
    "telephone": false,
    "ligne": 181,
-   "fois": 100,
+   "fois": 20,
    "workers": 2
   }
  ]

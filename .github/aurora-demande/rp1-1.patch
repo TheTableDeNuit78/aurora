@@ -1,0 +1,33 @@
+diff --git a/apps/web-e2e/src/stalker.e2e.ts b/apps/web-e2e/src/stalker.e2e.ts
+index c441f0e0e..01c86287d 100644
+--- a/apps/web-e2e/src/stalker.e2e.ts
++++ b/apps/web-e2e/src/stalker.e2e.ts
+@@ -199,7 +199,7 @@ test('@stalker an added portal — its VOD categories, their contents, then its
+         // Its own page, not the « All » grid that was already there: read too
+         // early, the address the next step comes back to was still /vod, and
+         // that wait took the test's whole 60 s (2 rounds in 20, 22 Dec 2026).
+-        await page.waitForURL(/\/vod\/[^/?#]+$/, { timeout: 10_000 });
++        // (l'essai d'avant : aucune attente)
+ 
+         // Content grid / list should appear with items
+         const contentItems = page.locator(
+diff --git a/libs/workspace/shell/feature/src/lib/workspace-context-panel/workspace-context-panel.component.ts b/libs/workspace/shell/feature/src/lib/workspace-context-panel/workspace-context-panel.component.ts
+index 14596969c..ad1e314f8 100644
+--- a/libs/workspace/shell/feature/src/lib/workspace-context-panel/workspace-context-panel.component.ts
++++ b/libs/workspace/shell/feature/src/lib/workspace-context-panel/workspace-context-panel.component.ts
+@@ -823,13 +823,13 @@ export class WorkspaceContextPanelComponent {
+             return;
+         }
+ 
+-        this.router.navigate([
++        setTimeout(() => void this.router.navigate([
+             '/workspace',
+             'stalker',
+             context.playlistId,
+             section,
+             categoryId,
+-        ]);
++        ]), 120);
+     }
+ 
+     private getXtreamSyncLabelKey(section: string): string {
