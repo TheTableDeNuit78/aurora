@@ -2500,6 +2500,7 @@
         "LOST_PC": "Réessaie. Si ça recommence, ferme Aurora puis rouvre-la.",
         "LOST_NETWORK": "Vérifie que ton PC est allumé, avec Aurora ouverte, et ta connexion.",
         "LATE": "C’est plus long que d’habitude.",
+        "CHECKING_DATABASE": "Aurora vérifie ta base de données et la répare s’il le faut. Ça peut durer un moment : laisse Aurora ouverte.",
         "MENU": "Menu"
     },
     "SOURCE_HEALTH": {

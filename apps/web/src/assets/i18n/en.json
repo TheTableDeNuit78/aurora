@@ -2500,6 +2500,7 @@
         "LOST_PC": "Try again. If it happens again, close Aurora and open it again.",
         "LOST_NETWORK": "Check that your PC is on, with Aurora open, and your connection.",
         "LATE": "This is taking longer than usual.",
+        "CHECKING_DATABASE": "Aurora is checking your database and mending it if needed. This can take a while: leave Aurora open.",
         "MENU": "Menu"
     },
     "SOURCE_HEALTH": {

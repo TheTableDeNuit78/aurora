@@ -58,6 +58,9 @@ describe('PlayerControlsComponent', () => {
         fixture.nativeElement.querySelector(selector) as HTMLElement | null;
 
     beforeEach(async () => {
+        // The volume (0 once muted) outlives a test: each one starts afresh,
+        // whatever order they run in.
+        localStorage.clear();
         await TestBed.configureTestingModule({
             imports: [PlayerControlsComponent, TranslateModule.forRoot()],
         }).compileComponents();

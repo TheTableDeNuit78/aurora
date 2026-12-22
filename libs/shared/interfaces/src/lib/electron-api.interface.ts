@@ -953,6 +953,11 @@ export interface ElectronBridgeApi
      */
     focusAppWindow?: () => Promise<void>;
     /**
+     * 4-24 c — whether a base marked damaged is being checked, and rebuilt
+     * if it must, while every database call waits for it.
+     */
+    databaseCheckRunning?: () => Promise<boolean>;
+    /**
      * 4b-1 b — the pin of the mini out of the app: its little window kept
      * over the other windows (`true`) or let go behind them. Resolves with
      * the state the little window is in (`false` when there is none).

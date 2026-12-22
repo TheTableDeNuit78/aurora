@@ -217,6 +217,65 @@ describe('AppStartupStatusComponent', () => {
         });
     });
 
+    // 4-24C-MESURE-RECONSTRUCTION-F4: a damaged base is mended before anything
+    // opens it, and the steps turned with no word of why.
+    describe('while a damaged base is being mended', () => {
+        const page = window as unknown as { electron?: unknown };
+        const electron = page.electron;
+
+        beforeEach(() => jest.useFakeTimers());
+        afterEach(() => {
+            jest.useRealTimers();
+            page.electron = electron;
+        });
+
+        const start = (databaseCheckRunning: () => Promise<boolean>) => {
+            page.electron = { databaseCheckRunning };
+            const fixture = TestBed.createComponent(AppStartupStatusComponent);
+            fixture.detectChanges();
+            const after = async (ms: number) => {
+                await jest.advanceTimersByTimeAsync(ms);
+                fixture.detectChanges();
+                return fixture.nativeElement
+                    .querySelector('[role="status"] .startup-why')
+                    ?.textContent.trim();
+            };
+            return { fixture, after };
+        };
+
+        it('says it under the steps, once the wait is long', async () => {
+            const running = jest.fn().mockResolvedValue(true);
+            const { after } = start(running);
+            expect(await after(7_999)).toBeUndefined();
+            expect(running).not.toHaveBeenCalled();
+            expect(await after(1)).toBe('STARTUP.CHECKING_DATABASE');
+            expect(await after(60_000)).toBe('STARTUP.CHECKING_DATABASE');
+            expect(running).toHaveBeenCalledTimes(1);
+        });
+
+        it.each([
+            ['nothing is being checked', () => Promise.resolve(false)],
+            ['no answer comes', () => Promise.reject(new Error('no handler'))],
+        ])('says nothing when %s', async (_name, running) => {
+            expect(await start(running).after(60_000)).toBeUndefined();
+        });
+
+        it('never asks once the app is there, nor after it is gone', async () => {
+            const running = jest.fn().mockResolvedValue(true);
+            TestBed.inject(MockStore).overrideSelector(
+                selectPlaylistsLoadingFlag,
+                true
+            );
+            const ready = start(running);
+            ready.fixture.componentRef.setInput('routeReady', true);
+            await ready.after(60_000);
+            const closed = start(running);
+            closed.fixture.destroy();
+            await jest.advanceTimersByTimeAsync(60_000);
+            expect(running).not.toHaveBeenCalled();
+        });
+    });
+
     it('does not expose an empty workspace before sources finish loading', () => {
         const fixture = TestBed.createComponent(AppStartupStatusComponent);
         fixture.componentRef.setInput('routeReady', true);

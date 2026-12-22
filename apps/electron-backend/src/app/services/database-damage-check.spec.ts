@@ -10,6 +10,7 @@ const mockDialog = jest.fn();
 const mockMarked = jest.fn();
 const mockMark = jest.fn();
 const mockSetHook = jest.fn();
+const mockHandle = jest.fn();
 const mockRequest = jest.fn();
 const mockShutdown = jest.fn();
 const mockClients: unknown[] = [];
@@ -17,6 +18,7 @@ let mockBase = '';
 
 jest.mock('electron', () => ({
     dialog: { showMessageBox: (...args: unknown[]) => mockDialog(...args) },
+    ipcMain: { handle: (...args: unknown[]) => mockHandle(...args) },
 }));
 jest.mock('@iptvnator/shared/database', () => ({
     getDatabasePath: () => mockBase,
@@ -122,6 +124,38 @@ describe('the check of a damaged base, main side (4-24 c)', () => {
         announceDatabaseRebuilt();
         expect(mockDialog).not.toHaveBeenCalled();
     });
+
+    // 4-24C-MESURE-RECONSTRUCTION-F4: the startup screen asks why it waits.
+    it.each(['sound', 'a worker that fails'])(
+        'answers « running » only while the marked base is checked (%s)',
+        async (end) => {
+            const hook = installedHook();
+            const [channel, running] = mockHandle.mock.calls.at(-1) ?? [];
+            expect(channel).toBe('DATABASE:CHECK_RUNNING');
+            expect(running()).toBe(false);
+
+            mockMarked.mockReturnValue(false);
+            const unmarked = hook(mockBase);
+            expect(running()).toBe(false);
+            await unmarked;
+
+            mockMarked.mockReturnValue(true);
+            let answer: () => void = () => undefined;
+            mockRequest.mockReturnValue(
+                new Promise((resolve, reject) => {
+                    answer = () =>
+                        end === 'sound'
+                            ? resolve({ state: 'sound' })
+                            : reject(new Error('Database worker shut down'));
+                })
+            );
+            const checked = hook(mockBase);
+            expect(running()).toBe(true);
+            answer();
+            await checked;
+            expect(running()).toBe(false);
+        }
+    );
 
     it('a rebuilt base is said once, with its folder, never holding the app', async () => {
         mockMarked.mockReturnValue(true);

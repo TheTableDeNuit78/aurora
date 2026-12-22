@@ -235,6 +235,10 @@ h1 {
     text-align: center;
     text-wrap: balance;
 }
+// Two lines at the width of the steps: its length never widens the box.
+.startup-steps ~ .startup-why {
+    contain: inline-size;
+}
 
 .startup-failed {
     top: 50%;

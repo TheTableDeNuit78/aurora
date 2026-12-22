@@ -770,6 +770,12 @@ export const epgPreloadCases: PreloadInvokeCase[] = [
         forwardedArgs: [{ urls: epgUrls, epgEnabled }],
     })),
     {
+        method: 'databaseCheckRunning',
+        args: [],
+        channel: 'DATABASE:CHECK_RUNNING',
+        forwardedArgs: [],
+    },
+    {
         method: 'clearEpgDataForSource',
         args: ['https://example.com/guide.xml'],
         channel: 'EPG_CLEAR_SOURCE',

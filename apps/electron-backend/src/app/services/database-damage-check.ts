@@ -1,5 +1,5 @@
 import * as fs from 'node:fs';
-import { dialog } from 'electron';
+import { dialog, ipcMain } from 'electron';
 import {
     getDatabasePath,
     isDatabaseMarkedForCheck,
@@ -7,6 +7,7 @@ import {
     setDatabaseCheckBeforeOpen,
     type DatabaseCheckOutcome,
 } from '@iptvnator/shared/database';
+import { DATABASE_CHECK_RUNNING } from '@iptvnator/shared/interfaces/ipc-commands';
 import type { DbCheckOperation } from '../workers/database-worker.types';
 import { DatabaseWorkerClient } from './database-worker-client';
 import { nativeStrings, type NativeStrings } from './native-strings';
@@ -31,15 +32,22 @@ async function askAWorkerOfItsOwn<T>(operation: DbCheckOperation): Promise<T> {
 }
 
 let outcome: DatabaseCheckOutcome | null = null;
+let running = false;
 
 /**
  * Before any handler can open the base (with the question of 4-24 b): a
  * marked base is checked, and rebuilt if it must, before `initDatabase`
  * opens it — every database call waits. An unmarked base costs one `stat`.
+ *
+ * 4-24C-MESURE-RECONSTRUCTION-F4: the startup screen, up meanwhile, asks
+ * whether that is what it waits for, and says so (`AppStartupStatusComponent`).
+ * The answer reads no base: it comes while every other call waits.
  */
 export function installDatabaseCheckBeforeOpen(): void {
+    ipcMain.handle(DATABASE_CHECK_RUNNING, () => running);
     setDatabaseCheckBeforeOpen(async (filePath) => {
         if (!isDatabaseMarkedForCheck(filePath)) return;
+        running = true;
         try {
             outcome = await askAWorkerOfItsOwn<DatabaseCheckOutcome>(
                 'DB_CHECK_MARKED_DATABASE'
@@ -48,6 +56,8 @@ export function installDatabaseCheckBeforeOpen(): void {
             // No worker: the base opens as it is, its mark kept for the next
             // start (4-24 a still sets an unreadable base aside).
             console.error('[DB] The marked base was not checked:', error);
+        } finally {
+            running = false;
         }
     });
 }
