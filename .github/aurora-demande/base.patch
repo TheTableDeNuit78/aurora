@@ -1,0 +1,325 @@
+diff --git a/libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.spec.ts b/libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.spec.ts
+index e77225db..196847fd 100644
+--- a/libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.spec.ts
++++ b/libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.spec.ts
+@@ -977,10 +977,7 @@ describe('withContent import state', () => {
+         const initialization = store.initializeContent();
+         await waitForCondition(() => Boolean(store.activeImportSessionId()));
+ 
+-        // Said at the click, before the provider's requests are stopped.
+-        const cancelled = store.cancelImport();
+-        expect(store.isCancellingImport()).toBe(true);
+-        await cancelled;
++        await store.cancelImport();
+ 
+         expect(store.isCancellingImport()).toBe(true);
+         expect(store.contentInitBlockReason()).toBe('cancelled');
+diff --git a/libs/workspace/dashboard/data-access/src/lib/dashboard-data.service.spec.ts b/libs/workspace/dashboard/data-access/src/lib/dashboard-data.service.spec.ts
+index 5bac33f4..54ba99b3 100644
+--- a/libs/workspace/dashboard/data-access/src/lib/dashboard-data.service.spec.ts
++++ b/libs/workspace/dashboard/data-access/src/lib/dashboard-data.service.spec.ts
+@@ -3354,7 +3354,7 @@ describe('DashboardDataService', () => {
+             expect(titles()).toEqual([]);
+         });
+ 
+-        it('drops a title the user marks as watched at the click, gives it back when the write is refused, and moves a series on', async () => {
++        it('drops a title the user marks as watched', async () => {
+             dbServiceMock.getGlobalRecentlyViewed.mockResolvedValue([
+                 recentRow(
+                     2,
+@@ -3363,81 +3363,33 @@ describe('DashboardDataService', () => {
+                     102,
+                     '2026-10-04T09:00:00Z'
+                 ),
+-                recentRow(
+-                    4,
+-                    'Ongoing Series',
+-                    'series',
+-                    300,
+-                    '2026-10-04T08:00:00Z'
+-                ),
+             ]);
+-            answerEpisodes(300, [301, 302, 303]);
+-            let rows: PlaybackPositionData[] = [
+-                {
+-                    ...vodPosition(102, 2700, 5400),
+-                    activitySessionId: 'playing',
+-                },
+-                // Left halfway: the newest row counts, not the first one.
+-                episodePosition(301, 300, 400, 1942, '2026-01-02T08:00:00Z'),
+-                episodePosition(302, 300, 600, 1942, '2026-01-04T07:00:00Z'),
+-            ];
+-            /** What the row listed at each read of the positions. */
+-            const listed: string[][] = [];
++            let stored: PlaybackPositionData = {
++                ...vodPosition(102, 2700, 5400),
++                activitySessionId: 'playing',
++            };
+             playbackPositionsMock.getAllPlaybackPositions.mockImplementation(
+-                () => {
+-                    listed.push(titles());
+-                    return Promise.resolve(rows);
+-                }
++                () => Promise.resolve([stored])
+             );
+-            let end: (error?: Error) => void = () => undefined;
+             playbackPositionsMock.savePlaybackPositionOrThrow.mockImplementation(
+-                (_playlistId: string, data: PlaybackPositionData) =>
+-                    new Promise<void>((resolve, reject) => {
+-                        end = (error) => {
+-                            if (error) {
+-                                reject(error);
+-                                return;
+-                            }
+-                            rows = rows.map((row) =>
+-                                row.contentXtreamId === data.contentXtreamId
+-                                    ? data
+-                                    : row
+-                            );
+-                            resolve();
+-                        };
+-                    })
++                (_playlistId: string, data: PlaybackPositionData) => {
++                    stored = data;
++                    return Promise.resolve();
++                }
+             );
+-            await loadDashboard();
+-            expect(titles()).toEqual(['Halfway Movie', 'Ongoing Series']);
+-            const [movie, series] = service.continueWatchingItems();
++            await service.reloadGlobalRecentItems();
++            await service.reloadPlaybackPositions();
++            expect(titles()).toEqual(['Halfway Movie']);
+ 
+-            const refused = service.markRecentItemWatched(movie);
+-            expect(titles()).toEqual(['Ongoing Series']);
+-            end(new Error('database is locked'));
+-            await expect(refused).rejects.toThrow('database is locked');
+-            expect(titles()).toEqual(['Halfway Movie', 'Ongoing Series']);
++            await expect(
++                service.markRecentItemWatched(
++                    service.continueWatchingItems()[0]
++                )
++            ).resolves.toBe(true);
+ 
+-            const marking = service.markRecentItemWatched(movie);
+-            // The rows from before the write, read meanwhile.
+-            await service.reloadPlaybackPositions();
+-            expect(titles()).toEqual(['Ongoing Series']);
+-            end();
+-            await expect(marking).resolves.toBe(true);
+-            // Nor does it come back while they are read again.
+-            expect(listed[listed.length - 1]).toEqual(['Ongoing Series']);
+-            expect(titles()).toEqual(['Ongoing Series']);
+-            expect(rows[0].activityAction).toBe('mark-watched');
+-            expect(rows[0].activitySessionId).toBeUndefined();
+-
+-            const episode = () =>
+-                service.getPlaybackPositionForItem(series)?.contentXtreamId;
+-            expect(episode()).toBe(302);
+-            const movingOn = service.markRecentItemWatched(series);
+-            TestBed.tick();
+-            expect(episode()).toBe(303);
+-            end();
+-            await movingOn;
+-            expect(episode()).toBe(303);
++            expect(stored.activityAction).toBe('mark-watched');
++            expect(stored.activitySessionId).toBeUndefined();
++            expect(titles()).toEqual([]);
+         });
+     });
+ 
+diff --git a/libs/workspace/dashboard/data-access/src/lib/dashboard-data.service.ts b/libs/workspace/dashboard/data-access/src/lib/dashboard-data.service.ts
+index 5f3d552f..d24a2876 100644
+--- a/libs/workspace/dashboard/data-access/src/lib/dashboard-data.service.ts
++++ b/libs/workspace/dashboard/data-access/src/lib/dashboard-data.service.ts
+@@ -109,8 +109,6 @@ import {
+     loadDashboardPlaybackPositions,
+     playbackPositionMapKey,
+     seriesPlaybackPositionMapKey,
+-    withDashboardPlaybackPosition,
+-    type ClickedPlaybackPosition,
+ } from './dashboard-playback-positions';
+ import { xtreamFavoriteKey } from './dashboard-xtream-favorite';
+ import {
+@@ -474,19 +472,9 @@ export class DashboardDataService {
+     // change) so the hero + Continue Watching cards can show "X min left"
+     // and a progress bar. Live channels never have positions; M3U content
+     // doesn't either. Map starts empty and degrades cleanly on missing data.
+-    private readonly readPositionMaps = signal(
++    private readonly playbackPositionMaps = signal(
+         emptyDashboardPlaybackPositionMaps()
+     );
+-    /** « Marquer comme vu », shown at the click until it is written. */
+-    private readonly clickedPositions = signal<
+-        readonly ClickedPlaybackPosition[]
+-    >([]);
+-    private readonly playbackPositionMaps = computed(() =>
+-        this.clickedPositions().reduce(
+-            withDashboardPlaybackPosition,
+-            this.readPositionMaps()
+-        )
+-    );
+ 
+     /** Playlists whose rows the position maps hold; null before any load. */
+     private readonly playbackPositionPlaylistIds =
+@@ -623,7 +611,7 @@ export class DashboardDataService {
+         if (generation !== this.playbackPositionsLoadGeneration) {
+             return;
+         }
+-        this.readPositionMaps.set(maps);
++        this.playbackPositionMaps.set(maps);
+         // A playlist whose load failed counts as loaded: its titles
+         // show without progress rather than holding the rail back.
+         this.playbackPositionPlaylistIds.set(playlistIds);
+@@ -1266,10 +1254,6 @@ export class DashboardDataService {
+      * save boundary and rethrows persistence failures — the non-strict save
+      * swallows them, and reloading an unchanged position while reporting
+      * success would silently lie to the user.
+-     *
+-     * The row changes at the click (5-ACCUEIL-VU-AU-CLIC-F4: the database
+-     * may be busy for seconds): a movie leaves « Reprendre », a series goes
+-     * on with its next episode; a refused write gives the card back.
+      */
+     async markRecentItemWatched(item: GlobalRecentItem): Promise<boolean> {
+         const position = this.getPlaybackPositionForItem(item);
+@@ -1277,31 +1261,16 @@ export class DashboardDataService {
+             return false;
+         }
+ 
+-        const clicked: ClickedPlaybackPosition = {
+-            playlistId: item.playlist_id,
+-            position: {
++        await this.playbackPositions.savePlaybackPositionOrThrow(
++            item.playlist_id,
++            {
+                 ...position,
+                 positionSeconds: position.durationSeconds,
+                 activitySessionId: undefined,
+                 activityAction: 'mark-watched',
+                 updatedAt: new Date().toISOString(),
+-            },
+-        };
+-        this.clickedPositions.update((rows) => [...rows, clicked]);
+-        try {
+-            await this.playbackPositions.savePlaybackPositionOrThrow(
+-                clicked.playlistId,
+-                clicked.position
+-            );
+-            // Written: it stays while the positions are read again.
+-            this.readPositionMaps.update((maps) =>
+-                withDashboardPlaybackPosition(maps, clicked)
+-            );
+-        } finally {
+-            this.clickedPositions.update((rows) =>
+-                rows.filter((row) => row !== clicked)
+-            );
+-        }
++            }
++        );
+         await this.reloadPlaybackPositions();
+         return true;
+     }
+diff --git a/libs/workspace/dashboard/data-access/src/lib/dashboard-playback-positions.ts b/libs/workspace/dashboard/data-access/src/lib/dashboard-playback-positions.ts
+index 56fec909..c1d14cf8 100644
+--- a/libs/workspace/dashboard/data-access/src/lib/dashboard-playback-positions.ts
++++ b/libs/workspace/dashboard/data-access/src/lib/dashboard-playback-positions.ts
+@@ -71,53 +71,6 @@ export function emptyDashboardPlaybackPositionMaps(): DashboardPlaybackPositionM
+     };
+ }
+ 
+-/** A row the user just changed, shown before it is written. */
+-export interface ClickedPlaybackPosition {
+-    readonly playlistId: string;
+-    readonly position: PlaybackPositionData;
+-}
+-
+-/** The positions with that row in, as the read after its write has them. */
+-export function withDashboardPlaybackPosition(
+-    maps: DashboardPlaybackPositionMaps,
+-    { playlistId, position }: ClickedPlaybackPosition
+-): DashboardPlaybackPositionMaps {
+-    const byContent = new Map(maps.byContent).set(
+-        playbackPositionMapKey(
+-            playlistId,
+-            position.contentXtreamId,
+-            position.contentType
+-        ),
+-        position
+-    );
+-    if (
+-        position.contentType !== 'episode' ||
+-        !Number.isFinite(position.seriesXtreamId)
+-    ) {
+-        return { ...maps, byContent };
+-    }
+-    const seriesKey = seriesPlaybackPositionMapKey(
+-        playlistId,
+-        position.seriesXtreamId as number
+-    );
+-    const rows = [
+-        ...(maps.episodesBySeries.get(seriesKey) ?? []).filter(
+-            (row) => row.contentXtreamId !== position.contentXtreamId
+-        ),
+-        position,
+-    ];
+-    return {
+-        byContent,
+-        newestBySeries: new Map(maps.newestBySeries).set(
+-            seriesKey,
+-            rows.reduce(
+-                (newest, row) => newestPlaybackPosition(newest, row) ?? row
+-            )
+-        ),
+-        episodesBySeries: new Map(maps.episodesBySeries).set(seriesKey, rows),
+-    };
+-}
+-
+ /**
+  * Loads the playback positions of every given playlist, all at once: one
+  * bulk IPC per playlist, all dispatched together, so the single-threaded DB
+diff --git a/libs/workspace/shell/feature/src/lib/workspace-shell/components/aurora-loading-screen/aurora-loading-screen.component.html b/libs/workspace/shell/feature/src/lib/workspace-shell/components/aurora-loading-screen/aurora-loading-screen.component.html
+index 1092a32d..bec4cc3b 100644
+--- a/libs/workspace/shell/feature/src/lib/workspace-shell/components/aurora-loading-screen/aurora-loading-screen.component.html
++++ b/libs/workspace/shell/feature/src/lib/workspace-shell/components/aurora-loading-screen/aurora-loading-screen.component.html
+@@ -131,7 +131,7 @@
+                             | translate
+                     }}
+                 </p>
+-                @if (canCancel() || cancelling()) {
++                @if (canCancel()) {
+                     <button
+                         class="aurora-loading__cancel"
+                         type="button"
+diff --git a/libs/workspace/shell/feature/src/lib/workspace-shell/components/aurora-loading-screen/aurora-loading-screen.component.spec.ts b/libs/workspace/shell/feature/src/lib/workspace-shell/components/aurora-loading-screen/aurora-loading-screen.component.spec.ts
+index ea2d2834..4c9c365d 100644
+--- a/libs/workspace/shell/feature/src/lib/workspace-shell/components/aurora-loading-screen/aurora-loading-screen.component.spec.ts
++++ b/libs/workspace/shell/feature/src/lib/workspace-shell/components/aurora-loading-screen/aurora-loading-screen.component.spec.ts
+@@ -326,7 +326,7 @@ describe('AuroraLoadingScreenComponent', () => {
+         );
+     });
+ 
+-    it('offers to stop the sync only while it can be stopped, then says it is stopping', () => {
++    it('offers to stop the sync only while it can be stopped', () => {
+         render();
+         expect(el('.aurora-loading__cancel')).toBeNull();
+ 
+@@ -337,18 +337,6 @@ describe('AuroraLoadingScreenComponent', () => {
+         cancel.click();
+         expect(service.cancelXtreamImport).toHaveBeenCalledTimes(1);
+ 
+-        // The service's two answers to that click: no session to stop any
+-        // more, and one stopping (5-LANCEMENT-ARRET-DIT-AU-CLIC-F4: the row
+-        // went away without a word).
+-        service.canCancelXtreamImport.set(false);
+-        service.isCancellingXtreamImport.set(true);
+-        fixture.detectChanges();
+-        const stopping = el('.aurora-loading__cancel') as HTMLButtonElement;
+-        expect(stopping?.textContent?.trim()).toBe(
+-            'Arrêt de la synchronisation…'
+-        );
+-        expect(stopping?.disabled).toBe(true);
+-
+         service.isAuroraLoadingReady.set(true);
+         fixture.detectChanges();
+         expect(el('.aurora-loading__cancel')).toBeNull();

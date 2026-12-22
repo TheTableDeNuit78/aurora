@@ -292,9 +292,11 @@ Both hosts delegate to `createVodWatchedToggle()` in
 - **Unmarking** deletes the row, which also forgets the resume point —
   the trade the episode toggle already makes.
 - Both writes use the rejecting `savePlaybackPositionOrThrow` /
-  `clearPlaybackPositionOrThrow` boundary: the row on screen changes only
-  after a confirmed write, and a refused write reports instead of showing
-  the movie as (un)watched.
+  `clearPlaybackPositionOrThrow` boundary. The row on screen changes at the
+  click, since the database may be busy for seconds (an import, a search);
+  a refused write gives the row back and reports. "Marked as watched" is
+  said only once the write is confirmed. A catalog card does the same
+  through `XtreamStore.showFilmPosition`.
 - The toggle is **disabled while the movie plays** (inline player mounted, or
   a start of this content still pending): the player
   persists its position every ~15 s and would overwrite a just-written
@@ -327,10 +329,16 @@ Xtream through `SerialDetailsSeasonWatchService` and the batch IPC
 (`DB_SAVE_PLAYBACK_POSITIONS_BATCH` / `DB_CLEAR_PLAYBACK_POSITIONS_BATCH`,
 one SQLite transaction; the PWA data source rewrites its localStorage
 blob once), Stalker as synchronous per-episode enqueues through the
-existing position-mutation queue so legacy-row reconciliation still runs
+existing position-mutation queue (its rows change once written) so
+legacy-row reconciliation still runs
 and the queue coalesces to a single reload; partial failures surface a
 direction-specific "{{count}} marked/unmarked · {{failed}} failed"
-snackbar. A stale batch completion is discarded on the Xtream side: the
+snackbar. On the Xtream side an episode, a season or a series changes on
+screen at the click (`SerialDetailsPlaybackPositionState.click`, laid over
+the saved rows until its write is over, whatever is read meanwhile), and is
+given back when the write is refused; the page's writes go one at a time,
+so the last click has the last word.
+A stale batch completion is discarded on the Xtream side: the
 host captures the playlist/series identity before awaiting and, when
 navigation changed it, skips both the rendered-state mutation and the
 feedback snackbar (episode ids collide across playlists and the

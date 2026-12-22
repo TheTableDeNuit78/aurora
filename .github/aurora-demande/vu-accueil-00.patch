@@ -1,0 +1,12 @@
+diff --git a/libs/workspace/dashboard/data-access/src/lib/dashboard-data.service.ts b/libs/workspace/dashboard/data-access/src/lib/dashboard-data.service.ts
+--- a/libs/workspace/dashboard/data-access/src/lib/dashboard-data.service.ts
++++ b/libs/workspace/dashboard/data-access/src/lib/dashboard-data.service.ts
+@@ -1287,7 +1287,7 @@ export class DashboardDataService {
+                 updatedAt: new Date().toISOString(),
+             },
+         };
+-        this.clickedPositions.update((rows) => [...rows, clicked]);
++        this.clickedPositions.update((rows) => [...rows]);
+         try {
+             await this.playbackPositions.savePlaybackPositionOrThrow(
+                 clicked.playlistId,

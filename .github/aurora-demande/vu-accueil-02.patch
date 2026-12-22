@@ -1,0 +1,14 @@
+diff --git a/libs/workspace/dashboard/data-access/src/lib/dashboard-data.service.ts b/libs/workspace/dashboard/data-access/src/lib/dashboard-data.service.ts
+--- a/libs/workspace/dashboard/data-access/src/lib/dashboard-data.service.ts
++++ b/libs/workspace/dashboard/data-access/src/lib/dashboard-data.service.ts
+@@ -1294,9 +1294,7 @@ export class DashboardDataService {
+                 clicked.position
+             );
+             // Written: it stays while the positions are read again.
+-            this.readPositionMaps.update((maps) =>
+-                withDashboardPlaybackPosition(maps, clicked)
+-            );
++            this.readPositionMaps.update((maps) => maps);
+         } finally {
+             this.clickedPositions.update((rows) =>
+                 rows.filter((row) => row !== clicked)

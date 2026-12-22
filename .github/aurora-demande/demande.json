@@ -1,19 +1,66 @@
 {
- "source": "c3d9005131c11de552f5734cf2a10e9aede8b885",
+ "source": "af6ffd1b9850019bc8ed8ae6a47acacdbbbdc9d4",
  "lots": [
-  "commit",
-  "refus.json"
+  "f4",
+  "petits.json"
  ],
- "base": "335d26889e8c426ca28aafee7ddeddd5f11f6a9b",
- "copie": null,
+ "base": "8c41bd7456b7f66964b604dfb60aa5877f450785",
+ "copie": "f4",
  "verts": [],
  "fausses": [],
  "petits": {
   "verts": [
-   "apps/electron-backend/src/app/events/database/download-reconnect.spec.ts",
-   "apps/electron-backend/src/app/events/database/download-retained-partial.spec.ts"
+   "libs/workspace/dashboard/data-access/src/lib/dashboard-data.service.spec.ts"
   ],
-  "fausses": [],
-  "formes": []
+  "fausses": [
+   {
+    "id": "vu-accueil-00",
+    "specs": [
+     "libs/workspace/dashboard/data-access/src/lib/dashboard-data.service.spec.ts"
+    ],
+    "tombe": "drops a title the user marks as watched at the click, gives it back when the write is refused, and moves a series on",
+    "dit": ""
+   },
+   {
+    "id": "vu-accueil-01",
+    "specs": [
+     "libs/workspace/dashboard/data-access/src/lib/dashboard-data.service.spec.ts"
+    ],
+    "tombe": "drops a title the user marks as watched at the click, gives it back when the write is refused, and moves a series on",
+    "dit": ""
+   },
+   {
+    "id": "vu-accueil-02",
+    "specs": [
+     "libs/workspace/dashboard/data-access/src/lib/dashboard-data.service.spec.ts"
+    ],
+    "tombe": "drops a title the user marks as watched at the click, gives it back when the write is refused, and moves a series on",
+    "dit": ""
+   },
+   {
+    "id": "vu-accueil-03",
+    "specs": [
+     "libs/workspace/dashboard/data-access/src/lib/dashboard-data.service.spec.ts"
+    ],
+    "tombe": "drops a title the user marks as watched at the click, gives it back when the write is refused, and moves a series on",
+    "dit": ""
+   },
+   {
+    "id": "vu-accueil-04",
+    "specs": [
+     "libs/workspace/dashboard/data-access/src/lib/dashboard-data.service.spec.ts"
+    ],
+    "tombe": "drops a title the user marks as watched at the click, gives it back when the write is refused, and moves a series on",
+    "dit": ""
+   }
+  ],
+  "formes": [
+   "libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.spec.ts",
+   "libs/workspace/dashboard/data-access/src/lib/dashboard-data.service.spec.ts",
+   "libs/workspace/dashboard/data-access/src/lib/dashboard-data.service.ts",
+   "libs/workspace/dashboard/data-access/src/lib/dashboard-playback-positions.ts",
+   "libs/workspace/shell/feature/src/lib/workspace-shell/components/aurora-loading-screen/aurora-loading-screen.component.html",
+   "libs/workspace/shell/feature/src/lib/workspace-shell/components/aurora-loading-screen/aurora-loading-screen.component.spec.ts"
+  ]
  }
 }

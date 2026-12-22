@@ -10,7 +10,6 @@ import { MatTooltip } from '@angular/material/tooltip';
 import { TranslateService } from '@ngx-translate/core';
 import { NEVER, of } from 'rxjs';
 import { TranslatePipe } from '@ngx-translate/core';
-import { OnTouchPipe } from '@iptvnator/pipes';
 import {
     WorkspaceBackPhoneSlot,
     WorkspaceBackTarget,
@@ -48,7 +47,6 @@ describe('WorkspaceShellHeaderComponent', () => {
                         MatIcon,
                         MatIconButton,
                         MatTooltip,
-                        OnTouchPipe,
                         TranslatePipe,
                     ],
                 },

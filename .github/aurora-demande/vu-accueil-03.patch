@@ -1,0 +1,14 @@
+diff --git a/libs/workspace/dashboard/data-access/src/lib/dashboard-playback-positions.ts b/libs/workspace/dashboard/data-access/src/lib/dashboard-playback-positions.ts
+--- a/libs/workspace/dashboard/data-access/src/lib/dashboard-playback-positions.ts
++++ b/libs/workspace/dashboard/data-access/src/lib/dashboard-playback-positions.ts
+@@ -110,9 +110,7 @@ export function withDashboardPlaybackPosition(
+         byContent,
+         newestBySeries: new Map(maps.newestBySeries).set(
+             seriesKey,
+-            rows.reduce(
+-                (newest, row) => newestPlaybackPosition(newest, row) ?? row
+-            )
++            rows[0]
+         ),
+         episodesBySeries: new Map(maps.episodesBySeries).set(seriesKey, rows),
+     };

@@ -118,8 +118,9 @@ describe('VodDetailsWatchedService', () => {
             })
         );
         expect(service.isWatched()).toBe(true);
-        // An in-flight stored read must not land over the written row.
-        expect(discardPendingPositionLoads).toHaveBeenCalledTimes(1);
+        // An in-flight stored read must not land over the row: neither at
+        // the click, nor once it is written.
+        expect(discardPendingPositionLoads).toHaveBeenCalledTimes(2);
         expect(routePlaybackPosition()?.positionSeconds).toBe(5400);
         expect(vodPlaybackPosition()?.positionSeconds).toBe(5400);
         expect(loadAllPositions).toHaveBeenCalledWith(PLAYLIST);
@@ -178,6 +179,8 @@ describe('VodDetailsWatchedService', () => {
 
         const pending = service.toggleWatched(vodItem());
         routeVodId.set(999);
+        // As the page does with the row of the movie it leaves.
+        routePlaybackPosition.set(null);
         release();
         await expect(pending).resolves.toBe(true);
 
@@ -197,6 +200,7 @@ describe('VodDetailsWatchedService', () => {
 
         const pending = service.toggleWatched(vodItem());
         currentPlaylist.set({ id: 'playlist-2' });
+        routePlaybackPosition.set(null);
         release();
         await expect(pending).resolves.toBe(true);
         await new Promise((resolve) => setTimeout(resolve, 0));
@@ -230,15 +234,22 @@ describe('VodDetailsWatchedService', () => {
         expect(savePlaybackPositionOrThrow).not.toHaveBeenCalled();
     });
 
-    it('reports a refused write and keeps the rendered state', async () => {
+    it('marks at the click, then reports a refused write and gives both rows back', async () => {
+        // The last one played may be another copy's.
+        const lastPlayed = { ...watchedRow(), contentXtreamId: 7 };
+        vodPlaybackPosition.set(lastPlayed);
         savePlaybackPositionOrThrow.mockRejectedValue(new Error('nope'));
         const errorSpy = jest
             .spyOn(console, 'error')
             .mockImplementation(() => undefined);
 
-        await expect(service.toggleWatched(vodItem())).resolves.toBe(false);
+        const marking = service.toggleWatched(vodItem());
+        expect(service.isWatched()).toBe(true);
+        await expect(marking).resolves.toBe(false);
 
         expect(service.isWatched()).toBe(false);
+        expect(routePlaybackPosition()).toBeNull();
+        expect(vodPlaybackPosition()).toBe(lastPlayed);
         expect(loadAllPositions).not.toHaveBeenCalled();
         expect(snackBarOpen).toHaveBeenCalledWith(
             'XTREAM.MOVIE_WATCH_UPDATE_FAILED',
