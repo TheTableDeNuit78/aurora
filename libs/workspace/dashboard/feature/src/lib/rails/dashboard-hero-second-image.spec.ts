@@ -16,6 +16,7 @@ import {
     dashboardHeroSecondImages,
     HERO_SECOND_IMAGE_IDLE_MS,
 } from './dashboard-hero-second-image';
+import { HERO_THUMBNAILS_ALL_SHOWN } from './dashboard-hero-places';
 import { DashboardHeroSlidesPresenter } from './dashboard-hero-slides.presenter';
 import { HERO_ROTATION_MS } from './dashboard-hero-slides.utils';
 import { DashboardHeroTmdbService } from './dashboard-hero-tmdb.service';
@@ -266,6 +267,7 @@ describe('DashboardHeroComponent second image', () => {
                             markImageFailed: jest.fn(),
                             toggleFavorite: jest.fn(),
                             secondImages,
+                            thumbnails: signal(HERO_THUMBNAILS_ALL_SHOWN),
                         },
                     },
                 ],

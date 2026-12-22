@@ -13,10 +13,11 @@ import { EpgListViewComponent, EpgTimelineComponent } from '@iptvnator/ui/epg';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import {
     ChannelListItemComponent,
+    EpgMappingDialogComponent,
     ResizableDirective,
 } from '@iptvnator/ui/components';
 import { MockPipe } from 'ng-mocks';
-import { of } from 'rxjs';
+import { of, Subject } from 'rxjs';
 import {
     PlaylistsService,
     RuntimeCapabilitiesService,
@@ -24,6 +25,7 @@ import {
 } from '@iptvnator/services';
 import {
     ElectronBridgeApi,
+    ElectronBridgeEpgMapping,
     EpgItem,
     EpgProgram,
 } from '@iptvnator/shared/interfaces';
@@ -1127,6 +1129,45 @@ describe('StalkerLiveStreamLayoutComponent', () => {
         expect(component.epgPreviewPrograms.get('10002')?.title).toBe(
             'Now 10002'
         );
+    });
+
+    // The lock of the cause (the Direct's gestures, series 5): the window
+    // waited for a database answer it only needs once closed.
+    it('opens the guide window at the click, while the database has not answered, and reads the guide again only when the link changed', async () => {
+        await settleEagerEpg();
+        const answers: ((link: ElectronBridgeEpgMapping | null) => void)[] = [];
+        jest.spyOn(
+            TestBed.inject(EpgRuntimeBridgeService),
+            'getEpgMapping'
+        ).mockImplementation(
+            () => new Promise((resolve) => answers.push(resolve))
+        );
+        const open = jest.spyOn(EpgMappingDialogComponent, 'open');
+        component.contextMenuChannel.set(itvChannels()[0]);
+        stalkerStore.clearBulkItvEpgCache.mockClear();
+
+        const link = async (before: string | null, after: string | null) => {
+            const closed = new Subject<undefined>();
+            open.mockClear();
+            open.mockReturnValue({ afterClosed: () => closed } as never);
+            component.openEpgMapping();
+            expect(open).toHaveBeenCalledTimes(1);
+            closed.next(undefined);
+            for (const epgChannelId of [before, after]) {
+                answers.shift()?.(
+                    epgChannelId
+                        ? ({ epgChannelId } as ElectronBridgeEpgMapping)
+                        : null
+                );
+                await new Promise((resolve) => setTimeout(resolve));
+            }
+        };
+
+        await link(null, 'tf1.fr');
+        expect(stalkerStore.clearBulkItvEpgCache).toHaveBeenCalledTimes(1);
+        await link('tf1.fr', 'tf1.fr');
+        expect(stalkerStore.clearBulkItvEpgCache).toHaveBeenCalledTimes(1);
+        open.mockRestore();
     });
 
     it('does not re-fetch bulk EPG when switching channels once it is loaded', async () => {

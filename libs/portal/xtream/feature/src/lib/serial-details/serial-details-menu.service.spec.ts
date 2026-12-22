@@ -404,6 +404,19 @@ describe('SerialDetailsMenuService', () => {
             );
         });
 
+        // 3R-COLLECTION-ECRITURE-RATEE-MUETTE-F6
+        it('never says a series left Continue Watching when the removal is refused', async () => {
+            jest.mocked(
+                TestBed.inject(XTREAM_DATA_SOURCE).removeRecentItem
+            ).mockRejectedValueOnce(new Error('SQLite write failed'));
+
+            await service.run(SERIES_MENU_ACTION.HideFromContinueWatching);
+
+            expect(openSnackBar.mock.calls.map(([words]) => words)).toEqual([
+                'WORKSPACE.DASHBOARD.ACTION_FAILED',
+            ]);
+        });
+
         it.each([true, false])(
             'hides a series without a catalog row only without SQLite, as on the phone (sqlite=%s)',
             async (sqlite) => {

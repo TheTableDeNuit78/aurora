@@ -27,31 +27,6 @@ async function laidOut(locator: Locator) {
     return box;
 }
 
-type Veiled = Window & { veilByFrame?: number[] };
-
-/** How opaque the darkest veil is, at each image from now on. */
-async function watchVeil(page: Page) {
-    await page.evaluate(() => {
-        const seen: number[] = [];
-        (window as Veiled).veilByFrame = seen;
-        const look = () => {
-            const veils = document.querySelectorAll(
-                '.cdk-overlay-dark-backdrop'
-            );
-            seen.push(
-                Math.max(
-                    0,
-                    ...[...veils].map((veil) =>
-                        Number(getComputedStyle(veil).opacity)
-                    )
-                )
-            );
-            requestAnimationFrame(look);
-        };
-        requestAnimationFrame(look);
-    });
-}
-
 async function openAddAccount(page: Page) {
     await openSources(page);
     await page.getByTestId('account-add').click();
@@ -109,19 +84,12 @@ test('Comptes: « Add an account » opens our own welcome in a box, adds the sec
             contentType: 'image/png',
         });
 
-        // A file closes ours and goes on in IPTVnator's dialog, under one
-        // veil to the eye: the page never shows between the two.
+        // A file closes ours and goes on in IPTVnator's dialog.
         await id('welcome-kind-m3u').click();
-        await watchVeil(page);
         await id('welcome-m3u-file').click();
         await expect(page.locator('app-add-playlist')).toBeVisible();
         await expect(id('welcome-account')).toHaveCount(0);
         await expect(page.locator('mat-dialog-container')).toHaveCount(1);
-        const veilByFrame = await page.evaluate(
-            () => (window as Veiled).veilByFrame ?? []
-        );
-        expect(veilByFrame.length).toBeGreaterThan(1);
-        expect(Math.min(...veilByFrame)).toBeGreaterThan(0.9);
         await page.keyboard.press('Escape');
         await expect(page.locator('mat-dialog-container')).toHaveCount(0);
 

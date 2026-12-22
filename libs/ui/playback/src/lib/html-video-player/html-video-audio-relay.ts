@@ -246,22 +246,24 @@ export class HtmlVideoAudioRelay {
      * it is gets a line to ask for them wherever a bridge reads them — the
      * PC's own relay, or the phone's through its server
      * (3R-TEL-PISTES-SON-SOUS-TITRES-F5); once relayed, « none » when the
-     * relay listed none. 3R-TEL-LANGUES-SOUS-TITRES-DIRECT-F5: while the PC
-     * reads them for ⚙, or a relay opens, « loading » — they come by
-     * themselves (Hugo: « directement »), and a touch would do nothing.
+     * relay listed none — « pictures » when the film has only those, which
+     * nothing here shows (3R-MENU-SOUS-TITRES-EN-IMAGE).
+     * 3R-TEL-LANGUES-SOUS-TITRES-DIRECT-F5: while the PC reads them for ⚙, or
+     * a relay opens, « loading » — they come by themselves (Hugo:
+     * « directement »), and a touch would do nothing.
      */
     filmSubtitlesState(): PlayerFilmSubtitlesState | null {
         if (!this.source) return null;
         if (this.active) {
             const listed = this.filmSubtitles.listedCount();
-            if (listed === 0) return 'none';
+            if (listed === 0) return this.filmSubtitles.noSubtitleState();
             return listed === null && this.subtitlesAsked ? 'loading' : null;
         }
         if (this.subtitlesAskOpening) return 'loading';
         if (!this.subtitleBridge()) return null;
         // 3R-TEL-SOUS-TITRES-EMBLEE-F5: the PC read none — nothing to ask.
         const known = this.filmAudio.filmSubtitles();
-        if (known?.length === 0) return 'none';
+        if (known?.length === 0) return this.filmAudio.noSubtitleState();
         if (!known && (this.opening || this.filmAudio.reading()))
             return 'loading';
         return this.subtitlesAskFailed ? 'failed' : 'offer';
@@ -512,8 +514,7 @@ export class HtmlVideoAudioRelay {
         );
         if (result.audioTracks) this.filmAudio.take(result.audioTracks);
         // 3R-TEL-SOUS-TITRES-EMBLEE-F5: ⚙ names them without asking again.
-        if (result.subtitleTracks)
-            this.filmAudio.takeSubtitles(result.subtitleTracks);
+        this.filmAudio.takeSubtitles(result);
         if (emptied?.forSound && track === 0) {
             // C423 B: the film's first is the one wanted (or none is found):
             // the relay closes before its stream — ffmpeg never ran — and the

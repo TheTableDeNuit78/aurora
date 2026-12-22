@@ -485,6 +485,10 @@ export class VodDetailsRouteComponent implements OnInit, OnDestroy {
         this.navigation.openActor(member, this.tmdbMatch()?.tmdbId);
     }
 
+    prefetchActor(member: TmdbEnrichedCastMember): void {
+        this.navigation.prefetchActor(member);
+    }
+
     ngOnDestroy(): void {
         if (this.favoritePulseTimer) {
             clearTimeout(this.favoritePulseTimer);

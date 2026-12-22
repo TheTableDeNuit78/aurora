@@ -22,6 +22,11 @@ export class TmdbSeasonClient {
         string,
         Promise<TmdbSeasonDetails | null>
     >();
+    /** The seasons being read or asked now, shared by whoever asks. */
+    private readonly going = new Map<
+        string,
+        Promise<TmdbSeasonDetails | null>
+    >();
 
     constructor(
         private readonly runtime: TmdbClientRuntime,
@@ -91,7 +96,26 @@ export class TmdbSeasonClient {
         }
     }
 
-    private async fetchSeason(
+    /**
+     * 5-FICHES-SAISON-CHOISIE-AVANT-LE-CLIC-F4: a season chosen while its
+     * hover still asks for it takes that answer, never a second request.
+     */
+    private fetchSeason(
+        tmdbId: number,
+        seasonNumber: number,
+        language: string
+    ): Promise<TmdbSeasonDetails | null> {
+        const key = aheadKey(tmdbId, seasonNumber, language);
+        const going = this.going.get(key);
+        if (going) return going;
+        const asked = this.readSeason(tmdbId, seasonNumber, language).finally(
+            () => this.going.delete(key)
+        );
+        this.going.set(key, asked);
+        return asked;
+    }
+
+    private async readSeason(
         tmdbId: number,
         seasonNumber: number,
         language: string

@@ -257,7 +257,11 @@ all, and none inside the hero.
        `continueWatchingSettled()`. A movie stays until its position reaches
        `PORTAL_WATCHED_PROGRESS_PERCENT` (`isPortalPlaybackWatched`). The
        threshold is 90%, the Plex/Jellyfin/Emby/Kodi default, so stopping
-       during the end credits finishes a title, as does "Mark watched". That
+       during the end credits finishes a title, as does "Mark watched". The
+       row changes at the click, before the write
+       (`withDashboardPlaybackPosition` lays the watched row over the ones
+       read): a movie leaves, a series goes on with its next episode, and a
+       refused write gives the card back with a message. That
        command clears inherited player session metadata and carries explicit
        `mark-watched` intent through the shared playback-position boundary, so
        consented activity reaches the server. Shared-activity invalidation
