@@ -14,7 +14,6 @@ import { MatIconModule } from '@angular/material/icon';
 import { MatMenuModule } from '@angular/material/menu';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import {
-    formatByteAmount,
     injectDateLocale,
     injectTranslationTick,
     type DownloadItem,
@@ -25,21 +24,24 @@ import type {
     DownloadItemActionType,
 } from './download-actions';
 import type {
-    DownloadItemCardViewModel,
     DownloadLibraryEntity,
     DownloadSeriesCardViewModel,
 } from './download-library.viewmodel';
 import { DownloadSourceMenuHeaderComponent } from './download-source-menu-header.component';
 import {
+    filterLibrary,
     latestSeasonCells,
     libraryGroups,
     librarySpace,
     type EpisodeCells,
     type LibraryGroupKind,
 } from './library/download-library-layout';
+import { formatByteAmount } from './throughput/throughput-format';
 
 /** « 1,2 Go »: the number never parts from its unit. */
 const NO_BREAK_SPACE = ' ';
+
+export type LibraryRescanState = 'idle' | 'busy' | 'done';
 
 const GROUP_KEYS: Readonly<Record<LibraryGroupKind, string>> = {
     series: 'DOWNLOADS.LIBRARY.GROUP.SERIES',
@@ -73,7 +75,22 @@ export class DownloadLibraryComponent {
     readonly itemAction = output<DownloadItemAction>();
     readonly openRequested = output<DownloadItem>();
     readonly episodesOpened = output<DownloadSeriesCardViewModel>();
+    /**
+     * « Rescanner »: the page reloads the list, and the main process checks
+     * every file on the disk again. `done` says so once it has finished, so a
+     * scan too quick to see does not look like a dead button.
+     */
+    readonly rescanState = input<LibraryRescanState>('idle');
+    readonly rescanRequested = output<void>();
+    /**
+     * Inside the « Bibliothèque » page, whose own header holds the title,
+     * the filter and « Rescanner »: this one shows the space and the posters.
+     */
+    readonly headless = input(false);
     readonly failedArtwork = signal<ReadonlySet<string>>(new Set());
+    /** What the « Filtrer » field holds; only titles are searched. */
+    readonly query = signal('');
+
     private readonly translate = inject(TranslateService);
     private readonly languageChange = injectTranslationTick();
     private readonly language = computed(() => {
@@ -82,17 +99,22 @@ export class DownloadLibraryComponent {
     });
 
     protected readonly groupKeys = GROUP_KEYS;
+    /** The bar counts everything ready, whatever the filter hides. */
     protected readonly space = computed(() => {
-        const { total, parts } = librarySpace(this.entities());
+        const space = librarySpace(this.entities());
         return {
-            total,
-            parts: parts.map((part) => ({
+            ...space,
+            totalText: this.sizeText(space.total),
+            parts: space.parts.map((part) => ({
                 ...part,
                 sizeText: this.sizeText(part.bytes),
             })),
         };
     });
-    protected readonly groups = computed(() => libraryGroups(this.entities()));
+    protected readonly visible = computed(() =>
+        filterLibrary(this.entities(), this.query())
+    );
+    protected readonly groups = computed(() => libraryGroups(this.visible()));
     /** « 2,8 Go » per card, worked out once per list or language. */
     protected readonly sizes = computed(() => {
         this.language();
@@ -106,7 +128,7 @@ export class DownloadLibraryComponent {
     protected readonly cells = computed(
         () =>
             new Map(
-                this.entities()
+                this.visible()
                     .filter(
                         (entity): entity is DownloadSeriesCardViewModel =>
                             entity.kind === 'series'
@@ -117,6 +139,20 @@ export class DownloadLibraryComponent {
                     ])
             )
     );
+
+    protected setQuery(event: Event): void {
+        this.query.set((event.target as HTMLInputElement | null)?.value ?? '');
+    }
+
+    protected clearQuery(): void {
+        this.query.set('');
+    }
+
+    protected requestRescan(): void {
+        if (this.rescanState() !== 'busy') {
+            this.rescanRequested.emit();
+        }
+    }
 
     /** « 1, 4 »: the episodes a row's cells light, for screen readers. */
     protected cellsList(cells: EpisodeCells): string {
@@ -145,8 +181,30 @@ export class DownloadLibraryComponent {
         }
     }
 
-    protected placeholderIcon(entity: DownloadItemCardViewModel): string {
-        return entity.kind === 'movie' ? 'movie' : 'live_tv';
+    protected representativeOf(entity: DownloadLibraryEntity): DownloadItem {
+        return entity.kind === 'series' ? entity.representative : entity.item;
+    }
+
+    protected entityTitle(entity: DownloadLibraryEntity): string {
+        return entity.kind === 'series' ? entity.title : entity.item.title;
+    }
+
+    protected placeholderIcon(entity: DownloadLibraryEntity): string {
+        switch (entity.kind) {
+            case 'movie':
+                return 'movie';
+            case 'catchup':
+            case 'episode':
+                return 'live_tv';
+            case 'series':
+                return 'tv';
+        }
+    }
+
+    // A pending series representative blocks navigation but must not lock
+    // the overflow menu: "Open downloaded episodes" is a local dialog.
+    protected moreDisabled(entity: DownloadLibraryEntity): boolean {
+        return entity.kind !== 'series' && this.isPending(entity.item);
     }
 
     protected artworkUrl(entity: DownloadLibraryEntity): string | undefined {

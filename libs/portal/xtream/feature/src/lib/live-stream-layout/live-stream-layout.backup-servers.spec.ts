@@ -144,7 +144,7 @@ describe('Direct plays a channel again on the address of the account that answer
 
     // C96-2 B, again since H26-5-1b (ef43e7134): a .ts or HLS channel cut by
     // its provider starts again on the same address by the player's own
-    // recovery, so no failure comes; xtream-backup-servers.e2e.ts saw it.
+    // recovery, so no failure comes; xtream-backup-servers.e2e.ts:164 saw it.
     describe('while the player’s own recovery takes over', () => {
         it('listens to the inline player and starts the channel on the backup that answers', async () => {
             streamFailover.moveOn.mockResolvedValue(true);
@@ -197,12 +197,14 @@ describe('Direct plays a channel again on the address of the account that answer
             );
         });
 
-        it('opens no stream of its own', async () => {
+        it('opens no stream of its own: the muted-channel probe stays out', async () => {
             const { component } = playing();
+            const stalled = jest.spyOn(component['liveMuted'], 'stalled');
 
             component.onInlinePlaybackReconnecting();
             await settle();
 
+            expect(stalled).not.toHaveBeenCalled();
             expect(xtreamStore.constructStreamUrl).not.toHaveBeenCalled();
         });
 

@@ -1,9 +1,7 @@
 import {
     buildSettingsOverview,
     SETTINGS_SECTION_ICONS,
-    SETTINGS_SECTION_SUBTITLES,
     settingsCountKey,
-    settingsPhoneIcon,
 } from './settings-overview';
 import { SettingsSection } from './settings.models';
 
@@ -39,26 +37,17 @@ describe('buildSettingsOverview', () => {
         const overview = buildSettingsOverview(
             SECTIONS,
             { general: 7, appearance: 4, playback: 15 },
-            ['showCoverTitles', 'coverSize', 'showCaptions', 'unmappedControl']
+            ['showCoverTitles', 'coverSize', 'player', 'unmappedControl']
         );
-        // The player choice has no row since the HTML5 player alone stays
-        // (3R-LECTEURS-HTML5-SEUL-F5): a stored value that differs counts
-        // nowhere — nor those gone from the form: the theme (Aurora alone,
-        // C99 A), the MPV/VLC settings (3R-LECTEURS-P18F-2-3) and the hidden
-        // double-click (C514 A).
-        for (const hidden of [
-            ['theme'],
-            ['player', 'openStreamOnDoubleClick', 'mpvPlayerPath'],
-            ['vlcPlayerArguments', 'vlcReuseInstance'],
-        ]) {
-            expect(
-                buildSettingsOverview(
-                    SECTIONS,
-                    { general: 7, appearance: 4, playback: 15 },
-                    hidden
-                ).changed
-            ).toBe(0);
-        }
+        // The theme has no row since Aurora is the only theme (C99 A,
+        // 20 Nov 2026): a stored value that differs counts nowhere.
+        expect(
+            buildSettingsOverview(
+                SECTIONS,
+                { general: 7, appearance: 4, playback: 15 },
+                ['theme']
+            ).changed
+        ).toBe(0);
 
         expect(overview).toEqual({
             settings: 26,
@@ -133,8 +122,8 @@ describe('buildSettingsOverview', () => {
             null,
             [
                 'dashboardRails.hero',
-                // Stored, but its row left (HTML5 alone): no chip.
-                'player',
+                // Stored, but its row left (Hugo, 17 Nov 2026): no chip.
+                'dashboardRails.recentSources',
             ]
         );
 
@@ -150,6 +139,7 @@ describe('buildSettingsOverview', () => {
             epg: 'calendar_month',
             dashboard: 'dashboard',
             tmdb: 'loyalty',
+            'remote-control': 'smartphone',
             server: 'refresh',
             backup: 'storage',
         });
@@ -161,28 +151,6 @@ describe('buildSettingsOverview', () => {
                 []
             ).cards[0].icon
         ).toBe('tune');
-    });
-
-    // The phone's summary groups its lines like the navigation (T-REGLAGES).
-    it("carries the section's navigation group, none when it has none", () => {
-        expect(
-            buildSettingsOverview(
-                [
-                    {
-                        id: 'tmdb',
-                        label: 'SETTINGS.TMDB',
-                        icon: 'x',
-                        visible: true,
-                        group: 'library',
-                    },
-                ],
-                null,
-                []
-            ).cards[0].group
-        ).toBe('library');
-        const ungrouped = buildSettingsOverview(SECTIONS, null, []).cards[0];
-        expect(ungrouped.group).toBeUndefined();
-        expect('group' in ungrouped).toBe(false);
     });
 });
 
@@ -199,37 +167,5 @@ describe('settingsCountKey', () => {
         expect(settingsCountKey('SETTINGS.SECTION_SIZE', 0)).toBe(
             'SETTINGS.SECTION_SIZE_COUNT'
         );
-    });
-});
-
-describe('a section on a phone held upright (3R-TEL-REGLAGES-F5)', () => {
-    const card = (id: string, icon: string) => ({
-        id,
-        label: 'X',
-        icon,
-        size: 1,
-        changed: 0,
-    });
-
-    // reglages.html:94 and :166: « Connexion au PC » is a PC and a phone.
-    it('draws « Connexion au PC » as a device, every other section with its own icon', () => {
-        expect(settingsPhoneIcon(card('server', 'refresh'))).toBe('devices');
-        expect(settingsPhoneIcon(card('general', 'desktop_windows'))).toBe(
-            'desktop_windows'
-        );
-        expect(settingsPhoneIcon(card('later', 'tune'))).toBe('tune');
-    });
-
-    // reglages.html:116, :126, :140, :167: a line under the head, for these
-    // only — « Connexion au PC » its phone's own.
-    it('gives a line under its head to the sections that have a subtitle', () => {
-        expect(SETTINGS_SECTION_SUBTITLES).toEqual({
-            general: 'SETTINGS.GENERAL_SUBTITLE',
-            appearance: 'SETTINGS.APPEARANCE_SUBTITLE',
-            playback: 'SETTINGS.PLAYBACK_SUBTITLE',
-            epg: 'SETTINGS.EPG_SUBTITLE',
-            dashboard: 'SETTINGS.DASHBOARD_SUBTITLE',
-            server: 'SETTINGS.SERVER_PHONE_SUBTITLE',
-        });
     });
 });

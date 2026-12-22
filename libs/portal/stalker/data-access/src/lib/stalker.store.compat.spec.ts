@@ -3,6 +3,7 @@ import { MatSnackBar } from '@angular/material/snack-bar';
 import { Store } from '@ngrx/store';
 import { TranslateService } from '@ngx-translate/core';
 import { of } from 'rxjs';
+import { PORTAL_PLAYER } from '@iptvnator/portal/shared/util';
 import { DataService, PlaylistsService } from '@iptvnator/services';
 import { StalkerSessionService } from './stalker-session.service';
 import { StalkerStore } from './stalker.store';
@@ -33,10 +34,21 @@ describe('StalkerStore API compatibility smoke', () => {
                     },
                 },
                 {
+                    provide: PORTAL_PLAYER,
+                    useValue: {
+                        openPlayer: jest.fn(),
+                        openResolvedPlayback: jest.fn(),
+                    },
+                },
+                {
                     provide: PlaylistsService,
                     useValue: {
                         addPortalFavorite: jest.fn(() => of(undefined)),
                         removeFromPortalFavorites: jest.fn(() => of(undefined)),
+                        addPortalRecentlyViewed: jest.fn(() => of(undefined)),
+                        removeFromPortalRecentlyViewed: jest.fn(() =>
+                            of(undefined)
+                        ),
                     },
                 },
                 {
@@ -118,6 +130,9 @@ describe('StalkerStore API compatibility smoke', () => {
         const expectedMethods: StalkerStoreMember[] = [
             'setSelectedContentType',
             'setSelectedCategory',
+            'setSelectedSerialId',
+            'setSelectedVodId',
+            'setSelectedItvId',
             'setPage',
             'setCurrentPlaylist',
             'setSelectedItem',
@@ -130,19 +145,20 @@ describe('StalkerStore API compatibility smoke', () => {
             'fetchVodSeriesEpisodes',
             'getSelectedCategory',
             'fetchLinkToPlay',
+            'getExpireDate',
             'addToFavorites',
             'removeFromFavorites',
             'fetchMovieFileId',
             'resolveVodPlayback',
+            'createLinkToPlayVod',
+            'addToRecentlyViewed',
+            'removeFromRecentlyViewed',
             'fetchChannelEpg',
         ];
 
         for (const methodName of expectedMethods) {
             expect(typeof store[methodName]).toBe('function');
         }
-
-        // MPV and VLC are gone: nothing hands a Stalker film to an outside player any more.
-        expect('createLinkToPlayVod' in store).toBe(false);
 
         expect(store.getContentResource).toBeDefined();
         expect(typeof store.getContentResource.value).toBe('function');

@@ -16,7 +16,6 @@ import { ActivatedRoute, Router } from '@angular/router';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import {
     type DownloadItem,
-    DownloadQueueOrderService,
     DownloadsService,
     PlaylistsService,
     injectTranslationTick,
@@ -37,6 +36,7 @@ import type {
     DownloadItemAction,
 } from './download-actions';
 import { DownloadLibraryNavigationService } from './download-library-navigation.service';
+import type { LibraryRescanState } from './download-library.component';
 import { splitDownloadFolder } from './download-folder-path';
 import { DownloadManagerActionsService } from './download-manager-actions.service';
 import { reloadListsOnTabOrFocus } from './downloads-list-refresh';
@@ -47,10 +47,7 @@ import {
     normalizeDownloadFilter,
 } from './download-manager.viewmodel';
 import { DownloadDiskTabComponent } from './library/download-disk-tab.component';
-import {
-    type LibraryRescanState,
-    runLibraryRescan,
-} from './library/library-rescan';
+import { runLibraryRescan } from './library/library-rescan';
 import { DownloadQueueComponent } from './download-queue.component';
 import { DownloadedSeriesDialogComponent } from './downloaded-series-dialog.component';
 import { DownloadThroughputPanelComponent } from './throughput/download-throughput-panel.component';
@@ -102,10 +99,6 @@ export class DownloadsComponent {
     readonly downloadsService = inject(DownloadsService);
 
     readonly pendingIds = this.actions.pendingIds;
-    /** 4-22: ↑ ↓ and « Télécharger en premier » (an Electron that knows them). */
-    private readonly queueOrder = inject(DownloadQueueOrderService);
-    readonly canMove = computed(() => this.queueOrder.canMove());
-    readonly waitsBehindActive = this.actions.waitsBehindActive;
     readonly isClearing = this.actions.isClearing;
     readonly downloadFolder = this.downloadsService.downloadFolder;
     readonly downloadFolderParts = computed(() =>
@@ -187,6 +180,8 @@ export class DownloadsComponent {
     );
     /** The library's Rescan: idle, checking the disk, or just checked. */
     readonly rescanState = signal<LibraryRescanState>('idle');
+    /** What runs or waits now: the downloads alone since C125 (24 Nov 2026). */
+    readonly activeCount = computed(() => this.model().activeCount);
     readonly categories = computed(() => this.buildCategories());
     readonly collectionContext = createPortalCollectionContext({
         ctx: this.collectionCtx,
@@ -278,8 +273,19 @@ export class DownloadsComponent {
         void this.router.navigate(['/workspace', 'sources']);
     }
 
+    goToDashboard(): void {
+        void this.router.navigate(['/workspace', 'dashboard']);
+    }
+
     async changeFolder(): Promise<void> {
         await this.downloadsService.selectFolder();
+    }
+
+    formatBytes(bytes: number): string {
+        if (!Number.isFinite(bytes) || bytes <= 0) {
+            return '0 B';
+        }
+        return this.downloadsService.formatBytes(bytes);
     }
 
     async runAction(action: DownloadItemAction): Promise<DownloadActionResult> {

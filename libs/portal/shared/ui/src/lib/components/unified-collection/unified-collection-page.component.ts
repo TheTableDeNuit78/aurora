@@ -51,7 +51,10 @@ import { UnifiedLiveTabComponent } from './unified-live-tab.component';
 import { UnifiedGridTabComponent } from './unified-grid-tab.component';
 import { UnifiedFavoritesFamiliesComponent } from './unified-favorites-families.component';
 import { AURORA_COLLECTION_PARTS } from './unified-collection-aurora-parts';
-import { createClearCollectionAction } from './unified-collection-clear-action';
+import {
+    createClearCollectionAction,
+    setupClearCollectionViewCommand,
+} from './unified-collection-clear-action';
 import { createCollectionContentTypeState } from './unified-collection-content-type';
 import {
     buildCollectionDetailNavigation,
@@ -72,7 +75,6 @@ import {
     favoriteToggleErrorKey,
 } from './unified-collection-labels';
 import { setupCollectionLoad } from './unified-collection-load';
-import { setupHistoryClearPhoneAction } from './unified-collection-phone-bar';
 import { createCollectionScopeState } from './unified-collection-scope';
 import { isCollectionSidebarShortcut } from './unified-collection-shortcuts';
 import { createCollectionSkeletonShowsEpg } from './unified-collection-skeleton';
@@ -84,16 +86,12 @@ export { loadedCatalogSizes } from './unified-collection-favorites-empty';
 @Component({
     selector: 'app-unified-collection-page',
     templateUrl: './unified-collection-page.component.html',
-    // Three sheets: the build's per-sheet budget (15 kB); the phone's last.
+    // Two sheets: the build's per-sheet budget (15 kB) — see the first one.
     styleUrls: [
         './unified-collection-page.history-bar.scss',
         './unified-collection-page.component.scss',
-        './unified-collection-page-phone.scss',
     ],
     changeDetection: ChangeDetectionStrategy.OnPush,
-    // Favourites read, with nothing in them: the phone's sheet hides the
-    // field and the pills (`favoris-vide.html:9-11`).
-    host: { '[class.is-fav-empty]': '!isLoading() && favorites.isEmpty()' },
     providers: [UnifiedCollectionDataService],
     imports: [
         ChannelListSkeletonComponent,
@@ -133,7 +131,9 @@ export class UnifiedCollectionPageComponent implements AfterContentInit {
     private readonly data = inject(UnifiedCollectionDataService);
     private readonly snackBar = inject(MatSnackBar);
     private readonly translate = inject(TranslateService);
-    private readonly liveSidebar = inject(LiveLayoutSidebarStateService);
+    private readonly liveSidebarStateService = inject(
+        LiveLayoutSidebarStateService
+    );
     readonly detailTemplate = contentChild(UnifiedCollectionDetailDirective);
     readonly workspaceSearchTerm = queryParamSignal(this.route, 'q', (value) =>
         (value ?? '').trim()
@@ -163,13 +163,13 @@ export class UnifiedCollectionPageComponent implements AfterContentInit {
     private readonly viewStateHistory = new CollectionViewStateHistory();
 
     readonly isLoading = this.data.isLoading;
-    readonly isFirstLoad = this.data.isFirstLoad;
     readonly isReloading = this.data.isReloading;
     readonly showReloadIndicator = this.data.showReloadIndicator;
     readonly allItems = this.data.allItems;
     /** The rows the tabs show: "Show French content only" (C56 B, C142 a). */
     readonly visibleItems = frenchOnlyCollectionItems(this.allItems);
     readonly favoriteUidSet = this.data.favoriteUidSet;
+    readonly skeletonRows = Array.from({ length: 12 }, (_, i) => i);
     readonly skeletonCards = Array.from({ length: 8 }, (_, i) => i);
     readonly pendingAutoOpenLiveItem = signal(
         getOpenLiveCollectionItemState(window.history.state)
@@ -252,7 +252,8 @@ export class UnifiedCollectionPageComponent implements AfterContentInit {
     readonly favoritesSort = createFavoritesSortState();
     readonly favSortLabelKey = this.favoritesSort.labelKey;
     readonly showFavSortButton = this.favorites.showSortButton;
-    readonly isSidebarCollapsed = this.liveSidebar.isCollapsedFor('collection');
+    readonly isSidebarCollapsed =
+        this.liveSidebarStateService.isCollapsedFor('collection');
     readonly showSidebarToggle = this.favorites.liveTabShown;
 
     private readonly loadEffect = setupCollectionLoad({
@@ -295,12 +296,19 @@ export class UnifiedCollectionPageComponent implements AfterContentInit {
         onClear: () => this.autoSelectContentType(),
     });
     readonly selectedDetailItem = this.detailState.item;
+    readonly selectedDetailSeriesResume = this.detailState.seriesResume;
     readonly detailContext = this.detailState.context;
     readonly isDetailPending = this.detailState.isPending;
 
     constructor() {
-        // The phone's « Tout vider » in the bar.
-        setupHistoryClearPhoneAction(this.favorites, this.visibleItems);
+        setupClearCollectionViewCommand({
+            mode: this.mode,
+            selectedContentType: this.selectedContentType,
+            currentTypeItems: this.currentTypeItems,
+            labelKey: this.clearButtonTooltipKey,
+            typeLabelKey: this.currentTypeLabelKey,
+            run: () => this.clearAllCurrent(),
+        });
 
         if (typeof window !== 'undefined') {
             const onPopState = () => {
@@ -343,7 +351,7 @@ export class UnifiedCollectionPageComponent implements AfterContentInit {
     }
 
     toggleSidebar(): void {
-        this.liveSidebar.toggle('collection');
+        this.liveSidebarStateService.toggle('collection');
     }
 
     /**
@@ -410,7 +418,10 @@ export class UnifiedCollectionPageComponent implements AfterContentInit {
     }
 
     onItemPlayed(item: UnifiedCollectionItem): void {
-        if (this.mode() !== 'recent') return;
+        if (this.mode() !== 'recent') {
+            return;
+        }
+
         this.data.promoteRecentItem(item);
     }
 

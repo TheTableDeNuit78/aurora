@@ -24,150 +24,185 @@
             (add)="onAddPlaylist('xtream')"
             (clean)="openCleanup()"
         />
-        <!-- 4-19: from two accounts, folded at first. -->
-        <app-server-health [accounts]="accounts()" [openId]="account._id" />
     }
     <!-- S2-6 (C167 b, Hugo, 28 Nov 2026 at 21:26: « c'était iptvnator ça je
          le veux pas, je veux vraiment comme la maquette »): with the poster,
-         the page is the mock-up alone — no header or list under it. -->
+         the page is the mock-up alone — no filters, header or list under it.
+         Elsewhere (« Playlists M3U », no account) both wrappers are
+         `display: contents`, so the page is laid out as before. -->
     @if (!posterMode()) {
-        @if (m3uScreen()) {
-            <header class="sources-header">
-                <h2 class="sources-title">
-                    {{ 'WORKSPACE.SHELL.BAR.M3U' | translate }}
-                </h2>
-                <!-- Nothing to sort or clean on the empty « Playlists M3U ». -->
-                @if (showActions()) {
-                    <div class="sources-header__actions">
-                        <!-- C200 b: the page's own field while the
+        <div class="sources-main">
+            <div class="sources-list">
+                @if (showHeader()) {
+                    <header class="sources-header">
+                        <div class="sources-header__title">
+                            <!-- tabindex -1: the filters panel's « M3U » folds the panel
+                     and hands the focus here (C91 B). -->
+                            <h2 class="sources-title" tabindex="-1">
+                                {{ title() }}
+                            </h2>
+                            <!-- The old « Playlists M3U » title stands alone. -->
+                            @if (!m3uScreen()) {
+                                <span
+                                    class="sources-count"
+                                    data-test-id="sources-count"
+                                    >{{ visibleCount() }}</span
+                                >
+                            }
+                        </div>
+                        <!-- Nothing to sort or clean on the empty « Playlists M3U ». -->
+                        @if (showActions()) {
+                            <div class="sources-header__actions">
+                                <!-- C200 b: the page's own field while the
                                      bar's magnifier looks through the
                                      active account. -->
-                        @if (showPageSearch() && listSearch; as list) {
-                            <app-list-search-field
-                                class="sources-search"
-                                [value]="list.query()"
-                                (valueInput)="list.input($event)"
-                            />
-                        }
-                        @if (canCleanSources()) {
-                            <button
-                                mat-flat-button
-                                type="button"
-                                class="sources-action cleanup-trigger"
-                                [attr.aria-label]="
-                                    'SOURCE_CLEANUP.TITLE' | translate
-                                "
-                                (click)="openCleanup()"
-                            >
-                                <mat-icon svgIcon="cleaning_services" />
-                                <span>{{
-                                    'SOURCE_CLEANUP.TITLE' | translate
-                                }}</span>
-                                @if (failingCount() > 0) {
-                                    <span class="sources-action__count">{{
-                                        failingCount()
-                                    }}</span>
+                                @if (showPageSearch() && listSearch; as list) {
+                                    <app-list-search-field
+                                        class="sources-search"
+                                        [value]="list.query()"
+                                        (valueInput)="list.input($event)"
+                                    />
                                 }
-                            </button>
-                        }
-                        <button
-                            mat-flat-button
-                            type="button"
-                            class="sources-action sort-trigger"
-                            [matMenuTriggerFor]="sortMenu"
-                            [attr.aria-label]="
-                                ('WORKSPACE.REFINE_SORT_SECTION' | translate) +
-                                ': ' +
-                                activeSortLabel()
-                            "
-                        >
-                            <mat-icon svgIcon="sort" />
-                            <span class="sort-trigger__label">{{
-                                activeSortLabel()
-                            }}</span>
-                            <mat-icon
-                                class="sort-trigger__chevron"
-                                iconPositionEnd
-                                svgIcon="expand_more"
-                            />
-                        </button>
-                        <mat-menu #sortMenu="matMenu" xPosition="before">
-                            <div
-                                role="group"
-                                [attr.aria-label]="
-                                    'WORKSPACE.REFINE_SORT_SECTION' | translate
-                                "
-                            >
-                                @for (option of sortOptions; track $index) {
+                                @if (canCleanSources()) {
                                     <button
-                                        mat-menu-item
+                                        mat-flat-button
                                         type="button"
-                                        [appMenuItemRadio]="
-                                            isSortActive(option)
+                                        class="sources-action cleanup-trigger"
+                                        [attr.aria-label]="
+                                            'SOURCE_CLEANUP.TITLE' | translate
                                         "
-                                        (click)="setSortOption(option)"
+                                        (click)="openCleanup()"
                                     >
-                                        <mat-icon
-                                            appMenuItemRadioCheck
-                                            svgIcon="check"
-                                        />
+                                        <mat-icon svgIcon="cleaning_services" />
                                         <span>{{
-                                            option.translationKey | translate
+                                            'SOURCE_CLEANUP.TITLE' | translate
                                         }}</span>
+                                        @if (failingCount() > 0) {
+                                            <span
+                                                class="sources-action__count"
+                                                >{{ failingCount() }}</span
+                                            >
+                                        }
                                     </button>
                                 }
-                            </div>
-                            @if (showFailingFirst) {
-                                <mat-divider role="separator" />
                                 <button
-                                    mat-menu-item
+                                    mat-flat-button
                                     type="button"
-                                    role="menuitemcheckbox"
-                                    class="sort-failing-first"
-                                    [attr.aria-checked]="failingFirst()"
-                                    (click)="toggleFailingFirst()"
+                                    class="sources-action sort-trigger"
+                                    [matMenuTriggerFor]="sortMenu"
+                                    [attr.aria-label]="
+                                        ('WORKSPACE.REFINE_SORT_SECTION'
+                                            | translate) +
+                                        ': ' +
+                                        activeSortLabel()
+                                    "
                                 >
-                                    <mat-icon
-                                        [class.sort-failing-first__check--off]="
-                                            !failingFirst()
-                                        "
-                                        svgIcon="check"
-                                    />
-                                    <span>{{
-                                        'HOME.SORT_OPTIONS.FAILING_FIRST'
-                                            | translate
+                                    <mat-icon svgIcon="sort" />
+                                    <span class="sort-trigger__label">{{
+                                        activeSortLabel()
                                     }}</span>
+                                    <mat-icon
+                                        class="sort-trigger__chevron"
+                                        iconPositionEnd
+                                        svgIcon="expand_more"
+                                    />
                                 </button>
-                            }
-                        </mat-menu>
-                    </div>
+                                <mat-menu
+                                    #sortMenu="matMenu"
+                                    xPosition="before"
+                                >
+                                    <div
+                                        role="group"
+                                        [attr.aria-label]="
+                                            'WORKSPACE.REFINE_SORT_SECTION'
+                                                | translate
+                                        "
+                                    >
+                                        @for (
+                                            option of sortOptions;
+                                            track $index
+                                        ) {
+                                            <button
+                                                mat-menu-item
+                                                type="button"
+                                                [appMenuItemRadio]="
+                                                    isSortActive(option)
+                                                "
+                                                (click)="setSortOption(option)"
+                                            >
+                                                <mat-icon
+                                                    appMenuItemRadioCheck
+                                                    svgIcon="check"
+                                                />
+                                                <span>{{
+                                                    option.translationKey
+                                                        | translate
+                                                }}</span>
+                                            </button>
+                                        }
+                                    </div>
+                                    @if (showFailingFirst) {
+                                        <mat-divider role="separator" />
+                                        <button
+                                            mat-menu-item
+                                            type="button"
+                                            role="menuitemcheckbox"
+                                            class="sort-failing-first"
+                                            [attr.aria-checked]="failingFirst()"
+                                            (click)="toggleFailingFirst()"
+                                        >
+                                            <mat-icon
+                                                [class.sort-failing-first__check--off]="
+                                                    !failingFirst()
+                                                "
+                                                svgIcon="check"
+                                            />
+                                            <span>{{
+                                                'HOME.SORT_OPTIONS.FAILING_FIRST'
+                                                    | translate
+                                            }}</span>
+                                        </button>
+                                    }
+                                </mat-menu>
+                            </div>
+                        }
+                    </header>
                 }
-            </header>
-        }
-        <div class="sources-content app-scrollbar">
-            <app-recent-playlists
-                [searchQueryInput]="searchQuery()"
-                (addPlaylistClicked)="onAddPlaylist($event)"
-            />
-            @if (m3uScreen()) {
-                <section
-                    class="m3u-add-card"
-                    data-test-id="m3u-add-card"
-                    aria-labelledby="m3u-add-card-title"
-                >
-                    <h2 id="m3u-add-card-title" class="m3u-add-card__title">
-                        {{ 'WORKSPACE.SOURCES.ADD_CARD_TITLE' | translate }}
-                    </h2>
-                    <button
-                        type="button"
-                        class="m3u-add-card__import"
-                        aria-haspopup="dialog"
-                        (click)="onAddPlaylist('url')"
-                    >
-                        {{ 'WORKSPACE.SOURCES.ADD_CARD_IMPORT' | translate }}
-                    </button>
-                </section>
-            }
+                <div class="sources-content app-scrollbar">
+                    <app-recent-playlists
+                        [searchQueryInput]="searchQuery()"
+                        (addPlaylistClicked)="onAddPlaylist($event)"
+                    />
+                    @if (m3uScreen()) {
+                        <section
+                            class="m3u-add-card"
+                            data-test-id="m3u-add-card"
+                            aria-labelledby="m3u-add-card-title"
+                        >
+                            <h2
+                                id="m3u-add-card-title"
+                                class="m3u-add-card__title"
+                            >
+                                {{
+                                    'WORKSPACE.SOURCES.ADD_CARD_TITLE'
+                                        | translate
+                                }}
+                            </h2>
+                            <button
+                                type="button"
+                                class="m3u-add-card__import"
+                                aria-haspopup="dialog"
+                                (click)="onAddPlaylist('url')"
+                            >
+                                {{
+                                    'WORKSPACE.SOURCES.ADD_CARD_IMPORT'
+                                        | translate
+                                }}
+                            </button>
+                        </section>
+                    }
+                </div>
+            </div>
         </div>
     }
 </section>

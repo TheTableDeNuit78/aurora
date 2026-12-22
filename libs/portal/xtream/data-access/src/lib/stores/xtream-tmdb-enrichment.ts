@@ -4,6 +4,7 @@ import {
     loadTmdbMergers,
     mergeEpisodesWithTmdb,
     tmdbSeasonPosterUrl,
+    type TmdbMatchIdentity,
 } from '@iptvnator/services';
 import {
     XtreamSerieDetails,
@@ -19,7 +20,6 @@ import {
     type XtreamTmdbMergeMemory,
 } from './xtream-tmdb-kept-merges';
 import { keptTmdbSeason } from './xtream-tmdb-kept-seasons';
-import { xtreamMatchIdentity } from './xtream-tmdb-match-identity';
 
 /**
  * Async TMDB enrichment of the currently selected Xtream detail item.
@@ -52,17 +52,17 @@ export async function enrichVodSelectionWithTmdb<TItem extends SelectionRecord>(
     }
 
     const playlistId = store.currentPlaylist?.()?.id;
-    const matchIdentity = xtreamMatchIdentity(
-        playlistId,
-        store.selectedItem(),
-        'stream_id',
-        vodId
-    );
+    const matchIdentity: TmdbMatchIdentity | undefined = playlistId
+        ? {
+              provider: 'xtream',
+              playlistId,
+              mediaType: 'movie',
+              itemId: String(vodId),
+          }
+        : undefined;
     const matches = matchIdentity ? await enrichment.getMatches?.() : null;
     if (matchIdentity && !matches) return;
     if (memory && matches) memory.kept.matches = matches;
-    // C204 d: the merge is kept with the choice read under the list name.
-    if (memory && matchIdentity) memory.identity = matchIdentity;
     const version = matchIdentity ? matches?.version(matchIdentity) : undefined;
 
     const isCurrent = (): TItem | null => {
@@ -114,12 +114,6 @@ export async function enrichVodSelectionWithTmdb<TItem extends SelectionRecord>(
         title: info.name,
         originalTitle: info.o_name,
         year: extractYear(info.releasedate, info.name),
-        // C204 c: namesakes are parted by the sheet, then the list poster.
-        providerSheet: info,
-        providerPoster:
-            typeof selected['stream_icon'] === 'string'
-                ? selected['stream_icon']
-                : null,
         ...(matchIdentity ? { matchIdentity } : {}),
     });
     if (!details) {
@@ -177,17 +171,17 @@ export async function enrichSerialSelectionWithTmdb<
     }
 
     const playlistId = store.currentPlaylist?.()?.id;
-    const matchIdentity = xtreamMatchIdentity(
-        playlistId,
-        store.selectedItem(),
-        'series_id',
-        serialId
-    );
+    const matchIdentity: TmdbMatchIdentity | undefined = playlistId
+        ? {
+              provider: 'xtream',
+              playlistId,
+              mediaType: 'tv',
+              itemId: String(serialId),
+          }
+        : undefined;
     const matches = matchIdentity ? await enrichment.getMatches?.() : null;
     if (matchIdentity && !matches) return;
     if (memory && matches) memory.kept.matches = matches;
-    // C204 d: the merge is kept with the choice read under the list name.
-    if (memory && matchIdentity) memory.identity = matchIdentity;
     const version = matchIdentity ? matches?.version(matchIdentity) : undefined;
 
     const isCurrent = (): TItem | null => {
@@ -326,12 +320,14 @@ export async function enrichSerialSeasonWithTmdb<TItem extends SelectionRecord>(
 
     const providerSeasonNumber = Number(episodes[0]?.season ?? seasonKey);
     const playlistId = store.currentPlaylist?.()?.id;
-    const matchIdentity = xtreamMatchIdentity(
-        playlistId,
-        selected as unknown as SelectionRecord,
-        'series_id',
-        serialId
-    );
+    const matchIdentity: TmdbMatchIdentity | undefined = playlistId
+        ? {
+              provider: 'xtream',
+              playlistId,
+              mediaType: 'tv',
+              itemId: String(serialId),
+          }
+        : undefined;
     const matches = matchIdentity ? await enrichment.getMatches?.() : null;
     if (!isCurrentSelection() || (matchIdentity && !matches)) return;
     const version = matchIdentity ? matches?.version(matchIdentity) : undefined;

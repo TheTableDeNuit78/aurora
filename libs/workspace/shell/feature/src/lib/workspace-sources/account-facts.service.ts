@@ -89,14 +89,6 @@ export class AccountFactsService {
             : CHECKING_FACTS;
     }
 
-    /** When the account was last read (`Date.now()`); null before. */
-    readAt(playlist: PlaylistMeta): number | null {
-        const entry = this.entries().get(playlist._id);
-        return entry && entry.identity === sourceHealthKey(playlist)
-            ? entry.at
-            : null;
-    }
-
     /**
      * Reads the accounts not read in the last {@link ACCOUNT_FACTS_TTL_MS}
      * (all of them with `fresh`); a read in flight is never doubled.

@@ -41,6 +41,10 @@ export interface CatalogScrollState {
     watchStateFilter: PortalWatchStateFilter;
     /** « Sans doublons » on for this list (C61 2 B): another list of rows. */
     mergeDuplicates: boolean;
+    /** Muted films hidden from this list (C72 A); absent when shown. */
+    hideMuted?: true;
+    /** Finished titles hidden from this list (C109 1); absent when shown. */
+    hideWatched?: true;
     /** Direct sorted by name (C64 A); absent in the provider's order. */
     liveSortMode?: Exclude<XtreamLiveSortMode, 'server'>;
     visibleCount: number;
@@ -74,13 +78,6 @@ export interface SelectionState {
     mergeDuplicates: XtreamMergeDuplicates;
     isLoadingDetails: boolean;
     detailsError: string | null;
-    /**
-     * 3R-FICHE-HORS-LIGNE-F5 (C487 C): what the failure said beyond its
-     * message — the HTTP status (0: no answer at all, on the phone the PC
-     * silent) and the network code — for the sheet to say why, in words.
-     */
-    detailsErrorStatus: number | null;
-    detailsErrorCode: string | null;
 }
 
 /**
@@ -99,8 +96,6 @@ export const initialSelectionState: SelectionState = {
     mergeDuplicates: { vod: false, series: false },
     isLoadingDetails: false,
     detailsError: null,
-    detailsErrorStatus: null,
-    detailsErrorCode: null,
 };
 
 export const matchesCurrentSelection = (
@@ -113,6 +108,8 @@ export const matchesCurrentSelection = (
     snapshot.sortMode === current.sortMode &&
     snapshot.watchStateFilter === current.watchStateFilter &&
     snapshot.mergeDuplicates === current.mergeDuplicates &&
+    snapshot.hideMuted === current.hideMuted &&
+    snapshot.hideWatched === current.hideWatched &&
     snapshot.liveSortMode === current.liveSortMode;
 
 export interface XtreamSelectionCategory {

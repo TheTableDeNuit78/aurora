@@ -130,7 +130,7 @@ const measuredDetail = {
     creditLine: '.details__credits .credits__line, .details__credit',
     meta: '.details__meta',
     actions: '.action-buttons',
-    play: '.action-buttons app-detail-action-button button',
+    play: '.action-buttons app-detail-action-button button, .action-buttons .detail-action',
     iconButton: '.action-buttons app-detail-icon-button button',
     similarTitle:
         'app-similar-rail h2, app-similar-rail .detail-section-header',
@@ -184,7 +184,10 @@ async function captureHome(page: Page, prefix: string) {
 test.describe('Aurora screen captures', () => {
     test.skip(!folder, 'AURORA_CAPTURES_ELECTRON is not set');
 
-    test('captures the home page in Aurora', async ({ dataDir, request }) => {
+    test('captures the home page in the Aurora and light themes', async ({
+        dataDir,
+        request,
+    }) => {
         test.setTimeout(180_000);
         await resetMockServers(request, ['xtream']);
         const app = await launchElectronApp(dataDir);
@@ -208,9 +211,24 @@ test.describe('Aurora screen captures', () => {
             await page.getByTestId('fr').click();
             await saveSettings(page);
             await expect(page.locator('html')).toHaveAttribute('lang', 'fr');
-            // Aurora is the only theme (C99 A, Hugo, 20 Nov 2026 at 20:49):
-            // the light palette is no longer captured (3R-THEME-CLAIR-BOUCLES-E2E-F2).
             await captureHome(page, 'accueil-aurora');
+
+            // Aurora is the only theme (C99 A, Hugo, 20 Nov 2026 at 20:49):
+            // no setting turns the app light any more, so the light palette,
+            // still in the styles, is put on the page for this capture only.
+            await page.evaluate(() => {
+                document.body.dataset['appTheme'] = 'light';
+                document.body.classList.remove('dark-theme');
+                document.body.classList.add('light-theme');
+            });
+            await expect(page.locator('body')).toHaveAttribute(
+                'data-app-theme',
+                'light'
+            );
+            await captureHome(page, 'accueil-clair');
+
+            await page.setViewportSize({ width: 1280, height: 800 });
+            await capture(page, 'accueil-clair-1280');
         } finally {
             await closeElectronApp(app);
         }

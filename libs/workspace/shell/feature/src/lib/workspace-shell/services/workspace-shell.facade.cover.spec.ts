@@ -1,18 +1,26 @@
+import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { MatDialog } from '@angular/material/dialog';
 import { Router } from '@angular/router';
+import { Store } from '@ngrx/store';
 import { TranslateService } from '@ngx-translate/core';
-import { NEVER } from 'rxjs';
+import { of } from 'rxjs';
 import { WorkspaceBackNavigationService } from '@iptvnator/portal/shared/data-access';
-import { WorkspaceHeaderContextService } from '@iptvnator/portal/shared/util';
+import { SourcesViewStateService } from '@iptvnator/playlist/shared/util';
+import {
+    PORTAL_EXTERNAL_PLAYBACK,
+    WorkspaceHeaderContextService,
+} from '@iptvnator/portal/shared/util';
 import {
     DownloadsService,
     RuntimeCapabilitiesService,
+    SettingsStore,
 } from '@iptvnator/services';
 import {
     WorkspaceModalCoverService,
     WorkspaceShellContextDrawerService,
 } from '@iptvnator/workspace/shell/util';
+import { WorkspaceShellCommandPaletteService } from './workspace-shell-command-palette.service';
 import { WorkspaceShellHeaderService } from './workspace-shell-header.service';
 import { WorkspaceShellRouteStateService } from './workspace-shell-route-state.service';
 import { WorkspaceShellSearchService } from './workspace-shell-search.service';
@@ -20,27 +28,23 @@ import { WorkspaceShellXtreamImportService } from './workspace-shell-xtream-impo
 import { WorkspaceShellFacade } from './workspace-shell.facade';
 
 /**
- * The facade's keys. Ctrl/Cmd+K opened the command palette, gone for good
- * (Hugo, 14 Dec 2026 at 13:28, C546 — 3R-PALETTE-CTRL-K-SUPPRIMER-F1): each
- * of its commands has its door in the app. Ctrl/Cmd+P opened the account
- * switcher of « ⋯ », gone with C215 a (Hugo, 29 Nov 2026 at 20:42). Both
- * keys are left to the page, whatever covers it (the phone context drawer,
- * the loading screen of a « Préparer »), and no dialog opens. Apart from
- * `workspace-shell.facade.spec.ts`: the facade is built here on bare
- * stand-ins, as only its keys run.
+ * Ctrl/Cmd+K (the command palette) while something modal covers the page.
+ * Under the loading screen of a « Préparer » it opened over it and led away
+ * from the loading (29 Nov 2026, seen in the app); the phone context drawer
+ * already stopped it. Ctrl/Cmd+P opened the account switcher of « ⋯ », gone
+ * for good with it (Hugo, 29 Nov 2026 at 20:42, C215 a): the key is left to
+ * the page everywhere. Apart from `workspace-shell.facade.spec.ts`, which is
+ * at its size limit: the facade is built here on bare stand-ins, as only its
+ * keys run.
  */
-describe('WorkspaceShellFacade — no key of its own: Ctrl/Cmd+K and Ctrl/Cmd+P go to the page', () => {
+describe('WorkspaceShellFacade — Ctrl/Cmd+K under what covers the page, and no Ctrl/Cmd+P', () => {
     let drawerOpen: boolean;
-    let dialogOpen: jest.Mock;
-    let facade: WorkspaceShellFacade;
+    let palette: jest.SpyInstance;
 
-    const press = (
-        key: string,
-        modifier: 'ctrlKey' | 'metaKey'
-    ): KeyboardEvent => {
+    const press = (key: string): KeyboardEvent => {
         const event = new KeyboardEvent('keydown', {
             key,
-            [modifier]: true,
+            ctrlKey: true,
             cancelable: true,
         });
         document.dispatchEvent(event);
@@ -49,17 +53,20 @@ describe('WorkspaceShellFacade — no key of its own: Ctrl/Cmd+K and Ctrl/Cmd+P 
 
     beforeEach(() => {
         drawerOpen = false;
-        dialogOpen = jest.fn();
         const bare = [
+            WorkspaceShellCommandPaletteService,
             WorkspaceShellRouteStateService,
             WorkspaceShellSearchService,
             WorkspaceShellHeaderService,
             WorkspaceShellXtreamImportService,
             WorkspaceHeaderContextService,
             WorkspaceBackNavigationService,
+            SourcesViewStateService,
             Router,
+            SettingsStore,
             RuntimeCapabilitiesService,
             DownloadsService,
+            PORTAL_EXTERNAL_PLAYBACK,
         ].map((token) => ({ provide: token, useValue: {} }));
 
         TestBed.configureTestingModule({
@@ -67,17 +74,18 @@ describe('WorkspaceShellFacade — no key of its own: Ctrl/Cmd+K and Ctrl/Cmd+P 
                 WorkspaceShellFacade,
                 ...bare,
                 {
-                    provide: TranslateService,
-                    useValue: {
-                        onLangChange: NEVER,
-                        onDefaultLangChange: NEVER,
-                        onTranslationChange: NEVER,
-                    },
+                    provide: Store,
+                    useValue: { selectSignal: () => signal([]) },
                 },
                 {
-                    provide: MatDialog,
-                    useValue: { openDialogs: [], open: dialogOpen },
+                    provide: TranslateService,
+                    useValue: {
+                        onLangChange: of(null),
+                        onDefaultLangChange: of(null),
+                        onTranslationChange: of(null),
+                    },
                 },
+                { provide: MatDialog, useValue: { openDialogs: [] } },
                 // The cover reads the root drawer, as in the app.
                 {
                     provide: WorkspaceShellContextDrawerService,
@@ -86,11 +94,13 @@ describe('WorkspaceShellFacade — no key of its own: Ctrl/Cmd+K and Ctrl/Cmd+P 
             ],
         });
 
-        facade = TestBed.inject(WorkspaceShellFacade);
+        const facade = TestBed.inject(WorkspaceShellFacade);
+        palette = jest
+            .spyOn(facade, 'openCommandPalette')
+            .mockImplementation(() => undefined);
     });
 
     it.each([
-        ['nothing covers the page', () => () => undefined],
         [
             'the phone context drawer is open',
             () => {
@@ -105,29 +115,20 @@ describe('WorkspaceShellFacade — no key of its own: Ctrl/Cmd+K and Ctrl/Cmd+P 
             () => TestBed.inject(WorkspaceModalCoverService).hold(),
         ],
     ])(
-        'leaves Ctrl/Cmd+K and Ctrl/Cmd+P to the page while %s',
+        'leaves Ctrl+K alone while %s, and opens the palette once it is gone',
         (_cover, cover: () => () => void) => {
             const uncover = cover();
+            expect(press('k').defaultPrevented).toBe(false);
+            expect(palette).not.toHaveBeenCalled();
 
-            for (const modifier of ['ctrlKey', 'metaKey'] as const) {
-                for (const key of ['k', 'K', 'p', 'P']) {
-                    expect(press(key, modifier).defaultPrevented).toBe(false);
-                }
-            }
             uncover();
-
-            expect(dialogOpen).not.toHaveBeenCalled();
+            expect(press('k').defaultPrevented).toBe(true);
+            expect(palette).toHaveBeenCalledTimes(1);
         }
     );
 
-    it('has no palette left to open', () => {
-        expect(
-            (facade as unknown as Record<string, unknown>)['openCommandPalette']
-        ).toBeUndefined();
-        expect(
-            (facade as unknown as Record<string, unknown>)[
-                'commandPaletteCommands'
-            ]
-        ).toBeUndefined();
+    it('leaves Ctrl+P to the page: no account switcher opens from it', () => {
+        expect(press('p').defaultPrevented).toBe(false);
+        expect(palette).not.toHaveBeenCalled();
     });
 });

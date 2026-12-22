@@ -11,6 +11,7 @@ import { DialogService } from '@iptvnator/ui/components';
 import {
     CollectionScope,
     ScopeToggleService,
+    WorkspaceViewCommandService,
 } from '@iptvnator/portal/shared/util';
 import {
     UnifiedFavoritesDataService,
@@ -82,8 +83,13 @@ describe('UnifiedCollectionPageComponent — the end of T14 Favourites', () => {
         clearRecentItems: jest.fn(),
     };
 
-    /** The testing module every test renders the page in, compiled. */
-    async function configure(): Promise<void> {
+    async function render(
+        mode: 'favorites' | 'recent',
+        accounts: PlaylistMeta[],
+        loaded = true
+    ): Promise<HTMLElement> {
+        playlists.set(accounts);
+        playlistsLoaded.set(loaded);
         const params = convertToParamMap({ id: 'playlist-1' });
         const query = convertToParamMap({});
         const route = {
@@ -142,6 +148,10 @@ describe('UnifiedCollectionPageComponent — the end of T14 Favourites', () => {
                     useValue: { openConfirmDialog: jest.fn() },
                 },
                 {
+                    provide: WorkspaceViewCommandService,
+                    useValue: { registerCommand: jest.fn(() => jest.fn()) },
+                },
+                {
                     provide: RuntimeCapabilitiesService,
                     useValue: { supportsEpg: false },
                 },
@@ -159,32 +169,6 @@ describe('UnifiedCollectionPageComponent — the end of T14 Favourites', () => {
                 },
             })
             .compileComponents();
-    }
-
-    /**
-     * The page's component tree, compiled once before the tests. The first
-     * `compileComponents` of the file compiles it, with the Material and
-     * shared components it draws: 815 ms of the first test's 995 ms alone on
-     * a cold transform cache, then 2 ms for each next test; beside the other
-     * suites of the night's run it went past the 5 s of a test
-     * (3O-LOTS-OUTILS-JEST-C-9-SUITES-F2). Compiling is not what these tests
-     * check, so it gets a wider budget here; then the module is reset, as
-     * between two tests. A real hang still fails.
-     */
-    const COMPILE_BUDGET_MS = 30_000;
-    beforeAll(async () => {
-        await configure();
-        TestBed.resetTestingModule();
-    }, COMPILE_BUDGET_MS);
-
-    async function render(
-        mode: 'favorites' | 'recent',
-        accounts: PlaylistMeta[],
-        loaded = true
-    ): Promise<HTMLElement> {
-        playlists.set(accounts);
-        playlistsLoaded.set(loaded);
-        await configure();
         const translate = TestBed.inject(TranslateService);
         translate.setTranslation('fr', FR);
         translate.use('fr');

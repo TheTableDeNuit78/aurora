@@ -23,10 +23,7 @@ import {
     withoutLiveSectionTitles,
     XtreamStore,
 } from '@iptvnator/portal/xtream/data-access';
-import {
-    prepareLiveChannelSearch,
-    searchLiveChannels,
-} from './live-channel-search';
+import { foldSearchText } from '@iptvnator/shared/interfaces';
 
 export interface XtreamLiveChannelItem {
     readonly id?: string | number;
@@ -131,28 +128,25 @@ export class XtreamLiveChannelNavigationService {
         const playing = this.playing();
         return playing?.owner === this.owner() ? playing.item : null;
     });
-    // The list's order, platforms last (C84 A): the zapping follows it.
-    // A-Z reads the name as written, frames off (idea 7). Apart from the
-    // search, so that the search folds the list once, not at each letter
-    // (3R-FILTRES-PLI-LENTEUR-F5).
-    private readonly orderedChannels = computed(() =>
-        sinkStreamingPlatformChannels(
+    readonly displayedChannels = computed(() => {
+        const term = foldSearchText(this.query().trim());
+        // The list's order, platforms last (C84 A): the zapping follows it.
+        // A-Z reads the name as written, frames off (idea 7).
+        const channels = sinkStreamingPlatformChannels(
             sortPortalChannelItems(
                 this.store.selectItemsFromSelectedCategory() as XtreamLiveChannelItem[],
                 this.sortMode(),
                 liveChannelShownName
             ),
             this.store.getCategoriesBySelectedType()
-        )
-    );
-    readonly displayedChannels = computed(() => {
-        const term = this.query();
-        const channels = this.orderedChannels();
-        if (!term.trim()) {
-            prepareLiveChannelSearch(channels);
-            return channels;
-        }
-        return searchLiveChannels(channels, term) as typeof channels;
+        );
+        return term
+            ? channels.filter((item) =>
+                  foldSearchText(
+                      `${item.title ?? ''} ${item.name ?? ''}`
+                  ).includes(term)
+              )
+            : channels;
     });
     private readonly accessibleChannels = computed(() => {
         const categories = new Set(

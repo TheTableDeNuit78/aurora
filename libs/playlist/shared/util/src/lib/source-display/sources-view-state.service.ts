@@ -1,42 +1,63 @@
 import { Injectable, signal } from '@angular/core';
-import { SourcesTypeFilter } from './source-list';
+import {
+    SourcesFilter,
+    SourcesStatusFilter,
+    SourcesTypeFilter,
+} from './source-list';
 
 export const SOURCES_VIEW_STORAGE_KEY = 'sources:view:v1';
 
-/**
- * A kind or a status kept by an older Aurora was chosen in a filters panel
- * that is gone: nothing on screen could undo it, so it reads as `all`.
- */
-function readType(): SourcesTypeFilter {
+const TYPES: readonly SourcesTypeFilter[] = ['all', 'm3u', 'xtream', 'stalker'];
+const STATUSES: readonly SourcesStatusFilter[] = ['all', 'ok', 'bad'];
+const DEFAULT_FILTER: SourcesFilter = { type: 'all', status: 'all' };
+
+function readFilter(): SourcesFilter {
     try {
         const raw = localStorage.getItem(SOURCES_VIEW_STORAGE_KEY);
-        const kept = raw
-            ? (JSON.parse(raw) as { type?: unknown } | null)
-            : null;
-        return kept?.type === 'm3u' ? 'm3u' : 'all';
+        const parsed = raw ? (JSON.parse(raw) as Partial<SourcesFilter>) : {};
+        return {
+            type: TYPES.includes(parsed.type as SourcesTypeFilter)
+                ? (parsed.type as SourcesTypeFilter)
+                : 'all',
+            status: STATUSES.includes(parsed.status as SourcesStatusFilter)
+                ? (parsed.status as SourcesStatusFilter)
+                : 'all',
+        };
     } catch {
-        return 'all';
+        return { ...DEFAULT_FILTER };
     }
 }
 
 /**
- * Which of the bar's two tabs the page shows, « Playlists M3U » (`m3u`) or
- * « Comptes » (`all`), kept across restarts.
+ * The Sources page's type and status filters, kept across restarts. The two
+ * combine (AND); each side-list group counts within the other's choice.
  */
 @Injectable({ providedIn: 'root' })
 export class SourcesViewStateService {
-    private readonly state = signal<SourcesTypeFilter>(readType());
-    readonly type = this.state.asReadonly();
+    private readonly state = signal<SourcesFilter>(readFilter());
+    readonly filter = this.state.asReadonly();
 
     setType(type: SourcesTypeFilter): void {
-        this.state.set(type);
+        this.write({ ...this.state(), type });
+    }
+
+    setStatus(status: SourcesStatusFilter): void {
+        this.write({ ...this.state(), status });
+    }
+
+    reset(): void {
+        this.write({ ...DEFAULT_FILTER });
+    }
+
+    private write(filter: SourcesFilter): void {
+        this.state.set(filter);
         try {
             localStorage.setItem(
                 SOURCES_VIEW_STORAGE_KEY,
-                JSON.stringify({ type })
+                JSON.stringify(filter)
             );
         } catch {
-            // The choice still holds for this session.
+            // Filters still apply for this session.
         }
     }
 }

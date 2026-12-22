@@ -27,11 +27,14 @@ type MockIpcRenderer = {
     on: jest.Mock;
     off: jest.Mock;
     send: jest.Mock;
+    sendSync: jest.Mock;
 };
 
 let mockExposedApi: ExposedElectronApi | null;
 let mockIpcRenderer: MockIpcRenderer;
 let mockGetPathForFile: jest.Mock;
+let mockWebFrame: { getZoomLevel: jest.Mock; setZoomLevel: jest.Mock };
+let mockDocumentListeners: Map<string, () => void>;
 
 function getExposedApi(): ExposedElectronApi {
     if (!mockExposedApi) {
@@ -60,6 +63,19 @@ describe('main preload DB IPC contract', () => {
             on: jest.fn(),
             off: jest.fn(),
             send: jest.fn(),
+            sendSync: jest.fn().mockReturnValue(1.5),
+        };
+        mockWebFrame = {
+            getZoomLevel: jest.fn().mockReturnValue(0),
+            setZoomLevel: jest.fn(),
+        };
+        // The preload defers webFrame.setZoomLevel to DOMContentLoaded; the
+        // jest environment is node, so stand in for the parsing document.
+        mockDocumentListeners = new Map();
+        (globalThis as { document?: unknown }).document = {
+            readyState: 'loading',
+            addEventListener: (event: string, listener: () => void) =>
+                mockDocumentListeners.set(event, listener),
         };
 
         jest.doMock('electron', () => ({
@@ -71,6 +87,7 @@ describe('main preload DB IPC contract', () => {
                 ),
             },
             ipcRenderer: mockIpcRenderer,
+            webFrame: mockWebFrame,
             webUtils: {
                 getPathForFile: mockGetPathForFile,
             },
@@ -81,6 +98,77 @@ describe('main preload DB IPC contract', () => {
 
     afterEach(() => {
         jest.dontMock('electron');
+        delete (globalThis as { document?: unknown }).document;
+    });
+
+    it('requests the persisted zoom level synchronously and applies it at DOMContentLoaded', () => {
+        // Through webFrame (temporary zoom) so the app's pushState routing
+        // under file:// cannot reset it, and only once the document is parsed:
+        // an earlier webFrame.setZoomLevel leaves a hidden Linux/Windows
+        // window without ready-to-show (issue #1109).
+        expect(mockIpcRenderer.sendSync).toHaveBeenCalledWith(
+            'WINDOW:GET_ZOOM_LEVEL'
+        );
+        expect(mockWebFrame.setZoomLevel).not.toHaveBeenCalled();
+        expect(mockExposedApi).not.toBeNull();
+
+        mockDocumentListeners.get('DOMContentLoaded')?.();
+
+        expect(mockWebFrame.setZoomLevel).toHaveBeenCalledWith(1.5);
+        expect(mockIpcRenderer.send).toHaveBeenCalledWith(
+            'WINDOW:ZOOM_LEVEL_APPLIED'
+        );
+    });
+
+    it('steps the zoom shortcuts through webFrame without any IPC', () => {
+        // Same frame-bound temporary zoom as the restore: a main-process
+        // setZoomLevel would write the per-URL entry the app's file://
+        // routing resets (issue #1109).
+        mockWebFrame.getZoomLevel.mockReturnValue(1);
+        mockIpcRenderer.invoke.mockClear();
+        mockIpcRenderer.send.mockClear();
+
+        expect(mockExposedApi?.adjustZoomLevel('in')).toBe(1.5);
+        expect(mockWebFrame.setZoomLevel).toHaveBeenCalledWith(1.5);
+
+        expect(mockExposedApi?.adjustZoomLevel('reset')).toBe(0);
+        expect(mockWebFrame.setZoomLevel).toHaveBeenCalledWith(0);
+
+        expect(mockIpcRenderer.invoke).not.toHaveBeenCalled();
+        expect(mockIpcRenderer.send).not.toHaveBeenCalled();
+    });
+
+    it('uses the saved connection IPC contract for reading, reconnecting and forgetting', async () => {
+        const api = getExposedApi();
+        const saved = {
+            apiUrl: 'https://nas.test/api',
+            instanceId: 'saved-instance',
+            hasToken: true,
+        };
+        mockIpcRenderer.sendSync.mockReturnValueOnce(saved);
+        expect(api.sourceSyncSavedConnection?.()).toEqual(saved);
+        expect(mockIpcRenderer.sendSync).toHaveBeenLastCalledWith(
+            'SOURCE_SYNC:SAVED_CONNECTION'
+        );
+
+        await api.sourceSyncConfigure?.(
+            saved.apiUrl,
+            '',
+            true,
+            saved.instanceId
+        );
+        expect(mockIpcRenderer.invoke).toHaveBeenLastCalledWith(
+            'SOURCE_SYNC:CONFIGURE',
+            saved.apiUrl,
+            '',
+            true,
+            saved.instanceId
+        );
+
+        await api.sourceSyncForget?.();
+        expect(mockIpcRenderer.invoke).toHaveBeenLastCalledWith(
+            'SOURCE_SYNC:FORGET'
+        );
     });
 
     it('covers every worker-backed DB operation exposed by the preload bridge', () => {
@@ -212,63 +300,6 @@ describe('main preload DB IPC contract', () => {
             'AUDIO_RELAY_CLOSE',
             'token-1'
         );
-
-        // C291 b: the film's subtitle lines since `after`.
-        await api.readAudioRelaySubtitles?.('token-1', 7);
-        expect(mockIpcRenderer.invoke).toHaveBeenLastCalledWith(
-            'AUDIO_RELAY_SUBTITLES',
-            'token-1',
-            7
-        );
-    });
-
-    it('the TV (C228 d): finds, sends, steers, reads its state and hears each change', async () => {
-        const api = getExposedApi();
-
-        await api.castDiscover?.();
-        expect(mockIpcRenderer.invoke).toHaveBeenLastCalledWith(
-            'CAST_DISCOVER'
-        );
-
-        const queue = [
-            { url: 'http://panel.example/movie/u/p/42.mkv', title: 'Stardust' },
-        ];
-        await api.castStart?.({
-            deviceId: 'tv-1',
-            queue,
-            extra: 'dropped',
-        } as never);
-        expect(mockIpcRenderer.invoke).toHaveBeenLastCalledWith('CAST_START', {
-            deviceId: 'tv-1',
-            queue,
-        });
-
-        await api.castControl?.({ type: 'seek-by', seconds: 30 });
-        expect(mockIpcRenderer.invoke).toHaveBeenLastCalledWith(
-            'CAST_CONTROL',
-            {
-                type: 'seek-by',
-                seconds: 30,
-            }
-        );
-
-        await api.castState?.();
-        expect(mockIpcRenderer.invoke).toHaveBeenLastCalledWith('CAST_STATE');
-
-        const heard: unknown[] = [];
-        const off = api.onCastStatus?.((status) => heard.push(status));
-        const [channel, handler] = mockIpcRenderer.on.mock.calls.at(-1) as [
-            string,
-            (event: unknown, status: unknown) => void,
-        ];
-        expect(channel).toBe('CAST_STATUS_UPDATE');
-        handler({}, { state: 'playing' });
-        expect(heard).toEqual([{ state: 'playing' }]);
-        off?.();
-        expect(mockIpcRenderer.off).toHaveBeenCalledWith(
-            'CAST_STATUS_UPDATE',
-            handler
-        );
     });
 
     it('opens the fixed application menu without renderer payloads', async () => {
@@ -294,18 +325,6 @@ describe('main preload DB IPC contract', () => {
         }
         expect(
             Object.keys(api).filter((name) => /appupdate/i.test(name))
-        ).toEqual([]);
-    });
-
-    // Aurora shows no app version (Hugo, 17 Nov 2026 at 03:51: « La version
-    // de l'app, je m'en fous, tu supprimes »; 3R-CODE-MORT-VERSION-APP-F1):
-    // the bridge offers no way to ask for it.
-    it('exposes no app version command', () => {
-        const api = getExposedApi() as unknown as Record<string, unknown>;
-
-        expect(api['getAppVersion']).toBeUndefined();
-        expect(
-            Object.keys(api).filter((name) => /version/i.test(name))
         ).toEqual([]);
     });
 
@@ -354,7 +373,7 @@ describe('main preload DB IPC contract', () => {
         expect(mockIpcRenderer.off).toHaveBeenCalledWith(OPEN_FILE, handler);
     });
 
-    it('forwards only the known window Back gesture source', () => {
+    it('forwards only the known window Back gesture sources', () => {
         const api = getExposedApi();
         const callback = jest.fn();
 
@@ -362,15 +381,16 @@ describe('main preload DB IPC contract', () => {
         const handler = mockIpcRenderer.on.mock.calls.at(-1)?.[1];
 
         handler({}, 'app-command');
+        handler({}, 'swipe');
         handler({}, 'browser-forward');
-        handler({}, { source: 'app-command' });
+        handler({}, { source: 'swipe' });
         unsubscribe();
 
         expect(mockIpcRenderer.on).toHaveBeenCalledWith(
             WINDOW_BACK_REQUESTED,
             expect.any(Function)
         );
-        expect(callback.mock.calls).toEqual([['app-command']]);
+        expect(callback.mock.calls).toEqual([['app-command'], ['swipe']]);
         expect(mockIpcRenderer.off).toHaveBeenCalledWith(
             WINDOW_BACK_REQUESTED,
             handler
@@ -447,46 +467,6 @@ describe('main preload DB IPC contract', () => {
             'DOWNLOADS_UPDATE_METADATA',
             42,
             metadataSnapshot
-        );
-    });
-
-    it('forwards the backup download-folder probe with the folder and returns its answer', async () => {
-        const api = getExposedApi();
-
-        expect(api.downloadsFolderExists).toBeDefined();
-        mockIpcRenderer.invoke.mockResolvedValueOnce(false);
-        const found = api.downloadsFolderExists?.('C:\\Films');
-        await expect(found).resolves.toBe(false);
-
-        expect(mockIpcRenderer.invoke).toHaveBeenLastCalledWith(
-            'DOWNLOADS_FOLDER_EXISTS',
-            'C:\\Films'
-        );
-        mockIpcRenderer.invoke.mockResolvedValueOnce(true);
-        const second = api.downloadsFolderExists?.('C:\\Films');
-        await expect(second).resolves.toBe(true);
-    });
-
-    it('forwards the folder the folder dialog opens on, and undefined without one', async () => {
-        const api = getExposedApi();
-        mockIpcRenderer.invoke.mockClear();
-
-        mockIpcRenderer.invoke.mockResolvedValueOnce('C:\\Films');
-        await expect(api.downloadsSelectFolder('C:\\Films')).resolves.toBe(
-            'C:\\Films'
-        );
-        expect(mockIpcRenderer.invoke).toHaveBeenCalledTimes(1);
-        expect(mockIpcRenderer.invoke).toHaveBeenLastCalledWith(
-            'DOWNLOADS_SELECT_FOLDER',
-            'C:\\Films'
-        );
-
-        mockIpcRenderer.invoke.mockResolvedValueOnce(null);
-        await expect(api.downloadsSelectFolder()).resolves.toBeNull();
-        expect(mockIpcRenderer.invoke).toHaveBeenCalledTimes(2);
-        expect(mockIpcRenderer.invoke).toHaveBeenLastCalledWith(
-            'DOWNLOADS_SELECT_FOLDER',
-            undefined
         );
     });
 

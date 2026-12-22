@@ -621,48 +621,6 @@ describe('HostConnectivityGuard', () => {
         });
     });
 
-    // 3R-PC-BANDEAU-HORS-LIGNE-F5: the device's network back, every record
-    // made while it was down goes.
-    describe('resetAll', () => {
-        const OTHER = 'http://other.example:8080';
-
-        it('reopens every host at once', () => {
-            failRequest(30_000);
-            failRequest(30_000);
-            for (let i = 0; i < 2; i += 1) {
-                const check = guard.check(OTHER);
-                if (!check.allowed) throw new Error('expected allowed');
-                guard.reportFailure(check.token);
-            }
-            expectBlocked();
-            expect(guard.check(OTHER).allowed).toBe(false);
-
-            guard.resetAll();
-
-            expect(expectAllowed().trial).toBe(false);
-            expect(guard.check(OTHER).allowed).toBe(true);
-        });
-
-        it('discards failures from requests that started before it', () => {
-            failRequest(30_000);
-            const straggler = expectAllowed();
-
-            guard.resetAll();
-            advance(30_000);
-            guard.reportFailure(straggler);
-            failRequest(30_000);
-
-            expect(guard.check(HOST).allowed).toBe(true);
-            expect(opened).toEqual([]);
-        });
-
-        it('does nothing without any record', () => {
-            guard.resetAll();
-
-            expect(expectAllowed().trial).toBe(false);
-        });
-    });
-
     describe('bookkeeping bounds', () => {
         it('forgets idle records instead of growing without bound', () => {
             for (let index = 0; index < 300; index += 1) {

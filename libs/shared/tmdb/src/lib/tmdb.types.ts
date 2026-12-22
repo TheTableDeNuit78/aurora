@@ -28,13 +28,6 @@ export interface TmdbTrendingEntry {
     tmdbId: number;
     mediaType: 'movie' | 'tv';
     title: string;
-    /**
-     * TMDB's original title, when it differs from `title`: a provider often
-     * names a film in its original language (« The Odyssey » for the French
-     * « L'Odyssée » — Hugo, 10 Dec 2026 at 15:00), so the library is searched
-     * under both.
-     */
-    originalTitle?: string;
     year: number | null;
     posterUrl: string | null;
     /** vote_average rounded to one decimal, null without votes */
@@ -115,12 +108,6 @@ interface TmdbDetailsBase {
      * none. Absent on payloads cached before it existed.
      */
     textless_backdrop_path?: string | null;
-    /**
-     * The second-best of those, never the same file (C261: Films' and
-     * Series' showcase fades to it at half time); `null` when TMDB has fewer
-     * than two. Absent on payloads cached before it existed.
-     */
-    textless_backdrop_path_2?: string | null;
     credits?: TmdbCredits;
     videos?: { results?: TmdbVideo[] };
     recommendations?: { results?: TmdbSearchResult[] };
@@ -296,13 +283,4 @@ export interface TmdbEnrichmentQuery {
     originalTitle?: string | null;
     /** Release year used to disambiguate fuzzy matches */
     year?: number | null;
-    /**
-     * C204 c: the provider's own sheet (Xtream `get_vod_info` `info`), read
-     * only by `providerSheetFacts` to part namesakes the search leaves tied.
-     */
-    providerSheet?: unknown;
-    /** C204 c: the poster the provider's list shows, the last tie-breaker. */
-    providerPoster?: string | null;
-    /** The item as its list names it: its label tells the title's language. */
-    matchIdentity?: { title?: string | null };
 }

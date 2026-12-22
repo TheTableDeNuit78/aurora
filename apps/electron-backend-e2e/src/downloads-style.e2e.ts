@@ -13,7 +13,7 @@ import { seedDownloadStyles } from './downloads-style.fixture';
 import { openDownloads } from './workspace-bar.helpers';
 import { openDownloadsDisk } from './downloads-disk.helpers';
 
-test('@downloads @electron keeps download controls usable in Aurora and narrow panes', async ({
+test('@downloads @electron keeps download controls usable across themes and narrow panes', async ({
     dataDir,
 }) => {
     test.setTimeout(120000);
@@ -24,70 +24,68 @@ test('@downloads @electron keeps download controls usable in Aurora and narrow p
         await expect(page.getByTestId('download-queue-item-1')).toBeVisible();
         const output = process.env['DOWNLOADS_STYLE_CAPTURE'];
 
-        for (const width of [1280, 620]) {
-            await page.setViewportSize({ width, height: 1000 });
-            await page.emulateMedia({ reducedMotion: 'reduce' });
-            await page.mouse.move(1, 1);
-            await page
-                .locator('.downloads__content')
-                .evaluate((el) => (el.scrollTop = 0));
-            await capture(page, output, `aurora-${width}.png`);
-            await page
-                .locator('.downloads__content')
-                .evaluate((el) => (el.scrollTop = el.scrollHeight));
-            await capture(page, output, `aurora-${width}-library.png`);
-            // The posters live in « Sur le disque » (C205 b).
-            await openDownloadsDisk(page);
-            const series = page.locator('.download-library__card').filter({
-                has: page.getByTestId('download-library-series-open'),
-            });
-            await series.locator('.download-library__more').click();
-            await page
-                .getByRole('menuitem', {
-                    name: /Open downloaded episodes/,
-                })
-                .click();
-            await expect(page.getByRole('dialog')).toBeVisible();
-            await page.mouse.move(1, 1);
-            await capture(page, output, `aurora-${width}-dialog.png`);
-            await page.keyboard.press('Escape');
-            await page
-                .getByTestId('download-library-series-open')
-                .first()
-                .click();
-            // Downloads has its own tablist (« En cours » / « Sur le
-            // disque », C205 b), still there while the router opens the
-            // sheet: wait for the sheet's seasons, and for that screen
-            // to be gone, before the capture.
-            const seasons = page.locator('.offline-detail__season-tabs');
-            await expect(seasons).toBeVisible();
-            await expect(page.getByTestId('downloads-tabs')).toHaveCount(0);
-            await seasons.scrollIntoViewIfNeeded();
-            // The line sits under the chosen season, between its 12 px
-            // insides, as on the series sheet; it slides there (300 ms),
-            // so it is measured until it has arrived.
-            await expect
-                .poll(() =>
-                    seasons.evaluate((row) => {
-                        const chosen = row
-                            .querySelector('[aria-selected="true"]')
-                            ?.getBoundingClientRect();
-                        const line = parseFloat(
-                            getComputedStyle(row, '::after').width
-                        );
-                        return line > 10
-                            ? Math.abs(line - ((chosen?.width ?? 0) - 24))
-                            : Infinity;
+        for (const dark of [true, false]) {
+            await page.evaluate(
+                (dark) => document.body.classList.toggle('dark-theme', dark),
+                dark
+            );
+            for (const width of [1280, 620]) {
+                await page.setViewportSize({ width, height: 1000 });
+                await page.emulateMedia({ reducedMotion: 'reduce' });
+                await page.mouse.move(1, 1);
+                await page
+                    .locator('.downloads__content')
+                    .evaluate((el) => (el.scrollTop = 0));
+                await capture(
+                    page,
+                    output,
+                    `${dark ? 'dark' : 'light'}-${width}.png`
+                );
+                await page
+                    .locator('.downloads__content')
+                    .evaluate((el) => (el.scrollTop = el.scrollHeight));
+                await capture(
+                    page,
+                    output,
+                    `${dark ? 'dark' : 'light'}-${width}-library.png`
+                );
+                // The posters live in « Sur le disque » (C205 b).
+                await openDownloadsDisk(page);
+                const series = page.locator('.download-library__card').filter({
+                    has: page.getByTestId('download-library-series-open'),
+                });
+                await series.locator('.download-library__more').click();
+                await page
+                    .getByRole('menuitem', {
+                        name: /Open downloaded episodes/,
                     })
-                )
-                .toBeLessThan(1);
-            await page.mouse.move(1, 1);
-            await capture(page, output, `aurora-${width}-offline.png`);
-            await openDownloads(page);
-            await page
-                .locator('.downloads__content')
-                .evaluate((el) => (el.scrollTop = 0));
-            await expectQueueLayout(page);
+                    .click();
+                await expect(page.getByRole('dialog')).toBeVisible();
+                await page.mouse.move(1, 1);
+                await capture(
+                    page,
+                    output,
+                    `${dark ? 'dark' : 'light'}-${width}-dialog.png`
+                );
+                await page.keyboard.press('Escape');
+                await page
+                    .getByTestId('download-library-series-open')
+                    .first()
+                    .click();
+                await expect(page.getByRole('tablist')).toBeVisible();
+                await page.getByRole('tablist').scrollIntoViewIfNeeded();
+                await page.mouse.move(1, 1);
+                await capture(
+                    page,
+                    output,
+                    `${dark ? 'dark' : 'light'}-${width}-offline.png`
+                );
+                await openDownloads(page);
+                await page
+                    .locator('.downloads__content')
+                    .evaluate((el) => (el.scrollTop = 0));
+                await expectQueueLayout(page);
+            }
         }
         await page.setViewportSize({ width: 620, height: 1000 });
         const pause = page

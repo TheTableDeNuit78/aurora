@@ -28,30 +28,25 @@ const series = [
     { xtream_id: 901, category_id: '1', title: 'The Boys s05', added: '2' },
     { xtream_id: 902, category_id: '1', title: 'The Boys s05 4K', added: '1' },
 ];
-const createTestStore = () =>
-    signalStore(
-        { protectedState: false },
-        withState({
-            vodStreams: movies,
-            vodCategories: [{ category_id: '1' }],
-            serialStreams: series,
-            serialCategories: [{ category_id: '1' }],
-        }),
-        withState<
-            PlaybackPositionsState & { currentPlaylist: { id: string } | null }
-        >({
-            currentPlaylist: { id: 'a' },
-            playbackPositions: new Map(),
-            seriesPositions: new Map(),
-            positionsPlaylistId: 'a',
-            positionsLoadState: 'ready',
-        }),
-        withSelection()
-    );
-let TestStore: ReturnType<typeof createTestStore>;
-beforeEach(() => {
-    TestStore = createTestStore();
-});
+const TestStore = signalStore(
+    { protectedState: false },
+    withState({
+        vodStreams: movies,
+        vodCategories: [{ category_id: '1' }],
+        serialStreams: series,
+        serialCategories: [{ category_id: '1' }],
+    }),
+    withState<
+        PlaybackPositionsState & { currentPlaylist: { id: string } | null }
+    >({
+        currentPlaylist: { id: 'a' },
+        playbackPositions: new Map(),
+        seriesPositions: new Map(),
+        positionsPlaylistId: 'a',
+        positionsLoadState: 'ready',
+    }),
+    withSelection()
+);
 
 describe('catalog « Sans doublons » (C61 2 B)', () => {
     let store: InstanceType<typeof TestStore>;

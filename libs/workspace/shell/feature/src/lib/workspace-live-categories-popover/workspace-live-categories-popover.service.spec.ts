@@ -12,7 +12,7 @@ import { NoopAnimationsModule } from '@angular/platform-browser/animations';
 import { NavigationEnd, NavigationStart, Router } from '@angular/router';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { MockPipe } from 'ng-mocks';
-import { NEVER, Subject, of } from 'rxjs';
+import { Subject, of } from 'rxjs';
 import {
     LIVE_CATEGORIES_POPOVER,
     LiveLayoutSidebarStateService,
@@ -108,9 +108,9 @@ describe('WorkspaceLiveCategoriesPopoverService', () => {
                         instant: (key: string) => key,
                         get: (key: string) => of(key),
                         stream: (key: string) => of(key),
-                        onLangChange: NEVER,
-                        onTranslationChange: NEVER,
-                        onDefaultLangChange: NEVER,
+                        onLangChange: of(null),
+                        onTranslationChange: of(null),
+                        onDefaultLangChange: of(null),
                         currentLang: 'en',
                         defaultLang: 'en',
                     },
@@ -175,19 +175,6 @@ describe('WorkspaceLiveCategoriesPopoverService', () => {
         expect(sidebarState.stateOf('portal')()).toBe('expanded');
         expect(pane()).toBeNull();
         expect(drawer.open).not.toHaveBeenCalled();
-    });
-
-    it("draws the footer's way back as the kit's ghost text button (3R-ECRAN-DIRECT-FENETRE-CATEGORIES-F1)", () => {
-        open();
-
-        const action = pane()?.querySelector(
-            '[data-test-id="live-categories-popover-show-panel"]'
-        );
-        // A Material text button, which `controls.ghost-button` dresses,
-        // not IPTVnator's bare button in the accent colour.
-        expect(action?.classList.contains('mat-mdc-button')).toBe(true);
-        expect(action?.classList.contains('popover-footer__action')).toBe(true);
-        expect(action?.textContent).toContain('LAYOUT.SHOW_CATEGORIES_PANEL');
     });
 
     it('opens the phone context drawer as well, since the rail is that drawer there', () => {

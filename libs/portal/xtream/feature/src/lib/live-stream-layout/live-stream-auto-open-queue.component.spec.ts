@@ -9,6 +9,7 @@ import {
     NavigationEnd,
     Router,
 } from '@angular/router';
+import { PORTAL_PLAYER } from '@iptvnator/portal/shared/util';
 import {
     FavoritesService,
     XtreamStore,
@@ -137,15 +138,21 @@ describe('Xtream live auto-open playback queue', () => {
                     useValue: { constructAutoLiveTsUrl: () => undefined },
                 },
                 {
+                    provide: PORTAL_PLAYER,
+                    useValue: { isEmbeddedPlayer: () => true },
+                },
+                {
                     provide: RuntimeCapabilitiesService,
                     useValue: {
                         isElectron: false,
                         supportsProviderEpg: false,
+                        supportsRemoteControl: false,
                     },
                 },
                 {
                     provide: SettingsStore,
                     useValue: {
+                        openStreamOnDoubleClick: signal(false),
                         resolvedEpgViewMode: signal('timeline'),
                         resolvedEpgOffsetMinutes: signal(0),
                     },

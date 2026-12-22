@@ -27,13 +27,7 @@ describe('WorkspaceShellSearchService — the bar searches the whole account', (
     let syncInput: jest.Mock;
     let applySearchQuery: jest.Mock;
     const url = signal('/workspace/xtreams/pl-1/vod');
-    // A factory for the route signal: `ReturnType<typeof signal>` is a signal
-    // of `unknown` (signal is generic), this keeps the parsed route's type.
-    const routeSignal = () => signal(parseWorkspaceShellRoute(url()));
-    let route: ReturnType<typeof routeSignal>;
-    beforeEach(() => {
-        route = routeSignal();
-    });
+    const route = signal(parseWorkspaceShellRoute(url()));
     const searchQuery = signal('');
     const appliedSearchQuery = signal('');
     /** The active account, which the rail gives the pages that have none. */
@@ -64,12 +58,18 @@ describe('WorkspaceShellSearchService — the bar searches the whole account', (
                 {
                     provide: XtreamStore,
                     useValue: {
+                        getSelectedCategory: () => null,
+                        selectedCategoryId: () => null,
                         setSearchTerm,
                     },
                 },
                 {
                     provide: StalkerStore,
                     useValue: {
+                        getSelectedCategoryLabel: () => ({
+                            name: '',
+                            labelKey: null,
+                        }),
                         itvFullListActive: signal(false),
                     },
                 },
@@ -114,7 +114,7 @@ describe('WorkspaceShellSearchService — the bar searches the whole account', (
         // filters the channels.
         '/workspace/xtreams/pl-1/live',
         '/workspace/xtreams/pl-1/live/3',
-    ])('on %s the bar opens the account search', (path) => {
+    ])('on %s the bar opens the account search, with no scope', (path) => {
         goTo(path);
 
         expect(service.searchesWholeAccount()).toBe(true);
@@ -122,6 +122,7 @@ describe('WorkspaceShellSearchService — the bar searches the whole account', (
             enabled: true,
             behavior: 'advanced-only',
             placeholderKey: 'WORKSPACE.SHELL.SEARCH_PLAYLIST_PLACEHOLDER',
+            scopeLabel: '',
             advancedRouteTarget: ['/workspace', 'xtreams', 'pl-1', 'search'],
         });
     });
@@ -228,6 +229,7 @@ describe('WorkspaceShellSearchService — the bar searches the whole account', (
                 enabled: true,
                 behavior: 'advanced-only',
                 placeholderKey: 'WORKSPACE.SHELL.SEARCH_PLAYLIST_PLACEHOLDER',
+                scopeLabel: '',
                 advancedRouteTarget: [
                     '/workspace',
                     'xtreams',

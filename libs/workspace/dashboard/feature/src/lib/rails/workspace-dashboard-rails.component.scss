@@ -1,10 +1,5 @@
 @use '../../../../../../ui/styles/focus-ring';
 
-// The page's rows, full or waiting for their data: what their fade-in
-// delays count (`:nth-child(… of …)`, Chromium 111, Safari 9, Firefox 113;
-// every browser Angular builds for has it).
-$rows: 'lib-dashboard-rail, lib-dashboard-rail-skeleton';
-
 :host {
     // Read by the full-bleed hero to cancel the gutters out. The old Aurora's
     // page gutter, and no maximum width: its rails run to the window's edge.
@@ -41,11 +36,7 @@ $rows: 'lib-dashboard-rail, lib-dashboard-rail-skeleton';
 
     // Each row fades in rising 6px (the old `fadeUp`, 220ms), one after the
     // other by 40ms, the sixth and later together. All 16 ms in, as the
-    // showcase: the first row's first frame is not an empty one. A row's
-    // place is counted among the rows alone (`of`): the heading, the
-    // showcase, the provider's strip (4-2), the offline rail (4-26) and the
-    // empty note come and go above them, and counted with them the first
-    // rows of a page without the showcase arrived together (4-FONDU).
+    // showcase: the first row's first frame is not an empty one.
     > lib-dashboard-rail,
     > lib-dashboard-rail-skeleton {
         // Backwards only: hidden through its delay, and nothing left on the
@@ -54,12 +45,12 @@ $rows: 'lib-dashboard-rail, lib-dashboard-rail-skeleton';
             backwards;
 
         @for $i from 2 through 5 {
-            &:nth-child(#{$i} of #{$rows}) {
+            &:nth-child(#{$i + 2}) {
                 animation-delay: #{($i - 1) * 40 - 16}ms;
             }
         }
 
-        &:nth-child(n + 6 of #{$rows}) {
+        &:nth-child(n + 8) {
             animation-delay: 184ms;
         }
 

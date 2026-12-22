@@ -2,18 +2,23 @@ import { TestBed } from '@angular/core/testing';
 import { Router } from '@angular/router';
 import { Store } from '@ngrx/store';
 import { of } from 'rxjs';
-import { PlaylistsService } from '@iptvnator/services';
+import {
+    PlaylistsService,
+    RuntimeCapabilitiesService,
+} from '@iptvnator/services';
 import { SourceSyncService } from '@iptvnator/services/source-sync';
 import { prepareSourceConnection } from '@iptvnator/services/source-sync/connection';
-import { IndexedDbFavoriteLocalStore } from '@iptvnator/services/favorites-sync';
-import { PwaXtreamDataSource } from '@iptvnator/portal/xtream/data-access';
+import {
+    ElectronXtreamDataSource,
+    PwaXtreamDataSource,
+} from '@iptvnator/portal/xtream/data-access';
 import {
     favoriteAddressKey,
     FAVORITES_SYNC_CAPABILITY,
 } from '@iptvnator/shared/interfaces/favorites-sync';
 import type {
-    FavoriteAddress,
     FavoriteEntry,
+    FavoriteLocalRequest,
 } from '@iptvnator/shared/interfaces/favorites-sync';
 import type {
     Playlist,
@@ -26,10 +31,6 @@ import {
     invokeFavorites,
 } from './favorites-sync.providers';
 import { EnvironmentInjector } from '@angular/core';
-import {
-    answerSourceServer,
-    checkSourceServer,
-} from './test-stubs/source-server-fetch.stub';
 
 const instanceId = 'synthetic-runtime';
 const consentKey = `iptvnator-server:${instanceId}:favorites-consent-v1`;
@@ -50,7 +51,6 @@ const playlist = {
 
 describe('favorites runtime consent and lifecycle', () => {
     const original = window.electron;
-    const originalFetch = globalThis.fetch;
     let runtime: FavoritesSyncRuntime;
     let request: jest.Mock<
         Promise<SourceServerResponse>,
@@ -59,6 +59,11 @@ describe('favorites runtime consent and lifecycle', () => {
     let refresh: jest.Mock;
     let rows: FavoriteEntry[];
     let dispatch: jest.Mock;
+    let capabilities: {
+        isElectron: boolean;
+        supportsFavoritesStorage: boolean;
+        supportsXtreamSqliteDataSource: boolean;
+    };
     const create = () => (runtime = TestBed.inject(FavoritesSyncRuntime));
     beforeEach(async () => {
         jest.useFakeTimers();
@@ -105,41 +110,62 @@ describe('favorites runtime consent and lifecycle', () => {
                 }
             }
         );
-        // The phone’s own store, kept in `rows`, and the PC’s server by `fetch`.
-        const own = (address: FavoriteAddress) =>
-            rows.find(
-                (row) =>
-                    favoriteAddressKey(row.address) ===
-                    favoriteAddressKey(address)
-            );
-        const store = IndexedDbFavoriteLocalStore.prototype;
-        jest.spyOn(store, 'entries').mockImplementation(async (sourceId) =>
-            rows.filter((row) => row.address.sourceId === sourceId)
-        );
-        jest.spyOn(store, 'pending').mockImplementation(async () =>
-            rows.flatMap((row) => row.record.pending)
-        );
-        jest.spyOn(store, 'read').mockImplementation(
-            async (address) => own(address)?.record ?? null
-        );
-        jest.spyOn(store, 'mutate').mockImplementation(
-            async (address, change) => {
-                const row = own(address);
-                const record = change(row?.record ?? null);
-                if (row) row.record = record;
-                else rows.push({ address, record });
-                return record;
-            }
-        );
-        window.electron = undefined as unknown as typeof window.electron;
-        answerSourceServer(request);
+        Object.defineProperty(window, 'electron', {
+            configurable: true,
+            writable: true,
+            value: {
+                sourceSyncRequest: request,
+                favoritesLocalRequest: async (input: FavoriteLocalRequest) => {
+                    switch (input.operation) {
+                        case 'list':
+                            return rows.filter(
+                                (row) => row.address.sourceId === input.sourceId
+                            );
+                        case 'pending':
+                            return rows.flatMap((row) => row.record.pending);
+                        case 'read':
+                            return (
+                                rows.find(
+                                    (row) =>
+                                        favoriteAddressKey(row.address) ===
+                                        favoriteAddressKey(input.address)
+                                )?.record ?? null
+                            );
+                        case 'commit': {
+                            const row = rows.find(
+                                (row) =>
+                                    favoriteAddressKey(row.address) ===
+                                    favoriteAddressKey(input.address)
+                            );
+                            if (
+                                JSON.stringify(row?.record ?? null) !==
+                                (input.expected ?? 'null')
+                            )
+                                return { conflict: true };
+                            if (row) row.record = input.value;
+                            else
+                                rows.push({
+                                    address: input.address,
+                                    record: input.value,
+                                });
+                            return { value: input.value };
+                        }
+                    }
+                },
+            },
+        });
         await prepareSourceConnection();
-        checkSourceServer(instanceId);
-        refresh = jest.fn(async () => checkSourceServer(instanceId));
+        refresh = jest.fn(async () => undefined);
         dispatch = jest.fn();
+        capabilities = {
+            isElectron: true,
+            supportsFavoritesStorage: true,
+            supportsXtreamSqliteDataSource: true,
+        };
         TestBed.configureTestingModule({
             providers: [
                 FavoritesSyncRuntime,
+                { provide: RuntimeCapabilitiesService, useValue: capabilities },
                 {
                     provide: SourceSyncService,
                     useValue: { refresh, state: () => 'connected' },
@@ -156,15 +182,14 @@ describe('favorites runtime consent and lifecycle', () => {
                     useValue: { url: `/workspace/playlists/${playlist._id}` },
                 },
                 { provide: Store, useValue: { dispatch } },
+                { provide: ElectronXtreamDataSource, useValue: {} },
                 { provide: PwaXtreamDataSource, useValue: {} },
             ],
         });
     });
     afterEach(async () => {
         TestBed.resetTestingModule();
-        jest.restoreAllMocks();
         window.electron = original;
-        globalThis.fetch = originalFetch;
         jest.useRealTimers();
         localStorage.clear();
         await prepareSourceConnection();
@@ -345,6 +370,16 @@ describe('favorites runtime consent and lifecycle', () => {
         } finally {
             visibility.mockRestore();
         }
+    });
+    it('refuses consent when durable favorite storage is unavailable', async () => {
+        capabilities.supportsFavoritesStorage = false;
+        const value = create();
+        await expect(value.setEnabled(true)).rejects.toThrow(
+            'Favorite consent failed'
+        );
+        expect(value.error()).toBe(true);
+        expect(value.busy()).toBe(false);
+        expect(request).not.toHaveBeenCalled();
     });
     it('serializes overlapping consent changes and retains the device identity', async () => {
         const value = create();

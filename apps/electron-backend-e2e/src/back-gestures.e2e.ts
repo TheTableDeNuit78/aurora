@@ -12,24 +12,27 @@ import {
 } from './electron-test-fixtures';
 
 // ---------------------------------------------------------------------------
-// Windows' Back gestures run the workspace header's Back: the mouse Back
-// button, Alt+←, and the window's `app-command` (`browser-backward`), which
-// the main process forwards to the renderer. Each goes back exactly one step.
-// A mouse Back press that reaches the app both as a renderer `mouseup` and as
-// an `app-command` still goes back once. There is no Forward. Gestures are
-// ignored while typing (the chord) and while a dialog is open.
+// Platform Back gestures run the workspace header's Back: the mouse Back
+// button, Alt+← (Cmd+[ on macOS), and the window's `app-command`
+// (`browser-backward`, Windows/Linux) and trackpad `swipe` (macOS), which the
+// main process forwards to the renderer. Each goes back exactly one step. A
+// mouse Back press that reaches the app both as a renderer `mouseup` and as
+// an `app-command` (Windows and Linux) still goes back once. There is no
+// Forward. Gestures are ignored while typing (the chord) and while a dialog
+// is open.
 //
-// The window event is emitted on the main process's BrowserWindow: no real
-// mouse or keyboard is pressed.
+// The window events are emitted on the main process's BrowserWindow, so the
+// specs run on every platform even though Electron raises each event only
+// on its own.
 // ---------------------------------------------------------------------------
 
 const detailUrlPattern = /\/workspace\/xtreams\/[^/]+\/series\/[^/]+\/[^/]+$/;
-const backChord = 'Alt+ArrowLeft';
+const backChord =
+    process.platform === 'darwin' ? 'Meta+BracketLeft' : 'Alt+ArrowLeft';
 
-type WindowGesture = {
-    event: 'app-command';
-    value: 'browser-backward' | 'browser-forward';
-};
+type WindowGesture =
+    | { event: 'app-command'; value: 'browser-backward' | 'browser-forward' }
+    | { event: 'swipe'; value: 'left' | 'right' };
 
 async function emitWindowGesture(
     app: LaunchedElectronApp,
@@ -130,11 +133,10 @@ async function openSeriesList(
 }
 
 test.describe('Platform Back gestures', () => {
-    test('@xtream @electron mouse Back, the Back chord and the window gestures each go back one step, a press that arrives twice goes back once, and all wait while typing or while a dialog is open', async ({
+    test('@xtream @electron mouse Back, the Back chord and the window gestures each go back one step', async ({
         dataDir,
         request,
     }) => {
-        test.setTimeout(120_000);
         await resetMockServers(request, ['xtream']);
         const app = await launchElectronApp(dataDir);
 
@@ -158,15 +160,34 @@ test.describe('Platform Back gestures', () => {
             });
             await expectBackToList(page, listUrl, listIndex);
 
+            await openFirstSeries(page);
+            await emitWindowGesture(app, { event: 'swipe', value: 'left' });
+            await expectBackToList(page, listUrl, listIndex);
+
             // No Forward: Stalker inline details are not history entries.
             await emitWindowGesture(app, {
                 event: 'app-command',
                 value: 'browser-forward',
             });
+            await emitWindowGesture(app, { event: 'swipe', value: 'right' });
             await expectBackToList(page, listUrl, listIndex);
+        } finally {
+            await closeElectronApp(app);
+        }
+    });
 
-            // A mouse Back press that also arrives as an app command goes
-            // back once.
+    test('@xtream @electron a mouse Back press that also arrives as an app command goes back once', async ({
+        dataDir,
+        request,
+    }) => {
+        await resetMockServers(request, ['xtream']);
+        const app = await launchElectronApp(dataDir);
+
+        try {
+            const page = app.mainWindow;
+            const cdp = await app.electronApp.context().newCDPSession(page);
+            const { listUrl, listIndex } = await openSeriesList(page);
+
             await openFirstSeries(page);
             let point = await backPoint(page);
             await Promise.all([
@@ -201,8 +222,23 @@ test.describe('Platform Back gestures', () => {
             await settle(page);
             await mouseBack(cdp, point, 'mouseReleased');
             await expectBackToList(page, listUrl, listIndex);
+        } finally {
+            await closeElectronApp(app);
+        }
+    });
 
-            // Gestures wait while typing or while a dialog is open.
+    test('@xtream @electron gestures wait while typing or while a dialog is open', async ({
+        dataDir,
+        request,
+    }) => {
+        await resetMockServers(request, ['xtream']);
+        const app = await launchElectronApp(dataDir);
+
+        try {
+            const page = app.mainWindow;
+            const cdp = await app.electronApp.context().newCDPSession(page);
+            const { listUrl, listIndex } = await openSeriesList(page);
+
             // Alt/Option arrows edit text in a field. The list has the
             // history fallback, so the chord would otherwise go back.
             const search = page.locator(
@@ -219,25 +255,15 @@ test.describe('Platform Back gestures', () => {
 
             // One at a time: a gesture that slipped through would navigate,
             // and the dialog would close with the navigation.
-            await page
-                .locator('[data-testid="episode-more-button"]')
-                .first()
-                .click({ timeout: 20_000 });
-            await page.locator('[data-testid="episode-info-button"]').click();
+            await page.locator('app-portal-detail-shell').focus();
+            await page.keyboard.press('?');
             const dialog = page.getByRole('dialog');
             await expect(dialog).toBeVisible();
-            // Chosen from « ⋯ », whose menu closes behind the dialog: left
-            // open, it would take the gesture after the dialog's Escape.
-            await expect(page.locator('.mat-mdc-menu-panel')).toHaveCount(0);
             for (const gesture of [
                 () => page.keyboard.press(backChord),
                 // Electron's Chromium would step back on its own.
                 async () => pressMouseBack(cdp, await backPoint(page)),
-                () =>
-                    emitWindowGesture(app, {
-                        event: 'app-command',
-                        value: 'browser-backward',
-                    }),
+                () => emitWindowGesture(app, { event: 'swipe', value: 'left' }),
             ]) {
                 await gesture();
                 await settle(page);
@@ -247,9 +273,6 @@ test.describe('Platform Back gestures', () => {
 
             await page.keyboard.press('Escape');
             await expect(dialog).toHaveCount(0);
-            await expect(
-                page.locator('[data-testid="episode-more-button"]').first()
-            ).toBeFocused();
             await page.keyboard.press(backChord);
             await expectBackToList(page, listUrl, listIndex);
         } finally {

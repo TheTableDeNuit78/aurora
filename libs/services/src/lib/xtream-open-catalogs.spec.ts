@@ -185,7 +185,7 @@ describe('XtreamDailyRefreshService tells the open catalogs first', () => {
         host.electron = original;
     });
 
-    it('the open account, joined before the service exists, takes the day, then reads its lists again', async () => {
+    it('the open account, joined before the service exists, takes the day before any listener hears it', async () => {
         const outcome: XtreamCatalogUpdateOutcome = {
             types: [
                 {
@@ -237,6 +237,9 @@ describe('XtreamDailyRefreshService tells the open catalogs first', () => {
             reloadCachedContent: () => Promise.resolve(),
         });
         const service = TestBed.inject(XtreamDailyRefreshService);
+        service.observeUpdates((update) =>
+            order.push(`listener:${update.changed}`)
+        );
 
         const result = await service.updateAccount({
             ...account,
@@ -244,7 +247,11 @@ describe('XtreamDailyRefreshService tells the open catalogs first', () => {
         } as PlaylistMeta);
 
         expect(result.status).toBe('done');
-        expect(order).toEqual(['store:number', 'store:reload']);
+        expect(order).toEqual([
+            'store:number',
+            'store:reload',
+            'listener:true',
+        ]);
         expect(service.changed()?.playlistId).toBe('p');
     });
 });

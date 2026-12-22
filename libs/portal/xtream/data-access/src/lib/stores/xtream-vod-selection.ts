@@ -100,6 +100,15 @@ export function findXtreamVodCatalogItem(
     });
 }
 
+export function resolveXtreamVodCatalogCategoryId(
+    categories: readonly XtreamVodCatalogCategory[],
+    categoryId: string | number
+): string | number | null {
+    return (
+        resolveXtreamVodCatalogCategoryIds(categories, categoryId)[0] ?? null
+    );
+}
+
 export function resolveXtreamVodCatalogCategoryIds(
     categories: readonly XtreamVodCatalogCategory[],
     categoryId: string | number

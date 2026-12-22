@@ -12,7 +12,6 @@ import {
     checkDeletable,
     deleteDownloadFile,
     readDeletableRows,
-    removeFilmSubtitles,
     removeRowAfterFile,
 } from './download-file-deletion';
 import { redownloadMissingRequest } from './download-redownload';
@@ -106,11 +105,6 @@ export async function removeSheetFile(
     if (typeof checked === 'string') return kept(checked);
     const trashed = await boundedTrash(checked.path, deps);
     if (trashed !== 'done') return kept(trashed);
-    // 4-14: its subtitles go to the bin with it.
-    await removeFilmSubtitles(row, checked.path, {
-        ...deps,
-        remove: deps.trash,
-    });
     return (await removeRowAfterFile(id, deps))
         ? { outcome: 'removed', mode, bytes: checked.size }
         : { outcome: 'removed', mode, bytes: checked.size, rowKept: true };
@@ -135,12 +129,6 @@ export async function redownloadSheetFile(
     if (typeof checked === 'string') return kept(checked);
     const trashed = await boundedTrash(checked.path, deps);
     if (trashed !== 'done') return kept(trashed);
-    // 4-14: its subtitles to the bin too — the new film writes them afresh
-    // (never over a file that is there).
-    await removeFilmSubtitles(row, checked.path, {
-        ...deps,
-        remove: deps.trash,
-    });
     fileWent();
     try {
         const result = await requeue(id);

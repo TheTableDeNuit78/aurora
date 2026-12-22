@@ -20,13 +20,7 @@ jest.mock('@faker-js/faker', () => ({
 // panels send it — the sheet must show both shapes right.
 
 describe('marketing movie scans', () => {
-    // Built in each test (C441 A): built at load, Stryker ties the generator to none.
-    let vodStreams: ReturnType<
-        typeof buildMarketingPortalFixture
-    >['vodStreams'];
-    beforeEach(() => {
-        ({ vodStreams } = buildMarketingPortalFixture());
-    });
+    const { vodStreams } = buildMarketingPortalFixture();
 
     it('gives « Black Harbor » its video stream: a 2.39:1 4K HEVC master at 23.976 frames a second', () => {
         const [first] = vodStreams;

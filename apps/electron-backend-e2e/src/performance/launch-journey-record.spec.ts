@@ -402,38 +402,3 @@ test('never reports a measured counter as unavailable', () => {
         assert.equal(name in record.counters, false, name);
     }
 });
-
-test('carries the long animation frames only when the diagnosis observed them', () => {
-    const longAnimationFrames: NonNullable<
-        JourneyRendererProbeState['longAnimationFrames']
-    > = {
-        count: 1,
-        frames: [
-            {
-                blockingDurationMs: 30,
-                durationMs: 80,
-                firstUIEventSinceStartMs: null,
-                renderMs: 10,
-                scriptCount: 0,
-                scripts: [],
-                sinceStartMs: 12,
-                styleAndLayoutMs: 6,
-                workMs: 70,
-            },
-        ],
-        observed: true,
-    };
-    const base = measurement();
-    const plain = toLaunchIterationRecord(0, false, base);
-    assert.equal('longAnimationFrames' in plain.evidence, false);
-    const diagnosed = toLaunchIterationRecord(0, false, {
-        ...base,
-        renderer: { ...base.renderer, longAnimationFrames },
-    });
-    assert.deepEqual(
-        diagnosed.evidence['longAnimationFrames'],
-        longAnimationFrames
-    );
-    // Never a counter: the frames change no counted value.
-    assert.deepEqual(diagnosed.counters, plain.counters);
-});

@@ -1,19 +1,14 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { ChangeDetectionStrategy, Component } from '@angular/core';
+import { ChangeDetectionStrategy, Component, Provider } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { MatTooltip } from '@angular/material/tooltip';
 import { provideRouter, Router } from '@angular/router';
 import { TranslateService } from '@ngx-translate/core';
-import { NEVER, of } from 'rxjs';
-import {
-    buildWorkspaceBarTabs,
-    buildWorkspaceMoreTabs,
-    type WorkspaceBarTab,
-    type WorkspaceBarTabKey,
-    type WorkspaceBarTabsInput,
-} from '../../services/helpers/workspace-bar-tabs';
+import { of } from 'rxjs';
+import { RuntimeCapabilitiesService } from '@iptvnator/services';
+import type { WorkspaceBarTab } from '../../services/helpers/workspace-bar-tabs';
 import { WorkspaceShellRailComponent } from './workspace-shell-rail.component';
 
 /**
@@ -120,17 +115,16 @@ describe('WorkspaceShellRailComponent — the top bar', () => {
         element().querySelector(
             '[data-test-id="rail-more-panel"]'
         ) as HTMLElement;
-    const moreZone = (): HTMLElement =>
-        element().querySelector('.rail-more-zone') as HTMLElement;
     const panelLabels = (): string[] =>
         [
             ...panel().querySelectorAll('.rail-more-link span:not(.bar-badge)'),
         ].map((span) => span.textContent?.trim() ?? '');
 
-    async function render(): Promise<void> {
+    async function render(extraProviders: Provider[] = []): Promise<void> {
         await TestBed.configureTestingModule({
             imports: [WorkspaceShellRailComponent],
             providers: [
+                ...extraProviders,
                 provideRouter([{ path: '**', component: EmptyPage }]),
                 {
                     provide: TranslateService,
@@ -138,9 +132,9 @@ describe('WorkspaceShellRailComponent — the top bar', () => {
                         instant: (key: string) => key,
                         get: (key: string) => of(key),
                         stream: (key: string) => of(key),
-                        onLangChange: NEVER,
-                        onTranslationChange: NEVER,
-                        onDefaultLangChange: NEVER,
+                        onLangChange: of(null),
+                        onTranslationChange: of(null),
+                        onDefaultLangChange: of(null),
                         currentLang: 'fr',
                         defaultLang: 'fr',
                     },
@@ -312,32 +306,41 @@ describe('WorkspaceShellRailComponent — the top bar', () => {
         expect(panelLabels()).not.toContain('Historique');
     });
 
-    // The keyboard list, always there, left « ⋯ » (Hugo, 18 Dec 2026 at
-    // 23:19; 3R-ENLEVER-RACCOURCIS-ET-TOUCHES-F4): nothing under it, no « ⋯ ».
-    it('shows « ⋯ » only while a screen does not fit or a page waits there', async () => {
-        await render();
-        const observer = FakeIntersectionObserver.last();
-        observer.report({ home: 1, favorites: 1, downloads: 1, history: 1 });
-        fixture.detectChanges();
-        expect(panelLabels()).toEqual([]);
-        expect(moreZone().hidden).toBe(true);
+    // Hugo, 29 Nov 2026 at 19:47 and 20:42 (C206 a, C215 a): « ⋯ » keeps
+    // the screens the bar cannot fit and the keyboard list, nothing else —
+    // under Windows' own title bar too, where the window's menu used to end it.
+    it.each([false, true])(
+        'ends More with the keyboard list alone (window menu offered: %s)',
+        async (offersAppMenuUnderMore) => {
+            const openApplicationMenu = jest.fn();
+            await render([
+                {
+                    provide: RuntimeCapabilitiesService,
+                    useValue: { offersAppMenuUnderMore, openApplicationMenu },
+                },
+            ]);
+            const shortcuts = jest.fn();
+            fixture.componentInstance.shortcutsRequested.subscribe(shortcuts);
 
-        observer.report({ history: 0.4 });
-        fixture.detectChanges();
-        expect(panelLabels()).toEqual(['Historique']);
-        expect(moreZone().hidden).toBe(false);
-
-        observer.report({ history: 1 });
-        fixture.detectChanges();
-        expect(moreZone().hidden).toBe(true);
-
-        fixture.componentRef.setInput('moreLinks', [
-            { icon: 'live_tv', tooltip: 'Chaînes', path: ['/workspace'] },
-        ]);
-        fixture.detectChanges();
-        expect(panelLabels()).toEqual(['Chaînes']);
-        expect(moreZone().hidden).toBe(false);
-    });
+            const buttons = [
+                ...panel().querySelectorAll<HTMLButtonElement>(
+                    'button.rail-more-link'
+                ),
+            ];
+            expect(
+                buttons.map((b) => b.querySelector('span')?.textContent?.trim())
+            ).toEqual(['WORKSPACE.SHORTCUTS.TITLE']);
+            expect(buttons[0].getAttribute('aria-label')).toBe(
+                'WORKSPACE.SHORTCUTS.OPEN_ARIA'
+            );
+            expect(
+                panel().querySelector('[data-test-id="rail-more-app-menu"]')
+            ).toBeNull();
+            buttons[0].click();
+            expect(shortcuts).toHaveBeenCalledTimes(1);
+            expect(openApplicationMenu).not.toHaveBeenCalled();
+        }
+    );
 
     it('silences the More tooltip while its panel is open, so Escape reaches the panel', async () => {
         await render();
@@ -400,260 +403,6 @@ describe('WorkspaceShellRailComponent — the top bar', () => {
         fixture.detectChanges();
         expect(bar.classList).toContain('is-over-showcase');
     });
-
-    // 3B-COMPTES-VISIBLE (Hugo, 3 Dec 2026 at 11:47: « La barre du haut :
-    // "Comptes" toujours visible, "Playlists M3U" passe sous "⋯" »). The tabs
-    // are the real ones, as the shell's bar service hands them over.
-    describe('« Comptes » always shown, « Playlists M3U » under « ⋯ »', () => {
-        const translate = (key: string): string =>
-            TestBed.inject(TranslateService).instant(key) as string;
-        const railTabs = (noAccount: boolean): WorkspaceBarTab[] => {
-            const input: WorkspaceBarTabsInput = {
-                showDashboard: true,
-                context: { provider: 'xtreams', playlistId: 'acc-1' },
-                supportsDownloads: true,
-                noAccount,
-                translate,
-            };
-            return [
-                ...buildWorkspaceBarTabs(input),
-                ...buildWorkspaceMoreTabs(input),
-            ];
-        };
-        const toggle = (newState: 'open' | 'closed') =>
-            panel().dispatchEvent(
-                Object.assign(new Event('toggle'), { newState })
-            );
-
-        async function renderWith(
-            noAccount: boolean,
-            activeTab: WorkspaceBarTabKey | null
-        ): Promise<void> {
-            await render();
-            fixture.componentRef.setInput('tabs', railTabs(noAccount));
-            fixture.componentRef.setInput('activeTab', activeTab);
-            fixture.detectChanges();
-            await fixture.whenStable();
-        }
-
-        it('draws « Comptes » after the frame, as the frame’s own tab', async () => {
-            await renderWith(false, 'movies');
-            const host = element();
-
-            expect(
-                host.querySelector(
-                    '.rail-scroller [data-test-id="bar-tab-accounts"]'
-                )
-            ).toBeNull();
-            expect(
-                host.querySelector('[data-test-id="bar-tab-accounts"]')
-            ).not.toBeNull();
-
-            const accounts = tab('accounts');
-            const frame = host.querySelector('.rail-scroller') as HTMLElement;
-            expect(accounts.parentElement?.classList).toContain('rail-pinned');
-            expect(accounts.parentElement?.previousElementSibling).toBe(frame);
-            expect(accounts.className).toBe(tab('history').className);
-            expect(accounts.getAttribute('href')).toBe('/workspace/sources');
-            expect(accounts.textContent?.trim()).toBe(
-                translate('WORKSPACE.SHELL.BAR.ACCOUNTS')
-            );
-            expect(frame.classList).toContain('has-pinned');
-            // A screen reader still finds it in the bar's navigation.
-            expect(accounts.id).toBe('rail-pinned-tab');
-            expect(frame.getAttribute('aria-owns')).toBe(accounts.id);
-            // The keyboard: the frame's screens, « Comptes », then « ⋯ ».
-            expect(
-                [
-                    ...host.querySelectorAll(
-                        'a.bar-tab, [data-test-id="rail-more"]'
-                    ),
-                ].map((stop) => stop.getAttribute('data-test-id'))
-            ).toEqual([
-                'bar-tab-home',
-                'bar-tab-movies',
-                'bar-tab-series',
-                'bar-tab-live',
-                'bar-tab-favorites',
-                'bar-tab-downloads',
-                'bar-tab-history',
-                'bar-tab-accounts',
-                'rail-more',
-            ]);
-        });
-
-        it('never sends « Comptes » under « ⋯ », even when every watched tab overflows', async () => {
-            await renderWith(false, 'movies');
-            const component = fixture.componentInstance;
-            const observer = FakeIntersectionObserver.last();
-            const watched = observer.targets.map((t) => t.dataset['railKey']);
-            expect(watched).not.toContain('accounts');
-            expect(watched).not.toContain('m3u');
-
-            observer.report(
-                Object.fromEntries(watched.map((key) => [key as string, 0]))
-            );
-            fixture.detectChanges();
-            expect(component.overflowKeys().has('accounts')).toBe(false);
-            expect(component.overflowKeys().size).toBe(7);
-
-            // A watcher that saw it anyway still keeps it in the bar.
-            (
-                observer as unknown as {
-                    callback: IntersectionObserverCallback;
-                }
-            ).callback(
-                [
-                    {
-                        target: tab('accounts'),
-                        intersectionRatio: 0,
-                    } as unknown as IntersectionObserverEntry,
-                ],
-                observer as unknown as IntersectionObserver
-            );
-            fixture.detectChanges();
-            expect(component.overflowKeys().has('accounts')).toBe(false);
-            expect(tab('accounts').classList).not.toContain('is-overflowing');
-            // « ⋯ »: the hidden screens in the bar's order, then « Playlists
-            // M3U » — « Comptes » never.
-            expect(panelLabels()).toEqual([
-                ...[
-                    'HOME',
-                    'MOVIES',
-                    'SERIES',
-                    'LIVE',
-                    'FAVORITES',
-                    'DOWNLOADS',
-                    'HISTORY',
-                ].map((key) => translate(`WORKSPACE.SHELL.BAR.${key}`)),
-                translate('WORKSPACE.SHELL.BAR.M3U'),
-            ]);
-        });
-
-        it('lists « Playlists M3U » under « ⋯ » with an account, never in the bar', async () => {
-            await renderWith(false, 'movies');
-            expect(panelLabels()).toEqual([
-                translate('WORKSPACE.SHELL.BAR.M3U'),
-            ]);
-            expect(moreZone().hidden).toBe(false);
-            expect(
-                element().querySelector(
-                    '[data-test-id="bar-tab-m3u"], [data-rail-key="m3u"]'
-                )
-            ).toBeNull();
-            const entry = panel().querySelector(
-                '[data-test-id="rail-more-tab-m3u"]'
-            ) as HTMLAnchorElement;
-            expect(entry.getAttribute('href')).toBe('/workspace/sources');
-        });
-
-        it('lists no « Playlists M3U » and pins nothing before an account', async () => {
-            await renderWith(true, null);
-            expect(panelLabels()).toEqual([]);
-            expect(moreZone().hidden).toBe(true);
-            expect(
-                panel().querySelector('[data-test-id="rail-more-tab-m3u"]')
-            ).toBeNull();
-            expect(
-                element().querySelector('[data-test-id="bar-tab-accounts"]')
-            ).toBeNull();
-            expect(element().querySelector('.rail-pinned')).toBeNull();
-            const frame = element().querySelector('.rail-scroller');
-            expect(frame).not.toBeNull();
-            expect(frame?.classList).not.toContain('has-pinned');
-            expect(frame?.hasAttribute('aria-owns')).toBe(false);
-        });
-
-        it('opens « Playlists M3U » from « ⋯ » as its tab did, and leaves a modified click to the browser', async () => {
-            await renderWith(false, 'movies');
-            const component = fixture.componentInstance;
-            const selected: WorkspaceBarTabKey[] = [];
-            component.tabSelected.subscribe((key) => selected.push(key));
-            const entry = panel().querySelector(
-                '[data-test-id="rail-more-tab-m3u"]'
-            ) as HTMLAnchorElement;
-            toggle('open');
-            fixture.detectChanges();
-            expect(component.moreOpen()).toBe(true);
-
-            const plain = new MouseEvent('click', {
-                bubbles: true,
-                cancelable: true,
-            });
-            entry.dispatchEvent(plain);
-            expect(plain.defaultPrevented).toBe(true);
-            expect(selected).toEqual(['m3u']);
-            expect(component.moreOpen()).toBe(false);
-
-            for (const init of [{ ctrlKey: true }, { button: 1 }]) {
-                const modified = new MouseEvent('click', {
-                    bubbles: true,
-                    cancelable: true,
-                    ...init,
-                });
-                entry.dispatchEvent(modified);
-                expect(modified.defaultPrevented).toBe(false);
-            }
-            expect(selected).toEqual(['m3u']);
-        });
-
-        it('shows « ⋯ » as open on the M3U Sources page, « Comptes » on the accounts one', async () => {
-            await renderWith(false, 'm3u');
-            const component = fixture.componentInstance;
-            expect(component.moreHasActive()).toBe(true);
-            expect(more().classList).toContain('is-active');
-            expect(tab('accounts').classList).not.toContain('is-active');
-            expect(tab('accounts').hasAttribute('aria-current')).toBe(false);
-            const entry = panel().querySelector(
-                '[data-test-id="rail-more-tab-m3u"]'
-            );
-            expect(entry?.classList).toContain('is-active');
-            expect(entry?.getAttribute('aria-current')).toBe('page');
-
-            fixture.componentRef.setInput('activeTab', 'accounts');
-            fixture.detectChanges();
-            expect(component.moreHasActive()).toBe(false);
-            expect(more().classList).not.toContain('is-active');
-            expect(tab('accounts').classList).toContain('is-active');
-            expect(tab('accounts').getAttribute('aria-current')).toBe('page');
-            expect(
-                tab('accounts').querySelector('.bar-pastille')
-            ).not.toBeNull();
-        });
-
-        it('draws each once, however often « ⋯ » opens or the bar measures itself', async () => {
-            await renderWith(false, 'movies');
-            for (let round = 0; round < 6; round++) {
-                FakeIntersectionObserver.last().report({
-                    history: round % 2,
-                    favorites: round % 2,
-                });
-                toggle('open');
-                fixture.detectChanges();
-                toggle('closed');
-                fixture.detectChanges();
-                if (round === 3) {
-                    // The language changed: the shell hands new tabs over.
-                    fixture.componentRef.setInput('tabs', railTabs(false));
-                    fixture.detectChanges();
-                    await fixture.whenStable();
-                }
-                expect(
-                    element().querySelectorAll(
-                        '[data-test-id="bar-tab-accounts"]'
-                    )
-                ).toHaveLength(1);
-                expect(element().querySelectorAll('.rail-pinned')).toHaveLength(
-                    1
-                );
-                expect(
-                    panel().querySelectorAll(
-                        '[data-test-id="rail-more-tab-m3u"]'
-                    )
-                ).toHaveLength(1);
-            }
-        });
-    });
 });
 
 // The old `.topbar.surVitrine` (styles.css:618-651, barre.md § 1.5).
@@ -704,7 +453,7 @@ describe('WorkspaceShellRailComponent — over the showcase, as the old bar', ()
 
     it('blurs what scrolls under it only where the page does', () => {
         expect(block('    &.is-over-content')).toMatch(
-            /backdrop-filter: var\(--app-bar-under-filter, none\);/
+            /backdrop-filter: var\(\s*--app-bar-under-filter,\s*var\(--app-bar-filter, none\)\s*\);/
         );
         const palettes = readFileSync(
             resolve(
@@ -718,31 +467,6 @@ describe('WorkspaceShellRailComponent — over the showcase, as the old bar', ()
         ).toHaveLength(1);
     });
 
-    // C263 a (Hugo, 1 Dec 2026 at 03:33: the tabs « dans un bloc noir »
-    // over the page's coloured background): where nothing scrolls under it,
-    // the bar takes the theme's resting background — none in Aurora alone,
-    // its own everywhere else; over a page that does, its own.
-    it('has no background of its own at rest in Aurora, its own elsewhere', () => {
-        expect(block('    &:not(.is-over-content)')).toMatch(
-            /background: var\(\s*--app-bar-rest-bg,\s*var\(\s*--app-bar-bg,\s*var\(--app-rail-bg, var\(--mat-sys-surface-container-low\)\)\s*\)\s*\);/
-        );
-        expect(block('    &.is-over-content')).not.toMatch(/--app-bar-rest-bg/);
-        const palettes = readFileSync(
-            resolve(
-                __dirname,
-                '../../../../../../../../../apps/web/src/_theme-palettes.scss'
-            ),
-            'utf8'
-        );
-        expect(palettes.match(/--app-bar-rest-bg: [^;]+;/g)).toEqual([
-            '--app-bar-rest-bg: transparent;',
-        ]);
-        // In the Aurora theme, right under its own bar's background.
-        expect(palettes).toMatch(
-            /--app-bar-bg: color-mix\(in srgb, #0e0e12 90%, transparent\);[^}]*?--app-bar-rest-bg: transparent;/
-        );
-    });
-
     // Each theme's ring on the bar, as on all its other focus stops (the
     // keyboard-focus-ring e2e, light and dark); Aurora keeps the old iris.
     it('rings a keyboard focus in the theme’s ring, the old iris in Aurora', () => {
@@ -751,15 +475,10 @@ describe('WorkspaceShellRailComponent — over the showcase, as the old bar', ()
                 ([, outline]) => outline
             )
         ).toEqual([
-            '2px solid var(--bar-focus)',
             '3px solid var(--bar-focus)',
             '2px solid var(--bar-focus)',
             '2px solid var(--bar-focus)',
         ]);
-        // "Aurora" too: it alone kept the app's lighter ring on the bar.
-        expect(block('\n.bar-brand')).toMatch(
-            /&:focus-visible \{\s*outline: 2px solid var\(--bar-focus\);\s*outline-offset: 2px;/
-        );
         expect(block('.app-rail')).toMatch(
             /--bar-focus: var\(--app-iris-focus-ring, var\(--app-focus-ring, #7c5cff\)\);/
         );

@@ -95,36 +95,6 @@ describe('HeardFrenchTitles', () => {
         expect(dbGetAppState).toHaveBeenCalledTimes(2);
     });
 
-    // Hugo, 3 Dec 2026 at 15:08: « tout est partie mais sauf "la comtesse de
-    // monte cristo" […] je l'a vois pas sur mon tel » — the phone has no
-    // listening, but its catalog is the PC's: a title the PC ranged under
-    // « Aussi en français » was heard there, and shows on the phone too.
-    it('says yes on the phone for a title the PC ranged under « Aussi en français »', () => {
-        host.electron = undefined;
-        const phone = TestBed.inject(HeardFrenchTitles);
-        const countess = 'AR - The Countess of Monte Cristo (2026) (FR)';
-        expect(
-            phone.has('pc-account', 'series', 34927, countess, '2000000002')
-        ).toBe(true);
-        expect(
-            phone.has('pc-account', 'series', 34927, countess, 2_000_000_002)
-        ).toBe(true);
-        expect(
-            phone.has('pc-account', 'movie', 7, 'EN - Dune (2021)', 2000000001)
-        ).toBe(true);
-        // its own category, the other type's, no category, a live channel
-        expect(phone.has('pc-account', 'series', 34927, countess, '1300')).toBe(
-            false
-        );
-        expect(
-            phone.has('pc-account', 'series', 34927, countess, '2000000001')
-        ).toBe(false);
-        expect(phone.has('pc-account', 'series', 34927, countess)).toBe(false);
-        expect(
-            phone.has('pc-account', 'live', 34927, countess, '2000000002')
-        ).toBe(false);
-    });
-
     it('says no without the desktop bridge, and when its row cannot be read', async () => {
         host.electron = undefined;
         const web = TestBed.inject(HeardFrenchTitles);

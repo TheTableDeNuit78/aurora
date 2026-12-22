@@ -1,5 +1,6 @@
 import type { Signal } from '@angular/core';
 import type { PlayerSubtitleStyle } from '@iptvnator/shared/interfaces';
+import type { PlayerStreamStatsSource } from './player-stream-stats.model';
 
 export type PlayerStatus =
     'idle' | 'loading' | 'playing' | 'paused' | 'ended' | 'error';
@@ -10,7 +11,7 @@ export interface PlayerControlsCapabilities {
     volume: boolean;
     audioTracks: boolean;
     subtitles: boolean;
-    /** Loading an external subtitle file (.srt/.vtt). */
+    /** Loading an external subtitle file (.srt/.vtt, mpv also .ass). */
     externalSubtitles: boolean;
     /** Adjusting the subtitle timing offset for the current playback. */
     subtitleDelay: boolean;
@@ -23,6 +24,8 @@ export interface PlayerControlsCapabilities {
     pictureInPicture: boolean;
     fullscreen: boolean;
     seriesNavigation: boolean;
+    /** Engine can report live stream data (resolution, frame rate, bitrate). */
+    streamStats: boolean;
 }
 
 // Canonical shape lives in @iptvnator/shared/interfaces so the Electron main
@@ -35,11 +38,6 @@ export interface PlayerTrack {
     selected: boolean;
     /** The engine's language tag (`fr`, `fre`, `fr-FR`…), when it has one. */
     language?: string;
-    /**
-     * 3R-ST-FORCEE-HLS: the engine flags the track as forced (HLS
-     * `FORCED=YES`, a forced DASH text track), whatever its name says.
-     */
-    forced?: boolean;
 }
 
 /**
@@ -77,9 +75,9 @@ export interface PlayerPauseDetails {
 }
 
 /**
- * One stretch of the timeline the track draws as its own segment: a programme
- * of a catch-up recording. Hosts pass display-ready titles; the controls
- * clamp, order and gap-fill the list themselves.
+ * One stretch of the timeline the track draws as its own segment — a chapter
+ * of a film, a programme of a catch-up recording. Hosts pass display-ready
+ * titles; the controls clamp, order and gap-fill the list themselves.
  */
 export interface PlayerTimelineSegment {
     startSeconds: number;
@@ -95,7 +93,6 @@ export interface PlayerTimelineSegment {
 export interface PlayerUpNextItem {
     /** `S01E03`. */
     label: string;
-    /** The episode's own name, without the series' nor the code; may be empty. */
     title: string;
     thumbnailUrl: string | null;
     /** Whether playback will advance automatically at the end of the episode. */
@@ -103,15 +100,6 @@ export interface PlayerUpNextItem {
     /** Watch progress in percent (0–100); null when never started. */
     progressPercent: number | null;
 }
-
-/**
- * The subtitles inside a film the element plays as it is (C301 step 2):
- * Electron's <video> sees none, so the menu offers to read them through the
- * audio relay. `offer`: a line to ask; `loading`: asked, the list not there
- * yet; `none`: the film has none; `failed`: the relay could not take the
- * film (the line stays, to ask again).
- */
-export type PlayerFilmSubtitlesState = 'offer' | 'loading' | 'none' | 'failed';
 
 export interface PlayerPreset<T> {
     value: T;
@@ -126,15 +114,7 @@ export interface PlayerControlsState {
     positionSeconds: number;
     durationSeconds: number | null;
     isLive: boolean;
-    /** A finite timeline: its time left and end time show, its jumps go. */
     canSeek: boolean;
-    /**
-     * C491 A (3R-SAUT-SANS-RANGE-RETOUR-A-0-F4): the timeline stands, but the
-     * stream lets it jump nowhere — a film its server serves without `Range`,
-     * whose every jump lands on 0. Its jumps are refused, with a word why.
-     * Missing: false.
-     */
-    jumpsBlocked?: boolean;
     volume: number; // 0..1
     audioTracks: PlayerTrack[];
     subtitleTracks: PlayerTrack[];
@@ -144,15 +124,6 @@ export interface PlayerControlsState {
     subtitleDelaySeconds: number;
     /** Current subtitle presentation preferences. */
     subtitleStyle: PlayerSubtitleStyle;
-    /** Null or missing: the engine offers nothing about them. */
-    filmSubtitles?: PlayerFilmSubtitlesState | null;
-    /**
-     * 3R-TEL-SOUS-TITRES-EMBLEE-F5: the film's subtitles the PC read for the
-     * phone, before any relay — kept out of `subtitleTracks`, which the
-     * memory per title picks from at once (a cut nobody asked for). Ids:
-     * the film's indexes, for {@link PlayerControlsCommands.chooseFilmSubtitle}.
-     */
-    filmSubtitleLines?: PlayerTrack[];
     /**
      * Per-level quality options ("1080p", …). A level reports `selected` only
      * while a manual selection is active; with ABR on, none is selected.
@@ -164,8 +135,6 @@ export interface PlayerControlsState {
     speedPresets: ReadonlyArray<PlayerPreset<number>>;
     aspectRatio: string;
     aspectPresets: ReadonlyArray<PlayerPreset<string>>;
-    /** Width / height of the picture; missing until the engine knows it. */
-    pictureRatio?: number;
     pictureInPictureActive: boolean;
     canPictureInPicture: boolean;
     canPreviousEpisode: boolean;
@@ -182,18 +151,6 @@ export interface PlayerControlsCommands {
     setSubtitleTrack(id: number): void; // -1 = off
     /** Opens the engine's subtitle file picker; loads + selects the file. */
     addExternalSubtitleFile(): void;
-    /** Reads the subtitles inside the film (`PlayerFilmSubtitlesState`). */
-    loadFilmSubtitles?(): void;
-    /**
-     * 3R-TEL-SOUS-TITRES-EMBLEE-F5: a line of `filmSubtitleLines` — the film
-     * moves to the relay, and that subtitle shows once it lists them.
-     */
-    chooseFilmSubtitle?(index: number): void;
-    /**
-     * C416 A: ⚙ opened — the film's sound tracks are read where the
-     * element lists none (the phone, by the PC); its menu follows.
-     */
-    listFilmTracks?(): void;
     setSubtitleDelay(seconds: number): void;
     setSubtitleStyle(style: PlayerSubtitleStyle): void;
     setQualityLevel(id: number): void; // AUTO_QUALITY_LEVEL_ID (-1) = auto
@@ -218,4 +175,10 @@ export interface PlayerController {
     readonly capabilities: Signal<PlayerControlsCapabilities>;
     readonly state: Signal<PlayerControlsState>;
     readonly commands: PlayerControlsCommands;
+    /**
+     * Optional live stream diagnostics behind the controls' info popover.
+     * Absent (or paired with a false `streamStats` capability) means the
+     * engine reports nothing and the info button is not rendered.
+     */
+    readonly streamStats?: PlayerStreamStatsSource;
 }

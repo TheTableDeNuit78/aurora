@@ -19,17 +19,36 @@
                 "command": "node apps/electron-backend/build-worker.js --performance"
             }
         },
+        "build-embedded-mpv": {
+            "executor": "nx:run-commands",
+            "cache": false,
+            "outputs": [
+                "{workspaceRoot}/apps/electron-backend/native/build/Release"
+            ],
+            "options": {
+                "command": "node apps/electron-backend/build-embedded-mpv.js"
+            }
+        },
         "build": {
             "dependsOn": [
                 "electron-backend:build-worker",
+                "electron-backend:build-embedded-mpv",
                 {
-                    "projects": ["web"],
+                    "projects": ["web", "remote-control-web"],
                     "target": "build"
                 }
             ],
             "executor": "nx-electron:build",
             "outputs": ["{options.outputPath}"],
-            "inputs": ["production", "^production"],
+            "inputs": [
+                "production",
+                "^production",
+                "{workspaceRoot}/apps/electron-backend/native/build/Release/**",
+                "{workspaceRoot}/tools/embedded-mpv/linux-source-archive-contract.cjs",
+                "{workspaceRoot}/tools/embedded-mpv/linux-source-archive-contract.d.cts",
+                "{workspaceRoot}/tools/embedded-mpv/runtime-probe-contract.cjs",
+                "{workspaceRoot}/tools/embedded-mpv/runtime-probe-contract.d.cts"
+            ],
             "options": {
                 "outputPath": "dist/apps/electron-backend",
                 "main": "apps/electron-backend/src/main.entry.ts",
@@ -40,7 +59,30 @@
                     }
                 ],
                 "tsConfig": "apps/electron-backend/tsconfig.app.json",
-                "webpackConfig": "apps/electron-backend/webpack.config.cjs"
+                "webpackConfig": "apps/electron-backend/webpack.config.cjs",
+                "assets": [
+                    "apps/electron-backend/src/assets",
+                    {
+                        "glob": "**/*",
+                        "input": "apps/electron-backend/native/build/Release",
+                        "output": "native",
+                        "ignore": [
+                            ".deps/**",
+                            "obj.target/**",
+                            "**/.deps/**",
+                            "**/obj.target/**",
+                            "obj/**",
+                            "**/obj/**",
+                            "**/*.pdb",
+                            "**/*.iobj",
+                            "**/*.ipdb",
+                            "**/*.ilk",
+                            "**/*.exp",
+                            "**/*.lib",
+                            "**/*.dll.a"
+                        ]
+                    }
+                ]
             },
             "configurations": {
                 "production": {
@@ -71,8 +113,9 @@
         "build-performance": {
             "dependsOn": [
                 "electron-backend:build-worker-performance",
+                "electron-backend:build-embedded-mpv",
                 {
-                    "projects": ["web"],
+                    "projects": ["web", "remote-control-web"],
                     "target": "build-performance"
                 }
             ],
@@ -84,14 +127,27 @@
         "build-e2e": {
             "dependsOn": [
                 "electron-backend:build-worker",
+                "electron-backend:build-embedded-mpv",
                 {
                     "projects": ["web"],
+                    "target": "build-e2e"
+                },
+                {
+                    "projects": ["remote-control-web"],
                     "target": "build-e2e"
                 }
             ],
             "executor": "nx-electron:build",
             "outputs": ["{options.outputPath}"],
-            "inputs": ["production", "^production"],
+            "inputs": [
+                "production",
+                "^production",
+                "{workspaceRoot}/apps/electron-backend/native/build/Release/**",
+                "{workspaceRoot}/tools/embedded-mpv/linux-source-archive-contract.cjs",
+                "{workspaceRoot}/tools/embedded-mpv/linux-source-archive-contract.d.cts",
+                "{workspaceRoot}/tools/embedded-mpv/runtime-probe-contract.cjs",
+                "{workspaceRoot}/tools/embedded-mpv/runtime-probe-contract.d.cts"
+            ],
             "options": {
                 "outputPath": "dist/apps/electron-backend",
                 "main": "apps/electron-backend/src/main.entry.ts",
@@ -102,7 +158,30 @@
                     }
                 ],
                 "tsConfig": "apps/electron-backend/tsconfig.app.json",
-                "webpackConfig": "apps/electron-backend/webpack.config.cjs"
+                "webpackConfig": "apps/electron-backend/webpack.config.cjs",
+                "assets": [
+                    "apps/electron-backend/src/assets",
+                    {
+                        "glob": "**/*",
+                        "input": "apps/electron-backend/native/build/Release",
+                        "output": "native",
+                        "ignore": [
+                            ".deps/**",
+                            "obj.target/**",
+                            "**/.deps/**",
+                            "**/obj.target/**",
+                            "obj/**",
+                            "**/obj/**",
+                            "**/*.pdb",
+                            "**/*.iobj",
+                            "**/*.ipdb",
+                            "**/*.ilk",
+                            "**/*.exp",
+                            "**/*.lib",
+                            "**/*.dll.a"
+                        ]
+                    }
+                ]
             }
         },
         "serve": {
@@ -112,7 +191,10 @@
             }
         },
         "serve-electron": {
-            "dependsOn": ["electron-backend:build-worker"],
+            "dependsOn": [
+                "electron-backend:build-worker",
+                "electron-backend:build-embedded-mpv"
+            ],
             "executor": "nx-electron:execute",
             "options": {
                 "buildTarget": "electron-backend:build",
@@ -125,7 +207,7 @@
                 "electron-backend:build",
                 "electron-backend:generate-builder-metadata",
                 "web-backend:build",
-                "web:hosted-from-build"
+                "web:build-hosted"
             ],
             "executor": "nx-electron:package",
             "options": {
@@ -148,7 +230,7 @@
                 "electron-backend:build",
                 "electron-backend:generate-builder-metadata",
                 "web-backend:build",
-                "web:hosted-from-build"
+                "web:build-hosted"
             ],
             "executor": "nx-electron:make",
             "options": {
@@ -184,8 +266,14 @@
             }
         },
         "lint": {
-            "inputs": ["default"],
-            "command": "eslint \"apps/electron-backend/**/*.ts\""
+            "inputs": [
+                "default",
+                "{workspaceRoot}/tools/embedded-mpv/linux-source-archive-contract.cjs",
+                "{workspaceRoot}/tools/embedded-mpv/linux-source-archive-contract.d.cts",
+                "{workspaceRoot}/tools/embedded-mpv/runtime-probe-contract.cjs",
+                "{workspaceRoot}/tools/embedded-mpv/runtime-probe-contract.d.cts"
+            ],
+            "command": "eslint \"apps/electron-backend/**/*.ts\" \"apps/electron-backend/src/app/services/embedded-mpv-frame-copy-runtime.ts\" \"apps/electron-backend/src/app/services/embedded-mpv-frame-copy-runtime/**/*.ts\""
         },
         "test": {
             "dependsOn": ["electron-test-tools:ensure-electron-binary"],
@@ -194,8 +282,10 @@
                 "^production",
                 "{workspaceRoot}/tools/testing/electron/**/*",
                 "{workspaceRoot}/jest.preset.js",
-                "{workspaceRoot}/docs/architecture/**/*",
-                "{workspaceRoot}/tools/i18n/identical-en-baseline.json",
+                "{workspaceRoot}/tools/embedded-mpv/linux-source-archive-contract.cjs",
+                "{workspaceRoot}/tools/embedded-mpv/linux-source-archive-contract.d.cts",
+                "{workspaceRoot}/tools/embedded-mpv/runtime-probe-contract.cjs",
+                "{workspaceRoot}/tools/embedded-mpv/runtime-probe-contract.d.cts",
                 {
                     "externalDependencies": ["jest", "@nx/jest", "ts-jest"]
                 }

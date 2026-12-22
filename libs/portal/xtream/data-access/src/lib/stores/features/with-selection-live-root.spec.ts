@@ -13,34 +13,29 @@ const channels = [
     { xtream_id: 3, category_id: '1', title: 'France 2' },
     { xtream_id: 4, category_id: '3', title: 'Hidden' },
 ];
-const createTestStore = () =>
-    signalStore(
-        { protectedState: false },
-        withState({
-            liveStreams: channels,
-            vodStreams: [{ xtream_id: 9, category_id: '5', title: 'A film' }],
-            liveCategories: [
-                { category_id: '1', category_name: '|FR| GENERAL' },
-                { category_id: '2', category_name: '|EU| DISNEY+ PPV' },
-                { category_id: '3', category_name: 'Hidden one', hidden: true },
-            ],
-            vodCategories: [{ category_id: '5', category_name: 'Films' }],
-        }),
-        withState<
-            PlaybackPositionsState & { currentPlaylist: { id: string } | null }
-        >({
-            currentPlaylist: { id: 'a' },
-            playbackPositions: new Map(),
-            seriesPositions: new Map(),
-            positionsPlaylistId: 'a',
-            positionsLoadState: 'ready',
-        }),
-        withSelection()
-    );
-let TestStore: ReturnType<typeof createTestStore>;
-beforeEach(() => {
-    TestStore = createTestStore();
-});
+const TestStore = signalStore(
+    { protectedState: false },
+    withState({
+        liveStreams: channels,
+        vodStreams: [{ xtream_id: 9, category_id: '5', title: 'A film' }],
+        liveCategories: [
+            { category_id: '1', category_name: '|FR| GENERAL' },
+            { category_id: '2', category_name: '|EU| DISNEY+ PPV' },
+            { category_id: '3', category_name: 'Hidden one', hidden: true },
+        ],
+        vodCategories: [{ category_id: '5', category_name: 'Films' }],
+    }),
+    withState<
+        PlaybackPositionsState & { currentPlaylist: { id: string } | null }
+    >({
+        currentPlaylist: { id: 'a' },
+        playbackPositions: new Map(),
+        seriesPositions: new Map(),
+        positionsPlaylistId: 'a',
+        positionsLoadState: 'ready',
+    }),
+    withSelection()
+);
 
 describe("Direct's whole account, for its header (C63 A)", () => {
     let store: InstanceType<typeof TestStore>;

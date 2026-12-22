@@ -5,21 +5,21 @@
  */
 export type SettingsSearchRequirement =
     | 'desktop'
-    /** The page opened in a browser, the phone's: not the desktop app. */
-    | 'browser-page'
     /** XMLTV sources: import and data management (desktop today). */
     | 'epg'
     /** Any guide, XMLTV or a portal's own: the EPG page's display rows. */
     | 'epg-display'
+    | 'remote-control'
     | 'startup-window-mode'
     | 'portal-connectivity-guard'
+    | 'managed-external-players'
+    | 'external-player-paths'
     | 'vod-multi-source'
-    /**
-     * Not a phone held upright (`TOUCH_PHONE_MEDIA`). There, in server mode,
-     * the accounts are the PC's: Backup's « remove all » would wipe them
-     * (Hugo, 7 Dec 2026 at 21:36, #2188; choice C395 c).
-     */
-    | 'pc-layout';
+    /** Probed lazily; false until `ensureEmbeddedMpvSupportLoaded` resolves. */
+    | 'embedded-mpv'
+    | 'embedded-mpv-frame-copy'
+    /** The PWA runs against self-hosted server storage. */
+    | 'server-storage';
 
 export type SettingsSearchCapabilities = Readonly<
     Record<SettingsSearchRequirement, boolean>
@@ -33,8 +33,6 @@ export interface SettingsSectionDefinition {
     readonly id: string;
     /** Short label used by the section navigation. */
     readonly navLabelKey: string;
-    /** Its name on a phone held upright, when it differs there. */
-    readonly phoneNavLabelKey?: string;
     readonly icon: string;
     readonly requires?: readonly SettingsSearchRequirement[];
     /** Navigation group; omitted for sections pinned to the footer. */
@@ -50,19 +48,17 @@ export interface SettingsSearchEntry {
     readonly id: string;
     readonly section: string;
     readonly labelKey: string;
-    /** Its label on a phone held upright, when it differs there. */
-    readonly phoneLabelKey?: string;
     readonly descriptionKey?: string;
     /**
      * Untranslated synonyms. They are matched in addition to the translated
-     * label and description, so English terms ("dark", "failover", "subtitles")
+     * label and description, so English terms ("dark", "mpv", "subtitles")
      * keep working under every UI language.
      */
     readonly keywords?: readonly string[];
     readonly requires?: readonly SettingsSearchRequirement[];
     /**
      * Row to reveal when this one is not rendered for the current form
-     * state, e.g. the Up Next card while the shared controls are off: the
+     * state, e.g. the VLC path row while another player is selected: the
      * user lands on the control that makes the searched row appear.
      */
     readonly fallbackId?: string;

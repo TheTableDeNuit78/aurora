@@ -4,81 +4,66 @@
     `resetActiveChannel()` — that clears the active channel the guide itself
     needs, so the guide would close again the moment it opened. `inert` keeps
     the hidden rail out of the tab order and away from assistive technology.
-
-    « Toutes les chaînes » has no sidebar while nothing plays: its channels are
-    the tiles (`app-m3u-live-tiles`); the one that plays brings the list.
-    « Groupes » keeps its groups beside the tiles of the selected one.
 -->
-@if (!columnless()) {
-    <div
-        class="sidebar"
-        [class.sidebar--rail]="showsTiles()"
-        [class.sidebar-collapsed]="isSidebarCollapsed()"
-        [class.sidebar--guide-hidden]="guideOpen()"
-        [attr.inert]="guideOpen() ? '' : null"
-        appResizable
-        [minWidth]="sidebarMinWidth"
-        [maxWidth]="sidebarMaxWidth"
-        [defaultWidth]="sidebarWidth()"
-        [style.width.px]="sidebarWidth()"
-        [style.--resizable-width.px]="sidebarWidth()"
-        [storageKey]="sidebarStorageKey()"
-        (widthChange)="onSidebarWidthChange($event)"
-        (resizeEnd)="onSidebarResizeEnd($event)"
-    >
-        @if (activeView() !== 'groups' && activeView() !== 'all') {
-            <button
-                mat-icon-button
-                type="button"
-                class="sidebar-collapse-toggle"
-                [attr.aria-label]="'LAYOUT.HIDE_CHANNELS_LIST' | translate"
-                [matTooltip]="'LAYOUT.TOGGLE_SIDEBAR_TOOLTIP' | translate"
-                [attr.aria-pressed]="isSidebarCollapsed()"
-                (click)="toggleSidebar()"
-            >
-                <mat-icon svgIcon="chevron_left" />
-            </button>
-        }
-        @defer {
-            <app-sidebar
-                class="sidebar-content"
-                [channels]="(channels$ | async)!"
-                [channelsLoading]="channelsLoading()"
-                [activeView]="activeView()"
-                [sidebarWidth]="sidebarWidth()"
-                [railOnly]="showsTiles()"
-                (sidebarWidthRequested)="onGroupedSidebarWidthRequested($event)"
-                (sidebarWidthRequestEnded)="
-                    onGroupedSidebarWidthRequestEnded($event)
-                "
-                (sidebarToggleRequested)="toggleSidebar()"
-                (selectedGroupChange)="onSidebarGroupSelected($event)"
-            />
-        } @loading {
-            <app-channel-list-loading-state
-                class="sidebar-content"
-                [view]="activeView()"
-                [showEpg]="supportsEpg"
-                [railOnly]="showsTiles()"
-            />
-        } @placeholder {
-            <app-channel-list-loading-state
-                class="sidebar-content"
-                [view]="activeView()"
-                [showEpg]="supportsEpg"
-                [railOnly]="showsTiles()"
-            />
-        }
-    </div>
-}
+<div
+    class="sidebar"
+    [class.sidebar-collapsed]="isSidebarCollapsed()"
+    [class.sidebar--guide-hidden]="guideOpen()"
+    [attr.inert]="guideOpen() ? '' : null"
+    appResizable
+    [minWidth]="sidebarMinWidth"
+    [maxWidth]="sidebarMaxWidth"
+    [defaultWidth]="sidebarWidth()"
+    [style.width.px]="sidebarWidth()"
+    [storageKey]="sidebarStorageKey()"
+    (widthChange)="onSidebarWidthChange($event)"
+    (resizeEnd)="onSidebarResizeEnd($event)"
+>
+    @if (activeView() !== 'groups' && activeView() !== 'all') {
+        <button
+            mat-icon-button
+            type="button"
+            class="sidebar-collapse-toggle"
+            [attr.aria-label]="'LAYOUT.HIDE_CHANNELS_LIST' | translate"
+            [matTooltip]="'LAYOUT.TOGGLE_SIDEBAR_TOOLTIP' | translate"
+            [attr.aria-pressed]="isSidebarCollapsed()"
+            (click)="toggleSidebar()"
+        >
+            <mat-icon svgIcon="chevron_left" />
+        </button>
+    }
+    @defer {
+        <app-sidebar
+            [channels]="(channels$ | async)!"
+            [channelsLoading]="channelsLoading()"
+            [activeView]="activeView()"
+            [sidebarWidth]="sidebarWidth()"
+            (sidebarWidthRequested)="onGroupedSidebarWidthRequested($event)"
+            (sidebarWidthRequestEnded)="
+                onGroupedSidebarWidthRequestEnded($event)
+            "
+            (sidebarToggleRequested)="toggleSidebar()"
+            (selectedGroupChange)="onSidebarGroupSelected($event)"
+        />
+    } @loading {
+        <app-channel-list-loading-state
+            [view]="activeView()"
+            [showEpg]="supportsEpg"
+        />
+    } @placeholder {
+        <app-channel-list-loading-state
+            [view]="activeView()"
+            [showEpg]="supportsEpg"
+        />
+    }
+</div>
 
 <div
     class="content-container"
-    [class.content-container--tiles]="columnless()"
     [class.is-guide]="guideOpen()"
     [class.is-guide-collapsed]="guideOpen() && guideDockCollapsed()"
 >
-    @if (isSidebarCollapsed() && !guideOpen() && !columnless()) {
+    @if (isSidebarCollapsed() && !guideOpen()) {
         <button
             mat-icon-button
             type="button"
@@ -97,43 +82,78 @@
                 [channel]="activeChannel"
                 [playback]="embeddedPlayback()"
                 [playbackSessionKey]="playbackSessionKey()"
+                [inlinePlayerAvailable]="shouldShowInlinePlayer(activeChannel)"
                 [volume]="volume()"
+                [playerOverride]="playerSettings().player ?? null"
                 (playbackStarted)="refreshVolumeFromBus()"
+                (externalFallbackRequested)="
+                    handleExternalFallbackRequest($event)
+                "
             />
         } @else {
-            <div
-                class="video-player"
-                [attr.data-player-shortcuts-suspended]="guideOpen() ? '' : null"
-            >
-                <app-web-player-view
-                    [playbackSessionKey]="playbackSessionKey()"
-                    [streamUrl]="embeddedPlayback()?.streamUrl ?? ''"
-                    [title]="inlinePlayerTitle()"
-                    [playback]="embeddedPlayback()"
-                    [volume]="volume()"
-                    [timelineSegments]="catchupTimelineSegments()"
-                />
-                @if (guideOpen()) {
+            @if (shouldShowInlinePlayer(activeChannel)) {
+                <div
+                    class="video-player"
+                    [attr.data-player-shortcuts-suspended]="
+                        guideOpen() ? '' : null
+                    "
+                >
+                    <app-web-player-view
+                        [playbackSessionKey]="playbackSessionKey()"
+                        [streamUrl]="embeddedPlayback()?.streamUrl ?? ''"
+                        [title]="inlinePlayerTitle()"
+                        [playback]="embeddedPlayback()"
+                        [playerOverride]="
+                            activeChannelIsDash()
+                                ? dashPlayerOverride()
+                                : (playerSettings().player ?? null)
+                        "
+                        [volume]="volume()"
+                        [timelineSegments]="catchupTimelineSegments()"
+                        (externalFallbackRequested)="
+                            handleExternalFallbackRequest($event)
+                        "
+                    />
+                    @if (guideOpen()) {
+                        <app-epg-guide-now-playing
+                            [channelName]="timelineChannelName()"
+                            [program]="guideNowPlayingProgram()"
+                            [channelLogo]="timelineChannelLogo()"
+                            [schedule]="epgPrograms()"
+                            [offsetMinutes]="epgOffsetMinutes()"
+                            [collapsed]="guideDockCollapsed()"
+                            (closeRequested)="closeGuide()"
+                            (collapsedChange)="setGuideDockCollapsed($event)"
+                        />
+                    }
+                </div>
+            }
+
+            @if (guideOpen() && !shouldShowInlinePlayer(activeChannel)) {
+                <div class="video-player guide-dock--external">
                     <app-epg-guide-now-playing
                         [channelName]="timelineChannelName()"
                         [program]="guideNowPlayingProgram()"
-                        [channelLogo]="timelineChannelLogo()"
-                        [schedule]="epgPrograms()"
                         [offsetMinutes]="epgOffsetMinutes()"
-                        [collapsed]="guideDockCollapsed()"
+                        [collapsed]="true"
+                        [collapsible]="false"
                         (closeRequested)="closeGuide()"
-                        (collapsedChange)="setGuideDockCollapsed($event)"
                     />
-                }
-            </div>
+                </div>
+            }
 
             @if (guideOpen()) {
                 <app-epg-guide class="epg-guide-host" (close)="closeGuide()" />
             } @else if (supportsEpg) {
+                @let canCollapseEpgPanel =
+                    shouldShowInlinePlayer(activeChannel);
                 <div
-                    class="epg epg--inline"
+                    class="epg"
+                    [class.epg--inline]="canCollapseEpgPanel"
                     [class.epg--list]="epgViewMode() === 'list'"
-                    [class.epg-collapsed]="isLiveEpgPanelCollapsed()"
+                    [class.epg-collapsed]="
+                        canCollapseEpgPanel && isLiveEpgPanelCollapsed()
+                    "
                 >
                     <div class="epg-content">
                         @if (epgViewMode() === 'list') {
@@ -150,7 +170,10 @@
                                 [activeProgram]="activeEpgProgramOrNull()"
                                 [isLivePlayback]="!showReturnToLive()"
                                 [selectedDate]="selectedLiveEpgDate()"
-                                [collapsed]="isLiveEpgPanelCollapsed()"
+                                [collapsed]="
+                                    canCollapseEpgPanel &&
+                                    isLiveEpgPanelCollapsed()
+                                "
                                 [summary]="liveEpgPanelSummary()"
                                 [summaryLabelKey]="
                                     liveEpgPanelSummaryLabelKey()
@@ -184,7 +207,10 @@
                                 [activeProgram]="activeEpgProgramOrNull()"
                                 [isLivePlayback]="!showReturnToLive()"
                                 [selectedDate]="selectedLiveEpgDate()"
-                                [collapsed]="isLiveEpgPanelCollapsed()"
+                                [collapsed]="
+                                    canCollapseEpgPanel &&
+                                    isLiveEpgPanelCollapsed()
+                                "
                                 [summary]="liveEpgPanelSummary()"
                                 [summaryLabelKey]="
                                     liveEpgPanelSummaryLabelKey()
@@ -217,15 +243,6 @@
                 </div>
             </div>
         }
-    } @else if (showsTiles()) {
-        <app-m3u-live-tiles
-            [channels]="channels()"
-            [loading]="tilesLoading()"
-            [searchTerm]="barSearch()"
-            [group]="tilesGroup()"
-            [besideRestore]="!columnless() && isSidebarCollapsed()"
-            (channelActivated)="playTile($event)"
-        />
     } @else if (isSidebarCollapsed()) {
         <app-channel-list-hidden-state (restore)="toggleSidebar()" />
     } @else {

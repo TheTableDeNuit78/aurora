@@ -1,9 +1,14 @@
 @if (selectedFile(); as file) {
     <div class="file-selected">
-        <span class="file-selected__name" [title]="file.name">{{
-            file.name
-        }}</span>
-        <span class="file-selected__size">{{ formatSize(file.size) }}</span>
+        <div class="file-selected__icon">
+            <mat-icon svgIcon="description" />
+        </div>
+        <div class="file-selected__meta">
+            <div class="file-selected__name" [title]="file.name">
+                {{ file.name }}
+            </div>
+            <div class="file-selected__size">{{ formatSize(file.size) }}</div>
+        </div>
         <button
             type="button"
             class="file-selected__remove"
@@ -24,10 +29,16 @@
         (dragStateChanged)="onDragStateChange($event)"
         (click)="openPicker(fileField)"
     >
+        <span class="file-drop__icon">
+            <mat-icon svgIcon="file_download" />
+        </span>
         <span class="file-drop__title">
             {{ 'HOME.FILE_UPLOAD.DRAG_DROP' | translate }}
         </span>
-        <span>{{ 'HOME.FILE_UPLOAD.OR' | translate }}</span>
+        <span class="file-drop__subtitle">
+            {{ 'HOME.FILE_UPLOAD.OR' | translate }}
+            {{ 'HOME.FILE_UPLOAD.CHOOSE_PLAYLIST' | translate }}
+        </span>
         <span class="file-drop__browse">
             {{ 'HOME.FILE_UPLOAD.BROWSE' | translate }}
         </span>

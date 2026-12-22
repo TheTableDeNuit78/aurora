@@ -68,7 +68,7 @@ function fixture() {
     } as unknown as FavoritesSyncClient;
     return { entries, set, client };
 }
-it('forwards saved identity when projecting a received favorite', async () => {
+it('forwards saved identity when projecting a received SQLite favorite', async () => {
     const f = fixture();
     const lookup = jest.fn(async (_id, _source, _kind, identity) =>
         identity?.tmdbId === 100 ? candidate : { ...candidate, tmdb_id: 200 }
@@ -77,17 +77,18 @@ it('forwards saved identity when projecting a received favorite', async () => {
         getFavorites: async () => [],
         getContentByXtreamId: lookup,
     } as unknown as IXtreamDataSource;
-    const rows = await new FavoritesXtreamAdapter(f.client, () => true).project(
-        raw,
-        'source'
-    );
+    const rows = await new FavoritesXtreamAdapter(
+        f.client,
+        () => true,
+        true
+    ).project(raw, 'source');
     expect(lookup).toHaveBeenCalledWith(42, 'source', 'movie', {
         tmdbId: 100,
         releaseYear: 2024,
     });
     expect(rows[0]).toMatchObject({ id: 77, catalog_status: 'present' });
 });
-it('forwards selected identity when adding a compatible duplicate catalog row', async () => {
+it('forwards selected identity when adding a compatible duplicate SQLite row', async () => {
     const f = fixture();
     f.entries.length = 0;
     const lookup = jest.fn(async (_id, _source, _kind, identity) =>
@@ -97,7 +98,7 @@ it('forwards selected identity when adding a compatible duplicate catalog row', 
         getFavorites: async () => [],
         getContentByXtreamId: lookup,
     } as unknown as IXtreamDataSource;
-    await new FavoritesXtreamAdapter(f.client, () => true).invoke(
+    await new FavoritesXtreamAdapter(f.client, () => true, true).invoke(
         raw,
         'addFavorite',
         [
@@ -145,7 +146,7 @@ it('hydrates a cold PWA receiver once per type across concurrent reads', async (
         getContent: load,
         getContentByXtreamId: async () => (loaded ? candidate : null),
     } as unknown as IXtreamDataSource;
-    const adapter = new FavoritesXtreamAdapter(f.client, () => true);
+    const adapter = new FavoritesXtreamAdapter(f.client, () => true, false);
     const [first, second] = await Promise.all([
         adapter.invoke(raw, 'getFavorites', ['source']),
         adapter.invoke(raw, 'getFavorites', ['source']),
@@ -198,7 +199,7 @@ it('scans a received catalog once for all requested favorites', async () => {
         getContent: async () => rows,
     } as unknown as IXtreamDataSource;
     expect(
-        await new FavoritesXtreamAdapter(f.client, () => true).invoke(
+        await new FavoritesXtreamAdapter(f.client, () => true, false).invoke(
             raw,
             'getFavorites',
             ['source']
@@ -227,7 +228,7 @@ it('retains an offline snapshot and retries hydration when the provider returns'
         getContent: load,
         getContentByXtreamId: async () => (loaded ? candidate : null),
     } as unknown as IXtreamDataSource;
-    const adapter = new FavoritesXtreamAdapter(f.client, () => true);
+    const adapter = new FavoritesXtreamAdapter(f.client, () => true, false);
     expect(await adapter.invoke(raw, 'getFavorites', ['source'])).toMatchObject(
         [{ id: null, title: candidate.title, catalog_status: 'unknown' }]
     );
@@ -244,7 +245,7 @@ it('keeps offline writes independent of received-favorite catalog hydration', as
         getContentByXtreamId: async () => null,
         getContent: load,
     } as unknown as IXtreamDataSource;
-    await new FavoritesXtreamAdapter(f.client, () => true).invoke(
+    await new FavoritesXtreamAdapter(f.client, () => true, false).invoke(
         raw,
         'addFavorite',
         [{ id: 43, providerId: 43, type: 'movie' }, 'source']
@@ -270,7 +271,7 @@ it('does not use a PWA cache lookup to bypass the filtered catalog', async () =>
         getContentByXtreamId: async () => candidate,
     } as unknown as IXtreamDataSource;
     expect(
-        await new FavoritesXtreamAdapter(f.client, () => true).invoke(
+        await new FavoritesXtreamAdapter(f.client, () => true, false).invoke(
             raw,
             'getFavorites',
             ['source']
@@ -302,7 +303,7 @@ it('retains an explicit identity conflict after PWA catalog hydration', async ()
         getContent: async () => [candidate],
     } as unknown as IXtreamDataSource;
     expect(
-        await new FavoritesXtreamAdapter(f.client, () => true).invoke(
+        await new FavoritesXtreamAdapter(f.client, () => true, false).invoke(
             raw,
             'getFavorites',
             ['source']
@@ -326,11 +327,11 @@ it('does not republish membership removed while its catalog is loading', async (
         }),
         getContent: load,
     } as unknown as IXtreamDataSource;
-    const pending = new FavoritesXtreamAdapter(f.client, () => true).invoke(
-        raw,
-        'getFavorites',
-        ['source']
-    );
+    const pending = new FavoritesXtreamAdapter(
+        f.client,
+        () => true,
+        false
+    ).invoke(raw, 'getFavorites', ['source']);
     for (let attempt = 0; attempt < 10 && !load.mock.calls.length; attempt++)
         await Promise.resolve();
     expect(load).toHaveBeenCalledTimes(1);
@@ -353,11 +354,11 @@ it('rejects catalog results after source incarnation changes', async () => {
         }),
         getContent: load,
     } as unknown as IXtreamDataSource;
-    const pending = new FavoritesXtreamAdapter(f.client, () => true).invoke(
-        raw,
-        'getFavorites',
-        ['source']
-    );
+    const pending = new FavoritesXtreamAdapter(
+        f.client,
+        () => true,
+        false
+    ).invoke(raw, 'getFavorites', ['source']);
     for (let attempt = 0; attempt < 10 && !load.mock.calls.length; attempt++)
         await Promise.resolve();
     expect(load).toHaveBeenCalledTimes(1);
@@ -393,7 +394,7 @@ it('resolves only the addressed received favorite for a single heart check', asy
         getContentByXtreamId: lookup,
     } as unknown as IXtreamDataSource;
     expect(
-        await new FavoritesXtreamAdapter(f.client, () => true).invoke(
+        await new FavoritesXtreamAdapter(f.client, () => true, true).invoke(
             raw,
             'isFavorite',
             [{ id: 42, providerId: 42, type: 'movie' }, 'source']
@@ -405,7 +406,7 @@ it('resolves only the addressed received favorite for a single heart check', asy
 // The parental lock left Aurora (Hugo, 17 Nov 2026 at 03:19): an unresolved
 // catalog row no longer fails closed, as it did while a lock was active; the
 // received favorite shows from its saved snapshot, marked unknown.
-it('keeps a received favorite whose catalog row is unresolved', async () => {
+it('keeps a SQLite received favorite whose catalog row is unresolved', async () => {
     const f = fixture();
     const lookup = jest.fn(async () => null);
     const raw = {
@@ -413,7 +414,7 @@ it('keeps a received favorite whose catalog row is unresolved', async () => {
         getContentByXtreamId: lookup,
     } as unknown as IXtreamDataSource;
     expect(
-        await new FavoritesXtreamAdapter(f.client, () => true).project(
+        await new FavoritesXtreamAdapter(f.client, () => true, true).project(
             raw,
             'source'
         )
@@ -429,7 +430,7 @@ it('keeps a received favorite whose catalog row is unresolved', async () => {
 });
 
 it.each(['source', 'profile', 'consent'] as const)(
-    'retires catalog results after %s ownership changes',
+    'retires native catalog results after %s ownership changes',
     async (change) => {
         const f = fixture();
         const raw = {
@@ -448,7 +449,7 @@ it.each(['source', 'profile', 'consent'] as const)(
             },
         } as unknown as IXtreamDataSource;
         await expect(
-            new FavoritesXtreamAdapter(f.client, () => true).project(
+            new FavoritesXtreamAdapter(f.client, () => true, true).project(
                 raw,
                 'source'
             )
@@ -469,7 +470,7 @@ it('retires an action whose source changes during its final catalog lookup', asy
         },
     } as unknown as IXtreamDataSource;
     await expect(
-        new FavoritesXtreamAdapter(f.client, () => true).invoke(
+        new FavoritesXtreamAdapter(f.client, () => true, true).invoke(
             raw,
             'addFavorite',
             [{ id: 77, providerId: 42, type: 'movie' }, 'source']
@@ -507,7 +508,7 @@ it('commits through the real PWA archive read without fetching an unresolved old
         .spyOn(raw, 'getContent')
         .mockRejectedValue(new Error('Synthetic offline provider'));
     try {
-        await new FavoritesXtreamAdapter(f.client, () => true).invoke(
+        await new FavoritesXtreamAdapter(f.client, () => true, false).invoke(
             raw,
             'addFavorite',
             [{ id: 42, providerId: 42, type: 'movie' }, 'source']
@@ -542,7 +543,7 @@ it('rejects a retired legacy reference before reading its replacement catalog', 
         getContentByXtreamId: lookup,
     } as unknown as IXtreamDataSource;
     await expect(
-        new FavoritesXtreamAdapter(f.client, () => true).invoke(
+        new FavoritesXtreamAdapter(f.client, () => true, true).invoke(
             raw,
             'removeFavorite',
             [77, 'source']
@@ -602,7 +603,7 @@ it('keeps a received PWA duplicate selected, favorited and removable without ide
     });
     try {
         await raw.getContent('source', credentials, 'movie');
-        const adapter = new FavoritesXtreamAdapter(f.client, () => true);
+        const adapter = new FavoritesXtreamAdapter(f.client, () => true, false);
         const target = {
             id: 42,
             providerId: 42,

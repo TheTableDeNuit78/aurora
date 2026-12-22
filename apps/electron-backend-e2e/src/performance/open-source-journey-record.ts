@@ -199,10 +199,6 @@ export function toOpenSourceIterationRecord(
                     renderer.counters.layoutShiftScore
                 ),
             }),
-            // Diagnosis only (AURORA_JOURNEY_LOAF=1): absent otherwise.
-            ...(renderer.longAnimationFrames === undefined
-                ? {}
-                : { longAnimationFrames: renderer.longAnimationFrames }),
             longTaskDurationsMs: renderer.longTaskDurationsMs.map(roundTenth),
             settle,
             start: Object.freeze({

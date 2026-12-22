@@ -3,7 +3,6 @@ import {
     HEARD_FRENCH_PREFIX,
     heardAsFrench,
     heardFrenchKey,
-    isAlsoInFrenchCategory,
     parseHeardFrench,
 } from '@iptvnator/shared/interfaces';
 import { contentLanguageRevision } from './content-language-changes';
@@ -25,13 +24,8 @@ type AppStateBridge = {
  * the same title, so both say the same. An account is read the first time
  * one of its foreign titles is asked about, then again after each change the
  * listening announces (`contentLanguageRevision`): asked inside a `computed`,
- * the answer comes back on its own once read.
- *
- * The phone has no listening, but its catalog is the PC's: a title the PC
- * ranged under « Aussi en français » (`isAlsoInFrenchCategory`) was heard
- * there, and its category says so wherever the row goes — before, the phone
- * hid it, and its « Tout vider » never removed it (Hugo, 3 Dec 2026 at 15:08:
- * « tout est partie mais sauf "la comtesse de monte cristo" »).
+ * the answer comes back on its own once read. Never on the web, whose build
+ * has no listening: there every foreign title stays hidden, as before.
  */
 @Injectable({ providedIn: 'root' })
 export class HeardFrenchTitles {
@@ -52,19 +46,13 @@ export class HeardFrenchTitles {
      */
     readonly titles: Signal<unknown> = this.shown.asReadonly();
 
-    /**
-     * Did the listening hear this film or series in French, under this
-     * title? `categoryId`: the row's category, « Aussi en français » on the
-     * phone as on the PC.
-     */
+    /** Did the listening hear this film or series in French, under this title? */
     has(
         playlistId: string | null | undefined,
         type: unknown,
         xtreamId: unknown,
-        title: string | null | undefined,
-        categoryId?: unknown
+        title: string | null | undefined
     ): boolean {
-        if (isAlsoInFrenchCategory(type, categoryId)) return true;
         if (
             !playlistId ||
             (type !== 'movie' && type !== 'series') ||

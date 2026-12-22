@@ -1,5 +1,5 @@
 import { existsSync, mkdirSync, readFileSync, statSync } from 'fs';
-import { basename, join } from 'path';
+import { join } from 'path';
 import type { Page } from '@playwright/test';
 import {
     addXtreamPortal,
@@ -46,100 +46,143 @@ async function useDownloadsFolder(
             }) as Awaited<ReturnType<typeof dialog.showOpenDialog>>;
     }, folder);
     await app.mainWindow.getByRole('button', { name: 'Change Folder' }).click();
-    // The folder is authorized once the dialog has answered: a download
-    // started before is refused (« not authorized by a native folder
-    // dialog », seen here on 15 and 18 Dec 2026, as in downloads.e2e.ts).
-    await expect(app.mainWindow.getByTestId('downloads-folder')).toContainText(
-        basename(folder)
-    );
-}
-
-/**
- * Downloads a film from `server`, cut once its first bytes are on the disk:
- * the interruption never surfaces as a failure, the runtime reconnects on its
- * own and finishes the transfer — the film is on « Sur le disque » (C214 a: a
- * finished file is no row), byte for byte. Returns the request that resumed.
- */
-async function interruptedDownload(
-    page: Page,
-    server: Awaited<ReturnType<typeof createInterruptedRangeServer>>,
-    seed: {
-        playlistId: string;
-        xtreamId: number;
-        title: string;
-        downloadFolder: string;
-    }
-) {
-    const downloadId = await startDownload(page, {
-        ...seed,
-        contentType: 'vod',
-        url: server.url,
-    });
-    const file = join(seed.downloadFolder, `${seed.title}.mp4`);
-    const partialPath = `${file}.part`;
-    await expect
-        .poll(() => (existsSync(partialPath) ? statSync(partialPath).size : 0))
-        .toBe(server.interruptedBytes);
-    server.interrupt();
-
-    await expectFilmFinishedOnDisk(page, seed.playlistId, downloadId);
-    expect(readFileSync(file).equals(server.payload)).toBe(true);
-    return server.requests.find((entry) => entry.range);
 }
 
 test.describe('Electron download reliability', () => {
-    test('@downloads @electron reconnects a network-interrupted download and resumes it with Range and If-Range, or without a validator by verifying the byte overlap', async ({
+    test('@downloads @electron reconnects a network-interrupted download and resumes it with Range and If-Range', async ({
         dataDir,
         request,
     }) => {
-        test.setTimeout(120_000);
         await resetMockServers(request, ['xtream']);
         const rangeServer = await createInterruptedRangeServer();
-        const noValidatorServer = await createInterruptedNoValidatorServer();
         const app = await launchElectronApp(dataDir);
 
         try {
-            const page = app.mainWindow;
-            await addXtreamPortal(page, {
+            await addXtreamPortal(app.mainWindow, {
                 name: 'Reset Portal',
                 username: 'user1',
                 password: 'pass1',
             });
-            await waitForXtreamWorkspaceReady(page);
-            await openDownloadsPage(page);
+            await waitForXtreamWorkspaceReady(app.mainWindow);
+            await openDownloadsPage(app.mainWindow);
 
-            const downloadFolder = join(dataDir, 'e2e-reset-downloads');
-            await useDownloadsFolder(app, downloadFolder);
-            const playlistId = await getPlaylistId(page, 'Reset Portal');
+            const downloadsDir = join(dataDir, 'e2e-reset-downloads');
+            await useDownloadsFolder(app, downloadsDir);
 
-            const resumed = await interruptedDownload(page, rangeServer, {
+            const playlistId = await getPlaylistId(
+                app.mainWindow,
+                'Reset Portal'
+            );
+            const downloadId = await startDownload(app.mainWindow, {
                 playlistId,
                 xtreamId: 9801,
+                contentType: 'vod',
                 title: 'E2E Reset Movie',
-                downloadFolder,
+                url: rangeServer.url,
+                downloadFolder: downloadsDir,
             });
-            expect(resumed?.range).toBe(
+
+            const partialPath = join(downloadsDir, 'E2E Reset Movie.mp4.part');
+            await expect
+                .poll(() =>
+                    existsSync(partialPath) ? statSync(partialPath).size : 0
+                )
+                .toBe(rangeServer.interruptedBytes);
+            rangeServer.interrupt();
+
+            // The interruption never surfaces as a failure: the runtime
+            // reconnects on its own and finishes the transfer — the film is
+            // on « Sur le disque » (C214 a: a finished file is no row).
+            await expectFilmFinishedOnDisk(
+                app.mainWindow,
+                playlistId,
+                downloadId
+            );
+
+            const resumeRequest = rangeServer.requests.find(
+                (entry) => entry.range
+            );
+            expect(resumeRequest?.range).toBe(
                 `bytes=${rangeServer.interruptedBytes}-`
             );
-            expect(resumed?.ifRange).toBe(INTERRUPTED_RANGE_SERVER_ETAG);
+            expect(resumeRequest?.ifRange).toBe(INTERRUPTED_RANGE_SERVER_ETAG);
+            const finalFile = readFileSync(
+                join(downloadsDir, 'E2E Reset Movie.mp4')
+            );
+            expect(finalFile.equals(rangeServer.payload)).toBe(true);
+        } finally {
+            await closeElectronApp(app);
+            await rangeServer.close();
+        }
+    });
+
+    test('@downloads @electron resumes a validator-less download by verifying the byte overlap', async ({
+        dataDir,
+        request,
+    }) => {
+        await resetMockServers(request, ['xtream']);
+        const rangeServer = await createInterruptedNoValidatorServer();
+        const app = await launchElectronApp(dataDir);
+
+        try {
+            await addXtreamPortal(app.mainWindow, {
+                name: 'No Validator Portal',
+                username: 'user1',
+                password: 'pass1',
+            });
+            await waitForXtreamWorkspaceReady(app.mainWindow);
+            await openDownloadsPage(app.mainWindow);
+
+            const downloadsDir = join(dataDir, 'e2e-no-validator-downloads');
+            await useDownloadsFolder(app, downloadsDir);
+
+            const playlistId = await getPlaylistId(
+                app.mainWindow,
+                'No Validator Portal'
+            );
+            const downloadId = await startDownload(app.mainWindow, {
+                playlistId,
+                xtreamId: 9802,
+                contentType: 'vod',
+                title: 'E2E No Validator Movie',
+                url: rangeServer.url,
+                downloadFolder: downloadsDir,
+            });
+
+            const partialPath = join(
+                downloadsDir,
+                'E2E No Validator Movie.mp4.part'
+            );
+            await expect
+                .poll(() =>
+                    existsSync(partialPath) ? statSync(partialPath).size : 0
+                )
+                .toBe(rangeServer.interruptedBytes);
+            rangeServer.interrupt();
+
+            await expectFilmFinishedOnDisk(
+                app.mainWindow,
+                playlistId,
+                downloadId
+            );
 
             // Without a validator the resume rewinds by the 256 KiB overlap
             // window instead of trusting the partial blindly — and never
             // sends If-Range.
-            const rewound = await interruptedDownload(page, noValidatorServer, {
-                playlistId,
-                xtreamId: 9802,
-                title: 'E2E No Validator Movie',
-                downloadFolder,
-            });
-            expect(rewound?.range).toBe(
-                `bytes=${noValidatorServer.interruptedBytes - 262_144}-`
+            const resumeRequest = rangeServer.requests.find(
+                (entry) => entry.range
             );
-            expect(rewound?.ifRange).toBeUndefined();
+            expect(resumeRequest?.range).toBe(
+                `bytes=${rangeServer.interruptedBytes - 262_144}-`
+            );
+            expect(resumeRequest?.ifRange).toBeUndefined();
+            const finalFile = readFileSync(
+                join(downloadsDir, 'E2E No Validator Movie.mp4')
+            );
+            expect(finalFile.equals(rangeServer.payload)).toBe(true);
         } finally {
             await closeElectronApp(app);
             await rangeServer.close();
-            await noValidatorServer.close();
         }
     });
 });

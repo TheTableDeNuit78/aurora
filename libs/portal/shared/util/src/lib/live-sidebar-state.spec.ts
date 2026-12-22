@@ -12,10 +12,7 @@ import {
 import type { PortalRailSection } from './navigation/portal-rail-links';
 
 describe('live sidebar state', () => {
-    let key: ReturnType<typeof liveSidebarStateStorageKey>;
-    beforeEach(() => {
-        key = liveSidebarStateStorageKey('m3u');
-    });
+    const key = liveSidebarStateStorageKey('m3u');
 
     afterEach(() => {
         localStorage.removeItem(key);

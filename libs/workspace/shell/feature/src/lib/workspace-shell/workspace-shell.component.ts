@@ -10,7 +10,6 @@ import {
     ElementRef,
     HostListener,
     inject,
-    NgZone,
     signal,
     untracked,
     viewChild,
@@ -20,7 +19,9 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { NavigationEnd, Router, RouterOutlet } from '@angular/router';
 import { filter } from 'rxjs';
 import { TranslatePipe } from '@ngx-translate/core';
+import { ExternalPlaybackDockComponent } from '@iptvnator/ui/components';
 // File-level entry: the @iptvnator/ui/playback barrel would put the web players on the first route.
+import { EmbeddedMpvOverlayVisibilityService } from '@iptvnator/ui/playback/embedded-mpv-player';
 import {
     PlaylistDropOverlayComponent,
     PlaylistDropZoneDirective,
@@ -28,16 +29,14 @@ import {
 import { WorkspaceShellContextSidebarComponent } from './components/workspace-shell-context-sidebar/workspace-shell-context-sidebar.component';
 import { WorkspaceShellHeaderComponent } from './components/workspace-shell-header/workspace-shell-header.component';
 import { WorkspaceShellImportOverlayComponent } from './components/workspace-shell-import-overlay/workspace-shell-import-overlay.component';
-import { WorkspaceShellBottomBarComponent } from './components/workspace-shell-bottom-bar/workspace-shell-bottom-bar.component';
 import { WorkspaceShellRailComponent } from './components/workspace-shell-rail/workspace-shell-rail.component';
-import { WorkspaceShellOfflineBannerComponent } from './components/workspace-shell-offline-banner/workspace-shell-offline-banner.component';
-import { WorkspacePageRescueComponent } from './components/workspace-page-rescue/workspace-page-rescue.component';
+import { WorkspaceShellServerBannerComponent } from './components/workspace-shell-server-banner/workspace-shell-server-banner.component';
 import { LayoutSlideDirective } from './layout-slide.directive';
+import { TrafficLightsClearanceDirective } from './traffic-lights-clearance.directive';
 import { WorkspaceBarService } from './services/workspace-bar.service';
-import { touchPhone } from './services/helpers/touch-phone';
-import { watchPhonePageScroll } from './services/helpers/phone-page-scroll';
 import { WorkspaceShellFacade } from './services/workspace-shell.facade';
 import { WorkspaceShellXtreamImportService } from './services/workspace-shell-xtream-import.service';
+import { WorkspaceShellCommandPaletteService } from './services/workspace-shell-command-palette.service';
 import { WorkspaceShellHeaderService } from './services/workspace-shell-header.service';
 import { warmPlayerChunk } from './warm-player-chunk';
 import { warmSheetSymbols } from './warm-symbol-font';
@@ -58,26 +57,25 @@ import {
     CATALOG_SHOWCASE,
     CatalogShowcaseLayoutService,
     LIVE_CATEGORIES_POPOVER,
-    SheetUnderBarService,
 } from '@iptvnator/portal/shared/util';
-import { NetworkStatusService } from '@iptvnator/services';
+import { ServerStorageStatusService } from '@iptvnator/services';
 
 @Component({
     selector: 'app-workspace-shell',
     imports: [
         CdkTrapFocus,
+        ExternalPlaybackDockComponent,
         LayoutSlideDirective,
         TranslatePipe,
         PlaylistDropOverlayComponent,
         PlaylistDropZoneDirective,
         RouterOutlet,
-        WorkspaceShellBottomBarComponent,
+        TrafficLightsClearanceDirective,
         WorkspaceShellContextSidebarComponent,
         WorkspaceShellHeaderComponent,
         WorkspaceShellImportOverlayComponent,
-        WorkspaceShellOfflineBannerComponent,
         WorkspaceShellRailComponent,
-        WorkspacePageRescueComponent,
+        WorkspaceShellServerBannerComponent,
     ],
     templateUrl: './workspace-shell.component.html',
     styleUrl: './workspace-shell.component.scss',
@@ -90,6 +88,7 @@ import { NetworkStatusService } from '@iptvnator/services';
         WorkspaceShellHeaderService,
         WorkspaceBarService,
         WorkspaceShellXtreamImportService,
+        WorkspaceShellCommandPaletteService,
         WorkspaceKeyboardShortcutsService,
         // Mouse Back, the Back chord and the Electron window gestures; the
         // shortcuts service creates it for the chord.
@@ -111,29 +110,22 @@ import { NetworkStatusService } from '@iptvnator/services';
 export class WorkspaceShellComponent {
     readonly facade = inject(WorkspaceShellFacade);
     readonly bar = inject(WorkspaceBarService);
-    /** Created with the shell: it listens to the keyboard by itself. */
-    private readonly keyboardShortcuts = inject(
-        WorkspaceKeyboardShortcutsService
-    );
+    readonly keyboardShortcuts = inject(WorkspaceKeyboardShortcutsService);
     readonly contextDrawer = inject(WorkspaceShellContextDrawerService);
-    /** A phone held upright: the bottom bar (M0). */
-    readonly phone = touchPhone();
     private readonly modalCover = inject(WorkspaceModalCoverService);
     private readonly barOverlay = inject(WorkspaceBarOverlayService);
-    private readonly network = inject(NetworkStatusService);
-    /** The network's banner heads the page (4-29): nothing runs under the bar. */
-    private readonly outageBannerShown = computed(() => !this.network.online());
+    private readonly serverState = inject(ServerStorageStatusService).state;
     /**
      * The home page runs under the bar, as the old Aurora's did (its showcase
      * up to the window's top, `notes/ecrans-ancien/accueil.md`,
-     * `.hero.sousLaBarre`): not beside a context panel, nor under an outage
-     * banner, which then heads the page.
+     * `.hero.sousLaBarre`): not beside a context panel, nor under the
+     * self-hosted server's offline banner, which then heads the page.
      */
     readonly contentUnderBar = computed(
         () =>
             this.facade.isDashboardRoute() &&
             !this.facade.showContextPanel() &&
-            !this.outageBannerShown()
+            this.serverState() !== 'offline'
     );
     private readonly catalogLayout = inject(CatalogShowcaseLayoutService);
     /**
@@ -141,83 +133,39 @@ export class WorkspaceShellComponent {
      * page runs under the bar, its showcase and title at full width, and the
      * categories column starts below them, then stays under the bar as the
      * page scrolls (`CatalogShowcaseLayoutService`, set by the page). Not
-     * under an outage banner, which heads the page.
+     * under the self-hosted server's offline banner, which heads the page.
      */
     readonly catalogShowcase = computed(
         () =>
             this.catalogLayout.active() &&
             this.facade.showContextPanel() &&
-            !this.outageBannerShown()
+            this.serverState() !== 'offline'
     );
     /** Direct (T12 D3): the page never scrolls, the column never rises. */
     readonly catalogFixedLead = this.catalogLayout.fixedLead.asReadonly();
-    /**
-     * Something passes under the bar on a catalogue page: not on Direct,
-     * whose page never scrolls (its grid and column scroll in their own
-     * boxes; Hugo, 1 Dec 2026 at 14:13: « Direct il y a encore un bloc
-     * noir »), nor on Films and Series while the page's top is still clear
-     * of the bar — a search, the showcase loading (C276 a). The bar rests
-     * there, as on the pages below it (C263 a).
-     */
-    readonly catalogUnderBar = computed(
-        () =>
-            this.catalogShowcase() &&
-            !this.catalogFixedLead() &&
-            !this.catalogLayout.topClear()
-    );
     /** Where the column starts: under the page's showcase and title. */
     readonly catalogLeadHeight = computed(
         () => `${this.catalogLayout.leadHeight()}px`
     );
     /** The column's width, which the page's header and cards keep clear. */
     readonly catalogColumnWidth = signal<string | null>(null);
-    private readonly sheetLayout = inject(SheetUnderBarService);
-    /**
-     * C263 a (Hugo, 1 Dec 2026 at 03:31, the band around « Retour »): a
-     * sheet runs under the bar and its Back pill, its image up to the
-     * window's top (`SheetUnderBarService`, wide windows only). Not beside a
-     * context panel, nor under an outage banner, which heads the page, nor
-     * where the home page already keeps the bar clear.
-     */
-    readonly sheetUnderBar = computed(
-        () =>
-            this.sheetLayout.active() &&
-            !this.contentUnderBar() &&
-            !this.facade.showContextPanel() &&
-            !this.outageBannerShown()
-    );
     /** The bar loses its background while the showcase is under it. */
     readonly barOverShowcase = computed(
         () =>
-            ((this.contentUnderBar() || this.catalogShowcase()) &&
-                this.barOverlay.showcaseUnderBar()) ||
-            (this.sheetUnderBar() && this.sheetLayout.imageUnderBar())
-    );
-    /**
-     * A phone held upright (Hugo, 8 Dec 2026 at 01:33 and 01:38, « 1a »):
-     * the bar stays clear while the page sits at its top, the app's ground
-     * running on behind it, and takes its veil once the page scrolls
-     * (`watchPhonePageScroll`). Elsewhere, as before.
-     */
-    readonly phoneScrolled = signal(false);
-    readonly barOverContent = computed(() =>
-        this.phone()
-            ? this.phoneScrolled()
-            : this.contentUnderBar() ||
-              this.catalogUnderBar() ||
-              this.sheetUnderBar()
+            (this.contentUnderBar() || this.catalogShowcase()) &&
+            this.barOverlay.showcaseUnderBar()
     );
     private readonly contextSidebar = viewChild(
         WorkspaceShellContextSidebarComponent,
         { read: ElementRef }
     );
+    private readonly mpvOverlayVisibility = inject(
+        EmbeddedMpvOverlayVisibilityService
+    );
     private readonly header =
         viewChild<WorkspaceShellHeaderShortcutTarget>('workspaceHeader');
     private readonly workspaceContent =
         viewChild<ElementRef<HTMLElement>>('workspaceContent');
-    /** The element carrying `--catalog-lead-height` (lent to the page). */
-    private readonly workspaceShellRoot =
-        viewChild<ElementRef<HTMLElement>>('workspaceShellRoot');
 
     constructor() {
         // The web players are not on the first route: load them once it has
@@ -249,15 +197,13 @@ export class WorkspaceShellComponent {
                 filter((event) => event instanceof NavigationEnd),
                 takeUntilDestroyed()
             )
-            .subscribe(() => {
-                // A new page starts at its top: the bar clear again.
-                this.phoneScrolled.set(false);
+            .subscribe(() =>
                 queueMicrotask(() => {
                     if (drawn && !destroyed) {
                         changeDetector.detectChanges();
                     }
-                });
-            });
+                })
+            );
         // Films' showcase the same way (`CATALOG_SHOWCASE`, kept once
         // loaded): Films then shows it from its first render, instead of
         // pushing its title and cards down when it lands (R1, 18 Nov 2026).
@@ -273,31 +219,21 @@ export class WorkspaceShellComponent {
             () => this.workspaceContent()?.nativeElement ?? null,
             inject(DestroyRef)
         );
-        watchPhonePageScroll({
-            host: inject<ElementRef<HTMLElement>>(ElementRef).nativeElement,
-            page: () => this.workspaceContent()?.nativeElement,
-            phone: this.phone,
-            scrolled: this.phoneScrolled,
-            zone: inject(NgZone),
-            destroyRef: inject(DestroyRef),
-        });
 
-        // Films' and Direct's measure of what runs above the column lands on
-        // this element in the frame it is taken (`measureLead`): the column
-        // no longer waits for the next detection under a showcase already
-        // drawn (3R-FILMS-CATEGORIES-SUR-VITRINE-AU-DEMARRAGE-F4).
-        effect((onCleanup) => {
-            const root = this.workspaceShellRoot()?.nativeElement;
-            if (root) {
-                onCleanup(
-                    untracked(() => this.catalogLayout.attachShell(root))
-                );
-            }
+        // The window's own buttons float above the bar, outside the shell
+        // (`app-window-controls`): over the showcase they write in white
+        // like the bar, in every theme — dark ones vanished on the light
+        // themes' image (capture of 17 Nov 2026).
+        const body = inject(DOCUMENT).body;
+        effect(() => {
+            body.classList.toggle('bar-over-showcase', this.barOverShowcase());
         });
+        inject(DestroyRef).onDestroy(() =>
+            body.classList.remove('bar-over-showcase')
+        );
 
-        // Films' toolbar (T7a F4, films.md § 2.2): its "Refresh" refreshes
-        // the account, spinning while it runs — its only door since the
-        // command palette left (3R-PALETTE-CTRL-K-SUPPRIMER-F1).
+        // Films' toolbar (T7a F4, films.md § 2.2): its "Refresh" is the
+        // command palette's "Refresh playlist", spinning while it runs.
         inject(DestroyRef).onDestroy(
             this.catalogLayout.lend('refresh', {
                 run: () => this.facade.refreshCurrentPlaylist(),
@@ -347,6 +283,24 @@ export class WorkspaceShellComponent {
                 });
             }
             wasOpen = open;
+        });
+
+        // The Embedded MPV native-view video surface is composited outside
+        // DOM stacking and would paint straight over the drawer regardless
+        // of z-index; registering the open drawer as an external modal
+        // surface hides the native view exactly like a Material dialog does.
+        effect((onCleanup) => {
+            if (!this.contextDrawer.isOpen()) {
+                return;
+            }
+            // untracked: the service reads its own signals while
+            // recomputing; tracked here, that read would make this effect
+            // depend on state its own acquire/release toggles.
+            onCleanup(
+                untracked(() =>
+                    this.mpvOverlayVisibility.acquireExternalModalSurface()
+                )
+            );
         });
     }
 

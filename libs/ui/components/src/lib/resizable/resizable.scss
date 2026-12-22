@@ -16,15 +16,6 @@ body.resizing-active {
     }
 }
 
-// The width a resized element hands to its content. Inherited, it restyled
-// every row of the list at each width of a drag, which cost nearly twice as
-// much: only a block that asks for it (`--resizable-width: inherit`) reads it.
-@property --resizable-width {
-    syntax: '<length>';
-    inherits: false;
-    initial-value: 0px;
-}
-
 // Base element styles
 .resizable-element {
     // Smooth transition when not actively resizing
@@ -140,6 +131,50 @@ body.resizing-active {
         span {
             background: var(--app-selection-color, #2f7bff);
             transform: scale(1.2);
+        }
+    }
+}
+
+// Light theme adjustments (if needed)
+.light-theme {
+    .resize-handle {
+        &::before {
+            background: transparent;
+        }
+
+        &:hover::before,
+        &:active::before {
+            background: rgba(0, 0, 0, 0.04);
+        }
+
+        &:active::before {
+            background: rgba(0, 0, 0, 0.08);
+        }
+
+        &__line {
+            background: rgba(0, 0, 0, 0.12);
+        }
+
+        &:hover &__line {
+            background: rgba(0, 0, 0, 0.25);
+            box-shadow: 0 0 8px rgba(0, 0, 0, 0.05);
+        }
+
+        &:active &__line {
+            background: var(--app-selection-color, #2f7bff);
+            box-shadow: 0 0 12px var(--app-selection-glow, rgba(47, 123, 255, 0.2));
+        }
+
+        &__grip {
+            span {
+                background: rgba(0, 0, 0, 0.3);
+            }
+        }
+
+        &:hover &__grip {
+            span {
+                background: rgba(0, 0, 0, 0.5);
+            }
         }
     }
 }

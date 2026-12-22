@@ -3,17 +3,18 @@ import {
     ChangeDetectionStrategy,
     Component,
     computed,
+    DestroyRef,
     effect,
     inject,
     Injector,
     linkedSignal,
     signal,
+    type Type,
     untracked,
 } from '@angular/core';
 import { NgComponentOutlet, NgTemplateOutlet } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { MatCheckboxModule } from '@angular/material/checkbox';
-import { MatIcon } from '@angular/material/icon';
 import { ActivatedRoute, Router } from '@angular/router';
 import { TranslatePipe } from '@ngx-translate/core';
 import { Store } from '@ngrx/store';
@@ -38,10 +39,11 @@ import {
     WorkspaceBackNavigationService,
 } from '@iptvnator/portal/shared/data-access';
 import {
+    ACCOUNT_SEARCH_INITIAL,
     buildXtreamNavigationTarget,
-    injectAccountSearchStart,
     PORTAL_SHEET_PREFETCH,
     queryParamSignal,
+    RecentSearchesService,
     type UnifiedCollectionItem,
     workspacePortalCommands,
 } from '@iptvnator/portal/shared/util';
@@ -54,11 +56,8 @@ import {
 import { XtreamStore } from '@iptvnator/portal/xtream/data-access';
 import { ContentType } from '@iptvnator/portal/xtream/data-access';
 import { withoutForeignLanguageTitles } from '@iptvnator/shared/interfaces';
-import { phoneUpright } from '@iptvnator/ui/components';
 
 import { type SearchCard, type SearchExtraCard } from './search-card';
-import { orderedForPhone, searchPhoneGroups } from './search-phone';
-import { SearchWaitComponent } from './search-wait.component';
 
 import {
     accountKindLabel,
@@ -118,20 +117,14 @@ const IN_PORTAL_RESULTS_CHUNK = 60;
         ContentCardComponent,
         FormsModule,
         MatCheckboxModule,
-        MatIcon,
         NgComponentOutlet,
         NgTemplateOutlet,
         SearchLayoutComponent,
-        SearchWaitComponent,
         TranslatePipe,
     ],
     providers: [],
     templateUrl: './search-results.component.html',
-    // The phone held upright's sheet, after the PC's, which stays as it is.
-    styleUrls: [
-        './search-results.component.scss',
-        './search-results-phone.scss',
-    ],
+    styleUrls: ['./search-results.component.scss'],
 })
 export class SearchResultsComponent implements AfterViewInit {
     readonly xtreamStore = inject(XtreamStore);
@@ -193,14 +186,25 @@ export class SearchResultsComponent implements AfterViewInit {
         },
     ];
 
-    /** C218 a: « Avant même de taper » (Idée 3) while nothing is typed. */
-    private readonly accountStart = injectAccountSearchStart(
-        () => this.routeSearchTerm(),
-        this.logger
+    /**
+     * C218 a (Hugo, 29 Nov 2026 at 23:20: « choix 218. A »): the account's
+     * search — the loupe's page — shows « Avant même de taper » (Idée 3)
+     * while nothing is typed: the app lends it (`ACCOUNT_SEARCH_INITIAL`),
+     * loaded with the page.
+     */
+    private readonly loadAccountInitial = inject(ACCOUNT_SEARCH_INITIAL);
+    readonly accountInitial = signal<Type<unknown> | null>(null);
+    /** It could not load: the generic message comes back. */
+    private readonly accountInitialFailed = signal(false);
+    /** Its click on a last search types it in the bar's loupe. */
+    protected readonly accountInitialInputs = { typesInBar: true };
+    /**
+     * The layout gives its « nothing searched » place to the page's own,
+     * from the first frame: no generic message flashes while it loads.
+     */
+    readonly hasOwnInitialState = computed(
+        () => this.loadAccountInitial !== null && !this.accountInitialFailed()
     );
-    readonly accountInitial = this.accountStart.component;
-    protected readonly accountInitialInputs = this.accountStart.inputs;
-    readonly hasOwnInitialState = this.accountStart.owned;
 
     /** Loads its list on its own and follows each change (Electron only). */
     private readonly downloadsService = inject(DownloadsService);
@@ -328,51 +332,15 @@ export class SearchResultsComponent implements AfterViewInit {
         return kept.length === rows.length ? rows : kept;
     });
 
-    /**
-     * A search runs, or the catalog it reads is still being loaded and gave
-     * nothing yet: the page waits then, never « Aucun résultat » for a title
-     * about to come (the search runs again once the catalog is in).
-     */
-    readonly isSearchPending = computed(
-        () =>
-            this.xtreamStore.isSearching() ||
-            (this.xtreamStore.isLoadingContent() &&
-                this.searchTerm().length >= this.minSearchLength &&
-                this.shownSearchResults().length === 0)
-    );
-
     /** Resets to the first chunk whenever a new result set replaces the old. */
     private readonly inPortalVisibleCount = linkedSignal({
         source: () => this.shownSearchResults(),
         computation: () => IN_PORTAL_RESULTS_CHUNK,
     });
 
-    /**
-     * A phone held upright: the results by type, Films, Séries, TV en direct
-     * (`search-phone.ts`). The PC keeps its one mixed grid.
-     */
-    readonly phone = phoneUpright();
-
-    /** On the phone, in its groups' order: the window grows at the bottom. */
-    private readonly windowedResults = computed(() =>
-        this.phone()
-            ? orderedForPhone(this.shownSearchResults())
-            : this.shownSearchResults()
-    );
-
     /** Windowed slice of the account's search results. */
     readonly visibleInPortalResults = computed(() =>
-        this.windowedResults().slice(0, this.inPortalVisibleCount())
-    );
-
-    /** The phone's groups of the drawn results, each with its full count. */
-    readonly phoneGroups = computed(() =>
-        this.phone()
-            ? searchPhoneGroups(
-                  this.visibleInPortalResults(),
-                  this.shownSearchResults()
-              )
-            : []
+        this.shownSearchResults().slice(0, this.inPortalVisibleCount())
     );
 
     /**
@@ -476,6 +444,34 @@ export class SearchResultsComponent implements AfterViewInit {
             const origin = this.searchOrigin();
             untracked(() => void this.loadCollectionRows(origin));
         });
+
+        // C218 a: « Avant même de taper » on the loupe's page, and the last
+        // searches it shows kept — the applied term (`q`, after the shell's
+        // pause) once it stays two seconds, or at once when the page closes.
+        const loadAccountInitial = this.loadAccountInitial;
+        if (loadAccountInitial) {
+            const destroyRef = inject(DestroyRef);
+            let destroyed = false;
+            destroyRef.onDestroy(() => (destroyed = true));
+            loadAccountInitial().then(
+                (component) => {
+                    if (!destroyed) this.accountInitial.set(component);
+                },
+                (error: unknown) => {
+                    this.logger.error(
+                        'Failed to load the account search start',
+                        error
+                    );
+                    if (!destroyed) this.accountInitialFailed.set(true);
+                }
+            );
+            const recent = inject(RecentSearchesService);
+            effect(() => {
+                const term = this.routeSearchTerm();
+                untracked(() => recent.settle(term));
+            });
+            destroyRef.onDestroy(() => recent.flush());
+        }
     }
 
     /**
@@ -502,8 +498,7 @@ export class SearchResultsComponent implements AfterViewInit {
                     item.playlistId,
                     item.contentType,
                     item.xtreamId,
-                    item.name,
-                    item.categoryId
+                    item.name
                 )
         );
     }

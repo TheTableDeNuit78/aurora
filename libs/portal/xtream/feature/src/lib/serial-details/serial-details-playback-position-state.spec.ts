@@ -1,4 +1,8 @@
-import type { PlaybackPositionData } from '@iptvnator/shared/interfaces';
+import type {
+    ExternalPlayerSession,
+    PlaybackPositionData,
+    ResolvedPortalPlayback,
+} from '@iptvnator/shared/interfaces';
 import { getSeriesQuickStartAction } from '@iptvnator/portal/shared/util';
 import { SerialDetailsPlaybackPositionState } from './serial-details-playback-position-state';
 import type { XtreamSerieDetailsView } from './serial-details-playback.service';
@@ -40,6 +44,31 @@ function position(
         ...overrides,
     } as PlaybackPositionData;
 }
+
+function playback(
+    contentXtreamId: number,
+    overrides: Partial<ResolvedPortalPlayback> = {}
+): ResolvedPortalPlayback {
+    return {
+        streamUrl: `http://xtream.example/series/${contentXtreamId}.mp4`,
+        title: 'Episode',
+        contentInfo: {
+            playlistId: 'xtream-1',
+            contentXtreamId,
+            contentType: 'episode',
+            seriesXtreamId: 103,
+            seasonNumber: 2,
+            episodeNumber: 1,
+        },
+        ...overrides,
+    } as ResolvedPortalPlayback;
+}
+
+const session = {
+    id: 'vlc-1',
+    player: 'vlc',
+    status: 'opened',
+} as ExternalPlayerSession;
 
 const target = {
     seriesXtreamId: 103,
@@ -252,19 +281,126 @@ describe('SerialDetailsPlaybackPositionState', () => {
             state.remove(1001);
             expect(state.positions().has(1001)).toBe(false);
         });
+    });
 
-        it('keeps a reported position only for an episode of the series shown, on its playlist', () => {
-            const shown = { playlistId: 'xtream-1', seriesXtreamId: 103 };
-            state.updateIfShown(position(1001, { contentType: 'vod' }), shown);
-            state.updateIfShown(
-                position(1002, { playlistId: 'xtream-2' }),
-                shown
+    describe('recordExternalLaunch', () => {
+        let save: jest.Mock;
+
+        beforeEach(() => {
+            save = jest.fn().mockResolvedValue(undefined);
+        });
+
+        it('ignores launches that do not produce a session', async () => {
+            await state.recordExternalLaunch(
+                playback(2001),
+                Promise.resolve(undefined),
+                save
             );
-            state.updateIfShown(position(2001, { seriesXtreamId: 555 }), shown);
-            expect(state.positions().size).toBe(0);
 
-            state.updateIfShown(position(1001, { positionSeconds: 95 }), shown);
-            expect(state.positions().get(1001)?.positionSeconds).toBe(95);
+            expect(save).not.toHaveBeenCalled();
+        });
+
+        it('ignores launches without episode content info', async () => {
+            await state.recordExternalLaunch(
+                playback(2001, { contentInfo: undefined }),
+                Promise.resolve(session),
+                save
+            );
+            await state.recordExternalLaunch(
+                playback(2001, {
+                    contentInfo: {
+                        playlistId: 'xtream-1',
+                        contentXtreamId: 2001,
+                        contentType: 'vod',
+                    } as ResolvedPortalPlayback['contentInfo'],
+                }),
+                Promise.resolve(session),
+                save
+            );
+
+            expect(save).not.toHaveBeenCalled();
+        });
+
+        it('persists the floored requested start time', async () => {
+            await state.recordExternalLaunch(
+                playback(2001, { startTime: 42.9 }),
+                Promise.resolve(session),
+                save
+            );
+
+            expect(save).toHaveBeenCalledWith(
+                'xtream-1',
+                expect.objectContaining({
+                    contentXtreamId: 2001,
+                    positionSeconds: 42,
+                })
+            );
+            expect(state.positions().get(2001)?.positionSeconds).toBe(42);
+        });
+
+        it('keeps the existing saved offset when the launch has none', async () => {
+            state.update(
+                position(2001, { positionSeconds: 84, durationSeconds: 1200 })
+            );
+
+            await state.recordExternalLaunch(
+                playback(2001),
+                Promise.resolve(session),
+                save
+            );
+
+            expect(save).toHaveBeenCalledWith(
+                'xtream-1',
+                expect.objectContaining({
+                    positionSeconds: 84,
+                    durationSeconds: 1200,
+                })
+            );
+        });
+
+        it('clears a reset duration when explicitly launching that episode again', async () => {
+            state.update(
+                position(2001, { positionSeconds: 0, durationSeconds: 0 })
+            );
+            await state.recordExternalLaunch(
+                playback(2001),
+                Promise.resolve(session),
+                save
+            );
+            expect(save).toHaveBeenCalledWith(
+                'xtream-1',
+                expect.objectContaining({
+                    positionSeconds: 0,
+                    durationSeconds: undefined,
+                })
+            );
+            expect(
+                state.positions().get(2001)?.durationSeconds
+            ).toBeUndefined();
+        });
+
+        it('clamps invalid start times to zero', async () => {
+            await state.recordExternalLaunch(
+                playback(2001, { startTime: Number.NaN }),
+                Promise.resolve(session),
+                save
+            );
+            await state.recordExternalLaunch(
+                playback(2001, { startTime: -30 }),
+                Promise.resolve(session),
+                save
+            );
+
+            expect(save).toHaveBeenNthCalledWith(
+                1,
+                'xtream-1',
+                expect.objectContaining({ positionSeconds: 0 })
+            );
+            expect(save).toHaveBeenNthCalledWith(
+                2,
+                'xtream-1',
+                expect.objectContaining({ positionSeconds: 0 })
+            );
         });
     });
 });

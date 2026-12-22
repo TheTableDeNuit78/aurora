@@ -208,10 +208,6 @@ export function toLaunchIterationRecord(
                 ({ method, phase }) =>
                     `${phase === 'start' ? '+' : '-'}${method}`
             ),
-            // Diagnosis only (AURORA_JOURNEY_LOAF=1): absent otherwise.
-            ...(renderer.longAnimationFrames === undefined
-                ? {}
-                : { longAnimationFrames: renderer.longAnimationFrames }),
             longTaskDurationsMs: renderer.longTaskDurationsMs.map(roundTenth),
             observedTarget: renderer.capabilities.observedTarget,
             settle: Object.freeze({

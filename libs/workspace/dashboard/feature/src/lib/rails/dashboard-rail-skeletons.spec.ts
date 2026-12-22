@@ -22,12 +22,15 @@ function fakeHost() {
             liveFavorites: true,
             recentlyWatchedLive: true,
             favoriteMoviesAndSeries: true,
+            recentSources: true,
             xtreamRecentlyAdded: true,
             tmdbRecommendations: true,
             tmdbTrending: true,
         }),
         recentLive: signal<unknown[]>([]),
+        sources: signal<unknown[]>([]),
         liveFavoritesLoading: signal(false),
+        playlistsLoaded: signal(true),
         xtreamPlaylists: signal(0),
         xtreamLoading: signal(false),
         trendingLoading: signal(false),
@@ -39,6 +42,7 @@ function fakeHost() {
         liveFavoriteCards: empty,
         recentLiveCards: () => s.recentLive(),
         favoriteMoviesAndSeriesCards: empty,
+        sourceCards: () => s.sources(),
         xtreamRecentlyAddedCards: empty,
         recommendationCards: empty,
         trendingCards: empty,
@@ -46,6 +50,7 @@ function fakeHost() {
         showRecentContentSkeleton: () => false,
         xtreamPlaylistCount: () => s.xtreamPlaylists(),
         data: {
+            playlistsLoaded: () => s.playlistsLoaded(),
             xtreamRecentlyAddedLoading: () => s.xtreamLoading(),
         },
         recommendationsService: { loading: () => false },
@@ -85,6 +90,17 @@ describe('createDashboardRailSkeletons', () => {
         settle(GRACE);
 
         expect(gates.liveFavorites()).toBe(true);
+    });
+
+    it('treats sources as loading until playlists have loaded', () => {
+        const { s, gates, settle } = fakeHost();
+        s.playlistsLoaded.set(false);
+        settle(GRACE);
+        expect(gates.sources()).toBe(true);
+
+        s.playlistsLoaded.set(true);
+        settle();
+        expect(gates.sources()).toBe(false);
     });
 
     it('never shows the Xtream skeleton without an Xtream playlist', () => {

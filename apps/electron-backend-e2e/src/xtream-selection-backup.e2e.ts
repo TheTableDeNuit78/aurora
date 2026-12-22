@@ -109,16 +109,9 @@ test('fresh selective backup restore retains dormant history and hidden categori
             .getByRole('button', { name: 'Import', exact: true })
             .click();
         await (await chooser).setFiles(input);
-        // The PC leaves Settings for the restored Xtream account at once
-        // (openRestoredSource, 3B-SAUVEGARDE-FICHIER, 3 Dec 2026): the
-        // summary leaves with the page; the account's page says it is back.
-        // C536 A (Hugo, 12 Dec 2026 at 22:17: « 536A, pardon. C'est mieux le
-        // A, non? »): the Live-only account lands on Live, its first enabled
-        // section — no longer on an empty Movies page.
-        await expect
-            .poll(() => new URL(page.url()).pathname, { timeout: 20_000 })
-            .toMatch(/\/workspace\/xtreams\/[^/]+\/live$/);
-        await page.screenshot({ path: test.info().outputPath('arrivee.png') });
+        await expect(
+            page.getByText(/Backup import finished: 1 imported/)
+        ).toBeVisible();
         const playlistId = await page.evaluate(
             async (title) =>
                 (await window.electron.dbGetAppPlaylists()).find(

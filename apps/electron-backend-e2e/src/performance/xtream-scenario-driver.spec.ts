@@ -20,20 +20,15 @@ import { FakeXtreamScenarioPage as FakePage } from './xtream-scenario-driver.fak
 
 const SOURCE_TITLE = 'Synthetic Xtream performance portal';
 const SERVER_URL = 'http://127.0.0.1:43123';
-/**
- * The click on the add dialog's door with no account yet (openAddPlaylist):
- * the welcome's « or a file on this PC » link on Sources, shown by its
- * « M3U playlist » kind, since the command palette and its « Add new
- * source » left the app (3R-PALETTE-CTRL-K-SUPPRIMER-F1). Never its
- * « A Stalker portal? » link, which 3R-STALKER-REGLAGE-D-F1 hides.
- */
-function addSourceDoorIndex(log: readonly string[]): number {
-    return clickedAt(log, '[data-test-id="welcome-m3u-file"]');
-}
+const PALETTE_KEY = `${process.platform === 'darwin' ? 'Meta' : 'Control'}+K`;
 
-function clickedAt(log: readonly string[], selector: string): number {
+/** The click on the palette's « Add new source » command (openAddPlaylist). */
+function addSourceCommandIndex(log: readonly string[]): number {
     return log.findIndex(
-        (entry) => entry.startsWith('click:') && entry.includes(selector)
+        (entry) =>
+            entry.startsWith('click:') &&
+            entry.includes('button.palette-command') &&
+            entry.includes('Add new source')
     );
 }
 
@@ -157,50 +152,22 @@ describe('Xtream Playwright scenario driver', () => {
         const dashboardReadyIndex = fake.log.indexOf(
             'waitForFunction:empty-dashboard-ready'
         );
-        const openDialogIndex = addSourceDoorIndex(fake.log);
-        // No account yet: Aurora hides « Accounts » and greys the bar
-        // (3B-BIENVENUE-MAQUETTE), so the driver goes to Sources by its route.
-        const openSourcesIndex = fake.log.indexOf(
-            'evaluate:route:/workspace/sources'
-        );
-        assert.equal(fake.clicksMatching('name=Sources;exact=true'), 0);
-        assert.ok(dashboardReadyIndex >= 0);
-        assert.ok(openSourcesIndex > dashboardReadyIndex);
-        // The welcome's link opens the dialog once the loading cover has
-        // gone, and only once; no key is pressed for it any more.
-        const coverGoneIndex = fake.log.indexOf(
-            'waitFor:.workspace-loading-overlay, .aurora-loading-placeholder, [data-test-id="aurora-loading-screen"]:detached'
-        );
-        assert.ok(coverGoneIndex > openSourcesIndex);
-        // The « M3U playlist » kind first: it shows the file link.
-        const m3uKindIndex = clickedAt(
-            fake.log,
-            '[data-test-id="welcome-kind-m3u"]'
-        );
-        assert.ok(m3uKindIndex > coverGoneIndex);
-        assert.ok(openDialogIndex > m3uKindIndex);
-        assert.equal(fake.clicksMatching('welcome-m3u-file'), 1);
-        assert.equal(fake.clicksMatching('welcome-stalker'), 0);
-        assert.equal(
-            fake.log.filter((entry) => entry.startsWith('press:')).length,
-            0
-        );
-        // The link opens the dialog on « M3U file »: « M3U URL » is chosen
-        // again, as the palette opened it, before the driver picks Xtream.
-        const dialogShownIndex = fake.log.indexOf(
-            'waitFor:mat-dialog-container app-add-playlist:visible'
-        );
-        assert.ok(dialogShownIndex > openDialogIndex);
-        const m3uUrlIndex = fake.log.findIndex(
+        const openDialogIndex = addSourceCommandIndex(fake.log);
+        const openSourcesIndex = fake.log.findIndex(
             (entry) =>
                 entry.startsWith('click:') &&
-                entry.includes('role(radio;name=/^\\s*(M3U URL|URL M3U)\\s*$/')
+                entry.includes('name=Sources;exact=true')
         );
-        assert.ok(m3uUrlIndex > dialogShownIndex);
+        // « Add new source » is a command of the palette (Ctrl+K) since R3
+        // took "+" out of the bar's "More" panel (29 Nov 2026).
+        const openPaletteIndex = fake.log.indexOf(`press:${PALETTE_KEY}`);
+        assert.ok(dashboardReadyIndex >= 0);
+        assert.ok(openSourcesIndex > dashboardReadyIndex);
+        assert.ok(openPaletteIndex > openSourcesIndex);
+        assert.ok(openDialogIndex > openPaletteIndex);
         assert.ok(
-            fake.log.indexOf(
-                'fill:#title:Synthetic Xtream performance portal'
-            ) > m3uUrlIndex
+            fake.log.indexOf('waitFor:app-workspace-command-palette:detached') >
+                openDialogIndex
         );
         assert.equal(fake.clicksMatching('Add playlist'), 0);
         assert.ok(fake.log.includes('waitFor:app-workspace-sources:visible'));
@@ -217,7 +184,11 @@ describe('Xtream Playwright scenario driver', () => {
         // clicks once. The delete's row menu opens during preparation;
         // Remove and the Undo toast's commit wait for the trigger.
         for (const [scenarioId, preparedClick, triggerClicks] of [
-            [XTREAM_SCENARIO_ID.REFRESH_LARGE, null, ['.source-row__refresh']],
+            [
+                XTREAM_SCENARIO_ID.REFRESH_LARGE,
+                null,
+                ['.source-row__refresh'],
+            ],
             [
                 XTREAM_SCENARIO_ID.DELETE_LARGE,
                 '.source-row__more',
@@ -238,9 +209,7 @@ describe('Xtream Playwright scenario driver', () => {
             }
             assert.equal(
                 fake.log.findIndex((entry) =>
-                    entry.includes(
-                        '[aria-label="Portal status: active"]:visible'
-                    )
+                    entry.includes('[aria-label="Portal status: active"]:visible')
                 ),
                 -1
             );
@@ -363,7 +332,7 @@ describe('Xtream Playwright scenario driver', () => {
             fake.asPage(),
             scenarioOptions(XTREAM_SCENARIO_ID.CANCEL_IMPORT)
         );
-        const openIndex = addSourceDoorIndex(fake.log);
+        const openIndex = addSourceCommandIndex(fake.log);
         assert.ok(openIndex >= 0);
 
         assert.equal(

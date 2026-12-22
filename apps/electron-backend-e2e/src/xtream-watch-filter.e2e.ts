@@ -9,6 +9,7 @@ import {
     test,
     waitForXtreamWorkspaceReady,
 } from './electron-test-fixtures';
+import { applyTheme } from './theme-contrast';
 import {
     expectRendererReloadedOnRoute,
     reloadFromMainProcess,
@@ -152,14 +153,17 @@ test('@electron @xtream @persistence filters movies with durable SQLite history'
         await expect(cards).toHaveCount(1);
         await expect(cards.first()).toContainText(title);
 
-        // The lit list stays legible on its gradient, in Aurora.
-        expect(
-            await litListContrast(watchList(page)),
-            `aurora: the lit list's text`
-        ).toBeGreaterThanOrEqual(4.5);
-        await page.screenshot({
-            path: test.info().outputPath('watch-filter-aurora.png'),
-        });
+        // The lit list stays legible on its gradient, in both themes.
+        for (const theme of ['light', 'dark'] as const) {
+            await applyTheme(page, theme);
+            expect(
+                await litListContrast(watchList(page)),
+                `${theme}: the lit list's text`
+            ).toBeGreaterThanOrEqual(4.5);
+            await page.screenshot({
+                path: test.info().outputPath(`watch-filter-${theme}.png`),
+            });
+        }
 
         await closeElectronApp(app);
         app = await launchElectronApp(dataDir);

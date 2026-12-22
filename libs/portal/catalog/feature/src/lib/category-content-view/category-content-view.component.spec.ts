@@ -2,7 +2,6 @@ import {
     Component,
     input,
     signal,
-    type Signal,
     ChangeDetectionStrategy,
 } from '@angular/core';
 import { NgComponentOutlet, NgTemplateOutlet } from '@angular/common';
@@ -30,14 +29,13 @@ import {
     PORTAL_CATALOG_FACADE,
     PortalCatalogSortMode,
     PortalWatchStateFilter,
-    PortalCatalogPositionsLoad,
+    PortalCatalogHideWatched,
 } from '@iptvnator/portal/shared/util';
 import { CATALOG_PAGE_PARTS } from './catalog-page-parts';
 import { CategoryContentViewComponent } from './category-content-view.component';
 import { registerFeaturedCases } from './testing/category-featured.cases';
-import { registerPositionsLoadCases } from './testing/category-positions-load.cases';
+import { registerHideWatchedCases } from './testing/category-hide-watched.cases';
 import { registerInfiniteScrollCases } from './testing/category-infinite-scroll.cases';
-import { registerDetailLeaveCases } from './testing/category-detail-leave.cases';
 import { registerPageEntranceCases } from './testing/category-page-entrance.cases';
 import { SettingsStore } from '@iptvnator/services';
 import { createFakeCoverSizeSettings } from './testing/category-catalog-pills.cases';
@@ -48,8 +46,7 @@ import { MockGridListComponent } from './testing/mock-grid-list.test-stubs';
     selector: 'app-playlist-error-view',
     standalone: true,
     changeDetection: ChangeDetectionStrategy.Eager,
-    // The host's « Réessayer » is projected into the error (C531 6/n).
-    template: '<ng-content />',
+    template: '',
 })
 class MockPlaylistErrorViewComponent {
     readonly title = input('');
@@ -115,7 +112,7 @@ describe('CategoryContentViewComponent', () => {
         retryContent: jest.fn(),
         contentSortMode,
         supportsRatingSort: true,
-        positionsLoad: undefined as PortalCatalogPositionsLoad | undefined,
+        hideWatched: undefined as PortalCatalogHideWatched | undefined,
         supportsWatchStateFilter: false,
         watchStateFilter,
         watchFilterLoadState,
@@ -124,7 +121,6 @@ describe('CategoryContentViewComponent', () => {
         playlist,
         isPaginatedContentLoading,
         initialize: jest.fn(),
-        searchQuery: undefined as Signal<string> | undefined,
         setSearchQuery: jest.fn(),
         clearSelectedItem: jest.fn(),
         loadMore: jest.fn(),
@@ -139,7 +135,7 @@ describe('CategoryContentViewComponent', () => {
 
     beforeEach(async () => {
         settings.reset();
-        catalog.positionsLoad = undefined;
+        catalog.hideWatched = undefined;
         routeReady.set(true);
         catalog.contentType.set('vod');
         catalog.supportsWatchStateFilter = false;
@@ -1060,33 +1056,6 @@ describe('CategoryContentViewComponent', () => {
             expect(catalog.setSearchQuery).not.toHaveBeenCalledWith('dune');
         });
 
-        it('leaves a term landing late in the address to the shell', () => {
-            fixture.detectChanges();
-            catalog.setSearchQuery.mockClear();
-
-            // `am` was being written while `ame` was typed.
-            queryParamMap$.next(convertToParamMap({ q: 'am' }));
-            fixture.detectChanges();
-
-            expect(catalog.setSearchQuery).not.toHaveBeenCalled();
-        });
-
-        it('gives a newly opened category the term of the address', () => {
-            // The store forgot its own as the category opened.
-            catalog.searchQuery = signal('');
-            try {
-                queryParamMap$.next(convertToParamMap({ q: 'matrix' }));
-                paramMap$.next(convertToParamMap({ categoryId: '5' }));
-                fixture.detectChanges();
-
-                expect(catalog.setSearchQuery).toHaveBeenLastCalledWith(
-                    'matrix'
-                );
-            } finally {
-                catalog.searchQuery = undefined;
-            }
-        });
-
         it('has none on Stalker, where the bar still searches the list', () => {
             catalog.provider = 'stalker';
             fixture = TestBed.createComponent(CategoryContentViewComponent);
@@ -1119,20 +1088,14 @@ describe('CategoryContentViewComponent', () => {
         isPaginatedContentLoading,
         categoryItemCount,
         contentSortMode,
-        hasMore,
-        isAppending,
         queryParamMap$,
     });
-    registerDetailLeaveCases({
-        getFixture: () => fixture,
-        catalog,
-        isPaginatedContentLoading,
-    });
-    registerPositionsLoadCases({
+    registerHideWatchedCases({
         getFixture: () => fixture,
         catalog,
         isPaginatedContentLoading,
         categoryItemCount,
+        hasMore,
         contentSortMode,
     });
     registerShowcaseCases({

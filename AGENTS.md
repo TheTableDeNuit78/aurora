@@ -52,11 +52,20 @@ contracts below before changing a subsystem; do not load every document.
   unit checks and affected E2E for routing, persistence, playback and user flows.
 - Electron-only IPC, database, packaging, players and filesystem changes need
   Electron E2E where available, otherwise CDP/manual validation with a reason.
-- Report checks and results, any skipped checks with reasons, and documentation
-  changes.
-- Aurora publishes nothing: the GitHub workflows, the release tooling and the
-  release notes left with C571 (18 Dec 2026). The notes already under
-  `.changes/` and `CHANGELOG.md` stay as history; a change adds none.
+- Report checks and results, any skipped checks with reasons, documentation
+  changes, and whether a release note was added or why it was unnecessary.
+- Every user-visible change needs a note under `.changes/`; follow the
+  [release-note format](.changes/README.md) and the repository release-notes skill.
+  Docs, tests, CI and behavior-preserving refactors do not need a note. Apply
+  `no-release-note` on exempt PRs touching runtime code.
+- Validate notes with `pnpm run release:notes:validate`. Release publication has
+  separate ordered gates; follow the release-cut skill and release contract.
+- Before the first push of a pull-request branch, and before each later push to
+  an open pull request, pass the
+  [local review gate](docs/development/agent-workflow.md#local-review-before-a-pull-request):
+  Codex and Greptile CLI reviews of the committed branch, repeated until both
+  are clean. CI and the GitHub review bots confirm a branch; they are not its
+  first reviewer.
 
 ## Performance threads
 
@@ -101,6 +110,9 @@ contracts below before changing a subsystem; do not load every document.
 - After changing guidance, run `pnpm run agents:validate`; after editing a
   repository skill or a literal path it documents, run `pnpm run skills:validate`.
   Keep Claude skill symlinks pointing to the canonical `.agents/skills/` sources.
+- Save finalized plans only in `.plans/YYYY-MM-DD-short-topic.md`; if a filename
+  exists, append `-2`, `-3`, etc. Respect active mode restrictions on file writes;
+  if writing is forbidden, save the approved plan when execution starts.
 
 ## Read by task
 
@@ -113,11 +125,12 @@ contracts below before changing a subsystem; do not load every document.
 | M3U, XMLTV, startup, source health, OS playlist opening | [M3U contracts](docs/architecture/m3u-playlist-module.md), [adding sources across layers](docs/development/agent-workflow.md#adding-behavior-across-layers) |
 | Xtream / Stalker | [Xtream compatibility](docs/architecture/xtream-portal-compatibility.md), [Stalker contracts](docs/architecture/stalker-portal.md) (affected provider only) |
 | Player controls, diagnostics, radio, keep-awake | [Controls contract](docs/architecture/player-controls-contract.md) |
+| Embedded MPV, native runtime and packaging | [Embedded MPV](docs/architecture/embedded-mpv-native.md) |
 | UI, keyboard, detail navigation, remote control | [UI guidelines](docs/architecture/iptvnator-ui-guidelines.md), then matching topic in context map |
 | PWA, backend networking, connectivity guard | [PWA contract](docs/architecture/pwa-self-hosted.md), [host connectivity](docs/architecture/host-connectivity-guard.md) |
 | Downloads, TMDB, multi-source, workspace, backup, website | [Context map](docs/maintenance/agent-context-map.md) |
 | Startup time, bundle size, journeys, ratchet baselines | [Performance journeys](docs/architecture/performance-journeys.md), [working a thread](docs/architecture/performance-journeys.md#working-a-performance-thread) |
-| Packaging metadata | `electron-builder.json`, `tools/packaging` |
+| Release or packaging metadata | [Release pipeline](docs/architecture/release-pipeline.md), release-cut skill |
 
 Repository skills live in `.agents/skills/`. Their frontmatter owns trigger
 conditions; use the context map to locate a relevant skill. Read its linked

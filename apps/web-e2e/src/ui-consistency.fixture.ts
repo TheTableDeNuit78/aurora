@@ -2,6 +2,14 @@ import type { Locator, Page } from '@playwright/test';
 import sharp from 'sharp';
 import { expect } from './fixtures';
 
+export async function applyUiTheme(page: Page, dark: boolean) {
+    await page.evaluate((dark) => {
+        document.body.dataset['appTheme'] = dark ? 'dark' : 'light';
+        document.body.classList.toggle('dark-theme', dark);
+        document.body.classList.toggle('light-theme', !dark);
+    }, dark);
+}
+
 /** Sample the real gradient behind the text, then composite its foreground
  * opacity. Hiding only the text preserves the row's current/hover background. */
 export async function rasterTextContrast(text: Locator): Promise<number> {
@@ -120,8 +128,7 @@ export async function expectCollectionFits(page: Page) {
  * 2026). A red names each box that leaves the window and its parents' edges.
  * Judged once settled: crossing 640 px unfolds the field over 220 ms (its
  * width and margin transitions), and a capture taken meanwhile showed it
- * 46 px past the edge, its folded margin, the palette's bolt (gone since
- * with the palette) cut. */
+ * 46 px past the edge, its folded margin, the palette's bolt cut. */
 export async function expectWorkspaceHeaderFits(page: Page) {
     await page.evaluate(() =>
         Promise.all(

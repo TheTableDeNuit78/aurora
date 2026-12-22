@@ -6,14 +6,6 @@ import { RuntimeCapabilitiesService } from '@iptvnator/services';
 export interface SheetRowExtras {
     readonly backdrop_url?: string | null;
     readonly release_year?: number | null;
-    /**
-     * 3B-FICHE-SANS-DETAIL-NOM: what a film's fallback sheet names and shows
-     * when its provider sent nothing and its list is not loaded.
-     */
-    readonly title?: string | null;
-    readonly poster_url?: string | null;
-    readonly rating?: string | null;
-    readonly added?: string | null;
 }
 
 /** The title a sheet shows, as its database row is addressed. */
@@ -72,10 +64,6 @@ export function sheetRowExtras(
                         ? {
                               backdrop_url: found.backdrop_url ?? null,
                               release_year: found.release_year ?? null,
-                              title: found.title,
-                              poster_url: found.poster_url,
-                              rating: found.rating,
-                              added: found.added,
                           }
                         : null,
                 };

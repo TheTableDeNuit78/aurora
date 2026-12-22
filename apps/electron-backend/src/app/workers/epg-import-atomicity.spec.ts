@@ -41,8 +41,7 @@ function runScenario(
 
 describe('atomic XMLTV import through the real Electron parser worker', () => {
     it.each([
-        'malformed-truncated',
-        'unreadable',
+        'malformed',
         'truncated',
         'gzip-error',
         'gzip-corrupt',
@@ -88,42 +87,6 @@ describe('atomic XMLTV import through the real Electron parser worker', () => {
             ])
         );
         expect(result.fts).toEqual({ count: 1001 });
-    }, 30000);
-    // C583 A: a broken tag no longer costs a guide that goes to its end.
-    it('commits a complete feed with a broken tag', () => {
-        const result = runScenario('malformed');
-        expect(result.outcome).toBe('EPG_COMPLETE');
-        expect(result.titles).toHaveLength(1003);
-        expect(result.titles).toEqual(
-            expect.arrayContaining([
-                'New 1000',
-                'Previous archive',
-                'Other programme',
-            ])
-        );
-        expect(result.titles).not.toContain('Previous programme');
-        expect(result.fts).toEqual({ count: 1001 });
-    }, 30000);
-    // C579 A: a bare « & », HTML entities, a control character, CDATA and two
-    // other ways to write an hour, down to the rows the guide reads.
-    it('commits a badly written feed with its faults repaired', () => {
-        const result = runScenario('miswritten', 1);
-        expect(result.outcome).toBe('EPG_COMPLETE');
-        expect(result.titles).toEqual([
-            'New 0',
-            'Other programme',
-            'Previous archive',
-            'Tom & Jerry…',
-        ]);
-        expect(result.after.programmes).toContainEqual(
-            expect.objectContaining({
-                channel_id: 'shared',
-                title: 'Tom & Jerry…',
-                description: 'L’heure',
-                start: '2099-01-01T23:00:00.000Z',
-                stop: '2099-01-02T00:00:00.000Z',
-            })
-        );
     }, 30000);
     it('keeps the existing channel-only feed semantics', () => {
         const result = runScenario('valid', 0);

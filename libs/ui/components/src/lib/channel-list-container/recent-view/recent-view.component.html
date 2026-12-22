@@ -30,6 +30,7 @@
                     'WORKSPACE.DASHBOARD.REMOVE_FROM_HISTORY' | translate
                 "
                 (clicked)="onChannelClick(item.channel)"
+                (activated)="onChannelActivate(item.channel)"
                 (keyboardActivated)="
                     channelPlaybackRequested.emit(item.channel)
                 "

@@ -12,10 +12,7 @@ import {
     test,
     xtreamMockServer,
 } from './electron-test-fixtures';
-import {
-    openActiveAccount,
-    openM3uPlaylists,
-} from './support/open-active-account';
+import { openM3uPlaylists } from './support/open-active-account';
 
 // T19 « Comptes », the mock-up Hugo validated on 17 Nov 2026 at 13:22
 // (`notes/maquettes-validees/comptes.html`): on the Sources page, the open
@@ -158,14 +155,16 @@ test('Sources: the open account as a poster, the others as cards, a click openin
         await page.setViewportSize({ width: 1600, height: 1200 });
 
         // T19d: nothing imported yet, the box says so; Préparer imports the
-        // mock server's catalogue, and the box counts it from the app's
-        // database. 3B-C220B (1 Dec 2026): a type whose import never ran
-        // imports on its own, without IPTVnator's question — no dialog.
+        // mock server's catalogue (IPTVnator's refresh, its own dialog), and
+        // the box counts it from the app's database.
         const catalogue = page.getByTestId('account-catalogue');
         await expect(catalogue.locator('.box__value')).toHaveText('—');
         await expect(catalogue).toContainText('nothing yet — click “Prepare”');
         await page.getByTestId('account-prepare').click();
-        await expect(page.locator('mat-dialog-container')).toHaveCount(0);
+        await page
+            .locator('mat-dialog-container')
+            .getByRole('button', { name: 'Refresh playlist', exact: true })
+            .click();
         // IPTVnator's refresh opens the account's films once imported; back on
         // the Sources, the box counts what the import wrote.
         await expect(page).toHaveURL(/\/workspace\/xtreams\/mine\//u, {
@@ -202,33 +201,23 @@ test('Sources: the open account as a poster, the others as cards, a click openin
 
         // S2-6 (C167 b, Hugo, 28 Nov 2026 at 21:26: « c'était iptvnator ça je
         // le veux pas, je veux vraiment comme la maquette »): the poster
-        // alone — no column on its left, and no list under it.
+        // alone — the shell's column folds, and neither IPTVnator's list nor
+        // its filters come under it.
         await expect(
-            page.locator('app-workspace-shell-context-sidebar')
+            page.locator(
+                'app-workspace-shell-context-sidebar app-workspace-sources-filters-panel'
+            )
+        ).toHaveCount(0);
+        await expect(
+            page.locator(
+                'app-workspace-sources app-workspace-sources-filters-panel'
+            )
         ).toHaveCount(0);
         await expect(
             page.locator('app-workspace-sources app-source-row')
         ).toHaveCount(0);
 
         await poster.screenshot({ path: testInfo.outputPath('comptes.png') });
-
-        // C531 (Hugo, 16 Dec 2026 at 16:38: « infos du compte oui tout est
-        // dans compte »): from inside an account, « Comptes » comes back to
-        // its poster — IPTVnator's dialog is gone, and the palette's
-        // « Account info » with it (3R-PALETTE-CTRL-K-SUPPRIMER-F1). Entered
-        // from « Playlists M3U », whose filter would leave the poster out.
-        await openM3uPlaylists(page);
-        await openActiveAccount(page);
-        await openSources(page);
-        await expect(page).toHaveURL(/\/workspace\/sources$/u);
-        await expect(poster.locator('.poster__name')).toHaveText(
-            'Mon abonnement'
-        );
-        await expect(page.locator('mat-dialog-container')).toHaveCount(0);
-        await expect(
-            page.locator('app-workspace-sources app-source-row')
-        ).toHaveCount(0);
-        await expect(page.getByTestId('account-card')).toHaveCount(2);
 
         // A click on a card makes it the open account.
         await card(page, 'Salon').click();

@@ -146,7 +146,7 @@ export class ControlsTimelineLabel {
         return findTimelineSegment(segments, seconds)?.title ?? null;
     });
 
-    /** `{ title: 'The news', time: '12:40' }`, or the time alone. */
+    /** `{ title: 'Chapter 2', time: '12:40' }`, or the time alone. */
     readonly text = computed<TimelineLabelText | null>(() => {
         const seconds = this.seconds();
         if (seconds === null || this.percent() === null) {

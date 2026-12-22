@@ -138,12 +138,6 @@ async function buildWorker() {
                         __dirname,
                         '../../libs/shared/database/src/activity-sync.ts'
                     ),
-                    // The Home list merged between two PCs
-                    // (backup-setting-merge.ts, 3R-FIREBASE-VIDER-ACCUEIL-F5).
-                    '@iptvnator/shared/interfaces/aurora-sync': path.join(
-                        __dirname,
-                        '../../libs/shared/interfaces/src/aurora-sync.ts'
-                    ),
                     '@iptvnator/shared/interfaces/xtream-category-visibility':
                         path.join(
                             __dirname,

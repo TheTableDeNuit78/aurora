@@ -13,7 +13,6 @@ import { XtreamStore } from '@iptvnator/portal/xtream/data-access';
 import { WorkspaceModalCoverService } from '@iptvnator/workspace/shell/util';
 import {
     AURORA_LOADING_SCREEN_SLOW_AFTER_MS,
-    auroraLoadingHeadServer,
     auroraLoadingServerLabel,
     buildAuroraLoadingJournal,
     type AuroraLoadingStep,
@@ -31,10 +30,7 @@ const STEP_LABEL: Record<AuroraLoadingStepKey, string> = {
     series: 'WORKSPACE.SHELL.RAIL_SERIES',
 };
 
-/**
- * The icons the command palette gave each type; the screen keeps them since
- * the palette left the app (3R-PALETTE-CTRL-K-SUPPRIMER-F1).
- */
+/** The rail's own icons for each type (`workspace-shell-command-builders`). */
 const STEP_ICON: Record<AuroraLoadingStepKey, string> = {
     prepare: 'inventory_2',
     live: 'live_tv',
@@ -88,10 +84,6 @@ export class AuroraLoadingScreenComponent {
     });
     protected readonly server = computed(() =>
         auroraLoadingServerLabel(this.xtreamStore.currentPlaylist()?.serverUrl)
-    );
-    /** The head's server: not when the name already says it. */
-    protected readonly headServer = computed(() =>
-        auroraLoadingHeadServer(this.account(), this.server())
     );
     protected readonly phase = this.xtreamImport.xtreamImportPhaseLabel;
     protected readonly canCancel = this.xtreamImport.canCancelXtreamImport;

@@ -2,11 +2,7 @@ import { TestBed } from '@angular/core/testing';
 import { signalStore } from '@ngrx/signals';
 import { withStalkerSelection } from './with-stalker-selection.feature';
 
-const createTestSelectionStore = () => signalStore(withStalkerSelection());
-let TestSelectionStore: ReturnType<typeof createTestSelectionStore>;
-beforeEach(() => {
-    TestSelectionStore = createTestSelectionStore();
-});
+const TestSelectionStore = signalStore(withStalkerSelection());
 
 describe('withStalkerSelection', () => {
     let store: InstanceType<typeof TestSelectionStore>;
@@ -25,18 +21,6 @@ describe('withStalkerSelection', () => {
 
         expect(store.selectedCategoryId()).toBe('series-7');
         expect(store.page()).toBe(0);
-    });
-
-    it('keeps paging when the same category is selected again', () => {
-        // The sidebar re-click of the category on screen relies on this: no
-        // page reset, so the portal is not asked for page 1 again.
-        store.setSelectedCategory('*');
-        store.setPage(1);
-
-        store.setSelectedCategory('*');
-
-        expect(store.selectedCategoryId()).toBe('*');
-        expect(store.page()).toBe(1);
     });
 
     it('resets paging when the content type changes, but not when it repeats', () => {

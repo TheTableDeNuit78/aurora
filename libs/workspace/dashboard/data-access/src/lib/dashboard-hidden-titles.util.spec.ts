@@ -5,13 +5,10 @@ import {
 } from './dashboard-hidden-titles.util';
 
 describe('withoutHiddenDashboardTitles (C77 A)', () => {
-    let keys: ReturnType<typeof hiddenTitleKeysOf>;
-    beforeEach(() => {
-        keys = hiddenTitleKeysOf([
-            { type: 'vod', name: 'Le Règne du Feu' },
-            { type: 'series', name: 'Wild Cards' },
-        ]);
-    });
+    const keys = hiddenTitleKeysOf([
+        { type: 'vod', name: 'Le Règne du Feu' },
+        { type: 'series', name: 'Wild Cards' },
+    ]);
 
     it('leaves out a hidden film by its name, case and accents aside', () => {
         const items = [

@@ -52,7 +52,7 @@ describe('ControlsMenuState', () => {
         expect(menus.settingsFocus()).toBeNull();
     });
 
-    it.each(['volume', 'settings'] as const)(
+    it.each(['volume', 'settings', 'stats'] as const)(
         'closes an open %s menu when it becomes unavailable',
         (menu) => {
             const menus = new ControlsMenuState();
@@ -61,6 +61,7 @@ describe('ControlsMenuState', () => {
             const changed = menus.reconcile({
                 volume: menu !== 'volume',
                 settings: menu !== 'settings',
+                stats: menu !== 'stats',
             });
 
             expect(changed).toBe(true);
@@ -72,7 +73,9 @@ describe('ControlsMenuState', () => {
         const menus = new ControlsMenuState();
         menus.open('settings');
 
-        expect(menus.reconcile({ volume: true, settings: true })).toBe(false);
+        expect(
+            menus.reconcile({ volume: true, settings: true, stats: true })
+        ).toBe(false);
         expect(menus.settingsOpen()).toBe(true);
     });
 
@@ -81,7 +84,9 @@ describe('ControlsMenuState', () => {
         menus.volumeOpen.set(true);
         menus.settingsOpen.set(true);
 
-        expect(menus.reconcile({ volume: false, settings: false })).toBe(true);
+        expect(
+            menus.reconcile({ volume: false, settings: false, stats: false })
+        ).toBe(true);
         expect(menus.anyOpen()).toBe(false);
     });
 
@@ -93,6 +98,7 @@ describe('ControlsMenuState', () => {
         ]
     >([
         ['volume', { volume: false }, {}],
+        ['stats', { streamStats: false }, {}],
         [
             'settings',
             {
@@ -117,6 +123,7 @@ describe('ControlsMenuState', () => {
                 {
                     ...DEFAULT_PLAYER_CAPABILITIES,
                     volume: true,
+                    streamStats: true,
                     playbackSpeed: true,
                     aspectRatio: true,
                     ...capabilityOverrides,

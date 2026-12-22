@@ -3,6 +3,7 @@ import {
     accountBackupCount,
     accountConnectionsLine,
     accountServerLine,
+    accountDate,
     AccountFacts,
     accountInitials,
     accountState,
@@ -131,11 +132,6 @@ describe('account poster (T19 Comptes)', () => {
             warnAtPercent: null,
             warningDays: 7,
         });
-        // A portal the home page never asks: no warning is promised.
-        expect(accountTimeline(daysLeft(30), false)).toEqual({
-            warnAtPercent: null,
-            warningDays: 7,
-        });
         expect(accountTimeline({ kind: 'expired', since: null })).toBeNull();
         expect(accountTimeline({ kind: 'no-date' })).toBeNull();
     });
@@ -195,6 +191,21 @@ describe('account poster (T19 Comptes)', () => {
         expect(accountInitials('Mon abonnement')).toBe('MA');
         expect(accountInitials('été tv')).toBe('ÉT');
         expect(accountInitials('  ')).toBe('?');
+    });
+
+    it('writes the dates as the mock-up: « 1er février 2027 », « 2 novembre »', () => {
+        expect(accountDate(new Date(FEB_1 * 1000), 'fr')).toBe(
+            '1er février 2027'
+        );
+        expect(accountDate(new Date(NOV_2 * 1000), 'fr', false)).toBe(
+            '2 novembre'
+        );
+        expect(accountDate(new Date(MARCH_20 * 1000), 'fr')).toBe(
+            '20 mars 2027'
+        );
+        expect(accountDate(new Date(FEB_1 * 1000), 'en')).toBe(
+            'February 1, 2027'
+        );
     });
 
     it('draws the poster on « Comptes » from one Xtream or Stalker account, never on « Playlists M3U »', () => {

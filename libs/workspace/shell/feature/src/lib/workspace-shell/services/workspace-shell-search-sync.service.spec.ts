@@ -3,7 +3,7 @@ import { TestBed } from '@angular/core/testing';
 import { NavigationEnd, NavigationExtras, Router } from '@angular/router';
 import { Store } from '@ngrx/store';
 import { TranslateService } from '@ngx-translate/core';
-import { EMPTY, NEVER, Subject } from 'rxjs';
+import { EMPTY, of, Subject } from 'rxjs';
 import { PlaylistContextFacade } from '@iptvnator/playlist/shared/util';
 import { StalkerStore } from '@iptvnator/portal/stalker/data-access';
 import { XtreamStore } from '@iptvnator/portal/xtream/data-access';
@@ -14,7 +14,6 @@ import { SEARCH_INPUT_DEBOUNCE_MS } from './helpers/workspace-shell-constants';
 import { WorkspaceShellRouteStateService } from './workspace-shell-route-state.service';
 import { WorkspaceShellSearchService } from './workspace-shell-search.service';
 import { WorkspaceShellSearchSyncService } from './workspace-shell-search-sync.service';
-import { clearCategoryScope } from '../../workspace-context-panel/workspace-context-panel-route.utils';
 
 const DOWNLOADS_URL = '/workspace/downloads';
 
@@ -54,20 +53,6 @@ describe('WorkspaceShellSearchSyncService', () => {
         currentNavigation.set(null);
         trigger = origin;
         events.next(new NavigationEnd(1, url, url));
-    }
-
-    /** The open category clicked again, as the categories panel does. */
-    function clearScope(provider: string, section: string): void {
-        clearCategoryScope({
-            router: TestBed.inject(Router),
-            provider,
-            store: TestBed.inject<unknown>(
-                provider === 'xtreams' ? XtreamStore : StalkerStore
-            ),
-            playlistId: 'pl-1',
-            section,
-            searchQuery: service.searchQuery(),
-        } as Parameters<typeof clearCategoryScope>[0]);
     }
 
     beforeEach(() => {
@@ -127,7 +112,7 @@ describe('WorkspaceShellSearchSyncService', () => {
                     provide: TranslateService,
                     useValue: {
                         instant: jest.fn((key: string) => key),
-                        onLangChange: NEVER,
+                        onLangChange: of(null),
                         onDefaultLangChange: EMPTY,
                         onTranslationChange: EMPTY,
                     },
@@ -136,6 +121,7 @@ describe('WorkspaceShellSearchSyncService', () => {
                     provide: RuntimeCapabilitiesService,
                     useValue: {
                         isElectron: true,
+                        isMacOS: true,
                         supportsDownloads: true,
                     },
                 },
@@ -144,6 +130,7 @@ describe('WorkspaceShellSearchSyncService', () => {
                     useValue: {
                         setSearchTerm: jest.fn(),
                         setCategorySearchTerm: jest.fn(),
+                        getSelectedCategory: signal(null),
                         selectedCategoryId: xtreamCategoryId,
                         setSelectedCategory: jest.fn((id: number | null) =>
                             xtreamCategoryId.set(id)
@@ -155,6 +142,10 @@ describe('WorkspaceShellSearchSyncService', () => {
                     provide: StalkerStore,
                     useValue: {
                         setSearchPhrase: jest.fn(),
+                        getSelectedCategoryLabel: signal({
+                            name: '',
+                            labelKey: null,
+                        }),
                         itvFullListActive: signal(false),
                         selectedCategoryId: stalkerCategoryId,
                         setSelectedCategory: jest.fn((id: string) =>
@@ -238,7 +229,7 @@ describe('WorkspaceShellSearchSyncService', () => {
                 router.navigateByUrl.mockClear();
 
                 service.onSearchInput(pending);
-                clearScope(provider, section);
+                searchService.clearCategoryScope();
 
                 expect(router.navigate).toHaveBeenCalledWith(
                     ['/workspace', provider, 'pl-1', section],
@@ -252,11 +243,7 @@ describe('WorkspaceShellSearchSyncService', () => {
                     `/workspace/${provider}/pl-1/${section}?sort=name${query}`
                 );
                 expect(service.searchQuery()).toBe(pending);
-                // An Xtream list follows each letter; a Stalker portal, asked
-                // for each term, waits for the typing to pause.
-                expect(service.appliedSearchQuery()).toBe(
-                    provider === 'xtreams' ? pending.trim() : previous
-                );
+                expect(service.appliedSearchQuery()).toBe(previous);
                 TestBed.flushEffects();
                 expect(router.navigateByUrl).not.toHaveBeenCalled();
                 jest.advanceTimersByTime(SEARCH_INPUT_DEBOUNCE_MS);
@@ -275,7 +262,7 @@ describe('WorkspaceShellSearchSyncService', () => {
             TestBed.flushEffects();
             router.navigateByUrl.mockClear();
             service.onSearchInput('Alpha ');
-            clearScope('xtreams', 'vod');
+            searchService.clearCategoryScope();
             const extras: NavigationExtras = router.navigate.mock.calls[0][1];
             currentNavigation.set({ extras });
 
@@ -308,7 +295,7 @@ describe('WorkspaceShellSearchSyncService', () => {
             TestBed.flushEffects();
             router.navigateByUrl.mockClear();
             service.onSearchInput('Beta');
-            clearScope('xtreams', 'vod');
+            searchService.clearCategoryScope();
             const extras: NavigationExtras = router.navigate.mock.calls[0][1];
             currentNavigation.set({ extras });
             service.onSearchInput(latest);
@@ -328,53 +315,30 @@ describe('WorkspaceShellSearchSyncService', () => {
         }
     );
 
-    // 3R-FILTRE-LISTE-ATTEND-FIN-DE-FRAPPE-F4: the filter of a list acted
-    // 300 ms after the last letter only.
-    it.each(['vod', 'series', 'live'])(
-        'follows each letter in the %s of an Xtream account, the URL once the typing pauses',
-        (section) => {
-            const url = `/workspace/xtreams/pl-1/${section}`;
-            const setTerm = TestBed.inject(XtreamStore)
-                .setCategorySearchTerm as jest.Mock;
-            navigateTo(url);
-            TestBed.flushEffects();
-            setTerm.mockClear();
+    it.each([
+        ['xtreams', 'live', true],
+        ['stalker', 'itv', true],
+        // Aurora has no radio (Hugo, 17 Nov 2026 at 03:28): not a section.
+        ['stalker', 'radio', false],
+        ['xtreams', 'favorites', false],
+        ['stalker', 'search', false],
+    ])(
+        'allows category clearing on %s %s: %s',
+        (provider, section, expected) => {
+            navigateTo(`/workspace/${provider}/pl-1/${section}`);
+            xtreamCategoryId.set(7);
+            stalkerCategoryId.set('7');
 
-            for (const typed of ['a', 'am', 'ame']) {
-                service.onSearchInput(typed);
-                TestBed.flushEffects();
-                expect(setTerm).toHaveBeenLastCalledWith(typed);
-                jest.advanceTimersByTime(SEARCH_INPUT_DEBOUNCE_MS - 1);
+            expect(searchService.canClearCategoryScope()).toBe(expected);
+
+            if (!expected) {
+                searchService.clearCategoryScope();
+                expect(xtreamCategoryId()).toBe(7);
+                expect(stalkerCategoryId()).toBe('7');
+                expect(router.navigate).not.toHaveBeenCalled();
             }
-            expect(setTerm).toHaveBeenCalledTimes(3);
-            expect(router.navigateByUrl).not.toHaveBeenCalled();
-
-            jest.advanceTimersByTime(1);
-            TestBed.flushEffects();
-            expect(router.navigateByUrl).toHaveBeenCalledTimes(1);
-            expect(router.navigateByUrl).toHaveBeenCalledWith(`${url}?q=ame`, {
-                replaceUrl: true,
-            });
         }
     );
-
-    it('keeps the letters typed while the URL was being given the term before them', () => {
-        navigateTo('/workspace/xtreams/pl-1/vod');
-        service.onSearchInput('am');
-        jest.advanceTimersByTime(SEARCH_INPUT_DEBOUNCE_MS);
-        TestBed.flushEffects();
-        service.onSearchInput('ame');
-        navigateTo('/workspace/xtreams/pl-1/vod?q=am');
-
-        expect(service.searchQuery()).toBe('ame');
-        expect(service.appliedSearchQuery()).toBe('ame');
-
-        // Nor does a param the page writes, the URL still at « am ».
-        service.onSearchInput('amel');
-        navigateTo('/workspace/xtreams/pl-1/vod?sort=name&q=am');
-        expect(service.searchQuery()).toBe('amel');
-        expect(service.appliedSearchQuery()).toBe('amel');
-    });
 
     it('drops a still-debouncing keystroke when a settings result is opened', () => {
         // Typing one more letter and clicking a visible settings result
@@ -457,7 +421,7 @@ describe('WorkspaceShellSearchSyncService', () => {
     });
 
     it('adopts a same-page q that differs from the applied term', () => {
-        // Back/forward changes `q` in place; that is
+        // Back/forward and the command palette change `q` in place; that is
         // real search intent and wins over whatever is being typed.
         service.onSearchInput('Beta Movie');
         navigateTo(`${DOWNLOADS_URL}?q=Alpha`);

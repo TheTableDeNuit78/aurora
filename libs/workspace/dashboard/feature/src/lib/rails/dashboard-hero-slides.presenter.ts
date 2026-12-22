@@ -10,7 +10,9 @@ import {
 } from '@angular/core';
 import { TranslateService } from '@ngx-translate/core';
 import { injectTranslationTick } from '@iptvnator/services';
+import { splitSeasonSuffix } from '@iptvnator/portal/shared/util';
 import {
+    playlistDisplayLabel,
     resolvePortalActivityWatchKind,
     type PortalActivityItem,
 } from '@iptvnator/shared/interfaces';
@@ -33,12 +35,11 @@ import {
 } from './dashboard-hero.utils';
 import {
     dashboardHeroItemKey,
-    HERO_NO_OWN_TITLES,
+    HERO_SLOT_TYPES,
     pickDashboardHeroSources,
     type DashboardHeroSource,
     type DashboardHeroSourceInput,
 } from './dashboard-hero-slides.utils';
-import { dashboardHeroFirstPlaces } from './dashboard-hero-places';
 import {
     DASHBOARD_HERO_DECODE_FIRST,
     DASHBOARD_HERO_IMAGE_DECODER,
@@ -52,20 +53,11 @@ import {
     DASHBOARD_HERO_SOURCES,
     DashboardHeroShownTitles,
 } from './dashboard-hero-sources';
-import { dashboardTitleDisplay } from './dashboard-title-display.util';
 import {
-    DASHBOARD_HERO_TYPE_LABEL_KEYS,
-    dashboardHeroAddedThisWeek,
-    dashboardHeroFavorite,
-    dashboardHeroReasonLabelKey,
-    dashboardHeroSlideId,
-    dashboardHeroSlideTitle,
-    dashboardHeroSourceLabel,
-    dashboardHeroTechnicalLine,
-    type DashboardHeroTranslate,
-} from './dashboard-hero-slide-fields';
+    dashboardTitleDisplay,
+    dashboardTitleQualities,
+} from './dashboard-title-display.util';
 import { DashboardHeroDraw } from './dashboard-hero-draw';
-import { dashboardHeroSecondImages } from './dashboard-hero-second-image';
 import { injectDashboardTitleCountries } from './dashboard-rail-countries';
 import {
     dashboardHeroBackdropUrl,
@@ -76,8 +68,23 @@ import {
     playbackProgressPercent,
 } from './dashboard-playback.utils';
 
+const TYPE_LABEL_KEYS = {
+    live: 'WORKSPACE.DASHBOARD.TYPE_LIVE',
+    movie: 'WORKSPACE.DASHBOARD.TYPE_MOVIE',
+    series: 'WORKSPACE.DASHBOARD.TYPE_SERIES',
+} as const;
+
 const isFilmOrSeries = (item: Pick<PortalActivityItem, 'type'>) =>
     item.type === 'movie' || item.type === 'series';
+
+/** "Nouveau cette semaine": the old showcase's 7 days (BandeauVitrine.tsx:25). */
+const NEW_THIS_WEEK_MS = 7 * 24 * 60 * 60 * 1000;
+
+const PROVIDER_LABEL_KEYS = {
+    xtream: 'WORKSPACE.DASHBOARD.XTREAM',
+    stalker: 'WORKSPACE.DASHBOARD.STALKER',
+    m3u: 'WORKSPACE.DASHBOARD.M3U',
+} as const;
 
 /**
  * Builds the cinematic hero's rotation slides from the dashboard data:
@@ -94,20 +101,12 @@ export class DashboardHeroSlidesPresenter {
     private readonly data = inject(DashboardDataService);
     /**
      * D798: a title's account, for its closing country — the keys the home
-     * page's cards read, so Films' showcase reads nothing more. On the home
-     * page, read once its own rows are in, as its cards do
-     * (3R-DEMARRAGE-PAYS-APRES-ACCUEIL-F1); Films' and Series' showcase
-     * (`ownSources`) never waits for the home page's rows.
+     * page's cards read, so Films' showcase reads nothing more.
      */
-    private readonly titleCountries = injectDashboardTitleCountries(
-        this.data,
-        () => !!this.ownSources || this.data.dashboardReady()
-    );
+    private readonly titleCountries = injectDashboardTitleCountries(this.data);
     private readonly heroDraw = inject(DashboardHeroDraw);
     private readonly heroTmdb = inject(DashboardHeroTmdbService);
     private readonly translate = inject(TranslateService);
-    private readonly instant: DashboardHeroTranslate = (key, params) =>
-        this.translate.instant(key, params);
     private readonly languageTick = injectTranslationTick();
 
     private readonly decodeImage = inject(DASHBOARD_HERO_IMAGE_DECODER);
@@ -168,40 +167,30 @@ export class DashboardHeroSlidesPresenter {
         !isCatalogUnavailable(item) &&
         !isHiddenDashboardTitle(item, this.hiddenKeys());
 
-    /**
-     * The user's own titles only fill the places the newest ones leave, so
-     * they wait for the newest to be read. Read first at launch, one of them
-     * stood on the hero for a moment, then gave way; and alone there, its
-     * wide image was asked for at once: failing, it left the title out for
-     * the whole launch. The first read always ends — at once without an
-     * Xtream account, with nothing when it fails — and never comes back.
-     */
-    private readonly heroInput = computed<DashboardHeroSourceInput>(() => {
+    private readonly heroInput = computed<DashboardHeroSourceInput>(() => ({
+        continueItems: this.data
+            .continueWatchingItems()
+            .filter(this.featurable),
+        favorites: this.data
+            .globalFavoriteItems()
+            .filter((item) => this.featurable(item) && isFilmOrSeries(item)),
         // The old Aurora's showcase: the newest films and series, drawn
         // for the launch (the 20 newest of each, as « Nouveautés » and
         // « Nouvelles séries » read them).
-        const recentlyAdded = this.heroDraw.order([
+        recentlyAdded: this.heroDraw.order([
             ...this.data.xtreamRecentlyAddedMovies(),
             ...this.data.xtreamRecentlyAddedSeries(),
-        ]);
-        if (this.data.xtreamRecentlyAddedLoading()) {
-            return { ...HERO_NO_OWN_TITLES, recentlyAdded };
-        }
-        const own = (item: PortalActivityItem) =>
-            this.featurable(item) && isFilmOrSeries(item);
-        return {
-            continueItems: this.data
-                .continueWatchingItems()
-                .filter(this.featurable),
-            favorites: this.data.globalFavoriteItems().filter(own),
-            recentlyAdded,
-            // Until the resume candidates are known the newest row may be one
-            // of them; featuring it as the fallback would swap the slide.
-            mostRecent: this.data.continueWatchingSettled()
-                ? (this.data.globalRecentItems().find(own) ?? null)
-                : null,
-        };
-    });
+        ]),
+        // Until the resume candidates are known the newest row may be one
+        // of them; featuring it as the fallback would swap the slide.
+        mostRecent: this.data.continueWatchingSettled()
+            ? (this.data
+                  .globalRecentItems()
+                  .find(
+                      (item) => this.featurable(item) && isFilmOrSeries(item)
+                  ) ?? null)
+            : null,
+    }));
 
     /**
      * Never a poster standing upright in the showcase (Hugo, 17 Nov 2026 at
@@ -211,36 +200,34 @@ export class DashboardHeroSlidesPresenter {
      * not answered for yet keeps its place, off screen, until it does.
      */
     private readonly wideSources = computed(() =>
-        this.placesWhere((source) =>
-            ['ready', 'pending'].includes(this.wideImageState(source.item))
-        )
+        this.ownSources
+            ? this.firstPlaces(
+                  this.ownSources.sources(),
+                  (source) => this.wideImageState(source.item) !== 'none'
+              )
+            : pickDashboardHeroSources({
+                  ...this.heroInput(),
+                  canFeature: (source) =>
+                      this.wideImageState(source.item) !== 'none',
+              })
     );
 
     /**
-     * The posters' places: every title but one whose wide images all
-     * failed to load — that one leaves either way (17 Nov 2026 at 22:12).
-     */
-    private readonly posterSources = computed(() =>
-        this.placesWhere(
-            (source) => this.wideImageState(source.item) !== 'broken'
-        )
-    );
-
-    /**
-     * The wide images do not fill every place — TMDB switched off or
-     * unreachable, and a provider that lists posters only (Hugo's: 131,617
-     * of 131,619 titles, 17 Nov 2026): the showcase then keeps the posters,
-     * whole and sharp beside the text, rather than lose its titles. One
-     * title back from its sheet with a wide image no longer turns five
-     * slides into one (C529 B, Hugo, 12 Dec 2026 at 13:35). A title still
-     * waiting for its wide image keeps its place: TMDB on, nothing changes.
+     * No title has a wide image at all — TMDB switched off or unreachable,
+     * and a provider that lists posters only (Hugo's: 131,617 of 131,619
+     * titles, 17 Nov 2026): the showcase then keeps the posters, whole and
+     * sharp beside the text, rather than vanish from the Home screen.
      */
     private readonly postersOnly = computed(
-        () => this.wideSources().length < this.posterSources().length
+        () => this.wideSources().length === 0
     );
 
     private readonly sources = computed<readonly DashboardHeroSource[]>(() =>
-        this.postersOnly() ? this.posterSources() : this.wideSources()
+        this.postersOnly()
+            ? this.ownSources
+                ? this.firstPlaces(this.ownSources.sources())
+                : pickDashboardHeroSources(this.heroInput())
+            : this.wideSources()
     );
 
     /** The places on screen: with wide images, those whose image is known. */
@@ -256,23 +243,6 @@ export class DashboardHeroSlidesPresenter {
         this.languageTick();
         return this.shownSources().map((source) => this.toSlide(source));
     });
-
-    /**
-     * C261: each slide's second wide image, at the size of its first, by
-     * slide id — in Films' and Series' showcase only; the home page has none.
-     */
-    readonly secondImages = computed<ReadonlyMap<string, string>>(() =>
-        this.ownSources
-            ? dashboardHeroSecondImages(
-                  this.slides(),
-                  this.shownSources().map((source) =>
-                      this.sharpBackdrop(
-                          this.extrasFor(source.item)?.secondBackdropUrl
-                      )
-                  )
-              )
-            : new Map()
-    );
 
     constructor() {
         if (!this.ownSources) {
@@ -330,6 +300,27 @@ export class DashboardHeroSlidesPresenter {
                 untracked(() => urls.forEach((url) => this.prepareImage(url)));
             });
         }
+    }
+
+    /**
+     * Films' places: its titles in their order, the first five that may be
+     * featured (a title with no wide image gives its place to the next, as
+     * on the home page). Stops at five: a hundred titles are not all judged.
+     */
+    private firstPlaces(
+        candidates: readonly DashboardHeroSource[],
+        canFeature: (source: DashboardHeroSource) => boolean = () => true
+    ): DashboardHeroSource[] {
+        const places: DashboardHeroSource[] = [];
+        for (const source of candidates) {
+            if (places.length >= HERO_SLOT_TYPES.length) {
+                break;
+            }
+            if (source.item.type !== 'live' && canFeature(source)) {
+                places.push(source);
+            }
+        }
+        return places;
     }
 
     markImageFailed(url: string): void {
@@ -394,46 +385,39 @@ export class DashboardHeroSlidesPresenter {
         );
     }
 
-    /** The first places of Films' titles, or the home page's draw. */
-    private placesWhere(
-        canFeature: (source: DashboardHeroSource) => boolean
-    ): DashboardHeroSource[] {
-        return this.ownSources
-            ? dashboardHeroFirstPlaces(this.ownSources.sources(), canFeature)
-            : pickDashboardHeroSources({ ...this.heroInput(), canFeature });
-    }
-
     /**
      * Whether a title has a wide image to fill the showcase: `ready` when
      * one is known and has not failed, `pending` while TMDB has not answered
-     * yet, `broken` when every one it had failed, `none` when it has none
-     * (on Hugo's catalogue, 17 Nov 2026, 131,617 of 131,619 films and
-     * series carry no provider backdrop: the showcase's wide images are
-     * TMDB's).
+     * yet, `none` when it has no other (on Hugo's catalogue, 17 Nov 2026,
+     * 131,617 of 131,619 films and series carry no provider backdrop: the
+     * showcase's wide images are TMDB's).
      */
     private wideImageState(
         item: PortalActivityItem
-    ): 'ready' | 'pending' | 'broken' | 'none' {
-        const extras = this.extrasFor(item);
-        if (this.artworkFor(item, extras).backdropSource === 'backdrop') {
+    ): 'ready' | 'pending' | 'none' {
+        if (
+            this.artworkFor(item, this.extrasFor(item)).backdropSource ===
+            'backdrop'
+        ) {
             return 'ready';
         }
-        const failed = this.failedImages();
-        const urls = this.wideCandidates(item, extras);
-        // Its wide image still decoding apart, or TMDB yet to answer: it
-        // keeps its place, off screen.
-        if (
-            (this.decodeFirst && urls.some((url) => !failed[url])) ||
-            (this.heroTmdb.isEnabled() &&
-                !this.tmdbExtras().has(this.heroTmdb.keyFor(item)))
-        ) {
-            return 'pending';
+        // Its wide image still decoding apart: it keeps its place, off screen.
+        if (this.decodeFirst) {
+            const failed = this.failedImages();
+            if (
+                this.wideCandidates(item, this.extrasFor(item)).some(
+                    (url) => !failed[url]
+                )
+            ) {
+                return 'pending';
+            }
         }
-        const textless = this.sharpBackdrop(extras?.textlessBackdropUrl);
-        const known = textless ? [textless, ...urls] : urls;
-        return known.length > 0 && known.every((url) => failed[url])
-            ? 'broken'
-            : 'none';
+        if (!this.heroTmdb.isEnabled()) {
+            return 'none';
+        }
+        return this.tmdbExtras().has(this.heroTmdb.keyFor(item))
+            ? 'none'
+            : 'pending';
     }
 
     /** The wide images that may carry text, in Hugo's order: the provider's, then TMDB's. */
@@ -469,52 +453,66 @@ export class DashboardHeroSlidesPresenter {
         const item = source.item;
         const extras = this.extrasFor(item);
         const position = this.data.getPlaybackPositionForItem(item);
-        // Among the posters, never a wide image (Hugo, 17 Nov 2026 at 22:12).
-        const artwork = this.postersOnly()
-            ? resolveDashboardHeroArtwork(
-                  { posterUrl: dashboardPosterUrl(item.poster_url) },
-                  this.failedImages()
-              )
-            : this.artworkFor(item, extras);
+        const artwork = this.artworkFor(item, extras);
 
         // Watch kind: a Stalker embedded-VOD show routes as a movie
         const watchKind = resolvePortalActivityWatchKind(item) ?? item.type;
         const episodeBadge = buildDashboardEpisodeBadge(
             item,
             position,
-            this.instant
+            (key, params) => this.translate.instant(key, params)
         );
         // A film or a series is written as the old Aurora wrote it ("FR -
         // Trance" → "Trance" under a framed "FR"), its closing country kept
         // only where it tells two of its account's titles apart (D798).
         const countries = this.titleCountries(item.playlist_id, item.type);
         const display = dashboardTitleDisplay(item.title, countries);
+        const name = display.name;
+        // The old showcase's line after the language: "4K · 1 h 52".
+        const runtime = extras?.runtimeMinutes ?? null;
+        const technical = [
+            ...dashboardTitleQualities(item.title),
+            ...(runtime ? [this.runtimeLabel(runtime)] : []),
+        ];
+        const canStar = item.source === 'xtream' && source.kind !== 'continue';
         return {
             ...artwork,
-            id: dashboardHeroSlideId(source),
+            id: `${source.kind}:${dashboardHeroItemKey(item)}`,
             kind: source.kind,
             contentType: item.type,
-            title: dashboardHeroSlideTitle(
-                display.name,
-                watchKind,
-                episodeBadge
-            ),
+            // "Большая фарма (1 сезон)" → "Большая фарма" only while the
+            // episode badge names the season; without a badge the marker is
+            // the sole season identity of a per-season catalog entry. A movie
+            // keeps its name as is.
+            title:
+                watchKind === 'series' && episodeBadge
+                    ? splitSeasonSuffix(name).title
+                    : name,
             language: display.language,
-            newThisWeek: dashboardHeroAddedThisWeek(source),
-            technical: dashboardHeroTechnicalLine(
-                item.title,
-                extras?.runtimeMinutes ?? null,
-                this.instant
-            ),
-            favorite: dashboardHeroFavorite(this.data, source),
-            typeLabelKey: DASHBOARD_HERO_TYPE_LABEL_KEYS[watchKind],
-            reasonLabelKey: dashboardHeroReasonLabelKey(source),
+            newThisWeek: addedThisWeek(source),
+            technical: technical.length ? technical.join(' · ') : null,
+            favorite: canStar
+                ? {
+                      active:
+                          source.kind === 'favorite' ||
+                          this.data.isXtreamFavorite(item),
+                  }
+                : null,
+            typeLabelKey: TYPE_LABEL_KEYS[watchKind],
+            reasonLabelKey: this.reasonLabelKey(source),
             episodeBadge,
             rating: extras?.rating ?? null,
             genres: extras?.genres ?? [],
             // The year the cleaned name gave up stays on screen, as a chip.
             year: extras?.year ?? item.release_year ?? display.year ?? null,
-            source: dashboardHeroSourceLabel(item, this.instant),
+            source: playlistDisplayLabel(
+                item.playlist_name,
+                this.translate.instant(
+                    item.source
+                        ? PROVIDER_LABEL_KEYS[item.source]
+                        : 'WORKSPACE.DASHBOARD.PROVIDER'
+                )
+            ),
             // A channel's programme lines: never filled, no channel here.
             programmeTitle: null,
             category: null,
@@ -536,8 +534,48 @@ export class DashboardHeroSlidesPresenter {
      */
     toggleFavorite(slideId: string): Promise<boolean> | null {
         const source = this.sources().find(
-            (candidate) => dashboardHeroSlideId(candidate) === slideId
+            (candidate) =>
+                `${candidate.kind}:${dashboardHeroItemKey(candidate.item)}` ===
+                slideId
         );
         return source ? this.data.toggleXtreamFavorite(source.item) : null;
     }
+
+    /** "1 h 52" (minutes on two digits) or "48 min", as the old showcase. */
+    private runtimeLabel(minutes: number): string {
+        const hours = Math.floor(minutes / 60);
+        const rest = minutes % 60;
+        return hours > 0
+            ? this.translate.instant('WORKSPACE.DASHBOARD.HERO_RUNTIME', {
+                  hours,
+                  minutes: String(rest).padStart(2, '0'),
+              })
+            : this.translate.instant('PORTALS.DETAIL.DURATION_MINUTES', {
+                  minutes: rest,
+              });
+    }
+
+    private reasonLabelKey(source: DashboardHeroSource): string {
+        switch (source.kind) {
+            case 'continue':
+                return 'WORKSPACE.DASHBOARD.CONTINUE_WATCHING';
+            case 'favorite':
+                return 'WORKSPACE.DASHBOARD.HERO_FAVORITE';
+            case 'added':
+                return 'WORKSPACE.DASHBOARD.HERO_RECENTLY_ADDED';
+            case 'recent':
+                return 'WORKSPACE.DASHBOARD.RECENTLY_WATCHED';
+        }
+    }
+}
+
+/** Whether the catalog added this title 7 days ago at most. */
+function addedThisWeek(source: DashboardHeroSource): boolean {
+    if (source.kind !== 'added') return false;
+    const addedAt = Date.parse(source.item.added_at ?? '');
+    const age = Date.now() - addedAt;
+    // A clock a minute ahead of the provider's still counts as just added.
+    return (
+        Number.isFinite(addedAt) && age >= -60_000 && age <= NEW_THIS_WEEK_MS
+    );
 }

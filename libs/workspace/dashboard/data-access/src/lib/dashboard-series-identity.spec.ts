@@ -60,23 +60,9 @@ describe('Dashboard series and episode identity collisions', () => {
                 {
                     provide: Store,
                     useValue: {
-                        // Its account is in the app: a row shows only for an
-                        // account the home page shows (3B-SUPPR-COMPTE-RAILS).
                         selectSignal: (selector: unknown) =>
                             signal(
-                                selector === selectAllPlaylistsMeta
-                                    ? [
-                                          {
-                                              _id: item.playlist_id,
-                                              title: 'Example Source',
-                                              count: 1,
-                                              importDate:
-                                                  '2026-01-01T00:00:00Z',
-                                              autoRefresh: false,
-                                              serverUrl: 'https://example.com',
-                                          },
-                                      ]
-                                    : true
+                                selector === selectAllPlaylistsMeta ? [] : true
                             ),
                     },
                 },

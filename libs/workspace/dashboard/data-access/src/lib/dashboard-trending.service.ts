@@ -4,70 +4,41 @@ import {
     TmdbEnrichmentService,
     contentLanguageRevision,
     groupTitleMatchesByKey,
-    matchQueryTitles,
     pickTitleMatch,
-    titleAliases,
 } from '@iptvnator/services';
 import { CatalogTitleMatch } from '@iptvnator/shared/interfaces';
 import type { TmdbTrendingEntry } from '@iptvnator/services';
-import { DashboardDataService } from './dashboard-data.service';
 
-/** One trending card: a TMDB entry found in the library */
+/** One trending card: TMDB entry + optional library match for navigation */
 export interface DashboardTrendingItem extends TmdbTrendingEntry {
-    /** Its confident match in an imported Xtream playlist */
-    match: CatalogTitleMatch;
+    /** Confident match in an imported Xtream playlist, when found */
+    match: CatalogTitleMatch | null;
 }
 
 /**
- * TMDB's whole weekly page of each list (20 films, 20 series): the rail
- * searches them all, the most popular first, for the cards it keeps.
- */
-export const TRENDING_SEARCHED = 40;
-/** The cards the rail shows at most (TMDB's 18 before C486 B). */
-export const TRENDING_SHOWN = 18;
-
-/**
  * "Trending this week" dashboard rail data. Requires the TMDB opt-in and
- * the title matching: the Electron DB worker, or a phone's kept catalogs
- * (3R-TEL-ACCUEIL-TMDB-F5); hidden on a plain web page. Only the titles of
- * the library are shown — in French with « Français seulement », the
- * matcher's own rule — so every card opens its sheet (C486 B, Hugo, 10 Dec
- * 2026 at 15:44: « ne pas les mettre que des films français dans […]
- * tendances de la semaine »; before, a title not in the library opened an
- * empty search). Trending lists are cached for a day, and the title match
- * runs as ONE batched `matchTitles` call, fired only after the dashboard's
- * own data has loaded so it never competes for the worker.
+ * (for availability matching / navigation) the Electron DB worker — the
+ * rail is hidden in the PWA. Trending lists are cached for a day, and the
+ * title match runs as ONE batched `matchTitles` call, fired only after the
+ * dashboard's own data has loaded so it never competes for the worker.
  */
 @Injectable({ providedIn: 'root' })
 export class DashboardTrendingService {
     private readonly enrichment = inject(TmdbEnrichmentService);
     private readonly titleMatch = inject(CatalogTitleMatchService);
-    private readonly data = inject(DashboardDataService);
 
     private readonly loaded = signal<{
         entries: TmdbTrendingEntry[];
         matches: CatalogTitleMatch[];
     }>({ entries: [], matches: [] });
-    /**
-     * The trending entries found in the library, in TMDB's order, at most
-     * `TRENDING_SHOWN`. A match in an account being deleted, or gone, no
-     * longer counts: the card finds the title in another account, or leaves
-     * the rail for the next one found (3B-SUPPR-COMPTE-RAILS).
-     */
+    /** Trending entries with their library match. */
     readonly items = computed<DashboardTrendingItem[]>(() => {
         const { entries, matches } = this.loaded();
-        const grouped = groupTitleMatchesByKey(
-            matches.filter((match) =>
-                this.data.isPresentSource(match.playlistId)
-            )
-        );
-        const items: DashboardTrendingItem[] = [];
-        for (const entry of entries) {
-            if (items.length === TRENDING_SHOWN) break;
-            const match = this.matchFor(entry, grouped);
-            if (match) items.push({ ...entry, match });
-        }
-        return items;
+        const grouped = groupTitleMatchesByKey(matches);
+        return entries.map((entry) => ({
+            ...entry,
+            match: this.matchFor(entry, grouped),
+        }));
     });
     readonly loading = signal(false);
 
@@ -98,14 +69,13 @@ export class DashboardTrendingService {
         this.loading.set(true);
 
         try {
-            const entries =
-                await this.enrichment.getTrendingWeek(TRENDING_SEARCHED);
+            const entries = await this.enrichment.getTrendingWeek();
             if (entries.length === 0) {
                 return;
             }
 
             const matches = await this.titleMatch.matchTitles(
-                matchQueryTitles(entries)
+                entries.map((entry) => entry.title)
             );
             this.loaded.set({ entries, matches });
             this.loadedRevision = revision;
@@ -130,8 +100,7 @@ export class DashboardTrendingService {
         return pickTitleMatch(
             {
                 type: entry.mediaType === 'movie' ? 'movie' : 'series',
-                // The original title too (« L'Odyssée » → « The Odyssey »).
-                titles: titleAliases(entry),
+                titles: [entry.title],
                 year: entry.year,
             },
             grouped

@@ -18,6 +18,7 @@ export interface WorkspaceSearchCapability {
     section: PortalRailSection | null;
     searchMode: WorkspaceShellSearchMode;
     placeholderKey: string;
+    scopeLabel: string;
     statusLabel: string;
     minLength: number;
     advancedRouteTarget: readonly string[] | null;

@@ -41,3 +41,5 @@ export const xtreamDetailAnswers = sqliteTable(
         ),
     ]
 );
+
+export type XtreamDetailAnswerRow = typeof xtreamDetailAnswers.$inferSelect;

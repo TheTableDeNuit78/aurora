@@ -1,44 +1,64 @@
 <app-dialog-shell
     icon="delete_forever"
     iconTone="warn"
-    [heading]="titleKey | translate"
+    [heading]="'SETTINGS.REMOVE_DIALOG.TITLE' | translate"
 >
-    <p class="settings-delete-dialog__text">
-        {{ messageKey | translate: { count: dialogData.summary.total } }}
-    </p>
-    @if (sharedLibrary) {
-        <p class="settings-delete-dialog__text">
-            {{ 'SOURCE_SYNC.DELETE_SHARED' | translate }}
+    <div class="settings-delete-dialog">
+        <p class="settings-delete-dialog__lead">
+            {{
+                'SETTINGS.REMOVE_DIALOG.MESSAGE'
+                    | translate: { count: dialogData.summary.total }
+            }}
         </p>
-    }
-
-    <!-- One kind only: the sentence above has already said how many. -->
-    @if (summaryItems().length > 1) {
-        <h3 class="settings-delete-dialog__title">
-            {{ 'SETTINGS.REMOVE_DIALOG.SUMMARY_TITLE' | translate }}
-        </h3>
-        <ul class="settings-delete-dialog__summary">
-            @for (item of summaryItems(); track item.id) {
-                <li class="settings-delete-dialog__summary-item">
-                    <span>{{ item.labelKey | translate }}</span>
-                    <strong>{{ item.count }}</strong>
-                </li>
-            }
-        </ul>
-    }
-
-    <h3 class="settings-delete-dialog__title">
-        {{ 'SETTINGS.REMOVE_DIALOG.CONSEQUENCES_TITLE' | translate }}
-    </h3>
-    <ul class="settings-delete-dialog__list">
-        @for (key of consequenceKeys; track key) {
-            <li>{{ key | translate }}</li>
+        @if (sharedLibrary) {
+            <p>{{ 'SOURCE_SYNC.DELETE_SHARED' | translate }}</p>
         }
-    </ul>
+        @if (clearsServer()) {
+            <p
+                class="settings-delete-dialog__lead"
+                data-test-id="delete-all-server-warning"
+            >
+                {{ 'SERVER_STORAGE.DELETE_ALL_WARNING' | translate }}
+            </p>
+        }
 
-    <p class="settings-delete-dialog__text">
-        {{ 'SETTINGS.REMOVE_DIALOG.BACKUP_HINT' | translate }}
-    </p>
+        <section class="settings-delete-dialog__section">
+            <h3 class="settings-delete-dialog__section-title">
+                {{ 'SETTINGS.REMOVE_DIALOG.SUMMARY_TITLE' | translate }}
+            </h3>
+
+            <div class="settings-delete-dialog__summary">
+                @for (item of summaryItems(); track item.id) {
+                    <div class="settings-delete-dialog__summary-item">
+                        <div class="settings-delete-dialog__summary-label">
+                            <mat-icon
+                                aria-hidden="true"
+                                [svgIcon]="item.icon"
+                            />
+                            <span>{{ item.labelKey | translate }}</span>
+                        </div>
+                        <strong>{{ item.count }}</strong>
+                    </div>
+                }
+            </div>
+        </section>
+
+        <section class="settings-delete-dialog__section">
+            <h3 class="settings-delete-dialog__section-title">
+                {{ 'SETTINGS.REMOVE_DIALOG.CONSEQUENCES_TITLE' | translate }}
+            </h3>
+
+            <ul class="settings-delete-dialog__list">
+                @for (key of consequenceKeys; track key) {
+                    <li>{{ key | translate }}</li>
+                }
+            </ul>
+        </section>
+
+        <p class="settings-delete-dialog__hint">
+            {{ 'SETTINGS.REMOVE_DIALOG.BACKUP_HINT' | translate }}
+        </p>
+    </div>
     <div appDialogFooter>
         <button mat-button mat-dialog-close cdkFocusInitial>
             {{ 'CANCEL' | translate }}

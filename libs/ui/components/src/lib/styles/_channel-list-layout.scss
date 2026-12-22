@@ -79,18 +79,11 @@ $groups-nav-action-size: 28px;
     );
 }
 
-/// Group title above its channel count. The column gives each the width of
-/// its text (`flex-start`): without a limit they outgrew the box, which cut
-/// them clean before their own « … ».
+/// Group title above its channel count.
 @mixin groups-content-meta-stacked {
     flex-direction: column;
     align-items: flex-start;
     gap: 4px;
-
-    > * {
-        box-sizing: border-box;
-        max-width: 100%;
-    }
 }
 
 // ── Placeholders ───────────────────────────────────────────────────────────

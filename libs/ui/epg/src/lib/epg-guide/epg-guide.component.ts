@@ -95,7 +95,7 @@ export class EpgGuideComponent implements OnDestroy {
     readonly close = output<void>();
     /**
      * Fired after `source.activate()` for hosts that want to observe a
-     * switch made from the guide (analytics, for one); the M3U
+     * switch made from the guide (analytics, remote-control status); the M3U
      * host reacts through the store instead and leaves it unbound.
      */
     readonly channelActivated = output<string>();
@@ -112,6 +112,7 @@ export class EpgGuideComponent implements OnDestroy {
 
     /** Day, span, density, filters, clock and the derived day geometry. */
     readonly view = new EpgGuideViewState(!this.source.deferredCoverage);
+    readonly dayKey = this.view.dayKey;
     readonly spanHours = this.view.spanHours;
     readonly zoom = this.view.zoom;
     readonly density = this.view.density;
@@ -232,7 +233,6 @@ export class EpgGuideComponent implements OnDestroy {
     });
 
     constructor() {
-        this.keyboard.watchTooltips(this.destroyRef, (e) => this.onKeydown(e));
         effect(() => {
             const axis = this.view.axis();
             const offset = this.offsetMinutes();
@@ -451,21 +451,14 @@ export class EpgGuideComponent implements OnDestroy {
     }
 
     /** C65 A (4): tuning a channel closes the sheet beside the image. */
-    commitRow(channel: EpgGuideChannel | undefined): void {
+    commitRow(channel: EpgGuideChannel | undefined, allowRetry = true): void {
         this.dialogs.closeSheet();
-        this.rowActivation.commit(channel);
+        this.rowActivation.commit(channel, allowRetry);
     }
 
-    /** A click on a row: it plays, the guide stays open. */
-    pointerRow(channel: EpgGuideChannel): void {
+    pointerRow(channel: EpgGuideChannel, allowRetry?: boolean): void {
         this.dialogs.closeSheet();
-        this.rowActivation.pointer(channel);
-    }
-
-    /** A double-click on a row: it plays and the guide closes. */
-    pointerCommitRow(channel: EpgGuideChannel): void {
-        this.dialogs.closeSheet();
-        this.rowActivation.pointerCommit(channel);
+        this.rowActivation.pointer(channel, allowRetry);
     }
 
     /**

@@ -13,8 +13,9 @@ export const TMDB_SEASON_POSTER_SIZE = 'w342';
  * Embedded application API key used when the user has not configured their
  * own key in settings. Empty by design: distributed builds ship without a
  * key (each user brings their own — that matches TMDB's personal-use
- * terms). With no key available, enrichment stays inactive even when enabled
- * in settings.
+ * terms). CI can optionally inject a key via the TMDB_API_KEY secret and
+ * tools/tmdb/inject-tmdb-key.mjs. With no key available, enrichment stays
+ * inactive even when enabled in settings.
  */
 export const DEFAULT_TMDB_API_KEY = '';
 

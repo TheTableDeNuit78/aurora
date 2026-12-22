@@ -38,12 +38,8 @@ export async function verifyStalkerOpenInPlaylist(
     ).toHaveAttribute('data-mat-icon-name', 'star', { timeout: 10_000 });
     // The star is optimistic; the toast follows the committed local write.
     // A full reload must not destroy an in-flight favorite mutation.
-    // This toast, not the only one: on a busy machine the portal is added
-    // "without validation", and that toast still slides out under this one.
-    const toast = page
-        .locator('mat-snack-bar-container')
-        .filter({ hasText: 'Added to favorites' });
-    await expect(toast).toBeVisible();
+    const toast = page.locator('mat-snack-bar-container');
+    await expect(toast).toContainText('Added to favorites');
     // The old Aurora's corner, the bottom right, for a lazy chunk's
     // MatSnackBar injected directly too (5-R5: the defaults are written once
     // the snack-bar chunk is loaded, not provided at startup). Centred, the

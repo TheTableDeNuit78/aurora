@@ -25,12 +25,7 @@ export function isServerUserStateNamespace(
  * Document fields that carry an M3U payload. An upsert with
  * `keepPayload=1` omits them and the server keeps the stored ones.
  */
-export const SERVER_PAYLOAD_FIELDS = [
-    'playlist',
-    'items',
-    'header',
-    'sourceRawM3u',
-] as const;
+export const SERVER_PAYLOAD_FIELDS = ['playlist', 'items', 'header', 'sourceRawM3u'] as const;
 
 export interface ServerInstanceInfo {
     readonly capabilities?: readonly string[];
@@ -70,6 +65,11 @@ export interface ServerUserStateResponse {
      * saw absent); a stale tag gets `412` with the current entry.
      */
     readonly tags?: Record<ServerUserStateNamespace, Record<string, string>>;
+}
+
+/** Answer to a user-state write: the entry's new tag, `null` once deleted. */
+export interface ServerUserStateWriteResponse {
+    readonly tag: string | null;
 }
 
 /** The entry as the server has it, sent with a `412` conflict. */

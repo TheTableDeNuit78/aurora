@@ -4,6 +4,12 @@
             "type": "stdio",
             "command": "npx",
             "args": ["nx", "mcp"]
+        },
+        "playwright": {
+            "type": "stdio",
+            "command": "node",
+            "args": ["C:/Users/Hugo/Desktop/nouvelle-aurora/.outils/playwright-mcp/node_modules/@playwright/mcp/cli.js", "--headless", "--isolated"],
+            "env": { "PATH": "C:\\Program Files\\Git\\bin;${PATH}" }
         }
     }
 }

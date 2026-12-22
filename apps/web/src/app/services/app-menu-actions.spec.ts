@@ -18,6 +18,8 @@ describe('desktop menu actions', () => {
             ],
         });
         window.electron = {
+            checkForAppUpdate: jest.fn().mockResolvedValue({}),
+            getAppUpdateStatus: jest.fn().mockResolvedValue({ status: 'idle' }),
             onAppMenuAction: jest.fn((callback) => {
                 action = callback;
                 return unsubscribe;
@@ -37,26 +39,25 @@ describe('desktop menu actions', () => {
         ).not.toThrow();
     });
 
-    it('registers immediately, routes Settings and detaches with its owner', async () => {
+    it('registers immediately, routes Settings and loads the update handler on demand', async () => {
         TestBed.runInInjectionContext(startAppMenuActions);
         await action('settings');
-        expect(navigate.mock.calls).toEqual([['/workspace/settings']]);
+        await action('check-for-updates');
+        expect(navigate.mock.calls).toEqual([
+            ['/workspace/settings'],
+            ['/workspace/settings/about'],
+        ]);
+        expect(window.electron.checkForAppUpdate).toHaveBeenCalledTimes(1);
         TestBed.resetTestingModule();
         expect(unsubscribe).toHaveBeenCalledTimes(1);
     });
 
-    // IPTVnator's menu also sent « check-for-updates »; its updater left
-    // (C531 A): an old or unknown action opens nothing, About included.
-    it('ignores any action but Settings', async () => {
+    it('ignores a command still loading when its owner is destroyed', async () => {
         TestBed.runInInjectionContext(startAppMenuActions);
-        await action('check-for-updates' as ElectronBridgeAppMenuAction);
-        expect(navigate).not.toHaveBeenCalled();
-    });
-
-    it('ignores Settings once its owner is destroyed', async () => {
-        TestBed.runInInjectionContext(startAppMenuActions);
+        const pending = action('check-for-updates');
         TestBed.resetTestingModule();
-        await action('settings');
+        await pending;
         expect(navigate).not.toHaveBeenCalled();
+        expect(window.electron.checkForAppUpdate).not.toHaveBeenCalled();
     });
 });

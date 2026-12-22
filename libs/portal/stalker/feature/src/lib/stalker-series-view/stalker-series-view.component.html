@@ -118,8 +118,6 @@
                 [seasonPosters]="seasonPosters()"
                 [episodePlaybackPositions]="episodePlaybackPositions()"
                 [seasonLoadStates]="vodSeasonLoadStates()"
-                (playbackStarted)="handleInlinePlaybackStarted($event)"
-                (playbackFailed)="handleInlinePlaybackFailed()"
                 (timeUpdate)="handleInlineTimeUpdate($event)"
                 (closed)="closeInlinePlayer()"
                 (streamUrlCopied)="showCopyNotification()"
@@ -128,6 +126,9 @@
                 (nextEpisodeRequested)="playNextEpisode()"
                 (upNextEpisodeSelected)="playUpNextEpisode($event)"
                 (episodePanelSeasonSelected)="onSeasonSelected($event)"
+                (externalFallbackRequested)="
+                    handleExternalFallbackRequest($event)
+                "
             />
         }
 
@@ -143,10 +144,11 @@
                 [seriesPosterUrl]="serial.info.movie_image"
                 [metadataLoading]="seasonMetadataLoading()"
                 [playbackPositions]="episodePlaybackPositions()"
+                [openingEpisodeId]="openingEpisodeId()"
+                [activeEpisodeId]="activeEpisodeId()"
                 [playingEpisodeId]="
                     inlinePlayback()?.contentInfo?.contentXtreamId ?? null
                 "
-                [startingEpisodeId]="startingEpisodeId()"
                 [seasonDescriptions]="seasonDescriptions()"
                 [seasonPosters]="seasonPosters()"
                 [downloadsEnabled]="!providerOnly()"

@@ -27,6 +27,10 @@
             data-test-id="player-settings-audio"
         >
             <h3 class="player-settings__heading" [id]="headingId('audio')">
+                <span
+                    class="player-settings__dot player-settings__dot--cyan"
+                    aria-hidden="true"
+                ></span>
                 {{ 'EMBEDDED_MPV.PLAYER.AUDIO_TRACKS' | translate }}
             </h3>
             <div
@@ -62,6 +66,10 @@
             data-test-id="player-settings-subtitles"
         >
             <h3 class="player-settings__heading" [id]="headingId('subtitles')">
+                <span
+                    class="player-settings__dot player-settings__dot--cyan"
+                    aria-hidden="true"
+                ></span>
                 {{ 'EMBEDDED_MPV.PLAYER.SUBTITLES' | translate }}
             </h3>
             @if (state().subtitleTracks.length > 0) {
@@ -105,125 +113,6 @@
                         </button>
                     }
                 </div>
-            }
-            @if (filmSubtitleLines().length > 0) {
-                <!-- 3R-TEL-SOUS-TITRES-EMBLEE-F5: the PC named them already;
-                     one chosen moves the film to its relay, shown. -->
-                <div
-                    class="player-settings__options"
-                    appSettingsRadioGroup
-                    [attr.aria-labelledby]="headingId('subtitles')"
-                    data-test-id="player-controls-film-subtitle-lines"
-                >
-                    @if (state().subtitleTracks.length === 0) {
-                        <button
-                            type="button"
-                            class="player-settings__option player-settings__option--default"
-                            [appSettingsRadio]="
-                                !state().subtitlesEnabled &&
-                                !filmSubtitleChosen()
-                            "
-                            [class.player-settings__option--selected]="
-                                !state().subtitlesEnabled &&
-                                !filmSubtitleChosen()
-                            "
-                            (click)="selection().subtitleTrack(-1)"
-                        >
-                            <span>{{
-                                'EMBEDDED_MPV.PLAYER.SUBTITLES_OFF' | translate
-                            }}</span>
-                            @if (
-                                !state().subtitlesEnabled &&
-                                !filmSubtitleChosen()
-                            ) {
-                                <mat-icon svgIcon="check" />
-                            }
-                        </button>
-                    }
-                    @for (line of filmSubtitleLines(); track line.id) {
-                        <button
-                            type="button"
-                            class="player-settings__option"
-                            [appSettingsRadio]="line.selected"
-                            [class.player-settings__option--selected]="
-                                line.selected
-                            "
-                            (click)="chooseFilmSubtitle(line.id)"
-                        >
-                            <span>{{ line.label }}</span>
-                            @if (line.selected) {
-                                <mat-icon svgIcon="check" />
-                            }
-                        </button>
-                    }
-                </div>
-            }
-            @switch (state().filmSubtitles) {
-                @case ('none') {
-                    <p
-                        class="player-settings__note"
-                        data-test-id="player-controls-film-subtitles-none"
-                    >
-                        {{
-                            'EMBEDDED_MPV.PLAYER.FILM_SUBTITLES_NONE'
-                                | translate
-                        }}
-                    </p>
-                }
-                @case ('loading') {
-                    <button
-                        type="button"
-                        class="player-settings__option player-settings__option--action"
-                        data-test-id="player-controls-film-subtitles"
-                        disabled
-                    >
-                        <span>{{
-                            'EMBEDDED_MPV.PLAYER.FILM_SUBTITLES_LOADING'
-                                | translate
-                        }}</span>
-                        <mat-icon svgIcon="subtitles" />
-                    </button>
-                }
-                @case ('offer') {
-                    <!-- C301 step 2: the film moves to the relay, which reads them. -->
-                    @if (filmSubtitleLines().length === 0) {
-                        <button
-                            type="button"
-                            class="player-settings__option player-settings__option--action"
-                            data-test-id="player-controls-film-subtitles"
-                            (click)="loadFilmSubtitles()"
-                        >
-                            <span>{{
-                                'EMBEDDED_MPV.PLAYER.FILM_SUBTITLES' | translate
-                            }}</span>
-                            <mat-icon svgIcon="subtitles" />
-                        </button>
-                    }
-                }
-                @case ('failed') {
-                    @if (filmSubtitleLines().length === 0) {
-                        <button
-                            type="button"
-                            class="player-settings__option player-settings__option--action"
-                            data-test-id="player-controls-film-subtitles"
-                            (click)="loadFilmSubtitles()"
-                        >
-                            <span>{{
-                                'EMBEDDED_MPV.PLAYER.FILM_SUBTITLES' | translate
-                            }}</span>
-                            <mat-icon svgIcon="subtitles" />
-                        </button>
-                    }
-                    <p
-                        class="player-settings__note"
-                        data-test-id="player-controls-film-subtitles-failed"
-                    >
-                        {{
-                            'EMBEDDED_MPV.PLAYER.FILM_SUBTITLES_FAILED'
-                                | translate
-                        }}
-                    </p>
-                }
             }
             @if (capabilities().externalSubtitles) {
                 <!-- An action, not a choice: kept out of the radio group. -->
@@ -409,6 +298,10 @@
             data-test-id="player-settings-quality"
         >
             <h3 class="player-settings__heading" [id]="headingId('quality')">
+                <span
+                    class="player-settings__dot player-settings__dot--violet"
+                    aria-hidden="true"
+                ></span>
                 {{ 'EMBEDDED_MPV.PLAYER.QUALITY' | translate }}
             </h3>
             <div
@@ -460,6 +353,10 @@
             data-test-id="player-settings-speed"
         >
             <h3 class="player-settings__heading" [id]="headingId('speed')">
+                <span
+                    class="player-settings__dot player-settings__dot--violet"
+                    aria-hidden="true"
+                ></span>
                 {{ 'EMBEDDED_MPV.PLAYER.PLAYBACK_SPEED' | translate }}
             </h3>
             <div
@@ -497,6 +394,10 @@
             data-test-id="player-settings-aspect"
         >
             <h3 class="player-settings__heading" [id]="headingId('aspect')">
+                <span
+                    class="player-settings__dot player-settings__dot--neutral"
+                    aria-hidden="true"
+                ></span>
                 {{ 'EMBEDDED_MPV.PLAYER.ASPECT_RATIO' | translate }}
             </h3>
             <div
@@ -520,9 +421,89 @@
                         (click)="selection().aspect(preset.value)"
                     >
                         {{
-                            aspectLabelKey(preset.value) ?? preset.label
-                                | translate
+                            preset.value === 'no'
+                                ? ('EMBEDDED_MPV.PLAYER.ASPECT_DEFAULT'
+                                  | translate)
+                                : preset.label
                         }}
+                    </button>
+                }
+            </div>
+        </section>
+    }
+
+    <!-- Idea 16: the season's opening, marked on any of its episodes. The
+         panel stays open, so « finit ici » follows the playback. -->
+    @if (intro()?.menuAvailable() && intro(); as intro) {
+        <section
+            class="player-settings__group"
+            data-group="intro"
+            data-test-id="player-settings-intro"
+        >
+            <h3 class="player-settings__heading" [id]="headingId('intro')">
+                <span
+                    class="player-settings__dot player-settings__dot--neutral"
+                    aria-hidden="true"
+                ></span>
+                {{ 'EMBEDDED_MPV.PLAYER.INTRO' | translate }}
+            </h3>
+            <p
+                class="player-settings__note"
+                aria-live="polite"
+                data-test-id="player-intro-note"
+            >
+                {{ intro.note().key | translate: intro.note().params }}
+            </p>
+            <div
+                class="player-settings__options"
+                role="group"
+                [attr.aria-labelledby]="headingId('intro')"
+            >
+                @if (intro.noted() === null) {
+                    <button
+                        type="button"
+                        class="player-settings__option player-settings__option--action"
+                        data-test-id="player-intro-mark-start"
+                        (click)="intro.noteStart()"
+                    >
+                        <span>{{
+                            'EMBEDDED_MPV.PLAYER.INTRO_MARK_START'
+                                | translate: { time: intro.here() }
+                        }}</span>
+                    </button>
+                    @if (intro.marked()) {
+                        <button
+                            type="button"
+                            class="player-settings__option player-settings__option--action"
+                            data-test-id="player-intro-forget"
+                            (click)="intro.forget()"
+                        >
+                            <span>{{
+                                'EMBEDDED_MPV.PLAYER.INTRO_FORGET' | translate
+                            }}</span>
+                        </button>
+                    }
+                } @else {
+                    <button
+                        type="button"
+                        class="player-settings__option player-settings__option--action"
+                        data-test-id="player-intro-mark-end"
+                        (click)="intro.noteEnd()"
+                    >
+                        <span>{{
+                            'EMBEDDED_MPV.PLAYER.INTRO_MARK_END'
+                                | translate: { time: intro.here() }
+                        }}</span>
+                    </button>
+                    <button
+                        type="button"
+                        class="player-settings__option player-settings__option--action"
+                        data-test-id="player-intro-cancel"
+                        (click)="intro.cancel()"
+                    >
+                        <span>{{
+                            'EMBEDDED_MPV.PLAYER.INTRO_CANCEL' | translate
+                        }}</span>
                     </button>
                 }
             </div>

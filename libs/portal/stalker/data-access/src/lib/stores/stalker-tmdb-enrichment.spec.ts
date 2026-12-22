@@ -262,33 +262,6 @@ it('does not apply an old source choice to a different source with the same prov
     expect(context.apply).not.toHaveBeenCalled();
 });
 
-// C204 d (C312 b; Hugo, C260 1: « son choix gardé, la carte et la fiche
-// suivent »): the choice is read under the provider's name, so one made on
-// another copy of the title, on another source, is followed here too.
-it('follows a choice made on another copy of the title (C204 d)', async () => {
-    const context = fixture();
-    await context.run();
-    const asked = () =>
-        context.enrichTv.mock.calls[context.enrichTv.mock.calls.length - 1][0]
-            ?.matchIdentity?.title;
-    expect(asked()).toBe(original.name);
-    await context.matches.save(
-        {
-            provider: 'xtream',
-            playlistId: 'elsewhere',
-            mediaType: 'tv',
-            itemId: '7',
-            title: original.name,
-        },
-        { mode: 'manual', tmdbId: 900101, title: 'Синтетический сериал Альфа' }
-    );
-    expect(context.store.selectedItem().info?.description).toBe('Chosen plot');
-    // Reopened enriched: still asked under the provider's name.
-    await context.run();
-    expect(asked()).toBe(original.name);
-    expect(context.store.selectedItem().info?.tmdb_id).toBe(900101);
-});
-
 it('drops an automatic response which arrives after a provider-only choice', async () => {
     const context = fixture();
     let finish: (details: {

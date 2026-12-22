@@ -28,8 +28,10 @@ const BASE = {
     seriesActionDisabled: false,
     hasProgress: true,
     playbackActive: false,
+    startPending: false,
     watchBatchRunning: false,
     sourcesCount: 0,
+    externalPlayerHint: 'MPV' as const,
     copyUrlEpisodeCode: null,
     downloadVisible: false,
     downloadCount: 0,
@@ -54,7 +56,7 @@ describe('buildSeriesMenuSections', () => {
         expect(resetRow({})?.disabled).toBeFalsy();
     });
 
-    it('disables the progress reset while an episode plays', () => {
+    it('disables the progress reset while an episode plays or launches', () => {
         // The running player would write the position right back.
         expect(resetRow({ playbackActive: true })?.disabled).toBe(true);
         // Independent of the bulk watched action's own state.
@@ -71,26 +73,11 @@ describe('buildSeriesMenuSections', () => {
         expect(resetRow({ seriesFullyWatched: true })).toBeUndefined();
     });
 
-    it('never offers an external player, beside the rows that stay (3R-LECTEURS-HTML5-SEUL-F5)', () => {
-        const ids = buildSeriesMenuSections({
-            ...BASE,
-            sourcesCount: 3,
-            copyUrlEpisodeCode: 'S01E01',
-        })
-            .flatMap((section) => section.items)
-            .map((item) => item.id);
-        expect(ids).not.toContain('external-player');
-        // The two rows the old one sat between are still offered.
-        expect(ids).toContain(SERIES_MENU_ACTION.Sources);
-        expect(ids).toContain(SERIES_MENU_ACTION.CopyUrl);
-    });
-
-    // 3R-LECTEURS-P18F-2-3: the action itself is gone from the menu's ids, so
-    // no page can build an « external player » row again.
-    it('has no external-player action left among the series menu ids (3R-LECTEURS-P18F-2-3)', () => {
-        expect(Object.values(SERIES_MENU_ACTION)).not.toContain(
-            'external-player'
-        );
+    it('holds the external-player row while a start has not settled', () => {
+        const external = SERIES_MENU_ACTION.ExternalPlayer;
+        expect(row({}, external)?.disabled).toBeFalsy();
+        // A second launch could not cancel the first: both players would open.
+        expect(row({ startPending: true }, external)?.disabled).toBe(true);
     });
 
     it('leaves the season’s watched toggle to its own button (H26 4-5)', () => {
@@ -177,95 +164,10 @@ describe('buildSeriesDownloadSections', () => {
         expect(busy.items[0].labelKey).toBe('DOWNLOADS.ADDING_TO_QUEUE');
         expect(busy.items[0].disabled).toBe(true);
     });
-});
 
-// C262 (Hugo, 1 Dec 2026, 03:36-03:41): « Retélécharger » and « Supprimer
-// du disque » for the selected season's episodes on the disk.
-describe('buildSeriesDownloadSections — the season on the disk (C262)', () => {
-    const DOWNLOAD = {
-        downloadVisible: true,
-        downloadCount: 0,
-        // Every episode is on the disk: nothing left to queue.
-        downloadDisabled: true,
-        downloadBusy: false,
-        diskCount: 5,
-        diskBusy: false,
-    };
-
-    it('adds a second group, its rows naming how many episodes', () => {
-        const sections = buildSeriesDownloadSections(DOWNLOAD);
-        // The season's own row stays first, as before.
-        expect(sections).toHaveLength(2);
-        expect(sections[0].items.map((item) => item.id)).toEqual([
-            SERIES_MENU_ACTION.DownloadSeason,
-        ]);
-        expect(sections[1]).toEqual({
-            items: [
-                {
-                    id: SERIES_MENU_ACTION.SeasonRedownload,
-                    labelKey: 'PORTALS.DETAIL.DISK.SEASON_REDOWNLOAD',
-                    labelParams: { count: 5 },
-                    icon: 'refresh',
-                    tooltipKey: 'PORTALS.DETAIL.DISK.SEASON_REDOWNLOAD_HINT',
-                    disabled: false,
-                    testId: 'season-redownload',
-                },
-                {
-                    id: SERIES_MENU_ACTION.SeasonRemoveFromDisk,
-                    labelKey: 'PORTALS.DETAIL.DISK.SEASON_REMOVE',
-                    labelParams: { count: 5 },
-                    icon: 'delete_outline',
-                    tone: 'danger',
-                    disabled: false,
-                    testId: 'season-remove-from-disk',
-                },
-            ],
-        });
-    });
-
-    it('keeps the list when every episode is on the disk', () => {
-        // « Télécharger la saison » greyed, the disk rows still there: the
-        // « Télécharger ▾ » button does not go away.
-        const [season] = buildSeriesDownloadSections(DOWNLOAD);
-        expect(season.items[0].disabled).toBe(true);
-    });
-
-    it('has no second group without an episode on the disk', () => {
+    it('offers nothing where downloads are not shown', () => {
         expect(
-            buildSeriesDownloadSections({ ...DOWNLOAD, diskCount: 0 })
-        ).toHaveLength(1);
-        // A host that gives no disk count, as before C262.
-        expect(
-            buildSeriesDownloadSections({
-                downloadVisible: true,
-                downloadCount: 0,
-                downloadDisabled: true,
-                downloadBusy: false,
-            })
-        ).toHaveLength(1);
-    });
-
-    it.each<[string, Partial<typeof DOWNLOAD>]>([
-        ['a disk action runs', { diskBusy: true }],
-        ['the season is being queued', { downloadBusy: true }],
-    ])('greys both rows while %s', (_what, state) => {
-        const [, disk] = buildSeriesDownloadSections({ ...DOWNLOAD, ...state });
-        expect(disk.items.map((item) => item.disabled)).toEqual([true, true]);
-    });
-
-    it.each<[string, Partial<typeof DOWNLOAD>]>([
-        ['files on the disk', {}],
-        [
-            'episodes left to queue',
-            { downloadCount: 6, downloadDisabled: false, diskCount: 0 },
-        ],
-    ])('offers nothing where downloads are not shown, %s', (_what, state) => {
-        expect(
-            buildSeriesDownloadSections({
-                ...DOWNLOAD,
-                ...state,
-                downloadVisible: false,
-            })
+            buildSeriesDownloadSections({ ...DOWNLOAD, downloadVisible: false })
         ).toEqual([]);
     });
 });

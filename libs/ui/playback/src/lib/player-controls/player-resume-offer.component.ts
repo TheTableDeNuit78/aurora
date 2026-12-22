@@ -4,11 +4,10 @@ import { TranslatePipe } from '@ngx-translate/core';
 import type { ControlsResume } from './controls-resume';
 
 /**
- * « Tu reprends à 1:23:45 », « Recommencer à 0:00 » and ×, for 10 s
+ * « Reprise à 1:23:45 », « Recommencer depuis le début » and ×, for 10 s
  * when the player resumed a title (C143 a) — the old player's bandeau, low on
- * the left above the dock, where nothing else of the controls stands. It
- * stays while idle controls fade. On a film its server lets jump nowhere, it
- * says why instead (C491 A: `ControlsResumeKind`).
+ * the left above the dock, where nothing else of the controls stands. Like
+ * « Passer le générique », it stays while idle controls fade.
  */
 @Component({
     selector: 'app-player-resume-offer',
@@ -21,7 +20,6 @@ import type { ControlsResume } from './controls-resume';
         role: 'status',
         'data-test-id': 'player-resume-offer',
         '[class.player-resume-offer--compact]': 'compact()',
-        '[class.player-resume-offer--refused]': "resume().kind() !== 'offer'",
     },
 })
 export class PlayerResumeOfferComponent {

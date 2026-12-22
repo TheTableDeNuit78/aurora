@@ -4,6 +4,7 @@ import {
     durationChipLabel,
     formatRemainingLabel,
     playbackProgressPercent,
+    PORTAL_PLAYER,
     PORTAL_SHEET_PREFETCH,
     ratingChipLabel,
     sheetGenreName,
@@ -13,6 +14,7 @@ import {
     shortCountryList,
     shortCountryName,
     type ChipLabel,
+    type ExternalPlaybackButtonLabel,
     type RemainingTimeLabel,
     type SheetHeading,
 } from '@iptvnator/portal/shared/util';
@@ -35,17 +37,10 @@ import {
     type DetailActionButtonState,
     type SimilarRailItem,
 } from '@iptvnator/ui/components';
-import {
-    injectSheetCategoryName,
-    sheetMovieCategoryId,
-} from '../sheet-category-names.service';
 import type { SimilarCatalogItem } from '../tmdb-similar.util';
 import { fileExtensionChipLabel, vodLengthSeconds } from './vod-chips.util';
 import { vodMediaFacts } from './vod-media-facts.util';
-import {
-    vodSubtitleDownloads,
-    vodSubtitleLanguages,
-} from './vod-subtitles.util';
+import { vodSubtitleLanguages } from './vod-subtitles.util';
 import { injectXtreamSheetCountries } from '../xtream-sheet-countries';
 
 export interface VodHeroGenreChip {
@@ -66,8 +61,8 @@ export interface VodHeroPrimaryAction {
     /**
      * The old sheet's hint on « Reprendre » (fiche-film.md:411-412,
      * MovieDetailPage.tsx:511-515): where it resumes, in the duration chip's
-     * words (« 1 h 02 », « 42 min »), and how to start over instead — the
-     * app's own player offers « Recommencer » after a resume (C143 a).
+     * words (« 1 h 02 », « 42 min »), and how to start over instead — here
+     * « ⋯ » › « Recommencer », the player offering no restart of its own.
      */
     readonly tooltip: string | null;
 }
@@ -77,23 +72,19 @@ interface VodDetailsHeroBindings {
     readonly position: Signal<PlaybackPositionData | null>;
     readonly hasPlaybackPosition: Signal<boolean>;
     readonly isOfflinePrimary: Signal<boolean>;
+    readonly externalLabel: Signal<ExternalPlaybackButtonLabel | null>;
+    readonly externalIcon: Signal<string>;
+    readonly externalState: Signal<DetailActionButtonState>;
     readonly formatPosition: () => string;
     readonly similarItems: Signal<readonly SimilarCatalogItem[]>;
     readonly similarInPortals: Signal<readonly CrossPortalSimilarItem[]>;
     readonly openSimilar: (item: SimilarCatalogItem) => void;
     readonly openSimilarInPortals: (item: CrossPortalSimilarItem) => void;
-    /**
-     * D1202: the name of the category the sheet opened from (the
-     * address's) — only the fallback for the language of a title without
-     * a tag, when its own category (`details`' `movie_data.category_id`)
-     * names nothing (3R-FICHE-PUCE-LANGUE-CATEGORIE).
-     */
+    /** D1202: its category's name, the language of a title without a tag. */
     readonly categoryName?: Signal<string | null>;
     /**
      * Idea 6: the provider's whole answer for the film (`info` and
-     * `movie_data`), where it lists its subtitles and its own category
-     * (`movie_data.category_id`, the language chip's:
-     * 3R-FICHE-PUCE-LANGUE-CATEGORIE).
+     * `movie_data`), where it lists its subtitles.
      */
     readonly details?: Signal<unknown>;
 }
@@ -125,6 +116,12 @@ export class VodDetailsHeroPresenter {
     private readonly sheetPrefetch = inject(PORTAL_SHEET_PREFETCH, {
         optional: true,
     });
+    /**
+     * Where « Reprendre » plays: the same question the playback service asks
+     * (`vod-details-playback.service.ts`), so the hint says what the click
+     * will do — no player set yet means VideoJs, an embedded one.
+     */
+    private readonly portalPlayer = inject(PORTAL_PLAYER);
     private readonly trailerDialog = inject(TrailerDialogService);
     private readonly bindings = signal<VodDetailsHeroBindings | null>(null);
 
@@ -135,24 +132,12 @@ export class VodDetailsHeroPresenter {
     private readonly info = computed(() => this.bindings()?.info() ?? null);
 
     /**
-     * 3R-FICHE-PUCE-LANGUE-CATEGORIE (Hugo, 7 Dec 2026, 03:14): the film's
-     * OWN category's name, the one its category line shows — wherever the
-     * sheet opened from.
-     */
-    private readonly titleCategoryName = injectSheetCategoryName(
-        () => 'movie',
-        () => sheetMovieCategoryId(this.bindings()?.details?.())
-    );
-
-    /**
      * The heading beside « (2015) »: the provider's same-year tag and its
      * « FR - » go, the language becomes the first chip (`sheetHeading`);
-     * without a tag, its category's language (D1202): the title's OWN category
-     * once its name is known (a name without a language gives no chip, never
-     * the address's); the address's category only while no name is found.
-     * TMDB's title, once enrichment brought it, in the name's place; the name
-     * as the hint. `listName`, the list's name (the card's): taken when
-     * `name`, the detail's, states another year (`sheetName`).
+     * without a tag, its category's language (D1202). TMDB's title, once
+     * enrichment brought it, in the name's place; the name as the hint.
+     * `listName`, the list's name (the card's): taken when `name`, the
+     * detail's, states another year (`sheetName`).
      */
     heading(
         name: string | null | undefined,
@@ -162,7 +147,7 @@ export class VodDetailsHeroPresenter {
             sheetName(name, listName),
             this.info()?.releasedate,
             this.countries(),
-            this.titleCategoryName() ?? this.bindings()?.categoryName?.(),
+            this.bindings()?.categoryName?.(),
             this.info()?.tmdb_title,
             listName
         );
@@ -259,15 +244,6 @@ export class VodDetailsHeroPresenter {
         };
     });
 
-    /**
-     * 4-14 (F7 and idea 19): how many subtitles a download of the film writes
-     * beside it — the listed tracks with an address, each once, as the
-     * download sends them (vod-subtitles.util.ts).
-     */
-    readonly subtitleDownloadCount = computed(
-        () => vodSubtitleDownloads(this.bindings()?.details?.() ?? null).length
-    );
-
     /** « .mkv », the file's format at the provider. */
     fileExtensionChip(extension: string | null | undefined): string | null {
         return fileExtensionChipLabel(extension);
@@ -322,10 +298,23 @@ export class VodDetailsHeroPresenter {
     readonly primaryAction = computed<VodHeroPrimaryAction>(() => {
         this.languageTick();
         const bindings = this.bindings();
-        const state: DetailActionButtonState = 'idle';
+        const state = bindings?.externalState() ?? 'idle';
         const icon = bindings?.isOfflinePrimary()
             ? 'play_circle'
-            : 'play_arrow';
+            : (bindings?.externalIcon() ?? 'play_arrow');
+        const externalLabel = bindings?.externalLabel();
+        if (externalLabel) {
+            return {
+                label: this.translate.instant(
+                    externalLabel.key,
+                    externalLabel.params
+                ),
+                meta: null,
+                icon,
+                state,
+                tooltip: null,
+            };
+        }
         if (bindings?.isOfflinePrimary()) {
             return {
                 label: this.translate.instant('DOWNLOADS.PLAY_LOCAL'),
@@ -349,12 +338,16 @@ export class VodDetailsHeroPresenter {
                 meta: remaining ?? bindings.formatPosition() ?? null,
                 icon,
                 state,
-                // S1-5 (C143 a, MovieDetailPage.tsx:513): the app's player
-                // offers « Recommencer » itself after a resume.
+                // S1-5 (C143 a, MovieDetailPage.tsx:513): an embedded player
+                // offers « Recommencer » itself after a resume; MPV and VLC
+                // do not, so their hint keeps the way through « ⋯ ».
                 tooltip: resumeAt
-                    ? this.translate.instant('XTREAM.RESUME_TOOLTIP_INLINE', {
-                          time: resumeAt,
-                      })
+                    ? this.translate.instant(
+                          this.portalPlayer.isEmbeddedPlayer()
+                              ? 'XTREAM.RESUME_TOOLTIP_INLINE'
+                              : 'XTREAM.RESUME_TOOLTIP',
+                          { time: resumeAt }
+                      )
                     : null,
             };
         }

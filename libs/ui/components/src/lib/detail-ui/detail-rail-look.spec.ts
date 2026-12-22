@@ -29,32 +29,9 @@ const css = compile(SHEET, {
     .css.replace(/\/\*[\s\S]*?\*\//g, '')
     .replace(/\s+/g, ' ');
 
-/**
- * The sheet without its `@media` blocks, by balanced braces: the rules every
- * screen gets. A phone held upright hides the bar on purpose (the mocks'
- * `.rang`, 3R-TEL-FICHE-FILM-F5) — `detail-rows-phone.spec.ts` reads that block.
- */
-function outsideMedia(text: string): string {
-    let outside = '';
-    let from = 0;
-    for (let at = text.indexOf('@media', from); at >= 0;) {
-        outside += text.slice(from, at);
-        let end = text.indexOf('{', at) + 1;
-        for (let depth = 1; end < text.length && depth > 0; end++) {
-            if (text[end] === '{') depth++;
-            if (text[end] === '}') depth--;
-        }
-        from = end;
-        at = text.indexOf('@media', from);
-    }
-    return outside + text.slice(from);
-}
-
 /** The declarations of the first top-level rule naming exactly `selector`. */
 function rule(selector: string): string {
-    for (const [, selectors, body] of outsideMedia(css).matchAll(
-        /([^{}]+)\{([^{}]*)\}/g
-    )) {
+    for (const [, selectors, body] of css.matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
         if (selectors.split(',').some((s) => s.trim() === selector)) {
             return body.trim();
         }

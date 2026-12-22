@@ -46,30 +46,25 @@ describe('Playwright web-backend launch', () => {
 
             expect(source).not.toMatch(/\bnx\b[^'"`\n]*web-backend/);
             expect(start).toBeGreaterThan(-1);
-            // One stateless backend, plus at most two storage-enabled ones,
-            // each with its own port and data: IPTVnator's, which
-            // server-storage.e2e.ts wipes before each test, then Aurora's
-            // phone specs' own, so that wipe never reaches their accounts
-            // (C492 B, 3R-E2E-VOISINS-ROUGES-MASTER-F5).
-            let from = start + launchCommand.length;
-            for (const [port, dataDir] of [
-                ['storageBackendPort', 'storageBackendDataDir'],
-                ['auroraStorageBackendPort', 'auroraStorageBackendDataDir'],
-            ]) {
-                const next = source.indexOf(`'${launchCommand}'`, from);
-                if (next === -1) break;
+            // One stateless backend, plus at most one storage-enabled one.
+            const second = source.indexOf(
+                `'${launchCommand}'`,
+                start + launchCommand.length
+            );
+            if (second !== -1) {
                 const storageEntry = source.slice(
-                    next,
-                    source.indexOf('url:', next)
+                    second,
+                    source.indexOf('url:', second)
                 );
                 expect(storageEntry).toContain(`IPTVNATOR_STORAGE: 'server'`);
-                expect(storageEntry).toContain(`PORT: ${port},`);
-                expect(storageEntry).toContain(
-                    `IPTVNATOR_DATA_DIR: ${dataDir},`
-                );
-                from = next + launchCommand.length;
+                expect(storageEntry).toContain('PORT: storageBackendPort,');
+                expect(
+                    source.indexOf(
+                        `'${launchCommand}'`,
+                        second + launchCommand.length
+                    )
+                ).toBe(-1);
             }
-            expect(source.indexOf(`'${launchCommand}'`, from)).toBe(-1);
 
             // WEB_BACKEND_PORT relocates the run; its default is the target's.
             const { PORT: port, ...fixedEnv } = serveEnv;

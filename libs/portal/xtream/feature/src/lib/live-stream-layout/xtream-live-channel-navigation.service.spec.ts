@@ -74,6 +74,7 @@ describe('XtreamLiveChannelNavigationService', () => {
             categorySearchTerm.set(term)
         ),
         constructStreamUrl: jest.fn(),
+        openPlayer: jest.fn(),
         setSelectedItem: jest.fn(),
     };
     let service: XtreamLiveChannelNavigationService;
@@ -328,6 +329,7 @@ describe('XtreamLiveChannelNavigationService', () => {
             );
             expect(service.remoteChannels()).toEqual([first, second]);
             expect(store.constructStreamUrl).not.toHaveBeenCalled();
+            expect(store.openPlayer).not.toHaveBeenCalled();
             expect(store.setSelectedItem).not.toHaveBeenCalled();
         }
     );

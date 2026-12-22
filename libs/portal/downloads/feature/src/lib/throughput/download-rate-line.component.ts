@@ -6,13 +6,14 @@ import {
     input,
 } from '@angular/core';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
+import type { DownloadItem } from '@iptvnator/services';
+import { injectTranslationTick } from '@iptvnator/services';
 import {
     formatByteAmount,
-    injectTranslationTick,
-    type DownloadItem,
+    formatRemaining,
     type FormattedAmount,
-} from '@iptvnator/services';
-import { formatRemaining, type FormattedDuration } from './throughput-format';
+    type FormattedDuration,
+} from './throughput-format';
 
 /** What a card reads of `DownloadsService.throughput.line(item)`. */
 export interface DownloadRateLine {

@@ -4,6 +4,7 @@ import {
     SourceHealthHistoryEntry,
     SourceHealthSnapshot,
 } from '@iptvnator/shared/interfaces';
+import { isSourceHealthReason } from './source-health-identity';
 import {
     nextSourceHealthHistory,
     sourceReachabilityFromHealth,
@@ -28,13 +29,11 @@ function readHistory(): Map<string, SourceHealthHistoryEntry> {
             ) {
                 continue;
             }
-            // Only what the lists read: an entry kept by an older version also
-            // holds the cause of the failure and the last success.
-            const { state, checkedAt, failingSince, connection } = entry;
+            // A reason this build cannot describe would show as a raw key.
+            const { reason, connection, ...rest } = entry;
             entries.set(id, {
-                state,
-                checkedAt,
-                ...(typeof failingSince === 'number' ? { failingSince } : {}),
+                ...rest,
+                ...(isSourceHealthReason(reason) ? { reason } : {}),
                 ...(typeof connection === 'string' ? { connection } : {}),
             });
         }
@@ -56,9 +55,9 @@ function toRecord(
  * The last conclusive health result of each source, by playlist ID, kept
  * across restarts. Live checks stay in memory (`SourceHealthService`); this
  * keeps only what a list needs before they run again: the state, when it
- * was checked, since when a source has failed, and a fingerprint of the
- * connection checked. No URL or credential is stored, so the entries need no
- * redaction.
+ * was checked, since when a source has failed and why, and a fingerprint
+ * of the connection checked. No URL or credential is stored, so the
+ * entries need no redaction.
  */
 @Injectable({ providedIn: 'root' })
 export class SourceHealthHistoryService {
@@ -97,7 +96,7 @@ export class SourceHealthHistoryService {
                 previous,
                 reachability,
                 snapshot.checkedAt,
-                connection
+                { reason: snapshot.reason, connection }
             );
             if (entry && entry !== previous) {
                 next.set(id, entry);

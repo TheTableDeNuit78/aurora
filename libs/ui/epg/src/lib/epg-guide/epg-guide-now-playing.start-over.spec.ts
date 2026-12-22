@@ -2,7 +2,7 @@ import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { EpgProgram } from '@iptvnator/shared/interfaces';
 import { TranslateService } from '@ngx-translate/core';
-import { NEVER, of } from 'rxjs';
+import { BehaviorSubject, of } from 'rxjs';
 import {
     EPG_GUIDE_SOURCE,
     type EpgGuideChannel,
@@ -76,9 +76,9 @@ function render(options: {
                 useValue: {
                     currentLang: 'fr',
                     defaultLang: 'fr',
-                    onLangChange: NEVER,
-                    onTranslationChange: NEVER,
-                    onDefaultLangChange: NEVER,
+                    onLangChange: new BehaviorSubject(null),
+                    onTranslationChange: new BehaviorSubject(null),
+                    onDefaultLangChange: new BehaviorSubject(null),
                     instant: (key: string) => key,
                     get: (key: string) => of(key),
                     stream: (key: string) => of(key),

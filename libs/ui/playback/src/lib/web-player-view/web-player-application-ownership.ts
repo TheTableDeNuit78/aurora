@@ -6,6 +6,7 @@ import type {
 
 export interface PlaybackApplicationOwnership {
     readonly binding: PlaybackBinding | null;
+    readonly embeddedMpv: boolean;
     readonly isLive: boolean;
     readonly sourceRevision: WebPlayerSourceRevisionToken;
     readonly token: WebPlayerApplicationToken;
@@ -16,6 +17,7 @@ export function ownsPlaybackApplication(options: {
     readonly currentToken: WebPlayerApplicationToken;
     readonly currentSourceRevision: WebPlayerSourceRevisionToken;
     readonly bindingOwned: boolean;
+    readonly embeddedMpvSelected: boolean;
 }): boolean {
     const { ownership } = options;
     if (
@@ -24,5 +26,8 @@ export function ownsPlaybackApplication(options: {
     ) {
         return false;
     }
-    return !!ownership.binding && options.bindingOwned;
+    if (ownership.binding) {
+        return !ownership.embeddedMpv && options.bindingOwned;
+    }
+    return ownership.embeddedMpv && options.embeddedMpvSelected;
 }

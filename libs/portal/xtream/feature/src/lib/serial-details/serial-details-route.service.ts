@@ -61,7 +61,7 @@ export class SerialDetailsRouteService {
         categoryId: string | number,
         serialId: string
     ): void {
-        void this.xtreamStore.fetchSerialDetailsWithMetadata({
+        this.xtreamStore.fetchSerialDetailsWithMetadata({
             serialId,
             categoryId: Number(categoryId),
         });

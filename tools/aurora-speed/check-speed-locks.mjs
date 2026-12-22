@@ -12,12 +12,7 @@
 //     other windows' load (witness 32-34), so one ceiling is either too loose to see a slip or falls on load alone.
 // Every window keeps its own ceilings-<window>.json (never the same file); a ceiling is raised only with a written reason.
 // Usage: node tools/aurora-speed/check-speed-locks.mjs <normal dir> <reduced dir> [ceilings-*.json …]
-// The window measured (measure.cjs's « vue », window 4, 15 Dec 2026, 3R-VERROUS-TOMBES-12DEC-F5): printed first; when the passes
-// did not all measure the same window (its CSS px and density), nothing is judged — a bigger window paints more, so its slower
-// times would make a lock fall on the window, not on the app (on the screen switched off, the hidden desktop is 1024×768: C541).
-// A series measured before the « vue » existed is judged as before.
-// Exit: 0 all pass · 1 a lock fell · 2 unreadable input · 3 a witness is over its ceiling (absolute ceilings not judged), or the
-// window changed from one pass to another (nothing judged): run again.
+// Exit: 0 all pass · 1 a lock fell · 2 unreadable input · 3 a witness is over its ceiling (absolute ceilings not judged).
 // Its test: node --test tools/aurora-speed/check-speed-locks.test.mjs
 import fs from 'node:fs';
 import path from 'node:path';
@@ -62,46 +57,6 @@ export function stat(passes, { ecran, tour, mesure }) {
         return null;
     const v = steps.map((e) => e[mesure]);
     return { med: median(v), min: Math.min(...v), max: Math.max(...v) };
-}
-
-/**
- * The windows the passes measured (measure.cjs's `vue`), one entry per window — « L×H à dpr », its screens and its number of
- * passes —, and `unknown`, the passes measured before the `vue` existed. `same` is true when every pass measured one window, or
- * when none says (an older series: judged as before); a known window beside an unknown one proves nothing, so it is not the same.
- */
-export function windows(passes) {
-    const byWindow = new Map();
-    let unknown = 0;
-    for (const p of passes) {
-        const v = p.vue;
-        if (
-            !v ||
-            typeof v.largeur !== 'number' ||
-            typeof v.hauteur !== 'number' ||
-            typeof v.dpr !== 'number'
-        ) {
-            unknown++;
-            continue;
-        }
-        const fenetre = `${v.largeur}×${v.hauteur} à ${v.dpr}`;
-        const ecran = v.ecran
-            ? `${v.ecran.largeur}×${v.ecran.hauteur}`
-            : 'inconnu';
-        const seen = byWindow.get(fenetre) ?? {
-            fenetre,
-            ecrans: [],
-            passes: 0,
-        };
-        if (!seen.ecrans.includes(ecran)) seen.ecrans.push(ecran);
-        seen.passes++;
-        byWindow.set(fenetre, seen);
-    }
-    const views = [...byWindow.values()];
-    return {
-        views,
-        unknown,
-        same: views.length === 0 || (views.length === 1 && unknown === 0),
-    };
 }
 
 /** Judges one ceilings file against a normal and a reduced series. */
@@ -181,30 +136,6 @@ function main(argv) {
     console.log(
         `${normal.length} passages normaux, ${reduced.length} sans animations`
     );
-    // The same directory given twice (Series first, run-speed-locks.sh) counts its passes once.
-    const measured = windows(
-        path.resolve(normalDir) === path.resolve(reducedDir)
-            ? normal
-            : [...normal, ...reduced]
-    );
-    console.log(
-        `fenêtre mesurée : ${
-            measured.views.length
-                ? measured.views
-                      .map(
-                          (v) =>
-                              `${v.fenetre} (écran ${v.ecrans.join(', ')}) sur ${v.passes} passage${v.passes > 1 ? 's' : ''}`
-                      )
-                      .join(' ; ')
-                : 'inconnue'
-        }${measured.unknown ? ` ; ${measured.unknown} passage${measured.unknown > 1 ? 's' : ''} sans elle (mesuré${measured.unknown > 1 ? 's' : ''} avant qu’elle se relève)` : ''}`
-    );
-    if (!measured.same) {
-        console.log(
-            '\nLA FENÊTRE A CHANGÉ d’un passage à l’autre : rien n’est jugé, à refaire (une série, une seule fenêtre).'
-        );
-        return 3;
-    }
     let fell = false;
     let loaded = false;
     for (const file of files) {

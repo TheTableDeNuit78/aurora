@@ -1,7 +1,4 @@
-import {
-    createSerialDetailRetry,
-    createVodDetailRetry,
-} from './vod-details-retry';
+import { createVodDetailRetry } from './vod-details-retry';
 
 function createDeferred() {
     let resolve!: () => void;
@@ -77,63 +74,5 @@ describe('createVodDetailRetry', () => {
         expect(store.fetchVodDetailsWithMetadata).toHaveBeenCalledWith(
             expect.objectContaining({ vodId: '2' })
         );
-    });
-});
-
-// 3R-FICHE-HORS-LIGNE-F5 (C487 C; Hugo, 10 Dec 2026 at 20:54: « impossible de
-// charger cette fiche. C'est quand je n'ai pas de connexion »): a series
-// sheet that did not come is retried the same way.
-describe('createSerialDetailRetry', () => {
-    it('asks the series shown at the press again, greyed until it is handled, once at a time', async () => {
-        const answer = createDeferred();
-        let serialId = '41';
-        const store = {
-            fetchSerialDetailsWithMetadata: jest.fn(() => answer.promise),
-        };
-        const retry = createSerialDetailRetry({
-            store,
-            serialId: () => serialId,
-            categoryId: () => 12,
-        });
-        serialId = '42';
-
-        const done = retry.retry();
-        expect(store.fetchSerialDetailsWithMetadata).toHaveBeenCalledWith({
-            serialId: '42',
-            categoryId: 12,
-            refresh: true,
-        });
-        expect(retry.pending()).toBe(true);
-        await retry.retry();
-        expect(store.fetchSerialDetailsWithMetadata).toHaveBeenCalledTimes(1);
-
-        answer.resolve();
-        await done;
-        expect(retry.pending()).toBe(false);
-    });
-
-    it('asks quietly only when the sheet retries by itself', async () => {
-        const store = {
-            fetchSerialDetailsWithMetadata: jest.fn(() => Promise.resolve()),
-        };
-        const retry = createSerialDetailRetry({
-            store,
-            serialId: () => '42',
-            categoryId: () => 12,
-        });
-
-        await retry.retry({ quiet: true });
-        expect(store.fetchSerialDetailsWithMetadata).toHaveBeenLastCalledWith({
-            serialId: '42',
-            categoryId: 12,
-            refresh: true,
-            quiet: true,
-        });
-        await retry.retry();
-        expect(store.fetchSerialDetailsWithMetadata).toHaveBeenLastCalledWith({
-            serialId: '42',
-            categoryId: 12,
-            refresh: true,
-        });
     });
 });

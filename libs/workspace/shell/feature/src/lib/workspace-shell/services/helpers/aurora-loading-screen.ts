@@ -241,19 +241,3 @@ export function auroraLoadingServerLabel(
         return null;
     }
 }
-
-/**
- * 3R-CHARGEMENT-SERVEUR-DEUX-FOIS: the server beside the account's name, unless
- * the name already is it — the welcome names an account after its address, and
- * the head said « <host> · <host> ». Its port alone is no news either.
- */
-export function auroraLoadingHeadServer(
-    account: string | null,
-    server: string | null
-): string | null {
-    if (!server) return null;
-    const name = account?.trim().toLowerCase();
-    if (!name) return server;
-    const host = server.toLowerCase();
-    return name === host || name === host.replace(/:\d+$/, '') ? null : server;
-}

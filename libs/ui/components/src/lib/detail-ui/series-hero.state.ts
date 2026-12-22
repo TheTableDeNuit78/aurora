@@ -18,10 +18,6 @@ import {
     type TmdbSeriesStatus,
 } from '@iptvnator/shared/interfaces';
 import { castMembersFromNames, splitPeopleNames } from './cast-crew.util';
-import {
-    SEASON_DISK_ACTION,
-    seasonDiskSection,
-} from './series-season-disk-menu';
 import type { VodMoreMenuSection } from './vod-more-menu.model';
 
 /** The next episode to play, as the quick-start helpers describe it. */
@@ -244,13 +240,9 @@ export const SERIES_MENU_ACTION = {
     SeriesWatched: 'series-watched',
     ResetProgress: 'reset-progress',
     Sources: 'sources',
-    // 3R-LECTEURS-P18F-2-3: 'external-player' (« lecteur externe ») is gone:
-    // no menu row has carried it since every episode plays in the app.
+    ExternalPlayer: 'external-player',
     CopyUrl: 'copy-url',
     DownloadSeason: 'download-season',
-    /** C262: the season's disk rows (`series-season-disk-menu.ts`). */
-    SeasonRedownload: SEASON_DISK_ACTION.Redownload,
-    SeasonRemoveFromDisk: SEASON_DISK_ACTION.RemoveFromDisk,
     ShowInCategory: 'show-in-category',
     HideFromContinueWatching: 'hide-continue-watching',
 } as const;
@@ -305,11 +297,14 @@ export interface SeriesMenuInput {
     readonly seriesCountKnown: boolean;
     readonly seriesActionDisabled: boolean;
     readonly hasProgress: boolean;
-    /** An episode plays: its next position tick would undo a reset. */
+    /** An episode plays or launches: its next position tick would undo a reset. */
     readonly playbackActive: boolean;
+    /** A start has not settled: another launch would double it. */
+    readonly startPending: boolean;
     /** A season/series watched batch still persists: a reset request is refused meanwhile. */
     readonly watchBatchRunning: boolean;
     readonly sourcesCount: number;
+    readonly externalPlayerHint: 'MPV' | 'VLC' | null;
     readonly copyUrlEpisodeCode: string | null;
     readonly downloadVisible: boolean;
     readonly downloadCount: number;
@@ -322,12 +317,7 @@ export interface SeriesMenuInput {
 export type SeriesDownloadMenuInput = Pick<
     SeriesMenuInput,
     'downloadVisible' | 'downloadCount' | 'downloadDisabled' | 'downloadBusy'
-> & {
-    /** C262: the selected season's episodes on the disk; no disk rows at 0. */
-    readonly diskCount?: number;
-    /** C262: one of the season's disk actions runs. */
-    readonly diskBusy?: boolean;
-};
+>;
 
 /** The selected season's download row, worded by the menu that holds it. */
 function seasonDownloadItem(
@@ -352,22 +342,9 @@ function seasonDownloadItem(
 export function buildSeriesDownloadSections(
     input: SeriesDownloadMenuInput
 ): VodMoreMenuSection[] {
-    if (!input.downloadVisible) {
-        return [];
-    }
-    const sections: VodMoreMenuSection[] = [
-        { items: [seasonDownloadItem(input, 'DOWNLOADS.WHOLE_SEASON')] },
-    ];
-    const diskCount = input.diskCount ?? 0;
-    if (diskCount > 0) {
-        sections.push(
-            seasonDiskSection(
-                diskCount,
-                Boolean(input.diskBusy) || input.downloadBusy
-            )
-        );
-    }
-    return sections;
+    return input.downloadVisible
+        ? [{ items: [seasonDownloadItem(input, 'DOWNLOADS.WHOLE_SEASON')] }]
+        : [];
 }
 
 /**
@@ -411,6 +388,16 @@ export function buildSeriesMenuSections(
             hint: input.sourcesCount,
             kind: 'sources',
             testId: 'vod-menu-sources',
+        });
+    }
+    if (input.externalPlayerHint) {
+        source.push({
+            id: SERIES_MENU_ACTION.ExternalPlayer,
+            labelKey: 'PORTALS.DETAIL.OPEN_IN_EXTERNAL_PLAYER',
+            icon: 'open_in_new',
+            hint: input.externalPlayerHint,
+            disabled: input.startPending,
+            testId: 'vod-menu-external',
         });
     }
     if (input.copyUrlEpisodeCode) {

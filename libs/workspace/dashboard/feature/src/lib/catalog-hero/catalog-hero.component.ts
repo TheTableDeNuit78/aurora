@@ -45,8 +45,6 @@ export class CatalogHeroComponent {
     readonly contentType = input<'vod' | 'series'>('vod');
     /** Changes when the page's catalogue may have changed. */
     readonly revision = input(0);
-    /** The page's catalogue is still loading (an account being imported). */
-    readonly importing = input(false);
     private readonly settings = inject(SettingsStore);
     /** The grid's own size, the one the page's size pill sets. */
     protected readonly coverSize = computed<CoverSize>(
@@ -59,7 +57,6 @@ export class CatalogHeroComponent {
             sources.playlistId.set(this.playlistId());
             sources.contentType.set(this.contentType());
             sources.revision.set(this.revision());
-            sources.importing.set(this.importing());
         });
     }
 }

@@ -7,11 +7,20 @@ import {
     XtreamHiddenTitlesService,
 } from '../../services/xtream-hidden-titles.service';
 import type { ContentType } from '../../xtream-state';
+import {
+    type ShownListStore,
+    withoutMutedTitles,
+} from './with-muted-titles.feature';
 import { mergeWhenOn } from './with-selection-content.util';
 import type {
     XtreamMergeDuplicates,
     XtreamSelectionItem,
 } from './with-selection.models';
+import {
+    hideWatchedOn,
+    type WatchedListStore,
+    withoutWatchedTitles,
+} from './with-watched-titles.feature';
 
 /** The name a catalog row is hidden by (`title` in the database, `name` from the API). */
 export function hiddenTitleNameOf(item: {
@@ -75,9 +84,9 @@ export function withoutHiddenTitles(
         : items;
 }
 
-/** {@link withoutHiddenTitles}, then « Sans doublons » where it is on. */
+/** {@link withoutSetAsideTitles}, then « Sans doublons » where it is on. */
 export function shownTitles(
-    store: HiddenListStore & {
+    store: Parameters<typeof withoutSetAsideTitles>[0] & {
         readonly mergeDuplicates: Signal<XtreamMergeDuplicates>;
     },
     items: XtreamSelectionItem[]
@@ -85,6 +94,38 @@ export function shownTitles(
     return mergeWhenOn(
         store.selectedContentType(),
         store.mergeDuplicates(),
-        withoutHiddenTitles(store, items)
+        withoutSetAsideTitles(store, items)
+    );
+}
+
+/**
+ * Whether « Masquer les vus » alone left nothing to show: what its switch
+ * hides is the only thing missing (not an empty category, not a rating).
+ */
+export function emptiedByWatched(
+    store: ShownListStore & HiddenListStore & WatchedListStore,
+    items: XtreamSelectionItem[],
+    shown: readonly unknown[]
+): boolean {
+    return (
+        shown.length === 0 &&
+        hideWatchedOn(store) &&
+        withoutMutedTitles(store, withoutHiddenTitles(store, items)).length > 0
+    );
+}
+
+/**
+ * The list without what the user set aside: the finished titles when their
+ * switch is on, the titles hidden by hand, then the muted ones when theirs is
+ * — all before « Sans doublons ». The finished ones first: a copy that was
+ * seen says so for its title even when it is muted or hidden itself.
+ */
+export function withoutSetAsideTitles(
+    store: ShownListStore & HiddenListStore & WatchedListStore,
+    items: XtreamSelectionItem[]
+): XtreamSelectionItem[] {
+    return withoutMutedTitles(
+        store,
+        withoutHiddenTitles(store, withoutWatchedTitles(store, items))
     );
 }

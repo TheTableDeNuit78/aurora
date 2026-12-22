@@ -12,7 +12,6 @@ interface TargetConfiguration {
     configurations?: Record<string, Record<string, unknown>>;
     dependsOn?: unknown;
     executor?: unknown;
-    inputs?: unknown;
     options?: Record<string, unknown>;
 }
 
@@ -81,6 +80,9 @@ function readResolvedWebBuildTask(): NxGraphTask | undefined {
 
 const e2eProject = readProject('apps/electron-backend-e2e/project.json');
 const electronProject = readProject('apps/electron-backend/project.json');
+const remoteControlProject = readProject(
+    'apps/remote-control-web/project.json'
+);
 const webProject = readProject('apps/web/project.json');
 
 test('the performance harness target runs only Node performance specs', () => {
@@ -119,6 +121,7 @@ test('the web performance build keeps production renderer behavior with profilin
     assert.ok(production, 'web:build must define production');
     assert.ok(performance, 'web:build must define electron-performance');
     assert.equal(performance['baseHref'], './');
+    assert.equal(performance['serviceWorker'], false);
     assert.deepEqual(performance['optimization'], production['optimization']);
     assert.equal(performance['outputHashing'], production['outputHashing']);
     // The only difference is the environment: production values plus the
@@ -248,6 +251,21 @@ test('the resolved web build cache output is the renderer directory', () => {
     assert.deepEqual(task.outputs, ['dist/apps/web']);
 });
 
+test('the remote-control performance build keeps optimized hashed output with profiling source maps', () => {
+    const build = remoteControlProject.targets['build'];
+    const production = build.configurations?.['production'];
+    const performance = build.configurations?.['electron-performance'];
+
+    assert.ok(production, 'remote-control-web:build must define production');
+    assert.ok(
+        performance,
+        'remote-control-web:build must define electron-performance'
+    );
+    assert.equal(performance['optimization'], true);
+    assert.equal(performance['outputHashing'], production['outputHashing']);
+    assert.equal(performance['sourceMap'], true);
+});
+
 test('the Electron performance build keeps production main-process behavior with profiling source maps', () => {
     const build = electronProject.targets['build'];
     const production = build.configurations?.['production'];
@@ -279,10 +297,8 @@ test('the regular Electron build keeps its existing renderer dependency contract
             dependency['target'] === 'build'
     );
 
-    // 3R-TELECOMMANDE-SUPPRIMER-F5: the remote control's app left; the
-    // renderer is the only page Electron builds.
     assert.deepEqual(rendererBuild, {
-        projects: ['web'],
+        projects: ['web', 'remote-control-web'],
         target: 'build',
     });
 });
@@ -298,6 +314,17 @@ test('the web performance wrapper selects the profiling configuration', () => {
     );
 });
 
+test('the remote-control performance wrapper selects the profiling configuration', () => {
+    const target = remoteControlProject.targets['build-performance'];
+
+    assert.ok(target, 'remote-control-web must define build-performance');
+    assert.equal(target.executor, 'nx:run-commands');
+    assert.equal(
+        target.options?.['command'],
+        'pnpm nx run remote-control-web:build:electron-performance'
+    );
+});
+
 test('the Electron performance wrapper owns build dependencies before its profiled build', () => {
     const target = electronProject.targets['build-performance'];
 
@@ -305,8 +332,9 @@ test('the Electron performance wrapper owns build dependencies before its profil
     assert.equal(target.executor, 'nx:run-commands');
     assert.deepEqual(target.dependsOn, [
         'electron-backend:build-worker-performance',
+        'electron-backend:build-embedded-mpv',
         {
-            projects: ['web'],
+            projects: ['web', 'remote-control-web'],
             target: 'build-performance',
         },
     ]);
@@ -314,16 +342,6 @@ test('the Electron performance wrapper owns build dependencies before its profil
         target.options?.['command'],
         'pnpm nx run electron-backend:build:electron-performance --excludeTaskDependencies'
     );
-});
-
-test('no Electron build builds or packages the removed embedded MPV addon', () => {
-    // C318 c (3b3a): the embedded MPV player left the app, so its native
-    // addon is no longer built, depended on, nor copied next to main.app.js.
-    const projectText = JSON.stringify(electronProject);
-
-    assert.equal(electronProject.targets['build-embedded-mpv'], undefined);
-    assert.doesNotMatch(projectText, /embedded-mpv/);
-    assert.doesNotMatch(projectText, /native\/build\/Release/);
 });
 
 test('the Electron performance wrapper builds optimized source-mapped workers', () => {

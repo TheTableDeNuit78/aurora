@@ -82,8 +82,8 @@ interface DeferredPlay {
  * leaving the handoff pending forever.
  *
  * Playback waits until the channels on screen are the genre's: `playChannel`
- * → `navigation.prepare` captures the displayed rows as the zap order,
- * and the store serves a category a tick after
+ * → `navigation.prepare` captures the displayed rows as the remote/numeric
+ * channel order, and the store serves a category a tick after
  * `setSelectedCategory` — even from the full-list cache — so playing right
  * away would capture the previous scope's queue. The store answers "whose
  * channels are these?" with `itvChannelsCategory`; array identity cannot,

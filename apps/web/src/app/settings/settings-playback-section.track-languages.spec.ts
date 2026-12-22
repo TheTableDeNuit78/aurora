@@ -13,7 +13,7 @@ import { SettingsPlaybackSectionComponent } from './settings-playback-section.co
  * picked; the players read them (`libs/ui/playback`, the fenêtre 4).
  */
 describe('SettingsPlaybackSectionComponent — preferred track languages', () => {
-    async function render(player = VideoPlayer.Html5Player) {
+    async function render(player = VideoPlayer.VideoJs) {
         await TestBed.configureTestingModule({
             imports: [
                 SettingsPlaybackSectionComponent,
@@ -34,6 +34,7 @@ describe('SettingsPlaybackSectionComponent — preferred track languages', () =>
             SettingsPlaybackSectionComponent
         );
         fixture.componentRef.setInput('form', form);
+        fixture.componentRef.setInput('players', []);
         fixture.componentRef.setInput('streamFormatEnum', StreamFormat);
         fixture.detectChanges();
         const loader = TestbedHarnessEnvironment.loader(fixture);
@@ -111,19 +112,45 @@ describe('SettingsPlaybackSectionComponent — preferred track languages', () =>
         expect(form.value.preferredAudioLanguage).toBe('en');
         expect(form.value.preferredSubtitleLanguage).toBe('fr');
     });
+
+    it.each([VideoPlayer.MPV, VideoPlayer.VLC, VideoPlayer.EmbeddedMpv])(
+        'stays offered with %s',
+        async (player) => {
+            const { fixture } = await render(player);
+
+            expect(
+                (fixture.nativeElement as HTMLElement).querySelector(
+                    '[data-test-id="track-languages-card"]'
+                )
+            ).not.toBeNull();
+        }
+    );
 });
 
 function createForm(player: VideoPlayer): FormGroup {
     return new FormGroup({
         player: new FormControl(player),
         webPlayerSharedControls: new FormControl(true),
+        playerAmbientMode: new FormControl(false),
         detailTrailerBackdrop: new FormControl(false),
         showCaptions: new FormControl(false),
         playerUpNextRail: new FormControl(true),
         seriesAutoplay: new FormControl(true),
+        autoSkipIntro: new FormControl(true),
         playerUpNextCard: new FormControl(true),
         fullscreenChannelPanel: new FormControl(true),
         streamFormat: new FormControl(StreamFormat.AutoStreamFormat),
+        openStreamOnDoubleClick: new FormControl(false),
+        showExternalPlaybackBar: new FormControl(true),
+        embeddedMpvFrameCopy: new FormControl(false),
+        embeddedMpvExtraOptions: new FormControl(''),
+        embeddedMpvAutoReconnect: new FormControl(true),
+        mpvPlayerPath: new FormControl(''),
+        mpvPlayerArguments: new FormControl(''),
+        mpvReuseInstance: new FormControl(false),
+        vlcPlayerPath: new FormControl(''),
+        vlcPlayerArguments: new FormControl(''),
+        vlcReuseInstance: new FormControl(false),
         vodAutoFailover: new FormControl(false),
         preferredAudioLanguage: new FormControl(''),
         preferredSubtitleLanguage: new FormControl(''),

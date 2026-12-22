@@ -1,3 +1,4 @@
+import { CommonModule } from '@angular/common';
 import {
     Component,
     computed,
@@ -6,11 +7,11 @@ import {
 } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { MatDialogModule, MAT_DIALOG_DATA } from '@angular/material/dialog';
+import { MatIconModule } from '@angular/material/icon';
 import { TranslateModule } from '@ngx-translate/core';
-import {
-    DialogFooterDirective,
-    DialogShellComponent,
-} from '@iptvnator/ui/components';
+import { ServerStorageStatusService } from '@iptvnator/services';
+import { DialogFooterDirective, DialogShellComponent } from '@iptvnator/ui/components';
+import { SOURCE_TYPE_ICONS } from '@iptvnator/shared/interfaces';
 import { PlaylistStorageBackend } from '@iptvnator/services';
 
 export interface SettingsDeleteAllPlaylistsDialogData {
@@ -24,6 +25,7 @@ export interface SettingsDeleteAllPlaylistsDialogData {
 
 type SettingsDeleteSummaryItem = {
     count: number;
+    icon: string;
     id: 'm3u' | 'xtream' | 'stalker';
     labelKey: string;
 };
@@ -34,10 +36,12 @@ type SettingsDeleteSummaryItem = {
     styleUrls: ['./settings-delete-all-playlists-dialog.component.scss'],
     changeDetection: ChangeDetectionStrategy.OnPush,
     imports: [
+        CommonModule,
         DialogFooterDirective,
         DialogShellComponent,
         MatButtonModule,
         MatDialogModule,
+        MatIconModule,
         TranslateModule,
     ],
 })
@@ -45,46 +49,35 @@ export class SettingsDeleteAllPlaylistsDialogComponent {
     readonly sharedLibrary = inject(PlaylistStorageBackend).kind() === 'server';
     readonly dialogData =
         inject<SettingsDeleteAllPlaylistsDialogData>(MAT_DIALOG_DATA);
-    /**
-     * One source: the box speaks of « la seule source » and « cette source »,
-     * never « les 1 sources », « toutes les sources » or « ces sources ».
-     */
-    private readonly single = this.dialogData.summary.total === 1;
-    readonly titleKey = this.single
-        ? 'SETTINGS.REMOVE_DIALOG.TITLE_ONE'
-        : 'SETTINGS.REMOVE_DIALOG.TITLE';
-    readonly messageKey = this.single
-        ? 'SETTINGS.REMOVE_DIALOG.MESSAGE_ONE'
-        : 'SETTINGS.REMOVE_DIALOG.MESSAGE';
+    /** Self-hosted server storage: the playlists go for every device. */
+    readonly clearsServer = inject(ServerStorageStatusService).isActive;
 
-    /** The kinds he has: « M3U 0 » tells nothing. */
-    readonly summaryItems = computed<SettingsDeleteSummaryItem[]>(() => {
-        const { m3u, xtream, stalker } = this.dialogData.summary;
-        const kinds: SettingsDeleteSummaryItem[] = [
-            { id: 'm3u', count: m3u, labelKey: 'HOME.PLAYLIST_TYPES.M3U' },
-            {
-                id: 'xtream',
-                count: xtream,
-                labelKey: 'HOME.PLAYLIST_TYPES.XTREAM',
-            },
-            {
-                id: 'stalker',
-                count: stalker,
-                labelKey: 'HOME.PLAYLIST_TYPES.STALKER',
-            },
-        ];
-        return kinds.filter((kind) => kind.count > 0);
-    });
+    readonly summaryItems = computed<SettingsDeleteSummaryItem[]>(() => [
+        {
+            id: 'm3u',
+            count: this.dialogData.summary.m3u,
+            icon: SOURCE_TYPE_ICONS.m3u,
+            labelKey: 'HOME.PLAYLIST_TYPES.M3U',
+        },
+        {
+            id: 'xtream',
+            count: this.dialogData.summary.xtream,
+            icon: SOURCE_TYPE_ICONS.xtream,
+            labelKey: 'HOME.PLAYLIST_TYPES.XTREAM',
+        },
+        {
+            id: 'stalker',
+            count: this.dialogData.summary.stalker,
+            icon: SOURCE_TYPE_ICONS.stalker,
+            labelKey: 'HOME.PLAYLIST_TYPES.STALKER',
+        },
+    ]);
 
     readonly consequenceKeys = [
-        this.single
-            ? 'SETTINGS.REMOVE_DIALOG.CONSEQUENCE_FAVORITES_ONE'
-            : 'SETTINGS.REMOVE_DIALOG.CONSEQUENCE_FAVORITES',
+        'SETTINGS.REMOVE_DIALOG.CONSEQUENCE_FAVORITES',
         'SETTINGS.REMOVE_DIALOG.CONSEQUENCE_RECENTLY_VIEWED',
         'SETTINGS.REMOVE_DIALOG.CONSEQUENCE_PLAYBACK',
-        this.single
-            ? 'SETTINGS.REMOVE_DIALOG.CONSEQUENCE_DOWNLOADS_ONE'
-            : 'SETTINGS.REMOVE_DIALOG.CONSEQUENCE_DOWNLOADS',
+        'SETTINGS.REMOVE_DIALOG.CONSEQUENCE_DOWNLOADS',
         'SETTINGS.REMOVE_DIALOG.CONSEQUENCE_XTREAM_CACHE',
     ] as const;
 }

@@ -106,33 +106,3 @@ export async function holdIpcChannel(
             }, channel),
     };
 }
-
-/**
- * Makes every later invocation of `channel` wait `delayMs` before it runs: a
- * slow machine, for what is raced against its answer.
- */
-export async function delayIpcChannel(
-    app: LaunchedElectronApp,
-    channel: string,
-    delayMs: number
-): Promise<void> {
-    await app.electronApp.evaluate(
-        (_electron, { name, ms }) => {
-            const scope = globalThis as HoldGlobal;
-            if (!scope.__ipcChannelHoldInstalled?.includes(name)) {
-                throw new Error(`IPC channel ${name} has no hold installed`);
-            }
-            const holds = (scope.__ipcChannelHolds ??= {});
-            holds[name] = {
-                waiting: 0,
-                get gate() {
-                    return new Promise<void>((resolve) => {
-                        setTimeout(resolve, ms);
-                    });
-                },
-                release: () => undefined,
-            };
-        },
-        { name: channel, ms: delayMs }
-    );
-}

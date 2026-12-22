@@ -103,12 +103,9 @@ test('@xtream Direct switches its tiles to rows, and its sizes set the tiles’ 
     ).toEqual(['1px', '0px', 'rgba(0, 0, 0, 0)']);
     await page.screenshot({ path: testInfo.outputPath('direct-liste.png') });
 
-    // Kept for Direct's next visit. The reload reads the catalogue again: on
-    // a loaded machine that outlasts the default 5 s.
+    // Kept for Direct's next visit.
     await page.reload();
-    await expect(grid.locator('mat-card.grid-card--row').first()).toBeVisible({
-        timeout: 30_000,
-    });
+    await expect(grid.locator('mat-card.grid-card--row').first()).toBeVisible();
     await expect(page.getByTestId('live-view-list')).toHaveAttribute(
         'aria-pressed',
         'true'

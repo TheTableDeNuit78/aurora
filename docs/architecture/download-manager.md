@@ -319,10 +319,9 @@ available after restart and after the source archive expires.
   `DownloadItemAction` values and do not inject the download service, router,
   dialogs, or snackbars.
   The fixed header and filter row sit above one vertical scroll owner. The
-  « On disk » tab (`DownloadDiskTabComponent`) holds the total, the title
-  filter, « Posters / List », « Rescan » and the kind pills;
-  `DownloadLibraryComponent`, below them, only shows the space bar and the
-  posters. The queue's bordered panel wraps only the row list. Queue rows
+  queue and library sections share one heading treatment (the dashboard-rail
+  title style with an `.app-count-badge` item count) so same-level sections
+  read alike; the queue's bordered panel wraps only the row list. Queue rows
   expose exactly one visible primary action — pause, resume, or retry — while
   cancel, copy-URL, and remove live in the row's overflow menu, so two
   adjacent destructive icons never compete. Completed movies
@@ -371,13 +370,6 @@ available after restart and after the source archive expires.
   available, grouped into seasons; every episode Play and Show in folder action
   targets that row's local file. The provider's other seasons and episodes are
   deliberately absent from this view.
-- That view is drawn as the sheet it stands for. Its buttons are the sheets'
-  own `app-detail-action-button` and `app-vod-more-menu`; its seasons and its
-  episode rows take the values of `season-tabs.component.scss`
-  (`look="text"`) and `episode-item.component.scss` (a list row), which
-  `download-offline-detail.look.spec.ts` compares. A row shows the episode's
-  stored still, else the series poster, else its number: both images may need
-  the Internet, so one that fails gives way to the next.
 - `View in portal` resolves an exact category/item route for Xtream. For
   Stalker it accepts a matching recently-viewed snapshot only when its raw
   movie/regular-series/VOD-series markers agree with the download type, so
@@ -475,8 +467,8 @@ available after restart and after the source archive expires.
 Aurora records no broadcast (C125, Hugo, 24 Nov 2026: the recordings leave
 the app entirely). The main process has no recording tracker, no startup
 repair of recording rows, no guide-scheduled captures and no `RECORDINGS_*`
-IPC any more, and the preload offers none of them; the embedded MPV player,
-whose doc said the same, left the app afterwards (C318 c). The `recordings`
+IPC any more, and the preload offers none of them; see "No Live Stream
+Recording" in `docs/architecture/embedded-mpv-native.md`. The `recordings`
 table stays in the SQLite schema (C127 a). Files already recorded stay on
 disk: nothing deletes them.
 

@@ -8,7 +8,6 @@ import type {
 import { XTREAM_DATA_SOURCE } from '../data-sources/xtream-data-source.interface';
 import { XtreamApiService } from '../services/xtream-api.service';
 import { stripXtreamSerieInfoPlaceholders } from './xtream-detail-metadata';
-import { XtreamCategoryRowsAhead } from './xtream-category-rows-ahead';
 import { xtreamDetailsAnswerKey } from './xtream-details-request-guard';
 import {
     XTREAM_SHEET_AHEAD_FRESH_MS,
@@ -99,7 +98,6 @@ export class XtreamSheetPrefetch {
     private readonly airing = inject(TmdbAiringService);
     private readonly kept = inject(XtreamKeptSheets);
     private readonly positionsAhead = inject(XtreamPositionsAhead);
-    private readonly categoriesAhead = inject(XtreamCategoryRowsAhead);
     private readonly logger = createLogger('XtreamSheetPrefetch');
     private readonly queue = createSheetPrefetchQueue();
     private readonly spare: AheadStore[] = [];
@@ -183,9 +181,6 @@ export class XtreamSheetPrefetch {
         urgent: boolean
     ): void {
         if (target.kind !== 'vod' && target.kind !== 'series') return;
-        // The sheet's category line (`XtreamCategoryRowsAhead`): a local read,
-        // outside the queue — a sheet whole already still wants it.
-        this.categoriesAhead.readAhead(source.playlistId, target.kind);
         const id = String(target.id);
         const key = xtreamDetailsAnswerKey(target.kind, source.playlistId, id);
         const run =

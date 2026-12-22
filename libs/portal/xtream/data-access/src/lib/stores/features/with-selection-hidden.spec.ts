@@ -11,6 +11,7 @@ import {
     withHiddenTitles,
     withoutHiddenTitles,
 } from './with-hidden-titles.feature';
+import { withMutedTitles } from './with-muted-titles.feature';
 import { PlaybackPositionsState } from './with-playback-positions.feature';
 import { withSelection } from './with-selection.feature';
 
@@ -37,31 +38,27 @@ const series = [
     { xtream_id: 1, category_id: '1', title: 'Film 1 (2020) 4K', added: '2' },
     { xtream_id: 900, category_id: '1', title: 'Dark', added: '1' },
 ];
-const createTestStore = () =>
-    signalStore(
-        { protectedState: false },
-        withState({
-            vodStreams: movies,
-            vodCategories: [{ category_id: '1' }],
-            serialStreams: series,
-            serialCategories: [{ category_id: '1' }],
-        }),
-        withState<
-            PlaybackPositionsState & { currentPlaylist: { id: string } | null }
-        >({
-            currentPlaylist: { id: 'a' },
-            playbackPositions: new Map(),
-            seriesPositions: new Map(),
-            positionsPlaylistId: 'a',
-            positionsLoadState: 'ready',
-        }),
-        withHiddenTitles(),
-        withSelection()
-    );
-let TestStore: ReturnType<typeof createTestStore>;
-beforeEach(() => {
-    TestStore = createTestStore();
-});
+const TestStore = signalStore(
+    { protectedState: false },
+    withState({
+        vodStreams: movies,
+        vodCategories: [{ category_id: '1' }],
+        serialStreams: series,
+        serialCategories: [{ category_id: '1' }],
+    }),
+    withState<
+        PlaybackPositionsState & { currentPlaylist: { id: string } | null }
+    >({
+        currentPlaylist: { id: 'a' },
+        playbackPositions: new Map(),
+        seriesPositions: new Map(),
+        positionsPlaylistId: 'a',
+        positionsLoadState: 'ready',
+    }),
+    withMutedTitles(),
+    withHiddenTitles(),
+    withSelection()
+);
 
 describe('catalog « Masquer ce titre » (C73 B)', () => {
     let store: InstanceType<typeof TestStore>;
@@ -137,6 +134,14 @@ describe('catalog « Masquer ce titre » (C73 B)', () => {
         // Film 1's 4K copy is hidden: its FHD copy (2) stands for it.
         expect(ids().slice(0, 2)).toEqual([2, 3]);
         expect(ids()).toHaveLength(61);
+    });
+
+    it('lets the muted switch and the hidden list work together', () => {
+        store.setMutedVod('a', new Set([3]));
+        store.setHideMutedVod(true);
+        hidden.hide('vod', 'Film 1 (2020) 4K');
+        expect(ids().slice(0, 3)).toEqual([2, 4, 5]);
+        expect(ids()).toHaveLength(120);
     });
 
     it('keeps the scroll spot of the list when a title is hidden', () => {

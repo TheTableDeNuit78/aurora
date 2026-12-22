@@ -8,7 +8,7 @@ import {
     input,
     output,
 } from '@angular/core';
-import { NgTemplateOutlet } from '@angular/common';
+import { DatePipe, NgTemplateOutlet } from '@angular/common';
 import { MatButtonModule } from '@angular/material/button';
 import { MatCardModule } from '@angular/material/card';
 import { MatIcon } from '@angular/material/icon';
@@ -16,7 +16,6 @@ import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { MatTooltip } from '@angular/material/tooltip';
 import { DomSanitizer, SafeHtml } from '@angular/platform-browser';
 import { TranslatePipe } from '@ngx-translate/core';
-import { inGridTitleIds } from './grid-title-ids';
 import { auroraIconHtml } from '@iptvnator/ui/icons';
 import { applyChannelNameStrip } from '@iptvnator/shared/m3u-utils';
 import {
@@ -24,6 +23,7 @@ import {
     EpgProgram,
     readProviderRating,
 } from '@iptvnator/shared/interfaces';
+import { getProgramTimeMs } from '@iptvnator/ui/epg';
 import {
     PortalSeriesBadge,
     PortalWatchState,
@@ -46,13 +46,10 @@ import {
     GridCardLabels,
     gridCardName,
     gridCardQualityClass,
-    gridCardTooltip,
 } from './grid-card-labels';
 import { createGridCardCountries } from './grid-card-countries';
 import { createGridChannelTiles } from './grid-channel-tiles';
 import { gridFlightKey, gridPaintedPoster } from './grid-poster-flight';
-import { revealGridCard } from './grid-top-title';
-import { createGridTopTitleKeeper } from './grid-top-title-keeper';
 import { watchGridVisibleItems } from './grid-visible-items';
 import { createGridWindow } from './grid-window.controller';
 import { LogoLoadedDirective } from './logo-loaded.directive';
@@ -74,6 +71,8 @@ export interface GridListItem {
     rating?: string | number;
     rating_imdb?: string | number;
     progress?: number;
+    epgProgram?: EpgProgram;
+    epgProgress?: number;
     watchState?: PortalWatchState;
     seriesBadge?: PortalSeriesBadge | null;
     tv_archive?: number | string | null;
@@ -149,12 +148,9 @@ function normalizeArtworkUrl(value: string | undefined): string | undefined {
         './grid-list-aurora.scss',
         './grid-list-tiles.scss',
         './grid-list-rows.scss',
-        // On a phone held upright: Films' cards (T-CATALOGUE-B), then
-        // Direct's channels (T-TEL-CHAINES), last.
-        './grid-list-phone.scss',
-        './grid-list-channels-phone.scss',
     ],
     imports: [
+        DatePipe,
         NgTemplateOutlet,
         TranslatePipe,
         PlaylistErrorViewComponent,
@@ -184,13 +180,6 @@ function normalizeArtworkUrl(value: string | undefined): string | undefined {
 })
 export class GridListComponent {
     private readonly host: HTMLElement = inject(ElementRef).nativeElement;
-    /**
-     * C123 2 (Hugo, 24 Nov 2026: « deux oui »): a new cover size keeps the
-     * title at the top where it was (`grid-top-title.ts`).
-     */
-    readonly topTitle = createGridTopTitleKeeper(this.host, () =>
-        this.gridWindow.synchronize()
-    );
     /** The card's picture, and what broke (C160 b: its TMDB twin). */
     protected readonly artwork = new GridPosterArtwork(inject(PosterTwins));
     protected readonly eagerTileLogos = EAGER_TILE_LOGOS;
@@ -215,10 +204,20 @@ export class GridListComponent {
         return auroraIconHtml(this.sanitizer, materialName);
     }
 
+    readonly refinementActive = input(false);
+    /** What an emptied refinement says, and its button. */
+    readonly refinementEmptyKey = input('WORKSPACE.REFINE_HIDE_WATCHED_EMPTY');
+    readonly refinementClearKey = input('WORKSPACE.REFINE_WATCH_RESET');
     /** What an empty list shows instead of IPTVnator's own message. */
     readonly emptyTemplate = input<TemplateRef<unknown> | null>(null);
+    readonly sourceHasMore = input(false);
+    readonly loadMorePaused = input(false);
+    readonly continueLoading = output<void>();
+    readonly clearRefinement = output<void>();
     readonly items = input<GridListItem[]>([]);
     readonly isLoading = input<boolean>(false);
+    readonly showEpg = input(false);
+    readonly epgLoading = input(false);
     /**
      * C88 A: Direct's tiles, the programme on air per `String(xtream_id)`.
      * Null (every other grid) asks for nothing: no programme drawn from it,
@@ -227,10 +226,16 @@ export class GridListComponent {
     readonly tilePrograms = input<ReadonlyMap<string, GridTileProgram> | null>(
         null
     );
+    /**
+     * R4: Direct hears its tiles on screen even without the guide (its
+     * background sweep asks them first). False: as before, only with
+     * {@link tilePrograms}.
+     */
+    readonly reportVisible = input(false);
     // Before its output: on destroy it still reports an empty slice.
     protected readonly visibleItems = watchGridVisibleItems(
         this.items,
-        () => this.tilePrograms() !== null,
+        () => this.tilePrograms() !== null || this.reportVisible(),
         (visible) => this.visibleItemsChange.emit(visible),
         // A view or a size changes which channels are on screen, the
         // grid's box unchanged: the rows show other ones than the tiles.
@@ -244,6 +249,7 @@ export class GridListComponent {
             ? null
             : (this.tilePrograms()?.get(String(id)) ?? null);
     }
+    readonly activateOnDoubleClick = input(false);
     /** True while an infinite-scroll append is in flight (tail spinner). */
     readonly isAppending = input<boolean>(false);
     /** True when the latest append failed; renders the retry tail. */
@@ -343,34 +349,32 @@ export class GridListComponent {
      */
     readonly seenHintKey = input('WORKSPACE.SEEN_BADGE.HINT');
     /**
-     * Favourites' channels gone from the provider's catalogue, by
-     * `String(xtream_id)`, each with the key of the words that say so: the
-     * tile keeps its place, its logo faded under the old « ⚠ ». Null (every
-     * other grid) marks nothing: what a provider does not answer is never
-     * marked (3R-ENLEVER-NE-REPONDENT-PAS, Hugo, 18 Dec 2026 at 23:19).
+     * C72 A, C103 A: the ids of the titles known to answer without a byte,
+     * as their muted list keeps them (`mutedTitleIdOf`): the provider id,
+     * else a series' own id, else the stream's. A card keeps its place, its
+     * poster faded (the old `.mediaCard.muet .poster`); a channel's tile its
+     * logo faded under the old « ⚠ »; null fades nothing.
      */
-    readonly unavailable = input<ReadonlyMap<string, string> | null>(null);
-    protected unavailableKey(item: GridListItem): string | null {
-        return this.unavailable()?.get(String(item.xtream_id)) ?? null;
+    readonly mutedIds = input<ReadonlySet<string> | null>(null);
+    protected isMuted(item: GridListItem): boolean {
+        return this.inTitleIds(this.mutedIds(), item);
     }
     /**
-     * 3R-SONDE-ATTENTE-VISIBLE: Direct's channel whose start waits on
-     * « Compte plein », by its id ({@link inGridTitleIds}) — a spinner on its
-     * logo (after 300 ms, by CSS), the card busy. Null marks nothing.
-     */
-    readonly startingIds = input<ReadonlySet<string> | null>(null);
-    /**
      * Idée 22, C106 A: the ids whose sheet was opened on this account
-     * (`OpenedSheetsService`), read the same way: those cards
+     * (`OpenedSheetsService`), kept as `mutedIds` keeps them: those cards
      * drop « NOUVEAU ». Null keeps it on every new title, as before.
      */
     readonly openedIds = input<ReadonlySet<string> | null>(null);
-    /**
-     * Whether `item` is in `ids` ({@link inGridTitleIds}); the template reads
-     * `startingIds` with it.
-     */
-    protected inTitleIds(ids: ReadonlySet<string> | null, item: GridListItem) {
-        return inGridTitleIds(ids, item, this.type());
+    /** Whether `item` is in `ids`: its provider id, else a series' own, else the stream's. */
+    private inTitleIds(
+        ids: ReadonlySet<string> | null,
+        item: GridListItem
+    ): boolean {
+        if (!ids?.size) return false;
+        const id =
+            item.xtream_id ??
+            (this.type() === 'series' ? item.series_id : item.stream_id);
+        return id != null && id !== '' && ids.has(String(id));
     }
     /**
      * The page's category names, by `String(category_id)`, as the provider
@@ -387,7 +391,6 @@ export class GridListComponent {
     );
     protected readonly qualityClass = gridCardQualityClass;
     protected readonly cardBadgeOf = gridCardBadge;
-    protected readonly cardTooltip = gridCardTooltip;
     /** A card's name: what it shows, the title first ({@link gridCardName}). */
     protected cardLabel(
         title: string,
@@ -396,6 +399,13 @@ export class GridListComponent {
         rating: string | undefined
     ): string {
         return gridCardName(title, labels, badge, rating, this.postersOnly());
+    }
+    programDisplayMs(value: string, timestamp?: number | null): number {
+        return getProgramTimeMs(
+            value,
+            timestamp,
+            this.settingsStore.resolvedEpgOffsetMinutes()
+        );
     }
     protected readonly resolveRating = resolveGridRating;
     protected readonly ratingLabelKey = (item: GridListItem): string =>
@@ -474,11 +484,6 @@ export class GridListComponent {
         this.gridWindow.synchronize();
     }
 
-    /** The card focus came back to, whole in the view (`grid-top-title.ts`). */
-    revealCard(card: HTMLElement): void {
-        if (revealGridCard(this.host, card)) this.gridWindow.synchronize();
-    }
-
     protected shouldRenderArtworkPlaceholder(
         poster: string | undefined
     ): boolean {
@@ -497,6 +502,11 @@ export class GridListComponent {
             default:
                 return 'movie';
         }
+    }
+
+    protected onItemClick(item: GridListItem, event: MouseEvent): void {
+        if (!this.activateOnDoubleClick() || event.detail === 0)
+            this.open(item, event);
     }
 
     private readonly posterFlight = inject(PosterFlight);
@@ -526,6 +536,10 @@ export class GridListComponent {
             clientY = card.top + card.height / 2;
         }
         this.cardMenuRequested.emit({ item, clientX, clientY, event });
+    }
+
+    protected onItemDoubleClick(item: GridListItem, event: Event): void {
+        if (this.activateOnDoubleClick()) this.open(item, event);
     }
 
     /** Space activates like a click but must not scroll the grid. */

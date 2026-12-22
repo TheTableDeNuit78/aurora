@@ -10,8 +10,7 @@
 set -u
 HERE=$(cd "$(dirname "$0")" && pwd)
 ROOT=$(cd "$HERE/../.." && pwd)
-. "$HERE/main-folder.sh"
-MAIN=$(aurora_main_folder "$ROOT")
+MAIN=${AURORA_MAIN:-$(dirname "$ROOT")/nouvelle-aurora}
 OUT=${1:-$MAIN/.aurora/speed-locks/$(date +%Y%m%d-%H%M)-refresh}
 ROUNDS=${2:-7}
 AVANT=${3:-}

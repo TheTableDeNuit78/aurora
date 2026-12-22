@@ -95,8 +95,6 @@ export interface TmdbEnrichedCastMember {
 export interface TmdbRecommendation {
     tmdbId: number;
     title: string;
-    /** TMDB's original title, tried when `title` finds no catalog row */
-    originalTitle?: string;
     year: number | null;
     posterUrl: string | null;
 }

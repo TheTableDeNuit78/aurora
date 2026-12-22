@@ -2,12 +2,12 @@ import { InjectionToken } from '@angular/core';
 
 /**
  * Rollout switch for shared `app-player-controls` chrome on the web video
- * player (HTML5 with hls.js, mpegts.js and Shaka).
+ * engines (HTML5+hls.js, Video.js, ArtPlayer).
  *
  * DEFAULT ON. Users opt back out via `Settings.webPlayerSharedControls`; the
- * built-in HTML5 player consumes the injectable
- * {@link WEB_PLAYER_SHARED_CONTROLS} token and switches atomically between
- * shared controls and its legacy chrome.
+ * built-in HTML5, Video.js, and ArtPlayer implementations consume the
+ * injectable {@link WEB_PLAYER_SHARED_CONTROLS} token and switch atomically
+ * between shared controls and their legacy vendor chrome.
  */
 export const WEB_PLAYER_SHARED_CONTROLS_ENABLED = true;
 

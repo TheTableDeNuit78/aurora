@@ -10,19 +10,11 @@
         (click)="onChannelClick($event)"
         (dblclick)="commitGesture()"
     >
-        <!-- Its letters, not a TV icon (`guide-tv.html` `.logo.l28`, as the
-             Direct list): a hundred identical icons tell no channel apart.
-             A logo that fails to load leaves its letters too. -->
         <span class="epg-guide-row__logo">
-            @if (logoUrl(); as logo) {
-                <img
-                    [src]="logo"
-                    alt=""
-                    loading="lazy"
-                    (error)="onLogoError(logo)"
-                />
+            @if (channel().logoUrl; as logo) {
+                <img [src]="logo" alt="" loading="lazy" />
             } @else {
-                <span class="epg-guide-row__initials">{{ initials() }}</span>
+                <mat-icon svgIcon="live_tv" />
             }
         </span>
         <!-- Idée 2 (guide-tv.html): the name alone; the watched channel

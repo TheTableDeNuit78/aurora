@@ -6,11 +6,7 @@
  * search across every account — its title-index, FTS and M3U payload
  * helpers — left the app: R3, C215 a.)
  */
-import {
-    foldSearchIndexLetters,
-    foldSearchLetters,
-    titleLanguageLabel,
-} from '@iptvnator/shared/interfaces';
+import { titleLanguageLabel } from '@iptvnator/shared/interfaces';
 
 /** Minimum length the trigram FTS index can match (trigram = 3 chars). */
 const MIN_COMPOUND_WORD_LENGTH = 3;
@@ -65,53 +61,16 @@ function getCaseVariants(value: string): string[] {
 // same title would be found or missed depending on the user's OS locale, and
 // the query would not line up with the SQLite FTS index, which folds
 // locale-invariantly. Issue #609: "İnş" and "inş" returned different results.
-//
-// 3R-RECHERCHE-PC-OE-I-SANS-POINT-F5 (window 5, 12 Dec 2026): the letters no
-// accent comes off are folded too (`foldSearchLetters`: « Cœur » → "coeur",
-// « Białystok » → "bialystok", the Greek final « ς » → "σ"), as the index
-// reads its titles — the ranking (`scoreSearchTextMatch`) dropped every title
-// the index found through them. The same fold on both sides keeps each match.
 export function normalizeSearchMatchText(value: unknown): string {
     return typeof value === 'string'
-        ? foldSearchLetters(
-              value
-                  .normalize('NFKD')
-                  .replace(/[\u0300-\u036f]/g, '')
-                  .toLowerCase()
-          )
+        ? value
+              .normalize('NFKD')
+              .replace(/[\u0300-\u036f]/g, '')
+              .toLowerCase()
               .replace(/[^\p{L}\p{N}]+/gu, ' ')
               .trim()
               .replace(/\s+/g, ' ')
         : '';
-}
-
-/**
- * The signs that join two parts of one word — apostrophes (« l'homme »,
- * « l’homme », « Grey's ») and hyphens (« Spider-Man ») — between two
- * letters or digits. Typed without them (« lhomme », « spiderman »), the word
- * is their glued form (3R-RECHERCHE-SANS-ACCENTS-F5, Hugo, 9 Dec 2026).
- */
-const WORD_JOINER_REGEXP =
-    /(?<=[\p{L}\p{N}\p{M}])['’‘ʼ`´\-‐‑](?=[\p{L}\p{N}])/gu;
-const WORD_JOINER_CHARACTER_REGEXP = /['’‘ʼ`´\-‐‑]/u;
-
-/**
- * `normalizeSearchMatchText` with the word joiners taken out first: « À
- * l’homme » → "a lhomme", « Spider-Man » → "spiderman".
- */
-export function normalizeGluedSearchText(value: unknown): string {
-    return typeof value === 'string'
-        ? // The joiners before NFKD, which turns « ´ » into a space and a
-          // mark; a decomposed « é » keeps its mark before the joiner.
-          normalizeSearchMatchText(value.replace(WORD_JOINER_REGEXP, ''))
-        : '';
-}
-
-/** Whether the glued form of `value` can differ from its normal one. */
-export function hasWordJoiner(value: unknown): boolean {
-    return (
-        typeof value === 'string' && WORD_JOINER_CHARACTER_REGEXP.test(value)
-    );
 }
 
 function normalizeSqlSearchText(value: unknown): string {
@@ -121,7 +80,7 @@ function normalizeSqlSearchText(value: unknown): string {
               // Re-compose first so canonically equivalent spellings of the
               // query produce one token: a decomposed "e" + U+0301 would
               // otherwise lose its accent below and stop matching a stored
-              // precomposed "é". Same rule as `foldSearchCase`.
+              // precomposed "é". Same rule as `foldSearchText`.
               .normalize('NFC')
               // Drop the combining marks case folding leaves behind, before the
               // split below can read them as word separators: "İ" (U+0130)
@@ -190,8 +149,7 @@ export function buildLikePatterns(
  * spellings of 3 letters or more, quoted so a reserved word such as `and` is
  * search text (`"amelie"`, `("café" OR "cafe")`); '' when it has none — a
  * shorter word stays on its LIKE patterns. The index folds accents
- * (`remove_diacritics`) and the letters of `SEARCH_INDEX_LETTER_FOLDS`
- * (« coeur » finds « Cœur »), which LIKE cannot.
+ * (`remove_diacritics`), which LIKE cannot.
  */
 export function buildContentTitleFtsTokenMatchQuery(
     tokens: readonly string[]
@@ -199,79 +157,12 @@ export function buildContentTitleFtsTokenMatchQuery(
     return buildFtsMatchQueryFromTokenGroups([[...tokens]]);
 }
 
-/** What a word typed glued may have lost between two of its letters. */
-const GLUED_WORD_JOINERS = ["'", '’', '-'];
-/** A longer word keeps its own spelling only (at most 3 × 19 phrases). */
-const MAX_GLUED_WORD_LENGTH = 20;
-const PLAIN_WORD_REGEXP = /^[\p{L}\p{N}]{3,}$/u;
-
-/**
- * The spellings the index is asked for a word typed without its apostrophe
- * or hyphen (3R-RECHERCHE-SANS-ACCENTS-F5): its glued, folded form, then
- * that form with ', ’ or - put back between any two of its letters —
- * « lhomme » reaches « L'Homme » and « l’homme », « greys » « Grey's »,
- * « spiderman » « Spider-Man ». The index folds the title's accents
- * (« letranger » → « L'Étranger »). [] for a word that is not one plain word
- * of 3 letters or more once glued (« a&e »).
- */
-export function getGluedWordSpellings(word: string): string[] {
-    const glued = normalizeGluedSearchText(word);
-    if (!PLAIN_WORD_REGEXP.test(glued)) {
-        return [];
-    }
-    const letters = [...glued];
-    if (letters.length > MAX_GLUED_WORD_LENGTH) {
-        return [glued];
-    }
-    const spellings = [glued];
-    for (let at = 1; at < letters.length; at += 1) {
-        const head = letters.slice(0, at).join('');
-        const tail = letters.slice(at).join('');
-        for (const joiner of GLUED_WORD_JOINERS) {
-            spellings.push(`${head}${joiner}${tail}`);
-        }
-    }
-    return spellings;
-}
-
-/**
- * The folded pass's match query for a plain word (its token group): its
- * spellings, as `buildContentTitleFtsTokenMatchQuery`, and its glued ones.
- */
-export function buildFoldedWordFtsMatchQuery(
-    tokens: readonly string[]
-): string {
-    return buildFtsMatchQueryFromTokenGroups([
-        [...new Set([...tokens, ...tokens.flatMap(getGluedWordSpellings)])],
-    ]);
-}
-
-/**
- * The folded pass's match query for a word joined by an apostrophe or a
- * hyphen (« l'homme »): its glued spellings, so the straight apostrophe
- * typed also reaches « l’homme » anywhere in the title. '' when none.
- */
-export function buildGluedCompoundFtsMatchQuery(word: string): string {
-    return buildFtsMatchQueryFromTokenGroups([getGluedWordSpellings(word)]);
-}
-
-/**
- * A spelling as the index holds it (`foldSearchIndexLetters`: « cœur » →
- * « coeur »), quoted. After the 3-letter filter: a shorter word stays on its
- * LIKE patterns, as before, even if folding would lengthen it (« æ »).
- */
-function quoteFtsPhrases(phrases: readonly string[]): string[] {
-    return [...new Set(phrases.map(foldSearchIndexLetters))].map(
-        (phrase) => `"${phrase.replace(/"/g, '""')}"`
-    );
-}
-
 function buildFtsMatchQueryFromTokenGroups(groups: string[][]): string {
     return groups
         .map((tokens) => {
-            const quotedTokens = quoteFtsPhrases(
-                tokens.filter((token) => token.length >= 3)
-            );
+            const quotedTokens = tokens
+                .filter((token) => token.length >= 3)
+                .map((token) => `"${token.replace(/"/g, '""')}"`);
 
             if (quotedTokens.length <= 1) {
                 return quotedTokens[0] ?? '';
@@ -314,73 +205,34 @@ function getLabelledFirstTokenGroup(searchTerm: string): string[] | null {
  * after a label separator (`"- up" OR ": up" …`, a phrase under 3 chars
  * dropped), AND-ed with the term's other words of 3 chars or more. Returns
  * '' when the first word is not short and plain.
- *
- * The folded pass (3R-RECHERCHE-SANS-ACCENTS-F5) also finds that word at the
- * start of a name without a label, typed without its accent: the anchored
- * LIKE folds only ASCII, so « a l'homme » never reached « À l'homme… ». The
- * index folds it: the word, a space and the next word's initial (`"a l"`),
- * with the other words as that pass finds them — glued ones included. Only
- * with such words: `"a l"` alone would be a large part of the catalogue. The
- * ranking keeps the word anchored to the start of the name.
  */
-export function buildLabelledTitleFtsMatchQuery(
-    searchTerm: string,
-    pass: 'typed' | 'folded' = 'typed'
-): string {
+export function buildLabelledTitleFtsMatchQuery(searchTerm: string): string {
     const firstGroup = getLabelledFirstTokenGroup(searchTerm);
     if (!firstGroup) {
         return '';
     }
 
-    const rest =
-        pass === 'folded'
-            ? buildFoldedRestFtsMatchQuery(searchTerm)
-            : buildFtsMatchQueryFromTokenGroups(
-                  getSqlSearchTokenGroups(searchTerm).slice(1)
-              );
-    const nextInitial = normalizeSearchMatchText(
-        getSqlSearchTokenGroups(searchTerm)[1]?.[0]
-    ).charAt(0);
-    const startPhrases =
-        pass === 'folded' && rest && nextInitial
-            ? firstGroup.map(
-                  (token) => `${normalizeSearchMatchText(token)} ${nextInitial}`
-              )
-            : [];
-    const phrases = quoteFtsPhrases(
-        [
-            ...firstGroup.flatMap((token) =>
+    const phrases = [
+        ...new Set(
+            firstGroup.flatMap((token) =>
                 LANGUAGE_LABEL_SEPARATORS.map(
                     (separator) => `${separator}${token}`
                 )
-            ),
-            ...startPhrases,
-        ].filter((phrase) => phrase.length >= MIN_COMPOUND_WORD_LENGTH)
-    );
+            )
+        ),
+    ]
+        .filter((phrase) => phrase.length >= MIN_COMPOUND_WORD_LENGTH)
+        .map((phrase) => `"${phrase.replace(/"/g, '""')}"`);
     if (phrases.length === 0) {
         return '';
     }
 
     const head =
         phrases.length === 1 ? phrases[0] : `(${phrases.join(' OR ')})`;
+    const rest = buildFtsMatchQueryFromTokenGroups(
+        getSqlSearchTokenGroups(searchTerm).slice(1)
+    );
     return rest ? `${head} AND ${rest}` : head;
-}
-
-/**
- * The words after a short first one, each as the folded pass finds it: a
- * plain word with its glued spellings, a joined one by its own words of 3
- * letters or more (« l'homme » → "homme", which holds every « l’homme »).
- */
-function buildFoldedRestFtsMatchQuery(searchTerm: string): string {
-    return getSearchWordPlans(searchTerm)
-        .slice(1)
-        .map((plan) =>
-            plan.compound === null
-                ? buildFoldedWordFtsMatchQuery(plan.tokenGroups.flat())
-                : buildFtsMatchQueryFromTokenGroups(plan.tokenGroups)
-        )
-        .filter(Boolean)
-        .join(' AND ');
 }
 
 /**
@@ -399,6 +251,34 @@ export function buildLabelledTitleLikePatterns(token: string): string[] {
     return [...prefixes].flatMap((prefix) =>
         LANGUAGE_LABEL_SEPARATORS.map((separator) => `%${separator}${prefix}`)
     );
+}
+
+/**
+ * Whitespace-delimited words from the raw search term that still contain
+ * internal punctuation after trimming their edges — e.g. `a&e`, `x-men`,
+ * `l'équipe`. Tokenization splits these into (often 1-letter) fragments
+ * whose short-token handling anchors the search to the title start, so the
+ * intact word is preserved as an additional exact-substring search unit
+ * (issue #1161: "A&E" not finding "US: A&E").
+ */
+export function getCompoundSearchWords(value: unknown): string[] {
+    if (typeof value !== 'string') {
+        return [];
+    }
+
+    const words = new Set<string>();
+    for (const rawWord of value.split(/\s+/)) {
+        const word = rawWord.replace(WORD_EDGE_PUNCTUATION_REGEXP, '');
+        if (
+            word.length < MIN_COMPOUND_WORD_LENGTH ||
+            !INNER_PUNCTUATION_REGEXP.test(word)
+        ) {
+            continue;
+        }
+        words.add(word);
+    }
+
+    return [...words];
 }
 
 /**
@@ -470,30 +350,11 @@ export function scoreSearchTextMatch(
     value: string,
     searchTerm: string
 ): number | null {
-    const score = scoreSearchTextForm(
-        value,
-        searchTerm,
-        normalizeSearchMatchText
+    const searchText = normalizeSearchMatchText(searchTerm);
+    const score = scoreNormalizedSearchText(
+        normalizeSearchMatchText(value),
+        searchText
     );
-    // 3R-RECHERCHE-SANS-ACCENTS-F5: missed as written, a title is also
-    // compared glued — « lhomme » and « a lhomme » to « À l'homme », « spider
-    // man » typed « spiderman » — when an apostrophe or a hyphen is there.
-    if (
-        score !== null ||
-        !(hasWordJoiner(value) || hasWordJoiner(searchTerm))
-    ) {
-        return score;
-    }
-    return scoreSearchTextForm(value, searchTerm, normalizeGluedSearchText);
-}
-
-function scoreSearchTextForm(
-    value: string,
-    searchTerm: string,
-    normalize: (text: unknown) => string
-): number | null {
-    const searchText = normalize(searchTerm);
-    const score = scoreNormalizedSearchText(normalize(value), searchText);
     if (
         score === 0 ||
         typeof value !== 'string' ||
@@ -514,7 +375,10 @@ function scoreSearchTextForm(
     if (language === null) {
         return score;
     }
-    const nameScore = scoreNormalizedSearchText(normalize(name), searchText);
+    const nameScore = scoreNormalizedSearchText(
+        normalizeSearchMatchText(name),
+        searchText
+    );
     if (nameScore === null) {
         return score;
     }

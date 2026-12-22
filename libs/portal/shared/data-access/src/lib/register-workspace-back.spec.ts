@@ -52,11 +52,6 @@ describe('registerWorkspaceBack', () => {
         expect(backNavigation.target()).toBeNull();
     });
 
-    it('names its page, whose Back stands aside while the router keeps it out of the document (4b-1)', () => {
-        const { fixture, backNavigation } = setup();
-        expect(backNavigation.target()?.element).toBe(fixture.nativeElement);
-    });
-
     it('is a page Back with its pill unless the page asks for the gestures only (S2-3a)', () => {
         const { backNavigation } = setup();
         expect(backNavigation.target()?.gesturesOnly).toBeFalsy();

@@ -1,8 +1,36 @@
 <app-dialog-shell
+    icon="folder"
     [heading]="'CHANNELS.GROUP_MANAGEMENT.TITLE' | translate"
     bodyLayout="column"
 >
     <div class="group-management">
+        <div class="header-actions">
+            <div class="selection-info">
+                {{ 'CHANNELS.GROUP_MANAGEMENT.SELECTED' | translate }}:
+                <strong>{{ selectedCount() }}</strong> / {{ totalCount() }}
+            </div>
+            <div class="bulk-actions">
+                <button
+                    mat-flat-button
+                    class="app-dialog__secondary app-dialog__secondary--sm"
+                    (click)="selectAll()"
+                    [disabled]="allSelected()"
+                >
+                    <mat-icon svgIcon="check_box" />
+                    {{ 'CHANNELS.GROUP_MANAGEMENT.SELECT_ALL' | translate }}
+                </button>
+                <button
+                    mat-flat-button
+                    class="app-dialog__secondary app-dialog__secondary--sm"
+                    (click)="deselectAll()"
+                    [disabled]="selectedCount() === 0"
+                >
+                    <mat-icon svgIcon="check_box_outline_blank" />
+                    {{ 'CHANNELS.GROUP_MANAGEMENT.DESELECT_ALL' | translate }}
+                </button>
+            </div>
+        </div>
+
         <label class="search-inline">
             <mat-icon class="search-inline__icon" svgIcon="search" />
             <input
@@ -29,49 +57,6 @@
             }
         </label>
 
-        <div class="header-actions">
-            <span class="selection-info" aria-live="polite">
-                {{
-                    'CHANNELS.GROUP_MANAGEMENT.SHOWN'
-                        | translate
-                            : { shown: selectedCount(), total: totalCount() }
-                }}
-            </span>
-            <div class="bulk-actions">
-                <button
-                    type="button"
-                    class="bulk-action"
-                    [title]="
-                        (searchTerm()
-                            ? 'CHANNELS.GROUP_MANAGEMENT.SELECT_FILTERED'
-                            : 'CHANNELS.GROUP_MANAGEMENT.SELECT_ALL'
-                        ) | translate
-                    "
-                    (click)="selectAll()"
-                    [disabled]="!canSelect()"
-                >
-                    {{ 'CHANNELS.GROUP_MANAGEMENT.ALL' | translate }}
-                </button>
-                <button
-                    type="button"
-                    class="bulk-action"
-                    [title]="
-                        (searchTerm()
-                            ? 'CHANNELS.GROUP_MANAGEMENT.DESELECT_FILTERED'
-                            : 'CHANNELS.GROUP_MANAGEMENT.DESELECT_ALL'
-                        ) | translate
-                    "
-                    (click)="deselectAll()"
-                    [disabled]="!canDeselect()"
-                >
-                    {{ 'CHANNELS.GROUP_MANAGEMENT.NONE' | translate }}
-                </button>
-            </div>
-        </div>
-        <p class="group-hint">
-            {{ 'CHANNELS.GROUP_MANAGEMENT.HINT' | translate }}
-        </p>
-
         <div class="groups-list">
             @for (group of filteredGroups(); track group.key) {
                 <div class="group-item" (click)="toggleGroup(group)">
@@ -82,10 +67,11 @@
                         "
                         (click)="$event.stopPropagation()"
                         (change)="toggleGroup(group)"
-                    />
+                    >
+                    </mat-checkbox>
                     <span class="group-name">
                         @if (group.key) {
-                            {{ group.key }}
+                            {{ group.key | titlecase }}
                         } @else {
                             {{ 'CHANNELS.UNGROUPED' | translate }}
                         }

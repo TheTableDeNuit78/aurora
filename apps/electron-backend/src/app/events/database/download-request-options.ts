@@ -16,8 +16,6 @@ export interface StartDownloadRequest {
     url: string;
     posterUrl?: string;
     metadataSnapshot?: DownloadMetadataSnapshot;
-    /** 4-14: untrusted, read by normalizeDownloadSubtitles. */
-    subtitles?: unknown;
     downloadFolder: string;
     headers?: { userAgent?: string; referer?: string; origin?: string };
     seriesXtreamId?: number;

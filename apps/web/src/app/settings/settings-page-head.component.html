@@ -40,40 +40,6 @@
             />
         </label>
     </header>
-} @else if (phone() && activeCard(); as card) {
-    <!-- A phone held upright (reglages.html:114-166): the bar's « ‹ » leads
-         back to the summary, its field and its lines, so a section heads
-         with itself — the square of its icon, its name, what changed there,
-         then its line — with no title of the page, field nor pills. -->
-    <header class="settings-phone-head" data-test-id="settings-phone-head">
-        <span class="settings-phone-head__icon">
-            <mat-icon aria-hidden="true" [svgIcon]="phoneIcon(card)" />
-        </span>
-        <h1
-            class="settings-phone-head__title"
-            data-test-id="settings-page-header"
-        >
-            {{ card.label | translate }}
-        </h1>
-        @if (card.changed > 0) {
-            <span
-                class="settings-phone-head__changed"
-                data-test-id="settings-phone-head-changed"
-                >{{
-                    countKey('SETTINGS.OVERVIEW_CHANGED', card.changed)
-                        | translate: { count: card.changed }
-                }}</span
-            >
-        }
-    </header>
-    @if (subtitleKey(); as subtitle) {
-        <p
-            class="settings-phone-head__sub"
-            data-test-id="settings-phone-head-sub"
-        >
-            {{ subtitle | translate }}
-        </p>
-    }
 } @else {
     <header class="settings-section-head">
         <h1 class="settings-title" data-test-id="settings-page-header">

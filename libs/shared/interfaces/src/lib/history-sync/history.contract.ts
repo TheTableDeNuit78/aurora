@@ -20,11 +20,6 @@ export interface HistoryItem {
 export interface HistoryState {
     revision: number;
     cleared: number;
-    /**
-     * Time of the latest clear (the server's clock, as a removal's
-     * `viewedAt`); absent in states written before it existed.
-     */
-    clearedAt?: number;
     items: HistoryItem[];
 }
 export interface HistoryOperation {
@@ -61,3 +56,10 @@ export interface HistoryResult {
     applied: boolean;
     state: HistoryState;
 }
+export type HistoryLocalRequest = {
+    instanceId: string;
+    scope: HistoryScope;
+} & (
+    | { operation: 'read' }
+    | { operation: 'commit'; expected: string | null; value: HistoryRecord }
+);

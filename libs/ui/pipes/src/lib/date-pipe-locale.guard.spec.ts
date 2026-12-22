@@ -11,10 +11,7 @@ import { join, relative } from 'node:path';
  */
 const SOURCE_ROOTS = ['apps', 'libs'].map((root) => join(process.cwd(), root));
 const DATE_PIPE = /\|\s*date\b((?:\s*:\s*(?:'[^']*'|"[^"]*"|[^:}|)"]+))*)/g;
-// Digits only: hours, minutes, seconds, the day of the month (d, dd), the
-// month as a number (M, MM — never MMM, its name), the year, and their
-// separators (3R-GARDE-DATES-CHIFFRES-F5: « dd/MM/yyyy HH:mm » was flagged).
-const DIGITS_ONLY = /^'(?:[Hhmsdy:./\s-]|M{1,2}(?!M)|a)+'$/;
+const DIGITS_ONLY = /^'(?:[Hhms:.\s]|a)+'$/;
 
 /** `line format` of each `| date` that writes a name without the language. */
 function datesWithoutLocale(source: string): string[] {
@@ -63,10 +60,6 @@ describe('date pipe locale guard', () => {
                     "{{ f | date: 'EEE' : 'UTC' }}",
                     "{{ g | date: 'shortTime' : '' : currentLocale() }}",
                     "{{ h | date: 'HH:mm:ss' }}",
-                    "{{ i | date: 'dd/MM/yyyy HH:mm' }}",
-                    "{{ j | date: 'd MMM y' }}",
-                    "{{ k | date: 'MMMM' }}",
-                    "{{ l | date: 'd-M-yy' }}",
                 ].join('\n')
             )
         ).toEqual([
@@ -74,8 +67,6 @@ describe('date pipe locale guard', () => {
             '4 (default mediumDate)',
             "5 'longDate'",
             "6 'EEE'",
-            "10 'd MMM y'",
-            "11 'MMMM'",
         ]);
     });
 
