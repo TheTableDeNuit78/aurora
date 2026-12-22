@@ -1,8 +1,8 @@
 diff --git a/apps/web/src/styles.scss b/apps/web/src/styles.scss
-index 55492a33a..43ccf5ae7 100644
+index 4d8941ceb..0d453a3a2 100644
 --- a/apps/web/src/styles.scss
 +++ b/apps/web/src/styles.scss
-@@ -489,7 +489,7 @@ body.dark-theme {
+@@ -488,7 +488,7 @@ body.dark-theme {
          anchor-name: --channel-scroll-focus;
      }
  

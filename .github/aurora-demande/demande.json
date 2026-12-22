@@ -1,5 +1,5 @@
 {
- "source": "832425f849cc10aca9519a8238ae5b1a2e230cad",
+ "source": "3531948b89005e21dcc2ae352f2ebbedd161f874",
  "lots": [],
  "verts": [
   {
@@ -13,6 +13,26 @@
    "telephone": false
   },
   {
+   "e2e": "apps/electron-backend-e2e/src/aurora-live-play-view.e2e.ts",
+   "sorte": "electron",
+   "telephone": false
+  },
+  {
+   "e2e": "apps/electron-backend-e2e/src/sidebar-width.e2e.ts",
+   "sorte": "electron",
+   "telephone": false
+  },
+  {
+   "e2e": "apps/electron-backend-e2e/src/xtream-responsiveness.e2e.ts",
+   "sorte": "electron",
+   "telephone": false
+  },
+  {
+   "e2e": "apps/web-e2e/src/aurora-telephone-direct-lecteur.e2e.ts",
+   "sorte": "web",
+   "telephone": false
+  },
+  {
    "e2e": "apps/web-e2e/src/m3u-group-header.e2e.ts",
    "sorte": "web",
    "telephone": false
@@ -23,7 +43,22 @@
    "telephone": false
   },
   {
+   "e2e": "apps/web-e2e/src/mobile-layout.e2e.ts",
+   "sorte": "web",
+   "telephone": false
+  },
+  {
    "e2e": "apps/web-e2e/src/stalker.e2e.ts",
+   "sorte": "web",
+   "telephone": false
+  },
+  {
+   "e2e": "apps/web-e2e/src/ui-consistency.e2e.ts",
+   "sorte": "web",
+   "telephone": false
+  },
+  {
+   "e2e": "apps/web-e2e/src/xtream-live-sidebar.e2e.ts",
    "sorte": "web",
    "telephone": false
   },
@@ -42,8 +77,8 @@
    "nom": "liste M3U : le contour remis sous les rangées",
    "lieu": {
     "fichier": "apps/web-e2e/src/m3u-movie-details.e2e.ts",
-    "de": 469,
-    "a": 470
+    "de": 515,
+    "a": 516
    }
   },
   {
@@ -54,8 +89,32 @@
    "nom": "liste Xtream : le contour remis sous les rangées",
    "lieu": {
     "fichier": "apps/web-e2e/src/xtream.e2e.ts",
-    "de": 923,
-    "a": 924
+    "de": 869,
+    "a": 870
+   }
+  },
+  {
+   "id": "rp2-0",
+   "e2e": "apps/web-e2e/src/xtream.e2e.ts",
+   "sorte": "web",
+   "telephone": false,
+   "nom": "liste Xtream : la hauteur imposée remise",
+   "lieu": {
+    "fichier": "apps/web-e2e/src/xtream.e2e.ts",
+    "de": 813,
+    "a": 826
+   }
+  },
+  {
+   "id": "rp2-1",
+   "e2e": "apps/web-e2e/src/xtream.e2e.ts",
+   "sorte": "web",
+   "telephone": false,
+   "nom": "liste Xtream étroite : la colonne ne demande plus sa hauteur",
+   "lieu": {
+    "fichier": "apps/web-e2e/src/xtream.e2e.ts",
+    "de": 908,
+    "a": 917
    }
   }
  ]

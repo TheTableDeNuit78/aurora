@@ -34,9 +34,6 @@ export const BACKEND_PROXY = `${MOCK_SERVER}/stalker`;
 /** Default scenario MAC — balanced catalog, 8 categories, 40 items */
 export const DEFAULT_MAC = '00:1A:79:00:00:01';
 
-/** Minimal scenario MAC — 2 categories, 5 items (edge case testing) */
-export const MINIMAL_MAC = '00:1A:79:00:00:03';
-
 /** Embedded-series MAC — 50% of VOD items carry an embedded series[] array */
 export const EMBEDDED_SERIES_MAC = '00:1A:79:00:00:05';
 
@@ -60,9 +57,7 @@ export const STATIC_CMD_MAC = '00:1A:79:00:00:0A';
 export interface StatefulAuthMacs {
     authenticatedFlow: string;
     loginRequired: string;
-    tokenReuse: string;
     deviceConflict: string;
-    reauthentication: string;
 }
 
 export function getStatefulAuthMacs({
@@ -89,9 +84,7 @@ export function getStatefulAuthMacs({
     return {
         authenticatedFlow: `${workerPrefix}:01`,
         loginRequired: `${workerPrefix}:02`,
-        tokenReuse: `${workerPrefix}:03`,
         deviceConflict: `${workerPrefix}:04`,
-        reauthentication: `${workerPrefix}:05`,
     };
 }
 

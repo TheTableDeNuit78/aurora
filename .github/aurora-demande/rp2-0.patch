@@ -1,0 +1,12 @@
+diff --git a/apps/web/src/styles.scss b/apps/web/src/styles.scss
+index 4d8941ceb..55492a33a 100644
+--- a/apps/web/src/styles.scss
++++ b/apps/web/src/styles.scss
+@@ -270,6 +270,7 @@ body.dark-theme {
+ }
+ 
+ .scroll-viewport-portals {
++    min-height: calc(100vh - 170px) !important;
+     overflow-x: hidden !important;
+ }
+ 
