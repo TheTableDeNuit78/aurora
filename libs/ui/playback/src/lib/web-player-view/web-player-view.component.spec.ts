@@ -30,27 +30,16 @@ import {
     getDiagnosticTitleKey,
 } from '../playback-diagnostic-panel/playback-diagnostic-view.util';
 import {
-    StubArtPlayerComponent,
-    StubEmbeddedMpvPlayerComponent,
     StubFullscreenChannelPanelComponent,
     StubHtmlVideoPlayerComponent,
-    StubVjsPlayerComponent,
 } from './web-player-view.spec-stubs';
-
-jest.unstable_mockModule('video.js', () => ({
-    default: jest.fn(),
-}));
-
-jest.unstable_mockModule('@yangkghjh/videojs-aspect-ratio-panel', () => ({}));
-jest.unstable_mockModule('videojs-contrib-quality-levels', () => ({}));
-jest.unstable_mockModule('videojs-quality-selector-hls', () => ({}));
 
 describe('WebPlayerViewComponent', () => {
     let WebPlayerViewComponent: typeof import('./web-player-view.component').WebPlayerViewComponent;
     let fixture: ComponentFixture<WebPlayerViewComponentInstance>;
     let component: WebPlayerViewComponentInstance;
     const storageMap = {
-        get: jest.fn(() => of({ player: VideoPlayer.VideoJs })),
+        get: jest.fn(() => of({ player: VideoPlayer.Html5Player })),
         set: jest.fn(() => of(undefined)),
     };
     let runtimeCapabilities: { supportsManagedExternalPlayers: boolean };
@@ -78,11 +67,8 @@ describe('WebPlayerViewComponent', () => {
             .overrideComponent(WebPlayerViewComponent, {
                 set: {
                     imports: [
-                        StubArtPlayerComponent,
-                        StubEmbeddedMpvPlayerComponent,
                         StubFullscreenChannelPanelComponent,
                         StubHtmlVideoPlayerComponent,
-                        StubVjsPlayerComponent,
                         PlaybackDiagnosticPanelComponent,
                         // Real, not stubbed: the point of the test below is
                         // that this row's Check action reaches the host.
@@ -97,7 +83,7 @@ describe('WebPlayerViewComponent', () => {
             })
             .compileComponents();
 
-        storageMap.get.mockReturnValue(of({ player: VideoPlayer.VideoJs }));
+        storageMap.get.mockReturnValue(of({ player: VideoPlayer.Html5Player }));
         fixture = TestBed.createComponent(WebPlayerViewComponent);
         fixture.componentRef.setInput('playbackSessionKey', 'test-session');
         component = fixture.componentInstance;
@@ -146,8 +132,8 @@ describe('WebPlayerViewComponent', () => {
             });
 
             const player = fixture.debugElement.query(
-                By.directive(StubVjsPlayerComponent)
-            ).componentInstance as StubVjsPlayerComponent;
+                By.directive(StubHtmlVideoPlayerComponent)
+            ).componentInstance as StubHtmlVideoPlayerComponent;
             expect(player.mediaTitle()).toEqual({
                 primary: 'Breaking Code',
                 secondary: 'S01E02',
@@ -206,45 +192,54 @@ describe('WebPlayerViewComponent', () => {
         expect(checked).toEqual(['playlist-2:xtream:991']);
     });
 
-    it('renders diagnostics and emits MPV fallback requests when managed external players are available', () => {
-        const requests: unknown[] = [];
-        runtimeCapabilities.supportsManagedExternalPlayers = true;
-        component.externalFallbackRequested.subscribe((request) =>
-            requests.push(request)
-        );
+    // 3R-LECTEURS-HTML5-SEUL-F5: the HTML5 player alone stays — no MPV or VLC
+    // card, even with the managed external players available.
+    it.each([true, false])(
+        'renders diagnostics with « Réessayer » alone and no MPV or VLC fallback (managed external players available: %s)',
+        (available) => {
+            runtimeCapabilities.supportsManagedExternalPlayers = available;
 
-        fixture.detectChanges();
-        emitPlaybackIssue(createUnsupportedContainerDiagnostic());
-        fixture.detectChanges();
+            fixture.detectChanges();
+            emitPlaybackIssue(createUnsupportedContainerDiagnostic());
+            fixture.detectChanges();
 
-        const banner = fixture.debugElement.query(
-            By.css('[data-test-id="playback-diagnostic-banner"]')
-        );
-        const mpvButton = fixture.debugElement.query(
-            By.css('[data-test-id="playback-fallback-mpv"]')
-        );
+            const banner = fixture.debugElement.query(
+                By.css('[data-test-id="playback-diagnostic-banner"]')
+            );
 
-        expect(banner.nativeElement.textContent).toContain(
-            'PLAYBACK_DIAGNOSTICS.UNSUPPORTED_CONTAINER.TITLE'
-        );
-        expect(banner.nativeElement.textContent).toContain(
-            'PLAYBACK_DIAGNOSTICS.NATIVE_FALLBACK_TITLE'
-        );
-        mpvButton.nativeElement.click();
-
-        expect(requests).toEqual([
-            expect.objectContaining({
-                player: 'mpv',
-                playback: expect.objectContaining({
-                    streamUrl: 'https://example.com/archive/movie.mkv',
-                    title: 'Example Movie',
-                }),
-                diagnostic: expect.objectContaining({
-                    code: PlaybackDiagnosticCode.UnsupportedContainer,
-                }),
-            }),
-        ]);
-    });
+            expect(banner.nativeElement.textContent).toContain(
+                'PLAYBACK_DIAGNOSTICS.UNSUPPORTED_CONTAINER.TITLE'
+            );
+            expect(banner.nativeElement.textContent).toContain(
+                'PLAYBACK_DIAGNOSTICS.INLINE_FAILURE_TITLE'
+            );
+            expect(
+                banner.query(By.css('[data-test-id="playback-fallback-mpv"]'))
+            ).toBeNull();
+            expect(
+                banner.query(By.css('[data-test-id="playback-fallback-vlc"]'))
+            ).toBeNull();
+            const cards = banner.queryAll(
+                By.css('.web-player-diagnostic__player-card')
+            );
+            expect(
+                cards.map((card) => card.attributes['data-test-id'])
+            ).toEqual(['playback-retry']);
+            expect(
+                cards[0].classes['web-player-diagnostic__player-card--primary']
+            ).toBe(true);
+            expect(
+                cards[0]
+                    .query(By.css('.web-player-diagnostic__player-label'))
+                    .nativeElement.textContent.trim()
+            ).toBe('PLAYBACK_DIAGNOSTICS.ACTION_RETRY');
+            expect(
+                banner.query(
+                    By.css('[data-test-id="playback-alternative-sources"]')
+                )
+            ).toBeNull();
+        }
+    );
 
     it('renders explicit HTTP evidence without recommending an external fallback', () => {
         runtimeCapabilities.supportsManagedExternalPlayers = true;
@@ -342,35 +337,6 @@ describe('WebPlayerViewComponent', () => {
         expect(renderedDetails).not.toContain('provider.example');
     });
 
-    it('renders only sanitized structured VHS evidence in technical details', () => {
-        const issue = createStructuredVhsDiagnostic();
-
-        emitPlaybackIssue(issue);
-        fixture.detectChanges();
-
-        const details = getDiagnosticDetails(issue);
-        const renderedDetails = details.map(({ value }) => value).join(' ');
-
-        expect(details).toEqual(
-            expect.arrayContaining([
-                {
-                    labelKey: 'PLAYBACK_DIAGNOSTICS.DETAIL_SOURCE',
-                    value: 'Video.js / VHS',
-                },
-                {
-                    labelKey: 'PLAYBACK_DIAGNOSTICS.DETAIL_ERROR_DETAILS',
-                    value:
-                        'stage=unknown · type=networkbadstatus · code=4 · ' +
-                        'disposition=terminal · HTTP 503',
-                },
-            ])
-        );
-        expect(renderedDetails).not.toContain('vhs-render-secret');
-        expect(renderedDetails).not.toContain('provider.example');
-        expect(renderedDetails).not.toContain('Authorization');
-        expect(renderedDetails).not.toContain('response body');
-    });
-
     it('renders only sanitized structured Shaka evidence in technical details', () => {
         const issue = createStructuredShakaDiagnostic();
 
@@ -432,7 +398,7 @@ describe('WebPlayerViewComponent', () => {
         expect(renderedDetails).not.toContain('response body');
     });
 
-    it('marks portal VOD playback as non-live for Video.js MPEG-TS playback', async () => {
+    it('marks portal VOD playback as non-live for HTML5 MPEG-TS playback', async () => {
         const streamUrl = 'https://example.com/movie/123.ts';
         fixture.componentRef.setInput('playback', {
             streamUrl,
@@ -449,18 +415,11 @@ describe('WebPlayerViewComponent', () => {
         fixture.detectChanges();
 
         const player = fixture.debugElement.query(
-            By.directive(StubVjsPlayerComponent)
-        ).componentInstance as StubVjsPlayerComponent;
-        expect(player.options()).toEqual(
-            expect.objectContaining({
-                isLive: false,
-                sources: [
-                    {
-                        src: streamUrl,
-                        type: 'video/mp2t',
-                    },
-                ],
-            })
+            By.directive(StubHtmlVideoPlayerComponent)
+        ).componentInstance as StubHtmlVideoPlayerComponent;
+        expect(player.isLive()).toBe(false);
+        expect(player.channel()).toEqual(
+            expect.objectContaining({ url: streamUrl })
         );
     });
 
@@ -538,19 +497,21 @@ describe('WebPlayerViewComponent', () => {
     });
 
     // C125 (Hugo, 24 Nov 2026 at 18:32: « si on peut totalement la
-    // supprimer »): the player records nothing, so the host hands embedded MPV
-    // no folder, no channel snapshot, and listens for no recording stop.
-    it('renders embedded MPV without anything to record', () => {
+    // supprimer »): the player records nothing, so the host hands the HTML5
+    // player no folder, no channel snapshot, and listens for no recording stop.
+    it('renders the HTML5 player without anything to record', async () => {
         fixture.componentRef.setInput(
             'playerOverride',
-            VideoPlayer.EmbeddedMpv
+            VideoPlayer.Html5Player
         );
 
         expect(() => fixture.detectChanges()).not.toThrow();
+        await fixture.whenStable();
+        fixture.detectChanges();
 
         expect(
             fixture.debugElement.query(
-                By.directive(StubEmbeddedMpvPlayerComponent)
+                By.directive(StubHtmlVideoPlayerComponent)
             )
         ).not.toBeNull();
         const host = fixture.componentInstance;
@@ -564,58 +525,16 @@ describe('WebPlayerViewComponent', () => {
         // It used to come from a one-shot StorageMap snapshot taken at mount,
         // so a saved player change (settings page, command palette) never
         // reached an already-mounted Xtream/Stalker player.
-        it('switches the mounted engine when the saved player changes', async () => {
-            fixture.detectChanges();
-            await fixture.whenStable();
-            fixture.detectChanges();
-
-            expect(
-                fixture.debugElement.query(By.directive(StubVjsPlayerComponent))
-            ).not.toBeNull();
-
-            await TestBed.inject(SettingsStore).updateSettings({
-                player: VideoPlayer.Html5Player,
-            });
-            fixture.detectChanges();
-            await fixture.whenStable();
-            fixture.detectChanges();
-
-            expect(
-                fixture.debugElement.query(By.directive(StubVjsPlayerComponent))
-            ).toBeNull();
-            expect(
-                fixture.debugElement.query(
-                    By.directive(StubHtmlVideoPlayerComponent)
-                )
-            ).not.toBeNull();
-        });
-
-        it('mounts the engine saved in the settings store on first render', async () => {
-            const settingsStore = TestBed.inject(SettingsStore);
-            await settingsStore.loadSettings();
-            await settingsStore.updateSettings({
-                player: VideoPlayer.ArtPlayer,
-            });
-
-            fixture.detectChanges();
-            await fixture.whenStable();
-            fixture.detectChanges();
-
-            expect(
-                fixture.debugElement.query(By.directive(StubArtPlayerComponent))
-            ).not.toBeNull();
-            expect(
-                fixture.debugElement.query(By.directive(StubVjsPlayerComponent))
-            ).toBeNull();
-        });
-
+        // C318 c: the HTML5 player is the view's only engine now.
         it('retains the mounted engine when the saved player becomes MPV/VLC', async () => {
             fixture.detectChanges();
             await fixture.whenStable();
             fixture.detectChanges();
 
             expect(
-                fixture.debugElement.query(By.directive(StubVjsPlayerComponent))
+                fixture.debugElement.query(
+                    By.directive(StubHtmlVideoPlayerComponent)
+                )
             ).not.toBeNull();
 
             // The view can neither render nor launch an external player, so
@@ -629,10 +548,12 @@ describe('WebPlayerViewComponent', () => {
             fixture.detectChanges();
 
             expect(
-                fixture.debugElement.query(By.directive(StubVjsPlayerComponent))
+                fixture.debugElement.query(
+                    By.directive(StubHtmlVideoPlayerComponent)
+                )
             ).not.toBeNull();
 
-            // A later inline choice still applies live.
+            // Choosing the HTML5 player again keeps the same engine shown.
             await TestBed.inject(SettingsStore).updateSettings({
                 player: VideoPlayer.Html5Player,
             });
@@ -640,9 +561,6 @@ describe('WebPlayerViewComponent', () => {
             await fixture.whenStable();
             fixture.detectChanges();
 
-            expect(
-                fixture.debugElement.query(By.directive(StubVjsPlayerComponent))
-            ).toBeNull();
             expect(
                 fixture.debugElement.query(
                     By.directive(StubHtmlVideoPlayerComponent)
@@ -653,130 +571,35 @@ describe('WebPlayerViewComponent', () => {
         it('keeps an explicit playerOverride ahead of the saved player', async () => {
             fixture.componentRef.setInput(
                 'playerOverride',
-                VideoPlayer.ArtPlayer
+                VideoPlayer.Html5Player
             );
             fixture.detectChanges();
             await fixture.whenStable();
             fixture.detectChanges();
 
             await TestBed.inject(SettingsStore).updateSettings({
-                player: VideoPlayer.Html5Player,
+                player: VideoPlayer.VLC,
             });
             fixture.detectChanges();
             await fixture.whenStable();
             fixture.detectChanges();
 
             expect(
-                fixture.debugElement.query(By.directive(StubArtPlayerComponent))
-            ).not.toBeNull();
-            expect(
                 fixture.debugElement.query(
                     By.directive(StubHtmlVideoPlayerComponent)
                 )
-            ).toBeNull();
+            ).not.toBeNull();
         });
     });
 
-    it('suppresses browser diagnostics while embedded MPV is selected', () => {
-        const requests: unknown[] = [];
-        runtimeCapabilities.supportsManagedExternalPlayers = true;
-        fixture.componentRef.setInput(
-            'playerOverride',
-            VideoPlayer.EmbeddedMpv
-        );
-        component.externalFallbackRequested.subscribe((request) =>
-            requests.push(request)
-        );
-
-        fixture.detectChanges();
-        component.playbackDiagnostic.set(createUnsupportedCodecDiagnostic());
-        fixture.detectChanges();
-        component.requestRecommendedPlayer('mpv');
-
-        expect(component.visiblePlaybackDiagnostic()).toBeNull();
-        expect(
-            fixture.debugElement.query(
-                By.directive(StubEmbeddedMpvPlayerComponent)
-            )
-        ).not.toBeNull();
-        expect(
-            fixture.debugElement.query(
-                By.css('[data-test-id="playback-diagnostic-banner"]')
-            )
-        ).toBeNull();
-        expect(
-            fixture.debugElement.query(
-                By.css('[data-test-id="playback-fallback-mpv"]')
-            )
-        ).toBeNull();
-        expect(
-            fixture.debugElement.query(
-                By.css('[data-test-id="playback-fallback-vlc"]')
-            )
-        ).toBeNull();
-        expect(requests).toEqual([]);
-    });
-
-    it('passes series navigation to embedded MPV and forwards episode navigation events', () => {
-        const events: string[] = [];
-        const seriesNavigation = {
-            canPrevious: true,
-            canNext: false,
-            autoplayEnabled: true,
-        };
-        fixture.componentRef.setInput(
-            'playerOverride',
-            VideoPlayer.EmbeddedMpv
-        );
-        fixture.componentRef.setInput('seriesNavigation', seriesNavigation);
-        (
-            component as unknown as {
-                playbackEnded: { subscribe: (fn: () => void) => void };
-                previousEpisodeRequested: {
-                    subscribe: (fn: () => void) => void;
-                };
-                nextEpisodeRequested: { subscribe: (fn: () => void) => void };
-            }
-        ).playbackEnded.subscribe(() => events.push('ended'));
-        (
-            component as unknown as {
-                previousEpisodeRequested: {
-                    subscribe: (fn: () => void) => void;
-                };
-            }
-        ).previousEpisodeRequested.subscribe(() => events.push('previous'));
-        (
-            component as unknown as {
-                nextEpisodeRequested: { subscribe: (fn: () => void) => void };
-            }
-        ).nextEpisodeRequested.subscribe(() => events.push('next'));
-
-        fixture.detectChanges();
-
-        const player = fixture.debugElement.query(
-            By.directive(StubEmbeddedMpvPlayerComponent)
-        ).componentInstance as StubEmbeddedMpvPlayerComponent;
-        expect(player.seriesNavigation()).toBe(seriesNavigation);
-
-        player.playbackEnded.emit();
-        player.previousEpisodeRequested.emit();
-        player.nextEpisodeRequested.emit();
-
-        expect(events).toEqual(['ended', 'previous', 'next']);
-    });
-
     it.each([
-        {
-            player: VideoPlayer.VideoJs,
-            directive: StubVjsPlayerComponent,
-        },
         {
             player: VideoPlayer.Html5Player,
             directive: StubHtmlVideoPlayerComponent,
         },
         {
-            player: VideoPlayer.ArtPlayer,
-            directive: StubArtPlayerComponent,
+            player: VideoPlayer.Html5Player,
+            directive: StubHtmlVideoPlayerComponent,
         },
     ])(
         'passes volume to $player inline player',
@@ -802,16 +625,12 @@ describe('WebPlayerViewComponent', () => {
 
     it.each([
         {
-            player: VideoPlayer.VideoJs,
-            directive: StubVjsPlayerComponent,
-        },
-        {
             player: VideoPlayer.Html5Player,
             directive: StubHtmlVideoPlayerComponent,
         },
         {
-            player: VideoPlayer.ArtPlayer,
-            directive: StubArtPlayerComponent,
+            player: VideoPlayer.Html5Player,
+            directive: StubHtmlVideoPlayerComponent,
         },
     ])(
         'passes series navigation to $player and forwards episode navigation events',
@@ -922,7 +741,7 @@ describe('WebPlayerViewComponent', () => {
                 },
                 {
                     labelKey: 'PLAYBACK_DIAGNOSTICS.DETAIL_PLAYER',
-                    value: 'Video.js',
+                    value: 'HTML5',
                 },
                 {
                     labelKey: 'PLAYBACK_DIAGNOSTICS.DETAIL_VIDEO_CODECS',
@@ -944,11 +763,10 @@ describe('WebPlayerViewComponent', () => {
         await fixture.whenStable();
         fixture.detectChanges();
         const player = fixture.debugElement.query(
-            By.directive(StubVjsPlayerComponent)
-        ).componentInstance as StubVjsPlayerComponent;
-        expect(player.options()).toEqual(
-            expect.objectContaining({ reloadToken: 0 })
-        );
+            By.directive(StubHtmlVideoPlayerComponent)
+        ).componentInstance as StubHtmlVideoPlayerComponent;
+        expect(player).toBeDefined();
+        expect(component.reloadToken()).toBe(0);
 
         emitPlaybackIssue(createNetworkDiagnostic());
         fixture.detectChanges();
@@ -965,13 +783,12 @@ describe('WebPlayerViewComponent', () => {
         retryButton.nativeElement.click();
         fixture.detectChanges();
         const retriedPlayer = fixture.debugElement.query(
-            By.directive(StubVjsPlayerComponent)
-        ).componentInstance as StubVjsPlayerComponent;
+            By.directive(StubHtmlVideoPlayerComponent)
+        ).componentInstance as StubHtmlVideoPlayerComponent;
 
         expect(component.playbackDiagnostic()).toBeNull();
-        expect(retriedPlayer.options()).toEqual(
-            expect.objectContaining({ reloadToken: 1 })
-        );
+        expect(retriedPlayer).toBeDefined();
+        expect(component.reloadToken()).toBe(1);
         expect(
             fixture.debugElement.query(
                 By.css('[data-test-id="playback-diagnostic-banner"]')
@@ -1123,7 +940,7 @@ function createUnsupportedContainerDiagnostic(): PlaybackDiagnostic {
         sourceUrl: 'https://example.com/archive/movie.mkv',
         container: 'mkv',
         mimeType: 'video/matroska',
-        player: 'videojs',
+        player: 'html5',
         audioCodecs: [],
         videoCodecs: [],
     };
@@ -1136,7 +953,7 @@ function createBrowserAccessDiagnostic(): PlaybackDiagnostic {
         sourceUrl: 'https://provider.example/live.m3u8',
         container: 'm3u8',
         mimeType: 'application/x-mpegURL',
-        player: 'videojs',
+        player: 'html5',
         audioCodecs: [],
         videoCodecs: [],
         details: 'blocked by CORS policy',
@@ -1150,7 +967,7 @@ function createUnsupportedCodecDiagnostic(): PlaybackDiagnostic {
         sourceUrl: 'https://example.com/live/index.m3u8',
         container: 'm3u8',
         mimeType: 'application/x-mpegURL',
-        player: 'videojs',
+        player: 'html5',
         audioCodecs: ['ac-3'],
         videoCodecs: ['hvc1.1.6.L93.B0'],
         details: 'manifestIncompatibleCodecsError',
@@ -1164,7 +981,7 @@ function createNetworkDiagnostic(): PlaybackDiagnostic {
         sourceUrl: 'https://example.com/live/channel.ts',
         container: 'ts',
         mimeType: 'video/mp2t',
-        player: 'videojs',
+        player: 'html5',
         audioCodecs: [],
         videoCodecs: [],
         details: 'HttpStatusCodeInvalid {"code":456,"msg":"<none>"}',
@@ -1178,7 +995,7 @@ function createHttpDiagnostic(): PlaybackDiagnostic {
         sourceUrl: 'https://example.com/live/missing.m3u8',
         container: 'm3u8',
         mimeType: 'application/x-mpegURL',
-        player: 'videojs',
+        player: 'html5',
         audioCodecs: [],
         videoCodecs: [],
         nativeErrorCode: 4,
@@ -1211,31 +1028,6 @@ function createStructuredHlsDiagnostic(): PlaybackDiagnostic {
     };
 }
 
-function createStructuredVhsDiagnostic(): PlaybackDiagnostic {
-    return {
-        code: PlaybackDiagnosticCode.NetworkError,
-        source: PlaybackDiagnosticSource.Vhs,
-        sourceUrl: 'https://provider.example/live.m3u8?token=vhs-render-secret',
-        container: 'm3u8',
-        mimeType: 'application/x-mpegURL',
-        player: 'videojs',
-        audioCodecs: [],
-        videoCodecs: [],
-        details: 'Authorization response body vhs-render-secret',
-        nativeErrorCode: 4,
-        nativeErrorMessage:
-            'https://provider.example/error?token=vhs-render-secret',
-        httpStatus: 503,
-        vhs: {
-            engineType: 'networkbadstatus',
-            mediaErrorCode: 4,
-            disposition: 'terminal',
-            stage: 'unknown',
-            httpStatus: 503,
-        },
-    };
-}
-
 function createStructuredShakaDiagnostic(): PlaybackDiagnostic {
     return {
         code: PlaybackDiagnosticCode.NetworkError,
@@ -1244,7 +1036,7 @@ function createStructuredShakaDiagnostic(): PlaybackDiagnostic {
             'https://provider.example/live.mpd?token=shaka-render-secret',
         container: 'mpd',
         mimeType: 'application/dash+xml',
-        player: 'artplayer',
+        player: 'html5',
         audioCodecs: [],
         videoCodecs: [],
         details: 'Authorization response body shaka-render-secret',

@@ -46,8 +46,9 @@ describe('HtmlVideoPlayerControlsBridge HLS tracks', () => {
                     .state()
                     .audioTracks.map(({ label, language }) => [label, language])
             ).toEqual([
-                ['Français', 'fre'],
-                ['Français 2', 'fr'],
+                // French by its version (C313), never « Français 2 ».
+                ['VFF', 'fre'],
+                ['VF (autre)', 'fr'],
                 ['Anglais · Commentaires', 'eng'],
                 ['Audio 4', undefined],
             ]);
@@ -78,6 +79,30 @@ describe('HtmlVideoPlayerControlsBridge HLS tracks', () => {
         hls.subtitleDisplay = true;
         hls.emit(Hls.Events.SUBTITLE_TRACK_SWITCH);
         expect(adapter.state().subtitleTracks[0].selected).toBe(true);
+        bridge.destroy();
+    });
+
+    // 3R-ST-FORCEE-HLS: hls.js reads `FORCED=YES` into `forced`; the preferred
+    // subtitle language reads it from the shared controls' tracks.
+    it('carries the HLS forced flag of a subtitle track to the controls', () => {
+        const hls = new FakeHls();
+        hls.subtitleTracks = [
+            { id: 5, name: 'Français', lang: 'fr', forced: true },
+            { id: 6, name: 'Français', lang: 'fr', forced: false },
+            { id: 7, name: 'English', lang: 'en' },
+        ];
+        hls.subtitleTrack = -1;
+        const { adapter, bridge } = bindHls(hls);
+
+        expect(
+            adapter
+                .state()
+                .subtitleTracks.map(({ id, forced }) => [id, forced === true])
+        ).toEqual([
+            [0, true],
+            [1, false],
+            [2, false],
+        ]);
         bridge.destroy();
     });
 

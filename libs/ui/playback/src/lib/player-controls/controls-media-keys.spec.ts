@@ -332,27 +332,6 @@ describe('ControlsMediaKeys — the keyboard media keys (idea 38)', () => {
         expect(session.handlers.size).toBe(0);
     });
 
-    it('answers the keys the desktop takes for the embedded mpv, through the controls that hold them', () => {
-        expect(ControlsMediaKeys.press('playpause')).toBe(false);
-        const first = host('first');
-        const second = host('second');
-        second.flags.previousChannel = true;
-
-        expect(ControlsMediaKeys.press('playpause')).toBe(true);
-        ControlsMediaKeys.press('nexttrack');
-        ControlsMediaKeys.press('previoustrack');
-        expect(first.calls).toEqual([]);
-        expect(second.calls).toEqual([
-            'second:toggle',
-            'second:previous-channel',
-            'second:previous-channel',
-        ]);
-
-        second.injector.destroy();
-        ControlsMediaKeys.press('nexttrack');
-        expect(first.calls).toEqual(['first:seek 15']);
-    });
-
     it('keeps the other keys when the engine refuses one', () => {
         session.refuse = 'previoustrack';
         const player = host();

@@ -33,13 +33,6 @@ export class MockGridListComponent {
     restoreScrollPosition(top: number): void {
         this.host.scrollTo({ top });
     }
-    readonly refinementActive = input(false);
-    readonly refinementEmptyKey = input('');
-    readonly refinementClearKey = input('');
-    readonly sourceHasMore = input(false);
-    readonly loadMorePaused = input(false);
-    readonly continueLoading = output<void>();
-    readonly clearRefinement = output<void>();
     readonly isLoading = input<boolean>();
     readonly isAppending = input<boolean>();
     readonly appendError = input<boolean>();

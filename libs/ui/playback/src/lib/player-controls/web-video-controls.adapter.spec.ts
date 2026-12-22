@@ -135,6 +135,38 @@ describe('WebVideoControlsAdapter', () => {
         expect(video.currentTime).toBe(15);
     });
 
+    // 3R-REPRISE-BANDEAU-ABSENT: a relay without a length reports no length
+    // and canSeek false, which hides the resume bandeau (controls-resume.ts);
+    // with the film's length, both come back.
+    it('reports canSeek false for a timeline of length 0, true with the film length', () => {
+        const seek = jest.fn();
+        const attachWithLength = (durationSeconds: number) => {
+            adapter.attach(
+                createVideo({
+                    duration: Infinity,
+                    seekableLength: 0,
+                    currentTime: 1,
+                }),
+                {
+                    isLive: () => false,
+                    timeline: () => ({
+                        offsetSeconds: 14,
+                        durationSeconds,
+                        seek,
+                    }),
+                }
+            );
+        };
+
+        attachWithLength(0);
+        expect(adapter.state().durationSeconds).toBeNull();
+        expect(adapter.state().canSeek).toBe(false);
+
+        attachWithLength(10690);
+        expect(adapter.state().durationSeconds).toBe(10690);
+        expect(adapter.state().canSeek).toBe(true);
+    });
+
     it('uses the element clock again once the timeline is gone', () => {
         const video = createVideo({
             duration: 90,
@@ -146,6 +178,67 @@ describe('WebVideoControlsAdapter', () => {
         expect(adapter.state().positionSeconds).toBe(20);
         adapter.commands.seekTo(40);
         expect(video.currentTime).toBe(40);
+    });
+
+    // 3R-ST-SAUT-LECTEUR-FERME (C1, C2): a burst of jumps holds the relay's
+    // element empty until its last restart; Play/Pause goes to that restart.
+    it('shows the loading while a burst of jumps restarts, Play/Pause going to its last restart, and to the element outside a burst', () => {
+        const video = createVideo({ networkState: 0, paused: true });
+        let restartPlays = true;
+        const toggleRestartPlay = jest.fn(() => {
+            restartPlays = !restartPlays;
+        });
+        adapter.attach(video, {
+            isLive: () => false,
+            timeline: () => ({
+                offsetSeconds: 72,
+                durationSeconds: 5400,
+                seek: jest.fn(),
+                restarting: true,
+                restartPlays,
+                toggleRestartPlay,
+            }),
+        });
+
+        expect(adapter.state().status).toBe('loading');
+        adapter.commands.togglePlay();
+        expect(toggleRestartPlay).toHaveBeenCalledTimes(1);
+        expect(adapter.state().status).toBe('paused');
+        expect(video.play).not.toHaveBeenCalled();
+        expect(video.pause).not.toHaveBeenCalled();
+        adapter.commands.togglePlay();
+        expect(toggleRestartPlay).toHaveBeenCalledTimes(2);
+        expect(adapter.state().status).toBe('loading');
+        expect(video.play).not.toHaveBeenCalled();
+
+        // Without a burst, the element's own status, as before.
+        adapter.attach(video, {
+            isLive: () => false,
+            timeline: () => ({
+                offsetSeconds: 72,
+                durationSeconds: 5400,
+                seek: jest.fn(),
+            }),
+        });
+        expect(adapter.state().status).toBe('idle');
+        // Not restarting: the element's own status and Play/Pause, even
+        // with the relay's members there (the player always hands them).
+        const toggleOutside = jest.fn();
+        adapter.attach(video, {
+            isLive: () => false,
+            timeline: () => ({
+                offsetSeconds: 72,
+                durationSeconds: 5400,
+                seek: jest.fn(),
+                restarting: false,
+                restartPlays: true,
+                toggleRestartPlay: toggleOutside,
+            }),
+        });
+        expect(adapter.state().status).toBe('idle');
+        adapter.commands.togglePlay();
+        expect(toggleOutside).not.toHaveBeenCalled();
+        expect(video.play).toHaveBeenCalledTimes(1);
     });
 
     it('falls back to the element duration when getDuration returns NaN', () => {

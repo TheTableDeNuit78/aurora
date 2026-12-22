@@ -198,13 +198,11 @@ describe('SerialDetailsMenuService', () => {
         expect(enqueueSeason).toHaveBeenCalledTimes(1);
     });
 
-    it('offers the next episode to an external player and to the clipboard', () => {
-        expect(rowIds()).toEqual(
-            expect.arrayContaining([
-                SERIES_MENU_ACTION.ExternalPlayer,
-                SERIES_MENU_ACTION.CopyUrl,
-            ])
-        );
+    it('offers the next episode to the clipboard, never to an external player', () => {
+        // 3R-LECTEURS-HTML5-SEUL-F5: HTML5 only, even with the manager
+        // available and an episode to start.
+        expect(rowIds()).toContain(SERIES_MENU_ACTION.CopyUrl);
+        expect(rowIds()).not.toContain(SERIES_MENU_ACTION.ExternalPlayer);
     });
 
     // C262: « Retélécharger » / « Supprimer du disque » of the season.
@@ -342,10 +340,8 @@ describe('SerialDetailsMenuService', () => {
         expect(openEpisodeExternally).not.toHaveBeenCalled();
     });
 
-    it.each([
-        SERIES_MENU_ACTION.SeriesWatched,
-        SERIES_MENU_ACTION.ExternalPlayer,
-    ])('holds the %s row while a forced launch has not settled', (id) => {
+    it('holds the series-watched row while a forced launch has not settled', () => {
+        const id = SERIES_MENU_ACTION.SeriesWatched;
         seasonContainer.set(watchableContainer());
         expect(row(id)?.disabled).toBe(false);
 
@@ -594,7 +590,7 @@ describe('SerialDetailsMenuService', () => {
             expect(rowIds()).not.toContain(
                 SERIES_MENU_ACTION.HideFromContinueWatching
             );
-            expect(rowIds()).toContain(SERIES_MENU_ACTION.ExternalPlayer);
+            expect(rowIds()).toContain(SERIES_MENU_ACTION.CopyUrl);
         });
     });
 });

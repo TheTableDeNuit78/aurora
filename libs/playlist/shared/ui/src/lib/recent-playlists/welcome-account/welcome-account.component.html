@@ -1,0 +1,477 @@
+<ng-template #textParts let-parts>
+    @for (part of parts; track $index) {
+        {{
+            ($first ? '' : ' ') +
+                (part.key ? (part.key | translate) : part.text)
+        }}
+    }
+</ng-template>
+
+<ng-template #errorLine let-parts>
+    <p class="welcome-error" data-test-id="welcome-error" role="alert">
+        <svg class="welcome-error__icon" viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M6 6l12 12M18 6L6 18" />
+        </svg>
+        <span>
+            <ng-container
+                [ngTemplateOutlet]="textParts"
+                [ngTemplateOutletContext]="{ $implicit: parts }"
+            />
+            @if (kind() === 'm3u' && m3u.importer.recovery(); as recovery) {
+                {{ ' ' }}
+                <button
+                    type="button"
+                    class="welcome-link"
+                    (click)="recovery.run()"
+                >
+                    {{ recovery.actionKey | translate }}
+                </button>
+            }
+        </span>
+    </p>
+</ng-template>
+
+<header class="welcome-account__head">
+    <h2 class="welcome-account__title">
+        {{ 'WELCOME.ACCOUNT.TITLE' | translate }}
+    </h2>
+    <div class="welcome-account__kinds-column">
+        <div
+            class="welcome-account__kinds"
+            role="group"
+            [attr.aria-label]="'WELCOME.ACCOUNT.KINDS' | translate"
+        >
+            <button
+                type="button"
+                class="welcome-kind"
+                data-test-id="welcome-kind-xtream"
+                [class.is-active]="kind() === 'xtream'"
+                [attr.aria-pressed]="kind() === 'xtream'"
+                [disabled]="m3u.importer.pending()"
+                (click)="selectKind('xtream')"
+            >
+                <svg
+                    class="welcome-kind__icon"
+                    viewBox="0 0 24 24"
+                    aria-hidden="true"
+                >
+                    <rect x="3" y="4" width="18" height="6" rx="2" />
+                    <rect x="3" y="14" width="18" height="6" rx="2" />
+                    <path d="M7 7h.01M7 17h.01" />
+                </svg>
+                {{ 'WELCOME.ACCOUNT.KIND_XTREAM' | translate }}
+            </button>
+            <button
+                type="button"
+                class="welcome-kind"
+                data-test-id="welcome-kind-m3u"
+                [class.is-active]="kind() === 'm3u'"
+                [attr.aria-pressed]="kind() === 'm3u'"
+                [disabled]="m3u.importer.pending()"
+                (click)="selectKind('m3u')"
+            >
+                <svg
+                    class="welcome-kind__icon"
+                    viewBox="0 0 24 24"
+                    aria-hidden="true"
+                >
+                    <path d="M21 5H3M11 12H3M11 19H3M15 12v7l6-3.5z" />
+                </svg>
+                {{ 'WELCOME.ACCOUNT.KIND_M3U' | translate }}
+            </button>
+        </div>
+        <button
+            type="button"
+            class="welcome-link welcome-account__stalker"
+            data-test-id="welcome-stalker"
+            (click)="openDialog('stalker')"
+        >
+            {{ 'WELCOME.ACCOUNT.STALKER' | translate }}
+        </button>
+    </div>
+</header>
+
+<div class="welcome-account__grid">
+    <div class="welcome-account__left">
+        @if (kind() === 'xtream') {
+            <form class="welcome-card" (submit)="onXtreamSubmit($event)">
+                <div class="welcome-field">
+                    <label
+                        class="welcome-field__label"
+                        for="welcome-account-server"
+                    >
+                        {{ 'WELCOME.ACCOUNT.SERVER' | translate }}
+                    </label>
+                    <div
+                        class="welcome-field__box"
+                        [class.is-ok]="serverMs() !== null"
+                        [class.is-error]="xtream.outcome()?.state === 'fail'"
+                    >
+                        <input
+                            id="welcome-account-server"
+                            class="welcome-field__input"
+                            data-test-id="welcome-server"
+                            type="text"
+                            inputmode="url"
+                            autocomplete="off"
+                            spellcheck="false"
+                            [placeholder]="
+                                'WELCOME.ACCOUNT.SERVER_PLACEHOLDER' | translate
+                            "
+                            [formControl]="xtream.connection.controls.serverUrl"
+                        />
+                        @if (serverMs() !== null) {
+                            <span class="welcome-field__answer">
+                                <i aria-hidden="true"></i>
+                                {{ 'WELCOME.ACCOUNT.ANSWERS' | translate }} ·
+                                {{ serverMs() }} ms
+                            </span>
+                        }
+                    </div>
+                    @if (showBackup()) {
+                        <label
+                            class="welcome-field__label welcome-field__label--backup"
+                            for="welcome-account-backup"
+                        >
+                            {{ 'WELCOME.ACCOUNT.BACKUP' | translate }}
+                            <span class="welcome-field__hint">{{
+                                'WELCOME.ACCOUNT.BACKUP_HINT' | translate
+                            }}</span>
+                        </label>
+                        <div
+                            class="welcome-field__box"
+                            [class.is-error]="
+                                xtream.extras.controls.backupServerUrlsText
+                                    .invalid
+                            "
+                        >
+                            <input
+                                id="welcome-account-backup"
+                                class="welcome-field__input"
+                                data-test-id="welcome-backup-server"
+                                type="text"
+                                inputmode="url"
+                                autocomplete="off"
+                                spellcheck="false"
+                                [formControl]="
+                                    xtream.extras.controls.backupServerUrlsText
+                                "
+                            />
+                        </div>
+                    } @else {
+                        <button
+                            type="button"
+                            class="welcome-link welcome-field__more"
+                            data-test-id="welcome-backup-add"
+                            (click)="showBackup.set(true)"
+                        >
+                            {{ 'WELCOME.ACCOUNT.BACKUP_ADD' | translate }}
+                        </button>
+                    }
+                </div>
+                <div class="welcome-card__pair">
+                    <div class="welcome-field">
+                        <label
+                            class="welcome-field__label"
+                            for="welcome-account-username"
+                        >
+                            {{ 'WELCOME.ACCOUNT.USERNAME' | translate }}
+                        </label>
+                        <div
+                            class="welcome-field__box"
+                            [class.is-error]="xtream.credentialsRefused()"
+                        >
+                            <input
+                                id="welcome-account-username"
+                                class="welcome-field__input"
+                                data-test-id="welcome-username"
+                                type="text"
+                                autocomplete="off"
+                                spellcheck="false"
+                                [class.is-error]="xtream.credentialsRefused()"
+                                [formControl]="
+                                    xtream.connection.controls.username
+                                "
+                            />
+                        </div>
+                    </div>
+                    <div class="welcome-field">
+                        <label
+                            class="welcome-field__label"
+                            for="welcome-account-password"
+                        >
+                            {{ 'WELCOME.ACCOUNT.PASSWORD' | translate }}
+                        </label>
+                        <div
+                            class="welcome-field__box"
+                            [class.is-error]="xtream.credentialsRefused()"
+                        >
+                            <input
+                                id="welcome-account-password"
+                                class="welcome-field__input welcome-field__input--secret"
+                                data-test-id="welcome-password"
+                                autocomplete="off"
+                                [type]="eye.inputType()"
+                                [class.is-error]="xtream.credentialsRefused()"
+                                [formControl]="
+                                    xtream.connection.controls.password
+                                "
+                            />
+                            <button
+                                appPasswordVisibilityToggle
+                                #eye="appPasswordVisibilityToggle"
+                                class="welcome-field__eye"
+                                [attr.aria-label]="
+                                    'HOME.SHOW_PASSWORD' | translate
+                                "
+                            >
+                                <mat-icon [svgIcon]="eye.icon()" />
+                            </button>
+                        </div>
+                    </div>
+                </div>
+                @if (xtream.error(); as parts) {
+                    <ng-container
+                        [ngTemplateOutlet]="errorLine"
+                        [ngTemplateOutletContext]="{ $implicit: parts }"
+                    />
+                }
+                <div class="welcome-field">
+                    <label
+                        class="welcome-field__label"
+                        for="welcome-account-name"
+                    >
+                        {{ 'WELCOME.ACCOUNT.NAME' | translate }}
+                        <span class="welcome-field__hint">{{
+                            'WELCOME.ACCOUNT.NAME_HINT' | translate
+                        }}</span>
+                    </label>
+                    <div class="welcome-field__box">
+                        <input
+                            id="welcome-account-name"
+                            class="welcome-field__input"
+                            data-test-id="welcome-name"
+                            type="text"
+                            autocomplete="off"
+                            [placeholder]="
+                                'WELCOME.ACCOUNT.NAME_PLACEHOLDER' | translate
+                            "
+                            [formControl]="xtream.extras.controls.title"
+                        />
+                    </div>
+                </div>
+                <div class="welcome-card__spacer"></div>
+                <button
+                    type="submit"
+                    class="welcome-connect"
+                    data-test-id="welcome-connect"
+                    [disabled]="!xtream.canConnect()"
+                >
+                    {{ 'WELCOME.ACCOUNT.CONNECT' | translate }}
+                    <svg
+                        class="welcome-connect__arrow"
+                        viewBox="0 0 24 24"
+                        aria-hidden="true"
+                    >
+                        <path d="M5 12h14M12 5l7 7-7 7" />
+                    </svg>
+                </button>
+            </form>
+        } @else {
+            <form class="welcome-card" (submit)="onM3uSubmit($event)">
+                <div class="welcome-field">
+                    <label
+                        class="welcome-field__label"
+                        for="welcome-account-list"
+                    >
+                        {{ 'WELCOME.ACCOUNT.LIST_URL' | translate }}
+                    </label>
+                    <div
+                        class="welcome-field__box"
+                        [class.is-ok]="m3u.answerMs() !== null"
+                        [class.is-error]="m3u.silent()"
+                    >
+                        <input
+                            id="welcome-account-list"
+                            class="welcome-field__input"
+                            data-test-id="welcome-m3u-url"
+                            type="text"
+                            inputmode="url"
+                            autocomplete="off"
+                            spellcheck="false"
+                            [placeholder]="
+                                'WELCOME.ACCOUNT.LIST_URL_PLACEHOLDER'
+                                    | translate
+                            "
+                            [formControl]="m3u.form.controls.url"
+                        />
+                        @if (m3u.answerMs() !== null) {
+                            <span class="welcome-field__answer">
+                                <i aria-hidden="true"></i>
+                                {{ 'WELCOME.ACCOUNT.ANSWERS_LIST' | translate }}
+                                · {{ m3u.answerMs() }} ms
+                            </span>
+                        }
+                    </div>
+                    <button
+                        type="button"
+                        class="welcome-link welcome-field__more"
+                        data-test-id="welcome-m3u-file"
+                        (click)="openDialog('file')"
+                    >
+                        {{ 'WELCOME.ACCOUNT.LIST_FILE' | translate }}
+                    </button>
+                </div>
+                @if (m3u.hint()) {
+                    <p class="welcome-hint" data-test-id="welcome-xtream-hint">
+                        <span>{{
+                            'WELCOME.ACCOUNT.XTREAM_HINT' | translate
+                        }}</span>
+                        <button
+                            type="button"
+                            class="welcome-link"
+                            (click)="useXtreamHint()"
+                        >
+                            {{
+                                'WELCOME.ACCOUNT.XTREAM_HINT_ACTION' | translate
+                            }}
+                        </button>
+                    </p>
+                }
+                @if (m3u.error(); as parts) {
+                    <ng-container
+                        [ngTemplateOutlet]="errorLine"
+                        [ngTemplateOutletContext]="{ $implicit: parts }"
+                    />
+                }
+                <div class="welcome-field">
+                    <label
+                        class="welcome-field__label"
+                        for="welcome-account-list-name"
+                    >
+                        {{ 'WELCOME.ACCOUNT.NAME' | translate }}
+                        <span class="welcome-field__hint">{{
+                            'WELCOME.ACCOUNT.NAME_HINT' | translate
+                        }}</span>
+                    </label>
+                    <div class="welcome-field__box">
+                        <input
+                            id="welcome-account-list-name"
+                            class="welcome-field__input"
+                            data-test-id="welcome-m3u-name"
+                            type="text"
+                            autocomplete="off"
+                            [placeholder]="
+                                'WELCOME.ACCOUNT.NAME_PLACEHOLDER' | translate
+                            "
+                            [formControl]="m3u.form.controls.title"
+                        />
+                    </div>
+                </div>
+                <div class="welcome-card__spacer"></div>
+                <button
+                    type="submit"
+                    class="welcome-connect"
+                    data-test-id="welcome-m3u-connect"
+                    [disabled]="!m3u.canConnect()"
+                >
+                    @if (m3u.importer.pending()) {
+                        {{ 'WELCOME.ACCOUNT.ADDING' | translate }}
+                    } @else {
+                        {{ 'WELCOME.ACCOUNT.CONNECT' | translate }}
+                        <svg
+                            class="welcome-connect__arrow"
+                            viewBox="0 0 24 24"
+                            aria-hidden="true"
+                        >
+                            <path d="M5 12h14M12 5l7 7-7 7" />
+                        </svg>
+                    }
+                </button>
+            </form>
+        }
+        <ng-content />
+    </div>
+
+    <aside class="welcome-account__checks" aria-live="polite">
+        <p class="welcome-checks__label">
+            {{ 'WELCOME.ACCOUNT.CHECKS_TITLE' | translate }}
+        </p>
+        <ol class="welcome-checks">
+            @for (line of lines(); track line.id; let index = $index) {
+                <li
+                    class="welcome-check"
+                    [attr.data-test-id]="'welcome-check-' + line.id"
+                    [attr.data-state]="line.state"
+                >
+                    <span class="welcome-check__mark" aria-hidden="true">
+                        @switch (line.state) {
+                            @case ('ok') {
+                                <svg viewBox="0 0 24 24">
+                                    <path d="M5 12.5l4.5 4.5L19 7.5" />
+                                </svg>
+                            }
+                            @case ('fail') {
+                                <svg viewBox="0 0 24 24">
+                                    <path d="M6 6l12 12M18 6L6 18" />
+                                </svg>
+                            }
+                            @case ('pending') {
+                                <i class="welcome-check__spinner"></i>
+                            }
+                            @default {
+                                {{ index + 1 }}
+                            }
+                        }
+                    </span>
+                    <div class="welcome-check__text">
+                        <p class="welcome-check__title">
+                            {{ line.titleKey | translate }}
+                        </p>
+                        <p class="welcome-check__detail">
+                            <ng-container
+                                [ngTemplateOutlet]="textParts"
+                                [ngTemplateOutletContext]="{
+                                    $implicit: line.detail,
+                                }"
+                            />
+                        </p>
+                    </div>
+                </li>
+            }
+        </ol>
+        <div class="welcome-account__spacer"></div>
+        <label class="welcome-french">
+            <input
+                class="welcome-french__input"
+                type="checkbox"
+                data-test-id="welcome-french-only"
+                [checked]="frenchOnly()"
+                (change)="onFrenchOnly($event)"
+            />
+            <span class="welcome-french__box" aria-hidden="true">
+                <svg viewBox="0 0 24 24">
+                    <path d="M5 12.5l4.5 4.5L19 7.5" />
+                </svg>
+            </span>
+            <span class="welcome-french__text">
+                <b>{{ 'WELCOME.ACCOUNT.FRENCH_ONLY' | translate }}</b>
+                {{ ' ' }}
+                <span class="welcome-french__hint">{{
+                    'WELCOME.ACCOUNT.FRENCH_ONLY_HINT' | translate
+                }}</span>
+            </span>
+        </label>
+        <p class="welcome-lock" data-test-id="welcome-lock">
+            <svg
+                class="welcome-lock__icon"
+                viewBox="0 0 24 24"
+                aria-hidden="true"
+            >
+                <rect x="5" y="11" width="14" height="10" rx="2" />
+                <path d="M8 11V8a4 4 0 0 1 8 0v3" />
+            </svg>
+            {{ 'WELCOME.ACCOUNT.LOCK' | translate }}
+        </p>
+    </aside>
+</div>

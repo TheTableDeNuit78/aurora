@@ -40,6 +40,12 @@ export interface AudioRelaySource {
     readonly userAgent?: string | null;
     readonly referer?: string | null;
     readonly origin?: string | null;
+    /**
+     * C367 C: the PC's player saw its picture never decode — the MP4
+     * relay converts it ({@link CONVERTED_VIDEO_ARGS}). The TV's runs never
+     * read it.
+     */
+    readonly convertVideo?: boolean;
 }
 
 /** A header value ffmpeg writes on one line: no CR, no LF, trimmed. */
@@ -97,14 +103,50 @@ export function buildAudioRelayProbeArgs(source: AudioRelaySource): string[] {
 export const AUDIO_RELAY_FRAGMENT_MICROSECONDS = 250000;
 
 /**
+ * C367 C — the picture converted, for a film whose picture the player saw
+ * never decode: Dragon Ball Z, episode 1, an H.264 Baseline picture
+ * Chromium's D3D11 decoder takes and never gives back, without an error
+ * (Hugo, 3 Dec 2026 at 14:18: « Si tu peux aussi convertir aussi l'image
+ * comme il le fait »; 7 Dec at 02:41: « si on peut être rapide, c'est bien
+ * aussi »). The fastest x264 there is, in a profile every decoder plays:
+ * - `ultrafast`: the least work per frame — the lightest load, the first
+ *   fragment soonest; its larger stream costs nothing over the loopback.
+ * - `zerolatency`: each frame leaves the encoder at once (no frame threads
+ *   holding a dozen frames back, no lookahead).
+ * - `cabac=1`: ultrafast alone writes CAVLC, and x264 then signals
+ *   Constrained Baseline — the very profile that froze; CABAC makes it
+ *   Main. `deblock=0,0`: the loop filter ultrafast drops, kept for a
+ *   picture without blocks.
+ * - `main`, `yuv420p`: never High 10 nor 4:2:2 from such a source, which
+ *   Chromium does not decode. `-crf 20`: close to the source.
+ */
+const CONVERTED_VIDEO_ARGS: readonly string[] = [
+    '-c:v',
+    'libx264',
+    '-preset',
+    'ultrafast',
+    '-tune',
+    'zerolatency',
+    '-x264-params',
+    'cabac=1:deblock=0,0',
+    '-profile:v',
+    'main',
+    '-pix_fmt',
+    'yuv420p',
+    '-crf',
+    '20',
+];
+
+/**
  * Everything up to the output: the source read from `start`, its picture
- * copied, its first sound — or every sound, `everyAudioTrack` — in AAC
- * stereo.
+ * copied — or converted, `convertVideo` —, its first sound — or every
+ * sound, `everyAudioTrack` — in AAC stereo.
  */
 function relayInputArgs(
     source: AudioRelaySource,
     start: number,
-    everyAudioTrack = false
+    everyAudioTrack = false,
+    convertVideo = false
 ): string[] {
     const args = [
         '-hide_banner',
@@ -137,8 +179,7 @@ function relayInputArgs(
         '0:v:0?',
         '-map',
         everyAudioTrack ? '0:a?' : '0:a:0?',
-        '-c:v',
-        'copy',
+        ...(convertVideo ? CONVERTED_VIDEO_ARGS : ['-c:v', 'copy']),
         '-c:a',
         'aac',
         '-ac',
@@ -162,16 +203,23 @@ function relayInputArgs(
  *
  * `subtitleTracks` (C291 b): after the MP4, untouched, one WebVTT output
  * per text subtitle track, on `pipe:3`, `pipe:4`… (`audio-relay-subtitles`).
+ *
+ * `source.convertVideo` (C367 C): the picture converted, not copied.
  */
 export function buildAudioRelayArgs(
     source: AudioRelaySource,
-    startSeconds: number,
+    startSeconds = 0,
     everyAudioTrack = false,
     subtitleTracks: readonly AudioRelaySubtitleTrack[] = []
 ): string[] {
     const start = normalizeRelayStart(startSeconds);
     return [
-        ...relayInputArgs(source, start, everyAudioTrack),
+        ...relayInputArgs(
+            source,
+            start,
+            everyAudioTrack,
+            source.convertVideo === true
+        ),
         // A fragment at each keyframe AND at least every 0.25 s of film.
         '-frag_duration',
         String(AUDIO_RELAY_FRAGMENT_MICROSECONDS),

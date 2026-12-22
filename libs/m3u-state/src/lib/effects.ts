@@ -432,7 +432,12 @@ export class PlaylistEffects {
                             tap((saved) => {
                                 const playlist = saved as Playlist;
                                 this.fetchPlaylistScopedEpg(playlist);
-                                this.navigateToPlaylist(playlist);
+                                // Read from this action only: the next add
+                                // never inherits the welcome's landing.
+                                this.navigateToPlaylist(
+                                    playlist,
+                                    action.landing
+                                );
                                 if (playlist._id !== action.playlist._id) {
                                     this.store.dispatch(
                                         PlaylistActions.playlistRemovalCommitted(
@@ -576,7 +581,25 @@ export class PlaylistEffects {
         );
     });
 
-    private navigateToPlaylist(playlist: Playlist): void {
+    /**
+     * C353 a (Hugo, 4 Dec 2026): an add from the welcome opens the Accueil,
+     * the page every launch opens on; its route is not opened, so it does not
+     * import the account. The account becomes the active one, as at every
+     * launch, so the bar shows its Films, Series and Live (its route used to
+     * do it). Every other add jumps into the playlist, as before.
+     */
+    private navigateToPlaylist(
+        playlist: Playlist,
+        landing?: 'dashboard'
+    ): void {
+        if (landing === 'dashboard') {
+            this.store.dispatch(
+                PlaylistActions.setActivePlaylist({ playlistId: playlist._id })
+            );
+            void this.router.navigate(['/workspace', 'dashboard']);
+            return;
+        }
+
         if (playlist.serverUrl) {
             const section = this.runtime.supportsXtreamSqliteDataSource
                 ? getXtreamContentRoute(playlist.xtreamContentTypes)

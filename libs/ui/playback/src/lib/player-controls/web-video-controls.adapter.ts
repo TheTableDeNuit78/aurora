@@ -10,6 +10,7 @@ import type {
     PlayerControlsCapabilities,
     PlayerControlsCommands,
     PlayerControlsState,
+    PlayerFilmSubtitlesState,
     PlayerSubtitleStyle,
     PlayerTrack,
 } from './player-controls.model';
@@ -45,7 +46,7 @@ import {
 
 /**
  * Engine-agnostic accessors a web engine injects so the adapter can read/select
- * audio & subtitle tracks without importing hls.js/videojs/artplayer.
+ * audio & subtitle tracks without importing hls.js.
  */
 export interface WebVideoControlsOptions extends WebVideoMetadataOptions {
     getAudioTracks?: () => PlayerTrack[];
@@ -54,6 +55,9 @@ export interface WebVideoControlsOptions extends WebVideoMetadataOptions {
     setSubtitleTrack?: (id: number) => void | Promise<void>;
     /** Opens the engine's subtitle file picker; loads + selects the pick. */
     addExternalSubtitleFile?: () => void;
+    /** The subtitles inside the film, read by the audio relay (C301). */
+    getFilmSubtitles?: () => PlayerFilmSubtitlesState | null;
+    loadFilmSubtitles?: () => void;
     getSubtitleDelay?: () => number;
     setSubtitleDelay?: (seconds: number) => void | Promise<void>;
     /** Runtime gate for the delay UI (e.g. only once a file is loaded). */
@@ -85,6 +89,12 @@ export interface WebVideoTimeline {
     readonly durationSeconds: number;
     /** Moves the source to an absolute second of the film. */
     seek(seconds: number): void;
+    /** A burst of jumps holds the element empty until its last restart (C1). */
+    readonly restarting?: boolean;
+    /** While restarting: whether that restart plays. */
+    readonly restartPlays?: boolean;
+    /** While restarting: Play/Pause goes to the restart, not the empty element (C2). */
+    toggleRestartPlay?(): void;
 }
 
 interface WebVideoControlsContext {
@@ -201,7 +211,14 @@ export class WebVideoControlsAdapter implements PlayerController {
         const pictureInPicture = this.pictureInPicture.snapshot();
 
         return {
-            status: mapVideoStatus(video),
+            // C1, C2: a burst of jumps holds the element empty until its
+            // last restart; that restart, not the element, tells.
+            status:
+                timeline?.restarting === true
+                    ? timeline.restartPlays === true
+                        ? 'loading'
+                        : 'paused'
+                    : mapVideoStatus(video),
             statusMessage: '',
             stalled: isVideoStalled(video),
             positionSeconds: Math.max(
@@ -222,6 +239,7 @@ export class WebVideoControlsAdapter implements PlayerController {
             subtitleDelaySeconds: this.opts.getSubtitleDelay?.() ?? 0,
             subtitleStyle:
                 this.opts.getSubtitleStyle?.() ?? DEFAULT_SUBTITLE_STYLE,
+            filmSubtitles: this.opts.getFilmSubtitles?.() ?? null,
             qualityLevels,
             qualityAutoEnabled: this.opts.isAutoQualityEnabled?.() ?? true,
             playbackSpeed: video?.playbackRate ?? 1,
@@ -237,7 +255,15 @@ export class WebVideoControlsAdapter implements PlayerController {
     });
 
     readonly commands: PlayerControlsCommands = {
-        togglePlay: () => toggleVideoPlay(this.video),
+        togglePlay: () => {
+            const timeline = this.opts.timeline?.() ?? null;
+            if (timeline?.restarting === true && timeline.toggleRestartPlay) {
+                timeline.toggleRestartPlay();
+                this.refresh();
+                return;
+            }
+            toggleVideoPlay(this.video);
+        },
         seekTo: (seconds) => {
             const timeline = this.opts.timeline?.() ?? null;
             if (timeline) {
@@ -283,6 +309,10 @@ export class WebVideoControlsAdapter implements PlayerController {
             } catch {
                 // A failed picker leaves the current tracks untouched.
             }
+        },
+        loadFilmSubtitles: () => {
+            this.opts.loadFilmSubtitles?.();
+            this.refresh();
         },
         setSubtitleDelay: (seconds) =>
             applyTrackSelection(this.opts.setSubtitleDelay, seconds, () =>

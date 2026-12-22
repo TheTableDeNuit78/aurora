@@ -405,7 +405,6 @@ export class StalkerSeriesViewComponent implements OnDestroy {
             openSimilarInPortals: (item) => this.openSimilarInPortals(item),
         });
         this.menu.bind({
-            quickStart: this.quickStartAction,
             seasonContainer: this.seasonContainerRef,
             hasProgress: computed(
                 () => this.episodePlaybackPositions().size > 0

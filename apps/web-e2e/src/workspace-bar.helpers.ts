@@ -164,6 +164,33 @@ export async function openActiveAccountInfo(page: Page): Promise<void> {
 }
 
 /**
+ * With no account (3B-BIENVENUE-MAQUETTE) the bar greys Home, Movies, Series
+ * and Live and hides Favorites, History, M3U and Accounts: a test that opens
+ * one of these screens before adding an account goes there by its route, in
+ * the page (the router hears the popstate; nothing reloads).
+ */
+const NO_ACCOUNT_ROUTES: Readonly<Record<string, string>> = {
+    Dashboard: '/workspace/dashboard',
+    Accueil: '/workspace/dashboard',
+    'Global favorites': '/workspace/global-favorites',
+    Favoris: '/workspace/global-favorites',
+    'Recently viewed': '/workspace/global-recent',
+    Historique: '/workspace/global-recent',
+    'M3U playlists': '/workspace/sources',
+    'Playlists M3U': '/workspace/sources',
+    Sources: '/workspace/sources',
+    Comptes: '/workspace/sources',
+};
+
+async function openWithoutAccount(page: Page, path: string): Promise<void> {
+    await page.evaluate((target) => {
+        window.history.pushState(null, '', target);
+        window.dispatchEvent(new PopStateEvent('popstate'));
+    }, path);
+    await page.waitForURL((url) => url.pathname === path);
+}
+
+/**
  * A bar screen, or another page of the account, by its name: in the bar
  * while it fits, under "More" otherwise.
  */
@@ -172,8 +199,14 @@ export async function openBarTab(
     name: string,
     options: { timeout?: number } = {}
 ): Promise<void> {
+    const noAccountRoute = NO_ACCOUNT_ROUTES[name];
+    const greyed = page.locator(
+        'nav.rail-scroller a.bar-tab[aria-disabled="true"]'
+    );
+    // The bar's frame, and « Comptes » pinned right after it (never under
+    // "More", 3B-COMPTES-VISIBLE).
     const tab = page
-        .locator('nav.rail-scroller')
+        .locator('nav.rail-scroller, .rail-pinned')
         .getByRole('link', { name, exact: true });
     const underMore = page
         .locator('#rail-more-panel')
@@ -188,6 +221,10 @@ export async function openBarTab(
     // (900 px wide, « M3U playlists », 30 Nov 2026 at 03:05).
     const click = { timeout: 2_000 };
     await expect(async () => {
+        if (noAccountRoute && (await greyed.count()) > 0) {
+            await openWithoutAccount(page, noAccountRoute);
+            return;
+        }
         if (await tab.isVisible()) {
             await tab.click(click);
             return;

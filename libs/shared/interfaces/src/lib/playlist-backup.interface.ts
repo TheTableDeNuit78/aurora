@@ -1,6 +1,7 @@
 import type { XtreamFavoriteSnapshot } from './xtream-favorite.interface';
 import { PlaybackPositionData } from './playback-position.interface';
 import { M3uRecentlyViewedItem } from './playlist-recently-viewed.interface';
+import type { Settings } from './settings.interface';
 import { StalkerPortalItem } from './stalker-portal-item.interface';
 
 export const PLAYLIST_BACKUP_KIND = 'iptvnator-playlist-backup';
@@ -12,7 +13,20 @@ export type XtreamBackupContentType = 'live' | 'movie' | 'series';
 export type XtreamBackupCategoryType = 'live' | 'movies' | 'series';
 
 export interface PlaylistBackupSettings {
+    /**
+     * The EPG addresses (`Settings.epgUrl`): merged with this PC's on
+     * restore, never replaced. Always written, even empty, so every version
+     * reads the file.
+     */
     epgUrls: string[];
+    /**
+     * 3R-SAUVEGARDE-FICHIER-TOUT: every other setting, as the settings store
+     * saves it — the TMDB key included (`tmdb.apiKey`). Absent in archives
+     * written before it, which restore the EPG addresses only. Restore keeps
+     * this PC's value for an unknown setting, a value of another type, an
+     * empty TMDB key, and a path this PC lacks.
+     */
+    values?: Partial<Settings>;
 }
 
 export interface PlaylistBackupBaseEntry {
@@ -161,5 +175,12 @@ export interface PlaylistBackupManifestV1 {
     exportedAt: string;
     includeSecrets: boolean;
     settings?: PlaylistBackupSettings;
+    /**
+     * Reserved for the Firebase backup connection (3R-SAUVEGARDE-FICHIER-TOUT,
+     * second part). It lives on the Electron side, encrypted, and restoring it
+     * restarts the backup service: no version writes it yet, and a restore
+     * ignores it when present.
+     */
+    firebase?: Record<string, unknown>;
     playlists: PlaylistBackupEntry[];
 }

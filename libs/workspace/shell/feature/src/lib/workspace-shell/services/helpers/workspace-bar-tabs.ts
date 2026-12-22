@@ -31,6 +31,16 @@ export interface WorkspaceBarTab {
     readonly icon: string;
     readonly path: readonly string[];
     readonly queryParams?: Readonly<Record<string, string>>;
+    /**
+     * Greyed and inert (no link, a click does nothing): what an account
+     * brings, while there is none yet (3B-BIENVENUE-MAQUETTE).
+     */
+    readonly disabled?: boolean;
+    /**
+     * Listed under « ⋯ » only, never written in the bar (« Playlists M3U »,
+     * Hugo, 3 Dec 2026 at 11:47).
+     */
+    readonly moreOnly?: boolean;
 }
 
 export interface WorkspaceBarTabsInput {
@@ -39,6 +49,11 @@ export interface WorkspaceBarTabsInput {
     readonly context: WorkspacePortalContext | null;
     readonly supportsDownloads: boolean;
     readonly translate: TranslateFn;
+    /**
+     * The accounts are loaded and there is none: the first screen is the
+     * welcome. Absent or false, the bar is the usual one.
+     */
+    readonly noAccount?: boolean;
 }
 
 /** The section each provider plays live channels in. */
@@ -55,6 +70,9 @@ export function buildWorkspaceBarTabs(
 ): WorkspaceBarTab[] {
     const label = (key: string) =>
         input.translate(`WORKSPACE.SHELL.BAR.${key}`);
+    if (input.noAccount === true) {
+        return buildNoAccountBarTabs(input, label);
+    }
     const tabs: WorkspaceBarTab[] = [];
 
     if (input.showDashboard) {
@@ -118,21 +136,79 @@ export function buildWorkspaceBarTabs(
         icon: 'history',
         path: ['/workspace/global-recent'],
     });
-    tabs.push(
+    // « Comptes » ends the bar and is pinned there, never under « ⋯ »;
+    // « Playlists M3U » left the bar for « ⋯ » (Hugo, 3 Dec 2026 at 11:47:
+    // « "Comptes" toujours visible, "Playlists M3U" passe sous "⋯" »).
+    tabs.push({
+        key: 'accounts',
+        label: label('ACCOUNTS'),
+        icon: 'manage_accounts',
+        path: ['/workspace/sources'],
+    });
+
+    return tabs;
+}
+
+/**
+ * The screens « ⋯ » always lists, after the ones the bar cannot fit:
+ * « Playlists M3U » (the Sources page with its M3U filter, set by the
+ * shell as the bar's tab did). None before an account (the welcome).
+ */
+export function buildWorkspaceMoreTabs(
+    input: WorkspaceBarTabsInput
+): WorkspaceBarTab[] {
+    if (input.noAccount === true) {
+        return [];
+    }
+    return [
         {
             key: 'm3u',
-            label: label('M3U'),
+            label: input.translate('WORKSPACE.SHELL.BAR.M3U'),
             icon: 'playlist_play',
             path: ['/workspace/sources'],
+            moreOnly: true,
         },
-        {
-            key: 'accounts',
-            label: label('ACCOUNTS'),
-            icon: 'manage_accounts',
-            path: ['/workspace/sources'],
-        }
-    );
+    ];
+}
 
+/**
+ * 3B-BIENVENUE-MAQUETTE (C343 2a): with no account, the bar keeps the place
+ * of what one brings — Accueil, Films, Séries, Direct, greyed and inert — and
+ * leads to Downloads alone; Favoris, Historique, Playlists M3U and Comptes
+ * wait for an account (the welcome is the way to add one).
+ */
+function buildNoAccountBarTabs(
+    input: WorkspaceBarTabsInput,
+    label: (key: string) => string
+): WorkspaceBarTab[] {
+    const greyed = (
+        key: WorkspaceBarTabKey,
+        labelKey: string,
+        icon: string
+    ): WorkspaceBarTab => ({
+        key,
+        label: label(labelKey),
+        icon,
+        path: [],
+        disabled: true,
+    });
+    const tabs: WorkspaceBarTab[] = [];
+    if (input.showDashboard) {
+        tabs.push(greyed('home', 'HOME', 'home'));
+    }
+    tabs.push(
+        greyed('movies', 'MOVIES', 'movie'),
+        greyed('series', 'SERIES', 'tv'),
+        greyed('live', 'LIVE', 'live_tv')
+    );
+    if (input.supportsDownloads) {
+        tabs.push({
+            key: 'downloads',
+            label: label('DOWNLOADS'),
+            icon: 'download',
+            path: ['/workspace/downloads'],
+        });
+    }
     return tabs;
 }
 

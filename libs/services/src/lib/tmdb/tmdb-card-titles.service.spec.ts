@@ -33,6 +33,7 @@ describe('TmdbCardTitlesService', () => {
         tmdbCardTitlesStartMs?: unknown;
         onTmdbCardTitlesKick: jest.Mock;
         dbGetTmdbCardPosters?: jest.Mock;
+        dbGetTmdbCardTitlesUnnamed?: jest.Mock;
     };
     /** The main's « an import just ended », as the preload hands it on. */
     let kick: (() => void) | null;
@@ -838,6 +839,281 @@ describe('TmdbCardTitlesService', () => {
             );
             expect(cardTitleTranslation(MULTI)).toBe("L'Odyssée");
             warn.mockRestore();
+        });
+
+        // 3B-C204D-COPIES-SANS-NOM-F1: the copies of the title and year that
+        // TMDB left without a name (a miss, or the provider's own name) follow
+        // the choice at once too, not at their next pass.
+        describe('its copies without a name', () => {
+            const NAMESAKE = 'The Odyssey (1997)';
+            let unnamed: jest.Mock;
+
+            /** The titles of every verdict written. */
+            function writtenTitles(): string[] {
+                const titles: string[] = [];
+                for (const [, verdicts] of bridge.dbSetTmdbCardTitles.mock
+                    .calls as [string, { title: string }[]][]) {
+                    for (const verdict of verdicts) titles.push(verdict.title);
+                }
+                return titles;
+            }
+
+            /** Every request TMDB was sent. */
+            function tmdbRequests(): unknown[] {
+                return [
+                    ...searchMovie.mock.calls,
+                    ...searchTv.mock.calls,
+                    ...getMovieSummary.mock.calls,
+                    ...getTvAiring.mock.calls,
+                ];
+            }
+
+            beforeEach(() => {
+                unnamed = jest.fn(async () => [MULTI, NAMESAKE, 'Dune (2021)']);
+                bridge.dbGetTmdbCardTitlesUnnamed = unnamed;
+            });
+
+            it('A. renames the film copies TMDB had named nothing, of that title and year only', async () => {
+                bridge.dbGetTmdbCardTitles.mockResolvedValue([]);
+                const service = setUp();
+                service.start();
+                await jest.advanceTimersByTimeAsync(0);
+
+                await new TmdbMatchService().save(sheet, chosen);
+                await jest.advanceTimersByTimeAsync(0);
+                expect(unnamed).toHaveBeenCalledWith('fr-FR', 'movie');
+                expect(writtenTitles().sort()).toEqual([
+                    'FR - The Odyssey (2026)',
+                    'The Odyssey [MULTI] (2026)',
+                ]);
+                expect(service.names().get('The Odyssey [MULTI] (2026)')).toBe(
+                    "L'Odyssée (Nolan)"
+                );
+                expect(service.names().has('The Odyssey (1997)')).toBe(false);
+                expect(cardTitleTranslation(MULTI)).toBe("L'Odyssée (Nolan)");
+                // Read once, for this choice only: never at start.
+                expect(unnamed).toHaveBeenCalledTimes(1);
+            });
+
+            it('B. reads the series copies for a series', async () => {
+                const BEAR = 'FR - The Bear (2022)';
+                const BEAR_MULTI = 'The Bear [MULTI] (2022)';
+                unnamed.mockResolvedValue([BEAR_MULTI, 'The Bear (1990)']);
+                getTvAiring.mockImplementation(async (id: number) => ({
+                    id,
+                    name: 'Le Grill',
+                    poster_path: '/grill.jpg',
+                }));
+                const service = setUp();
+                service.start();
+                await jest.advanceTimersByTimeAsync(0);
+
+                await new TmdbMatchService().save(
+                    { ...sheet, mediaType: 'tv', itemId: '8', title: BEAR },
+                    { mode: 'manual', tmdbId: 136315, title: 'Le Grill' }
+                );
+                await jest.advanceTimersByTimeAsync(0);
+                expect(unnamed).toHaveBeenCalledWith('fr-FR', 'series');
+                expect(writtenTitles().sort()).toEqual([BEAR, BEAR_MULTI]);
+                expect(service.names().get(BEAR_MULTI)).toBe('Le Grill');
+            });
+
+            it('C. under a main without the call, follows as before: the sheet and the named copies', async () => {
+                delete bridge.dbGetTmdbCardTitlesUnnamed;
+                const service = setUp();
+                service.start();
+                await jest.advanceTimersByTimeAsync(0);
+
+                await new TmdbMatchService().save(sheet, chosen);
+                await jest.advanceTimersByTimeAsync(0);
+                expect(writtenTitles().sort()).toEqual([
+                    'FR - The Odyssey (2026)',
+                    'The Odyssey [MULTI] (2026)',
+                ]);
+                expect(cardTitleTranslation(MULTI)).toBe("L'Odyssée (Nolan)");
+                expect(unnamed).not.toHaveBeenCalled();
+            });
+
+            it('D. a failed read: the sheet and the named copies follow, said once', async () => {
+                const warn = jest.spyOn(console, 'warn').mockImplementation();
+                unnamed.mockRejectedValue(new Error('worker gone'));
+                const service = setUp();
+                service.start();
+                await jest.advanceTimersByTimeAsync(0);
+
+                await expect(
+                    new TmdbMatchService().save(sheet, chosen)
+                ).resolves.toBeUndefined();
+                await jest.advanceTimersByTimeAsync(0);
+                expect(writtenTitles()).toContain('FR - The Odyssey (2026)');
+                expect(writtenTitles()).toContain(MULTI);
+                expect(warn).toHaveBeenCalledWith(
+                    expect.stringContaining('[C204 d]'),
+                    expect.anything()
+                );
+                expect(warn).toHaveBeenCalledTimes(1);
+                expect(cardTitleTranslation(ODYSSEY)).toBe("L'Odyssée (Nolan)");
+                warn.mockRestore();
+            });
+
+            const leaving: [
+                string,
+                (service: TmdbCardTitlesService) => void,
+            ][] = [
+                ['stopped', (service) => service.stop()],
+                ['TMDB switched off', () => enabled.set(false)],
+                ['put in English', () => language.set('en-US')],
+            ];
+            it.each(leaving)(
+                'E. asks TMDB nothing and writes nothing once %s during the read',
+                async (_how, leave) => {
+                    let give: (titles: string[]) => void = () => undefined;
+                    unnamed.mockImplementation(
+                        () =>
+                            new Promise<string[]>((resolve) => {
+                                give = resolve;
+                            })
+                    );
+                    const setTitles = bridge.dbSetTmdbCardTitles;
+                    const service = setUp();
+                    service.start();
+                    await jest.advanceTimersByTimeAsync(0);
+
+                    await new TmdbMatchService().save(sheet, chosen);
+                    await jest.advanceTimersByTimeAsync(0);
+                    expect(unnamed).toHaveBeenCalledTimes(1);
+                    leave(service);
+                    give([MULTI]);
+                    await jest.advanceTimersByTimeAsync(0);
+                    expect(setTitles).not.toHaveBeenCalled();
+                    expect(tmdbRequests()).toHaveLength(0);
+                }
+            );
+
+            it('F. « Données du fournisseur » rewrites a copy without a name, asking TMDB nothing', async () => {
+                bridge.dbGetTmdbCardTitles.mockResolvedValue([
+                    ['FR - Up (2009)', 'Là-haut'],
+                ]);
+                unnamed.mockResolvedValue([MULTI]);
+                const service = setUp();
+                service.start();
+                await jest.advanceTimersByTimeAsync(0);
+
+                await new TmdbMatchService().save(sheet, { mode: 'provider' });
+                await jest.advanceTimersByTimeAsync(0);
+                expect(bridge.dbSetTmdbCardTitles).toHaveBeenCalledWith(
+                    'fr-FR',
+                    expect.arrayContaining([
+                        expect.objectContaining({
+                            title: 'The Odyssey [MULTI] (2026)',
+                            tmdbId: null,
+                            name: null,
+                        }),
+                    ])
+                );
+                expect(tmdbRequests()).toHaveLength(0);
+                expect(cardTitleTranslation('FR - Up (2009)')).toBe('Là-haut');
+            });
+
+            it('« Automatique » asks every copy its automatic match again, named or not', async () => {
+                const EN = 'EN - The Odyssey (2026)';
+                unnamed.mockResolvedValue([EN, NAMESAKE]);
+                const service = setUp();
+                service.start();
+                await jest.advanceTimersByTimeAsync(0);
+
+                await new TmdbMatchService().save(sheet, null);
+                await jest.advanceTimersByTimeAsync(0);
+                expect(writtenTitles().sort()).toEqual([EN, ODYSSEY, MULTI]);
+                expect(searchMovie).toHaveBeenCalled();
+                expect(getMovieSummary).not.toHaveBeenCalled();
+                expect(service.names().get(EN)).toBe("L'Odyssée");
+                expect(service.names().get(MULTI)).toBe("L'Odyssée");
+                expect(service.names().has(NAMESAKE)).toBe(false);
+            });
+
+            it('two choices in a row: each follows, and the last chosen is the one kept', async () => {
+                // The first choice's TMDB answer comes late; the second asks nothing.
+                getMovieSummary.mockImplementation(
+                    (id: number) =>
+                        new Promise((resolve) =>
+                            setTimeout(
+                                () =>
+                                    resolve({
+                                        id,
+                                        title: "L'Odyssée (Nolan)",
+                                        poster_path: '/nolan.jpg',
+                                    }),
+                                500
+                            )
+                        )
+                );
+                const service = setUp();
+                service.start();
+                await jest.advanceTimersByTimeAsync(0);
+
+                await new TmdbMatchService().save(sheet, chosen);
+                await new TmdbMatchService().save(sheet, { mode: 'provider' });
+                await jest.advanceTimersByTimeAsync(5_000);
+                expect(bridge.dbSetTmdbCardTitles).toHaveBeenCalledTimes(2);
+                const last = bridge.dbSetTmdbCardTitles.mock.calls[1][1] as {
+                    name: string | null;
+                }[];
+                expect(last.map((verdict) => verdict.name)).toEqual([
+                    null,
+                    null,
+                ]);
+                expect(cardTitleTranslation(ODYSSEY)).toBeNull();
+                expect(cardTitleTranslation(MULTI)).toBeNull();
+            });
+
+            it('three choices in a row, the middle one failing: the last chosen is still the one kept', async () => {
+                const warn = jest.spyOn(console, 'warn').mockImplementation();
+                // The 1st choice's TMDB answer comes late; the 2nd fails at
+                // once; the 3rd (« Données du fournisseur ») asks nothing.
+                getMovieSummary.mockImplementation((id: number) =>
+                    id === 999
+                        ? Promise.reject(new TmdbApiError(429, 'busy'))
+                        : new Promise((resolve) =>
+                              setTimeout(
+                                  () =>
+                                      resolve({
+                                          id,
+                                          title: "L'Odyssée (Nolan)",
+                                          poster_path: '/nolan.jpg',
+                                      }),
+                                  500
+                              )
+                          )
+                );
+                const service = setUp();
+                service.start();
+                await jest.advanceTimersByTimeAsync(0);
+
+                await new TmdbMatchService().save(sheet, chosen);
+                await new TmdbMatchService().save(sheet, {
+                    mode: 'manual',
+                    tmdbId: 999,
+                    title: 'Une autre Odyssée',
+                });
+                await new TmdbMatchService().save(sheet, { mode: 'provider' });
+                await jest.advanceTimersByTimeAsync(5_000);
+                expect(warn).toHaveBeenCalledWith(
+                    '[C204 d] card titles not followed:',
+                    expect.any(TmdbApiError)
+                );
+                expect(bridge.dbSetTmdbCardTitles).toHaveBeenCalledTimes(2);
+                const last = bridge.dbSetTmdbCardTitles.mock.calls[1][1] as {
+                    name: string | null;
+                }[];
+                expect(last.map((verdict) => verdict.name)).toEqual([
+                    null,
+                    null,
+                ]);
+                expect(cardTitleTranslation(ODYSSEY)).toBeNull();
+                expect(cardTitleTranslation(MULTI)).toBeNull();
+                warn.mockRestore();
+            });
         });
     });
 });

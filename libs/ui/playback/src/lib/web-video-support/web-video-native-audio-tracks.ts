@@ -1,5 +1,10 @@
 import { languageDisplayNames } from '@iptvnator/shared/interfaces';
 import type { PlayerTrack } from '../player-controls/player-controls.model';
+import {
+    frenchVersionLabels,
+    saysOnlyItsVersion,
+    withoutFrenchName,
+} from './french-audio-versions';
 
 const NATIVE_AUDIO_TRACK_EVENTS = [
     'addtrack',
@@ -219,20 +224,37 @@ function ownLabel(
     return tag && namesTrackLanguage(label, raw, tag, locale) ? '' : label;
 }
 
+/** What naming one track reads, once per menu. */
+interface TrackNaming {
+    raw: string;
+    tag: string;
+    own: string;
+}
+
+function readTrack(track: AudioTrackFacts, locale: string): TrackNaming {
+    const raw = track.language ?? '';
+    const tag = languageTag(raw);
+    return { raw, tag, own: ownLabel(track, raw, tag, locale) };
+}
+
 /**
- * The menu line of a track: its language in clear (« Français »), with its
- * own title when it has a real one (« Anglais · Commentaires »).
+ * The menu line of a track: its language in clear (« Anglais »), its
+ * version for a French one (« VFF », « VFQ », C313), with its own title when
+ * it has a real one (« Anglais · Commentaires »).
  */
 function baseLabel(
-    track: AudioTrackFacts,
+    { raw, tag, own: title }: TrackNaming,
+    version: string | null,
     index: number,
     locale: string,
     fallback?: (position: number) => string
 ): string {
-    const raw = track.language ?? '';
-    const tag = languageTag(raw);
-    const name = tag ? languageName(tag, locale) : '';
-    const own = ownLabel(track, raw, tag, locale);
+    const name = version ?? (tag ? languageName(tag, locale) : '');
+    const own = !version
+        ? title
+        : saysOnlyItsVersion(title)
+          ? ''
+          : withoutFrenchName(title);
     if (name && own) {
         return own.toLowerCase().includes(name.toLowerCase())
             ? own
@@ -249,9 +271,10 @@ function baseLabel(
 
 /**
  * The menu lines of a list of audio tracks, in its order — the one rule of
- * every audio menu: each language in clear, a real title kept, a handler
- * name or a bare placeholder dropped, namesakes numbered so each line can be
- * told apart (« Français », « Français 2 »). `fallback` names a track
+ * every audio menu: each language in clear, French by its version (« VFF »,
+ * « VFQ », « VF (autre) » — `frenchVersionLabels`), a real title kept, a
+ * handler name or a bare placeholder dropped, namesakes numbered so each line
+ * can be told apart (« Anglais », « Anglais 2 »). `fallback` names a track
  * with neither language nor title (1-based; absent: « Audio N »).
  */
 export function nameAudioTracks(
@@ -259,9 +282,23 @@ export function nameAudioTracks(
     locale: string,
     fallback?: (position: number) => string
 ): string[] {
+    const read = tracks.map((track) => readTrack(track, locale));
+    const versions = frenchVersionLabels(
+        read.map(({ tag, own }) => ({
+            tag,
+            title: own,
+            titled: !!own && !saysOnlyItsVersion(own),
+        }))
+    );
     const counts = new Map<string, number>();
-    return tracks.map((track, index) => {
-        const base = baseLabel(track, index, locale, fallback);
+    return read.map((naming, index) => {
+        const base = baseLabel(
+            naming,
+            versions[index] ?? null,
+            index,
+            locale,
+            fallback
+        );
         const count = (counts.get(base) ?? 0) + 1;
         counts.set(base, count);
         return count > 1 ? `${base} ${count}` : base;

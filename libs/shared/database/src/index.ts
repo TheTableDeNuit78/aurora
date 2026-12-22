@@ -15,4 +15,6 @@ export * from './lib/backup-restore-items';
 export * from './lib/backup-read-back';
 export * from './lib/backup-settings';
 export * from './lib/heard-french-store';
+export * from './lib/heard-french-kept';
+export * from './lib/backup-kind-heard-link';
 export * from './lib/backup-lists';

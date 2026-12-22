@@ -1,14 +1,15 @@
 # PWA Self-hosted Architecture
 
-This document describes the browser PWA and self-hosted Docker path.
+This document describes the browser PWA and its server (`web-backend`), which
+the desktop app starts for phones and other browsers.
 
 ## Ownership
 
 - `apps/web` owns the Angular browser UI and PWA service worker configuration.
 - `apps/web-backend` owns the browser-only backend proxy for remote playlist,
   Xtream, and Stalker requests.
-- `docker/` owns the production self-hosted image that bundles the PWA and
-  `web-backend` into one container.
+- The self-hosted Docker image that bundled the PWA and `web-backend` into one
+  container was removed (C315 a): the desktop app hosts both.
 
 The old external `4gray/iptvnator-backend` repository is not required for the
 default self-hosted deployment. Sync behavior from that repository only when a
@@ -16,17 +17,10 @@ change intentionally restores or imports missing backend capabilities.
 
 ## Runtime Security Updates
 
-Development and CI use Node 24.22.1 from `.nvmrc`; the three main Docker
-stages pin the same patch through `NODE_VERSION`. This version includes the
+Development and CI use Node 24.22.1 from `.nvmrc`. This version includes the
 October 2026 Brotli, TLS, DNS and HTTP fixes. Keep `body-parser` at 2.4.0 or
 newer for its separate compressed-request crash fix: updating Node alone does
 not fix that dependency.
-
-Rebuild and recreate deployed containers after runtime updates. Rebuilding
-JavaScript or pulling an image without recreating the container leaves the
-running Node process unchanged. The optional TV container validates its base
-runtime; follow [its build instructions](../../docker/tv/README.md) to supply
-a patched base rather than reusing the older published digest.
 
 ## Desktop-hosted server
 
@@ -55,8 +49,8 @@ The worker also clears `IPTVNATOR_E2E_DATA_DIR`, which otherwise takes
 precedence over the hosted data directory during Electron tests.
 
 The desktop package includes `web-backend:build` and `web:build-hosted`. The
-latter emits a separate PWA bundle, so the Electron renderer and Docker
-deployment keep their own build outputs. The outer Nx graph builds shared
+latter emits a separate PWA bundle, so the Electron renderer and the hosted
+PWA keep their own build outputs. The outer Nx graph builds shared
 dependencies once for both renderer builds. The hosted server reads the PWA
 shell at startup and reuses it for browser navigation requests.
 
@@ -65,10 +59,10 @@ shell at startup and reuses it for browser navigation requests.
 The PWA reads `window.__IPTVNATOR_CONFIG__.BACKEND_URL` through
 `apps/web/src/app/services/runtime-config.ts`. The static placeholder lives at
 `apps/web/src/assets/app-config.js` and keeps hosted builds working without
-Docker-specific values.
+deployment-specific values.
 
-The Docker entrypoint rewrites `assets/app-config.js` at container startup.
-`ngsw-config.json` explicitly excludes this file from Angular service worker
+A manual deployment may rewrite `assets/app-config.js` at startup (the removed
+Docker entrypoint did). `ngsw-config.json` explicitly excludes this file from Angular service worker
 asset hashing so a runtime rewrite does not break cache validation.
 
 ## Player-loading rollback
@@ -110,7 +104,7 @@ renderer so existing desktop installs recover on the next startup without
 clearing unrelated app storage.
 
 `web:serve-static` serves `dist/apps/web` and builds with `web:build:pwa`, so it
-exercises the same output layout as Docker. If Nx daemon state returns stale
+exercises the same output layout as the hosted PWA. If Nx daemon state returns stale
 service worker outputs while changing build options, run:
 
 ```bash
@@ -312,7 +306,7 @@ private temporary file followed by an atomic rename.
 
 Settings → Server connects a desktop or browser client, refreshes the
 library, previews/imports original local sources, and disconnects. Connection
-help links to the [client connection guide](../../docker/README.md#connect-your-clients).
+help links to the [client connection guide](../server.md#connect-your-clients).
 Rechecking the selected endpoint keeps its saved token when the password field
 is empty. Renewing credentials for the same endpoint and instance does not
 reload either client. Switching an endpoint or server instance still requires
@@ -580,7 +574,7 @@ for explicit consumers. Do not re-enable automatic activity uploads by adding
 
 `main.ts` probes `GET /v1/instance` before bootstrapping, and only when the
 deployment wrote a runtime `BACKEND_URL` into `window.__IPTVNATOR_CONFIG__`
-(the Docker entrypoint does; hosted builds and Electron never probe). On
+(a manual deployment can; hosted builds and Electron never probe). On
 `storage: 'server'` it imports `apps/web/src/app/server-storage/` lazily and
 merges `provideServerStorage()` into the app config, and remembers the
 instance under `iptvnator-server:instance`. When the probe gets no answer
@@ -815,7 +809,7 @@ these limitations explicit in UI, troubleshooting, and release notes:
   preference), the programme guide and its search, the Xtream XMLTV fallback
   and manual EPG mapping. Gate those flows on the XMLTV capabilities
   (`supportsEpg` and its narrower flags), which are false in browser/PWA mode,
-  and do not use EPG as the readiness signal for Docker. Xtream and Stalker
+  and do not use EPG as the readiness signal for the PWA. Xtream and Stalker
   provider EPG (channel-row programme lines, the live EPG panel, favorites,
   recent and dashboard previews) works through the `/xtream` and `/stalker`
   proxy routes and is gated on `supportsProviderEpg`. The display settings of
@@ -840,7 +834,7 @@ these limitations explicit in UI, troubleshooting, and release notes:
   `DatabaseService`. `PlaylistsService.deletePlaylist()` runs registered
   cleanup hooks such as the PWA Xtream cleanup so localStorage sidecar data does
   not survive after the source is removed.
-- The Docker/PWA runtime cannot launch MPV, VLC, IINA, Embedded MPV, download
+- The PWA runtime cannot launch MPV, VLC, IINA, Embedded MPV, download
   manager flows, or Electron remote-control features. If inline browser
   playback fails, the supported browser fallback is copying the stream URL and
   opening it manually in an external player.
@@ -976,45 +970,6 @@ must not import Xtream data-access directly; use `PlaylistsService` for source
 metadata changes and let app-level cleanup providers handle portal-specific
 browser sidecar data.
 
-## Docker Runtime
-
-The Docker image has two stages:
-
-1. Build stage installs dependencies and runs `web:pwa` plus `web-backend`.
-   pnpm is installed globally at the exact `packageManager` version rather than
-   through Corepack, which Node 25 unbundled, so the base-image major stays
-   free to move.
-2. Runtime stage uses `node:24-alpine` with nginx installed. nginx serves
-   `dist/apps/web` and proxies `/api/*` to the local Express backend.
-   The entrypoint renders the nginx config from a `${PORT}` template, starts the
-   backend, waits for `/health`, and then starts nginx. If either process exits
-   after startup, the entrypoint exits the container so the compose restart
-   policy can recover the service.
-
-Default runtime values:
-
-- `BACKEND_URL=/api`
-- `CLIENT_URL=http://localhost:4333`
-- `PORT=3000`
-- `IPTVNATOR_PROXY_ALLOW_PRIVATE_NETWORKS=0`
-- `NODE_EXTRA_CA_CERTS` unset
-- `IPTVNATOR_STORAGE=server`, `IPTVNATOR_DATA_DIR=/data` (a `VOLUME`)
-- `IPTVNATOR_ACCESS_TOKEN` unset (optional shared token), `IPTVNATOR_MAX_DOCUMENT_MB=64`
-- `IPTVNATOR_BACKEND_START_TIMEOUT=300`: seconds the entrypoint waits for
-  `/health`; the backend migrates its database before it listens
-
-better-sqlite3 is a native addon, so the Dockerfile builds it in a separate
-`native` stage that is not pinned to `$BUILDPLATFORM`; multi-arch builds
-produce it for each target platform. nginx raises `client_max_body_size` to
-64 MB for `/api/` and gzips JSON responses.
-
-When hosting behind another domain, set `CLIENT_URL` to the browser origin and
-keep `BACKEND_URL=/api` unless the reverse proxy exposes the backend elsewhere.
-Only set `IPTVNATOR_PROXY_ALLOW_PRIVATE_NETWORKS=1` when the self-hosted
-instance is restricted to trusted users and intentionally needs private network
-IPTV targets. For providers using private certificate authorities, mount the CA
-bundle into the container and set `NODE_EXTRA_CA_CERTS` to that mounted path.
-
 ## TV phone setup routes
 
 The backend ships the `tv-setup` Nx application's assets beside `main.cjs`.
@@ -1043,11 +998,7 @@ pnpm nx build web --configuration=pwa --skip-nx-cache
 pnpm nx build web-backend
 pnpm nx run web-e2e:e2e -- --project=chromium --grep @self-hosted
 pnpm nx run electron-backend-e2e:source-sync
-docker compose -f docker/docker-compose.yml config
 ```
-
-Run `docker build -t iptvnator:self-hosted-test -f docker/Dockerfile .` when a
-Docker daemon is available.
 
 Provider fixtures that use `page.route` must block Service Workers and select
 their mocked backend before navigation. An explicit runtime `BACKEND_URL`
@@ -1056,7 +1007,7 @@ starts server discovery, so a stateless mock must answer `/v1/instance` with
 typing, and for the write acknowledgement before a hard reload. Keep the
 real-Service-Worker stylesheet test separate from these routed fixtures.
 
-For manual Docker smoke testing, run the Xtream and Stalker mock servers plus a
+For manual smoke testing, run the Xtream and Stalker mock servers plus a
 small M3U fixture, then verify in the browser that M3U, Xtream, and Stalker can
 add sources, play an item, toggle favorites, populate global favorites,
 populate recently viewed, and appear on the dashboard rails, and that Xtream

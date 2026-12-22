@@ -595,32 +595,29 @@ describe('DatabaseWorkerClient', () => {
         });
 
         it('leaves no unhandled rejection when the prewarmed worker fails before any request, and the next request starts a fresh one', async () => {
-            const unhandled = jest.fn();
-            process.on('unhandledRejection', unhandled);
-            try {
-                const client = createClient();
-                client.prewarm();
-                mockWorkerInstances[0].emit('error', new Error('boom'));
-                await flushPromises();
-                await flushPromises();
-                expect(unhandled).not.toHaveBeenCalled();
+            const client = createClient();
+            client.prewarm();
+            mockWorkerInstances[0].emit('error', new Error('boom'));
+            await flushPromises();
+            await flushPromises();
+            // No guard of our own: jest's sandbox keeps a spec's
+            // process.on('unhandledRejection') deaf (its `process` is a copy).
+            // Jest itself fails this test on a native rejection left unhandled,
+            // which node reports during the turns awaited above.
 
-                const request = client.request('DB_SEARCH_CONTENT', {});
-                expect(mockWorkerInstances).toHaveLength(2);
-                const worker = mockWorkerInstances[1];
-                worker.emit('message', { type: 'ready' });
-                await flushPromises();
-                const message = worker.postMessage.mock.calls[0][0];
-                worker.emit('message', {
-                    type: 'response',
-                    requestId: message.requestId,
-                    success: true,
-                    result: [],
-                });
-                await expect(request).resolves.toEqual([]);
-            } finally {
-                process.off('unhandledRejection', unhandled);
-            }
+            const request = client.request('DB_SEARCH_CONTENT', {});
+            expect(mockWorkerInstances).toHaveLength(2);
+            const worker = mockWorkerInstances[1];
+            worker.emit('message', { type: 'ready' });
+            await flushPromises();
+            const message = worker.postMessage.mock.calls[0][0];
+            worker.emit('message', {
+                type: 'response',
+                requestId: message.requestId,
+                success: true,
+                result: [],
+            });
+            await expect(request).resolves.toEqual([]);
         });
 
         it('never throws on a worker path error, which the first request still reports', async () => {

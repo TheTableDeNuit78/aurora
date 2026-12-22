@@ -27,6 +27,48 @@
                     <p class="server-message">
                         {{ 'HOSTED_SERVER.DEVICES' | translate }}
                     </p>
+                    @if (previousAddress(); as previous) {
+                        <div
+                            class="server-message hosted-address-changed"
+                            role="status"
+                            data-test-id="hosted-server-address-changed"
+                        >
+                            <p class="server-message">
+                                {{
+                                    'HOSTED_SERVER.ADDRESS_CHANGED'
+                                        | translate: { previous }
+                                }}
+                            </p>
+                            @if (status().lanMac; as mac) {
+                                <p
+                                    class="server-message"
+                                    data-test-id="hosted-server-address-reserve"
+                                >
+                                    {{
+                                        'HOSTED_SERVER.ADDRESS_RESERVE'
+                                            | translate
+                                                : {
+                                                      address:
+                                                          status().lanAddress,
+                                                      mac,
+                                                  }
+                                    }}
+                                </p>
+                            }
+                            <button
+                                mat-button
+                                type="button"
+                                data-test-id="hosted-server-address-changed-done"
+                                [disabled]="busy()"
+                                (click)="forgetPreviousAddress()"
+                            >
+                                {{
+                                    'HOSTED_SERVER.ADDRESS_CHANGED_DONE'
+                                        | translate
+                                }}
+                            </button>
+                        </div>
+                    }
                 } @else {
                     <p class="server-message">
                         {{
@@ -44,6 +86,9 @@
                             data-test-id="hosted-server-address"
                             >{{ address }}</code
                         >
+                    }
+                    <ng-content select="app-settings-hosted-phone-code" />
+                    @if (status().lanUrl; as address) {
                         <button
                             mat-button
                             type="button"

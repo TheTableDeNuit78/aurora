@@ -8,4 +8,4 @@ export * from './with-portal.feature';
 export * from './with-search.feature';
 export * from './with-selection.feature';
 export * from './with-tmdb-episode-metadata.feature';
-export * from './with-watched-titles.feature';
+export { withRetiredHideWatchedKeys } from './retired-hide-watched-keys';

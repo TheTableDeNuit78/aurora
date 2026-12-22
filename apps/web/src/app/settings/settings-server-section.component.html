@@ -11,8 +11,10 @@
     </button>
 </header>
 @if (supportsHosting) {
-    <app-settings-hosted-server />
-    <app-settings-hosted-phone-code [running]="hostedRunning()" />
+    <!-- 3R-SERVEUR-CODE-TEL-PLACE: the code goes in the line of the address. -->
+    <app-settings-hosted-server>
+        <app-settings-hosted-phone-code [running]="hostedRunning()" />
+    </app-settings-hosted-server>
 }
 <section class="settings-group server-group" id="server">
     <header class="settings-group__header server-header">

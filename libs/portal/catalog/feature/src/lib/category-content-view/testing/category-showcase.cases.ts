@@ -22,7 +22,6 @@ import { registerHiddenTitlesCases } from './category-hidden-titles.cases';
 import { registerOldPageFinishCases } from './category-old-page-finish.cases';
 import { registerShowcaseToolbarCases } from './category-showcase-toolbar.cases';
 import { registerShowcaseTopCases } from './category-showcase-top.cases';
-import { registerWatchedTitlesCases } from './category-watched-titles.cases';
 
 /** Stands in for the home page's showcase the app hands the page. */
 @Component({
@@ -405,8 +404,6 @@ export function registerShowcaseCases({
             registerHiddenTitlesCases({ catalog });
             // C75 A: the card menu's other rows.
             registerCardMenuCases({ catalog });
-            // C109 1: « Masquer les vus » of a whole-list provider.
-            registerWatchedTitlesCases({ catalog });
             // D798: the account the cards compare their country with.
             registerCountryScopeCases({ catalog });
         });

@@ -1,7 +1,13 @@
 import {
+    afterNextRender,
     Component,
+    effect,
+    ElementRef,
+    inject,
+    Injector,
     input,
     output,
+    viewChild,
     ViewEncapsulation,
     ChangeDetectionStrategy,
 } from '@angular/core';
@@ -49,8 +55,53 @@ export class SettingsBackupSectionComponent {
     readonly playlistDeleteSummary =
         input.required<SettingsPlaylistDeleteSummary>();
     readonly removeAllProgressLabel = input<string | null>(null);
+    /**
+     * 3R-SAUVEGARDE-DOSSIER-CHOISIR: the restored backup's download folder, offered
+     * under the summary only when it exists on this PC and differs from the current one.
+     */
+    readonly downloadFolderOffer = input<string | null>(null);
+    /** The folder picked from that offer: the summary then says downloads go there. */
+    readonly downloadFolderChosen = input<string | null>(null);
+    /** The native folder dialog is open: « Choose this folder » is disabled and aria-busy. */
+    readonly isChoosingDownloadFolder = input(false);
 
     readonly importData = output<void>();
     readonly exportData = output<void>();
     readonly removeAll = output<void>();
+    /** « Choose this folder » clicked: open the native dialog on the offered folder. */
+    readonly chooseDownloadFolder = output<void>();
+
+    private readonly injector = inject(Injector);
+    /** Read as an element: on a `mat-flat-button`, the reference alone is the MatButton. */
+    private readonly importButton = viewChild('importButton', {
+        read: ElementRef<HTMLButtonElement>,
+    });
+    /**
+     * « Choose this folder » was clicked in this view (not a choice made
+     * before it was created); kept after a cancelled or failed dialog: only
+     * a click leads to a choice.
+     */
+    private choiceStarted = false;
+
+    constructor() {
+        effect(() => {
+            if (this.downloadFolderChosen() === null || !this.choiceStarted)
+                return;
+            this.choiceStarted = false;
+            afterNextRender(
+                () => {
+                    // The focused « Choose this folder » button left the DOM.
+                    if (document.activeElement === document.body) {
+                        this.importButton()?.nativeElement.focus();
+                    }
+                },
+                { injector: this.injector }
+            );
+        });
+    }
+
+    onChooseDownloadFolder(): void {
+        this.choiceStarted = true;
+        this.chooseDownloadFolder.emit();
+    }
 }

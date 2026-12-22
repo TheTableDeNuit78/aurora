@@ -35,7 +35,6 @@ export type PlaybackSourceKind =
     (typeof PlaybackSourceKind)[keyof typeof PlaybackSourceKind];
 
 export const PlaybackEngineFamily = {
-    Vhs: 'vhs',
     HlsJs: 'hls.js',
     MpegTsJs: 'mpegts.js',
     Shaka: 'shaka',
@@ -68,7 +67,6 @@ export interface PlaybackRecommendationSourceContext {
 export interface PlaybackRecommendationContext {
     readonly diagnostic: PlaybackDiagnostic;
     readonly activeTarget: PlaybackRecommendationTarget;
-    readonly attemptedTargets: ReadonlySet<PlaybackRecommendationTarget>;
     readonly targetCapabilities: readonly PlaybackTargetCapability[];
     readonly source: PlaybackRecommendationSourceContext;
     readonly alternativeSourceCount: number;

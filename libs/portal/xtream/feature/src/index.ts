@@ -9,5 +9,6 @@ export * from './lib/xtream-collection-detail.component';
 export * from './lib/vod-details/vod-details-route.component';
 export * from './lib/xtream-content-gate.component';
 export * from './lib/xtream-catalog-facade.service';
+export { XtreamNewTitlesPageComponent } from './lib/new-titles/xtream-new-titles-page.component';
 export * from './lib/xtream-feature.routes';
 export * from './lib/xtream-workspace-route-session.service';

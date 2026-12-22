@@ -93,15 +93,12 @@ replacing an already committed session.
 
 ## Embedded MPV Harness
 
-The repository now contains a first-pass native embedded MPV harness for Electron:
+The embedded MPV harness left the app (C318 c, Hugo, 3 Dec 2026: HTML5 alone
+and by default): its setting id `embedded-mpv` is sanitized to HTML5, and its
+native addon, IPC bridge, renderer host and native architecture doc are gone.
+The lists below are its former contract and limitations, kept as history.
 
-- shared setting id: `embedded-mpv`
-- native addon owner: `/Users/4gray/Code/iptvnator/apps/electron-backend/src/app/services/embedded-mpv-native.service.ts`
-- IPC bridge: `/Users/4gray/Code/iptvnator/apps/electron-backend/src/app/events/embedded-mpv.events.ts`
-- renderer host: `/Users/4gray/Code/iptvnator/libs/ui/playback/src/lib/embedded-mpv-player/embedded-mpv-player.component.ts`
-- native architecture and release-readiness details: `/Users/4gray/Code/iptvnator/docs/architecture/embedded-mpv-native.md`
-
-Current contract:
+Former contract:
 
 - desktop only: macOS, Windows x64, and Linux x64 under X11/Xwayland
 - experimental opt-in
@@ -124,7 +121,7 @@ Current contract:
 - applies the initial volume during session creation and uses async libmpv control calls after startup where the in-process libmpv backend is active
 - VLC remains external-only
 
-Current limitation:
+Former limitation:
 
 - the current feasibility harness is still experimental and platform-specific
 - the original macOS `wid` embedding path produced audio with a black video surface inside Electron, so the harness now avoids foreign-window embedding on macOS
@@ -530,11 +527,11 @@ Every detail host therefore keeps these rules:
 
 Owner keys and queueing are provider contracts:
 
-| Host | Contract |
-| --- | --- |
-| Xtream series | [Forced external launches from detail pages](./xtream-portal-compatibility.md#forced-external-launches-from-detail-pages) |
-| Xtream movie | [Menu launch and reset follow the primary button](./vod-multi-source.md#menu-launch-and-reset-follow-the-primary-button) |
-| Stalker series and movies | [Forced External Launches](./stalker-portal.md#forced-external-launches) |
+| Host                      | Contract                                                                                                                  |
+| ------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
+| Xtream series             | [Forced external launches from detail pages](./xtream-portal-compatibility.md#forced-external-launches-from-detail-pages) |
+| Xtream movie              | [Menu launch and reset follow the primary button](./vod-multi-source.md#menu-launch-and-reset-follow-the-primary-button)  |
+| Stalker series and movies | [Forced External Launches](./stalker-portal.md#forced-external-launches)                                                  |
 
 ## Series Quick Start CTA
 
@@ -761,11 +758,10 @@ and therefore retains fully unknown technical evidence instead of being
 mislabelled as an unsupported container. The app adds only the exact,
 enumerated `PlaybackRuntimeSupport.ShakaBrowserUnsupported` marker to that
 otherwise unknown diagnostic. This Shaka/DASH runtime-preflight marker is the
-sole unknown-code exception that can rank configured MPV/VLC actions, and only
-for clear, externally transferable DASH in a managed-external runtime. Generic
-unknown diagnostics remain Retry/alternative-source only. PWA capability and
-KODIPROP DRM suppress the external actions because those players are absent or
-the launch contract cannot transfer the key configuration.
+sole unknown-code exception: it offers another source first, then Retry. No
+case offers MPV or VLC (3R-LECTEURS-HTML5-SEUL-F5, Hugo, 3 Dec 2026: the HTML5
+player alone stays). Generic unknown diagnostics remain Retry first, then
+another source.
 
 Shaka messages, URLs, headers, request/response bodies, credentials,
 license/key payloads, and arbitrary `error.data` objects are neither retained
@@ -788,20 +784,19 @@ status from the top-level `info.code` slot of
 Exact public pairs classify HTTP/timeout/exception as network failures,
 `FormatUnsupported` as an unsupported container, `CodecUnsupported` as an
 unsupported codec, and `FormatError`/`MediaMSEError` as media failures.
-`UnrecoverableEarlyEof` remains a `media-decode-error` that may rank a distinct
-engine or external player:
+`UnrecoverableEarlyEof` is a truncated stream (9b) and so a network failure:
 mpegts.js has already exhausted its internal finite-source early-EOF recovery,
-and another demuxer may tolerate the truncated transport stream. Mismatched or
+and the network or the provider ended the stream, so it offers Retry first,
+then another source — never another engine, MPV, or VLC. Mismatched or
 unknown pairs fail closed to `unknown-playback-error`.
 
 Arbitrary `info`, messages, URLs, headers, bodies, credentials, and provider
 objects are neither retained nor rendered. A generic `Exception` does not
 prove CORS, mixed content, CSP, or private-network access, so mpegts.js no
 longer creates `browser-access-error` from message text. HTTP and other network
-failures do not claim an external decoder will fix the provider response;
-container, codec, truncated-stream, format, and MediaSource failures retain
-evidence that can rank an explicit MPV/VLC action when the payload and runtime
-permit it.
+failures do not claim another decoder will fix the provider response; they
+offer Retry first, as a truncated stream does. Container, codec, format, and
+MediaSource failures offer another source first, then Retry — never MPV or VLC.
 
 The diagnostic surface covers the inline player viewport when playback fails,
 with a compact warning badge, one primary recommendation, at most two secondary
@@ -846,9 +841,9 @@ MKV sources are attempted through Chromium's native Matroska path. Video.js
 receives `video/matroska` for `.mkv` URLs and explicit query metadata such as
 `extension=mkv` or `container=mkv`. This is container support rather than a
 universal codec guarantee: native source or decode failures still produce a
-diagnostic whose ranked actions may include MPV/VLC.
+diagnostic, which offers another source first, then Retry (never MPV or VLC).
 
-Portal VOD and episode payloads with `contentInfo` are treated as non-live by the inline players unless `isLive` is explicitly set. If Chromium leaves the underlying MediaSource duration at `Infinity` for a finite TS VOD, the Video.js wrapper normalizes its UI duration from the finite `seekable` or `buffered` range. Embedded MPV uses the same live decision rule and shows an unknown duration placeholder for VOD/episode snapshots until MPV reports a finite duration. This removes the misleading `LIVE` control state without changing stream decoding, diagnostics, or external fallback behavior.
+Portal VOD and episode payloads with `contentInfo` are treated as non-live by the inline players unless `isLive` is explicitly set. If Chromium leaves the underlying MediaSource duration at `Infinity` for a finite TS VOD, the Video.js wrapper normalizes its UI duration from the finite `seekable` or `buffered` range. Embedded MPV uses the same live decision rule and shows an unknown duration placeholder for VOD/episode snapshots until MPV reports a finite duration. This removes the misleading `LIVE` control state without changing stream decoding or diagnostics.
 
 ### Source metadata in diagnostics
 
@@ -912,48 +907,42 @@ Recommendations change playback paths only when structured evidence supports
 that conclusion. A different skin over the same engine family is not a distinct
 recovery target.
 
-| Source path                              | Active engine family            | Distinct built-in recommendation |
-| ---------------------------------------- | ------------------------------- | -------------------------------- |
-| HLS in Video.js                          | Video.js/VHS                    | HTML5 through hls.js             |
-| HLS in HTML5 or ArtPlayer                | hls.js                          | Video.js/VHS                     |
-| MPEG-TS in any web player                | shared mpegts.js                | None                             |
-| DASH in HTML5 or ArtPlayer               | Shaka                           | None                             |
-| DASH in Video.js                         | unsupported recommendation path | None                             |
-| Native media/container in any web player | browser native-media            | None                             |
+Since C318 c the HTML5 player is the one inline engine: HLS plays through
+hls.js, MPEG-TS through mpegts.js, DASH through Shaka, and native media through
+the browser, all inside HTML5. No source path therefore has a distinct built-in
+recommendation. The capability matrix is still validated: unknown source or
+engine-family facts, or an unusable matrix, fail closed as described below.
 
-HTML5 is the canonical hls.js alternative to Video.js/VHS; ArtPlayer is not a
-second independent hls.js choice. MPEG-TS, DASH/Shaka, and native media never
-offer a same-family built-in alternative. Unknown source or engine-family facts
-also suppress built-in recommendations.
+The pure policy builds the following order, drops the alternative source when
+no other source exists, and returns at most three actions (a guard: no case
+builds more than two). No case offers another player: since C318 c the HTML5
+player is the one inline engine, and External MPV/VLC are never offered
+(3R-LECTEURS-HTML5-SEUL-F5, HTML5 alone); the view's reranking of external
+attempts stays inert until it is removed. Past attempts (`attemptedTargets`)
+change nothing: the policy does not read them. The first surviving action is
+primary and later actions are secondary.
 
-The pure policy builds the following order, filters the current, unavailable,
-incompatible, and already attempted inline targets, and then returns at most
-three actions. It projects attempted inline target IDs through the validated
-canonical source/target capability matrix and filters every engine family that
-has already been attempted. HTML5 and ArtPlayer therefore cannot be offered as
-separate hls.js recovery attempts. External MPV/VLC attempts remain eligible;
-the view reranks them by per-target attempt count instead of removing them. The
-first surviving action is primary and later actions are secondary.
-
-| Sanitized evidence                        | Candidate order                                              |
-| ----------------------------------------- | ------------------------------------------------------------ |
-| HTTP, timeout, or generic network failure | Retry -> Alternative source                                  |
-| Generic unknown playback error            | Retry -> Alternative source                                  |
-| Exact Shaka browser-unsupported preflight | MPV -> VLC -> Alternative source                             |
-| Browser access/CORS/CSP-class failure     | MPV -> VLC -> Alternative source                             |
-| Unsupported codec or container            | MPV -> VLC -> Alternative source                             |
-| Media/decode/engine processing failure    | Distinct built-in family -> MPV -> VLC -> Alternative source |
-| DRM/encryption failure                    | Compatible built-in path -> Alternative source -> MPV -> VLC |
+| Sanitized evidence                        | Candidate order             |
+| ----------------------------------------- | --------------------------- |
+| Stream cut mid-way (9b)                   | Retry -> Alternative source |
+| HTTP, timeout, or generic network failure | Retry -> Alternative source |
+| Generic unknown playback error            | Retry -> Alternative source |
+| Exact Shaka browser-unsupported preflight | Alternative source -> Retry |
+| Browser access/CORS/CSP-class failure     | Alternative source -> Retry |
+| Unsupported codec or container            | Alternative source -> Retry |
+| Media/decode/engine processing failure    | Alternative source -> Retry |
+| DRM/encryption failure                    | Alternative source          |
 
 Network and generic unknown evidence fail closed: they never claim that
 changing a decoder will repair the provider response. The exact app-owned
 Shaka browser-unsupported runtime-preflight marker above is the only
-unknown-code exception. Contradictory or incomplete capability facts fail
-closed to Retry and an available alternative source.
-External targets require both managed external-player support and a transferable
-payload. PWA builds therefore never rank MPV/VLC. Any ClearKey/KODIPROP DRM
-payload is non-transferable and suppresses both external targets; the policy
-does not infer transferability from a message or URL. Eligible Electron portal
+unknown-code exception. Contradictory or incomplete capability facts (an
+unusable capability list) fail closed to Retry, then an available alternative
+source — for player-oriented, Shaka-preflight and cut-stream failures too; a
+DRM failure still gets the alternative source alone, since retrying lifts no
+encryption.
+No case ranks MPV or VLC (3R-LECTEURS-HTML5-SEUL-F5, Hugo, 3 Dec 2026: the
+HTML5 player alone stays), in Electron as in the PWA. Eligible Electron portal
 fallback requests keep using the original `ResolvedPortalPlayback`, so the
 existing host path can forward its required headers and playback metadata.
 

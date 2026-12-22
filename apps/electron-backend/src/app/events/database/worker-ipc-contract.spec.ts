@@ -106,6 +106,41 @@ describe('database worker IPC contract', () => {
         ).toBeLessThan(mockWorkerRequest.mock.invocationCallOrder[0]);
     });
 
+    it('3R-ECOUTE-COMPTE-SUPPRIME: an account deleted, or all of them, tells the listening, once the worker is done', async () => {
+        const { onAccountsRemoved } =
+            await import('../../services/catalog-imported-signal');
+        const heard = jest.fn();
+        const leave = onAccountsRemoved(heard);
+        try {
+            await getHandler('DB_DELETE_PLAYLIST')(
+                createIpcEvent(),
+                playlistId,
+                operationId
+            );
+            expect(heard).toHaveBeenCalledTimes(1);
+            expect(heard.mock.invocationCallOrder[0]).toBeGreaterThan(
+                mockWorkerRequest.mock.invocationCallOrder[0]
+            );
+            await getHandler('DB_DELETE_ALL_PLAYLISTS')(
+                createIpcEvent(),
+                operationId
+            );
+            expect(heard).toHaveBeenCalledTimes(2);
+            // A worker that fails deleted nothing: nothing is told.
+            mockWorkerRequest.mockRejectedValueOnce(new Error('locked'));
+            await expect(
+                getHandler('DB_DELETE_PLAYLIST')(
+                    createIpcEvent(),
+                    playlistId,
+                    operationId
+                )
+            ).rejects.toThrow('locked');
+            expect(heard).toHaveBeenCalledTimes(2);
+        } finally {
+            leave();
+        }
+    });
+
     it("3R-TEL-CATALOGUE: a catalog deleted tells the phone's copy, once the worker is done", async () => {
         // The same module instance as the handlers' (reset before each test).
         const { onCatalogChanged } =

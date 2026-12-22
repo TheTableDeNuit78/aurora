@@ -18,8 +18,7 @@ with `gh workflow run ci.yml --ref <branch>` and
 `gh workflow run e2e-tests.yaml --ref <branch>`. CodeQL also supports
 `gh workflow run codeql-analysis.yml --ref <branch>`; this analyzes the selected
 branch commit instead of the PR merge commit. Verify each run's head SHA before
-using its result as evidence. Docker validation can use
-`gh workflow run docker.yml --ref <branch> -f push=false`.
+using its result as evidence.
 
 ## Unit And Type Checks
 

@@ -147,6 +147,8 @@ export class WebVideoHlsControls {
             selected:
                 hls.subtitleDisplay === true && index === hls.subtitleTrack,
             language: track.lang || undefined,
+            // 3R-ST-FORCEE-HLS: `FORCED=YES`, even under a bare name.
+            ...(track.forced === true ? { forced: true } : {}),
         }));
     }
 

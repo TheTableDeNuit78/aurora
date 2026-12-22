@@ -14,7 +14,6 @@ import {
     output,
     signal,
     untracked,
-    viewChild,
     ChangeDetectionStrategy,
 } from '@angular/core';
 import {
@@ -32,8 +31,6 @@ import {
     type ResolvedPortalPlayback,
     type VodSourceDescriptor,
 } from '@iptvnator/shared/interfaces';
-import { ArtPlayerComponent } from '../art-player/art-player.component';
-import { EmbeddedMpvPlayerComponent } from '../embedded-mpv-player/embedded-mpv-player.component';
 import { FullscreenChannelPanelComponent } from '../fullscreen-channel-panel/fullscreen-channel-panel.component';
 import { HtmlVideoPlayerComponent } from '../html-video-player/html-video-player.component';
 import { PlaybackDiagnosticPanelComponent } from '../playback-diagnostic-panel/playback-diagnostic-panel.component';
@@ -45,8 +42,6 @@ import {
     type PlayerTimelineSegment,
 } from '../player-controls';
 import type { SeriesPlaybackNavigation } from '../portal-inline-player/series-playback-navigation';
-import { VjsPlayerComponent } from '../vjs-player/vjs-player.component';
-import type { VideoPlayerOptions } from '../vjs-player/vjs-player.types';
 import { ElectronStreamHeadersService } from './electron-stream-headers.service';
 import { ExternalPlaybackRecoveryCoordinator } from './external-playback-recovery-coordinator';
 import {
@@ -60,7 +55,6 @@ import {
 } from './web-player-application-ownership';
 import { createWebPlayerApplicationState } from './web-player-application-state';
 import { resolveWebPlayerMediaTitle } from './web-player-playback-state';
-import { createChannelPanelAvailability } from './web-player-channel-panel-state';
 import { WebPlayerLiveAutoFormat } from './web-player-live-auto-format';
 import { whenOnline } from './web-player-online';
 import { WebPlayerRecoveryController } from './web-player-recovery-controller';
@@ -79,12 +73,9 @@ import { providePlayerTitleMemory } from './web-player-title-memory';
     styleUrls: ['./web-player-view.component.scss'],
     host: { class: 'web-player-view' },
     imports: [
-        ArtPlayerComponent,
-        EmbeddedMpvPlayerComponent,
         FullscreenChannelPanelComponent,
         HtmlVideoPlayerComponent,
         PlaybackDiagnosticPanelComponent,
-        VjsPlayerComponent,
     ],
     providers: [
         provideWebPlayerSharedControls(),
@@ -111,12 +102,6 @@ export class WebPlayerViewComponent implements OnDestroy {
      */
     readonly fullscreenSurface: HTMLElement = inject(ElementRef<HTMLElement>)
         .nativeElement;
-    private readonly embeddedMpvPlayer =
-        viewChild<EmbeddedMpvPlayerComponent>('embeddedMpvPlayer');
-    readonly channelPanelAvailable = createChannelPanelAvailability(
-        () => this.renderedApplications().some((app) => app.embeddedMpv),
-        () => this.embeddedMpvPlayer()?.support() ?? null
-    );
     /** Its `supportsManagedExternalPlayers` is read by the template. */
     protected readonly runtime = inject(RuntimeCapabilitiesService);
     private readonly settingsStore = inject(SettingsStore);
@@ -165,16 +150,15 @@ export class WebPlayerViewComponent implements OnDestroy {
     readonly alternativeSourceRequested = output<string>();
     readonly sourceCheckRequested = output<string>();
     readonly playbackFailed = output<PlaybackDiagnosticCode>();
+    /** 3R-WARN-DES-ECHEC: notes a failure after an answer, before it is told. */
+    private noteAnswer: () => void = () => undefined;
     readonly playbackStarted = output<ResolvedPortalPlayback>();
-    /** Video.js's HLS wait notice appeared on the current stream (no failure). */
-    readonly playbackStalled = output<void>();
-    /** HTML5 or ArtPlayer starts the stopped stream again on the same URL. */
+    /** HTML5 starts the stopped stream again on the same URL. */
     readonly playbackReconnecting = output<void>();
     readonly playbackEnded = output<void>();
     readonly previousEpisodeRequested = output<void>();
     readonly nextEpisodeRequested = output<void>();
 
-    readonly embeddedMpvLiveSubtitlesOff = signal(false);
     readonly showCaptions = computed(
         () => this.settingsStore.showCaptions?.() ?? false
     );
@@ -197,7 +181,6 @@ export class WebPlayerViewComponent implements OnDestroy {
      * subtree, which used to be the fullscreen exit on every episode switch.
      */
     readonly channel = signal<Channel | undefined>(undefined);
-    readonly vjsOptions = signal<VideoPlayerOptions | undefined>(undefined);
 
     // Follows the saved player live; see createWebPlayerSelectedPlayer.
     readonly selectedPlayer = createWebPlayerSelectedPlayer({
@@ -249,7 +232,6 @@ export class WebPlayerViewComponent implements OnDestroy {
         selectedPlayer: this.selectedPlayer,
         reloadToken: this.reloadToken,
         playbackApplicationToken: this.playbackApplicationToken,
-        embeddedSession: () => this.embeddedMpvPlayer()?.session(),
         resolvedPlayback: this.resolvedPlayback,
         resolvedIsLive: this.resolvedIsLive,
         playbackExternallyTransferable: this.playbackExternallyTransferable,
@@ -257,7 +239,10 @@ export class WebPlayerViewComponent implements OnDestroy {
         managedExternalPlayersAvailable: () =>
             this.runtime.supportsManagedExternalPlayers,
         tryAutoLiveFormat: (issue) => this.liveAutoFormat.tryFallback(issue),
-        emitPlaybackFailed: (code) => this.playbackFailed.emit(code),
+        emitPlaybackFailed: (code) => {
+            this.noteAnswer();
+            this.playbackFailed.emit(code);
+        },
         emitExternalFallbackRequested: (request) =>
             this.externalFallbackRequested.emit(request),
     });
@@ -283,14 +268,11 @@ export class WebPlayerViewComponent implements OnDestroy {
     >(() => {
         if (this.liveAutoFormat.pending()) return [];
         const binding = this.activeBinding();
-        const embeddedMpv =
-            this.selectedPlayer() === VideoPlayer.EmbeddedMpv && !binding;
-        if (!binding && !embeddedMpv) return [];
+        if (!binding) return [];
 
         return [
             Object.freeze({
                 binding,
-                embeddedMpv,
                 isLive: this.resolvedIsLive(),
                 sourceRevision: this.playbackSourceRevisionToken(),
                 token: this.playbackApplicationToken(),
@@ -304,7 +286,11 @@ export class WebPlayerViewComponent implements OnDestroy {
 
     constructor() {
         // « Compte plein »: the account check knows what this view reads.
-        notePlayingStream(this.streamUrl);
+        this.noteAnswer = notePlayingStream(
+            this.streamUrl,
+            this.playbackDiagnostic,
+            this.hasStartedPlayback
+        );
         // Idea 37: the network back restarts what the cut broke, at once.
         whenOnline(() => this.retryFailedPlayback(true));
         effect(() => this.activity.begin(this.playback()));
@@ -324,12 +310,9 @@ export class WebPlayerViewComponent implements OnDestroy {
             );
             const token = this.playbackApplicationToken();
             const playback = untracked(this.resolvedPlayback);
-            const isLive = untracked(this.resolvedIsLive);
             const selectedPlayer = untracked(this.selectedPlayer);
-            const reloadToken = untracked(this.reloadToken);
             const target = toInlinePlaybackPlayer(selectedPlayer);
             this.channel.set(undefined);
-            this.vjsOptions.set(undefined);
             this.recovery.clearDiagnostic();
             if (target === null) {
                 this.applicationHandoff.release();
@@ -341,15 +324,10 @@ export class WebPlayerViewComponent implements OnDestroy {
             );
             this.applicationHandoff.apply(
                 playback,
-                isLive,
-                reloadToken,
                 binding,
                 token,
                 () => this.playbackApplicationToken(),
-                (handoff) => {
-                    this.channel.set(handoff.channel);
-                    this.vjsOptions.set(handoff.vjsOptions);
-                }
+                (handoff) => this.channel.set(handoff.channel)
             );
         });
     }
@@ -375,10 +353,6 @@ export class WebPlayerViewComponent implements OnDestroy {
     }
 
     /** A replaced player's late notice says nothing of the stream shown. */
-    handlePlaybackStalled(binding: PlaybackBinding): void {
-        if (this.ownsBinding(binding)) this.playbackStalled.emit();
-    }
-
     handlePlaybackReconnecting(binding: PlaybackBinding): void {
         if (this.ownsBinding(binding)) this.playbackReconnecting.emit();
     }
@@ -413,8 +387,6 @@ export class WebPlayerViewComponent implements OnDestroy {
             currentToken: this.playbackApplicationToken(),
             currentSourceRevision: this.playbackSourceRevisionToken(),
             bindingOwned: this.ownsBinding(ownership.binding, ownership.token),
-            embeddedMpvSelected:
-                this.selectedPlayer() === VideoPlayer.EmbeddedMpv,
         });
     }
 
@@ -429,26 +401,14 @@ export class WebPlayerViewComponent implements OnDestroy {
         this.recovery.requestRecommendedPlayer(target);
     }
 
-    retryPlayback(binding?: PlaybackBinding): void {
+    retryPlayback(): void {
         this.recovery.syncSession();
-        if (binding && !this.ownsBinding(binding)) return;
-        // A current engine can remain buffering after an earlier manual retry.
-        // Its wait notice is a fresh user action, not a duplicate old callback.
-        if (binding) this.recoverySession.settle(binding);
         this.recovery.retryPlayback();
     }
 
     retryFailedPlayback(afterCut = false): boolean {
-        const mpv = this.embeddedMpvPlayer();
-        if (!mpv && this.recovery.canRetry(afterCut)) this.retryPlayback();
-        else if (
-            mpv &&
-            !mpv.isReconnecting() &&
-            (mpv.isErrored() || mpv.isLiveEnded())
-        ) {
-            this.recovery.recordEnd(this.playbackApplicationToken());
-            mpv.retry();
-        } else return false;
+        if (!this.recovery.canRetry(afterCut)) return false;
+        this.retryPlayback();
         return true;
     }
 }

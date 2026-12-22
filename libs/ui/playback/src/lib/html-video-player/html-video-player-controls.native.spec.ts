@@ -311,7 +311,8 @@ describe('HtmlVideoPlayerControlsBridge native audio tracks (C288)', () => {
         expect(adapter.capabilities().audioTracks).toBe(true);
         expect(adapter.state().audioTracks).toEqual([
             { id: 0, label: 'Anglais', selected: false, language: 'eng' },
-            { id: 1, label: 'Français', selected: true, language: 'fre' },
+            // French by its version (C313).
+            { id: 1, label: 'VFF', selected: true, language: 'fre' },
             { id: 2, label: 'Allemand', selected: false, language: 'ger' },
         ]);
         expect(relayed.map((track) => track.enabled)).toEqual([
@@ -360,7 +361,7 @@ describe('HtmlVideoPlayerControlsBridge native audio tracks (C288)', () => {
             const { adapter, bridge } = mountNative(list, kind);
 
             expect(adapter.state().audioTracks).toEqual([
-                { id: 0, label: 'Français', selected: true, language: 'fre' },
+                { id: 0, label: 'VFF', selected: true, language: 'fre' },
             ]);
             expect(adapter.capabilities().audioTracks).toBe(false);
             bridge.destroy();

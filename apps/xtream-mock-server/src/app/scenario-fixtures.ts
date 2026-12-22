@@ -238,11 +238,13 @@ function withFrames(items: RawLiveStream[]): RawLiveStream[] {
  * two qualities on one guide, Boomerang in two countries on two guides. The
  * `muted` ones answer 200 without a byte.
  */
-const VERSION_CHANNELS: readonly {
+interface VersionChannel {
     readonly name: string;
     readonly guide: string;
     readonly muted: boolean;
-}[] = [
+}
+
+const VERSION_CHANNELS: readonly VersionChannel[] = [
     { name: 'FR - FRANCE 2 FHD ◉', guide: 'France2.fr', muted: true },
     { name: 'CH - BOOMERANG HD', guide: 'Boomerang.ch', muted: true },
     { name: 'FR - TF1 HD', guide: 'TF1.fr', muted: false },
@@ -251,9 +253,53 @@ const VERSION_CHANNELS: readonly {
     { name: 'FR - M6 HD', guide: 'M6.fr', muted: false },
 ];
 
-function withVersions(items: RawLiveStream[]): RawLiveStream[] {
+/**
+ * `liveTwinFixture: 'french-guide'` (C330 b): Belgium's France 2 and
+ * Télétoon+ answer 200 without a byte, each on a guide France's rows carry —
+ * France 2 under its own name, Télétoon an hour later only (« +1 »), as on
+ * Hugo's account (3 Dec 2026).
+ */
+const FRENCH_GUIDE_CHANNELS: readonly VersionChannel[] = [
+    { name: 'BE - FRANCE 2 HD', guide: 'France2.fr', muted: true },
+    { name: 'BE - TELETOON+ HD', guide: 'teletoonplus.fr', muted: true },
+    { name: 'FR - TF1 HD', guide: 'TF1.fr', muted: false },
+    { name: 'FR - FRANCE 2 HD', guide: 'France2.fr', muted: false },
+    { name: 'FR - TÉLÉTOON +1 HD', guide: 'teletoonplus.fr', muted: false },
+    { name: 'FR - M6 HD', guide: 'M6.fr', muted: false },
+];
+
+/**
+ * `liveTwinFixture: 'dead-twins'` (3R-JUMELLES-MORTES-WARN): one channel sent
+ * twice under one name, both answering 200 without a byte, as « FR: SOCCER
+ * PPV 132 » on Hugo's account (5 Dec 2026).
+ */
+const DEAD_TWIN_CHANNELS: readonly VersionChannel[] = [
+    { name: 'FR - BEIN SPORTS 1 HD', guide: 'beINSports1.fr', muted: true },
+    { name: 'FR - BEIN SPORTS 1 HD', guide: 'beINSports1.fr', muted: true },
+    { name: 'FR - TF1 HD', guide: 'TF1.fr', muted: false },
+    { name: 'FR - FRANCE 2 HD', guide: 'France2.fr', muted: false },
+    { name: 'FR - FRANCE 3 HD', guide: 'France3.fr', muted: false },
+    { name: 'FR - M6 HD', guide: 'M6.fr', muted: false },
+];
+
+const VERSION_FIXTURES: Readonly<
+    Record<string, readonly VersionChannel[] | undefined>
+> = {
+    versions: VERSION_CHANNELS,
+    'french-guide': FRENCH_GUIDE_CHANNELS,
+    'dead-twins': DEAD_TWIN_CHANNELS,
+};
+
+const versionChannelsOf = (scenario: ScenarioConfig) =>
+    (scenario.liveTwinFixture && VERSION_FIXTURES[scenario.liveTwinFixture]) ||
+    null;
+
+function withVersions(
+    items: RawLiveStream[],
+    channels: readonly VersionChannel[]
+): RawLiveStream[] {
     return items.map((item, index) => {
-        const version = VERSION_CHANNELS[index];
+        const version = channels[index];
         return version
             ? { ...item, name: version.name, epg_channel_id: version.guide }
             : item;
@@ -275,17 +321,18 @@ export function isStoppedTwinStream(
 }
 
 /**
- * With `liveTwinFixture: 'versions'`, the versions whose provider answers
- * without a byte (`streamId` as the stream routes read it).
+ * With `liveTwinFixture: 'versions'`, `'french-guide'` or `'dead-twins'`, the versions whose
+ * provider answers without a byte (`streamId` as the stream routes read it).
  */
 export function isMutedVersionStream(
     scenario: ScenarioConfig,
     streamId: string
 ): boolean {
+    const channels = versionChannelsOf(scenario);
     return (
-        scenario.liveTwinFixture === 'versions' &&
+        !!channels &&
         /^\d+$/u.test(streamId) &&
-        VERSION_CHANNELS[Number(streamId) - LIVE_STREAM_ID_BASE]?.muted === true
+        channels[Number(streamId) - LIVE_STREAM_ID_BASE]?.muted === true
     );
 }
 
@@ -300,7 +347,8 @@ export function applyLiveFixture(
 ): RawLiveStream[] {
     if (scenario.liveTwinFixture === 'twins')
         return withClosingCountries(items, TWIN_CHANNELS);
-    if (scenario.liveTwinFixture === 'versions') return withVersions(items);
+    const versions = versionChannelsOf(scenario);
+    if (versions) return withVersions(items, versions);
     if (scenario.liveFrameFixture === 'frames') return withFrames(items);
     return scenario.countryFixture === 'closing'
         ? withClosingCountries(items, CLOSING_COUNTRY_CHANNELS)

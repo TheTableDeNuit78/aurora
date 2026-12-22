@@ -114,9 +114,7 @@ describe('playback recommendation view mappings', () => {
     });
 
     it.each([
-        ['videojs', 'playback-recommendation-videojs'],
         ['html5', 'playback-recommendation-html5'],
-        ['artplayer', 'playback-recommendation-artplayer'],
         ['mpv', 'playback-fallback-mpv'],
         ['vlc', 'playback-fallback-vlc'],
     ] as const)('maps %s to its stable test id', (target, testId) => {
@@ -131,9 +129,7 @@ describe('playback recommendation view mappings', () => {
     });
 
     it.each([
-        ['videojs', 'Video.js'],
         ['html5', 'HTML5'],
-        ['artplayer', 'ArtPlayer'],
     ] as const)(
         'maps built-in target %s to translated player copy',
         (target, name) => {
@@ -225,11 +221,7 @@ describe('playback recommendation view mappings', () => {
     });
 
     it('keeps player recommendation keys stable and target-specific', () => {
-        expect(getRecommendationKey(player('videojs'))).toBe('player-videojs');
         expect(getRecommendationKey(player('html5'))).toBe('player-html5');
-        expect(getRecommendationKey(player('artplayer'))).toBe(
-            'player-artplayer'
-        );
         expect(getRecommendationKey(player('mpv'))).toBe('player-mpv');
         expect(getRecommendationKey(player('vlc'))).toBe('player-vlc');
     });

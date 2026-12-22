@@ -366,7 +366,6 @@ test('the Electron performance wrapper owns build dependencies before its profil
     assert.equal(target.executor, 'nx:run-commands');
     assert.deepEqual(target.dependsOn, [
         'electron-backend:build-worker-performance',
-        'electron-backend:build-embedded-mpv',
         {
             projects: ['web', 'remote-control-web'],
             target: 'build-performance',
@@ -376,6 +375,16 @@ test('the Electron performance wrapper owns build dependencies before its profil
         target.options?.['command'],
         'pnpm nx run electron-backend:build:electron-performance --excludeTaskDependencies'
     );
+});
+
+test('no Electron build builds or packages the removed embedded MPV addon', () => {
+    // C318 c (3b3a): the embedded MPV player left the app, so its native
+    // addon is no longer built, depended on, nor copied next to main.app.js.
+    const projectText = JSON.stringify(electronProject);
+
+    assert.equal(electronProject.targets['build-embedded-mpv'], undefined);
+    assert.doesNotMatch(projectText, /embedded-mpv/);
+    assert.doesNotMatch(projectText, /native\/build\/Release/);
 });
 
 test('the Electron performance wrapper builds optimized source-mapped workers', () => {

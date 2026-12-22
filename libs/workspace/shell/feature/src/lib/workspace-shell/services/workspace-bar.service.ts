@@ -15,9 +15,11 @@ import {
 } from '@iptvnator/services';
 import {
     buildWorkspaceBarTabs,
+    buildWorkspaceMoreTabs,
     resolveActiveBarTab,
     WorkspaceBarTab,
     WorkspaceBarTabKey,
+    WorkspaceBarTabsInput,
 } from './helpers/workspace-bar-tabs';
 import { WorkspaceShellHeaderService } from './workspace-shell-header.service';
 import { WorkspaceShellRouteStateService } from './workspace-shell-route-state.service';
@@ -54,14 +56,23 @@ export class WorkspaceBarService {
     private readonly backNavigation = inject(WorkspaceBackNavigationService);
     private readonly languageTick = injectTranslationTick();
 
+    /**
+     * Every screen the bar leads to, for the rail to place: the bar's own,
+     * then the ones « ⋯ » always lists (`moreOnly`, « Playlists M3U »).
+     */
     readonly tabs = computed<WorkspaceBarTab[]>(() => {
         this.languageTick();
-        return buildWorkspaceBarTabs({
+        const input: WorkspaceBarTabsInput = {
             showDashboard: this.routeState.showDashboard(),
             context: this.routeState.railContext(),
             supportsDownloads: this.runtime.supportsDownloads,
+            noAccount: this.routeState.noAccount(),
             translate: (key, params) => this.translate.instant(key, params),
-        });
+        };
+        return [
+            ...buildWorkspaceBarTabs(input),
+            ...buildWorkspaceMoreTabs(input),
+        ];
     });
 
     private readonly guide = computed<WorkspaceHeaderAction | null>(() => {
@@ -117,7 +128,8 @@ export class WorkspaceBarService {
      */
     open(key: WorkspaceBarTabKey): void {
         const tab = this.tabs().find((candidate) => candidate.key === key);
-        if (!tab) {
+        // A greyed tab (no account yet) leads nowhere.
+        if (!tab || tab.disabled === true) {
             return;
         }
 

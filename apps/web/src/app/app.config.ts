@@ -73,6 +73,7 @@ import {
 import { providePhoneDownloadPause } from './phone-download-pause';
 import { provideBackupLists } from './backup-lists';
 import { provideRemovedIntroSkipCleanup } from './removed-intro-skip';
+import { provideFirebaseRestoreReload } from './firebase-restore-reload';
 
 // AoT requires an exported function for factories
 export function HttpLoaderFactory(http: HttpClient): TranslateHttpLoader {
@@ -207,6 +208,9 @@ export const appConfig: ApplicationConfig = {
         provideBackupLists(),
         // 3B-GENERIQUE-SUPPRIMER: what the removed intro skip kept, cleared
         provideRemovedIntroSkipCleanup(),
+        // 3R-FIREBASE-CATEGORIES-RELUES: Firebase's read-back over, the open
+        // catalogs read their categories, then their content, again (desktop only)
+        provideFirebaseRestoreReload(),
         // C218 a: « Avant même de taper » on the loupe's search page, loaded
         // with it (never on the startup path).
         {

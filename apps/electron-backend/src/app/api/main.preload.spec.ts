@@ -527,6 +527,46 @@ describe('main preload DB IPC contract', () => {
         );
     });
 
+    it('forwards the backup download-folder probe with the folder and returns its answer', async () => {
+        const api = getExposedApi();
+
+        expect(api.downloadsFolderExists).toBeDefined();
+        mockIpcRenderer.invoke.mockResolvedValueOnce(false);
+        const found = api.downloadsFolderExists?.('C:\\Films');
+        await expect(found).resolves.toBe(false);
+
+        expect(mockIpcRenderer.invoke).toHaveBeenLastCalledWith(
+            'DOWNLOADS_FOLDER_EXISTS',
+            'C:\\Films'
+        );
+        mockIpcRenderer.invoke.mockResolvedValueOnce(true);
+        const second = api.downloadsFolderExists?.('C:\\Films');
+        await expect(second).resolves.toBe(true);
+    });
+
+    it('forwards the folder the folder dialog opens on, and undefined without one', async () => {
+        const api = getExposedApi();
+        mockIpcRenderer.invoke.mockClear();
+
+        mockIpcRenderer.invoke.mockResolvedValueOnce('C:\\Films');
+        await expect(api.downloadsSelectFolder('C:\\Films')).resolves.toBe(
+            'C:\\Films'
+        );
+        expect(mockIpcRenderer.invoke).toHaveBeenCalledTimes(1);
+        expect(mockIpcRenderer.invoke).toHaveBeenLastCalledWith(
+            'DOWNLOADS_SELECT_FOLDER',
+            'C:\\Films'
+        );
+
+        mockIpcRenderer.invoke.mockResolvedValueOnce(null);
+        await expect(api.downloadsSelectFolder()).resolves.toBeNull();
+        expect(mockIpcRenderer.invoke).toHaveBeenCalledTimes(2);
+        expect(mockIpcRenderer.invoke).toHaveBeenLastCalledWith(
+            'DOWNLOADS_SELECT_FOLDER',
+            undefined
+        );
+    });
+
     it('keeps the legacy save-content progress bridge scoped to progress events', () => {
         const api = getExposedApi();
         const callback = jest.fn();

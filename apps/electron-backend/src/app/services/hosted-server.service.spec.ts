@@ -24,11 +24,12 @@ import {
     HOSTED_SERVER_PORT,
     type HostedServerWorkerMessage,
 } from '@iptvnator/shared/interfaces';
+import { audioRelay } from '../events/audio-relay.events';
 import { databaseWorkerClient } from './database-worker-client';
+import { hostedLanAddressFor } from './hosted-lan-address-change';
 import { pcAccountsChanged } from './hosted-mirror-signal';
 import {
     connectHostedTv,
-    hostedLanAddressFor,
     hostedTvStatusChanged,
     registerHostedServerEvents,
     restoreHostedServer,
@@ -40,6 +41,7 @@ import {
     HOSTED_MIRROR_LINKS,
     HOSTED_SERVER_ENABLED,
     HOSTED_SERVER_LAN_ADDRESS,
+    HOSTED_SERVER_PREVIOUS_LAN_ADDRESS,
     store,
 } from './store.service';
 
@@ -66,6 +68,7 @@ jest.mock('./store.service', () => ({
     HOSTED_MIRROR_HOME_HIDDEN: 'HOSTED_MIRROR_HOME_HIDDEN',
     HOSTED_SERVER_ENABLED: 'HOSTED_SERVER_ENABLED',
     HOSTED_SERVER_LAN_ADDRESS: 'HOSTED_SERVER_LAN_ADDRESS',
+    HOSTED_SERVER_PREVIOUS_LAN_ADDRESS: 'HOSTED_SERVER_PREVIOUS_LAN_ADDRESS',
     store: { get: jest.fn(), set: jest.fn() },
 }));
 
@@ -128,6 +131,19 @@ describe('desktop hosted server lifecycle', () => {
             return worker as unknown as ReturnType<typeof utilityProcess.fork>;
         });
         return worker;
+    }
+
+    function prepareRestore(
+        saved: string,
+        message: HostedServerWorkerMessage = ready
+    ) {
+        addAssets(
+            join(directory, 'hosted-backend/main.cjs'),
+            join(directory, 'hosted-pwa')
+        );
+        settings.set(HOSTED_SERVER_ENABLED, true);
+        settings.set(HOSTED_SERVER_LAN_ADDRESS, saved);
+        nextWorker(message);
     }
 
     beforeEach(() => {
@@ -316,6 +332,10 @@ describe('desktop hosted server lifecycle', () => {
         });
         expect(settings.get(HOSTED_SERVER_LAN_ADDRESS)).toBe(lanAddress);
         jest.mocked(networkInterfaces).mockReturnValue({});
+        expect(control('status')).toMatchObject({
+            state: 'running',
+            lanAddress,
+        });
         expect(control('status').lanUrl).toBeUndefined();
         const exited = new Promise<void>((resolve) =>
             worker.once('exit', resolve)
@@ -323,6 +343,35 @@ describe('desktop hosted server lifecycle', () => {
         stopHostedServerOnQuit();
         await exited;
         expect(getHostedServerAccessCode()).toBe('');
+    });
+
+    it("C329 a: answers the server's sound relay requests, and closes the phone's relays when it exits", async () => {
+        const closeOwner = jest
+            .spyOn(audioRelay, 'closeOwner')
+            .mockImplementation(() => undefined);
+        try {
+            addAssets(
+                join(directory, 'hosted-backend/main.cjs'),
+                join(directory, 'hosted-pwa')
+            );
+            const worker = nextWorker(ready);
+            await control({ start: true, lanAddress });
+            const exited = new Promise<void>((resolve) =>
+                worker.once('exit', resolve)
+            );
+
+            worker.emit('message', {
+                audioRelayRequest: { id: 9, kind: 'close', token: 'gone' },
+            });
+            await exited;
+
+            expect(worker.postMessage).toHaveBeenCalledWith({
+                audioRelayAnswer: { id: 9, kind: 'close' },
+            });
+            expect(closeOwner).toHaveBeenCalledWith(-1);
+        } finally {
+            closeOwner.mockRestore();
+        }
     });
 
     // C233 a: the box gave the PC another address — the phone's QR keeps
@@ -351,6 +400,270 @@ describe('desktop hosted server lifecycle', () => {
             })
         );
         expect(settings.get(HOSTED_SERVER_LAN_ADDRESS)).toBe(lanAddress);
+    });
+
+    // 3R-TEL-ADRESSE-CHANGE (3 Dec 2026: 192.168.1.94 at 15:08, 192.168.1.28
+    // at 16:45): the phone still opens the old address — the PC keeps it
+    // until « C’est fait » (or until the box gives it back), to tell Hugo to
+    // rescan the QR, with the MAC to reserve the address in the box.
+    it('keeps the address the phone knows when the box gave the PC another one', async () => {
+        prepareRestore('192.168.40.17');
+
+        expect(await restoreHostedServer()).toMatchObject({
+            state: 'running',
+            lanUrl,
+            previousLanAddress: '192.168.40.17',
+        });
+        expect(settings.get(HOSTED_SERVER_PREVIOUS_LAN_ADDRESS)).toBe(
+            '192.168.40.17'
+        );
+        expect(control('status')).toMatchObject({
+            previousLanAddress: '192.168.40.17',
+        });
+    });
+
+    it('tells nothing when the saved address is still there', async () => {
+        prepareRestore(lanAddress);
+
+        expect(
+            (await restoreHostedServer()).previousLanAddress
+        ).toBeUndefined();
+        expect(settings.get(HOSTED_SERVER_PREVIOUS_LAN_ADDRESS) ?? '').toBe('');
+    });
+
+    it('keeps the oldest address across restarts until « C’est fait »', async () => {
+        settings.set(HOSTED_SERVER_PREVIOUS_LAN_ADDRESS, '192.168.40.17');
+        prepareRestore(lanAddress);
+
+        expect(await restoreHostedServer()).toMatchObject({
+            state: 'running',
+            previousLanAddress: '192.168.40.17',
+        });
+        expect(settings.get(HOSTED_SERVER_PREVIOUS_LAN_ADDRESS)).toBe(
+            '192.168.40.17'
+        );
+    });
+
+    it('keeps the phone’s address when the box changes it twice', async () => {
+        settings.set(HOSTED_SERVER_PREVIOUS_LAN_ADDRESS, '192.168.40.9');
+        prepareRestore('192.168.40.17');
+
+        const started = await restoreHostedServer();
+        expect(started).toMatchObject({ state: 'running', lanUrl });
+        expect(started.previousLanAddress).toBe('192.168.40.9');
+        expect(settings.get(HOSTED_SERVER_LAN_ADDRESS)).toBe(lanAddress);
+    });
+
+    it('forgets it without a click when the box gives the phone’s address back', async () => {
+        settings.set(HOSTED_SERVER_PREVIOUS_LAN_ADDRESS, lanAddress);
+        prepareRestore('192.168.40.17');
+
+        expect(
+            (await restoreHostedServer()).previousLanAddress
+        ).toBeUndefined();
+        expect(settings.get(HOSTED_SERVER_PREVIOUS_LAN_ADDRESS)).toBe('');
+    });
+
+    it('tells the phone’s address when the card starts the server on another one', async () => {
+        prepareRestore('192.168.40.17');
+
+        expect(await control({ start: true, lanAddress })).toMatchObject({
+            state: 'running',
+            lanUrl,
+            previousLanAddress: '192.168.40.17',
+        });
+        expect(settings.get(HOSTED_SERVER_PREVIOUS_LAN_ADDRESS)).toBe(
+            '192.168.40.17'
+        );
+    });
+
+    it('tells nothing when the card starts the server on the saved address', async () => {
+        prepareRestore(lanAddress);
+
+        const started = await control({ start: true, lanAddress });
+        expect(started).toMatchObject({ state: 'running', lanUrl });
+        expect(started.previousLanAddress).toBeUndefined();
+        expect(settings.get(HOSTED_SERVER_PREVIOUS_LAN_ADDRESS)).toBe('');
+    });
+
+    it('tells the phone’s address when sharing comes back after being cut', async () => {
+        prepareRestore('192.168.40.17');
+        const cut = await control({ start: true });
+        expect(cut).toMatchObject({ state: 'running' });
+        expect(cut.lanUrl).toBeUndefined();
+        expect(settings.get(HOSTED_SERVER_LAN_ADDRESS)).toBe('');
+        expect(settings.get(HOSTED_SERVER_PREVIOUS_LAN_ADDRESS)).toBe(
+            '192.168.40.17'
+        );
+        expect(await control('stop')).toMatchObject({ state: 'stopped' });
+        nextWorker(ready);
+
+        const back = await control({ start: true, lanAddress });
+        expect(utilityProcess.fork).toHaveBeenCalledTimes(2);
+        expect(back).toMatchObject({ state: 'running', lanUrl });
+        expect(back.previousLanAddress).toBe('192.168.40.17');
+    });
+
+    it('tells nothing when sharing comes back on the address the phone knows', async () => {
+        prepareRestore(lanAddress);
+        expect(await control({ start: true })).toMatchObject({
+            state: 'running',
+        });
+        expect(settings.get(HOSTED_SERVER_PREVIOUS_LAN_ADDRESS)).toBe(
+            lanAddress
+        );
+        expect(await control('stop')).toMatchObject({ state: 'stopped' });
+        nextWorker(ready);
+
+        const back = await control({ start: true, lanAddress });
+        expect(utilityProcess.fork).toHaveBeenCalledTimes(2);
+        expect(back).toMatchObject({ state: 'running', lanUrl });
+        expect(back.previousLanAddress).toBeUndefined();
+        expect(settings.get(HOSTED_SERVER_PREVIOUS_LAN_ADDRESS)).toBe('');
+    });
+
+    it('keeps the phone’s address when Aurora restarts with sharing cut', async () => {
+        settings.set(HOSTED_SERVER_PREVIOUS_LAN_ADDRESS, '192.168.40.17');
+        prepareRestore('');
+
+        const restarted = await restoreHostedServer();
+        expect(restarted).toMatchObject({ state: 'running' });
+        expect(restarted.lanUrl).toBeUndefined();
+        expect(restarted.previousLanAddress).toBe('192.168.40.17');
+        expect(settings.get(HOSTED_SERVER_PREVIOUS_LAN_ADDRESS)).toBe(
+            '192.168.40.17'
+        );
+        expect(settings.get(HOSTED_SERVER_LAN_ADDRESS)).toBe('');
+    });
+
+    it('keeps the oldest address when sharing is cut while the phone’s is kept', async () => {
+        settings.set(HOSTED_SERVER_PREVIOUS_LAN_ADDRESS, '192.168.40.9');
+        prepareRestore('192.168.40.17');
+        expect(await control({ start: true })).toMatchObject({
+            state: 'running',
+        });
+        expect(settings.get(HOSTED_SERVER_LAN_ADDRESS)).toBe('');
+        expect(settings.get(HOSTED_SERVER_PREVIOUS_LAN_ADDRESS)).toBe(
+            '192.168.40.9'
+        );
+        expect(await control('stop')).toMatchObject({ state: 'stopped' });
+        nextWorker(ready);
+
+        const back = await control({ start: true, lanAddress });
+        expect(back).toMatchObject({ state: 'running', lanUrl });
+        expect(back.previousLanAddress).toBe('192.168.40.9');
+    });
+
+    it('forgets the address the phone knew on « C’est fait », from the app’s window only', async () => {
+        prepareRestore('192.168.40.17');
+        await restoreHostedServer();
+        expect(() =>
+            invoke(HOSTED_SERVER_CONTROL, 'forget-previous-address', {
+                sender: webContents,
+                senderFrame: {},
+            })
+        ).toThrow('Invalid hosted server request');
+        expect(settings.get(HOSTED_SERVER_PREVIOUS_LAN_ADDRESS)).toBe(
+            '192.168.40.17'
+        );
+
+        const after = await control('forget-previous-address');
+        expect(after).toMatchObject({ state: 'running', lanUrl });
+        expect(after.previousLanAddress).toBeUndefined();
+        expect(settings.get(HOSTED_SERVER_PREVIOUS_LAN_ADDRESS)).toBe('');
+        expect(control('status')).toMatchObject({ state: 'running', lanUrl });
+        expect(control('status').previousLanAddress).toBeUndefined();
+        // Twice: still nothing, still running; and none after a restart.
+        const twice = await control('forget-previous-address');
+        expect(twice).toMatchObject({ state: 'running', lanUrl });
+        expect(twice.previousLanAddress).toBeUndefined();
+        expect(settings.get(HOSTED_SERVER_PREVIOUS_LAN_ADDRESS)).toBe('');
+        await stopHostedServerForRestart();
+        nextWorker(ready);
+        const again = await restoreHostedServer();
+        expect(again).toMatchObject({ state: 'running', lanUrl });
+        expect(again.previousLanAddress).toBeUndefined();
+        expect(settings.get(HOSTED_SERVER_PREVIOUS_LAN_ADDRESS)).toBe('');
+    });
+
+    it('writes nothing of the phone’s address when the server fails to start', async () => {
+        prepareRestore('192.168.40.17', { error: 'port' });
+
+        expect(await restoreHostedServer()).toMatchObject({
+            state: 'error',
+            error: 'port',
+        });
+        expect(settings.has(HOSTED_SERVER_PREVIOUS_LAN_ADDRESS)).toBe(false);
+        expect(settings.get(HOSTED_SERVER_LAN_ADDRESS)).toBe('192.168.40.17');
+    });
+
+    it('writes nothing of the phone’s address when the app quits during the start', async () => {
+        addAssets(
+            join(directory, 'hosted-backend/main.cjs'),
+            join(directory, 'hosted-pwa')
+        );
+        settings.set(HOSTED_SERVER_ENABLED, true);
+        settings.set(HOSTED_SERVER_LAN_ADDRESS, '192.168.40.17');
+        const worker = Object.assign(new EventEmitter(), {
+            postMessage: jest.fn(),
+            kill: jest.fn(() => {
+                queueMicrotask(() => worker.emit('exit', 1));
+                return true;
+            }),
+        });
+        jest.mocked(utilityProcess.fork).mockImplementationOnce(
+            () => worker as unknown as ReturnType<typeof utilityProcess.fork>
+        );
+        const pending = restoreHostedServer();
+        await new Promise((resolve) => setImmediate(resolve));
+        expect(utilityProcess.fork).toHaveBeenCalledTimes(1);
+        stopHostedServerOnQuit();
+        expect(worker.kill).toHaveBeenCalledTimes(1);
+
+        expect((await pending).state).not.toBe('running');
+        expect(worker.kill).toHaveBeenCalledTimes(1);
+        expect(settings.has(HOSTED_SERVER_PREVIOUS_LAN_ADDRESS)).toBe(false);
+        expect(settings.get(HOSTED_SERVER_LAN_ADDRESS)).toBe('192.168.40.17');
+    });
+
+    it('gives the MAC of the shared address, to reserve it in the box', async () => {
+        const zeroMac = networkInterfaces();
+        const realMac: ReturnType<typeof networkInterfaces> = {
+            fixture: [
+                {
+                    address: lanAddress,
+                    family: 'IPv4',
+                    internal: false,
+                    cidr: `${lanAddress}/24`,
+                    netmask: '255.255.255.0',
+                    mac: 'aa:bb:cc:dd:ee:ff',
+                },
+            ],
+        };
+        jest.mocked(networkInterfaces).mockReturnValue(realMac);
+        prepareRestore(lanAddress);
+
+        expect(await restoreHostedServer()).toMatchObject({
+            state: 'running',
+            lanMac: 'aa:bb:cc:dd:ee:ff',
+        });
+        // One look at the network per status: the addresses and the MAC agree.
+        jest.mocked(networkInterfaces).mockClear();
+        expect(control('status')).toMatchObject({ state: 'running', lanUrl });
+        expect(networkInterfaces).toHaveBeenCalledTimes(1);
+        // The default fake: its MAC is all zeros.
+        jest.mocked(networkInterfaces).mockReturnValue(zeroMac);
+        expect(control('status')).toMatchObject({ state: 'running', lanUrl });
+        expect(control('status').lanMac).toBeUndefined();
+        // Stopped, the real MAC still there: no address shared, no MAC.
+        jest.mocked(networkInterfaces).mockReturnValue(realMac);
+        expect(await control('stop')).toMatchObject({ state: 'stopped' });
+        expect(control('status')).toMatchObject({
+            state: 'stopped',
+            lanAddress,
+        });
+        expect(control('status').lanUrl).toBeUndefined();
+        expect(control('status').lanMac).toBeUndefined();
     });
 
     it('chooses the gone address’s network first, never a public one', () => {

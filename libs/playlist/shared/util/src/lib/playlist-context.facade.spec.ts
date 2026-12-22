@@ -10,7 +10,10 @@ import {
 } from '@iptvnator/m3u-state';
 import { Subject } from 'rxjs';
 import { PlaylistMeta } from '@iptvnator/shared/interfaces';
-import { RuntimeCapabilitiesService } from '@iptvnator/services';
+import {
+    RuntimeCapabilitiesService,
+    SourceActivityService,
+} from '@iptvnator/services';
 import {
     PlaylistContextFacade,
     PlaylistRouteContext,
@@ -429,6 +432,60 @@ describe('PlaylistContextFacade', () => {
                 playlists: 'favorites',
                 xtreams: 'series',
             },
+        });
+    });
+
+    describe('a source being deleted (3B-SUPPR-COMPTE-BLOQUE)', () => {
+        const LAST_ACTIVE_KEY = 'playlist-switcher:last-active-playlist-id';
+        const activity = () => TestBed.inject(SourceActivityService);
+
+        it('stops being the active source at once, and comes back by itself when it stays', () => {
+            router.url = '/workspace/dashboard';
+            const service = instantiateFacade();
+            TestBed.tick();
+            expect(service.activePlaylist()?._id).toBe(xtreamA._id);
+            expect(localStorage.getItem(LAST_ACTIVE_KEY)).toBe(xtreamA._id);
+
+            activity().setLeaving(xtreamA._id, true);
+            TestBed.tick();
+
+            // The bar drops its Films, Series and Live: no active source.
+            expect(service.resolvedPlaylistId()).toBeNull();
+            expect(service.activePlaylist()).toBeNull();
+            expect(service.activeProvider()).toBeNull();
+            service.activatePlaylist(xtreamA._id);
+            expect(dispatch).not.toHaveBeenCalled();
+            // Quitting within the Undo window keeps it remembered.
+            expect(localStorage.getItem(LAST_ACTIVE_KEY)).toBe(xtreamA._id);
+
+            // Undo, Stop or a failed delete.
+            activity().setLeaving(xtreamA._id, false);
+            TestBed.tick();
+            expect(service.activePlaylist()?._id).toBe(xtreamA._id);
+            expect(localStorage.getItem(LAST_ACTIVE_KEY)).toBe(xtreamA._id);
+        });
+
+        it('is not made active by its own route, and is forgotten once gone', () => {
+            router.url = '/workspace/dashboard';
+            activePlaylistIdSignal.set(xtreamB._id);
+            const service = instantiateFacade();
+            TestBed.tick();
+            activity().setLeaving(xtreamA._id, true);
+
+            service.syncFromUrl('/workspace/xtreams/xtream-a/vod');
+
+            expect(dispatch).not.toHaveBeenCalled();
+            expect(service.resolvedPlaylistId()).toBeNull();
+            expect(service.activePlaylist()).toBeNull();
+
+            // Deleted: it leaves the store, which forgets it as the active one.
+            localStorage.setItem(LAST_ACTIVE_KEY, xtreamA._id);
+            playlistsSignal.set([xtreamB, stalkerA, m3uA]);
+            activePlaylistIdSignal.set(null);
+            activity().setLeaving(xtreamA._id, false);
+            TestBed.tick();
+            expect(localStorage.getItem(LAST_ACTIVE_KEY)).toBeNull();
+            expect(dispatch).not.toHaveBeenCalled();
         });
     });
 });

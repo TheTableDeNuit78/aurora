@@ -198,6 +198,40 @@ test.describe('Settings', () => {
                     ];
                 })
         ).toEqual(['16px', '18px', '20px']);
+        // A row of switches stays stretched, as in the mock-up (line 216):
+        // its cards share their row's height.
+        expect(
+            await page
+                .locator(switches)
+                .first()
+                .evaluate((el) => getComputedStyle(el).alignItems)
+        ).toBe('stretch');
+        // A longer sentence in the first card: its row grows, and the
+        // stretched cards beside it grow with it (their content stays short).
+        const [heights, contents] = await page
+            .locator(`${switches} > .setting-item`)
+            .evaluateAll((cards) => {
+                const extra = document.createElement('span');
+                extra.textContent = ' longer'.repeat(40);
+                cards[0]?.querySelector('.setting-item__meta p')?.append(extra);
+                const three = cards.slice(0, 3);
+                const sizes = [
+                    three.map((card) => card.getBoundingClientRect().height),
+                    three.map(
+                        (card) =>
+                            card
+                                .querySelector('.setting-item__meta')
+                                ?.getBoundingClientRect().height ?? 0
+                    ),
+                ];
+                extra.remove();
+                return sizes;
+            });
+        expect(heights).toHaveLength(3);
+        // The case is not empty: the first card's content really is taller.
+        expect(contents[0]).toBeGreaterThan(contents[1] + 10);
+        expect(heights[1]).toBeCloseTo(heights[0], 0);
+        expect(heights[2]).toBeCloseTo(heights[0], 0);
         // Each page beside frame 2 of the mock-up, for the eye.
         const shot = (name: string) =>
             page.screenshot({
@@ -209,6 +243,39 @@ test.describe('Settings', () => {
         // Metadata's first card mixes switches and fields: two by two.
         await openSettingsSection(page, 'tmdb');
         expect(await columns('#tmdb .settings-card')).toBe(2);
+        // Its cards keep their own height (Hugo, 6 Dec 2026 at 23:05).
+        expect(
+            await page
+                .locator('#tmdb .settings-card')
+                .first()
+                .evaluate((el) => getComputedStyle(el).alignItems)
+        ).toBe('start');
+        // Its switch card keeps its own height beside a taller card (a switch
+        // beside a key field stood about 125 to 230px tall): the card beside
+        // it gets a longer sentence, the switch card does not follow.
+        const { sizes, tops } = await page
+            .locator('#tmdb .settings-card')
+            .first()
+            .evaluate((grid) => {
+                const cards = Array.from(
+                    grid.querySelectorAll(':scope > .setting-item')
+                ).slice(0, 2);
+                const extra = document.createElement('span');
+                extra.textContent = ' longer'.repeat(40);
+                cards[1]?.querySelector('.setting-item__meta p')?.append(extra);
+                const boxes = cards.map((card) => card.getBoundingClientRect());
+                extra.remove();
+                return {
+                    sizes: boxes.map((box) => box.height),
+                    tops: boxes.map((box) => box.top),
+                };
+            });
+        const [toggle, beside] = sizes;
+        expect(toggle).toBeGreaterThan(0);
+        // Side by side, in one row: in two rows, a stretched grid stays green.
+        expect(tops).toHaveLength(2);
+        expect(tops[1]).toBeCloseTo(tops[0], 0);
+        expect(toggle).toBeLessThan(beside - 10);
         await shot('tmdb');
 
         // A setting alone in its group takes the whole width.
@@ -524,24 +591,24 @@ test.describe('Settings', () => {
         await expect(settingsBack(firstEntryPage)).toHaveCount(0);
     });
 
-    test('@settings @web Change video player', async ({ page }) => {
+    test('@settings @web The HTML5 player is the only one: no player choice', async ({
+        page,
+    }) => {
         await openSettings(page);
         await openSettingsSection(page, 'playback');
 
-        const playerSelect = page.locator(
-            '[data-test-id="select-video-player"]'
-        );
-
-        await expect(playerSelect).toContainText(/Video\.js/i);
-        await playerSelect.click();
-        await page.locator('mat-option[data-test-id="html5"]').click();
-
-        await saveSettings(page);
-        await page.reload();
-        await openSettings(page);
-        await openSettingsSection(page, 'playback');
-
-        await expect(playerSelect).toContainText(/HTML5/i);
+        // C316 b, C318 c, 3R-LECTEURS-HTML5-SEUL-F5 (Hugo, 3 Dec 2026 at
+        // 14:18: « garde HTML5 seul, par défaut, et supprime les autres »):
+        // the choice left Settings; the HTML5 shared controls lead the card.
+        await expect(
+            page.locator('[data-test-id="web-player-shared-controls-setting"]')
+        ).toBeVisible();
+        await expect(
+            page.locator('[data-test-id="select-video-player"]')
+        ).toHaveCount(0);
+        await expect(
+            page.locator('[data-setting-id="video-player"]')
+        ).toHaveCount(0);
     });
 
     test('@settings @web Opt out of shared web player controls', async ({
@@ -603,7 +670,7 @@ test.describe('Settings', () => {
         // Only the routed section renders — the playback controls are
         // there, the general ones are not.
         await expect(
-            page.locator('[data-test-id="select-video-player"]')
+            page.locator('[data-test-id="web-player-shared-controls-setting"]')
         ).toBeVisible();
         await expect(
             page.locator('[data-test-id="select-language"]')
@@ -799,10 +866,12 @@ test.describe('Settings', () => {
         // The cover size, since Aurora is the only theme (C99 A).
         await page.locator('[data-test-id="cover-size-large"]').click();
 
-        // Trying to leave the settings area surfaces the dialog.
+        // Trying to leave the settings area surfaces the dialog. Left by the
+        // « Aurora » link: with no account the tabs are greyed, not links
+        // (3B-BIENVENUE-MAQUETTE).
         await page
             .locator('app-workspace-shell-rail')
-            .getByRole('link', { name: 'Dashboard', exact: true })
+            .getByRole('link', { name: 'Aurora', exact: true })
             .click();
         const dialog = page.getByRole('dialog');
         await expect(dialog).toBeVisible();
@@ -819,7 +888,7 @@ test.describe('Settings', () => {
         // Leave without saving: the staged edit is discarded.
         await page
             .locator('app-workspace-shell-rail')
-            .getByRole('link', { name: 'Dashboard', exact: true })
+            .getByRole('link', { name: 'Aurora', exact: true })
             .click();
         await page
             .getByRole('dialog')
@@ -846,7 +915,7 @@ test.describe('Settings', () => {
 
         await page
             .locator('app-workspace-shell-rail')
-            .getByRole('link', { name: 'Dashboard', exact: true })
+            .getByRole('link', { name: 'Aurora', exact: true })
             .click();
         await page
             .getByRole('dialog')

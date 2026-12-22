@@ -2,9 +2,9 @@
 
 // « Tu réinstalles Aurora ? Reprends ta sauvegarde — … » (old Aurora's
 // .welcomeReprise, written "under the card, small, where one looks for it
-// when one needs it"): one quiet line on the first screen, under its button,
-// and on the Sources welcome, under its grid. The link in the page's own text
-// colour, the words around it in the body's.
+// when one needs it"): one quiet line on both first screens, under the
+// welcome's left card. The link in the page's own text colour, the words
+// around it in the body's.
 .welcome-restore {
     font-family: inherit;
     font-size: 0.875rem;
@@ -49,18 +49,22 @@
     color: var(--app-body-color);
 }
 
-// The first screen: a little air under the button's shadow; the hero's own
-// slide-up already brings it in.
-.welcome-dashboard .welcome-restore {
-    margin-top: 6px;
-}
-
+// 3B-BIENVENUE-MAQUETTE: under the left card of `app-welcome-account`
+// (projected there), on both first screens, aligned with the card.
+.welcome-dashboard .welcome-restore,
 .welcome-sources .welcome-restore {
-    animation: slideUp 0.7s ease-out 0.1s backwards;
+    max-width: none;
+    text-align: left;
 }
 
-@media (prefers-reduced-motion: reduce) {
-    .welcome-sources .welcome-restore {
-        animation: none;
-    }
+// The welcome lays itself out (left-aligned text, its own width). Never
+// shorter than what it holds: in a low window (681 px), the screen grows
+// and the page scrolls, so its backup line stays inside it
+// (3B-SAUVEGARDE-1ER-ECRAN), never past its bottom.
+.empty-state.welcome-dashboard,
+.empty-state.welcome-sources {
+    align-items: stretch;
+    justify-content: flex-start;
+    text-align: left;
+    min-height: min-content;
 }

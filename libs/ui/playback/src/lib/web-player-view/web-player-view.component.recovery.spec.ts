@@ -16,7 +16,6 @@ import {
     PlaybackDiagnosticCode,
     PlaybackDiagnosticSource,
     type PlaybackDiagnostic,
-    type PlaybackFallbackRequest,
 } from '@iptvnator/playback/util';
 import { RuntimeCapabilitiesService, SettingsStore } from '@iptvnator/services';
 import {
@@ -30,25 +29,18 @@ import { VodSourceRowComponent } from '@iptvnator/ui/components';
 import { of } from 'rxjs';
 import { PlaybackDiagnosticPanelComponent } from '../playback-diagnostic-panel/playback-diagnostic-panel.component';
 import {
-    StubArtPlayerComponent,
-    StubEmbeddedMpvPlayerComponent,
     StubFullscreenChannelPanelComponent,
     StubHtmlVideoPlayerComponent,
-    StubVjsPlayerComponent,
 } from './web-player-view.spec-stubs';
 import { ElectronStreamHeadersService } from './electron-stream-headers.service';
+import { PlayingStreamsService } from './playing-streams.service';
 import type { WebPlayerViewComponent as WebPlayerViewComponentInstance } from './web-player-view.component';
-
-jest.unstable_mockModule('video.js', () => ({ default: jest.fn() }));
-jest.unstable_mockModule('@yangkghjh/videojs-aspect-ratio-panel', () => ({}));
-jest.unstable_mockModule('videojs-contrib-quality-levels', () => ({}));
-jest.unstable_mockModule('videojs-quality-selector-hls', () => ({}));
 
 describe('WebPlayerViewComponent recovery integration', () => {
     let WebPlayerViewComponent: typeof import('./web-player-view.component').WebPlayerViewComponent;
     let fixture: ComponentFixture<WebPlayerViewComponentInstance>;
     let component: WebPlayerViewComponentInstance;
-    const storedSettings = { player: VideoPlayer.VideoJs };
+    const storedSettings = { player: VideoPlayer.Html5Player };
     const storage = {
         get: jest.fn((key: string) =>
             of(key === STORE_KEY.Settings ? storedSettings : undefined)
@@ -132,11 +124,8 @@ describe('WebPlayerViewComponent recovery integration', () => {
                         MatIconModule,
                         MatTooltipModule,
                         PlaybackDiagnosticPanelComponent,
-                        StubArtPlayerComponent,
-                        StubEmbeddedMpvPlayerComponent,
                         StubFullscreenChannelPanelComponent,
                         StubHtmlVideoPlayerComponent,
-                        StubVjsPlayerComponent,
                         TranslateModule,
                         VodSourceRowComponent,
                     ],
@@ -156,123 +145,48 @@ describe('WebPlayerViewComponent recovery integration', () => {
 
     afterEach(() => fixture.destroy());
 
-    it('ranks HTML5, MPV, then VLC for a fatal Video.js HLS media failure', async () => {
+    // C318 c: the HTML5 player is the one inline engine — a failure offers
+    // no other built-in player to switch to, and no MPV or VLC either
+    // (3R-LECTEURS-HTML5-SEUL-F5): « Réessayer » alone, with no other source.
+    it('offers « Réessayer » alone for a fatal HTML5 HLS media failure — no MPV, VLC or built-in player', async () => {
         await render();
-
-        vjs().playbackIssue.emit(mediaIssue('videojs'));
-        fixture.detectChanges();
-
-        expect(playerActionIds()).toEqual([
-            'playback-recommendation-html5',
-            'playback-fallback-mpv',
-            'playback-fallback-vlc',
-        ]);
-    });
-
-    it('mounts HTML5 temporarily without changing the saved Video.js setting', async () => {
-        await render();
-        vjs().playbackIssue.emit(mediaIssue('videojs'));
-        fixture.detectChanges();
-
-        click('playback-recommendation-html5');
-        fixture.detectChanges();
-        await fixture.whenStable();
-        fixture.detectChanges();
-
-        expect(
-            fixture.debugElement.query(
-                By.directive(StubHtmlVideoPlayerComponent)
-            )
-        ).not.toBeNull();
-        expect(
-            fixture.debugElement.query(By.directive(StubVjsPlayerComponent))
-        ).toBeNull();
-        expect(storedSettings.player).toBe(VideoPlayer.VideoJs);
-    });
-
-    it('excludes Video.js and HTML5 player actions after the switched target fails', async () => {
-        await switchToHtml5();
 
         html5().playbackIssue.emit(mediaIssue('html5'));
         fixture.detectChanges();
 
-        expect(playerActionIds()).toEqual([
-            'playback-fallback-mpv',
-            'playback-fallback-vlc',
-        ]);
+        expect(playerActionIds()).toEqual(['playback-retry']);
+        expect(query('playback-alternative-sources')).toBeNull();
+        expect(query('playback-recommendation-html5')).toBeNull();
     });
 
-    it('retries the active target with a reload while preserving attempts', async () => {
-        const fallbackRequests: PlaybackFallbackRequest[] = [];
-        component.externalFallbackRequested.subscribe((request) =>
-            fallbackRequests.push(request)
-        );
+    it('retries the active target with a reload, then shows the same cards for the same failure', async () => {
         await render();
-        vjs().playbackIssue.emit(mediaIssue('videojs'));
-        fixture.detectChanges();
-        click('playback-fallback-mpv');
-        expect(fallbackRequests).toHaveLength(1);
-        const opened = externalSession({
-            id: 'mpv-retry-session',
-            status: 'opened',
-        });
-        activeExternalSession.set(opened);
-        fallbackRequests[0].trackLaunch(Promise.resolve(opened));
-        await Promise.resolve();
-        fixture.detectChanges();
-        vjs().playbackIssue.emit(networkIssue('videojs'));
+        html5().playbackIssue.emit(mediaIssue('html5'));
         fixture.detectChanges();
 
+        const cardsBeforeRetry = playerActionIds();
+        expect(cardsBeforeRetry).toEqual(['playback-retry']);
         click('playback-retry');
         fixture.detectChanges();
         await fixture.whenStable();
         fixture.detectChanges();
 
-        expect(vjs().options()).toEqual(
-            expect.objectContaining({ reloadToken: 1 })
-        );
-        vjs().playbackIssue.emit(mediaIssue('videojs'));
+        expect(component.reloadToken()).toBe(1);
+        expect(query('playback-diagnostic-banner')).toBeNull();
+        html5().playbackIssue.emit(mediaIssue('html5'));
         fixture.detectChanges();
-        expect(playerActionIds()).toEqual([
-            'playback-recommendation-html5',
-            'playback-fallback-vlc',
-            'playback-fallback-mpv',
-        ]);
+        expect(playerActionIds()).toEqual(['playback-retry']);
+        expect(playerActionIds()).toEqual(cardsBeforeRetry);
     });
 
-    it('keeps desktop browser-access guidance and both actions after both attempts', async () => {
-        const fallbackRequests: PlaybackFallbackRequest[] = [];
-        component.externalFallbackRequested.subscribe((request) =>
-            fallbackRequests.push(request)
-        );
+    it('keeps desktop browser-access guidance with « Réessayer » and no MPV or VLC, again after a retry', async () => {
         await render();
-        vjs().playbackIssue.emit(browserAccessIssue('videojs'));
-        fixture.detectChanges();
-
-        click('playback-fallback-mpv');
-        const openedMpv = externalSession({
-            id: 'mpv-browser-session',
-            status: 'opened',
-        });
-        activeExternalSession.set(openedMpv);
-        fallbackRequests[0].trackLaunch(Promise.resolve(openedMpv));
-        await Promise.resolve();
-        fixture.detectChanges();
-        click('playback-fallback-vlc');
-        await fixture.whenStable();
-        const openedVlc = externalSession({
-            id: 'vlc-browser-session',
-            player: 'vlc',
-            status: 'opened',
-        });
-        activeExternalSession.set(openedVlc);
-        fallbackRequests[1].trackLaunch(Promise.resolve(openedVlc));
-        await Promise.resolve();
+        html5().playbackIssue.emit(browserAccessIssue('html5'));
         fixture.detectChanges();
 
         const banner = query('playback-diagnostic-banner');
         expect(banner?.textContent).toContain(
-            'PLAYBACK_DIAGNOSTICS.NATIVE_FALLBACK_TITLE'
+            'PLAYBACK_DIAGNOSTICS.INLINE_FAILURE_TITLE'
         );
         expect(banner?.textContent).toContain(
             'PLAYBACK_DIAGNOSTICS.BROWSER_ACCESS_ERROR.DESCRIPTION'
@@ -280,56 +194,32 @@ describe('WebPlayerViewComponent recovery integration', () => {
         expect(banner?.textContent).not.toContain(
             'PLAYBACK_DIAGNOSTICS.BROWSER_ACCESS_ERROR.PWA_DESCRIPTION'
         );
-        expect(playerActionIds()).toEqual([
-            'playback-fallback-mpv',
-            'playback-fallback-vlc',
-        ]);
-    });
+        expect(playerActionIds()).toEqual(['playback-retry']);
 
-    it('preserves attempts when the URL changes under the same content key', async () => {
-        await render();
-        vjs().playbackIssue.emit(mediaIssue('videojs'));
-        fixture.detectChanges();
-        click('playback-fallback-mpv');
-
-        setPlayback({ streamUrl: 'https://example.com/alternate.m3u8' });
+        click('playback-retry');
         fixture.detectChanges();
         await fixture.whenStable();
         fixture.detectChanges();
+        expect(component.reloadToken()).toBe(1);
         expect(query('playback-diagnostic-banner')).toBeNull();
-        vjs().playbackIssue.emit(mediaIssue('videojs', 'alternate.m3u8'));
-        fixture.detectChanges();
 
-        expect(playerActionIds()).toEqual([
-            'playback-recommendation-html5',
-            'playback-fallback-vlc',
-            'playback-fallback-mpv',
-        ]);
+        html5().playbackIssue.emit(browserAccessIssue('html5'));
+        fixture.detectChanges();
+        const repeated = query('playback-diagnostic-banner');
+        expect(repeated?.textContent).toContain(
+            'PLAYBACK_DIAGNOSTICS.INLINE_FAILURE_TITLE'
+        );
+        expect(repeated?.textContent).toContain(
+            'PLAYBACK_DIAGNOSTICS.BROWSER_ACCESS_ERROR.DESCRIPTION'
+        );
+        expect(repeated?.textContent).not.toContain(
+            'PLAYBACK_DIAGNOSTICS.BROWSER_ACCESS_ERROR.PWA_DESCRIPTION'
+        );
+        expect(playerActionIds()).toEqual(['playback-retry']);
     });
 
-    it('clears attempts and the temporary override for a new content key', async () => {
-        await switchToHtml5();
-
-        fixture.componentRef.setInput('playbackSessionKey', 'content-b');
-        setPlayback({ streamUrl: 'https://example.com/next.m3u8' });
-        fixture.detectChanges();
-        await fixture.whenStable();
-        fixture.detectChanges();
-
-        expect(
-            fixture.debugElement.query(By.directive(StubVjsPlayerComponent))
-        ).not.toBeNull();
-        vjs().playbackIssue.emit(mediaIssue('videojs', 'next.m3u8'));
-        fixture.detectChanges();
-        expect(playerActionIds()).toEqual([
-            'playback-recommendation-html5',
-            'playback-fallback-mpv',
-            'playback-fallback-vlc',
-        ]);
-    });
-
-    it('applies a new content once after clearing a temporary player override', async () => {
-        await switchToHtml5();
+    it('applies a new content once and drops the old diagnostic', async () => {
+        await render();
         const oldIssue = mediaIssue('html5', 'live.m3u8');
         html5().playbackIssue.emit(oldIssue);
         fixture.detectChanges();
@@ -344,7 +234,7 @@ describe('WebPlayerViewComponent recovery integration', () => {
         expect(streamHeaders.apply).toHaveBeenCalledTimes(1);
         expect(headerResolvers).toHaveLength(1);
         expect(component.activeBinding()?.target).toBe(
-            InlinePlaybackPlayer.VideoJs
+            InlinePlaybackPlayer.Html5
         );
         expect(component.playbackDiagnostic()).toBeNull();
         expect(component.visiblePlaybackDiagnostic()).toBeNull();
@@ -353,12 +243,12 @@ describe('WebPlayerViewComponent recovery integration', () => {
         await fixture.whenStable();
 
         expect(streamHeaders.apply).toHaveBeenCalledTimes(1);
-        expect(component.selectedPlayer()).toBe(VideoPlayer.VideoJs);
+        expect(component.selectedPlayer()).toBe(VideoPlayer.Html5Player);
         expect(component.channel()?.url).toBe('https://example.com/next.m3u8');
         expect(component.playbackDiagnostic()).toBeNull();
     });
 
-    it('hands the latest finite VOD time to a switch and starts live at zero', async () => {
+    it('hands the latest finite VOD time to a retry and starts live at zero', async () => {
         setPlayback({
             streamUrl: 'https://example.com/movie.m3u8',
             isLive: false,
@@ -370,11 +260,11 @@ describe('WebPlayerViewComponent recovery integration', () => {
             },
         });
         await render();
-        vjs().timeUpdate.emit({ currentTime: 48, duration: 120 });
-        vjs().timeUpdate.emit({ currentTime: Number.NaN, duration: 120 });
-        vjs().playbackIssue.emit(mediaIssue('videojs', 'movie.m3u8'));
+        html5().timeUpdate.emit({ currentTime: 48, duration: 120 });
+        html5().timeUpdate.emit({ currentTime: Number.NaN, duration: 120 });
+        html5().playbackIssue.emit(networkIssue('html5', 'movie.m3u8'));
         fixture.detectChanges();
-        click('playback-recommendation-html5');
+        click('playback-retry');
         fixture.detectChanges();
         await fixture.whenStable();
         fixture.detectChanges();
@@ -387,17 +277,19 @@ describe('WebPlayerViewComponent recovery integration', () => {
             startTime: 99,
         });
         fixture.detectChanges();
-        vjs().timeUpdate.emit({ currentTime: 74, duration: 100 });
-        vjs().playbackIssue.emit(mediaIssue('videojs', 'live-2.m3u8'));
+        await fixture.whenStable();
         fixture.detectChanges();
-        click('playback-recommendation-html5');
+        html5().timeUpdate.emit({ currentTime: 74, duration: 100 });
+        html5().playbackIssue.emit(networkIssue('html5', 'live-2.m3u8'));
+        fixture.detectChanges();
+        click('playback-retry');
         fixture.detectChanges();
         await fixture.whenStable();
         fixture.detectChanges();
         expect(html5().startTime()).toBe(0);
     });
 
-    it('resets the VOD handoff for a new same-key source without clearing recovery history', async () => {
+    it('resets the VOD handoff for a new same-key source', async () => {
         const timeUpdates: Array<{
             currentTime: number;
             duration: number;
@@ -408,10 +300,10 @@ describe('WebPlayerViewComponent recovery integration', () => {
             isLive: false,
         });
         await render();
-        vjs().timeUpdate.emit({ currentTime: 48, duration: 120 });
-        vjs().playbackIssue.emit(mediaIssue('videojs', 'program-a.m3u8'));
+        html5().timeUpdate.emit({ currentTime: 48, duration: 120 });
+        html5().playbackIssue.emit(networkIssue('html5', 'program-a.m3u8'));
         fixture.detectChanges();
-        click('playback-recommendation-html5');
+        click('playback-retry');
         fixture.detectChanges();
         await fixture.whenStable();
         fixture.detectChanges();
@@ -438,45 +330,7 @@ describe('WebPlayerViewComponent recovery integration', () => {
 
         html5().playbackIssue.emit(mediaIssue('html5', 'program-b.m3u8'));
         fixture.detectChanges();
-        expect(playerActionIds()).toEqual([
-            'playback-fallback-mpv',
-            'playback-fallback-vlc',
-        ]);
-    });
-
-    it('rejects a late Embedded MPV VOD time update after a same-key VOD source replaces it', async () => {
-        const timeUpdates: Array<{
-            currentTime: number;
-            duration: number;
-        }> = [];
-        component.timeUpdate.subscribe((event) => timeUpdates.push(event));
-        fixture.componentRef.setInput(
-            'playerOverride',
-            VideoPlayer.EmbeddedMpv
-        );
-        setPlayback({
-            streamUrl: 'https://example.com/vod-program-a.m3u8',
-            isLive: false,
-        });
-        await render();
-        const sourceAOwnership = captureTimeUpdateOwnership();
-
-        setPlayback({
-            streamUrl: 'https://example.com/vod-program-b.m3u8',
-            isLive: false,
-        });
-        fixture.detectChanges();
-        await fixture.whenStable();
-        fixture.detectChanges();
-        deliverTimeUpdate({ currentTime: 91, duration: 120 }, sourceAOwnership);
-        expect(timeUpdates).toEqual([]);
-
-        fixture.componentRef.setInput('playerOverride', VideoPlayer.VideoJs);
-        fixture.detectChanges();
-        await fixture.whenStable();
-        fixture.detectChanges();
-
-        expect(vjs().startTime()).toBe(0);
+        expect(playerActionIds()).toEqual(['playback-retry']);
     });
 
     it('emits and records a time update owned by the current application', async () => {
@@ -492,14 +346,14 @@ describe('WebPlayerViewComponent recovery integration', () => {
         await render();
         const event = { currentTime: 37, duration: 120 };
 
-        vjs().timeUpdate.emit(event);
+        html5().timeUpdate.emit(event);
 
         expect(timeUpdates).toEqual([event]);
         component.retryPlayback();
         fixture.detectChanges();
         await fixture.whenStable();
         fixture.detectChanges();
-        expect(vjs().startTime()).toBe(37);
+        expect(html5().startTime()).toBe(37);
     });
 
     it('preserves the latest VOD position across a same-source retry', async () => {
@@ -508,8 +362,8 @@ describe('WebPlayerViewComponent recovery integration', () => {
             isLive: false,
         });
         await render();
-        vjs().timeUpdate.emit({ currentTime: 63, duration: 120 });
-        vjs().playbackIssue.emit(networkIssue('videojs'));
+        html5().timeUpdate.emit({ currentTime: 63, duration: 120 });
+        html5().playbackIssue.emit(networkIssue('html5'));
         fixture.detectChanges();
 
         click('playback-retry');
@@ -517,76 +371,63 @@ describe('WebPlayerViewComponent recovery integration', () => {
         await fixture.whenStable();
         fixture.detectChanges();
 
-        expect(vjs().startTime()).toBe(63);
+        expect(html5().startTime()).toBe(63);
     });
 
-    it('ignores actual outputs from the destroyed target generation after switching players', async () => {
-        const failures: PlaybackDiagnosticCode[] = [];
-        component.playbackFailed.subscribe((code) => failures.push(code));
-        await render();
-        const staleVjs = vjs();
-        staleVjs.playbackIssue.emit(mediaIssue('videojs'));
-        fixture.detectChanges();
-        click('playback-recommendation-html5');
-        fixture.detectChanges();
-        await fixture.whenStable();
-        fixture.detectChanges();
-        expect(query('playback-diagnostic-banner')).toBeNull();
-
-        const warn = jest.spyOn(console, 'warn').mockImplementation(() => {
-            // Expected when probing an output owned by a destroyed stub.
-        });
-        staleVjs.playbackIssue.emit(mediaIssue('videojs', 'stale.m3u8'));
-        fixture.detectChanges();
-        expect(query('playback-diagnostic-banner')).toBeNull();
-
-        html5().playbackIssue.emit(mediaIssue('html5'));
-        fixture.detectChanges();
-        expect(component.playbackDiagnostic()?.player).toBe('html5');
-
-        staleVjs.playbackIssue.emit(null);
-        fixture.detectChanges();
-        expect(component.playbackDiagnostic()?.player).toBe('html5');
-        expect(failures).toEqual([
-            PlaybackDiagnosticCode.MediaDecodeError,
-            PlaybackDiagnosticCode.MediaDecodeError,
-        ]);
-        expect(warn).toHaveBeenCalledWith(
-            expect.stringContaining('Unexpected emit for destroyed')
+    // 3R-WARN-DES-ECHEC: the page that hears the failure reads its server's
+    // answer at once (Direct's ⚠) — noted before the failure is told, never
+    // for a 407.
+    it('notes a failure its server answered (2xx) before it tells it — never a 407', async () => {
+        const streams = TestBed.inject(PlayingStreamsService);
+        const seen: (number | undefined)[] = [];
+        component.playbackFailed.subscribe(() =>
+            seen.push(streams.answeredAt(component.streamUrl()))
         );
-        warn.mockRestore();
+        await render();
+
+        html5().playbackIssue.emit({
+            ...networkIssue('html5'),
+            httpStatus: 407,
+        });
+        expect(seen).toEqual([undefined]);
+        html5().playbackIssue.emit({
+            ...networkIssue('html5'),
+            httpStatus: 200,
+        });
+        expect(seen).toHaveLength(2);
+        expect(seen[1]).toBeGreaterThan(0);
     });
 
     it('recreates a same-target generation and ignores old diagnostic and clear outputs', async () => {
         const failures: PlaybackDiagnosticCode[] = [];
         component.playbackFailed.subscribe((code) => failures.push(code));
         await render();
-        const staleVjs = vjs();
-        staleVjs.playbackIssue.emit(networkIssue('videojs'));
+        const stalePlayer = html5();
+        stalePlayer.playbackIssue.emit(networkIssue('html5'));
         fixture.detectChanges();
 
         click('playback-retry');
         fixture.detectChanges();
         await fixture.whenStable();
         fixture.detectChanges();
-        const currentVjs = vjs();
-        expect(currentVjs).not.toBe(staleVjs);
+        const currentPlayer = html5();
+        expect(currentPlayer).not.toBe(stalePlayer);
         expect(query('playback-diagnostic-banner')).toBeNull();
 
         const warn = jest.spyOn(console, 'warn').mockImplementation(() => {
             // Expected when probing an output owned by a destroyed stub.
         });
-        staleVjs.playbackIssue.emit(mediaIssue('videojs', 'stale.m3u8'));
+        stalePlayer.playbackIssue.emit(mediaIssue('html5', 'stale.m3u8'));
         fixture.detectChanges();
         expect(query('playback-diagnostic-banner')).toBeNull();
 
-        currentVjs.playbackIssue.emit(mediaIssue('videojs', 'current.m3u8'));
+        currentPlayer.playbackIssue.emit(mediaIssue('html5', 'current.m3u8'));
         fixture.detectChanges();
         expect(component.playbackDiagnostic()?.sourceUrl).toContain(
             'current.m3u8'
         );
 
-        staleVjs.playbackIssue.emit(null);
+        stalePlayer.playbackIssue.emit(null);
         fixture.detectChanges();
         expect(component.playbackDiagnostic()?.sourceUrl).toContain(
             'current.m3u8'
@@ -609,13 +450,11 @@ describe('WebPlayerViewComponent recovery integration', () => {
         fixture.detectChanges();
         await fixture.whenStable();
         fixture.detectChanges();
-        const sourceAPlayer = vjs();
+        const sourceAPlayer = html5();
         expect(component.recoveryPending()).toBe(true);
 
         setPlayback({ streamUrl: 'https://example.com/source-b.m3u8' });
-        sourceAPlayer.playbackIssue.emit(
-            mediaIssue('videojs', 'source-a.m3u8')
-        );
+        sourceAPlayer.playbackIssue.emit(mediaIssue('html5', 'source-a.m3u8'));
         sourceAPlayer.playbackIssue.emit(null);
 
         expect(component.playbackDiagnostic()).toBeNull();
@@ -626,11 +465,9 @@ describe('WebPlayerViewComponent recovery integration', () => {
         fixture.detectChanges();
         await fixture.whenStable();
         fixture.detectChanges();
-        const sourceBPlayer = vjs();
+        const sourceBPlayer = html5();
         expect(sourceBPlayer).not.toBe(sourceAPlayer);
-        sourceBPlayer.playbackIssue.emit(
-            mediaIssue('videojs', 'source-b.m3u8')
-        );
+        sourceBPlayer.playbackIssue.emit(mediaIssue('html5', 'source-b.m3u8'));
         fixture.detectChanges();
 
         expect(component.playbackDiagnostic()?.sourceUrl).toBe(
@@ -673,7 +510,7 @@ describe('WebPlayerViewComponent recovery integration', () => {
         const binding = component.activeBinding();
         expect(binding).toEqual({
             generation: expect.any(Number),
-            target: InlinePlaybackPlayer.VideoJs,
+            target: InlinePlaybackPlayer.Html5,
         });
         expect(Object.keys(binding ?? {})).toEqual(['generation', 'target']);
         const inspected = JSON.stringify(binding);
@@ -717,7 +554,6 @@ describe('WebPlayerViewComponent recovery integration', () => {
         expect(Object.isFrozen(ownership)).toBe(true);
         expect(Object.keys(ownership)).toEqual([
             'binding',
-            'embeddedMpv',
             'isLive',
             'sourceRevision',
             'token',
@@ -731,24 +567,26 @@ describe('WebPlayerViewComponent recovery integration', () => {
     it('keeps fallback ownership across title and time updates', async () => {
         await render();
         const binding = component.activeBinding();
-        const player = vjs();
+        const player = html5();
 
         fixture.componentRef.setInput('title', 'Updated display title');
         fixture.detectChanges();
         await fixture.whenStable();
         fixture.detectChanges();
         expect(component.activeBinding()).toBe(binding);
-        expect(vjs()).toBe(player);
+        expect(html5()).toBe(player);
 
         player.timeUpdate.emit({ currentTime: 31, duration: 90 });
         fixture.detectChanges();
         await fixture.whenStable();
         fixture.detectChanges();
         expect(component.activeBinding()).toBe(binding);
-        expect(vjs()).toBe(player);
+        expect(html5()).toBe(player);
     });
 
-    it('rebinds for source, headers, DRM, live mode, target, and reload changes', async () => {
+    // C318 c: no "target" change left — the HTML5 player is the one inline
+    // engine, so nothing else can be bound in its place.
+    it('rebinds for source, headers, DRM, live mode, and reload changes', async () => {
         await render();
         await expectBindingChange(() =>
             fixture.componentRef.setInput(
@@ -787,12 +625,6 @@ describe('WebPlayerViewComponent recovery integration', () => {
         await expectBindingChange(() => setPlayback(playback));
         playback = { ...playback, isLive: true };
         await expectBindingChange(() => setPlayback(playback));
-        await expectBindingChange(() =>
-            fixture.componentRef.setInput(
-                'playerOverride',
-                VideoPlayer.ArtPlayer
-            )
-        );
         await expectBindingChange(() => component.retryPlayback());
     });
 
@@ -808,39 +640,43 @@ describe('WebPlayerViewComponent recovery integration', () => {
             },
         });
         await render();
-        vjs().playbackIssue.emit(mediaIssue('videojs'));
+        html5().playbackIssue.emit(mediaIssue('html5'));
         fixture.detectChanges();
 
-        expect(playerActionIds()).toEqual(['playback-recommendation-html5']);
+        // A decode failure on a protected stream: « Réessayer » alone
+        // (3R-LECTEURS-HTML5-SEUL-F5), never MPV or VLC.
+        expect(query('playback-diagnostic-banner')).not.toBeNull();
+        expect(playerActionIds()).toEqual(['playback-retry']);
     });
 
     it('does not render managed external actions in the PWA runtime', async () => {
         runtime.supportsManagedExternalPlayers = false;
         await render();
-        vjs().playbackIssue.emit(mediaIssue('videojs'));
+        html5().playbackIssue.emit(mediaIssue('html5'));
         fixture.detectChanges();
 
-        expect(playerActionIds()).toEqual(['playback-recommendation-html5']);
+        expect(query('playback-diagnostic-banner')).not.toBeNull();
+        expect(playerActionIds()).toEqual(['playback-retry']);
     });
 
-    it('detaches the diagnostic while a player switch handoff is pending', async () => {
-        const fallbackRequests: unknown[] = [];
-        component.externalFallbackRequested.subscribe((request) =>
-            fallbackRequests.push(request)
-        );
+    it('detaches the diagnostic while a retry handoff is pending', async () => {
         await render();
-        vjs().playbackIssue.emit(mediaIssue('videojs'));
+        html5().playbackIssue.emit(mediaIssue('html5'));
         fixture.detectChanges();
         holdHeaderHandoff = true;
-        const htmlButton = requiredButton('playback-recommendation-html5');
-        const staleMpvButton = requiredButton('playback-fallback-mpv');
+        const staleRetryButton = requiredButton('playback-retry');
 
-        htmlButton.click();
+        component.retryPlayback();
         fixture.detectChanges();
+        expect(component.reloadToken()).toBe(1);
         expect(query('playback-diagnostic-banner')).toBeNull();
         expect(component.visiblePlaybackDiagnostic()).toBeNull();
-        staleMpvButton.click();
-        expect(fallbackRequests).toEqual([]);
+        const retryCalls = jest.spyOn(component, 'retryPlayback');
+        staleRetryButton.click();
+        expect(staleRetryButton.isConnected).toBe(false);
+        expect(retryCalls).not.toHaveBeenCalled();
+        expect(component.reloadToken()).toBe(1);
+        retryCalls.mockRestore();
 
         expect(headerResolvers).toHaveLength(1);
         headerResolvers[0](true);
@@ -857,16 +693,14 @@ describe('WebPlayerViewComponent recovery integration', () => {
     it.each([
         ['source', 'false'],
         ['source', 'rejection'],
-        ['player', 'false'],
-        ['player', 'rejection'],
         ['reload', 'false'],
         ['reload', 'rejection'],
     ] as const)(
         'clears the backing diagnostic for a $intent intent whose handoff ends in $outcome',
         async (intent, outcome) => {
             await render();
-            const oldIssue = mediaIssue('videojs');
-            vjs().playbackIssue.emit(oldIssue);
+            const oldIssue = mediaIssue('html5');
+            html5().playbackIssue.emit(oldIssue);
             fixture.detectChanges();
             expect(component.playbackDiagnostic()).toBe(oldIssue);
             holdHeaderHandoff = true;
@@ -875,8 +709,6 @@ describe('WebPlayerViewComponent recovery integration', () => {
                 setPlayback({
                     streamUrl: 'https://example.com/replacement.m3u8',
                 });
-            } else if (intent === 'player') {
-                click('playback-recommendation-html5');
             } else {
                 component.retryPlayback();
             }
@@ -916,8 +748,8 @@ describe('WebPlayerViewComponent recovery integration', () => {
             setPlayback({ streamUrl: 'https://example.com/current.m3u8' });
             fixture.detectChanges();
             const currentBinding = component.activeBinding();
-            const currentIssue = mediaIssue('videojs', 'current.m3u8');
-            vjs().playbackIssue.emit(currentIssue);
+            const currentIssue = mediaIssue('html5', 'current.m3u8');
+            html5().playbackIssue.emit(currentIssue);
             fixture.detectChanges();
             expect(component.playbackDiagnostic()).toBe(currentIssue);
             expect(component.visiblePlaybackDiagnostic()).toBe(currentIssue);
@@ -954,10 +786,10 @@ describe('WebPlayerViewComponent recovery integration', () => {
         'does not settle the current handoff when a stale one completes with $outcome',
         async ({ completeStale }) => {
             await render();
-            vjs().playbackIssue.emit(mediaIssue('videojs'));
+            html5().playbackIssue.emit(mediaIssue('html5'));
             fixture.detectChanges();
             holdHeaderHandoff = true;
-            click('playback-recommendation-html5');
+            component.retryPlayback();
             fixture.detectChanges();
 
             setPlayback({ streamUrl: 'https://example.com/current.m3u8' });
@@ -979,7 +811,7 @@ describe('WebPlayerViewComponent recovery integration', () => {
 
     it('rejects a pending header success for a newer pre-effect source intent', async () => {
         await render();
-        vjs().playbackIssue.emit(mediaIssue('videojs'));
+        html5().playbackIssue.emit(mediaIssue('html5'));
         fixture.detectChanges();
         const failures: PlaybackDiagnosticCode[] = [];
         component.playbackFailed.subscribe((code) => failures.push(code));
@@ -999,7 +831,7 @@ describe('WebPlayerViewComponent recovery integration', () => {
             pending: component.recoveryPending(),
             diagnostic: component.playbackDiagnostic(),
             channel: component.channel(),
-            vjsOptions: component.vjsOptions(),
+            reloadToken: component.reloadToken(),
             failures: [...failures],
         };
 
@@ -1011,7 +843,7 @@ describe('WebPlayerViewComponent recovery integration', () => {
             pending: component.recoveryPending(),
             diagnostic: component.playbackDiagnostic(),
             channel: component.channel(),
-            vjsOptions: component.vjsOptions(),
+            reloadToken: component.reloadToken(),
             failures,
         }).toEqual(pendingState);
         expect(component.visiblePlaybackDiagnostic()).toBeNull();
@@ -1026,11 +858,6 @@ describe('WebPlayerViewComponent recovery integration', () => {
         expect(component.channel()?.url).toBe(
             'https://example.com/source-b.m3u8'
         );
-        expect(component.vjsOptions()?.sources).toEqual([
-            expect.objectContaining({
-                src: 'https://example.com/source-b.m3u8',
-            }),
-        ]);
         expect(component.playbackDiagnostic()).toBeNull();
         expect(failures).toEqual([]);
     });
@@ -1053,10 +880,10 @@ describe('WebPlayerViewComponent recovery integration', () => {
         'invalidates a pending handoff before destruction and ignores its $outcome',
         async ({ complete }) => {
             await render();
-            vjs().playbackIssue.emit(mediaIssue('videojs'));
+            html5().playbackIssue.emit(mediaIssue('html5'));
             fixture.detectChanges();
             holdHeaderHandoff = true;
-            click('playback-recommendation-html5');
+            component.retryPlayback();
             fixture.detectChanges();
             const diagnostic = component.playbackDiagnostic();
             const failures: PlaybackDiagnosticCode[] = [];
@@ -1074,7 +901,7 @@ describe('WebPlayerViewComponent recovery integration', () => {
                 pending: component.recoveryPending(),
                 diagnostic: component.playbackDiagnostic(),
                 channel: component.channel(),
-                vjsOptions: component.vjsOptions(),
+                reloadToken: component.reloadToken(),
                 failures: [...failures],
             };
 
@@ -1086,63 +913,16 @@ describe('WebPlayerViewComponent recovery integration', () => {
                 pending: component.recoveryPending(),
                 diagnostic: component.playbackDiagnostic(),
                 channel: component.channel(),
-                vjsOptions: component.vjsOptions(),
+                reloadToken: component.reloadToken(),
                 failures,
             }).toEqual(destroyedState);
             expect(component.playbackDiagnostic()).toBe(diagnostic);
         }
     );
 
-    it('releases web headers and diagnostics across a same-instance Embedded MPV transition', async () => {
-        setPlayback({ streamUrl: 'https://example.com/source-a.m3u8' });
-        await render();
-        vjs().playbackIssue.emit(mediaIssue('videojs', 'source-a.m3u8'));
-        fixture.detectChanges();
-        expect(component.playbackDiagnostic()).not.toBeNull();
-
-        fixture.componentRef.setInput(
-            'playerOverride',
-            VideoPlayer.EmbeddedMpv
-        );
-        fixture.detectChanges();
-
-        expect(streamHeaders.clear).toHaveBeenCalledWith(
-            'https://example.com/source-a.m3u8'
-        );
-        expect(component.activeBinding()).toBeNull();
-        expect(component.playbackDiagnostic()).toBeNull();
-
-        setPlayback({ streamUrl: 'https://example.com/source-b.m3u8' });
-        fixture.componentRef.setInput('playerOverride', VideoPlayer.VideoJs);
-        fixture.detectChanges();
-        await fixture.whenStable();
-        fixture.detectChanges();
-
-        expect(streamHeaders.apply).toHaveBeenLastCalledWith(
-            expect.objectContaining({
-                streamUrl: 'https://example.com/source-b.m3u8',
-            })
-        );
-        expect(vjs().options()).toEqual(
-            expect.objectContaining({
-                sources: [
-                    expect.objectContaining({
-                        src: 'https://example.com/source-b.m3u8',
-                    }),
-                ],
-            })
-        );
-        expect(component.playbackDiagnostic()).toBeNull();
-        vjs().playbackIssue.emit(mediaIssue('videojs', 'source-b.m3u8'));
-        fixture.detectChanges();
-        expect(component.playbackDiagnostic()?.sourceUrl).toBe(
-            'https://example.com/source-b.m3u8'
-        );
-    });
-
     it('keeps a replaced-source diagnostic detached across every handoff outcome', async () => {
         await render();
-        vjs().playbackIssue.emit(mediaIssue('videojs'));
+        html5().playbackIssue.emit(mediaIssue('html5'));
         fixture.detectChanges();
         holdHeaderHandoff = true;
 
@@ -1169,28 +949,10 @@ describe('WebPlayerViewComponent recovery integration', () => {
         headerResolvers[2](true);
         await fixture.whenStable();
         expect(component.visiblePlaybackDiagnostic()).toBeNull();
-        expect(component.vjsOptions()).toEqual(
-            expect.objectContaining({
-                sources: [
-                    expect.objectContaining({
-                        src: 'https://example.com/final.m3u8',
-                    }),
-                ],
-            })
-        );
+        expect(component.channel()?.url).toBe('https://example.com/final.m3u8');
     });
 
     async function render(): Promise<void> {
-        fixture.detectChanges();
-        await fixture.whenStable();
-        fixture.detectChanges();
-    }
-
-    async function switchToHtml5(): Promise<void> {
-        await render();
-        vjs().playbackIssue.emit(mediaIssue('videojs'));
-        fixture.detectChanges();
-        click('playback-recommendation-html5');
         fixture.detectChanges();
         await fixture.whenStable();
         fixture.detectChanges();
@@ -1213,11 +975,6 @@ describe('WebPlayerViewComponent recovery integration', () => {
             isLive: false,
             ...overrides,
         });
-    }
-
-    function vjs(): StubVjsPlayerComponent {
-        return fixture.debugElement.query(By.directive(StubVjsPlayerComponent))
-            .componentInstance as StubVjsPlayerComponent;
     }
 
     function html5(): StubHtmlVideoPlayerComponent {
@@ -1255,7 +1012,6 @@ describe('WebPlayerViewComponent recovery integration', () => {
 
     interface TestTimeUpdateOwnership {
         readonly binding: unknown;
-        readonly embeddedMpv: boolean;
         readonly isLive: boolean;
         readonly sourceRevision: symbol;
         readonly token: symbol;
@@ -1282,29 +1038,10 @@ describe('WebPlayerViewComponent recovery integration', () => {
     }
 });
 
-function externalSession(
-    overrides: Partial<ExternalPlayerSession> = {}
-): ExternalPlayerSession {
-    return {
-        id: 'external-session',
-        player: 'mpv',
-        status: 'opened',
-        title: 'Recovery stream',
-        streamUrl: 'https://example.com/live.m3u8',
-        startedAt: '2026-08-08T10:00:00.000Z',
-        updatedAt: '2026-08-08T10:00:01.000Z',
-        canClose: true,
-        ...overrides,
-    };
-}
-
-function mediaIssue(
-    player: 'videojs' | 'html5',
-    path = 'live.m3u8'
-): PlaybackDiagnostic {
+function mediaIssue(player: 'html5', path = 'live.m3u8'): PlaybackDiagnostic {
     return {
         code: PlaybackDiagnosticCode.MediaDecodeError,
-        source: PlaybackDiagnosticSource.Vhs,
+        source: PlaybackDiagnosticSource.Hls,
         sourceUrl: `https://example.com/${path}`,
         container: 'm3u8',
         mimeType: 'application/x-mpegURL',
@@ -1314,14 +1051,14 @@ function mediaIssue(
     };
 }
 
-function networkIssue(player: 'videojs' | 'html5'): PlaybackDiagnostic {
+function networkIssue(player: 'html5', path = 'live.m3u8'): PlaybackDiagnostic {
     return {
-        ...mediaIssue(player),
+        ...mediaIssue(player, path),
         code: PlaybackDiagnosticCode.NetworkError,
     };
 }
 
-function browserAccessIssue(player: 'videojs' | 'html5'): PlaybackDiagnostic {
+function browserAccessIssue(player: 'html5'): PlaybackDiagnostic {
     return {
         ...mediaIssue(player),
         code: PlaybackDiagnosticCode.BrowserAccessError,

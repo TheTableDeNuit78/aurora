@@ -13,7 +13,6 @@ import {
 } from '@iptvnator/playback/util';
 import {
     VideoPlayer,
-    type EmbeddedMpvSession,
     type ResolvedPortalPlayback,
 } from '@iptvnator/shared/interfaces';
 import { getDiagnosticHttpStatus } from '../playback-diagnostic-panel/playback-diagnostic-summary.util';
@@ -37,8 +36,6 @@ export interface WebPlayerRecoveryControllerDeps {
     readonly selectedPlayer: Signal<VideoPlayer>;
     readonly reloadToken: WritableSignal<number>;
     readonly playbackApplicationToken: Signal<WebPlayerApplicationToken>;
-    readonly embeddedSession: () =>
-        Pick<EmbeddedMpvSession, 'id' | 'reconnect'> | null | undefined;
     readonly resolvedPlayback: Signal<ResolvedPortalPlayback>;
     readonly resolvedIsLive: Signal<boolean>;
     readonly playbackExternallyTransferable: Signal<boolean>;
@@ -75,10 +72,8 @@ export class WebPlayerRecoveryController {
     private playbackState?: {
         token: WebPlayerApplicationToken;
         ended: boolean;
-        embeddedId?: string;
     };
     readonly visiblePlaybackDiagnostic = computed(() =>
-        this.deps.selectedPlayer() === VideoPlayer.EmbeddedMpv ||
         this.diagnosticOwnerToken() !== this.diagnosticIntentToken()
             ? null
             : this.playbackDiagnostic()
@@ -92,7 +87,6 @@ export class WebPlayerRecoveryController {
                 binding && this.deps.applicationHandoff.owns(binding, token)
                     ? binding
                     : null,
-            attemptedTargets: this.deps.recoverySession.attemptedTargets(),
             externalStates: this.deps.externalRecovery.states(),
             managedExternalPlayersAvailable:
                 this.deps.managedExternalPlayersAvailable(),
@@ -109,17 +103,10 @@ export class WebPlayerRecoveryController {
         token: WebPlayerApplicationToken,
         playing?: boolean
     ): boolean {
-        const embedded = this.deps.embeddedSession();
-        if (embedded?.reconnect) this.recordEnd(token);
-        if (!playing || embedded?.reconnect) return false;
-        const embeddedId = embedded?.id;
-        if (
-            this.playbackState?.token === token &&
-            this.playbackState.embeddedId === embeddedId &&
-            !this.playbackState.ended
-        )
+        if (!playing) return false;
+        if (this.playbackState?.token === token && !this.playbackState.ended)
             return false;
-        this.playbackState = { token, ended: false, embeddedId };
+        this.playbackState = { token, ended: false };
         return true;
     }
 
@@ -128,12 +115,9 @@ export class WebPlayerRecoveryController {
     }
 
     readonly hasStartedPlayback = (): boolean => {
-        const embedded = this.deps.embeddedSession();
         const token = this.deps.playbackApplicationToken();
-        if (embedded?.reconnect) this.recordEnd(token);
         return (
             this.playbackState?.token === token &&
-            this.playbackState.embeddedId === embedded?.id &&
             !this.playbackState.ended &&
             !this.visiblePlaybackDiagnostic()
         );

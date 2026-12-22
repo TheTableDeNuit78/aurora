@@ -875,6 +875,8 @@ describe('resolveCardTitle — 3B-TITRES-TMDB, in English', () => {
             tmdbId: 1272586,
             title: "La Bataille d'Oslo",
             poster: '/fr-oslo.jpg',
+            // C320 b: its original title, searched by, never worn.
+            original: 'Blücher',
         });
         expect(asked).toEqual([
             'Battle of Oslo|null|fr-FR',

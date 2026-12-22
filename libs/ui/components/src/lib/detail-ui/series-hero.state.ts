@@ -306,12 +306,9 @@ export interface SeriesMenuInput {
     readonly hasProgress: boolean;
     /** An episode plays or launches: its next position tick would undo a reset. */
     readonly playbackActive: boolean;
-    /** A start has not settled: another launch would double it. */
-    readonly startPending: boolean;
     /** A season/series watched batch still persists: a reset request is refused meanwhile. */
     readonly watchBatchRunning: boolean;
     readonly sourcesCount: number;
-    readonly externalPlayerHint: 'MPV' | 'VLC' | null;
     readonly copyUrlEpisodeCode: string | null;
     readonly downloadVisible: boolean;
     readonly downloadCount: number;
@@ -413,16 +410,6 @@ export function buildSeriesMenuSections(
             hint: input.sourcesCount,
             kind: 'sources',
             testId: 'vod-menu-sources',
-        });
-    }
-    if (input.externalPlayerHint) {
-        source.push({
-            id: SERIES_MENU_ACTION.ExternalPlayer,
-            labelKey: 'PORTALS.DETAIL.OPEN_IN_EXTERNAL_PLAYER',
-            icon: 'open_in_new',
-            hint: input.externalPlayerHint,
-            disabled: input.startPending,
-            testId: 'vod-menu-external',
         });
     }
     if (input.copyUrlEpisodeCode) {

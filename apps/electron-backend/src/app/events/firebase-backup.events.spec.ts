@@ -1,4 +1,10 @@
-import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import {
+    existsSync,
+    mkdtempSync,
+    readFileSync,
+    rmSync,
+    writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type {
@@ -13,6 +19,7 @@ import {
 } from '@iptvnator/shared/interfaces';
 import {
     FIREBASE_BACKUP_APP_SETTINGS,
+    FIREBASE_BACKUP_CHANGE_PASSWORD,
     FIREBASE_BACKUP_CONNECT,
     FIREBASE_BACKUP_DISCONNECT,
     FIREBASE_BACKUP_READ_SETTINGS,
@@ -91,8 +98,14 @@ jest.mock('@iptvnator/shared/database/path-utils', () => ({
     getIptvnatorDataRoot: () => mockDataRoot,
 }));
 
+/** While set, the app's base is not open yet (a slow start). */
+let mockDatabaseGate: Promise<void> | null = null;
+
 jest.mock('../database/connection', () => ({
-    getDatabase: jest.fn(async () => ({})),
+    getDatabase: jest.fn(async () => {
+        if (mockDatabaseGate !== null) await mockDatabaseGate;
+        return {};
+    }),
 }));
 
 /** What the base was given to tell the windows of settings read back. */
@@ -198,11 +211,16 @@ const PASSWORD = 'Tres-Secret-42';
 let mockBase = new MemoryQueue();
 
 type EventsModule = typeof import('./firebase-backup.events');
+type SignalsModule = typeof import('../services/catalog-imported-signal');
+
+/** The signals the events loaded last listen to (the same modules). */
+let signals: SignalsModule | undefined;
 
 function load(): EventsModule {
     let loaded: EventsModule | undefined;
     jest.isolateModules(() => {
         loaded = jest.requireActual('./firebase-backup.events');
+        signals = jest.requireActual('../services/catalog-imported-signal');
     });
     return loaded as EventsModule;
 }
@@ -252,6 +270,7 @@ describe('firebase-backup.events', () => {
         mockDataRoot = mkdtempSync(join(tmpdir(), 'aurora-firebase-events-'));
         mockBase = new MemoryQueue();
         mockBaseOpened = 0;
+        mockDatabaseGate = null;
         mockHandlers.clear();
         mockHandleCalls.length = 0;
         mockSent.length = 0;
@@ -265,7 +284,7 @@ describe('firebase-backup.events', () => {
         rmSync(mockDataRoot, { recursive: true, force: true });
     });
 
-    it('registers its seven commands once, even when asked twice', () => {
+    it('registers its eight commands once, even when asked twice', () => {
         events.registerFirebaseBackupEvents();
         expect(mockHandleCalls.sort()).toEqual(
             [
@@ -277,8 +296,61 @@ describe('firebase-backup.events', () => {
                 FIREBASE_BACKUP_RESTORE,
                 FIREBASE_BACKUP_SEND_NOW,
                 FIREBASE_BACKUP_STATUS,
+                // 3R-FIREBASE-CHANGER-MDP: « Changer le mot de passe ».
+                FIREBASE_BACKUP_CHANGE_PASSWORD,
             ].sort()
         );
+    });
+
+    it('« Changer le mot de passe » is wired: the demand reaches the service as it is', async () => {
+        const answer = await invoke<FirebaseBackupAnswer>(
+            FIREBASE_BACKUP_CHANGE_PASSWORD,
+            {}
+        );
+        expect(answer).toMatchObject({ ok: false, error: 'missing-fields' });
+        const same = await invoke<FirebaseBackupAnswer>(
+            FIREBASE_BACKUP_CHANGE_PASSWORD,
+            {
+                oldPassword: PASSWORD,
+                newPassword: PASSWORD,
+            }
+        );
+        expect(same).toMatchObject({ ok: false, error: 'same-password' });
+        const weak = await invoke<FirebaseBackupAnswer>(
+            FIREBASE_BACKUP_CHANGE_PASSWORD,
+            {
+                oldPassword: PASSWORD,
+                newPassword: 'abc',
+            }
+        );
+        expect(weak).toMatchObject({ ok: false, error: 'weak-password' });
+    });
+
+    it('« Changer le mot de passe » on a connected backup: a refused demand asks nothing of Firebase accounts', async () => {
+        await signIn(true);
+        await waitForState('ready');
+        // Only the account requests: a real change always signs in first;
+        // the sending in the background may still talk to the database.
+        const identity = (): number =>
+            fake.requests.filter((r) => r.path.startsWith('/identitytoolkit/'))
+                .length;
+        const before = identity();
+        expect(
+            await invoke<FirebaseBackupAnswer>(
+                FIREBASE_BACKUP_CHANGE_PASSWORD,
+                {}
+            )
+        ).toMatchObject({ ok: false, error: 'missing-fields' });
+        expect(
+            await invoke<FirebaseBackupAnswer>(
+                FIREBASE_BACKUP_CHANGE_PASSWORD,
+                {
+                    oldPassword: PASSWORD,
+                    newPassword: PASSWORD,
+                }
+            )
+        ).toMatchObject({ ok: false, error: 'same-password' });
+        expect(identity()).toBe(before);
     });
 
     it('without a backup: not configured, no base opened, no request at the start', async () => {
@@ -331,6 +403,38 @@ describe('firebase-backup.events', () => {
                 status: { theme: 'dark' },
             },
         ]);
+    });
+
+    it('reads the branches of an account added once its catalog is saved; one deleted, nothing (3R-FIREBASE-RELIRE-COMPTE-NEUF)', async () => {
+        let ids = [ACCOUNT_ID];
+        mockBase = Object.assign(new MemoryQueue(), {
+            localAccountIds: (): string[] => ids,
+        });
+        await signIn(true);
+        await waitForState('ready');
+        const reads = (branch: string): number =>
+            fake.requests.filter(
+                (r) => r.method === 'GET' && r.path.endsWith(`/${branch}.json`)
+            ).length;
+        const heard = reads('heard');
+        const accounts = reads('accounts');
+
+        // The same accounts, then one deleted: nothing is asked of Firebase.
+        signals?.signalCatalogImported();
+        ids = [];
+        signals?.signalAccountsRemoved();
+        signals?.signalCatalogImported();
+        await new Promise((resolve) => setTimeout(resolve, 100));
+        expect(reads('heard')).toBe(heard);
+
+        ids = [ACCOUNT_ID, 'acc-2'];
+        signals?.signalCatalogImported();
+        const end = Date.now() + 3000;
+        while (reads('heard') === heard && Date.now() < end)
+            await new Promise((resolve) => setTimeout(resolve, 5));
+
+        expect(reads('heard')).toBe(heard + 1);
+        expect(reads('accounts')).toBe(accounts);
     });
 
     it('has the worker read the titles heard again, then tells every window (3R-ECOUTE-TOUT)', async () => {
@@ -488,5 +592,95 @@ describe('firebase-backup.events', () => {
         } finally {
             mockOutsideElectron = false;
         }
+    });
+
+    /** The statuses pushed to the window so far, in order. */
+    const pushedStatuses = (): FirebaseBackupStatus[] =>
+        mockSent
+            .filter((sent) => sent.channel === FIREBASE_BACKUP_STATUS_CHANGED)
+            .map((sent) => sent.status as FirebaseBackupStatus);
+
+    /** The app started again: the same settings file, a new service. */
+    const restartApp = (): void => {
+        events.stopFirebaseBackup();
+        events = load();
+        events.registerFirebaseBackupEvents();
+    };
+
+    // 3R-FIREBASE-PAS-CONNECTE-AU-DEMARRAGE (Hugo, 6 Dec 2026, his two PCs):
+    // « Pas connecté » over « Connecté : <e-mail> » just after the start.
+    it('the start with a backup set, the base slow to open: never « off », then « ready » pushed', async () => {
+        await signIn(true);
+        await waitForState('ready');
+        let openDatabase: () => void = () => undefined;
+        mockDatabaseGate = new Promise<void>((resolve) => {
+            openDatabase = resolve;
+        });
+        restartApp();
+        mockSent.length = 0;
+        // The page opened before the start, then during it.
+        const early = await invoke<FirebaseBackupStatus>(
+            FIREBASE_BACKUP_STATUS
+        );
+        events.startFirebaseBackup();
+        const starting = await invoke<FirebaseBackupStatus>(
+            FIREBASE_BACKUP_STATUS
+        );
+        for (const status of [early, starting]) {
+            expect(status.state).not.toBe('off');
+            expect(status.configured).toBe(true);
+        }
+        openDatabase();
+        await waitForState('ready');
+        const pushed = pushedStatuses().map((status) => status.state);
+        expect(pushed).toContain('ready');
+        expect(pushed).not.toContain('off');
+    });
+
+    // 3R-FIREBASE-CONNEXION-SANS-RELANCE (Hugo, 6 Dec 2026 about 23:22, his
+    // capture): signed in over « Mot de passe à retaper (clé de
+    // chiffrement) », the card stayed there until a restart.
+    it('« Se connecter » over « Mot de passe à retaper »: the card ends on « À jour », without a restart', async () => {
+        await signIn(true);
+        await waitForState('ready');
+        events.stopFirebaseBackup();
+        // This PC lost its key: « Mot de passe à retaper ».
+        const stored = JSON.parse(readFileSync(file(), 'utf8')) as Record<
+            string,
+            unknown
+        >;
+        delete stored['key'];
+        writeFileSync(file(), JSON.stringify(stored));
+        restartApp();
+        events.startFirebaseBackup();
+        const before = await invoke<FirebaseBackupStatus>(
+            FIREBASE_BACKUP_STATUS
+        );
+        expect(before.state).toBe('needs-backup-key');
+        mockSent.length = 0;
+        const answer = await signIn(false);
+        const pushedBeforeAnswer = pushedStatuses().length;
+        expect(answer.ok).toBe(true);
+        expect(['restoring', 'ready', 'sending']).toContain(
+            answer.status.state
+        );
+        await waitForState('ready');
+        const pushed = pushedStatuses();
+        expect(pushed.map((s) => s.state)).toContain('ready');
+        // The card, as the window gets them: the pushes before the answer,
+        // the answer, then the pushes after.
+        const shown = [
+            ...pushed.slice(0, pushedBeforeAnswer),
+            answer.status,
+            ...pushed.slice(pushedBeforeAnswer),
+        ];
+        for (const status of shown) {
+            expect(status.state).not.toBe('needs-backup-key');
+            expect(status.state).not.toBe('off');
+        }
+        expect(shown[shown.length - 1]).toMatchObject({
+            configured: true,
+            state: 'ready',
+        });
     });
 });

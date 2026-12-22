@@ -28,10 +28,8 @@ const BASE = {
     seriesActionDisabled: false,
     hasProgress: true,
     playbackActive: false,
-    startPending: false,
     watchBatchRunning: false,
     sourcesCount: 0,
-    externalPlayerHint: 'MPV' as const,
     copyUrlEpisodeCode: null,
     downloadVisible: false,
     downloadCount: 0,
@@ -73,11 +71,18 @@ describe('buildSeriesMenuSections', () => {
         expect(resetRow({ seriesFullyWatched: true })).toBeUndefined();
     });
 
-    it('holds the external-player row while a start has not settled', () => {
-        const external = SERIES_MENU_ACTION.ExternalPlayer;
-        expect(row({}, external)?.disabled).toBeFalsy();
-        // A second launch could not cancel the first: both players would open.
-        expect(row({ startPending: true }, external)?.disabled).toBe(true);
+    it('never offers an external player, beside the rows that stay (3R-LECTEURS-HTML5-SEUL-F5)', () => {
+        const ids = buildSeriesMenuSections({
+            ...BASE,
+            sourcesCount: 3,
+            copyUrlEpisodeCode: 'S01E01',
+        })
+            .flatMap((section) => section.items)
+            .map((item) => item.id);
+        expect(ids).not.toContain(SERIES_MENU_ACTION.ExternalPlayer);
+        // The two rows the old one sat between are still offered.
+        expect(ids).toContain(SERIES_MENU_ACTION.Sources);
+        expect(ids).toContain(SERIES_MENU_ACTION.CopyUrl);
     });
 
     it('leaves the season’s watched toggle to its own button (H26 4-5)', () => {

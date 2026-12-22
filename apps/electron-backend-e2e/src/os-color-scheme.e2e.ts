@@ -111,6 +111,26 @@ interface Surface {
 }
 
 /**
+ * 3B-BIENVENUE-MAQUETTE: both first screens are the welcome of the maquette
+ * (IPTVnator's hero, feature and source cards are gone); its words, on the
+ * card and in the column of checks, stay legible.
+ */
+function welcomeTexts(scope: Locator): Locator[] {
+    return [
+        scope.locator('.welcome-account__title'),
+        scope.locator('.welcome-field__label').first(),
+        scope.locator('[data-test-id="welcome-backup-add"]'),
+        scope.locator('.welcome-checks__label'),
+        scope.locator('.welcome-check__title').first(),
+        scope.locator('.welcome-check__detail').first(),
+        scope.locator('.welcome-french__text'),
+        // Its grey end, in its own colour: measured on its own.
+        scope.locator('.welcome-french__hint'),
+        scope.locator('[data-test-id="welcome-lock"]'),
+    ];
+}
+
+/**
  * The app's theme, Aurora: nothing to pick in Settings any more, and no
  * System theme whose OS listener would rewrite the theme class.
  */
@@ -235,30 +255,7 @@ test.describe('App theme over the OS colour scheme', () => {
                             ),
                             dashboardRestore.locator('.welcome-restore__link'),
                             dashboardRestore.locator('.welcome-restore__hint'),
-                            dashboard.locator('.welcome-dashboard__tagline'),
-                            dashboard.locator(
-                                '.welcome-dashboard__description'
-                            ),
-                            dashboard.locator('.feature-card__title').first(),
-                            dashboard.locator('.feature-card__desc').first(),
-                            dashboard.locator(
-                                '.welcome-dashboard__cta .mdc-button__label'
-                            ),
-                        ],
-                        hovered: [
-                            {
-                                card: dashboard
-                                    .locator('.feature-card')
-                                    .first(),
-                                texts: [
-                                    dashboard
-                                        .locator('.feature-card__title')
-                                        .first(),
-                                    dashboard
-                                        .locator('.feature-card__desc')
-                                        .first(),
-                                ],
-                            },
+                            ...welcomeTexts(dashboard),
                         ],
                     })
                 );
@@ -284,29 +281,7 @@ test.describe('App theme over the OS colour scheme', () => {
                             ),
                             sourcesRestore.locator('.welcome-restore__link'),
                             sourcesRestore.locator('.welcome-restore__hint'),
-                            sources.locator('.welcome-sources__body'),
-                            sources.locator('.source-card__name').first(),
-                            sources.locator('.source-card__needs').first(),
-                            sources.locator('.source-card__chip').first(),
-                            sources
-                                .locator('.source-card__cta .mdc-button__label')
-                                .first(),
-                        ],
-                        hovered: [
-                            {
-                                card: sources.locator('.source-card').first(),
-                                texts: [
-                                    sources
-                                        .locator('.source-card__name')
-                                        .first(),
-                                    sources
-                                        .locator('.source-card__needs')
-                                        .first(),
-                                    sources
-                                        .locator('.source-card__chip')
-                                        .first(),
-                                ],
-                            },
+                            ...welcomeTexts(sources),
                         ],
                     })
                 );

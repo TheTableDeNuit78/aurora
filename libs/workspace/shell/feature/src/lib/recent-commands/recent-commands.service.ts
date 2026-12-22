@@ -10,6 +10,13 @@ export interface RecentCommandEntry {
 
 export const MAX_RECENT_COMMANDS = 5;
 
+/**
+ * Commands that no longer exist: « Switch player to … » left with MPV and VLC
+ * (3R-LECTEURS-HTML5-SEUL-F5). A recent id from an older build is dropped on
+ * load, so it never holds one of the five places.
+ */
+const RETIRED_COMMAND_PREFIXES: readonly string[] = ['switch-player-'];
+
 @Injectable({ providedIn: 'root' })
 export class RecentCommandsService {
     private readonly storage = inject(StorageMap);
@@ -81,6 +88,12 @@ export class RecentCommandsService {
                     typeof entry === 'object' &&
                     typeof (entry as RecentCommandEntry).id === 'string' &&
                     typeof (entry as RecentCommandEntry).usedAt === 'number'
+            )
+            .filter(
+                (entry) =>
+                    !RETIRED_COMMAND_PREFIXES.some((prefix) =>
+                        entry.id.startsWith(prefix)
+                    )
             )
             .slice(0, MAX_RECENT_COMMANDS);
     }

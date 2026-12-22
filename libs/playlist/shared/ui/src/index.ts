@@ -4,6 +4,9 @@ export * from './lib/recent-playlists/playlist-info/playlist-info-dialog';
 export * from './lib/recent-playlists/playlist-info/stalker-playlist-connection-editor.token';
 export * from './lib/recent-playlists/recent-playlists.component';
 export * from './lib/recent-playlists/empty-state/empty-state.component';
+export * from './lib/recent-playlists/welcome-account/welcome-account.component';
+export * from './lib/url-import/url-playlist-import';
+export * from './lib/url-import/url-xtream-suggestion';
 export * from './lib/playlist-refresh-action.service';
 export * from './lib/xtream-refresh-flow.service';
 

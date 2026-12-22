@@ -533,9 +533,9 @@ function getClientOrigins(): string[] {
         return configured;
     }
 
-    // Production default matches the documented self-hosted setup
-    // (docker/docker-compose.yml maps the PWA to port 4333). The Docker image
-    // sets CLIENT_URL explicitly; this fallback only covers manual runs.
+    // Production default for a manual self-hosted run (the PWA on port 4333).
+    // The desktop app's server sets its own origins; the Docker image that
+    // used to set CLIENT_URL is gone (C315 a).
     return process.env['NODE_ENV'] === 'development' ||
         process.env['NODE_ENV'] === 'dev'
         ? ['http://localhost:4200']

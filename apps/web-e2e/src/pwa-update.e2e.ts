@@ -168,7 +168,8 @@ test('retains the offline library after failed updates and protects unsaved sett
         // the new layout looked for it under More, where it no longer is.
         await expect(
             page
-                .locator('nav.rail-scroller')
+                // « Comptes » (« Sources »), pinned after the frame.
+                .locator('nav.rail-scroller, .rail-pinned')
                 .getByRole('link', { name: 'Sources', exact: true })
         ).toBeVisible();
         await openBarTab(page, 'Sources');

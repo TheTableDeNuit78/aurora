@@ -56,6 +56,24 @@ export const SETTINGS_SEARCH_ENTRIES: readonly SettingsSearchEntry[] = [
         keywords: ['language', 'french', 'foreign', 'langue', 'français'],
     },
     {
+        id: 'xtream-update-period',
+        section: 'general',
+        labelKey: 'SETTINGS.XTREAM_UPDATE_PERIOD_LABEL',
+        descriptionKey: 'SETTINGS.XTREAM_UPDATE_PERIOD_DESCRIPTION',
+        keywords: [
+            'nouveautés',
+            'nouveaux',
+            'films',
+            'séries',
+            'mise à jour',
+            'fréquence',
+            'heures',
+            'new',
+            'update',
+            'refresh',
+        ],
+    },
+    {
         id: 'strip-country-prefix',
         section: 'general',
         labelKey: 'SETTINGS.STRIP_COUNTRY_PREFIX',
@@ -299,16 +317,10 @@ export const SETTINGS_SEARCH_ENTRIES: readonly SettingsSearchEntry[] = [
         descriptionKey: 'SETTINGS.REMOVE_ALL_DESCRIPTION',
         keywords: ['reset', 'delete', 'remove', 'wipe', 'playlists'],
     },
-    // The TMDB credit is the footer of the TMDB page. The About page is hidden
-    // (Hugo, 17 Nov 2026 at 02:42), so its version and update rows are not
-    // offered either.
-    {
-        id: 'tmdb-credits',
-        section: 'tmdb',
-        labelKey: 'SETTINGS.TMDB_CREDITS',
-        descriptionKey: 'SETTINGS.TMDB_ATTRIBUTION',
-        keywords: ['tmdb', 'credits', 'attribution'],
-    },
+    // The About page is hidden (Hugo, 17 Nov 2026 at 02:42), so its version
+    // and update rows are not offered. The TMDB credit is gone from the TMDB
+    // page (Hugo, 6 Dec 2026 at 23:05; choice C374 A at 23:11), so its search
+    // row is gone too.
     // No "community" or "support" rows: Aurora's About page no longer links to
     // IPTVnator's GitHub, blog, Telegram or donations (Hugo, 17 Nov 2026 at 02:25).
 ];

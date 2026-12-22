@@ -147,6 +147,22 @@ describe('AuroraLoadingScreenComponent', () => {
         );
     });
 
+    // 3R-CHARGEMENT-SERVEUR-DEUX-FOIS: an account the welcome named after its
+    // address said « <host> · <host> » at the top; the right column keeps it.
+    it('says the server once at the top when the name already is it', () => {
+        store.currentPlaylist.set({
+            title: 'fournisseur.example',
+            name: 'playlist-1',
+            serverUrl: 'http://fournisseur.example:8080/',
+        });
+        render();
+
+        expect(text('.aurora-loading__account')).toBe('fournisseur.example');
+        expect(text('.aurora-loading__head code')).toBe(
+            'fournisseur.example:8080'
+        );
+    });
+
     it('lists each step with what arrived, the current one with its share', () => {
         service.auroraLoadingSteps.set([
             { key: 'live', state: 'done', count: 21576, fraction: 1 },

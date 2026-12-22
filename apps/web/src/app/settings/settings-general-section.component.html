@@ -178,6 +178,68 @@
         </div>
     </section>
 
+    <!-- The settings page's form always has it (SettingsFormFacade). -->
+    @if (form().get('xtreamUpdatePeriod')) {
+        <section
+            class="settings-section"
+            data-test-id="xtream-update-period-setting"
+        >
+            <div class="settings-section__header">
+                <h3>{{ 'SETTINGS.XTREAM_UPDATE_PERIOD' | translate }}</h3>
+            </div>
+            <div class="settings-card">
+                <div
+                    class="setting-item"
+                    data-setting-id="xtream-update-period"
+                >
+                    <div class="setting-item__meta">
+                        <h4 id="xtream-update-period-label">
+                            {{
+                                'SETTINGS.XTREAM_UPDATE_PERIOD_LABEL'
+                                    | translate
+                            }}
+                        </h4>
+                        <p id="xtream-update-period-description">
+                            {{
+                                'SETTINGS.XTREAM_UPDATE_PERIOD_DESCRIPTION'
+                                    | translate
+                            }}
+                        </p>
+                    </div>
+                    <div class="setting-item__control">
+                        <mat-form-field
+                            class="settings-select"
+                            appearance="outline"
+                            subscriptSizing="dynamic"
+                        >
+                            <mat-select
+                                formControlName="xtreamUpdatePeriod"
+                                aria-labelledby="xtream-update-period-label"
+                                aria-describedby="xtream-update-period-description"
+                                data-test-id="select-xtream-update-period"
+                            >
+                                @for (
+                                    option of xtreamUpdatePeriodOptions;
+                                    track option.value
+                                ) {
+                                    <mat-option
+                                        [value]="option.value"
+                                        [attr.data-test-id]="
+                                            'xtream-update-period-' +
+                                            option.value
+                                        "
+                                    >
+                                        {{ option.labelKey | translate }}
+                                    </mat-option>
+                                }
+                            </mat-select>
+                        </mat-form-field>
+                    </div>
+                </div>
+            </div>
+        </section>
+    }
+
     <section class="settings-section">
         <div class="settings-section__header">
             <h3>{{ 'SETTINGS.CARD_CHANNELS' | translate }}</h3>

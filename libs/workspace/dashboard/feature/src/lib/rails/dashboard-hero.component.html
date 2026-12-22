@@ -485,11 +485,14 @@
                             >
                                 @if (slide.backdropUrl; as picture) {
                                     <img
-                                        [src]="picture"
+                                        [libHeroVignette]="picture"
+                                        [libHeroVignetteWide]="
+                                            slide.backdropSource === 'backdrop'
+                                        "
                                         alt=""
                                         decoding="async"
                                         loading="lazy"
-                                        (error)="
+                                        (libHeroVignetteFailed)="
                                             presenter.markImageFailed(picture)
                                         "
                                     />

@@ -4,7 +4,13 @@ import { ComponentFixture, TestBed, waitForAsync } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { TranslateModule } from '@ngx-translate/core';
 import { DataService } from '@iptvnator/services';
-import { Channel } from '@iptvnator/shared/interfaces';
+import { verifySourceInstance } from '@iptvnator/services/source-sync/authorization';
+import {
+    CONNECTION_KEY,
+    keepSourceToken,
+    prepareSourceConnection,
+} from '@iptvnator/services/source-sync/connection';
+import { AudioRelayOpenResult, Channel } from '@iptvnator/shared/interfaces';
 import {
     ErrorDetails,
     ErrorTypes,
@@ -232,6 +238,292 @@ describe('HtmlVideoPlayerComponent', () => {
         expect(loadSpy.mock.invocationCallOrder[1]).toBeLessThan(
             playSpy.mock.invocationCallOrder[1]
         );
+    });
+
+    describe('C329 a: a sound the provider announces as dropped', () => {
+        const EPISODE = 'https://stream.example/series/u/p/s01e01.mkv';
+        const flush = async () => {
+            for (let i = 0; i < 8; i += 1) await Promise.resolve();
+        };
+        const playEpisode = (audioCodec: string | null) => {
+            const video = component.videoPlayer.nativeElement;
+            const load = jest
+                .spyOn(video, 'load')
+                .mockImplementation(() => undefined);
+            jest.spyOn(video, 'play').mockResolvedValue(undefined);
+            fixture.componentRef.setInput('isLive', false);
+            fixture.componentRef.setInput('audioCodec', audioCodec);
+            fixture.detectChanges();
+            component.playChannel({ ...TEST_CHANNEL, url: EPISODE });
+            return { video, load };
+        };
+
+        it("goes to the PC's relay before the file loads", async () => {
+            const relayed: AudioRelayOpenResult = {
+                ok: true,
+                token: 'tok',
+                url: 'http://127.0.0.1:5000/audio-relay/tok',
+            };
+            const openAudioRelay = jest.fn().mockResolvedValue(relayed);
+            Object.defineProperty(window, 'electron', {
+                configurable: true,
+                value: {
+                    ...electronApi,
+                    openAudioRelay,
+                    closeAudioRelay: jest.fn().mockResolvedValue(undefined),
+                },
+            });
+
+            const { video } = playEpisode('eac3');
+
+            // The file itself is never given to the element.
+            expect(video.querySelector('source')).toBeNull();
+            expect(openAudioRelay).toHaveBeenCalledWith({
+                url: EPISODE,
+                userAgent: 'localhost',
+                referer: null,
+                origin: null,
+            });
+            await flush();
+            expect(video.querySelector('source')?.getAttribute('src')).toBe(
+                'http://127.0.0.1:5000/audio-relay/tok?start=0'
+            );
+        });
+
+        // 3R-REPRISE-BANDEAU-ABSENT (5 Dec 2026): the probe gave the relay no
+        // length (cut at 8 s, as its 8 273 ms suggest) — no seek, no « Reprise
+        // à … » bandeau. The shared controls are on here, as in the app: their
+        // state follows the relay.
+        describe('the length known from a viewing before', () => {
+            beforeEach(async () => {
+                TestBed.resetTestingModule();
+                await TestBed.configureTestingModule({
+                    imports: [
+                        HtmlVideoPlayerComponent,
+                        TranslateModule.forRoot(),
+                    ],
+                    providers: [
+                        {
+                            provide: DataService,
+                            useValue: {
+                                sendIpcEvent: jest
+                                    .fn()
+                                    .mockResolvedValue(undefined),
+                            },
+                        },
+                        { provide: WEB_PLAYER_SHARED_CONTROLS, useValue: true },
+                    ],
+                }).compileComponents();
+                fixture = TestBed.createComponent(HtmlVideoPlayerComponent);
+                component = fixture.componentInstance;
+                fixture.detectChanges();
+            });
+
+            // The PC's relay answers without a length: its probe was cut.
+            const relayWithoutLength = () => {
+                const noLength: AudioRelayOpenResult = {
+                    ok: true,
+                    token: 'tok',
+                    url: 'http://127.0.0.1:5000/audio-relay/tok',
+                };
+                const openAudioRelay = jest.fn().mockResolvedValue(noLength);
+                Object.defineProperty(window, 'electron', {
+                    configurable: true,
+                    value: {
+                        ...electronApi,
+                        openAudioRelay,
+                        closeAudioRelay: jest.fn().mockResolvedValue(undefined),
+                    },
+                });
+                return openAudioRelay;
+            };
+
+            it('C1: hands the known length to the relay and the controls: the film can seek', async () => {
+                const openAudioRelay = relayWithoutLength();
+                fixture.componentRef.setInput('knownDurationSeconds', 10690);
+                fixture.componentRef.setInput('startTime', 14);
+
+                const { video } = playEpisode('eac3');
+                await flush();
+
+                expect(openAudioRelay).toHaveBeenCalledTimes(1);
+                expect(openAudioRelay).toHaveBeenCalledWith({
+                    url: EPISODE,
+                    userAgent: 'localhost',
+                    referer: null,
+                    origin: null,
+                });
+                expect(video.querySelector('source')?.getAttribute('src')).toBe(
+                    'http://127.0.0.1:5000/audio-relay/tok?start=14'
+                );
+                expect(component['audioRelay']?.timeline()).toEqual({
+                    offsetSeconds: 14,
+                    durationSeconds: 10690,
+                });
+                expect(component.controlsAdapter.state().durationSeconds).toBe(
+                    10690
+                );
+                expect(component.controlsAdapter.state().canSeek).toBe(true);
+            });
+
+            it('C2: without it (the evening of 5 Dec), the film cannot seek', async () => {
+                relayWithoutLength();
+                fixture.componentRef.setInput('startTime', 14);
+
+                playEpisode('eac3');
+                await flush();
+
+                expect(component['audioRelay']?.timeline()).toEqual({
+                    offsetSeconds: 14,
+                    durationSeconds: 0,
+                });
+                // The state did follow the relay: its place starts at the resume point.
+                expect(component.controlsAdapter.state().positionSeconds).toBe(
+                    14
+                );
+                expect(
+                    component.controlsAdapter.state().durationSeconds
+                ).toBeNull();
+                expect(component.controlsAdapter.state().canSeek).toBe(false);
+            });
+
+            it('C3: the next episode, given with its channel in the same pass, never keeps the last length', async () => {
+                const openAudioRelay = relayWithoutLength();
+                fixture.componentRef.setInput('knownDurationSeconds', 10690);
+                fixture.componentRef.setInput('startTime', 14);
+                playEpisode('eac3');
+                await flush();
+                expect(
+                    component['audioRelay']?.timeline()?.durationSeconds
+                ).toBe(10690);
+                expect(component.controlsAdapter.state().canSeek).toBe(true);
+
+                // As the view gives the next episode: its channel and its
+                // (absent) length in one pass. Its start becomes 30, so the
+                // offset and the place show the relay reopened for it.
+                const NEXT = 'https://stream.example/series/u/p/s01e02.mkv';
+                fixture.componentRef.setInput('knownDurationSeconds', null);
+                fixture.componentRef.setInput('startTime', 30);
+                fixture.componentRef.setInput('channel', {
+                    ...TEST_CHANNEL,
+                    url: NEXT,
+                });
+                fixture.detectChanges();
+                await flush();
+
+                expect(openAudioRelay).toHaveBeenCalledTimes(2);
+                expect(openAudioRelay).toHaveBeenLastCalledWith({
+                    url: NEXT,
+                    userAgent: 'localhost',
+                    referer: null,
+                    origin: null,
+                });
+                expect(component['audioRelay']?.timeline()).toEqual({
+                    offsetSeconds: 30,
+                    durationSeconds: 0,
+                });
+                // The controls follow the next relay, not an empty state.
+                expect(component.controlsAdapter.state().positionSeconds).toBe(
+                    30
+                );
+                expect(
+                    component.controlsAdapter.state().durationSeconds
+                ).toBeNull();
+                expect(component.controlsAdapter.state().canSeek).toBe(false);
+            });
+
+            it('a burst of jumps reaches the shared controls: loading, then paused by Play/Pause', async () => {
+                relayWithoutLength();
+                fixture.componentRef.setInput('knownDurationSeconds', 10690);
+                fixture.componentRef.setInput('startTime', 14);
+                playEpisode('eac3');
+                await flush();
+
+                const stream = component['audioRelay']?.stream;
+                if (!stream) throw new Error('the relay should be running');
+                // The element alone says neither "loading" nor "paused" here:
+                // a swap of restarting and restartPlays would show it.
+                expect(component.controlsAdapter.state().status).toBe('idle');
+                jest.spyOn(stream, 'restarting').mockReturnValue(true);
+                const plays = jest
+                    .spyOn(stream, 'restartPlays')
+                    .mockReturnValue(true);
+                const toggle = jest
+                    .spyOn(stream, 'toggleRestartPlay')
+                    .mockImplementation(() => {
+                        plays.mockReturnValue(false);
+                    });
+                // A jump through the relay tells the controls (onChange).
+                expect(component['audioRelay']?.seek(100)).toBe(true);
+                expect(component.controlsAdapter.state().status).toBe(
+                    'loading'
+                );
+                component.controlsAdapter.commands.togglePlay();
+                expect(toggle).toHaveBeenCalledTimes(1);
+                expect(component.controlsAdapter.state().status).toBe('paused');
+            });
+        });
+
+        it('loads the file as before when the provider announces a sound the browser plays', () => {
+            const openAudioRelay = jest.fn();
+            Object.defineProperty(window, 'electron', {
+                configurable: true,
+                value: { ...electronApi, openAudioRelay },
+            });
+
+            const { video, load } = playEpisode('aac');
+
+            expect(video.querySelector('source')?.getAttribute('src')).toBe(
+                EPISODE
+            );
+            expect(load).toHaveBeenCalledTimes(1);
+            expect(openAudioRelay).not.toHaveBeenCalled();
+        });
+
+        it('on the phone, asks the PC through the server that serves its page', async () => {
+            delete (window as unknown as { electron?: unknown }).electron;
+            const connection = {
+                apiUrl: 'http://192.168.1.94:4334/api',
+                instanceId: 'pc',
+            };
+            localStorage.setItem(CONNECTION_KEY, JSON.stringify(connection));
+            keepSourceToken(connection, '746918');
+            await prepareSourceConnection();
+            verifySourceInstance({
+                service: 'iptvnator',
+                apiVersion: 1,
+                storage: 'server',
+                instanceId: 'pc',
+                capabilities: ['sources-v1'],
+            });
+            const originalFetch = globalThis.fetch;
+            const fetchMock = jest.fn().mockResolvedValue({
+                ok: true,
+                status: 200,
+                json: () =>
+                    Promise.resolve({
+                        ok: true,
+                        token: 'AbCdEfGhIjKl',
+                        url: '/v1/aurora/audio-relay/stream/AbCdEfGhIjKl',
+                    }),
+            });
+            globalThis.fetch = fetchMock;
+            try {
+                const { video } = playEpisode('eac3');
+                await flush();
+
+                expect(fetchMock.mock.calls[0][0]).toBe(
+                    'http://192.168.1.94:4334/api/v1/aurora/audio-relay'
+                );
+                expect(video.querySelector('source')?.getAttribute('src')).toBe(
+                    'http://192.168.1.94:4334/api/v1/aurora/audio-relay/stream/AbCdEfGhIjKl?start=0'
+                );
+            } finally {
+                globalThis.fetch = originalFetch;
+                localStorage.clear();
+                await prepareSourceConnection();
+            }
+        });
     });
 
     it('emits a playback issue when the native video element reports an unsupported source', () => {

@@ -10,6 +10,11 @@ export interface SlowXtreamPortal {
     readonly origin: string;
     /** Changes the delays for the requests that arrive from now on. */
     setDelays(delays: XtreamActionDelays): void;
+    /**
+     * How many requests for that `action` arrived, held or answered — counted
+     * on arrival, before the delay (3B-COMPTE-NEUF-DL-E2E).
+     */
+    asked(action: string): number;
     close(): Promise<void>;
 }
 
@@ -23,10 +28,12 @@ export async function startSlowXtreamPortal(
     initialDelays: XtreamActionDelays = {}
 ): Promise<SlowXtreamPortal> {
     let delays = { ...initialDelays };
+    const arrived = new Map<string, number>();
     const upstream = new URL(xtreamMockServer);
     const server = createServer((request, response) => {
         const url = new URL(request.url ?? '/', 'http://proxy.invalid');
         const action = url.searchParams.get('action') ?? '';
+        arrived.set(action, (arrived.get(action) ?? 0) + 1);
         setTimeout(() => {
             const forwarded = forwardRequest(
                 {
@@ -54,6 +61,7 @@ export async function startSlowXtreamPortal(
         setDelays: (next) => {
             delays = { ...next };
         },
+        asked: (action) => arrived.get(action) ?? 0,
         close: () =>
             new Promise<void>((resolve) => {
                 server.closeAllConnections();

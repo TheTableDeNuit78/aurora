@@ -71,7 +71,7 @@ describe('UnifiedLiveTabComponent remote control', () => {
                     provide: SettingsStore,
                     useValue: {
                         openStreamOnDoubleClick,
-                        player: signal(VideoPlayer.VideoJs),
+                        player: signal(VideoPlayer.Html5Player),
                         stripCountryPrefix: signal(false),
                         resolvedEpgViewMode: signal('timeline'),
                         resolvedEpgOffsetMinutes: signal(0),

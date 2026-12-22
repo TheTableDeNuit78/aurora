@@ -82,7 +82,7 @@ Promise.all([
         if (!window.electron)
             void Promise.all([
                 import('./app/services/aurora-muted-sync'),
-                import('@iptvnator/services/source-sync'),
+                import('./app/services/source-sync.lazy'),
             ]).then(([{ startAuroraMutedSync }, { requestSourceServer }]) =>
                 startAuroraMutedSync(window, {
                     storage: localStorage,
@@ -94,7 +94,7 @@ Promise.all([
         if (!window.electron)
             void Promise.all([
                 import('./app/services/aurora-home-hidden-sync'),
-                import('@iptvnator/services/source-sync'),
+                import('./app/services/source-sync.lazy'),
             ]).then(
                 ([{ startAuroraHomeHiddenSync }, { requestSourceServer }]) =>
                     startAuroraHomeHiddenSync(window, {
@@ -108,7 +108,7 @@ Promise.all([
         if (!window.electron)
             void Promise.all([
                 import('./app/services/aurora-playing-report'),
-                import('@iptvnator/services/source-sync'),
+                import('./app/services/source-sync.lazy'),
                 import('@iptvnator/ui/playback/playing-streams'),
             ]).then(
                 ([

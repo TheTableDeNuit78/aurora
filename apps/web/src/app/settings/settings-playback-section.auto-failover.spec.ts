@@ -38,26 +38,15 @@ describe('SettingsPlaybackSectionComponent — VOD auto-failover', () => {
         }).compileComponents();
 
         fixture = TestBed.createComponent(SettingsPlaybackSectionComponent);
-        fixture.componentRef.setInput('players', []);
         fixture.componentRef.setInput('streamFormatEnum', StreamFormat);
     });
 
-    it.each([
-        VideoPlayer.Html5Player,
-        VideoPlayer.VideoJs,
-        VideoPlayer.ArtPlayer,
-    ])('offers the toggle on %s', (player) => {
-        render(player);
-
-        expect(settingRow()).not.toBeNull();
-    });
-
-    it.each([VideoPlayer.MPV, VideoPlayer.VLC, VideoPlayer.EmbeddedMpv])(
-        'hides the toggle on %s, which never reports a playback failure',
+    it.each([VideoPlayer.Html5Player, VideoPlayer.Html5Player])(
+        'offers the toggle on %s',
         (player) => {
             render(player);
 
-            expect(settingRow()).toBeNull();
+            expect(settingRow()).not.toBeNull();
         }
     );
 
@@ -82,7 +71,6 @@ function createForm(player: VideoPlayer): FormGroup {
         streamFormat: new FormControl(StreamFormat.AutoStreamFormat),
         openStreamOnDoubleClick: new FormControl(false),
         showExternalPlaybackBar: new FormControl(true),
-        embeddedMpvFrameCopy: new FormControl(false),
         mpvPlayerPath: new FormControl(''),
         mpvPlayerArguments: new FormControl(''),
         mpvReuseInstance: new FormControl(false),

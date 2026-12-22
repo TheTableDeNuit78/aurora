@@ -30,7 +30,6 @@ import {
     applyNativeThemeMode,
     platformTitleBarOptions,
 } from './services/native-title-bar';
-import { isFrameCopyRuntimeUsable } from './services/embedded-mpv-frame-copy-platform.util';
 import {
     attachZoomLevelPersistence,
     persistZoomLevel,
@@ -40,7 +39,6 @@ import {
     resolveRoutedRendererUrl,
     restoreRendererRoute,
 } from './services/renderer-reload-fallback';
-import { isEmbeddedMpvFeatureEnabled } from './services/embedded-mpv-runtime-policy.util';
 import {
     FULLSCREEN_LAUNCH_SWITCH,
     resolveStartupWindowMode,
@@ -122,23 +120,13 @@ export function isTrustedRendererNavigationUrl(
 }
 
 export function getMainWindowWebPreferences(): Electron.BrowserWindowConstructorOptions['webPreferences'] {
-    // The frame-copy embedded MPV experiment needs the preload script to
-    // load the shm frame-reader native addon, which the renderer sandbox
-    // forbids. Only that opt-in flag relaxes the sandbox; context isolation
-    // and nodeIntegration:false stay on either way, so page code never
-    // gains Node access. Revisit before the engine can become a default.
-    const frameCopyExperiment =
-        isEmbeddedMpvFeatureEnabled() &&
-        ['1', 'true', 'yes', 'on'].includes(
-            (process.env.IPTVNATOR_ENABLE_EMBEDDED_MPV_FRAME_COPY ?? '')
-                .trim()
-                .toLowerCase()
-        ) &&
-        isFrameCopyRuntimeUsable();
+    // Always sandboxed: the one opt-in that relaxed it, the embedded MPV
+    // frame-copy experiment (its preload loaded a native addon), left the
+    // app with that player (C318 c, Hugo, 3 Dec 2026).
     return {
         contextIsolation: true,
         nodeIntegration: false,
-        sandbox: !frameCopyExperiment,
+        sandbox: true,
         webSecurity: true,
         // Chromium's default. A hidden or minimized window must report
         // `document.hidden` so idle timers can pause and the playback

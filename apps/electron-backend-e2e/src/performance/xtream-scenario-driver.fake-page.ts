@@ -42,7 +42,11 @@ export class FakeXtreamScenarioPage {
     private createPage(): Page {
         return {
             evaluate: async (_callback: unknown, argument: unknown) => {
-                const command = recordValue(argument, 'command');
+                // navigateWithinWorkspace passes the route itself.
+                const command =
+                    typeof argument === 'string'
+                        ? `route:${argument}`
+                        : recordValue(argument, 'command');
                 this.log.push(`evaluate:${String(command)}`);
                 if (command === 'snapshot-operation') {
                     return (
@@ -146,7 +150,20 @@ class FakeLocator {
         this.page.log.push(`click:${this.path}`);
     }
 
+    /**
+     * One of everything but the bar's greyed tabs: Aurora greys them only
+     * with no account (3B-BIENVENUE-MAQUETTE), the empty dashboard the driver
+     * waits for before an import. With an account (refresh, delete, update in
+     * place) none is greyed, and the driver clicks the tab it opens.
+     */
     async count(): Promise<number> {
+        if (this.path.endsWith('a.bar-tab[aria-disabled="true"]')) {
+            return this.page.log.includes(
+                'waitForFunction:empty-dashboard-ready'
+            )
+                ? 1
+                : 0;
+        }
         return 1;
     }
 

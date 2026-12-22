@@ -231,7 +231,8 @@ describe('episode start on a full account', () => {
         const started = service.playEpisode(episode(1001));
         expect(beforeStart).toHaveBeenCalledWith(
             { id: 'xtream-1' },
-            'http://xtream.example/series/1001.mp4'
+            'http://xtream.example/series/1001.mp4',
+            { still: expect.any(Function) }
         );
         expect(service.inlinePlayback()).toBeNull();
         expect(defer).not.toHaveBeenCalled();
@@ -386,7 +387,8 @@ describe('episode sent to the TV', () => {
         ).resolves.toBe(false);
         expect(beforeStart).toHaveBeenCalledWith(
             { id: 'xtream-1' },
-            'http://xtream.example/series/1002.mp4'
+            'http://xtream.example/series/1002.mp4',
+            { still: expect.any(Function) }
         );
         expect(tvCast.sendToTv).not.toHaveBeenCalled();
     });

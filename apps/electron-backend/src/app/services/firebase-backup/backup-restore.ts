@@ -1,9 +1,16 @@
-import { BACKUP_KIND_MODULES } from '@iptvnator/shared/database';
+import {
+    BACKUP_KIND_MODULES,
+    heardLinkedAccounts,
+} from '@iptvnator/shared/database';
 import type {
     BackupKind,
     BackupRestoreResult,
     RemoteBackupItem,
 } from '@iptvnator/shared/database';
+import {
+    providerOfAccount,
+    shareCategoryPlaces,
+} from './backup-category-twins';
 import { BackupCryptoError, openSealed } from './backup-crypto';
 import {
     accountSegment,
@@ -81,12 +88,14 @@ export function needsBackupKey(code: BackupRestoreErrorCode | null): boolean {
 }
 
 /** The branches read: the first four kinds, then each module's (3R-FIREBASE-TOUT-PETIT). */
-const KINDS: readonly string[] = (['account', 'favorite', 'recent', 'position'] as string[]).concat(
-    BACKUP_KIND_MODULES.map((module) => module.kind)
-);
+const KINDS: readonly string[] = (
+    ['account', 'favorite', 'recent', 'position'] as string[]
+).concat(BACKUP_KIND_MODULES.map((module) => module.kind));
 
 /** The kinds kept as favorites are: under an account, then two parts. */
-const CHILD_KINDS: readonly string[] = (['favorite', 'recent', 'position'] as string[]).concat(
+const CHILD_KINDS: readonly string[] = (
+    ['favorite', 'recent', 'position'] as string[]
+).concat(
     BACKUP_KIND_MODULES.filter((module) => module.shape === 'account').map(
         (module) => module.kind
     )
@@ -204,6 +213,8 @@ export async function restoreBackup(
     const idBySegment = new Map<string, string>();
     /** Accounts whose place is a `deleted` trace: their segment, its `at`. */
     const deletedAt = new Map<string, number>();
+    /** Each account read in Firebase, by id: its provider (`backup-category-twins.ts`). */
+    const providerById = new Map<string, string>();
     /** One account opened with this key: it is the right one. */
     let keyProven = false;
     try {
@@ -266,6 +277,8 @@ export async function restoreBackup(
         const value = withoutId(account);
         places.set(path, { deleted: false, v: value });
         items.push({ kind: 'account', key: id, at: place.at, value });
+        const provider = providerOfAccount(value);
+        if (provider !== null) providerById.set(id, provider);
     }
 
     // 3R-FIREBASE-TOUT-PETIT: each `sealed` module, at `<branch>/<hash>`.
@@ -290,7 +303,11 @@ export async function restoreBackup(
                             localBySegment.set(hashedSegment(key), key);
                     } catch (error) {
                         deps.onLocalError?.(error);
-                        return { ...emptyOutcome(), read: outcome.read, error: 'local' };
+                        return {
+                            ...emptyOutcome(),
+                            read: outcome.read,
+                            error: 'local',
+                        };
                     }
                 }
                 const key = localBySegment.get(segment);
@@ -309,9 +326,17 @@ export async function restoreBackup(
                     continue;
                 }
                 if (error instanceof BackupCryptoError)
-                    return { ...emptyOutcome(), read: outcome.read, error: 'unreadable' };
+                    return {
+                        ...emptyOutcome(),
+                        read: outcome.read,
+                        error: 'unreadable',
+                    };
                 deps.onLocalError?.(error);
-                return { ...emptyOutcome(), read: outcome.read, error: 'local' };
+                return {
+                    ...emptyOutcome(),
+                    read: outcome.read,
+                    error: 'local',
+                };
             }
             if (
                 !isRecord(opened) ||
@@ -327,6 +352,12 @@ export async function restoreBackup(
             items.push({ kind, key: opened['id'], at: place.at, value });
         }
     }
+
+    // C347 b: an account deleted, linked to its provider: its titles (only)
+    // are tied to its old id, and follow the provider (`takeHeardThroughLink`).
+    const linked = new Map<string, string>();
+    for (const id of heardLinkedAccounts(items))
+        linked.set(accountSegment(id), id);
 
     for (const childKind of CHILD_KINDS) {
         const kind = childKind as BackupKind;
@@ -345,17 +376,14 @@ export async function restoreBackup(
                         continue;
                     }
                     places.set(
-                        [
-                            branch,
-                            segment,
-                            typeSegment,
-                            idSegment,
-                        ].join('/'),
+                        [branch, segment, typeSegment, idSegment].join('/'),
                         place.deleted
                             ? { deleted: true }
                             : { deleted: false, v: place.v }
                     );
-                    const accountId = idBySegment.get(segment);
+                    const accountId =
+                        idBySegment.get(segment) ??
+                        (kind === 'heard' ? linked.get(segment) : undefined);
                     if (accountId === undefined) {
                         // No account to tie it to: one deleted after it stays
                         // deleted; otherwise it waits for its account.
@@ -398,7 +426,8 @@ export async function restoreBackup(
 
     let applied: BackupRestoreResult;
     try {
-        applied = deps.apply(items);
+        // A category hidden under one account reaches its provider's others.
+        applied = deps.apply(shareCategoryPlaces(items, providerById));
     } catch (error) {
         // The transaction is rolled back: nothing was written.
         deps.onLocalError?.(error);

@@ -17,6 +17,7 @@ import {
     readBackupKeys,
     readBackupMarks,
     readMirroredAppSettings,
+    refreshTakenBackHeardFrench,
 } from '@iptvnator/shared/database';
 import type { BackupBase } from './backup-service';
 import { backupItemsToResend } from './backup-verify';
@@ -89,11 +90,26 @@ function tellSettings(
  */
 export type BackupHeardRestored = () => void;
 
+/**
+ * C335 c: an account the read-back brought back took its provider's titles
+ * kept on this PC (`heard-french-kept.ts`); their row of the titles shown is
+ * made now. Whether one was; a failure: they show at the next start.
+ */
+function tookHeardBack(sqlite: Database.Database): boolean {
+    try {
+        return refreshTakenBackHeardFrench(sqlite).length > 0;
+    } catch {
+        return false;
+    }
+}
+
 function tellHeard(
     kinds: ReadonlySet<string>,
-    onHeardRestored: BackupHeardRestored | undefined
+    onHeardRestored: BackupHeardRestored | undefined,
+    takenBack = false
 ): void {
-    if (onHeardRestored === undefined || !kinds.has('heard')) return;
+    if (onHeardRestored === undefined) return;
+    if (!kinds.has('heard') && !takenBack) return;
     try {
         onHeardRestored();
     } catch {
@@ -120,7 +136,7 @@ export function backupBaseOf(
         apply: (items) =>
             applyBackupItems(sqlite, items, (kinds) => {
                 tellSettings(sqlite, kinds, onSettingsRestored);
-                tellHeard(kinds, onHeardRestored);
+                tellHeard(kinds, onHeardRestored, tookHeardBack(sqlite));
             }),
         verify: (places, skipped) => verifyOn(sqlite, places, skipped),
         readBackSkip: (now) => backupKindsNotDue(sqlite, now),

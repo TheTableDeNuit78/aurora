@@ -554,6 +554,7 @@ describe('SerialDetailsComponent', () => {
         expect(openResolvedPlayback).toHaveBeenCalledWith(
             expect.objectContaining({
                 startTime: 42,
+                knownDurationSeconds: 120,
                 contentInfo: expect.objectContaining({
                     contentXtreamId: 1001,
                 }),
@@ -588,6 +589,7 @@ describe('SerialDetailsComponent', () => {
         expect(openResolvedPlayback).toHaveBeenCalledWith(
             expect.objectContaining({
                 startTime: 0,
+                knownDurationSeconds: 120,
                 contentInfo: expect.objectContaining({
                     contentXtreamId: 1001,
                 }),
@@ -687,6 +689,7 @@ describe('SerialDetailsComponent', () => {
             expect.objectContaining({
                 streamUrl: 'http://xtream.example/series/2001.mp4',
                 startTime: 84,
+                knownDurationSeconds: 1200,
                 contentInfo: expect.objectContaining({
                     contentXtreamId: 2001,
                     seriesXtreamId: 103,
@@ -758,6 +761,7 @@ describe('SerialDetailsComponent', () => {
         expect(openResolvedPlayback).toHaveBeenCalledWith(
             expect.objectContaining({
                 startTime: 42,
+                knownDurationSeconds: 120,
                 contentInfo: expect.objectContaining({
                     contentXtreamId: 1001,
                 }),

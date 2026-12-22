@@ -82,7 +82,7 @@ test('@playback @electron switching away from a stalled MPEG-TS channel closes i
             ].join('\n')
         );
 
-        // The fresh profile defaults to Video.js, exercising its real
+        // The fresh profile defaults to HTML5 (C316 b), exercising its real
         // MPEG-TS session and the shipped mpegts.js bundle.
         const app = await launchElectronApp(dataDir);
         try {

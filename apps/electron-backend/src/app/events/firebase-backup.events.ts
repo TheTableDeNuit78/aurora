@@ -11,16 +11,18 @@
  * missing: nothing is registered, nothing starts, nothing throws.
  */
 import { join } from 'node:path';
-import { BrowserWindow, ipcMain, safeStorage } from 'electron';
+import { BrowserWindow, ipcMain, net, safeStorage } from 'electron';
 import { getIptvnatorDataRoot } from '@iptvnator/shared/database/path-utils';
 import {
     HEARD_FRENCH_CHANGED_EVENT,
     type FirebaseBackupAnswer,
+    type FirebaseBackupPasswordChange,
     type FirebaseBackupSignIn,
     type FirebaseBackupStatus,
 } from '@iptvnator/shared/interfaces';
 import {
     FIREBASE_BACKUP_APP_SETTINGS,
+    FIREBASE_BACKUP_CHANGE_PASSWORD,
     FIREBASE_BACKUP_CONNECT,
     FIREBASE_BACKUP_DISCONNECT,
     FIREBASE_BACKUP_READ_SETTINGS,
@@ -31,10 +33,14 @@ import {
     FIREBASE_BACKUP_STATUS_CHANGED,
 } from '@iptvnator/shared/interfaces/ipc-commands';
 import { getDatabase } from '../database/connection';
+import {
+    onAccountsRemoved,
+    onCatalogImported,
+} from '../services/catalog-imported-signal';
 import { databaseWorkerClient } from '../services/database-worker-client';
 import { backupBaseOfDrizzle } from '../services/firebase-backup/backup-base';
 import { BackupConfigStore } from '../services/firebase-backup/backup-config';
-import { FirebaseBackupService } from '../services/firebase-backup/backup-service';
+import { FirebaseBackupServiceWithPasswordChange } from '../services/firebase-backup/backup-password-change';
 import {
     keepAppSettingsForBackup,
     readKeptAppSettings,
@@ -44,7 +50,7 @@ import { FirebaseRestClient } from '../services/firebase-backup/firebase-rest-cl
 /** The backup's settings, in the app's own data folder. */
 export const FIREBASE_BACKUP_FILE = 'firebase-backup.json';
 
-let service: FirebaseBackupService | null = null;
+let service: FirebaseBackupServiceWithPasswordChange | null = null;
 let registered = false;
 
 const OFF: FirebaseBackupStatus = {
@@ -105,10 +111,10 @@ function publishHeard(): void {
 }
 
 /** The app's one service; `null` outside Electron. */
-function backupService(): FirebaseBackupService | null {
+function backupService(): FirebaseBackupServiceWithPasswordChange | null {
     if (service !== null) return service;
     if (!inElectron()) return null;
-    service = new FirebaseBackupService({
+    service = new FirebaseBackupServiceWithPasswordChange({
         store: new BackupConfigStore({
             filePath: join(getIptvnatorDataRoot(), FIREBASE_BACKUP_FILE),
             box: safeStorage,
@@ -122,7 +128,14 @@ function backupService(): FirebaseBackupService | null {
             ),
         publish: publishStatus,
         log,
+        // 3R-FIREBASE-HORS-LIGNE-ETAT: « Hors ligne » within 5 s of the
+        // network lost; back, what waited leaves at once.
+        isOnline: () => net.isOnline(),
     });
+    // 3R-FIREBASE-RELIRE-COMPTE-NEUF: an account added has its branches read
+    // once its catalog is saved; one deleted is forgotten. Once: one service.
+    onCatalogImported(() => service?.catalogImported());
+    onAccountsRemoved(() => service?.accountsRemoved());
     return service;
 }
 
@@ -154,6 +167,12 @@ export function registerFirebaseBackupEvents(): void {
     ipcMain.handle(
         FIREBASE_BACKUP_SEND_NOW,
         () => backupService()?.sendNow() ?? offAnswer()
+    );
+    // 3R-FIREBASE-CHANGER-MDP: « Changer le mot de passe ».
+    ipcMain.handle(
+        FIREBASE_BACKUP_CHANGE_PASSWORD,
+        (_event, input: FirebaseBackupPasswordChange) =>
+            backupService()?.changePassword(input) ?? offAnswer()
     );
     // 3R-FIREBASE-TOUT-PETIT: kept even with no backup yet, so one
     // connected later finds them; never an error back to the window.

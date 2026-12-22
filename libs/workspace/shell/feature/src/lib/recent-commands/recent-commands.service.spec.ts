@@ -51,7 +51,7 @@ describe('RecentCommandsService', () => {
     it('hydrates from storage on construction', async () => {
         const stored: RecentCommandEntry[] = [
             { id: 'open-settings', usedAt: 100 },
-            { id: 'switch-player-mpv', usedAt: 200 },
+            { id: 'open-search', usedAt: 200 },
         ];
         storage.get.mockReturnValue(of(stored));
 
@@ -59,6 +59,23 @@ describe('RecentCommandsService', () => {
         await flushMicrotasks();
 
         expect(service.entries()).toEqual(stored);
+    });
+
+    it('drops the retired « switch player » commands on load (3R-LECTEURS-HTML5-SEUL-F5)', async () => {
+        storage.get.mockReturnValue(
+            of([
+                { id: 'switch-player-mpv', usedAt: 300 },
+                { id: 'open-settings', usedAt: 200 },
+                { id: 'switch-player-html5', usedAt: 100 },
+            ])
+        );
+
+        const service = createService(storage);
+        await flushMicrotasks();
+
+        expect(service.entries()).toEqual([
+            { id: 'open-settings', usedAt: 200 },
+        ]);
     });
 
     it('ignores corrupt storage payloads and keeps an empty list', async () => {

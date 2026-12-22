@@ -30,6 +30,7 @@ describe('ElectronService', () => {
         stalkerRequest: jest.Mock;
         autoUpdatePlaylists: jest.Mock;
         fetchPlaylistByUrl: jest.Mock;
+        probePlaylistUrl: jest.Mock;
         onPlayerError: jest.Mock;
         openInMpv: jest.Mock;
         openInVlc: jest.Mock;
@@ -49,6 +50,7 @@ describe('ElectronService', () => {
             stalkerRequest: jest.fn(),
             autoUpdatePlaylists: jest.fn(),
             fetchPlaylistByUrl: jest.fn(),
+            probePlaylistUrl: jest.fn(),
             onPlayerError: jest.fn(),
             openInMpv: jest.fn().mockResolvedValue(session),
             openInVlc: jest.fn().mockResolvedValue(session),
@@ -444,6 +446,35 @@ describe('ElectronService', () => {
     it('ignores URL imports without a payload instead of calling the Electron bridge', async () => {
         await service.sendIpcEvent(PLAYLIST_PARSE_BY_URL);
 
+        expect(electronBridge.fetchPlaylistByUrl).not.toHaveBeenCalled();
+    });
+
+    // 3B-BIENVENUE-MAQUETTE: the welcome's list check, with the import's
+    // trust options and User-Agent; a failure rejects.
+    it('probes a list address with the trust options, and rejects when it does not answer', async () => {
+        electronBridge.probePlaylistUrl.mockResolvedValueOnce({
+            reachable: true,
+            ms: 42,
+            status: 200,
+            isM3u: true,
+        });
+        await expect(
+            service.probePlaylistUrl('http://list.example/tv.m3u', 'UA/1')
+        ).resolves.toEqual({ ms: 42, status: 200, isM3u: true });
+        expect(electronBridge.probePlaylistUrl).toHaveBeenCalledWith(
+            'http://list.example/tv.m3u',
+            {
+                trustedPrivateNetworkEpgUrls: [],
+                trustedInsecureTlsHosts: [],
+                userAgent: 'UA/1',
+            }
+        );
+        electronBridge.probePlaylistUrl.mockResolvedValueOnce({
+            reachable: false,
+        });
+        await expect(
+            service.probePlaylistUrl('http://list.example/tv.m3u')
+        ).rejects.toBeDefined();
         expect(electronBridge.fetchPlaylistByUrl).not.toHaveBeenCalled();
     });
 

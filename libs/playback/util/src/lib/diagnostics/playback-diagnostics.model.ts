@@ -25,7 +25,6 @@ export type PlaybackDiagnosticCode =
 export const PlaybackDiagnosticSource = {
     Source: 'source',
     Native: 'native',
-    Vhs: 'vhs',
     Hls: 'hls',
     MpegTs: 'mpegts',
     Shaka: 'shaka',
@@ -42,10 +41,9 @@ export const PlaybackRuntimeSupport = {
 export type PlaybackRuntimeSupport =
     (typeof PlaybackRuntimeSupport)[keyof typeof PlaybackRuntimeSupport];
 
+/** C318 c (Hugo, 3 Dec 2026 at 14:18): the HTML5 player alone. */
 export const InlinePlaybackPlayer = {
-    VideoJs: 'videojs',
     Html5: 'html5',
-    ArtPlayer: 'artplayer',
 } as const;
 
 export type InlinePlaybackPlayer =
@@ -80,67 +78,6 @@ export interface NativePlaybackErrorInput {
     readonly message?: string;
     readonly status?: number;
     readonly metadata?: NativePlaybackErrorMetadataInput;
-}
-
-export const VhsPlaybackEngineType = {
-    NetworkBadStatus: 'networkbadstatus',
-    NetworkRequestFailed: 'networkrequestfailed',
-    NetworkRequestAborted: 'networkrequestaborted',
-    NetworkRequestTimeout: 'networkrequesttimeout',
-    NetworkBodyParserFailed: 'networkbodyparserfailed',
-    StreamingHlsPlaylistParserError: 'streaminghlsplaylistparsererror',
-    StreamingDashManifestParserError: 'streamingdashmanifestparsererror',
-    StreamingContentSteeringParserError: 'streamingcontentsteeringparsererror',
-    StreamingVttParserError: 'streamingvttparsererror',
-    StreamingFailedToSelectNextSegment: 'streamingfailedtoselectnextsegment',
-    StreamingFailedToDecryptSegment: 'streamingfailedtodecryptsegment',
-    StreamingFailedToTransmuxSegment: 'streamingfailedtotransmuxsegment',
-    StreamingFailedToAppendSegment: 'streamingfailedtoappendsegment',
-    StreamingCodecsChangeError: 'streamingcodecschangeerror',
-} as const;
-
-export const VhsPlaybackUnknownEngineType = 'unknown' as const;
-
-export type VhsPlaybackEngineType =
-    | (typeof VhsPlaybackEngineType)[keyof typeof VhsPlaybackEngineType]
-    | typeof VhsPlaybackUnknownEngineType;
-
-export const VhsPlaybackMediaErrorCode = {
-    Custom: 0,
-    Aborted: 1,
-    Network: 2,
-    Decode: 3,
-    SourceNotSupported: 4,
-    Encrypted: 5,
-    Unknown: 'unknown',
-} as const;
-
-export type VhsPlaybackMediaErrorCode =
-    (typeof VhsPlaybackMediaErrorCode)[keyof typeof VhsPlaybackMediaErrorCode];
-
-export const VhsPlaybackDisposition = {
-    Terminal: 'terminal',
-} as const;
-
-export type VhsPlaybackDisposition =
-    (typeof VhsPlaybackDisposition)[keyof typeof VhsPlaybackDisposition];
-
-export const VhsPlaybackStage = {
-    Manifest: 'manifest',
-    Playlist: 'playlist',
-    Segment: 'segment',
-    Unknown: 'unknown',
-} as const;
-
-export type VhsPlaybackStage =
-    (typeof VhsPlaybackStage)[keyof typeof VhsPlaybackStage];
-
-export interface VhsPlaybackEvidence {
-    readonly engineType: VhsPlaybackEngineType;
-    readonly mediaErrorCode: VhsPlaybackMediaErrorCode;
-    readonly disposition: VhsPlaybackDisposition;
-    readonly stage: VhsPlaybackStage;
-    readonly httpStatus?: number;
 }
 
 export const HlsPlaybackDisposition = {
@@ -275,7 +212,6 @@ export interface PlaybackDiagnostic {
     readonly nativeErrorMessage?: string;
     readonly httpStatus?: number;
     readonly nativeErrorType?: string;
-    readonly vhs?: VhsPlaybackEvidence;
     readonly hls?: HlsPlaybackEvidence;
     readonly mpegTs?: MpegTsPlaybackEvidence;
     readonly shaka?: ShakaPlaybackEvidence;

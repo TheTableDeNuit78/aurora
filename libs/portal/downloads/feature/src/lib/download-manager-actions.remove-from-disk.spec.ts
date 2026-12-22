@@ -140,7 +140,7 @@ describe('DownloadManagerActionsService.removeFromDisk', () => {
         await settle();
 
         expect(snack).toHaveBeenCalledWith(
-            `1 fichier effacé du disque (3${NBSP}Go) · 3 fichiers gardés : ` +
+            `1 fichier effacé du disque (3${NBSP}Go) · 3 fichiers gardés${NBSP}: ` +
                 'ouvert dans un lecteur, utilisé aussi par un autre ' +
                 'téléchargement ou un enregistrement',
             undefined,
@@ -159,7 +159,7 @@ describe('DownloadManagerActionsService.removeFromDisk', () => {
         await settle();
 
         expect(snack.mock.calls[0][0]).toBe(
-            '1 fichier gardé : fichier changé depuis le téléchargement'
+            `1 fichier gardé${NBSP}: fichier changé depuis le téléchargement`
         );
     });
 

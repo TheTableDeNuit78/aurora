@@ -86,7 +86,7 @@ export const DEFAULT_DASHBOARD_RAILS = {
 };
 
 export const DEFAULT_SETTINGS = {
-    player: VideoPlayer.VideoJs,
+    player: VideoPlayer.Html5Player,
     webPlayerSharedControls: true,
     playerAmbientMode: false,
     detailTrailerBackdrop: false,
@@ -121,11 +121,9 @@ export const DEFAULT_SETTINGS = {
     remoteControlPort: 8765,
     epgEnabled: true,
     epgUrl: [] as string[],
-    embeddedMpvFrameCopy: false,
-    embeddedMpvExtraOptions: '',
-    embeddedMpvAutoReconnect: true,
     portalConnectivityGuard: true,
     showFrenchContentOnly: true,
+    xtreamUpdatePeriod: '1h',
     coverSize: 'medium',
     showCoverTitles: true,
     dashboardRails: DEFAULT_DASHBOARD_RAILS,

@@ -26,10 +26,7 @@ import {
     imports: [FullscreenChannelPanelComponent],
     template: `
         <div #stage class="stage">
-            <app-fullscreen-channel-panel
-                [stage]="stage"
-                [enabled]="panelEnabled()"
-            />
+            <app-fullscreen-channel-panel [stage]="stage" />
         </div>
         <ng-template #panel let-searchTerm="searchTerm" let-close="close">
             <div data-test-id="host-list">{{ searchTerm() }}</div>
@@ -49,7 +46,6 @@ class HostComponent implements FullscreenChannelPanelHost {
     private readonly panelRef =
         viewChild<TemplateRef<FullscreenChannelPanelContext>>('panel');
     readonly enabled = signal(true);
-    readonly panelEnabled = signal(true);
     readonly panelTemplate = computed(() =>
         this.enabled() ? (this.panelRef() ?? null) : null
     );
@@ -210,23 +206,6 @@ describe('FullscreenChannelPanelComponent', () => {
 
         expect(hotZone()).toBeNull();
         expect(panel()).toBeNull();
-    });
-
-    it('withdraws everything while the view disables it (native-view Embedded MPV)', () => {
-        setFullscreen(stage);
-        openByHover();
-        expect(isOpen()).toBe(true);
-
-        host.panelEnabled.set(false);
-        fixture.detectChanges();
-        expect(panel()).toBeNull();
-        expect(hotZone()).toBeNull();
-
-        host.panelEnabled.set(true);
-        fixture.detectChanges();
-        expect(isOpen()).toBe(false);
-        expect(hotZone()).not.toBeNull();
-        expect(query('host-list')).toBeNull();
     });
 
     describe('CDK overlays opened from the list', () => {

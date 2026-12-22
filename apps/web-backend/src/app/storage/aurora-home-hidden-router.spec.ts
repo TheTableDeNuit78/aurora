@@ -287,6 +287,24 @@ describe('C277 b1 — « Retirer de ton accueil » on the PC’s server', () => 
             });
         }));
 
+    // C346 a (Hugo, 4 Dec 2026 at 02:54): a value carries its version.
+    it('past the cap, drops by the second hidden, whatever the version: an « Annuler » leaves first', () => {
+        const STEP = 2 ** 32;
+        const entries: Record<string, [number, number]> = {};
+        for (let i = 1; i <= AURORA_HOME_HIDDEN_MAX_ENTRIES; i++)
+            entries[`movie:${i}`] = [T1 + i, i];
+        // An « Annuler » (version 1, hides nothing), and an old view hidden
+        // again after one (version 1): the first leaves, the second stays.
+        entries['movie:90001'] = [STEP, 90001];
+        entries['movie:90002'] = [STEP + T1 + 5000, 90002];
+
+        expect(pruneHomeHidden(entries)).toBe(90001);
+        expect(entries['movie:90001']).toBeUndefined();
+        expect(entries['movie:1']).toBeUndefined();
+        expect(entries['movie:90002']).toEqual([STEP + T1 + 5000, 90002]);
+        expect(entries['movie:2']).toEqual([T1 + 2, 2]);
+    });
+
     it('keeps the newest views past the cap, and answers everything to a device older than that', () => {
         const entries: Record<string, [number, number]> = {};
         for (let i = 1; i <= AURORA_HOME_HIDDEN_MAX_ENTRIES + 2; i++)

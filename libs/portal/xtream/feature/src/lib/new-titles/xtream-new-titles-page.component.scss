@@ -1,0 +1,190 @@
+// 3R-NOUVEAUTES-ECRAN: the mock-up Hugo validated (5 Dec 2026 at 20:59),
+// `notes/fenetre-5-3r/nouveautes-ecran/nouveautes.html` — its sizes, its
+// chips' gradient, its empty page; the posters are Films' own.
+:host {
+    display: block;
+    height: 100%;
+    overflow-y: auto;
+}
+
+.new-titles {
+    padding: 20px 40px 40px;
+
+    button {
+        font: inherit;
+        cursor: pointer;
+    }
+}
+
+.new-titles__head h1 {
+    margin: 0;
+    font-size: 28px;
+    font-weight: 700;
+    letter-spacing: -0.02em;
+}
+
+.new-titles__sub {
+    margin: 6px 0 0;
+    font-size: 14px;
+    color: color-mix(in srgb, currentColor 58%, transparent);
+}
+
+.new-titles__chips {
+    display: flex;
+    gap: 8px;
+    padding-top: 18px;
+}
+
+.new-titles__chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 7px 14px;
+    border: 0;
+    border-radius: 999px;
+    background: var(--app-widget-bg, #1a1a22);
+    color: color-mix(in srgb, currentColor 72%, transparent);
+    font-size: 13px;
+    white-space: nowrap;
+
+    b {
+        font-weight: 600;
+        opacity: 0.75;
+    }
+
+    &.is-on {
+        background: linear-gradient(120deg, #6a5cff, #9d5cff);
+        color: #fff;
+        font-weight: 600;
+
+        b {
+            opacity: 0.8;
+        }
+    }
+}
+
+.new-titles__row {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin: 24px 0 13px;
+
+    h3 {
+        margin: 0;
+        font-size: 18px;
+        font-weight: 600;
+    }
+}
+
+.new-titles__all {
+    margin-left: auto;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    border: 0;
+    background: none;
+    font-size: 13px;
+    color: color-mix(in srgb, currentColor 58%, transparent);
+
+    &:hover {
+        color: inherit;
+    }
+
+    mat-icon {
+        width: 13px;
+        height: 13px;
+        font-size: 13px;
+    }
+}
+
+.new-titles__empty {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding-top: 70px;
+    text-align: center;
+
+    h2 {
+        margin: 18px 0 8px;
+        font-size: 24px;
+        font-weight: 600;
+        letter-spacing: -0.01em;
+    }
+
+    p {
+        margin: 0 0 26px;
+        max-width: 56ch;
+        font-size: 14.5px;
+        line-height: 1.55;
+        color: color-mix(in srgb, currentColor 58%, transparent);
+    }
+}
+
+.new-titles__halo {
+    width: 74px;
+    height: 74px;
+    border-radius: 999px;
+    background: linear-gradient(
+        135deg,
+        rgba(106, 92, 255, 0.28),
+        rgba(255, 108, 171, 0.22)
+    );
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: #f57ab8;
+
+    svg {
+        width: 30px;
+        height: 30px;
+        fill: none;
+        stroke: currentColor;
+        stroke-width: 1.8;
+        stroke-linejoin: round;
+    }
+}
+
+.new-titles__gestures {
+    display: flex;
+    gap: 14px;
+}
+
+.new-titles__gesture {
+    width: 292px;
+    padding: 18px 20px;
+    border: 0;
+    border-radius: 14px;
+    background: var(--app-widget-bg, #1a1a22);
+    color: inherit;
+    text-align: left;
+
+    i {
+        display: block;
+        width: 9px;
+        height: 9px;
+        border-radius: 999px;
+        margin-bottom: 13px;
+
+        &.is-movies {
+            background: #f57ab8;
+        }
+
+        &.is-series {
+            background: #f5a524;
+        }
+    }
+
+    b {
+        display: block;
+        font-size: 15px;
+        font-weight: 600;
+    }
+
+    span {
+        display: block;
+        margin-top: 5px;
+        font-size: 12px;
+        line-height: 1.45;
+        color: color-mix(in srgb, currentColor 58%, transparent);
+    }
+}

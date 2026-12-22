@@ -11,7 +11,6 @@ import {
     WorkspaceCommandPaletteData,
 } from '../../workspace-command-palette/workspace-command-palette.component';
 import { RecentCommandsService } from '../../recent-commands';
-import { WorkspacePlayerCommandsContributor } from '../../workspace-player-commands';
 import { SettingsSearchService } from '@iptvnator/workspace/shell/util/settings-search';
 import { buildSettingsPaletteCommands } from './helpers/workspace-settings-commands';
 import { WorkspaceShellHeaderService } from './workspace-shell-header.service';
@@ -27,16 +26,12 @@ export class WorkspaceShellCommandPaletteService {
     private readonly header = inject(WorkspaceShellHeaderService);
     private readonly recentCommands = inject(RecentCommandsService);
     private readonly destroyRef = inject(DestroyRef);
-    private readonly playerCommands = inject(
-        WorkspacePlayerCommandsContributor
-    );
     private readonly settingsSearch = inject(SettingsSearchService);
 
     private commandPaletteRef: MatDialogRef<
         WorkspaceCommandPaletteComponent,
         WorkspaceCommandSelection | undefined
     > | null = null;
-    private commandPaletteOpening = false;
 
     buildPaletteCommands(
         ctx: CommandBuilderContext
@@ -50,28 +45,6 @@ export class WorkspaceShellCommandPaletteService {
     openCommandPalette(ctx: CommandBuilderContext, initialQuery: string): void {
         if (this.commandPaletteRef) {
             this.commandPaletteRef.close();
-            return;
-        }
-
-        if (this.commandPaletteOpening) {
-            return;
-        }
-
-        const embeddedMpvSupportLoads = [
-            this.playerCommands.ensureEmbeddedMpvSupportLoaded(),
-            this.settingsSearch.ensureEmbeddedMpvSupportLoaded(),
-        ].filter((load): load is Promise<void> => load !== undefined);
-        if (embeddedMpvSupportLoads.length > 0) {
-            this.commandPaletteOpening = true;
-            // A failed probe only hides its commands; it must not block opening.
-            void Promise.all(
-                embeddedMpvSupportLoads.map((load) =>
-                    load.catch(() => undefined)
-                )
-            ).finally(() => {
-                this.commandPaletteOpening = false;
-                this.openResolvedCommandPalette(ctx, initialQuery);
-            });
             return;
         }
 

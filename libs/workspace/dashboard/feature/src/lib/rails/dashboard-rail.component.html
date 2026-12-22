@@ -25,6 +25,19 @@
                 <span>{{ clearLabel }}</span>
             </button>
         }
+        @if (newTitlesLink(); as link) {
+            <!-- 3R-NOUVEAUTES-ECRAN (C371 2 b): the last update's titles. -->
+            <a
+                class="rail__see-all rail__new-titles"
+                [routerLink]="link"
+                [attr.data-test-id]="testId() ? testId() + '-new-titles' : null"
+            >
+                <span class="rail__see-all-label">{{
+                    'WORKSPACE.NEW_TITLES.TITLE' | translate
+                }}</span>
+                <mat-icon svgIcon="chevron_right" />
+            </a>
+        }
         @if (seeAllLink(); as link) {
             <a
                 class="rail__see-all"

@@ -6,14 +6,6 @@ import type { PlaybackPositionData } from '@iptvnator/shared/interfaces';
 import { FULLSCREEN_CHANNEL_PANEL } from '../fullscreen-channel-panel/fullscreen-channel-panel.model';
 import type { PortalInlinePlayerComponent as PortalInlinePlayerComponentInstance } from './portal-inline-player.component';
 
-jest.unstable_mockModule('video.js', () => ({
-    default: jest.fn(),
-}));
-
-jest.unstable_mockModule('@yangkghjh/videojs-aspect-ratio-panel', () => ({}));
-jest.unstable_mockModule('videojs-contrib-quality-levels', () => ({}));
-jest.unstable_mockModule('videojs-quality-selector-hls', () => ({}));
-
 @Component({
     selector: 'app-web-player-view',
     standalone: true,
@@ -73,7 +65,7 @@ describe('PortalInlinePlayerComponent fullscreen episode panel host', () => {
                 {
                     provide: SettingsStore,
                     useValue: {
-                        player: signal('videojs'),
+                        player: signal('html5'),
                         playerAmbientMode: signal(false),
                         playerUpNextRail: signal(true),
                         stripCountryPrefix: signal(false),

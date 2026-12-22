@@ -1,3 +1,4 @@
+import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { Router } from '@angular/router';
 import { TranslateService } from '@ngx-translate/core';
@@ -6,7 +7,6 @@ import {
     RuntimeCapabilitiesService,
     ServerStorageStatusService,
 } from '@iptvnator/services';
-import { EMBEDDED_MPV_SUPPORT_RECHECK_MS } from '@iptvnator/shared/interfaces';
 import { SETTINGS_SEARCH_ENTRIES } from './settings-search-entries';
 import { SETTINGS_SECTION_DEFINITIONS } from './settings-search-sections';
 import { SettingsSearchService } from './settings-search.service';
@@ -23,27 +23,36 @@ const TRANSLATIONS: Record<string, string> = {
     'SETTINGS.NAV_PLAYBACK': 'Playback',
 };
 
-interface RuntimeStub {
-    isElectron: boolean;
-    supportsEpgImport: boolean;
-    supportsEpgDataManagement: boolean;
-    supportsEpg: boolean;
-    supportsProviderEpg: boolean;
-    supportsRemoteControl: boolean;
-    supportsStartupWindowMode: boolean;
-    supportsPortalConnectivityGuard: boolean;
-    supportsManagedExternalPlayers: boolean;
-    supportsExternalPlayerPathSettings: boolean;
-    supportsEmbeddedMpv: boolean;
-}
+type RuntimeStub = Pick<
+    RuntimeCapabilitiesService,
+    | 'isElectron'
+    | 'supportsEpgImport'
+    | 'supportsEpgDataManagement'
+    | 'supportsEpg'
+    | 'supportsProviderEpg'
+    | 'supportsRemoteControl'
+    | 'supportsStartupWindowMode'
+    | 'supportsPortalConnectivityGuard'
+    | 'supportsManagedExternalPlayers'
+    | 'supportsExternalPlayerPathSettings'
+>;
 
 function setup(runtime: Partial<RuntimeStub> = {}, serverStorage = false) {
-    const router = { navigate: jest.fn().mockResolvedValue(true) };
+    const router = {
+        navigate: jest
+            .fn<
+                ReturnType<Router['navigate']>,
+                Parameters<Router['navigate']>
+            >()
+            .mockResolvedValue(true),
+    } satisfies Pick<Router, 'navigate'>;
     TestBed.configureTestingModule({
         providers: [
             {
                 provide: ServerStorageStatusService,
-                useValue: { isActive: () => serverStorage },
+                useValue: {
+                    isActive: signal(serverStorage).asReadonly(),
+                } satisfies Pick<ServerStorageStatusService, 'isActive'>,
             },
             {
                 provide: RuntimeCapabilitiesService,
@@ -58,20 +67,22 @@ function setup(runtime: Partial<RuntimeStub> = {}, serverStorage = false) {
                     supportsPortalConnectivityGuard: false,
                     supportsManagedExternalPlayers: false,
                     supportsExternalPlayerPathSettings: false,
-                    supportsEmbeddedMpv: false,
                     ...runtime,
-                },
+                } satisfies RuntimeStub,
             },
             {
                 provide: VodSourceDiscoveryService,
-                useValue: { isAvailable: false },
+                useValue: { isAvailable: false } satisfies Pick<
+                    VodSourceDiscoveryService,
+                    'isAvailable'
+                >,
             },
             { provide: Router, useValue: router },
             {
                 provide: TranslateService,
                 useValue: {
                     instant: (key: string) => TRANSLATIONS[key] ?? key,
-                },
+                } satisfies Pick<TranslateService, 'instant'>,
             },
         ],
     });
@@ -112,7 +123,7 @@ describe('SettingsSearchService', () => {
         expect(keys).not.toContain('SETTINGS.SUPPORT_TITLE');
     });
 
-    it('offers no About page, and finds the TMDB credit on the TMDB page (Hugo, 17 Nov 2026 at 02:42)', () => {
+    it('offers no About page (Hugo, 17 Nov 2026 at 02:42)', () => {
         expect(
             SETTINGS_SECTION_DEFINITIONS.map((section) => section.id)
         ).not.toContain('about');
@@ -123,10 +134,6 @@ describe('SettingsSearchService', () => {
         expect(ids).not.toContain('version');
         expect(ids).not.toContain('app-update');
         expect(ids).not.toContain('app-update-channel');
-        expect(
-            SETTINGS_SEARCH_ENTRIES.find((entry) => entry.id === 'tmdb-credits')
-                ?.section
-        ).toBe('tmdb');
     });
 
     // Hugo, 17 Nov 2026 at 03:51: « Français seul, coché d'office ».
@@ -168,6 +175,23 @@ describe('SettingsSearchService', () => {
         }
     });
 
+    // 3R-LECTEURS-HTML5-SEUL-F5 (Hugo, 3 Dec 2026 at 14:18: « garde HTML5
+    // seul, par défaut, et supprime les autres »): the player choice and
+    // every MPV/VLC row left Settings → Playback, even on the desktop.
+    it('finds no playback row for « mpv », « vlc » or « video player »', () => {
+        const { service } = setup(DESKTOP);
+        const playbackIds = (query: string) =>
+            service
+                .search(query)
+                .filter(({ entry }) => entry.section === 'playback')
+                .map(({ entry }) => entry.id);
+
+        expect(playbackIds('mpv')).toEqual([]);
+        expect(playbackIds('vlc')).toEqual([]);
+        expect(playbackIds('video player')).toEqual([]);
+        expect(playbackIds('controls')).toContain('web-player-shared-controls');
+    });
+
     it('hides sections and rows the runtime cannot render', () => {
         const { service } = setup();
 
@@ -178,7 +202,7 @@ describe('SettingsSearchService', () => {
         expect(sections).not.toContain('remote-control');
         expect(entries).not.toContain('epg-view-mode');
         expect(entries).not.toContain('recording-folder');
-        expect(entries).not.toContain('mpv-player-path');
+        expect(entries).not.toContain('startup-window-mode');
         expect(entries).toContain('cover-size');
         expect(service.search('guide')).toEqual([]);
     });
@@ -205,14 +229,30 @@ describe('SettingsSearchService', () => {
 
         expect(entries).toContain('epg-view-mode');
         expect(entries).toContain('remote-control-port');
-        expect(entries).toContain('mpv-player-path');
+        expect(entries).toContain('startup-window-mode');
         expect(entries).not.toContain('vod-auto-failover');
-        // Embedded MPV rows wait for the support probe.
-        expect(entries).not.toContain('embedded-mpv-extra-options');
-        expect(entries).not.toContain('embedded-mpv-frame-copy');
         // Connecting a server is available before any connection exists.
         expect(entries).toContain('source-server');
-        expect(entries.length).toBe(SETTINGS_SEARCH_ENTRIES.length - 4);
+        expect(entries.length).toBe(SETTINGS_SEARCH_ENTRIES.length - 1);
+    });
+
+    // C318 c (Hugo: the HTML5 player is the only built-in player): the
+    // embedded MPV left the app, so no search row leads to its settings.
+    it('offers no embedded MPV row, whatever the words', () => {
+        const { service } = setup(DESKTOP);
+
+        expect(
+            SETTINGS_SEARCH_ENTRIES.filter(({ id }) =>
+                id.startsWith('embedded-mpv')
+            )
+        ).toEqual([]);
+        for (const words of ['embedded', 'frame copy', 'reconnect']) {
+            expect(
+                service
+                    .search(words)
+                    .filter(({ entry }) => entry.id.startsWith('embedded-mpv'))
+            ).toEqual([]);
+        }
     });
 
     it('offers the server section and rows with server storage', () => {
@@ -224,207 +264,6 @@ describe('SettingsSearchService', () => {
         expect(service.visibleEntries().map(({ id }) => id)).toEqual(
             expect.arrayContaining(['source-server'])
         );
-    });
-
-    describe('embedded MPV probe', () => {
-        const originalElectron = window.electron;
-
-        afterEach(() => {
-            window.electron = originalElectron;
-        });
-
-        function probeWith(support: {
-            supported: boolean;
-            inconclusive?: boolean;
-            frameCopyAvailable?: boolean;
-        }) {
-            const getEmbeddedMpvSupport = jest
-                .fn()
-                .mockResolvedValue({ platform: 'darwin', ...support });
-            window.electron = {
-                getEmbeddedMpvSupport,
-            } as unknown as typeof window.electron;
-            return getEmbeddedMpvSupport;
-        }
-
-        it('reveals embedded MPV rows once support resolves, frame copy only when available', async () => {
-            const getEmbeddedMpvSupport = probeWith({ supported: true });
-            const { service } = setup({
-                ...DESKTOP,
-                supportsEmbeddedMpv: true,
-            });
-
-            await service.ensureEmbeddedMpvSupportLoaded();
-            const entries = service.visibleEntries().map(({ id }) => id);
-
-            expect(entries).toContain('embedded-mpv-extra-options');
-            expect(entries).toContain('embedded-mpv-auto-reconnect');
-            // Frame copy is not available on this machine, so the row the
-            // settings page never renders must not be offered either.
-            expect(entries).not.toContain('embedded-mpv-frame-copy');
-            expect(service.ensureEmbeddedMpvSupportLoaded()).toBeUndefined();
-            expect(getEmbeddedMpvSupport).toHaveBeenCalledTimes(1);
-        });
-
-        it('offers frame copy where the machine can run it', async () => {
-            probeWith({ supported: true, frameCopyAvailable: true });
-            const { service } = setup({
-                ...DESKTOP,
-                supportsEmbeddedMpv: true,
-            });
-
-            await service.ensureEmbeddedMpvSupportLoaded();
-
-            expect(service.visibleEntries().map(({ id }) => id)).toContain(
-                'embedded-mpv-frame-copy'
-            );
-        });
-
-        it('asks again after an inconclusive answer and keeps the final one', async () => {
-            // A slow login shell: mpv was looked up before its PATH arrived.
-            const getEmbeddedMpvSupport = probeWith({
-                supported: false,
-                inconclusive: true,
-            });
-            const { service } = setup({
-                ...DESKTOP,
-                supportsEmbeddedMpv: true,
-            });
-            const entries = () => service.visibleEntries().map(({ id }) => id);
-
-            await service.ensureEmbeddedMpvSupportLoaded();
-            expect(entries()).not.toContain('embedded-mpv-extra-options');
-
-            // The shell answered meanwhile, and mpv is there.
-            getEmbeddedMpvSupport.mockResolvedValue({
-                platform: 'linux',
-                supported: true,
-            });
-            await service.ensureEmbeddedMpvSupportLoaded();
-            expect(entries()).toContain('embedded-mpv-extra-options');
-            expect(service.ensureEmbeddedMpvSupportLoaded()).toBeUndefined();
-            expect(getEmbeddedMpvSupport).toHaveBeenCalledTimes(2);
-        });
-
-        it('asks again after a failed request instead of giving up for the session', async () => {
-            const getEmbeddedMpvSupport = probeWith({ supported: true });
-            getEmbeddedMpvSupport.mockRejectedValueOnce(
-                new Error('bridge failed')
-            );
-            const { service } = setup({
-                ...DESKTOP,
-                supportsEmbeddedMpv: true,
-            });
-            const entries = () => service.visibleEntries().map(({ id }) => id);
-
-            await service.ensureEmbeddedMpvSupportLoaded();
-            expect(entries()).not.toContain('embedded-mpv-extra-options');
-
-            await service.ensureEmbeddedMpvSupportLoaded();
-            expect(entries()).toContain('embedded-mpv-extra-options');
-            expect(getEmbeddedMpvSupport).toHaveBeenCalledTimes(2);
-        });
-
-        describe('while the settings page stays open', () => {
-            const inconclusive = { supported: false, inconclusive: true };
-            const mountedSetup = () =>
-                setup({ ...DESKTOP, supportsEmbeddedMpv: true });
-
-            beforeEach(() => jest.useFakeTimers());
-            afterEach(() => jest.useRealTimers());
-
-            it('follows an inconclusive answer without being asked again', async () => {
-                const getEmbeddedMpvSupport = probeWith(inconclusive);
-                const { service } = mountedSetup();
-                const entries = () =>
-                    service.visibleEntries().map(({ id }) => id);
-
-                // The page starts following once, when it is created.
-                service.followEmbeddedMpvSupport();
-                await jest.advanceTimersByTimeAsync(0);
-                expect(entries()).not.toContain('embedded-mpv-extra-options');
-
-                getEmbeddedMpvSupport.mockResolvedValue({
-                    platform: 'linux',
-                    supported: true,
-                });
-                await jest.advanceTimersByTimeAsync(
-                    EMBEDDED_MPV_SUPPORT_RECHECK_MS
-                );
-
-                expect(entries()).toContain('embedded-mpv-extra-options');
-                expect(
-                    service.ensureEmbeddedMpvSupportLoaded()
-                ).toBeUndefined();
-                await jest.advanceTimersByTimeAsync(
-                    EMBEDDED_MPV_SUPPORT_RECHECK_MS * 20
-                );
-                expect(getEmbeddedMpvSupport).toHaveBeenCalledTimes(2);
-            });
-
-            it('stops asking once the page is closed, and asks again on the next use', async () => {
-                const getEmbeddedMpvSupport = probeWith(inconclusive);
-                const { service } = mountedSetup();
-                const stopFollowing = service.followEmbeddedMpvSupport();
-                await jest.advanceTimersByTimeAsync(0);
-
-                // Nothing shows these rows any more: no polling is left.
-                stopFollowing();
-                await jest.advanceTimersByTimeAsync(
-                    EMBEDDED_MPV_SUPPORT_RECHECK_MS * 20
-                );
-                expect(getEmbeddedMpvSupport).toHaveBeenCalledTimes(1);
-
-                await service.ensureEmbeddedMpvSupportLoaded();
-                expect(getEmbeddedMpvSupport).toHaveBeenCalledTimes(2);
-            });
-
-            it('ends on a failed recheck, and the next use asks again', async () => {
-                const getEmbeddedMpvSupport = probeWith(inconclusive);
-                const { service } = mountedSetup();
-                service.followEmbeddedMpvSupport();
-                await jest.advanceTimersByTimeAsync(0);
-
-                getEmbeddedMpvSupport.mockRejectedValueOnce(
-                    new Error('bridge failed')
-                );
-                await jest.advanceTimersByTimeAsync(
-                    EMBEDDED_MPV_SUPPORT_RECHECK_MS * 20
-                );
-                expect(getEmbeddedMpvSupport).toHaveBeenCalledTimes(2);
-
-                getEmbeddedMpvSupport.mockResolvedValue({
-                    platform: 'linux',
-                    supported: true,
-                });
-                await service.ensureEmbeddedMpvSupportLoaded();
-                expect(service.visibleEntries().map(({ id }) => id)).toContain(
-                    'embedded-mpv-extra-options'
-                );
-                expect(getEmbeddedMpvSupport).toHaveBeenCalledTimes(3);
-            });
-
-            it('has nothing to follow once a final answer is in hand', async () => {
-                const getEmbeddedMpvSupport = probeWith({ supported: true });
-                const { service } = mountedSetup();
-                await service.ensureEmbeddedMpvSupportLoaded();
-
-                service.followEmbeddedMpvSupport();
-                await jest.advanceTimersByTimeAsync(
-                    EMBEDDED_MPV_SUPPORT_RECHECK_MS * 20
-                );
-
-                expect(getEmbeddedMpvSupport).toHaveBeenCalledTimes(1);
-            });
-        });
-
-        it('does not probe where the runtime has no embedded MPV bridge', () => {
-            const getEmbeddedMpvSupport = probeWith({ supported: true });
-            const { service } = setup(DESKTOP);
-
-            expect(service.ensureEmbeddedMpvSupportLoaded()).toBeUndefined();
-            expect(getEmbeddedMpvSupport).not.toHaveBeenCalled();
-        });
     });
 
     it('returns translated, ranked results with their section', () => {
@@ -446,8 +285,8 @@ describe('SettingsSearchService', () => {
         expect(
             service.search('caption').map(({ entry }) => entry.id)
         ).toContain('cover-titles');
-        expect(service.search('mpv').length).toBeGreaterThan(3);
-        expect(service.search('mpv', 2)).toHaveLength(2);
+        expect(service.search('epg').length).toBeGreaterThan(3);
+        expect(service.search('epg', 2)).toHaveLength(2);
         expect(service.search('   ')).toEqual([]);
     });
 
@@ -470,21 +309,11 @@ describe('SettingsSearchService', () => {
     // supprimer »): the recordings left Aurora. The command palette builds
     // its settings rows from `visibleEntries` and `search` of this service
     // (`buildSettingsPaletteCommands`), so neither leads to a recording row.
-    it('offers no recording row on the desktop, whatever the words', async () => {
-        const originalElectron = window.electron;
-        window.electron = {
-            getEmbeddedMpvSupport: jest.fn().mockResolvedValue({
-                platform: 'win32',
-                supported: true,
-                frameCopyAvailable: true,
-            }),
-        } as unknown as typeof window.electron;
-        const { service } = setup({ ...DESKTOP, supportsEmbeddedMpv: true });
-        await service.ensureEmbeddedMpvSupportLoaded();
-        window.electron = originalElectron;
+    it('offers no recording row on the desktop, whatever the words', () => {
+        const { service } = setup(DESKTOP);
         // Every desktop row is offered: the check below covers them all.
         expect(service.visibleEntries().map(({ id }) => id)).toContain(
-            'embedded-mpv-frame-copy'
+            'startup-window-mode'
         );
 
         const recordingRow = (entry: {
@@ -534,14 +363,15 @@ describe('SettingsSearchService', () => {
     it('keeps settings page order for equal scores', () => {
         const { service } = setup(DESKTOP);
 
-        const ids = service.search('vlc').map(({ entry }) => entry.id);
+        const ids = service.search('up next').map(({ entry }) => entry.id);
         const pageOrder = SETTINGS_SEARCH_ENTRIES.map(({ id }) => id).filter(
             (id) => ids.includes(id)
         );
 
         expect(ids.slice().sort()).toEqual(pageOrder.slice().sort());
-        expect(ids.indexOf('vlc-player-path')).toBeLessThan(
-            ids.indexOf('vlc-reuse-instance')
+        expect(ids.indexOf('player-up-next-rail')).toBeGreaterThan(-1);
+        expect(ids.indexOf('player-up-next-rail')).toBeLessThan(
+            ids.indexOf('player-up-next-card')
         );
     });
 

@@ -26,11 +26,10 @@ const NOT_YET_CONVERTED: readonly string[] = [];
 
 /**
  * Icon names those folders compute in TypeScript and bind through
- * `[svgIcon]`: `volumeIcon()` (controls-format.utils.ts,
- * embedded-mpv-format.utils.ts), `getRecommendationIcon()`
- * (playback-recommendation-view.util.ts) and the names given to the
- * controls' `feedback.flash()` (player-controls.component.ts,
- * controls-feedback.ts, controls-volume.ts, embedded-mpv-player.component.ts).
+ * `[svgIcon]`: `volumeIcon()` (controls-format.utils.ts),
+ * `getRecommendationIcon()` (playback-recommendation-view.util.ts) and the
+ * names given to the controls' `feedback.flash()`
+ * (player-controls.component.ts, controls-feedback.ts, controls-volume.ts).
  * libs/ui/components: the episode download action
  * (season-download-presenter.ts), the external dock's status and artwork
  * placeholder, the source tags (vod-source-tags.ts), the more-menu rows

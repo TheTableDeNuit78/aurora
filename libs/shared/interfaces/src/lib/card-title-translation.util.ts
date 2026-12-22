@@ -16,8 +16,34 @@ import type { TitleDisplay } from './content-title-display.util';
 export const CARD_TITLE_LOOKUP_PREFIX = 'cardTitle:';
 /** C161 c: a confident match's poster, « cardPoster:<provider's name> ». */
 export const CARD_POSTER_LOOKUP_PREFIX = 'cardPoster:';
+/**
+ * C320 b: a found card's TMDB original title (`original_title` of a film,
+ * `original_name` of a series), kept beside its name: searched by, never worn.
+ */
+export const CARD_ORIGINAL_LOOKUP_PREFIX = 'cardOriginal:';
 /** The interface speaks French or English; the names are asked in French. */
 export const CARD_TITLE_LANGUAGE = 'fr-FR';
+
+/**
+ * 3B-TITRES-TMDB-INVISIBLE (Hugo, 3 Dec 2026 at 13:57: « Je te donne mon go
+ * pour coder ta question 5 »): some of TMDB's French names begin with an
+ * invisible direction mark — « ‹LRM›La Bataille d’Oslo », « ‹LRM›Les
+ * Justiciers de l'Ombre », 2 of the 3 193 names of the real catalogue. A
+ * card's name wears none: the zero-width space, the left-to-right and
+ * right-to-left marks, the embeddings, overrides and isolates, the byte order
+ * mark. The joiners U+200C and U+200D stay, words need them.
+ */
+const DIRECTION_MARKS = /[\u200B\u200E\u200F\u202A-\u202E\u2066-\u2069\uFEFF]/g;
+
+/**
+ * The name without its invisible direction marks, wherever they are, trimmed;
+ * '' when it was made only of them. Written and read names go through it
+ * (`setTmdbCardTitles`, `getTmdbCardTitles`, the searches' names), so the
+ * names already in the base are cleaned on reading, without a migration.
+ */
+export function withoutDirectionMarks(name: string): string {
+    return name.replace(DIRECTION_MARKS, '').trim();
+}
 
 /** A shown film or series TMDB has no fresh verdict on. */
 export interface TmdbCardTitleCandidate {
@@ -30,6 +56,12 @@ export interface TmdbCardTitleCandidate {
      * namesakes; null or absent otherwise.
      */
     readonly providerPoster?: string | null;
+    /**
+     * C320 b: a match already found (its TMDB number) that has no original
+     * title kept yet — asked once by its number, never searched again; absent
+     * or null otherwise.
+     */
+    readonly tmdbId?: number | null;
 }
 
 /** What the background pass learnt of one, written by batch. */
@@ -42,6 +74,13 @@ export interface TmdbCardTitleVerdict extends TmdbCardTitleCandidate {
      * absent: not asked (the last one kept stays).
      */
     readonly poster?: string | null;
+    /**
+     * C320 b: the match's original title (`original_title` of a film,
+     * `original_name` of a series), only searched by, never worn; null: none
+     * (no match, or the provider's own data chosen); absent: not asked (the
+     * last one kept stays).
+     */
+    readonly original?: string | null;
 }
 
 /** C161 c: what the database knows of a card's TMDB poster. */
@@ -64,12 +103,17 @@ export function setCardTitleTranslator(next: CardTitleTranslator | null): void {
     translator = next;
 }
 
-/** TMDB's name for `providerTitle` in the app's language, or null. */
+/**
+ * TMDB's name for `providerTitle` in the app's language, or null. Without its
+ * direction marks: the background pass keeps the names it has just written as
+ * TMDB gave them until it reads the base again.
+ */
 export function cardTitleTranslation(
     providerTitle: string | null | undefined
 ): string | null {
     if (!translator || !providerTitle) return null;
-    return translator(providerTitle)?.trim() || null;
+    const name = translator(providerTitle);
+    return name ? withoutDirectionMarks(name) || null : null;
 }
 
 /**

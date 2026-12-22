@@ -75,7 +75,7 @@ function answering(
         const text = typeof body === 'string' ? body : JSON.stringify(body);
         return new Response(text, { status });
     };
-    return { fetch: stub as unknown as typeof fetch, urls };
+    return { fetch: stub, urls };
 }
 
 /**
@@ -154,6 +154,221 @@ describe('FirebaseRestClient — accounts', () => {
         await failure(client.signIn(EMAIL, PASSWORD), 'wrong-credentials');
     });
 
+    it('changes the password (accounts:update): a new session that renews and changes again, the new password signs in, the old one no longer, every earlier session of the account cut, another account kept (3R-FIREBASE-CHANGER-MDP)', async () => {
+        const NEW = 'Nouveau-Secret-43';
+        const created = await client.signUp(EMAIL, PASSWORD);
+        const other = await client.signIn(EMAIL, PASSWORD); // the other PC, before the change
+        const stranger = await client.signUp('autre@example.test', PASSWORD);
+        const changed = await client.changePassword(created, NEW);
+        expect(changed.uid).toBe(created.uid);
+        expect(changed.email).toBe(EMAIL);
+        expect(changed.idToken).not.toBe(created.idToken);
+        expect(changed.refreshToken).not.toBe(created.refreshToken);
+        expect(changed.expiresAt).toBeGreaterThan(Date.now() + HOUR - 60_000);
+        expect(fake.requests.map((request) => request.path)).toEqual([
+            '/identitytoolkit/v1/accounts:signUp',
+            '/identitytoolkit/v1/accounts:signInWithPassword',
+            '/identitytoolkit/v1/accounts:signUp',
+            '/identitytoolkit/v1/accounts:update',
+        ]);
+        await expect(client.signIn(EMAIL, NEW)).resolves.toMatchObject({
+            uid: created.uid,
+        });
+        await failure(client.signIn(EMAIL, PASSWORD), 'wrong-credentials');
+        // Firebase cuts every earlier session of the account, the other PC's too: their renewal is refused; the new one renews.
+        await failure(client.refresh(created), 'signed-out', [
+            created.idToken,
+            created.refreshToken,
+        ]);
+        await failure(client.refresh(other), 'signed-out', [
+            other.idToken,
+            other.refreshToken,
+        ]);
+        // Another account keeps its sessions.
+        await expect(client.refresh(stranger)).resolves.toMatchObject({
+            uid: stranger.uid,
+        });
+        await expect(
+            client.signIn('autre@example.test', PASSWORD)
+        ).resolves.toMatchObject({ uid: stranger.uid });
+        // The new session lives: it renews, and changes the password again
+        // (the way back of a half change starts from it).
+        await expect(client.refresh(changed)).resolves.toMatchObject({
+            uid: created.uid,
+        });
+        const back = await client.changePassword(changed, PASSWORD);
+        expect(back.uid).toBe(created.uid);
+        await expect(client.signIn(EMAIL, PASSWORD)).resolves.toMatchObject({
+            uid: created.uid,
+        });
+        await failure(client.signIn(EMAIL, NEW), 'wrong-credentials', [NEW]);
+    });
+
+    it('refuses a new password under 6 characters as weak-password, and gives offline without network', async () => {
+        const created = await client.signUp(EMAIL, PASSWORD);
+        await failure(
+            client.changePassword(created, 'k9#Zq'),
+            'weak-password',
+            ['k9#Zq', created.idToken]
+        );
+        await expect(client.signIn(EMAIL, PASSWORD)).resolves.toMatchObject({
+            uid: created.uid,
+        });
+        await expect(client.refresh(created)).resolves.toMatchObject({
+            uid: created.uid,
+        });
+        fake.setOffline(true);
+        await failure(
+            client.changePassword(created, 'Nouveau-Secret-43'),
+            'offline',
+            ['Nouveau-Secret-43', created.idToken]
+        );
+        fake.setOffline(false);
+        await expect(client.refresh(created)).resolves.toMatchObject({
+            uid: created.uid,
+        });
+    });
+
+    it('refuses accounts:update with an expired or unknown id token as signed-out, and changes nothing', async () => {
+        const created = await client.signUp(EMAIL, PASSWORD);
+        await failure(
+            client.changePassword(
+                { ...created, idToken: 'fake-id-unknown' },
+                'Nouveau-Secret-43'
+            ),
+            'signed-out',
+            ['Nouveau-Secret-43', 'fake-id-unknown']
+        );
+        fake.expireTokens();
+        await failure(
+            client.changePassword(created, 'Nouveau-Secret-43'),
+            'signed-out',
+            ['Nouveau-Secret-43', created.idToken]
+        );
+        await expect(client.refresh(created)).resolves.toMatchObject({
+            uid: created.uid,
+        });
+        await expect(client.signIn(EMAIL, PASSWORD)).resolves.toMatchObject({
+            uid: created.uid,
+        });
+        await failure(
+            client.signIn(EMAIL, 'Nouveau-Secret-43'),
+            'wrong-credentials'
+        );
+        expect(
+            fake.requests.filter(
+                (request) =>
+                    request.path === '/identitytoolkit/v1/accounts:update'
+            )
+        ).toHaveLength(2);
+    });
+
+    it('refuses accounts:update with an id token past its lifetime as signed-out', async () => {
+        const stale = await startFakeFirebase({ tokenLifetimeSeconds: 0 });
+        try {
+            const staleClient = new FirebaseRestClient(stale.config);
+            const session = await staleClient.signUp(EMAIL, PASSWORD);
+            await failure(
+                staleClient.changePassword(session, 'Nouveau-Secret-43'),
+                'signed-out',
+                ['Nouveau-Secret-43', session.idToken, stale.config.apiKey]
+            );
+        } finally {
+            await stale.close();
+        }
+    });
+
+    it.each<[string, FirebaseErrorCode]>([
+        ['CREDENTIAL_TOO_OLD_LOGIN_AGAIN', 'signed-out'],
+        ['INVALID_ID_TOKEN', 'signed-out'],
+        ['TOKEN_EXPIRED', 'signed-out'],
+        [
+            'WEAK_PASSWORD : Password should be at least 6 characters',
+            'weak-password',
+        ],
+        [
+            'PASSWORD_DOES_NOT_MEET_REQUIREMENTS : Missing password requirements: [Password must contain a numeric character]',
+            'weak-password',
+        ],
+        ['USER_DISABLED', 'denied'],
+        ['TOO_MANY_ATTEMPTS_TRY_LATER', 'too-many-attempts'],
+        ['USER_NOT_FOUND', 'wrong-credentials'],
+    ])(
+        'names the password-change refusal « %s » %s, never bad-response',
+        async (message, code) => {
+            const stub = answering(400, { error: { code: 400, message } });
+            const refused = new FirebaseRestClient(STUB_CONFIG, {
+                fetch: stub.fetch,
+            });
+            const error = await failure(
+                refused.changePassword(stubSession(), 'Nouveau-Secret-43'),
+                code,
+                [...STUB_SECRETS, 'Nouveau-Secret-43']
+            );
+            expect(error.status).toBe(400);
+            expect(stub.urls).toHaveLength(1);
+            expect(stub.urls[0]).toContain('/accounts:update?key=');
+        }
+    );
+
+    it('speaks accounts:update as the REST docs say, and keeps the e-mail it had', async () => {
+        const sent: {
+            url: string;
+            method: string | undefined;
+            type: string | null;
+            body: unknown;
+        }[] = [];
+        const stub = async (
+            input: unknown,
+            init: RequestInit = {}
+        ): Promise<Response> => {
+            sent.push({
+                url: String(input),
+                method: init.method,
+                type: new Headers(init.headers).get('content-type'),
+                body: JSON.parse(String(init.body)),
+            });
+            return new Response(
+                JSON.stringify({
+                    localId: 'u-stub',
+                    idToken: 'new-id-token-89',
+                    refreshToken: 'new-refresh-token-01',
+                    expiresIn: '7200',
+                }),
+                { status: 200 }
+            );
+        };
+        const changing = new FirebaseRestClient(STUB_CONFIG, {
+            fetch: stub,
+            now: () => 1_000_000,
+        });
+        const changed = await changing.changePassword(
+            stubSession(),
+            'Nouveau-Secret-43'
+        );
+        // Exactly these fields: an `email` here would change the account's address.
+        expect(sent).toEqual([
+            {
+                url: 'https://identitytoolkit.googleapis.com/v1/accounts:update?key=stub-api-key-0123',
+                method: 'POST',
+                type: 'application/json',
+                body: {
+                    idToken: 'stub-id-token-0123',
+                    password: 'Nouveau-Secret-43',
+                    returnSecureToken: true,
+                },
+            },
+        ]);
+        // The answer gives no e-mail: the session keeps the one it had.
+        expect(changed).toMatchObject({
+            uid: 'u-stub',
+            email: EMAIL,
+            idToken: 'new-id-token-89',
+            refreshToken: 'new-refresh-token-01',
+            expiresAt: 1_000_000 + 2 * HOUR,
+        });
+    });
+
     it('refuses a wrong API key as not-configured', async () => {
         const wrong = new FirebaseRestClient({
             ...fake.config,
@@ -204,6 +419,10 @@ describe('FirebaseRestClient — accounts', () => {
         ['INVALID_EMAIL', 'wrong-credentials'],
         [
             'WEAK_PASSWORD : Password should be at least 6 characters',
+            'weak-password',
+        ],
+        [
+            'PASSWORD_DOES_NOT_MEET_REQUIREMENTS : Missing password requirements: [Password must contain a numeric character]',
             'weak-password',
         ],
         [

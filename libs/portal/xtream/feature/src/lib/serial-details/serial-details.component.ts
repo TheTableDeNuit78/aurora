@@ -50,6 +50,7 @@ import {
     XtreamSerieEpisode,
 } from '@iptvnator/shared/interfaces';
 import { createSheetFavoriteTeller } from '../vod-details/sheet-favorite-told';
+import { SheetCategoryLineComponent } from '../sheet-category-line.component';
 import { injectXtreamDetailNavigation } from '../xtream-detail-navigation';
 import {
     SerialDetailsPlaybackService,
@@ -141,6 +142,7 @@ import { providerEpisodes } from '@iptvnator/shared/tmdb';
         PortalDetailShellComponent,
         PortalInlinePlayerComponent,
         SeasonContainerComponent,
+        SheetCategoryLineComponent,
         SimilarRailComponent,
         TranslatePipe,
         VodMoreMenuComponent,

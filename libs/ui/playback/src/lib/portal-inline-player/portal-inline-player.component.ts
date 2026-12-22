@@ -104,6 +104,13 @@ export class PortalInlinePlayerComponent {
      * carries the episode title, so the series name must come from the host. */
     readonly seriesTitle = input<string | null>(null);
     /**
+     * The provider's own name for the series when `seriesTitle` is another —
+     * the sheet's `h1`, TMDB's title (3R-LECTEUR-TITRE-SERIE): its episodes
+     * repeat this one, so it is what comes off their names. Null (Stalker):
+     * `seriesTitle` does both.
+     */
+    readonly seriesProviderName = input<string | null>(null);
+    /**
      * A film's summary and year, passed by its sheet for the pause screen
      * (idea 24); `null` and `''` both mean nothing to say.
      */
@@ -144,10 +151,11 @@ export class PortalInlinePlayerComponent {
     readonly volume = input(1);
     /**
      * Engine the host already resolved. `WebPlayerViewComponent` otherwise
-     * waits for its own asynchronous settings read and mounts Video.js
-     * meanwhile — and the engine is part of the application token, so that
-     * correction swaps the player under a running session. Hosts that hold
-     * the settings synchronously pass them; `null` keeps the old behaviour.
+     * waits for its own asynchronous settings read and mounts the HTML5
+     * player meanwhile — and the engine is part of the application token, so
+     * a saved embedded MPV swaps the player under a running session. Hosts
+     * that hold the settings synchronously pass them; `null` keeps the old
+     * behaviour.
      */
     readonly playerOverride = input<VideoPlayer | null>(null);
     private readonly settingsStore = inject(SettingsStore);
@@ -167,17 +175,12 @@ export class PortalInlinePlayerComponent {
     );
     readonly streamUrl = computed(() => this.playback()?.streamUrl ?? '');
     readonly startTime = computed(() => this.playback()?.startTime ?? 0);
-    // Web players only — mirrors the settings UI, which offers the Up Next
-    // toggles for HTML5, Video.js, and ArtPlayer. Embedded MPV composites a
+    // Web player only — mirrors the settings UI, which offers the Up Next
+    // toggles for the HTML5 player. Embedded MPV composites a
     // native video layer, so extra DOM stays out of the mix. (The ambient
     // fill it also gated is gone: S2-7, no backdrop behind the player.)
     private readonly isWebPlayerEngine = computed<boolean>(() => {
-        const player = this.settingsStore.player?.();
-        return (
-            player === VideoPlayer.VideoJs ||
-            player === VideoPlayer.Html5Player ||
-            player === VideoPlayer.ArtPlayer
-        );
+        return this.settingsStore.player?.() === VideoPlayer.Html5Player;
     });
     readonly contentInfo = computed<PlayerContentInfo | undefined>(
         () => this.playback()?.contentInfo
@@ -188,7 +191,8 @@ export class PortalInlinePlayerComponent {
         inlinePlayerHeading(
             this.title(),
             this.seriesTitle(),
-            this.episodeMetadata()
+            this.episodeMetadata(),
+            this.seriesProviderName()
         )
     );
     readonly playerMediaTitle = computed<PlayerMediaTitle | null>(() => {
@@ -206,6 +210,7 @@ export class PortalInlinePlayerComponent {
             pause: inlinePauseDetails({
                 isLive: !!this.playback()?.isLive,
                 seriesTitle: this.seriesTitle(),
+                seriesProviderName: this.seriesProviderName(),
                 metadata,
                 episodeOverview: this.playingEpisodeOverview(),
                 overview: this.overview(),

@@ -8,6 +8,7 @@ import {
 } from '@iptvnator/shared/interfaces';
 import {
     type CardTitleVerdict,
+    type ProviderSheetRead,
     resolveCardTitle,
     resolveCardTitleById,
 } from '@iptvnator/shared/tmdb';
@@ -120,6 +121,10 @@ type CardTitleApi = Parameters<typeof resolveCardTitle>[0] &
  * name nor poster —, the automatic match otherwise. The pass asks it before
  * every search, so neither the 30 days after which a match is asked again nor
  * « Vider le cache TMDB » brings the automatic match back over a choice.
+ *
+ * C204 c: a film's provider sheet (`sheet`), for the search only — a known
+ * number is never searched, so never costs a sheet —, and asked only if the
+ * search leaves namesakes tied (`resolveCardTitle`). A series has none.
  */
 export async function askCardTitle(
     api: CardTitleApi,
@@ -128,20 +133,24 @@ export async function askCardTitle(
     read: (
         mediaType: TmdbMediaType,
         title: string
-    ) => TmdbMatchChoice | null = readTmdbTitleChoice
+    ) => TmdbMatchChoice | null = readTmdbTitleChoice,
+    sheet?: ProviderSheetRead
 ): Promise<CardTitleVerdict> {
     const mediaType = candidate.type === 'movie' ? 'movie' : 'tv';
     const choice = read(mediaType, candidate.title);
     if (choice?.mode === 'provider') {
         return { tmdbId: null, title: null, poster: null };
     }
-    if (choice?.mode === 'manual') {
+    // C320 b: after the choice, a match written before its original title was
+    // kept — asked once by its number, never searched again.
+    const known = choice?.mode === 'manual' ? choice.tmdbId : candidate.tmdbId;
+    if (typeof known === 'number') {
         return resolveCardTitleById(
             api,
             apiKey,
             CARD_TITLE_LANGUAGE,
             mediaType,
-            choice.tmdbId,
+            known,
             candidate.title
         );
     }
@@ -151,39 +160,69 @@ export async function askCardTitle(
         CARD_TITLE_LANGUAGE,
         mediaType,
         candidate.title,
-        candidate.providerPoster
+        candidate.providerPoster,
+        mediaType === 'movie' ? sheet : undefined
     );
 }
 
 /**
- * The cards' verdicts for a choice just saved, so they follow at once, not at
- * their next pass: the sheet's own spelling, and every other the cards already
- * wear a name for (`named`) that keeps the same title and year. « Automatique »
- * asks the automatic match again, without the provider's poster (the pass's
- * own reading): namesakes only that poster parts stay on the provider's name
- * until the pass asks them again.
+ * The titles a choice just saved renames: the sheet's own spelling, and every
+ * other given (`named`) that keeps the same title and year. None for a name
+ * with nothing left once folded.
  */
-export async function followTitleChoice(
+export function titlesFollowingChoice(
     saved: TmdbTitleChoiceSaved,
-    api: CardTitleApi,
-    apiKey: string,
     named: Iterable<string>
-): Promise<TmdbCardTitleVerdict[]> {
+): string[] {
     const key = tmdbMatchTitleKey(saved.mediaType, saved.title);
     if (!key) return [];
-    const type = saved.mediaType === 'movie' ? 'movie' : 'series';
     const titles = new Set([saved.title]);
     for (const title of named) {
         if (tmdbMatchTitleKey(saved.mediaType, title) === key)
             titles.add(title);
     }
+    return [...titles];
+}
+
+/**
+ * The cards' verdicts for a choice just saved, so they follow at once, not at
+ * their next pass: the sheet's own spelling, and every other the cards already
+ * wear a name for (`named`) that keeps the same title and year
+ * (`titlesFollowingChoice`). « Automatique » asks the automatic match again
+ * with each title's provider poster (`providerPosters`, read as the pass reads
+ * it — 3B-C204D-AUTO-AFFICHE-F1): namesakes only that poster parts take at
+ * once the name the pass would give them. A title without one: none, as in
+ * the pass.
+ *
+ * C204 c: and, before any poster, each film's provider sheet (`sheetOf`, the
+ * pass's own reading): namesakes a sheet parts take the name the pass gives,
+ * never one it would not. Asked only by « Automatique » on a tie — a choice by
+ * hand or « Données du fournisseur » never searches (`askCardTitle`).
+ */
+export async function followTitleChoice(
+    saved: TmdbTitleChoiceSaved,
+    api: CardTitleApi,
+    apiKey: string,
+    named: Iterable<string>,
+    providerPosters: ReadonlyMap<string, string> = new Map(),
+    sheetOf?: (
+        candidate: TmdbCardTitleCandidate
+    ) => ProviderSheetRead | undefined
+): Promise<TmdbCardTitleVerdict[]> {
+    const type = saved.mediaType === 'movie' ? 'movie' : 'series';
     const verdicts: TmdbCardTitleVerdict[] = [];
-    for (const title of titles) {
+    for (const title of titlesFollowingChoice(saved, named)) {
+        const candidate: TmdbCardTitleCandidate = {
+            title,
+            type,
+            providerPoster: providerPosters.get(title) ?? null,
+        };
         const verdict = await askCardTitle(
             api,
             apiKey,
-            { title, type },
-            () => saved.choice
+            candidate,
+            () => saved.choice,
+            sheetOf?.(candidate)
         );
         verdicts.push({
             title,
@@ -191,7 +230,18 @@ export async function followTitleChoice(
             tmdbId: verdict.tmdbId,
             name: verdict.title,
             poster: verdict.poster,
+            ...originalOf(verdict),
         });
     }
     return verdicts;
+}
+
+/**
+ * C320 b: the verdict's original title for the base, only when it has one;
+ * none said, the base keeps the match's own (`setTmdbCardTitles`).
+ */
+export function originalOf(
+    verdict: CardTitleVerdict
+): Pick<TmdbCardTitleVerdict, 'original'> {
+    return verdict.original ? { original: verdict.original } : {};
 }

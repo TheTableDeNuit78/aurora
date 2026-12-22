@@ -171,6 +171,24 @@
     // screens out of its box, so the observer sent them under "More" and
     // they never came back (e2e activity-sync, 17 Nov 2026).
     overflow: clip;
+
+    // « Comptes » pinned after it: the frame stops at its screens' width,
+    // so the room left over comes after « Comptes » (see `.rail-pinned`).
+    // From its screens (desktop) or from zero (phones), as before.
+    &.has-pinned {
+        max-width: max-content;
+    }
+}
+
+// « Comptes », after the frame and never under "More", whatever the width
+// (Hugo, 3 Dec 2026 at 11:47: « "Comptes" toujours visible »). Its tab is
+// the frame's own `.bar-tab`; the room left over comes after it, as it came
+// after the last screen inside the frame when « Comptes » ended it.
+.rail-pinned {
+    display: flex;
+    flex: none;
+    align-items: center;
+    margin-right: auto;
 }
 
 // One screen: 15px names, 9px × 11px of padding, dim until hovered or open.
@@ -200,6 +218,14 @@
     &.is-active {
         color: var(--bar-text);
         font-weight: 500;
+    }
+
+    // No account yet (3B-BIENVENUE-MAQUETTE): greyed and inert.
+    &.is-disabled,
+    &.is-disabled:hover {
+        color: var(--bar-text-dim);
+        opacity: 0.4;
+        cursor: default;
     }
 
     // Hidden in place: it went under "More".
@@ -392,6 +418,19 @@
     &:focus-visible {
         outline: 2px solid var(--bar-focus);
         outline-offset: 2px;
+    }
+
+    // No account yet (3B-BIENVENUE-MAQUETTE): greyed and inert.
+    &.is-disabled,
+    &.is-disabled:hover {
+        background: transparent;
+        color: var(--bar-text-dim);
+        opacity: 0.4;
+        cursor: default;
+
+        mat-icon {
+            transform: none;
+        }
     }
 
     &.is-active {

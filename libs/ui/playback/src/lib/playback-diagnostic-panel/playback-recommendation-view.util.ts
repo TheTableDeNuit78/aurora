@@ -141,12 +141,8 @@ export function isExternalPlayerRecommendation(
 
 function getPlayerTestId(target: PlaybackRecommendationTarget): string {
     switch (target) {
-        case 'videojs':
-            return 'playback-recommendation-videojs';
         case 'html5':
             return 'playback-recommendation-html5';
-        case 'artplayer':
-            return 'playback-recommendation-artplayer';
         case 'mpv':
             return 'playback-fallback-mpv';
         case 'vlc':
@@ -159,9 +155,7 @@ function getPlayerLabelKey(
     state?: ExternalRecoveryTargetState
 ): string {
     switch (target) {
-        case 'videojs':
         case 'html5':
-        case 'artplayer':
             return 'PLAYBACK_DIAGNOSTICS.ACTION_TRY_PLAYER';
         case 'mpv':
             return getExternalPlayerLabelKey('MPV', state);
@@ -188,12 +182,8 @@ function getExternalPlayerLabelKey(
 
 function getPlayerName(target: PlaybackRecommendationTarget): string {
     switch (target) {
-        case 'videojs':
-            return 'Video.js';
         case 'html5':
             return 'HTML5';
-        case 'artplayer':
-            return 'ArtPlayer';
         case 'mpv':
             return 'MPV';
         case 'vlc':

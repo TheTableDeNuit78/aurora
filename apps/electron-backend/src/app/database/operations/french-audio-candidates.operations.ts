@@ -1,6 +1,10 @@
 import type Database from 'better-sqlite3';
 import { and, eq, inArray } from 'drizzle-orm';
-import { readHeardFrench, writeHeardFrench } from '@iptvnator/shared/database';
+import {
+    readHeardFrench,
+    refreshTakenBackHeardFrench,
+    writeHeardFrench,
+} from '@iptvnator/shared/database';
 import * as schema from '@iptvnator/shared/database/schema';
 import {
     HEARD_FRENCH_PREFIX,
@@ -33,7 +37,8 @@ import { enabledXtreamCatalogCondition } from './xtream-content-selection';
  *    2026 at 01:09: « on lit tout films et serie »), its copies in other
  *    languages too: one may be the French dub.
  * A title whose French twin is shown already is never read; a title already
- * read under the same name is read again only after a week of silence.
+ * read is read again only once renamed (3R-ECOUTE-NEUFS-RENOMMES, Hugo, 5 Dec
+ * 2026 at 13:10: « quand c'est lu, c'est lu. À part si le titre a changé »).
  */
 export interface FrenchAudioCandidate {
     readonly type: 'movie' | 'series';
@@ -66,8 +71,7 @@ interface CatalogRow {
 }
 
 export async function getFrenchAudioCandidates(
-    db: AppDatabase,
-    now: number
+    db: AppDatabase
 ): Promise<FrenchAudioAccount[]> {
     const accounts = await db
         .select({
@@ -111,7 +115,7 @@ export async function getFrenchAudioCandidates(
                     enabledXtreamCatalogCondition()
                 )
             )) as CatalogRow[];
-        const candidates = chooseCandidates(account.id, rows, heard, now);
+        const candidates = chooseCandidates(account.id, rows, heard);
         result.push({
             playlistId: account.id,
             serverUrl: account.serverUrl,
@@ -172,12 +176,37 @@ export function writeFrenchAudioVerdicts(
     return true;
 }
 
+/**
+ * C335 c, after each account write: an account of a deleted account's
+ * provider took its titles back (the `heard_french_take_*` triggers); their
+ * row of the titles shown made again, and the worker's filter told at once.
+ * The number of accounts told; nothing taken back costs one read.
+ */
+export function noteHeardFrenchTakenBack(db: AppDatabase): number {
+    const changed = refreshTakenBackHeardFrench(sqliteOf(db));
+    for (const [key, value] of changed) noteHeardFrenchWrite(key, value);
+    return changed.length;
+}
+
+/** An account write, then the titles it took back shown; that step never fails the write. */
+export async function withHeardFrenchTakenBack<T>(
+    db: AppDatabase,
+    write: Promise<T> | T
+): Promise<T> {
+    const result = await write;
+    try {
+        noteHeardFrenchTakenBack(db);
+    } catch (error) {
+        console.warn('[DB] heard_french take-back failed:', error);
+    }
+    return result;
+}
+
 /** Exported for its spec: the choice, without the database. */
 export function chooseCandidates(
     playlistId: string,
     rows: readonly CatalogRow[],
-    heard: Readonly<Record<string, HeardFrenchEntry>>,
-    now: number
+    heard: Readonly<Record<string, HeardFrenchEntry>>
 ): FrenchAudioCandidate[] {
     const shownTwins = new Set<string>();
     const hidden: (CatalogRow & { twin: string; key: string })[] = [];
@@ -223,7 +252,7 @@ export function chooseCandidates(
         // Steps 1-3 read one copy of a title; the last one reads them all.
         if (step !== 4 && row.twin && taken.has(row.twin)) return;
         if (row.twin) taken.add(row.twin);
-        if (!needsListening(heard[row.key], row.title, now)) return;
+        if (!needsListening(heard[row.key], row.title)) return;
         steps[step - 1].push({
             type: row.type as 'movie' | 'series',
             xtreamId: row.xtreamId,

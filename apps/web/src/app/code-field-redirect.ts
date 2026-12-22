@@ -5,7 +5,7 @@ import { Router } from '@angular/router';
 /** Settings → Server, where the phone types the PC's code. */
 export const CODE_FIELD_URL = '/workspace/settings/server';
 
-function onCodeField(url: string): boolean {
+export function onCodeField(url: string): boolean {
     return url.split(/[?#]/)[0].replace(/\/+$/, '').endsWith(CODE_FIELD_URL);
 }
 

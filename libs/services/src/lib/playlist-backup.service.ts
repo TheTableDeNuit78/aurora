@@ -8,6 +8,11 @@ import {
     hasValidBackupEntryData,
     hasValidBackupSettings,
 } from './playlist-backup-validation';
+import {
+    backupSettingsPayload,
+    mirrorRestoredSettings,
+    restorableSettings,
+} from './playlist-backup-settings';
 import { inject, Injectable } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import { PlaylistsService } from './playlists.service';
@@ -615,15 +620,11 @@ export class PlaylistBackupService {
     }
 
     private buildSettingsPayload(): PlaylistBackupSettings | undefined {
-        const epgUrls = this.normalizeSettingsUrls(
-            this.settingsStore.getSettings().epgUrl ?? []
+        const settings = this.settingsStore.getSettings();
+        return backupSettingsPayload(
+            settings,
+            this.normalizeSettingsUrls(settings.epgUrl ?? [])
         );
-
-        if (epgUrls.length === 0) {
-            return undefined;
-        }
-
-        return { epgUrls };
     }
 
     private parseManifest(json: string): PlaylistBackupManifestV1 {
@@ -1076,14 +1077,21 @@ export class PlaylistBackupService {
         }
 
         const existingSettings = this.settingsStore.getSettings();
+        // Every other setting, checked before the one write.
+        const restored = await restorableSettings(
+            settings.values,
+            existingSettings
+        );
         const mergedEpgUrls = this.mergeUrls(
             settings.epgUrls,
             existingSettings.epgUrl ?? []
         );
 
         await this.settingsStore.updateSettings({
+            ...restored,
             epgUrl: mergedEpgUrls,
         });
+        await mirrorRestoredSettings(restored, this.settingsStore);
     }
 
     private async restoreXtreamEntry(

@@ -4,17 +4,23 @@ import {
 } from '@iptvnator/playback/util';
 import { PlaybackRecoverySession } from './playback-recovery-session';
 
+/**
+ * C318 c: the HTML5 player is the one inline target left (Video.js gone). The
+ * session still tells targets apart, so a second one is stood in for here.
+ */
+const OTHER_INLINE = 'other-inline' as unknown as InlinePlaybackPlayer;
+
 describe('PlaybackRecoverySession', () => {
     it('tracks failure, switch resume, and a reset across sessions', () => {
         const session = new PlaybackRecoverySession();
 
         expect(session.syncSession('movie-a')).toBe(true);
         const firstBinding = session.beginPlayback(
-            InlinePlaybackPlayer.VideoJs
+            OTHER_INLINE
         );
         expect(session.recordFailure(firstBinding)).toBe(true);
         expect([...session.attemptedTargets()]).toEqual([
-            InlinePlaybackPlayer.VideoJs,
+            OTHER_INLINE,
         ]);
 
         session.recordTimeUpdate({ currentTime: 42, duration: 120 }, false);
@@ -38,17 +44,15 @@ describe('PlaybackRecoverySession', () => {
         expect(session.activeBinding()).toBeNull();
         expect(session.recordFailure(firstBinding)).toBe(false);
         expect(session.resumeStartTime(0, false)).toBe(0);
-        const newBinding = session.beginPlayback(
-            InlinePlaybackPlayer.ArtPlayer
-        );
+        const newBinding = session.beginPlayback(InlinePlaybackPlayer.Html5);
         expect(newBinding.generation).toBe(replacementBinding.generation + 2);
     });
 
     it('treats the same exact session key as a no-op', () => {
         const session = new PlaybackRecoverySession();
         session.syncSession('movie-a');
-        const binding = session.beginPlayback(InlinePlaybackPlayer.VideoJs);
-        session.recordInlineAttempt(InlinePlaybackPlayer.ArtPlayer);
+        const binding = session.beginPlayback(OTHER_INLINE);
+        session.recordInlineAttempt(InlinePlaybackPlayer.Html5);
         session.recordTimeUpdate({ currentTime: 24, duration: 100 }, false);
         const attempts = session.attemptedTargets();
 
@@ -75,7 +79,7 @@ describe('PlaybackRecoverySession', () => {
         const firstRevision = Symbol();
         session.syncSession('channel-a');
         expect(session.syncSourceRevision(firstRevision)).toBe(true);
-        session.recordInlineAttempt(InlinePlaybackPlayer.VideoJs);
+        session.recordInlineAttempt(OTHER_INLINE);
         session.recordTimeUpdate({ currentTime: 24, duration: 100 }, false);
         session.beginPlayerSwitch(InlinePlaybackPlayer.Html5, false);
         const attempts = session.attemptedTargets();
@@ -103,34 +107,34 @@ describe('PlaybackRecoverySession', () => {
     it('advances the generation whenever playback begins', () => {
         const session = new PlaybackRecoverySession();
         session.syncSession('movie-a');
-        session.recordInlineAttempt(InlinePlaybackPlayer.ArtPlayer);
+        session.recordInlineAttempt(InlinePlaybackPlayer.Html5);
 
-        const first = session.beginPlayback(InlinePlaybackPlayer.VideoJs);
-        const second = session.beginPlayback(InlinePlaybackPlayer.VideoJs);
+        const first = session.beginPlayback(OTHER_INLINE);
+        const second = session.beginPlayback(OTHER_INLINE);
 
         expect(second.generation).toBe(first.generation + 1);
         expect(session.accepts(first)).toBe(false);
         expect(session.accepts(second)).toBe(true);
         expect(session.attemptedTargets()).toEqual(
-            new Set([InlinePlaybackPlayer.ArtPlayer])
+            new Set([InlinePlaybackPlayer.Html5])
         );
     });
 
     it('preserves session attempts across an alternative source binding', () => {
         const session = new PlaybackRecoverySession();
         session.syncSession('movie-a');
-        const first = session.beginPlayback(InlinePlaybackPlayer.VideoJs);
+        const first = session.beginPlayback(OTHER_INLINE);
         session.recordFailure(first);
         session.beginRetry();
 
-        const alternative = session.beginPlayback(InlinePlaybackPlayer.VideoJs);
+        const alternative = session.beginPlayback(OTHER_INLINE);
         session.settle(first);
 
         expect(session.accepts(first)).toBe(false);
         expect(session.accepts(alternative)).toBe(true);
         expect(session.switchPending()).toBe(true);
         expect(session.attemptedTargets()).toEqual(
-            new Set([InlinePlaybackPlayer.VideoJs])
+            new Set([OTHER_INLINE])
         );
         session.settle(alternative);
         expect(session.switchPending()).toBe(false);
@@ -140,11 +144,11 @@ describe('PlaybackRecoverySession', () => {
         const session = new PlaybackRecoverySession();
         session.syncSession('movie-a');
         session.recordTimeUpdate({ currentTime: 17, duration: 80 }, false);
-        session.beginPlayback(InlinePlaybackPlayer.VideoJs);
+        session.beginPlayback(OTHER_INLINE);
         session.beginPlayerSwitch(InlinePlaybackPlayer.Html5, false);
         const binding = session.beginPlayback(InlinePlaybackPlayer.Html5);
         session.settle(binding);
-        session.recordInlineAttempt(InlinePlaybackPlayer.ArtPlayer);
+        session.recordInlineAttempt(OTHER_INLINE);
 
         session.clearPlaybackBinding();
 
@@ -152,16 +156,13 @@ describe('PlaybackRecoverySession', () => {
         expect(session.accepts(binding)).toBe(false);
         expect(session.beginRetry()).toBe(false);
         expect(session.attemptedTargets()).toEqual(
-            new Set([
-                InlinePlaybackPlayer.Html5,
-                InlinePlaybackPlayer.ArtPlayer,
-            ])
+            new Set([InlinePlaybackPlayer.Html5, OTHER_INLINE])
         );
         expect(session.temporaryPlayerOverride()).toBe(
             InlinePlaybackPlayer.Html5
         );
         expect(session.resumeStartTime(0, false)).toBe(17);
-        const nextBinding = session.beginPlayback(InlinePlaybackPlayer.VideoJs);
+        const nextBinding = session.beginPlayback(OTHER_INLINE);
         expect(nextBinding.generation).toBe(binding.generation + 2);
     });
 
@@ -170,11 +171,11 @@ describe('PlaybackRecoverySession', () => {
         expect(
             session.accepts({
                 generation: 0,
-                target: InlinePlaybackPlayer.VideoJs,
+                target: OTHER_INLINE,
             })
         ).toBe(false);
 
-        const binding = session.beginPlayback(InlinePlaybackPlayer.VideoJs);
+        const binding = session.beginPlayback(OTHER_INLINE);
 
         expect(session.accepts({ ...binding })).toBe(true);
         expect(
@@ -187,14 +188,14 @@ describe('PlaybackRecoverySession', () => {
 
     it('exposes an immutable active binding snapshot', () => {
         const session = new PlaybackRecoverySession();
-        const binding = session.beginPlayback(InlinePlaybackPlayer.VideoJs);
+        const binding = session.beginPlayback(OTHER_INLINE);
         const activeBinding = session.activeBinding();
 
         expect(Object.isFrozen(binding)).toBe(true);
         expect(activeBinding).toBe(binding);
         expect(activeBinding).toEqual({
             generation: 1,
-            target: InlinePlaybackPlayer.VideoJs,
+            target: OTHER_INLINE,
         });
         expect(Object.keys(activeBinding ?? {})).toEqual([
             'generation',
@@ -213,7 +214,7 @@ describe('PlaybackRecoverySession', () => {
             )
         ).toBe(false);
         expect(session.activeBinding()?.target).toBe(
-            InlinePlaybackPlayer.VideoJs
+            OTHER_INLINE
         );
         expect(
             session.accepts({
@@ -227,19 +228,19 @@ describe('PlaybackRecoverySession', () => {
         const session = new PlaybackRecoverySession();
         const initial = session.attemptedTargets();
 
-        session.recordInlineAttempt(InlinePlaybackPlayer.VideoJs);
+        session.recordInlineAttempt(OTHER_INLINE);
         const inline = session.attemptedTargets();
-        session.recordInlineAttempt(InlinePlaybackPlayer.VideoJs);
+        session.recordInlineAttempt(OTHER_INLINE);
         const duplicate = session.attemptedTargets();
         session.recordExternalAttempt('mpv');
         const external = session.attemptedTargets();
 
         expect(initial).toEqual(new Set());
-        expect(inline).toEqual(new Set([InlinePlaybackPlayer.VideoJs]));
-        expect(duplicate).toEqual(new Set([InlinePlaybackPlayer.VideoJs]));
+        expect(inline).toEqual(new Set([OTHER_INLINE]));
+        expect(duplicate).toEqual(new Set([OTHER_INLINE]));
         expect(external).toEqual(
             new Set<PlaybackRecommendationTarget>([
-                InlinePlaybackPlayer.VideoJs,
+                OTHER_INLINE,
                 'mpv',
             ])
         );
@@ -265,7 +266,7 @@ describe('PlaybackRecoverySession', () => {
 
     it('rejects the old binding throughout the switch pre-effect interval', () => {
         const session = new PlaybackRecoverySession();
-        const oldBinding = session.beginPlayback(InlinePlaybackPlayer.VideoJs);
+        const oldBinding = session.beginPlayback(OTHER_INLINE);
 
         expect(
             session.beginPlayerSwitch(InlinePlaybackPlayer.Html5, false)
@@ -288,8 +289,8 @@ describe('PlaybackRecoverySession', () => {
 
     it('rejects the old binding throughout the retry pre-effect interval', () => {
         const session = new PlaybackRecoverySession();
-        session.recordInlineAttempt(InlinePlaybackPlayer.ArtPlayer);
-        const oldBinding = session.beginPlayback(InlinePlaybackPlayer.VideoJs);
+        session.recordInlineAttempt(InlinePlaybackPlayer.Html5);
+        const oldBinding = session.beginPlayback(OTHER_INLINE);
 
         expect(session.beginRetry()).toBe(true);
         const attempts = session.attemptedTargets();
@@ -301,21 +302,18 @@ describe('PlaybackRecoverySession', () => {
         expect(session.attemptedTargets()).toBe(attempts);
         expect(session.temporaryPlayerOverride()).toBeNull();
 
-        const replacement = session.beginPlayback(InlinePlaybackPlayer.VideoJs);
+        const replacement = session.beginPlayback(OTHER_INLINE);
         expect(session.recordFailure(replacement)).toBe(true);
         expect(session.switchPending()).toBe(false);
         expect(session.attemptedTargets()).not.toBe(attempts);
         expect(session.attemptedTargets()).toEqual(
-            new Set([
-                InlinePlaybackPlayer.ArtPlayer,
-                InlinePlaybackPlayer.VideoJs,
-            ])
+            new Set([InlinePlaybackPlayer.Html5, OTHER_INLINE])
         );
     });
 
     it('leaves all state unchanged for a stale failure', () => {
         const session = new PlaybackRecoverySession();
-        const stale = session.beginPlayback(InlinePlaybackPlayer.VideoJs);
+        const stale = session.beginPlayback(OTHER_INLINE);
         session.beginPlayerSwitch(InlinePlaybackPlayer.Html5, false);
         const current = session.beginPlayback(InlinePlaybackPlayer.Html5);
         const attempts = session.attemptedTargets();
@@ -331,7 +329,7 @@ describe('PlaybackRecoverySession', () => {
 
     it('settles only the matching binding without recording an attempt', () => {
         const session = new PlaybackRecoverySession();
-        const stale = session.beginPlayback(InlinePlaybackPlayer.VideoJs);
+        const stale = session.beginPlayback(OTHER_INLINE);
         session.beginPlayerSwitch(InlinePlaybackPlayer.Html5, false);
         const current = session.beginPlayback(InlinePlaybackPlayer.Html5);
         const attempts = session.attemptedTargets();
@@ -367,7 +365,7 @@ describe('PlaybackRecoverySession', () => {
 
     it('allows only the switch when a switch races a retry', () => {
         const session = new PlaybackRecoverySession();
-        session.beginPlayback(InlinePlaybackPlayer.VideoJs);
+        session.beginPlayback(OTHER_INLINE);
 
         expect(
             session.beginPlayerSwitch(InlinePlaybackPlayer.Html5, false)
@@ -394,31 +392,29 @@ describe('PlaybackRecoverySession', () => {
 
     it('allows only the retry when a retry races a switch', () => {
         const session = new PlaybackRecoverySession();
-        session.recordInlineAttempt(InlinePlaybackPlayer.ArtPlayer);
-        session.beginPlayback(InlinePlaybackPlayer.VideoJs);
-        session.beginPlayerSwitch(InlinePlaybackPlayer.ArtPlayer, false);
-        const switched = session.beginPlayback(InlinePlaybackPlayer.ArtPlayer);
+        session.recordInlineAttempt(InlinePlaybackPlayer.Html5);
+        session.beginPlayback(OTHER_INLINE);
+        session.beginPlayerSwitch(InlinePlaybackPlayer.Html5, false);
+        const switched = session.beginPlayback(InlinePlaybackPlayer.Html5);
         session.settle(switched);
 
         expect(session.beginRetry()).toBe(true);
-        const replacement = session.beginPlayback(
-            InlinePlaybackPlayer.ArtPlayer
-        );
+        const replacement = session.beginPlayback(InlinePlaybackPlayer.Html5);
         const attempts = session.attemptedTargets();
         expect(
-            session.beginPlayerSwitch(InlinePlaybackPlayer.Html5, false)
+            session.beginPlayerSwitch(OTHER_INLINE, false)
         ).toBe(false);
 
         expect(session.attemptedTargets()).toBe(attempts);
         expect(session.activeBinding()).toBe(replacement);
         expect(session.accepts(replacement)).toBe(true);
         expect(session.temporaryPlayerOverride()).toBe(
-            InlinePlaybackPlayer.ArtPlayer
+            InlinePlaybackPlayer.Html5
         );
         expect(session.switchPending()).toBe(true);
         session.settle(replacement);
         const bindingAfterRejectedSwitch = session.beginPlayback(
-            InlinePlaybackPlayer.ArtPlayer
+            InlinePlaybackPlayer.Html5
         );
         expect(bindingAfterRejectedSwitch.generation).toBe(
             replacement.generation + 1
@@ -427,10 +423,10 @@ describe('PlaybackRecoverySession', () => {
 
     it('begins retry only with an active binding and preserves state', () => {
         const session = new PlaybackRecoverySession();
-        session.recordInlineAttempt(InlinePlaybackPlayer.ArtPlayer);
+        session.recordInlineAttempt(InlinePlaybackPlayer.Html5);
         expect(session.beginRetry()).toBe(false);
 
-        const initial = session.beginPlayback(InlinePlaybackPlayer.VideoJs);
+        const initial = session.beginPlayback(OTHER_INLINE);
         expect(initial.generation).toBe(1);
         session.beginPlayerSwitch(InlinePlaybackPlayer.Html5, false);
         const switched = session.beginPlayback(InlinePlaybackPlayer.Html5);
@@ -487,9 +483,9 @@ describe('PlaybackRecoverySession', () => {
     it('does not let stale callbacks clear pending for a new session', () => {
         const stale = new PlaybackRecoverySession();
         stale.syncSession('movie-a');
-        const oldBinding = stale.beginPlayback(InlinePlaybackPlayer.VideoJs);
+        const oldBinding = stale.beginPlayback(OTHER_INLINE);
         stale.syncSession('movie-b');
-        stale.beginPlayback(InlinePlaybackPlayer.VideoJs);
+        stale.beginPlayback(OTHER_INLINE);
         stale.beginRetry();
 
         stale.settle(oldBinding);

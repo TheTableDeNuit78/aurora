@@ -62,6 +62,50 @@ describe('WorkspaceShellRailComponent', () => {
         ).toHaveLength(1);
     });
 
+    // 3B-BIENVENUE-MAQUETTE (18): with no account, a greyed tab has no link,
+    // says it is disabled, and a click on it selects nothing.
+    it('draws a greyed tab without a link, and a click on it selects nothing', () => {
+        fixture.componentRef.setInput('tabs', [
+            {
+                key: 'movies',
+                label: 'Films',
+                icon: 'movie',
+                path: [],
+                disabled: true,
+            },
+            {
+                key: 'downloads',
+                label: 'Téléchargements',
+                icon: 'download',
+                path: ['/workspace/downloads'],
+            },
+        ]);
+        fixture.componentRef.setInput('activeTab', 'movies');
+        fixture.detectChanges();
+        const emit = jest.spyOn(fixture.componentInstance.tabSelected, 'emit');
+        const tab = (key: string) =>
+            fixture.nativeElement.querySelector(
+                `[data-test-id="bar-tab-${key}"]`
+            ) as HTMLAnchorElement;
+
+        const movies = tab('movies');
+        expect(movies.getAttribute('aria-disabled')).toBe('true');
+        expect(movies.getAttribute('href')).toBeNull();
+        expect(movies.classList).toContain('is-disabled');
+        expect(movies.classList).not.toContain('is-active');
+        expect(movies.getAttribute('aria-current')).toBeNull();
+        movies.click();
+        expect(emit).not.toHaveBeenCalled();
+
+        const downloads = tab('downloads');
+        expect(downloads.getAttribute('aria-disabled')).toBeNull();
+        expect(downloads.getAttribute('href')).toBe('/workspace/downloads');
+        expect(downloads.classList).not.toContain('is-disabled');
+        downloads.click();
+        expect(emit).toHaveBeenCalledTimes(1);
+        expect(emit).toHaveBeenCalledWith('downloads');
+    });
+
     describe('server status', () => {
         const instance = {
             service: 'iptvnator',

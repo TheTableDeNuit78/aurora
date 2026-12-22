@@ -99,7 +99,7 @@ export function createCatalogShowcaseToolbar(page: {
         },
         /**
          * The old "106 174 résultat(s)", grouped as the app's language does;
-         * a load, an error or the hide-watched count keep IPTVnator's text.
+         * a load or an error keep IPTVnator's text.
          */
         count: computed<CatalogCountText>(() => {
             const subtitle = page.subtitle();

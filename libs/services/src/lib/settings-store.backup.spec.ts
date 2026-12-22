@@ -2,8 +2,8 @@ import { EpgPreferencesService } from './epg-preferences.service';
 import { EpgSourceSettingsService } from './epg-source-settings.service';
 import { type DestroyableInjector, Injector } from '@angular/core';
 import { StorageMap } from '@ngx-pwa/local-storage';
-import { of, throwError } from 'rxjs';
-import { Settings } from '@iptvnator/shared/interfaces';
+import { of, Subject, throwError } from 'rxjs';
+import { Language, Settings } from '@iptvnator/shared/interfaces';
 import { SettingsStore } from './settings-store.service';
 
 /**
@@ -91,9 +91,118 @@ describe('SettingsStore and the Firebase backup', () => {
         await store.loadSettings();
         expect(mirror).not.toHaveBeenCalled();
 
-        storage.set.mockImplementation(() => throwError(() => new Error('quota')));
-        await store.updateSettings({ showCaptions: true }).catch(() => undefined);
+        storage.set.mockImplementation(() =>
+            throwError(() => new Error('quota'))
+        );
+        await store
+            .updateSettings({ showCaptions: true })
+            .catch(() => undefined);
         expect(mirror).not.toHaveBeenCalled();
+    });
+
+    it('hands the backup the language a save wrote, not one another save still writes', async () => {
+        storedSettings = { language: Language.ENGLISH };
+        const store = create();
+        await store.loadSettings();
+        const writeA = new Subject<void>();
+        const writeC = new Subject<void>();
+        storage.set
+            .mockReturnValueOnce(writeA.asObservable())
+            .mockReturnValueOnce(writeC.asObservable());
+        const savingA = store.updateSettings({ language: Language.FRENCH });
+        const savingC = store.updateSettings({ language: Language.ENGLISH });
+
+        writeA.next();
+        writeA.complete();
+        await expect(savingA).resolves.toBeUndefined();
+        // C still runs: the store shows its language, the backup gets A's.
+        expect(store.language()).toBe(Language.ENGLISH);
+        expect(mirror).toHaveBeenCalledTimes(2);
+        expect(mirror.mock.calls[1][0]).toMatchObject({
+            language: Language.FRENCH,
+        });
+
+        writeC.error(new Error('write C failed'));
+        await expect(savingC).rejects.toThrow('write C failed');
+        expect(mirror).toHaveBeenCalledTimes(2);
+        expect(store.language()).toBe(Language.FRENCH);
+    });
+
+    // A { language: FRENCH } then C (the change given), both still writing.
+    const startTwoSaves = async (changeC: Partial<Settings>) => {
+        storedSettings = { language: Language.ENGLISH };
+        const store = create();
+        await store.loadSettings();
+        const writeA = new Subject<void>();
+        const writeC = new Subject<void>();
+        storage.set
+            .mockReturnValueOnce(writeA.asObservable())
+            .mockReturnValueOnce(writeC.asObservable());
+        const savingA = store.updateSettings({ language: Language.FRENCH });
+        const savingC = store.updateSettings(changeC);
+        return { store, writeA, writeC, savingA, savingC };
+    };
+
+    it('hands the backup the EPG a save wrote, not the one another save still writes', async () => {
+        const { store, writeA, writeC, savingA, savingC } = await startTwoSaves(
+            { epgUrl: ['https://example.org/guide.xml'] }
+        );
+
+        writeA.next();
+        writeA.complete();
+        await expect(savingA).resolves.toBeUndefined();
+        // C still runs: the store shows its EPG, the backup gets the base's.
+        expect(store.epgUrl()).toEqual(['https://example.org/guide.xml']);
+        expect(mirror).toHaveBeenCalledTimes(2);
+        expect(mirror.mock.calls[1][0]).toMatchObject({
+            language: Language.FRENCH,
+            epgUrl: [],
+        });
+        expect(mirror.mock.calls[1][0].epgUrl).toEqual([]);
+
+        writeC.error(new Error('write C failed'));
+        await expect(savingC).rejects.toThrow('write C failed');
+        expect(mirror).toHaveBeenCalledTimes(2);
+        expect(store.epgUrl()).toEqual([]);
+    });
+
+    it('hands the backup the TMDB switch a save wrote, not the one another save still writes', async () => {
+        const { store, writeA, writeC, savingA, savingC } = await startTwoSaves(
+            { tmdb: { enabled: true } }
+        );
+
+        writeA.next();
+        writeA.complete();
+        await expect(savingA).resolves.toBeUndefined();
+        // C still runs: the store has its switch on, the backup gets it off.
+        expect(store.tmdb?.()?.enabled).toBe(true);
+        expect(mirror).toHaveBeenCalledTimes(2);
+        expect(mirror.mock.calls[1][0]).toMatchObject({
+            language: Language.FRENCH,
+            tmdb: { enabled: false },
+        });
+
+        writeC.error(new Error('write C failed'));
+        await expect(savingC).rejects.toThrow('write C failed');
+        expect(mirror).toHaveBeenCalledTimes(2);
+    });
+
+    it('hands the backup the EPG of a later save once it is written', async () => {
+        const { writeA, writeC, savingA, savingC } = await startTwoSaves({
+            epgUrl: ['https://example.org/guide.xml'],
+        });
+
+        writeA.next();
+        writeA.complete();
+        await expect(savingA).resolves.toBeUndefined();
+        writeC.next();
+        writeC.complete();
+        await expect(savingC).resolves.toBeUndefined();
+        expect(mirror).toHaveBeenCalledTimes(3);
+        expect(mirror.mock.calls[2][0]).toMatchObject({
+            language: Language.FRENCH,
+            epgUrl: ['https://example.org/guide.xml'],
+        });
     });
 
     it('never fails a save when the backup refuses or the bridge throws', async () => {

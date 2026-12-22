@@ -18,7 +18,9 @@ import type { ScenarioConfig } from './scenarios.js';
  * 512, a saturated provider (server-busy.ts). `refused-live` refuses every
  * channel with a 407 and not a byte, its films and episodes left alone
  * (refused-live.ts, S2-1); `refused-live-a-while`, each channel for 30 s from
- * its first refusal, then sent (S2-2).
+ * its first refusal, then sent (S2-2). `held-after-muted` answers a channel
+ * 200 without a byte, then keeps the account's only place a while: 1 of 1,
+ * every channel refused with a 407 (held-live.ts, 3R-C361A-E2E-PLACE-GARDEE).
  */
 export type DownloadStreamFixture =
     | 'slow-series'
@@ -28,7 +30,8 @@ export type DownloadStreamFixture =
     | 'looping-live'
     | 'server-busy'
     | 'refused-live'
-    | 'refused-live-a-while';
+    | 'refused-live-a-while'
+    | 'held-after-muted';
 
 export const AURORA_SCENARIOS: Record<string, ScenarioConfig> = {
     'muted:muted': {
@@ -42,6 +45,9 @@ export const AURORA_SCENARIOS: Record<string, ScenarioConfig> = {
         episodesPerSeason: 2,
         accountStatus: 'Active',
         expiryDate: '2099-12-31',
+        // Two places free: a page's probe leaves one for the player
+        // (3R-SON-1ER-LANCEMENT-NOIR).
+        connections: { active: 1, max: 3 },
         downloadStreamFixture: 'muted-titles',
     },
     'refuse:refuse': {
@@ -70,6 +76,20 @@ export const AURORA_SCENARIOS: Record<string, ScenarioConfig> = {
         accountStatus: 'Active',
         expiryDate: '2099-12-31',
         downloadStreamFixture: 'refused-live-a-while',
+        connections: { active: 0, max: 1 },
+    },
+    'garde:garde': {
+        name: 'held-after-muted',
+        description:
+            "Small portal of one place whose channels answer 200 without a byte, then whose provider keeps that place 20 s — 1 of 1, every channel refused with a 407 — as Hugo's did ~70 s: Direct's ⚠ without « Somebody is already on this account » (3R-C361A-E2E-PLACE-GARDEE)",
+        seed: 3610,
+        categoryCount: { live: 1, vod: 1, series: 1 },
+        itemsPerCategory: 6,
+        seasonsPerSeries: 1,
+        episodesPerSeason: 1,
+        accountStatus: 'Active',
+        expiryDate: '2099-12-31',
+        downloadStreamFixture: 'held-after-muted',
         connections: { active: 0, max: 1 },
     },
     // Not `occupe:occupe`: that one is idea 11's saturated provider, below.
@@ -239,6 +259,34 @@ export const AURORA_SCENARIOS: Record<string, ScenarioConfig> = {
         expiryDate: '2099-12-31',
         downloadStreamFixture: 'looping-live',
         liveTwinFixture: 'versions',
+    },
+    'mortes:mortes': {
+        name: 'dead-channel-twins',
+        description:
+            'One channel category of 6: « FR - BEIN SPORTS 1 HD » sent twice under one name, both answering 200 without a byte, with TF1, France 2, France 3 and M6 that loop a real MPEG-TS clip — 3R-JUMELLES-MORTES-WARN',
+        seed: 1225,
+        categoryCount: { live: 1, vod: 1, series: 1 },
+        itemsPerCategory: 6,
+        seasonsPerSeries: 1,
+        episodesPerSeason: 1,
+        accountStatus: 'Active',
+        expiryDate: '2099-12-31',
+        downloadStreamFixture: 'looping-live',
+        liveTwinFixture: 'dead-twins',
+    },
+    'guide-fr:guide-fr': {
+        name: 'channel-french-guide',
+        description:
+            'One channel category of 6: « BE - FRANCE 2 HD » and « BE - TELETOON+ HD » answer 200 without a byte, on the guides of « FR - FRANCE 2 HD » and « FR - TÉLÉTOON +1 HD », which loop a real MPEG-TS clip with TF1 and M6 — C330 b',
+        seed: 3300,
+        categoryCount: { live: 1, vod: 1, series: 1 },
+        itemsPerCategory: 6,
+        seasonsPerSeries: 1,
+        episodesPerSeason: 1,
+        accountStatus: 'Active',
+        expiryDate: '2099-12-31',
+        downloadStreamFixture: 'looping-live',
+        liveTwinFixture: 'french-guide',
     },
     'cadres:cadres': {
         name: 'framed-channels',

@@ -1,12 +1,8 @@
 import { ErrorDetails, ErrorTypes } from 'hls.js';
-import type {
-    NativePlaybackErrorInput,
-    PlaybackDiagnostic,
-    PlaybackSourceMetadata,
-} from './playback-diagnostics.model';
 import * as diagnostics from './playback-diagnostics.util';
 import {
     PlaybackDiagnosticCode,
+    PlaybackDiagnosticSource,
     classifyHlsPlaybackIssue,
     classifyMpegTsPlaybackIssue,
     classifyNativePlaybackIssue,
@@ -32,11 +28,6 @@ function classifyStructuredHlsPlaybackIssue(
 ): ReturnType<typeof classifyHlsPlaybackIssue> {
     return classifyHlsPlaybackIssue(evidence as never, metadata);
 }
-
-type VhsClassifier = (
-    error: NativePlaybackErrorInput,
-    metadata: PlaybackSourceMetadata
-) => PlaybackDiagnostic;
 
 describe('playback diagnostics', () => {
     it('classifies manifest codecs only when the explicit support probe rejects them', () => {
@@ -83,7 +74,7 @@ describe('playback diagnostics', () => {
             createPlaybackSourceMetadata({
                 url: 'https://example.com/live/index.m3u8',
                 mimeType: 'application/x-mpegURL',
-                player: 'videojs',
+                player: 'html5',
                 audioCodecs: ['ac-3'],
                 videoCodecs: ['avc1.64001f'],
             })
@@ -118,7 +109,7 @@ describe('playback diagnostics', () => {
             createPlaybackSourceMetadata({
                 url: 'https://example.com/movie.mp4',
                 mimeType: 'video/mp4',
-                player: 'artplayer',
+                player: 'html5',
             })
         );
         const unsupportedSourceIssue = classifyNativePlaybackIssue(
@@ -126,7 +117,7 @@ describe('playback diagnostics', () => {
             createPlaybackSourceMetadata({
                 url: 'https://example.com/movie.mkv',
                 mimeType: 'video/matroska',
-                player: 'artplayer',
+                player: 'html5',
             })
         );
 
@@ -156,7 +147,7 @@ describe('playback diagnostics', () => {
             createPlaybackSourceMetadata({
                 url: 'https://example.com/live/stream',
                 mimeType: 'video/mp2t',
-                player: 'videojs',
+                player: 'html5',
             })
         );
 
@@ -174,7 +165,7 @@ describe('playback diagnostics', () => {
             },
             createPlaybackSourceMetadata({
                 url: 'https://example.com/live/missing.m3u8',
-                player: 'videojs',
+                player: 'html5',
             })
         );
 
@@ -183,145 +174,16 @@ describe('playback diagnostics', () => {
         expect(issue.nativeErrorType).toBe('networkrequestfailed');
     });
 
-    it('classifies exact VHS network evidence without using provider text', () => {
-        const issue = classifyVhsPlaybackIssue(
-            {
-                code: 4,
-                message:
-                    'provider says codec DRM CORS at ' +
-                    'https://provider.example/live.m3u8?token=secret',
-                metadata: { errorType: 'networkrequestfailed' },
-            },
-            createPlaybackSourceMetadata({
-                url: 'https://example.com/live/missing.m3u8',
-                player: 'videojs',
-            })
-        );
+    // 3R-LECTEURS-VIDEOJS-2B (the 5th window, 4 Dec 2026): Video.js left the
+    // app (C318 c) and its VHS engine with it — no player reports a VHS
+    // failure any more, so the diagnostics no longer know that source.
+    it('no longer knows the VHS source of the removed Video.js player', () => {
+        const exported = Object.keys(diagnostics);
 
-        expect(issue).toEqual(
-            expect.objectContaining({
-                code: PlaybackDiagnosticCode.NetworkError,
-                source: 'vhs',
-                httpStatus: undefined,
-                nativeErrorMessage: undefined,
-                vhs: {
-                    engineType: 'networkrequestfailed',
-                    mediaErrorCode: 4,
-                    disposition: 'terminal',
-                    stage: 'unknown',
-                },
-            })
-        );
-    });
-
-    it('classifies exact VHS decrypt evidence without inspecting messages', () => {
-        const issue = classifyVhsPlaybackIssue(
-            {
-                code: 3,
-                message: 'provider network timeout',
-                metadata: {
-                    errorType: 'streamingfailedtodecryptsegment',
-                },
-            },
-            createPlaybackSourceMetadata({
-                url: 'https://example.com/live/encrypted.m3u8',
-                player: 'videojs',
-            })
-        );
-
-        expect(issue.code).toBe(PlaybackDiagnosticCode.DrmOrEncryption);
-        expect(issue.source).toBe('vhs');
-        expect(issue.nativeErrorMessage).toBeUndefined();
-        expect(issue.vhs).toEqual({
-            engineType: 'streamingfailedtodecryptsegment',
-            mediaErrorCode: 3,
-            disposition: 'terminal',
-            stage: 'segment',
-        });
-    });
-
-    it('classifies the public encrypted MediaError code without DRM text', () => {
-        const issue = classifyVhsPlaybackIssue(
-            { code: 5, message: 'provider supplied message' },
-            createPlaybackSourceMetadata({
-                url: 'https://example.com/live/encrypted.m3u8',
-                player: 'videojs',
-            })
-        );
-
-        expect(issue.code).toBe(PlaybackDiagnosticCode.DrmOrEncryption);
-        expect(issue.nativeErrorMessage).toBeUndefined();
-    });
-
-    it('keeps generic VHS code three unknown while native code three remains decode evidence', () => {
-        const metadata = createPlaybackSourceMetadata({
-            url: 'https://example.com/live/index.m3u8',
-            player: 'videojs',
-        });
-        const vhsIssue = classifyVhsPlaybackIssue(
-            {
-                code: 3,
-                message:
-                    'Playback cannot continue. No available working or supported playlists.',
-            },
-            metadata
-        );
-        const nativeIssue = classifyNativePlaybackIssue(
-            { code: 3, message: 'native decode failed' },
-            metadata
-        );
-
-        expect(vhsIssue.code).toBe(PlaybackDiagnosticCode.UnknownPlaybackError);
-        expect(vhsIssue.nativeErrorMessage).toBeUndefined();
-        expect(nativeIssue.code).toBe(PlaybackDiagnosticCode.MediaDecodeError);
-    });
-
-    it('retains only safe VHS HTTP and allowlisted engine evidence', () => {
-        const secret = 'vhs-classifier-secret';
-        const issue = classifyVhsPlaybackIssue(
-            {
-                code: 4,
-                status: 503,
-                message: `https://provider.example/?token=${secret}`,
-                metadata: {
-                    errorType: 'networkbadstatus',
-                    requestType: 'hls-key',
-                    headers: { Authorization: secret },
-                    responseBody: secret,
-                },
-            } as NativePlaybackErrorInput,
-            createPlaybackSourceMetadata({
-                url: 'https://example.com/live/index.m3u8',
-                player: 'videojs',
-            })
-        );
-        const serializedEvidence = JSON.stringify(issue.vhs);
-
-        expect(issue.code).toBe(PlaybackDiagnosticCode.NetworkError);
-        expect(issue.httpStatus).toBe(503);
-        expect(issue.nativeErrorMessage).toBeUndefined();
-        expect(serializedEvidence).not.toContain(secret);
-        expect(serializedEvidence).not.toContain('provider.example');
-        expect(serializedEvidence).not.toContain('hls-key');
-        expect(serializedEvidence).not.toContain('Authorization');
-    });
-
-    it('keeps unknown VHS metadata unknown despite cause-shaped provider text', () => {
-        const issue = classifyVhsPlaybackIssue(
-            {
-                code: 3,
-                message: 'CORS codec DRM network timeout',
-                metadata: { errorType: 'providerCodecCorsDrmError' },
-            },
-            createPlaybackSourceMetadata({
-                url: 'https://example.com/live/index.m3u8',
-                player: 'videojs',
-            })
-        );
-
-        expect(issue.code).toBe(PlaybackDiagnosticCode.UnknownPlaybackError);
-        expect(issue.vhs?.engineType).toBe('unknown');
-        expect(issue.nativeErrorMessage).toBeUndefined();
+        expect(exported).not.toContain('classifyVhsPlaybackIssue');
+        expect(exported).not.toContain('createVhsPlaybackEvidence');
+        expect(exported).not.toContain('VhsPlaybackEngineType');
+        expect(Object.values(PlaybackDiagnosticSource)).not.toContain('vhs');
     });
 
     it('keeps native code four HLS source failures unknown without status or container evidence', () => {
@@ -329,7 +191,7 @@ describe('playback diagnostics', () => {
             { code: 4, message: 'source not supported' },
             createPlaybackSourceMetadata({
                 url: 'https://example.com/live/missing.m3u8',
-                player: 'videojs',
+                player: 'html5',
             })
         );
 
@@ -347,7 +209,7 @@ describe('playback diagnostics', () => {
             },
             createPlaybackSourceMetadata({
                 url: 'https://example.com/live/missing.m3u8',
-                player: 'videojs',
+                player: 'html5',
             })
         );
 
@@ -369,7 +231,7 @@ describe('playback diagnostics', () => {
                 { code: 4, status },
                 createPlaybackSourceMetadata({
                     url: 'https://example.com/live/missing.m3u8',
-                    player: 'videojs',
+                    player: 'html5',
                 })
             );
 
@@ -393,7 +255,7 @@ describe('playback diagnostics', () => {
                 { code: 4, metadata: { errorType } },
                 createPlaybackSourceMetadata({
                     url: 'https://example.com/live/missing.m3u8',
-                    player: 'videojs',
+                    player: 'html5',
                 })
             );
 
@@ -417,7 +279,7 @@ describe('playback diagnostics', () => {
             },
             createPlaybackSourceMetadata({
                 url: 'https://example.com/live/index.m3u8',
-                player: 'videojs',
+                player: 'html5',
             })
         );
 
@@ -436,7 +298,7 @@ describe('playback diagnostics', () => {
             },
             createPlaybackSourceMetadata({
                 url: 'https://example.com/live/index.m3u8',
-                player: 'videojs',
+                player: 'html5',
             })
         );
 
@@ -467,7 +329,7 @@ describe('playback diagnostics', () => {
             },
             createPlaybackSourceMetadata({
                 url: 'https://provider.example/live/index.m3u8',
-                player: 'videojs',
+                player: 'html5',
             })
         );
 
@@ -485,7 +347,7 @@ describe('playback diagnostics', () => {
             },
             createPlaybackSourceMetadata({
                 url: 'http://provider.example/live.m3u8',
-                player: 'videojs',
+                player: 'html5',
             })
         );
 
@@ -522,7 +384,7 @@ describe('playback diagnostics', () => {
             },
             createPlaybackSourceMetadata({
                 url: 'https://provider.example/live.m3u8',
-                player: 'artplayer',
+                player: 'html5',
             })
         );
 
@@ -608,7 +470,7 @@ describe('playback diagnostics', () => {
             createPlaybackSourceMetadata({
                 url: 'https://provider.example/live/channel.ts',
                 mimeType: 'video/mp2t',
-                player: 'videojs',
+                player: 'html5',
             })
         );
 
@@ -629,7 +491,7 @@ describe('playback diagnostics', () => {
             createPlaybackSourceMetadata({
                 url: 'https://provider.example/movie/123.ts',
                 mimeType: 'video/mp2t',
-                player: 'videojs',
+                player: 'html5',
             })
         );
 
@@ -649,7 +511,7 @@ describe('playback diagnostics', () => {
             createPlaybackSourceMetadata({
                 url: 'https://example.com/live/channel.ts',
                 mimeType: 'video/mp2t',
-                player: 'videojs',
+                player: 'html5',
             })
         );
 
@@ -757,20 +619,3 @@ describe('playback diagnostics', () => {
         ).toEqual(['HEVC', 'AC-3', 'E-AC-3']);
     });
 });
-
-function classifyVhsPlaybackIssue(
-    error: NativePlaybackErrorInput,
-    metadata: PlaybackSourceMetadata
-): PlaybackDiagnostic {
-    const classifier = (
-        diagnostics as unknown as {
-            readonly classifyVhsPlaybackIssue?: VhsClassifier;
-        }
-    ).classifyVhsPlaybackIssue;
-
-    expect(classifier).toBeDefined();
-    if (!classifier) {
-        throw new Error('classifyVhsPlaybackIssue is not exported');
-    }
-    return classifier(error, metadata);
-}

@@ -3,7 +3,6 @@ import {
     PlaybackDiagnosticCode,
     PlaybackDiagnosticSource,
     type PlaybackDiagnostic,
-    type PlaybackRecommendationTarget,
 } from '@iptvnator/playback/util';
 import type { ExternalRecoveryStates } from './external-playback-recovery';
 import { createWebPlayerRecommendations } from './web-player-recovery-policy';
@@ -14,7 +13,7 @@ const DIAGNOSTIC: PlaybackDiagnostic = {
     sourceUrl: 'https://example.com/movie.mkv',
     container: 'matroska',
     mimeType: 'video/matroska',
-    player: InlinePlaybackPlayer.VideoJs,
+    player: InlinePlaybackPlayer.Html5,
     audioCodecs: [],
     videoCodecs: [],
 };
@@ -30,14 +29,12 @@ function externalStates(
 }
 
 function recommendations(options: {
-    attemptedTargets?: ReadonlySet<PlaybackRecommendationTarget>;
     diagnostic?: PlaybackDiagnostic;
     externalStates?: ExternalRecoveryStates;
 }) {
     return createWebPlayerRecommendations({
         diagnostic: options.diagnostic ?? DIAGNOSTIC,
-        binding: { generation: 1, target: InlinePlaybackPlayer.VideoJs },
-        attemptedTargets: options.attemptedTargets ?? new Set(),
+        binding: { generation: 1, target: InlinePlaybackPlayer.Html5 },
         externalStates: options.externalStates ?? externalStates(),
         managedExternalPlayersAvailable: true,
         playbackExternallyTransferable: true,
@@ -55,27 +52,9 @@ function targets(
 }
 
 describe('createWebPlayerRecommendations external outcomes', () => {
-    it('keeps an attempted failed external target and promotes its untried sibling', () => {
-        const result = recommendations({
-            attemptedTargets: new Set(['mpv']),
-            externalStates: externalStates({
-                mpv: {
-                    attempts: 1,
-                    sessionId: 'mpv-session',
-                    status: 'error',
-                },
-            }),
-        });
-
-        expect(targets(result)).toEqual(['vlc', 'mpv', 'alternative-source']);
-        expect(result.map((item) => item.priority)).toEqual([
-            'primary',
-            'secondary',
-            'secondary',
-        ]);
-    });
-
-    it('retains inline family exclusion while reranking only external siblings', () => {
+    // 3R-LECTEURS-HTML5-SEUL-F5: the policy offers no MPV or VLC any more, so
+    // an external attempt left in the state brings neither back.
+    it('offers another source then « Réessayer » for a decode error, external attempts in the state', () => {
         const result = recommendations({
             diagnostic: {
                 ...DIAGNOSTIC,
@@ -84,86 +63,27 @@ describe('createWebPlayerRecommendations external outcomes', () => {
                 container: 'm3u8',
                 mimeType: 'application/vnd.apple.mpegurl',
             },
-            attemptedTargets: new Set([InlinePlaybackPlayer.Html5, 'mpv']),
             externalStates: externalStates({
-                mpv: { attempts: 1, sessionId: null, status: 'error' },
-            }),
-        });
-
-        expect(targets(result)).toEqual(['vlc', 'mpv', 'alternative-source']);
-        expect(targets(result)).not.toContain(InlinePlaybackPlayer.Html5);
-    });
-
-    it('keeps a failed external target and reveals its capped sibling', () => {
-        const result = recommendations({
-            diagnostic: {
-                ...DIAGNOSTIC,
-                code: PlaybackDiagnosticCode.DrmOrEncryption,
-                source: PlaybackDiagnosticSource.Hls,
-                container: 'm3u8',
-                mimeType: 'application/vnd.apple.mpegurl',
-            },
-            attemptedTargets: new Set(['mpv']),
-            externalStates: externalStates({
-                mpv: { attempts: 1, sessionId: null, status: 'error' },
-            }),
-        });
-
-        expect(targets(result)).toEqual([
-            InlinePlaybackPlayer.Html5,
-            'vlc',
-            'mpv',
-        ]);
-        expect(result).toHaveLength(3);
-    });
-
-    it('retains a previously attempted target that the initial cap omitted', () => {
-        const result = recommendations({
-            diagnostic: {
-                ...DIAGNOSTIC,
-                code: PlaybackDiagnosticCode.DrmOrEncryption,
-                source: PlaybackDiagnosticSource.Hls,
-                container: 'm3u8',
-                mimeType: 'application/vnd.apple.mpegurl',
-            },
-            attemptedTargets: new Set(['vlc']),
-            externalStates: externalStates({
-                vlc: { attempts: 1, sessionId: null, status: 'error' },
-            }),
-        });
-
-        expect(targets(result)).toEqual([
-            InlinePlaybackPlayer.Html5,
-            'mpv',
-            'vlc',
-        ]);
-        expect(result).toHaveLength(3);
-    });
-
-    it('preserves policy order for equal attempt counts and stays capped at three', () => {
-        const result = recommendations({
-            attemptedTargets: new Set(['mpv', 'vlc']),
-            externalStates: externalStates({
-                mpv: { attempts: 2, sessionId: null, status: 'error' },
+                mpv: { attempts: 1, sessionId: 'mpv-session', status: 'error' },
                 vlc: { attempts: 2, sessionId: null, status: 'error' },
             }),
         });
 
-        expect(targets(result)).toEqual(['mpv', 'vlc', 'alternative-source']);
-        expect(result).toHaveLength(3);
+        expect(targets(result)).toEqual(['alternative-source', 'retry']);
+        expect(result.map((item) => item.priority)).toEqual([
+            'primary',
+            'secondary',
+        ]);
     });
 
-    it('does not mutate attempts or external state inputs', () => {
-        const attemptedTargets = new Set<PlaybackRecommendationTarget>(['mpv']);
+    it('does not mutate the external state input', () => {
         const states = externalStates({
             mpv: { attempts: 1, sessionId: 'mpv-1', status: 'started' },
         });
-        const attemptedBefore = [...attemptedTargets];
         const statesBefore = JSON.stringify(states);
 
-        recommendations({ attemptedTargets, externalStates: states });
+        recommendations({ externalStates: states });
 
-        expect([...attemptedTargets]).toEqual(attemptedBefore);
         expect(JSON.stringify(states)).toBe(statesBefore);
     });
 });

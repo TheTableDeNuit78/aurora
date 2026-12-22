@@ -23,11 +23,13 @@ import {
     hidesFromHome,
     loadHomeHiddenMarks,
     marksAfterHiding,
+    marksAfterUndo,
     observeHomeHiddenMarks,
     saveHomeHiddenMarks,
     shareOldHomeHiddenMarks,
+    type HomeHiddenUndo,
 } from './home-hidden-marks';
-import { Store } from '@ngrx/store';
+import { ActionsSubject, Store } from '@ngrx/store';
 import { TranslateService } from '@ngx-translate/core';
 import {
     PlaylistActions,
@@ -42,6 +44,7 @@ import {
     PlaylistsService,
     RuntimeCapabilitiesService,
     SettingsStore,
+    SourceActivityService,
     injectTranslationTick,
 } from '@iptvnator/services';
 import {
@@ -51,6 +54,12 @@ import {
     XtreamRecentItem,
 } from '@iptvnator/portal/xtream/data-access';
 import { withoutHiddenDashboardTitles } from './dashboard-hidden-titles.util';
+import {
+    isPresentSource,
+    keepPresentSources,
+    samePresentSources,
+    type PresentSources,
+} from './dashboard-present-sources';
 import {
     buildPlaylistRecentItems,
     Channel,
@@ -227,10 +236,41 @@ export class DashboardDataService {
     private readonly playlistBackedGlobalFavoritesLoadedState = signal(false);
     private readonly xtreamRecentlyAddedLoadingState = signal(true);
     private readonly xtreamRecentlyAddedLoadedState = signal(false);
-    readonly playlists = this.store.selectSignal(selectAllPlaylistsMeta);
+    private readonly activity = inject(SourceActivityService);
+    private readonly storedPlaylists = this.store.selectSignal(
+        selectAllPlaylistsMeta
+    );
+    /**
+     * The sources the home page shows: an account being deleted leaves at
+     * « Supprimer », not seconds later when its catalog is gone — deleting
+     * the only one shows the empty home at once (3B-SUPPR-COMPTE-BLOQUE).
+     */
+    readonly playlists = computed(() => {
+        const leaving = this.activity.leavingIds();
+        const playlists = this.storedPlaylists();
+        return leaving.size === 0
+            ? playlists
+            : playlists.filter((playlist) => !leaving.has(playlist._id));
+    });
     readonly playlistsLoaded = this.store.selectSignal(
         selectPlaylistsLoadingFlag
     );
+    /**
+     * The accounts the home page shows, the same set while they do not
+     * change; null before they are known. The rows read from the database
+     * show only for them (3B-SUPPR-COMPTE-RAILS, `dashboard-present-sources`).
+     */
+    private readonly presentSources = computed<PresentSources>(
+        () =>
+            this.playlistsLoaded()
+                ? new Set(this.playlists().map((playlist) => playlist._id))
+                : null,
+        { equal: samePresentSources }
+    );
+    /** Whether a row of this account may show on the home page. */
+    readonly isPresentSource = (
+        playlistId: string | null | undefined
+    ): boolean => isPresentSource(this.presentSources(), playlistId);
     readonly xtreamPlaylistCount = computed(
         () => this.playlists().filter((playlist) => !!playlist.serverUrl).length
     );
@@ -259,20 +299,29 @@ export class DashboardDataService {
     /** Films and series mixed, newest first: the showcase's candidates. */
     readonly xtreamRecentlyAddedItems = computed(() =>
         withoutHiddenDashboardTitles(
-            this.xtreamRecentlyAddedItemsState(),
+            keepPresentSources(
+                this.xtreamRecentlyAddedItemsState(),
+                this.presentSources()
+            ),
             this.hiddenTitleKeys()
         )
     );
     /** « Nouveautés » and « Nouvelles séries », the Home page's two rows. */
     readonly xtreamRecentlyAddedMovies = computed(() =>
         withoutHiddenDashboardTitles(
-            this.xtreamRecentlyAddedMoviesState(),
+            keepPresentSources(
+                this.xtreamRecentlyAddedMoviesState(),
+                this.presentSources()
+            ),
             this.hiddenTitleKeys()
         )
     );
     readonly xtreamRecentlyAddedSeries = computed(() =>
         withoutHiddenDashboardTitles(
-            this.xtreamRecentlyAddedSeriesState(),
+            keepPresentSources(
+                this.xtreamRecentlyAddedSeriesState(),
+                this.presentSources()
+            ),
             this.hiddenTitleKeys()
         )
     );
@@ -333,7 +382,10 @@ export class DashboardDataService {
      */
     private readonly allGlobalRecentItems = computed<GlobalRecentItem[]>(() =>
         [
-            ...this.xtreamGlobalRecentItems(),
+            ...keepPresentSources(
+                this.xtreamGlobalRecentItems(),
+                this.presentSources()
+            ),
             ...this.playlistBackedGlobalRecentItems(),
         ].sort(
             (a, b) =>
@@ -537,8 +589,14 @@ export class DashboardDataService {
     readonly globalFavoriteItems = computed(() =>
         withoutForeignLanguageTitles(
             [
-                ...this.xtreamGlobalFavorites(),
-                ...this.m3uGlobalFavorites(),
+                ...keepPresentSources(
+                    this.xtreamGlobalFavorites(),
+                    this.presentSources()
+                ),
+                ...keepPresentSources(
+                    this.m3uGlobalFavorites(),
+                    this.presentSources()
+                ),
                 ...this.stalkerGlobalFavorites(),
             ].sort((a, b) => toTimestamp(b.added_at) - toTimestamp(a.added_at)),
             this.frenchContentOnly(),
@@ -613,6 +671,21 @@ export class DashboardDataService {
 
             void this.reloadPlaylistBackedGlobalFavorites();
         });
+
+        // 3B-SUPPR-COMPTE-RAILS: a deleted account's rows held places in the
+        // lists read with a limit (the newest titles, the history); once it
+        // is gone, they are read again and the other accounts fill them.
+        const removals = inject(ActionsSubject, { optional: true })?.subscribe(
+            (action) => {
+                if (
+                    action.type ===
+                    PlaylistActions.playlistRemovalCommitted.type
+                ) {
+                    this.readAgainAfterRemoval();
+                }
+            }
+        );
+        inject(DestroyRef).onDestroy(() => removals?.unsubscribe());
 
         effect(() => {
             this.playlistsLoaded();
@@ -761,7 +834,24 @@ export class DashboardDataService {
             .sort((a, b) => toTimestamp(b.added_at) - toTimestamp(a.added_at));
     }
 
+    /** The rails' limit of the last read of the newest titles. */
+    private recentlyAddedLimit = 20;
+
+    /** Only what the home page already loaded is read again. */
+    private readAgainAfterRemoval(): void {
+        if (this.globalRecentLoaded()) {
+            void this.reloadGlobalRecentItems();
+        }
+        if (this.globalFavoritesLoaded()) {
+            void this.reloadGlobalFavorites();
+        }
+        if (this.xtreamRecentlyAddedLoaded() && this.hasXtreamPlaylists()) {
+            void this.reloadXtreamRecentlyAddedItems(this.recentlyAddedLimit);
+        }
+    }
+
     async reloadXtreamRecentlyAddedItems(limit = 20): Promise<void> {
+        this.recentlyAddedLimit = limit;
         if (!this.xtreamRecentlyAddedLoaded()) {
             this.xtreamRecentlyAddedLoadingState.set(true);
         }
@@ -1157,12 +1247,10 @@ export class DashboardDataService {
     }
 
     /**
-     * « Tout retirer » with its « Annuler » (the old Aurora's, `accueil.md`
-     * 602-603; Hugo, 24 Nov 2026 at 13:31): the rows leave the Home page at
-     * once, and nothing is written while « Annuler » is offered — the way
-     * IPTVnator undoes a source's removal (`SourceRemovalService`) — so
-     * `releaseGlobalRecentItems` gives each back untouched: its place, its
-     * date, its position. Quitting the app meanwhile keeps them.
+     * « Tout retirer » (the old Aurora's, `accueil.md` 602-603): the rows
+     * leave the Home page at once, before their marks are written
+     * (`hideHeldGlobalRecentItems`); `releaseGlobalRecentItems` gives each
+     * back untouched: its place, its date, its position.
      */
     holdGlobalRecentItems(items: readonly GlobalRecentItem[]): void {
         this.heldRecentKeys.update((held) => {
@@ -1172,7 +1260,7 @@ export class DashboardDataService {
         });
     }
 
-    /** « Annuler »: the held rows come back as they were. */
+    /** The held rows come back as they were. */
     releaseGlobalRecentItems(items: readonly GlobalRecentItem[]): void {
         this.heldRecentKeys.update((held) => {
             const next = new Set(held);
@@ -1182,33 +1270,50 @@ export class DashboardDataService {
     }
 
     /**
-     * « Annuler » is gone: the held rows still at their date in the history
-     * read again stay off the Home page, here and across launches, and the
-     * history keeps every one of them — C137 b (Hugo, 25 Nov 2026 at 15:52),
-     * the old Aurora's « Vider » (D1335: `masquer(…, 'accueil')`, nothing
-     * erased). One watched again meanwhile has a new date, and stays; a
-     * hidden one comes back once watched again. A mark that cannot be saved
-     * gives them all back.
+     * « Retirer », written at once — C346 a (Hugo, 4 Dec 2026 at 02:54:
+     * « Instantané + Annuler »): the other device's Home follows within
+     * seconds, no more after the 10 s of « Annuler ». The held rows still
+     * at their date in the history read again stay off the Home page, here
+     * and across launches, and the history keeps every one of them — C137 b
+     * (Hugo, 25 Nov 2026 at 15:52), the old Aurora's « Vider » (D1335:
+     * `masquer(…, 'accueil')`, nothing erased). One watched again meanwhile
+     * has a new date, and stays; a hidden one comes back once watched again.
+     * Answers what « Annuler » takes back (`undoHiddenGlobalRecentItems`). A
+     * mark that cannot be saved gives them all back.
      */
     async hideHeldGlobalRecentItems(
         items: readonly GlobalRecentItem[]
-    ): Promise<void> {
+    ): Promise<HomeHiddenUndo> {
         try {
             await this.reloadGlobalRecentItems();
-            this.homeHiddenMarks.set(
-                saveHomeHiddenMarks(
-                    marksAfterHiding(
-                        localStorage.getItem(
-                            DASHBOARD_HIDDEN_FROM_HOME_STORAGE_KEY
-                        ),
-                        items,
-                        this.allGlobalRecentItems()
-                    )
-                )
+            const { store, undo } = marksAfterHiding(
+                localStorage.getItem(DASHBOARD_HIDDEN_FROM_HOME_STORAGE_KEY),
+                items,
+                this.allGlobalRecentItems()
             );
+            this.homeHiddenMarks.set(saveHomeHiddenMarks(store));
+            return undo;
         } finally {
             this.releaseGlobalRecentItems(items);
         }
+    }
+
+    /**
+     * « Annuler » (C346 a): the titles « Retirer » hid come back, here and —
+     * through the sync, within seconds — on the other device; one that
+     * device hid again since stays hidden. Throws when it cannot be saved.
+     */
+    undoHiddenGlobalRecentItems(undo: HomeHiddenUndo): void {
+        this.homeHiddenMarks.set(
+            saveHomeHiddenMarks(
+                marksAfterUndo(
+                    localStorage.getItem(
+                        DASHBOARD_HIDDEN_FROM_HOME_STORAGE_KEY
+                    ),
+                    undo
+                )
+            )
+        );
     }
 
     private async removeXtreamRecentEntry(

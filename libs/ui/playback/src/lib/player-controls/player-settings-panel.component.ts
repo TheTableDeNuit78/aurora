@@ -173,6 +173,15 @@ export class PlayerSettingsPanelComponent implements OnDestroy {
         this.selection().externalSubtitle();
     }
 
+    /** C301 step 2: reads the subtitles inside the film played as it is. */
+    loadFilmSubtitles(): void {
+        const state = this.state().filmSubtitles;
+        if (state !== 'offer' && state !== 'failed') {
+            return;
+        }
+        this.selection().filmSubtitles();
+    }
+
     private scrollGroupIntoView(group: SettingsGroup): void {
         const element = this.host.querySelector(`[data-group="${group}"]`);
         if (

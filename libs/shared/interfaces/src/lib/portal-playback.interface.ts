@@ -23,4 +23,16 @@ export interface ResolvedPortalPlayback {
     referer?: string;
     origin?: string;
     drm?: ChannelDrm;
+    /**
+     * The sound the provider announces for this film or episode (`eac3`,
+     * `ac3`, `aac`…), when it says one: a sound the browser drops goes to
+     * the sound relay before the file loads (C329 a).
+     */
+    audioCodec?: string;
+    /**
+     * The film's or episode's length measured at a viewing before — the
+     * saved position's: the sound relay takes it when neither the element
+     * nor its probe gives one (3R-REPRISE-BANDEAU-ABSENT).
+     */
+    knownDurationSeconds?: number;
 }

@@ -22,6 +22,7 @@ import {
     type HostedServerStatus,
     type HostedServerWorkerMessage,
 } from '@iptvnator/shared/interfaces';
+import { hostedAudioRelay } from '../events/audio-relay.events';
 import { databaseWorkerClient } from './database-worker-client';
 import { readHostedAccessCode } from './hosted-access-code';
 import {
@@ -48,8 +49,15 @@ import {
     HOSTED_MIRROR_HOME_HIDDEN,
     HOSTED_SERVER_ENABLED,
     HOSTED_SERVER_LAN_ADDRESS,
+    HOSTED_SERVER_PREVIOUS_LAN_ADDRESS,
     store,
 } from './store.service';
+import {
+    hostedLanAddressFor,
+    lanMacFor,
+    previousLanAddressAfterStart,
+    privateAddresses,
+} from './hosted-lan-address-change';
 
 import {
     getHostedServerAccessCode,
@@ -209,65 +217,30 @@ let child: UtilityProcess | undefined;
 let state: HostedServerStatus = { state: 'stopped' };
 let transition = Promise.resolve();
 
-function privateAddresses(): string[] {
-    return [
-        ...new Set(
-            Object.values(networkInterfaces()).flatMap((entries) =>
-                (entries ?? [])
-                    .filter(
-                        ({ family, internal, address, cidr }) =>
-                            family === 'IPv4' &&
-                            !internal &&
-                            cidr &&
-                            /^(10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)/.test(
-                                address
-                            )
-                    )
-                    .map(({ address }) => address)
-            )
-        ),
-    ];
-}
-
-/**
- * C233 a (Hugo, 30 Nov 2026): the address the server was shared on — or,
- * once the box gave the PC another one, the private address closest to it
- * (the most leading parts in common: its network first). The server keeps
- * reaching the house's devices without anybody choosing again. None shared
- * before, or none left: local only.
- */
-export function hostedLanAddressFor(
-    saved: string,
-    available: readonly string[]
-): string {
-    if (!saved || available.length === 0) return '';
-    if (available.includes(saved)) return saved;
-    const parts = saved.split('.');
-    const common = (address: string) => {
-        const other = address.split('.');
-        let count = 0;
-        while (count < 4 && other[count] === parts[count]) count++;
-        return count;
-    };
-    return available.reduce((best, address) =>
-        common(address) > common(best) ? address : best
-    );
-}
-
 function status(): HostedServerStatus {
     const { entry, assets } = paths();
     if (!existsSync(entry) || !existsSync(join(assets, 'index.html')))
         return { state: 'unavailable' };
-    const availableAddresses = privateAddresses();
+    const interfaces = networkInterfaces();
+    const availableAddresses = privateAddresses(interfaces);
     const lanAddress = store.get(HOSTED_SERVER_LAN_ADDRESS, '') || undefined;
+    const lanUrl =
+        lanAddress && availableAddresses.includes(lanAddress)
+            ? state.lanUrl
+            : undefined;
     return {
         ...state,
         autoStart: store.get(HOSTED_SERVER_ENABLED, false),
         availableAddresses,
         lanAddress,
-        lanUrl:
-            lanAddress && availableAddresses.includes(lanAddress)
-                ? state.lanUrl
+        lanUrl,
+        // 3R-TEL-ADRESSE-CHANGE: the address the phone still knows, kept since
+        // the server moved to another one (none: nothing to tell).
+        previousLanAddress:
+            store.get(HOSTED_SERVER_PREVIOUS_LAN_ADDRESS, '') || undefined,
+        lanMac:
+            lanUrl && lanAddress
+                ? lanMacFor(lanAddress, interfaces) || undefined
                 : undefined,
     };
 }
@@ -298,6 +271,8 @@ async function start(lanAddress: string): Promise<void> {
             serviceName: 'IPTVnator Hosted Server',
         });
         child = process;
+        // C329 a: the phone's sound relay; closed when the server exits.
+        hostedAudioRelay.attach(process);
         const instanceId = await new Promise<string>((resolve, reject) => {
             const timeout = setTimeout(() => reject(new Error()), 20000);
             // A device's write (`changed`) may come before `ready`: only
@@ -330,6 +305,18 @@ async function start(lanAddress: string): Promise<void> {
                 reject(new Error());
             });
         });
+        // 3R-TEL-ADRESSE-CHANGE: the address the phone knows, kept before the
+        // saved one is replaced below; `sharedBefore` is the one shared before
+        // this start, whoever asked (rule: previousLanAddressAfterStart). With
+        // sharing cut (no address asked), the phone still knows the saved one.
+        const previous = store.get(HOSTED_SERVER_PREVIOUS_LAN_ADDRESS, '');
+        const sharedBefore = store.get(HOSTED_SERVER_LAN_ADDRESS, '');
+        store.set(
+            HOSTED_SERVER_PREVIOUS_LAN_ADDRESS,
+            lanAddress
+                ? previousLanAddressAfterStart(sharedBefore, lanHost, previous)
+                : previous || sharedBefore
+        );
         // The address taken in place of a gone one is the one kept from now
         // on; with none on the network for now, the chosen one stays.
         store.set(HOSTED_SERVER_LAN_ADDRESS, lanHost || lanAddress);
@@ -422,6 +409,11 @@ export function registerHostedServerEvents(
     ipcMain.handle(HOSTED_SERVER_CONTROL, (event, command: unknown) => {
         checkSender(event);
         if (command === 'status') return status();
+        // « C’est fait »: not a transition, the server keeps running.
+        if (command === 'forget-previous-address') {
+            store.set(HOSTED_SERVER_PREVIOUS_LAN_ADDRESS, '');
+            return status();
+        }
         if (command === 'stop')
             return run(async () => {
                 store.set(HOSTED_SERVER_ENABLED, false);

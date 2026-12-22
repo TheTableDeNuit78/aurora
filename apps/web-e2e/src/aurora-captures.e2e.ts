@@ -162,12 +162,21 @@ async function photographier(page: Page, nom: string): Promise<void> {
     expect.soft(defauts.resume).toMatchSnapshot(`${nom}-axe.txt`);
 }
 
+/**
+ * Toutes les requêtes de l'écran finies — ses listes, ses affiches, ses polices — avant la photo : une affiche qui arrive
+ * après change la photo, et aucun élément seul ne dit « tout est là » (les écrans du compte n'attendent que `main`).
+ */
+async function auRepos(page: Page): Promise<void> {
+    // eslint-disable-next-line playwright/no-networkidle -- toutes les requêtes de l'écran, pas un élément (voir plus haut)
+    await page.waitForLoadState('networkidle');
+}
+
 async function ouvrir(page: Page, ecran: Ecran, base: string): Promise<void> {
     await page.goto(ecran.chemin(base));
     await expect(page.locator(ecran.pret).first()).toBeVisible({
         timeout: 20_000,
     });
-    await page.waitForLoadState('networkidle');
+    await auRepos(page);
 }
 
 test.use({
@@ -216,7 +225,7 @@ test('@captures chaque écran d’Aurora reste tel qu’on l’a validé', async
                 .locator('.category-content-layout mat-card')
                 .first();
             await expect(carte).toBeVisible({ timeout: 20_000 });
-            await page.waitForLoadState('networkidle');
+            await auRepos(page);
             await photographier(page, `${nom.replace('fiche-', '')}-categorie`);
             await carte.click();
             await expect(
@@ -224,7 +233,7 @@ test('@captures chaque écran d’Aurora reste tel qu’on l’a validé', async
             ).toBeVisible({
                 timeout: 20_000,
             });
-            await page.waitForLoadState('networkidle');
+            await auRepos(page);
             await photographier(page, nom);
         });
     }

@@ -115,6 +115,22 @@ export class TmdbApiClient {
     }
 
     /**
+     * C204 c: a film with its credits, nothing else appended — its directors
+     * and its runtime, what parts namesakes a provider's sheet describes, for
+     * the French-names pass (`partNamesakes`). Neither depends on a language.
+     */
+    async getMovieWithCredits(
+        tmdbId: number,
+        apiKey: string
+    ): Promise<TmdbMovieDetails> {
+        return this.request<TmdbMovieDetails>(
+            `/movie/${tmdbId}`,
+            { append_to_response: 'credits' },
+            apiKey
+        );
+    }
+
+    /**
      * A film alone, nothing appended (C161 c, Hugo, 28 Nov 2026 at 01:30:
      * « 161 C »): its name and its poster in one language, for a card the
      * French-names pass matched before its poster was kept — the series'

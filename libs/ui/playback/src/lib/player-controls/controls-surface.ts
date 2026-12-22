@@ -39,7 +39,7 @@ export interface ControlsSurfaceHandlers {
 
 /**
  * The pause is deferred so a double-click (fullscreen) can cancel it before it
- * runs. Mirrors the embedded-MPV viewport click behavior.
+ * runs.
  */
 const VIEWPORT_CLICK_PAUSE_DELAY_MS = 250;
 
@@ -281,8 +281,7 @@ export class ControlsSurface {
      * a later Tab continues from it exactly as if it were still focused.
      * Handlers of the resulting `focusout` can recognize the release through
      * {@link wasPointerFocusRelease}. Returns whether focus was released.
-     * The eligibility rules live in `pointer-focus-release.ts`, shared with
-     * the vendor-chrome Video.js player.
+     * The eligibility rules live in `pointer-focus-release.ts`.
      */
     releasePointerFocus(root: HTMLElement): boolean {
         this.pointerFocusRelease = true;

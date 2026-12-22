@@ -11,6 +11,7 @@ import {
     signal,
     viewChild,
 } from '@angular/core';
+import { NgTemplateOutlet } from '@angular/common';
 import { MatIcon } from '@angular/material/icon';
 import { MatTooltip } from '@angular/material/tooltip';
 import { toSignal } from '@angular/core/rxjs-interop';
@@ -46,7 +47,14 @@ import type {
  */
 @Component({
     selector: 'app-workspace-shell-rail',
-    imports: [MatIcon, MatTooltip, RouterLink, RouterLinkActive, TranslatePipe],
+    imports: [
+        MatIcon,
+        MatTooltip,
+        NgTemplateOutlet,
+        RouterLink,
+        RouterLinkActive,
+        TranslatePipe,
+    ],
     templateUrl: './workspace-shell-rail.component.html',
     styleUrl: './workspace-shell-rail.component.scss',
     changeDetection: ChangeDetectionStrategy.OnPush,
@@ -63,6 +71,29 @@ export class WorkspaceShellRailComponent {
     readonly moreLinks = input<PortalRailLink[]>([]);
     readonly downloadsCount = input(0);
     readonly isSettingsRoute = input(false);
+
+    /** The screens written in the bar's frame, which can go under "More". */
+    readonly barTabs = computed(() =>
+        this.tabs().filter(
+            (tab) => tab.moreOnly !== true && tab.key !== PINNED_TAB_KEY
+        )
+    );
+    /**
+     * « Comptes », written after the frame, never under "More" whatever the
+     * width (Hugo, 3 Dec 2026 at 11:47: « "Comptes" toujours visible »).
+     */
+    readonly pinnedTab = computed(
+        () =>
+            this.tabs().find(
+                (tab) => tab.key === PINNED_TAB_KEY && tab.moreOnly !== true
+            ) ?? null
+    );
+    /** Its id, which the bar's nav owns (`aria-owns`). */
+    readonly pinnedTabId = 'rail-pinned-tab';
+    /** The screens "More" always lists (« Playlists M3U »). */
+    readonly moreTabs = computed(() =>
+        this.tabs().filter((tab) => tab.moreOnly === true)
+    );
 
     readonly tabSelected = output<WorkspaceBarTabKey>();
     readonly shortcutsRequested = output<void>();
@@ -92,8 +123,12 @@ export class WorkspaceShellRailComponent {
         const keys = this.overflowKeys();
         return keys.size === 0
             ? []
-            : this.tabs().filter((tab) => keys.has(tab.key));
+            : this.barTabs().filter((tab) => keys.has(tab.key));
     });
+    /** The panel's screens: those the bar cannot fit, then its own. */
+    readonly panelTabs = computed(() =>
+        this.overflowTabs().concat(this.moreTabs())
+    );
     /** Downloads went under "More": its count follows it onto the button. */
     readonly moreDownloadsCount = computed(() =>
         this.overflowKeys().has('downloads') ? this.downloadsCount() : 0
@@ -102,7 +137,11 @@ export class WorkspaceShellRailComponent {
     readonly moreHasActive = computed(() => {
         this.navigationTick();
         const active = this.activeTab();
-        if (active && this.overflowKeys().has(active)) {
+        if (
+            active &&
+            (this.overflowKeys().has(active) ||
+                this.moreTabs().some((tab) => tab.key === active))
+        ) {
             return true;
         }
         return this.moreLinks().some((link) =>
@@ -131,8 +170,9 @@ export class WorkspaceShellRailComponent {
         let observer: IntersectionObserver | undefined;
         destroyRef.onDestroy(() => observer?.disconnect());
         afterRenderEffect(() => {
-            // Re-observe whenever the rendered tabs change.
-            this.tabs();
+            // Re-observe whenever the frame's tabs change. Only the frame is
+            // watched: « Comptes » sits after it and never goes under "More".
+            this.barTabs();
             const root = this.scroller().nativeElement;
             observer?.disconnect();
             if (typeof IntersectionObserver === 'undefined') {
@@ -147,7 +187,7 @@ export class WorkspaceShellRailComponent {
                         const key = (entry.target as HTMLElement).dataset[
                             'railKey'
                         ];
-                        if (key) {
+                        if (key && key !== PINNED_TAB_KEY) {
                             fits.set(key, entry.intersectionRatio >= 0.99);
                         }
                     }
@@ -161,9 +201,25 @@ export class WorkspaceShellRailComponent {
                 (tab) => observer?.observe(tab)
             );
         });
+
+        // Escape closes « ⋯ » before anything else hears it (the window,
+        // capture phase). Under load the key came before the panel's
+        // `toggle` turned its button's tooltip off: the tooltip, still
+        // shown, ate it (preventDefault) and the panel stayed open
+        // (3R-E2E-BARRE-ECHAP-CHARGE, 4 Dec 2026).
+        const view = this.host.nativeElement.ownerDocument.defaultView;
+        const onKeydown = (event: KeyboardEvent) => this.onEscape(event);
+        view?.addEventListener('keydown', onKeydown, true);
+        destroyRef.onDestroy(() =>
+            view?.removeEventListener('keydown', onKeydown, true)
+        );
     }
 
-    hrefOf(tab: WorkspaceBarTab): string {
+    /** No link for a greyed tab (no account yet). */
+    hrefOf(tab: WorkspaceBarTab): string | null {
+        if (tab.disabled === true) {
+            return null;
+        }
         return this.router.serializeUrl(
             this.router.createUrlTree([...tab.path], {
                 queryParams: tab.queryParams,
@@ -177,6 +233,10 @@ export class WorkspaceShellRailComponent {
      * click keeps the browser's own behaviour on the link.
      */
     onTabClick(tab: WorkspaceBarTab, event: MouseEvent): void {
+        if (tab.disabled === true) {
+            event.preventDefault();
+            return;
+        }
         if (
             event.button !== 0 ||
             event.ctrlKey ||
@@ -227,6 +287,28 @@ export class WorkspaceShellRailComponent {
         );
     }
 
+    /** A plain Escape on an open « ⋯ » closes it, as the native panel does. */
+    private onEscape(event: KeyboardEvent): void {
+        if (
+            event.key !== 'Escape' ||
+            event.altKey ||
+            event.ctrlKey ||
+            event.metaKey ||
+            event.shiftKey
+        ) {
+            return;
+        }
+        const panel =
+            this.host.nativeElement.querySelector<HTMLElement>(
+                '.rail-more-panel'
+            );
+        // The browser's own state — the `toggle` may not have come yet —, or
+        // the last `toggle` where popovers are unknown (jsdom).
+        if (panel && (panel.matches(':popover-open') || this.moreOpen())) {
+            this.closeMore();
+        }
+    }
+
     /**
      * Never steals the focus: only a focus that is lost (nothing, the body)
      * or left inside the closed panel moves; one the opening page or a click
@@ -255,6 +337,9 @@ export class WorkspaceShellRailComponent {
         this.overflowKeys.set(new Set(keys));
     }
 }
+
+/** The tab the bar always shows, after its frame. */
+const PINNED_TAB_KEY: WorkspaceBarTabKey = 'accounts';
 
 const SERVER_ICONS: Record<ServerConnectionState, string> = {
     inactive: 'dns',

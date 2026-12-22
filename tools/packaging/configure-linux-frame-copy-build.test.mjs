@@ -744,8 +744,8 @@ test('foreign DEB CI explicitly selects both marker-only ARM architectures', () 
         /mv "\$\{foreign_debs\[0\]\}" dist\/executables\//
     );
     assert.match(foreignDebStep, /IPTVNATOR_LINUX_FRAME_COPY_PROFILE: ''/);
-    assert.match(foreignDebStep, /IPTVNATOR_REQUIRE_EMBEDDED_MPV: '1'/);
-    assert.doesNotMatch(foreignDebStep, /IPTVNATOR_REQUIRE_EMBEDDED_MPV: '0'/);
+    // C318 c (3b3a): the embedded MPV addon left the app; no package requires it.
+    assert.doesNotMatch(foreignDebStep, /IPTVNATOR_REQUIRE_EMBEDDED_MPV/);
 });
 
 test('system package smoke environments install every direct helper runtime dependency', () => {
@@ -1010,7 +1010,7 @@ test('Snap verifier preserves fail-closed status while exposing captured diagnos
     assert.doesNotMatch(snapStep, /LD_LIBRARY_PATH/);
 });
 
-test('dedicated packaged x64 smoke cannot silently skip', () => {
+test('the packaged frame-copy smoke left with the embedded MPV bridge (C318 c)', () => {
     const e2eProject = JSON.parse(
         fs.readFileSync(
             path.join(
@@ -1022,41 +1022,24 @@ test('dedicated packaged x64 smoke cannot silently skip', () => {
             'utf8'
         )
     );
-    assert.deepEqual(
-        e2eProject.targets?.['packaged-frame-copy-smoke']?.dependsOn,
-        ['test-packaged-frame-copy-fixtures']
+    // It drove the embedded MPV through the page's bridge, which is gone.
+    assert.equal(e2eProject.targets?.['packaged-frame-copy-smoke'], undefined);
+    assert.equal(
+        e2eProject.targets?.['test-packaged-frame-copy-fixtures'],
+        undefined
     );
+    assert.doesNotMatch(buildWorkflow, /packaged-frame-copy-smoke/);
+    assert.doesNotMatch(
+        buildWorkflow,
+        /IPTVNATOR_E2E_REQUIRE_PACKAGED_FRAME_COPY/
+    );
+    // The other packaged probes still run under xvfb.
     const linuxDependencies = workflowStep('Install Linux system dependencies');
     assert.match(linuxDependencies, /--no-install-recommends/);
     assert.match(linuxDependencies, /^\s+libgl-dev\s*\\?$/m);
     assert.doesNotMatch(linuxDependencies, /\blibopengl-dev\b/);
     assert.match(linuxDependencies, /^\s+xauth\s*\\?$/m);
     assert.match(linuxDependencies, /^\s+xvfb\s*\\?$/m);
-    const packagedSmoke = workflowStep(
-        'Run packaged x64 frame-copy and fallback smoke'
-    );
-    assert.match(
-        packagedSmoke,
-        /IPTVNATOR_E2E_REQUIRE_PACKAGED_FRAME_COPY: '1'/
-    );
-    assert.match(
-        packagedSmoke,
-        /IPTVNATOR_E2E_PACKAGED_EXECUTABLE: \$\{\{ github\.workspace \}\}\/dist\/executables\/linux-unpacked\/iptvnator/
-    );
-    assert.match(
-        packagedSmoke,
-        /electron-backend-e2e:packaged-frame-copy-smoke/
-    );
-    const hardwareDiagnostic = workflowStep(
-        'Diagnose packaged x64 frame-copy hardware path'
-    );
-    assert.match(hardwareDiagnostic, /continue-on-error: true/);
-    assert.match(hardwareDiagnostic, /\/dev\/dri\/renderD128/);
-    assert.match(
-        hardwareDiagnostic,
-        /IPTVNATOR_E2E_REQUIRE_PACKAGED_FRAME_COPY: '1'/
-    );
-    assert.doesNotMatch(hardwareDiagnostic, /LIBGL_ALWAYS_SOFTWARE/);
 });
 
 test('draft release consumes split Linux artifacts and source compliance', () => {

@@ -49,7 +49,6 @@ import {
     CrossPortalSimilarItem,
     CrossPortalSimilarService,
     DownloadsService,
-    RuntimeCapabilitiesService,
     SettingsStore,
     injectTranslationTick,
 } from '@iptvnator/services';
@@ -208,7 +207,6 @@ export class VodDetailsComponent {
 
     private readonly downloadsService = inject(DownloadsService);
 
-    private readonly runtime = inject(RuntimeCapabilitiesService);
     private readonly crossPortalSimilar = inject(CrossPortalSimilarService);
     private readonly externalPlaybackActions = inject(PORTAL_EXTERNAL_PLAYBACK);
     private readonly router = inject(Router);
@@ -300,8 +298,6 @@ export class VodDetailsComponent {
         playbackDurationSeconds: this.playbackDurationSeconds,
         hasPlaybackPosition: this.hasPlaybackPosition,
         isWatched: this.isWatched,
-        supportsExternalPlayers: () =>
-            this.runtime.supportsManagedExternalPlayers,
         playbackStartPending: this.playbackStartPending,
         isOfflinePrimary: this.isOfflinePrimary,
         externalLabel: this.externalPrimaryLabel,
@@ -340,6 +336,7 @@ export class VodDetailsComponent {
             case VOD_DISK_ACTION.Remove:
                 void this.disk.run(actionId);
                 return;
+            // No row since 3R-LECTEURS-HTML5-SEUL-F5: leaves with MPV/VLC.
             case VOD_DETAILS_MENU_ACTION.ExternalPlayer:
                 this.externalPlayRequested.emit({
                     item: this.item(),

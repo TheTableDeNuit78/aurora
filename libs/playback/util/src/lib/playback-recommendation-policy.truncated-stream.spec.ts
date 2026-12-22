@@ -11,8 +11,6 @@ import {
     PlaybackSourceKind,
     type PlaybackRecommendation,
     type PlaybackRecommendationContext,
-    type PlaybackRecommendationPriority,
-    type PlaybackRecommendationTarget,
     type PlaybackTargetCapability,
 } from './playback-recommendation.model';
 import { recommendPlaybackRecovery } from './playback-recommendation-policy';
@@ -24,8 +22,8 @@ import { createPlaybackTargetCapabilities } from './playback-target-capabilities
  * NetworkError + UnrecoverableEarlyEof. It used to be told « the browser
  * player could not decode this stream », with MPV and VLC alone, and the
  * network coming back restarted nothing. It is a network failure no server
- * answered: « Réessayer » first, another source, then MPV and VLC, which open
- * the stream over their own connection.
+ * answered: « Réessayer » first, then another source — never MPV or VLC
+ * (3R-LECTEURS-HTML5-SEUL-F5: the HTML5 player alone stays).
  */
 describe('recommendPlaybackRecovery: a stream cut mid-way (9b)', () => {
     it('classifies the cut as a network failure no server answered', () => {
@@ -37,26 +35,26 @@ describe('recommendPlaybackRecovery: a stream cut mid-way (9b)', () => {
         expect(issue.mpegTs?.failure).toBe('truncated-stream');
     });
 
-    it('offers « Réessayer » first, then another source, then MPV', () => {
-        expect(recommendPlaybackRecovery(context())).toEqual([
+    it('offers « Réessayer » first, then another source, never MPV or VLC', () => {
+        const summary = (recoveryContext: PlaybackRecommendationContext) =>
+            recommendPlaybackRecovery(recoveryContext).map((r) =>
+                r.action === 'player' ? r.target : r.action
+            );
+        // MPV and VLC available, a transferable source: the context that
+        // offered MPV before.
+        const truncated = context();
+
+        expect(summary(truncated)).toEqual(['retry', 'alternative-source']);
+        expect(recommendPlaybackRecovery(truncated)).toEqual([
             retry(),
             alternative(),
-            player('mpv'),
         ]);
     });
 
-    it('keeps MPV and VLC when no other source exists', () => {
+    it('offers « Réessayer » alone when no other source exists', () => {
         expect(
             recommendPlaybackRecovery(context({ alternativeSourceCount: 0 }))
-        ).toEqual([retry(), player('mpv'), player('vlc')]);
-    });
-
-    it('offers VLC in MPV’s place once MPV was tried', () => {
-        expect(
-            recommendPlaybackRecovery(
-                context({ attemptedTargets: new Set(['mpv']) })
-            )
-        ).toEqual([retry(), alternative(), player('vlc')]);
+        ).toEqual([retry()]);
     });
 
     it.each([
@@ -65,12 +63,8 @@ describe('recommendPlaybackRecovery: a stream cut mid-way (9b)', () => {
             { managedExternalPlayersAvailable: false },
         ],
         ['a stream that cannot leave the app', { externalTransferable: false }],
-        [
-            'an untrusted capability matrix',
-            { targetCapabilities: [] as readonly PlaybackTargetCapability[] },
-        ],
     ] as const)(
-        'falls back to « Réessayer » and another source with %s',
+        'offers the same « Réessayer » and another source with %s',
         (_name, options) => {
             expect(recommendPlaybackRecovery(context(options))).toEqual([
                 retry(),
@@ -78,6 +72,14 @@ describe('recommendPlaybackRecovery: a stream cut mid-way (9b)', () => {
             ]);
         }
     );
+
+    // A cut stream is a NetworkError, not player evidence: an untrusted
+    // matrix leaves its Retry transient, never RetryUnknownFailure.
+    it('keeps the transient « Réessayer » with an untrusted capability matrix', () => {
+        expect(
+            recommendPlaybackRecovery(context({ targetCapabilities: [] }))
+        ).toEqual([retry(), alternative()]);
+    });
 
     it('leaves any other network failure as it was', () => {
         const plain: PlaybackDiagnostic = {
@@ -94,7 +96,6 @@ describe('recommendPlaybackRecovery: a stream cut mid-way (9b)', () => {
 
 interface ContextOptions {
     readonly diagnostic?: PlaybackDiagnostic;
-    readonly attemptedTargets?: ReadonlySet<PlaybackRecommendationTarget>;
     readonly targetCapabilities?: readonly PlaybackTargetCapability[];
     readonly managedExternalPlayersAvailable?: boolean;
     readonly externalTransferable?: boolean;
@@ -109,7 +110,7 @@ function cutIssue(): PlaybackDiagnostic {
         createPlaybackSourceMetadata({
             url: 'http://provider.example/live/user/pass/1001.ts',
             mimeType: 'video/mp2t',
-            player: 'videojs',
+            player: 'html5',
         })
     );
 }
@@ -117,8 +118,7 @@ function cutIssue(): PlaybackDiagnostic {
 function context(options: ContextOptions = {}): PlaybackRecommendationContext {
     return {
         diagnostic: options.diagnostic ?? cutIssue(),
-        activeTarget: InlinePlaybackPlayer.VideoJs,
-        attemptedTargets: options.attemptedTargets ?? new Set(),
+        activeTarget: InlinePlaybackPlayer.Html5,
         targetCapabilities:
             options.targetCapabilities ??
             createPlaybackTargetCapabilities({
@@ -149,17 +149,5 @@ function alternative(): PlaybackRecommendation {
         action: 'alternative-source',
         reason: PlaybackRecommendationReason.AlternativeSourceAvailable,
         priority: 'secondary',
-    };
-}
-
-function player(
-    target: 'mpv' | 'vlc',
-    priority: PlaybackRecommendationPriority = 'secondary'
-): PlaybackRecommendation {
-    return {
-        action: 'player',
-        target,
-        reason: PlaybackRecommendationReason.ExternalOwnConnection,
-        priority,
     };
 }

@@ -58,14 +58,7 @@ jest.mock('../events/database/downloads.events', () => ({
 jest.mock('../events/electron.events', () =>
     mockEvents('bootstrapElectronEvents')
 );
-jest.mock('../events/embedded-mpv.events', () => ({
-    ...mockEvents('bootstrapEmbeddedMpvEvents'),
-    shutdownEmbeddedMpv: jest.fn(),
-}));
 jest.mock('../events/epg.events', () => mockEvents('bootstrapEpgEvents'));
-jest.mock('../events/media-keys.events', () => ({
-    registerMediaKeysEvents: jest.fn(),
-}));
 jest.mock('../events/mpv-ipc-endpoint', () => ({
     disposePrivatePlayerIpcEndpoints: jest.fn(),
 }));
@@ -177,10 +170,6 @@ describe('deferred startup without automatic updates', () => {
             // eslint-disable-next-line @typescript-eslint/no-require-imports
             expect(require(path).default[name]).toHaveBeenCalledTimes(1);
         }
-        // Idea 38: ⏯ ⏭ ⏮ for the embedded mpv.
-        expect(
-            require('../events/media-keys.events').registerMediaKeysEvents
-        ).toHaveBeenCalledTimes(1);
     });
 
     it('starts the database worker while the window loads, once, before the database is initialised', async () => {

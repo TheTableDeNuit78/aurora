@@ -1,5 +1,5 @@
 import { computed, inject, Injectable, Signal, signal } from '@angular/core';
-import { RuntimeCapabilitiesService, SettingsStore } from '@iptvnator/services';
+import { SettingsStore } from '@iptvnator/services';
 import {
     VideoPlayer,
     type ExternalPlayerName,
@@ -12,10 +12,8 @@ import {
     type SeasonContainerComponent,
     type VodMoreMenuSection,
 } from '@iptvnator/ui/components';
-import type { StalkerQuickStartButton } from './stalker-series-quick-start';
 
 interface StalkerSeriesMenuBindings {
-    readonly quickStart: Signal<StalkerQuickStartButton | null>;
     readonly seasonContainer: Signal<SeasonContainerComponent | undefined>;
     readonly hasProgress: Signal<boolean>;
     /** An episode plays or launches: its next tick would undo a reset. */
@@ -32,7 +30,6 @@ interface StalkerSeriesMenuBindings {
  */
 @Injectable()
 export class StalkerSeriesMenuService {
-    private readonly runtime = inject(RuntimeCapabilitiesService);
     private readonly settingsStore = inject(SettingsStore);
     private readonly bindings = signal<StalkerSeriesMenuBindings | null>(null);
 
@@ -63,7 +60,6 @@ export class StalkerSeriesMenuService {
     readonly sections = computed<VodMoreMenuSection[]>(() => {
         const container = this.bindings()?.seasonContainer();
         const watch = container?.watchPresenter;
-        const quickStart = this.bindings()?.quickStart() ?? null;
         return buildSeriesMenuSections({
             seriesMenuVisible: watch?.seriesMenuVisible() ?? false,
             seriesFullyWatched: watch?.seriesFullyWatched() ?? false,
@@ -74,19 +70,8 @@ export class StalkerSeriesMenuService {
                 (watch?.seriesActionDisabled() ?? true),
             hasProgress: this.bindings()?.hasProgress() ?? false,
             playbackActive: this.bindings()?.playbackActive() ?? false,
-            startPending: this.bindings()?.startPending() ?? false,
             watchBatchRunning: container?.seasonWatchBatchRunning() ?? false,
             sourcesCount: 0,
-            // A completed series keeps a disabled quick start naming the
-            // last episode: nothing to launch there.
-            externalPlayerHint:
-                quickStart?.action &&
-                !quickStart.disabled &&
-                this.runtime.supportsManagedExternalPlayers
-                    ? this.externalPlayer() === 'vlc'
-                        ? 'VLC'
-                        : 'MPV'
-                    : null,
             copyUrlEpisodeCode: null,
             // The season's download has its own « Télécharger ▾ » beside
             // the « ⋯ » (`downloadSections`), as on the old series sheet.
@@ -132,6 +117,7 @@ export class StalkerSeriesMenuService {
             case SERIES_MENU_ACTION.SeasonRemoveFromDisk:
                 await container?.downloadPresenter.disk.run(actionId);
                 return;
+            // No row since 3R-LECTEURS-HTML5-SEUL-F5: leaves with MPV/VLC.
             case SERIES_MENU_ACTION.ExternalPlayer:
                 await this.bindings()?.openExternal(this.externalPlayer());
                 return;

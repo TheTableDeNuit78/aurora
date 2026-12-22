@@ -2,7 +2,7 @@ import { signal, WritableSignal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import {
     CatalogShowcaseLayoutService,
-    type PortalCatalogHideWatched,
+    type PortalCatalogPositionsLoad,
     type PortalCatalogSortMode,
 } from '@iptvnator/portal/shared/util';
 import { CategoryContentViewComponent } from '../category-content-view.component';
@@ -29,37 +29,25 @@ export function registerShowcaseToolbarCases({
         contentSortMode: WritableSignal<PortalCatalogSortMode | null>;
         setContentSortMode: jest.Mock;
         categoryItemCount: WritableSignal<number>;
-        hideWatched: PortalCatalogHideWatched | undefined;
+        positionsLoad: PortalCatalogPositionsLoad | undefined;
         supportsWatchStateFilter: boolean;
     };
 }) {
     describe("its toolbar, the old Aurora's (F4)", () => {
-        const enabled = signal(false);
-        const hasSnapshot = signal(true);
-        const setEnabled = jest.fn((value: boolean) => enabled.set(value));
         const button = (id: string) =>
             query(`[data-test-id="${id}"]`) as HTMLButtonElement | null;
 
         beforeEach(() => {
-            enabled.set(false);
-            hasSnapshot.set(true);
-            setEnabled.mockClear();
             catalog.contentSortMode.set('date-desc');
             catalog.categoryItemCount.set(106174);
-            catalog.hideWatched = {
-                enabled,
+            // Stalker's positions read, as its facade hands it over.
+            catalog.positionsLoad = {
                 loadState: signal('ready'),
-                hasSnapshot,
-                paused: signal(false),
-                resumeVersion: signal(0),
-                setEnabled,
                 retryPositions: jest.fn(),
-                continueLoading: jest.fn(),
-                pauseAutomaticLoading: jest.fn(),
-            } as unknown as PortalCatalogHideWatched;
+            };
         });
         afterEach(() => {
-            catalog.hideWatched = undefined;
+            catalog.positionsLoad = undefined;
         });
 
         it('lines up the sort list, the watch status, Refresh, Categories, the count last', async () => {
@@ -270,19 +258,15 @@ export function registerShowcaseToolbarCases({
 
         // « Masquer les vus » left (Hugo, 29 Nov 2026 at 03:05: « je ne veux
         // plus les voir, que ce soit dans séries, films ou autre »).
-        it("offers no Hide watched even where IPTVnator's filter is there", async () => {
+        it('offers no Hide watched even on Stalker, whose filter it was', async () => {
             await render();
             expect(button('catalog-hide-watched')).toBeNull();
             expect(button('catalog-refresh')).not.toBeNull();
             expect(query('.hide-watched-chip')).toBeNull();
-            hasSnapshot.set(false);
-            await render();
-            expect(button('catalog-hide-watched')).toBeNull();
-            expect(setEnabled).not.toHaveBeenCalled();
         });
 
         it('has no Hide watched where IPTVnator has no such filter', async () => {
-            catalog.hideWatched = undefined;
+            catalog.positionsLoad = undefined;
             await render();
             expect(button('catalog-hide-watched')).toBeNull();
             expect(button('catalog-refresh')).not.toBeNull();

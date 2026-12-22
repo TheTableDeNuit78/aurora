@@ -26,6 +26,7 @@ import {
     measureRendererPerformancePhase,
     RENDERER_PERFORMANCE_PHASE,
 } from '@iptvnator/shared/logging';
+import { sayXtreamUpdated } from './xtream-refresh-updated-toast';
 
 /**
  * How long the refusal of a short list stays, with its « Appliquer quand
@@ -273,8 +274,9 @@ export class XtreamRefreshFlowService {
                     this.say('NOT_READ', item, 6000);
                     announce = false;
                 } else if (!importUnfinished) {
-                    // Not « up to date » while a type is still to import.
-                    this.say('UPDATED', item, 3000);
+                    // Not « up to date » while a type is still to import;
+                    // with its new films and series, and « Voir » (C322 A).
+                    await sayXtreamUpdated(this.injector, item, update.outcome);
                 }
             } else {
                 reimport =

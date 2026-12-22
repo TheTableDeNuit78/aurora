@@ -37,17 +37,25 @@ describe('buildSettingsOverview', () => {
         const overview = buildSettingsOverview(
             SECTIONS,
             { general: 7, appearance: 4, playback: 15 },
-            ['showCoverTitles', 'coverSize', 'player', 'unmappedControl']
+            ['showCoverTitles', 'coverSize', 'showCaptions', 'unmappedControl']
         );
         // The theme has no row since Aurora is the only theme (C99 A,
-        // 20 Nov 2026): a stored value that differs counts nowhere.
-        expect(
-            buildSettingsOverview(
-                SECTIONS,
-                { general: 7, appearance: 4, playback: 15 },
-                ['theme']
-            ).changed
-        ).toBe(0);
+        // 20 Nov 2026), nor the player choice and MPV/VLC since the HTML5
+        // player alone stays (3R-LECTEURS-HTML5-SEUL-F5): a stored value
+        // that differs counts nowhere.
+        for (const hidden of [
+            ['theme'],
+            ['player', 'openStreamOnDoubleClick', 'mpvPlayerPath'],
+            ['vlcPlayerArguments', 'vlcReuseInstance'],
+        ]) {
+            expect(
+                buildSettingsOverview(
+                    SECTIONS,
+                    { general: 7, appearance: 4, playback: 15 },
+                    hidden
+                ).changed
+            ).toBe(0);
+        }
 
         expect(overview).toEqual({
             settings: 26,

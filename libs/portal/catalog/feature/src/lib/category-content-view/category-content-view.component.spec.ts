@@ -29,12 +29,12 @@ import {
     PORTAL_CATALOG_FACADE,
     PortalCatalogSortMode,
     PortalWatchStateFilter,
-    PortalCatalogHideWatched,
+    PortalCatalogPositionsLoad,
 } from '@iptvnator/portal/shared/util';
 import { CATALOG_PAGE_PARTS } from './catalog-page-parts';
 import { CategoryContentViewComponent } from './category-content-view.component';
 import { registerFeaturedCases } from './testing/category-featured.cases';
-import { registerHideWatchedCases } from './testing/category-hide-watched.cases';
+import { registerPositionsLoadCases } from './testing/category-positions-load.cases';
 import { registerInfiniteScrollCases } from './testing/category-infinite-scroll.cases';
 import { registerPageEntranceCases } from './testing/category-page-entrance.cases';
 import { SettingsStore } from '@iptvnator/services';
@@ -112,7 +112,7 @@ describe('CategoryContentViewComponent', () => {
         retryContent: jest.fn(),
         contentSortMode,
         supportsRatingSort: true,
-        hideWatched: undefined as PortalCatalogHideWatched | undefined,
+        positionsLoad: undefined as PortalCatalogPositionsLoad | undefined,
         supportsWatchStateFilter: false,
         watchStateFilter,
         watchFilterLoadState,
@@ -135,7 +135,7 @@ describe('CategoryContentViewComponent', () => {
 
     beforeEach(async () => {
         settings.reset();
-        catalog.hideWatched = undefined;
+        catalog.positionsLoad = undefined;
         routeReady.set(true);
         catalog.contentType.set('vod');
         catalog.supportsWatchStateFilter = false;
@@ -1159,14 +1159,15 @@ describe('CategoryContentViewComponent', () => {
         isPaginatedContentLoading,
         categoryItemCount,
         contentSortMode,
+        hasMore,
+        isAppending,
         queryParamMap$,
     });
-    registerHideWatchedCases({
+    registerPositionsLoadCases({
         getFixture: () => fixture,
         catalog,
         isPaginatedContentLoading,
         categoryItemCount,
-        hasMore,
         contentSortMode,
     });
     registerShowcaseCases({

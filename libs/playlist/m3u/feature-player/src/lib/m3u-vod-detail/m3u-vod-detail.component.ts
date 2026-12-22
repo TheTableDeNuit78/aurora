@@ -96,8 +96,9 @@ export class M3uVodDetailComponent {
     readonly volume = input(1);
     /**
      * Engine the parent already resolved from settings. Without it the shared
-     * player waits for its own asynchronous settings read and mounts Video.js
-     * meanwhile, then swaps — the live layout passes the same value.
+     * player waits for its own asynchronous settings read and mounts the HTML5
+     * player meanwhile, then swaps when another one is saved (embedded MPV) —
+     * the live layout passes the same value.
      */
     readonly playerOverride = input<VideoPlayer | null>(null);
 

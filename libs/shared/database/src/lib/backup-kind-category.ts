@@ -64,8 +64,7 @@ function hiddenHere(db: Database.Database, ref: CategoryRef): number | null {
     const row = db
         .prepare(`SELECT hidden FROM categories ${WHERE}`)
         .get(ref.playlistId, ref.type, ref.xtreamId) as
-        | { hidden: unknown }
-        | undefined;
+        { hidden: unknown } | undefined;
     if (row === undefined) return null;
     return typeof row.hidden === 'number' && row.hidden !== 0 ? 1 : 0;
 }
@@ -87,6 +86,51 @@ function hiddenAsked(item: BackupModuleItem): number | null {
 
 type Choice = XtreamCategoryVisibility['categories'][number];
 
+function accountHere(db: Database.Database, playlistId: string): boolean {
+    return (
+        db.prepare('SELECT 1 FROM playlists WHERE id = ?').get(playlistId) !==
+        undefined
+    );
+}
+
+/** The account's explicit choices (`[]` for none); `null` when unreadable. */
+function readChoices(
+    db: Database.Database,
+    playlistId: string
+): Choice[] | null {
+    const row = db
+        .prepare('SELECT value FROM app_state WHERE key = ?')
+        .get(xtreamCategoryVisibilityKey(playlistId)) as
+        { value: unknown } | undefined;
+    if (row === undefined || row.value === null || row.value === '') return [];
+    try {
+        return parseXtreamCategoryVisibility(String(row.value)).categories;
+    } catch {
+        return null;
+    }
+}
+
+/** The choice made for this very category: same type, same provider id. */
+const choiceOf =
+    (ref: CategoryRef) =>
+    (choice: Choice): boolean =>
+        choice.categoryType === ref.type && choice.xtreamId === ref.xtreamId;
+
+/**
+ * 3R-FIREBASE-CLIC-CACHE-RETIRE: 1 or 0 as Hugo's click left it in the
+ * account's explicit choice; `null` when the account is gone (its choice
+ * goes with it), when no choice names this category, or when the choice
+ * cannot be read. The last one wins, as when the catalog puts the category
+ * back (`category-visibility.ts`, `readChoices`).
+ */
+function hiddenChosen(db: Database.Database, ref: CategoryRef): number | null {
+    if (!accountHere(db, ref.playlistId)) return null;
+    const choices = readChoices(db, ref.playlistId);
+    const own = choices === null ? [] : choices.filter(choiceOf(ref));
+    if (own.length === 0) return null;
+    return own[own.length - 1].hidden === true ? 1 : 0;
+}
+
 /**
  * The account's explicit choice, as the app writes it when Hugo hides a
  * category (`category-visibility.ts`) and re-applies each time the catalog
@@ -100,20 +144,10 @@ function keepChoice(
     hidden: number
 ): 'written' | 'same' | 'unreadable' {
     const key = xtreamCategoryVisibilityKey(ref.playlistId);
-    const row = db
-        .prepare('SELECT value FROM app_state WHERE key = ?')
-        .get(key) as { value: unknown } | undefined;
-    let choices: Choice[] = [];
-    if (row !== undefined && row.value !== null && row.value !== '') {
-        try {
-            choices = parseXtreamCategoryVisibility(String(row.value)).categories;
-        } catch {
-            return 'unreadable';
-        }
-    }
+    const choices = readChoices(db, ref.playlistId);
+    if (choices === null) return 'unreadable';
     const wanted = hidden === 1;
-    const isThis = (choice: Choice): boolean =>
-        choice.categoryType === ref.type && choice.xtreamId === ref.xtreamId;
+    const isThis = choiceOf(ref);
     const own = choices.filter(isThis);
     if (own.length > 0 && own.every((choice) => choice.hidden === wanted))
         return 'same';
@@ -157,20 +191,23 @@ export const BACKUP_CATEGORY_MODULE: BackupKindModule = {
         ),
     ],
     source: [keySql('NEW'), `categories NEW WHERE ${hiddenSql('NEW')}`],
+    // The row first. 3R-FIREBASE-CLIC-CACHE-RETIRE: a click not sent yet,
+    // then the provider retires the category (the daily update): its mark
+    // still carries the click, read from the account's choice, instead of
+    // being dropped as gone (`backup-sender.ts`, `placeValue`).
     read(db, key) {
         const ref = categoryRef(key);
-        const hidden = ref === null ? null : hiddenHere(db, ref);
-        if (ref === null || hidden === null) return null;
+        if (ref === null) return null;
+        const here = hiddenHere(db, ref);
+        const hidden = here !== null ? here : hiddenChosen(db, ref);
+        if (hidden === null) return null;
         return { type: ref.type, xtream_id: ref.xtreamId, hidden };
     },
     apply(db, item) {
         const ref = categoryRef(item.key);
         const hidden = hiddenAsked(item);
         if (ref === null || hidden === null) return 'failed';
-        const account = db
-            .prepare('SELECT 1 FROM playlists WHERE id = ?')
-            .get(ref.playlistId);
-        if (account === undefined) return 'waiting';
+        if (!accountHere(db, ref.playlistId)) return 'waiting';
         // 3R-FIREBASE-TOUT-PETIT: the row and the choice, like Hugo's click.
         const choice = keepChoice(db, ref, hidden);
         const current = hiddenHere(db, ref);

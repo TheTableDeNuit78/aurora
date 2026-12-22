@@ -10,29 +10,19 @@ import {
     channelItemByTitle,
     closeElectronApp,
     expect,
-    goToDashboard,
     launchElectronApp,
     LaunchedElectronApp,
     openAddPlaylistDialog,
-    openSourceEditor,
-    openSettings,
     openPlaylistRecent,
     openPlaylistFavorites,
     openGlobalRecent,
     openGlobalFavorites,
-    openSettingsSection,
-    openSources,
-    saveSourceDialog,
-    saveSettings,
-    sourceRowByTitle,
     switchUnifiedCollectionScope,
     test,
-    updateSourceDialog,
     waitForM3uCatalog,
     workspaceRoot,
 } from './electron-test-fixtures';
 import { startAndConfirmPlayback } from './playable-stream-fixture';
-import { mockExternalPlayerAvailability } from './external-player-availability.fixture';
 
 /**
  * DASH + ClearKey playback in the real Electron runtime — the only automated
@@ -399,132 +389,7 @@ async function releasePlaybackRecommendationCapture(
     });
 }
 
-for (const player of ['mpv', 'vlc']) {
-    test(`@electron @dash fullscreen panel keeps DASH inline with ${player} configured`, async ({
-        dataDir,
-    }) => {
-        const fixtureServer = await startDashFixtureServer();
-        const app = await launchElectronApp(dataDir);
-        const page = app.mainWindow;
-        try {
-            await mockExternalPlayerAvailability(app, { mpv: true, vlc: true });
-            await openSettings(page);
-            await openSettingsSection(page, 'playback');
-            await page.getByTestId('select-video-player').click();
-            await page.getByTestId(player).click();
-            await saveSettings(page);
-            await goToDashboard(page);
-            const playlist = [
-                buildDashPlaylist(fixtureServer.origin),
-                '#EXTINF:-1 group-title="DASH",Next ClearKey DASH',
-                '#KODIPROP:inputstream.adaptive.license_type=clearkey',
-                `#KODIPROP:inputstream.adaptive.license_key=${CLEARKEY_KID}:${CLEARKEY_KEY}`,
-                `${fixtureServer.origin}/clearkey.mpd?next=1`,
-            ].join('\n');
-            await importDashPlaylistFromText(app, playlist);
-            await channelItemByTitle(page, 'ClearKey DASH').first().click();
-            const video = page.locator('app-web-player-view video').first();
-            await expect(video).toBeVisible();
-            await expect
-                .poll(() =>
-                    video.evaluate((el: HTMLVideoElement) => el.currentTime)
-                )
-                .toBeGreaterThan(0.5);
-            await page
-                .getByRole('button', { name: 'Enter fullscreen' })
-                .click();
-            const isFullscreen = () =>
-                page.evaluate(() => document.fullscreenElement !== null);
-            await expect.poll(isFullscreen).toBe(true);
-            // Model a delayed first fullscreen paint: the hover-open handoff
-            // must survive longer than the panel's mouse-leave grace period.
-            await page.addStyleTag({
-                content: `
-                .fullscreen-channel-panel--open { transition-delay: 600ms, 0s; }
-            `,
-            });
-            await page.getByTestId('fullscreen-channel-panel-hot-zone').hover();
-            const panel = page.getByTestId('fullscreen-channel-panel');
-            await expect(panel).toHaveAttribute('aria-hidden', 'false');
-            await expect(panel).toHaveCSS(
-                'transform',
-                'matrix(1, 0, 0, 1, 0, 0)'
-            );
-            await expect(
-                panel.getByText('Unsupported MKV', { exact: false })
-            ).toHaveCount(0);
-            const nextChannel = panel
-                .getByTestId('channel-item')
-                .filter({ hasText: 'Next ClearKey DASH' });
-            await nextChannel.click();
-            await expect(nextChannel).toHaveClass(/\bactive\b/);
-            await expect.poll(isFullscreen).toBe(true);
-            await expect
-                .poll(() =>
-                    video.evaluate((el: HTMLVideoElement) => el.currentTime)
-                )
-                .toBeGreaterThan(0.5);
-            expect(await isFullscreen()).toBe(true);
-
-            // A short context menu has no overflow, but still owns paging
-            // keys. Observe the event after the app's document listener.
-            const viewportHeight = await page.evaluate(
-                () => window.innerHeight
-            );
-            await page.mouse.move(1, viewportHeight / 2);
-            await expect(panel).toHaveAttribute('aria-hidden', 'false');
-            await expect(panel).toHaveCSS(
-                'transform',
-                'matrix(1, 0, 0, 1, 0, 0)'
-            );
-            await nextChannel.click({ button: 'right' });
-            const menu = page.getByRole('menu');
-            await expect(menu).toBeVisible();
-            const pagingConsumed = page.evaluate(
-                () =>
-                    new Promise<boolean>((resolve) => {
-                        document.addEventListener(
-                            'keydown',
-                            (event) => resolve(event.defaultPrevented),
-                            { once: true }
-                        );
-                    })
-            );
-            await menu.getByRole('menuitem').first().press('PageDown');
-            expect(await pagingConsumed).toBe(false);
-            await expect(nextChannel).toHaveClass(/\bactive\b/);
-
-            await page.keyboard.press('Escape');
-            await expect(menu).toBeHidden();
-            await page.mouse.move(600, viewportHeight / 2);
-            await expect(panel).toHaveAttribute('aria-hidden', 'true');
-            // Original channel 3 is the excluded MKV. Numeric selection
-            // must preserve fullscreen without renumbering the catalog.
-            await page.keyboard.press('3');
-            await expect(page.locator('.channel-number-overlay')).toHaveCount(
-                1
-            );
-            await expect(page.locator('.channel-number-overlay')).toHaveCount(
-                0
-            );
-            expect(await isFullscreen()).toBe(true);
-            await expect(nextChannel).toHaveClass(/\bactive\b/);
-
-            await page.keyboard.press('PageDown');
-            const firstChannel = panel.getByTestId('channel-item').filter({
-                hasText: 'ClearKey DASH',
-                hasNotText: 'Next ClearKey DASH',
-            });
-            await expect(firstChannel).toHaveClass(/\bactive\b/);
-            expect(await isFullscreen()).toBe(true);
-        } finally {
-            await closeElectronApp(app);
-            await fixtureServer.close();
-        }
-    });
-}
-
-for (const configuredPlayer of ['videojs', 'mpv', 'artplayer']) {
+for (const configuredPlayer of ['html5']) {
     test(`@electron @dash ClearKey reopens from recent and favorites collections with ${configuredPlayer}`, async ({
         dataDir,
     }) => {
@@ -532,19 +397,6 @@ for (const configuredPlayer of ['videojs', 'mpv', 'artplayer']) {
         const app = await launchElectronApp(dataDir);
         const page = app.mainWindow;
         try {
-            // Video.js is the default; selecting it again leaves no dirty form to save.
-            if (configuredPlayer !== 'videojs') {
-                await mockExternalPlayerAvailability(app, {
-                    mpv: true,
-                    vlc: true,
-                });
-                await openSettings(page);
-                await openSettingsSection(page, 'playback');
-                await page.getByTestId('select-video-player').click();
-                await page.getByTestId(configuredPlayer).click();
-                await saveSettings(page);
-                await goToDashboard(page);
-            }
             await importDashPlaylistFromText(
                 app,
                 buildDashPlaylist(fixtureServer.origin)
@@ -598,7 +450,7 @@ for (const configuredPlayer of ['videojs', 'mpv', 'artplayer']) {
     });
 }
 
-test('@electron @dash ClearKey DASH filters DRM fallback and reports external launch states', async ({
+test('@electron @dash ClearKey DASH shows no MPV or VLC card, transferable or not', async ({
     dataDir,
 }) => {
     const fixtureServer = await startDashFixtureServer();
@@ -671,9 +523,18 @@ test('@electron @dash ClearKey DASH filters DRM fallback and reports external la
         await expect(
             banner.locator('[data-test-id="playback-fallback-vlc"]')
         ).toHaveCount(0);
+        // 3R-LECTEURS-HTML5-SEUL-F5: DRM with no other source — no card at
+        // all (retrying lifts no encryption); the title and Copy URL stay.
         await expect(
-            banner.locator('[data-test-id^="playback-recommendation-"]')
+            banner.locator('.web-player-diagnostic__player-card')
         ).toHaveCount(0);
+        await expect(
+            banner.getByTestId('playback-alternative-sources')
+        ).toHaveCount(0);
+        await expect(banner).toContainText(
+            'Protected playback could not continue'
+        );
+        await expect(banner.getByTestId('playback-copy-url')).toBeVisible();
         const widevineDetails = banner.locator(
             '[data-test-id="playback-diagnostic-details"]'
         );
@@ -734,245 +595,35 @@ test('@electron @dash ClearKey DASH filters DRM fallback and reports external la
         });
         expect(mkvReport).not.toHaveProperty('runtimeSupport');
 
+        // 3R-LECTEURS-HTML5-SEUL-F5: a transferable source, the managed
+        // players available — still no MPV or VLC card; the retry card
+        // (`playback-retry`) alone (no other source), and nothing launched.
         const mpvFallback = banner.locator(
             '[data-test-id="playback-fallback-mpv"]'
         );
         const vlcFallback = banner.locator(
             '[data-test-id="playback-fallback-vlc"]'
         );
-        await expect(mpvFallback).toBeVisible();
-        await expect(vlcFallback).toBeVisible();
-        await expect(mpvFallback).toHaveClass(
+        await expect(mpvFallback).toHaveCount(0);
+        await expect(vlcFallback).toHaveCount(0);
+        await expect(banner).toContainText('Copy the URL or try again');
+        const retryCard = banner.getByTestId('playback-retry');
+        await expect(retryCard).toBeVisible();
+        await expect(retryCard).toHaveClass(
             /web-player-diagnostic__player-card--primary/
         );
-        await expect(vlcFallback).not.toHaveClass(
-            /web-player-diagnostic__player-card--primary/
-        );
-
-        // Blank channel-level #EXTVLCOPT values resolve to `undefined` (not
-        // empty strings) since the playlist-level header fallback landed —
-        // absent means absent on the IPC boundary.
-        const expectedLaunches = [
-            {
-                args: [
-                    `${fixtureServer.origin}/unsupported.mkv`,
-                    'Unsupported MKV',
-                    '',
-                    undefined,
-                    undefined,
-                    undefined,
-                    undefined,
-                    undefined,
-                    undefined,
-                ],
-                player: 'mpv',
-            },
-        ] satisfies CapturedExternalPlayerLaunch[];
+        await expect(
+            banner.locator('.web-player-diagnostic__player-card')
+        ).toHaveCount(1);
+        await expect(
+            banner.getByTestId('playback-alternative-sources')
+        ).toHaveCount(0);
         expect(await getPlaybackRecommendationCapture(app)).toEqual({
             closed: [],
             completed: 0,
             launches: [],
             released: false,
         });
-
-        await mpvFallback.click();
-        await expect
-            .poll(() => getPlaybackRecommendationCapture(app), {
-                timeout: 10_000,
-            })
-            .toEqual({
-                closed: [],
-                completed: 0,
-                launches: expectedLaunches,
-                released: false,
-            });
-        await expect(mpvFallback).toBeVisible();
-        await expect(vlcFallback).toBeVisible();
-        await expect(mpvFallback).toContainText('Opening MPV');
-        await expect(mpvFallback).toContainText('Opening player');
-        await expect(mpvFallback).toHaveAttribute('aria-busy', 'true');
-        await expect(vlcFallback).toHaveAttribute('aria-disabled', 'true');
-        await vlcFallback.evaluate((button: HTMLButtonElement) =>
-            button.click()
-        );
-        await expect
-            .poll(() => getPlaybackRecommendationCapture(app))
-            .toEqual({
-                closed: [],
-                completed: 0,
-                launches: expectedLaunches,
-                released: false,
-            });
-        const dock = app.mainWindow.locator('app-external-playback-dock');
-        await expect(dock).toContainText('Opening player');
-        await expect(dock.locator('.external-playback-dock')).toHaveAttribute(
-            'aria-busy',
-            'true'
-        );
-
-        await releasePlaybackRecommendationCapture(app);
-        await expect
-            .poll(() => getPlaybackRecommendationCapture(app), {
-                timeout: 10_000,
-            })
-            .toEqual({
-                closed: [],
-                completed: 1,
-                launches: expectedLaunches,
-                released: true,
-            });
-        await app.mainWindow.evaluate(
-            () =>
-                new Promise<void>((resolve) => {
-                    requestAnimationFrame(() =>
-                        requestAnimationFrame(() => resolve())
-                    );
-                })
-        );
-        expect(await getPlaybackRecommendationCapture(app)).toEqual({
-            closed: [],
-            completed: 1,
-            launches: expectedLaunches,
-            released: true,
-        });
-        await expect(mpvFallback).toBeVisible();
-        await expect(mpvFallback).toContainText('Open MPV again');
-        await expect(mpvFallback).toContainText('Player started');
-        await expect(vlcFallback).toHaveClass(
-            /web-player-diagnostic__player-card--primary/
-        );
-        await expect(dock).toContainText('Player started');
-        const dockThemeStyles = await dock
-            .locator('.external-playback-dock')
-            .evaluate((element) => {
-                const body = element.ownerDocument.body;
-                const wasDark = body.classList.contains('dark-theme');
-                const wasLight = body.classList.contains('light-theme');
-                const wasTheme = body.dataset['appTheme'];
-                // Each theme set the way SettingsService sets it: Aurora, the
-                // default (8d6104272), keeps its colours whatever the class.
-                const setTheme = (theme: 'light' | 'dark') => {
-                    body.dataset['appTheme'] = theme;
-                    body.classList.toggle('dark-theme', theme === 'dark');
-                    body.classList.toggle('light-theme', theme === 'light');
-                };
-                const read = () => {
-                    const style = getComputedStyle(element);
-                    return {
-                        borderColor: style.borderColor,
-                        color: style.color,
-                        onSurface: style
-                            .getPropertyValue('--app-heading-color')
-                            .trim(),
-                        surface: style
-                            .getPropertyValue('--app-widget-bg')
-                            .trim(),
-                    };
-                };
-                setTheme('light');
-                const light = read();
-                setTheme('dark');
-                const dark = read();
-                body.classList.toggle('dark-theme', wasDark);
-                body.classList.toggle('light-theme', wasLight);
-                if (wasTheme === undefined) delete body.dataset['appTheme'];
-                else body.dataset['appTheme'] = wasTheme;
-                return { dark, light };
-            });
-        expect(dockThemeStyles.light.surface).not.toBe('');
-        expect(dockThemeStyles.dark.surface).not.toBe('');
-        expect(dockThemeStyles.light.onSurface).not.toBe('');
-        expect(dockThemeStyles.dark.onSurface).not.toBe('');
-        expect(dockThemeStyles.light).not.toEqual(dockThemeStyles.dark);
-
-        await vlcFallback.click();
-        const expectedBothLaunches = [
-            ...expectedLaunches,
-            { ...expectedLaunches[0], player: 'vlc' as const },
-        ];
-        await expect
-            .poll(() => getPlaybackRecommendationCapture(app), {
-                timeout: 10_000,
-            })
-            .toEqual({
-                closed: ['e2e-recommended-mpv-1'],
-                completed: 2,
-                launches: expectedBothLaunches,
-                released: true,
-            });
-        await expect(mpvFallback).toBeVisible();
-        await expect(vlcFallback).toBeVisible();
-        await expect(vlcFallback).toContainText('Try VLC again');
-        await expect(vlcFallback).toContainText('External player error');
-        await expect(mpvFallback).toHaveClass(
-            /web-player-diagnostic__player-card--primary/
-        );
-        // A failure without an error code shows the translated generic
-        // status; the raw main-process detail stays available as a tooltip.
-        await expect(dock).toContainText('External player error');
-        await expect(
-            dock.locator('.external-playback-dock__status-text')
-        ).toHaveAttribute('title', 'E2E player launch failed');
-        await expect(
-            dock.getByRole('button', { name: 'Dismiss' })
-        ).toBeVisible();
-        await dock.getByRole('button', { name: 'Dismiss' }).click();
-        await expect(dock).toBeHidden();
-
-        // Playlist-level custom headers must cross the IPC boundary when the
-        // channel itself carries no #EXTVLCOPT values (#1221): set a
-        // User-Agent on the source, relaunch the MPV fallback, and expect the
-        // captured launch to carry it.
-        await openSources(app.mainWindow);
-        const sourceDialog = await openSourceEditor(
-            app.mainWindow,
-            'Imported as text'
-        );
-        await updateSourceDialog(sourceDialog, {
-            userAgent: 'Playlist Agent E2E/1.0',
-        });
-        await saveSourceDialog(app.mainWindow, sourceDialog);
-        await sourceRowByTitle(app.mainWindow, 'Imported as text')
-            .first()
-            .click();
-        await waitForM3uCatalog(app.mainWindow);
-
-        await channelItemByTitle(app.mainWindow, 'Unsupported MKV')
-            .first()
-            .click();
-        await expect(banner).toContainText(
-            /container is likely unsupported by the browser player/i,
-            { timeout: 15_000 }
-        );
-        await expect(mpvFallback).toBeVisible();
-        await mpvFallback.click();
-        const expectedPlaylistHeaderLaunch = {
-            args: [
-                `${fixtureServer.origin}/unsupported.mkv`,
-                'Unsupported MKV',
-                '',
-                'Playlist Agent E2E/1.0',
-                undefined,
-                undefined,
-                undefined,
-                undefined,
-                undefined,
-            ],
-            player: 'mpv',
-        } satisfies CapturedExternalPlayerLaunch;
-        await expect
-            .poll(() => getPlaybackRecommendationCapture(app), {
-                timeout: 10_000,
-            })
-            .toEqual({
-                closed: ['e2e-recommended-mpv-1'],
-                completed: 3,
-                launches: [
-                    ...expectedBothLaunches,
-                    expectedPlaylistHeaderLaunch,
-                ],
-                released: true,
-            });
     } finally {
         await releasePlaybackRecommendationCapture(app).catch(() => undefined);
         await closeElectronApp(app);

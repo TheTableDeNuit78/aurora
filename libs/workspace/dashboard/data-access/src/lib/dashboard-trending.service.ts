@@ -8,6 +8,7 @@ import {
 } from '@iptvnator/services';
 import { CatalogTitleMatch } from '@iptvnator/shared/interfaces';
 import type { TmdbTrendingEntry } from '@iptvnator/services';
+import { DashboardDataService } from './dashboard-data.service';
 
 /** One trending card: TMDB entry + optional library match for navigation */
 export interface DashboardTrendingItem extends TmdbTrendingEntry {
@@ -26,15 +27,24 @@ export interface DashboardTrendingItem extends TmdbTrendingEntry {
 export class DashboardTrendingService {
     private readonly enrichment = inject(TmdbEnrichmentService);
     private readonly titleMatch = inject(CatalogTitleMatchService);
+    private readonly data = inject(DashboardDataService);
 
     private readonly loaded = signal<{
         entries: TmdbTrendingEntry[];
         matches: CatalogTitleMatch[];
     }>({ entries: [], matches: [] });
-    /** Trending entries with their library match. */
+    /**
+     * Trending entries with their library match. A match in an account
+     * being deleted, or gone, no longer counts: the card stays a TMDB title,
+     * or finds the title in another account (3B-SUPPR-COMPTE-RAILS).
+     */
     readonly items = computed<DashboardTrendingItem[]>(() => {
         const { entries, matches } = this.loaded();
-        const grouped = groupTitleMatchesByKey(matches);
+        const grouped = groupTitleMatchesByKey(
+            matches.filter((match) =>
+                this.data.isPresentSource(match.playlistId)
+            )
+        );
         return entries.map((entry) => ({
             ...entry,
             match: this.matchFor(entry, grouped),

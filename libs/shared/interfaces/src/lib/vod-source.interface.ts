@@ -71,6 +71,12 @@ export interface StreamProbeOptions {
      * « muet »). Off by default: other callers answer at the headers.
      */
     detectEmptyBody?: boolean;
+    /**
+     * C361 a: how long the provider may take to answer, in ms — a channel's
+     * ⚠ probe asks 25 s (`LIVE_MUTED_PROBE_WAIT_MS`); without it, 10 s. The
+     * main process holds it within 1-30 s.
+     */
+    waitMs?: number;
 }
 
 /**
@@ -80,6 +86,12 @@ export interface StreamProbeOptions {
  */
 export interface AudioRelayOpenPayload extends StreamProbeHeaders {
     url: string;
+    /**
+     * C367 C: the player saw the film arrive without a single frame decoded
+     * (an H.264 Baseline picture Chromium's D3D11 decoder never gives back):
+     * the relay converts the picture to H.264 Main too. Absent: copied.
+     */
+    convertVideo?: boolean;
 }
 
 export type AudioRelayOpenResult =
@@ -88,6 +100,12 @@ export type AudioRelayOpenResult =
           token: string;
           /** Loopback URL; `?start=<seconds>` starts the relay there. */
           url: string;
+          /**
+           * The film's length as the relay's listing read it, in seconds,
+           * when it read one: a relay opened before the file ever loaded
+           * (C329 a, the sound the provider announces) has no other.
+           */
+          durationSeconds?: number;
       }
     | {
           ok: false;

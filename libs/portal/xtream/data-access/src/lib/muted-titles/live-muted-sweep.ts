@@ -29,8 +29,22 @@ export const LIVE_SWEEP_RETRY_MS = 60_000;
  * 407, 15.1 s at most after a channel that never answered — and at 250 ms
  * between channels, 7 of the 49 place reads saw the place held by our own
  * previous probe, which stopped the round for a minute.
+ * 3R-ROND-COMPTE-PLEIN-SONDE (the 5th window, 5 Dec 2026): measured again on
+ * the same account, a probe of a channel that never answered, cut after 3 s
+ * as a click cuts it, was still counted 23.1 s and 18.2 s after the cut — and
+ * a click on Direct right after such a probe got « Compte plein … un autre
+ * appareil » at 15.8 s for our own probe. Read every 2 s, a place freed
+ * earlier still starts at once: the hold only bounds the wait.
+ * 3R-ROND-CONNEXION-OUVERTE (the 5th window, 5 Dec 2026, the exe's
+ * connections counted every 3 s, by process): the main process held one
+ * probe's connection at a time, and the provider still counted the place
+ * 44.5 to 53.6 s (04:50), then 59.3 to 65.6 s (04:58) after the last one
+ * closed — and a player that failed on a channel, 72 s (03:55). At 30 s, a
+ * click 10 s after the round got « Compte plein … un autre appareil » for our
+ * own probes. 90 s covers the longest with room; it costs nothing when nobody
+ * else comes, since the round only asks while the account has a free place.
  */
-export const LIVE_SWEEP_OWN_HOLD_MS = 16_000;
+export const LIVE_SWEEP_OWN_HOLD_MS = 90_000;
 /** While the place may still be held by our last probe, read it this often. */
 export const LIVE_SWEEP_ROOM_RECHECK_MS = 2_000;
 /**
@@ -474,7 +488,10 @@ export class LiveMutedSweep {
                     break;
                 }
                 if (sinceRoom >= this.roomEvery) {
-                    if (!(await this.roomFor(playlistId)) || !this.page.idle()) {
+                    if (
+                        !(await this.roomFor(playlistId)) ||
+                        !this.page.idle()
+                    ) {
                         stopped = true;
                         break;
                     }

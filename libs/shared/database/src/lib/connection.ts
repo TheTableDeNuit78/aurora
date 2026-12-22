@@ -18,6 +18,11 @@ import {
     ensureHeardFrenchTable,
     HEARD_FRENCH_TABLE_SQL,
 } from './heard-french-store';
+import {
+    ensureHeardFrenchKept,
+    HEARD_FRENCH_LINK_TABLE_SQL,
+    refreshTakenBackHeardFrench,
+} from './heard-french-kept';
 /**
  * Database connection and initialization for IPTVnator
  * Uses Drizzle ORM with better-sqlite3
@@ -380,6 +385,8 @@ const CREATE_TABLE_STATEMENTS = [
     // The listening's titles, one row each (3R-ECOUTE-TOUT): made with the
     // others, so the backup's triggers on it never miss their table.
     HEARD_FRENCH_TABLE_SQL,
+    // The provider of each account deleted (C347 b), the same way.
+    HEARD_FRENCH_LINK_TABLE_SQL,
 ];
 
 /**
@@ -1272,6 +1279,16 @@ function runMigrations(sqliteDb: Database.Database): void {
         ensureHeardFrenchTable(sqliteDb);
     } catch (error) {
         console.warn('[DB] heard_french setup failed:', error);
+    }
+    // C335 c: a deleted account's titles kept under its provider, taken back
+    // by an account of the same provider; a take-back the app stopped before
+    // showing is shown now. A failure: the titles go with their account, as
+    // before.
+    try {
+        ensureHeardFrenchKept(sqliteDb);
+        refreshTakenBackHeardFrench(sqliteDb);
+    } catch (error) {
+        console.warn('[DB] heard_french_kept setup failed:', error);
     }
     // Last: the first marks see the tables as the migrations above left them
     // (3R-FIREBASE); a failure leaves the base as it was, the app runs on.

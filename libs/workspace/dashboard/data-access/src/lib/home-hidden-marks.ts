@@ -4,7 +4,10 @@ import {
     AURORA_HOME_HIDDEN_STORAGE_KEY,
     auroraHomeHiddenAdd,
     auroraHomeHiddenMarksOf,
+    auroraHomeHiddenRaised,
+    auroraHomeHiddenRevoked,
     auroraHomeHiddenSecond,
+    auroraHomeHiddenSecondOf,
     auroraHomeHiddenTitle,
     parseAuroraHomeHiddenMark,
     parseAuroraHomeHiddenStore,
@@ -39,8 +42,30 @@ export interface HomeHiddenRow {
 export interface HomeHiddenMarks {
     /** Device-only marks: one row at its date (C137 b). */
     readonly local: ReadonlySet<string>;
-    /** Shared marks: account → title → the last second hidden. */
+    /**
+     * Shared marks: account → title → its value, the last second hidden at
+     * its version (C346 a, `auroraHomeHiddenSecondOf`).
+     */
     readonly shared: AuroraHomeHiddenMarks;
+}
+
+/** A shared mark one « Retirer » raised: what « Annuler » takes back. */
+export interface HomeHiddenRaise {
+    readonly account: string;
+    readonly title: string;
+    /** The title's value before (0: none). */
+    readonly before: number;
+    /** The value « Retirer » wrote. */
+    readonly wrote: number;
+}
+
+/**
+ * What one « Retirer » wrote (C346 a): the marks of this device only it
+ * added, and the shared marks it raised.
+ */
+export interface HomeHiddenUndo {
+    readonly local: readonly string[];
+    readonly shared: readonly HomeHiddenRaise[];
 }
 
 /** Which history row this is, whatever its date. */
@@ -111,31 +136,60 @@ export function hidesFromHome(
     const shared = sharedHomeHiddenOf(item);
     if (!shared) return false;
     const hidden = marks.shared[shared.account]?.[shared.title];
-    return hidden !== undefined && shared.second <= hidden;
+    return (
+        hidden !== undefined &&
+        shared.second <= auroraHomeHiddenSecondOf(hidden)
+    );
 }
 
-function addShared(
-    incoming: AuroraHomeHiddenMarks,
+/** The newest view of each title among the rows. */
+function addView(
+    views: AuroraHomeHiddenMarks,
     shared: { account: string; title: string; second: number }
 ): void {
-    const titles = (incoming[shared.account] ??= Object.create(null));
+    const titles = (views[shared.account] ??= Object.create(null));
     titles[shared.title] = Math.max(titles[shared.title] ?? 0, shared.second);
 }
 
 /**
- * The list once « Annuler » is gone. A device-only mark whose row has a new
- * date (watched again) leaves — the old Aurora's « il revient ici dès que
- * tu le relis » —; one whose row is not in the history read stays: it may
- * be past what was read. Shared marks all stay: one only hides views up to
- * its second, and the server would bring it back. The rows still at their
- * date in the history read again get their mark; one watched again
- * meanwhile has a new date, and stays on the Home page.
+ * The views raised over what `store` holds — each over its title's value,
+ * at its version (`auroraHomeHiddenRaised`) —; a view already hidden is
+ * left out.
+ */
+function raiseViews(
+    store: readonly string[],
+    views: AuroraHomeHiddenMarks
+): { incoming: AuroraHomeHiddenMarks; raises: HomeHiddenRaise[] } {
+    const held = auroraHomeHiddenMarksOf(store);
+    const incoming: AuroraHomeHiddenMarks = Object.create(null);
+    const raises: HomeHiddenRaise[] = [];
+    for (const account of Object.keys(views))
+        for (const title of Object.keys(views[account])) {
+            const before = held[account]?.[title];
+            const wrote = auroraHomeHiddenRaised(before, views[account][title]);
+            if (wrote === null) continue;
+            (incoming[account] ??= Object.create(null))[title] = wrote;
+            raises.push({ account, title, before: before ?? 0, wrote });
+        }
+    return { incoming, raises };
+}
+
+/**
+ * The list after « Retirer » — written at once (C346 a), so the other
+ * device follows within seconds —, and what its « Annuler » takes back.
+ * A device-only mark whose row has a new date (watched again) leaves — the
+ * old Aurora's « il revient ici dès que tu le relis » —; one whose row is
+ * not in the history read stays: it may be past what was read. Shared marks
+ * all stay: one only hides views up to its second, and the server would
+ * bring it back. The rows still at their date in the history read again
+ * get their mark; one watched again meanwhile has a new date, and stays on
+ * the Home page.
  */
 export function marksAfterHiding(
     raw: string | null | undefined,
     items: readonly HomeHiddenRow[],
     history: readonly HomeHiddenRow[]
-): string[] {
+): { store: string[]; undo: HomeHiddenUndo } {
     const keyNow = new Map(
         history.map((row) => [
             JSON.stringify(recentIdentity(row)),
@@ -143,16 +197,18 @@ export function marksAfterHiding(
         ])
     );
     const atTheirDate = new Set(history.map(heldRecentKey));
-    const incoming: AuroraHomeHiddenMarks = Object.create(null);
+    const views: AuroraHomeHiddenMarks = Object.create(null);
     const fresh = new Set<string>();
     for (const item of items) {
         const key = heldRecentKey(item);
         if (!atTheirDate.has(key)) continue;
         const shared = sharedHomeHiddenOf(item);
-        if (shared) addShared(incoming, shared);
+        if (shared) addView(views, shared);
         else fresh.add(key);
     }
-    const kept = parseAuroraHomeHiddenStore(raw).filter((mark) => {
+    const before = parseAuroraHomeHiddenStore(raw);
+    const { incoming, raises } = raiseViews(before, views);
+    const kept = before.filter((mark) => {
         if (parseAuroraHomeHiddenMark(mark)) return true;
         if (fresh.has(mark)) return false;
         let identity: string;
@@ -171,14 +227,52 @@ export function marksAfterHiding(
         incoming,
         AURORA_HOME_HIDDEN_CAP
     );
-    return store.slice(-AURORA_HOME_HIDDEN_CAP);
+    const had = new Set(before);
+    return {
+        store: store.slice(-AURORA_HOME_HIDDEN_CAP),
+        undo: {
+            local: [...fresh].filter((mark) => !had.has(mark)),
+            shared: raises,
+        },
+    };
+}
+
+/**
+ * « Annuler » (C346 a): the device-only marks its « Retirer » added leave;
+ * each shared mark it raised, still the title's value, gives way to the
+ * next version hiding only what was hidden before — greater, so the other
+ * device takes it too and shows the titles again. A mark the other device
+ * raised since stays: its « Retirer » came after.
+ */
+export function marksAfterUndo(
+    raw: string | null | undefined,
+    undo: HomeHiddenUndo
+): string[] {
+    const added = new Set(undo.local);
+    const store = parseAuroraHomeHiddenStore(raw).filter(
+        (mark) => !added.has(mark)
+    );
+    const held = auroraHomeHiddenMarksOf(store);
+    const incoming: AuroraHomeHiddenMarks = Object.create(null);
+    for (const { account, title, before, wrote } of undo.shared) {
+        if (held[account]?.[title] !== wrote) continue;
+        (incoming[account] ??= Object.create(null))[title] =
+            auroraHomeHiddenRevoked(wrote, before);
+    }
+    const { store: next } = auroraHomeHiddenAdd(
+        store,
+        incoming,
+        AURORA_HOME_HIDDEN_CAP
+    );
+    return next.slice(-AURORA_HOME_HIDDEN_CAP);
 }
 
 /**
  * The marks of before whose Xtream row is still at its date, made shared:
  * they hide the same view, and now on the other device too (« On the
  * Hunt », taken off the phone's Home on 1 Dec 2026 at 14:44, stayed on the
- * PC's). Null: nothing to share.
+ * PC's) — over a title's value at its version, so one « Annuler » undid
+ * (C346 a) hides it again. Null: nothing to share.
  */
 export function sharedFromOldMarks(
     raw: string | null | undefined,
@@ -187,16 +281,17 @@ export function sharedFromOldMarks(
     const store = parseAuroraHomeHiddenStore(raw);
     const rowAt = new Map<string, HomeHiddenRow>();
     for (const row of history) rowAt.set(heldRecentKey(row), row);
-    const incoming: AuroraHomeHiddenMarks = Object.create(null);
+    const views: AuroraHomeHiddenMarks = Object.create(null);
     const shared = new Set<string>();
     for (const mark of store) {
         const row = rowAt.get(mark);
         const view = row ? sharedHomeHiddenOf(row) : null;
         if (!view || parseAuroraHomeHiddenMark(mark)) continue;
         shared.add(mark);
-        addShared(incoming, view);
+        addView(views, view);
     }
     if (!shared.size) return null;
+    const { incoming } = raiseViews(store, views);
     const { store: next } = auroraHomeHiddenAdd(
         store.filter((mark) => !shared.has(mark)),
         incoming,

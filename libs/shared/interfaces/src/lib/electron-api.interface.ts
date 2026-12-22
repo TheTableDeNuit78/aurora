@@ -12,22 +12,16 @@ import type {
     XtreamCatalogStateResult,
 } from './xtream-content-selection';
 import type { ZoomLevelAction } from './zoom-level.util';
+import type { FirebaseBackupPasswordBridge } from './firebase-backup-password.interface';
 import type {
     KeptXtreamDetailAnswer,
     XtreamDetailAnswerWrite,
 } from './xtream-detail-answers.interface';
-import type { SystemMediaKey } from './ipc-commands';
 import type {
     CatchupDownloadMetadata,
     DownloadRecoveryResult,
     DownloadContentType,
 } from './catchup-download.interface';
-import {
-    EmbeddedMpvBounds,
-    EmbeddedMpvSession,
-    EmbeddedMpvSubtitleStyle,
-    EmbeddedMpvSupport,
-} from './embedded-mpv-session.interface';
 import { ContentMetadataPatch } from './content-metadata.interface';
 import { DownloadMetadataSnapshot } from './download-metadata.interface';
 import { EpgChannelMetadata } from './epg-channel-metadata.model';
@@ -50,10 +44,7 @@ import {
     PlaylistRefreshPayload,
 } from './playlist-refresh.interface';
 import { Playlist } from './playlist.interface';
-import {
-    PlayerContentInfo,
-    ResolvedPortalPlayback,
-} from './portal-playback.interface';
+import { PlayerContentInfo } from './portal-playback.interface';
 import { PortalDebugEvent } from './portal-debug.interface';
 import { CatalogTitleMatch } from './catalog-title-match.interface';
 import {
@@ -252,6 +243,12 @@ export interface XtreamCatalogSyncResult extends ElectronBridgeResult {
     categoriesAdded: number;
     categoriesRenamed: number;
     categoriesRemoved: number;
+    /**
+     * 3R-NOUVEAUTES-ECRAN: the films' or series' titles `added` wrote, each
+     * once, the provider's newest first — the « Nouveautés » page shows them.
+     * Absent for channels, a first import, or an older main process.
+     */
+    addedIds?: number[];
     /**
      * History rows of removed titles, kept in the native journal before their
      * rows went (R5-historique): the renderer then parks what stays missing.
@@ -484,6 +481,15 @@ export interface ElectronBridgeTrustOptions {
 export interface ElectronBridgePlaylistFetchOptions extends ElectronBridgeTrustOptions {
     userAgent?: string;
 }
+
+/**
+ * The welcome's check of a list address (3B-BIENVENUE-MAQUETTE): its first
+ * bytes only. Any HTTP status is an answer (`reachable: true`); a network or
+ * TLS failure is `reachable: false`.
+ */
+export type ElectronBridgePlaylistProbeResult =
+    | { reachable: true; ms: number; status: number; isM3u: boolean }
+    | { reachable: false };
 
 export interface ElectronBridgeEpgFreshnessResult {
     staleUrls: string[];
@@ -926,7 +932,7 @@ export interface FirebaseBackupAnswer {
     status: FirebaseBackupStatus;
 }
 
-export interface ElectronBridgeApi {
+export interface ElectronBridgeApi extends FirebaseBackupPasswordBridge {
     onAppMenuAction: (
         callback: (action: ElectronBridgeAppMenuAction) => void
     ) => () => void;
@@ -1121,6 +1127,10 @@ export interface ElectronBridgeApi {
         title?: string,
         options?: ElectronBridgePlaylistFetchOptions
     ) => Promise<Playlist>;
+    probePlaylistUrl: (
+        url: string,
+        options?: ElectronBridgePlaylistFetchOptions
+    ) => Promise<ElectronBridgePlaylistProbeResult>;
     updatePlaylistFromFilePath: (
         filePath: string,
         title: string
@@ -1594,6 +1604,33 @@ export interface ElectronBridgeApi {
         titles: TmdbCardTitleCandidate[]
     ) => Promise<TmdbCardPosterAnswer[]>;
     /**
+     * C204 d: the shown films or series TMDB was asked about and left without
+     * a name to wear (a miss, or the provider's own name), read when a sheet's
+     * choice is saved; an older main has no such call
+     */
+    dbGetTmdbCardTitlesUnnamed?: (
+        language: string,
+        type: TmdbCardTitleCandidate['type']
+    ) => Promise<string[]>;
+    /**
+     * C204 d: the provider's TMDB poster of each shown title asked, of one
+     * type (none without one), read when « Automatique » is saved on a sheet
+     * so namesakes are parted as the pass parts them; an older main has none
+     */
+    dbGetTmdbCardProviderPosters?: (
+        type: TmdbCardTitleCandidate['type'],
+        titles: string[]
+    ) => Promise<{ title: string; providerPoster: string }[]>;
+    /**
+     * C204 c: the provider's `get_vod_info` sheet of a shown film the French
+     * names pass finds tied with namesakes — its `info` only, or why there is
+     * none (never the account) —; null when no shown row of it is left. An
+     * older main has none: the pass parts namesakes by their posters alone.
+     */
+    dbGetTmdbCardProviderSheet?: (
+        title: string
+    ) => Promise<{ info: Record<string, unknown> } | { failed: string } | null>;
+    /**
      * When the first pass may ask TMDB, in ms (a minute); -1: never (the
      * e2e). A value the preload reads: nothing asked before the first card.
      */
@@ -1706,103 +1743,10 @@ export interface ElectronBridgeApi {
     onExternalPlayerSessionUpdate?: (
         callback: (data: ExternalPlayerSession) => void
     ) => () => void;
-    onEmbeddedMpvSessionUpdate?: (
-        callback: (data: EmbeddedMpvSession) => void
-    ) => () => void;
-    /**
-     * Takes ⏯ ⏭ ⏮ from the system (true) or gives them back (false), for the
-     * embedded mpv, which has no media in the page (idea 38).
-     */
-    holdMediaKeys?: (held: boolean) => Promise<void>;
-    /** Each media key main took for this page; returns the unsubscribe. */
-    onMediaKey?: (callback: (key: SystemMediaKey) => void) => () => void;
     closeExternalPlayerSession: (
         sessionId: string,
         exact?: boolean
     ) => Promise<ExternalPlayerSession | null>;
-    getEmbeddedMpvSupport: () => Promise<EmbeddedMpvSupport>;
-    prepareEmbeddedMpv?: () => Promise<EmbeddedMpvSupport>;
-    createEmbeddedMpvSession: (
-        bounds: EmbeddedMpvBounds,
-        title?: string,
-        initialVolume?: number,
-        subtitlesOff?: boolean
-    ) => Promise<EmbeddedMpvSession>;
-    loadEmbeddedMpvPlayback: (
-        sessionId: string,
-        playback: ResolvedPortalPlayback
-    ) => Promise<void>;
-    setEmbeddedMpvBounds: (
-        sessionId: string,
-        bounds: EmbeddedMpvBounds
-    ) => Promise<void>;
-    setEmbeddedMpvPaused: (
-        sessionId: string,
-        paused: boolean
-    ) => Promise<EmbeddedMpvSession | null>;
-    seekEmbeddedMpv: (
-        sessionId: string,
-        seconds: number
-    ) => Promise<EmbeddedMpvSession | null>;
-    /**
-     * Relative seek by `deltaSeconds` (negative = backwards), resolved by mpv
-     * against its own playback position. Keyboard and button steps must use
-     * this instead of `seekEmbeddedMpv(position + delta)`: the renderer's
-     * `positionSeconds` is a whole-second snapshot refreshed at most every
-     * 500 ms and a seek reply does not carry the new position yet, so rapid
-     * presses computed from it collapse onto one target. mpv merges queued
-     * relative seeks instead, so presses accumulate.
-     */
-    seekEmbeddedMpvBy?: (
-        sessionId: string,
-        deltaSeconds: number
-    ) => Promise<EmbeddedMpvSession | null>;
-    setEmbeddedMpvVolume: (
-        sessionId: string,
-        volume: number
-    ) => Promise<EmbeddedMpvSession | null>;
-    setEmbeddedMpvAudioTrack: (
-        sessionId: string,
-        trackId: number
-    ) => Promise<EmbeddedMpvSession | null>;
-    setEmbeddedMpvSubtitleTrack?: (
-        sessionId: string,
-        trackId: number
-    ) => Promise<EmbeddedMpvSession | null>;
-    /** Loads an external subtitle file (absolute path) via mpv `sub-add`. */
-    addEmbeddedMpvSubtitle?: (
-        sessionId: string,
-        filePath: string
-    ) => Promise<EmbeddedMpvSession | null>;
-    setEmbeddedMpvSubtitleDelay?: (
-        sessionId: string,
-        seconds: number
-    ) => Promise<EmbeddedMpvSession | null>;
-    setEmbeddedMpvSubtitleStyle?: (
-        sessionId: string,
-        style: EmbeddedMpvSubtitleStyle
-    ) => Promise<EmbeddedMpvSession | null>;
-    /** Opens the main-process subtitle file dialog; null when cancelled. */
-    selectEmbeddedMpvSubtitleFile?: () => Promise<string | null>;
-    setEmbeddedMpvSpeed?: (
-        sessionId: string,
-        speed: number
-    ) => Promise<EmbeddedMpvSession | null>;
-    setEmbeddedMpvAspect?: (
-        sessionId: string,
-        aspect: string
-    ) => Promise<EmbeddedMpvSession | null>;
-    disposeEmbeddedMpvSession: (
-        sessionId: string
-    ) => Promise<EmbeddedMpvSession | null>;
-    /**
-     * Frame-copy engine only: start/stop the preload frame pump that
-     * uploads helper frames onto the renderer's
-     * `<canvas data-embedded-mpv-frame>` element. Optional because older
-     * preload builds do not ship the pump.
-     */
-    attachEmbeddedMpvFrameView?: (sessionId: string) => Promise<boolean>;
-    detachEmbeddedMpvFrameView?: () => void;
     downloadsStart: (
         data: ElectronBridgeDownloadStartPayload
     ) => Promise<ElectronBridgeDownloadStartResult>;
@@ -1853,7 +1797,23 @@ export interface ElectronBridgeApi {
         metadataSnapshot: DownloadMetadataSnapshot
     ) => Promise<ElectronBridgeErrorResult>;
     downloadsGetDefaultFolder: () => Promise<string>;
-    downloadsSelectFolder: () => Promise<string | null>;
+    /**
+     * `true` only for a folder that exists and answers within 1 s, named by a
+     * drive-letter path under Windows (`X:\…` or `X:/…`, a mapped network drive
+     * too, never `\\host\share`) or an absolute path elsewhere outside `/net`,
+     * `/Network`, even below `/System/Volumes/Data` (any case, links too);
+     * anything else `false`; older preloads lack it (this PC's folder stays).
+     */
+    downloadsFolderExists?: (folder: string) => Promise<boolean>;
+    /**
+     * Opens the native folder dialog on `defaultPath` when it is a folder on
+     * this PC (the `downloadsFolderExists` rules), else on the system
+     * Downloads folder; resolves the folder picked, which the main then
+     * authorizes (`defaultPath` only once picked there), or `null` when
+     * cancelled;
+     * rejects when the main cannot save that choice.
+     */
+    downloadsSelectFolder: (defaultPath?: string) => Promise<string | null>;
     downloadsRevealFile: (
         filePath: string
     ) => Promise<ElectronBridgeErrorResult>;

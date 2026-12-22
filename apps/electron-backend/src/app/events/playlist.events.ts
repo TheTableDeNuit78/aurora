@@ -17,6 +17,7 @@ import {
     PLAYLIST_REFRESH_EVENT,
     ElectronBridgeTrustOptions,
     ElectronBridgePlaylistFetchOptions,
+    ElectronBridgePlaylistProbeResult,
     Playlist,
     PlaylistRefreshCancelledResult,
     PlaylistRefreshEvent,
@@ -34,6 +35,7 @@ import {
     fetchPlaylistFromFile,
     fetchPlaylistFromUrl,
 } from './playlist-source';
+import { probePlaylistUrl } from './playlist-url-probe';
 import { PlaylistWriteAuthorizer } from './playlist-write-authorization';
 import { createM3uImportPerformanceCapture } from './playlist-import-performance';
 import { isPerformanceCaptureEnabled } from '../services/debug-trace';
@@ -114,6 +116,28 @@ ipcMain.handle(
                 redactSensitiveData(error)
             );
             throw error;
+        }
+    }
+);
+
+// The welcome's check while a list address is typed (3B-BIENVENUE-MAQUETTE):
+// its first bytes only. A failure is an answer, not an error: nothing is
+// logged (the address may carry credentials) at every key typed.
+ipcMain.handle(
+    'probe-playlist-url',
+    async (
+        event,
+        url: string,
+        options?: ElectronBridgePlaylistFetchOptions
+    ): Promise<ElectronBridgePlaylistProbeResult> => {
+        try {
+            const probe = await probePlaylistUrl(url, {
+                userAgent: options?.userAgent,
+                trustedInsecureTlsHosts: options?.trustedInsecureTlsHosts,
+            });
+            return { reachable: true, ...probe };
+        } catch {
+            return { reachable: false };
         }
     }
 );

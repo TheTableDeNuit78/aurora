@@ -150,7 +150,12 @@ test('@critical @persistence @settings @pwa backup round-trip preserves supporte
     await importJson(page, archive);
     await expect(result(page)).toContainText('3 imported');
     const first = await exportJson(page);
-    expect(first.settings).toEqual(archive.settings);
+    expect(first.settings).toEqual({
+        ...archive.settings,
+        // 3R-SAUVEGARDE-FICHIER-TOUT: every other setting travels too.
+        values: expect.objectContaining({ language: expect.any(String) }),
+    });
+    expect(first.settings.values).not.toHaveProperty('epgUrl');
     for (const input of archive.playlists) {
         const exported = first.playlists.find(
             (entry: { portalType: string }) =>

@@ -69,7 +69,16 @@ describe('the series page asks its provider once (C103 A)', () => {
             'a',
             7,
             'http://x/series/711.mkv',
-            { userAgent: 'UA', referer: 'http://r/', origin: undefined }
+            { userAgent: 'UA', referer: 'http://r/', origin: undefined },
+            // 3R-FICHE-SERIE-PREND-LA-PLACE: only when a place stays free for
+            // the player on it (3R-SON-1ER-LANCEMENT-NOIR).
+            {
+                onlyWithRoom: {
+                    id: 'a',
+                    userAgent: 'UA',
+                    referrer: 'http://r/',
+                },
+            }
         );
     });
 

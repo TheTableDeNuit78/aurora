@@ -36,6 +36,7 @@ import { createHash } from 'node:crypto';
 import { backupKindModule } from '@iptvnator/shared/database';
 import type { BackupCoreKind, BackupMark } from '@iptvnator/shared/database';
 import { seal } from './backup-crypto';
+import type { BackupKeyVerdict } from './backup-key';
 import {
     FirebaseBackupError,
     firebaseKey,
@@ -74,7 +75,8 @@ export function isSealedKind(kind: string): boolean {
     return kind === 'account' || backupKindModule(kind)?.shape === 'sealed';
 }
 
-export type BackupSendErrorCode = FirebaseErrorCode | 'local';
+/** `'unreadable'`: the key is no longer the backup's (`checkKey`). */
+export type BackupSendErrorCode = FirebaseErrorCode | 'local' | 'unreadable';
 
 export interface BackupSendResult {
     /** Marks whose value (or deletion) reached the backup. */
@@ -108,6 +110,17 @@ export interface BackupSenderDeps {
     readonly clearMark: (mark: BackupMark) => Awaitable<boolean>;
     /** Any error that is not Firebase's, for the app's log. */
     readonly onLocalError?: (error: unknown) => void;
+    /**
+     * 3R-FIREBASE-ANCIENNE-CLE-ECRIT: asked before each round that writes
+     * or removes anything, `sealed` when it holds a sealed item
+     * (`BackupKeyGuard.check`). Not `right` (the password changed on
+     * another PC): the send stops with `'unreadable'`, nothing written nor
+     * removed. Absent: never asked.
+     */
+    readonly checkKey?: (
+        session: FirebaseSession,
+        sealed: boolean
+    ) => Promise<BackupKeyVerdict>;
     /** 1 to `BACKUP_MAX_PATHS`. */
     readonly maxPaths?: number;
     /** 1 to `BACKUP_MAX_BYTES`. */
@@ -132,8 +145,13 @@ interface Entry {
     readonly bytes: number;
 }
 
-/** These ask Hugo to sign in again; any other error is tried again later. */
+/**
+ * These ask Hugo to sign in again; any other error is tried again later. A
+ * key no longer the backup's (`'unreadable'`) too: only his new password,
+ * at a new sign-in, ends it — never a loop of retries.
+ */
 const SIGN_IN_CODES: readonly BackupSendErrorCode[] = [
+    'unreadable',
     'denied',
     'signed-out',
     'not-configured',
@@ -195,10 +213,10 @@ export function backupPath(
 
 /**
  * Sends every mark there is, by rounds of `maxPaths` marks: their values
- * read and sealed first (an error there removes nothing), the puts whose
- * row is gone removed, then one PATCH per batch, each mark removed once its
- * batch is written. Stops at the first error, or once a round reads the end
- * of the queue.
+ * read and sealed first (an error there removes nothing), the key checked
+ * (`checkKey`), the puts whose row is gone removed, then one PATCH per
+ * batch, each mark removed once its batch is written. Stops at the first
+ * error, or once a round reads the end of the queue.
  */
 export async function sendBackupMarks(
     deps: BackupSenderDeps
@@ -206,6 +224,11 @@ export async function sendBackupMarks(
     const maxPaths = bounded(deps.maxPaths, BACKUP_MAX_PATHS);
     const maxBytes = bounded(deps.maxBytes, BACKUP_MAX_BYTES);
     let session = deps.session;
+    const keep = (next: FirebaseSession): void => {
+        if (next === session) return;
+        session = next;
+        deps.onSession?.(next);
+    };
     let sent = 0;
     let skipped = 0;
     // Marks whose key cannot be read, the oldest: read again each round.
@@ -215,6 +238,18 @@ export async function sendBackupMarks(
             const limit = maxPaths + stuck;
             const marks = await deps.readMarks(limit);
             const { entries, gone, unreadable } = await prepare(marks, deps);
+            if (
+                deps.checkKey !== undefined &&
+                entries.length + gone.length > 0
+            ) {
+                const sealed = entries.some((entry) =>
+                    isSealedKind(entry.mark.kind)
+                );
+                const verdict = await deps.checkKey(session, sealed);
+                keep(verdict.session);
+                if (verdict.right !== true)
+                    return { sent, skipped, left: true, error: 'unreadable' };
+            }
             for (const mark of gone) {
                 await deps.clearMark(mark);
                 skipped++;
@@ -222,15 +257,13 @@ export async function sendBackupMarks(
             for (const batch of batches(entries, maxPaths, maxBytes)) {
                 const changes: Record<string, BackupPlace> = {};
                 for (const entry of batch) changes[entry.path] = entry.value;
-                const next = await deps.client.update(
-                    session,
-                    ['users', session.uid],
-                    changes
+                keep(
+                    await deps.client.update(
+                        session,
+                        ['users', session.uid],
+                        changes
+                    )
                 );
-                if (next !== session) {
-                    session = next;
-                    deps.onSession?.(next);
-                }
                 for (const entry of batch) await deps.clearMark(entry.mark);
                 sent += batch.length;
             }

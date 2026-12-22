@@ -25,7 +25,6 @@ describe('the shared contracts describe no recording (C125)', () => {
     it.each([
         '../index.ts',
         'electron-api.interface.ts',
-        'embedded-mpv-session.interface.ts',
         'ipc-commands.ts',
         'settings.interface.ts',
     ])('%s names no recording outside its comments', (file) => {

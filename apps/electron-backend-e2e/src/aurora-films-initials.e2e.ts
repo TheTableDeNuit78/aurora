@@ -97,7 +97,9 @@ test('@electron @aurora a Films card with no poster shows its initials at once, 
 
         await page.evaluate(axe.source);
         const mismatches = await page.evaluate(async () => {
-            const engine = (window as typeof window & { axe: typeof axe }).axe;
+            const engine = (
+                window as typeof window & { axe: typeof import('axe-core') }
+            ).axe;
             const result = await engine.run('app-grid-list.grid-list--aurora', {
                 runOnly: ['label-content-name-mismatch'],
                 resultTypes: ['violations'],
@@ -139,9 +141,7 @@ test('@electron @aurora a Films card keeps its colour, then its letters after 30
         );
         const card = await openFilms(page);
         const initials = initialsOf(card);
-        const image = card.locator(
-            '.card-thumbnail-container img.stream-icon'
-        );
+        const image = card.locator('.card-thumbnail-container img.stream-icon');
         await expect(image).toHaveCount(1);
         await expect(initials).toHaveClass(/grid-poster-initials--waiting/);
 
@@ -153,9 +153,7 @@ test('@electron @aurora a Films card keeps its colour, then its letters after 30
         expect((await drawn(initials)).visibility).toBe('visible');
         await expect(image).not.toHaveClass(/is-loaded/);
         expect(
-            await image.evaluate(
-                (element) => getComputedStyle(element).opacity
-            )
+            await image.evaluate((element) => getComputedStyle(element).opacity)
         ).toBe('0');
         await card.screenshot({
             path: testInfo.outputPath('film-affiche-en-attente.png'),

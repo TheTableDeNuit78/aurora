@@ -83,16 +83,11 @@ test('development and actual Electron binary use patched Node runtimes', () => {
     assertPatchedNode(versions.node);
 });
 
-test('Docker stages and CI select the repository Node version', () => {
+// The self-hosted Docker image is gone (C315 a, 3 Dec 2026): the phone's
+// server runs from the desktop app, so CI alone pins the Node version.
+test('CI selects the repository Node version', () => {
     const version = read('.nvmrc').trim();
     assertPatchedNode(version);
-    const dockerfile = read('docker/Dockerfile');
-    assert.ok(dockerfile.includes(`ARG NODE_VERSION=${version}\n`));
-    const stages = dockerfile.match(/^FROM .+$/gm);
-    assert.equal(stages.length, 3);
-    assert.ok(
-        stages.every((stage) => stage.includes('node:${NODE_VERSION}-alpine'))
-    );
     for (const name of readdirSync(`${root}.github/workflows`)) {
         if (!/\.ya?ml$/.test(name)) continue;
         const workflow = parse(read(`.github/workflows/${name}`));

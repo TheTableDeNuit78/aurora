@@ -63,6 +63,7 @@ import {
     xtreamVodListTitle,
     type ExternalPlayerName,
 } from '@iptvnator/shared/interfaces';
+import { SheetCategoryLineComponent } from '../sheet-category-line.component';
 import { injectXtreamDetailNavigation } from '../xtream-detail-navigation';
 import { VodDetailsPlaybackService } from './vod-details-playback.service';
 import { VodDetailsTvCastService } from './vod-details-tv-cast.service';
@@ -119,6 +120,7 @@ import { VodMultiSourceHostService } from './vod-multi-source-host.service';
         DetailCreditsComponent,
         DetailIconButtonComponent,
         MetaChipComponent,
+        SheetCategoryLineComponent,
         SimilarRailComponent,
         VodMoreMenuComponent,
     ],
@@ -198,6 +200,16 @@ export class VodDetailsRouteComponent implements OnInit, OnDestroy {
     });
     /** C141 a: the detail's info, else the list's head while it is on its way. */
     readonly shownVodInfo = this.selection.shownVodInfo;
+    /**
+     * The sheet's `h1` and its hint — the list's name (the card's) when the
+     * detail's states another year or another title. 3R-LECTEUR-TITRE-ANGLAIS:
+     * its player says the same name (`sheetTitle`).
+     */
+    readonly sheetHeading = computed(() => {
+        const info = this.shownVodInfo();
+        const listName = this.selectedItem()?.movie_data?.name;
+        return info ? this.hero.heading(info.name || listName, listName) : null;
+    });
     /**
      * C141 a: « Lire » pressed before the detail arrived — the old sheet's
      * greyed « Ouverture… » (MovieDetailPage.tsx:103-109, 510, 517); the film
@@ -317,6 +329,7 @@ export class VodDetailsRouteComponent implements OnInit, OnDestroy {
             supersedePendingSwitch: () =>
                 this.multiSource.supersedePendingSwitch(),
             resetTarget: this.msUi.primaryTarget,
+            sheetTitle: computed(() => this.sheetHeading()?.title),
             reportExternalLaunchFailure: (error) => {
                 this.logger.error('External launch failed', error);
                 this.snackBar.open(

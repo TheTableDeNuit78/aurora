@@ -1,4 +1,4 @@
-import { inject, Injectable, Provider } from '@angular/core';
+import { inject, Injectable, Injector, Provider } from '@angular/core';
 import type { MatDialog } from '@angular/material/dialog';
 import { Router } from '@angular/router';
 import { PORTAL_SHELL_ACTIONS } from '@iptvnator/portal/shared/util/tokens';
@@ -7,6 +7,7 @@ import { dialogSize } from '@iptvnator/ui/components/dialog-size';
 import {
     WORKSPACE_SHELL_ACTIONS,
     WorkspaceAccountInfoData,
+    WorkspaceBackupRestoreResult,
     WorkspacePlaylistType,
     WorkspaceShellActions,
     WorkspaceStalkerAccountInfoData,
@@ -21,6 +22,17 @@ import {
 export class AppWorkspaceShellActionsService implements WorkspaceShellActions {
     private readonly lazyDialog = inject(LazyMatDialog);
     private readonly router = inject(Router);
+    private readonly injector = inject(Injector);
+
+    /**
+     * 3B-SAUVEGARDE-FICHIER: a backup file dropped on the workspace; the
+     * restore (the backup service and its stores) loads with the first one.
+     */
+    async restoreBackupFile(file: File): Promise<WorkspaceBackupRestoreResult> {
+        const { restoreDroppedBackup } =
+            await import('../settings/backup-file-import');
+        return restoreDroppedBackup(this.injector, file);
+    }
 
     openAddPlaylistDialog(type?: WorkspacePlaylistType): void {
         this.openDialog(

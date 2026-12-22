@@ -6,14 +6,12 @@ import {
     HOSTED_SERVER_CONTROL,
     type HostedMirrorIncoming,
     type HostedMirrorWatchedChanged,
-    MEDIA_KEY_PRESSED,
-    MEDIA_KEYS_HOLD,
 } from '@iptvnator/shared/interfaces';
 import { createAppMenuListener } from './app-menu-listener';
+import { firebaseBackupPasswordPorts } from './firebase-backup-password.preload';
 import type {
     FirebaseBackupSignIn,
     FirebaseBackupStatus,
-    SystemMediaKey,
     ElectronBridgeFavoriteReorderUpdate,
     XtreamFavoriteRemovalRef,
     XtreamBackupFavoriteItem,
@@ -53,10 +51,6 @@ import {
     TMDB_CARD_TITLES_KICK_EVENT,
 } from '@iptvnator/shared/interfaces/ipc-commands';
 import {
-    attachEmbeddedMpvFrameView,
-    detachEmbeddedMpvFrameView,
-} from './embedded-mpv-frame-pump';
-import {
     createPreloadPerformanceCapture,
     toPreloadPerformanceTargetMethod,
 } from './preload-performance-capture';
@@ -72,10 +66,6 @@ import {
 import type {
     ContentMetadataPatch,
     DownloadMetadataSnapshot,
-    EmbeddedMpvBounds,
-    EmbeddedMpvSubtitleStyle,
-    EmbeddedMpvSession,
-    EmbeddedMpvSupport,
     ElectronBridgeApi,
     ElectronBridgeBackGestureSource,
     ElectronBridgeDbOperationEvent,
@@ -102,7 +92,6 @@ import type {
     PlaylistRefreshEvent,
     PlaylistRefreshPayload,
     PortalDebugEvent,
-    ResolvedPortalPlayback,
     Settings,
     TmdbCacheEntry,
     TmdbCacheMediaType,
@@ -132,7 +121,6 @@ import { liveCheckEverywhereDelayMs } from '../services/live-check-everywhere-st
 
 const PORTAL_DEBUG_EVENT = 'PORTAL_DEBUG_EVENT';
 const EXTERNAL_PLAYER_SESSION_UPDATE = 'EXTERNAL_PLAYER_SESSION_UPDATE';
-const EMBEDDED_MPV_SESSION_UPDATE = 'EMBEDDED_MPV_SESSION_UPDATE';
 const DB_OPERATION_EVENT = 'DB_OPERATION_EVENT';
 const PLAYLIST_REFRESH_EVENT = 'PLAYLIST:REFRESH_EVENT';
 const WINDOW_MINIMIZE = 'WINDOW:MINIMIZE';
@@ -383,6 +371,8 @@ const electronApi: ElectronBridgeApi = {
         ipcRenderer.invoke(FIREBASE_BACKUP_DISCONNECT),
     firebaseBackupRestore: () => ipcRenderer.invoke(FIREBASE_BACKUP_RESTORE),
     firebaseBackupSendNow: () => ipcRenderer.invoke(FIREBASE_BACKUP_SEND_NOW),
+    // 3R-FIREBASE-CHANGER-MDP: « Changer le mot de passe ».
+    ...firebaseBackupPasswordPorts,
     onFirebaseBackupStatus: (
         callback: (status: FirebaseBackupStatus) => void
     ) => {
@@ -511,27 +501,6 @@ const electronApi: ElectronBridgeApi = {
         ipcRenderer.on(EXTERNAL_PLAYER_SESSION_UPDATE, handler);
         return () => ipcRenderer.off(EXTERNAL_PLAYER_SESSION_UPDATE, handler);
     },
-    onEmbeddedMpvSessionUpdate: (
-        callback: (data: EmbeddedMpvSession) => void
-    ) => {
-        const handler = (
-            _event: Electron.IpcRendererEvent,
-            data: EmbeddedMpvSession
-        ) => callback(data);
-        ipcRenderer.on(EMBEDDED_MPV_SESSION_UPDATE, handler);
-        return () => ipcRenderer.off(EMBEDDED_MPV_SESSION_UPDATE, handler);
-    },
-    // Idea 38: ⏯ ⏭ ⏮ for the embedded mpv, which has no media in the page.
-    holdMediaKeys: (held: boolean): Promise<void> =>
-        ipcRenderer.invoke(MEDIA_KEYS_HOLD, held),
-    onMediaKey: (callback: (key: SystemMediaKey) => void) => {
-        const handler = (
-            _event: Electron.IpcRendererEvent,
-            key: SystemMediaKey
-        ) => callback(key);
-        ipcRenderer.on(MEDIA_KEY_PRESSED, handler);
-        return () => ipcRenderer.off(MEDIA_KEY_PRESSED, handler);
-    },
     onDbOperationEvent: (
         callback: (data: ElectronBridgeDbOperationEvent) => void
     ) => {
@@ -643,6 +612,10 @@ const electronApi: ElectronBridgeApi = {
         title?: string,
         options?: ElectronBridgePlaylistFetchOptions
     ) => ipcRenderer.invoke('fetch-playlist-by-url', url, title, options),
+    probePlaylistUrl: (
+        url: string,
+        options?: ElectronBridgePlaylistFetchOptions
+    ) => ipcRenderer.invoke('probe-playlist-url', url, options),
     updatePlaylistFromFilePath: (filePath: string, title: string) =>
         ipcRenderer.invoke('update-playlist-from-file-path', filePath, title),
     openPlaylistFromFile: () => ipcRenderer.invoke('open-playlist-from-file'),
@@ -741,105 +714,6 @@ const electronApi: ElectronBridgeApi = {
             sessionId,
             ...(exact ? [true] : [])
         ),
-    getEmbeddedMpvSupport: (): Promise<EmbeddedMpvSupport> =>
-        ipcRenderer.invoke('EMBEDDED_MPV_SUPPORT'),
-    prepareEmbeddedMpv: (): Promise<EmbeddedMpvSupport> =>
-        ipcRenderer.invoke('EMBEDDED_MPV_PREPARE'),
-    createEmbeddedMpvSession: (
-        bounds: EmbeddedMpvBounds,
-        title?: string,
-        initialVolume?: number,
-        subtitlesOff?: boolean
-    ): Promise<EmbeddedMpvSession> =>
-        ipcRenderer.invoke(
-            'EMBEDDED_MPV_CREATE_SESSION',
-            bounds,
-            title,
-            initialVolume,
-            subtitlesOff
-        ),
-    loadEmbeddedMpvPlayback: (
-        sessionId: string,
-        playback: ResolvedPortalPlayback
-    ): Promise<void> =>
-        ipcRenderer.invoke('EMBEDDED_MPV_LOAD_PLAYBACK', sessionId, playback),
-    setEmbeddedMpvBounds: (
-        sessionId: string,
-        bounds: EmbeddedMpvBounds
-    ): Promise<void> =>
-        ipcRenderer.invoke('EMBEDDED_MPV_SET_BOUNDS', sessionId, bounds),
-    setEmbeddedMpvPaused: (
-        sessionId: string,
-        paused: boolean
-    ): Promise<EmbeddedMpvSession | null> =>
-        ipcRenderer.invoke('EMBEDDED_MPV_SET_PAUSED', sessionId, paused),
-    seekEmbeddedMpv: (
-        sessionId: string,
-        seconds: number
-    ): Promise<EmbeddedMpvSession | null> =>
-        ipcRenderer.invoke('EMBEDDED_MPV_SEEK', sessionId, seconds),
-    seekEmbeddedMpvBy: (
-        sessionId: string,
-        deltaSeconds: number
-    ): Promise<EmbeddedMpvSession | null> =>
-        ipcRenderer.invoke('EMBEDDED_MPV_SEEK_BY', sessionId, deltaSeconds),
-    setEmbeddedMpvVolume: (
-        sessionId: string,
-        volume: number
-    ): Promise<EmbeddedMpvSession | null> =>
-        ipcRenderer.invoke('EMBEDDED_MPV_SET_VOLUME', sessionId, volume),
-    setEmbeddedMpvAudioTrack: (
-        sessionId: string,
-        trackId: number
-    ): Promise<EmbeddedMpvSession | null> =>
-        ipcRenderer.invoke('EMBEDDED_MPV_SET_AUDIO_TRACK', sessionId, trackId),
-    setEmbeddedMpvSubtitleTrack: (
-        sessionId: string,
-        trackId: number
-    ): Promise<EmbeddedMpvSession | null> =>
-        ipcRenderer.invoke(
-            'EMBEDDED_MPV_SET_SUBTITLE_TRACK',
-            sessionId,
-            trackId
-        ),
-    addEmbeddedMpvSubtitle: (
-        sessionId: string,
-        filePath: string
-    ): Promise<EmbeddedMpvSession | null> =>
-        ipcRenderer.invoke('EMBEDDED_MPV_ADD_SUBTITLE', sessionId, filePath),
-    setEmbeddedMpvSubtitleDelay: (
-        sessionId: string,
-        seconds: number
-    ): Promise<EmbeddedMpvSession | null> =>
-        ipcRenderer.invoke(
-            'EMBEDDED_MPV_SET_SUBTITLE_DELAY',
-            sessionId,
-            seconds
-        ),
-    setEmbeddedMpvSubtitleStyle: (
-        sessionId: string,
-        style: EmbeddedMpvSubtitleStyle
-    ): Promise<EmbeddedMpvSession | null> =>
-        ipcRenderer.invoke('EMBEDDED_MPV_SET_SUBTITLE_STYLE', sessionId, style),
-    selectEmbeddedMpvSubtitleFile: (): Promise<string | null> =>
-        ipcRenderer.invoke('EMBEDDED_MPV_SELECT_SUBTITLE_FILE'),
-    setEmbeddedMpvSpeed: (
-        sessionId: string,
-        speed: number
-    ): Promise<EmbeddedMpvSession | null> =>
-        ipcRenderer.invoke('EMBEDDED_MPV_SET_SPEED', sessionId, speed),
-    setEmbeddedMpvAspect: (
-        sessionId: string,
-        aspect: string
-    ): Promise<EmbeddedMpvSession | null> =>
-        ipcRenderer.invoke('EMBEDDED_MPV_SET_ASPECT', sessionId, aspect),
-    disposeEmbeddedMpvSession: (
-        sessionId: string
-    ): Promise<EmbeddedMpvSession | null> =>
-        ipcRenderer.invoke('EMBEDDED_MPV_DISPOSE_SESSION', sessionId),
-    attachEmbeddedMpvFrameView: (sessionId: string): Promise<boolean> =>
-        attachEmbeddedMpvFrameView(sessionId),
-    detachEmbeddedMpvFrameView: (): void => detachEmbeddedMpvFrameView(),
     autoUpdatePlaylists: (
         playlists: Playlist[],
         options?: ElectronBridgeTrustOptions
@@ -954,6 +828,10 @@ const electronApi: ElectronBridgeApi = {
             ...headers,
             ...(options?.detectEmptyBody ? { detectEmptyBody: true } : {}),
             ...(options?.probeId ? { probeId: options.probeId } : {}),
+            // C361 a: the ⚠'s probe asks a longer wait.
+            ...(typeof options?.waitMs === 'number'
+                ? { waitMs: options.waitMs }
+                : {}),
         }),
     cancelStreamProbe: (probeId: string) =>
         ipcRenderer.invoke('STREAM_PROBE_CANCEL', probeId),
@@ -963,6 +841,7 @@ const electronApi: ElectronBridgeApi = {
             userAgent: payload.userAgent,
             referer: payload.referer,
             origin: payload.origin,
+            ...(payload.convertVideo === true ? { convertVideo: true } : {}),
         }),
     closeAudioRelay: (token: string) =>
         ipcRenderer.invoke('AUDIO_RELAY_CLOSE', token),
@@ -1286,6 +1165,19 @@ const electronApi: ElectronBridgeApi = {
         language: string,
         titles: TmdbCardTitleCandidate[]
     ) => ipcRenderer.invoke('DB_GET_TMDB_CARD_POSTERS', language, titles),
+    // C204 d: the shown copies TMDB left without a name (a choice saved)
+    dbGetTmdbCardTitlesUnnamed: (
+        language: string,
+        type: TmdbCardTitleCandidate['type']
+    ) => ipcRenderer.invoke('DB_GET_TMDB_CARD_TITLES_UNNAMED', language, type),
+    // C204 d: the provider's TMDB posters of a choice « Automatique »
+    dbGetTmdbCardProviderPosters: (
+        type: TmdbCardTitleCandidate['type'],
+        titles: string[]
+    ) => ipcRenderer.invoke('DB_GET_TMDB_CARD_PROVIDER_POSTERS', type, titles),
+    // C204 c: a tied film's provider sheet (its `info` only), for the pass
+    dbGetTmdbCardProviderSheet: (title: string) =>
+        ipcRenderer.invoke('DB_GET_TMDB_CARD_PROVIDER_SHEET', title),
     // A value, not a method: read here, no IPC before the first card (R3).
     tmdbCardTitlesStartMs: tmdbCardTitlesStartDelayMs(),
     dbMatchTitles: (titles: string[]) =>
@@ -1429,7 +1321,10 @@ const electronApi: ElectronBridgeApi = {
         ),
     downloadsGetDefaultFolder: () =>
         ipcRenderer.invoke('DOWNLOADS_GET_DEFAULT_FOLDER'),
-    downloadsSelectFolder: () => ipcRenderer.invoke('DOWNLOADS_SELECT_FOLDER'),
+    downloadsFolderExists: (folder: string) =>
+        ipcRenderer.invoke('DOWNLOADS_FOLDER_EXISTS', folder),
+    downloadsSelectFolder: (defaultPath?: string) =>
+        ipcRenderer.invoke('DOWNLOADS_SELECT_FOLDER', defaultPath),
     downloadsRevealFile: (filePath: string) =>
         ipcRenderer.invoke('DOWNLOADS_REVEAL_FILE', filePath),
     downloadsPlayFile: (filePath: string) =>

@@ -15,24 +15,25 @@ type PlaybackPositionPayload = {
     playlistType?: PlaylistType;
 };
 
-async function ensurePlaylistExists(
+/**
+ * Every source the app shows has its row (Aurora writes each one to SQLite
+ * as it is added), so a position for a missing source belongs to a deleted
+ * one — a title still playing, the phone, a late write. IPTVnator created an
+ * « Imported Playlist » row for it, which brought the deleted account back
+ * and let its catalog import again under it (3B-SUPPR-COMPTE-BLOQUE; the
+ * rows already made: `placeholder-playlists.ts`). The position is dropped
+ * and the caller told: nothing is written.
+ */
+async function playlistExists(
     db: AppDatabase,
-    playlistId: string,
-    playlistType: PlaylistType = 'stalker'
-): Promise<void> {
+    playlistId: string
+): Promise<boolean> {
     const existing = await db
         .select()
         .from(schema.playlists)
         .where(eq(schema.playlists.id, playlistId))
         .limit(1);
-
-    if (existing.length === 0) {
-        await db.insert(schema.playlists).values({
-            id: playlistId,
-            name: 'Imported Playlist',
-            type: playlistType,
-        });
-    }
+    return existing.length > 0;
 }
 
 export async function savePlaybackPosition(
@@ -40,7 +41,9 @@ export async function savePlaybackPosition(
     playlistId: string,
     data: PlaybackPositionPayload
 ): Promise<{ success: boolean }> {
-    await ensurePlaylistExists(db, playlistId, data.playlistType);
+    if (!(await playlistExists(db, playlistId))) {
+        return { success: false };
+    }
 
     const values = {
         playlistId,
@@ -90,9 +93,11 @@ export async function savePlaybackPositionsBatch(
         return { success: true, count: 0 };
     }
 
-    // ensurePlaylistExists awaits, so it must run before the synchronous
+    // playlistExists awaits, so it must run before the synchronous
     // transaction callback below.
-    await ensurePlaylistExists(db, playlistId, items[0]?.playlistType);
+    if (!(await playlistExists(db, playlistId))) {
+        return { success: false, count: 0 };
+    }
 
     await db.transaction(() => {
         for (const item of items) {

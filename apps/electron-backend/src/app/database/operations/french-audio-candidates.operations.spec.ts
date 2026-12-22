@@ -47,8 +47,7 @@ describe('chooseCandidates (C142 a)', () => {
         const list = chooseCandidates(
             'p',
             [dutch, maghreb, shown, african, named],
-            {},
-            NOW
+            {}
         );
 
         expect(keys(list)).toEqual([
@@ -72,8 +71,7 @@ describe('chooseCandidates (C142 a)', () => {
                 row('AR - Flunked (2026) (FR)', 'VOD - ARABIC [AR]', 3),
                 row('EN - Flunked (MULTI) (2026)', 'VOD - NETFLIX [EN]', 2),
             ],
-            {},
-            NOW
+            {}
         );
         // The copy in English (MULTI) may carry the French dub: read too,
         // after the first three steps.
@@ -94,9 +92,7 @@ describe('chooseCandidates (C142 a)', () => {
                 t: NOW - 1,
             },
         };
-        expect(chooseCandidates('p', [heardCopy, other], heard, NOW)).toEqual(
-            []
-        );
+        expect(chooseCandidates('p', [heardCopy, other], heard)).toEqual([]);
     });
 
     it('samples five titles spread over a category, all of it once one is French', () => {
@@ -109,7 +105,7 @@ describe('chooseCandidates (C142 a)', () => {
                 100 + i
             )
         );
-        const sample = chooseCandidates('p', dutch, {}, NOW);
+        const sample = chooseCandidates('p', dutch, {});
         const third = sample.filter((c) => c.step === 3);
         expect(third.map((c) => c.xtreamId)).toEqual([100, 104, 108, 112, 116]);
         expect(third).toHaveLength(FRENCH_AUDIO_SAMPLE_SIZE);
@@ -124,7 +120,7 @@ describe('chooseCandidates (C142 a)', () => {
         const heard: Record<string, HeardFrenchEntry> = {
             'movie:104': { f: true, v: 'french', n: 'NL - Film 4', t: NOW - 1 },
         };
-        const all = chooseCandidates('p', dutch, heard, NOW);
+        const all = chooseCandidates('p', dutch, heard);
         // Every title of the category but the one already heard.
         expect(all).toHaveLength(19);
         expect(all.every((c) => c.step === 3)).toBe(true);
@@ -143,22 +139,26 @@ describe('chooseCandidates (C142 a)', () => {
                 t: NOW - 1,
             },
         };
-        expect(
-            keys(chooseCandidates('p', [kissDe, kissAr], heard, NOW))
-        ).toEqual([`3:movie:${kissDe.xtreamId}`]);
+        expect(keys(chooseCandidates('p', [kissDe, kissAr], heard))).toEqual([
+            `3:movie:${kissDe.xtreamId}`,
+        ]);
     });
 
-    it('reads again only a renamed title or a silent sheet after a week', () => {
+    // 3R-ECOUTE-NEUFS-RENOMMES (Hugo, 5 Dec 2026 at 13:10: « quand c'est lu,
+    // c'est lu. À part si le titre a changé […] lire que les [neufs] »).
+    it('reads a title once: again only a renamed one, and the new ones', () => {
         const a = row('NL - A', 'VOD - DOCUMENTAIRE [NL]', 7);
         const b = row('NL - B (2026)', 'VOD - DOCUMENTAIRE [NL]', 7);
         const c = row('NL - C', 'VOD - DOCUMENTAIRE [NL]', 7);
-        const week = 7 * 24 * 60 * 60 * 1000;
+        const d = row('NL - D', 'VOD - DOCUMENTAIRE [NL]', 7);
+        const e = row('NL - E (2025)', 'VOD - DOCUMENTAIRE [NL]', 7);
+        const year = 365 * 24 * 60 * 60 * 1000;
         const heard: Record<string, HeardFrenchEntry> = {
             [`movie:${a.xtreamId}`]: {
                 f: false,
                 v: 'other',
                 n: 'NL - A',
-                t: NOW - 2 * week,
+                t: NOW - year,
             },
             [`movie:${b.xtreamId}`]: {
                 f: false,
@@ -166,16 +166,25 @@ describe('chooseCandidates (C142 a)', () => {
                 n: 'NL - B',
                 t: NOW - 1,
             },
+            // Its sheet named no language, a year ago: read already.
             [`movie:${c.xtreamId}`]: {
                 f: false,
                 v: 'unknown',
                 n: 'NL - C',
-                t: NOW - week,
+                t: NOW - year,
+            },
+            // The same, then renamed: read again.
+            [`movie:${e.xtreamId}`]: {
+                f: false,
+                v: 'unknown',
+                n: 'NL - E',
+                t: NOW - year,
             },
         };
+        // d has no verdict: new, read.
         expect(
-            chooseCandidates('p', [a, b, c], heard, NOW).map((x) => x.title)
-        ).toEqual(['NL - B (2026)', 'NL - C']);
+            chooseCandidates('p', [a, b, c, d, e], heard).map((x) => x.title)
+        ).toEqual(['NL - B (2026)', 'NL - D', 'NL - E (2025)']);
     });
 
     it('leaves a category Hugo showed by hand alone (C40 B): it is shown', () => {
@@ -198,8 +207,8 @@ describe('chooseCandidates (C142 a)', () => {
                 8
             );
             // Its title is shown there: the same title elsewhere is its twin.
-            expect(chooseCandidates('p', [dutch, other], {}, NOW)).toEqual([]);
-            expect(chooseCandidates('q', [dutch], {}, NOW)).toHaveLength(1);
+            expect(chooseCandidates('p', [dutch, other], {})).toEqual([]);
+            expect(chooseCandidates('q', [dutch], {})).toHaveLength(1);
         } finally {
             noteLanguageExceptionsWrite(key, '');
         }
@@ -216,8 +225,7 @@ describe('chooseCandidates (C142 a)', () => {
                 row('Amélie', 'VOD - FILMS [FR]', 5),
                 row('FR - Heat (1995)', 'VOD - FILMS [FR]', 5),
             ],
-            {},
-            NOW
+            {}
         );
         expect(list).toEqual([]);
     });

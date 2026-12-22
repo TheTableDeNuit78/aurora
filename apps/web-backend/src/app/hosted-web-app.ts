@@ -1,6 +1,10 @@
 import { readFileSync } from 'node:fs';
 import { extname, join } from 'node:path';
-import express, { type Express, type Response } from 'express';
+import express, {
+    type Express,
+    type Response,
+    type Router,
+} from 'express';
 import { HOSTED_MIRROR_HEADER } from '@iptvnator/shared/interfaces';
 
 const READS = new Set(['GET', 'HEAD', 'OPTIONS']);
@@ -13,13 +17,19 @@ const READS = new Set(['GET', 'HEAD', 'OPTIONS']);
 export function createHostedWebApp(
     api: Express,
     assets: string,
-    onChange?: (path: string) => void
+    onChange?: (path: string) => void,
+    /**
+     * C329 a: the phone's sound relay, before `onChange` — opening a film
+     * writes nothing the PC mirror takes.
+     */
+    audioRelay?: Router
 ): Express {
     const index = readFileSync(join(assets, 'index.html'), 'utf8');
     const sendIndex = (res: Response) =>
         res.set('Cache-Control', 'no-cache').type('html').send(index);
     const app = express();
     app.disable('x-powered-by');
+    if (audioRelay) app.use('/api', audioRelay);
     if (onChange)
         app.use('/api', (req, res, next) => {
             if (!READS.has(req.method) && !req.get(HOSTED_MIRROR_HEADER)) {

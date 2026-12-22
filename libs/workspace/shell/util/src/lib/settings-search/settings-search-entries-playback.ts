@@ -1,127 +1,21 @@
 import { SettingsSearchEntry } from './settings-search.types';
 
-const MPV = ['mpv', 'external player'];
-const VLC = ['vlc', 'external player'];
-
 /** Playback section rows, in page order: Player, Watching, Xtream, Desktop. */
 export const PLAYBACK_SETTINGS_SEARCH_ENTRIES: readonly SettingsSearchEntry[] =
     [
-        {
-            id: 'video-player',
-            section: 'playback',
-            labelKey: 'SETTINGS.VIDEO_PLAYER_LABEL',
-            descriptionKey: 'SETTINGS.VIDEO_PLAYER_DESCRIPTION',
-            keywords: [
-                'player',
-                'engine',
-                'mpv',
-                'vlc',
-                'videojs',
-                'html5',
-                'artplayer',
-            ],
-        },
+        // 3R-LECTEURS-HTML5-SEUL-F5 (Hugo, 3 Dec 2026 at 14:18: « garde HTML5
+        // seul, par défaut, et supprime les autres »): no player choice, no
+        // MPV/VLC row; the shared controls lead the Player card.
         {
             id: 'web-player-shared-controls',
             section: 'playback',
             labelKey: 'SETTINGS.WEB_PLAYER_SHARED_CONTROLS',
             descriptionKey: 'SETTINGS.WEB_PLAYER_SHARED_CONTROLS_DESCRIPTION',
             keywords: ['controls', 'overlay', 'skin'],
-            fallbackId: 'video-player',
         },
         // C181 a (Hugo, 29 Nov 2026 at 00:35): « Ambient background fill » is gone —
         // S2-7 took the blurred backdrop away, so nothing reads it any more. The saved
         // field stays (settings-store.defaults.ts) so an older profile still loads.
-        {
-            id: 'external-player-double-click',
-            section: 'playback',
-            labelKey: 'SETTINGS.OPEN_EXTERNAL_PLAYER_ON_DOUBLE_CLICK',
-            descriptionKey:
-                'SETTINGS.OPEN_EXTERNAL_PLAYER_ON_DOUBLE_CLICK_DESCRIPTION',
-            keywords: ['double click', ...MPV, ...VLC],
-            requires: ['managed-external-players'],
-            fallbackId: 'video-player',
-        },
-        {
-            id: 'embedded-mpv-frame-copy',
-            section: 'playback',
-            labelKey: 'SETTINGS.EMBEDDED_MPV_FRAME_COPY',
-            descriptionKey: 'SETTINGS.EMBEDDED_MPV_FRAME_COPY_DESCRIPTION',
-            keywords: ['mpv', 'gpu', 'rendering', 'compatibility'],
-            requires: ['embedded-mpv-frame-copy'],
-        },
-        {
-            id: 'embedded-mpv-extra-options',
-            section: 'playback',
-            labelKey: 'SETTINGS.EMBEDDED_MPV_EXTRA_OPTIONS',
-            descriptionKey: 'SETTINGS.EMBEDDED_MPV_EXTRA_OPTIONS_DESCRIPTION',
-            keywords: ['mpv', 'options', 'config', 'hwdec', 'arguments'],
-            requires: ['embedded-mpv'],
-            fallbackId: 'video-player',
-        },
-        {
-            id: 'embedded-mpv-auto-reconnect',
-            section: 'playback',
-            labelKey: 'SETTINGS.EMBEDDED_MPV_AUTO_RECONNECT',
-            descriptionKey: 'SETTINGS.EMBEDDED_MPV_AUTO_RECONNECT_DESCRIPTION',
-            keywords: ['mpv', 'reconnect', 'retry', 'buffering'],
-            requires: ['embedded-mpv'],
-            fallbackId: 'video-player',
-        },
-        {
-            id: 'mpv-player-path',
-            section: 'playback',
-            labelKey: 'SETTINGS.MPV_PLAYER_PATH_LABEL',
-            descriptionKey: 'SETTINGS.MPV_PLAYER_PATH_DESCRIPTION',
-            keywords: [...MPV, 'path', 'executable', 'binary'],
-            requires: ['external-player-paths'],
-            fallbackId: 'video-player',
-        },
-        {
-            id: 'mpv-player-arguments',
-            section: 'playback',
-            labelKey: 'SETTINGS.MPV_PLAYER_ARGUMENTS_LABEL',
-            descriptionKey: 'SETTINGS.MPV_PLAYER_ARGUMENTS_DESCRIPTION',
-            keywords: [...MPV, 'arguments', 'flags', 'command line'],
-            requires: ['external-player-paths'],
-            fallbackId: 'video-player',
-        },
-        {
-            id: 'mpv-reuse-instance',
-            section: 'playback',
-            labelKey: 'SETTINGS.MPV_REUSE_INSTANCE_LABEL',
-            descriptionKey: 'SETTINGS.MPV_REUSE_INSTANCE_DESCRIPTION',
-            keywords: [...MPV, 'single window', 'instance'],
-            requires: ['external-player-paths'],
-            fallbackId: 'video-player',
-        },
-        {
-            id: 'vlc-player-path',
-            section: 'playback',
-            labelKey: 'SETTINGS.VLC_PLAYER_PATH_LABEL',
-            descriptionKey: 'SETTINGS.VLC_PLAYER_PATH_DESCRIPTION',
-            keywords: [...VLC, 'path', 'executable', 'binary'],
-            requires: ['external-player-paths'],
-            fallbackId: 'video-player',
-        },
-        {
-            id: 'vlc-player-arguments',
-            section: 'playback',
-            labelKey: 'SETTINGS.VLC_PLAYER_ARGUMENTS_LABEL',
-            descriptionKey: 'SETTINGS.VLC_PLAYER_ARGUMENTS_DESCRIPTION',
-            keywords: [...VLC, 'arguments', 'flags', 'command line'],
-            requires: ['external-player-paths'],
-            fallbackId: 'video-player',
-        },
-        {
-            id: 'vlc-reuse-instance',
-            section: 'playback',
-            labelKey: 'SETTINGS.VLC_REUSE_INSTANCE_LABEL',
-            descriptionKey: 'SETTINGS.VLC_REUSE_INSTANCE_DESCRIPTION',
-            keywords: [...VLC, 'single window', 'instance'],
-            requires: ['external-player-paths'],
-            fallbackId: 'video-player',
-        },
         {
             id: 'show-captions',
             section: 'playback',
@@ -135,7 +29,6 @@ export const PLAYBACK_SETTINGS_SEARCH_ENTRIES: readonly SettingsSearchEntry[] =
             labelKey: 'SETTINGS.PLAY_TRAILERS_IN_BACKGROUND',
             descriptionKey: 'SETTINGS.PLAY_TRAILERS_IN_BACKGROUND_DESCRIPTION',
             keywords: ['trailer', 'youtube', 'backdrop', 'details'],
-            fallbackId: 'video-player',
         },
         {
             id: 'series-autoplay',
@@ -150,7 +43,6 @@ export const PLAYBACK_SETTINGS_SEARCH_ENTRIES: readonly SettingsSearchEntry[] =
             labelKey: 'SETTINGS.PLAYER_UP_NEXT_RAIL',
             descriptionKey: 'SETTINGS.PLAYER_UP_NEXT_RAIL_DESCRIPTION',
             keywords: ['up next', 'next episode'],
-            fallbackId: 'video-player',
         },
         {
             id: 'player-up-next-card',
@@ -158,7 +50,7 @@ export const PLAYBACK_SETTINGS_SEARCH_ENTRIES: readonly SettingsSearchEntry[] =
             labelKey: 'SETTINGS.PLAYER_UP_NEXT_CARD',
             descriptionKey: 'SETTINGS.PLAYER_UP_NEXT_CARD_DESCRIPTION',
             keywords: ['up next', 'next episode', 'popup'],
-            fallbackId: 'video-player',
+            fallbackId: 'web-player-shared-controls',
         },
         {
             id: 'fullscreen-channel-panel',
@@ -166,7 +58,7 @@ export const PLAYBACK_SETTINGS_SEARCH_ENTRIES: readonly SettingsSearchEntry[] =
             labelKey: 'SETTINGS.FULLSCREEN_CHANNEL_PANEL',
             descriptionKey: 'SETTINGS.FULLSCREEN_CHANNEL_PANEL_DESCRIPTION',
             keywords: ['fullscreen', 'channel list', 'zapping'],
-            fallbackId: 'video-player',
+            fallbackId: 'web-player-shared-controls',
         },
         {
             id: 'vod-auto-failover',
@@ -175,7 +67,6 @@ export const PLAYBACK_SETTINGS_SEARCH_ENTRIES: readonly SettingsSearchEntry[] =
             descriptionKey: 'SETTINGS.VOD_AUTO_FAILOVER_DESCRIPTION',
             keywords: ['failover', 'fallback', 'mirror', 'retry', 'movie'],
             requires: ['vod-multi-source'],
-            fallbackId: 'video-player',
         },
         // Idea 36 (C105; Hugo, 22 Nov 2026 at 14:56).
         {
@@ -204,7 +95,7 @@ export const PLAYBACK_SETTINGS_SEARCH_ENTRIES: readonly SettingsSearchEntry[] =
             section: 'playback',
             labelKey: 'SETTINGS.SHOW_EXTERNAL_PLAYBACK_BAR',
             descriptionKey: 'SETTINGS.SHOW_EXTERNAL_PLAYBACK_BAR_DESCRIPTION',
-            keywords: ['playback bar', 'footer', ...MPV, ...VLC],
+            keywords: ['playback bar', 'footer', 'external player'],
             requires: ['desktop'],
         },
         // No recording folder row: the recordings left Aurora (C125, Hugo,

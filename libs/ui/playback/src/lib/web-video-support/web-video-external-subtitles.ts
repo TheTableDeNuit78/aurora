@@ -36,9 +36,11 @@ export interface WebVideoExternalSubtitlesConfig {
  * native `TextTrack` on the video element, so the browser renders the cues
  * (and `::cue` styling applies) regardless of which source engine is active.
  *
- * The subtitle delay applies to these tracks only: their cues are fully owned
- * here, so re-timing is exact. Engine/stream tracks arrive incrementally and
- * are left untouched.
+ * The subtitle delay is kept here and re-times these tracks: their cues are
+ * fully owned here, so re-timing is exact. The relayed film's lines follow
+ * the same value (C291 b, `web-video-film-subtitles.ts`, pushed by
+ * `WebVideoSourceTracks`); engine/stream tracks arrive incrementally and are
+ * left untouched.
  */
 export class WebVideoExternalSubtitles {
     private entries: ExternalSubtitleEntry[] = [];

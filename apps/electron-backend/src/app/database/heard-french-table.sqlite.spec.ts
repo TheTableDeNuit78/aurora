@@ -42,7 +42,7 @@ it('keeps every title read in its own row, and shows the French ones at once', (
         // The row an older app wrote, the whole account in one JSON text.
         sqlite.prepare('INSERT INTO app_state (key, value) VALUES (?, ?)').run('aurora:heard-french:synthetic-x', JSON.stringify({
             'movie:13': { f: true, v: 'french', n: 'NL - Synthetic Ghosts', t: NOW - 1000 },
-            'movie:14': { f: false, v: 'other', n: 'NL - Synthetic Polder', t: NOW - 1000 },
+            'movie:14': { f: false, v: 'other', n: 'NL - Synthetic Polder (old name)', t: NOW - 1000 },
             'movie:16': { f: false, v: 'unknown', n: 'NL - Synthetic Windmill', t: NOW - WEEK - 1 },
         }));
         // The start of an older base: the app's own migrations, as it opens.
@@ -60,7 +60,7 @@ it('keeps every title read in its own row, and shows the French ones at once', (
         const migratedRows = sqlite.prepare('SELECT COUNT(*) AS n FROM heard_french').get().n;
         const shownMigrated = Object.keys(shownRow());
         const before = await titles();
-        const [account] = await listening.getFrenchAudioCandidates(db, NOW);
+        const [account] = await listening.getFrenchAudioCandidates(db);
         const batch = [
             ['movie:15', { f: true, v: 'french', n: 'NL - Synthetic Tulips', t: NOW }],
             ['movie:16', { f: false, v: 'other', n: 'NL - Synthetic Windmill', t: NOW }],
@@ -108,10 +108,12 @@ it('keeps every title read in its own row, and shows the French ones at once', (
     expect(out.before).toEqual(['NL - Synthetic Ghosts', 'Synthetic Film One']);
 
     // The category said French: every title of it is a candidate, but those
-    // already read are not (the unknown one is, after a week of silence).
-    expect(out.candidates).toEqual(['movie:15', 'movie:16']);
+    // already read are not — the unknown one neither, a week on: read once
+    // (3R-ECOUTE-NEUFS-RENOMMES, Hugo: « quand c'est lu, c'est lu ») —, save
+    // the renamed one.
+    expect(out.candidates).toEqual(['movie:14', 'movie:15']);
     // Only the candidates' verdicts travel to the main process.
-    expect(out.heard).toEqual(['movie:16']);
+    expect(out.heard).toEqual(['movie:14']);
 
     // The batch: the French title shows at once, no restart.
     expect(out.firstWrite).toBe(true);

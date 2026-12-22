@@ -30,6 +30,7 @@ import {
     routePlayableStreams,
     startAndConfirmPlayback,
 } from './playable-stream-fixture';
+import { reloadFromMainProcess } from './renderer-reload.support';
 
 // ---------------------------------------------------------------------------
 // Continue Watching lists only unfinished titles
@@ -538,6 +539,35 @@ test.describe('Dashboard Continue Watching', () => {
             ).toHaveCount(0);
             await expect(resumeCards).toHaveCount(2);
 
+            // C346 a (Hugo, 4 Dec 2026 at 02:54: « Instantané + Annuler »):
+            // hidden at once, then « Annuler » gives both films back — kept
+            // on disk, so a reload still shows them.
+            await page.getByTestId(`${RAIL}-clear-all`).click();
+            await page.getByTestId('confirm-dialog-confirm').click();
+            await expect(page.locator(`[data-test-id="${RAIL}"]`)).toHaveCount(
+                0,
+                { timeout: 20_000 }
+            );
+            // Its own toast: the one of « En direct » it replaced may still be
+            // closing (its animation).
+            await page
+                .locator('lib-dashboard-cleared-toast')
+                .filter({ hasText: '2 titles in progress' })
+                .getByTestId('dashboard-cleared-toast-undo')
+                .click();
+            await expect(resumeCards).toHaveCount(2, { timeout: 20_000 });
+            await expect(
+                page.locator('lib-dashboard-cleared-toast')
+            ).toHaveCount(0);
+            // A new document (the View › Reload of Electron), not the old one.
+            await reloadFromMainProcess(app);
+            await expect(page.locator('html[data-e2e-pre-reload]')).toHaveCount(
+                0,
+                { timeout: 20_000 }
+            );
+            await goToDashboard(page);
+            await expect(resumeCards).toHaveCount(2, { timeout: 20_000 });
+
             // The whole « Reprendre » row, once confirmed.
             await page.getByTestId(`${RAIL}-clear-all`).click();
             await page.getByTestId('confirm-dialog-confirm').click();
@@ -547,7 +577,7 @@ test.describe('Dashboard Continue Watching', () => {
             );
             // Its toast closed, « Annuler » is gone: hidden for good. The one of
             // « En direct » it replaced leaves first (its closing animation).
-            const toasts = page.locator('app-dashboard-cleared-toast');
+            const toasts = page.locator('lib-dashboard-cleared-toast');
             await expect(toasts).toHaveCount(1);
             await expect(toasts).toContainText('2 titles in progress');
             await page.getByTestId('dashboard-cleared-toast-close').click();

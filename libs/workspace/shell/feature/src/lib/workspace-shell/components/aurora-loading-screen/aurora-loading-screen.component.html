@@ -19,15 +19,15 @@
                     alt=""
                 />Aurora</span
             >
-            @if (account() || server()) {
+            @if (account() || headServer()) {
                 <span class="aurora-loading__account">
                     @if (account()) {
                         <b>{{ account() }}</b>
                     }
-                    @if (account() && server()) {
+                    @if (account() && headServer()) {
                         ·
                     }
-                    {{ server() }}
+                    {{ headServer() }}
                 </span>
             }
         </div>

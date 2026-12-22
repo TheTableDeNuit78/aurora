@@ -27,11 +27,7 @@ import {
     setMainWindow as setDownloadsMainWindow,
 } from '../events/database/downloads.events';
 import ElectronEvents from '../events/electron.events';
-import EmbeddedMpvEvents, {
-    shutdownEmbeddedMpv,
-} from '../events/embedded-mpv.events';
 import EpgEvents from '../events/epg.events';
-import { registerMediaKeysEvents } from '../events/media-keys.events';
 import { disposePrivatePlayerIpcEndpoints } from '../events/mpv-ipc-endpoint';
 import { shutdownMpvSession } from '../events/mpv-session.service';
 import PlayerEvents from '../events/player.events';
@@ -103,8 +99,6 @@ export function bootstrapDeferredEvents(
     _context: DeferredEventsContext
 ): DeferredEventsHandles {
     ElectronEvents.bootstrapElectronEvents();
-    EmbeddedMpvEvents.bootstrapEmbeddedMpvEvents();
-    registerMediaKeysEvents();
     PlaylistEvents.bootstrapPlaylistEvents();
     SharedEvents.bootstrapSharedEvents();
     PlayerEvents.bootstrapPlayerEvents();
@@ -190,7 +184,6 @@ export async function finishStartupAfterFirstLoad(): Promise<void> {
 
 /** Tears down sessions and the DB worker; safe when nothing was started. */
 export function shutdownDeferredServices(): void {
-    shutdownEmbeddedMpv();
     shutdownMpvSession();
     shutdownVlcSession();
     // A running ffmpeg would outlive Aurora on Windows.

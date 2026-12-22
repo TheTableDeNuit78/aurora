@@ -4,7 +4,7 @@ import type {
     HostedServerCommand,
     HostedServerStatus,
 } from '@iptvnator/shared/interfaces';
-import { TranslateModule } from '@ngx-translate/core';
+import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { SettingsHostedServerComponent } from './settings-hosted-server.component';
 
 const address = '192.168.40.5';
@@ -151,9 +151,7 @@ describe('hosted server settings', () => {
         ).click();
         await jest.advanceTimersByTimeAsync(0);
         fixture.detectChanges();
-        expect(component.qrData()).toBe(
-            `${lanUrl}/#c=synthetic%20code%2F%2B`
-        );
+        expect(component.qrData()).toBe(`${lanUrl}/#c=synthetic%20code%2F%2B`);
         expect(
             host.querySelector('[data-test-id="hosted-server-qr"] qrcode')
         ).not.toBeNull();
@@ -211,6 +209,288 @@ describe('hosted server settings', () => {
         copy.mockReturnValueOnce(true);
         await component.copyAddress(lanUrl);
         expect(copy).toHaveBeenLastCalledWith(lanUrl);
+        expect(component.feedback()).toBe('HOSTED_SERVER.ADDRESS_COPIED');
+    });
+
+    // 3R-TEL-ADRESSE-CHANGE (3 Dec 2026: 192.168.1.94 at 15:08, 192.168.1.28
+    // at 16:45): the box gave the PC another address, the phone still opens
+    // the old one.
+    const changed: HostedServerStatus = {
+        state: 'running',
+        localUrl,
+        lanUrl,
+        lanAddress: address,
+        availableAddresses: [address],
+        previousLanAddress: '192.168.1.94',
+        lanMac: 'aa:bb:cc:dd:ee:ff',
+    };
+    async function showStatus(status: HostedServerStatus) {
+        const translate = TestBed.inject(TranslateService);
+        translate.setTranslation('en', {
+            HOSTED_SERVER: {
+                ADDRESS_CHANGED: 'before {{previous}}',
+                ADDRESS_RESERVE: 'reserve {{address}} mac {{mac}}',
+                ADDRESS_CHANGED_DONE: 'Done',
+            },
+        });
+        translate.use('en');
+        control.mockResolvedValue(status);
+        await jest.advanceTimersByTimeAsync(0);
+        fixture.detectChanges();
+        return fixture.nativeElement as HTMLElement;
+    }
+
+    it('tells that the address changed, which one the phone knew, and how to keep it', async () => {
+        const host = await showStatus(changed);
+
+        const notice = host.querySelector(
+            '[data-test-id="hosted-server-address-changed"]'
+        );
+        expect(notice?.getAttribute('role')).toBe('status');
+        expect(notice?.classList.contains('hosted-address-changed')).toBe(true);
+        expect(notice?.textContent).toContain('before 192.168.1.94');
+        expect(
+            host
+                .querySelector('[data-test-id="hosted-server-address-reserve"]')
+                ?.textContent?.trim()
+        ).toBe(`reserve ${address} mac aa:bb:cc:dd:ee:ff`);
+        expect(
+            notice?.querySelector(
+                '[data-test-id="hosted-server-address-reserve"]'
+            )
+        ).not.toBeNull();
+        expect(
+            notice
+                ?.querySelector(
+                    '[data-test-id="hosted-server-address-changed-done"]'
+                )
+                ?.textContent?.trim()
+        ).toBe('Done');
+    });
+
+    it('tells nothing without an old address, when it is the current one, without a LAN link, or when not running', async () => {
+        const host = await showStatus({
+            ...changed,
+            previousLanAddress: undefined,
+        });
+        expect(component.previousAddress()).toBe('');
+        expect(
+            host.querySelector('[data-test-id="hosted-server-address-changed"]')
+        ).toBeNull();
+
+        control.mockResolvedValue({ ...changed, previousLanAddress: address });
+        await jest.advanceTimersByTimeAsync(3000);
+        expect(component.status()).toEqual({
+            ...changed,
+            previousLanAddress: address,
+        });
+        fixture.detectChanges();
+        expect(component.previousAddress()).toBe('');
+        expect(
+            host.querySelector('[data-test-id="hosted-server-address-changed"]')
+        ).toBeNull();
+
+        control.mockResolvedValue({ ...changed, lanUrl: undefined });
+        await jest.advanceTimersByTimeAsync(3000);
+        expect(component.status()).toEqual({ ...changed, lanUrl: undefined });
+        fixture.detectChanges();
+        expect(component.previousAddress()).toBe('');
+        expect(
+            host.querySelector('[data-test-id="hosted-server-address-changed"]')
+        ).toBeNull();
+
+        control.mockResolvedValue({
+            state: 'stopped',
+            availableAddresses: [address],
+            previousLanAddress: '192.168.1.94',
+        });
+        await jest.advanceTimersByTimeAsync(3000);
+        expect(component.status().state).toBe('stopped');
+        fixture.detectChanges();
+        expect(
+            host.querySelector('[data-test-id="hosted-server-address-changed"]')
+        ).toBeNull();
+
+        control.mockResolvedValue({ ...changed, state: 'stopping' });
+        await jest.advanceTimersByTimeAsync(3000);
+        fixture.detectChanges();
+        expect(component.status().state).toBe('stopping');
+        expect(component.status()).toEqual({ ...changed, state: 'stopping' });
+        expect(component.previousAddress()).toBe('');
+        expect(
+            host.querySelector('[data-test-id="hosted-server-address-changed"]')
+        ).toBeNull();
+    });
+
+    it('tells the change without the box line when the MAC is unknown', async () => {
+        const host = await showStatus({ ...changed, lanMac: undefined });
+
+        expect(
+            host.querySelector('[data-test-id="hosted-server-address-changed"]')
+        ).not.toBeNull();
+        expect(
+            host.querySelector('[data-test-id="hosted-server-address-reserve"]')
+        ).toBeNull();
+    });
+
+    it('sends « C’est fait » once, the server still running, then hides the notice', async () => {
+        const host = await showStatus(changed);
+        let answer!: (status: HostedServerStatus) => void;
+        control.mockReturnValueOnce(
+            new Promise((resolve) => {
+                answer = resolve;
+            })
+        );
+        const done = host.querySelector(
+            '[data-test-id="hosted-server-address-changed-done"]'
+        ) as HTMLButtonElement;
+        accessCode.mockResolvedValue('synthetic-code');
+        await component.showQr();
+        component.feedback.set('HOSTED_SERVER.ADDRESS_COPIED');
+
+        done.click();
+        done.click();
+        const statusCallsBefore = control.mock.calls.filter(
+            ([command]) => command === 'status'
+        ).length;
+        await jest.advanceTimersByTimeAsync(3000);
+        expect(
+            control.mock.calls.filter(
+                ([command]) => command === 'forget-previous-address'
+            )
+        ).toHaveLength(1);
+        expect(
+            control.mock.calls.filter(([command]) => command === 'status')
+        ).toHaveLength(statusCallsBefore);
+        expect(component.status().state).toBe('running');
+        fixture.detectChanges();
+        expect(done.disabled).toBe(true);
+
+        answer({ ...changed, previousLanAddress: undefined });
+        await jest.advanceTimersByTimeAsync(0);
+        fixture.detectChanges();
+        expect(
+            host.querySelector('[data-test-id="hosted-server-address-changed"]')
+        ).toBeNull();
+        expect(component.qrCode()).toBe('synthetic-code');
+        expect(component.feedback()).toBe('HOSTED_SERVER.ADDRESS_COPIED');
+        expect(component.busy()).toBe(false);
+        const later: HostedServerStatus = {
+            ...changed,
+            previousLanAddress: undefined,
+            lanMac: 'aa:bb:cc:dd:ee:00',
+        };
+        control.mockResolvedValue(later);
+        await jest.advanceTimersByTimeAsync(3000);
+        expect(
+            control.mock.calls.filter(([command]) => command === 'status')
+        ).toHaveLength(statusCallsBefore + 1);
+        expect(component.status()).toEqual(later);
+    });
+
+    it('drops a status read still in flight when « C’est fait » is clicked', async () => {
+        const host = await showStatus(changed);
+        let lateRead!: (status: HostedServerStatus) => void;
+        control.mockReturnValueOnce(
+            new Promise((resolve) => {
+                lateRead = resolve;
+            })
+        );
+        await jest.advanceTimersByTimeAsync(3000); // the 3 s read waits
+        expect(control).toHaveBeenLastCalledWith('status');
+        control.mockResolvedValueOnce({
+            ...changed,
+            previousLanAddress: undefined,
+        });
+        (
+            host.querySelector(
+                '[data-test-id="hosted-server-address-changed-done"]'
+            ) as HTMLButtonElement
+        ).click();
+        await jest.advanceTimersByTimeAsync(0);
+        lateRead(changed); // the old read answers after « C’est fait »
+        await jest.advanceTimersByTimeAsync(0);
+        fixture.detectChanges();
+        expect(component.status().previousLanAddress).toBeUndefined();
+        expect(component.previousAddress()).toBe('');
+        expect(
+            host.querySelector('[data-test-id="hosted-server-address-changed"]')
+        ).toBeNull();
+    });
+
+    it('drops a failing status read still in flight when « C’est fait » is clicked', async () => {
+        await showStatus(changed);
+        let lateFail!: (error: Error) => void;
+        control.mockReturnValueOnce(
+            new Promise((_resolve, reject) => {
+                lateFail = reject;
+            })
+        );
+        await jest.advanceTimersByTimeAsync(3000); // the 3 s read waits
+        expect(control).toHaveBeenLastCalledWith('status');
+        control.mockResolvedValueOnce({
+            ...changed,
+            previousLanAddress: undefined,
+        });
+        await component.forgetPreviousAddress();
+        lateFail(new Error('synthetic late failure'));
+        await jest.advanceTimersByTimeAsync(0);
+        expect(component.status()).toEqual({
+            ...changed,
+            previousLanAddress: undefined,
+        });
+    });
+
+    it('drops the QR code when « C’est fait » answers that the server stopped', async () => {
+        const host = await showStatus(changed);
+        accessCode.mockResolvedValue('synthetic-code');
+        await component.showQr();
+        expect(component.qrCode()).toBe('synthetic-code');
+        control.mockResolvedValueOnce({ state: 'stopped' });
+
+        (
+            host.querySelector(
+                '[data-test-id="hosted-server-address-changed-done"]'
+            ) as HTMLButtonElement
+        ).click();
+        await jest.advanceTimersByTimeAsync(0);
+        expect(component.status().state).toBe('stopped');
+        expect(component.qrCode()).toBe('');
+    });
+
+    it('keeps the notice when « C’est fait » fails, the button usable again', async () => {
+        const host = await showStatus(changed);
+        control.mockRejectedValueOnce(new Error('synthetic bridge error'));
+        accessCode.mockResolvedValue('synthetic-code');
+        await component.showQr();
+        component.feedback.set('HOSTED_SERVER.ADDRESS_COPIED');
+
+        (
+            host.querySelector(
+                '[data-test-id="hosted-server-address-changed-done"]'
+            ) as HTMLButtonElement
+        ).click();
+        await jest.advanceTimersByTimeAsync(0);
+        fixture.detectChanges();
+        expect(
+            host.querySelector('[data-test-id="hosted-server-address-changed"]')
+        ).not.toBeNull();
+        expect(
+            (
+                host.querySelector(
+                    '[data-test-id="hosted-server-address-changed-done"]'
+                ) as HTMLButtonElement
+            ).disabled
+        ).toBe(false);
+        expect(component.status().state).toBe('running');
+        expect(
+            control.mock.calls.filter(
+                ([command]) => command === 'forget-previous-address'
+            )
+        ).toHaveLength(1);
+        expect(component.busy()).toBe(false);
+        expect(component.status()).toEqual(changed);
+        expect(component.qrCode()).toBe('synthetic-code');
         expect(component.feedback()).toBe('HOSTED_SERVER.ADDRESS_COPIED');
     });
 });

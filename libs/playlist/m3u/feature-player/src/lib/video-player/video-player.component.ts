@@ -379,16 +379,11 @@ export class VideoPlayerComponent
             isDashChannel(this.activeChannel())
     );
     /**
-     * Player forced for DASH channels: ArtPlayer keeps ArtPlayer (it has a
-     * Shaka source engine); every other choice — Video.js (no DASH bridge),
-     * embedded/external MPV and VLC (no KODIPROP ClearKey support) — falls
-     * back to the HTML5 player.
+     * Player forced for DASH channels: the HTML5 player and its Shaka source
+     * engine — external MPV and VLC (no KODIPROP ClearKey support)
+     * cannot play them.
      */
-    readonly dashPlayerOverride = computed<VideoPlayer>(() =>
-        this.settingsStore.player() === VideoPlayer.ArtPlayer
-            ? VideoPlayer.ArtPlayer
-            : VideoPlayer.Html5Player
-    );
+    readonly dashPlayer = VideoPlayer.Html5Player;
     /**
      * The active channel is a movie FILE (URL-shape heuristic) and the user
      * has TMDB enrichment plus the recognition toggle on — the content area
@@ -507,9 +502,9 @@ export class VideoPlayerComponent
             return null;
         }
 
-        // Embedded MPV requests bypass the Electron webRequest override, so
-        // the playlist-level custom headers must ride in the payload; channel
-        // #EXTVLCOPT values still win.
+        // The web player's request headers come from this payload
+        // (ElectronStreamHeadersService), so the playlist-level custom
+        // headers must ride in it; channel #EXTVLCOPT values still win.
         const effective = resolveExternalPlayerHttpHeaders(
             playbackTarget,
             this.activePlaylistMeta()
@@ -624,7 +619,7 @@ export class VideoPlayerComponent
 
     /** Selected video player options */
     readonly playerSettings = signal<Partial<Settings>>({
-        player: VideoPlayer.VideoJs,
+        player: VideoPlayer.Html5Player,
     });
 
     readonly isDesktop = this.runtime.isElectron;
@@ -1145,7 +1140,8 @@ export class VideoPlayerComponent
             if (settings && Object.keys(settings as Settings).length > 0) {
                 this.playerSettings.set({
                     player:
-                        (settings as Settings).player || VideoPlayer.VideoJs,
+                        (settings as Settings).player ||
+                        VideoPlayer.Html5Player,
                 });
             }
         });
@@ -1475,7 +1471,7 @@ export class VideoPlayerComponent
      * Whether this page's inline live player owns fullscreen. With shared
      * controls the fullscreen element is `app-web-player-view` itself; with
      * the vendor-chrome opt-out a legacy player fullscreens its own nested
-     * surface (the `.video-js` element, ArtPlayer's container, the `<video>`),
+     * surface (the `<video>`),
      * so the check accepts any fullscreen element inside that host — leaving
      * fullscreen through an ineligible channel is the same loss either way.
      */
@@ -1512,7 +1508,7 @@ export class VideoPlayerComponent
             command.type !== 'channel-select-number' &&
             !this.isRemoteVolumeSupported(this.activeChannel())
         ) {
-            // The active playback runs in MPV/VLC or Embedded MPV — adjusting
+            // The active playback runs in MPV/VLC — adjusting
             // the stored web-player volume would silently do nothing audible.
             return;
         }
@@ -1570,8 +1566,7 @@ export class VideoPlayerComponent
 
     /**
      * Remote volume commands act on the built-in inline players only:
-     * the DASH-forced web player, and the HTML5/
-     * Video.js/ArtPlayer engines. External MPV/VLC and Embedded MPV own
+     * the DASH-forced web player and the HTML5 player. External MPV/VLC own
      * their audio, so advertising volume support there would enable remote
      * buttons that do nothing audible.
      */
@@ -1598,10 +1593,7 @@ export class VideoPlayerComponent
             return true;
         }
 
-        const player = this.playerSettings().player;
-        return (
-            !this.isExternalPlayer(player) && player !== VideoPlayer.EmbeddedMpv
-        );
+        return !this.isExternalPlayer(this.playerSettings().player);
     }
 
     private get remoteControlBridge(): Window['electron'] | undefined {

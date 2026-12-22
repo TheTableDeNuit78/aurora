@@ -558,6 +558,23 @@ export const workerIpcContractCases: WorkerIpcContractCase[] = [
         },
     },
     {
+        operation: 'DB_GET_TMDB_CARD_TITLES_UNNAMED',
+        args: ['fr-FR', 'movie'],
+        payload: { language: 'fr-FR', type: 'movie' },
+    },
+    {
+        operation: 'DB_GET_TMDB_CARD_PROVIDER_POSTERS',
+        args: ['movie', ['A (2026)']],
+        payload: { type: 'movie', titles: ['A (2026)'] },
+    },
+    {
+        // C204 c: the main asks the worker, then reads the sheet itself.
+        operation: 'DB_GET_TMDB_CARD_PROVIDER_SHEET',
+        args: ['FR - The Odyssey (2026)'],
+        payload: { title: 'FR - The Odyssey (2026)' },
+        forwardsEvents: true,
+    },
+    {
         operation: 'DB_MATCH_TITLES',
         args: [['The Matrix', 'Inception']],
         payload: { titles: ['The Matrix', 'Inception'] },

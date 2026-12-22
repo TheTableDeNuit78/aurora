@@ -50,24 +50,19 @@ export async function serveClip(page: Page): Promise<void> {
     });
 }
 
-export async function selectPlayer(
-    page: Page,
-    player = 'HTML5 video player'
-): Promise<void> {
+/**
+ * Opens Settings → Playback once the library is ready. HTML5 is the only
+ * player (3R-LECTEURS-HTML5-SEUL-F5): there is no choice left to pick nor
+ * to save, its shared controls row shows instead.
+ */
+export async function selectPlayer(page: Page): Promise<void> {
     await page.goto('/workspace/settings/playback');
-    const select = page.locator('[data-test-id="select-video-player"]');
     // A cold start shows « Preparing your library » first: over 5 s with
     // several workers on the machine (red on 30 Nov 2026 at 00:27, the
-    // select not found). aurora-live-zap's selectHtml5Player waits as long.
-    await expect(select).toBeVisible({ timeout: 20_000 });
-    const previous = await select.innerText();
-    await select.click();
-    await page.getByRole('option', { name: player, exact: true }).click();
-    if (!previous.includes(player)) {
-        const saveButton = page.getByRole('button', { name: 'Save changes' });
-        await saveButton.click();
-        await expect(saveButton).toBeHidden();
-    }
+    // select not found). aurora-live-zap and m3u-movie-details use it.
+    await expect(
+        page.locator('[data-test-id="web-player-shared-controls-setting"]')
+    ).toBeVisible({ timeout: 20_000 });
 }
 
 /** Imports the playlist and returns the URL of its channel list. */

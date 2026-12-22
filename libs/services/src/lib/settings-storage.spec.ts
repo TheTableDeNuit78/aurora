@@ -1,4 +1,8 @@
-import { type Settings, STORE_KEY } from '@iptvnator/shared/interfaces';
+import {
+    Language,
+    type Settings,
+    STORE_KEY,
+} from '@iptvnator/shared/interfaces';
 import { type DestroyableInjector, Injector } from '@angular/core';
 import { StorageMap } from '@ngx-pwa/local-storage';
 import { of } from 'rxjs';
@@ -171,6 +175,39 @@ describe('Settings storage', () => {
         expect(store.tmdb?.()?.apiKey).toBe(apiKey);
     });
 
+    it('hands the backup the TMDB key the base kept, not the stale one of this tab', async () => {
+        const originalBridge = window.electron;
+        const mirror: jest.Mock = jest.fn(() => Promise.resolve());
+        window.electron = {
+            ...originalBridge,
+            setEpgEnabled: jest.fn(() => Promise.resolve()),
+            firebaseBackupMirrorSettings: mirror,
+        } as typeof window.electron;
+        try {
+            const store = await loadStore();
+            expect(mirror).toHaveBeenCalledTimes(1);
+            read.result = { ...saved, tmdb: { ...saved.tmdb, apiKey } };
+            const opened = waitForOpen();
+            const writing = store.updateSettings({ showCaptions: true });
+            await opened;
+            open.onsuccess?.();
+            read.onsuccess?.();
+            expect(mirror).toHaveBeenCalledTimes(1);
+            transaction.oncomplete?.();
+            await writing;
+            expect(mirror).toHaveBeenCalledTimes(2);
+            expect(store.tmdb?.()?.apiKey).toBe(apiKey);
+            expect(
+                mirror.mock.calls[mirror.mock.calls.length - 1][0]
+            ).toMatchObject({
+                showCaptions: true,
+                tmdb: { enabled: false, apiKey },
+            });
+        } finally {
+            window.electron = originalBridge;
+        }
+    });
+
     it.each([true, false])(
         'reflects the latest persisted key when a transfer commits=%s',
         async (commits) => {
@@ -256,5 +293,27 @@ describe('Settings storage', () => {
         const writing = transfer(apiKey, '', () => true);
         open.onsuccess?.();
         await expect(writing).rejects.toThrow('Could not save');
+    });
+
+    it('a failed IndexedDB save puts back the saved language', async () => {
+        storedSettings = { ...saved, language: Language.ENGLISH };
+        const consoleError = jest
+            .spyOn(console, 'error')
+            .mockImplementation(() => undefined);
+        try {
+            const store = await loadStore();
+            expect(store.language()).toBe(Language.ENGLISH);
+            const opened = waitForOpen();
+            const writing = store.updateSettings({ language: Language.FRENCH });
+            await opened;
+            expect(store.language()).toBe(Language.FRENCH);
+            open.onerror?.();
+            await expect(writing).rejects.toThrow('Could not save');
+
+            expect(store.language()).toBe(Language.ENGLISH);
+            expect(store.storageFailure()).toBe('save');
+        } finally {
+            consoleError.mockRestore();
+        }
     });
 });

@@ -1,6 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import type { EpgProgram } from '@iptvnator/shared/interfaces';
+import { PlayingStreamsService } from '@iptvnator/ui/playback';
 import { LiveStreamLayoutComponent } from './live-stream-layout.component';
 import { setupLiveStreamLayoutNativeFixture } from './live-stream-layout-native.test-fixture';
 import {
@@ -200,5 +201,110 @@ describe('Direct hands a stopped channel to its twin', () => {
         expect(component.activePlayback()?.streamUrl).toBe(
             urlOf(other.xtream_id)
         );
+    });
+
+    // 3R-JUMELLES-MORTES-WARN (the 5th window, 5 Dec 2026, case
+    // jumelle-1209 in the exe): both versions of Hugo's « PPV 132 » answered
+    // and sent nothing; the second alone took its ⚠, the tile — which shows
+    // the first — none, and each click lost 22 s again.
+    describe('3R-JUMELLES-MORTES-WARN: each dead version takes its ⚠', () => {
+        const deadVerdict = (id: number) =>
+            ['live', playlist.id, id, true] as const;
+        const answered = (id: number) =>
+            TestBed.inject(PlayingStreamsService).answered(urlOf(id));
+        /** The fresh ask waits: the provider still counts the failed player. */
+        const askWaits = () =>
+            mutedTitles.probeTitle.mockReturnValue(
+                new Promise<boolean | null>(() => undefined)
+            );
+
+        it('gives the versions tried before theirs once none is left', async () => {
+            const { component, fail } = playing([sampleChannel, twin]);
+            askWaits();
+
+            answered(sampleChannel.xtream_id);
+            await fail();
+            // A twin is left: the channel may still play, no ⚠ yet.
+            expect(component.activePlayback()?.streamUrl).toBe(
+                urlOf(twin.xtream_id)
+            );
+            expect(mutedTitles.recordVerdict).not.toHaveBeenCalled();
+
+            answered(twin.xtream_id);
+            await fail();
+
+            expect(mutedTitles.recordVerdict).toHaveBeenCalledTimes(2);
+            expect(mutedTitles.recordVerdict).toHaveBeenCalledWith(
+                ...deadVerdict(sampleChannel.xtream_id)
+            );
+            expect(mutedTitles.recordVerdict).toHaveBeenCalledWith(
+                ...deadVerdict(twin.xtream_id)
+            );
+        });
+
+        it('gives one to a version tried before even when the last sent no answer', async () => {
+            const { fail } = playing([sampleChannel, twin]);
+            askWaits();
+
+            answered(sampleChannel.xtream_id);
+            await fail();
+            await fail();
+
+            expect(mutedTitles.recordVerdict).toHaveBeenCalledTimes(1);
+            expect(mutedTitles.recordVerdict).toHaveBeenCalledWith(
+                ...deadVerdict(sampleChannel.xtream_id)
+            );
+        });
+
+        it('none to a version that sent no answer (a 407 or nothing)', async () => {
+            const { fail } = playing([sampleChannel, twin]);
+            askWaits();
+
+            await fail();
+            answered(twin.xtream_id);
+            await fail();
+
+            expect(mutedTitles.recordVerdict).toHaveBeenCalledTimes(1);
+            expect(mutedTitles.recordVerdict).toHaveBeenCalledWith(
+                ...deadVerdict(twin.xtream_id)
+            );
+        });
+
+        it('none when another address of the account takes over', async () => {
+            const { fail } = playing([sampleChannel, twin]);
+            askWaits();
+
+            answered(sampleChannel.xtream_id);
+            await fail();
+            streamFailover.moveOn.mockResolvedValueOnce(true);
+            answered(twin.xtream_id);
+            await fail();
+
+            expect(mutedTitles.recordVerdict).not.toHaveBeenCalled();
+        });
+
+        it('forgets what it read once the channel is started again', async () => {
+            const { component, fail } = playing([sampleChannel, twin]);
+            askWaits();
+
+            answered(sampleChannel.xtream_id);
+            await fail();
+            component.playLive(sampleChannel, true);
+            // 3 s on: that answer is no longer this failure's (as in the exe).
+            const later = Date.now() + 3_000;
+            const clock = jest.spyOn(Date, 'now').mockReturnValue(later);
+            try {
+                await fail();
+                answered(twin.xtream_id);
+                await fail();
+            } finally {
+                clock.mockRestore();
+            }
+
+            expect(mutedTitles.recordVerdict).toHaveBeenCalledTimes(1);
+            expect(mutedTitles.recordVerdict).toHaveBeenCalledWith(
+                ...deadVerdict(twin.xtream_id)
+            );
+        });
     });
 });

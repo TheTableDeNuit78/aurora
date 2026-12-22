@@ -450,11 +450,11 @@
                     }}</span>
                 </button>
             </ng-template>
-            @if (hideWatched.error()) {
+            @if (positionsLoad.error()) {
                 <div
                     class="catalog-progress-notice"
                     role="alert"
-                    [attr.aria-busy]="hideWatched.retrying()"
+                    [attr.aria-busy]="positionsLoad.retrying()"
                 >
                     <span>{{
                         'WORKSPACE.REFINE_HIDE_WATCHED_ERROR' | translate
@@ -462,13 +462,13 @@
                     <button
                         type="button"
                         mat-button
-                        [disabled]="hideWatched.retrying()"
-                        (click)="hideWatched.retry()"
+                        [disabled]="positionsLoad.retrying()"
+                        (click)="positionsLoad.retry()"
                     >
                         {{ 'RETRY' | translate }}
                     </button>
                 </div>
-            } @else if (hideWatched.supported() && hideWatched.loading()) {
+            } @else if (positionsLoad.supported() && positionsLoad.loading()) {
                 <div class="catalog-progress-notice" role="status">
                     {{ 'WORKSPACE.REFINE_WATCH_LOADING' | translate }}
                 </div>
@@ -551,23 +551,11 @@
                     [infiniteHasMore]="infiniteHasMore()"
                     [infiniteAppending]="infiniteAppending()"
                     [infiniteItemCount]="contentWithProgress().length"
-                    [infiniteResetKey]="
-                        gridResetKey() + hideWatched.resumeVersion()
-                    "
+                    [infiniteResetKey]="gridResetKey()"
                     (infiniteLoadMore)="onLoadMore()"
-                    (infiniteAutoFillStalled)="hideWatched.pause()"
                     [isLoading]="isPaginatedContentLoading()"
                     [isAppending]="infiniteAppending()"
                     [appendError]="infiniteAppendError()"
-                    [refinementActive]="
-                        hideWatched.active() || hideWatched.toolbar.emptied()
-                    "
-                    [refinementEmptyKey]="hideWatched.toolbar.emptyKey()"
-                    [refinementClearKey]="hideWatched.toolbar.clearKey()"
-                    [sourceHasMore]="sourceHasMore()"
-                    [loadMorePaused]="hideWatched.paused()"
-                    (continueLoading)="hideWatched.continueLoading()"
-                    (clearRefinement)="hideWatched.toolbar.clear()"
                     (retryLoadMore)="onRetryAppend()"
                     [items]="contentWithProgress()"
                     (itemClicked)="onItemClick($event)"

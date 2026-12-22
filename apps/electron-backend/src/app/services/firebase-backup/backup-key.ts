@@ -8,7 +8,8 @@
  * the same key from the same password. The first PC makes them; the others
  * draw the key and test it against the check — a wrong one is refused
  * (`unreadable`) and nothing is written. Two PCs signing in for the very
- * first time at once: the params left in Firebase win.
+ * first time at once: the params left in Firebase win. Then, before each
+ * send, `BackupKeyGuard` tests the key against the check again.
  */
 import {
     BackupCryptoError,
@@ -53,7 +54,7 @@ interface StoredKey {
     readonly check: unknown;
 }
 
-function storedKeyOf(value: unknown): StoredKey | null {
+export function storedKeyOf(value: unknown): StoredKey | null {
     if (typeof value !== 'object' || value === null) return null;
     const stored = value as Record<string, unknown>;
     const params = stored['params'];
@@ -109,4 +110,84 @@ export async function obtainBackupKey(
     if (kept.check !== undefined && !isRightKey(kept.check, theirs))
         throw new BackupCryptoError('unreadable');
     return { key: theirs, session, created: false };
+}
+
+/**
+ * 3R-FIREBASE-ANCIENNE-CLE-ECRIT: how long a check that said « right » lets
+ * a send without a sealed item leave without asking again. A sealed item —
+ * the only write that would lock the other PCs out — always asks.
+ */
+export const BACKUP_KEY_FRESH_MS = 5 * 60_000;
+
+export interface BackupKeyVerdict {
+    /** `false`: the check is no longer this key's (changed on another PC). */
+    readonly right: boolean;
+    /** The session, renewed or not by the request. */
+    readonly session: FirebaseSession;
+}
+
+/**
+ * 3R-FIREBASE-ANCIENNE-CLE-ECRIT (Hugo, 6 Dec 2026 at 23:21): before a PC
+ * writes, its key is tested against the check in Firebase. After the backup
+ * password changed on another PC, a PC still on the old key — its token
+ * alive for up to an hour — sealed with it and locked every other PC out.
+ * No check there (an old backup): right, and never written from here —
+ * alone, beside another PC's new params, it would lock them all out; the
+ * sign-in writes it (`obtainBackupKey`).
+ */
+export class BackupKeyGuard {
+    private readonly client: Pick<FirebaseRestClient, 'read'>;
+    /** The key this PC seals with. */
+    private readonly key: Buffer;
+    private readonly now: () => number;
+    /** When a read of the check last said « right »; `null`: to read. */
+    private rightAt: number | null = null;
+
+    constructor(
+        client: Pick<FirebaseRestClient, 'read'>,
+        key: Buffer,
+        now?: () => number
+    ) {
+        this.client = client;
+        this.key = key;
+        this.now = now ?? Date.now;
+    }
+
+    /**
+     * Whether this key is still Firebase's: read now for a `sealed` send,
+     * else trusted `BACKUP_KEY_FRESH_MS` after a read that said so (a clock
+     * gone back trusts nothing). Throws the client's `FirebaseBackupError`
+     * (no network…): nothing is known then, and nothing may leave.
+     */
+    async check(
+        session: FirebaseSession,
+        sealed: boolean
+    ): Promise<BackupKeyVerdict> {
+        const at = this.now();
+        const rightAt = this.rightAt;
+        const fresh =
+            rightAt !== null &&
+            at >= rightAt &&
+            at - rightAt < BACKUP_KEY_FRESH_MS;
+        if (sealed !== true && fresh) return { right: true, session };
+        this.rightAt = null;
+        const path = ['users', session.uid, BACKUP_KEY_BRANCH, 'check'];
+        const read = await this.client.read(session, path);
+        const right = read.value === null || isRightKey(read.value, this.key);
+        if (right) this.rightAt = at;
+        return { right, session: read.session };
+    }
+
+    /**
+     * The start's test, once read back (a sealed item to open may have said
+     * nothing): `null` when it could not be read (no network…) — each send
+     * then reads it before writing. Never throws.
+     */
+    async atStart(session: FirebaseSession): Promise<BackupKeyVerdict | null> {
+        try {
+            return await this.check(session, true);
+        } catch {
+            return null;
+        }
+    }
 }

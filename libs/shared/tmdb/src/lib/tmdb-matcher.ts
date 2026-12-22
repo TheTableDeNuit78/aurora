@@ -5,6 +5,7 @@ import {
     normalizeTitle,
     releaseTagYear,
 } from '@iptvnator/shared/interfaces';
+import { withoutPartMark } from './tmdb-title-parts';
 import { TmdbSearchResult } from './tmdb.types';
 
 // Re-exported for existing consumers of the tmdb barrel
@@ -50,10 +51,16 @@ const SUBTITLE_TAGS = /(^|[\s([{])(?:vstfr|vosfr|subfr)(?=$|[\s)\]}])/gi;
  */
 const COPY_QUALITY_TAGS =
     /(^|[\s)\]}])(?:HQ|LQ)(?=\s*(?:[([{]\s*(?:19|20)\d{2}\s*[)\]}])?\s*$)/g;
+/*
+ * 3B-P1P2-RECHERCHE: the part mark after the release year (« FR - L'Odyssée du
+ * loup (2019) p1 », « … p2 »): 8 cards of the real catalogue sent it to TMDB
+ * and found nothing, 6 found without it (3 Dec 2026). Left out right after the
+ * direction marks, as `providerTitlePart` reads it, so the name a card wears
+ * keeps the mark exactly when the search drops it (`tmdb-title-parts.ts`).
+ */
 
 function searchableProviderTitle(raw: string): string {
-    return raw
-        .replace(DIRECTION_MARKS, '')
+    return withoutPartMark(raw.replace(DIRECTION_MARKS, ''))
         .replace(SUBTITLE_TAGS, '$1')
         .replace(COPY_QUALITY_TAGS, '$1')
         .replace(/\s+/g, ' ')

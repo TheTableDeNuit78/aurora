@@ -36,10 +36,14 @@ import {
     normalizePreferredTrackLanguages,
     normalizeSettingsPatch,
     notifyTmdbKeyChange,
+    playerMoveSettled,
+    retireRemovedPlayer,
+    settlePlayerMove,
     SettingsStorageState,
     snapshotSettings,
     TMDB_KEY_CHANGE,
 } from './settings-store.defaults';
+import { SettingsSaveRuns } from './settings-save-runs';
 
 export type { SettingsStorageFailure } from './settings-store.defaults';
 
@@ -98,8 +102,23 @@ export const SettingsStore = signalStore(
         let tmdbKeyRevision = 0;
         let epgSaveRevision = 0;
         let committedEpgUrls: Settings['epgUrl'];
+        /** Saves that set a language and are still running. */
+        let languageSavesRunning = 0;
+        /** The language last read from or written to the base. */
+        let savedLanguage: Settings['language'] | undefined;
+        /**
+         * The language the app opened in: the target while nothing was read
+         * from or written to the base.
+         */
+        const openingLanguage = store.language();
         /** Settings saved on this PC (loaded, or saved since): never replaced by a backup. */
         let hasOwnSettings = false;
+        /**
+         * Overlapping saves: the store's EPG ends as the base's, and « not
+         * saved » stays while the base lacks a save's change (failed, or
+         * written over by an older save).
+         */
+        const saveRuns = new SettingsSaveRuns();
 
         return {
             loadSettings() {
@@ -108,13 +127,22 @@ export const SettingsStore = signalStore(
                 }
 
                 epgPreferences.beginLoad();
+                /** C316 b, C318 c: a retired player saved before, moved by this load. */
+                let movedPlayer = false;
                 settingsLoadPromise = (async () => {
                     const stored = await firstValueFrom(
                         storage.get(STORE_KEY.Settings)
                     );
                     patchState(store, { storageFailure: null });
+                    const moveSettled = playerMoveSettled();
                     if (stored) {
-                        const storedSettings = stored as Partial<Settings>;
+                        const storedSettings: Partial<Settings> = {
+                            ...(stored as Partial<Settings>),
+                        };
+                        // C318 c, 3R-LECTEURS-HTML5-SEUL-F5: a removed
+                        // player (MPV, VLC too) at every load, the C316 b
+                        // mark set or not.
+                        const movePlayer = retireRemovedPlayer(storedSettings);
                         patchState(store, {
                             ...DEFAULT_SETTINGS,
                             ...storedSettings,
@@ -135,16 +163,13 @@ export const SettingsStore = signalStore(
                             ),
                         });
                         hasOwnSettings = true;
+                        savedLanguage = store.language();
                         keepForBackup(this.getSettings());
-                        void this.sanitizeEmbeddedMpvSelection().catch(
-                            (error) => {
-                                console.warn(
-                                    'Failed to verify embedded MPV support while loading settings.',
-                                    error
-                                );
-                            }
-                        );
+                        movedPlayer = movePlayer;
+                        if (!movePlayer && !moveSettled) settlePlayerMove();
                     } else {
+                        // C316 b: nothing saved before, nothing to move.
+                        if (!moveSettled) settlePlayerMove();
                         // A new PC: the settings a backup read back, if any.
                         void this.readRestoredSettings();
                     }
@@ -171,6 +196,21 @@ export const SettingsStore = signalStore(
                     .finally(() =>
                         epgPreferences.apply(store.epgEnabled?.() !== false)
                     );
+                // C316 b: saved once the load is over, so the M3U player's own
+                // read of the storage agrees; marked only once saved (a failed
+                // save moves next time).
+                void settingsLoadPromise
+                    .then(async () => {
+                        if (!movedPlayer) return;
+                        await this.updateSettings({
+                            player: VideoPlayer.Html5Player,
+                            openStreamOnDoubleClick: false,
+                        });
+                        settlePlayerMove();
+                    })
+                    .catch((error: unknown) =>
+                        console.warn('Could not save the HTML5 player.', error)
+                    );
 
                 return settingsLoadPromise;
             },
@@ -189,6 +229,28 @@ export const SettingsStore = signalStore(
                 });
                 // Save the complete settings object, not just the partial update
                 const completeSettings = this.getSettings();
+                const languageSave = settings.language === undefined ? 0 : 1;
+                languageSavesRunning += languageSave;
+                const saveRun = saveRuns.start({
+                    epgUrl: previousEpgUrls,
+                    epgEnabled: previousEpgEnabled,
+                });
+                let baseEpgUrlsChanged = false;
+                // Once no language save is running, the store's language is the base's
+                // (the one the app opened in while nothing was read from or written to
+                // the base): the screen switches only after a save, while TMDB, the age
+                // ratings and the downloads read the store's language at once. Saves
+                // have no queue.
+                let languageSettled = false;
+                const settleLanguage = () => {
+                    if (languageSettled) return;
+                    languageSettled = true;
+                    languageSavesRunning -= languageSave;
+                    if (languageSavesRunning === 0)
+                        patchState(store, {
+                            language: savedLanguage ?? openingLanguage,
+                        });
+                };
                 try {
                     const preserveTmdbKey = settings.tmdb?.apiKey === undefined;
                     let apiKey = completeSettings.tmdb?.apiKey ?? '';
@@ -205,26 +267,48 @@ export const SettingsStore = signalStore(
                             storage.set(STORE_KEY.Settings, completeSettings)
                         );
                     }
+                    const written = saveRun.written(completeSettings);
+                    baseEpgUrlsChanged = written.epgUrlsChanged;
+                    patchState(store, {
+                        storageFailure: written.clearsFailure ? null : 'save',
+                    });
+                    if (written.putBack) patchState(store, written.putBack);
                     this.applySavedTmdbKey(apiKey);
                     if (!preserveTmdbKey) notifyTmdbKeyChange();
-                    patchState(store, { storageFailure: null });
                     hasOwnSettings = true;
-                    keepForBackup(this.getSettings());
+                    savedLanguage = completeSettings.language;
+                    settleLanguage();
+                    // The backup gets what this save wrote (the language,
+                    // the EPG, the TMDB switch), never what another save
+                    // is still writing; the TMDB key is the one the base
+                    // kept (apiKey, above).
+                    keepForBackup({
+                        ...completeSettings,
+                        tmdb: { ...completeSettings.tmdb, apiKey },
+                    });
                 } catch (error) {
                     console.error('Failed to save settings:', error);
+                    settleLanguage();
                     // The in-memory patch above already applied, so without
                     // this flag the change looks saved until the next restart.
-                    patchState(store, {
-                        storageFailure: 'save',
-                        epgUrl: previousEpgUrls,
-                        epgEnabled: previousEpgEnabled,
-                    });
+                    // No flag when the base holds the write of a save started
+                    // after this one: that write holds this change. The EPG
+                    // goes back to the base's once no save is running (another
+                    // save's end may do it), the language once no language
+                    // save is running (settleLanguage, above). An error after
+                    // written() (only a settings object whose getter throws:
+                    // nothing after the write throws in the app) keeps the EPG
+                    // it wrote, and the EPG sources follow it at the next
+                    // start only; a getter on epgUrl or epgEnabled throws
+                    // inside written(), before it notes the write: the EPG of
+                    // before comes back, as for a failed save; when this was
+                    // an older save writing over a newer one, that loss then
+                    // goes unflagged.
+                    const failed = saveRun.failed();
+                    if (failed.flagged)
+                        patchState(store, { storageFailure: 'save' });
+                    if (failed.putBack) patchState(store, failed.putBack);
                     throw error;
-                }
-                if (completeSettings.player === VideoPlayer.EmbeddedMpv) {
-                    const { scheduleEmbeddedMpvPrepare } =
-                        await import('./settings-store.embedded-mpv');
-                    scheduleEmbeddedMpvPrepare();
                 }
                 // Failed writes cannot retire an earlier committed preference.
                 const epgSave = ++epgSaveRevision;
@@ -233,6 +317,7 @@ export const SettingsStore = signalStore(
                 const wasEpgEnabled = epgPreferences.enabled();
                 if (!enableEpg) await epgPreferences.apply(false);
                 if (
+                    baseEpgUrlsChanged ||
                     epgSourceUrlsChanged(previousEpgUrls, settings.epgUrl) ||
                     options.retryEpgCleanup ||
                     (enableEpg && !wasEpgEnabled)
@@ -308,6 +393,9 @@ export const SettingsStore = signalStore(
                 const patch: Record<string, unknown> = { ...restored };
                 for (const name of LOCAL_ONLY_SETTINGS) delete patch[name];
                 if (Object.keys(patch).length === 0) return false;
+                // C316 b, C318 c, 3R-LECTEURS-HTML5-SEUL-F5: a backup's
+                // removed player comes back as HTML5, the double-click off.
+                retireRemovedPlayer(patch);
                 await this.updateSettings(patch as Partial<Settings>);
                 await window.electron
                     ?.updateSettings?.(this.getSettings())
@@ -324,9 +412,7 @@ export const SettingsStore = signalStore(
                 } catch {
                     return false;
                 }
-                return this.applyRestoredSettings(restored).catch(
-                    () => false
-                );
+                return this.applyRestoredSettings(restored).catch(() => false);
             },
 
             getDownloadFolder() {
@@ -349,28 +435,9 @@ export const SettingsStore = signalStore(
                 return store.player();
             },
 
+            /** The in-app player: since C318 c, the HTML5 one only. */
             isEmbeddedPlayer() {
-                return (
-                    store.player() === VideoPlayer.VideoJs ||
-                    store.player() === VideoPlayer.Html5Player ||
-                    store.player() === VideoPlayer.ArtPlayer ||
-                    store.player() === VideoPlayer.EmbeddedMpv
-                );
-            },
-
-            async sanitizeEmbeddedMpvSelection() {
-                const isSaved = () =>
-                    store.player() === VideoPlayer.EmbeddedMpv;
-                if (isSaved()) {
-                    const { verifySavedEmbeddedMpvPlayer } =
-                        await import('./settings-store.embedded-mpv');
-                    if (!isSaved()) return;
-                    await verifySavedEmbeddedMpvPlayer(isSaved, () =>
-                        this.updateSettings({
-                            player: DEFAULT_SETTINGS.player,
-                        })
-                    );
-                }
+                return store.player() === VideoPlayer.Html5Player;
             },
         };
     }),

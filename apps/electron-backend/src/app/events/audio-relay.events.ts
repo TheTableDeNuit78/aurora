@@ -5,6 +5,7 @@ import type {
 } from '@iptvnator/shared/interfaces';
 import { AudioRelayServer } from '../services/audio-relay/audio-relay.server';
 import { resolveBundledFfmpeg } from '../services/audio-relay/audio-relay-binary';
+import { HostedAudioRelay } from '../services/audio-relay/hosted-audio-relay';
 import { UnsafeUrlError, validateRemoteUrl } from './url-safety';
 
 export const AUDIO_RELAY_OPEN = 'AUDIO_RELAY_OPEN';
@@ -49,27 +50,51 @@ export async function openAudioRelay(
         }
         throw error;
     }
+    // C367 C: `true` only — anything else keeps the picture copied.
+    const convertVideo = payload.convertVideo === true;
     const source = {
         url: url.toString(),
         userAgent: text(payload.userAgent),
         referer: text(payload.referer),
         origin: text(payload.origin),
+        ...(convertVideo ? { convertVideo: true } : {}),
     };
     // A silent film shows no track either: nothing to give it, and a
-    // picture the MP4 cannot carry would turn it black.
+    // picture the MP4 cannot carry would turn it black — unless the relay
+    // converts it, a picture alone being something to give then.
     const inspection = await relay.inspectDetails(source);
     const verdict = inspection.verdict;
     if (verdict === 'no-audio' || verdict === 'unsupported-video') {
-        return { ok: false, reason: verdict };
+        if (!convertVideo || (verdict === 'no-audio' && !inspection.video))
+            return { ok: false, reason: verdict };
     }
     // Its subtitle tracks; null when unread: the first request lists them.
     const opened = await relay.open(source, owner, {
         subtitleTracks: inspection.subtitles ?? null,
     });
-    return opened
-        ? { ok: true, token: opened.token, url: opened.url }
-        : { ok: false, reason: 'unavailable' };
+    if (!opened) return { ok: false, reason: 'unavailable' };
+    const duration = inspection.durationSeconds;
+    return {
+        ok: true,
+        token: opened.token,
+        url: opened.url,
+        // A relay opened before the file loaded has no other length (C329 a).
+        ...(typeof duration === 'number' &&
+        Number.isFinite(duration) &&
+        duration > 0
+            ? { durationSeconds: duration }
+            : {}),
+    };
 }
+
+/**
+ * C329 a: the phone's relays, asked through its server — the same relay and
+ * the same checks as the PC's player (`hosted-server.service` attaches it).
+ */
+export const hostedAudioRelay = new HostedAudioRelay({
+    relay: audioRelay,
+    open: openAudioRelay,
+});
 
 export function registerAudioRelayEvents(
     relay: AudioRelayServer = audioRelay

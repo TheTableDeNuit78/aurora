@@ -26,12 +26,11 @@ test.describe('Electron App Smoke Test', () => {
                 /\/workspace\/dashboard$/
             );
             await waitForAppReady(app.mainWindow);
-            await expect(
-                app.mainWindow.getByRole('link', {
-                    name: 'Dashboard',
-                    exact: true,
-                })
-            ).toBeVisible();
+            // The bar is drawn again: its Home tab, greyed while there is no
+            // account yet (3B-BIENVENUE-MAQUETTE).
+            const home = app.mainWindow.getByTestId('bar-tab-home');
+            await expect(home).toHaveText('Dashboard');
+            await expect(home).toHaveAttribute('aria-disabled', 'true');
         } finally {
             await closeElectronApp(app);
         }
@@ -46,12 +45,17 @@ test.describe('Electron App Smoke Test', () => {
             await expect
                 .poll(async () => app.mainWindow.title())
                 .toContain('Aurora');
+            // No account yet (3B-BIENVENUE-MAQUETTE): the Home tab is shown,
+            // greyed, not a link; « Aurora » is the way home.
+            const home = app.mainWindow.getByTestId('bar-tab-home');
+            await expect(home).toBeVisible();
+            await expect(home).toHaveText('Dashboard');
+            await expect(home).toHaveAttribute('aria-disabled', 'true');
+            await expect(home).not.toHaveAttribute('href', /./);
+            // Over file:// the router writes the packaged path in front.
             await expect(
-                app.mainWindow.getByRole('link', {
-                    name: 'Dashboard',
-                    exact: true,
-                })
-            ).toBeVisible();
+                app.mainWindow.getByTestId('bar-brand')
+            ).toHaveAttribute('href', /\/workspace\/dashboard$/);
             await expect(
                 app.mainWindow.getByRole('link', { name: 'Open settings' })
             ).toBeVisible();
@@ -95,12 +99,13 @@ test.describe('Electron App Smoke Test', () => {
                 'lang',
                 'fr'
             );
-            // The old Aurora's bar calls the dashboard "Accueil".
+            // The old Aurora's bar calls the dashboard "Accueil" (greyed
+            // without an account, 3B-BIENVENUE-MAQUETTE).
             await expect(
                 app.mainWindow
                     .locator('nav.rail-scroller')
-                    .getByRole('link', { name: 'Accueil', exact: true })
-            ).toBeVisible();
+                    .getByTestId('bar-tab-home')
+            ).toHaveText('Accueil');
         } finally {
             await closeElectronApp(app);
         }

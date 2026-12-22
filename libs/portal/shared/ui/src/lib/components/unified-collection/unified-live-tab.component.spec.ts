@@ -93,7 +93,7 @@ describe('UnifiedLiveTabComponent', () => {
         recentData = {
             recordLivePlayback: jest.fn(),
         };
-        player = signal(VideoPlayer.VideoJs);
+        player = signal(VideoPlayer.Html5Player);
         epgViewMode = signal<'timeline' | 'list'>('timeline');
         epgOffsetMinutes = signal(0);
         stripCountryPrefix = signal(false);
@@ -557,7 +557,7 @@ describe('UnifiedLiveTabComponent', () => {
 
     it('uses the shared web player wrapper for inline live playback diagnostics', async () => {
         portalPlayer.isEmbeddedPlayer.mockReturnValue(true);
-        player.set(VideoPlayer.VideoJs);
+        player.set(VideoPlayer.Html5Player);
         const item = buildLiveItem('xtream');
         streamResolver.resolveLiveDetail.mockResolvedValue({
             epgMode: 'portal',
@@ -603,11 +603,9 @@ describe('UnifiedLiveTabComponent', () => {
         if (!playback) {
             throw new Error('Expected wrapper playback to be set');
         }
-        expect(webPlayer.playerOverride()).toBe(VideoPlayer.VideoJs);
+        expect(webPlayer.playerOverride()).toBe(VideoPlayer.Html5Player);
         const host = fixture.nativeElement;
-        expect(host.querySelector('app-vjs-player')).toBeNull();
         expect(host.querySelector('app-html-video-player')).toBeNull();
-        expect(host.querySelector('app-art-player')).toBeNull();
 
         webPlayer.externalFallbackRequested.emit({
             player: 'mpv',
@@ -615,7 +613,7 @@ describe('UnifiedLiveTabComponent', () => {
             trackLaunch: jest.fn(),
             diagnostic: {
                 code: 'network-error',
-                player: 'videojs',
+                player: 'html5',
                 source: 'hls',
                 sourceUrl: 'https://example.com/xtream.m3u8',
                 container: '',

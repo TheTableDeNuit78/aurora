@@ -1,7 +1,10 @@
+import { createEnvironmentInjector, EnvironmentInjector } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { patchState } from '@ngrx/signals';
 import { unprotected } from '@ngrx/signals/testing';
+import { ActionsSubject } from '@ngrx/store';
+import { PlaylistActions } from '@iptvnator/m3u-state';
 import { TranslateService } from '@ngx-translate/core';
 import {
     announceContentLanguageChange,
@@ -127,6 +130,33 @@ function configureStore(
     return store;
 }
 
+// C348 a (Hugo, 4 Dec 2026 at 13:36): « Masquer les vus » left on 29 Nov,
+// and the real store forgets its two saved choices as it starts.
+describe('XtreamStore forgets the old « Masquer les vus » choices', () => {
+    const keys = [
+        'aurora-catalog-hide-watched-vod',
+        'aurora-catalog-hide-watched-series',
+    ];
+    afterEach(() => {
+        for (const key of [...keys, 'aurora-other-key'])
+            localStorage.removeItem(key);
+        TestBed.resetTestingModule();
+    });
+
+    it('erases both as it starts and keeps every other key', () => {
+        for (const key of keys) localStorage.setItem(key, '1');
+        localStorage.setItem('aurora-other-key', 'kept');
+
+        configureStore({ getVodInfo: jest.fn(), getVodStream: jest.fn() });
+
+        expect(keys.map((key) => localStorage.getItem(key))).toEqual([
+            null,
+            null,
+        ]);
+        expect(localStorage.getItem('aurora-other-key')).toBe('kept');
+    });
+});
+
 describe('XtreamStore joins the open catalogs (R5-cache, C207 b, C216 a)', () => {
     afterEach(() => TestBed.resetTestingModule());
 
@@ -237,6 +267,75 @@ describe('XtreamStore French-only content', () => {
                 type,
             ])
         ).toEqual([[PLAYLIST.id, 'movie']]);
+    });
+});
+
+// 3B-REPRISE-APRES-SUPPR (Hugo, 3 Dec 2026 at 19:25: « quand j'importe ma
+// save il remet mon compte mais je n'ai pas les vitrines »).
+describe('XtreamStore lets a deleted account go', () => {
+    afterEach(() => TestBed.resetTestingModule());
+
+    function heldAccount() {
+        TestBed.configureTestingModule({ providers: [ActionsSubject] });
+        const dataSource = {
+            getAllCategories: jest.fn().mockResolvedValue([]),
+            getCategories: jest.fn().mockResolvedValue([]),
+            clearSessionCache: jest.fn(),
+        };
+        const store = configureStore(
+            { getVodInfo: jest.fn(), getVodStream: jest.fn() },
+            dataSource
+        );
+        store.setPlaylistId(PLAYLIST.id);
+        patchState(unprotected(store), { isContentInitialized: true });
+        return { store, dataSource, actions: TestBed.inject(ActionsSubject) };
+    }
+
+    it('forgets the account it holds once its removal is committed, so the same id starts again', () => {
+        const { store, dataSource, actions } = heldAccount();
+
+        // Another account deleted, or another action: it keeps its own.
+        actions.next(
+            PlaylistActions.playlistRemovalCommitted({
+                playlistId: 'playlist-a',
+            })
+        );
+        actions.next(PlaylistActions.loadPlaylists());
+        expect(store.playlistId()).toBe(PLAYLIST.id);
+        expect(store.currentPlaylist()).toEqual(PLAYLIST);
+        expect(store.isContentInitialized()).toBe(true);
+
+        actions.next(
+            PlaylistActions.playlistRemovalCommitted({
+                playlistId: PLAYLIST.id,
+            })
+        );
+        expect(store.playlistId()).toBeNull();
+        expect(store.currentPlaylist()).toBeNull();
+        expect(store.isContentInitialized()).toBe(false);
+        expect(dataSource.clearSessionCache).toHaveBeenCalledWith(PLAYLIST.id);
+    });
+
+    // In the app the store and the actions end together, and the actions
+    // then stop on their own; a store ended before them stops listening.
+    it('listens no more once the store is gone, even before the app', () => {
+        const { actions } = heldAccount();
+        const child = createEnvironmentInjector(
+            [XtreamStore],
+            TestBed.inject(EnvironmentInjector)
+        );
+        const ended = child.get(XtreamStore);
+        expect(ended).not.toBe(TestBed.inject(XtreamStore));
+        ended.setPlaylistId(PLAYLIST.id);
+        child.destroy();
+
+        actions.next(
+            PlaylistActions.playlistRemovalCommitted({
+                playlistId: PLAYLIST.id,
+            })
+        );
+        expect(ended.playlistId()).toBe(PLAYLIST.id);
+        expect(TestBed.inject(XtreamStore).playlistId()).toBeNull();
     });
 });
 
