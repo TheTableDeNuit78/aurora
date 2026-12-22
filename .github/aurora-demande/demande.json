@@ -1,12 +1,197 @@
 {
- "source": "8275bca48c016fcd29ecbb6ed7e2036ac294c724",
+ "source": "209c3af3b751e7e5861bb083eb0f9ee5f6cfa78f",
  "lots": [],
  "verts": [
   {
-   "e2e": "apps/web-e2e/src/phone-audio-relay.e2e.ts",
+   "e2e": "apps/electron-backend-e2e/src/aurora-catalog-cover-sizes.e2e.ts",
+   "sorte": "electron",
+   "telephone": false
+  },
+  {
+   "e2e": "apps/electron-backend-e2e/src/aurora-catalog-finish.e2e.ts",
+   "sorte": "electron",
+   "telephone": false
+  },
+  {
+   "e2e": "apps/electron-backend-e2e/src/aurora-films-series-look.e2e.ts",
+   "sorte": "electron",
+   "telephone": false
+  },
+  {
+   "e2e": "apps/electron-backend-e2e/src/aurora-films-showcase.e2e.ts",
+   "sorte": "electron",
+   "telephone": false
+  },
+  {
+   "e2e": "apps/electron-backend-e2e/src/aurora-series-sheet-look.e2e.ts",
+   "sorte": "electron",
+   "telephone": false
+  },
+  {
+   "e2e": "apps/electron-backend-e2e/src/aurora-series-showcase.e2e.ts",
+   "sorte": "electron",
+   "telephone": false
+  },
+  {
+   "e2e": "apps/electron-backend-e2e/src/firebase-import-offer.e2e.ts",
+   "sorte": "electron",
+   "telephone": false
+  },
+  {
+   "e2e": "apps/electron-backend-e2e/src/french-content-only.e2e.ts",
+   "sorte": "electron",
+   "telephone": false
+  },
+  {
+   "e2e": "apps/electron-backend-e2e/src/startup-preparing-library.e2e.ts",
+   "sorte": "electron",
+   "telephone": false
+  },
+  {
+   "e2e": "apps/electron-backend-e2e/src/xtream-content-selection.e2e.ts",
+   "sorte": "electron",
+   "telephone": false
+  },
+  {
+   "e2e": "apps/electron-backend-e2e/src/xtream-import-wait.e2e.ts",
+   "sorte": "electron",
+   "telephone": false
+  },
+  {
+   "e2e": "apps/electron-backend-e2e/src/xtream-watch-filter.e2e.ts",
+   "sorte": "electron",
+   "telephone": false
+  },
+  {
+   "e2e": "apps/web-e2e/src/aurora-demarrage-perdu.e2e.ts",
+   "sorte": "web",
+   "telephone": false
+  },
+  {
+   "e2e": "apps/web-e2e/src/aurora-telephone-acteur.e2e.ts",
+   "sorte": "web",
+   "telephone": false
+  },
+  {
+   "e2e": "apps/web-e2e/src/aurora-telephone-direct-lecteur.e2e.ts",
+   "sorte": "web",
+   "telephone": false
+  },
+  {
+   "e2e": "apps/web-e2e/src/aurora-telephone-favoris.e2e.ts",
+   "sorte": "web",
+   "telephone": false
+  },
+  {
+   "e2e": "apps/web-e2e/src/aurora-telephone-films-liste-neuve.e2e.ts",
+   "sorte": "web",
+   "telephone": false
+  },
+  {
+   "e2e": "apps/web-e2e/src/aurora-telephone-films.e2e.ts",
+   "sorte": "web",
+   "telephone": false
+  },
+  {
+   "e2e": "apps/web-e2e/src/aurora-telephone-langue.e2e.ts",
+   "sorte": "web",
+   "telephone": false
+  },
+  {
+   "e2e": "apps/web-e2e/src/aurora-telephone-reglages-section.e2e.ts",
+   "sorte": "web",
+   "telephone": false
+  },
+  {
+   "e2e": "apps/web-e2e/src/player-controls-keyboard.e2e.ts",
    "sorte": "web",
    "telephone": false
   }
  ],
- "fausses": []
+ "fausses": [
+  {
+   "id": "rp1-0",
+   "e2e": "apps/web-e2e/src/aurora-telephone-films.e2e.ts",
+   "sorte": "web",
+   "telephone": false,
+   "nom": "doigt-menu : le doigt appuyé n’ouvre plus le menu",
+   "lieu": {
+    "fichier": "apps/web-e2e/src/aurora-telephone-films.e2e.ts",
+    "de": 419,
+    "a": 448
+   }
+  },
+  {
+   "id": "rp1-1",
+   "e2e": "apps/web-e2e/src/aurora-telephone-reglages-section.e2e.ts",
+   "sorte": "web",
+   "telephone": false,
+   "nom": "reglages-souris : « Clic droit » au téléphone",
+   "lieu": {
+    "fichier": "apps/web-e2e/src/aurora-telephone-reglages-section.e2e.ts",
+    "de": 192,
+    "a": 198
+   }
+  },
+  {
+   "id": "rp1-2",
+   "e2e": "apps/web-e2e/src/aurora-telephone-reglages-section.e2e.ts",
+   "sorte": "web",
+   "telephone": false,
+   "nom": "reglages-titres : l’interrupteur sans effet montré au téléphone",
+   "lieu": {
+    "fichier": "apps/web-e2e/src/aurora-telephone-reglages-section.e2e.ts",
+    "de": 228,
+    "a": 235
+   }
+  },
+  {
+   "id": "rp2-0",
+   "e2e": "apps/web-e2e/src/aurora-telephone-films.e2e.ts",
+   "sorte": "web",
+   "telephone": false,
+   "nom": "retour-rien : le téléphone ne lance rien",
+   "lieu": {
+    "fichier": "apps/web-e2e/src/aurora-telephone-films.e2e.ts",
+    "de": 373,
+    "a": 380
+   }
+  },
+  {
+   "id": "rp2-1",
+   "e2e": "apps/web-e2e/src/aurora-telephone-films.e2e.ts",
+   "sorte": "web",
+   "telephone": false,
+   "nom": "retour-categories : la page Catégories est oubliée",
+   "lieu": {
+    "fichier": "apps/web-e2e/src/aurora-telephone-films.e2e.ts",
+    "de": 697,
+    "a": 703
+   }
+  },
+  {
+   "id": "rp3-0",
+   "e2e": "apps/web-e2e/src/aurora-telephone-acteur.e2e.ts",
+   "sorte": "web",
+   "telephone": false,
+   "nom": "acteur-nom : le nom lu par le lecteur d’écran seulement",
+   "lieu": {
+    "fichier": "apps/web-e2e/src/aurora-telephone-acteur.e2e.ts",
+    "de": 320,
+    "a": 334
+   }
+  },
+  {
+   "id": "rp3-1",
+   "e2e": "apps/web-e2e/src/aurora-telephone-acteur.e2e.ts",
+   "sorte": "web",
+   "telephone": false,
+   "nom": "acteur-écart : la ligne grise collée au nom",
+   "lieu": {
+    "fichier": "apps/web-e2e/src/aurora-telephone-acteur.e2e.ts",
+    "de": 320,
+    "a": 334
+   }
+  }
+ ]
 }

@@ -186,8 +186,6 @@ export function createHostedAudioRelayRouter(
             ...(result.subtitleTracks
                 ? { subtitleTracks: result.subtitleTracks }
                 : {}),
-            // 5-TEL-FILM-SON-RETENU: the film's resume point keeps one.
-            ...(result.audioCodecs ? { audioCodecs: result.audioCodecs } : {}),
         } satisfies AudioRelayOpenResult);
     });
 

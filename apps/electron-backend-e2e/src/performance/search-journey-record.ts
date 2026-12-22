@@ -44,9 +44,9 @@ export const SEARCH_JOURNEY_QUERY_METHOD = 'dbSearchContent';
 export const SEARCH_JOURNEY_QUERY_TERM_INDEX = 1;
 
 /**
- * Longest accepted gap between two keydowns. Below the shell's 300 ms input
- * debounce, so a late key on a busy machine cannot let an intermediate term
- * run a query that steady typing would not.
+ * Longest accepted gap between two keydowns. Below the 300 ms after which the
+ * shell writes the term to the URL, so a late key on a busy machine cannot
+ * add a navigation that steady typing does not have.
  */
 export const SEARCH_JOURNEY_MAX_KEY_INTERVAL_MS = 250;
 
@@ -125,7 +125,7 @@ function difference(
  * The query the settle waited for: the last one started between the start
  * and end sentinels. It must be for the final term and must have completed
  * before the end sentinel, otherwise the probe settled on results of an
- * earlier term (still shown while the final term debounced).
+ * earlier term (still shown while the final term's query ran).
  */
 function finalQuery(
     trace: readonly SearchJourneyQueryTraceEntry[],

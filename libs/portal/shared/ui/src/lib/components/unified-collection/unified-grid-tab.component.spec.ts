@@ -127,14 +127,11 @@ describe('UnifiedGridTabComponent posters-only wall', () => {
     const overlays = () =>
         fixture.debugElement.queryAll(By.css('.cover-title-overlay'));
 
-    it('hides titles behind the overlay while nothing is being searched', () => {
+    it('hides titles behind the overlay, and keeps them visible while a search term filters the collection', () => {
         fixture.detectChanges();
-
         expect(cardInfos()).toHaveLength(0);
         expect(overlays()).toHaveLength(2);
-    });
 
-    it('keeps titles visible while a search term filters the collection', () => {
         fixture.componentRef.setInput('searchTerm', 'blade');
         fixture.detectChanges();
 

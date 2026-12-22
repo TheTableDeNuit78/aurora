@@ -18,11 +18,11 @@ const logger = createLogger('SerialDetailsPlayback');
 export interface SerialDetailsWatchToggleDeps {
     readonly playbackPositions: Pick<
         PortalPlaybackPositions,
-        'savePlaybackPosition' | 'clearPlaybackPosition'
+        'savePlaybackPositionOrThrow' | 'clearPlaybackPositionOrThrow'
     >;
     readonly seasonWatch: Pick<
         SerialDetailsSeasonWatchService,
-        'handle' | 'notifyEpisode'
+        'handle' | 'notifyEpisode' | 'notifyEpisodeFailed'
     >;
     readonly state: SerialDetailsPlaybackPositionState;
     /** Playlist on screen, empty while none is current. */
@@ -31,6 +31,15 @@ export interface SerialDetailsWatchToggleDeps {
     readonly seriesXtreamId: () => number;
     /** Reloads the catalog store's positions of a playlist. */
     readonly reloadStorePositions: (playlistId: string) => Promise<unknown>;
+}
+
+/** Once more after a passing failure (a locked database), as every save. */
+async function withOneRetry(write: () => Promise<void>): Promise<void> {
+    try {
+        await write();
+    } catch {
+        await write();
+    }
 }
 
 /**
@@ -49,30 +58,47 @@ export class SerialDetailsWatchToggles {
             return;
         }
         const seriesXtreamId = this.deps.seriesXtreamId();
-        const watched = request.nextPosition !== null;
+        const stillCurrent = () =>
+            this.deps.playlistId() === playlistId &&
+            this.deps.seriesXtreamId() === seriesXtreamId;
+        const { playbackPositions } = this.deps;
+        const next = request.nextPosition;
 
-        if (request.nextPosition) {
-            await this.deps.playbackPositions.savePlaybackPosition(
-                playlistId,
-                request.nextPosition
+        // The strict writes: the plain ones log a failure and resolve, and
+        // the row then said « vu » for a mark that was never saved.
+        try {
+            await withOneRetry(() =>
+                next
+                    ? playbackPositions.savePlaybackPositionOrThrow(
+                          playlistId,
+                          next
+                      )
+                    : playbackPositions.clearPlaybackPositionOrThrow(
+                          playlistId,
+                          request.contentXtreamId,
+                          'episode'
+                      )
             );
-            this.deps.state.update(request.nextPosition);
+        } catch (error) {
+            // Nothing was confirmed persisted: the row keeps what it showed,
+            // and the page says so, as for a film or a season.
+            logger.error('Episode watched toggle failed', error);
+            if (stillCurrent()) {
+                this.deps.seasonWatch.notifyEpisodeFailed();
+            }
+            return;
+        }
+
+        if (next) {
+            this.deps.state.update(next);
         } else {
-            await this.deps.playbackPositions.clearPlaybackPosition(
-                playlistId,
-                request.contentXtreamId,
-                'episode'
-            );
             this.deps.state.remove(request.contentXtreamId);
         }
         // Said once written, as the old sheet did (SeriesDetailPage.tsx:
-        // 607-627) — a failed write rejects before this line — and only
-        // while the same series is on screen, like the season's batch.
-        if (
-            this.deps.playlistId() === playlistId &&
-            this.deps.seriesXtreamId() === seriesXtreamId
-        ) {
-            this.deps.seasonWatch.notifyEpisode(watched);
+        // 607-627), and only while the same series is on screen, like the
+        // season's batch.
+        if (stillCurrent()) {
+            this.deps.seasonWatch.notifyEpisode(next !== null);
         }
         await this.refreshStorePositions(playlistId);
     }

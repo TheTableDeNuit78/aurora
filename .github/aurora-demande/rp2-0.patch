@@ -1,0 +1,12 @@
+diff --git a/apps/web/src/app/phone-turn-back.component.ts b/apps/web/src/app/phone-turn-back.component.ts
+index 2abc2a3ef..11ab44108 100644
+--- a/apps/web/src/app/phone-turn-back.component.ts
++++ b/apps/web/src/app/phone-turn-back.component.ts
+@@ -40,6 +40,6 @@ import { startPhoneBackCloses } from './phone-back-closes';
+ })
+ export class PhoneTurnBackComponent {
+     constructor() {
+-        startPhoneBackCloses();
++        void startPhoneBackCloses;
+     }
+ }

@@ -91,7 +91,9 @@ function lire(fichier) {
     for (const [id, parcours] of Object.entries(resume.journeys)) {
         console.log(annotation('notice', `Parcours ${id} (${resume.harness.platform})`, direParcours(id, parcours, references)));
     }
-    if (resume.journeys.launch) console.log(annotation('notice', 'Lancement, le détail', direDetail(resume.journeys.launch) || 'aucun détail'));
+    for (const [id, nom] of [['launch', 'Lancement'], ['playback', 'Lecture']]) {
+        if (resume.journeys[id]) console.log(annotation('notice', `${nom}, le détail`, direDetail(resume.journeys[id]) || 'aucun détail'));
+    }
     const noms = aJuger(references);
     const r = spawnSync(process.execPath, ['tools/performance/check-journey-ratchet.mjs', '--summary', fichier, ...noms.flatMap((n) => ['--only', n])], { encoding: 'utf8' });
     const sortie = `${r.stdout ?? ''}${r.stderr ?? ''}`.trim();

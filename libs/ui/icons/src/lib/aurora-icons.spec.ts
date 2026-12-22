@@ -361,7 +361,7 @@ describe('aurora icons (C82 C, lucide 0.469.0)', () => {
             expect(() => assertNoRefusedIcons()).not.toThrow();
         });
 
-        it('keeps the registry for a spec that resets the TestBed itself', () => {
+        it('keeps the registry for a spec that resets the TestBed itself, and still catches an unknown name', () => {
             TestBed.resetTestingModule();
             const fixture = TestBed.createComponent(TwoIconsHost);
             fixture.detectChanges();
@@ -369,12 +369,8 @@ describe('aurora icons (C82 C, lucide 0.469.0)', () => {
             const root = fixture.nativeElement as HTMLElement;
             expect(root.querySelectorAll('mat-icon svg')).toHaveLength(2);
             expect(takeRefusedIconNames()).toEqual([]);
-        });
 
-        it('still catches an unknown name after such a reset', () => {
-            TestBed.resetTestingModule();
             TestBed.createComponent(UnknownIconHost).detectChanges();
-
             expect(takeRefusedIconNames()).toEqual(['not_an_icon']);
         });
 

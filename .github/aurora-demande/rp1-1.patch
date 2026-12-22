@@ -1,0 +1,13 @@
+diff --git a/apps/web/src/app/settings/settings-general-section.component.html b/apps/web/src/app/settings/settings-general-section.component.html
+index d2254eecc..749ac7c22 100644
+--- a/apps/web/src/app/settings/settings-general-section.component.html
++++ b/apps/web/src/app/settings/settings-general-section.component.html
+@@ -391,7 +391,7 @@
+                     <p>
+                         {{
+                             phone()
+-                                ? ('SETTINGS.HIDDEN_TITLES_DESCRIPTION_PHONE'
++                                ? ('SETTINGS.HIDDEN_TITLES_DESCRIPTION'
+                                   | translate)
+                                 : ('SETTINGS.HIDDEN_TITLES_DESCRIPTION'
+                                   | translate)

@@ -448,6 +448,16 @@ detail views lazily fetch `/tv/{tmdbId}/season/{n}` via
 - episodes without a TMDB counterpart (by episode number) pass through
   untouched
 
+An Xtream show's sheet asks its pages side by side, not one after the other.
+While the search runs, `TmdbMetadataClient` already asks the page of the number
+the title's card has (`cardTitle:` row, `askCardMatchAhead`), a film's too; the
+search alone decides what the sheet shows, and two askers of one page share one
+answer. As soon as a show's number is known (that card's, the search's or the
+user's choice, never the provider's own), `onShowMatched` has its first season
+asked too (`TmdbSeasonClient.askAhead`); the next `getSeason` takes that answer
+once, and asks again if it had failed. A season's missing text is still filled
+by `getSeason`, once the show's original language is known.
+
 Season enrichment re-fires from the serial detail view after every
 selection write, so its own write is convergent: a repeat cache-served run
 that would change nothing (episodes already merged, overview already

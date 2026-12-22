@@ -823,6 +823,8 @@ export interface FirebaseBackupStatus {
     state: FirebaseBackupState;
     /** The last send or read-back that worked, ms since 1970. */
     lastSuccessAt: number | null;
+    /** The engine's last read-back that worked (never a send); absent before one. */
+    lastReadBackAt?: number;
     lastError: string | null;
     apiKey: string | null;
     databaseUrl: string | null;
