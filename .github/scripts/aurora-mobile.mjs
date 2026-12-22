@@ -56,6 +56,17 @@ const BILAN_NODE = lignes(/^(#|ℹ) (tests|pass|fail|skipped)/);
 /** Gradle n'a pas pu prendre une bibliothèque : le serveur refuse, est en panne, ou ne répond pas. Une bibliothèque qui n'existe pas (404) n'en est pas une. */
 export const panneDeReseau = (sortie) => /Received status code (429|5\d\d) from server|> (Read timed out|Connection reset|Connect timed out|Remote host terminated the handshake)/.test(sortie);
 
+/** Des textes mis bout à bout, en paquets qui tiennent chacun dans une annotation ; un texte trop long se coupe seul. */
+export function regrouper(textes, place = PLACE) {
+    const paquets = [];
+    for (const t of textes.map((x) => tenir(x, place))) {
+        const dernier = paquets.at(-1);
+        if (dernier !== undefined && Buffer.byteLength(`${dernier}\n\n${t}`) <= place) paquets[paquets.length - 1] = `${dernier}\n\n${t}`;
+        else paquets.push(t);
+    }
+    return paquets;
+}
+
 let tombes = 0;
 /** Une étape : la commande jouée, son temps, son annotation. Rend sa sortie ; une étape « vitale » ratée arrête tout. */
 async function etape(titre, commande, { env = {}, cwd, vitale = true, dit, muet = false } = {}) {
@@ -403,19 +414,27 @@ async function essayer(serie) {
     return tombes ? 1 : 0;
 }
 
-/** Les essais écrits dans le dossier de l'app (mobile-shell/tests/android-*.mjs), après « essayer » : une annotation chacun, 10 au plus. */
+/**
+ * Les essais écrits dans le dossier de l'app (mobile-shell/tests/android-*.mjs), après « essayer ». GitHub garde 10 annotations par étape et
+ * par genre, 50 par job : les justes se disent ensemble, un tombé garde la sienne, entière.
+ */
 async function essaisDeLApp(serie) {
     const { fermer, photo } = await telephone(serie);
     const faux = path.join(APP, 'devserver/mock-provider.mjs');
     if (existsSync(faux)) spawnSync('bash', ['-c', `nohup node ${faux} --port 43331 > faux-fournisseur.txt 2>&1 &`]);
     await attendre(1500);
-    for (const f of readdirSync(path.join(APP, 'tests')).filter((x) => /^android-.*\.mjs$/.test(x)).sort()) {
+    const noms = readdirSync(path.join(APP, 'tests')).filter((x) => /^android-.*\.mjs$/.test(x)).sort();
+    const justes = [];
+    for (const f of noms) {
         fermer();
         await attendre(500);
-        const avantLui = tombes;
-        await etape(f, `timeout 240 node ${APP}/tests/${f} ${serie}`, { vitale: false, env: { SHOTS: path.resolve(VUES) }, dit: lignes(/^PASS/) });
-        if (tombes > avantLui) await photo(f.replace(/\.mjs$/, ''));
+        const t = Date.now();
+        const sortie = await etape(f, `timeout 240 node ${APP}/tests/${f} ${serie}`, { vitale: false, env: { SHOTS: path.resolve(VUES) }, muet: true });
+        if (sortie === null) await photo(f.replace(/\.mjs$/, ''));
+        else justes.push(`${f} : JUSTE (${((Date.now() - t) / 1000).toFixed(0)} s)\n${lignes(/^(PASS|SEEN)/)(sortie)}`);
     }
+    const paquets = regrouper(justes);
+    paquets.forEach((p, i) => dire('notice', `Mobile les essais de l’app : ${justes.length} JUSTES sur ${noms.length} (${i + 1} de ${paquets.length})`, p));
     return tombes ? 1 : 0;
 }
 

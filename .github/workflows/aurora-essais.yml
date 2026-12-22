@@ -891,7 +891,10 @@ jobs:
 
             - name: Les essais écrits avec l'app
               if: ${{ !cancelled() && steps.essayer.conclusion != 'skipped' }}
-              run: node .github/scripts/aurora-mobile.mjs essais emulator-5554
+              # l'essai des mises à jour (android-page-update.mjs) fabrique ses versions avec le JDK 17
+              run: |
+                  export JAVA_HOME="${JAVA_HOME_17_X64:-$JAVA_HOME}"
+                  node .github/scripts/aurora-mobile.mjs essais emulator-5554
 
             - name: La mettre à jour, ses données gardées
               if: ${{ !cancelled() && steps.essayer.conclusion != 'skipped' }}
