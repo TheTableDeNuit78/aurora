@@ -354,14 +354,7 @@ export class CategoryContentViewComponent implements OnInit, OnDestroy {
             requestAnimationFrame(() => {
                 requestAnimationFrame(() => {
                     if (scrollTop !== null) this.topTitles.restore(scrollTop);
-                    // The title at the top is kept, not the focused card.
-                    // Its focus ring drawn (back by the keyboard), that
-                    // card is brought whole into the view; back by the
-                    // mouse, no ring: the title stays at its very place.
-                    const card = this.focus.restore();
-                    if (card?.matches(':focus-visible')) {
-                        this.gridList()?.revealCard(card);
-                    }
+                    this.focus.restore();
                 });
             });
         });

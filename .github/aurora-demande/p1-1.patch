@@ -1,13 +1,15 @@
-diff --git a/libs/playback/util/src/lib/diagnostics/shaka-error-classifier.ts b/libs/playback/util/src/lib/diagnostics/shaka-error-classifier.ts
-index a4446be6d..fb51abb88 100644
---- a/libs/playback/util/src/lib/diagnostics/shaka-error-classifier.ts
-+++ b/libs/playback/util/src/lib/diagnostics/shaka-error-classifier.ts
-@@ -89,7 +89,7 @@ export function createUnsupportedDrmDiagnostic(
-     return createPlaybackDiagnostic({
-         code: DiagnosticCode.DrmOrEncryption,
-         source: DiagnosticSource.Shaka,
--        metadata: system ? { ...metadata, drmSystems: [system] } : metadata,
-+        metadata: system ? { ...metadata, drmSystems: [] } : metadata,
-         details: 'Unsupported DRM license configuration',
-         runtimeSupport: PlaybackRuntimeSupport.DrmConfigurationUnsupported,
-     });
+diff --git a/libs/services/src/lib/source-sync/source-connection.ts b/libs/services/src/lib/source-sync/source-connection.ts
+index bbcc8737c..86b6d2b16 100644
+--- a/libs/services/src/lib/source-sync/source-connection.ts
++++ b/libs/services/src/lib/source-sync/source-connection.ts
+@@ -130,8 +130,8 @@ export async function prepareSourceConnection(
+             return;
+         }
+         if (!runtimeBackendUrl || localStorage.getItem(DISABLED_KEY)) return;
+-    } catch {
+-        readFailed = true;
++    } catch (error) {
++        readFailed = error instanceof DOMException;
+         return;
+     }
+     // Runtime BACKEND_URL is already an API base (including a bare backend

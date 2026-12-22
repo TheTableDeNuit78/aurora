@@ -1,14 +1,11 @@
-import type { Browser } from '@playwright/test';
+import type { Browser, Page } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import ts from 'typescript';
-import { expect } from './fixtures';
+import { expect, test } from './fixtures';
 
 /** Run the production owner implementation in real independent browser tabs. */
-export async function verifySourceCleanupOwnership(
-    browser: Browser,
-    ending: 'complete' | 'close' | 'reject'
-) {
+export async function verifySourceCleanupOwnership(browser: Browser) {
     const source = await readFile(
         resolve(
             __dirname,
@@ -36,6 +33,25 @@ export async function verifySourceCleanupOwnership(
     const second = await context.newPage();
     await first.goto('/__cleanup-owner__');
     await second.goto('/__cleanup-owner__');
+    try {
+        // « close » last: it takes the first tab with it.
+        for (const ending of ['complete', 'reject', 'close'] as const) {
+            await test.step(`owner: ${ending}`, async () => {
+                await second.evaluate(() => localStorage.clear());
+                await verifyOwnerEnding(first, second, code, ending);
+            });
+        }
+    } finally {
+        await context.close();
+    }
+}
+
+async function verifyOwnerEnding(
+    first: Page,
+    second: Page,
+    code: string,
+    ending: 'complete' | 'close' | 'reject'
+) {
     const firstTask = first
         .evaluate(
             async ({ code, ending }) => {
@@ -123,8 +139,11 @@ export async function verifySourceCleanupOwnership(
         expect(
             await second.evaluate(() => localStorage.getItem('second-entered'))
         ).toBe('1');
+    } catch (error) {
+        // A tab left waiting would hold the other one: both go.
+        await first.context().close();
+        throw error;
     } finally {
-        await context.close();
         await firstTask;
         await secondTask;
     }

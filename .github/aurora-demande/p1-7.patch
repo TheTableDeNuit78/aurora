@@ -1,0 +1,13 @@
+diff --git a/apps/web/src/app/services/provider-target-client.ts b/apps/web/src/app/services/provider-target-client.ts
+index 7faacd594..f0908d33b 100644
+--- a/apps/web/src/app/services/provider-target-client.ts
++++ b/apps/web/src/app/services/provider-target-client.ts
+@@ -41,7 +41,7 @@ export class ProviderTargetClient {
+             this.request(url, (id) =>
+                 defer(async () => {
+                     const response = await send(id);
+-                    if (response.status === 404) {
++                    if (response.status === 410) {
+                         const body: unknown = await response
+                             .json()
+                             .catch(() => undefined);

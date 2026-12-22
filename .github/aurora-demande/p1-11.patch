@@ -1,13 +1,13 @@
-diff --git a/libs/ui/playback/src/lib/html-video-player/html-video-player.component.ts b/libs/ui/playback/src/lib/html-video-player/html-video-player.component.ts
-index 64487733f..1802a190b 100644
---- a/libs/ui/playback/src/lib/html-video-player/html-video-player.component.ts
-+++ b/libs/ui/playback/src/lib/html-video-player/html-video-player.component.ts
-@@ -373,7 +373,7 @@ export class HtmlVideoPlayerComponent implements OnInit, OnChanges, OnDestroy {
-         this.hlsRecovery = null;
-         const hls = this.hls;
-         this.hls = null;
--        hls?.destroy();
-+        void hls;
-     }
- 
-     private getShakaSession(): ShakaVideoSession {
+diff --git a/libs/services/src/lib/source-sync/pending-source-discovery.ts b/libs/services/src/lib/source-sync/pending-source-discovery.ts
+index 3e73fb16a..62e447d2e 100644
+--- a/libs/services/src/lib/source-sync/pending-source-discovery.ts
++++ b/libs/services/src/lib/source-sync/pending-source-discovery.ts
+@@ -14,7 +14,7 @@ export function recoverPendingStatelessBackend(
+     const instance = value as Partial<ServerInstanceInfo> | null;
+     if (
+         !connection.instanceId.startsWith('pending:') ||
+-        (status !== 404 &&
++        (status !== 404 ||
+             (instance?.service !== 'iptvnator' ||
+                 instance.apiVersion !== 1 ||
+                 instance.storage !== 'none'))

@@ -1,13 +1,13 @@
-diff --git a/libs/ui/components/src/lib/season-container/episode-item.component.ts b/libs/ui/components/src/lib/season-container/episode-item.component.ts
-index 76055253b..16bc31544 100644
---- a/libs/ui/components/src/lib/season-container/episode-item.component.ts
-+++ b/libs/ui/components/src/lib/season-container/episode-item.component.ts
-@@ -237,7 +237,7 @@ export class EpisodeItemComponent {
-             pointerType !== '' &&
-             target instanceof HTMLElement
-         ) {
--            target.blur();
-+            void target;
-         }
-     }
- }
+diff --git a/libs/services/src/lib/source-sync/source-sync.service.ts b/libs/services/src/lib/source-sync/source-sync.service.ts
+index d1e526651..19a027592 100644
+--- a/libs/services/src/lib/source-sync/source-sync.service.ts
++++ b/libs/services/src/lib/source-sync/source-sync.service.ts
+@@ -120,7 +120,7 @@ export class SourceSyncService {
+             this.state.set('connecting');
+             const refresh = this.refresh();
+             void refresh.catch(() => this.state.set('offline'));
+-            if (!this.store.ready) initialRefresh = refresh;
++            initialRefresh = refresh;
+         } catch {
+             this.state.set('offline');
+         } finally {

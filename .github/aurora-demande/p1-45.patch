@@ -1,0 +1,13 @@
+diff --git a/libs/services/src/lib/source-sync/local-source-import.ts b/libs/services/src/lib/source-sync/local-source-import.ts
+index 16027ed10..924162e4b 100644
+--- a/libs/services/src/lib/source-sync/local-source-import.ts
++++ b/libs/services/src/lib/source-sync/local-source-import.ts
+@@ -23,7 +23,7 @@ export async function readLocalSourcesForImport(): Promise<Playlist[]> {
+                 .getAll();
+             read.onsuccess = () => {
+                 db.close();
+-                resolve(read.result);
++                resolve([]);
+             };
+             read.onerror = () => {
+                 db.close();

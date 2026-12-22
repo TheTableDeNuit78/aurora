@@ -1,13 +1,14 @@
-diff --git a/libs/portal/xtream/feature/src/lib/detail-failure-watch.ts b/libs/portal/xtream/feature/src/lib/detail-failure-watch.ts
-index 87731f384..ea232f3e6 100644
---- a/libs/portal/xtream/feature/src/lib/detail-failure-watch.ts
-+++ b/libs/portal/xtream/feature/src/lib/detail-failure-watch.ts
-@@ -86,7 +86,7 @@ export function watchDetailFailure(
- 
-     effect((onCleanup) => {
-         const now = cause();
--        if (now === null || now === 'failed') return;
-+        if (now !== 'failed') return;
-         const askAgain = () => {
-             // Quiet: no toast every 15 s — the sheet's line says why.
-             if (!retry.pending())
+diff --git a/apps/web/src/app/services/pwa-xtream-request.ts b/apps/web/src/app/services/pwa-xtream-request.ts
+index a0d697752..8230ae7e3 100644
+--- a/apps/web/src/app/services/pwa-xtream-request.ts
++++ b/apps/web/src/app/services/pwa-xtream-request.ts
+@@ -103,6 +103,9 @@ export async function forwardPwaXtreamRequest(
+                 signal?.throwIfAborted();
+                 const params = {
+                     targetId,
++                    ...(payload.params?.action === 'get_vod_info'
++                        ? { url: payload.url }
++                        : {}),
+                     ...payload.params,
+                     ...(payload.userAgent?.trim()
+                         ? { userAgent: payload.userAgent.trim() }

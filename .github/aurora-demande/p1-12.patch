@@ -1,12 +1,13 @@
-diff --git a/libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.component.ts b/libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.component.ts
-index cc3c145e6..be46af84e 100644
---- a/libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.component.ts
-+++ b/libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.component.ts
-@@ -972,6 +972,7 @@ export class LiveStreamLayoutComponent
-         onConfirmed?: () => void,
-         keepStarting = false
-     ): void {
-+        if (this.slowStart['timer'] !== null) return;
-         const request = this.tuneRequests.begin();
-         const playlist = this.xtreamStore.currentPlaylist();
-         const account = playlist && { ...playlist, _id: playlist.id };
+diff --git a/libs/services/src/lib/source-sync/pending-source-discovery.ts b/libs/services/src/lib/source-sync/pending-source-discovery.ts
+index 3e73fb16a..42b7874da 100644
+--- a/libs/services/src/lib/source-sync/pending-source-discovery.ts
++++ b/libs/services/src/lib/source-sync/pending-source-discovery.ts
+@@ -14,7 +14,7 @@ export function recoverPendingStatelessBackend(
+     const instance = value as Partial<ServerInstanceInfo> | null;
+     if (
+         !connection.instanceId.startsWith('pending:') ||
+-        (status !== 404 &&
++        (status !== 0 &&
+             (instance?.service !== 'iptvnator' ||
+                 instance.apiVersion !== 1 ||
+                 instance.storage !== 'none'))

@@ -1,13 +1,12 @@
-diff --git a/apps/web/src/app/services/request-failure-toast.ts b/apps/web/src/app/services/request-failure-toast.ts
-index 85e8ff271..a827c55d2 100644
---- a/apps/web/src/app/services/request-failure-toast.ts
-+++ b/apps/web/src/app/services/request-failure-toast.ts
-@@ -129,7 +129,7 @@ function sourceSyncKey(failure: unknown): string | null {
-  */
- function passingFailureKey(failure: unknown): string | null {
-     if (globalThis.navigator?.onLine === false)
--        return 'PORTALS.REQUEST_ERRORS.OFFLINE';
-+        return 'PORTALS.REQUEST_ERRORS.PC_UNREACHABLE';
-     if (
-         isPcNoAnswer(failure) ||
-         sourceSyncKey(failure) === 'SOURCE_SYNC.OFFLINE'
+diff --git a/apps/web/src/app/services/pwa.service.ts b/apps/web/src/app/services/pwa.service.ts
+index 4e11e9c25..60eb74671 100644
+--- a/apps/web/src/app/services/pwa.service.ts
++++ b/apps/web/src/app/services/pwa.service.ts
+@@ -459,6 +459,7 @@ export class PwaService extends DataService {
+                     // query it forwards to the portal.
+                     const requestParams = {
+                         targetId,
++                        url: payload.url,
+                         ...payload.params,
+                         macAddress: payload.macAddress,
+                         ...(token ? { token } : {}),

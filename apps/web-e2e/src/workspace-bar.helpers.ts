@@ -179,6 +179,16 @@ export async function openAddPlaylist(page: Page): Promise<void> {
 }
 
 /**
+ * The add dialog closed by its « Cancel », its drafts gone with it. Never by
+ * Escape: an open help bubble takes that key first.
+ */
+export async function cancelAddPlaylist(page: Page): Promise<void> {
+    const dialog = page.locator('mat-dialog-container');
+    await dialog.getByRole('button', { name: 'Cancel', exact: true }).click();
+    await expect(dialog).toHaveCount(0);
+}
+
+/**
  * The open account's details (IPTVnator's `PlaylistInfoComponent`), by
  * « Edit » of its poster on « Sources », which shows the active account
  * (3R-PALETTE-CTRL-K-SUPPRIMER-F1, P2: the palette's « Playlist details »,

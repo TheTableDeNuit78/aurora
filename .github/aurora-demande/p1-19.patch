@@ -1,13 +1,13 @@
-diff --git a/libs/ui/playback/src/lib/web-player-view/web-player-view.component.html b/libs/ui/playback/src/lib/web-player-view/web-player-view.component.html
-index 635a1a9f2..196cba06c 100644
---- a/libs/ui/playback/src/lib/web-player-view/web-player-view.component.html
-+++ b/libs/ui/playback/src/lib/web-player-view/web-player-view.component.html
-@@ -11,7 +11,7 @@
-                     [knownDurationSeconds]="
-                         resolvedPlayback().knownDurationSeconds ?? null
-                     "
--                    [fullscreenTarget]="fullscreenSurface"
-+                    [fullscreenTarget]="null"
-                     [mediaTitle]="resolvedMediaTitle()"
-                     [upNext]="upNext()"
-                     [timelineSegments]="timelineSegments()"
+diff --git a/libs/shared/interfaces/src/lib/source-definition.util.ts b/libs/shared/interfaces/src/lib/source-definition.util.ts
+index 1c9651bde..75023d021 100644
+--- a/libs/shared/interfaces/src/lib/source-definition.util.ts
++++ b/libs/shared/interfaces/src/lib/source-definition.util.ts
+@@ -37,7 +37,7 @@ export function sourceFromPlaylist(
+     };
+     // Untyped editor controls and older rows can represent absent options as null.
+     for (const key of SOURCE_CONNECTION_FIELDS) {
+-        if (playlist[key] != null)
++        if (playlist[key] != null && key !== 'stalkerDeviceId2')
+             Object.assign(source, { [key]: playlist[key] });
+     }
+     if (kind === 'stalker')

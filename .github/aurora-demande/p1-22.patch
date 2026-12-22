@@ -1,0 +1,16 @@
+diff --git a/libs/services/src/lib/source-sync/indexeddb-cleanup-ownership.ts b/libs/services/src/lib/source-sync/indexeddb-cleanup-ownership.ts
+index 67f865cdf..6ccea8ce9 100644
+--- a/libs/services/src/lib/source-sync/indexeddb-cleanup-ownership.ts
++++ b/libs/services/src/lib/source-sync/indexeddb-cleanup-ownership.ts
+@@ -42,8 +42,11 @@ export async function withIndexedDbCleanupOwnership<T>(
+         // Intentionally keep this connection open on versionchange. The next
+         // claimant waits until this operation (including hooks) settles.
+         try {
++            if (localStorage.getItem(name)) throw new Error('held');
++            localStorage.setItem(name, '1');
+             return await operation();
+         } finally {
++            localStorage.removeItem(name);
+             database.close();
+         }
+     }

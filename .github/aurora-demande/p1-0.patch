@@ -1,13 +1,13 @@
-diff --git a/libs/shared/m3u-utils/src/lib/kodiprop.utils.ts b/libs/shared/m3u-utils/src/lib/kodiprop.utils.ts
-index e1e16a15b..b8b032888 100644
---- a/libs/shared/m3u-utils/src/lib/kodiprop.utils.ts
-+++ b/libs/shared/m3u-utils/src/lib/kodiprop.utils.ts
-@@ -237,7 +237,7 @@ function normalizeKeyComponent(value: string | undefined): string | undefined {
- }
- 
- function base64ToHex(value: string): string | undefined {
--    if (!/^[A-Za-z0-9_+/-]+={0,2}$/.test(value)) {
-+    if (!/^[A-Za-z0-9_+/-]+={1,2}$/.test(value)) {
-         return undefined;
-     }
- 
+diff --git a/apps/web/src/index.html b/apps/web/src/index.html
+index 818f7527e..d19682d95 100644
+--- a/apps/web/src/index.html
++++ b/apps/web/src/index.html
+@@ -13,7 +13,7 @@
+         <link rel="manifest" href="manifest.webmanifest" />
+         <link rel="apple-touch-icon" href="assets/icons/apple-touch-icon.png" />
+         <link rel="icon" type="image/x-icon" href="assets/icons/favicon.ico" />
+-        <script src="assets/app-config.js" defer></script>
++        <script src="assets/app-config-absente.js" defer></script>
+         <style>
+             /* Asset-free splash while bundles load; main.ts removes it after bootstrap. */
+             #initial-splash {

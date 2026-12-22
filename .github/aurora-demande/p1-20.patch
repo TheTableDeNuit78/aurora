@@ -1,13 +1,13 @@
-diff --git a/libs/portal/xtream/feature/src/lib/serial-details/serial-details-playback.service.ts b/libs/portal/xtream/feature/src/lib/serial-details/serial-details-playback.service.ts
-index f3c7ff656..7945b6cf9 100644
---- a/libs/portal/xtream/feature/src/lib/serial-details/serial-details-playback.service.ts
-+++ b/libs/portal/xtream/feature/src/lib/serial-details/serial-details-playback.service.ts
-@@ -402,7 +402,7 @@ export class SerialDetailsPlaybackService {
-         // until the player closes, up to 15 s (the throttle) behind.
-         this.positionWriter.flush();
-         const navigation = this.inlineSeriesNavigation();
--        if (!navigation?.autoplayEnabled || !navigation.canNext) {
-+        if (!navigation?.canNext) {
-             return;
-         }
-         this.playNextEpisode();
+diff --git a/libs/services/src/lib/source-sync/indexeddb-cleanup-ownership.ts b/libs/services/src/lib/source-sync/indexeddb-cleanup-ownership.ts
+index 67f865cdf..2bf37aa64 100644
+--- a/libs/services/src/lib/source-sync/indexeddb-cleanup-ownership.ts
++++ b/libs/services/src/lib/source-sync/indexeddb-cleanup-ownership.ts
+@@ -19,7 +19,7 @@ export async function withIndexedDbCleanupOwnership<T>(
+                 version === undefined
+                     ? indexedDB.open(name)
+                     : indexedDB.open(name, version);
+-            let owner = false;
++            let owner = true;
+             open.onupgradeneeded = () => {
+                 owner = true;
+             };

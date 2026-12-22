@@ -1,0 +1,13 @@
+diff --git a/libs/services/src/lib/source-sync/source-browser-settings.ts b/libs/services/src/lib/source-sync/source-browser-settings.ts
+index 8445bed77..b60d6cdb3 100644
+--- a/libs/services/src/lib/source-sync/source-browser-settings.ts
++++ b/libs/services/src/lib/source-sync/source-browser-settings.ts
+@@ -67,7 +67,7 @@ export function saveBrowserSourceConnection(
+     token: string,
+     expected?: SourceServerConnection
+ ): void {
+-    if (expected) {
++    if (expected && localStorage.getItem(CONNECTION_KEY)) {
+         const saved = localStorage.getItem(CONNECTION_KEY);
+         const current = saved ? parseSourceConnection(saved) : null;
+         if (

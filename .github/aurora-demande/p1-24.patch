@@ -1,0 +1,14 @@
+diff --git a/libs/services/src/lib/source-sync/source-sync.service.ts b/libs/services/src/lib/source-sync/source-sync.service.ts
+index d1e526651..809f1ecfd 100644
+--- a/libs/services/src/lib/source-sync/source-sync.service.ts
++++ b/libs/services/src/lib/source-sync/source-sync.service.ts
+@@ -254,8 +254,7 @@ export class SourceSyncService {
+                     this.sourceIds.set(result.ids);
+                     const changed =
+                         this.metadataDirty ||
+-                        result.changed ||
+-                        inventory.revision !== this.store!.collectionRevision;
++                        result.changed;
+                     const receipt = await this.store!.local.dbSetAppState(
+                         'source-sync-initialized',
+                         '1'

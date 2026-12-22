@@ -1,0 +1,13 @@
+diff --git a/apps/web/src/app/services/source-proxy.ts b/apps/web/src/app/services/source-proxy.ts
+index 766e60b04..a611e5412 100644
+--- a/apps/web/src/app/services/source-proxy.ts
++++ b/apps/web/src/app/services/source-proxy.ts
+@@ -177,7 +177,7 @@ export const interceptSourceProxy: HttpInterceptorFn = (request, next) =>
+                 error instanceof HttpErrorResponse &&
+                 (error.status === 0 ||
+                     isGatewayOutage(
+-                        error.status,
++                        error.status - 502,
+                         error.headers.get('content-type')
+                     ))
+             )

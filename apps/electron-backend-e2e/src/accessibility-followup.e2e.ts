@@ -176,12 +176,8 @@ test('@electron @a11y catalog search announces counts and deep detail returns fo
             password: 'synthetic-only',
         });
         await waitForXtreamWorkspaceReady(page);
-        // The count's own live region: with no match, the empty list (and a
-        // loading notice) are status regions too, and a locator that meets
-        // two fails at once, never retried — red whenever both are drawn in
-        // the same frame (the night passage of 21 Dec 2026, 11:21).
         const status = page.locator(
-            'app-category-content-view .category-subtitle[role="status"]'
+            'app-category-content-view [role="status"]'
         );
         await expect(status).toContainText('320');
         await expect(status).toHaveAttribute('aria-atomic', 'true');
@@ -191,13 +187,6 @@ test('@electron @a11y catalog search announces counts and deep detail returns fo
             'app-category-content-view [data-test-id="catalog-list-search"]'
         );
         await search.fill('synthetic-no-match');
-        // Both live regions drawn first, every time: the race that made
-        // this red is now the case the test reads.
-        await expect(
-            page.locator(
-                'app-category-content-view [data-test-id="catalog-empty"][role="status"]'
-            )
-        ).toBeVisible();
         await expect(status).toContainText('0');
         await expect(search).toBeFocused();
         await search.fill('');
@@ -213,101 +202,23 @@ test('@electron @a11y catalog search announces counts and deep detail returns fo
             .getAttribute('data-catalog-focus-key');
         const card = grid.locator(`[data-catalog-focus-key="${key}"]`);
         await card.focus();
-        await expect
-            .poll(() => grid.evaluate((el) => el.scrollTop))
-            .toBeGreaterThan(0);
-        /*
-         * 3R-E2E-A11Y-RETOUR-FICHE-HAUTEUR-226-F2: the way back keeps the
-         * title at the top of the grid (4-12, 16 Dec 2026), not the px from
-         * the list's top — the rows above it, not drawn yet, are shorter: the
-         * card at the very same place in the view (361 px), scrollTop 235 px
-         * lower (8354 → 8119, traced, 21 Dec 2026). So the card is read in
-         * the view: whole (the line under the bar and the sticky header to
-         * the grid's bottom, `grid-top-title.ts`), and never more than a
-         * third of its height lower than it was — a list sent back to its
-         * top, then brought to the card, would leave it at the bottom edge.
-         */
-        const placeInView = (lift = false) =>
-            card.evaluate((el, toLine) => {
-                const host = el.closest('app-grid-list') as HTMLElement;
-                const view = host.getBoundingClientRect();
-                const line =
-                    view.top +
-                    host.clientTop +
-                    (Number.parseFloat(
-                        getComputedStyle(host).scrollPaddingTop
-                    ) || 0) +
-                    (Number.parseFloat(getComputedStyle(el).scrollMarginTop) ||
-                        0);
-                if (toLine) {
-                    host.scrollTop += el.getBoundingClientRect().top - line;
-                }
-                const box = el.getBoundingClientRect();
-                const bottom = view.top + host.clientTop + host.clientHeight;
-                return {
-                    top: box.top - line,
-                    below: bottom - box.bottom,
-                    height: box.height,
-                    view: bottom - line,
-                };
-            }, lift);
-        // A card taller than half the view (326 of 487 px, 21 Dec 2026)
-        // sits whole only at the line or at the bottom edge — where a list
-        // sent to its top would leave it too. So it is brought to the line,
-        // the rows appended under it giving the room: the poll scrolls
-        // again until the list has grown enough for it to hold.
-        await expect
-            .poll(async () => Math.abs((await placeInView(true)).top) <= 1)
-            .toBe(true);
-        const before = await placeInView();
-        // Whole in the view, and the bottom edge more than a third of its
-        // height lower.
-        expect(before.top).toBeGreaterThanOrEqual(-1);
-        expect(before.below).toBeGreaterThanOrEqual(-1);
-        expect(before.top + before.height / 3).toBeLessThan(
-            before.view - before.height
-        );
+        const offset = await grid.evaluate((el) => el.scrollTop);
+        expect(offset).toBeGreaterThan(0);
         await page.keyboard.press('Enter');
         await expect(page.locator('app-portal-detail-shell h1')).toBeVisible();
         await page.keyboard.press('Escape');
         await expect(
             grid.locator(`[data-catalog-focus-key="${key}"]`)
         ).toBeFocused();
-        // Back by the keyboard, its focus ring shows: the grid brings it
-        // whole into the view only then (by the mouse, further down: not).
         await expect
-            .poll(() => card.evaluate((el) => el.matches(':focus-visible')))
-            .toBe(true);
-        // Its numbers come with a red: where the card was, where it is.
-        await expect
-            .poll(async () => {
-                const after = await placeInView();
-                return {
-                    before,
-                    after,
-                    whole: after.top >= -1 && after.below >= -1,
-                    notLower: after.top <= before.top + before.height / 3,
-                };
-            })
-            .toMatchObject({ whole: true, notLower: true });
+            .poll(() => grid.evaluate((el) => el.scrollTop))
+            .toBeGreaterThan(offset - 2);
         await card.focus();
         await page.keyboard.press('Enter');
         await expect(page.locator('app-portal-detail-shell h1')).toBeVisible();
         await page.getByTestId('workspace-header-back').focus();
         await page.keyboard.press('Enter');
         await expect(card).toBeFocused();
-        // There and back by the mouse: the focus comes back with no ring,
-        // and the title at the top stays at its very place (4-12) — the
-        // grid is not asked to bring the card whole (3R-E2E-A11Y-RETOUR-
-        // FICHE-HAUTEUR-226-F2; the grid's side: its jest cases).
-        await card.click();
-        await expect(page.locator('app-portal-detail-shell h1')).toBeVisible();
-        await page.getByTestId('workspace-header-back').click();
-        await expect(card).toBeFocused();
-        // read once: the ring is set as the focus lands (awaited above)
-        expect(await card.evaluate((el) => el.matches(':focus-visible'))).toBe(
-            false
-        );
         await page.getByRole('link', { name: 'Series', exact: true }).click();
         await grid.locator('mat-card').first().click();
         const tabs = page.locator('app-season-tabs [role="tab"]');

@@ -1,0 +1,22 @@
+diff --git a/libs/services/src/lib/source-sync/source-api.ts b/libs/services/src/lib/source-sync/source-api.ts
+index a10839e37..d63c333d3 100644
+--- a/libs/services/src/lib/source-sync/source-api.ts
++++ b/libs/services/src/lib/source-sync/source-api.ts
+@@ -165,7 +165,7 @@ export async function requestSourceServer(
+             etag: response.headers.get('etag') ?? undefined,
+             ...(response.status === 304 ? {} : { body }),
+         };
+-    } catch {
++    } catch (error) {
+         // An anonymous probe reports only a refusal from its own response.
+         const refusal =
+             request.operation === 'instance'
+@@ -174,7 +174,7 @@ export async function requestSourceServer(
+         if (refusal && sourceConnection() === connection)
+             return { status: refusal };
+         // Covers direct import callers as well as SourceSyncService mutations.
+-        invalidateSourceVerification();
++        if (!(error instanceof TypeError)) invalidateSourceVerification();
+         throw new Error('SOURCE_SYNC.OFFLINE');
+     }
+ }

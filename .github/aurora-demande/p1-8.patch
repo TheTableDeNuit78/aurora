@@ -1,13 +1,12 @@
-diff --git a/libs/ui/playback/src/lib/web-player-view/web-player-live-auto-format.ts b/libs/ui/playback/src/lib/web-player-view/web-player-live-auto-format.ts
-index f31d42d36..7c825a525 100644
---- a/libs/ui/playback/src/lib/web-player-view/web-player-live-auto-format.ts
-+++ b/libs/ui/playback/src/lib/web-player-view/web-player-live-auto-format.ts
-@@ -110,7 +110,7 @@ export class WebPlayerLiveAutoFormat {
-             status > 599 ||
-             // Key/license requests must never cause a format downgrade.
-             (issue.hls &&
--                !['manifest', 'level', 'segment'].includes(issue.hls.stage))
-+                !['manifest', 'level'].includes(issue.hls.stage))
-         )
-             return false;
-         this.state.set({ ...state, attempted: true, pending: true });
+diff --git a/apps/web/src/app/services/pwa.service.ts b/apps/web/src/app/services/pwa.service.ts
+index 4e11e9c25..d0226e0a9 100644
+--- a/apps/web/src/app/services/pwa.service.ts
++++ b/apps/web/src/app/services/pwa.service.ts
+@@ -601,6 +601,7 @@ export class PwaService extends DataService {
+             this.http.get<Playlist>(`${this.corsProxyUrl}/parse`, {
+                 params: {
+                     targetId,
++                    url,
+                     ...(normalizedUserAgent
+                         ? { userAgent: normalizedUserAgent }
+                         : {}),

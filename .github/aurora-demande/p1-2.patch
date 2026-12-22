@@ -1,13 +1,15 @@
-diff --git a/libs/ui/playback/src/lib/shaka-engine/shaka-manifest-metadata.ts b/libs/ui/playback/src/lib/shaka-engine/shaka-manifest-metadata.ts
-index d92e19e4a..d0e2da3c6 100644
---- a/libs/ui/playback/src/lib/shaka-engine/shaka-manifest-metadata.ts
-+++ b/libs/ui/playback/src/lib/shaka-engine/shaka-manifest-metadata.ts
-@@ -32,7 +32,7 @@ export class ShakaManifestMetadata {
-             ...this.codecs,
-             drmSystems: [
-                 ...new Set([
--                    ...this.drmSystems,
-+                    ...this.drmSystems.slice(0, 1),
-                     ...(this.configuredSystem ? [this.configuredSystem] : []),
-                 ]),
-             ],
+diff --git a/libs/services/src/lib/source-sync/source-connection.ts b/libs/services/src/lib/source-sync/source-connection.ts
+index bbcc8737c..d12e82ba1 100644
+--- a/libs/services/src/lib/source-sync/source-connection.ts
++++ b/libs/services/src/lib/source-sync/source-connection.ts
+@@ -130,8 +130,8 @@ export async function prepareSourceConnection(
+             return;
+         }
+         if (!runtimeBackendUrl || localStorage.getItem(DISABLED_KEY)) return;
+-    } catch {
+-        readFailed = true;
++    } catch (error) {
++        readFailed = !(error instanceof DOMException);
+         return;
+     }
+     // Runtime BACKEND_URL is already an API base (including a bare backend

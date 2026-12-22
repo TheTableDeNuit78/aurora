@@ -1,13 +1,13 @@
-diff --git a/libs/ui/playback/src/lib/player-controls/controls-end-time.ts b/libs/ui/playback/src/lib/player-controls/controls-end-time.ts
-index c37ee9737..31b7a261c 100644
---- a/libs/ui/playback/src/lib/player-controls/controls-end-time.ts
-+++ b/libs/ui/playback/src/lib/player-controls/controls-end-time.ts
-@@ -54,7 +54,7 @@ export function formatEndTime(
-     locale: string
- ): string {
-     const rate = Number.isFinite(speed) && speed > 0 ? speed : 1;
--    const end = new Date(nowMs + (remainingSeconds / rate) * 1000);
-+    const end = new Date(nowMs + (remainingSeconds / rate) * 60_000);
-     const format = clockFormat(locale);
-     if (format) {
-         return format.format(end);
+diff --git a/apps/web/src/app/services/pwa.service.ts b/apps/web/src/app/services/pwa.service.ts
+index 4e11e9c25..465e8be76 100644
+--- a/apps/web/src/app/services/pwa.service.ts
++++ b/apps/web/src/app/services/pwa.service.ts
+@@ -242,7 +242,7 @@ export class PwaService extends DataService {
+                 next: (playlist: Playlist) => {
+                     this.store.dispatch(
+                         PlaylistActions.updatePlaylist({
+-                            playlist: { ...playlist, url, userAgent },
++                            playlist: { ...playlist },
+                             playlistId,
+                             refreshEpg: true,
+                         })

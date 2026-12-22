@@ -1,15 +1,13 @@
-diff --git a/libs/portal/xtream/data-access/src/lib/services/xtream-url.service.ts b/libs/portal/xtream/data-access/src/lib/services/xtream-url.service.ts
-index 52d01c859..524154590 100644
---- a/libs/portal/xtream/data-access/src/lib/services/xtream-url.service.ts
-+++ b/libs/portal/xtream/data-access/src/lib/services/xtream-url.service.ts
-@@ -89,9 +89,7 @@ export class XtreamUrlService {
- 
-         const streamFormat = this.resolveLiveStreamFormat(
-             credentials,
--            format ??
--                this.settingsStore.streamFormat() ??
--                StreamFormat.AutoStreamFormat
-+            format ?? StreamFormat.AutoStreamFormat
-         );
-         return `${normalizedCredentials.serverUrl}/live/${normalizedCredentials.username}/${normalizedCredentials.password}/${xtreamId}.${streamFormat}`;
-     }
+diff --git a/apps/web/src/app/services/pwa.service.ts b/apps/web/src/app/services/pwa.service.ts
+index 4e11e9c25..fd98b7ed6 100644
+--- a/apps/web/src/app/services/pwa.service.ts
++++ b/apps/web/src/app/services/pwa.service.ts
+@@ -313,6 +313,8 @@ export class PwaService extends DataService {
+                 const playlist = title
+                     ? {
+                           ...response,
++                          detectedEpgUrls: [],
++                          epgUrls: [],
+                           filename: title,
+                           title,
+                       }

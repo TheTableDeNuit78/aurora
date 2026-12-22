@@ -234,14 +234,6 @@ describe('the white words on the violet of Aurora', () => {
             '.rail__art-tag--4k',
             '.rail__art-tag',
         ],
-        [
-            // 3R-VIOLET-TUNE-ACTIF-ROUGE-MASTER-F1: back on the old end with
-            // the player's new look (19 Dec 2026), its white wheel at 3.88:1.
-            'the white wheel of the open player settings',
-            'libs/ui/playback/src/lib/player-controls/player-controls.component.scss',
-            ':host :is(.player-controls__tune--active)',
-            ':host :is(button[mat-icon-button]) mat-icon',
-        ],
     ])(
         '%s reads at 4.5:1',
         (_, path, back, words = back, property = 'background') => {

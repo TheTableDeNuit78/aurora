@@ -1,0 +1,13 @@
+diff --git a/libs/services/src/lib/source-sync/legacy-playlist-activity.ts b/libs/services/src/lib/source-sync/legacy-playlist-activity.ts
+index d05d5b10a..33e7a109a 100644
+--- a/libs/services/src/lib/source-sync/legacy-playlist-activity.ts
++++ b/libs/services/src/lib/source-sync/legacy-playlist-activity.ts
+@@ -62,7 +62,7 @@ export async function migrateLegacyPlaylistActivity(
+             autoImportEpg: row.autoImportEpg,
+             importDate: row.importDate ?? new Date().toISOString(),
+             lastUsage: row.lastUsage ?? '',
+-            favorites: row.favorites ?? [],
++            favorites: [],
+             recentlyViewed: row.recentlyViewed ?? [],
+             hiddenGroupTitles: row.hiddenGroupTitles,
+             position: row.position,

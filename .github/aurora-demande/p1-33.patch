@@ -1,0 +1,26 @@
+diff --git a/libs/services/src/lib/source-sync/source-api.ts b/libs/services/src/lib/source-sync/source-api.ts
+index a10839e37..aa8b02b11 100644
+--- a/libs/services/src/lib/source-sync/source-api.ts
++++ b/libs/services/src/lib/source-sync/source-api.ts
+@@ -157,7 +157,7 @@ export async function requestSourceServer(
+         if (
+             request.operation !== 'instance' &&
+             response.status === 409 &&
+-            body?.code === 'instance_changed'
++            body?.code === 'never'
+         )
+             rejectSourceInstance(409, connection);
+         return {
+diff --git a/libs/services/src/lib/source-sync/source-sync.service.ts b/libs/services/src/lib/source-sync/source-sync.service.ts
+index d1e526651..28e8e8801 100644
+--- a/libs/services/src/lib/source-sync/source-sync.service.ts
++++ b/libs/services/src/lib/source-sync/source-sync.service.ts
+@@ -356,8 +356,6 @@ export class SourceSyncService {
+                 error instanceof Error
+                     ? error.message.match(/SOURCE_SYNC\.[A-Z_]+/)?.[0]
+                     : undefined;
+-            if (key === 'SOURCE_SYNC.INSTANCE_CHANGED')
+-                invalidateSourceVerification();
+             if (mutation || key === 'SOURCE_SYNC.INSTANCE_CHANGED')
+                 this.errorKey.set(key ?? 'SOURCE_SYNC.REQUEST_FAILED');
+             if (

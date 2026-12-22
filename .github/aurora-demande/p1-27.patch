@@ -1,0 +1,17 @@
+diff --git a/libs/services/src/lib/source-sync/synced-playlist-store.ts b/libs/services/src/lib/source-sync/synced-playlist-store.ts
+index 0e330adfa..b2f1dd8a0 100644
+--- a/libs/services/src/lib/source-sync/synced-playlist-store.ts
++++ b/libs/services/src/lib/source-sync/synced-playlist-store.ts
+@@ -79,9 +79,10 @@ export class SyncedPlaylistStore implements PlaylistDocumentStore {
+             // Another tab may have projected or deleted this source while its
+             // URL was downloading. Activity-only writes still merge below.
+             if (
+-                !!latest !== !!current ||
++                (latest || !current) &&
++                (!!latest !== !!current ||
+                 latest?.sourceSyncRevision !== current?.sourceSyncRevision ||
+-                latest?.sourceSyncPending !== current?.sourceSyncPending
++                latest?.sourceSyncPending !== current?.sourceSyncPending)
+             ) {
+                 if (
+                     latest?.sourceSyncRevision === revision &&

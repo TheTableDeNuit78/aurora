@@ -1,0 +1,13 @@
+diff --git a/libs/services/src/lib/playlist-backup.service.ts b/libs/services/src/lib/playlist-backup.service.ts
+index b14de8e56..b2ed96ee6 100644
+--- a/libs/services/src/lib/playlist-backup.service.ts
++++ b/libs/services/src/lib/playlist-backup.service.ts
+@@ -264,7 +264,7 @@ export class PlaylistBackupService {
+                     );
+                 }
+ 
+-                if (entry.portalType === 'xtream') {
++                if (entry.portalType === 'xtream' && isMerge) {
+                     await this.restoreXtreamEntry(targetId, entry);
+                 }
+                 if (
