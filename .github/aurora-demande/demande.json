@@ -1,0 +1,25 @@
+{
+ "source": "ecd48fc0764398a2b361b7fd37a8ce2f6fbb2871",
+ "lots": [],
+ "verts": [
+  { "e2e": "apps/web-e2e/src/aurora-telephone-mini.e2e.ts", "sorte": "web", "telephone": false }
+ ],
+ "fausses": [
+  {
+   "id": "mini-1",
+   "e2e": "apps/web-e2e/src/aurora-telephone-mini.e2e.ts",
+   "sorte": "web",
+   "telephone": false,
+   "nom": "mini-1 : le mini n'est plus la mesure de ses boutons",
+   "lieu": { "fichier": "apps/web-e2e/src/aurora-telephone-mini.e2e.ts", "de": 153, "a": 270 }
+  },
+  {
+   "id": "mini-2",
+   "e2e": "apps/web-e2e/src/aurora-telephone-mini.e2e.ts",
+   "sorte": "web",
+   "telephone": false,
+   "nom": "mini-2 : la pause garde 46 px",
+   "lieu": { "fichier": "apps/web-e2e/src/aurora-telephone-mini.e2e.ts", "de": 153, "a": 270 }
+  }
+ ]
+}
