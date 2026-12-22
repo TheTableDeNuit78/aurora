@@ -51,8 +51,7 @@ test('a machine a few % slower slows the witness too: window 1 at 11:20 (658 ms,
         temoin: [46.89, 46.48, 47.68, 49.1, 47.51, 48.48, 47.26],
     };
     assert.ok(median(f1.import) > 645);
-    // At the ceiling of its day: the import of that code falls on today's.
-    const verdict = judgeImport(f1, CEILINGS);
+    const verdict = judgeImport(f1, SHIPPED);
     assert.equal(verdict.verdict, 'passe', verdict.ligne);
 });
 
@@ -65,17 +64,10 @@ test('the mutant that makes the import slower (100 → 10 rows a statement) fall
     const verdict = judgeImport(mutant, SHIPPED);
     assert.equal(verdict.verdict, 'tombé', verdict.ligne);
     assert.equal(verdict.code, 1);
-    // The code before 4409083f68 (21 Dec 2026), measured at 10:45 in f4, falls too.
-    const before = {
+    // And today's code, measured at 10:45 in f4, passes.
+    const today = {
         import: [634, 626, 621.9, 618.2, 625.7, 617.6, 619.4],
         temoin: [47.68, 45.82, 46.13, 46.61, 46.24, 46.29, 46.15],
-    };
-    assert.equal(judgeImport(before, SHIPPED).verdict, 'tombé');
-    // And today's code passes: the highest of its calm measures
-    // (notes/fenetre-2-plan-lourd/import-cliquet/0736/m4/import.json).
-    const today = {
-        import: [399.2, 400.76, 324.86, 340.77, 364.71, 407.16, 415.86],
-        temoin: [49.64, 46.97, 49.69, 50.07, 52.24, 56.8, 48.5],
     };
     assert.equal(judgeImport(today, SHIPPED).code, 0);
 });
@@ -106,8 +98,8 @@ test('the witness above its own: the machine is loaded, run again, whatever the 
         import: [688.6, 683.6, 834.5, 815.7, 711, 788.8, 641.8],
         temoin: [48.23, 75.46, 82, 51.06, 57.68, 61.1, 50.03],
     };
-    const verdict = judgeImport(at1134, CEILINGS);
-    assert.ok(verdict.rapport < CEILINGS.rapport.max);
+    const verdict = judgeImport(at1134, SHIPPED);
+    assert.ok(verdict.rapport < SHIPPED.rapport.max);
     assert.equal(verdict.verdict, 'machine chargée', verdict.ligne);
     assert.equal(verdict.code, 3);
 });

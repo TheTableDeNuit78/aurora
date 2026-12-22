@@ -4,7 +4,6 @@ import {
     Signal,
     computed,
     effect,
-    forwardRef,
     inject,
     input,
     output,
@@ -17,15 +16,10 @@ import { InlinePlayerPhone } from '../portal-inline-player/inline-player-phone';
 import { segmentsEnd } from '../player-controls/controls-timeline';
 import type { PlayerTimelineSegment } from '../player-controls/player-controls.model';
 import {
-    PLAYER_LIVE_PROGRAMME,
-    type PlayerLiveProgrammeHost,
-} from '../player-controls/player-live-programme';
-import {
     LiveMiniView,
     LivePlayerProgramme,
     LivePlayerReading,
     liveMiniView,
-    programmeOnClock,
 } from './live-player-desktop';
 
 /** The PC mini's clock: its programme's bar and time move each second. */
@@ -64,19 +58,10 @@ export function playerPhoneMedia(): Signal<boolean> {
  * the programme on air, the channel under it, the programme's bar and time,
  * the « Direct » pill (`live-player-desktop.ts`). Changing Direct's category
  * is the same page: no mini.
- *
- * 5-BARRE-PROGRAMME-F5 — the big player inside it draws the programme on air
- * on its bar (`onAir`), on a PC as on a phone.
  */
 @Directive({
     selector: '[appLivePlayerPhone]',
     exportAs: 'livePlayerPhone',
-    providers: [
-        {
-            provide: PLAYER_LIVE_PROGRAMME,
-            useExisting: forwardRef(() => LivePlayerPhoneDirective),
-        },
-    ],
     host: {
         '[class.live-player-phone]': 'active()',
         '[class.player-shell--phone]': 'active()',
@@ -94,7 +79,7 @@ export function playerPhoneMedia(): Signal<boolean> {
         '[attr.data-testid]': "mini() ? 'mini-player' : null",
     },
 })
-export class LivePlayerPhoneDirective implements PlayerLiveProgrammeHost {
+export class LivePlayerPhoneDirective {
     /** The stream playing; another one tapped under the mini plays big. */
     readonly stream = input('', { alias: 'appLivePlayerPhone' });
     /** The channel's name, on top of the big player. */
@@ -118,13 +103,6 @@ export class LivePlayerPhoneDirective implements PlayerLiveProgrammeHost {
      * the host stops its channel, as its own back does.
      */
     readonly closed = output<void>({ alias: 'livePlayerClosed' });
-
-    /** The programme on air for the big player's bar; none for an archive. */
-    readonly onAir = computed(() =>
-        this.archive()
-            ? null
-            : programmeOnClock(this.programme(), this.epgOffset())
-    );
 
     readonly phone = new InlinePlayerPhone();
     /** Full screen on a phone: a stream, and not docked by the guide. */

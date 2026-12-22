@@ -68,7 +68,10 @@ test('shares confirmed synthetic M3U history and preserves import, ordering, cle
         const { instanceId } = await (
             await fetch(`${server.apiUrl}/v1/instance`)
         ).json();
-        const { id: sourceId } = await server.firstSource();
+        const inventory = await (
+            await fetch(`${server.apiUrl}/v1/sources`)
+        ).json();
+        const sourceId = inventory.entries[0].source.id;
         const read = async () =>
             await (
                 await fetch(`${server.apiUrl}/v1/history/sources/${sourceId}`, {

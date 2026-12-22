@@ -424,6 +424,10 @@ describe('SettingsComponent form', () => {
                 '[data-test-id="settings-unsaved-bar"]'
             );
 
+        it('stays hidden while the form is pristine', () => {
+            expect(unsavedBar()).toBeNull();
+        });
+
         it('appears once an edit lands and survives a section switch', () => {
             component.settingsForm.get('coverSize')?.setValue('large');
             component.settingsForm.markAsDirty();
@@ -440,8 +444,7 @@ describe('SettingsComponent form', () => {
             expect(component.settingsForm.dirty).toBe(true);
         });
 
-        it('stays hidden while the form is pristine, and hides again after a successful save', async () => {
-            expect(unsavedBar()).toBeNull();
+        it('hides again after a successful save', async () => {
             settingsStore.updateSettings.mockResolvedValue(undefined);
             const save = jest.spyOn(component.form, 'save');
             component.settingsForm.get('coverSize')?.setValue('large');

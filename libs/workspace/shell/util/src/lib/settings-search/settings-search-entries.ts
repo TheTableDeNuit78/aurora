@@ -140,7 +140,6 @@ export const SETTINGS_SEARCH_ENTRIES: readonly SettingsSearchEntry[] = [
         section: 'general',
         labelKey: 'SETTINGS.HIDDEN_TITLES',
         descriptionKey: 'SETTINGS.HIDDEN_TITLES_DESCRIPTION',
-        phoneDescriptionKey: 'SETTINGS.HIDDEN_TITLES_DESCRIPTION_PHONE',
         keywords: [
             'hidden titles',
             'hide',
@@ -161,15 +160,12 @@ export const SETTINGS_SEARCH_ENTRIES: readonly SettingsSearchEntry[] = [
         descriptionKey: 'SETTINGS.COVER_SIZE_DESCRIPTION',
         keywords: ['poster', 'cover', 'grid', 'card', 'size'],
     },
-    // Not on a phone without a stylus: the titles always stay under the
-    // covers there (`CoverTitlesService`).
     {
         id: 'cover-titles',
         section: 'appearance',
         labelKey: 'SETTINGS.COVER_TITLES',
         descriptionKey: 'SETTINGS.COVER_TITLES_DESCRIPTION',
         keywords: ['poster', 'cover', 'title', 'caption'],
-        requires: ['hover-pointer'],
     },
     // Idea 4 (4-20): not on a phone held upright, whose bottom bar keeps
     // the mock-up's screens.

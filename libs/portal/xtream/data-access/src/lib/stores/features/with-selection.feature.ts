@@ -28,7 +28,6 @@ import {
     matchesCurrentSelection,
 } from './with-selection.models';
 import {
-    keptByType,
     readsShownNames,
     sortByMode,
     sortLiveByMode,
@@ -99,9 +98,10 @@ export function withSelection() {
                 parent,
                 () => runtime.supportsXtreamSqliteDataSource
             );
-            const getVisibleContentForType = keptByType((contentType) =>
-                withoutSections(contentType, shown.streams(contentType))
-            );
+            const getVisibleContentForType = (
+                contentType: ContentType
+            ): XtreamSelectionItem[] =>
+                withoutSections(contentType, shown.streams(contentType));
 
             /** Titles of one type, in the order its screen asks for. */
             const inOrder = (

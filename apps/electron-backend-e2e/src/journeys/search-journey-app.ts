@@ -53,9 +53,9 @@ import type {
  * page's own field, which left the app.
  *
  * Main-process activity (bridge calls, SQL statements) is sampled before
- * every keystroke, so the record can show what each key caused: the account's
- * search runs a query at each letter from the third on
- * (5-RECHERCHE-FILTRES-F3). Contract: docs/architecture/performance-journeys.md.
+ * every keystroke, so the record can show what each key caused: with the
+ * shell's debounce, only the last interval should run a query. Contract:
+ * docs/architecture/performance-journeys.md.
  */
 export const SEARCH_JOURNEY_MAIN_IPC_STATE_KEY =
     '__iptvnatorJourneySearchMainIpcCapture';
@@ -65,7 +65,7 @@ export const SEARCH_JOURNEY_PORTAL_NAME = 'Journey search portal';
  * matches 170 series titles, more than the first page of 100.
  */
 export const SEARCH_JOURNEY_QUERY = 'system';
-/** Well below the 300 ms the URL waits for a pause, like steady typing. */
+/** Well below the shell's 300 ms input debounce, like steady typing. */
 export const SEARCH_JOURNEY_KEY_DELAY_MS = 100;
 const QUIET_MS = 1_000;
 const QUIET_POLL_MS = 100;

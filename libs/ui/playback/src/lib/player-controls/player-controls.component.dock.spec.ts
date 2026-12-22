@@ -13,10 +13,6 @@ import type {
     PlayerControlsState,
     PlayerController,
 } from './player-controls.model';
-import {
-    PLAYER_LIVE_PROGRAMME,
-    type PlayerLiveProgramme,
-} from './player-live-programme';
 
 type ResizeCallback = (entries: ResizeObserverEntry[]) => void;
 
@@ -56,8 +52,6 @@ describe('PlayerControlsComponent dock', () => {
     let fixture: ComponentFixture<PlayerControlsComponent>;
     let component: PlayerControlsComponent;
     let fake: ReturnType<typeof createFakeController>;
-    /** What a live page says is on air; null as without a guide. */
-    const onAir = signal<PlayerLiveProgramme | null>(null);
 
     const query = (selector: string) =>
         fixture.nativeElement.querySelector(selector) as HTMLElement | null;
@@ -105,11 +99,7 @@ describe('PlayerControlsComponent dock', () => {
         localStorage.removeItem('volume');
         await TestBed.configureTestingModule({
             imports: [PlayerControlsComponent, TranslateModule.forRoot()],
-            providers: [
-                { provide: PLAYER_LIVE_PROGRAMME, useValue: { onAir } },
-            ],
         }).compileComponents();
-        onAir.set(null);
 
         const translate = TestBed.inject(TranslateService);
         translate.setTranslation('en', {
@@ -126,7 +116,6 @@ describe('PlayerControlsComponent dock', () => {
                     LIVE_STREAM: 'Live stream',
                     LIVE_BADGE: 'LIVE',
                     DURATION_UNKNOWN: 'Duration unknown',
-                    PROGRAMME_ON_AIR: '{{title}}, {{start}} to {{stop}}',
                 },
             },
         });
@@ -274,106 +263,6 @@ describe('PlayerControlsComponent dock', () => {
             expect(query('.player-controls__time--current')?.textContent).toBe(
                 '0:21'
             );
-        });
-
-        // 5-BARRE-PROGRAMME-F5 (C351 c; Hugo, #766): the guide's programme on
-        // air in place of LIVE alone, where the broadcast is by the clock.
-        describe('the programme on air, on a live channel', () => {
-            const START = new Date(2026, 11, 22, 21, 0).getTime();
-            const NEWS = {
-                title: 'Le Grand Journal',
-                startMs: START,
-                stopMs: START + 3_600_000,
-            };
-            const bar = '[data-test-id="player-controls-programme"]';
-            const clock = (part: 'start' | 'stop') =>
-                query(`[data-test-id="player-controls-programme-${part}"]`)
-                    ?.textContent?.replace(/\s/g, ' ')
-                    .trim() ?? null;
-            const filled = () =>
-                query(`${bar} .player-controls__timeline-fill`)?.style.width;
-
-            beforeEach(() => {
-                jest.useFakeTimers({ now: START + 15 * 60_000 });
-                // The engine could seek; a live stream cannot.
-                setCapabilities({ seek: true });
-                setState({ canSeek: false, isLive: true, positionSeconds: 21 });
-                onAir.set(NEWS);
-                fixture.detectChanges();
-            });
-            afterEach(() => jest.useRealTimers());
-
-            it('shows its start, how far it is, its end, then LIVE; its name for a pointer and a screen reader', () => {
-                expect(clock('start')).toBe('09:00 PM');
-                expect(clock('stop')).toBe('10:00 PM');
-                expect(filled()).toBe('25%');
-                expect(query(bar)?.getAttribute('role')).toBe('img');
-                expect(
-                    query(bar)?.getAttribute('aria-label')?.replace(/\s/g, ' ')
-                ).toBe('Le Grand Journal, 09:00 PM to 10:00 PM');
-                expect(
-                    query(
-                        `${bar} ~ .player-controls__live-badge`
-                    )?.textContent?.trim()
-                ).toBe('LIVE');
-                // Nothing to drag, and never the time watched (0:21).
-                expect(query('.player-controls__slider--timeline')).toBeNull();
-                expect(query('app-player-timeline')?.textContent).not.toContain(
-                    '0:21'
-                );
-            });
-
-            it('moves with the clock, stays full past its end until the guide names the next', () => {
-                jest.advanceTimersByTime(15 * 60_000);
-                fixture.detectChanges();
-                expect(filled()).toBe('50%');
-
-                jest.advanceTimersByTime(40 * 60_000);
-                fixture.detectChanges();
-                expect(filled()).toBe('100%');
-
-                onAir.set({
-                    title: 'Météo',
-                    startMs: NEWS.stopMs,
-                    stopMs: NEWS.stopMs + 20 * 60_000,
-                });
-                fixture.detectChanges();
-                expect(clock('start')).toBe('10:00 PM');
-                expect(clock('stop')).toBe('10:20 PM');
-                expect(filled()).toBe('50%');
-            });
-
-            it('leaves LIVE alone without a programme, and a film, an archive still loading or a seekable stream its own bar', () => {
-                onAir.set(null);
-                fixture.detectChanges();
-                expect(query(bar)).toBeNull();
-                expect(clock('start')).toBeNull();
-                expect(clock('stop')).toBeNull();
-                expect(
-                    query('.player-controls__live-badge')?.textContent?.trim()
-                ).toBe('LIVE');
-                // No clock left running for it.
-                expect(jest.getTimerCount()).toBe(0);
-
-                onAir.set(NEWS);
-                for (const [isLive, canSeek] of [
-                    [false, true],
-                    [false, false],
-                    [true, true],
-                ]) {
-                    setState({
-                        canSeek,
-                        isLive,
-                        durationSeconds: 200,
-                        positionSeconds: 50,
-                    });
-                    fixture.detectChanges();
-                    expect(query(bar)).toBeNull();
-                    expect(
-                        query('.player-controls__slider--timeline')
-                    ).not.toBeNull();
-                }
-            });
         });
 
         it('draws the progress fill and knob from the timeline progress', () => {

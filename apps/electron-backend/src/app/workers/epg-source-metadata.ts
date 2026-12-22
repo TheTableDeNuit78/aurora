@@ -1,13 +1,9 @@
 import type BetterSqlite3 from 'better-sqlite3';
 
-/**
- * Called inside the source-clear transaction, before deleting its provenance.
- * `emptied` selects the channels whose programmes of this source left earlier.
- */
+/** Called inside the source-clear transaction, before deleting its provenance. */
 export function restoreSurvivingChannelMetadata(
     db: BetterSqlite3.Database,
-    sourceUrl: string,
-    emptied = 'SELECT NULL'
+    sourceUrl: string
 ): void {
     // Existing global rows cannot be backfilled: their last metadata writer may
     // differ from source_url. Only imports recorded in the ledger prove origin.
@@ -31,7 +27,6 @@ export function restoreSurvivingChannelMetadata(
         WHERE source_url = @sourceUrl
             OR id IN (SELECT channel_id FROM epg_channel_sources WHERE source_url = @sourceUrl)
             OR id IN (SELECT channel_id FROM epg_programs WHERE source_url = @sourceUrl)
-            OR id IN (${emptied})
     `
     ).run({ sourceUrl });
 }

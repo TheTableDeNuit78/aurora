@@ -95,9 +95,7 @@ import {
     type FullscreenChannelPanelContext,
     type FullscreenChannelPanelHost,
     PLAYER_CHANNEL_ZAP,
-    PLAYER_LIVE_PROGRAMME,
     type PlayerChannelZapHost,
-    programmeOnClock,
     SidebarComponent,
     WebPlayerViewComponent,
 } from '@iptvnator/ui/playback';
@@ -205,11 +203,6 @@ function isInsideScrollableRegion(
         // channel list (see the `fullscreenChannelPanel` template).
         {
             provide: FULLSCREEN_CHANNEL_PANEL,
-            useExisting: forwardRef(() => VideoPlayerComponent),
-        },
-        // The programme on air on the live player's bar (`onAir`).
-        {
-            provide: PLAYER_LIVE_PROGRAMME,
             useExisting: forwardRef(() => VideoPlayerComponent),
         },
         // The player's « suivant » / « précédent » walk this page's list in
@@ -348,10 +341,6 @@ export class VideoPlayerComponent
                 epgProviderClockMs(this.epgNowMs(), this.epgOffsetMinutes())
             ) ??
             null
-    );
-    /** 5-BARRE-PROGRAMME-F5: it, on the live player's bar. */
-    readonly onAir = computed(() =>
-        programmeOnClock(this.guideNowPlayingProgram(), this.epgOffsetMinutes())
     );
     readonly archivePlaybackAvailable = computed(() =>
         isM3uCatchupPlaybackSupported(this.activeChannel())

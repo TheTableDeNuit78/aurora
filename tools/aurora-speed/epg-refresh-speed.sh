@@ -6,7 +6,7 @@
 # and says so when he started meanwhile. One heavy command at a time.
 # Usage: bash tools/aurora-speed/epg-refresh-speed.sh [out dir] [rounds] [--avant]
 #   → out in <main>/.aurora/speed-locks/<YYYYMMDD-HHMM>-epg-refresh/ by default. EPG_REFRESH_CEILINGS=<file> judges on another
-#   ceilings file; EPG_REFRESH_CEILINGS=- only measures (to set a ceiling). --avant also times the import that writes every programme again.
+#   ceilings file; EPG_REFRESH_CEILINGS=- only measures (to set a ceiling). --avant also times the trigger before 4-17.
 # Exit: 0 the lock holds, 1 it falls, 3 the machine is loaded (run again), 5 Hugo plays, 6 he played meanwhile, 2 the bench failed.
 set -u
 HERE=$(cd "$(dirname "$0")" && pwd)
