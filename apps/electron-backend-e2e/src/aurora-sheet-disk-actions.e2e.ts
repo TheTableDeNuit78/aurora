@@ -12,7 +12,6 @@ import {
     waitForXtreamWorkspaceReady,
     type LaunchedElectronApp,
 } from './electron-test-fixtures';
-import { goBackFromDetail } from './dashboard-e2e-flows';
 import { startDownload } from './downloads.e2e-support';
 import { openDownloads } from './workspace-bar.helpers';
 
@@ -250,11 +249,11 @@ async function settled(page: Page): Promise<void> {
 }
 
 test.describe('Film sheet « ⋯ »: the file on the disk (S2-15)', () => {
-    test('@downloads @electron « Supprimer du disque » asks, then the recycle bin or for good, a refused bin erasing nothing; « Retélécharger » puts the old file in the recycle bin and downloads the film again', async ({
+    test('@downloads @electron « Supprimer du disque » asks, then the recycle bin or for good; a refused bin erases nothing', async ({
         dataDir,
         request,
     }) => {
-        test.setTimeout(300_000);
+        test.setTimeout(240_000);
         await resetMockServers(request, ['xtream']);
         const media = await createMutableTextServer('H'.repeat(3000), {
             contentType: 'video/mp4',
@@ -274,165 +273,171 @@ test.describe('Film sheet « ⋯ »: the file on the disk (S2-15)', () => {
                     title: FILM,
                 });
 
-            await test.step('« Supprimer du disque » asks, then the recycle bin or for good; a refused bin erases nothing', async () => {
-                // Not downloaded yet: neither row.
-                await openFilmSheet(page);
-                await openMenu(page);
-                await expect(
-                    menuRow(page, 'vod-menu-remove-from-disk')
-                ).toHaveCount(0);
-                await expect(menuRow(page, 'vod-menu-redownload')).toHaveCount(
-                    0
-                );
-                await page.keyboard.press('Escape');
+            // Not downloaded yet: neither row.
+            await openFilmSheet(page);
+            await openMenu(page);
+            await expect(
+                menuRow(page, 'vod-menu-remove-from-disk')
+            ).toHaveCount(0);
+            await expect(menuRow(page, 'vod-menu-redownload')).toHaveCount(0);
+            await page.keyboard.press('Escape');
 
-                await download();
-                const first = await finished(page, playlistId, xtreamId);
-                expect(first.filePath.startsWith(folder)).toBe(true);
+            await download();
+            const first = await finished(page, playlistId, xtreamId);
+            expect(first.filePath.startsWith(folder)).toBe(true);
 
-                // Both rows, last, the old « Supprimer du disque » red; its
-                // tooltip is the file's path.
-                await openMenu(page);
-                const remove = menuRow(page, 'vod-menu-remove-from-disk');
-                const again = menuRow(page, 'vod-menu-redownload');
-                await expect(again).toHaveText(/Download again/);
-                await expect(remove).toHaveText(/Delete from disk/);
-                const colour = await remove.evaluate((element) => {
-                    const probe = document.createElement('span');
-                    probe.style.color = 'var(--app-danger-text)';
-                    element.appendChild(probe);
-                    const danger = getComputedStyle(probe).color;
-                    probe.remove();
-                    return { row: getComputedStyle(element).color, danger };
-                });
-                expect(colour.row).toBe(colour.danger);
-                // S2-16, I4: the old `#ff5d67` itself (fiche-film.md:459).
-                expect(colour.row).toBe('rgb(255, 93, 103)');
-                expect(
-                    await again.evaluate((e) => getComputedStyle(e).color)
-                ).not.toBe(colour.danger);
-                await remove.hover();
-                await expect(page.locator('.mat-mdc-tooltip')).toContainText(
-                    first.filePath,
-                    { timeout: 5_000 }
-                );
-                await settled(page);
-                await page.screenshot({
-                    path: test.info().outputPath('fiche-menu-disque.png'),
-                });
-
-                // The dialog names the film and its file; Cancel touches nothing.
-                await remove.click();
-                const box = page.locator('mat-dialog-container');
-                await expect(box).toContainText(
-                    `Delete “${FILM}” from the disk?`
-                );
-                await expect(box.getByTestId('disk-removal-path')).toHaveText(
-                    first.filePath
-                );
-                await expect(
-                    box.getByTestId('disk-removal-cancel')
-                ).toBeFocused();
-                await settled(page);
-                await page.screenshot({
-                    path: test
-                        .info()
-                        .outputPath('fiche-supprimer-du-disque.png'),
-                });
-                await box.getByTestId('disk-removal-cancel').click();
-                await expect(box).toHaveCount(0);
-                expect(existsSync(first.filePath)).toBe(true);
-                expect((await fakeBin(app)).taken).toEqual([]);
-
-                // Windows refuses the bin: nothing is erased, the row stays.
-                await refuseBin(app, true);
-                await openMenu(page);
-                await menuRow(page, 'vod-menu-remove-from-disk').click();
-                await box.getByTestId('disk-removal-trash').click();
-                await expect(snack(page)).toContainText(
-                    `“${FILM}” stayed on the disk: Windows refused the recycle bin; nothing was erased`
-                );
-                expect(existsSync(first.filePath)).toBe(true);
-                expect(await rowsOfFilm(page, playlistId, xtreamId)).toBe(1);
-                await closeSnack(page);
-
-                // The bin takes it: the file is in the (fake) bin, the row gone,
-                // and the rows leave the « ⋯ ».
-                await refuseBin(app, false);
-                await openMenu(page);
-                await menuRow(page, 'vod-menu-remove-from-disk').click();
-                await box.getByTestId('disk-removal-trash').click();
-                await expect(snack(page)).toContainText(
-                    `“${FILM}” is in the recycle bin`
-                );
-                expect(existsSync(first.filePath)).toBe(false);
-                expect((await fakeBin(app)).taken).toEqual([first.filePath]);
-                expect(readdirSync(bin)).toHaveLength(1);
-                await expect
-                    .poll(() => rowsOfFilm(page, playlistId, xtreamId))
-                    .toBe(0);
-                await closeSnack(page);
-                await openMenu(page);
-                await expect(
-                    menuRow(page, 'vod-menu-remove-from-disk')
-                ).toHaveCount(0);
-                await page.keyboard.press('Escape');
-
-                // For good: erased, never through the bin.
-                await download();
-                const second = await finished(page, playlistId, xtreamId);
-                await openMenu(page);
-                await menuRow(page, 'vod-menu-remove-from-disk').click();
-                await box.getByTestId('disk-removal-permanent').click();
-                await expect(snack(page)).toContainText(
-                    `“${FILM}” was erased from the disk`
-                );
-                expect(existsSync(second.filePath)).toBe(false);
-                expect((await fakeBin(app)).taken).toEqual([first.filePath]);
-                expect(readdirSync(bin)).toHaveLength(1);
-                await expect
-                    .poll(() => rowsOfFilm(page, playlistId, xtreamId))
-                    .toBe(0);
+            // Both rows, last, the old « Supprimer du disque » red; its
+            // tooltip is the file's path.
+            await openMenu(page);
+            const remove = menuRow(page, 'vod-menu-remove-from-disk');
+            const again = menuRow(page, 'vod-menu-redownload');
+            await expect(again).toHaveText(/Download again/);
+            await expect(remove).toHaveText(/Delete from disk/);
+            const colour = await remove.evaluate((element) => {
+                const probe = document.createElement('span');
+                probe.style.color = 'var(--app-danger-text)';
+                element.appendChild(probe);
+                const danger = getComputedStyle(probe).color;
+                probe.remove();
+                return { row: getComputedStyle(element).color, danger };
+            });
+            expect(colour.row).toBe(colour.danger);
+            // S2-16, I4: the old `#ff5d67` itself (fiche-film.md:459).
+            expect(colour.row).toBe('rgb(255, 93, 103)');
+            expect(
+                await again.evaluate((e) => getComputedStyle(e).color)
+            ).not.toBe(colour.danger);
+            await remove.hover();
+            await expect(page.locator('.mat-mdc-tooltip')).toContainText(
+                first.filePath,
+                { timeout: 5_000 }
+            );
+            await settled(page);
+            await page.screenshot({
+                path: test.info().outputPath('fiche-menu-disque.png'),
             });
 
-            await test.step('« Retélécharger » puts the old file in the recycle bin and downloads the film again', async () => {
-                await closeSnack(page);
-                await goBackFromDetail(page);
-                await download();
-                const before = await finished(page, playlistId, xtreamId);
-                const binned = (await fakeBin(app)).taken;
-                // The sheet opened while its file is already on the disk.
-                await openFilmSheet(page);
-                await openMenu(page);
-                const again = menuRow(page, 'vod-menu-redownload');
-                await again.hover();
-                await expect(page.locator('.mat-mdc-tooltip')).toContainText(
-                    'Moves the current file to the recycle bin, then downloads the movie again',
-                    { timeout: 5_000 }
-                );
-
-                // No dialog: straight to the queue.
-                await again.click();
-                await expect(snack(page)).toContainText(
-                    `“${FILM}” is queued again; the old file is in the recycle bin`
-                );
-                await expect(page.locator('mat-dialog-container')).toHaveCount(
-                    0
-                );
-                await expect
-                    .poll(async () => (await fakeBin(app)).taken)
-                    .toEqual([...binned, before.filePath]);
-
-                // The same row comes back finished, its file on the disk again.
-                const after = await finished(page, playlistId, xtreamId);
-                expect(after.id).toBe(before.id);
-                expect(await rowsOfFilm(page, playlistId, xtreamId)).toBe(1);
-                await closeSnack(page);
-                await openMenu(page);
-                await expect(
-                    menuRow(page, 'vod-menu-remove-from-disk')
-                ).toHaveCount(1);
+            // The dialog names the film and its file; Cancel touches nothing.
+            await remove.click();
+            const box = page.locator('mat-dialog-container');
+            await expect(box).toContainText(`Delete “${FILM}” from the disk?`);
+            await expect(box.getByTestId('disk-removal-path')).toHaveText(
+                first.filePath
+            );
+            await expect(box.getByTestId('disk-removal-cancel')).toBeFocused();
+            await settled(page);
+            await page.screenshot({
+                path: test.info().outputPath('fiche-supprimer-du-disque.png'),
             });
+            await box.getByTestId('disk-removal-cancel').click();
+            await expect(box).toHaveCount(0);
+            expect(existsSync(first.filePath)).toBe(true);
+            expect((await fakeBin(app)).taken).toEqual([]);
+
+            // Windows refuses the bin: nothing is erased, the row stays.
+            await refuseBin(app, true);
+            await openMenu(page);
+            await menuRow(page, 'vod-menu-remove-from-disk').click();
+            await box.getByTestId('disk-removal-trash').click();
+            await expect(snack(page)).toContainText(
+                `“${FILM}” stayed on the disk: Windows refused the recycle bin; nothing was erased`
+            );
+            expect(existsSync(first.filePath)).toBe(true);
+            expect(await rowsOfFilm(page, playlistId, xtreamId)).toBe(1);
+            await closeSnack(page);
+
+            // The bin takes it: the file is in the (fake) bin, the row gone,
+            // and the rows leave the « ⋯ ».
+            await refuseBin(app, false);
+            await openMenu(page);
+            await menuRow(page, 'vod-menu-remove-from-disk').click();
+            await box.getByTestId('disk-removal-trash').click();
+            await expect(snack(page)).toContainText(
+                `“${FILM}” is in the recycle bin`
+            );
+            expect(existsSync(first.filePath)).toBe(false);
+            expect((await fakeBin(app)).taken).toEqual([first.filePath]);
+            expect(readdirSync(bin)).toHaveLength(1);
+            await expect
+                .poll(() => rowsOfFilm(page, playlistId, xtreamId))
+                .toBe(0);
+            await closeSnack(page);
+            await openMenu(page);
+            await expect(
+                menuRow(page, 'vod-menu-remove-from-disk')
+            ).toHaveCount(0);
+            await page.keyboard.press('Escape');
+
+            // For good: erased, never through the bin.
+            await download();
+            const second = await finished(page, playlistId, xtreamId);
+            await openMenu(page);
+            await menuRow(page, 'vod-menu-remove-from-disk').click();
+            await box.getByTestId('disk-removal-permanent').click();
+            await expect(snack(page)).toContainText(
+                `“${FILM}” was erased from the disk`
+            );
+            expect(existsSync(second.filePath)).toBe(false);
+            expect((await fakeBin(app)).taken).toEqual([first.filePath]);
+            expect(readdirSync(bin)).toHaveLength(1);
+            await expect
+                .poll(() => rowsOfFilm(page, playlistId, xtreamId))
+                .toBe(0);
+        } finally {
+            await closeElectronApp(app);
+            await media.close();
+        }
+    });
+
+    test('@downloads @electron « Retélécharger » puts the old file in the recycle bin and downloads the film again', async ({
+        dataDir,
+        request,
+    }) => {
+        test.setTimeout(180_000);
+        await resetMockServers(request, ['xtream']);
+        const media = await createMutableTextServer('R'.repeat(3000), {
+            contentType: 'video/mp4',
+            resourcePath: '/media/black-harbor-again.mp4',
+        });
+        const { app, page, folder } = await prepare(dataDir, 'sheet-again');
+        try {
+            const playlistId = await getPlaylistId(page);
+            const xtreamId = await filmXtreamId(page, playlistId);
+            await startDownload(page, {
+                downloadFolder: folder,
+                url: media.resourceUrl,
+                playlistId,
+                xtreamId,
+                contentType: 'vod',
+                title: FILM,
+            });
+            const before = await finished(page, playlistId, xtreamId);
+            await openFilmSheet(page);
+            await openMenu(page);
+            const again = menuRow(page, 'vod-menu-redownload');
+            await again.hover();
+            await expect(page.locator('.mat-mdc-tooltip')).toContainText(
+                'Moves the current file to the recycle bin, then downloads the movie again',
+                { timeout: 5_000 }
+            );
+
+            // No dialog: straight to the queue.
+            await again.click();
+            await expect(snack(page)).toContainText(
+                `“${FILM}” is queued again; the old file is in the recycle bin`
+            );
+            await expect(page.locator('mat-dialog-container')).toHaveCount(0);
+            expect((await fakeBin(app)).taken).toEqual([before.filePath]);
+
+            // The same row comes back finished, its file on the disk again.
+            const after = await finished(page, playlistId, xtreamId);
+            expect(after.id).toBe(before.id);
+            expect(await rowsOfFilm(page, playlistId, xtreamId)).toBe(1);
+            await closeSnack(page);
+            await openMenu(page);
+            await expect(
+                menuRow(page, 'vod-menu-remove-from-disk')
+            ).toHaveCount(1);
         } finally {
             await closeElectronApp(app);
             await media.close();
