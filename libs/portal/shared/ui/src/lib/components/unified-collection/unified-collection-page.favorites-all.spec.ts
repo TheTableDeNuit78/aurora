@@ -100,6 +100,15 @@ describe('UnifiedCollectionPageComponent — Favourites « Tout »', () => {
                 '.collection-header-actions mat-icon[data-mat-icon-name="delete_sweep"]'
             )
         ).toBeNull();
+
+        // Another order: the tiles have it at once, nothing read again.
+        const sort = fixture.componentInstance.favoritesSort;
+        const order = sort.mode();
+        sort.setMode('name-desc');
+        fixture.detectChanges();
+        expect(families()?.sortMode()).toBe('name-desc');
+        expect(fixture.componentInstance.isLoading()).toBe(false);
+        sort.setMode(order);
     });
 
     it('keeps the pills’ place while loading, never IPTVnator’s switch; the history its bar’s', () => {

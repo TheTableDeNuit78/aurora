@@ -33,6 +33,7 @@ import {
     PortalCollectionContextService,
     buildStandardCollectionCategories,
     createPortalCollectionContext,
+    injectListSearchTerm,
     queryParamSignal,
 } from '@iptvnator/portal/shared/util';
 import type { XtreamCategory } from '@iptvnator/shared/interfaces';
@@ -128,9 +129,7 @@ export class DownloadsComponent {
         this.route.paramMap.pipe(map((params) => params.get('id') ?? '')),
         { initialValue: this.route.snapshot.params['id'] ?? '' }
     );
-    readonly searchTerm = queryParamSignal(this.route, 'q', (value) =>
-        (value ?? '').trim()
-    );
+    readonly searchTerm = injectListSearchTerm(this.route);
     /**
      * The page's own field (C200 b, Hugo, 29 Nov 2026 at 18:05: « Q2, oui »):
      * while the bar's magnifier looks through the whole account, this one

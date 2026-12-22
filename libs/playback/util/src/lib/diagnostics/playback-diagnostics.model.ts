@@ -114,8 +114,6 @@ export interface PlaybackMoment {
      * to ask the server for new bytes (a jump beyond what it held).
      */
     readonly positionBuffered: boolean;
-    /** Set only when true: he had paused it (never restarted by itself). */
-    readonly paused?: true;
 }
 
 export const HlsPlaybackDisposition = {

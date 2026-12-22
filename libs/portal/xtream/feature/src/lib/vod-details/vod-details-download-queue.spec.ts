@@ -64,6 +64,10 @@ describe('VodDetailsDownloadsService — « Télécharger »', () => {
                         isPaused: () => false,
                         getDownloadByContent: () => rows()[0],
                         startDownload,
+                        resumeDownloadByContent: jest
+                            .fn()
+                            .mockResolvedValueOnce({ success: true })
+                            .mockResolvedValue({ success: false }),
                     },
                 },
                 {
@@ -93,6 +97,7 @@ describe('VodDetailsDownloadsService — « Télécharger »', () => {
                 MOVIE_ALREADY_QUEUED: 'Déjà dans la file',
                 MOVIE_QUEUE_FAILED:
                     'Le film n’a pas pu être ajouté aux téléchargements.',
+                ACTION_FAILED: 'Échec de l’action',
             },
         });
         translate.use('fr');
@@ -138,11 +143,16 @@ describe('VodDetailsDownloadsService — « Télécharger »', () => {
         await service.start(film);
         await service.start(film);
         await service.start(film);
+        // « Reprendre »: one taken says nothing, the next is refused.
+        await service.resumePaused();
+        expect(open).toHaveBeenCalledTimes(3);
+        await service.resumePaused();
 
         expect(open.mock.calls.map(([text]) => text)).toEqual([
             'Le film n’a pas pu être ajouté aux téléchargements.',
             'Déjà dans la file',
             'Le film n’a pas pu être ajouté aux téléchargements.',
+            'Échec de l’action',
         ]);
         expect(service.isAdding()).toBe(false);
     });
@@ -152,6 +162,9 @@ describe('VodDetailsDownloadsService — « Télécharger »', () => {
             { status: 'queued' },
         ]);
         const { service } = setup(jest.fn(), rows);
+        expect(service.isQueued()).toBe(true);
+        // « Reprendre » pressed: still paused for the engine, no longer here.
+        rows.set([{ status: 'paused' }]);
         expect(service.isQueued()).toBe(true);
         rows.set([{ status: 'downloading' }]);
         expect(service.isQueued()).toBe(false);

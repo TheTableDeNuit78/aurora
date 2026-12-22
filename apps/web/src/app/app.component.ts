@@ -47,6 +47,7 @@ import { HostedMirrorIncomingService } from './services/hosted-mirror-incoming.s
 import { AppStartupStatusComponent } from './app-startup-status.component';
 import { PhoneTurnBackComponent } from './phone-turn-back.component';
 import { syncDocumentLanguage } from './services/document-language';
+import { startGuideAgeChecks } from './services/guide-age-checks';
 import { SourceSyncStatusComponent } from './source-sync-status.component';
 import { TvCastBarComponent } from './tv-cast-bar.component';
 
@@ -118,6 +119,12 @@ export class AppComponent implements OnInit {
         startHiddenToTrayPause();
         startTvBarWatch();
         syncDocumentLanguage();
+        startGuideAgeChecks(
+            () =>
+                void this.fetchStaleEpgData(
+                    this.epgSources.getFetchableSourceUrls()
+                )
+        );
 
         // Playlist files the OS asked us to open (command line argument, file
         // association) are resolved in the main process and queued there until
@@ -175,8 +182,7 @@ export class AppComponent implements OnInit {
                     // The switch re-renders every date with the new locale;
                     // its data is a lazy chunk that must be registered first.
                     void this.dateLocales.use(resolvedLang);
-                    if (this.epgBridge.supportsImport)
-                        void this.fetchStaleEpgData();
+                    void this.fetchStaleEpgData();
                 }
             });
     }
@@ -184,10 +190,16 @@ export class AppComponent implements OnInit {
     /**
      * Fetches EPG data only for URLs that have stale or missing data.
      * Data is considered fresh if updated within the last 12 hours.
+     * The playlists' own guides are read at the launch by the M3U effects.
      */
-    private async fetchStaleEpgData(): Promise<void> {
+    private async fetchStaleEpgData(
+        playlistGuides: string[] = []
+    ): Promise<void> {
+        if (!this.epgBridge.supportsImport) return;
         await this.settingsStore.loadSettings();
-        const urls = this.settingsStore.epgUrl();
+        const urls = [
+            ...new Set([...this.settingsStore.epgUrl(), ...playlistGuides]),
+        ];
         if (urls.length === 0) return;
 
         const revision = this.epgSources.revision();
