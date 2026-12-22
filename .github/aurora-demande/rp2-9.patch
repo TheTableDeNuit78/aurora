@@ -1,0 +1,12 @@
+diff --git a/libs/portal/xtream/data-access/src/lib/stores/xtream-kept-sheets.ts b/libs/portal/xtream/data-access/src/lib/stores/xtream-kept-sheets.ts
+index baadd8756..b07e4ead1 100644
+--- a/libs/portal/xtream/data-access/src/lib/stores/xtream-kept-sheets.ts
++++ b/libs/portal/xtream/data-access/src/lib/stores/xtream-kept-sheets.ts
+@@ -281,6 +281,6 @@ export class XtreamKeptSheets {
+         );
+         if (!this.tmdb.isEnabled() || !rows.some((row) => row.merge)) return;
+         const matches = await this.tmdb.getMatches?.();
+-        if (matches) this.tmdbSheet.restore(playlistId, rows, matches);
++        if (matches) return;
+     }
+ }

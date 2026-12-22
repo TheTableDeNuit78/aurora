@@ -55,7 +55,7 @@ import { createCategoryContentShowcase } from './category-content-showcase';
 import { createCatalogShowcaseToolbar } from './catalog-showcase-toolbar';
 import { createCatalogPhoneSheets } from './catalog-phone-sheets';
 import { type CategoryContentItem } from './category-content-item';
-import { scrollForNewList } from './catalog-new-list-scroll';
+import { createCatalogListPlace } from './catalog-list-place';
 
 @Component({
     selector: 'app-category-content-view',
@@ -233,24 +233,20 @@ export class CategoryContentViewComponent implements OnInit, OnDestroy {
             this.watchFilter.value() ?? '',
         ].join('|');
     });
-    private previousGridResetKey: string | null = null;
+    /** The list on show, on its account: what outlives the page is kept by it. */
+    private readonly listKey = () =>
+        `${this.catalog.playlist()?.id ?? ''}|${this.gridResetKey()}`;
+    /** Where the list stands in the grid, a new one under the filters (4-11). */
+    private readonly listPlace = createCatalogListPlace(
+        () => this.gridList(),
+        () => this.gridResetKey(),
+        this.listKey
+    );
     private hasAttemptedScrollRestore = false;
-    /**
-     * The grid's last reported offset. On destroy the view is already
-     * detached from the document, where `scrollTop` reads 0, so the hook
-     * saves this instead. Scroll events do not bubble but can be captured.
-     */
-    private lastGridScrollTop = 0;
-    private readonly trackGridScroll = (event: Event) => {
-        const target = event.target;
-        if (target instanceof HTMLElement && target.matches('app-grid-list')) {
-            this.lastGridScrollTop = target.scrollTop;
-        }
-    };
     /** The title at the top, past the page (4-12-RETOUR-REGLAGES-F4). */
     private readonly topTitles = createCatalogTopTitleReturn(
         () => this.gridList(),
-        () => `${this.catalog.playlist()?.id ?? ''}|${this.gridResetKey()}`
+        this.listKey
     );
     private readonly routeCategory = signal<{ id: string | null } | null>(null);
     private initializedRoute: {
@@ -260,17 +256,6 @@ export class CategoryContentViewComponent implements OnInit, OnDestroy {
     } | null = null;
 
     constructor() {
-        const host = this.host.nativeElement;
-        host.addEventListener('scroll', this.trackGridScroll, {
-            capture: true,
-            passive: true,
-        });
-        this.destroyRef.onDestroy(() =>
-            host.removeEventListener('scroll', this.trackGridScroll, {
-                capture: true,
-            })
-        );
-
         effect(() => {
             const category = this.routeCategory();
             if (!category || this.catalog.routeReady?.() === false) {
@@ -311,16 +296,7 @@ export class CategoryContentViewComponent implements OnInit, OnDestroy {
             });
         });
 
-        effect(() => {
-            const resetKey = this.gridResetKey();
-            if (
-                this.previousGridResetKey !== null &&
-                this.previousGridResetKey !== resetKey
-            ) {
-                this.scrollGridToTop();
-            }
-            this.previousGridResetKey = resetKey;
-        });
+        effect(() => this.listPlace.show(this.gridResetKey()));
 
         // One-shot scroll restore after a detail round-trip: once the list is
         // rendered (not loading, no detail overlay), ask the facade for a
@@ -345,6 +321,7 @@ export class CategoryContentViewComponent implements OnInit, OnDestroy {
             this.hasAttemptedScrollRestore = true;
             const scrollTop =
                 this.catalog.consumeSavedScrollPosition?.() ?? null;
+            const unplaced = untracked(() => this.listPlace.takeUnplaced());
             if ((scrollTop ?? 0) <= 0 && !this.focus.pending()) {
                 return;
             }
@@ -353,7 +330,10 @@ export class CategoryContentViewComponent implements OnInit, OnDestroy {
             // window, one to apply the offset to the grown grid.
             requestAnimationFrame(() => {
                 requestAnimationFrame(() => {
-                    if (scrollTop !== null) this.topTitles.restore(scrollTop);
+                    if (scrollTop !== null) {
+                        this.topTitles.restore(scrollTop);
+                        if (unplaced) this.listPlace.placeNew();
+                    }
                     // The title at the top is kept, not the focused card.
                     // Its focus ring drawn (back by the keyboard), that
                     // card is brought whole into the view; back by the
@@ -405,16 +385,11 @@ export class CategoryContentViewComponent implements OnInit, OnDestroy {
     ngOnDestroy(): void {
         // Leaving the list without opening a detail (e.g. switching portal
         // tabs) still snapshots the spot; the facade validates the selection
-        // before ever restoring it. Angular detaches the view's DOM before
-        // this hook runs, and a detached grid reports a scrollTop of 0, so
-        // the tracked offset stands in for it.
+        // before ever restoring it.
         if (!this.selectedItem()) {
-            const grid = this.gridElement();
-            if (grid) {
-                this.catalog.saveScrollPosition?.(
-                    grid.isConnected ? grid.scrollTop : this.lastGridScrollTop
-                );
-            }
+            const scrollTop = this.listPlace.leave();
+            if (scrollTop !== null)
+                this.catalog.saveScrollPosition?.(scrollTop);
         }
     }
 
@@ -466,16 +441,6 @@ export class CategoryContentViewComponent implements OnInit, OnDestroy {
         return this.host.nativeElement.querySelector(
             'app-grid-list'
         ) as HTMLElement | null;
-    }
-
-    private scrollGridToTop(): void {
-        // 4-11: a new list starts under the filters, not on the showcase
-        // (`catalog-new-list-scroll`). The offset is kept at once: a grid
-        // already there fires no scroll event for this call.
-        scrollForNewList(
-            this.gridElement(),
-            (top) => (this.lastGridScrollTop = top)
-        );
     }
 
     private clearPageQueryParam(): void {

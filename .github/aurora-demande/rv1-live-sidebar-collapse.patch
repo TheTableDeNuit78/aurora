@@ -1,0 +1,14 @@
+diff --git a/libs/portal/shared/ui/src/lib/components/unified-collection/unified-collection-clear-action.ts b/libs/portal/shared/ui/src/lib/components/unified-collection/unified-collection-clear-action.ts
+index cf85b34b6..ebb9af887 100644
+--- a/libs/portal/shared/ui/src/lib/components/unified-collection/unified-collection-clear-action.ts
++++ b/libs/portal/shared/ui/src/lib/components/unified-collection/unified-collection-clear-action.ts
+@@ -71,8 +71,7 @@ export function createClearCollectionAction(options: {
+                         return;
+                     }
+ 
+-                    options.dropCurrentType();
+-                    options.data.removeRecentItemsBatch(itemsToRemove);
++                    return;
+                 },
+             });
+         },

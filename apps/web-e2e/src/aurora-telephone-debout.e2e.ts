@@ -101,21 +101,20 @@ test.describe('@telephone le téléphone tenu debout', () => {
 });
 
 test.describe('@telephone jamais le PC', () => {
-    test.use({ viewport: { width: 1280, height: 800 } });
+    for (const [nom, ecran] of [
+        ['le PC', { viewport: { width: 1280, height: 800 } }],
+        ['une fenêtre basse du PC', { viewport: COUCHE }],
+    ] as const) {
+        test.describe(`${nom}`, () => {
+            test.use(ecran);
 
-    test('le PC, puis une fenêtre basse du PC : pas de voile', async ({
-        page,
-    }) => {
-        await preparer(page);
-        await expect(page.getByTestId('bar-tab-home')).toBeVisible();
-        // Jamais chargé : son code et sa feuille restent hors du
-        // démarrage du PC (le cliquet des octets).
-        await expect(voile(page)).toHaveCount(0);
-
-        // L'app démarrée dans une fenêtre aussi basse qu'un téléphone couché.
-        await page.setViewportSize(COUCHE);
-        await page.reload();
-        await expect(page.getByTestId('bar-tab-home')).toBeVisible();
-        await expect(voile(page)).toHaveCount(0);
-    });
+            test(`${nom} : pas de voile`, async ({ page }) => {
+                await preparer(page);
+                await expect(page.getByTestId('bar-tab-home')).toBeVisible();
+                // Jamais chargé : son code et sa feuille restent hors du
+                // démarrage du PC (le cliquet des octets).
+                await expect(voile(page)).toHaveCount(0);
+            });
+        });
+    }
 });

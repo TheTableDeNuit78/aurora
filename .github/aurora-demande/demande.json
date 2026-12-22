@@ -1,659 +1,114 @@
 {
- "source": "b6a376bb0710a283e56caab12fd6413d10a6621c",
+ "source": "e0dd60a7f321ee8dffec5601272dc18c92d6afeb",
  "lots": [
-  "2e16d8f37c..b6a376bb07"
+  "f98d3c6d05..70059b0c52"
  ],
  "verts": [
   {
-   "e2e": "apps/web-e2e/src/aurora-telephone-chaines.e2e.ts",
-   "sorte": "web",
+   "e2e": "apps/electron-backend-e2e/src/aurora-movie-sheet-look.e2e.ts",
+   "sorte": "electron",
    "telephone": false
   },
   {
-   "e2e": "apps/web-e2e/src/aurora-telephone-compte-plein.e2e.ts",
-   "sorte": "web",
+   "e2e": "apps/electron-backend-e2e/src/aurora-series-opening-wait.e2e.ts",
+   "sorte": "electron",
    "telephone": false
   },
   {
-   "e2e": "apps/web-e2e/src/aurora-telephone-debout.e2e.ts",
-   "sorte": "web",
+   "e2e": "apps/electron-backend-e2e/src/live-sidebar-collapse.e2e.ts",
+   "sorte": "electron",
    "telephone": false
   },
   {
-   "e2e": "apps/web-e2e/src/aurora-telephone-direct-cadenas.e2e.ts",
-   "sorte": "web",
+   "e2e": "apps/electron-backend-e2e/src/recent.e2e.ts",
+   "sorte": "electron",
    "telephone": false
   },
   {
-   "e2e": "apps/web-e2e/src/aurora-telephone-direct-lecteur-stalker-favoris.e2e.ts",
-   "sorte": "web",
-   "telephone": false
-  },
-  {
-   "e2e": "apps/web-e2e/src/aurora-telephone-direct-lecteur.e2e.ts",
-   "sorte": "web",
-   "telephone": false
-  },
-  {
-   "e2e": "apps/web-e2e/src/aurora-telephone-langue.e2e.ts",
-   "sorte": "web",
-   "telephone": false
-  },
-  {
-   "e2e": "apps/web-e2e/src/aurora-telephone-lecteur.e2e.ts",
-   "sorte": "web",
-   "telephone": false
-  },
-  {
-   "e2e": "apps/web-e2e/src/aurora-telephone-mini.e2e.ts",
-   "sorte": "web",
-   "telephone": false
-  },
-  {
-   "e2e": "apps/web-e2e/src/aurora-telephone-sous-titres.e2e.ts",
-   "sorte": "web",
-   "telephone": false
-  },
-  {
-   "e2e": "apps/web-e2e/src/aurora-telephone-verrou.e2e.ts",
-   "sorte": "web",
-   "telephone": false
-  },
-  {
-   "e2e": "apps/web-e2e/src/aurora-telephone-voile.e2e.ts",
-   "sorte": "web",
-   "telephone": false
-  },
-  {
-   "e2e": "apps/web-e2e/src/phone-audio-relay.e2e.ts",
-   "sorte": "web",
-   "telephone": false
-  },
-  {
-   "e2e": "apps/web-e2e/src/phone-stream-probe.e2e.ts",
+   "e2e": "apps/web-e2e/src/aurora-telephone-films-liste-neuve.e2e.ts",
    "sorte": "web",
    "telephone": false
   }
  ],
  "fausses": [
   {
-   "id": "v1-aurora-telephone-chaines",
-   "e2e": "apps/web-e2e/src/aurora-telephone-chaines.e2e.ts",
+   "id": "v1-aurora-movie-sheet-look",
+   "e2e": "apps/electron-backend-e2e/src/aurora-movie-sheet-look.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "nom": "",
+   "lieu": null
+  },
+  {
+   "id": "v1-recent",
+   "e2e": "apps/electron-backend-e2e/src/recent.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "nom": "",
+   "lieu": null
+  },
+  {
+   "id": "rv1-live-sidebar-collapse",
+   "e2e": "apps/electron-backend-e2e/src/live-sidebar-collapse.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "nom": "",
+   "lieu": null
+  },
+  {
+   "id": "rv2-aurora-telephone-films-liste-neuve",
+   "e2e": "apps/web-e2e/src/aurora-telephone-films-liste-neuve.e2e.ts",
    "sorte": "web",
    "telephone": false,
    "nom": "",
    "lieu": null
   },
   {
-   "id": "v1-aurora-telephone-compte-plein",
-   "e2e": "apps/web-e2e/src/aurora-telephone-compte-plein.e2e.ts",
-   "sorte": "web",
+   "id": "rp1-5",
+   "e2e": "apps/electron-backend-e2e/src/aurora-movie-sheet-look.e2e.ts",
+   "sorte": "electron",
    "telephone": false,
-   "nom": "",
-   "lieu": null
-  },
-  {
-   "id": "v1-aurora-telephone-debout",
-   "e2e": "apps/web-e2e/src/aurora-telephone-debout.e2e.ts",
-   "sorte": "web",
-   "telephone": false,
-   "nom": "",
-   "lieu": null
-  },
-  {
-   "id": "v1-aurora-telephone-direct-cadenas",
-   "e2e": "apps/web-e2e/src/aurora-telephone-direct-cadenas.e2e.ts",
-   "sorte": "web",
-   "telephone": false,
-   "nom": "",
-   "lieu": null
-  },
-  {
-   "id": "v1-aurora-telephone-direct-lecteur-stalker-favoris",
-   "e2e": "apps/web-e2e/src/aurora-telephone-direct-lecteur-stalker-favoris.e2e.ts",
-   "sorte": "web",
-   "telephone": false,
-   "nom": "",
-   "lieu": null
-  },
-  {
-   "id": "v1-aurora-telephone-direct-lecteur",
-   "e2e": "apps/web-e2e/src/aurora-telephone-direct-lecteur.e2e.ts",
-   "sorte": "web",
-   "telephone": false,
-   "nom": "",
-   "lieu": null
-  },
-  {
-   "id": "v1-aurora-telephone-langue",
-   "e2e": "apps/web-e2e/src/aurora-telephone-langue.e2e.ts",
-   "sorte": "web",
-   "telephone": false,
-   "nom": "",
-   "lieu": null
-  },
-  {
-   "id": "v1-aurora-telephone-lecteur",
-   "e2e": "apps/web-e2e/src/aurora-telephone-lecteur.e2e.ts",
-   "sorte": "web",
-   "telephone": false,
-   "nom": "",
-   "lieu": null
-  },
-  {
-   "id": "v1-aurora-telephone-mini",
-   "e2e": "apps/web-e2e/src/aurora-telephone-mini.e2e.ts",
-   "sorte": "web",
-   "telephone": false,
-   "nom": "",
-   "lieu": null
-  },
-  {
-   "id": "v1-aurora-telephone-sous-titres",
-   "e2e": "apps/web-e2e/src/aurora-telephone-sous-titres.e2e.ts",
-   "sorte": "web",
-   "telephone": false,
-   "nom": "",
-   "lieu": null
-  },
-  {
-   "id": "v1-aurora-telephone-verrou",
-   "e2e": "apps/web-e2e/src/aurora-telephone-verrou.e2e.ts",
-   "sorte": "web",
-   "telephone": false,
-   "nom": "",
-   "lieu": null
-  },
-  {
-   "id": "v1-aurora-telephone-voile",
-   "e2e": "apps/web-e2e/src/aurora-telephone-voile.e2e.ts",
-   "sorte": "web",
-   "telephone": false,
-   "nom": "",
-   "lieu": null
-  },
-  {
-   "id": "v1-phone-audio-relay",
-   "e2e": "apps/web-e2e/src/phone-audio-relay.e2e.ts",
-   "sorte": "web",
-   "telephone": false,
-   "nom": "",
-   "lieu": null
-  },
-  {
-   "id": "v1-phone-stream-probe",
-   "e2e": "apps/web-e2e/src/phone-stream-probe.e2e.ts",
-   "sorte": "web",
-   "telephone": false,
-   "nom": "",
-   "lieu": null
-  },
-  {
-   "id": "p1-0",
-   "e2e": "apps/web-e2e/src/aurora-telephone-chaines.e2e.ts",
-   "sorte": "web",
-   "telephone": false,
-   "nom": "chaînes, la ligne : 75 px au lieu de 71",
+   "nom": "« Titres similaires » is the old row, right under the head",
    "lieu": {
-    "fichier": "apps/web-e2e/src/aurora-telephone-chaines.e2e.ts",
-    "de": 68,
-    "a": 140
+    "fichier": "apps/electron-backend-e2e/src/aurora-movie-sheet-look.e2e.ts",
+    "de": 971,
+    "a": 972
    }
   },
   {
-   "id": "p1-1",
-   "e2e": "apps/web-e2e/src/aurora-telephone-chaines.e2e.ts",
-   "sorte": "web",
+   "id": "rp1-6",
+   "e2e": "apps/electron-backend-e2e/src/aurora-movie-sheet-look.e2e.ts",
+   "sorte": "electron",
    "telephone": false,
-   "nom": "chaînes, l'étoile : la toucher ouvre aussi la chaîne",
+   "nom": "its row overflows, with the old thin bar",
    "lieu": {
-    "fichier": "apps/web-e2e/src/aurora-telephone-chaines.e2e.ts",
-    "de": 140,
-    "a": 149
+    "fichier": "apps/electron-backend-e2e/src/aurora-movie-sheet-look.e2e.ts",
+    "de": 986,
+    "a": 987
    }
   },
   {
-   "id": "p1-3",
-   "e2e": "apps/web-e2e/src/aurora-telephone-mini.e2e.ts",
-   "sorte": "web",
+   "id": "rp1-7",
+   "e2e": "apps/electron-backend-e2e/src/aurora-movie-sheet-look.e2e.ts",
+   "sorte": "electron",
    "telephone": false,
-   "nom": "mini, ‹ : le mini en bas à gauche",
+   "nom": "in French, its genres and TMDB’s role words are French, the names kept",
    "lieu": {
-    "fichier": "apps/web-e2e/src/aurora-telephone-mini.e2e.ts",
-    "de": 155,
-    "a": 189
+    "fichier": "apps/electron-backend-e2e/src/aurora-movie-sheet-look.e2e.ts",
+    "de": 1036,
+    "a": 1037
    }
   },
   {
-   "id": "p1-4",
-   "e2e": "apps/web-e2e/src/aurora-telephone-mini.e2e.ts",
-   "sorte": "web",
+   "id": "rp2-9",
+   "e2e": "apps/electron-backend-e2e/src/aurora-series-opening-wait.e2e.ts",
+   "sorte": "electron",
    "telephone": false,
-   "nom": "mini, « en grand » : la fiche gardée ne revient pas",
+   "nom": "a film and a series opened before a restart show TMDB at once after it",
    "lieu": {
-    "fichier": "apps/web-e2e/src/aurora-telephone-mini.e2e.ts",
-    "de": 189,
-    "a": 208
-   }
-  },
-  {
-   "id": "p1-5",
-   "e2e": "apps/web-e2e/src/aurora-telephone-mini.e2e.ts",
-   "sorte": "web",
-   "telephone": false,
-   "nom": "mini, l'autre fiche : ouverte, elle vide le film de la première",
-   "lieu": {
-    "fichier": "apps/web-e2e/src/aurora-telephone-mini.e2e.ts",
-    "de": 208,
-    "a": 234
-   }
-  },
-  {
-   "id": "p1-7",
-   "e2e": "apps/web-e2e/src/aurora-telephone-direct-lecteur.e2e.ts",
-   "sorte": "web",
-   "telephone": false,
-   "nom": "Direct, tout l’écran : le nom de la chaîne à côté de ‹, plus dessous",
-   "lieu": {
-    "fichier": "apps/web-e2e/src/aurora-telephone-direct-lecteur.e2e.ts",
-    "de": 167,
-    "a": 194
-   }
-  },
-  {
-   "id": "p1-8",
-   "e2e": "apps/web-e2e/src/aurora-telephone-direct-lecteur.e2e.ts",
-   "sorte": "web",
-   "telephone": false,
-   "nom": "Direct, le mini : −10 s sur une chaîne en direct",
-   "lieu": {
-    "fichier": "apps/web-e2e/src/aurora-telephone-direct-lecteur.e2e.ts",
-    "de": 194,
-    "a": 249
-   }
-  },
-  {
-   "id": "p1-9",
-   "e2e": "apps/web-e2e/src/aurora-telephone-direct-lecteur.e2e.ts",
-   "sorte": "web",
-   "telephone": false,
-   "nom": "Direct, le retour d'Android : il arrête la chaîne",
-   "lieu": {
-    "fichier": "apps/web-e2e/src/aurora-telephone-direct-lecteur.e2e.ts",
-    "de": 249,
-    "a": 258
-   }
-  },
-  {
-   "id": "p1-10",
-   "e2e": "apps/web-e2e/src/aurora-telephone-direct-lecteur.e2e.ts",
-   "sorte": "web",
-   "telephone": false,
-   "nom": "Direct, une autre chaîne : elle reste en petit",
-   "lieu": {
-    "fichier": "apps/web-e2e/src/aurora-telephone-direct-lecteur.e2e.ts",
-    "de": 258,
-    "a": 268
-   }
-  },
-  {
-   "id": "p1-12",
-   "e2e": "apps/web-e2e/src/aurora-telephone-direct-cadenas.e2e.ts",
-   "sorte": "web",
-   "telephone": false,
-   "nom": "cadenas du Direct : verrouillé, aucune couche sur le lecteur",
-   "lieu": {
-    "fichier": "apps/web-e2e/src/aurora-telephone-direct-cadenas.e2e.ts",
-    "de": 149,
-    "a": 218
-   }
-  },
-  {
-   "id": "p1-13",
-   "e2e": "apps/web-e2e/src/aurora-telephone-direct-cadenas.e2e.ts",
-   "sorte": "web",
-   "telephone": false,
-   "nom": "cadenas du Direct, plein écran : le cadenas n’y est plus",
-   "lieu": {
-    "fichier": "apps/web-e2e/src/aurora-telephone-direct-cadenas.e2e.ts",
-    "de": 218,
-    "a": 264
-   }
-  },
-  {
-   "id": "p1-14",
-   "e2e": "apps/web-e2e/src/aurora-telephone-direct-cadenas.e2e.ts",
-   "sorte": "web",
-   "telephone": false,
-   "nom": "cadenas du Direct, couché : le cadenas sous le nom",
-   "lieu": {
-    "fichier": "apps/web-e2e/src/aurora-telephone-direct-cadenas.e2e.ts",
-    "de": 264,
-    "a": 296
-   }
-  },
-  {
-   "id": "p1-16",
-   "e2e": "apps/web-e2e/src/aurora-telephone-voile.e2e.ts",
-   "sorte": "web",
-   "telephone": false,
-   "nom": "barre du haut : la page défilée, elle ne se voile plus",
-   "lieu": {
-    "fichier": "apps/web-e2e/src/aurora-telephone-voile.e2e.ts",
-    "de": 185,
-    "a": 210
-   }
-  },
-  {
-   "id": "p1-18",
-   "e2e": "apps/web-e2e/src/aurora-telephone-debout.e2e.ts",
-   "sorte": "web",
-   "telephone": false,
-   "nom": "téléphone debout : le PC charge le voile dans sa grande fenêtre",
-   "lieu": {
-    "fichier": "apps/web-e2e/src/aurora-telephone-debout.e2e.ts",
-    "de": 111,
-    "a": 115
-   }
-  },
-  {
-   "id": "p1-20",
-   "e2e": "apps/web-e2e/src/aurora-telephone-langue.e2e.ts",
-   "sorte": "web",
-   "telephone": false,
-   "nom": "français seul : Séries montre toutes les langues",
-   "lieu": {
-    "fichier": "apps/web-e2e/src/aurora-telephone-langue.e2e.ts",
-    "de": 207,
-    "a": 213
-   }
-  },
-  {
-   "id": "p1-21",
-   "e2e": "apps/web-e2e/src/aurora-telephone-langue.e2e.ts",
-   "sorte": "web",
-   "telephone": false,
-   "nom": "français seul, décoché : les autres langues ne reviennent pas",
-   "lieu": {
-    "fichier": "apps/web-e2e/src/aurora-telephone-langue.e2e.ts",
-    "de": 213,
-    "a": 220
-   }
-  },
-  {
-   "id": "p1-23",
-   "e2e": "apps/web-e2e/src/aurora-telephone-compte-plein.e2e.ts",
-   "sorte": "web",
-   "telephone": false,
-   "nom": "compte plein : le PC tient la place, la feuille dit « un autre appareil »",
-   "lieu": {
-    "fichier": "apps/web-e2e/src/aurora-telephone-compte-plein.e2e.ts",
-    "de": 168,
-    "a": 220
-   }
-  },
-  {
-   "id": "p1-25",
-   "e2e": "apps/web-e2e/src/aurora-telephone-direct-lecteur-stalker-favoris.e2e.ts",
-   "sorte": "web",
-   "telephone": false,
-   "nom": "Direct de Stalker, la grille : elle part sous le lecteur",
-   "lieu": {
-    "fichier": "apps/web-e2e/src/aurora-telephone-direct-lecteur-stalker-favoris.e2e.ts",
-    "de": 150,
-    "a": 159
-   }
-  },
-  {
-   "id": "p1-26",
-   "e2e": "apps/web-e2e/src/aurora-telephone-direct-lecteur-stalker-favoris.e2e.ts",
-   "sorte": "web",
-   "telephone": false,
-   "nom": "Direct de Stalker, une catégorie : le guide du PC sous le mini",
-   "lieu": {
-    "fichier": "apps/web-e2e/src/aurora-telephone-direct-lecteur-stalker-favoris.e2e.ts",
-    "de": 159,
-    "a": 176
-   }
-  },
-  {
-   "id": "p1-28",
-   "e2e": "apps/web-e2e/src/aurora-telephone-verrou.e2e.ts",
-   "sorte": "web",
-   "telephone": false,
-   "nom": "cadenas : le rond ne part plus au bout de 3 s",
-   "lieu": {
-    "fichier": "apps/web-e2e/src/aurora-telephone-verrou.e2e.ts",
-    "de": 150,
-    "a": 242
-   }
-  },
-  {
-   "id": "p1-29",
-   "e2e": "apps/web-e2e/src/aurora-telephone-verrou.e2e.ts",
-   "sorte": "web",
-   "telephone": false,
-   "nom": "cadenas, le bouton : il ne redresse plus l'écran",
-   "lieu": {
-    "fichier": "apps/web-e2e/src/aurora-telephone-verrou.e2e.ts",
-    "de": 242,
-    "a": 276
-   }
-  },
-  {
-   "id": "p1-30",
-   "e2e": "apps/web-e2e/src/aurora-telephone-verrou.e2e.ts",
-   "sorte": "web",
-   "telephone": false,
-   "nom": "cadenas, plein écran : il n'y est plus",
-   "lieu": {
-    "fichier": "apps/web-e2e/src/aurora-telephone-verrou.e2e.ts",
-    "de": 276,
-    "a": 377
-   }
-  },
-  {
-   "id": "p1-32",
-   "e2e": "apps/web-e2e/src/aurora-telephone-lecteur.e2e.ts",
-   "sorte": "web",
-   "telephone": false,
-   "nom": "lecteur debout : ‹ à 24 px du bord",
-   "lieu": {
-    "fichier": "apps/web-e2e/src/aurora-telephone-lecteur.e2e.ts",
-    "de": 414,
-    "a": 465
-   }
-  },
-  {
-   "id": "p1-33",
-   "e2e": "apps/web-e2e/src/aurora-telephone-lecteur.e2e.ts",
-   "sorte": "web",
-   "telephone": false,
-   "nom": "lecteur tourné : ‹ à 30 px du bord",
-   "lieu": {
-    "fichier": "apps/web-e2e/src/aurora-telephone-lecteur.e2e.ts",
-    "de": 465,
-    "a": 495
-   }
-  },
-  {
-   "id": "p1-34",
-   "e2e": "apps/web-e2e/src/aurora-telephone-lecteur.e2e.ts",
-   "sorte": "web",
-   "telephone": false,
-   "nom": "lecteur, le temps debout : « fini à » trop loin du reste",
-   "lieu": {
-    "fichier": "apps/web-e2e/src/aurora-telephone-lecteur.e2e.ts",
-    "de": 495,
-    "a": 511
-   }
-  },
-  {
-   "id": "p1-35",
-   "e2e": "apps/web-e2e/src/aurora-telephone-lecteur.e2e.ts",
-   "sorte": "web",
-   "telephone": false,
-   "nom": "lecteur, le mini : tourné, le voile ne vient plus",
-   "lieu": {
-    "fichier": "apps/web-e2e/src/aurora-telephone-lecteur.e2e.ts",
-    "de": 511,
-    "a": 534
-   }
-  },
-  {
-   "id": "p1-36",
-   "e2e": "apps/web-e2e/src/aurora-telephone-lecteur.e2e.ts",
-   "sorte": "web",
-   "telephone": false,
-   "nom": "lecteur, ✕ du mini : il ne ferme plus le film",
-   "lieu": {
-    "fichier": "apps/web-e2e/src/aurora-telephone-lecteur.e2e.ts",
-    "de": 534,
-    "a": 547
-   }
-  },
-  {
-   "id": "p1-37",
-   "e2e": "apps/web-e2e/src/aurora-telephone-lecteur.e2e.ts",
-   "sorte": "web",
-   "telephone": false,
-   "nom": "lecteur tourné, les pastilles : absentes à 844 px",
-   "lieu": {
-    "fichier": "apps/web-e2e/src/aurora-telephone-lecteur.e2e.ts",
-    "de": 547,
-    "a": 620
-   }
-  },
-  {
-   "id": "p1-38",
-   "e2e": "apps/web-e2e/src/aurora-telephone-lecteur.e2e.ts",
-   "sorte": "web",
-   "telephone": false,
-   "nom": "lecteur, l'erreur du film : la barre du haut revient sur l'écran d'erreur",
-   "lieu": {
-    "fichier": "apps/web-e2e/src/aurora-telephone-lecteur.e2e.ts",
-    "de": 620,
-    "a": 643
-   }
-  },
-  {
-   "id": "p1-39",
-   "e2e": "apps/web-e2e/src/aurora-telephone-lecteur.e2e.ts",
-   "sorte": "web",
-   "telephone": false,
-   "nom": "lecteur, l'épisode : le fondu de la fiche piège le lecteur sous la liste",
-   "lieu": {
-    "fichier": "apps/web-e2e/src/aurora-telephone-lecteur.e2e.ts",
-    "de": 648,
-    "a": 681
-   }
-  },
-  {
-   "id": "p1-40",
-   "e2e": "apps/web-e2e/src/aurora-telephone-lecteur.e2e.ts",
-   "sorte": "web",
-   "telephone": false,
-   "nom": "lecteur, l'erreur de l'épisode : la 2e ligne du titre passe sur l'écran d'erreur",
-   "lieu": {
-    "fichier": "apps/web-e2e/src/aurora-telephone-lecteur.e2e.ts",
-    "de": 681,
-    "a": 712
-   }
-  },
-  {
-   "id": "p1-41",
-   "e2e": "apps/web-e2e/src/aurora-telephone-lecteur.e2e.ts",
-   "sorte": "web",
-   "telephone": false,
-   "nom": "lecteur du PC, les pastilles : absentes en grand",
-   "lieu": {
-    "fichier": "apps/web-e2e/src/aurora-telephone-lecteur.e2e.ts",
-    "de": 718,
-    "a": 736
-   }
-  },
-  {
-   "id": "p1-43",
-   "e2e": "apps/web-e2e/src/aurora-telephone-sous-titres.e2e.ts",
-   "sorte": "web",
-   "telephone": false,
-   "nom": "sous-titres, debout : le film repart du début",
-   "lieu": {
-    "fichier": "apps/web-e2e/src/aurora-telephone-sous-titres.e2e.ts",
-    "de": 292,
-    "a": 383
-   }
-  },
-  {
-   "id": "p1-44",
-   "e2e": "apps/web-e2e/src/aurora-telephone-sous-titres.e2e.ts",
-   "sorte": "web",
-   "telephone": false,
-   "nom": "sous-titres, couché : ⚙ ne les propose plus",
-   "lieu": {
-    "fichier": "apps/web-e2e/src/aurora-telephone-sous-titres.e2e.ts",
-    "de": 292,
-    "a": 383
-   }
-  },
-  {
-   "id": "p1-45",
-   "e2e": "apps/web-e2e/src/aurora-telephone-sous-titres.e2e.ts",
-   "sorte": "web",
-   "telephone": false,
-   "nom": "sous-titres d'emblée : la réponse du PC est perdue, ⚙ ne les nomme plus",
-   "lieu": {
-    "fichier": "apps/web-e2e/src/aurora-telephone-sous-titres.e2e.ts",
-    "de": 383,
-    "a": 456
-   }
-  },
-  {
-   "id": "p1-46",
-   "e2e": "apps/web-e2e/src/aurora-telephone-sous-titres.e2e.ts",
-   "sorte": "web",
-   "telephone": false,
-   "nom": "sous-titres, les noms : la redite et le format du fournisseur reviennent",
-   "lieu": {
-    "fichier": "apps/web-e2e/src/aurora-telephone-sous-titres.e2e.ts",
-    "de": 456,
-    "a": 520
-   }
-  },
-  {
-   "id": "p1-47",
-   "e2e": "apps/web-e2e/src/aurora-telephone-sous-titres.e2e.ts",
-   "sorte": "web",
-   "telephone": false,
-   "nom": "la langue du film (C416 A) : le relais repart dans le 1er son",
-   "lieu": {
-    "fichier": "apps/web-e2e/src/aurora-telephone-sous-titres.e2e.ts",
-    "de": 543,
-    "a": 623
-   }
-  },
-  {
-   "id": "p1-49",
-   "e2e": "apps/web-e2e/src/phone-audio-relay.e2e.ts",
-   "sorte": "web",
-   "telephone": false,
-   "nom": "son du PC : un épisode annoncé en AC-3 part du fournisseur",
-   "lieu": {
-    "fichier": "apps/web-e2e/src/phone-audio-relay.e2e.ts",
-    "de": 199,
-    "a": 253
-   }
-  },
-  {
-   "id": "p1-51",
-   "e2e": "apps/web-e2e/src/phone-stream-probe.e2e.ts",
-   "sorte": "web",
-   "telephone": false,
-   "nom": "sonde du PC : « aucune connexion » est perdu en route",
-   "lieu": {
-    "fichier": "apps/web-e2e/src/phone-stream-probe.e2e.ts",
-    "de": 202,
-    "a": 260
+    "fichier": "apps/electron-backend-e2e/src/aurora-series-opening-wait.e2e.ts",
+    "de": 863,
+    "a": 864
    }
   }
  ]

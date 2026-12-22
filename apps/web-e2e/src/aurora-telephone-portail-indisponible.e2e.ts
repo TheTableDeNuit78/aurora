@@ -182,97 +182,98 @@ async function releveGrilles(page: Page): Promise<string> {
 }
 
 test.describe('@telephone le portail indisponible : le catalogue du PC reste affiché @self-hosted', () => {
-    // Pas en série : les deux essais tournent l'un après l'autre dans le même
-    // worker (fullyParallel est éteint), et l'un qui tombe ne saute plus
-    // l'autre — sur l'ancien code, chacun doit tomber pour sa raison.
     test.skip(
         ({ browserName }) => browserName !== 'chromium',
         'One shared server database; touch emulation targets Chromium'
     );
 
-    test('Direct montre les chaînes du PC sous « Portal unavailable », pas 0', async ({
+    test('Direct, puis Films, montrent le catalogue du PC sous « Portal unavailable »', async ({
         browser,
         request,
     }) => {
-        test.setTimeout(90_000);
+        test.setTimeout(150_000);
         await seedPortal(request);
         await putCatalog(request, 'live', CHAINES);
-        const { page, xtream } = await newPhoneProviderDown(browser);
-        try {
-            await page.goto(`/workspace/xtreams/${PORTAL.id}/live`);
-
-            const bandeau = page.getByTestId('xtream-offline-warning');
-            await expect(bandeau).toBeVisible({ timeout: 30_000 });
-            await expect(bandeau).toContainText('Portal unavailable');
-            const grille = page.locator('app-grid-list#live-channel-tiles');
-            await expect(
-                grille.locator('mat-card.grid-card--tile')
-            ).toHaveCount(CHAINES.length, { timeout: 20_000 });
-            for (const nom of CHAINES) await expect(grille).toContainText(nom);
-            // L'en-tête compte le compte entier (C63 A) : avant, « 0 channels ».
-            await expect(page.getByTestId('live-page-counts')).toContainText(
-                '2 channels · 2 with a guide'
-            );
-            // Le fournisseur a bien été demandé (la panne vue), et jamais
-            // pour la liste : elle vient du PC.
-            expect(xtream).not.toContain('get_live_streams');
-            expect(xtream).not.toContain('get_live_categories');
-            expect(xtream.length).toBeGreaterThan(0);
-        } finally {
-            // Prise aussi quand l'essai tombe : la capture « avant » de
-            // l'ancien code (Playwright n'en garde aucune d'un rouge ici).
-            await capture(page, 'direct-portail-indisponible.png');
-            await page.context().close();
-        }
-    });
-
-    test('Films montre les films du PC sous « Portal unavailable »', async ({
-        browser,
-        request,
-    }) => {
-        test.setTimeout(90_000);
-        await seedPortal(request);
         await putCatalog(request, 'movie', FILMS);
         const { page, xtream } = await newPhoneProviderDown(browser);
         try {
-            await page.goto(`/workspace/xtreams/${PORTAL.id}/vod`);
+            await test.step('Direct montre les chaînes du PC sous « Portal unavailable », pas 0', async () => {
+                try {
+                    await page.goto(`/workspace/xtreams/${PORTAL.id}/live`);
 
-            const bandeau = page.getByTestId('xtream-offline-warning');
-            await expect(bandeau).toBeVisible({ timeout: 30_000 });
-            await expect(bandeau).toContainText('Portal unavailable');
-            const cartes = page.locator(
-                'app-grid-list .grid-list__grid > mat-card'
-            );
-            await expect(cartes).toHaveCount(FILMS.length, {
-                timeout: 30_000,
+                    const bandeau = page.getByTestId('xtream-offline-warning');
+                    await expect(bandeau).toBeVisible({ timeout: 30_000 });
+                    await expect(bandeau).toContainText('Portal unavailable');
+                    const grille = page.locator(
+                        'app-grid-list#live-channel-tiles'
+                    );
+                    await expect(
+                        grille.locator('mat-card.grid-card--tile')
+                    ).toHaveCount(CHAINES.length, { timeout: 20_000 });
+                    for (const nom of CHAINES)
+                        await expect(grille).toContainText(nom);
+                    // L'en-tête compte le compte entier (C63 A) : avant, « 0 channels ».
+                    await expect(
+                        page.getByTestId('live-page-counts')
+                    ).toContainText('2 channels · 2 with a guide');
+                    // Le fournisseur a bien été demandé (la panne vue), et jamais
+                    // pour la liste : elle vient du PC.
+                    expect(xtream).not.toContain('get_live_streams');
+                    expect(xtream).not.toContain('get_live_categories');
+                    expect(xtream.length).toBeGreaterThan(0);
+                } finally {
+                    // Prise aussi quand l'essai tombe : la capture « avant » de
+                    // l'ancien code (Playwright n'en garde aucune d'un rouge ici).
+                    await capture(page, 'direct-portail-indisponible.png');
+                }
             });
-            // Sous la bande « Portal unavailable », la vitrine s'éteint
-            // (category-content-showcase.ts : !layout.noticeAbove()) : les
-            // cartes sont celles d'IPTVnator, sans `title` ; leur nom est
-            // écrit sous l'affiche, ou sur elle quand seules les affiches
-            // restent.
-            expect(
-                (
-                    await cartes.evaluateAll((liste) =>
-                        liste.map((c) =>
-                            (
-                                c.querySelector(
-                                    'mat-card-actions .title, .cover-title-overlay__text'
-                                )?.textContent ?? ''
-                            ).trim()
-                        )
-                    )
-                ).sort()
-            ).toEqual([...FILMS].sort());
-            expect(xtream).not.toContain('get_vod_streams');
-            expect(xtream).not.toContain('get_vod_categories');
-            expect(xtream.length).toBeGreaterThan(0);
+
+            await test.step('Films montre les films du PC sous « Portal unavailable »', async () => {
+                try {
+                    // Une séance neuve, qui n'a pas encore ouvert la liste des films ;
+                    // les requêtes de Direct ne comptent plus.
+                    xtream.length = 0;
+                    await page.goto(`/workspace/xtreams/${PORTAL.id}/vod`);
+
+                    const bandeau = page.getByTestId('xtream-offline-warning');
+                    await expect(bandeau).toBeVisible({ timeout: 30_000 });
+                    await expect(bandeau).toContainText('Portal unavailable');
+                    const cartes = page.locator(
+                        'app-grid-list .grid-list__grid > mat-card'
+                    );
+                    await expect(cartes).toHaveCount(FILMS.length, {
+                        timeout: 30_000,
+                    });
+                    // Sous la bande « Portal unavailable », la vitrine s'éteint
+                    // (category-content-showcase.ts : !layout.noticeAbove()) : les
+                    // cartes sont celles d'IPTVnator, sans `title` ; leur nom est
+                    // écrit sous l'affiche, ou sur elle quand seules les affiches
+                    // restent.
+                    expect(
+                        (
+                            await cartes.evaluateAll((liste) =>
+                                liste.map((c) =>
+                                    (
+                                        c.querySelector(
+                                            'mat-card-actions .title, .cover-title-overlay__text'
+                                        )?.textContent ?? ''
+                                    ).trim()
+                                )
+                            )
+                        ).sort()
+                    ).toEqual([...FILMS].sort());
+                    expect(xtream).not.toContain('get_vod_streams');
+                    expect(xtream).not.toContain('get_vod_categories');
+                    expect(xtream.length).toBeGreaterThan(0);
+                } finally {
+                    await capture(page, 'films-portail-indisponible.png');
+                    test.info().annotations.push({
+                        type: 'grilles',
+                        description: await releveGrilles(page),
+                    });
+                }
+            });
         } finally {
-            await capture(page, 'films-portail-indisponible.png');
-            test.info().annotations.push({
-                type: 'grilles',
-                description: await releveGrilles(page),
-            });
             await page.context().close();
         }
     });

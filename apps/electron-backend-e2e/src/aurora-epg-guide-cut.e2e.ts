@@ -428,8 +428,8 @@ function edgeLookOf(page: Page): Promise<EdgeLook> {
     });
 }
 
-test.describe('Aurora: a programme that goes on past the visible lane says « › », one begun before it keeps its words beside the column with « ‹ » (guide-tv.html:289-322, #19 of window 5)', () => {
-    test('marks only the chips across the right edge, 4px apart, wherever the lane is scrolled; slides the title and the hours beside the channel column, inside their chip, in both densities', async ({
+test.describe('Aurora: a programme that goes on past the visible lane says « › », and chips stand 4px apart (guide-tv.html:289-322)', () => {
+    test('marks only the chips across the right edge, wherever the lane is scrolled', async ({
         dataDir,
         request,
     }) => {
@@ -439,7 +439,6 @@ test.describe('Aurora: a programme that goes on past the visible lane says « �
             env: { TZ: noonTimezone() },
         });
         const page = app.mainWindow;
-        const guide = page.locator('app-epg-guide');
         try {
             await openGuide(page, request);
             const titles = await wideTitles(page);
@@ -485,8 +484,27 @@ test.describe('Aurora: a programme that goes on past the visible lane says « �
             await page.screenshot({
                 path: test.info().outputPath('guide-bord-droit.png'),
             });
+        } finally {
+            await closeElectronApp(app);
+        }
+    });
+});
 
-            // The other edge: a programme begun before the visible lane.
+test.describe('Aurora: a programme begun before the visible lane keeps its words beside the column (#19 of window 5)', () => {
+    test('slides the title and the hours beside the channel column, inside their chip, with « ‹ », in both densities', async ({
+        dataDir,
+        request,
+    }) => {
+        test.setTimeout(180_000);
+        await resetMockServers(request, ['xtream']);
+        const app = await launchElectronApp(dataDir, {
+            env: { TZ: noonTimezone() },
+        });
+        const page = app.mainWindow;
+        const guide = page.locator('app-epg-guide');
+        try {
+            await openGuide(page, request);
+
             for (const density of ['comfortable', 'compact'] as const) {
                 if (density === 'compact') {
                     await guide

@@ -1,0 +1,13 @@
+diff --git a/libs/portal/shared/util/src/lib/detail/sheet-english-words.ts b/libs/portal/shared/util/src/lib/detail/sheet-english-words.ts
+index 704dc57cf..9074b231b 100644
+--- a/libs/portal/shared/util/src/lib/detail/sheet-english-words.ts
++++ b/libs/portal/shared/util/src/lib/detail/sheet-english-words.ts
+@@ -135,7 +135,7 @@ const FRENCH_ROLE_NOTES: Readonly<Record<string, string>> = {
+ 
+ /** A title before a name, only when a capitalized name follows it. */
+ const FRENCH_ROLE_TITLES: readonly [RegExp, string][] = [
+-    [/^Uncle\s+(?=\p{Lu})/u, 'Oncle '],
++    [/^Uncle\s+(?=\p{Lu})/u, 'Uncle '],
+     [/^Aunt\s+(?=\p{Lu})/u, 'Tante '],
+     [/^Mrs\.?\s+(?=\p{Lu})/u, 'Mme '],
+     [/^Mr\.?\s+(?=\p{Lu})/u, 'M. '],

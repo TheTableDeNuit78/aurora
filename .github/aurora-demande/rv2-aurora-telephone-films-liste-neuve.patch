@@ -1,0 +1,13 @@
+diff --git a/libs/portal/catalog/feature/src/lib/category-content-view/category-content-showcase.ts b/libs/portal/catalog/feature/src/lib/category-content-view/category-content-showcase.ts
+index cbcf65259..b462f295a 100644
+--- a/libs/portal/catalog/feature/src/lib/category-content-view/category-content-showcase.ts
++++ b/libs/portal/catalog/feature/src/lib/category-content-view/category-content-showcase.ts
+@@ -166,7 +166,7 @@ export function createCategoryContentShowcase(
+     return {
+         mode,
+         /** The showcase leaves during a search, as the old one did (D558). */
+-        visible: computed(() => mode() && !page.searchTerm().trim()),
++        visible: computed(() => mode()),
+         component: component.asReadonly(),
+         /**
+          * The star on each card of the showcase grid (C68 A, Hugo, 18 Nov

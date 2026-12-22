@@ -139,10 +139,9 @@ test.describe('@telephone le cadenas du lecteur du Direct au téléphone', () =>
     test.describe('tenu debout', () => {
         test.use({ viewport: DEBOUT, hasTouch: true, isMobile: true });
 
-        test('dans le coin, sur la ligne de ‹ ; verrouillé : ni commandes ni ‹, la chaîne continue, un toucher montre le rond ; le rond déverrouille ; plein écran : le cadenas et sa couche y sont ; couché : une seule ligne ; « retour » verrouillé montre le rond, déverrouillé il met la chaîne en petit', async ({
+        test('dans le coin, sur la ligne de ‹ ; verrouillé : ni commandes ni ‹, la chaîne continue, un toucher montre le rond ; le rond déverrouille', async ({
             page,
         }) => {
-            test.setTimeout(90_000);
             await leDirect(page);
             await jouer(page);
 
@@ -214,9 +213,40 @@ test.describe('@telephone le cadenas du lecteur du Direct au téléphone', () =>
                 /player-controls__bar--visible/
             );
             expect(await enPause(page)).toBe(false);
+        });
 
-            // Plein écran : le cadenas y est ; verrouillé, la couche aussi ;
-            // le rond déverrouille.
+        test('verrouillé, « retour » ne ferme rien et montre le rond ; déverrouillé, « retour » met la chaîne en petit', async ({
+            page,
+        }) => {
+            await leDirect(page);
+            await jouer(page);
+            await toucherEnHaut(page, cadenas(page));
+            await expect(lecteur(page)).toHaveClass(/player-shell--locked/);
+            const adresse = page.url();
+            const entrees = await page.evaluate(() => history.length);
+
+            await page.goBack();
+            await expect(couche(page)).toBeVisible();
+            await expect(rond(page)).toBeVisible();
+            await expect(lecteur(page)).toHaveClass(/player-shell--locked/);
+            await expect(mini(page)).toHaveCount(0);
+            expect(page.url()).toBe(adresse);
+            expect(await page.evaluate(() => history.length)).toBe(entrees);
+            expect(await enPause(page)).toBe(false);
+
+            await rond(page).tap();
+            await expect(lecteur(page)).not.toHaveClass(/player-shell--locked/);
+            await page.goBack();
+            await expect(mini(page)).toBeVisible();
+            await expect(couche(page)).toHaveCount(0);
+            await expect(cadenas(page)).toHaveCount(0);
+        });
+
+        test('plein écran : le cadenas y est ; verrouillé, la couche aussi ; le rond déverrouille', async ({
+            page,
+        }) => {
+            await leDirect(page);
+            await jouer(page);
             await toucherEnHaut(
                 page,
                 dock(page).getByRole('button', {
@@ -256,30 +286,28 @@ test.describe('@telephone le cadenas du lecteur du Direct au téléphone', () =>
             expect(
                 await page.evaluate(() => !!document.fullscreenElement)
             ).toBe(true);
-            await page.evaluate(() => document.exitFullscreen());
-            await expect
-                .poll(() => page.evaluate(() => !!document.fullscreenElement))
-                .toBe(false);
+        });
+    });
 
-            // Couché, une seule ligne : ‹ · le nom · le cadenas, à côté du
-            // coin des commandes. Couchées, les chaînes disent « Tourne ton
-            // téléphone » : la chaîne s'est touchée debout, puis le téléphone
-            // se couche avec elle.
+    test.describe('couché', () => {
+        // Couchées, les chaînes disent « Tourne ton téléphone » : la chaîne
+        // se touche debout, puis le téléphone se couche avec elle.
+        test.use({ viewport: DEBOUT, hasTouch: true, isMobile: true });
+
+        test('une seule ligne : ‹ · le nom · le cadenas, à côté du coin des commandes', async ({
+            page,
+        }) => {
+            await leDirect(page);
+            await jouer(page);
             await page.setViewportSize(COUCHE);
             await expect(cadenas(page)).toHaveCount(1);
-            const cCouche = await boite(cadenas(page));
-            const rCouche = await boite(retour(page));
-            const nCouche = await boite(
-                page.locator('.live-player-phone__title')
-            );
-            expect(nCouche.x).toBeGreaterThan(rCouche.x + rCouche.width);
-            expect(cCouche.x).toBeGreaterThanOrEqual(nCouche.x + nCouche.width);
+            const c = await boite(cadenas(page));
+            const r = await boite(retour(page));
+            const n = await boite(page.locator('.live-player-phone__title'));
+            expect(n.x).toBeGreaterThan(r.x + r.width);
+            expect(c.x).toBeGreaterThanOrEqual(n.x + n.width);
             expect(
-                Math.abs(
-                    cCouche.y +
-                        cCouche.height / 2 -
-                        (rCouche.y + rCouche.height / 2)
-                )
+                Math.abs(c.y + c.height / 2 - (r.y + r.height / 2))
             ).toBeLessThan(4);
             await seulDansSonCoin(page);
 
@@ -288,33 +316,6 @@ test.describe('@telephone le cadenas du lecteur du Direct au téléphone', () =>
             await expect(
                 lecteur(page).locator('button').filter({ visible: true })
             ).toHaveCount(0);
-            await toucherLaVue(page);
-            await rond(page).tap();
-            await expect(lecteur(page)).not.toHaveClass(/player-shell--locked/);
-            await page.setViewportSize(DEBOUT);
-
-            // Verrouillé, « retour » ne ferme rien et montre le rond ;
-            // déverrouillé, « retour » met la chaîne en petit.
-            await toucherEnHaut(page, cadenas(page));
-            await expect(lecteur(page)).toHaveClass(/player-shell--locked/);
-            const adresse = page.url();
-            const entrees = await page.evaluate(() => history.length);
-
-            await page.goBack();
-            await expect(couche(page)).toBeVisible();
-            await expect(rond(page)).toBeVisible();
-            await expect(lecteur(page)).toHaveClass(/player-shell--locked/);
-            await expect(mini(page)).toHaveCount(0);
-            expect(page.url()).toBe(adresse);
-            expect(await page.evaluate(() => history.length)).toBe(entrees);
-            expect(await enPause(page)).toBe(false);
-
-            await rond(page).tap();
-            await expect(lecteur(page)).not.toHaveClass(/player-shell--locked/);
-            await page.goBack();
-            await expect(mini(page)).toBeVisible();
-            await expect(couche(page)).toHaveCount(0);
-            await expect(cadenas(page)).toHaveCount(0);
         });
     });
 
