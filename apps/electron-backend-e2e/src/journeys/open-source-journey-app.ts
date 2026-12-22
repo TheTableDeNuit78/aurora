@@ -18,9 +18,14 @@ import {
 } from '../performance/journey-main-ipc-capture';
 import type { JourneyMockRequestLedger } from '../performance/journey-mock-request-ledger';
 import {
+    onJourneyRendererClock,
+    readJourneyRendererClock,
+} from '../performance/journey-renderer-clock';
+import {
     armJourneyRendererProbe,
     createOpenSourceJourneyProbeOptions,
     waitForJourneyRendererProbe,
+    withJourneyDiagnosis,
     type JourneyRendererProbeState,
 } from '../performance/journey-renderer-probe';
 import type { OpenSourceJourneyMeasurement } from '../performance/open-source-journey-record';
@@ -41,10 +46,8 @@ import type { LaunchJourneySession } from './launch-journey-app';
  *
  * Until S2-6 (cfb651429, C167 b, 29 Nov 2026) the click was the portal's row
  * on Sources. « Comptes » with an account is the mock-up's poster alone now,
- * no row under it, and Hugo opens an account from the bar: the switcher
- * only activates it on a page outside an account
- * (`PlaylistContextFacade.resolveTargetCommands` returns no route there),
- * and the tab opens it. The tab is the one of the section the row used to
+ * no row under it: the account is made active there (by its card since R3),
+ * and the bar tab opens it. The tab is the one of the section the row used to
  * open (`getXtreamContentRoute`, its first enabled one), so the journey ends
  * on the same page as before.
  */
@@ -69,7 +72,9 @@ export async function measureOpenSourceJourney(
     timeoutMs: number
 ): Promise<OpenSourceJourneyMeasurement> {
     const { electronApp, mainWindow } = session;
-    const probeOptions = createOpenSourceJourneyProbeOptions();
+    const probeOptions = withJourneyDiagnosis(
+        createOpenSourceJourneyProbeOptions()
+    );
     const startClick = probeOptions.startClick;
     if (!startClick) {
         throw new Error('open-source-journey-probe-without-start');
@@ -121,6 +126,10 @@ export async function measureOpenSourceJourney(
             probeOptions.stateKey,
             timeoutMs
         );
+    // Every counter is final at the terminal: reading the clock moves none.
+    const rendererClock = await readJourneyRendererClock(() =>
+        mainWindow.evaluate(() => performance.timeOrigin + performance.now())
+    );
     const ipc = await readJourneyMainIpcCapture(
         electronApp,
         OPEN_SOURCE_JOURNEY_MAIN_IPC_STATE_KEY,
@@ -136,13 +145,16 @@ export async function measureOpenSourceJourney(
     // The journey starts at the renderer's click stamp, not when Playwright
     // began its actionability checks, so a request that arrives in between
     // stays before the click like it does for every other J2 counter. The
-    // ledger's clock is this process's wall clock and the stamp is the
-    // renderer's; both read the same host clock.
+    // ledger's clock is this process's and the stamp is the renderer's, so
+    // the arrivals are told on the renderer's.
     const clickEpochMs = renderer.start?.epochMs;
     if (clickEpochMs === undefined) {
         throw new Error('open-source-journey-click-not-started');
     }
-    const sinceSpawn = ledger.since(spawnLedgerMark);
+    const sinceSpawn = onJourneyRendererClock(
+        ledger.since(spawnLedgerMark),
+        rendererClock
+    );
     const beforeClick = sinceSpawn.filter(
         (entry) => entry.epochMs < clickEpochMs
     );
@@ -158,6 +170,7 @@ export async function measureOpenSourceJourney(
                 (entry) => entry.sequence >= settledAfterLedgerMark
             ),
             beforeClick,
+            rendererClock,
             requests: afterClick.filter(
                 (entry) => entry.sequence < settledAfterLedgerMark
             ),

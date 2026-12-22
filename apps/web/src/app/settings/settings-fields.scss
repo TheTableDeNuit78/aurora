@@ -1,0 +1,22 @@
+@use '../../../../../libs/ui/styles/text-field' as field;
+
+// 3R-ECRANS-IPTVNATOR (Hugo, 19 Dec 2026 at 01:12): what is typed on a page of
+// the settings — a guide source, the TMDB key, the Firebase account, the server
+// — goes in the page's own field, the mock-up's search (`.settings-search`,
+// settings-page-head.component.scss): 44px, its line, its violet and its halo,
+// the name over it as in the dialogs. A list (`mat-select`) keeps its compact
+// box, a line on a phone (settings-phone.scss).
+.settings-container
+    .mat-mdc-form-field.mat-form-field-appearance-outline:has(
+        input.mat-mdc-input-element
+    ) {
+    @include field.text-field(
+        $height: 44px,
+        $radius: 12px,
+        $text: 13.5px,
+        $line: var(--settings-field-border),
+        $line-focus: var(--settings-field-accent),
+        $ground: var(--settings-field-bg),
+        $ring: var(--settings-field-ring)
+    );
+}

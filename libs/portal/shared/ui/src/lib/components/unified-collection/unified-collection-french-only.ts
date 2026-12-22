@@ -29,7 +29,8 @@ export function frenchOnlyCollectionItems(
                     item.playlistId,
                     item.contentType,
                     item.xtreamId,
-                    item.name
+                    item.name,
+                    item.categoryId
                 )
         )
     );

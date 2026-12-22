@@ -4,7 +4,7 @@ import {
     DeferBlockBehavior,
     TestBed,
 } from '@angular/core/testing';
-import { DestroyRef, signal } from '@angular/core';
+import { DestroyRef } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 import { MatTooltipModule } from '@angular/material/tooltip';
@@ -17,46 +17,28 @@ import {
     type PlaybackDiagnostic,
 } from '@iptvnator/playback/util';
 import { RuntimeCapabilitiesService, SettingsStore } from '@iptvnator/services';
-import {
-    type ExternalPlayerSession,
-    type EmbeddedMpvSession,
-    STORE_KEY,
-    VideoPlayer,
-} from '@iptvnator/shared/interfaces';
-import { PORTAL_EXTERNAL_PLAYBACK } from '@iptvnator/portal/shared/util';
+import { STORE_KEY, VideoPlayer } from '@iptvnator/shared/interfaces';
 import { VodSourceRowComponent } from '@iptvnator/ui/components';
 import { of } from 'rxjs';
 import { PlaybackDiagnosticPanelComponent } from '../playback-diagnostic-panel/playback-diagnostic-panel.component';
 import {
-    StubArtPlayerComponent,
-    StubEmbeddedMpvPlayerComponent,
     StubFullscreenChannelPanelComponent,
     StubHtmlVideoPlayerComponent,
-    StubVjsPlayerComponent,
 } from './web-player-view.spec-stubs';
 import { ElectronStreamHeadersService } from './electron-stream-headers.service';
 import type { WebPlayerViewComponent as WebPlayerViewComponentInstance } from './web-player-view.component';
-
-jest.unstable_mockModule('video.js', () => ({ default: jest.fn() }));
-jest.unstable_mockModule('@yangkghjh/videojs-aspect-ratio-panel', () => ({}));
-jest.unstable_mockModule('videojs-contrib-quality-levels', () => ({}));
-jest.unstable_mockModule('videojs-quality-selector-hls', () => ({}));
 
 describe('WebPlayerViewComponent live format integration', () => {
     let WebPlayerViewComponent: typeof import('./web-player-view.component').WebPlayerViewComponent;
     let fixture: ComponentFixture<WebPlayerViewComponentInstance>;
     let component: WebPlayerViewComponentInstance;
-    const storedSettings = { player: VideoPlayer.VideoJs };
+    const storedSettings = { player: VideoPlayer.Html5Player };
     const storage = {
         get: jest.fn((key: string) =>
             of(key === STORE_KEY.Settings ? storedSettings : undefined)
         ),
     };
-    let runtime: { supportsManagedExternalPlayers: boolean };
-    let activeExternalSession: ReturnType<
-        typeof signal<ExternalPlayerSession | null>
-    >;
-    let closeExternalSession: jest.Mock<Promise<void>, [ExternalPlayerSession]>;
+    let runtime: { isElectron: boolean };
     let holdHeaderHandoff: boolean;
     let headerResolvers: Array<(stillCurrent: boolean) => void>;
     let headerRejectors: Array<(reason?: unknown) => void>;
@@ -79,16 +61,7 @@ describe('WebPlayerViewComponent live format integration', () => {
     });
 
     beforeEach(async () => {
-        runtime = { supportsManagedExternalPlayers: true };
-        activeExternalSession = signal<ExternalPlayerSession | null>(null);
-        closeExternalSession = jest.fn(async (session) => {
-            activeExternalSession.set({
-                ...session,
-                status: 'closed',
-                canClose: false,
-                updatedAt: '2026-08-08T10:00:02.000Z',
-            });
-        });
+        runtime = { isElectron: true };
         holdHeaderHandoff = false;
         headerResolvers = [];
         headerRejectors = [];
@@ -111,15 +84,6 @@ describe('WebPlayerViewComponent live format integration', () => {
                         webPlayerSharedControls: () => false,
                     },
                 },
-                {
-                    provide: PORTAL_EXTERNAL_PLAYBACK,
-                    useValue: {
-                        activeSession: activeExternalSession,
-                        visibleSession: activeExternalSession,
-                        dismissActiveSession: jest.fn(),
-                        closeSession: closeExternalSession,
-                    },
-                },
             ],
         })
             .overrideComponent(WebPlayerViewComponent, {
@@ -130,11 +94,8 @@ describe('WebPlayerViewComponent live format integration', () => {
                         MatIconModule,
                         MatTooltipModule,
                         PlaybackDiagnosticPanelComponent,
-                        StubArtPlayerComponent,
-                        StubEmbeddedMpvPlayerComponent,
                         StubFullscreenChannelPanelComponent,
                         StubHtmlVideoPlayerComponent,
-                        StubVjsPlayerComponent,
                         TranslateModule,
                         VodSourceRowComponent,
                     ],
@@ -154,30 +115,11 @@ describe('WebPlayerViewComponent live format integration', () => {
 
     afterEach(() => fixture.destroy());
 
-    it('routes waiting retries through the current binding, allowing another wait but ignoring retired outputs', async () => {
-        await render();
-        const current = () =>
-            fixture.debugElement.query(By.directive(StubVjsPlayerComponent))
-                .componentInstance as StubVjsPlayerComponent;
-        const old = current();
-        const before = component.reloadToken();
-        old.retryRequested.emit();
-        expect(component.reloadToken()).toBe(before + 1);
-        old.retryRequested.emit();
-        expect(component.reloadToken()).toBe(before + 1);
-        await render();
-        expect(component.vjsOptions()!.reloadToken).toBe(before + 1);
-        current().retryRequested.emit();
-        expect(component.reloadToken()).toBe(before + 2);
-        await render();
-        expect(component.vjsOptions()!.reloadToken).toBe(before + 2);
-    });
-
     it('retries an ended stream once, without treating the replacement as ended', async () => {
         await render();
         const player = fixture.debugElement.query(
-            By.directive(StubVjsPlayerComponent)
-        ).componentInstance as StubVjsPlayerComponent;
+            By.directive(StubHtmlVideoPlayerComponent)
+        ).componentInstance as StubHtmlVideoPlayerComponent;
         const before = component.reloadToken();
         expect(component.retryFailedPlayback()).toBe(false);
         player.playbackEnded.emit();
@@ -199,13 +141,14 @@ describe('WebPlayerViewComponent live format integration', () => {
         fixture.componentRef.setInput('playback', playback);
         await render();
         const current = () =>
-            fixture.debugElement.query(By.directive(StubVjsPlayerComponent))
-                .componentInstance as StubVjsPlayerComponent;
+            fixture.debugElement.query(
+                By.directive(StubHtmlVideoPlayerComponent)
+            ).componentInstance as StubHtmlVideoPlayerComponent;
         const report = { currentTime: 1, duration: 0, playing: true };
         const previous = current();
         previous.timeUpdate.emit(report);
         expect(component.hasStartedPlayback()).toBe(true);
-        previous.playbackIssue.emit(networkIssue('videojs'));
+        previous.playbackIssue.emit(networkIssue());
         component.retryPlayback();
         expect(component.playback()).toBe(playback);
         expect(component.hasStartedPlayback()).toBe(false);
@@ -215,85 +158,6 @@ describe('WebPlayerViewComponent live format integration', () => {
         current().timeUpdate.emit(report);
         expect(component.hasStartedPlayback()).toBe(true);
     });
-
-    it('waits for embedded MPV to play again after a reconnect in the same session', async () => {
-        fixture.componentRef.setInput(
-            'playerOverride',
-            VideoPlayer.EmbeddedMpv
-        );
-        await render();
-        const player = fixture.debugElement.query(
-            By.directive(StubEmbeddedMpvPlayerComponent)
-        ).componentInstance as StubEmbeddedMpvPlayerComponent;
-        const session: EmbeddedMpvSession = {
-            id: 'synthetic-native-session',
-            title: 'Synthetic Live',
-            streamUrl: 'https://example.test/synthetic.ts',
-            status: 'playing',
-            positionSeconds: 1,
-            durationSeconds: null,
-            volume: 1,
-            audioTracks: [],
-            selectedAudioTrackId: null,
-            subtitleTracks: [],
-            selectedSubtitleTrackId: null,
-            playbackSpeed: 1,
-            aspectOverride: '',
-            startedAt: '2026-04-04T10:00:00Z',
-            updatedAt: '2026-04-04T10:00:00Z',
-        };
-        const report = { currentTime: 1, duration: 0, playing: true };
-        const started = jest.fn();
-        component.playbackStarted.subscribe(started);
-        player.session.set(session);
-        player.timeUpdate.emit(report);
-        expect(component.hasStartedPlayback()).toBe(true);
-        player.session.set({
-            ...session,
-            reconnect: {
-                attempt: 1,
-                maxAttempts: 3,
-                nextAttemptAt: session.updatedAt,
-            },
-        });
-        expect(component.hasStartedPlayback()).toBe(false);
-        player.session.set({ ...session, status: 'loading' });
-        expect(component.hasStartedPlayback()).toBe(false);
-        player.session.set(session);
-        player.timeUpdate.emit(report);
-        expect(component.hasStartedPlayback()).toBe(true);
-        expect(started).toHaveBeenCalledTimes(2);
-    });
-
-    it.each([
-        { input: 'streamUrl', value: 'https://example.com/new.m3u8' },
-        { input: 'playbackSessionKey', value: 'content-b' },
-        {
-            input: 'playback',
-            value: {
-                streamUrl: 'https://example.com/new.m3u8',
-                title: 'Another stream',
-                isLive: true,
-            },
-        },
-    ])(
-        'ignores waiting retries after $input changes before rendering',
-        async ({ input, value }) => {
-            await render();
-            const oldBinding = currentBinding();
-            const before = component.reloadToken();
-            fixture.componentRef.setInput(input, value);
-
-            component.retryPlayback(oldBinding);
-
-            expect(component.reloadToken()).toBe(before);
-            await render();
-            const replacement = currentBinding();
-            expect(replacement).not.toBe(oldBinding);
-            component.retryPlayback(replacement);
-            expect(component.reloadToken()).toBe(before + 1);
-        }
-    );
 
     it('tries advertised TS once after initial terminal HLS HTTP failure', async () => {
         fixture.componentRef.setInput('playback', {
@@ -306,7 +170,7 @@ describe('WebPlayerViewComponent live format integration', () => {
         await render();
         const oldBinding = currentBinding();
         component.handlePlaybackIssue(
-            { ...networkIssue('videojs'), httpStatus: 403 },
+            { ...networkIssue(), httpStatus: 403 },
             oldBinding
         );
         await render();
@@ -316,13 +180,13 @@ describe('WebPlayerViewComponent live format integration', () => {
         expect(component.resolvedPlayback().headers).toEqual({
             'User-Agent': 'fixture-agent',
         });
-        expect(component.selectedPlayer()).toBe(VideoPlayer.VideoJs);
+        expect(component.selectedPlayer()).toBe(VideoPlayer.Html5Player);
         const tsBinding = currentBinding();
-        component.handlePlaybackIssue(networkIssue('videojs'), tsBinding);
+        component.handlePlaybackIssue(networkIssue(), tsBinding);
         await render();
         expect(component.activeBinding()).toBe(tsBinding);
         expect(component.visiblePlaybackDiagnostic()).not.toBeNull();
-        component.handlePlaybackIssue(networkIssue('videojs'), oldBinding);
+        component.handlePlaybackIssue(networkIssue(), oldBinding);
         expect(component.activeBinding()).toBe(tsBinding);
     });
 
@@ -335,11 +199,11 @@ describe('WebPlayerViewComponent live format integration', () => {
         });
         await render();
         const player = fixture.debugElement.query(
-            By.directive(StubVjsPlayerComponent)
-        ).componentInstance as StubVjsPlayerComponent;
+            By.directive(StubHtmlVideoPlayerComponent)
+        ).componentInstance as StubHtmlVideoPlayerComponent;
         player.playbackStarted.emit();
         player.playbackIssue.emit({
-            ...networkIssue('videojs'),
+            ...networkIssue(),
             httpStatus: 403,
         });
         await render();
@@ -358,7 +222,7 @@ describe('WebPlayerViewComponent live format integration', () => {
         });
         await render();
         const player = fixture.debugElement.query(
-            By.directive(StubVjsPlayerComponent)
+            By.directive(StubHtmlVideoPlayerComponent)
         );
         const events: string[] = [];
         player.injector
@@ -368,9 +232,9 @@ describe('WebPlayerViewComponent live format integration', () => {
             events.push('ts-headers');
             return null;
         });
-        (player.componentInstance as StubVjsPlayerComponent).playbackIssue.emit(
-            { ...networkIssue('videojs'), httpStatus: 403 }
-        );
+        (
+            player.componentInstance as StubHtmlVideoPlayerComponent
+        ).playbackIssue.emit({ ...networkIssue(), httpStatus: 403 });
         await render();
         expect(events).toEqual(['destroy-hls', 'ts-headers']);
     });
@@ -390,47 +254,19 @@ describe('WebPlayerViewComponent live format integration', () => {
         });
         component.handlePlaybackStarted(oldBinding);
         component.handlePlaybackIssue(
-            { ...networkIssue('videojs'), httpStatus: 403 },
+            { ...networkIssue(), httpStatus: 403 },
             oldBinding
         );
         await render();
         const binding = currentBinding();
         component.handlePlaybackIssue(
-            { ...networkIssue('videojs'), httpStatus: 403 },
+            { ...networkIssue(), httpStatus: 403 },
             binding
         );
         await render();
         expect(component.resolvedPlayback().streamUrl).toBe(
             'https://example.com/new.ts'
         );
-    });
-
-    it('passes on the wait notice of the stream shown, never a replaced one', async () => {
-        await render();
-        const stalled = jest.fn();
-        const subscription = component.playbackStalled.subscribe(stalled);
-        (
-            fixture.debugElement.query(By.directive(StubVjsPlayerComponent))
-                .componentInstance as StubVjsPlayerComponent
-        ).playbackStalled.emit();
-        expect(stalled).toHaveBeenCalledTimes(1);
-        const oldBinding = currentBinding();
-        fixture.componentRef.setInput(
-            'playbackSessionKey',
-            'another-playlist/channel'
-        );
-        fixture.componentRef.setInput('playback', {
-            streamUrl: 'https://example.com/new.m3u8',
-            title: 'Live',
-            isLive: true,
-        });
-        component.handlePlaybackStalled(oldBinding);
-        await render();
-        component.handlePlaybackStalled(oldBinding);
-        expect(stalled).toHaveBeenCalledTimes(1);
-        component.handlePlaybackStalled(currentBinding());
-        expect(stalled).toHaveBeenCalledTimes(2);
-        subscription.unsubscribe();
     });
 
     // C96-2 B (since H26-5-1b): the host asks whether the address went down
@@ -472,13 +308,13 @@ describe('WebPlayerViewComponent live format integration', () => {
         fixture.detectChanges();
     }
 });
-function networkIssue(player: 'videojs' | 'html5'): PlaybackDiagnostic {
+function networkIssue(): PlaybackDiagnostic {
     return {
         code: PlaybackDiagnosticCode.NetworkError,
-        source: PlaybackDiagnosticSource.Vhs,
+        source: PlaybackDiagnosticSource.Hls,
         sourceUrl: 'https://example.com/live.m3u8',
         container: 'm3u8',
-        player,
+        player: 'html5',
         audioCodecs: [],
         videoCodecs: [],
     };

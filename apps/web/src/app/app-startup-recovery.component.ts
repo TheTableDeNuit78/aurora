@@ -9,7 +9,10 @@ import { AppMaintenanceService } from './services/app-maintenance.service';
 /**
  * Loaded only on failure; maintenance must not inflate the normal launch path.
  * No build line under the buttons: Aurora shows no app version (Hugo, 17 Nov
- * 2026 at 03:51), and IPTVnator's line also carried its name.
+ * 2026 at 03:51), and IPTVnator's line also carried its name. No « Check for
+ * updates » either: Aurora ships no updater (Hugo #434), and IPTVnator's dead
+ * code is gone (C531 A). Short names on the buttons, as the mock-up writes
+ * them (C589 B); their whole names for assistive technologies.
  */
 @Component({
     selector: 'app-startup-recovery',
@@ -30,9 +33,10 @@ import { AppMaintenanceService } from './services/app-maintenance.service';
                 type="button"
                 class="startup-secondary"
                 data-test-id="startup-open-settings"
+                [attr.aria-label]="'WORKSPACE.SHELL.OPEN_SETTINGS' | translate"
                 (click)="maintenance.openSettings()"
             >
-                {{ 'WORKSPACE.SHELL.OPEN_SETTINGS' | translate }}
+                {{ 'WORKSPACE.SHELL.RAIL_SETTINGS' | translate }}
             </button>
             @if (runtime.offersAppMenuUnderMore) {
                 <button
@@ -41,20 +45,10 @@ import { AppMaintenanceService } from './services/app-maintenance.service';
                     class="startup-secondary"
                     data-test-id="startup-open-menu"
                     aria-haspopup="menu"
+                    [attr.aria-label]="'MENU.OPEN' | translate"
                     (click)="runtime.openApplicationMenu()"
                 >
-                    {{ 'MENU.OPEN' | translate }}
-                </button>
-            }
-            @if (maintenance.canCheckForUpdates) {
-                <button
-                    mat-flat-button
-                    type="button"
-                    class="startup-secondary"
-                    data-test-id="startup-check-updates"
-                    (click)="maintenance.checkForUpdates()"
-                >
-                    {{ 'STARTUP.CHECK_UPDATES' | translate }}
+                    {{ 'STARTUP.MENU' | translate }}
                 </button>
             }
         </div>

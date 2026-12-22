@@ -32,7 +32,6 @@ rails also require the underlying data slice to have at least one item.
 - `favoriteMoviesAndSeries` shows favorited movies and series from
   `DashboardDataService.globalFavoriteItems()`, excluding live favorites, using
   cover cards.
-- `recentSources` shows recently used playlist/source entries.
 - `xtreamRecentlyAdded` shows recently added Xtream catalog items, in two
   rows as the old Aurora had them (choice C48 A): « Nouveautés », the newest
   films, then « Nouvelles séries », each with « Tout voir › » to the Films or

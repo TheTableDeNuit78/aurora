@@ -142,4 +142,72 @@ describe('history HTTP boundary', () => {
                 );
             });
         }));
+
+    it('T3: the PC’s own mirror keeps its views’ real time, never later than the server’s clock; any other device takes the server’s clock', () =>
+        withTempStorage(async (storage) => {
+            storage.playlists.upsert(source, { keepPayload: false });
+            const app = createWebBackendApp({
+                clientOrigins: ['http://localhost:4200'],
+                httpClient: new StubHttpClient(),
+                resolveHostname: resolvePublicHost,
+                storage,
+                accessToken: 'synthetic-token',
+            });
+            await withServer(app, async (url) => {
+                const headers = {
+                    authorization: 'Bearer synthetic-token',
+                    'content-type': 'application/json',
+                    'x-iptvnator-instance-id': storage.database.instanceId,
+                };
+                const { scope } = (await (
+                    await fetch(`${url}/v1/history/sources/source`, { headers })
+                ).json()) as { scope: HistoryScope };
+                let revision = 0;
+                const view = async (
+                    id: string,
+                    viewedAt: number,
+                    mirror: boolean
+                ) => {
+                    const result = (await (
+                        await fetch(`${url}/v1/history/operations`, {
+                            method: 'POST',
+                            headers: mirror
+                                ? { ...headers, 'x-aurora-mirror': '1' }
+                                : headers,
+                            body: JSON.stringify({
+                                scope,
+                                operation: {
+                                    operationId: `view-${id}`,
+                                    deviceId: mirror ? 'pc' : 'phone',
+                                    kind: 'touch',
+                                    baseRevision: revision,
+                                    reference: {
+                                        provider: 'xtream',
+                                        kind: 'movie',
+                                        id,
+                                    },
+                                    viewedAt,
+                                },
+                            }),
+                        })
+                    ).json()) as HistoryResult;
+                    revision = result.state.revision;
+                    return result.state.items.find(
+                        (item) =>
+                            item.reference.provider === 'xtream' &&
+                            item.reference.id === id
+                    )!.viewedAt;
+                };
+                const threeDaysAgo = Date.now() - 3 * 86_400_000;
+                expect(await view('1', threeDaysAgo, true)).toBe(threeDaysAgo);
+                const before = Date.now();
+                expect(
+                    await view('2', threeDaysAgo, false)
+                ).toBeGreaterThanOrEqual(before);
+                const future = Date.now() + 3_600_000;
+                expect(await view('3', future, true)).toBeLessThanOrEqual(
+                    Date.now()
+                );
+            });
+        }));
 });

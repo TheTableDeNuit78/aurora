@@ -1,0 +1,122 @@
+// The search's frame on a phone held upright, as the account's search mock-up
+// draws it (notes/maquettes-appareils/maquettes/recherche.html:88-97 and
+// 228-246; appareils.css `--marge`, `.vide`, `.vide-ico`; Hugo, 7 Dec 2026 at
+// 19:53: « fait les autres ecrans de telephone »): the mock-up's 16 px margin,
+// the title and the count on one line with the filters' line under them, and
+// « nothing found » in its violet round. The Stalker search, on the same
+// frame, follows. Everything sits inside the shell's phone query
+// (`TOUCH_PHONE_MEDIA`, `libs/workspace/shell/util/src/lib/touch-phone.ts`),
+// which this library cannot import, in a sheet of its own loaded after the
+// PC's, which stays as it is. Each rule starts at `:host`, so it outweighs
+// the PC's it follows (and the `max-width: 640px` one).
+$muted: var(--app-muted-color, #9494a4);
+$violet: var(--app-iris-focus-ring, var(--app-selection-color, #7c5cff));
+
+@media (hover: none) and (pointer: coarse) and (max-width: 699px) {
+    // The mock-up's margin (`--marge`), for the frame and what it holds.
+    :host {
+        --search-layout-gutter: 16px;
+    }
+
+    :host .header {
+        gap: 12px;
+        padding: 12px 0 8px;
+    }
+
+    // The title left, the count right, the filters' whole line under them.
+    :host .header .header-top {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) auto;
+        align-items: center;
+        gap: 8px 12px;
+    }
+
+    :host .header .header-left,
+    :host .header .header-right {
+        display: contents;
+    }
+
+    :host .header .header-left h2 {
+        grid-column: 1;
+        grid-row: 1;
+        min-width: 0;
+        overflow: hidden;
+        text-overflow: ellipsis;
+    }
+
+    :host .header .header-right .results-count {
+        grid-column: 2;
+        grid-row: 1;
+        padding: 0;
+        font-size: 13px;
+        color: $muted;
+    }
+
+    // The page's pills take the whole line, never past the screen's edge.
+    :host .header .header-left .type-filters {
+        grid-column: 1 / -1;
+        grid-row: 2;
+        flex-wrap: wrap;
+        gap: 4px 16px;
+        min-width: 0;
+    }
+
+    // Loading and the error with « Réessayer »: the same, within 360 px.
+    :host .results-container .loading-state,
+    :host .results-container .search-error {
+        padding: 48px 0;
+    }
+
+    // 4. Nothing found (`.vide`): the loupe in its violet round, the title,
+    // the help under it.
+    :host .results-container app-empty-state ::ng-deep .no-data-state {
+        padding: 64px 16px;
+    }
+
+    :host
+        .results-container
+        app-empty-state
+        ::ng-deep
+        .no-data-state
+        .empty-icon-container {
+        display: grid;
+        place-items: center;
+        width: 72px;
+        height: 72px;
+        margin: 0 auto 12px;
+        border-radius: 50%;
+        background: color-mix(in srgb, $violet 20%, transparent);
+        color: color-mix(in srgb, $violet 60%, #ffffff);
+    }
+
+    :host
+        .results-container
+        app-empty-state
+        ::ng-deep
+        .no-data-state
+        .empty-icon-container
+        .empty-icon {
+        width: 32px;
+        height: 32px;
+        font-size: 32px;
+        opacity: 1;
+    }
+
+    :host .results-container app-empty-state ::ng-deep .no-data-state .title {
+        margin: 0;
+        font-size: 20px;
+        font-weight: 700;
+    }
+
+    :host
+        .results-container
+        app-empty-state
+        ::ng-deep
+        .no-data-state
+        .description {
+        max-width: 32ch;
+        margin: 12px auto 0;
+        font-size: 14px;
+        color: $muted;
+    }
+}

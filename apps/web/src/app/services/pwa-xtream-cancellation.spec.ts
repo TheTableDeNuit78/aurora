@@ -4,11 +4,9 @@ import {
 } from '@angular/common/http/testing';
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { SwUpdate } from '@angular/service-worker';
 import { Store } from '@ngrx/store';
 import { signalStore, withState } from '@ngrx/signals';
 import { TranslateService } from '@ngx-translate/core';
-import { Subject } from 'rxjs';
 import {
     PwaXtreamDataSource,
     withContent,
@@ -31,19 +29,24 @@ const credentials = {
     username: 'synthetic',
     password: 'synthetic',
 };
-const ImportStore = signalStore(
-    withState({
-        playlistId: 'p',
-        currentPlaylist: {
-            ...credentials,
-            id: 'p',
-            name: 'Synthetic',
-            type: 'xtream',
-        },
-        portalStatus: 'active' as const,
-    }),
-    withContent()
-);
+const createImportStore = () =>
+    signalStore(
+        withState({
+            playlistId: 'p',
+            currentPlaylist: {
+                ...credentials,
+                id: 'p',
+                name: 'Synthetic',
+                type: 'xtream',
+            },
+            portalStatus: 'active' as const,
+        }),
+        withContent()
+    );
+let ImportStore: ReturnType<typeof createImportStore>;
+beforeEach(() => {
+    ImportStore = createImportStore();
+});
 
 async function settle(): Promise<void> {
     await new Promise((resolve) => setTimeout(resolve, 0));
@@ -111,10 +114,6 @@ describe('PWA Xtream request cancellation', () => {
                         dispatch: jest.fn(),
                         selectSignal: () => signal([]),
                     },
-                },
-                {
-                    provide: SwUpdate,
-                    useValue: { versionUpdates: new Subject() },
                 },
                 {
                     provide: TranslateService,
@@ -257,7 +256,9 @@ describe('PWA Xtream request cancellation', () => {
             status: 413,
             message: 'Provider response exceeds the configured size limit',
         };
-        http.expectOne((request) => request.url.endsWith('/xtream')).flush(error);
+        http.expectOne((request) => request.url.endsWith('/xtream')).flush(
+            error
+        );
 
         await expect(result).resolves.toEqual({ type: ERROR, ...error });
     });

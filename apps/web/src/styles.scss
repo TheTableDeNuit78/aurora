@@ -13,7 +13,6 @@
 @tailwind utilities;
 
 // ─── Third-party ─────────────────────────────────────────────────────────────
-@import '@yangkghjh/videojs-aspect-ratio-panel/dist/videojs-aspect-ratio-panel.css';
 // No icon font: every <mat-icon> draws its lucide <svg> from the registry
 // (libs/ui/icons; choices C82 C and C99 A, Hugo, 19 and 20 Nov 2026).
 
@@ -144,14 +143,6 @@
     letter-spacing: 0;
 }
 
-// Windows/Linux frameless title bar: reserve room in top-aligned drag
-// regions for the renderer-drawn window controls and application menu (4 × 46px buttons).
-// Body-level class so it also reaches cdk-overlay content (dialogs, menus).
-// The navigation bar is the top row now, the header sits below the controls.
-body.frameless-platform .app-rail {
-    padding-right: 196px;
-}
-
 // ─── Base ─────────────────────────────────────────────────────────────────────
 // Native UI (scrollbars, form controls, popups) must follow the app theme,
 // not the OS preference. Chromium colors unstyled/native scrollbars from the
@@ -242,9 +233,9 @@ textarea {
 }
 
 // ─── Dark Theme ───────────────────────────────────────────────────────────────
-// Only the app host takes the dark surface: components such as the fullscreen
-// channel panel and the playback diagnostic's alternative sources carry
-// `dark-theme` for its tokens while painting their own surfaces.
+// Only the app host takes the dark surface: the playback diagnostic's
+// alternative sources carry `dark-theme` for its tokens while painting their
+// own surface.
 body.dark-theme {
     background: var(--mat-sys-surface) !important;
 }
@@ -279,12 +270,11 @@ body.dark-theme {
 }
 
 .scroll-viewport-portals {
-    min-height: calc(100vh - 170px) !important;
     overflow-x: hidden !important;
 }
 
-// Modal overlays tint and blur the page behind their backdrop, on the same
-// token as the switcher popover. The CDK gives a dialog the dark backdrop
+// Modal overlays tint and blur the page behind their backdrop, on the
+// popovers' token. The CDK gives a dialog the dark backdrop
 // class by default; menus, selects and popovers open over
 // `cdk-overlay-transparent-backdrop`, which sits at opacity 0 and stays a
 // plain layer without a filter of its own.
@@ -293,7 +283,37 @@ body.dark-theme {
     backdrop-filter: blur(6px);
 }
 
-// Dialog surfaces may overlap the frameless title bar's drag region.
+// Under a dialog in the kit's shell, Aurora lays the old modal's veil
+// (`--app-dialog-backdrop*`: black at 55 %, no blur, which also spares a
+// full-window filter layer); a dialog that draws its own surface (the
+// programme's) keeps the veil above. The CDK puts the backdrop just before
+// the overlay's host, or first inside it when the overlay is a popover: both
+// places are matched.
+.cdk-overlay-dark-backdrop:has(+ .cdk-global-overlay-wrapper app-dialog-shell),
+.cdk-overlay-dark-backdrop:has(~ .cdk-overlay-pane app-dialog-shell) {
+    background: var(--app-dialog-backdrop, var(--app-popover-backdrop));
+    backdrop-filter: var(--app-dialog-backdrop-filter, blur(6px));
+}
+
+// The old veil faded in with its box (`fadeUp`, 130ms); the CDK's takes
+// 400ms. Not under reduced motion, nor with the animations off: the CDK's
+// own 1ms and `transition: none` stay.
+@media (prefers-reduced-motion: no-preference) {
+    .cdk-overlay-dark-backdrop:not(.cdk-overlay-backdrop-noop-animation):has(
+            + .cdk-global-overlay-wrapper app-dialog-shell
+        ),
+    .cdk-overlay-dark-backdrop:not(.cdk-overlay-backdrop-noop-animation):has(
+            ~ .cdk-overlay-pane app-dialog-shell
+        ) {
+        transition-duration: var(--app-dialog-enter-duration, 400ms);
+        transition-timing-function: var(
+            --app-dialog-enter-easing,
+            cubic-bezier(0.25, 0.8, 0.25, 1)
+        );
+    }
+}
+
+// Dialog surfaces may overlap the bar's drag region.
 .mat-mdc-dialog-surface {
     app-region: no-drag;
 }
@@ -310,8 +330,8 @@ body.dark-theme {
 // without a ripple; Aurora's is the old app's (`--app-toast-*`). Toasts sit
 // in the bottom right corner (`MAT_SNACK_BAR_DEFAULT_OPTIONS`,
 // app.config.ts); a caller adds a panel class for spacing (the settings save
-// bar) or a failure's accent, never another look. The pane prefix outranks
-// Material's own margin and widths, which load later.
+// bar, below) or a failure's accent, never another look. The pane prefix
+// outranks Material's own margin and widths, which load later.
 .cdk-overlay-pane .mat-mdc-snack-bar-container {
     margin: var(--app-toast-margin, 8px);
 
@@ -327,6 +347,43 @@ body.dark-theme {
     .mat-mdc-snackbar-surface {
     min-width: 0;
     max-width: none;
+}
+
+// The settings' toast stands 8px over their save bar while the bar is on
+// screen, wherever the bar is (two rows of buttons over a phone's tabs, a
+// wrapped translation), and 76px up otherwise, where the bar sits. The lift
+// goes on the pane's wrapper, never on the toast
+// (3R-REGLAGES-BANDEAU-CADRE-COUVRE-BARRE-F5, 12 Dec 2026): a margin on the
+// toast grew its pane, which takes pointer events, down over the bar — Cancel
+// and half of Save lost their clicks for the toast's whole life, and on a
+// phone the toast covered the bar and the tabs. The CDK writes the pane's
+// margins inline; the wrapper only gets its alignment inline and lets every
+// touch through (as over the phone's tabs, 3R-TEL-BANDEAU-COUVRE-ONGLETS-F5).
+// The overlay is in the top layer (a popover): the wrapper, fixed, ends 8px
+// over the bar's top edge (CSS anchor positioning; the anchor is named in
+// settings.component.scss), or 76px up without a bar. Global, not in the
+// settings' lazy styles: Angular drops those with the page, and a toast still
+// up after leaving the settings would fall onto the phone's tabs.
+.cdk-overlay-pane .mat-mdc-snack-bar-container.settings-snackbar {
+    margin-bottom: 0;
+}
+
+.cdk-global-overlay-wrapper:has(> .cdk-overlay-pane > .settings-snackbar) {
+    box-sizing: border-box;
+    padding-bottom: calc(76px + env(safe-area-inset-bottom, 0px));
+
+    @supports (bottom: anchor(--settings-save-bar top)) {
+        position: fixed;
+        height: auto;
+        padding-bottom: 0;
+        bottom: calc(
+            anchor(
+                    --settings-save-bar top,
+                    calc(68px + env(safe-area-inset-bottom, 0px))
+                ) +
+                8px
+        );
+    }
 }
 
 .mat-mdc-snack-bar-container {
@@ -384,22 +441,6 @@ body.dark-theme {
     }
 }
 
-// Command palette dialog — the palette-shell renders its own background, border,
-// radius and shadow, so strip MDC's dialog surface chrome to avoid a darker
-// halo peeking out behind the rounded corners.
-.workspace-command-palette-overlay .mat-mdc-dialog-surface {
-    background: transparent;
-    border: 0;
-    box-shadow: none;
-    border-radius: 14px;
-    padding: 0;
-    overflow: visible;
-}
-
-.mat-mdc-snack-bar-container.settings-snackbar {
-    margin-bottom: calc(76px + env(safe-area-inset-bottom, 0px));
-}
-
 // Failures (settings could not be saved/loaded) must not read as the usual
 // neutral confirmation toast.
 .mat-mdc-snack-bar-container.settings-snackbar--error {
@@ -433,6 +474,35 @@ body.dark-theme {
     @include focus-ring.focus-ring-declarations($offset: -2px);
 }
 
+// That outline is painted under whatever the rows put on a layer: the whole of
+// a virtual list (its wrapper is positioned), the channel that plays and the
+// logos elsewhere. The box around the list draws the same ring over them, at
+// the list's exact place (CSS anchor positioning); a browser without it keeps
+// the outline alone.
+.channel-scroll-frame {
+    position: relative;
+}
+
+@supports (top: anchor(--channel-scroll-focus top)) {
+    .channel-scroll-focus:focus-visible {
+        anchor-name: --channel-scroll-focus;
+    }
+
+    .channel-scroll-frame:has(> .channel-scroll-focus:focus-visible)::after {
+        content: '';
+        position: absolute;
+        position-anchor: --channel-scroll-focus;
+        top: anchor(top);
+        right: anchor(right);
+        bottom: anchor(bottom);
+        left: anchor(left);
+        // Over a row's logo (1) and its spinner (3).
+        z-index: 4;
+        pointer-events: none;
+        @include focus-ring.focus-ring-declarations($offset: -2px);
+    }
+}
+
 // When Windows turns its animations off (prefers-reduced-motion), nothing in
 // the app moves (C162 c, Hugo, 28 Nov 2026 at 01:30). The old Aurora froze
 // everything with one rule (`styles.css:318-330`); 54 of our 132 sheets that
@@ -457,5 +527,39 @@ body.dark-theme {
     ::view-transition-old(*),
     ::view-transition-new(*) {
         animation: none !important;
+    }
+}
+
+// A phone held upright (the shell's `TOUCH_PHONE_MEDIA`) draws no scrollbar,
+// as its mock-ups (`notes/maquettes-appareils`): the PC's themed bars
+// (`.app-scrollbar`, `_page-scrollbar.scss`, `.dark-theme
+// ::-webkit-scrollbar`) made Chrome on Android paint a solid bar on the right
+// of Films and Séries instead of its fading one (Hugo, 8 Dec 2026 at 01:33 :
+// « la barre de defilement a droit jen veux pas sur le tel dans film et
+// serie »). Every scroller keeps scrolling; the PC keeps its bars.
+// `!important`: the components' own `scrollbar-width` (the page mixin's
+// `auto`) must not bring one back. Guarded by `styles.phone-scrollbar.spec.ts`.
+@media (hover: none) and (pointer: coarse) and (max-width: 699px) {
+    * {
+        scrollbar-width: none !important;
+    }
+
+    ::-webkit-scrollbar {
+        display: none !important;
+    }
+}
+
+// T-TEL-LECTEUR (Hugo, 7 Dec 2026 at 21:10, #2184): on a phone, upright or
+// turned, the fiches' player covers the whole screen
+// (`portal-inline-player-phone.scss`, `position: fixed`). The page is a
+// layer of its own under the shell's top bar (`.workspace-content`,
+// `z-index: 0`; the rail, `z-index: 2`), so whatever its own `z-index`, a
+// fixed box inside it stays under that bar: the page goes above the bars,
+// only while that player is up. Here, not in a component's sheet: Angular's
+// encapsulation would rewrite the `:has()`.
+@media (hover: none) and (pointer: coarse) and (max-width: 699px),
+    (hover: none) and (pointer: coarse) and (max-height: 499px) {
+    app-workspace-shell:has(.player-shell--phone) .workspace-content {
+        z-index: 3;
     }
 }

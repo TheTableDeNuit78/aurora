@@ -10,7 +10,10 @@
     <header class="downloads-disk__head">
         <!-- An empty disk says so below the head: no « 0 o · 0 fichiers ». -->
         @if (loaded() && total().files > 0) {
-            <span class="downloads-disk__total" data-test-id="downloads-disk-total">
+            <span
+                class="downloads-disk__total"
+                data-test-id="downloads-disk-total"
+            >
                 {{
                     (total().files === 1
                         ? 'DOWNLOADS.LIBRARY.PAGE_TOTAL_ONE'
@@ -153,9 +156,7 @@
         } @else {
             <app-download-library
                 [entities]="visible()"
-                [headless]="true"
                 [pendingIds]="pendingIds()"
-                [rescanState]="rescanState()"
                 (itemAction)="itemAction.emit($event)"
                 (openRequested)="openRequested.emit($event)"
                 (episodesOpened)="episodesOpened.emit($event)"

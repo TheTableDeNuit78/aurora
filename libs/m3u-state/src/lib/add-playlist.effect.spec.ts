@@ -246,4 +246,108 @@ describe('PlaylistEffects addPlaylist$', () => {
             PlaylistActions.loadSharedPlaylists()
         );
     });
+
+    it('opens the Accueil after an account added from the welcome (C353 a)', () => {
+        runtime.supportsXtreamSqliteDataSource = true;
+        const target = {
+            ...playlist('xc'),
+            serverUrl: 'https://example.invalid',
+            xtreamContentTypes: [
+                'series',
+                'live',
+                'movie',
+            ] as Playlist['xtreamContentTypes'],
+        };
+        const write = startWrite('xc');
+        actions$.next(
+            PlaylistActions.addPlaylist({
+                playlist: target,
+                landing: 'dashboard',
+            })
+        );
+        write.next(target);
+        write.complete();
+        expect(navigationCommands).toEqual([['/workspace', 'dashboard']]);
+        // The bar shows its tabs: it is the active account, as at launch.
+        expect(dispatch).toHaveBeenCalledWith(
+            PlaylistActions.setActivePlaylist({ playlistId: 'xc' })
+        );
+    });
+
+    it('opens the Accueil after a list added from the welcome, and the next add jumps as before (C353 a)', () => {
+        const first = startWrite('m3u');
+        actions$.next(
+            PlaylistActions.handleAddingPlaylistByUrl({
+                isTemporary: false,
+                playlist: playlist('m3u'),
+                landing: 'dashboard',
+            })
+        );
+        first.next(playlist('m3u'));
+        first.complete();
+        const second = startWrite('solo');
+        actions$.next(
+            PlaylistActions.addPlaylist({ playlist: playlist('solo') })
+        );
+        second.next(playlist('solo'));
+        second.complete();
+        expect(navigationCommands).toEqual([
+            ['/workspace', 'dashboard'],
+            ['/workspace', 'playlists', 'solo'],
+        ]);
+        // Only the welcome's add sets the active one; the jump's route does.
+        const activations = dispatch.mock.calls.filter(
+            ([action]) => action.type === PlaylistActions.setActivePlaylist.type
+        );
+        expect(activations).toEqual([
+            [PlaylistActions.setActivePlaylist({ playlistId: 'm3u' })],
+        ]);
+    });
+
+    it('keeps the Accueil for a welcome account the server already had (C353 a)', () => {
+        const write = startWrite('draft');
+        actions$.next(
+            PlaylistActions.addPlaylist({
+                playlist: {
+                    ...playlist('draft'),
+                    serverUrl: 'https://example.invalid',
+                },
+                landing: 'dashboard',
+            })
+        );
+        write.next({
+            ...playlist('canonical'),
+            serverUrl: 'https://example.invalid',
+        });
+        write.complete();
+        expect(navigationCommands).toEqual([['/workspace', 'dashboard']]);
+        expect(dispatch).toHaveBeenCalledWith(
+            PlaylistActions.playlistRemovalCommitted({ playlistId: 'draft' })
+        );
+        // The account the server kept is the active one, never the draft.
+        expect(dispatch).toHaveBeenCalledWith(
+            PlaylistActions.setActivePlaylist({ playlistId: 'canonical' })
+        );
+        expect(dispatch).not.toHaveBeenCalledWith(
+            PlaylistActions.setActivePlaylist({ playlistId: 'draft' })
+        );
+    });
+
+    it('opens no page when a welcome add fails to be written (C353 a)', () => {
+        const rejected = startWrite('rejected');
+        actions$.next(
+            PlaylistActions.addPlaylist({
+                playlist: playlist('rejected'),
+                landing: 'dashboard',
+            })
+        );
+        rejected.error(new Error('SOURCE_SYNC.LOCKED'));
+        expect(navigationCommands).toEqual([]);
+        expect(dispatch).toHaveBeenCalledWith(
+            PlaylistActions.playlistRemovalCommitted({ playlistId: 'rejected' })
+        );
+        expect(dispatch).not.toHaveBeenCalledWith(
+            PlaylistActions.setActivePlaylist({ playlistId: 'rejected' })
+        );
+    });
 });

@@ -84,6 +84,9 @@ export class M3uWorkspaceRouteSession {
         if (playlistChanged) {
             this.currentPlaylistId = playlistId;
             this.store.dispatch(ChannelActions.resetActiveChannel());
+            // The channels of the playlist left behind never stand under this
+            // one's name while it is read: « Direct's » tiles wait for theirs.
+            this.store.dispatch(ChannelActions.clearChannels());
         }
 
         if (!shouldLoadPlaylist) {

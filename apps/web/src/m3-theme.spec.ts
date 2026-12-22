@@ -2,7 +2,18 @@ import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { THEME_PRESETS } from '@iptvnator/shared/interfaces';
+
+/**
+ * The colour contexts the stylesheet still draws (4 b, C38 point 8: « il faut
+ * enlever »): html's light base, the dark mode boundary and Aurora, the only
+ * preset the app puts (C99 A). Cream, Mocha, Night Owl, Black OLED and the
+ * settings samples left it.
+ */
+const DRAWN = [
+    { id: 'light', mode: 'light' },
+    { id: 'dark', mode: 'dark' },
+    { id: 'aurora', mode: 'dark' },
+] as const;
 
 // A custom property that reads another one is resolved where it is declared,
 // so a token derived from a per-theme colour has to be declared again inside
@@ -25,8 +36,8 @@ const { compileString } = createRequire(
 };
 const compiledThemes = new Map<string, string>();
 
-/** Read actual emitted roles from the mode boundary and preset overrides. */
-function themeContexts(preview = false, theme = THEME): Record<string, string> {
+/** The stylesheet compiled, comments out (cached per source). */
+function compiled(theme = THEME): string {
     let css = compiledThemes.get(theme);
     if (!css) {
         css = compileString(theme, {
@@ -38,7 +49,12 @@ function themeContexts(preview = false, theme = THEME): Record<string, string> {
         }).css.replace(/\/\*[\s\S]*?\*\//g, '');
         compiledThemes.set(theme, css);
     }
-    const rules = [...css.matchAll(/([^{}]+)\{([^{}]*)\}/g)];
+    return css;
+}
+
+/** Read actual emitted roles from the mode boundary and preset overrides. */
+function themeContexts(theme = THEME): Record<string, string> {
+    const rules = [...compiled(theme).matchAll(/([^{}]+)\{([^{}]*)\}/g)];
     const declarations = (...selectors: string[]) =>
         rules
             .filter(([, ruleSelectors]) =>
@@ -52,28 +68,36 @@ function themeContexts(preview = false, theme = THEME): Record<string, string> {
             .join('\n');
 
     return Object.fromEntries(
-        THEME_PRESETS.map(({ id, mode }) => [
+        DRAWN.map(({ id, mode }) => [
             id,
-            preview
-                ? declarations(`html [data-theme-preview=${id}]`)
-                : declarations(
-                      mode === 'dark' ? 'html .dark-theme' : 'html',
-                      `html [data-app-theme=${id}]`
-                  ),
+            declarations(
+                mode === 'dark' ? 'html .dark-theme' : 'html',
+                `html [data-app-theme=${id}]`
+            ),
         ])
     );
 }
 
+describe('the presets drawn', () => {
+    it('draws Aurora alone: no other preset nor settings sample is left (4 b)', () => {
+        const css = compiled();
+        expect(
+            [...new Set(css.match(/data-app-theme=[\w-]+/g) ?? [])].sort()
+        ).toEqual(['data-app-theme=aurora']);
+        expect(css).not.toContain('data-theme-preview');
+        expect(css).not.toMatch(/cream|mocha|night-owl|black-oled/);
+        // The class of the light mode, which nothing puts any more.
+        expect(css).not.toContain('light-theme');
+    });
+});
+
 describe('theme context extraction', () => {
     it('does not invent shared dark roles when the mode stops supplying them', () => {
         const contexts = themeContexts(
-            false,
             THEME.replace('@include palettes.dark;', '')
         );
-        for (const name of ['dark', 'mocha', 'night-owl', 'black-oled']) {
-            expect(contexts[name]).not.toContain('--app-progress-color:');
-            expect(contexts[name]).not.toContain('--app-success-color:');
-        }
+        expect(contexts['dark']).not.toContain('--app-progress-color:');
+        expect(contexts['dark']).not.toContain('--app-success-color:');
         // Aurora draws its own success green (the old app's), so only the
         // shared progress role has to come from the dark mode boundary.
         expect(contexts['aurora']).not.toContain('--app-progress-color:');
@@ -241,28 +265,9 @@ describe('Aurora Material roles', () => {
 });
 
 describe('theme preset text palettes', () => {
-    it('limits decorative previews to the seven actual app colors they draw', () => {
-        const contexts = themeContexts();
-        for (const [name, preview] of Object.entries(themeContexts(true))) {
-            const tokens = new Map(
-                [
-                    ...preview.matchAll(/(--app-[\w-]+):\s*(#[0-9a-f]{6});/gi),
-                ].map((match) => [match[1], match[2]])
-            );
-            expect(tokens.size).toBe(7);
-            for (const [token, value] of tokens) {
-                expect(value).toBe(hexToken(contexts[name], token));
-            }
-            expect(preview).not.toContain('var(');
-        }
-    });
-
-    it('keeps new dark preset text readable over the strongest composited selection tint', () => {
+    it('keeps Aurora text readable over the strongest composited selection tint', () => {
         for (const [name, context] of Object.entries(themeContexts()).filter(
-            ([name]) =>
-                name === 'night-owl' ||
-                name === 'black-oled' ||
-                name === 'aurora'
+            ([name]) => name === 'aurora'
         )) {
             const selection = hexToken(context, '--app-selection-color');
             const text = hexToken(context, '--app-selection-text-color');
@@ -337,7 +342,7 @@ describe('theme preset text palettes', () => {
         }
     });
 
-    it('preserves the existing four presets’ surface and selection colors', () => {
+    it('preserves the light, dark and Aurora surface and selection colors', () => {
         const contexts = themeContexts();
         expect(
             [
@@ -355,20 +360,14 @@ describe('theme preset text palettes', () => {
                 '--app-selection-color',
             ].map((name) => hexToken(contexts['dark'], name))
         ).toEqual(['#0d0f12', '#161a22', '#1e2330', '#78adff']);
-        for (const [name, colors] of [
-            ['cream', ['#e9e1d4', '#f3eee4', '#fcf8f0', '#8a5a3b']],
-            ['mocha', ['#171310', '#251f1b', '#302823', '#d5ad89']],
-            // Aurora's own layers (old Aurora `styles.css`) and iris text tone.
-            ['aurora', ['#0e0e12', '#15151c', '#1a1a22', '#957bff']],
-        ] as const) {
-            expect(
-                [
-                    '--app-shell-bg',
-                    '--app-content-bg',
-                    '--app-widget-bg',
-                    '--app-selection-color',
-                ].map((token) => hexToken(contexts[name], token))
-            ).toEqual(colors);
-        }
+        // Aurora's own layers (old Aurora `styles.css`) and iris text tone.
+        expect(
+            [
+                '--app-shell-bg',
+                '--app-content-bg',
+                '--app-widget-bg',
+                '--app-selection-color',
+            ].map((token) => hexToken(contexts['aurora'], token))
+        ).toEqual(['#0e0e12', '#15151c', '#1a1a22', '#957bff']);
     });
 });

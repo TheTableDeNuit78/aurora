@@ -186,7 +186,7 @@ describe('server storage routes', () => {
             })
         ));
 
-    it('validates user-state namespaces and stores app state', () =>
+    it('validates user-state namespaces', () =>
         withTempStorage((storage) =>
             withServer(app(storage), async (baseUrl) => {
                 const bad = await fetch(
@@ -194,14 +194,6 @@ describe('server storage routes', () => {
                     json({ value: 1 }, { method: 'PUT' })
                 );
                 expect(bad.status).toBe(400);
-
-                await fetch(
-                    `${baseUrl}/v1/app-state/flag`,
-                    json({ value: '1' }, { method: 'PUT' })
-                );
-                const read = await fetch(`${baseUrl}/v1/app-state/flag`);
-                expect(read.headers.get('cache-control')).toBe('no-store');
-                await expect(read.json()).resolves.toEqual({ value: '1' });
             })
         ));
 
@@ -353,24 +345,20 @@ describe('server storage routes', () => {
             })
         ));
 
-    it('keeps browser app state away from server-owned keys', () =>
+    it('opens no route to the server app state', () =>
         withTempStorage((storage) =>
             withServer(app(storage), async (baseUrl) => {
-                await fetch(
-                    `${baseUrl}/v1/app-state/server:instance-id`,
+                const key = `${baseUrl}/v1/app-state/server:instance-id`;
+                const put = await fetch(
+                    key,
                     json({ value: '' }, { method: 'PUT' })
                 );
 
+                expect(put.status).toBe(404);
+                expect((await fetch(key)).status).toBe(404);
                 expect(
                     storage.playlists.getAppState('server:instance-id')
                 ).toBe(storage.database.instanceId);
-                await expect(
-                    (
-                        await fetch(
-                            `${baseUrl}/v1/app-state/server:instance-id`
-                        )
-                    ).json()
-                ).resolves.toEqual({ value: '' });
             })
         ));
 

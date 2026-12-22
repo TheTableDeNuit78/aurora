@@ -6,20 +6,17 @@ import {
     createMutableTextServer,
     expect,
     fillWorkspaceSearch,
-    importM3uPlaylistFromNativeDialog,
     importM3uPlaylistFromUrl,
     launchElectronApp,
     openOldAddress,
     openWorkspaceSection,
     resetMockServers,
     test,
-    waitForM3uCatalog,
     waitForXtreamWorkspaceReady,
-    writeTemporaryM3uFile,
 } from './electron-test-fixtures';
+import { guideImports, watchGuideImports } from './guide-imports.helpers';
 import { xtreamPlaylistIdFromUrl } from './xtream-import-wait';
 
-const channelTitle = 'Orbite Basse Live';
 const term = 'Orbite';
 /** The bar's loupe: the only search field left (R3, C215 a). */
 const barSearchFieldSelector =
@@ -76,38 +73,11 @@ function eveningGuide(): string {
 }
 
 /**
- * R3 (Hugo, 29 Nov 2026 at 20:42 and 20:48, C215 a): the global search page
- * left the app, « je veux pas qu'on retombe par pur hasard dessus ». With an
- * M3U list alone — no account, so no account search —, its old address leads
- * to the home page, the term dropped, and nothing of the page is left.
- */
-test('@electron the old global search address leads an M3U list to the home page', async ({
-    dataDir,
-}) => {
-    const app = await launchElectronApp(dataDir);
-    const page = app.mainWindow;
-    try {
-        const filePath = writeTemporaryM3uFile(dataDir, 'idee-3.m3u', [
-            { name: channelTitle, url: 'https://media.example.test/live.m3u8' },
-        ]);
-        await importM3uPlaylistFromNativeDialog(app, filePath);
-        await waitForM3uCatalog(page);
-
-        await openOldAddress(page, `/workspace/search?q=${term}`);
-        await expect(page).toHaveURL(/\/workspace\/dashboard$/);
-        await expect(page.locator('app-global-search-results')).toHaveCount(0);
-        await expect(page.locator('app-search-before-typing')).toHaveCount(0);
-    } finally {
-        await closeElectronApp(app);
-    }
-});
-
-/**
  * An Xtream account with two films begun: its four doors, « À reprendre »
  * with each film's track and what is left, and the picture laid beside the
  * mockup's 1280 × 800 frame (`recherche-1280.png` in the test's output).
  */
-test('@electron @xtream the Search page before typing: what was begun, and the four doors', async ({
+test('@electron @xtream the Search page before typing: what was begun, and the four doors; Enter in the loupe opens it, the first word replaces it', async ({
     dataDir,
     request,
 }) => {
@@ -194,36 +164,23 @@ test('@electron @xtream the Search page before typing: what was begun, and the f
         await openOldAddress(page, '/workspace/search?q=Orbite');
         await expect(page).toHaveURL(
             (url) =>
-                url.pathname.endsWith(`/workspace/xtreams/${playlistId}/search`) &&
-                url.searchParams.get('q') === 'Orbite'
+                url.pathname.endsWith(
+                    `/workspace/xtreams/${playlistId}/search`
+                ) && url.searchParams.get('q') === 'Orbite'
         );
-        await expect(page.locator(barSearchFieldSelector)).toHaveValue('Orbite');
+        await expect(page.locator(barSearchFieldSelector)).toHaveValue(
+            'Orbite'
+        );
         await expect(page.locator('app-global-search-results')).toHaveCount(0);
-    } finally {
-        await closeElectronApp(app);
-    }
-});
 
-/**
- * C218 a (Hugo, 29 Nov 2026 at 23:20: « choix 218. A »): « Avant même de
- * taper » on the account's search — Enter in the bar's loupe with nothing
- * typed opens it; from the first word the results take its place; a search
- * that stays two seconds becomes a last search, and its pill types it again
- * in the loupe.
- */
-test('@electron @xtream the loupe’s page before typing: Enter opens it, the first word replaces it', async ({
-    dataDir,
-    request,
-}) => {
-    test.setTimeout(120_000);
-    await resetMockServers(request, ['xtream']);
-    const app = await launchElectronApp(dataDir);
-    const page = app.mainWindow;
-    try {
-        await addXtreamPortal(page);
-        await waitForXtreamWorkspaceReady(page);
-        const playlistId = xtreamPlaylistIdFromUrl(page.url());
-        if (!playlistId) throw new Error('Xtream playlist route is missing');
+        // C218 a (Hugo, 29 Nov 2026 at 23:20: « choix 218. A »): « Avant même
+        // de taper » on the account's search — Enter in the bar's loupe with
+        // nothing typed opens it; from the first word the results take its
+        // place; a search that stays two seconds becomes a last search, and
+        // its pill types it again in the loupe (it was its own test, from the
+        // same start).
+        await page.getByTestId('bar-tab-movies').click();
+        await expect(page).toHaveURL(/\/vod/);
         // A word of the mock catalog's first film, the search to type.
         const word = await page.evaluate(async (id) => {
             const [film] = await window.electron.dbGetContent(id, 'movie');
@@ -231,20 +188,12 @@ test('@electron @xtream the loupe’s page before typing: Enter opens it, the fi
                 .split(/\s+/)
                 .find((part) => /^[\p{L}\p{N}]{4,}$/u.test(part));
             if (!found) throw new Error('No searchable word in the mock film');
-            localStorage.setItem(
-                'aurora-recent-searches',
-                JSON.stringify(['Trois Lunes'])
-            );
             return found;
         }, playlistId);
 
-        const bar = page.locator(
-            'app-workspace-shell-header .search-field input[type="search"]'
-        );
         // Enter with nothing typed: the account's search, on its start.
         await fillWorkspaceSearch(page, '', { submit: true });
         await expect(page).toHaveURL(/\/workspace\/xtreams\/[^/]+\/search/);
-        const before = page.locator('app-search-before-typing');
         await expect(before.locator('.famille')).toHaveText([
             /Movies\s*from your provider/,
             /Series\s*from your provider/,
@@ -252,11 +201,11 @@ test('@electron @xtream the loupe’s page before typing: Enter opens it, the fi
             /On disk\s*nothing yet/,
         ]);
         const pills = before.locator('[data-test-id="recent-search"]');
-        await expect(pills).toHaveText(['Trois Lunes']);
+        await expect(pills).toHaveText(['Orbite', 'Trois Lunes']);
         // Its place, never the generic « nothing searched » message.
-        await expect(page.locator('app-search-layout app-empty-state')).toHaveCount(
-            0
-        );
+        await expect(
+            page.locator('app-search-layout app-empty-state')
+        ).toHaveCount(0);
         await page.screenshot({
             path: test.info().outputPath('loupe-avant-de-taper.png'),
         });
@@ -279,34 +228,36 @@ test('@electron @xtream the loupe’s page before typing: Enter opens it, the fi
                     ),
                 { timeout: 8000 }
             )
-            .toBe(JSON.stringify([word, 'Trois Lunes']));
+            .toBe(JSON.stringify([word, 'Orbite', 'Trois Lunes']));
 
         // Emptied, the start comes back, with the new pill.
         await fillWorkspaceSearch(page, '');
-        await expect(pills).toHaveText([word, 'Trois Lunes']);
+        await expect(pills).toHaveText([word, 'Orbite', 'Trois Lunes']);
 
         // A pill clicked is typed in the loupe, and searched.
         await pills.nth(1).locator('.recente__terme').click();
-        await expect(bar).toHaveValue('Trois Lunes');
+        await expect(page.locator(barSearchFieldSelector)).toHaveValue(
+            'Orbite'
+        );
         await expect(page).toHaveURL(
-            (url) => url.searchParams.get('q') === 'Trois Lunes'
+            (url) => url.searchParams.get('q') === 'Orbite'
         );
         await expect(before).toHaveCount(0);
 
         // Its × takes a last search away, for good (checked on the global
         // page before it left the app, R3).
         await fillWorkspaceSearch(page, '');
-        await expect(pills).toHaveCount(2);
+        await expect(pills).toHaveCount(3);
         await pills
             .filter({ hasText: word })
             .locator('[data-test-id="recent-search-remove"]')
             .click();
-        await expect(pills).toHaveText(['Trois Lunes']);
+        await expect(pills).toHaveText(['Orbite', 'Trois Lunes']);
         expect(
             await page.evaluate(() =>
                 localStorage.getItem('aurora-recent-searches')
             )
-        ).toBe(JSON.stringify(['Trois Lunes']));
+        ).toBe(JSON.stringify(['Orbite', 'Trois Lunes']));
     } finally {
         await closeElectronApp(app);
     }
@@ -321,7 +272,7 @@ test('@electron @xtream the loupe’s page before typing: Enter opens it, the fi
  * page left the app (R3, C215 a): the start is the loupe's (C218 a), on an
  * Xtream account, and reads the same favourites, whichever list they are in.
  */
-test('@electron @epg @xtream the loupe’s page before typing: tonight on TV, from the favourites', async ({
+test('@electron @epg @xtream the old global search address leads an M3U list to the home page; the loupe’s page before typing: tonight on TV, from the favourites', async ({
     dataDir,
     request,
 }) => {
@@ -358,19 +309,25 @@ test('@electron @epg @xtream the loupe’s page before typing: tonight on TV, fr
     const page = app.mainWindow;
     try {
         await page.route('https://example.com/**', (route) => route.abort());
+        await watchGuideImports(page);
         await importM3uPlaylistFromUrl(page, playlist.resourceUrl);
-        await expect(
-            page.locator('.epg-progress-panel .import-item.status-complete')
-        ).toHaveCount(1, { timeout: 30_000 });
-        // IPTVnator's import panel, done: closed, it no longer covers the
-        // doors in the picture.
-        await page.locator('.epg-progress-panel .dismiss-all-btn').click();
-        await expect(
-            page.locator('.epg-progress-panel .dismiss-all-btn')
-        ).toBeHidden();
+        await expect
+            .poll(() => guideImports(page), { timeout: 30_000 })
+            .toEqual({ [guide.resourceUrl]: 'complete' });
         await openWorkspaceSection(page, 'Live TV');
         await toggleFavoriteForChannel(page, 'FR - CINÉ RIVAGE HD');
         await toggleFavoriteForChannel(page, 'FR - ONDE 7 HEVC');
+
+        // R3 (Hugo, 29 Nov 2026 at 20:42 and 20:48, C215 a): the global search
+        // page left the app, « je veux pas qu'on retombe par pur hasard
+        // dessus ». With an M3U list alone — no account, so no account
+        // search —, its old address leads to the home page, the term dropped,
+        // and nothing of the page is left (it was its own test).
+        await openOldAddress(page, `/workspace/search?q=${term}`);
+        await expect(page).toHaveURL(/\/workspace\/dashboard$/);
+        await expect(page.locator('app-global-search-results')).toHaveCount(0);
+        await expect(page.locator('app-search-before-typing')).toHaveCount(0);
+
         // An account, for its search: Enter in the bar's loupe opens it.
         await addXtreamPortal(page);
         await waitForXtreamWorkspaceReady(page);

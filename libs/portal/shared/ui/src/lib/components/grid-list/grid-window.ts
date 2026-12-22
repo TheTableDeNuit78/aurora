@@ -166,7 +166,7 @@ export function measureGridGeometry(
  * The resolved `grid-template-columns` of a laid-out grid lists one length
  * per track; otherwise count the cards sharing the first card's row.
  */
-function countColumns(
+export function countColumns(
     templateColumns: string,
     cards: NodeListOf<HTMLElement>
 ): number {

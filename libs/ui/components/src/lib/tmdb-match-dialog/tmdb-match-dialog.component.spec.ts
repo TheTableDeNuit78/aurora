@@ -12,6 +12,7 @@ import {
     type TmdbSearchResult,
 } from '@iptvnator/services';
 import { TmdbMatchDialogComponent } from './tmdb-match-dialog.component';
+import { forgetTmdbMakers } from './tmdb-match-makers';
 
 describe('TmdbMatchDialogComponent', () => {
     const result: TmdbSearchResult = {
@@ -26,10 +27,13 @@ describe('TmdbMatchDialogComponent', () => {
     let enabled: boolean;
     let search: jest.Mock;
     let searchMovie: jest.Mock;
+    let makers: jest.Mock;
     let details: jest.Mock;
     let save: jest.Mock;
     let close: jest.Mock;
     let fixture: ComponentFixture<TmdbMatchDialogComponent> | undefined;
+    const realObserver = (globalThis as { IntersectionObserver?: unknown })
+        .IntersectionObserver;
 
     beforeEach(async () => {
         data = {
@@ -46,6 +50,9 @@ describe('TmdbMatchDialogComponent', () => {
         fixture = undefined;
         search = jest.fn().mockResolvedValue([result]);
         searchMovie = jest.fn().mockResolvedValue([]);
+        makers = jest
+            .fn()
+            .mockResolvedValue(['Vince Gilligan', 'Peter Gould', 'Third']);
         details = jest.fn().mockResolvedValue(result);
         save = jest.fn().mockResolvedValue(undefined);
         close = jest.fn();
@@ -63,7 +70,11 @@ describe('TmdbMatchDialogComponent', () => {
                 },
                 {
                     provide: TmdbApiService,
-                    useValue: { searchTv: search, searchMovie },
+                    useValue: {
+                        searchTv: search,
+                        searchMovie,
+                        getMakers: makers,
+                    },
                 },
                 {
                     provide: TmdbRuntimeService,
@@ -88,11 +99,19 @@ describe('TmdbMatchDialogComponent', () => {
                 MODE_MANUAL: 'Choose in TMDB',
                 MODE_PROVIDER: 'Provider data',
                 EMPTY: 'No titles found',
+                EMPTY_HELP: 'Try the original title',
                 SEARCH_HINT: 'Enter at least two characters',
                 SEARCH_ERROR: 'Search unavailable',
+                SAVE_ERROR: 'Not saved',
+                AUTO_HELP: 'Aurora finds it',
+                PROVIDER_HELP: 'As the provider sends it',
+                CHOOSE: 'Choose',
+                CHOSEN: 'Chosen',
                 RETRY: 'Retry',
                 CANCEL: 'Cancel',
                 SAVE: 'Save',
+                CREATED_BY: 'Created by {{names}}',
+                DIRECTED_BY: 'Directed by {{names}}',
             },
         });
         translate.use('en');
@@ -101,6 +120,10 @@ describe('TmdbMatchDialogComponent', () => {
     afterEach(() => {
         fixture?.destroy();
         jest.useRealTimers();
+        forgetTmdbMakers();
+        (
+            globalThis as { IntersectionObserver?: unknown }
+        ).IntersectionObserver = realObserver;
     });
 
     async function create() {
@@ -140,6 +163,97 @@ describe('TmdbMatchDialogComponent', () => {
             title: result.name,
         });
         expect(close).toHaveBeenCalledWith(true);
+    });
+
+    it('offers « Choose » on every title, « Chosen » on the one taken', async () => {
+        search.mockResolvedValue([result, { id: 900002, name: 'Other' }]);
+        const view = await create();
+        const marks = () =>
+            Array.from(
+                view.nativeElement.querySelectorAll(
+                    '.match-choose'
+                ) as NodeListOf<HTMLElement>
+            );
+        const words = () => marks().map((mark) => mark.textContent?.trim());
+        expect(words()).toEqual(['Choose', 'Choose']);
+        marks()[1].click();
+        view.detectChanges();
+        expect(words()).toEqual(['Choose', 'Chosen']);
+        expect(save).not.toHaveBeenCalled();
+    });
+
+    it('says in a sentence what « Automatic » and the provider’s data do', async () => {
+        const view = await create();
+        const said = () =>
+            view.nativeElement.querySelector('.match-panel').textContent.trim();
+        view.componentInstance.setMode('auto');
+        view.detectChanges();
+        expect(said()).toBe('Aurora finds it');
+        view.componentInstance.setMode('provider');
+        view.detectChanges();
+        expect(said()).toBe('As the provider sends it');
+    });
+
+    it('asks for two letters without saying what to do about no result', async () => {
+        const view = await create();
+        view.componentInstance.setQuery('a');
+        view.detectChanges();
+        expect(
+            view.nativeElement.querySelector('.match-empty').textContent.trim()
+        ).toBe('Enter at least two characters');
+    });
+
+    it('says a failed search where the titles go, a failed save under them', async () => {
+        enabled = false;
+        const view = await create();
+        const alert = () => {
+            const said = view.nativeElement.querySelectorAll('[role="alert"]');
+            expect(said).toHaveLength(1);
+            return said[0] as HTMLElement;
+        };
+        expect(alert().closest('.match-results')).not.toBeNull();
+
+        enabled = true;
+        await view.componentInstance.search();
+        view.componentInstance.select(result);
+        save.mockRejectedValueOnce(new Error('full'));
+        await view.componentInstance.save();
+        view.detectChanges();
+        expect(alert().textContent).toContain('Not saved');
+        expect(alert().closest('.match-panel')).toBeNull();
+        expect(
+            view.nativeElement.querySelectorAll('.match-result')
+        ).toHaveLength(1);
+    });
+
+    // C204 d (C312 b; Hugo, C260 1: « son choix gardé, la carte et la fiche
+    // suivent »): kept under the list name, the choice is every copy's — the
+    // dialog says so, and only then; it saves the identity with that name.
+    it('says the choice is every copy’s only when the sheet gave its list name', async () => {
+        TestBed.inject(TranslateService).setTranslation(
+            'en',
+            { TMDB_MATCH: { SCOPE_ALL_COPIES: 'Every copy' } },
+            true
+        );
+        let view = await create();
+        expect(view.nativeElement.querySelector('.match-scope')).toBeNull();
+        view.destroy();
+
+        data.identity.title = 'RU - Синтетический сериал Альфа (2026)';
+        view = await create();
+        expect(
+            view.nativeElement
+                .querySelector('.match-scope')
+                ?.textContent?.trim()
+        ).toBe('Every copy');
+        view.componentInstance.setMode('provider');
+        await view.componentInstance.save();
+        expect(save).toHaveBeenCalledWith(
+            expect.objectContaining({
+                title: 'RU - Синтетический сериал Альфа (2026)',
+            }),
+            { mode: 'provider' }
+        );
     });
 
     it('searches movies and renders original-title, language and missing-title fallbacks', async () => {
@@ -436,5 +550,106 @@ describe('TmdbMatchDialogComponent', () => {
         cancel.click();
         expect(close).toHaveBeenCalledWith();
         expect(save).not.toHaveBeenCalled();
+    });
+
+    // C204 d (C312 b; Hugo, C260 1: « les homonymes avec leur affiche, leur
+    // année ET leur réalisateur »): each row says who made it — a series'
+    // creators, a film's directors, two at most — asked once per title.
+    it('says who made each row, asked once per title in the session', async () => {
+        let view = await create();
+        await view.whenStable();
+        view.detectChanges();
+        const row = () =>
+            view.nativeElement.querySelector('.match-result') as HTMLElement;
+        expect(row().querySelector('.match-makers')?.textContent?.trim()).toBe(
+            'Created by Vince Gilligan, Peter Gould'
+        );
+        expect(makers).toHaveBeenCalledWith('tv', result.id, 'fixture-key');
+        view.destroy();
+        view = await create();
+        await view.whenStable();
+        view.detectChanges();
+        expect(row().querySelector('.match-makers')?.textContent?.trim()).toBe(
+            'Created by Vince Gilligan, Peter Gould'
+        );
+        expect(makers).toHaveBeenCalledTimes(1);
+    });
+
+    it('says who directed a film', async () => {
+        data.title = 'Synthetic Film (2001)';
+        data.identity.mediaType = 'movie';
+        searchMovie.mockResolvedValue([
+            { id: 7, title: 'Synthetic Film', release_date: '2001-01-01' },
+        ]);
+        makers.mockResolvedValue(['Joel Coen']);
+        const view = await create();
+        await view.whenStable();
+        view.detectChanges();
+        expect(
+            view.nativeElement
+                .querySelector('.match-makers')
+                ?.textContent?.trim()
+        ).toBe('Directed by Joel Coen');
+        expect(makers).toHaveBeenCalledWith('movie', 7, 'fixture-key');
+    });
+
+    it('asks only for the rows on screen', async () => {
+        type Seen = {
+            callback: IntersectionObserverCallback;
+            element?: Element;
+        };
+        const seen: Seen[] = [];
+        (
+            globalThis as { IntersectionObserver?: unknown }
+        ).IntersectionObserver = class {
+            private readonly entry: Seen;
+            constructor(callback: IntersectionObserverCallback) {
+                this.entry = { callback };
+                seen.push(this.entry);
+            }
+            observe(element: Element) {
+                this.entry.element = element;
+            }
+            disconnect() {
+                // Nothing to let go.
+            }
+        };
+        search.mockResolvedValue([
+            result,
+            { ...result, id: 900002 },
+            { ...result, id: 900003 },
+        ]);
+        const view = await create();
+        expect(seen).toHaveLength(3);
+        expect(makers).not.toHaveBeenCalled();
+        // The second row comes on screen.
+        seen[1].callback(
+            [{ isIntersecting: true } as IntersectionObserverEntry],
+            {} as IntersectionObserver
+        );
+        await view.whenStable();
+        view.detectChanges();
+        expect(makers).toHaveBeenCalledTimes(1);
+        expect(makers).toHaveBeenCalledWith('tv', 900002, 'fixture-key');
+        const lines = view.nativeElement.querySelectorAll('.match-result');
+        expect(lines[1].querySelector('.match-makers')).not.toBeNull();
+        expect(lines[0].querySelector('.match-makers')).toBeNull();
+        expect(lines[2].querySelector('.match-makers')).toBeNull();
+    });
+
+    it('shows no maker after an error, and asks again on the next opening', async () => {
+        makers.mockRejectedValueOnce(new Error('offline'));
+        let view = await create();
+        await view.whenStable();
+        view.detectChanges();
+        expect(view.nativeElement.querySelector('.match-makers')).toBeNull();
+        view.destroy();
+        view = await create();
+        await view.whenStable();
+        view.detectChanges();
+        expect(makers).toHaveBeenCalledTimes(2);
+        expect(
+            view.nativeElement.querySelector('.match-makers')
+        ).not.toBeNull();
     });
 });

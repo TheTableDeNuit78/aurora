@@ -18,7 +18,7 @@ describe('source inventory revalidation', () => {
             } as SourceServerResponse;
         });
         const store = {
-            local: { dbGetAppPlaylistMetas: async () => [row] },
+            local: { dbGetAppPlaylists: async () => [row] },
         } as unknown as SyncedPlaylistStore;
         const result = await prepareSourceInventory(
             store,

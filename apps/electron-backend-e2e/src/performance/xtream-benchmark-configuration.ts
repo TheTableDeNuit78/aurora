@@ -240,11 +240,17 @@ function assertSourceState(
     }
 }
 
+// A smoke run may start from a dirty copy whose binary diff (the e2e
+// screenshots it rewrites) passes execFileSync's 1 MiB default: ENOBUFS, seen
+// on 30 Nov 2026 with a 3 MB diff. The diff is only hashed.
+const GIT_OUTPUT_MAX_BYTES = 512 * 1024 * 1024;
+
 function readGitSourceState(repositoryRoot: string): XtreamGitSourceState {
     const git = (arguments_: readonly string[]): string =>
         execFileSync('git', [...arguments_], {
             cwd: repositoryRoot,
             encoding: 'utf8',
+            maxBuffer: GIT_OUTPUT_MAX_BYTES,
         });
     const gitCommit = git(['rev-parse', 'HEAD']).trim();
     const status = git(['status', '--porcelain=v1', '--untracked-files=all']);

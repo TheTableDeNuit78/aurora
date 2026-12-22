@@ -1,12 +1,5 @@
 import { Component, Directive, input, output } from '@angular/core';
-import {
-    Channel,
-    EpgProgram,
-    RecordingStartMetadata,
-    RecordingStoppedEvent,
-    VideoPlayer,
-} from '@iptvnator/shared/interfaces';
-import type { PlaybackFallbackRequest } from '@iptvnator/ui/playback';
+import { Channel, EpgProgram } from '@iptvnator/shared/interfaces';
 import { LiveEpgPanelSummary } from '@iptvnator/ui/shared-portals';
 
 /**
@@ -57,6 +50,7 @@ export class StubEpgTimelineComponent {
 export class StubChannelListLoadingStateComponent {
     readonly view = input<string | null>(null);
     readonly showEpg = input(true);
+    readonly railOnly = input(false);
 }
 
 @Component({
@@ -70,10 +64,25 @@ export class StubSidebarComponent {
     readonly showPlaylistHeader = input(false);
     readonly activeView = input('');
     readonly sidebarWidth = input(0);
+    readonly railOnly = input(false);
     readonly sidebarWidthRequested = output<number>();
     readonly sidebarWidthRequestEnded = output<number>();
     readonly sidebarToggleRequested = output<void>();
     readonly selectedGroupChange = output<string | null>();
+}
+
+@Component({
+    selector: 'app-m3u-live-tiles',
+    standalone: true,
+    template: '',
+})
+export class StubM3uLiveTilesComponent {
+    readonly channels = input<readonly Channel[]>([]);
+    readonly loading = input(false);
+    readonly searchTerm = input('');
+    readonly group = input<string | null | undefined>(undefined);
+    readonly besideRestore = input(false);
+    readonly channelActivated = output<Channel>();
 }
 
 @Component({
@@ -96,12 +105,8 @@ export class StubWebPlayerViewComponent {
     readonly streamUrl = input('');
     readonly title = input('');
     readonly playback = input<unknown>(null);
-    readonly playerOverride = input<VideoPlayer | null>(null);
     readonly volume = input(1);
     readonly timelineSegments = input<unknown>(null);
-    readonly recordingMetadata = input<RecordingStartMetadata | null>(null);
-    readonly externalFallbackRequested = output<PlaybackFallbackRequest>();
-    readonly recordingStopped = output<RecordingStoppedEvent>();
 }
 
 @Component({

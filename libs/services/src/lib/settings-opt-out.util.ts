@@ -11,9 +11,7 @@ export const DEFAULT_ON_SETTINGS = [
     'epgEnabled',
     'webPlayerSharedControls',
     'portalConnectivityGuard',
-    'embeddedMpvAutoReconnect',
     'seriesAutoplay',
-    'autoSkipIntro',
     'showCoverTitles',
     'showFrenchContentOnly',
 ] as const satisfies readonly (keyof Settings)[];

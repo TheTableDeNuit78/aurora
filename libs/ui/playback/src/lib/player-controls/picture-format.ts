@@ -1,0 +1,135 @@
+import type { PlayerPreset } from './player-controls.model';
+
+/**
+ * How the picture sits in the player (3R-FORMAT-IMAGE-LECTEUR-F1; Hugo,
+ * 22 Dec 2026 at 09:22: « Des fois, il a des barres noires en haut et en bas
+ * de l'écran et à gauche, à droite »; C624 B):
+ *
+ * - `no`: the whole picture, with its bars — the start;
+ * - `cover`: it fills the player, its edges cut, never distorted;
+ * - `zoom`: filled too, past the bars drawn inside the file itself;
+ * - `fill`: stretched to the player (distorts), `16:9` and `4:3`: stretched
+ *   to that shape, for a file that announces a wrong one. ⚙ only.
+ *
+ * `html-video-player.component.scss` draws each one from the attribute
+ * {@link applyPictureFormat} sets: nothing runs when the player is resized.
+ */
+export const PICTURE_FORMATS: ReadonlyArray<PlayerPreset<string>> = [
+    { value: 'no', label: 'Whole' },
+    { value: 'cover', label: 'Filled' },
+    { value: 'zoom', label: 'Enlarged' },
+    { value: 'fill', label: 'Stretched' },
+    { value: '16:9', label: '16:9' },
+    { value: '4:3', label: '4:3' },
+];
+
+/** The formats said in words; the others are their own label (« 16:9 »). */
+const LABEL_KEYS: Readonly<Record<string, string>> = {
+    no: 'EMBEDDED_MPV.PLAYER.ASPECT_DEFAULT',
+    cover: 'EMBEDDED_MPV.PLAYER.ASPECT_FILLED',
+    zoom: 'EMBEDDED_MPV.PLAYER.ASPECT_ENLARGED',
+    fill: 'EMBEDDED_MPV.PLAYER.ASPECT_STRETCHED',
+};
+
+/** The translation key of a format, or null when its label is the word. */
+export function pictureFormatLabelKey(format: string): string | null {
+    return LABEL_KEYS[format] ?? null;
+}
+
+/** The button's round; the formats that distort never come up in it. */
+const BUTTON_ROUND = ['no', 'cover', 'zoom'];
+
+/**
+ * The widest film format in use. A film of that shape inside a 16:9 file
+ * loses the bars above and below it; a 4:3 series inside a 16:9 file loses
+ * the ones beside it too (enlarged 2.39 / 1.78 = 1.34 times, 1.33 needed).
+ */
+const WIDEST_PICTURE = 2.39;
+
+/** Under 2 %, two formats look the same: the button skips the second. */
+const SEEN = 1.02;
+
+/**
+ * The format one press of the button goes to: whole → filled → enlarged →
+ * whole, skipping a step that would change nothing on screen (a 16:9 film
+ * already fills a 16:9 screen). From a format chosen in ⚙: back to whole.
+ */
+export function nextPictureFormat(
+    current: string,
+    formats: ReadonlyArray<PlayerPreset<string>>,
+    /** Width / height of the picture; missing while nothing is known. */
+    picture: number | undefined,
+    /** Width / height of the player. */
+    screen: number
+): string {
+    const known =
+        picture !== undefined && picture > 0 && screen > 0 && screen < Infinity;
+    // How large each step draws the picture, for the same player and file.
+    const sizes: Record<string, number> = known
+        ? {
+              no: Math.min(screen, picture),
+              cover: Math.max(screen, picture),
+              zoom: Math.max(screen, picture, WIDEST_PICTURE),
+          }
+        : { no: 1, cover: 2, zoom: 3 };
+    const at = BUTTON_ROUND.indexOf(current);
+    if (at < 0) {
+        return 'no';
+    }
+    return (
+        BUTTON_ROUND.slice(at + 1).find(
+            (step) =>
+                sizes[step] > sizes[current] * SEEN &&
+                formats.some((format) => format.value === step)
+        ) ?? 'no'
+    );
+}
+
+/** `object-view-box`, which cuts the file's own bars (Chromium 104). */
+function canEnlarge(): boolean {
+    return (
+        typeof CSS !== 'undefined' &&
+        typeof CSS.supports === 'function' &&
+        CSS.supports('object-view-box', 'inset(10% 0)')
+    );
+}
+
+/** The formats this browser can draw. */
+export function supportedPictureFormats(): ReadonlyArray<PlayerPreset<string>> {
+    return canEnlarge()
+        ? PICTURE_FORMATS
+        : PICTURE_FORMATS.filter((format) => format.value !== 'zoom');
+}
+
+/** Width / height of the picture, once the element knows it. */
+export function pictureRatioOf(video: HTMLVideoElement): number | undefined {
+    const { videoWidth, videoHeight } = video;
+    return videoWidth > 0 && videoHeight > 0
+        ? videoWidth / videoHeight
+        : undefined;
+}
+
+/**
+ * Tells the sheet which format to draw. The enlarged one also needs how much
+ * of the file's height to leave out, which its size alone gives: read again
+ * at each media event, since a stream can change size on the way.
+ */
+export function applyPictureFormat(
+    video: HTMLVideoElement,
+    format: string
+): void {
+    if (format === 'no') {
+        delete video.dataset['pictureFormat'];
+    } else if (video.dataset['pictureFormat'] !== format) {
+        video.dataset['pictureFormat'] = format;
+    }
+    const picture = format === 'zoom' ? pictureRatioOf(video) : undefined;
+    const cut =
+        picture === undefined
+            ? 0
+            : Math.max(0, (1 - picture / WIDEST_PICTURE) / 2);
+    const wanted = cut > 0 ? `${(cut * 100).toFixed(2)}%` : '';
+    if (video.style.getPropertyValue('--picture-cut') !== wanted) {
+        video.style.setProperty('--picture-cut', wanted);
+    }
+}

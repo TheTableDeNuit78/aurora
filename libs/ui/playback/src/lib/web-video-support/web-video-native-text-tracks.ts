@@ -1,4 +1,9 @@
 import type { PlayerTrack } from '../player-controls/player-controls.model';
+import {
+    chosenFilmSubtitleTrack,
+    forgetChosenFilmSubtitleTrack,
+    isRetiredFilmSubtitleTrack,
+} from './web-video-film-subtitles';
 
 const NATIVE_TRACK_EVENTS = ['addtrack', 'removetrack', 'change'] as const;
 
@@ -97,6 +102,8 @@ export class WebVideoNativeTextTracks {
         }
 
         const tracks = this.readSubtitleTracks();
+        // The menu's choice now: one ⚙ made before a relay no longer counts.
+        forgetChosenFilmSubtitleTrack(this.config.video);
         if (id === -1) {
             this.subtitleOverride = -1;
             this.applyOverride(tracks);
@@ -123,6 +130,8 @@ export class WebVideoNativeTextTracks {
                 if (
                     !track ||
                     (track.kind !== 'captions' && track.kind !== 'subtitles') ||
+                    // A relayed film's track outlives its film on the element.
+                    isRetiredFilmSubtitleTrack(track) ||
                     this.config.excludeTrack?.(track) === true
                 ) {
                     continue;
@@ -148,6 +157,7 @@ export class WebVideoNativeTextTracks {
         }
 
         const tracks = this.readSubtitleTracks();
+        this.takeFilmChoice(tracks);
         if (this.subtitleOverride !== null) {
             this.applyOverride(tracks);
             return;
@@ -179,6 +189,20 @@ export class WebVideoNativeTextTracks {
             track.mode = suppressedMode;
             this.suppressedModes.delete(track);
         }
+    }
+
+    /**
+     * 3R-TEL-SOUS-TITRES-EMBLEE-F5: a film subtitle ⚙ chose before its relay,
+     * shown once the relay listed it, becomes the menu's choice — as if
+     * touched there: the « off » that hid the one shown before, or the
+     * captions setting, no longer hides it.
+     */
+    private takeFilmChoice(tracks: NativeSubtitleTrack[]): void {
+        const chosen = chosenFilmSubtitleTrack(this.config.video);
+        const entry = chosen && tracks.find(({ track }) => track === chosen);
+        if (!entry) return;
+        forgetChosenFilmSubtitleTrack(this.config.video);
+        this.subtitleOverride = entry.id;
     }
 
     private applyOverride(tracks: NativeSubtitleTrack[]): void {

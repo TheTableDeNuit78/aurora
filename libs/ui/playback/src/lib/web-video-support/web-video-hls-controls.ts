@@ -4,6 +4,10 @@ import {
     type PlayerTrack,
 } from '../player-controls/player-controls.model';
 import { buildQualityLevelLabels } from './quality-level-labels';
+import {
+    documentLocale,
+    nameAudioTracks,
+} from './web-video-native-audio-tracks';
 
 export interface WebVideoHlsControlsConfig {
     showCaptions: () => boolean;
@@ -63,9 +67,18 @@ export class WebVideoHlsControls {
         }
 
         const hls = this.hls;
+        // The rule of every audio menu: the language in clear, namesakes
+        // numbered (`nameAudioTracks`).
+        const labels = nameAudioTracks(
+            hls.audioTracks.map((track) => ({
+                label: track.name,
+                language: track.lang,
+            })),
+            documentLocale()
+        );
         return hls.audioTracks.map((track, index) => ({
             id: index,
-            label: track.name || track.lang || `Audio ${index + 1}`,
+            label: labels[index] ?? '',
             selected: index === hls.audioTrack,
             language: track.lang || undefined,
         }));
@@ -134,6 +147,8 @@ export class WebVideoHlsControls {
             selected:
                 hls.subtitleDisplay === true && index === hls.subtitleTrack,
             language: track.lang || undefined,
+            // 3R-ST-FORCEE-HLS: `FORCED=YES`, even under a bare name.
+            ...(track.forced === true ? { forced: true } : {}),
         }));
     }
 

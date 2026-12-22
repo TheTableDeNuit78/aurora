@@ -1,3 +1,5 @@
+import { existsSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import {
     Component,
     Directive,
@@ -9,15 +11,17 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { MatIcon } from '@angular/material/icon';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
-import { of } from 'rxjs';
+import { NEVER, of } from 'rxjs';
 import {
     CatalogShowcaseLayoutService,
     LiveLayoutSidebarStateService,
 } from '@iptvnator/portal/shared/util';
 import { XtreamStore } from '@iptvnator/portal/xtream/data-access';
 import { WorkspaceShellContextSidebarComponent } from './workspace-shell-context-sidebar.component';
-import { WorkspaceShellContextDrawerService } from '@iptvnator/workspace/shell/util';
-import { WorkspaceShellFacade } from '../../services/workspace-shell.facade';
+import {
+    TOUCH_PHONE_MEDIA,
+    WorkspaceShellContextDrawerService,
+} from '@iptvnator/workspace/shell/util';
 
 @Directive({
     selector: '[appResizable]',
@@ -46,55 +50,54 @@ class MockWorkspaceContextPanelComponent {
     readonly openManageCategories = jest.fn(() => Promise.resolve());
     readonly canManageXtreamCategories = signal(true);
     readonly xtreamShownCategoryCount = signal<number | null>(null);
+    readonly xtreamCategoryPills = signal<
+        readonly { readonly id: string; readonly label: string }[]
+    >([
+        { id: '3', label: 'Sports' },
+        { id: '7', label: 'News' },
+        { id: '12', label: 'Kids' },
+    ]);
+    readonly xtreamSelectedCategoryId = signal<number | null>(3);
+    readonly onXtreamCategoryClicked = jest.fn();
+    readonly showAllCategories = jest.fn();
 }
 
-@Component({
-    selector: 'app-workspace-collection-context-panel',
-    template: '',
-    changeDetection: ChangeDetectionStrategy.Eager,
-    standalone: true,
-})
-class MockWorkspaceCollectionContextPanelComponent {}
+/** The shell's phone query, its answer turned by the test, as a phone turns. */
+class FakeMediaQueryList extends EventTarget {
+    constructor(
+        readonly media: string,
+        public matches: boolean
+    ) {
+        super();
+    }
 
-@Component({
-    selector: 'app-workspace-settings-context-panel',
-    template: '',
-    changeDetection: ChangeDetectionStrategy.Eager,
-    standalone: true,
-})
-class MockWorkspaceSettingsContextPanelComponent {}
-
-@Component({
-    selector: 'app-workspace-sources-filters-panel',
-    template: '',
-    changeDetection: ChangeDetectionStrategy.Eager,
-    standalone: true,
-})
-class MockWorkspaceSourcesFiltersPanelComponent {}
+    turn(matches: boolean): void {
+        this.matches = matches;
+        this.dispatchEvent(new Event('change'));
+    }
+}
 
 describe('WorkspaceShellContextSidebarComponent', () => {
     let fixture: ComponentFixture<WorkspaceShellContextSidebarComponent>;
     let liveSidebarService: LiveLayoutSidebarStateService;
     const drawerOpen = signal(false);
     const xtreamBlocked = signal(false);
-    const columnShown = signal(true);
 
     beforeEach(async () => {
         localStorage.removeItem('live-sidebar-state:portal');
         drawerOpen.set(false);
         xtreamBlocked.set(false);
-        columnShown.set(true);
 
         await TestBed.configureTestingModule({
             imports: [WorkspaceShellContextSidebarComponent],
             providers: [
                 {
-                    provide: WorkspaceShellFacade,
-                    useValue: { showContextPanel: columnShown },
-                },
-                {
                     provide: WorkspaceShellContextDrawerService,
-                    useValue: { close: jest.fn(), isOpen: drawerOpen },
+                    useValue: {
+                        close: jest.fn(),
+                        open: jest.fn(),
+                        isOpen: drawerOpen,
+                    },
                 },
                 {
                     provide: XtreamStore,
@@ -108,9 +111,9 @@ describe('WorkspaceShellContextSidebarComponent', () => {
                         instant: (key: string) => key,
                         get: (key: string) => of(key),
                         stream: (key: string) => of(key),
-                        onLangChange: of(null),
-                        onTranslationChange: of(null),
-                        onDefaultLangChange: of(null),
+                        onLangChange: NEVER,
+                        onTranslationChange: NEVER,
+                        onDefaultLangChange: NEVER,
                         currentLang: 'en',
                         defaultLang: 'en',
                     },
@@ -123,9 +126,6 @@ describe('WorkspaceShellContextSidebarComponent', () => {
                         MatIcon,
                         MockResizableDirective,
                         MockWorkspaceContextPanelComponent,
-                        MockWorkspaceCollectionContextPanelComponent,
-                        MockWorkspaceSettingsContextPanelComponent,
-                        MockWorkspaceSourcesFiltersPanelComponent,
                         TranslatePipe,
                     ],
                 },
@@ -140,7 +140,7 @@ describe('WorkspaceShellContextSidebarComponent', () => {
     });
 
     it('closes the phone drawer from its always-available close button', () => {
-        fixture.componentRef.setInput('variant', 'settings');
+        fixture.componentRef.setInput('variant', 'none');
         fixture.detectChanges();
 
         const button: HTMLButtonElement = fixture.nativeElement.querySelector(
@@ -157,15 +157,32 @@ describe('WorkspaceShellContextSidebarComponent', () => {
         expect(drawer.close).toHaveBeenCalledTimes(1);
     });
 
-    it('renders the settings panel for the settings variant', () => {
-        fixture.componentRef.setInput('variant', 'settings');
-        fixture.detectChanges();
-
-        expect(
-            fixture.nativeElement.querySelector(
-                'app-workspace-settings-context-panel'
+    // C508 A (Hugo, 11 Dec 2026 at 15:51: « 508 A »): since the settings
+    // mock-up of 17 Nov (a summary and pills, no column), no route asks for a
+    // settings column; IPTVnator's panel was loaded at each opening and never
+    // shown. It is gone, and nothing in the column names it any more.
+    it('keeps no settings column: the panel IPTVnator left is gone', () => {
+        const source = ['html', 'ts']
+            .map((ext) =>
+                readFileSync(
+                    join(
+                        __dirname,
+                        `workspace-shell-context-sidebar.component.${ext}`
+                    ),
+                    'utf8'
+                )
             )
-        ).not.toBeNull();
+            .join('\n');
+
+        expect(source).not.toMatch(/settings-context-panel|'settings'/i);
+        expect(
+            existsSync(
+                join(
+                    __dirname,
+                    '../../../workspace-context-panel/workspace-settings-context-panel.component.ts'
+                )
+            )
+        ).toBe(false);
     });
 
     it('renders the route context panel for category routes', () => {
@@ -295,10 +312,6 @@ describe('WorkspaceShellContextSidebarComponent', () => {
         fixture.componentRef.setInput('showcase', false);
         fixture.detectChanges();
         expect(handleOf('aside.context-panel--route')).toEqual([true, hint]);
-
-        fixture.componentRef.setInput('variant', 'settings');
-        fixture.detectChanges();
-        expect(handleOf('aside.context-panel--settings')).toEqual([false, '']);
     });
 
     // V (18 Nov 2026): Home → Films, opening a film and coming back each
@@ -377,37 +390,169 @@ describe('WorkspaceShellContextSidebarComponent', () => {
         expect(layout.manageCategories()).toBeNull();
     });
 
-    // T19 « Comptes »: under the account poster the shell keeps this column
-    // in the page, hidden and inert; a filters panel there would double the
-    // one the Sources page sets beside its list (its ids, its store reads),
-    // and tests that take the first one would pick the hidden copy.
-    it('renders the Sources filters only while the shell shows the column (T19)', () => {
-        fixture.componentRef.setInput('variant', 'sources');
-        fixture.detectChanges();
-        const panel = (): Element | null =>
-            fixture.nativeElement.querySelector(
-                'app-workspace-sources-filters-panel'
+    // T-CATEGORIES-PASTILLES (Hugo, 7 Dec 2026 at 21:10, #2184: « termine
+    // aussi toute la maquette du téléphone »): on a phone held upright, Films'
+    // page heads its tools with the column's categories as pills; on the PC,
+    // the column stands beside the grid and nothing is lent.
+    describe("Films' category pills, on a phone held upright only", () => {
+        const realMatchMedia = Object.getOwnPropertyDescriptor(
+            globalThis,
+            'matchMedia'
+        );
+        let phoneQuery: FakeMediaQueryList;
+        let layout: CatalogShowcaseLayoutService;
+
+        /** Builds the sidebar again: it reads the phone query once built. */
+        function hold(upright: boolean): void {
+            phoneQuery = new FakeMediaQueryList(TOUCH_PHONE_MEDIA, upright);
+            Object.defineProperty(globalThis, 'matchMedia', {
+                configurable: true,
+                writable: true,
+                value: (media: string) =>
+                    media === TOUCH_PHONE_MEDIA
+                        ? phoneQuery
+                        : new FakeMediaQueryList(media, false),
+            });
+            fixture.destroy();
+            fixture = TestBed.createComponent(
+                WorkspaceShellContextSidebarComponent
             );
-        expect(panel()).not.toBeNull();
+            layout = TestBed.inject(CatalogShowcaseLayoutService);
+        }
 
-        columnShown.set(false);
-        fixture.detectChanges();
-        expect(panel()).toBeNull();
+        function openFilms(): MockWorkspaceContextPanelComponent {
+            fixture.componentRef.setInput('variant', 'category');
+            fixture.componentRef.setInput('context', {
+                provider: 'xtreams',
+                playlistId: 'pl-1',
+            });
+            fixture.componentRef.setInput('section', 'vod');
+            fixture.componentRef.setInput('showcase', true);
+            fixture.detectChanges();
+            return fixture.debugElement.query(
+                By.directive(MockWorkspaceContextPanelComponent)
+            ).componentInstance;
+        }
 
-        columnShown.set(true);
-        fixture.detectChanges();
-        expect(panel()).not.toBeNull();
+        afterEach(() => {
+            if (realMatchMedia) {
+                Object.defineProperty(globalThis, 'matchMedia', realMatchMedia);
+            } else {
+                Reflect.deleteProperty(globalThis, 'matchMedia');
+            }
+        });
+
+        it('lends nothing on the PC, the showcase showing', () => {
+            hold(false);
+            openFilms();
+            expect(layout.manageCategories()).not.toBeNull();
+            expect(layout.categories()).toBeNull();
+        });
+
+        it("lends the column's categories, in its order, and the chosen one", () => {
+            hold(true);
+            const panel = openFilms();
+            expect(
+                layout
+                    .categories()
+                    ?.items()
+                    .map((c) => c.id)
+            ).toEqual(['3', '7', '12']);
+            expect(layout.categories()?.count()).toBe(3);
+            expect(layout.categories()?.chosenId()).toBe('3');
+
+            panel.xtreamSelectedCategoryId.set(null);
+            expect(layout.categories()?.chosenId()).toBeNull();
+            panel.xtreamCategoryPills.set([]);
+            expect(layout.categories()?.items()).toEqual([]);
+            expect(layout.categories()?.count()).toBe(0);
+        });
+
+        it('chooses as the column does, never un-choosing the chosen one', () => {
+            hold(true);
+            const panel = openFilms();
+
+            layout.categories()?.choose('7');
+            expect(panel.onXtreamCategoryClicked).toHaveBeenCalledTimes(1);
+            expect(panel.onXtreamCategoryClicked).toHaveBeenCalledWith({
+                category_id: '7',
+            });
+
+            // Touching the chosen one in the column un-chooses it: its pill
+            // leaves it chosen.
+            panel.onXtreamCategoryClicked.mockClear();
+            layout.categories()?.choose('3');
+            expect(panel.onXtreamCategoryClicked).not.toHaveBeenCalled();
+
+            // « Tout »: the column's own way back to every title.
+            layout.categories()?.choose(null);
+            expect(panel.showAllCategories).toHaveBeenCalledTimes(1);
+            expect(panel.onXtreamCategoryClicked).not.toHaveBeenCalled();
+        });
+
+        it('opens the whole column in its drawer', () => {
+            hold(true);
+            openFilms();
+            const drawer = TestBed.inject(
+                WorkspaceShellContextDrawerService
+            ) as unknown as { open: jest.Mock };
+
+            layout.categories()?.openList();
+            expect(drawer.open).toHaveBeenCalledTimes(1);
+        });
+
+        it('takes them back as the phone turns, the showcase leaves or the page goes', () => {
+            hold(true);
+            openFilms();
+            expect(layout.categories()).not.toBeNull();
+
+            // Turned to landscape, then upright again.
+            phoneQuery.turn(false);
+            fixture.detectChanges();
+            expect(layout.categories()).toBeNull();
+            phoneQuery.turn(true);
+            fixture.detectChanges();
+            expect(layout.categories()).not.toBeNull();
+
+            fixture.componentRef.setInput('showcase', false);
+            fixture.detectChanges();
+            expect(layout.categories()).toBeNull();
+            fixture.componentRef.setInput('showcase', true);
+            fixture.detectChanges();
+            expect(layout.categories()).not.toBeNull();
+
+            fixture.destroy();
+            expect(layout.categories()).toBeNull();
+        });
     });
 
-    it('renders the shared collection panel for collection routes', () => {
-        fixture.componentRef.setInput('variant', 'collection');
-        fixture.detectChanges();
-
-        expect(
-            fixture.nativeElement.querySelector(
-                'app-workspace-collection-context-panel'
+    // C527 A (Hugo, 12 Dec 2026 at 13:35: « 527A »): since C225 a (86d2401ab,
+    // 30 Nov 2026) the downloads page has no column on the left and no route
+    // asks for IPTVnator's « filter by type » panel; it was loaded at each
+    // opening (~24.8 kB of the workspace chunk) and never shown. It is gone,
+    // and nothing in the column names it any more.
+    it('keeps no downloads column: the « filter by type » panel IPTVnator left is gone', () => {
+        const source = ['html', 'ts']
+            .map((ext) =>
+                readFileSync(
+                    join(
+                        __dirname,
+                        `workspace-shell-context-sidebar.component.${ext}`
+                    ),
+                    'utf8'
+                )
             )
-        ).not.toBeNull();
+            .join('\n');
+
+        expect(source).not.toMatch(/collection-context-panel|'collection'/i);
+        expect(
+            existsSync(
+                join(
+                    __dirname,
+                    '../../../workspace-context-panel/workspace-collection-context-panel.component.ts'
+                )
+            )
+        ).toBe(false);
     });
 
     describe('live sidebar collapse', () => {
@@ -435,21 +580,7 @@ describe('WorkspaceShellContextSidebarComponent', () => {
             );
         });
 
-        it('folds the categories rail on the first level already (categories-hidden)', () => {
-            setupLiveCategory('live');
-
-            liveSidebarService.setState('portal', 'categories-hidden');
-            fixture.detectChanges();
-
-            const aside = fixture.nativeElement.querySelector(
-                'aside.context-panel--route'
-            );
-            expect(aside.classList.contains('context-panel--collapsed')).toBe(
-                true
-            );
-        });
-
-        it('folds the rail on the live root (no selected category) at categories-hidden too, since the all-items view carries the way back', () => {
+        it('folds the categories rail on the first level already (categories-hidden), on the live root too, since the all-items view carries the way back', () => {
             setupLiveCategory('live');
 
             liveSidebarService.setState('portal', 'categories-hidden');

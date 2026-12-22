@@ -25,8 +25,8 @@ import {
     SortOrder,
     SortService,
     SourceActivityService,
-    XtreamDailyRefreshService,
 } from '@iptvnator/services';
+import { XtreamDailyRefreshService } from '@iptvnator/services/xtream-daily-refresh';
 import {
     CONNECTIVITY_GUARD_RESET,
     PLAYLIST_UPDATE,
@@ -595,7 +595,7 @@ describe('SourceListRefreshService', () => {
             })
         );
         component.refresh(item);
-        // The switcher and the removal guard see the row's refresh.
+        // The removal guard and cleanup see the row's refresh.
         expect(activity.isBusy(item._id)).toBe(true);
         resolve({ id: item._id, items: [] });
         await Promise.resolve();

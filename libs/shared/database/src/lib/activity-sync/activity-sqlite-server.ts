@@ -29,9 +29,15 @@ export class SqliteActivityServerStore {
         return this.readKey(activityAddressKey(address));
     }
 
+    /**
+     * `writtenAt`: the PC's own server mirror (same machine, same clock)
+     * sends the real time of its resume point — kept, never later than now;
+     * any other write takes the server's clock.
+     */
     apply(
         address: ActivityAddress,
-        operation: ActivityOperation
+        operation: ActivityOperation,
+        writtenAt?: string
     ): ActivityApplyResult {
         return this.database.transaction(() => {
             this.authorize(address);
@@ -60,7 +66,11 @@ export class SqliteActivityServerStore {
             }
             const result = applyActivityOperation(this.readKey(key), operation);
             if (result.status === 'applied') {
-                result.state.updatedAt = new Date().toISOString();
+                const now = Date.now();
+                const kept = writtenAt ? Date.parse(writtenAt) : NaN;
+                result.state.updatedAt = new Date(
+                    Number.isFinite(kept) ? Math.min(kept, now) : now
+                ).toISOString();
                 this.database
                     .prepare(
                         `INSERT INTO activity_server_states (address_key, address, instance_id, source_id, source_incarnation, value) VALUES (?, ?, ?, ?, ?, ?)

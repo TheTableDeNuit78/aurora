@@ -8,6 +8,7 @@ import {
     inject,
     input,
     output,
+    signal,
     viewChild,
 } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
@@ -19,9 +20,6 @@ import { EpgDateNavigationDirection } from '../epg-date';
 import { EpgGuideCountPipe } from './epg-guide-count.pipe';
 import {
     EPG_GUIDE_SPAN_DEFAULT,
-    EPG_GUIDE_ZOOM_MAX,
-    EPG_GUIDE_ZOOM_MIN,
-    EPG_GUIDE_ZOOM_STEP,
     EpgGuideDensity,
     EpgGuideSpan,
 } from './epg-guide-layout.util';
@@ -72,10 +70,6 @@ export class EpgGuideToolbarComponent {
     readonly coverageLoaded = input(false);
     readonly coverageStatus = input<'idle' | 'loading' | 'error'>('idle');
     readonly density = input<EpgGuideDensity>('comfortable');
-    // IPTVnator's zoom slider (`zoom`, `zoomChange`, `zoomMin/Max/Step`,
-    // `onZoomInput`) is no longer drawn since C65 A (1) — the spans below
-    // replace it — and kept: nothing is deleted (Hugo, 15 Nov 2026 at 05:17).
-    readonly zoom = input(EPG_GUIDE_ZOOM_MIN);
     readonly spanHours = input<EpgGuideSpan>(EPG_GUIDE_SPAN_DEFAULT);
     readonly filter = input('');
     readonly searchEnabled = input(false);
@@ -88,31 +82,16 @@ export class EpgGuideToolbarComponent {
     readonly scopeChange = output<string>();
     readonly onlyWithEpgChange = output<boolean>();
     readonly densityChange = output<EpgGuideDensity>();
-    readonly zoomChange = output<number>();
     readonly spanChange = output<EpgGuideSpan>();
     readonly filterChange = output<string>();
     readonly searchQueryChange = output<string>();
 
-    readonly zoomMin = EPG_GUIDE_ZOOM_MIN;
-    readonly zoomMax = EPG_GUIDE_ZOOM_MAX;
-    readonly zoomStep = EPG_GUIDE_ZOOM_STEP;
     readonly spanOptions = GUIDE_SPAN_OPTIONS;
 
     readonly scopeLabel = computed(
         () =>
             this.scopes().find((scope) => scope.id === this.scopeId())?.label ??
             ''
-    );
-    // IPTVnator's round density button (`densityIcon`, `densityLabelKey`) is
-    // no longer drawn since C65 A (3) — « Affichage » holds a « Compact
-    // rows » switch — and kept: nothing is deleted.
-    readonly densityIcon = computed(() =>
-        this.density() === 'comfortable' ? 'density_medium' : 'density_small'
-    );
-    readonly densityLabelKey = computed(() =>
-        this.density() === 'comfortable'
-            ? 'EPG.GUIDE.DENSITY_COMPACT'
-            : 'EPG.GUIDE.DENSITY_COMFORTABLE'
     );
     /** The coverage's loading or failure, as the bar used to show it. */
     readonly coverageStatusKey = computed(() =>
@@ -140,6 +119,12 @@ export class EpgGuideToolbarComponent {
         read: MatTooltip,
     });
     private stopWakingDisplayTooltip: (() => void) | null = null;
+    /**
+     * The quiet below, bound in the template with the trigger's `menuOpen`
+     * (`[matTooltipDisabled]`): the binding never turns the tooltip back on
+     * behind it, and `a11y:menu-tooltips` reads the menu's silence there.
+     */
+    protected readonly displayTooltipQuiet = signal(false);
 
     constructor() {
         inject(DestroyRef).onDestroy(() => this.stopWakingDisplayTooltip?.());
@@ -166,9 +151,11 @@ export class EpgGuideToolbarComponent {
             // into its panel do not count.
             if (this.displayTrigger().menuOpen) return;
             this.stopWakingDisplayTooltip?.();
+            this.displayTooltipQuiet.set(false);
             tooltip.disabled = false;
             if (event.type === 'mousemove') tooltip.show();
         };
+        this.displayTooltipQuiet.set(true);
         tooltip.disabled = true;
         for (const type of events) button.addEventListener(type, wake);
         this.stopWakingDisplayTooltip = () => {
@@ -198,22 +185,10 @@ export class EpgGuideToolbarComponent {
         this.toggleDensity();
     }
 
-    onZoomInput(event: Event): void {
-        this.zoomChange.emit((event.target as HTMLInputElement).valueAsNumber);
-    }
-
-    onFilterInput(event: Event): void {
-        this.filterChange.emit((event.target as HTMLInputElement).value);
-    }
-
-    onSearchInput(event: Event): void {
-        this.searchQueryChange.emit((event.target as HTMLInputElement).value);
-    }
-
     /**
      * C65 A (2): the maquette's one field (`guide-tv.html:274`) — its words
      * filter the channels by name and, when the host can, search the
-     * programmes. The two fields' handlers above stay (nothing is deleted).
+     * programmes.
      */
     onFieldInput(event: Event): void {
         this.emitField((event.target as HTMLInputElement).value);
@@ -241,18 +216,6 @@ export class EpgGuideToolbarComponent {
      * is handled here: it first clears a non-empty field, and only blurs an
      * already-empty one so the next Esc reaches the guide and closes it.
      */
-    onFilterEscape(event: Event): void {
-        this.onEscape(event, this.filter(), (value) =>
-            this.filterChange.emit(value)
-        );
-    }
-
-    onSearchEscape(event: Event): void {
-        this.onEscape(event, this.searchQuery(), (value) =>
-            this.searchQueryChange.emit(value)
-        );
-    }
-
     private onEscape(
         event: Event,
         value: string,

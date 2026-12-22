@@ -17,6 +17,7 @@ import {
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 import { MatTooltipModule } from '@angular/material/tooltip';
+import { onEscapeUnderTooltip } from '@iptvnator/services';
 import { TranslatePipe } from '@ngx-translate/core';
 import { ControlsFullscreen } from '../player-controls/controls-fullscreen';
 import { FullscreenChannelPanelState } from './fullscreen-channel-panel-state';
@@ -51,9 +52,7 @@ function targetsEditable(event: KeyboardEvent): boolean {
  * fullscreen and survives the engine remount a channel or episode switch
  * causes. The content comes from the host through
  * {@link FULLSCREEN_CHANNEL_PANEL}; without a provider (a movie in a VOD
- * detail page) nothing renders. The view can also switch it off through
- * `enabled` for an engine that paints above the DOM (native-view Embedded
- * MPV), where no DOM panel could show.
+ * detail page) nothing renders.
  *
  * Nothing is drawn over the video while the panel is closed and the pointer
  * rests. Moving the mouse over the stage reveals a slim hint tab on the left
@@ -95,12 +94,6 @@ export class FullscreenChannelPanelComponent implements OnDestroy {
 
     /** Element whose DOM fullscreen the panel lives in. */
     readonly stage = input<HTMLElement | null>(null);
-    /**
-     * False while the rendered engine cannot show DOM content over its video
-     * (native-view Embedded MPV paints a platform view above the page): every
-     * affordance disappears, exactly like outside fullscreen.
-     */
-    readonly enabled = input(true);
     readonly searchInput =
         viewChild<ElementRef<HTMLInputElement>>('searchInput');
     private readonly panelElement = viewChild<ElementRef<HTMLElement>>('panel');
@@ -141,7 +134,7 @@ export class FullscreenChannelPanelComponent implements OnDestroy {
             : 'EMBEDDED_MPV.PLAYER.HIDE_CHANNEL_LIST';
     /** Every affordance exists only in fullscreen and only with a host list. */
     readonly active = computed(
-        () => this.enabled() && this.isFullscreen() && this.template() !== null
+        () => this.isFullscreen() && this.template() !== null
     );
     readonly context: FullscreenChannelPanelContext = {
         searchTerm: this.searchTerm.asReadonly(),
@@ -160,10 +153,16 @@ export class FullscreenChannelPanelComponent implements OnDestroy {
 
     private readonly onDocumentKeydown = (event: KeyboardEvent) =>
         this.handleKeydown(event);
+    private stopEscapeUnderTooltip: (() => void) | null = null;
 
     constructor() {
         if (typeof document !== 'undefined') {
             document.addEventListener('keydown', this.onDocumentKeydown);
+            // The close button's own tooltip names Escape, and took it.
+            this.stopEscapeUnderTooltip = onEscapeUnderTooltip((event) => {
+                this.handleKeydown(event);
+                return event.defaultPrevented;
+            });
         }
         effect(() => {
             this.stage();
@@ -215,6 +214,7 @@ export class FullscreenChannelPanelComponent implements OnDestroy {
         if (typeof document !== 'undefined') {
             document.removeEventListener('keydown', this.onDocumentKeydown);
         }
+        this.stopEscapeUnderTooltip?.();
         this.fullscreen.dispose();
         this.state.dispose();
     }

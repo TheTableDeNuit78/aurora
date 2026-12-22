@@ -8,11 +8,6 @@ import type { ServerStorage } from './server-storage';
 import { StorageRequestError } from './storage-route-errors';
 
 const USER_STATE_BODY_LIMIT = '8mb';
-/**
- * Browser app state lives under its own prefix in `app_state`, so a client
- * key can never overwrite a server-owned one such as the instance id.
- */
-const CLIENT_APP_STATE_PREFIX = 'client:';
 
 export function createUserStateRouter(storage: ServerStorage): Router {
     const router = Router();
@@ -68,30 +63,6 @@ export function createUserStateRouter(storage: ServerStorage): Router {
 
     router.delete('/user-state/:namespace/:playlistId', (req, res) => {
         write(req, res, undefined);
-    });
-
-    router.get('/app-state/:key', (req, res) => {
-        res.set('Cache-Control', 'no-store').json({
-            value: storage.playlists.getAppState(
-                CLIENT_APP_STATE_PREFIX + req.params.key
-            ),
-        });
-    });
-
-    router.put('/app-state/:key', json, (req, res) => {
-        const value = (req.body as { value?: unknown } | undefined)?.value;
-        if (typeof value !== 'string') {
-            throw new StorageRequestError(
-                400,
-                'invalid_body',
-                'Expected { value: string }.'
-            );
-        }
-        storage.playlists.setAppState(
-            CLIENT_APP_STATE_PREFIX + req.params.key,
-            value
-        );
-        res.json({ success: true });
     });
 
     return router;

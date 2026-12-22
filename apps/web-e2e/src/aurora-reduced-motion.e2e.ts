@@ -42,7 +42,7 @@ function watchAnimations(): void {
     const w = window as unknown as { __moved: Moved[] };
     w.__moved = [];
     const seen = new Set<string>();
-    const describe = (el: Element | null | undefined): string => {
+    const describeTarget = (el: Element | null | undefined): string => {
         if (!el) return '?';
         const cls =
             typeof el.className === 'string' && el.className.trim()
@@ -64,7 +64,7 @@ function watchAnimations(): void {
             const name =
                 anim.animationName ?? anim.transitionProperty ?? a.id ?? '';
             const target =
-                describe(effect?.target) + (effect?.pseudoElement ?? '');
+                describeTarget(effect?.target) + (effect?.pseudoElement ?? '');
             const key = `${a.constructor.name}|${name}|${target}`;
             if (seen.has(key)) continue;
             seen.add(key);
@@ -78,6 +78,16 @@ function watchAnimations(): void {
         requestAnimationFrame(tick);
     };
     requestAnimationFrame(tick);
+}
+
+/**
+ * Every request of the screen over — its lists, its posters, its fonts —
+ * before the hunt: a poster that lands late starts its own fade, and no one
+ * element says « all of it is in ».
+ */
+async function settled(page: Page): Promise<void> {
+    // eslint-disable-next-line playwright/no-networkidle -- the screen's every request, not one element (see above)
+    await page.waitForLoadState('networkidle');
 }
 
 async function moved(page: Page): Promise<Moved[]> {
@@ -129,7 +139,7 @@ test('@xtream nothing moves on the four screens when Windows turns animations of
         await expect(page.locator('main').first()).toBeVisible({
             timeout: 20_000,
         });
-        await page.waitForLoadState('networkidle');
+        await settled(page);
         await hoverCards(page, 'main mat-card, main a[href*="/xtreams/"]');
         found['Accueil'] = await moved(page);
     });
@@ -143,7 +153,7 @@ test('@xtream nothing moves on the four screens when Windows turns animations of
             await page.locator(CATEGORY).first().click({ timeout: 20_000 });
             const cards = page.locator('.category-content-layout mat-card');
             await expect(cards.first()).toBeVisible({ timeout: 20_000 });
-            await page.waitForLoadState('networkidle');
+            await settled(page);
             await hoverCards(page, '.category-content-layout mat-card');
             // a category's reload, then the sheet and its rows
             await page.locator(CATEGORY).nth(1).click();
@@ -152,7 +162,7 @@ test('@xtream nothing moves on the four screens when Windows turns animations of
             await expect(
                 page.locator('app-portal-detail-shell').first()
             ).toBeVisible({ timeout: 20_000 });
-            await page.waitForLoadState('networkidle');
+            await settled(page);
             await page.waitForTimeout(500);
             await hoverCards(
                 page,
@@ -167,7 +177,7 @@ test('@xtream nothing moves on the four screens when Windows turns animations of
         await page.locator(CATEGORY).first().click({ timeout: 20_000 });
         const tiles = page.locator('#live-channel-tiles mat-card');
         await expect(tiles.first()).toBeVisible({ timeout: 20_000 });
-        await page.waitForLoadState('networkidle');
+        await settled(page);
         await hoverCards(page, '#live-channel-tiles mat-card');
         await page.locator(CATEGORY).nth(1).click();
         await expect(tiles.first()).toBeVisible({ timeout: 20_000 });

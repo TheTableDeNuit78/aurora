@@ -67,16 +67,6 @@ describe('PosterTwins (C160 b)', () => {
         expect(twins.addresses(undefined)).toEqual([]);
     });
 
-    it('puts the twin first once a site had 3 broken posters and none drawn', () => {
-        const twins = new PosterTwins();
-        twins.broke(DEAD);
-        twins.broke(DEAD_2);
-        expect(twins.addresses(DEAD_4)).toEqual([DEAD_4, TWIN_4]);
-        twins.broke(DEAD_3);
-        // The twin first, the poster's own address still after it.
-        expect(twins.addresses(DEAD_4)).toEqual([TWIN_4, DEAD_4]);
-    });
-
     it('keeps a site alive once one of its posters was drawn', () => {
         const twins = new PosterTwins();
         twins.drew(
@@ -88,7 +78,7 @@ describe('PosterTwins (C160 b)', () => {
         expect(twins.addresses(DEAD_4)).toEqual([DEAD_4, TWIN_4]);
     });
 
-    it('counts neither posters without a twin, nor TMDB drawing, nor another site', () => {
+    it('puts the twin first at the 3rd broken poster of a site, counting neither those without a twin, nor TMDB drawing, nor another site', () => {
         const twins = new PosterTwins();
         for (let i = 0; i < 5; i++)
             twins.broke(`http://dino.proxytx.cloud:80/p${i}.jpg`);
@@ -106,7 +96,9 @@ describe('PosterTwins (C160 b)', () => {
         twins.drew(TWIN);
         twins.broke(DEAD);
         twins.broke(DEAD_2);
+        expect(twins.addresses(DEAD_4)).toEqual([DEAD_4, TWIN_4]);
         twins.broke(DEAD_3);
+        // The twin first, the poster's own address still after it.
         expect(twins.addresses(DEAD_4)).toEqual([TWIN_4, DEAD_4]);
     });
 });

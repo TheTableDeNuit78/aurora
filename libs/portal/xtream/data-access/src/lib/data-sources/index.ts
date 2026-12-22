@@ -13,7 +13,10 @@ import {
 // Re-export all types and interfaces
 export * from './xtream-data-source.interface';
 export { ElectronXtreamDataSource } from './electron-xtream-data-source';
-export { PwaXtreamDataSource } from './pwa-xtream-data-source';
+export {
+    PwaXtreamDataSource,
+    PWA_CATALOG_RELOAD_GATE,
+} from './pwa-xtream-data-source';
 
 /**
  * Factory function that returns the appropriate data source based on environment.

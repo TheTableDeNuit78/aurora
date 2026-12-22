@@ -1,0 +1,50 @@
+@use '../../../../../../ui/styles/status-notice' as notice;
+
+// No box of its own: with nothing to say the page keeps its rows' gap as it
+// was, and each strip is one of the page's rows (`.rails-page`, a column).
+:host {
+    display: contents;
+}
+
+// Films' strip (`_status-notice.scss`), the whole width of the page as the
+// showcase above it: the page's gutters taken back, its text on the rows'.
+.dashboard-provider-notice {
+    @include notice.band;
+
+    // After the band's own padding and its icon's rule (`&`: no declaration
+    // follows a nested rule).
+    & {
+        // Over the showcase's isolated stacking context, as the rows.
+        position: relative;
+        margin-inline: calc(-1 * var(--dashboard-gutter));
+        padding-inline: var(--dashboard-gutter);
+    }
+
+    &--error {
+        @include notice.band-error;
+    }
+
+    &--checking {
+        @include notice.band-checking;
+    }
+}
+
+.dashboard-provider-notice__copy {
+    @include notice.copy;
+}
+
+.dashboard-provider-notice__retry {
+    @include notice.retry;
+}
+
+@media (max-width: 640px) {
+    .dashboard-provider-notice {
+        @include notice.band-narrow;
+
+        padding-inline: var(--dashboard-gutter);
+    }
+
+    .dashboard-provider-notice__retry {
+        @include notice.retry-narrow;
+    }
+}

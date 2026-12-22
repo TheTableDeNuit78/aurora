@@ -2,8 +2,7 @@
  * A refreshed M3U that is not one — a web page in its place, a file emptied
  * of its header — is refused by the parser (`iptv-playlist-parser` throws
  * « Playlist is not valid » without a `#EXTM3U` line), and nothing is
- * replaced; the user was only told « Erreur lors de la mise à jour des
- * détails de la source. ». The refusal reaches the renderer as the refresh
+ * replaced; the user was only told that the update had failed. The refusal reaches the renderer as the refresh
  * worker's own message, wrapped by Electron's IPC (« Error invoking remote
  * method 'PLAYLIST_REFRESH': Error: Playlist is not valid »), so it is
  * recognised by its words.

@@ -9,12 +9,7 @@ import {
     selectCurrentEpgProgram,
     selectFavorites,
 } from '@iptvnator/m3u-state';
-import {
-    Channel,
-    EpgProgram,
-    ExternalPlayerSession,
-    VideoPlayer,
-} from '@iptvnator/shared/interfaces';
+import { Channel, EpgProgram, VideoPlayer } from '@iptvnator/shared/interfaces';
 import { BehaviorSubject, EMPTY, of } from 'rxjs';
 
 /**
@@ -41,12 +36,11 @@ export const epgServiceMock = {
     getChannelMetadataForChannels: () => of(new Map()),
 };
 
-export const player = signal<VideoPlayer>(VideoPlayer.VideoJs);
+export const player = signal<VideoPlayer>(VideoPlayer.Html5Player);
 export const showCaptions = signal(false);
 export const stripCountryPrefix = signal(false);
 export const epgViewMode = signal<'timeline' | 'list'>('timeline');
 export const epgUrlSetting = signal<string[]>([]);
-export const externalSession = signal<ExternalPlayerSession | null>(null);
 export const storeMock = {
     dispatch: jest.fn(),
     selectSignal: jest.fn((selector: unknown) => {
@@ -154,9 +148,9 @@ export function syncStoreState(channel: Channel | null): void {
 }
 
 /**
- * Programme covering "now" on `channel`. The docked guide strip and the
- * recording snapshot both derive the live programme from the active channel's
- * own schedule, so their assertions need a window the clock falls inside.
+ * Programme covering "now" on `channel`. The docked guide strip derives the
+ * live programme from the active channel's own schedule, so its assertions
+ * need a window the clock falls inside.
  */
 export function buildAiringProgram(
     title: string,

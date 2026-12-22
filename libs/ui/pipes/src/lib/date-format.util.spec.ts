@@ -31,4 +31,26 @@ describe('date-format.util', () => {
             })
         ).toContain('12:30');
     });
+
+    // 3R-INFOS-COMPTE-DATES-LANGUE-SYSTEME-F4: the account dialogs write
+    // their dates here now; `toLocaleDateString()` never threw on a language.
+    it.each(['en-', 'xx_YY_ZZ!'])(
+        'writes a date in English rather than throwing on the language %p',
+        (locale) => {
+            const date = '2099-12-31T12:00:00.000Z';
+
+            expect(formatWithIntl(date, { locale, timeZone: 'UTC' })).toBe(
+                '12/31/2099'
+            );
+        }
+    );
+
+    it('still throws on wrong options', () => {
+        expect(() =>
+            formatWithIntl('2099-12-31T12:00:00.000Z', {
+                locale: 'en-',
+                timeZone: 'Nowhere/Never',
+            })
+        ).toThrow(RangeError);
+    });
 });

@@ -22,6 +22,9 @@ import { PortalChannelsListComponent } from './portal-channels-list.component';
 import { XtreamFavoriteMarksService } from './xtream-favorite-marks.service';
 import { EpgRefreshCoordinator } from './epg-refresh-coordinator.service';
 
+const translated = (key: string) =>
+    key === 'CHANNELS.LOADING' ? 'Loading channels...' : key;
+
 function buildEpgItem(params: {
     id: string;
     title: string;
@@ -109,22 +112,9 @@ describe('PortalChannelsListComponent', () => {
                 {
                     provide: TranslateService,
                     useValue: {
-                        instant: (key: string) =>
-                            key === 'CHANNELS.LOADING'
-                                ? 'Loading channels...'
-                                : key,
-                        get: (key: string) =>
-                            of(
-                                key === 'CHANNELS.LOADING'
-                                    ? 'Loading channels...'
-                                    : key
-                            ),
-                        stream: (key: string) =>
-                            of(
-                                key === 'CHANNELS.LOADING'
-                                    ? 'Loading channels...'
-                                    : key
-                            ),
+                        instant: translated,
+                        get: (key: string) => of(translated(key)),
+                        stream: (key: string) => of(translated(key)),
                         onLangChange: new Subject(),
                         onTranslationChange: new Subject(),
                         onDefaultLangChange: new Subject(),
@@ -155,7 +145,6 @@ describe('PortalChannelsListComponent', () => {
                 {
                     provide: SettingsStore,
                     useValue: {
-                        openStreamOnDoubleClick: signal(false),
                         resolvedEpgOffsetMinutes: signal(0),
                     },
                 },
@@ -189,6 +178,22 @@ describe('PortalChannelsListComponent', () => {
         TestBed.inject(EpgSourceSettingsService).changed$.next();
         expect(component.epgPrograms.size).toBe(0);
         expect(component.currentProgramsProgress.size).toBe(0);
+    });
+
+    it('asks again for its rows when a source’s programmes are in, the previews shown kept', () => {
+        const component = fixture.componentInstance;
+        component.epgPrograms.set(50, { title: 'On air' } as never);
+        const ask = jest.spyOn(
+            component as unknown as { loadEpgForVisibleChannels: () => void },
+            'loadEpgForVisibleChannels'
+        );
+
+        TestBed.inject(EpgSourceSettingsService).imported$.next(
+            'https://example.com/guide.xml'
+        );
+
+        expect(ask).toHaveBeenCalledTimes(1);
+        expect(component.epgPrograms.size).toBe(1);
     });
 
     it('renders a loading placeholder instead of the empty state while xtream live content is still loading', () => {
@@ -1196,27 +1201,6 @@ describe('PortalChannelsListComponent', () => {
         expect(row().isFavorite()).toBe(true);
     });
 
-    it('scrolls the virtual list to the selected live channel', () => {
-        const channels = Array.from({ length: 20 }, (_, index) => ({
-            title: `Channel ${index + 1}`,
-            xtream_id: index + 1,
-        }));
-        selectedTypeContentLoading.set(false);
-        selectedChannels.set(channels);
-        fixture.detectChanges();
-
-        const viewport = fixture.componentInstance.viewport();
-        if (!viewport) {
-            throw new Error('Expected virtual scroll viewport');
-        }
-        const scrollToIndex = jest.spyOn(viewport, 'scrollToIndex');
-
-        selectedItem.set({ xtream_id: 16 });
-        fixture.detectChanges();
-
-        expect(scrollToIndex).toHaveBeenCalledWith(15, 'smooth');
-    });
-
     it('explicitly reveals and focuses an unchanged selected channel after browsing away', () => {
         const requestFrame = jest
             .spyOn(window, 'requestAnimationFrame')
@@ -1288,7 +1272,7 @@ describe('PortalChannelsListComponent', () => {
         expect(scroll).not.toHaveBeenCalled();
     });
 
-    it('does not re-scroll the virtual list when the search filter changes', () => {
+    it('scrolls the virtual list to the selected live channel, and not again when the search filter changes', () => {
         const channels = Array.from({ length: 20 }, (_, index) => ({
             title: `Channel ${index + 1}`,
             xtream_id: index + 1,

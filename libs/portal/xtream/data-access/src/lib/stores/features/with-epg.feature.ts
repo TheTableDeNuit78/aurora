@@ -46,11 +46,10 @@ const initialEpgState: EpgState = {
  */
 /**
  * Pure current-program selection over `epgItems`: first item (by start) with
- * `start <= now < stop`. Exported for clock-driven callers — the live
- * layout's recording start snapshot re-evaluates it against its own 30 s
- * tick, because the `currentEpgItem` computed below caches its `Date.now()`
- * verdict until `epgItems` changes and would hand a recording started after
- * an EPG boundary the previous show.
+ * `start <= now < stop`. Exported for clock-driven callers, which
+ * re-evaluate it against their own tick, because the `currentEpgItem`
+ * computed below caches its `Date.now()` verdict until `epgItems` changes and
+ * would still give the previous show after an EPG boundary.
  */
 export function findCurrentEpgItem(
     items: readonly EpgItem[],
@@ -224,35 +223,6 @@ export function withEpg() {
                             epgItems: [],
                             isLoadingEpg: false,
                         });
-                        return [];
-                    }
-                },
-
-                async loadChannelEpg(
-                    streamId: number,
-                    epgChannelId?: string | null
-                ): Promise<EpgItem[]> {
-                    if (!supportsProviderEpg()) {
-                        return [];
-                    }
-
-                    const credentials = getCredentialsFromStore();
-                    if (!credentials) return [];
-
-                    try {
-                        return await fallbackService.resolveCurrentEpg({
-                            epgChannelId,
-                            preferUploaded: preferUploaded(),
-                            fetchProvider: () =>
-                                apiService.getShortEpg(
-                                    credentials,
-                                    streamId,
-                                    1,
-                                    { suppressErrorLog: true }
-                                ),
-                        });
-                    } catch (error) {
-                        logger.error('Error loading channel EPG', error);
                         return [];
                     }
                 },

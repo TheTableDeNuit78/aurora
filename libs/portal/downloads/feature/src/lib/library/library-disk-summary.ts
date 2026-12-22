@@ -1,6 +1,5 @@
-import type { DownloadItem } from '@iptvnator/services';
+import { formatByteAmount, type DownloadItem } from '@iptvnator/services';
 import { buildDownloadManagerViewModel } from '../download-manager.viewmodel';
-import { formatByteAmount } from '../throughput/throughput-format';
 import { librarySpace } from './download-library-layout';
 
 /** What the Bibliothèque has on the disk: its files and their size. */

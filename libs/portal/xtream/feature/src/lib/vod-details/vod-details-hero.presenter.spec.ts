@@ -1,21 +1,12 @@
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
-import {
-    PORTAL_PLAYER,
-    PORTAL_SHEET_PREFETCH,
-} from '@iptvnator/portal/shared/util';
+import { PORTAL_SHEET_PREFETCH } from '@iptvnator/portal/shared/util';
 import { XtreamStore } from '@iptvnator/portal/xtream/data-access';
 import { SettingsStore } from '@iptvnator/services';
 import { TrailerDialogService } from '@iptvnator/ui/components';
 import { VodDetailsHeroPresenter } from './vod-details-hero.presenter';
 import { provideSheetCountriesNotRead } from '../xtream-sheet-countries.testing';
-
-/** The player « Reprendre » opens: MPV or VLC unless a case says embedded. */
-const playerIsEmbedded = (embedded: () => boolean = () => false) => ({
-    provide: PORTAL_PLAYER,
-    useValue: { isEmbeddedPlayer: embedded },
-});
 
 describe('VodDetailsHeroPresenter', () => {
     it('re-words the hero labels after a runtime language switch', () => {
@@ -29,7 +20,6 @@ describe('VodDetailsHeroPresenter', () => {
                     useValue: { currentPlaylist: signal({ name: 'Portal' }) },
                 },
                 { provide: SettingsStore, useValue: {} },
-                playerIsEmbedded(),
                 {
                     provide: TrailerDialogService,
                     useValue: { open: jest.fn() },
@@ -72,7 +62,6 @@ describe('VodDetailsHeroPresenter', () => {
                     useValue: { currentPlaylist: signal({ name: 'Portal' }) },
                 },
                 { provide: SettingsStore, useValue: {} },
-                playerIsEmbedded(),
                 {
                     provide: TrailerDialogService,
                     useValue: { open: jest.fn() },
@@ -140,7 +129,6 @@ describe('VodDetailsHeroPresenter', () => {
                     },
                 },
                 { provide: SettingsStore, useValue: {} },
-                playerIsEmbedded(),
                 {
                     provide: TrailerDialogService,
                     useValue: { open: jest.fn() },
@@ -185,7 +173,6 @@ describe('VodDetailsHeroPresenter', () => {
                     },
                 },
                 { provide: SettingsStore, useValue: {} },
-                playerIsEmbedded(),
                 {
                     provide: TrailerDialogService,
                     useValue: { open: jest.fn() },
@@ -228,7 +215,6 @@ describe('VodDetailsHeroPresenter', () => {
                     },
                 },
                 { provide: SettingsStore, useValue: {} },
-                playerIsEmbedded(),
                 {
                     provide: TrailerDialogService,
                     useValue: { open: jest.fn() },
@@ -281,7 +267,6 @@ describe('VodDetailsHeroPresenter', () => {
                     },
                 },
                 { provide: SettingsStore, useValue: {} },
-                playerIsEmbedded(),
                 {
                     provide: TrailerDialogService,
                     useValue: { open: jest.fn() },
@@ -332,7 +317,6 @@ describe('VodDetailsHeroPresenter', () => {
                     },
                 },
                 { provide: SettingsStore, useValue: {} },
-                playerIsEmbedded(),
                 {
                     provide: TrailerDialogService,
                     useValue: { open: jest.fn() },
@@ -375,7 +359,6 @@ describe('VodDetailsHeroPresenter', () => {
                     useValue: { currentPlaylist: signal({ name: 'Portal' }) },
                 },
                 { provide: SettingsStore, useValue: {} },
-                playerIsEmbedded(),
                 {
                     provide: TrailerDialogService,
                     useValue: { open: jest.fn() },
@@ -396,9 +379,6 @@ describe('VodDetailsHeroPresenter', () => {
             position: signal(null),
             hasPlaybackPosition: signal(false),
             isOfflinePrimary: signal(false),
-            externalLabel: signal(null),
-            externalIcon: signal('play_arrow'),
-            externalState: signal('idle' as never),
             formatPosition: () => '',
             similarItems: signal([]),
             similarInPortals: signal([]),
@@ -428,7 +408,6 @@ describe('VodDetailsHeroPresenter', () => {
                     useValue: { currentPlaylist: signal({ name: 'Portal' }) },
                 },
                 { provide: SettingsStore, useValue: {} },
-                playerIsEmbedded(),
                 {
                     provide: TrailerDialogService,
                     useValue: { open: jest.fn() },
@@ -456,9 +435,6 @@ describe('VodDetailsHeroPresenter', () => {
             position: signal(null),
             hasPlaybackPosition: signal(false),
             isOfflinePrimary: signal(false),
-            externalLabel: signal(null),
-            externalIcon: signal('play_arrow'),
-            externalState: signal('idle' as never),
             formatPosition: () => '',
             similarItems: signal([]),
             similarInPortals: signal([]),
@@ -519,7 +495,6 @@ describe('VodDetailsHeroPresenter', () => {
                     useValue: { currentPlaylist: signal({ name: 'Portal' }) },
                 },
                 { provide: SettingsStore, useValue: {} },
-                playerIsEmbedded(),
                 {
                     provide: TrailerDialogService,
                     useValue: { open: jest.fn() },
@@ -543,9 +518,6 @@ describe('VodDetailsHeroPresenter', () => {
             position,
             hasPlaybackPosition,
             isOfflinePrimary: signal(false),
-            externalLabel: signal(null),
-            externalIcon: signal('play_arrow'),
-            externalState: signal('idle' as never),
             formatPosition: () => '0:10:00',
             similarItems: signal([]),
             similarInPortals: signal([]),
@@ -571,11 +543,11 @@ describe('VodDetailsHeroPresenter', () => {
 
     // 4.3 (fiche-film.md:411-412, MovieDetailPage.tsx:511-515): the old
     // « Reprendre » said where it resumes, in the duration chip's words, and
-    // how to start over. With MPV or VLC the restart is « ⋯ » › « Recommencer »
-    // (`vod-details-menu.service.ts`); S1-5 (C143 a): an embedded player
-    // offers it itself after the resume, and the hint says so.
-    it('hints where « Reprendre » resumes and how to start over, per player; « Lire » has no hint', () => {
-        const embedded = signal(false);
+    // how to start over. S1-5 (C143 a): the app's own player offers it itself
+    // after the resume, and the hint says so — the only player since
+    // 3R-LECTEURS-HTML5-SEUL-F5, so never the MPV/VLC hint (« ⋯ » ›
+    // « Recommencer »), whatever the settings say.
+    it('hints where « Reprendre » resumes and that the player starts over; « Lire » has no hint', () => {
         TestBed.configureTestingModule({
             imports: [TranslateModule.forRoot()],
             providers: [
@@ -586,7 +558,6 @@ describe('VodDetailsHeroPresenter', () => {
                     useValue: { currentPlaylist: signal({ name: 'Portal' }) },
                 },
                 { provide: SettingsStore, useValue: {} },
-                playerIsEmbedded(() => embedded()),
                 {
                     provide: TrailerDialogService,
                     useValue: { open: jest.fn() },
@@ -622,9 +593,6 @@ describe('VodDetailsHeroPresenter', () => {
             position,
             hasPlaybackPosition,
             isOfflinePrimary: signal(false),
-            externalLabel: signal(null),
-            externalIcon: signal('play_arrow'),
-            externalState: signal('idle' as never),
             formatPosition: () => '01:02:15',
             similarItems: signal([]),
             similarInPortals: signal([]),
@@ -644,25 +612,11 @@ describe('VodDetailsHeroPresenter', () => {
         position.set(at(3735));
         hasPlaybackPosition.set(true);
         expect(presenter.primaryAction().tooltip).toBe(
-            'Reprend à 1 h 02 — pour repartir du début : « ⋯ », puis « Recommencer »'
+            'Reprend à 1 h 02 — le lecteur propose aussi de repartir du début'
         );
         position.set(at(600));
         expect(presenter.primaryAction().tooltip).toBe(
-            'Reprend à 10 min — pour repartir du début : « ⋯ », puis « Recommencer »'
-        );
-
-        // Settings › an embedded player: the hint follows without a reload.
-        embedded.set(true);
-        expect(presenter.primaryAction().tooltip).toBe(
             'Reprend à 10 min — le lecteur propose aussi de repartir du début'
-        );
-        position.set(at(3735));
-        expect(presenter.primaryAction().tooltip).toBe(
-            'Reprend à 1 h 02 — le lecteur propose aussi de repartir du début'
-        );
-        embedded.set(false);
-        expect(presenter.primaryAction().tooltip).toBe(
-            'Reprend à 1 h 02 — pour repartir du début : « ⋯ », puis « Recommencer »'
         );
     });
 
@@ -685,7 +639,6 @@ describe('VodDetailsHeroPresenter', () => {
                     provide: SettingsStore,
                     useValue: { detailTrailerBackdrop: backdrop },
                 },
-                playerIsEmbedded(),
                 {
                     provide: TrailerDialogService,
                     useValue: { open: jest.fn() },
@@ -701,9 +654,6 @@ describe('VodDetailsHeroPresenter', () => {
             position: signal(null),
             hasPlaybackPosition: signal(false),
             isOfflinePrimary: signal(false),
-            externalLabel: signal(null),
-            externalIcon: signal('play_arrow'),
-            externalState: signal('idle' as never),
             formatPosition: () => '',
             similarItems: signal([]),
             similarInPortals: signal([]),

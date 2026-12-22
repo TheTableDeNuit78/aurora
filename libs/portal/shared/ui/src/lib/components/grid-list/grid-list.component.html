@@ -23,14 +23,6 @@
                         ></span>
                     }
                 </div>
-                @if (variant() === 'logo' && showEpg()) {
-                    <div class="grid-skeleton-epg">
-                        <span class="grid-skeleton-line"></span>
-                        <span
-                            class="grid-skeleton-line grid-skeleton-line--secondary"
-                        ></span>
-                    </div>
-                }
             </div>
         }
     } @else {
@@ -42,8 +34,7 @@
             @let i = $any(item);
             @let title = channelTitle(i) || ('PORTALS.UNTITLED' | translate);
             <!-- C88 A: the programme Direct found for this tile, if any. -->
-            @let tileNow =
-                auroraTiles() && !showEpg() ? tileProgramOf(i) : null;
+            @let tileNow = auroraTiles() ? tileProgramOf(i) : null;
             <!-- The address drawn: the poster's own, then its TMDB twin
                  (C160 b); none once every one broke. -->
             @let poster = shownPoster(i);
@@ -57,6 +48,8 @@
                 badge?.labelKey
                     ? (badge.labelKey | translate)
                     : (badge?.text ?? null);
+            @let starting = inTitleIds(startingIds(), item);
+            @let unavailable = unavailableKey(item);
             <mat-card
                 [attr.data-catalog-focus-key]="
                     i.id ??
@@ -71,33 +64,33 @@
                 [class.grid-card--seen]="
                     auroraCards() && i.watchState === 'watched'
                 "
-                [class.grid-card--muted]="isMuted(item)"
+                [class.grid-card--unavailable]="unavailable"
+                [class.grid-card--starting]="starting"
+                [attr.aria-busy]="starting ? 'true' : null"
                 role="button"
                 tabindex="0"
                 [attr.aria-label]="
-                    variant() === 'logo' && showEpg()
-                        ? null
-                        : channelRows()
-                          ? channelTiles.rowLabel(
+                    channelRows()
+                        ? channelTiles.rowLabel(
+                              i,
+                              title,
+                              tileNow?.program?.title
+                          )
+                        : auroraTiles()
+                          ? channelTiles.tileLabel(
                                 i,
                                 title,
                                 tileNow?.program?.title
-                            )
-                          : auroraTiles()
-                            ? channelTiles.tileLabel(
-                                  i,
-                                  title,
-                                  tileNow?.program?.title
-                              ) +
-                              (isMuted(item)
-                                  ? ' · ' +
-                                    ('WORKSPACE.SHOWCASE_TOOLBAR.MUTED_TITLE'
-                                        | translate)
-                                  : '')
-                            : cardLabel(title, labels, cardBadge, rating)
+                            ) +
+                            (unavailable
+                                ? ' · ' + (unavailable | translate)
+                                : '')
+                          : cardLabel(title, labels, cardBadge, rating)
                 "
                 [attr.title]="
-                    variant() === 'logo' || auroraCards() ? title : null
+                    variant() === 'logo' || auroraCards()
+                        ? cardTooltip(title, labels)
+                        : null
                 "
                 [attr.data-poster-flight]="flightKey(i, !!labels)"
                 appSheetPrefetch
@@ -105,8 +98,7 @@
                 (sheetPrefetch)="
                     itemPrefetch.emit({ item, urgent: $event.urgent })
                 "
-                (click)="onItemClick(item, $event)"
-                (dblclick)="onItemDoubleClick(item, $event)"
+                (click)="open(item, $event)"
                 (contextmenu)="onCardContextMenu($event, item)"
                 (keydown.enter)="open(item, $event)"
                 (keydown.space)="onSpaceKey($event, item)"
@@ -119,7 +111,7 @@
                      (`NowNext inline`); then the star in a place of its
                      own, as Films' rows. -->
                     @let tile = channelTiles.tile(i, title);
-                    @let program = showEpg() ? i.epgProgram : tileNow?.program;
+                    @let program = tileNow?.program;
                     <span class="grid-row-main">
                         <span class="channel-row-logo" aria-hidden="true">
                             @if (!artworkMissing) {
@@ -144,20 +136,28 @@
                                     [innerHTML]="placeholderIcon()"
                                 ></span>
                             }
+                            @if (starting) {
+                                <!-- 3R-SONDE-ATTENTE-VISIBLE: as on the
+                                     tile, over the logo, after 300 ms. -->
+                                <mat-spinner
+                                    class="grid-card-starting"
+                                    diameter="28"
+                                />
+                            }
                         </span>
                         <!-- A word space after each part (&ngsp;), as on the
                              tile: read as the row's name, in its order. The
                              tag inside the name, as `TitreMedia` in `.chName`. -->
                         @if (tile.number; as number) {
-                            <span class="channel-row-number">{{ number }}</span
-                            >&ngsp;
+                            <span class="channel-row-number">{{
+                                number
+                            }}</span>&ngsp;
                         }
                         <span class="channel-row-name">
                             @if (tile.prefix; as prefix) {
                                 <span class="channel-row-prefix">{{
                                     prefix
-                                }}</span
-                                >&ngsp;
+                                }}</span>&ngsp;
                             }
                             <span class="channel-row-title">{{
                                 tile.name
@@ -297,24 +297,17 @@
                                 [attr.data-initials]="tile.initials"
                             ></span>
                         }
+                        @if (starting) {
+                            <!-- 3R-SONDE-ATTENTE-VISIBLE: its start waits on
+                                 « Compte plein »: over the logo, in its cell;
+                                 shown after 300 ms (no flash on a quick
+                                 answer). -->
+                            <mat-spinner
+                                class="grid-card-starting"
+                                diameter="28"
+                            />
+                        }
                     </span>
-                    @if (isMuted(item)) {
-                        <!-- The old « ⚠ » on the logo of a channel that
-                             answers without a byte (C103 A, direct.md § 2,
-                             `TuileChaine.tsx:94-101`): beside the logo, not
-                             in it, so it stays whole as the logo fades. -->
-                        <span
-                            class="channel-tile-muted"
-                            data-test-id="channel-tile-muted"
-                            aria-hidden="true"
-                            [attr.title]="
-                                'WORKSPACE.SHOWCASE_TOOLBAR.MUTED_TITLE'
-                                    | translate
-                            "
-                        >
-                            <mat-icon svgIcon="warning" />
-                        </span>
-                    }
                     <!-- A word space after the tag, the number and the name
                          (&ngsp;, kept by Angular): the flex boxes never draw
                          it, but without it their words ran together for
@@ -327,15 +320,13 @@
                                 <span
                                     class="channel-tile-prefix"
                                     data-test-id="channel-tile-prefix"
-                                    >{{ prefix }}</span
-                                >&ngsp;
+                                    >{{ prefix }}</span>&ngsp;
                             }
                             @if (tile.number; as number) {
                                 <span
                                     class="channel-tile-number"
                                     data-test-id="channel-tile-number"
-                                    >{{ number }}</span
-                                >&ngsp;
+                                    >{{ number }}</span>&ngsp;
                             }
                             <span
                                 class="channel-tile-title"
@@ -355,10 +346,25 @@
                                     aria-hidden="true"
                                     >4K</span
                                 >
+                            }
+                            @if (unavailable) {
+                                <!-- The « ⚠ » of a favourite channel gone
+                                     from the catalogue: not in the logo, so it
+                                     stays whole as the logo fades. On the PC,
+                                     absolute, on the tile's corner; on a phone
+                                     held upright, after the name
+                                     (T-TEL-CHAINES), hence in its line. -->
+                                <span
+                                    class="channel-tile-unavailable"
+                                    data-test-id="channel-tile-unavailable"
+                                    aria-hidden="true"
+                                    [attr.title]="unavailable | translate"
+                                >
+                                    <mat-icon svgIcon="warning" />
+                                </span>
                             }</span
                         >&ngsp;
-                        @let program =
-                            showEpg() ? i.epgProgram : tileNow?.program;
+                        @let program = tileNow?.program;
                         <span class="channel-tile-now">
                             @if (program) {
                                 <!-- Its whole title on hover, cut by « … »
@@ -378,11 +384,7 @@
                             <span class="channel-tile-bar" aria-hidden="true"
                                 ><span
                                     class="channel-tile-bar-fill"
-                                    [style.width.%]="
-                                        (showEpg()
-                                            ? i.epgProgress
-                                            : tileNow?.progress) ?? 0
-                                    "
+                                    [style.width.%]="tileNow?.progress ?? 0"
                                 ></span
                             ></span>
                         }
@@ -693,55 +695,9 @@
                     @if (!postersOnly()) {
                         <mat-card-actions>
                             @let shownTitle = labels ? labels.name : title;
-                            <div class="title">{{ shownTitle }}</div>
-                            @if (variant() === 'logo' && showEpg()) {
-                                <div class="grid-epg">
-                                    @if (i.epgProgram; as program) {
-                                        <div
-                                            class="grid-epg-title"
-                                            [title]="program.title"
-                                        >
-                                            {{ program.title }}
-                                        </div>
-                                        <div class="grid-epg-timeline">
-                                            <span>{{
-                                                programDisplayMs(
-                                                    program.start,
-                                                    program.startTimestamp
-                                                ) | date: 'HH:mm'
-                                            }}</span>
-                                            <div
-                                                class="grid-epg-progress-track"
-                                                aria-hidden="true"
-                                            >
-                                                <div
-                                                    class="grid-epg-progress-fill"
-                                                    [style.width.%]="
-                                                        i.epgProgress ?? 0
-                                                    "
-                                                ></div>
-                                            </div>
-                                            <span>{{
-                                                programDisplayMs(
-                                                    program.stop,
-                                                    program.stopTimestamp
-                                                ) | date: 'HH:mm'
-                                            }}</span>
-                                        </div>
-                                    } @else {
-                                        <div
-                                            class="grid-epg-title grid-epg-empty"
-                                        >
-                                            {{
-                                                (epgLoading()
-                                                    ? 'LOADING'
-                                                    : 'EPG.NO_PROGRAM_INFO'
-                                                ) | translate
-                                            }}
-                                        </div>
-                                    }
-                                </div>
-                            }</mat-card-actions
+                            <div class="title">
+                                {{ shownTitle }}
+                            </div> </mat-card-actions
                         >&ngsp;
                     }
                     <!-- After the title in the page, where they were before
@@ -834,8 +790,7 @@
                                     badge.labelKey
                                         ? (badge.labelKey | translate)
                                         : badge.text
-                                }}</span
-                            >&ngsp;
+                                }}</span>&ngsp;
                         } @else if (labels.isNew) {
                             <span
                                 class="grid-card-new"
@@ -843,8 +798,7 @@
                                 >{{
                                     'WORKSPACE.DASHBOARD.NEW_TITLE_BADGE'
                                         | translate
-                                }}</span
-                            >&ngsp;
+                                }}</span>&ngsp;
                         }
                         <!-- Each space sits inside its block: one after a
                              block's closing brace is dropped by Angular, which
@@ -861,8 +815,7 @@
                                     <span
                                         class="grid-card-tag"
                                         [class]="qualityClass(tag)"
-                                        >{{ tag }}</span
-                                    >&ngsp;
+                                        >{{ tag }}</span>&ngsp;
                                 }
                             </span>
                         }
@@ -889,29 +842,9 @@
         } @empty {
             <div
                 class="grid-empty-state"
-                [class.grid-empty-state--refined]="refinementActive()"
-                [class.grid-empty-state--own]="
-                    !refinementActive() && emptyTemplate()
-                "
+                [class.grid-empty-state--own]="emptyTemplate()"
             >
-                @if (refinementActive()) {
-                    <p role="status">
-                        {{
-                            (sourceHasMore()
-                                ? 'WORKSPACE.REFINE_HIDE_WATCHED_PARTIAL'
-                                : refinementEmptyKey()
-                            ) | translate
-                        }}
-                    </p>
-                    <button
-                        type="button"
-                        mat-button
-                        class="grid-filter-clear"
-                        (click)="clearRefinement.emit()"
-                    >
-                        {{ refinementClearKey() | translate }}
-                    </button>
-                } @else if (emptyTemplate(); as own) {
+                @if (emptyTemplate(); as own) {
                     <ng-container [ngTemplateOutlet]="own" />
                 } @else if (hasActiveSearch()) {
                     <app-playlist-error-view
@@ -944,17 +877,6 @@
         }
     }
 </div>
-@if (loadMorePaused() && !isAppending() && !appendError()) {
-    <div class="grid-list__tail">
-        <button
-            type="button"
-            mat-stroked-button
-            (click)="continueLoading.emit()"
-        >
-            {{ 'WORKSPACE.REFINE_HIDE_WATCHED_MORE' | translate }}
-        </button>
-    </div>
-}
 @if (isAppending()) {
     <div class="grid-list__tail" aria-live="polite">
         <mat-spinner diameter="28" />

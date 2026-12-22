@@ -46,7 +46,6 @@ function createFakeController(): FakeController {
         setQualityLevel: jest.fn(),
         setPlaybackSpeed: jest.fn(),
         setAspectRatio: jest.fn(),
-        toggleRecording: jest.fn(),
         togglePictureInPicture: jest.fn(),
     };
     return {
@@ -120,6 +119,32 @@ describe('PlayerControlsComponent capability contract', () => {
         expect(narrowActionsRule).toContain('flex-wrap: wrap');
         expect(narrowActionsRule).toContain('overflow: visible');
         expect(narrowActionsRule).not.toContain('overflow-x: auto');
+    });
+
+    // 3R-ST-VOILE: the dock's backdrop covered 55% of the player, and the
+    // subtitle line lifted above the dock (drawn inside the <video>, under
+    // it) kept 53% of its light in the exe. It now backs the dock's measured
+    // room plus a 40px fade, 0.82 to transparent (the old app's dock shade),
+    // and only drops back to its fallback height after the fade-out.
+    it('keeps the bottom scrim to the dock room plus a 40px fade, clear of the lifted subtitle line', () => {
+        const rule = (selector: string) =>
+            PLAYER_CONTROLS_STYLE_SOURCE.match(
+                new RegExp(`\\n${selector}\\s*\\{([^}]*)\\}`)
+            )?.[1] ?? '';
+        const scrim = rule('\\.player-controls__bottom-scrim');
+        const shown = rule('\\.player-controls__bottom-scrim--visible');
+
+        expect(scrim).toMatch(
+            /height:\s*calc\(var\(--player-captions-lift,\s*104px\)\s*\+\s*40px\)/
+        );
+        expect(scrim).toMatch(
+            /linear-gradient\(\s*to top,\s*rgba\(var\(--pc-scrim-ink\), 0\.82\) 0%,\s*rgba\(var\(--pc-scrim-ink\), 0\) 100%\s*\)/
+        );
+        expect(scrim).not.toMatch(/55%|0\.92/);
+        // Hiding: the height waits for the 200ms fade; showing: at once.
+        expect(scrim).toMatch(/height 0s linear 200ms/);
+        expect(shown).toMatch(/transition:\s*opacity 200ms ease-out;/);
+        expect(shown).not.toContain('height');
     });
 
     it('routes shortcuts to the player the user interacted with most recently', () => {
@@ -385,21 +410,14 @@ describe('PlayerControlsComponent capability contract', () => {
         ).toBeNull();
     });
 
-    it('hides the scrub slider without hiding live and recording status', () => {
+    // C125: the recording status that used to sit beside the LIVE badge is
+    // gone with the recorder; the badge itself stays.
+    it('hides the scrub slider without hiding the live status', () => {
         const fake = createFakeController();
         const fixture = createControls(fake);
-        fake.capabilities.set({
-            ...DEFAULT_PLAYER_CAPABILITIES,
-            recording: true,
-        });
         fake.state.set({
             ...createEmptyControlsState(),
             isLive: true,
-            recording: {
-                active: true,
-                elapsedSeconds: 12,
-                message: null,
-            },
         });
         fixture.detectChanges();
 
@@ -412,51 +430,6 @@ describe('PlayerControlsComponent capability contract', () => {
         ).not.toBeNull();
         expect(
             root.querySelector('.player-controls__recording-status')
-                ?.textContent
-        ).toContain('REC 0:12');
-    });
-
-    it('does not flash a saved recording across owner handoff', () => {
-        const fake = createFakeController();
-        const fixture = createControls(fake);
-        fake.capabilities.set({
-            ...DEFAULT_PLAYER_CAPABILITIES,
-            recording: true,
-        });
-        fake.state.set({
-            ...createEmptyControlsState(),
-            recording: {
-                active: false,
-                elapsedSeconds: 0,
-                message: null,
-                transitionKey: 'session-1',
-            },
-        });
-        fixture.detectChanges();
-        fake.state.update((state) => ({
-            ...state,
-            recording: {
-                ...state.recording,
-                active: true,
-                elapsedSeconds: 12,
-            },
-        }));
-        fixture.detectChanges();
-        expect(fixture.componentInstance.feedback.current()?.label).toBe(
-            'EMBEDDED_MPV.PLAYER.RECORDING'
-        );
-
-        fake.state.set({
-            ...createEmptyControlsState(),
-            recording: {
-                active: false,
-                elapsedSeconds: 0,
-                message: null,
-                transitionKey: 'session-2',
-            },
-        });
-        fixture.detectChanges();
-
-        expect(fixture.componentInstance.feedback.current()).toBeNull();
+        ).toBeNull();
     });
 });

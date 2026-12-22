@@ -1,5 +1,6 @@
 <app-portal-detail-shell
     [backAvailable]="false"
+    [underBar]="false"
     [contentKey]="heroKey()"
     [title]="title()"
     [titleHint]="titleHint()"
@@ -71,11 +72,9 @@
             [playbackSessionKey]="playbackSessionKey()"
             [playback]="playback"
             [volume]="volume()"
-            [playerOverride]="playerOverride()"
             [overview]="overview()"
             [year]="year()"
             (closed)="closeInlinePlayback()"
-            (externalFallbackRequested)="externalFallbackRequested.emit($event)"
         />
     }
 

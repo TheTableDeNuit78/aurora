@@ -132,15 +132,9 @@ for (const mode of ['catalog', 'missing', 'direct'] as const) {
             await expect(
                 page.locator('app-portal-detail-shell [role="status"]')
             ).toContainText('the provider did not supply');
-            for (const theme of ['light', 'dark']) {
-                await page.evaluate((dark) => {
-                    document.body.classList.toggle('dark-theme', dark);
-                    document.body.classList.toggle('light-theme', !dark);
-                }, theme === 'dark');
-                await page.locator('app-portal-detail-shell').screenshot({
-                    path: test.info().outputPath(`unavailable-${theme}.png`),
-                });
-            }
+            await page.locator('app-portal-detail-shell').screenshot({
+                path: test.info().outputPath('unavailable-aurora.png'),
+            });
         } else {
             await watched.click();
             await expect(watched).toHaveAttribute('aria-pressed', 'false');

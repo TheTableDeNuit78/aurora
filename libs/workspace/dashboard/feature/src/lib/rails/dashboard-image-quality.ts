@@ -77,6 +77,49 @@ export function dashboardHeroBackdropUrl(
 }
 
 /**
+ * The widest a showcase thumbnail is drawn, in CSS pixels
+ * (`--vignette: clamp(84px, 7vw, 116px)`, `dashboard-hero.component.scss`;
+ * `dashboard-hero-styles.spec.ts` keeps the two equal).
+ */
+export const HERO_VIGNETTE_CSS_WIDTH = 116;
+
+/** TMDB's smallest backdrop rendition, sharp up to its own 300 px. */
+const TMDB_VIGNETTE_WIDTH = 300;
+
+/**
+ * A showcase thumbnail's picture: the showcase drew TMDB's 2880- to 3840-px
+ * `original` backdrops at 116 px at most (29 Nov 2026,
+ * `notes/fenetre-5-travail/s2-14/sonde-2.json`). So a TMDB address asks for
+ * the same file at w300 — sharp up to 300 / 116 ≈ 2.586 device pixels per
+ * CSS pixel —, at
+ * w780 on a denser screen; a TMDB size with no file, or an empty address,
+ * gives nothing; any other address is kept. A pixel ratio that is not a
+ * finite positive number counts as 1.
+ *
+ * For a wide (backdrop) picture only: w300 is a TMDB backdrop size, not a
+ * poster size — the caller keeps a poster as it is (`libHeroVignetteWide` of
+ * `DashboardHeroVignetteDirective`).
+ */
+export function dashboardHeroVignetteUrl(
+    url: string | null | undefined,
+    devicePixelRatio: number
+): string | undefined {
+    const trimmed = url?.trim();
+    if (!trimmed) return undefined;
+    const tmdb = TMDB_IMAGE.exec(trimmed);
+    if (!tmdb) return trimmed;
+    const [, base, , file, query = ''] = tmdb;
+    if (!file) return undefined;
+    const ratio =
+        Number.isFinite(devicePixelRatio) && devicePixelRatio > 0
+            ? devicePixelRatio
+            : 1;
+    const wanted =
+        HERO_VIGNETTE_CSS_WIDTH * ratio > TMDB_VIGNETTE_WIDTH ? 'w780' : 'w300';
+    return `${base}${wanted}${file}${query}`;
+}
+
+/**
  * A wide (16:9) card's picture: the title's wide image when it has one —
  * framed for that shape —, else its poster; with the poster kept as the
  * fallback should the wide image fail to load.

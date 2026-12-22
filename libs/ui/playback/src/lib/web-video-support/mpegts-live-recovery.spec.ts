@@ -154,9 +154,11 @@ describe('MpegTsLiveRecovery', () => {
         const restart = jest.fn();
         const onReconnecting = jest.fn();
         let now = 0;
+        let secondsPlayed = 0;
         const recovery = new MpegTsLiveRecovery({
             isLive: () => isLive,
             restart,
+            secondsPlayed: () => secondsPlayed,
             onReconnecting,
             now: () => now,
             setTimer: (callback, delayMs) => {
@@ -179,6 +181,7 @@ describe('MpegTsLiveRecovery', () => {
             timers,
             runTimers,
             advance: (ms: number) => (now += ms),
+            play: (seconds: number) => (secondsPlayed = seconds),
         };
     }
 
@@ -294,7 +297,7 @@ describe('MpegTsLiveRecovery', () => {
     });
 
     it('restarts media errors, then gives up past three in thirty seconds', () => {
-        const { recovery, runTimers, advance } = setup();
+        const { recovery, runTimers, advance, play } = setup();
         recovery.markPlaying();
         for (let i = 0; i < 3; i++) {
             expect(
@@ -307,10 +310,35 @@ describe('MpegTsLiveRecovery', () => {
             false
         );
         advance(30_000);
+        play(25);
         expect(recovery.handleError('MediaError', 'MediaMSEError', {})).toBe(
             true
         );
     });
+
+    // 3R-MPEGTS-REPRISE-IMAGE-SANS-FIN-F4: a provider that takes 12 s to
+    // answer each restart never reached three media errors in 30 s.
+    it.each([
+        ['gives up on a channel whose picture never comes back', 0, 3],
+        ['a few pictures are not a channel that came back', 4.9, 3],
+        ['goes on with a channel that plays again each time', 5, 50],
+    ])(
+        '%s, however slow its restarts (%s s played between two errors)',
+        (_what, seconds, restarts) => {
+            const { recovery, restart, runTimers, advance, play } = setup();
+            recovery.markPlaying();
+            while (
+                restart.mock.calls.length < 50 &&
+                recovery.handleError('MediaError', 'MediaMSEError', {})
+            ) {
+                runTimers();
+                advance(12_000);
+                recovery.markPlaying();
+                play(seconds);
+            }
+            expect(restart).toHaveBeenCalledTimes(restarts);
+        }
+    );
 
     // C96-2 B, broken by H26-5-1b (ef43e7134): the channel restarted on the
     // dead address 30 times before Direct could try the account's backup.
@@ -345,6 +373,7 @@ describe('MpegTsLiveRecovery', () => {
         const restart = jest.fn();
         const timers: Array<() => void> = [];
         const recovery: MpegTsLiveRecovery = new MpegTsLiveRecovery({
+            secondsPlayed: () => 0,
             isLive: () => true,
             restart,
             onReconnecting: () => recovery.dispose(),

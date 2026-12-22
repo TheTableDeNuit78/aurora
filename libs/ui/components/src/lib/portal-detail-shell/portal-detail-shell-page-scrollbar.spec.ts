@@ -5,8 +5,9 @@ import { resolve } from 'node:path';
 // sheet scrolled in its page (`.content`), whose scrollbar was the old page
 // bar (`styles.css:416-471`, D566): 16px, a #75757f thumb inset by 3px (10px
 // seen), 56px long at least. The shell had the app-wide 6px bar (D3, Hugo,
-// 24 Nov 2026 at 20:23). The sheet does not run under the top bar: its track
-// starts at the pane's top. Compiled from the real stylesheet, so the
+// 24 Nov 2026 at 20:23). Under the top bar (C263 a, 1 Dec 2026), its track
+// starts below the bar and the Back pill (`--detail-under-bar`, set by the
+// workspace; 0 elsewhere). Compiled from the real stylesheet, so the
 // mixin's output (`libs/ui/styles/_page-scrollbar.scss`) is what is read.
 // From the workspace root, as `apps/web/src/m3-theme.spec.ts`: the web-esm
 // runner loads this spec as an ES module, where `__dirname` does not exist.
@@ -53,12 +54,20 @@ describe('PortalDetailShellComponent — the sheet’s scrollbar', () => {
         expect(declarations(':host')).toContain('scrollbar-gutter: stable;');
     });
 
-    it('is 16px wide, its track from the pane’s top', () => {
+    it('is 16px wide, its track below what the bar covers', () => {
         expect(declarations(':host::-webkit-scrollbar')).toBe(
             'width: 16px; height: 16px;'
         );
         expect(declarations(':host::-webkit-scrollbar-track')).toBe(
-            'background: transparent; margin-top: 0px;'
+            'background: transparent; margin-top: var(--detail-under-bar);'
+        );
+        // The workspace's measure, 0 where the sheet is not under the bar;
+        // focus scrolling stops under it.
+        expect(declarations(':host')).toContain(
+            '--detail-under-bar: var(--workspace-sheet-top, 0px);'
+        );
+        expect(declarations(':host')).toContain(
+            'scroll-padding-top: var(--detail-under-bar);'
         );
         expect(declarations(':host::-webkit-scrollbar-corner')).toBe(
             'background: transparent;'

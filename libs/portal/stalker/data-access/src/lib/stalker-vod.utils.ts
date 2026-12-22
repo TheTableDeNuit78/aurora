@@ -259,43 +259,6 @@ export interface NormalizedStalkerFavoriteItem extends StalkerFavoriteItem {
     details: StalkerSelectedVodItem;
 }
 
-export function normalizeStalkerFavoriteItem(
-    item: StalkerFavoriteItem
-): NormalizedStalkerFavoriteItem {
-    if (item.details && item.details.info) {
-        return item as NormalizedStalkerFavoriteItem;
-    }
-
-    const source = (item.details || item) as StalkerVodSource;
-    const info = createStalkerInfo({
-        ...item,
-        ...source,
-    });
-    const normalizedIsSeries = normalizeStalkerSeriesFlag(
-        (item as StalkerVodSource).is_series ?? source.is_series
-    );
-
-    return {
-        ...item,
-        details: {
-            ...source,
-            info,
-            cmd: toStringOrFallback(
-                (item as StalkerVodSource).cmd ?? source.cmd
-            ),
-            id: firstNonBlankStalkerIdText(item.stream_id, item.id, source.id),
-            series: (item as StalkerVodSource).series ?? source.series,
-            is_series: normalizedIsSeries ? true : undefined,
-            video_id: (item as StalkerVodSource).video_id ?? source.video_id,
-            category_id:
-                firstNonBlankStalkerIdText(
-                    item.category_id,
-                    source.category_id
-                ) || undefined,
-        },
-    };
-}
-
 export function normalizeStalkerVodDetailsItem(
     item: StalkerVodSource
 ): StalkerSelectedVodItem {

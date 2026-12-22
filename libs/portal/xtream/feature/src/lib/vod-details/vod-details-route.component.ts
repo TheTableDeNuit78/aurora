@@ -46,33 +46,33 @@ import {
     XtreamStore,
 } from '@iptvnator/portal/xtream/data-access';
 import {
-    type PlaybackFallbackRequest,
+    leaveSheet,
     PortalInlinePlayerComponent,
 } from '@iptvnator/ui/playback';
-import {
-    DownloadsService,
-    SettingsStore,
-    type TmdbMatchContext,
-} from '@iptvnator/services';
+import { DownloadsService, type TmdbMatchContext } from '@iptvnator/services';
 import {
     getXtreamVodInfo,
     normalizeXtreamVod,
     TmdbEnrichedCastMember,
     XtreamVodDetails,
     XtreamVodInfo,
-    type ExternalPlayerName,
+    xtreamVodListTitle,
 } from '@iptvnator/shared/interfaces';
+import { askPlaceAhead } from '../account-full/ask-place-ahead';
+import { SheetCategoryLineComponent } from '../sheet-category-line.component';
 import { injectXtreamDetailNavigation } from '../xtream-detail-navigation';
 import { VodDetailsPlaybackService } from './vod-details-playback.service';
+import { VodDetailsTvCastService } from './vod-details-tv-cast.service';
 import { VodDetailsMultiSourceUiService } from './vod-details-multi-source-ui.service';
 import { VodDetailsDownloadsService } from './vod-details-downloads.service';
 import { VodDetailsWatchedService } from './vod-details-watched.service';
 import { VodDetailsHeroPresenter } from './vod-details-hero.presenter';
 import { VodDetailsSagaService } from './vod-details-saga.service';
 import { VodDetailsMenuService } from './vod-details-menu.service';
-import { probeOpenedFilmForMutedList } from './vod-details-muted-probe';
+import { injectTitleFailureCheck } from '../xtream-failed-title-check';
 import { greyedMenuSections } from './vod-details-preview';
 import { createVodDetailRetry } from './vod-details-retry';
+import { watchDetailFailure } from '../detail-failure-watch';
 import { createSheetFavoriteTeller } from './sheet-favorite-told';
 import { VodDetailsSelectionService } from './vod-details-selection.service';
 import { VodDetailsSimilarService } from './vod-details-similar.service';
@@ -88,6 +88,7 @@ import { VodMultiSourceHostService } from './vod-multi-source-host.service';
     providers: [
         VodDetailsSelectionService,
         VodDetailsPlaybackService,
+        VodDetailsTvCastService,
         VodMultiSourceHostService,
         VodDetailsMultiSourceUiService,
         VodDetailsSimilarService,
@@ -116,12 +117,12 @@ import { VodMultiSourceHostService } from './vod-multi-source-host.service';
         DetailCreditsComponent,
         DetailIconButtonComponent,
         MetaChipComponent,
+        SheetCategoryLineComponent,
         SimilarRailComponent,
         VodMoreMenuComponent,
     ],
 })
 export class VodDetailsRouteComponent implements OnInit, OnDestroy {
-    private readonly settingsStore = inject(SettingsStore);
     private readonly route = inject(ActivatedRoute);
     private readonly navigation = injectXtreamDetailNavigation('movie');
     private readonly xtreamStore = inject(XtreamStore);
@@ -157,11 +158,13 @@ export class VodDetailsRouteComponent implements OnInit, OnDestroy {
             .state ?? window.history.state
     );
     readonly inlinePlayback = this.playback.inlinePlayback;
+    /** C425 B: a failure asks the provider; its silence is told. */
+    private readonly titleFailure = injectTitleFailureCheck(
+        this.inlinePlayback
+    );
+    readonly providerSilent = this.titleFailure.providerSilent;
     readonly vodPlaybackPosition = this.playback.vodPlaybackPosition;
-    /** The route copy's own row — what Resume acts on. */
-    readonly routePlaybackPosition = this.playback.routePlaybackPosition;
 
-    readonly theme = this.settingsStore.theme;
     readonly isElectron = this.downloadsService.isAvailable;
 
     readonly isFavorite = this.xtreamStore.isFavorite;
@@ -193,8 +196,26 @@ export class VodDetailsRouteComponent implements OnInit, OnDestroy {
         vodId: this.selectedVodId,
         categoryId: () => this.route.snapshot.params['categoryId'],
     });
+    /**
+     * C487 C (3R-FICHE-HORS-LIGNE-F5): a detail that did not come — why, in
+     * a line under the head the sheet knows, and asked again by itself.
+     */
+    readonly detailFailure = watchDetailFailure(
+        this.xtreamStore,
+        this.detailRetry
+    );
     /** C141 a: the detail's info, else the list's head while it is on its way. */
     readonly shownVodInfo = this.selection.shownVodInfo;
+    /**
+     * The sheet's `h1` and its hint — the list's name (the card's) when the
+     * detail's states another year or another title. 3R-LECTEUR-TITRE-ANGLAIS:
+     * its player says the same name (`sheetTitle`).
+     */
+    readonly sheetHeading = computed(() => {
+        const info = this.shownVodInfo();
+        const listName = this.selectedItem()?.movie_data?.name;
+        return info ? this.hero.heading(info.name || listName, listName) : null;
+    });
     /**
      * C141 a: « Lire » pressed before the detail arrived — the old sheet's
      * greyed « Ouverture… » (MovieDetailPage.tsx:103-109, 510, 517); the film
@@ -217,6 +238,8 @@ export class VodDetailsRouteComponent implements OnInit, OnDestroy {
                 playlistId,
                 mediaType: 'movie',
                 itemId: String(this.selectedVodId()),
+                // C204 d: the list's name, the card's — every copy's choice.
+                title: xtreamVodListTitle(this.selectedItem()),
             },
             title: info.name,
             tmdbId: Number(info.tmdb_id) || null,
@@ -224,16 +247,11 @@ export class VodDetailsRouteComponent implements OnInit, OnDestroy {
     });
     readonly playableVodItem = this.selection.playableVodItem;
     readonly fallbackView = this.selection.fallbackView;
-    readonly isLoadingDetails = this.xtreamStore.isLoadingDetails;
     readonly detailsError = this.xtreamStore.detailsError;
-    readonly matchedExternalPlayback = this.playback.matchedExternalPlayback;
-    readonly externalPrimaryLabel = this.playback.externalPrimaryLabel;
-    readonly externalPrimaryIcon = this.playback.externalPrimaryIcon;
-    readonly isExternalLaunchPending = this.playback.isExternalLaunchPending;
     readonly startBlocked = this.playback.startBlocked;
-    readonly isExternalStopAction = this.playback.isExternalStopAction;
-    readonly externalPrimaryButtonState =
-        this.playback.externalPrimaryButtonState;
+    /** C228 d: « Sur la télé », in the desktop app only. */
+    private readonly tv = inject(VodDetailsTvCastService);
+    readonly tvCast = this.tv.tvCast;
 
     readonly hasPlaybackPosition = this.msUi.hasPlaybackPosition;
 
@@ -247,10 +265,7 @@ export class VodDetailsRouteComponent implements OnInit, OnDestroy {
     readonly isQueuedDownload = this.downloads.isQueued;
     readonly isAddingDownload = this.downloads.isAdding;
     readonly downloadPercent = this.downloads.downloadPercent;
-    readonly isOfflinePrimary = computed(
-        () =>
-            this.isDownloaded() && this.externalPrimaryButtonState() === 'idle'
-    );
+    readonly isOfflinePrimary = this.isDownloaded;
 
     readonly downloadRingCircumference = this.downloads.ringCircumference;
     readonly downloadRingOffset = this.downloads.ringOffset;
@@ -281,7 +296,6 @@ export class VodDetailsRouteComponent implements OnInit, OnDestroy {
      */
 
     constructor() {
-        probeOpenedFilmForMutedList(this.selection);
         this.downloads.bind({ routeContentId: this.selectedVodId });
 
         this.similar.bind({
@@ -306,17 +320,14 @@ export class VodDetailsRouteComponent implements OnInit, OnDestroy {
             vodId: this.selectedVodId,
             vodInfo: this.selectedVodInfo,
             activeSource: this.msUi.activeAlternativeSource,
-            supersedePendingSwitch: () =>
-                this.multiSource.supersedePendingSwitch(),
             resetTarget: this.msUi.primaryTarget,
-            reportExternalLaunchFailure: (error) => {
-                this.logger.error('External launch failed', error);
-                this.snackBar.open(
-                    this.translateService.instant('PORTALS.PLAYBACK_ERROR'),
-                    undefined,
-                    { duration: 3000 }
-                );
-            },
+            sheetTitle: computed(() => this.sheetHeading()?.title),
+        });
+        askPlaceAhead({
+            playlist: this.xtreamStore.currentPlaylist,
+            startable: computed(
+                () => !!this.playableVodItem() && !this.isDownloaded()
+            ),
         });
 
         effect(() => {
@@ -335,19 +346,18 @@ export class VodDetailsRouteComponent implements OnInit, OnDestroy {
                 return;
             }
 
-            // MPV and VLC have no timeupdate to report; this polled position
-            // IS their live one, so a source switch after an hour in an
-            // external player must not rewind to where it started.
+            // Nothing plays inline: this stored position is the latest one
+            // known, so a source switch starts from it, never from where the
+            // page opened.
             this.multiSource.reportPosition(position.positionSeconds);
         });
         this.multiSource.bind({
-            // Route every switch through the same inline-vs-external fork a
-            // normal Play uses, so the two paths cannot drift apart.
-            startPlayback: async (playback, isCurrent, player) => {
+            // Route every switch through the same start path a normal Play
+            // uses, so the two paths cannot drift apart.
+            startPlayback: async (playback, isCurrent) => {
                 const started = await this.playback.startResolvedPlayback(
                     playback,
-                    isCurrent,
-                    player
+                    isCurrent
                 );
                 if (started) {
                     // A switch mounts a DIFFERENT stream in the same host, so
@@ -390,24 +400,33 @@ export class VodDetailsRouteComponent implements OnInit, OnDestroy {
         });
 
         // …served once, when the primary button could be pressed: through
-        // that button's own path (resume, pinned or downloaded copy, the
-        // chosen player), never a second way to start a film. Not before the
-        // saved position is read: a started film resumes where it was left,
-        // as the old Aurora's "Lire" did, never from the start.
+        // that button's own path (resume, pinned or downloaded copy), never a
+        // second way to start a film. Not before the saved position is read:
+        // a started film resumes where it was left, as the old Aurora's
+        // "Lire" did, never from the start.
         effect(() => {
             const item = this.playableVodItem();
             if (
                 !this.playOnArrival ||
                 !item ||
                 !this.playback.positionLoaded() ||
-                this.startBlocked() ||
-                this.externalPrimaryButtonState() !== 'idle'
+                this.startBlocked()
             ) {
                 return;
             }
             this.playOnArrival = false;
             clearPlayOnArrival();
             untracked(() => void this.onPrimaryAction(item));
+        });
+        // C487 C: a detail that did not come forgets « Lire » pressed while
+        // it was on its way — the sheet asks again by itself, and the film
+        // must never start alone minutes later; « Lire » waits for it.
+        effect(() => {
+            if (this.detailFailure.cause() === null || !this.playOnArrival)
+                return;
+            this.playOnArrival = false;
+            clearPlayOnArrival();
+            untracked(() => this.playRequested.set(false));
         });
 
         this.watched.bind(this.selectedVodId);
@@ -419,9 +438,6 @@ export class VodDetailsRouteComponent implements OnInit, OnDestroy {
             position: this.msUi.primaryPosition,
             hasPlaybackPosition: this.hasPlaybackPosition,
             isOfflinePrimary: this.isOfflinePrimary,
-            externalLabel: this.externalPrimaryLabel,
-            externalIcon: this.externalPrimaryIcon,
-            externalState: this.externalPrimaryButtonState,
             formatPosition: () => this.formatPosition(),
             similarItems: this.similarItems,
             similarInPortals: this.similarInPortals,
@@ -436,8 +452,6 @@ export class VodDetailsRouteComponent implements OnInit, OnDestroy {
             vodId: this.selectedVodId,
             category: this.selectedCategory,
             restart: () => this.restartVod(this.playableVodItem()),
-            openExternal: (player) =>
-                this.openInExternalPlayer(this.playableVodItem(), player),
             providerOnly: this.providerOnly,
         });
 
@@ -480,12 +494,9 @@ export class VodDetailsRouteComponent implements OnInit, OnDestroy {
         this.xtreamStore.setSelectedItem(null);
     }
 
-    async playVod(
-        vodItem: XtreamVodDetails | null,
-        player?: ExternalPlayerName
-    ): Promise<boolean> {
+    async playVod(vodItem: XtreamVodDetails | null): Promise<boolean> {
         this.multiSource.supersedePendingSwitch();
-        const started = await this.playback.playVod(vodItem, player);
+        const started = await this.playback.playVod(vodItem);
         if (!started) {
             return false;
         }
@@ -524,12 +535,9 @@ export class VodDetailsRouteComponent implements OnInit, OnDestroy {
         await this.playVod(vodItem);
     }
 
-    async resumeVod(
-        vodItem: XtreamVodDetails | null,
-        player?: ExternalPlayerName
-    ): Promise<boolean> {
+    async resumeVod(vodItem: XtreamVodDetails | null): Promise<boolean> {
         this.multiSource.supersedePendingSwitch();
-        const started = await this.playback.resumeVod(vodItem, player);
+        const started = await this.playback.resumeVod(vodItem);
         if (!started) {
             return false;
         }
@@ -545,6 +553,11 @@ export class VodDetailsRouteComponent implements OnInit, OnDestroy {
         return true;
     }
 
+    /** C228 d: Hugo's click on « Sur la télé » — nothing leaves without it. */
+    async sendToTv(vodItem: XtreamVodDetails | null): Promise<void> {
+        await this.tv.sendToTv(vodItem);
+    }
+
     /** C141 a: « Lire » before the detail — it starts once the detail is in. */
     playWhenDetailArrives(): void {
         this.playOnArrival = true;
@@ -552,22 +565,6 @@ export class VodDetailsRouteComponent implements OnInit, OnDestroy {
     }
 
     async onPrimaryAction(vodItem: XtreamVodDetails | null): Promise<void> {
-        // When the button reads Stop, it stops. Consulting the pin first would
-        // make the control do the opposite of what it says — launching a
-        // second player while the first keeps running.
-        if (this.playback.isExternalStopAction()) {
-            try {
-                await this.playback.stopExternalPlayback();
-            } catch {
-                // The dock stays visible when process teardown is unconfirmed.
-            }
-            return;
-        }
-
-        if (this.playback.isExternalLaunchPending()) {
-            return;
-        }
-
         if (this.isDownloaded()) {
             await this.playFromLocal();
             return;
@@ -576,44 +573,10 @@ export class VodDetailsRouteComponent implements OnInit, OnDestroy {
         await this.playFromProviderSource(vodItem);
     }
 
-    /**
-     * The "…" menu's MPV/VLC launch: the copy the primary button acts on,
-     * from where it would resume. A pinned copy outranks the route's, as it
-     * does for Play and Restart, so the launch and the button never disagree
-     * about the source or the position.
-     */
-    async openInExternalPlayer(
-        vodItem: XtreamVodDetails | null,
-        player: ExternalPlayerName
-    ): Promise<void> {
-        if (this.startBlocked()) {
-            return;
-        }
-        if (this.msUi.primaryIsPinnedCopy()) {
-            // Also while that copy already plays: the viewer's chosen source
-            // is relaunched, never swapped for the route's copy.
-            const outcome = await this.multiSource.playPinnedSource(
-                this.msUi.resumeSecondsFor,
-                { player, replacePlaying: true }
-            );
-            if (outcome !== 'unavailable') {
-                return;
-            }
-        }
-        if (this.playback.hasPlaybackPosition()) {
-            await this.resumeVod(vodItem, player);
-            return;
-        }
-        await this.playVod(vodItem, player);
-    }
-
     async playFromProviderSource(
         vodItem: XtreamVodDetails | null
     ): Promise<void> {
-        if (
-            this.startBlocked() ||
-            this.externalPrimaryButtonState() !== 'idle'
-        ) {
+        if (this.startBlocked()) {
             return;
         }
 
@@ -639,10 +602,6 @@ export class VodDetailsRouteComponent implements OnInit, OnDestroy {
         }
 
         await this.playVod(vodItem);
-    }
-
-    stopExternalPlayback(): Promise<void> {
-        return this.playback.stopExternalPlayback();
     }
 
     formatPosition(): string {
@@ -686,8 +645,7 @@ export class VodDetailsRouteComponent implements OnInit, OnDestroy {
     }
 
     goBack(): void {
-        this.playback.closeInlinePlayer();
-        this.navigation.back();
+        leaveSheet(this.navigation, this.playback);
     }
 
     closeInlinePlayer(): void {
@@ -709,13 +667,12 @@ export class VodDetailsRouteComponent implements OnInit, OnDestroy {
         this.msUi.checkSource(sourceId);
     }
 
-    readonly autoFailoverSupported = this.msUi.autoFailoverSupported;
-
     setAutoFailover(enabled: boolean): void {
         this.msUi.setAutoFailover(enabled);
     }
 
     onPlaybackFailed(): Promise<void> {
+        this.titleFailure.failed();
         return this.msUi.onPlaybackFailed();
     }
 
@@ -725,7 +682,12 @@ export class VodDetailsRouteComponent implements OnInit, OnDestroy {
         currentTime: number;
         duration: number;
     }): void {
+        this.titleFailure.playing(event);
         this.msUi.handleInlineTimeUpdate(event);
+    }
+
+    handleInlinePlaybackEnded(): void {
+        this.playback.flushInlinePosition();
     }
 
     showCopyNotification(): void {
@@ -736,10 +698,6 @@ export class VodDetailsRouteComponent implements OnInit, OnDestroy {
                 duration: 2000,
             }
         );
-    }
-
-    handleExternalFallbackRequest(request: PlaybackFallbackRequest): void {
-        this.playback.handleExternalFallbackRequest(request);
     }
 
     resumePausedDownload(): Promise<void> {

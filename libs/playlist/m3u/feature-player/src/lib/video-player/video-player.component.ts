@@ -1,9 +1,9 @@
 import { AsyncPipe, CommonModule } from '@angular/common';
 import {
     Component,
+    DestroyRef,
     ElementRef,
     HostListener,
-    OnDestroy,
     OnInit,
     TemplateRef,
     computed,
@@ -22,7 +22,6 @@ import { MatIconModule } from '@angular/material/icon';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { ActivatedRoute, Router } from '@angular/router';
 import { Store } from '@ngrx/store';
-import { StorageMap } from '@ngx-pwa/local-storage';
 import { TranslatePipe } from '@ngx-translate/core';
 import { ResizableDirective } from '@iptvnator/ui/components';
 import {
@@ -30,8 +29,6 @@ import {
     getM3uArchiveDays,
     getM3uCatchupWindowEndSeconds,
     extractDrmFromRaw,
-    isDashChannel,
-    isDashStreamUrl,
     isLikelyM3uMovie,
     isLikelyM3uVod,
     isM3uCatchupPlaybackSupported,
@@ -41,7 +38,6 @@ import { PlaylistContextFacade } from '@iptvnator/playlist/shared/util';
 import {
     EpgArchiveCopyService,
     EPG_GUIDE_SOURCE,
-    EpgDateNavigationDirection,
     EpgGuideComponent,
     EpgGuideNowPlayingComponent,
     EpgListViewComponent,
@@ -51,14 +47,12 @@ import {
     getTodayEpgDateKey,
     persistEpgGuideDockCollapsed,
     restoreEpgGuideDockCollapsed,
-    shiftEpgDateKey,
 } from '@iptvnator/ui/epg';
 import { EpgService } from '@iptvnator/epg/data-access';
 import {
     ChannelActions,
     EpgActions,
     PlaylistActions,
-    buildExternalPlayerPayload,
     resolveExternalPlayerHttpHeaders,
     resolveChannelEpgLookupKey,
     selectActive,
@@ -73,13 +67,11 @@ import {
 import {
     firstValueFrom,
     Observable,
-    Subscription,
     catchError,
     combineLatest,
     filter,
     map,
     of,
-    startWith,
     switchMap,
     take,
 } from 'rxjs';
@@ -90,9 +82,6 @@ import {
     LiveEpgPanelState,
     LiveLayoutSidebarStateService,
     persistLiveEpgPanelState,
-    PORTAL_EXTERNAL_PLAYBACK,
-    isLiveExternalPlayerSession,
-    REMOTE_CONTROL_RESET_STATUS,
     restoreLiveEpgPanelState,
     WorkspaceHeaderContextService,
 } from '@iptvnator/portal/shared/util';
@@ -105,9 +94,10 @@ import {
     FULLSCREEN_CHANNEL_PANEL,
     type FullscreenChannelPanelContext,
     type FullscreenChannelPanelHost,
-    type PlaybackFallbackRequest,
     PLAYER_CHANNEL_ZAP,
+    PLAYER_LIVE_PROGRAMME,
     type PlayerChannelZapHost,
+    programmeOnClock,
     SidebarComponent,
     WebPlayerViewComponent,
 } from '@iptvnator/ui/playback';
@@ -118,7 +108,6 @@ import {
     EpgPreferencesService,
     DataService,
     PlaylistsService,
-    RecordingsService,
     RuntimeCapabilitiesService,
     SettingsStore,
     TmdbEnrichmentService,
@@ -129,23 +118,14 @@ import {
     createDevLogger,
     EpgProgram,
     epgProviderClockMs,
-    ExternalPlayerSession,
-    filterRecordingProgramsOverlap,
-    OPEN_MPV_PLAYER,
-    OPEN_VLC_PLAYER,
     PLAYLIST_PARSE_BY_URL,
     M3uRecentlyViewedItem,
     playlistDisplayLabel,
     PlaylistMeta,
-    RecordingStartMetadata,
-    RecordingStoppedEvent,
-    toRecordingProgramSnapshot,
     ResolvedPortalPlayback,
-    STORE_KEY,
-    Settings,
-    VideoPlayer,
 } from '@iptvnator/shared/interfaces';
 import { M3uEpgGuideSourceService } from '../epg-guide/m3u-epg-guide-source.service';
+import { M3uLiveTilesComponent } from '../live-tiles/m3u-live-tiles.component';
 import { M3uVodDetailComponent } from '../m3u-vod-detail/m3u-vod-detail.component';
 import { M3uFullscreenChannelListComponent } from './fullscreen-channel-list/m3u-fullscreen-channel-list.component';
 import { createM3uChannelPlaybackRequest } from './m3u-channel-playback-actions';
@@ -208,6 +188,7 @@ function isInsideScrollableRegion(
         EpgListViewComponent,
         EpgTimelineComponent,
         M3uFullscreenChannelListComponent,
+        M3uLiveTilesComponent,
         M3uVodDetailComponent,
         MatButtonModule,
         MatIconModule,
@@ -226,6 +207,11 @@ function isInsideScrollableRegion(
             provide: FULLSCREEN_CHANNEL_PANEL,
             useExisting: forwardRef(() => VideoPlayerComponent),
         },
+        // The programme on air on the live player's bar (`onAir`).
+        {
+            provide: PLAYER_LIVE_PROGRAMME,
+            useExisting: forwardRef(() => VideoPlayerComponent),
+        },
         // The player's « suivant » / « précédent » walk this page's list in
         // Direct (1-l); `zapChannel` declines for a film, which keeps ±15 s.
         {
@@ -240,11 +226,7 @@ function isInsideScrollableRegion(
     styleUrl: './video-player.component.scss',
 })
 export class VideoPlayerComponent
-    implements
-        OnInit,
-        OnDestroy,
-        FullscreenChannelPanelHost,
-        PlayerChannelZapHost
+    implements OnInit, FullscreenChannelPanelHost, PlayerChannelZapHost
 {
     private readonly activatedRoute = inject(ActivatedRoute);
     private readonly hostElement = inject(ElementRef<HTMLElement>);
@@ -256,17 +238,15 @@ export class VideoPlayerComponent
     private readonly runtime = inject(RuntimeCapabilitiesService);
     private readonly epgPreferences = inject(EpgPreferencesService);
     private readonly settingsStore = inject(SettingsStore);
-    private readonly storage = inject(StorageMap);
     private readonly store = inject(Store);
     private readonly epgService = inject(EpgService);
     private readonly liveSidebarStateService = inject(
         LiveLayoutSidebarStateService
     );
     private readonly tmdbEnrichment = inject(TmdbEnrichmentService);
-    private readonly externalPlayback = inject(PORTAL_EXTERNAL_PLAYBACK);
-    private readonly workspaceHeaderContext = inject(
+    private readonly headerSlot = inject(
         WorkspaceHeaderContextService
-    );
+    ).openActionSlot(inject(DestroyRef));
     private readonly debugLog = createDevLogger('VideoPlayerComponent');
 
     /** Active selected channel */
@@ -320,8 +300,6 @@ export class VideoPlayerComponent
      * look their rows up in it), so one filter covers all four. Numeric and
      * adjacent-channel commands apply the same restriction in fullscreen;
      * windowed playback keeps the complete catalog and its numbering.
-     * With external MPV/VLC configured, only DASH rows remain inline; a
-     * non-DASH selection would replace this host with the external-player UI.
      */
     readonly fullscreenPanelChannels = computed(() =>
         this.channels().filter((channel) => this.keepsInlinePlayer(channel))
@@ -348,6 +326,8 @@ export class VideoPlayerComponent
      * browsing, which is not necessarily the playing channel's.
      */
     readonly selectedSidebarGroup = signal<string | null>(null);
+    /** The groups have said which one is selected, none included. */
+    private readonly groupTold = signal(false);
     readonly canOpenGuide = computed(() => {
         const channel = this.activeChannel();
         return this.supportsEpg && !!channel && !this.showMovieDetail();
@@ -355,7 +335,7 @@ export class VideoPlayerComponent
     /**
      * Programme shown in the docked strip (catch-up selection wins). The
      * live fallback is derived from the ACTIVE channel's own schedule and the
-     * 30 s clock, exactly like {@link recordingMetadata} — the NgRx
+     * 30 s clock — the NgRx
      * `currentEpgProgram` keeps its last value across a channel switch and
      * through EPG gaps, so reading it here left the strip advertising the
      * previous channel's programme.
@@ -369,30 +349,12 @@ export class VideoPlayerComponent
             ) ??
             null
     );
+    /** 5-BARRE-PROGRAMME-F5: it, on the live player's bar. */
+    readonly onAir = computed(() =>
+        programmeOnClock(this.guideNowPlayingProgram(), this.epgOffsetMinutes())
+    );
     readonly archivePlaybackAvailable = computed(() =>
         isM3uCatchupPlaybackSupported(this.activeChannel())
-    );
-    /**
-     * DASH (.mpd) playback always runs inline via the Shaka engine. True when
-     * either the channel itself or the resolved catch-up URL is DASH —
-     * mirroring the external-player guard in the m3u-state effects, so a
-     * DASH-flavored session can never end up with no player at all.
-     */
-    readonly activeChannelIsDash = computed(
-        () =>
-            isDashStreamUrl(this.activePlaybackUrl() ?? undefined) ||
-            isDashChannel(this.activeChannel())
-    );
-    /**
-     * Player forced for DASH channels: ArtPlayer keeps ArtPlayer (it has a
-     * Shaka source engine); every other choice — Video.js (no DASH bridge),
-     * embedded/external MPV and VLC (no KODIPROP ClearKey support) — falls
-     * back to the HTML5 player.
-     */
-    readonly dashPlayerOverride = computed<VideoPlayer>(() =>
-        this.settingsStore.player() === VideoPlayer.ArtPlayer
-            ? VideoPlayer.ArtPlayer
-            : VideoPlayer.Html5Player
     );
     /**
      * The active channel is a movie FILE (URL-shape heuristic) and the user
@@ -512,9 +474,9 @@ export class VideoPlayerComponent
             return null;
         }
 
-        // Embedded MPV requests bypass the Electron webRequest override, so
-        // the playlist-level custom headers must ride in the payload; channel
-        // #EXTVLCOPT values still win.
+        // The web player's request headers come from this payload
+        // (ElectronStreamHeadersService), so the playlist-level custom
+        // headers must ride in it; channel #EXTVLCOPT values still win.
         const effective = resolveExternalPlayerHttpHeaders(
             playbackTarget,
             this.activePlaylistMeta()
@@ -589,83 +551,6 @@ export class VideoPlayerComponent
     );
     private readonly activePlaylistMeta =
         this.store.selectSignal(selectActivePlaylist);
-    private readonly recordingsService = inject(RecordingsService);
-    /**
-     * Channel/EPG snapshot for the embedded-MPV recording tracker, captured
-     * at recording start (EPG cannot be reconstructed after the fact).
-     */
-    readonly recordingMetadata = computed<RecordingStartMetadata | null>(() => {
-        const channel = this.activeChannel();
-        if (!channel) {
-            return null;
-        }
-        // Derive the airing program from the ACTIVE channel's own schedule
-        // and the 30 s clock — the NgRx `currentEpgProgram` retains its last
-        // value across a channel switch and through EPG gaps (the mirror
-        // effect below only dispatches when a program exists), so it can
-        // still describe the previous channel when recording starts. An EPG
-        // gap must snapshot no program, not a stale one — stop enrichment
-        // deliberately never overwrites a persisted start title.
-        const program =
-            findCurrentEpgProgram(
-                this.epgPrograms(),
-                epgProviderClockMs(this.epgNowMs(), this.epgOffsetMinutes())
-            ) ?? null;
-        const playlistName = playlistDisplayLabel(
-            this.activePlaylistMeta()?.title
-        );
-        return {
-            channelName:
-                channel.name?.trim() || channel.tvg?.name?.trim() || 'Live TV',
-            channelLogoUrl: this.timelineChannelLogo() || undefined,
-            playlistId: this.activePlaylistId() || undefined,
-            playlistName: playlistName || undefined,
-            sourceType: 'm3u',
-            epgChannelId: resolveChannelEpgLookupKey(channel) || undefined,
-            // The EPG lookup key can be shared by several channels (same
-            // tvgId, or the name fallback); the channel id is unique.
-            sourceItemKey: channel.id,
-            currentProgram: program
-                ? toRecordingProgramSnapshot(program)
-                : undefined,
-        };
-    });
-
-    /**
-     * Stop enrichment: report every program overlapping the recorded window
-     * from the in-memory multi-day schedule (a recording can span a program
-     * boundary). Fire-and-forget — a failed update leaves the start snapshot.
-     */
-    onRecordingStopped(event: RecordingStoppedEvent): void {
-        // A channel switch auto-stops the recording, and by now this host
-        // already describes the new channel — enriching then would attach the
-        // wrong schedule (and could promote an unrelated program to the
-        // recording's title).
-        if (
-            event.epgChannelId &&
-            event.epgChannelId !== this.recordingMetadata()?.epgChannelId
-        ) {
-            return;
-        }
-        // The EPG key alone cannot tell two same-keyed channels apart —
-        // the channel id must also match the exact recorded selection.
-        if (
-            event.sourceItemKey &&
-            event.sourceItemKey !== this.recordingMetadata()?.sourceItemKey
-        ) {
-            return;
-        }
-        const programs = filterRecordingProgramsOverlap(
-            this.epgPrograms().map(toRecordingProgramSnapshot),
-            event.startedAt,
-            event.endedAt,
-            this.epgOffsetMinutes()
-        );
-        if (programs.length === 0) {
-            return;
-        }
-        void this.recordingsService.updatePrograms(event.targetPath, programs);
-    }
     /**
      * Without a single configured XMLTV source the whole playlist has no EPG,
      * so the panel's empty state should point at the EPG settings page
@@ -704,24 +589,47 @@ export class VideoPlayerComponent
         { initialValue: 'all' }
     );
 
-    /** Selected video player options */
-    readonly playerSettings = signal<Partial<Settings>>({
-        player: VideoPlayer.VideoJs,
-    });
+    /**
+     * « Toutes les chaînes » and « Groupes » while nothing plays: Direct's
+     * page. An empty playlist keeps the list, which says so.
+     */
+    readonly showsTiles = computed(
+        () =>
+            ['all', 'groups'].includes(this.activeView()) &&
+            !this.activeChannel() &&
+            (this.channelsLoading() || this.channels().length > 0)
+    );
+    /** The tiles have the whole page; « Groupes » keeps its groups beside. */
+    readonly columnless = computed(
+        () => this.showsTiles() && this.activeView() === 'all'
+    );
+    /** The group the tiles show; undefined: every channel. */
+    readonly tilesGroup = computed(() =>
+        this.activeView() === 'groups' ? this.selectedSidebarGroup() : undefined
+    );
+    /** Until the groups arrive, their channels are on their way: not « none ». */
+    readonly tilesLoading = computed(
+        () =>
+            this.channelsLoading() ||
+            (this.activeView() === 'groups' && !this.groupTold())
+    );
+    /** The bar's search, which filters the tiles as it does the list. */
+    readonly barSearch = toSignal(
+        this.activatedRoute.queryParams.pipe(
+            map((params): string => params['q'] ?? '')
+        ),
+        { initialValue: '' }
+    );
 
-    readonly isDesktop = this.runtime.isElectron;
+    playTile(channel: Channel): void {
+        this.store.dispatch(createM3uChannelPlaybackRequest(channel));
+    }
+
     get supportsEpg(): boolean {
         return this.epgPreferences.enabled() && this.runtime.supportsEpg;
     }
 
-    private unsubscribeRemoteChannelChange?: () => void;
-    private unsubscribeRemoteCommand?: () => void;
-    private statusSubscription?: Subscription;
-    private lastKnownVolume = 1;
     private lastRecordedRecentKey = '';
-    private lastExternalSessionStateKey = this.getExternalSessionStateKey(
-        this.externalPlayback.activeSession()
-    );
 
     /** Channel number input state */
     readonly channelNumberInput = signal('');
@@ -738,8 +646,6 @@ export class VideoPlayerComponent
      * component and re-reads this input. A plain constructor snapshot
      * therefore snapped playback back to the volume the page was opened
      * with as soon as the user zapped after adjusting it in the player.
-     * Remote-control writes still `set()` this signal directly and store the
-     * same value, so re-reading the bus per channel agrees with them.
      *
      * The source is the whole channel, not a derived key: `linkedSignal`
      * re-runs its computation whenever the source EXPRESSION invalidates —
@@ -756,6 +662,12 @@ export class VideoPlayerComponent
     });
 
     constructor() {
+        // The bar's « hide the list » leaves with the list.
+        effect((onCleanup) => {
+            if (!this.columnless()) return;
+            this.liveSidebarStateService.withoutList.set('m3u');
+            onCleanup(() => this.liveSidebarStateService.withoutList.set(null));
+        });
         this.guideSource.bind({
             channels: this.guideChannels,
             favoriteKeys: this.store.selectSignal(selectFavorites),
@@ -771,10 +683,7 @@ export class VideoPlayerComponent
             const enabled = this.supportsEpg;
             untracked(() => {
                 if (enabled) this.registerHeaderShortcut();
-                else
-                    this.workspaceHeaderContext.clearAction(
-                        M3U_EPG_GUIDE_HEADER_ACTION_ID
-                    );
+                else this.headerSlot.set(null);
             });
             if (!this.canOpenGuide()) {
                 untracked(() => this.closeGuide());
@@ -792,13 +701,6 @@ export class VideoPlayerComponent
             }
             lastGuidePlaylistId = playlistId;
             untracked(() => this.closeGuide());
-        });
-
-        // React to settings changes
-        effect(() => {
-            this.playerSettings.set({
-                player: this.settingsStore.player(),
-            });
         });
 
         // Keep "now" fresh so EPG state re-evaluates over time.
@@ -826,10 +728,6 @@ export class VideoPlayerComponent
             }
 
             const programs = this.epgPrograms();
-            this.store.dispatch(
-                EpgActions.setEpgAvailableFlag({ value: programs.length > 0 })
-            );
-
             // Raw programme times vs. now in the provider's EPG clock
             // (`epg-display-offset.util.ts`, clock form).
             const currentProgram = findCurrentEpgProgram(
@@ -923,137 +821,24 @@ export class VideoPlayerComponent
             );
             this.clearConsumedChannelOpenState();
         });
-
-        effect(() => {
-            const player = this.settingsStore.player();
-            const session = this.externalPlayback.activeSession();
-            const activeChannel = this.activeChannel();
-            const sessionStateKey = this.getExternalSessionStateKey(session);
-
-            if (sessionStateKey === this.lastExternalSessionStateKey) {
-                return;
-            }
-
-            this.lastExternalSessionStateKey = sessionStateKey;
-
-            if (
-                !activeChannel ||
-                !this.isExternalPlayer(player) ||
-                !this.isTerminalExternalSession(session)
-            ) {
-                return;
-            }
-
-            this.store.dispatch(ChannelActions.resetActiveChannel());
-        });
-
-        // An external session starting or ending flips who owns the audio
-        // without any store emission (e.g. a diagnostic-recovery MPV launch
-        // while a web player is configured) — republish the volume
-        // capability so the remote's buttons stay honest. Everything except
-        // the session signal is read untracked: channel changes and volume
-        // changes already publish through their own paths.
-        effect(() => {
-            this.externalPlayback.activeSession();
-            untracked(() => {
-                const remoteControl = this.remoteControlBridge;
-                const activeChannel = this.activeChannel();
-                if (
-                    !remoteControl?.updateRemoteControlStatus ||
-                    !activeChannel
-                ) {
-                    return;
-                }
-
-                remoteControl.updateRemoteControlStatus({
-                    portal: 'm3u',
-                    isLiveView: true,
-                    supportsVolume: this.isRemoteVolumeSupported(activeChannel),
-                    volume: this.volume(),
-                    muted: this.volume() === 0,
-                });
-            });
-        });
     }
 
     /**
-     * Sets video player and subscribes to channel list from the store
+     * Reads the playlist of the route and registers the header's shortcut.
+     * The remote control left Aurora (3R-TELECOMMANDE-SUPPRIMER-F5): nothing
+     * here listens to it or tells it what plays.
      */
     ngOnInit(): void {
-        this.applySettings();
         this.getPlaylistUrlAsParam();
         this.registerHeaderShortcut();
-
-        // Setup remote control channel change listener (Electron only)
-        const remoteControl = this.remoteControlBridge;
-        if (remoteControl?.onChannelChange) {
-            const unsubscribe = remoteControl.onChannelChange(
-                (data: { direction: 'up' | 'down' }) => {
-                    this.handleRemoteChannelChange(data.direction);
-                }
-            );
-            if (typeof unsubscribe === 'function') {
-                this.unsubscribeRemoteChannelChange = unsubscribe;
-            }
-        }
-        if (remoteControl?.onRemoteControlCommand) {
-            const unsubscribe = remoteControl.onRemoteControlCommand(
-                (command) => {
-                    this.handleRemoteControlCommand(command);
-                }
-            );
-            if (typeof unsubscribe === 'function') {
-                this.unsubscribeRemoteCommand = unsubscribe;
-            }
-        }
-
-        this.statusSubscription = combineLatest([
-            this.channels$,
-            this.store.select(selectActive),
-            this.store.select(selectCurrentEpgProgram).pipe(startWith(null)),
-        ]).subscribe(([channels, activeChannel, epgProgram]) => {
-            const remoteControl = this.remoteControlBridge;
-            if (!remoteControl?.updateRemoteControlStatus) {
-                return;
-            }
-
-            // The active channel can be reset in place (e.g. the user quits
-            // an external MPV/VLC session) — without a reset the remote
-            // would keep advertising the last channel as live.
-            if (!activeChannel) {
-                remoteControl.updateRemoteControlStatus(
-                    REMOTE_CONTROL_RESET_STATUS
-                );
-                return;
-            }
-
-            const currentEpgProgram = this.epgPreferences.enabled()
-                ? (epgProgram as EpgProgram | null | undefined)
-                : null;
-            const currentIndex = channels.findIndex(
-                (channel) => channel.url === activeChannel.url
-            );
-
-            remoteControl.updateRemoteControlStatus({
-                portal: 'm3u',
-                isLiveView: true,
-                channelName: activeChannel.name ?? activeChannel.tvg?.name,
-                channelNumber: currentIndex >= 0 ? currentIndex + 1 : undefined,
-                epgTitle: currentEpgProgram?.title,
-                epgStart: currentEpgProgram?.start,
-                epgEnd: currentEpgProgram?.stop,
-                supportsVolume: this.isRemoteVolumeSupported(activeChannel),
-                volume: this.volume(),
-                muted: this.volume() === 0,
-            });
-        });
     }
 
     /**
-     * Handle remote control channel change
+     * PageUp / PageDown: the channel before or after the playing one, looping
+     * (IPTVnator's name, from when its remote control zapped here too).
      */
     handleRemoteChannelChange(direction: 'up' | 'down'): void {
-        this.debugLog('Remote control channel change:', direction);
+        this.debugLog('Keyboard channel change:', direction);
 
         // Use combineLatest to get both values and take only the first emission
         combineLatest([this.channels$, this.store.select(selectActive)])
@@ -1100,7 +885,7 @@ export class VideoPlayerComponent
      * ⏮/⏭ of the player (1-l; Hugo, 27 Nov 2026 at 02:21: « Quand j'appuie
      * sur le bouton, oui, il doit aller à la chaîne d'avant »): the channel
      * before or after the playing one, looping, in the list PageUp/PageDown
-     * and the remote zap through. False — the key keeps what it did before
+     * zap through. False — the key keeps what it did before
      * (the last channel watched, else ±15 s) — for a replay or a film, with
      * fewer than two channels, or when the playing one is not in the list.
      */
@@ -1128,18 +913,6 @@ export class VideoPlayerComponent
         return true;
     }
 
-    ngOnDestroy(): void {
-        this.workspaceHeaderContext.clearAction(M3U_EPG_GUIDE_HEADER_ACTION_ID);
-        this.unsubscribeRemoteChannelChange?.();
-        this.unsubscribeRemoteCommand?.();
-        this.statusSubscription?.unsubscribe();
-        // Leaving the player would otherwise keep the last channel advertised
-        // as live on the remote forever.
-        this.remoteControlBridge?.updateRemoteControlStatus?.(
-            REMOTE_CONTROL_RESET_STATUS
-        );
-    }
-
     onSidebarWidthChange(width: number): void {
         this.sidebarWidth.set(this.clampSidebarWidth(width));
     }
@@ -1164,12 +937,6 @@ export class VideoPlayerComponent
 
     toggleSidebar(): void {
         this.liveSidebarStateService.toggle('m3u');
-    }
-
-    onLiveEpgDateNavigation(direction: EpgDateNavigationDirection): void {
-        this.selectedLiveEpgDate.set(
-            shiftEpgDateKey(this.selectedLiveEpgDate(), direction)
-        );
     }
 
     onLiveEpgSelectedDateChange(selectedDate: string): void {
@@ -1219,20 +986,6 @@ export class VideoPlayerComponent
         }
     }
 
-    /**
-     * Reads the app configuration from the browsers storage and applies the settings in the current component
-     */
-    applySettings(): void {
-        this.storage.get(STORE_KEY.Settings).subscribe((settings: unknown) => {
-            if (settings && Object.keys(settings as Settings).length > 0) {
-                this.playerSettings.set({
-                    player:
-                        (settings as Settings).player || VideoPlayer.VideoJs,
-                });
-            }
-        });
-    }
-
     private loadSidebarWidth(storageKey: string): number {
         const fallbackKey =
             storageKey === M3U_GROUPS_SIDEBAR_STORAGE_KEY
@@ -1266,8 +1019,7 @@ export class VideoPlayerComponent
     /**
      * Inline playback (video, movie detail) records the channel only
      * once it has really played, so a stream that fails right away never
-     * reaches history or the dashboard hero. MPV/VLC cannot report that for
-     * a live stream, so they keep recording on selection.
+     * reaches history or the dashboard hero.
      */
     private recordRecentlyViewedChannel(
         playlistId: string,
@@ -1275,11 +1027,6 @@ export class VideoPlayerComponent
     ): void {
         const record = () =>
             void this.persistRecentlyViewedChannel(playlistId, channel);
-        if (!this.shouldShowInlinePlayer(channel)) {
-            record();
-            return;
-        }
-
         this.historyGate.defer(
             {
                 sourceId: playlistId,
@@ -1350,6 +1097,7 @@ export class VideoPlayerComponent
 
     onSidebarGroupSelected(group: string | null): void {
         this.selectedSidebarGroup.set(group);
+        this.groupTold.set(true);
     }
 
     openGuide(): void {
@@ -1367,7 +1115,7 @@ export class VideoPlayerComponent
      * element (the live player's own, which has the fullscreen channel panel
      * instead — see {@link onFullscreenChange} — or any other) and an open
      * CDK dialog. Gated here rather than in the key handler alone so the
-     * header action and the command palette are covered too.
+     * header action is covered too.
      */
     private isGuideBlocked(): boolean {
         return (
@@ -1460,13 +1208,13 @@ export class VideoPlayerComponent
             event.key.toLowerCase() === 'b'
         ) {
             event.preventDefault();
-            this.toggleSidebar();
+            if (!this.columnless()) this.toggleSidebar();
             return;
         }
         if (event.metaKey || event.ctrlKey || event.altKey) {
             return;
         }
-        // PageUp/PageDown zap through the list like a remote's channel keys —
+        // PageUp/PageDown zap through the list like a TV remote's channel keys —
         // the one way to change channels from the keyboard in fullscreen.
         if (event.key === 'PageUp' || event.key === 'PageDown') {
             if (
@@ -1546,18 +1294,14 @@ export class VideoPlayerComponent
     }
 
     private keepsInlinePlayer(channel: Channel): boolean {
-        return (
-            !this.opensMovieDetail(channel) &&
-            (!this.isExternalPlayer(this.settingsStore.player()) ||
-                isDashChannel(channel))
-        );
+        return !this.opensMovieDetail(channel);
     }
 
     /**
      * Whether this page's inline live player owns fullscreen. With shared
      * controls the fullscreen element is `app-web-player-view` itself; with
      * the vendor-chrome opt-out a legacy player fullscreens its own nested
-     * surface (the `.video-js` element, ArtPlayer's container, the `<video>`),
+     * surface (the `<video>`),
      * so the check accepts any fullscreen element inside that host — leaving
      * fullscreen through an ineligible channel is the same loss either way.
      */
@@ -1582,42 +1326,6 @@ export class VideoPlayerComponent
         }
     }
 
-    private handleRemoteControlCommand(command: {
-        type:
-            | 'channel-select-number'
-            | 'volume-up'
-            | 'volume-down'
-            | 'volume-toggle-mute';
-        number?: number;
-    }): void {
-        if (
-            command.type !== 'channel-select-number' &&
-            !this.isRemoteVolumeSupported(this.activeChannel())
-        ) {
-            // The active playback runs in MPV/VLC or Embedded MPV — adjusting
-            // the stored web-player volume would silently do nothing audible.
-            return;
-        }
-
-        if (command.type === 'channel-select-number' && command.number) {
-            this.switchToChannelByNumber(command.number);
-            return;
-        }
-
-        if (command.type === 'volume-up') {
-            this.setVolume(this.volume() + 0.1);
-        } else if (command.type === 'volume-down') {
-            this.setVolume(this.volume() - 0.1);
-        } else if (command.type === 'volume-toggle-mute') {
-            if (this.volume() === 0) {
-                this.setVolume(this.lastKnownVolume || 1);
-            } else {
-                this.lastKnownVolume = this.volume();
-                this.setVolume(0);
-            }
-        }
-    }
-
     /**
      * Pull the latest volume off the shared bus before a player is mounted
      * without a channel change (the movie detail's Browse → Play). The
@@ -1626,103 +1334,6 @@ export class VideoPlayerComponent
      */
     refreshVolumeFromBus(): void {
         this.volume.set(readStoredVolume());
-    }
-
-    private setVolume(next: number): void {
-        const clamped = Math.max(0, Math.min(1, Number(next.toFixed(2))));
-        this.volume.set(clamped);
-        if (clamped > 0) {
-            this.lastKnownVolume = clamped;
-        }
-        localStorage.setItem('volume', String(clamped));
-
-        const remoteControl = this.remoteControlBridge;
-        if (remoteControl?.updateRemoteControlStatus) {
-            remoteControl.updateRemoteControlStatus({
-                portal: 'm3u',
-                isLiveView: true,
-                supportsVolume: this.isRemoteVolumeSupported(
-                    this.activeChannel()
-                ),
-                volume: this.volume(),
-                muted: this.volume() === 0,
-            });
-        }
-    }
-
-    /**
-     * Remote volume commands act on the built-in inline players only:
-     * the DASH-forced web player, and the HTML5/
-     * Video.js/ArtPlayer engines. External MPV/VLC and Embedded MPV own
-     * their audio, so advertising volume support there would enable remote
-     * buttons that do nothing audible.
-     */
-    private isRemoteVolumeSupported(
-        channel: Channel | null | undefined
-    ): boolean {
-        if (!channel) {
-            return false;
-        }
-
-        // A live external session owns the audio regardless of how it
-        // started: a diagnostic-recovery "Open in MPV/VLC" launch while a
-        // web player remains configured, or the managed clear-DASH fallback
-        // after Shaka's browser-support preflight fails — the DASH-forced
-        // inline player is not audible then, so this check must precede the
-        // DASH shortcut.
-        if (
-            isLiveExternalPlayerSession(this.externalPlayback.activeSession())
-        ) {
-            return false;
-        }
-
-        if (this.activeChannelIsDash()) {
-            return true;
-        }
-
-        const player = this.playerSettings().player;
-        return (
-            !this.isExternalPlayer(player) && player !== VideoPlayer.EmbeddedMpv
-        );
-    }
-
-    private get remoteControlBridge(): Window['electron'] | undefined {
-        return this.runtime.supportsRemoteControl ? window.electron : undefined;
-    }
-
-    shouldShowInlinePlayer(channel: Channel | null | undefined): boolean {
-        if (!channel) {
-            return false;
-        }
-
-        // DASH playback bypasses the external-player setting: MPV/VLC cannot
-        // receive the KODIPROP ClearKey configuration. Checked on the
-        // effective (possibly catch-up) URL.
-        if (this.activeChannelIsDash()) {
-            return true;
-        }
-
-        return !this.isExternalPlayer(this.playerSettings().player);
-    }
-
-    handleExternalFallbackRequest(request: PlaybackFallbackRequest): void {
-        const payload = buildExternalPlayerPayload(
-            this.activeChannel(),
-            request.playback.streamUrl,
-            this.activePlaylistMeta()
-        );
-        if (!payload) {
-            return;
-        }
-
-        const launch = Promise.resolve(
-            this.dataService.sendIpcEvent<ExternalPlayerSession>(
-                request.player === 'mpv' ? OPEN_MPV_PLAYER : OPEN_VLC_PLAYER,
-                payload
-            )
-        );
-        request.trackLaunch(launch);
-        void launch;
     }
 
     private toLiveEpgPanelSummary(
@@ -1739,52 +1350,20 @@ export class VideoPlayerComponent
         };
     }
 
-    private getExternalSessionStateKey(
-        session: ExternalPlayerSession | null | undefined
-    ): string | null {
-        if (!session) {
-            return null;
-        }
-
-        const lifecycle = isLiveExternalPlayerSession(session)
-            ? 'live'
-            : 'terminal';
-        return `${session.id}:${session.status}:${lifecycle}`;
-    }
-
-    private isExternalPlayer(
-        player: VideoPlayer | null | undefined
-    ): player is VideoPlayer.MPV | VideoPlayer.VLC {
-        return player === VideoPlayer.MPV || player === VideoPlayer.VLC;
-    }
-
-    private isTerminalExternalSession(
-        session: ExternalPlayerSession | null | undefined
-    ): boolean {
-        return !!session && !isLiveExternalPlayerSession(session);
-    }
-
     private registerHeaderShortcut(): void {
         if (!this.supportsEpg) {
             return;
         }
 
-        this.workspaceHeaderContext.setAction({
+        this.headerSlot.set({
             id: M3U_EPG_GUIDE_HEADER_ACTION_ID,
             icon: 'grid_view',
             tooltipKey: 'TOP_MENU.OPEN_EPG_GUIDE',
             ariaLabelKey: 'TOP_MENU.OPEN_EPG_GUIDE',
             active: () => this.guideOpen(),
             // Nothing to dock (no channel, a recognised movie): the
-            // header button and the palette command would both open nothing.
+            // header button would open nothing.
             disabled: () => !this.canOpenGuide(),
-            palette: {
-                labelKey: 'TOP_MENU.OPEN_EPG_GUIDE',
-                descriptionKey:
-                    'WORKSPACE.SHELL.COMMANDS.OPEN_EPG_GUIDE_DESCRIPTION',
-                keywords: ['epg', 'guide', 'schedule'],
-                priority: 10,
-            },
             run: () => this.toggleGuide(),
         });
     }

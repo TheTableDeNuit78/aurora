@@ -13,9 +13,11 @@ import {
     input,
     output,
     signal,
+    viewChild,
     ChangeDetectionStrategy,
 } from '@angular/core';
 import { registerWorkspaceBack } from '@iptvnator/portal/shared/data-access';
+import { SheetUnderBarService } from '@iptvnator/portal/shared/util';
 import { ContentHeroComponent } from '../content-hero/content-hero.component';
 import { ContentAboutComponent } from './content-about.component';
 import {
@@ -73,6 +75,8 @@ const scrollLeftByWaitingShell = new WeakMap<Element, number>();
         '(keydown.escape)': 'onEscape($event)',
         '[class.shell-host--watch]': 'isWatch()',
         '[class.shell-host--pointer-focus]': 'pointerFocus()',
+        // Not the page (`underBar` false): nothing to keep clear at its top.
+        '[style.--detail-under-bar]': "underBar() ? null : '0px'",
         '(focus)': 'onFocus()',
         '(pointerdown)': 'onPointerDown($event)',
         '(blur)': 'onBlur()',
@@ -117,6 +121,12 @@ export class PortalDetailShellComponent {
     readonly backAvailable = input(true);
     /** True while inline playback is active — flips the layout to watch state. */
     readonly playbackActive = input(false);
+    /**
+     * C263 a: the sheet is the page and runs under the top bar, its image up
+     * to the window's top (`SheetUnderBarService`). False where it is not
+     * the page (the M3U one, beside its player's list).
+     */
+    readonly underBar = input(true);
 
     /** The header's Back in either state, or Escape in browse. */
     readonly backClicked = output<void>();
@@ -139,6 +149,8 @@ export class PortalDetailShellComponent {
     );
 
     readonly isWatch = computed(() => this.playbackActive());
+    /** The top of the hero's clear zone (3R-FICHE-DEFILE). */
+    private readonly barMark = viewChild<ElementRef<HTMLElement>>('barMark');
 
     /**
      * Chromium can match `:focus-visible` after a seek keypress on a clicked
@@ -188,6 +200,19 @@ export class PortalDetailShellComponent {
                 this.scrollToTop();
             }
             wasWatch = watch;
+        });
+        // C263 a: tells the workspace the sheet runs under its bar, and
+        // whether only its image is still under it (the bar then drops its
+        // background, as over the home page's showcase). 3R-FICHE-DEFILE: the
+        // mark at the top of the hero's text, not the whole hero — a sheet's
+        // title and summary sit high in its image, and scrolled, they ran
+        // under the transparent bar.
+        const underBar = inject(SheetUnderBarService);
+        effect((onCleanup) => {
+            const mark = this.barMark()?.nativeElement;
+            if (mark && this.underBar()) {
+                onCleanup(underBar.watch(this, mark));
+            }
         });
     }
 

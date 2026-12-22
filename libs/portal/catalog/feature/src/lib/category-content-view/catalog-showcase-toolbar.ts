@@ -98,8 +98,14 @@ export function createCatalogShowcaseToolbar(page: {
             if (canManageCategories()) layout.manageCategories()?.run();
         },
         /**
+         * The column's categories as one row of pills, lent on a phone held
+         * upright only (T-CATEGORIES-PASTILLES): `null` on the PC, where the
+         * page draws none.
+         */
+        categories: layout.categories.asReadonly(),
+        /**
          * The old "106 174 résultat(s)", grouped as the app's language does;
-         * a load, an error or the hide-watched count keep IPTVnator's text.
+         * a load or an error keep IPTVnator's text.
          */
         count: computed<CatalogCountText>(() => {
             const subtitle = page.subtitle();

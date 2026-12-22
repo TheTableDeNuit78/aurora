@@ -10,7 +10,7 @@ import { Subject } from 'rxjs';
 import { XtreamEpgGuideSourceService } from './xtream-epg-guide-source.service';
 import { XtreamLiveGuideService } from './xtream-live-guide.service';
 
-it('hides the header and palette contribution and closes the guide when EPG is disabled', () => {
+it('hides the header contribution and closes the guide when EPG is disabled', () => {
     const enabled = signal(false);
     const playing = signal(false);
     const source = {

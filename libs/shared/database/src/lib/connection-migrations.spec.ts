@@ -83,12 +83,46 @@ const foldedIndexRule: HandlerRule = [
     },
 ];
 
+/**
+ * The live title index, its view and its three triggers, already reading the
+ * titles folded (3R-RECHERCHE-PC-OE-I-SANS-POINT-F5): what `createTables`
+ * writes today.
+ */
+const foldedTitlesRule: HandlerRule = [
+    "name IN ('content_title_folded'",
+    {
+        all: () =>
+            [
+                'content_title_folded',
+                'content_title_fts',
+                'content_title_fts_ai',
+                'content_title_fts_ad',
+                'content_title_fts_au',
+            ].map((name) => ({
+                name,
+                sql: createTableStatements.find((statement) =>
+                    new RegExp(`EXISTS ${name}\\b`).test(statement)
+                ),
+            })),
+    },
+];
+
 /** The live title index update trigger, already firing on id and title only. */
 const narrowedUpdateTriggerRule: HandlerRule = [
     "name = 'content_title_fts_au'",
     {
         get: () => ({
             sql: 'CREATE TRIGGER content_title_fts_au AFTER UPDATE OF id, title ON content BEGIN SELECT 1; END',
+        }),
+    },
+];
+
+/** The live guide index update trigger, already firing on a changed indexed value (4-17). */
+const narrowedEpgUpdateTriggerRule: HandlerRule = [
+    "name = 'epg_programs_au'",
+    {
+        get: () => ({
+            sql: 'CREATE TRIGGER epg_programs_au AFTER UPDATE OF id, title, description, category ON epg_programs WHEN old.title IS NOT new.title BEGIN SELECT 1; END',
         }),
     },
 ];
@@ -128,7 +162,9 @@ describe('runMigrations error tolerance', () => {
             [
                 completedMigrationStateRule,
                 foldedIndexRule,
+                foldedTitlesRule,
                 narrowedUpdateTriggerRule,
+                narrowedEpgUpdateTriggerRule,
             ],
             exec
         );
@@ -157,7 +193,9 @@ describe('runMigrations error tolerance', () => {
             [
                 completedMigrationStateRule,
                 foldedIndexRule,
+                foldedTitlesRule,
                 narrowedUpdateTriggerRule,
+                narrowedEpgUpdateTriggerRule,
             ],
             exec
         );
@@ -395,11 +433,83 @@ describe('content title FTS tokenizer upgrade', () => {
         const { sqlite, exec } = createSqliteMock([
             completedMigrationStateRule,
             foldedIndexRule,
+            foldedTitlesRule,
         ]);
 
         upgradeContentTitleFtsTokenizer(sqlite);
 
         expect(exec).not.toHaveBeenCalled();
+    });
+
+    it('recreates the index, its view and its triggers when the titles are not read folded', () => {
+        // 3R-RECHERCHE-PC-OE-I-SANS-POINT-F5: the records say done, the
+        // tokenizer folds the accents — but the index still reads `content`
+        // (every database before 12 Dec 2026).
+        const rebuild = { run: jest.fn() };
+        const { sqlite, exec } = createSqliteMock([
+            completedMigrationStateRule,
+            foldedIndexRule,
+            ['INSERT INTO content_title_fts(content_title_fts)', rebuild],
+        ]);
+
+        expect(upgradeContentTitleFtsTokenizer(sqlite)).toBe(true);
+
+        const statements = exec.mock.calls
+            .map(([sql]) => compactSql(sql))
+            .filter((sql) => !sql.includes('content_title_fts_probe'));
+        // The triggers go first: none may write into a dropped index.
+        expect(statements.slice(0, 5)).toEqual([
+            'DROP TRIGGER IF EXISTS content_title_fts_ai',
+            'DROP TRIGGER IF EXISTS content_title_fts_ad',
+            'DROP TRIGGER IF EXISTS content_title_fts_au',
+            'DROP TABLE IF EXISTS content_title_fts',
+            'DROP VIEW IF EXISTS content_title_folded',
+        ]);
+        expect(statements[5]).toMatch(
+            /^CREATE VIEW IF NOT EXISTS content_title_folded AS SELECT id, CASE WHEN title GLOB/
+        );
+        expect(statements[6]).toContain("content='content_title_folded'");
+        expect(statements[6]).toContain(
+            "tokenize='trigram remove_diacritics 1'"
+        );
+        expect(statements.slice(7).map((sql) => sql.slice(0, 50))).toEqual([
+            'CREATE TRIGGER IF NOT EXISTS content_title_fts_ai ',
+            'CREATE TRIGGER IF NOT EXISTS content_title_fts_ad ',
+            'CREATE TRIGGER IF NOT EXISTS content_title_fts_au ',
+        ]);
+        expect(rebuild.run).toHaveBeenCalledTimes(1);
+    });
+
+    it('folds the titles with the plain tokenizer when the runtime rejects the folding one', () => {
+        const marker = { run: jest.fn() };
+        const exec = jest.fn((statement: string) => {
+            if (statement.includes('remove_diacritics')) {
+                throw new Error('unknown tokenizer option');
+            }
+        });
+        const { sqlite } = createSqliteMock(
+            [
+                ['SELECT value FROM app_state', { get: () => undefined }],
+                ['INSERT INTO app_state', marker],
+            ],
+            exec
+        );
+
+        expect(upgradeContentTitleFtsTokenizer(sqlite)).toBe(true);
+
+        // The search folds its words by the table on every runtime, so the
+        // index reads the titles folded on every runtime too; only the
+        // accents wait for a newer SQLite (their record is not written).
+        const statements = exec.mock.calls.map(([sql]) => compactSql(sql));
+        expect(statements).toContainEqual(
+            expect.stringContaining("content='content_title_folded'")
+        );
+        expect(statements).toContainEqual(
+            expect.stringContaining("tokenize='trigram' )")
+        );
+        expect(marker.run.mock.calls).toEqual([
+            ['migration:content-title-fts-trigram:v1'],
+        ]);
     });
 
     it('rebuilds when the record says done but the index is not folded', () => {
@@ -441,13 +551,15 @@ describe('content title FTS tokenizer upgrade', () => {
             [
                 ['SELECT value FROM app_state', { get: () => undefined }],
                 ['INSERT INTO app_state', marker],
+                foldedTitlesRule,
             ],
             exec
         );
 
         upgradeContentTitleFtsTokenizer(sqlite);
 
-        // The probe failed, so the real table was never dropped — and the
+        // The titles are already read folded and the probe failed, so the
+        // real table was never dropped — and the
         // migration is NOT marked done, so a newer SQLite retries it.
         const statements = exec.mock.calls.map(([sql]) => compactSql(sql));
         expect(statements).not.toContainEqual(

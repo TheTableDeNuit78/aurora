@@ -1,4 +1,6 @@
 import { InjectionToken, Signal } from '@angular/core';
+import { saysQuebec } from '../web-video-support/french-audio-versions';
+import { saysForced } from '../web-video-support/web-video-film-subtitles.auto';
 import type { PlayerTrack } from './player-controls.model';
 
 /**
@@ -95,5 +97,74 @@ export function findPreferredTrack(
     return (
         tracks.find((track) => languageMatches(track, code)) ??
         tracks.find((track) => labelMatches(track, code))
+    );
+}
+
+/** The tracks in that language: by their language, else by their label. */
+function tracksIn(tracks: readonly PlayerTrack[], code: string): PlayerTrack[] {
+    const byLanguage = tracks.filter((track) => languageMatches(track, code));
+    return byLanguage.length
+        ? byLanguage
+        : tracks.filter((track) => labelMatches(track, code));
+}
+
+/**
+ * 3R-ST-PREFERE-FORCEE (the 1, 4 Dec. 2026 at 10:07: « Le Message » MULTI
+ * played its English sound under « French Forced », never « French
+ * Complet »): the subtitles in the preferred language, read against the
+ * `sound` that plays, the way `preferredFilmSubtitle` reads « show
+ * subtitles » — over a sound in another language, or one not known, the
+ * first track not forced, else a forced one; over a sound in that language,
+ * only a forced one: never the full subtitles of the sound that plays.
+ */
+export function findPreferredSubtitleTrack(
+    tracks: readonly PlayerTrack[],
+    preferred: string,
+    sound: PlayerTrack | undefined
+): PlayerTrack | undefined {
+    const code = baseLanguage(preferred);
+    if (!code) {
+        return undefined;
+    }
+    const own = tracksIn(tracks, code);
+    const forced = own.find(isForcedTrack);
+    if (sound && tracksIn([sound], code).length) {
+        return forced;
+    }
+    return own.find((track) => !isForcedTrack(track)) ?? forced;
+}
+
+/**
+ * A forced track: its engine says so (3R-ST-FORCEE-HLS: an HLS or DASH flag,
+ * the name maybe a bare « Français »), or its name does.
+ */
+function isForcedTrack(track: PlayerTrack): boolean {
+    return track.forced === true || saysForced(track.label);
+}
+
+/** A Quebec track: a `CA` region on its language, or a label that says so. */
+function isQuebecTrack(track: PlayerTrack): boolean {
+    const region = (track.language ?? '').trim().toLowerCase().split(/[-_]/)[1];
+    return region === 'ca' || saysQuebec(track.label);
+}
+
+/**
+ * The sound to play first in the preferred language: `findPreferredTrack`,
+ * but French plays France's version first (C342 a, Hugo, 4 Dec. 2026 at
+ * 01:37: « toujours vFF pour français, ici québécois, VFQ ») — a Quebec track
+ * (fr-CA, « VFQ ») only when no other French track is there, looked for among
+ * the tracks found the same way (`tracksIn`: by language, else by label).
+ * Subtitles: `findPreferredSubtitleTrack`.
+ */
+export function findPreferredAudioTrack(
+    tracks: readonly PlayerTrack[],
+    preferred: string
+): PlayerTrack | undefined {
+    const found = findPreferredTrack(tracks, preferred);
+    if (!found || baseLanguage(preferred) !== 'fr' || !isQuebecTrack(found)) {
+        return found;
+    }
+    return (
+        tracksIn(tracks, 'fr').find((track) => !isQuebecTrack(track)) ?? found
     );
 }

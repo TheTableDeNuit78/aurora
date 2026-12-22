@@ -42,20 +42,24 @@ describe('new sources after favorites opt-out', () => {
         });
         return { value, request, contexts };
     };
-    it('allows provider references only for a context this disabled profile already owns', async () => {
+    it('reads the shared favorites only for a context this disabled profile already owns', async () => {
         const { value, contexts } = runtime();
-        const raw = {} as IXtreamDataSource;
+        const getFavorites = jest.fn(async () => ['synthetic-local']);
+        const shared = jest.fn(async () => ['synthetic-shared']);
+        Object.assign(value, {
+            xtreamAdapter: { invoke: shared },
+            summary: async () => undefined,
+        });
+        const raw = { getFavorites } as unknown as IXtreamDataSource;
         expect(
-            await value.invoke(raw, 'supportsPortableFavorites', [
-                'synthetic-new-source',
-            ])
-        ).toBe(false);
+            await value.invoke(raw, 'getFavorites', ['synthetic-new-source'])
+        ).toEqual(['synthetic-local']);
+        expect(shared).not.toHaveBeenCalled();
         contexts.set('synthetic-known-source', { sourceIncarnation: 'first' });
         expect(
-            await value.invoke(raw, 'supportsPortableFavorites', [
-                'synthetic-known-source',
-            ])
-        ).toBe(true);
+            await value.invoke(raw, 'getFavorites', ['synthetic-known-source'])
+        ).toEqual(['synthetic-shared']);
+        expect(getFavorites).toHaveBeenCalledTimes(1);
     });
     it('returns playlist mutations to ordinary local persistence without requesting context', async () => {
         const { value, request } = runtime();

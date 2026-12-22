@@ -1,5 +1,3 @@
-@let isEmbeddedPlayer = usesEmbeddedPlayer();
-
 @if (stalkerStore.selectedCategoryId()) {
     <div
         class="sidebar"
@@ -11,108 +9,118 @@
         [defaultWidth]="400"
         storageKey="live-channels-sidebar-width"
     >
-        <div class="sidebar-header category-content-header">
-            @if (livePanels.canOpenCategoriesPopover()) {
-                <!-- The categories rail is folded: the title becomes the way
+        <div class="sidebar-content channel-scroll-frame">
+            <div class="sidebar-header category-content-header">
+                @if (livePanels.canOpenCategoriesPopover()) {
+                    <!-- The categories rail is folded: the title becomes the way
                      back to it (a dropdown of the same list) so switching
                      categories stays one click away. -->
+                    <button
+                        #showCategoriesButton
+                        mat-icon-button
+                        type="button"
+                        class="sidebar-show-categories"
+                        data-test-id="live-show-categories"
+                        [attr.aria-label]="'LAYOUT.SHOW_CATEGORIES' | translate"
+                        [matTooltip]="'LAYOUT.SHOW_CATEGORIES' | translate"
+                        (click)="livePanels.showCategories()"
+                    >
+                        <mat-icon svgIcon="chevron_right" />
+                    </button>
+                    <button
+                        #categoryDropdown
+                        type="button"
+                        class="category-dropdown"
+                        data-test-id="live-category-dropdown"
+                        aria-haspopup="dialog"
+                        aria-expanded="false"
+                        [attr.aria-label]="'LAYOUT.CHOOSE_CATEGORY' | translate"
+                        (click)="
+                            livePanels.openCategoriesPopover(categoryDropdown)
+                        "
+                    >
+                        <span class="category-title">
+                            {{ selectedCategoryTitle() }}
+                        </span>
+                        @if (totalChannelCount() > 0) {
+                            <span class="category-count">{{
+                                totalChannelCount()
+                            }}</span>
+                        }
+                        <mat-icon
+                            class="category-dropdown__caret"
+                            svgIcon="expand_more"
+                        />
+                    </button>
+                } @else {
+                    <div class="category-meta">
+                        <h2 class="category-title">
+                            {{ selectedCategoryTitle() }}
+                        </h2>
+                        @if (totalChannelCount() > 0) {
+                            <span class="category-subtitle"
+                                >{{ totalChannelCount() }}
+                                {{
+                                    (totalChannelCount() === 1
+                                        ? 'PORTALS.ITEM'
+                                        : 'PORTALS.ITEMS'
+                                    ) | translate
+                                }}</span
+                            >
+                        }
+                    </div>
+                }
+                @if (navigation.canReveal()) {
+                    <button
+                        mat-icon-button
+                        type="button"
+                        [attr.aria-label]="
+                            'CHANNELS.SHOW_PLAYING_CHANNEL' | translate
+                        "
+                        [matTooltip]="
+                            'CHANNELS.SHOW_PLAYING_CHANNEL' | translate
+                        "
+                        (click)="navigation.reveal()"
+                    >
+                        <mat-icon svgIcon="playlist_play" />
+                    </button>
+                }
+                @if (isFullListMode()) {
+                    <button
+                        mat-icon-button
+                        type="button"
+                        [disabled]="isFullListLoading()"
+                        [attr.aria-label]="
+                            'PORTALS.REFRESH_CHANNEL_LIST' | translate
+                        "
+                        [matTooltip]="
+                            'PORTALS.REFRESH_CHANNEL_LIST' | translate
+                        "
+                        (click)="refreshChannels()"
+                    >
+                        <mat-icon svgIcon="refresh" />
+                    </button>
+                }
                 <button
-                    #showCategoriesButton
                     mat-icon-button
                     type="button"
-                    class="sidebar-show-categories"
-                    data-test-id="live-show-categories"
-                    [attr.aria-label]="'LAYOUT.SHOW_CATEGORIES' | translate"
-                    [matTooltip]="'LAYOUT.SHOW_CATEGORIES' | translate"
-                    (click)="livePanels.showCategories()"
+                    [attr.aria-label]="'LAYOUT.HIDE_PANELS' | translate"
+                    [matTooltip]="'LAYOUT.HIDE_PANELS_TOOLTIP' | translate"
+                    (click)="livePanels.collapsePanels()"
                 >
-                    <mat-icon svgIcon="chevron_right" />
+                    <mat-icon svgIcon="chevron_left" />
                 </button>
-                <button
-                    #categoryDropdown
-                    type="button"
-                    class="category-dropdown"
-                    data-test-id="live-category-dropdown"
-                    aria-haspopup="dialog"
-                    aria-expanded="false"
-                    [attr.aria-label]="'LAYOUT.CHOOSE_CATEGORY' | translate"
-                    (click)="livePanels.openCategoriesPopover(categoryDropdown)"
-                >
-                    <span class="category-title">
-                        {{ selectedCategoryTitle() }}
-                    </span>
-                    @if (totalChannelCount() > 0) {
-                        <span class="category-count">{{
-                            totalChannelCount()
-                        }}</span>
-                    }
-                    <mat-icon
-                        class="category-dropdown__caret"
-                        svgIcon="expand_more"
-                    />
-                </button>
-            } @else {
-                <div class="category-meta">
-                    <h2 class="category-title">
-                        {{ selectedCategoryTitle() }}
-                    </h2>
-                    @if (totalChannelCount() > 0) {
-                        <span class="category-subtitle"
-                            >{{ totalChannelCount() }}
-                            {{
-                                (totalChannelCount() === 1
-                                    ? 'PORTALS.ITEM'
-                                    : 'PORTALS.ITEMS'
-                                ) | translate
-                            }}</span
-                        >
-                    }
-                </div>
-            }
-            @if (navigation.canReveal()) {
-                <button
-                    mat-icon-button
-                    type="button"
-                    [attr.aria-label]="
-                        'CHANNELS.SHOW_PLAYING_CHANNEL' | translate
-                    "
-                    [matTooltip]="'CHANNELS.SHOW_PLAYING_CHANNEL' | translate"
-                    (click)="navigation.reveal()"
-                >
-                    <mat-icon svgIcon="playlist_play" />
-                </button>
-            }
-            @if (isFullListMode()) {
-                <button
-                    mat-icon-button
-                    type="button"
-                    [disabled]="isFullListLoading()"
-                    [attr.aria-label]="
-                        'PORTALS.REFRESH_CHANNEL_LIST' | translate
-                    "
-                    [matTooltip]="'PORTALS.REFRESH_CHANNEL_LIST' | translate"
-                    (click)="refreshChannels()"
-                >
-                    <mat-icon svgIcon="refresh" />
-                </button>
-            }
-            <button
-                mat-icon-button
-                type="button"
-                [attr.aria-label]="'LAYOUT.HIDE_PANELS' | translate"
-                [matTooltip]="'LAYOUT.HIDE_PANELS_TOOLTIP' | translate"
-                (click)="livePanels.collapsePanels()"
-            >
-                <mat-icon svgIcon="chevron_left" />
-            </button>
-        </div>
+            </div>
 
-        <ng-container *ngTemplateOutlet="stalkerChannelList" />
+            <ng-container *ngTemplateOutlet="stalkerChannelList" />
+        </div>
     </div>
 }
 
 <div class="content-container">
-    @if (isSidebarCollapsed() && !isItvOverviewVisible()) {
+    <!-- The two ways back float over the all-channels page too, whose header
+         starts clear of them. -->
+    @if (isSidebarCollapsed()) {
         <button
             #restoreButton
             mat-icon-button
@@ -139,26 +147,31 @@
             <mat-icon svgIcon="chevron_right" />
         </button>
     }
-    @if (!stalkerStore.selectedItem() && !stalkerStore.selectedCategoryId()) {
+    <!-- 3R-TEL-LECTEUR-DIRECT-STALKER-F5: on a phone the grid stays alive
+         under the whole-screen player, so its mini finds it where it was. -->
+    @if (showsOverview()) {
         @if (showItvAllItems()) {
-            <!-- Xtream parity: all channels of the portal, paginated, before
-                 any category is picked. Clicking a card starts playback. -->
+            <!-- All the channels of the portal before any category is picked,
+                 on the page Xtream's Direct shows. A tile starts playback. -->
             <app-stalker-itv-all-items
                 [channels]="itvFullChannelList()"
+                [rows]="overviewRows()"
                 [loading]="isFullListLoading()"
                 [progress]="fullListProgress()"
                 [searchTerm]="searchTerm()"
+                [sortMode]="overviewSortMode()"
+                [favoriteIds]="favoriteIds()"
                 [sidebarCollapsed]="isSidebarCollapsed()"
                 [categoriesFolded]="livePanels.isCategoriesRailFolded()"
                 [showEpg]="supportsProviderEpg"
-                [epgLoading]="stalkerStore.isLoadingBulkItvEpg()"
                 [epgPrograms]="epgPreviewPrograms"
                 [epgProgress]="currentProgramsProgress"
-                (restorePanels)="livePanels.toggleSidebar()"
-                (showCategories)="livePanels.showCategories()"
+                (sortModeChange)="setOverviewSortMode($event)"
+                (favoriteToggled)="toggleFavorite($event)"
+                (refreshRequested)="refreshChannels()"
+                (drawnChannelsChanged)="overviewDrawnChannels.set($event)"
                 (visibleChannelsChanged)="overviewVisibleChannels.set($event)"
-                (previewRefreshRequested)="scheduleEpgPreviewRefresh()"
-                (channelActivated)="playChannel($event, true)"
+                (channelActivated)="playChannel($event)"
             />
         } @else {
             <app-portal-empty-state
@@ -166,24 +179,33 @@
                 [message]="'PORTALS.SELECT_CATEGORY' | translate"
             />
         }
-    } @else if (stalkerStore.selectedItem()) {
-        @if (streamUrl() && isEmbeddedPlayer) {
-            <div class="video-player">
+    }
+    @if (stalkerStore.selectedItem()) {
+        @if (streamUrl()) {
+            <!-- 3R-TEL-LECTEUR-DIRECT-STALKER-F5: on a phone, the whole
+                 screen (‹, the channel's name), then the mini; on the PC,
+                 the mini once Direct is left (4b-1): the panel's programme. -->
+            <div
+                class="video-player"
+                [appLivePlayerPhone]="streamUrl()"
+                [livePlayerTitle]="activePlaybackTitle()"
+                [livePlayerProgramme]="liveEpgPanelSummary()"
+                [livePlayerEpgOffset]="epgOffsetMinutes()"
+                (livePlayerClosed)="stopPhonePlayback()"
+            >
                 <app-web-player-view
                     [playbackSessionKey]="playbackSessionKey()"
                     [streamUrl]="streamUrl()"
                     [title]="activePlayback()?.title ?? ''"
                     [playback]="activePlayback()"
-                    [recordingMetadata]="recordingMetadata()"
-                    (externalFallbackRequested)="
-                        handleExternalFallbackRequest($event)
-                    "
-                    (recordingStopped)="onRecordingStopped($event)"
                 />
+                <app-live-player-phone-chrome />
             </div>
         }
-        @if (supportsProviderEpg) {
-            @let canCollapseEpgPanel = !!streamUrl() && isEmbeddedPlayer;
+        <!-- The guide is the PC's: on a phone the player is the whole
+             screen (lecteur.html's « Direct » view), then the mini. -->
+        @if (supportsProviderEpg && !showsOverview() && !phonePlayer()) {
+            @let canCollapseEpgPanel = !!streamUrl();
             <div
                 class="epg"
                 [class.epg--inline]="canCollapseEpgPanel"
@@ -195,13 +217,17 @@
                 <ng-container *ngTemplateOutlet="epgPanelContent" />
             </div>
         }
-    } @else if (isSidebarCollapsed()) {
-        <app-channel-list-hidden-state (restore)="livePanels.toggleSidebar()" />
-    } @else {
-        <app-portal-empty-state
-            icon="live_tv"
-            [message]="'CHANNELS.SELECT_CHANNEL_PLAYBACK' | translate"
-        />
+    } @else if (!showsOverview()) {
+        @if (isSidebarCollapsed()) {
+            <app-channel-list-hidden-state
+                (restore)="livePanels.toggleSidebar()"
+            />
+        } @else {
+            <app-portal-empty-state
+                icon="live_tv"
+                [message]="'CHANNELS.SELECT_CHANNEL_PLAYBACK' | translate"
+            />
+        }
     }
 </div>
 
@@ -221,11 +247,7 @@
                 [loading]="isLoadingEpg()"
                 [emptyReason]="supportsProviderEpg ? 'none' : 'provider-no-epg'"
                 [selectedDate]="selectedLiveEpgDate()"
-                [collapsed]="
-                    !!streamUrl() &&
-                    usesEmbeddedPlayer() &&
-                    isLiveEpgPanelCollapsed()
-                "
+                [collapsed]="!!streamUrl() && isLiveEpgPanelCollapsed()"
                 [summary]="liveEpgPanelSummary()"
                 (selectedDateChange)="onLiveEpgSelectedDateChange($event)"
                 (collapsedChange)="onLiveEpgPanelCollapsedChange($event)"
@@ -244,11 +266,7 @@
                 [loading]="isLoadingEpg()"
                 [emptyReason]="supportsProviderEpg ? 'none' : 'provider-no-epg'"
                 [selectedDate]="selectedLiveEpgDate()"
-                [collapsed]="
-                    !!streamUrl() &&
-                    usesEmbeddedPlayer() &&
-                    isLiveEpgPanelCollapsed()
-                "
+                [collapsed]="!!streamUrl() && isLiveEpgPanelCollapsed()"
                 [summary]="liveEpgPanelSummary()"
                 (selectedDateChange)="onLiveEpgSelectedDateChange($event)"
                 (collapsedChange)="onLiveEpgPanelCollapsedChange($event)"
@@ -342,11 +360,8 @@
                         favorites.get(normalizeStalkerEntityId(item.id)) ??
                         false
                     "
-                    (clicked)="playChannel(item, undefined, panelSearchTerm)"
-                    (activated)="playChannel(item, true, panelSearchTerm)"
-                    (keyboardActivated)="
-                        playChannel(item, true, panelSearchTerm)
-                    "
+                    (clicked)="playChannel(item, panelSearchTerm)"
+                    (keyboardActivated)="playChannel(item, panelSearchTerm)"
                     (favoriteToggled)="toggleFavorite(item)"
                     (contextMenuRequested)="onChannelContextMenu(item, $event)"
                 />
@@ -363,7 +378,7 @@
 
 <!-- Stamped into the player's fullscreen channel panel (FULLSCREEN_CHANNEL_PANEL). -->
 <ng-template #fullscreenChannelPanel let-searchTerm="searchTerm">
-    <div class="fullscreen-channel-list">
+    <div class="fullscreen-channel-list channel-scroll-frame">
         <ng-container
             *ngTemplateOutlet="
                 stalkerChannelList;

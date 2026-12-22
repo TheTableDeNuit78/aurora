@@ -36,14 +36,13 @@ describe('SourceHealthHistoryService', () => {
             state: 'bad',
             checkedAt: 900,
             failingSince: 100,
-            reason: 'network',
         });
     });
 
     it('stores no URL or credential', () => {
         create().record(['a'], failed(100));
         expect(localStorage.getItem(SOURCE_HEALTH_HISTORY_STORAGE_KEY)).toBe(
-            '{"a":{"state":"bad","checkedAt":100,"failingSince":100,"reason":"network"}}'
+            '{"a":{"state":"bad","checkedAt":100,"failingSince":100}}'
         );
     });
 
@@ -55,22 +54,30 @@ describe('SourceHealthHistoryService', () => {
             state: 'bad',
             checkedAt: 900,
             failingSince: 900,
-            reason: 'network',
             connection: 'bbbb2222',
         });
     });
 
-    it('drops a stored cause this build cannot describe', () => {
+    // The cause and the last success left with the only screen that read them
+    // (3R-CAUSE-ETAT-SOURCE-LUE-PAR-PERSONNE-F5): a history written before
+    // still says since when a source has failed.
+    it('still reads a history kept by an older version', () => {
         localStorage.setItem(
             SOURCE_HEALTH_HISTORY_STORAGE_KEY,
-            '{"a":{"state":"bad","checkedAt":1,"reason":"<script>"},"b":{"state":"bad","checkedAt":1,"reason":"auth"}}'
+            '{"a":{"state":"bad","checkedAt":400,"failingSince":100,"lastSuccessAt":50,"reason":"auth","connection":"aaaa1111"}}'
         );
         const history = create();
         expect(history.entries().get('a')).toEqual({
             state: 'bad',
-            checkedAt: 1,
+            checkedAt: 400,
+            failingSince: 100,
+            connection: 'aaaa1111',
         });
-        expect(history.entries().get('b')?.reason).toBe('auth');
+
+        history.record(['a'], failed(900), 'aaaa1111');
+        expect(localStorage.getItem(SOURCE_HEALTH_HISTORY_STORAGE_KEY)).toBe(
+            '{"a":{"state":"bad","checkedAt":900,"failingSince":100,"connection":"aaaa1111"}}'
+        );
     });
 
     it('ignores inconclusive checks', () => {

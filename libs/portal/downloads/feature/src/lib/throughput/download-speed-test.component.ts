@@ -10,11 +10,12 @@ import { MatIcon } from '@angular/material/icon';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import {
     DownloadSpeedTestService,
+    formatByteAmount,
     injectTranslationTick,
     judgeSpeedTest,
 } from '@iptvnator/services';
 import type { ElectronDownloadSpeedTestResult } from '@iptvnator/shared/interfaces';
-import { formatByteAmount, formatMegabits } from './throughput-format';
+import { formatMegabits } from './throughput-format';
 import { ThroughputSparklineComponent } from './throughput-sparkline.component';
 
 type SpeedTestState =

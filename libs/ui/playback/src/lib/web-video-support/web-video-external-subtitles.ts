@@ -29,6 +29,12 @@ export interface WebVideoExternalSubtitlesConfig {
     /** Turns the engine-owned subtitle selection off when an external track is chosen. */
     deselectEngineSubtitles: () => void;
     refresh: () => void;
+    /**
+     * The film's second at the element's 0: the audio relay restarts the
+     * film there, at its start and at each jump. Unset, or 0, when the
+     * element's clock is the film's.
+     */
+    timelineOffset?: () => number;
 }
 
 /**
@@ -36,13 +42,19 @@ export interface WebVideoExternalSubtitlesConfig {
  * native `TextTrack` on the video element, so the browser renders the cues
  * (and `::cue` styling applies) regardless of which source engine is active.
  *
- * The subtitle delay applies to these tracks only: their cues are fully owned
- * here, so re-timing is exact. Engine/stream tracks arrive incrementally and
- * are left untouched.
+ * The subtitle delay is kept here and re-times these tracks: their cues are
+ * fully owned here, so re-timing is exact. The relayed film's lines follow
+ * the same value (C291 b, `web-video-film-subtitles.ts`, pushed by
+ * `WebVideoSourceTracks`); engine/stream tracks arrive incrementally and are
+ * left untouched. A relayed film's element counts from the relay's start:
+ * the files' lines are placed at their second of the film less that start,
+ * as the film's own lines are (3R-SOUS-TITRES-FICHIER-FILM-RELAYE-DECALES-F5).
  */
 export class WebVideoExternalSubtitles {
     private entries: ExternalSubtitleEntry[] = [];
     private delaySeconds = 0;
+    /** The relay's start the cues were last placed for. */
+    private offsetSeconds = 0;
     private nextId = EXTERNAL_SUBTITLE_TRACK_ID_BASE;
     /**
      * Every TextTrack this session ever created. `addTextTrack` tracks cannot
@@ -78,6 +90,8 @@ export class WebVideoExternalSubtitles {
             return false;
         }
 
+        // The relay may have moved since the last file: all on the same start.
+        this.syncTimeline();
         const entry: ExternalSubtitleEntry = {
             id: this.nextId,
             label: file.name,
@@ -139,6 +153,43 @@ export class WebVideoExternalSubtitles {
         this.config.refresh();
     }
 
+    /**
+     * The element restarted (its `loadstart`): a relay that took the film,
+     * jumped, or gave it back counts from another second of the film — the
+     * files' lines move with it. Nothing when the start did not change.
+     */
+    syncTimeline(): void {
+        const offset = this.config.timelineOffset?.() ?? 0;
+        const next = Number.isFinite(offset) ? offset : 0;
+        if (next === this.offsetSeconds) {
+            return;
+        }
+        this.offsetSeconds = next;
+        for (const entry of this.entries) {
+            this.applyDelayToEntry(entry);
+        }
+    }
+
+    /**
+     * The element was emptied under a file shown: hls.js or mpegts.js
+     * bringing a cut channel back reloads it, and Chromium then turns the
+     * line on screen off but leaves it drawn (Blink's
+     * `CueTimeline::OnReadyStateReset`) over the next ones, until its own
+     * second comes back — never, on a live channel taken back at its edge.
+     * Hidden, a track takes all its drawings away; shown again, it draws its
+     * lines when their second comes (3R-SOUS-TITRES-COLLES-REPRISE-HLS-F5).
+     */
+    clearDrawnLines(): void {
+        for (const entry of this.entries) {
+            const track = entry.track;
+            if (track?.mode !== 'showing') {
+                continue;
+            }
+            track.mode = 'hidden';
+            track.mode = 'showing';
+        }
+    }
+
     /** Per-source teardown: external files correct one specific stream. */
     clear(): void {
         for (const entry of this.entries) {
@@ -151,11 +202,13 @@ export class WebVideoExternalSubtitles {
     private attachEntry(entry: ExternalSubtitleEntry): boolean {
         const video = this.config.getVideo();
         const CueCtor = (
-            globalThis as { VTTCue?: new (
-                start: number,
-                end: number,
-                text: string
-            ) => VTTCue }
+            globalThis as {
+                VTTCue?: new (
+                    start: number,
+                    end: number,
+                    text: string
+                ) => VTTCue;
+            }
         ).VTTCue;
         if (
             !video ||
@@ -222,10 +275,12 @@ export class WebVideoExternalSubtitles {
     } {
         // No clamping: negative cue times are valid VTTCue values that are
         // simply never active. Clamping early cues to [0, ~0] would stack
-        // every pre-roll cue simultaneously at t=0 under a negative delay.
+        // every pre-roll cue simultaneously at t=0 under a negative delay —
+        // or, relayed, every line before the relay's start.
+        const shift = this.delaySeconds - this.offsetSeconds;
         return {
-            startSeconds: cue.startSeconds + this.delaySeconds,
-            endSeconds: cue.endSeconds + this.delaySeconds,
+            startSeconds: cue.startSeconds + shift,
+            endSeconds: cue.endSeconds + shift,
         };
     }
 }

@@ -1,12 +1,91 @@
 import type {
     PlaybackPositionData,
+    PlaylistMeta,
     PortalRecentItem,
 } from '@iptvnator/shared/interfaces';
 import {
+    getPlaylistLink,
     getRecentItemDetailNavigationState,
     getRecentItemNavigationState,
     getRecentItemResumeNavigation,
 } from './dashboard-navigation.util';
+
+// C536 A (Hugo, 12 Dec 2026 at 22:17: « 536A, pardon. C'est mieux le A,
+// non? »): an account opens where it has something.
+describe('getPlaylistLink', () => {
+    const account = (
+        xtreamContentTypes?: PlaylistMeta['xtreamContentTypes']
+    ): PlaylistMeta =>
+        ({
+            _id: 'acc',
+            serverUrl: 'http://provider.test',
+            xtreamContentTypes,
+        }) as PlaylistMeta;
+    const pc = { contentSelection: true };
+
+    it('opens a Live-only account on Live where the selection applies', () => {
+        expect(getPlaylistLink(account(['live']), pc)).toEqual([
+            '/workspace',
+            'xtreams',
+            'acc',
+            'live',
+        ]);
+    });
+
+    it('opens the first enabled section in sidebar order', () => {
+        expect(getPlaylistLink(account(['series']), pc)).toEqual([
+            '/workspace',
+            'xtreams',
+            'acc',
+            'series',
+        ]);
+        expect(getPlaylistLink(account(['series', 'live']), pc)).toEqual([
+            '/workspace',
+            'xtreams',
+            'acc',
+            'live',
+        ]);
+    });
+
+    it.each<[string, PlaylistMeta['xtreamContentTypes']]>([
+        ['a full account', ['movie', 'live', 'series']],
+        ['an old account without a selection', undefined],
+        ['an empty selection', []],
+    ])('keeps Movies for %s', (_, types) => {
+        expect(getPlaylistLink(account(types), pc)).toEqual([
+            '/workspace',
+            'xtreams',
+            'acc',
+            'vod',
+        ]);
+    });
+
+    it('keeps Movies where the selection does not apply (the PWA loads every type)', () => {
+        expect(getPlaylistLink(account(['live']))).toEqual([
+            '/workspace',
+            'xtreams',
+            'acc',
+            'vod',
+        ]);
+        expect(
+            getPlaylistLink(account(['live']), { contentSelection: false })
+        ).toEqual(['/workspace', 'xtreams', 'acc', 'vod']);
+    });
+
+    it('leaves Stalker portals and M3U lists as they were', () => {
+        expect(
+            getPlaylistLink(
+                { _id: 'stb', macAddress: '00:1A:79:00:00:01' } as PlaylistMeta,
+                pc
+            )
+        ).toEqual(['/workspace', 'stalker', 'stb', 'vod']);
+        expect(getPlaylistLink({ _id: 'm3u' } as PlaylistMeta, pc)).toEqual([
+            '/workspace',
+            'playlists',
+            'm3u',
+        ]);
+    });
+});
 
 const recentSeries: PortalRecentItem = {
     id: 200,

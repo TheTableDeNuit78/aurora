@@ -10,17 +10,18 @@ import { WorkspaceShellContextDrawerService } from './workspace-shell-context-dr
  * `aria-modal`, over the whole window; its « Annuler » is the way out).
  * Ctrl/Cmd+F under that screen opened the search, and the loading paused
  * (29 Nov 2026, seen in the app by window 1); Ctrl/Cmd+R opened the history
- * the same way, Ctrl/Cmd+K and +P opened their panels over it, and the help
- * key its dialog.
+ * the same way, Ctrl/Cmd+K and +P opened their panels over it (all three
+ * gone since: 3R-ENLEVER-CTRL-R-F4, 3R-PALETTE-CTRL-K-SUPPRIMER-F1, C215 a),
+ * and the help key its dialog.
  *
- * The shortcuts that act on the page — Ctrl/Cmd+F, +R, +K, +P and the help
- * key — read `covered()`. F5 still reloads: the same page comes back with its
- * loading (choice C195). The Back gestures already stand still under any open
+ * The shortcuts that act on the page — Ctrl/Cmd+F and the help key —
+ * read `covered()`. F5 reads `held()` and does nothing under a held
+ * page (choice C195 b, 3B-CHARGEMENT-C194C): an open drawer does not stop it.
+ * The Back gestures already stand still under any open
  * dialog (`WorkspaceBackGesturesService`). Material dialogs keep IPTVnator's
  * own rules: they are not counted here.
  *
- * Root-provided, like the drawer: AppComponent's Ctrl/Cmd+R is outside the
- * shell.
+ * Root-provided, like the drawer it reads.
  */
 @Injectable({ providedIn: 'root' })
 export class WorkspaceModalCoverService {

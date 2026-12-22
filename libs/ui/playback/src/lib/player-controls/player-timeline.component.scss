@@ -9,27 +9,20 @@
 
 .player-controls__time {
     flex: 0 0 auto;
-    color: var(--pc-text);
-    font-family: var(--pc-font-mono);
-    font-size: 14px;
-    font-weight: 500;
+    color: var(--pc-text-dim);
+    font-size: 13px;
     font-variant-numeric: tabular-nums;
     white-space: nowrap;
-}
-
-.player-controls__time--end {
-    color: var(--pc-text-secondary);
+    // As the title's: on a bright frame the scrim alone is too light here.
+    text-shadow: 0 1px 4px rgba(0, 0, 0, 0.6);
 }
 
 // « fini à 21:32 » (idea 25): beside the time left, quieter than it, as
 // the old player's `.phFin` was beside its duration.
 .player-controls__time--ends-at {
     margin-left: -6px;
-    color: var(--pc-text-secondary);
-    font-family: inherit;
+    color: rgba(255, 255, 255, 0.55);
     font-size: 12px;
-    font-weight: 400;
-    opacity: 0.8;
 }
 
 .player-controls__timeline-spacer {
@@ -98,6 +91,13 @@
     border-radius: inherit;
 }
 
+// Cut in programmes, the bar is one violet: each piece has its own fill, and
+// the prism would start again at every boundary.
+.player-controls__timeline-segment:not(:only-child)
+    .player-controls__timeline-fill {
+    background: var(--pc-accent);
+}
+
 .player-controls__timeline-knob {
     position: absolute;
     top: 50%;
@@ -106,8 +106,7 @@
     margin: -7px 0 0 -7px;
     border-radius: 50%;
     background: #ffffff;
-    box-shadow: 0 0 0 5px
-        color-mix(in srgb, var(--pc-progress) 30%, transparent);
+    box-shadow: 0 2px 10px rgba(0, 0, 0, 0.6);
     pointer-events: none;
     transition: transform 120ms ease-out;
 }
@@ -148,7 +147,7 @@
     max-width: calc(100cqw - 16px);
     padding: 5px 8px;
     color: var(--pc-text);
-    background: var(--pc-glass-bg-dense);
+    background: var(--pc-glass-bg);
     border-radius: 6px;
     font-size: 11.5px;
     font-weight: 600;
@@ -172,40 +171,6 @@
     + .player-controls__timeline-label-time::before {
     content: '\00b7';
     margin: 0 0.4em;
-}
-
-.player-controls__recording-status {
-    display: flex;
-    align-items: center;
-    gap: 6px;
-    min-width: 0;
-    color: var(--pc-text-dim);
-    font-size: 0.72rem;
-    font-variant-numeric: tabular-nums;
-}
-
-.player-controls__recording-status mat-icon {
-    flex: 0 0 auto;
-    width: 16px;
-    height: 16px;
-    font-size: 16px;
-    color: #ffffff;
-}
-
-.player-controls__recording-status span {
-    min-width: 0;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-}
-
-.player-controls__recording-status--active {
-    color: var(--pc-danger);
-    font-weight: 700;
-}
-
-.player-controls__recording-status--active mat-icon {
-    color: var(--pc-danger);
 }
 
 .player-controls__live-badge {
@@ -234,7 +199,7 @@
 .player-controls__live-badge--behind {
     border: 1px solid var(--pc-glass-border);
     color: var(--pc-text);
-    background: var(--pc-glass-bg-dense);
+    background: var(--pc-glass-bg);
     font-family: inherit;
     letter-spacing: 0.02em;
     cursor: pointer;
@@ -245,7 +210,7 @@
     }
 
     &:hover {
-        background: var(--pc-hover);
+        background: #24242e;
     }
 
     &:focus-visible {
@@ -300,10 +265,6 @@
         gap: 10px;
     }
 
-    .player-controls__time {
-        font-size: 13px;
-    }
-
     .player-controls__time--ends-at {
         display: none;
     }
@@ -316,7 +277,5 @@
         width: 11px;
         height: 11px;
         margin: -5.5px 0 0 -5.5px;
-        box-shadow: 0 0 0 4px
-            color-mix(in srgb, var(--pc-progress) 30%, transparent);
     }
 }

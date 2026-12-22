@@ -178,6 +178,69 @@
         </div>
     </section>
 
+    <!-- The settings page's form always has it (SettingsFormFacade); the app
+         on the PC alone runs the update, so only it shows the row. -->
+    @if (supportsXtreamUpdatePeriod() && form().get('xtreamUpdatePeriod')) {
+        <section
+            class="settings-section"
+            data-test-id="xtream-update-period-setting"
+        >
+            <div class="settings-section__header">
+                <h3>{{ 'SETTINGS.XTREAM_UPDATE_PERIOD' | translate }}</h3>
+            </div>
+            <div class="settings-card">
+                <div
+                    class="setting-item"
+                    data-setting-id="xtream-update-period"
+                >
+                    <div class="setting-item__meta">
+                        <h4 id="xtream-update-period-label">
+                            {{
+                                'SETTINGS.XTREAM_UPDATE_PERIOD_LABEL'
+                                    | translate
+                            }}
+                        </h4>
+                        <p id="xtream-update-period-description">
+                            {{
+                                'SETTINGS.XTREAM_UPDATE_PERIOD_DESCRIPTION'
+                                    | translate
+                            }}
+                        </p>
+                    </div>
+                    <div class="setting-item__control">
+                        <mat-form-field
+                            class="settings-select"
+                            appearance="outline"
+                            subscriptSizing="dynamic"
+                        >
+                            <mat-select
+                                formControlName="xtreamUpdatePeriod"
+                                aria-labelledby="xtream-update-period-label"
+                                aria-describedby="xtream-update-period-description"
+                                data-test-id="select-xtream-update-period"
+                            >
+                                @for (
+                                    option of xtreamUpdatePeriodOptions;
+                                    track option.value
+                                ) {
+                                    <mat-option
+                                        [value]="option.value"
+                                        [attr.data-test-id]="
+                                            'xtream-update-period-' +
+                                            option.value
+                                        "
+                                    >
+                                        {{ option.labelKey | translate }}
+                                    </mat-option>
+                                }
+                            </mat-select>
+                        </mat-form-field>
+                    </div>
+                </div>
+            </div>
+        </section>
+    }
+
     <section class="settings-section">
         <div class="settings-section__header">
             <h3>{{ 'SETTINGS.CARD_CHANNELS' | translate }}</h3>
@@ -225,6 +288,37 @@
                         aria-labelledby="show-live-section-titles-label"
                         aria-describedby="show-live-section-titles-description"
                         data-test-id="show-live-section-titles-toggle"
+                    ></mat-slide-toggle>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- C546 D: Stalker hidden where an account is added until switched on
+         here; a portal already there always shows (stalkerPortalsShown). -->
+    <section class="settings-section" data-test-id="account-kinds-setting">
+        <div class="settings-section__header">
+            <h3>{{ 'SETTINGS.CARD_ACCOUNT_KINDS' | translate }}</h3>
+        </div>
+        <div class="settings-card">
+            <div class="setting-item" data-setting-id="show-stalker-portals">
+                <div class="setting-item__meta">
+                    <h4 id="show-stalker-portals-label">
+                        {{ 'SETTINGS.SHOW_STALKER_PORTALS' | translate }}
+                    </h4>
+                    <p id="show-stalker-portals-description">
+                        {{
+                            'SETTINGS.SHOW_STALKER_PORTALS_DESCRIPTION'
+                                | translate
+                        }}
+                    </p>
+                </div>
+                <div class="setting-item__control setting-item__toggle">
+                    <mat-slide-toggle
+                        formControlName="showStalkerPortals"
+                        aria-labelledby="show-stalker-portals-label"
+                        aria-describedby="show-stalker-portals-description"
+                        data-test-id="show-stalker-portals-toggle"
                     ></mat-slide-toggle>
                 </div>
             </div>
@@ -295,7 +389,13 @@
                         {{ 'SETTINGS.HIDDEN_TITLES' | translate }}
                     </h4>
                     <p>
-                        {{ 'SETTINGS.HIDDEN_TITLES_DESCRIPTION' | translate }}
+                        {{
+                            phone()
+                                ? ('SETTINGS.HIDDEN_TITLES_DESCRIPTION_PHONE'
+                                  | translate)
+                                : ('SETTINGS.HIDDEN_TITLES_DESCRIPTION'
+                                  | translate)
+                        }}
                     </p>
                 </div>
                 <div class="setting-item__control">

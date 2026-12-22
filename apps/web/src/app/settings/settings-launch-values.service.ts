@@ -24,15 +24,6 @@ export class SettingsLaunchValuesService {
         this.values = values;
     }
 
-    /**
-     * What the running app actually uses when that differs from the stored
-     * value (a frame-copy opt-in the engine could not honour).
-     */
-    set(control: string, value: unknown): void {
-        if (!(control in SETTINGS_RESTART_CONTROLS)) return;
-        this.values = { ...(this.values ?? {}), [control]: value };
-    }
-
     get(): Readonly<Record<string, unknown>> {
         return this.values ?? {};
     }

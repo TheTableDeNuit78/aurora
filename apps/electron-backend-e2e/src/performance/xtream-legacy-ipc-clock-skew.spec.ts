@@ -5,10 +5,12 @@ import { XTREAM_SCENARIO_ID } from './xtream-benchmark-contract';
 import { assembleXtreamRawIteration } from './xtream-iteration-assembler';
 import { createXtreamAssemblerFixture } from './xtream-iteration-assembler.fixture';
 
+// R5 (C216 a): the update in place writes the account in the main process,
+// through no preload IPC; Aurora's import still saves it through one.
 describe('Xtream legacy IPC clock skew', () => {
     it('normalizes sub-millisecond response skew and rejects larger reversals', () => {
         const input = createXtreamAssemblerFixture(
-            XTREAM_SCENARIO_ID.REFRESH_LARGE
+            XTREAM_SCENARIO_ID.INITIAL_IMPORT_LARGE
         );
         const request = input.mainCapture.requests.find(
             ({ operation }) => operation === 'DB_UPSERT_APP_PLAYLIST'
@@ -48,6 +50,49 @@ describe('Xtream legacy IPC clock skew', () => {
                 assembleXtreamRawIteration(
                     updateSuccessEpoch(Number(request.responseEpochMs) - 1)
                 ),
+            /xtream-iteration-assembly-invalid/
+        );
+    });
+
+    it('normalizes the same skew on the request, stamped by two processes', () => {
+        const input = createXtreamAssemblerFixture(
+            XTREAM_SCENARIO_ID.INITIAL_IMPORT_LARGE
+        );
+        const request = input.mainCapture.requests.find(
+            ({ operation }) => operation === 'DB_UPSERT_APP_PLAYLIST'
+        );
+        assert.ok(request);
+        const source = Number(request.sourceEpochMs);
+        // The main process receives the request a fraction of a millisecond
+        // "before" the renderer sent it.
+        const receivedAt = (epochMs: number) => ({
+            ...input,
+            mainCapture: {
+                ...input.mainCapture,
+                capture: {
+                    ...input.mainCapture.capture,
+                    timeline: input.mainCapture.capture.timeline.map((record) =>
+                        record.type === 'db-request' &&
+                        record.ipcCallId === request.ipcCallId &&
+                        record.operation === request.operation &&
+                        record.requestId === request.requestId
+                            ? { ...record, epochMs }
+                            : record
+                    ),
+                },
+            },
+        });
+
+        const normalized = assembleXtreamRawIteration(receivedAt(source - 0.25));
+        const sent = normalized.phaseCapture.ipcSpans.find(
+            ({ boundary, method }) =>
+                boundary === 'request' && method === 'dbUpsertAppPlaylist'
+        );
+        assert.ok(sent);
+        assert.equal(sent.endEpochMs, sent.startEpochMs);
+
+        assert.throws(
+            () => assembleXtreamRawIteration(receivedAt(source - 1)),
             /xtream-iteration-assembly-invalid/
         );
     });

@@ -102,11 +102,17 @@ describe('download runtime pause and resume', () => {
                 webContents: { send: jest.fn() },
             } as never);
 
+            // The account's place is the downloads' from the click on.
+            expect(runtime.hasDownloadsUnderWay()).toBe(false);
             runtime.enqueueDownload(createTask());
+            expect(runtime.hasDownloadsUnderWay()).toBe(true);
             await waitForCallCount(requestWithValidatedRedirects, 1);
+            expect(runtime.hasDownloadsUnderWay()).toBe(true);
 
             await expect(runtime.pauseDownload(42)).resolves.toBe(true);
             await waitForStatus(set, 'paused');
+            await new Promise((resolve) => setImmediate(resolve));
+            expect(runtime.hasDownloadsUnderWay()).toBe(false);
 
             expect(removePartialDownloadFile).not.toHaveBeenCalled();
             expect(set).toHaveBeenCalledWith(

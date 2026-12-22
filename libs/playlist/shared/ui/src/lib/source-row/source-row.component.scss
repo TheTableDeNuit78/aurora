@@ -2,85 +2,44 @@
 @use '../../../../../../ui/styles/app-controls' as controls;
 @use '../../../../../../ui/styles/focus-ring';
 
-// `--source-row-base` is the surface the list sits on (the page or the
-// popover). Row fills are solid mixes of it, so the status dot's ring, which
-// takes the row's fill, always matches what is behind the dot.
+// T18 (Hugo, 18 Nov 2026 at 02:43 and 02:45): a source on « Playlists M3U »,
+// drawn like the old Aurora's playlist card (`notes/ecrans-ancien/
+// playlists.md` §1-2, `.acctCard`, `styles.css:2102-2111`): one line that
+// wraps, the name over its grey line on the left, the `.btn.small` buttons on
+// the right, always in view. Aurora's colours come from `--app-m3u-*`; the
+// other themes keep their own surfaces. IPTVnator's row, its tile and its
+// actions on hover left with its « Sources » screen (C577 B).
 :host {
     display: block;
-    --source-row-base: var(--app-content-bg);
 }
 
 .source-row {
-    --source-row-fill: var(--source-row-base);
-    --source-row-ring: var(--source-row-fill);
-
     position: relative;
-    display: grid;
-    grid-template-columns: 36px minmax(0, 1fr) auto;
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
     align-items: center;
-    gap: 14px;
-    min-height: 56px;
-    padding: 8px 12px;
+    gap: 16px;
+    padding: 14px 16px;
     box-sizing: border-box;
-    border-radius: 10px;
-    background: var(--source-row-fill);
+    border: 1px solid var(--app-m3u-line, var(--app-separator));
+    border-radius: 14px;
+    // No `.acctCard:hover` in the old app: the card keeps its fill.
+    background: var(--app-m3u-card-bg, var(--app-widget-bg));
     cursor: pointer;
-
-    &:has(> .source-row__handle) {
-        grid-template-columns: 18px 36px minmax(0, 1fr) auto;
-        gap: 10px 14px;
-        padding-inline-start: 4px;
-    }
-
-    &:hover,
-    &:focus-within,
-    &.source-row--menu-open {
-        --source-row-fill: color-mix(
-            in srgb,
-            var(--app-on-surface) 5%,
-            var(--source-row-base)
-        );
-    }
 }
 
 .source-row--busy {
     cursor: default;
 }
 
-// ── Compact (playlist switcher) ──────────────────────────────────────────
-.source-row--compact {
-    grid-template-columns: 32px minmax(0, 1fr) auto;
-    gap: 12px;
-    min-height: 52px;
-    padding: 0 8px;
-    border-radius: 9px;
-
-    &.source-row--highlighted {
-        --source-row-fill: color-mix(
-            in srgb,
-            var(--app-on-surface) 7%,
-            var(--source-row-base)
-        );
-        // The listbox keeps focus in its search field; the highlighted
-        // option is the focus indicator.
-        @include focus-ring.focus-ring-declarations($offset: -2px);
-    }
-}
-
-// The active source, on the Sources page and in the switcher: the same
-// selected-row look as the side lists (a soft tint, and an outline in light
-// theme). The dot's ring approximates the tint.
+// The active source: `.acctCard.active`, the accent on the line and inside.
 .source-row--current {
-    --source-row-ring: color-mix(
-        in srgb,
-        var(--app-selection-color) 16%,
-        var(--source-row-base)
-    );
-    background: var(--app-list-selected-bg);
-    box-shadow: inset 0 0 0 1px var(--app-list-selected-outline);
+    border-color: var(--app-m3u-accent, var(--app-selection-color));
+    box-shadow: inset 0 0 0 1px
+        var(--app-m3u-accent, var(--app-selection-color));
 }
 
-// ── Tile column ──────────────────────────────────────────────────────────
 .source-row__handle {
     width: 18px;
     height: 18px;
@@ -89,32 +48,19 @@
     cursor: grab;
 }
 
-// Set on the tile element itself: its host declares defaults, which an
-// inherited value would not override.
-app-source-tile {
-    --source-tile-ring: var(--source-row-ring);
-}
-
-.source-row--failing app-source-tile {
-    --source-tile-color: var(--app-muted-color);
-}
-
 // ── Text column ──────────────────────────────────────────────────────────
 .source-row__body {
     display: flex;
+    flex: 1 1 240px;
     flex-direction: column;
-    gap: 3px;
+    gap: 2px;
     min-width: 0;
-    // The row draws this element's focus ring.
+    // The card draws this element's focus ring.
     outline: none;
-
-    .source-row--compact & {
-        gap: 2px;
-    }
 }
 
-// The keyboard ring belongs to the whole row, the unit that opens; inset,
-// since the list's scroller would cut one drawn outside the row.
+// The keyboard ring belongs to the whole card, the unit that opens; inset,
+// since the list's scroller would cut one drawn outside it.
 .source-row:has(> .source-row__body:focus-visible) {
     @include focus-ring.focus-ring-declarations($offset: -2px);
 }
@@ -126,23 +72,16 @@ app-source-tile {
     min-width: 0;
 }
 
+// `strong`: 14 px, bold.
 .source-row__name {
     min-width: 0;
     overflow: hidden;
     white-space: nowrap;
     text-overflow: ellipsis;
     font-size: 14px;
-    font-weight: 500;
-    line-height: 1.3;
-    color: var(--app-heading-color);
-
-    .source-row--compact & {
-        font-size: 13.5px;
-    }
-
-    .source-row--failing & {
-        color: var(--app-body-color);
-    }
+    font-weight: 700;
+    line-height: 1.5;
+    color: var(--app-m3u-ink, var(--app-heading-color));
 }
 
 .source-row__tag {
@@ -162,6 +101,7 @@ app-source-tile {
     color: var(--app-body-color);
 }
 
+// `.muted.small`: 12 px, `--text-dim`, the address in the same type.
 .source-row__meta {
     display: flex;
     align-items: baseline;
@@ -169,17 +109,9 @@ app-source-tile {
     min-width: 0;
     overflow: hidden;
     white-space: nowrap;
-    font-size: 12.5px;
-    line-height: 1.35;
-    color: var(--app-body-color);
-
-    .source-row--compact & {
-        font-size: 12px;
-    }
-}
-
-.source-row__sep {
-    color: var(--app-muted-color);
+    font-size: 12px;
+    line-height: 1.5;
+    color: var(--app-m3u-dim, var(--app-muted-color));
 }
 
 .source-row__part {
@@ -195,10 +127,6 @@ app-source-tile {
     min-width: 0;
     overflow: hidden;
     text-overflow: ellipsis;
-    font-family: var(--app-font-mono);
-    font-size: 12px;
-    font-weight: 400;
-    color: var(--app-muted-color);
 }
 
 .source-row__busy {
@@ -224,99 +152,133 @@ app-source-tile {
 }
 
 // ── Actions ──────────────────────────────────────────────────────────────
+// `.row`: 10 px apart, wrapping, in the old order — « Chaînes », edit,
+// refresh, delete — then IPTVnator's ⋯, which keeps copy and recheck.
 .source-row__actions {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
-    gap: 2px;
+    gap: 10px;
 }
 
+.source-row__channels {
+    order: 0;
+}
+
+.source-row__cancel {
+    order: 1;
+}
+
+.source-row__edit {
+    order: 2;
+}
+
+.source-row__refresh,
+.source-row__retry {
+    order: 3;
+}
+
+.source-row__remove {
+    order: 4;
+}
+
+.source-row__more {
+    order: 5;
+}
+
+// The icon buttons: a 14 px icon in a 26 px square.
 .source-row__action {
-    @include controls.ghost-icon-button(32px, 14px);
+    @include controls.ghost-icon-button(26px, 14px);
+    @include mat.icon-button-overrides(
+        (
+            container-shape: 9px,
+            icon-color: var(--app-m3u-ink, var(--app-heading-color)),
+            state-layer-color: transparent,
+        )
+    );
+    box-sizing: border-box;
+    width: 26px;
+    height: 26px;
+    padding: 0;
 }
 
+// « Réessayer », in the place of refresh on a source that does not respond.
 .source-row__retry {
     @include controls.ghost-button(sm);
 }
 
+// « Chaînes »: 5 × 9 px, 13 px, the text ink.
+.source-row__channels,
+.source-row__retry {
+    @include mat.button-overrides(
+        (
+            text-container-height: 31.5px,
+            text-container-shape: 9px,
+            text-horizontal-padding: 9px,
+            text-with-icon-horizontal-padding: 9px,
+            text-label-text-size: 13px,
+            text-label-text-weight: 400,
+            text-label-text-tracking: 0,
+            text-label-text-color: var(--app-m3u-ink, var(--app-heading-color)),
+            text-state-layer-color: transparent,
+            text-ripple-color: transparent,
+        )
+    );
+    min-width: 0;
+}
+
+// `.btn.small`: `--bg-elev2`, a 1 px `--border`, 9 px round, 13 px; under the
+// mouse `--bg-hover` and `--border-strong`; 1 px down when pressed.
+.source-row__channels,
+.source-row__retry,
+.source-row__action {
+    border: 1px solid var(--app-m3u-line, var(--app-separator));
+    border-radius: 9px;
+    background: var(--app-m3u-button-bg, transparent);
+    transition:
+        background 130ms,
+        border-color 130ms,
+        transform 130ms;
+
+    &:not([disabled]):hover {
+        border-color: var(--app-m3u-line-strong, var(--app-separator));
+        background: var(--app-m3u-hover, transparent);
+    }
+
+    &:not([disabled]):active {
+        transform: translateY(1px);
+    }
+}
+
 // Cancelling a running refresh or delete reads as destructive.
-.source-row__cancel {
+.source-row__cancel:not([disabled]):hover {
     @include mat.icon-button-overrides(
         (
             icon-color: var(--mat-sys-error),
         )
     );
+}
+
+// `.btn.small.danger`: the red icon; under the mouse the soft red fill and
+// the red line.
+.source-row__remove {
+    @include mat.icon-button-overrides(
+        (
+            icon-color: var(--app-m3u-danger, var(--mat-sys-error)),
+        )
+    );
 
     &:not([disabled]):hover {
-        @include mat.icon-button-overrides(
-            (
-                icon-color: var(--mat-sys-error),
-            )
-        );
-    }
-}
-
-// Row actions appear on hover, keyboard focus and while the menu is open.
-// A failing row keeps Retry in view; touch screens, which cannot hover,
-// always show them.
-.source-row__action,
-.source-row__more--compact {
-    opacity: 0;
-    transition: opacity 120ms ease;
-}
-
-.source-row:hover,
-.source-row:focus-within,
-.source-row--menu-open,
-.source-row--current,
-.source-row--highlighted {
-    .source-row__action,
-    .source-row__more--compact {
-        opacity: 1;
-    }
-}
-
-.source-row__action--visible {
-    opacity: 1;
-}
-
-@media (hover: none) {
-    .source-row__action,
-    .source-row__more--compact {
-        opacity: 1;
+        border-color: var(--app-m3u-danger, var(--mat-sys-error));
+        background: var(--app-m3u-danger-soft, transparent);
     }
 }
 
 @media (prefers-reduced-motion: reduce) {
-    .source-row__action,
-    .source-row__more--compact {
+    .source-row__channels,
+    .source-row__retry,
+    .source-row__action {
         transition: none;
-    }
-}
-
-.source-row__check {
-    width: 18px;
-    height: 18px;
-    font-size: 18px;
-    color: var(--app-selection-color);
-}
-
-.source-row__more--compact {
-    display: grid;
-    place-items: center;
-    width: 30px;
-    height: 30px;
-    border-radius: 8px;
-    color: var(--app-body-color);
-
-    &:hover {
-        background: color-mix(in srgb, var(--app-on-surface) 8%, transparent);
-        color: var(--app-heading-color);
-    }
-
-    .mat-icon {
-        width: 16px;
-        height: 16px;
-        font-size: 16px;
     }
 }
 
@@ -339,13 +301,9 @@ app-source-tile {
     }
 }
 
-// Phones keep the ⋯ menu, which holds every action, and drop the rest.
+// Phones keep « Chaînes » and the ⋯ menu, which holds every action, and drop
+// the rest.
 @media (max-width: 480px) {
-    .source-row {
-        gap: 10px;
-        padding-inline: 8px;
-    }
-
     .source-row__action:not(.source-row__more):not(
             .source-row__action--visible
         ) {

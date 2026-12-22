@@ -53,6 +53,7 @@ export const MATERIAL_TO_LUCIDE: Readonly<Record<string, LucideIconName>> = {
     description: 'file-text',
     desktop_access_disabled: 'monitor-off',
     desktop_windows: 'monitor',
+    devices: 'monitor-smartphone', // the phone's « Connexion au PC » (T-REGLAGES-APPAREILS)
     dialpad: 'grip', // no 3 × 4 keypad
     dns: 'server',
     done: 'check',
@@ -75,9 +76,7 @@ export const MATERIAL_TO_LUCIDE: Readonly<Record<string, LucideIconName>> = {
     explore: 'compass',
     favorite: 'heart',
     favorite_border: 'heart',
-    fiber_manual_record: 'circle',
     file_download: 'download',
-    filter_alt_off: 'filter-x',
     folder: 'folder',
     folder_copy: 'folders',
     folder_off: 'folder-x',
@@ -94,25 +93,19 @@ export const MATERIAL_TO_LUCIDE: Readonly<Record<string, LucideIconName>> = {
     history: 'history',
     history_toggle_off: 'history', // no dotted history
     home: 'house',
-    hourglass_top: 'hourglass', // the lucide hourglass, without the sand in its top half
     inbox: 'inbox',
     info: 'info',
     info_outline: 'info',
     input: 'log-in',
     inventory_2: 'archive',
-    keyboard: 'keyboard',
     keyboard_arrow_down: 'chevron-down',
     keyboard_return: 'corner-down-left',
     language: 'languages',
-    laptop_mac: 'laptop',
-    layers: 'layers',
     library_books: 'library',
     link: 'link',
-    link_off: 'unlink',
     list: 'list',
     list_alt: 'clipboard-list',
     live_tv: 'tv',
-    lock: 'lock',
     loyalty: 'tag', // no tag + heart
     manage_accounts: 'user-cog',
     manage_search: 'text-search',
@@ -140,10 +133,8 @@ export const MATERIAL_TO_LUCIDE: Readonly<Record<string, LucideIconName>> = {
     playlist_add: 'list-plus',
     playlist_play: 'list-video',
     public: 'globe',
-    push_pin: 'pin',
     qr_code_2: 'qr-code',
     queue: 'layers',
-    radio_button_unchecked: 'circle',
     refresh: 'refresh-cw',
     remove: 'minus',
     remove_circle_outline: 'circle-minus',
@@ -152,14 +143,12 @@ export const MATERIAL_TO_LUCIDE: Readonly<Record<string, LucideIconName>> = {
     replay: 'rotate-ccw',
     replay_10: 'rotate-ccw', // no « 10 » inside the arrow
     restart_alt: 'rotate-ccw',
-    router: 'router',
     save: 'save',
     schedule: 'clock',
     search: 'search',
     search_off: 'search-x',
     settings: 'settings',
     settings_remote: 'tv-minimal', // no remote control in lucide 0.469
-    signal_wifi_connected_no_internet_4: 'wifi-off',
     skip_next: 'skip-forward',
     skip_previous: 'skip-back',
     smart_display: 'monitor-play',
@@ -170,7 +159,6 @@ export const MATERIAL_TO_LUCIDE: Readonly<Record<string, LucideIconName>> = {
     star: 'star',
     star_border: 'star',
     star_outline: 'star',
-    stop: 'square',
     stop_circle: 'circle-stop',
     storage: 'database',
     subdirectory_arrow_right: 'corner-down-right',
@@ -182,7 +170,6 @@ export const MATERIAL_TO_LUCIDE: Readonly<Record<string, LucideIconName>> = {
     system_update: 'monitor-down',
     tag: 'hash',
     terminal: 'terminal',
-    timer: 'timer',
     title: 'type',
     tune: 'sliders-horizontal',
     tv: 'tv',
@@ -219,7 +206,5 @@ export const MATERIAL_TO_LUCIDE: Readonly<Record<string, LucideIconName>> = {
  */
 export const FILLED_MATERIAL_ICONS: ReadonlySet<string> = new Set([
     'favorite', // Material « favorite » is full, « favorite_border » empty
-    'fiber_manual_record', // the recording / live dot
     'star', // Material « star » is full, « star_border » empty
-    'stop', // the stop square
 ]);

@@ -3,6 +3,7 @@ import {
     effect,
     inject,
     Injectable,
+    Injector,
     signal,
     untracked,
 } from '@angular/core';
@@ -10,8 +11,12 @@ import {
     hiddenTitleKey,
     hiddenTitleKeysOf,
     XtreamHiddenTitlesService,
+    XtreamStore,
 } from '@iptvnator/portal/xtream/data-access';
-import { DownloadsService } from '@iptvnator/services';
+import {
+    DownloadsService,
+    RuntimeCapabilitiesService,
+} from '@iptvnator/services';
 import type { PortalAddedItem } from '@iptvnator/shared/interfaces';
 import { DashboardDataService } from '@iptvnator/workspace/dashboard/data-access';
 import {
@@ -22,6 +27,7 @@ import {
     dashboardHeroItemKey,
     type DashboardHeroSource,
 } from '../rails/dashboard-hero-slides.utils';
+import { createStoreTitlesReader } from './catalog-hero-store-titles';
 
 /** The old Films showcase's five rotating titles (`VITRINE_TITRES`, D732). */
 export const CATALOG_HERO_TITLES = 5;
@@ -82,19 +88,36 @@ function sameTitles(
  * is still being written to the database when Films first opens (measured in
  * the e2e, 17 Nov 2026), and a category hidden meanwhile takes its films out
  * (the database read leaves hidden categories out). A read that brings the
- * same titles changes nothing on screen.
+ * same titles changes nothing on screen. Away from the desktop app, the
+ * titles come from the account's store instead (T-CATALOGUE-A).
  */
 @Injectable()
 export class CatalogHeroSources implements DashboardHeroSourcesOverride {
     private readonly data = inject(DashboardDataService);
     private readonly shown = inject(DashboardHeroShownTitles);
     private readonly downloads = inject(DownloadsService);
+    private readonly injector = inject(Injector);
+    /**
+     * T-CATALOGUE-A (Hugo, 7 Dec 2026 at 19:53, #2170: « fait les autres
+     * ecrans de telephone »): the catalogue database is the desktop app's
+     * only (`getGlobalRecentlyAddedItems` answers nothing elsewhere); on the
+     * phone, the account's store holds its whole catalogue. The store is
+     * asked for there only, at the first read: the desktop app never reads
+     * it.
+     */
+    private readonly fromStore = !inject(RuntimeCapabilitiesService)
+        .supportsPortalActivityStorage;
+    private readonly readStore = createStoreTitlesReader(CATALOG_HERO_READ);
 
     readonly playlistId = signal<string | null>(null);
     readonly contentType = signal<'vod' | 'series'>('vod');
     /** Changes when the page's catalogue may have changed. */
     readonly revision = signal(0);
+    /** The page's catalogue is still loading (an account being imported). */
+    readonly importing = signal(false);
     private readonly items = signal<readonly PortalAddedItem[] | null>(null);
+    /** The `revision` the latest read answered for. */
+    private readonly answered = signal<number | null>(null);
     /** The account and type `items` belong to (or are being read for). */
     private itemsFor: string | null = null;
     /** Only the latest read may answer. */
@@ -109,7 +132,22 @@ export class CatalogHeroSources implements DashboardHeroSourcesOverride {
         () => hiddenTitleKeysOf(this.hiddenTitles.titles())[this.contentType()]
     );
 
-    readonly loading = computed(() => this.items() === null);
+    /**
+     * 3R-TEL-FILMS-SAUT-IMPORT-F5 (10 Dec 2026): an account being imported
+     * has no title yet — read empty, the showcase rendered nothing, then its
+     * whole height at once when the import ended (90 then 480 px on a phone,
+     * every row below pushed down). With nothing to feature it keeps loading
+     * while the import runs, then until the read of the cards it brought has
+     * answered: the import ends and the cards arrive in the same tick, before
+     * that read — the showcase must not see « nothing » in between (its
+     * skeleton, once gone, never comes back).
+     */
+    readonly loading = computed(
+        () =>
+            this.items() === null ||
+            (this.sources().length === 0 &&
+                (this.importing() || this.answered() !== this.revision()))
+    );
     /** Films' download round: films only, where the app downloads. */
     readonly offersDownload = computed(
         () => this.downloads.isAvailable() && this.contentType() === 'vod'
@@ -138,13 +176,13 @@ export class CatalogHeroSources implements DashboardHeroSourcesOverride {
         effect(() => {
             const playlistId = this.playlistId();
             const contentType = this.contentType();
-            this.revision();
+            const revision = this.revision();
             if (!playlistId) {
                 return;
             }
             untracked(() => {
                 const fresh = this.itemsFor !== `${playlistId}::${contentType}`;
-                void this.load(playlistId, contentType, fresh);
+                void this.load(playlistId, contentType, fresh, revision);
             });
         });
     }
@@ -152,7 +190,8 @@ export class CatalogHeroSources implements DashboardHeroSourcesOverride {
     private async load(
         playlistId: string,
         contentType: 'vod' | 'series',
-        fresh: boolean
+        fresh: boolean,
+        revision: number
     ): Promise<void> {
         const read = ++this.reads;
         if (fresh) {
@@ -162,10 +201,18 @@ export class CatalogHeroSources implements DashboardHeroSourcesOverride {
         }
         let items: readonly PortalAddedItem[] | null = null;
         try {
-            items = await this.data.getGlobalRecentlyAddedItems(
-                contentType,
-                CATALOG_HERO_READ
-            );
+            // The store fills while the page opens: each new list of the
+            // account's titles (`revision`) reads it again.
+            items = this.fromStore
+                ? this.readStore(
+                      this.injector.get(XtreamStore),
+                      playlistId,
+                      contentType
+                  )
+                : await this.data.getGlobalRecentlyAddedItems(
+                      contentType,
+                      CATALOG_HERO_READ
+                  );
         } catch (error) {
             console.warn(
                 '[CatalogHero] Failed to read the newest titles',
@@ -179,6 +226,7 @@ export class CatalogHeroSources implements DashboardHeroSourcesOverride {
         if (!current) {
             return;
         }
+        this.answered.set(revision);
         // A failed re-read keeps the titles on screen; a failed first read
         // shows nothing rather than a skeleton for ever.
         if (items === null && !fresh && this.items() !== null) {
@@ -186,8 +234,8 @@ export class CatalogHeroSources implements DashboardHeroSourcesOverride {
         }
         const next = items ?? [];
         const before = this.items();
-        // The same titles: the slides stay as they are (no restart while the
-        // grid loads its next page).
+        // The same titles: the slides stay as they are (no restart when the
+        // catalogue changes further down).
         if (
             !fresh &&
             before !== null &&

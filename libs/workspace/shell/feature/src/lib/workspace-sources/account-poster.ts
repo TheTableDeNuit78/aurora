@@ -1,10 +1,11 @@
 import {
+    ACCOUNT_WARNING_DAYS,
+    accountDaysLeft,
     isStalkerAccountPlaylist,
     isXtreamAccountPlaylist,
     PlaylistMeta,
     xtreamServerCandidates,
 } from '@iptvnator/shared/interfaces';
-import { SOURCE_EXPIRY_WARNING_DAYS } from '@iptvnator/workspace/dashboard/data-access';
 
 /**
  * T19 « Comptes », the mock-up Hugo validated on 17 Nov 2026 at 13:22
@@ -18,14 +19,12 @@ import { SOURCE_EXPIRY_WARNING_DAYS } from '@iptvnator/workspace/dashboard/data-
  * date when the provider gives none.
  */
 
-const SECONDS_PER_DAY = 86_400;
-
 /** From this many days left, the poster counts in months (the old Aurora's rule). */
 export const ACCOUNT_MONTHS_FROM_DAYS = 60;
 
 /**
  * A card's days turn red under this many: the mock-up draws « 9 jours » red
- * and « 225 jours » plain. Two weeks: the Home badge's week, plus one.
+ * and « 225 jours » plain. Two weeks: the warning's week, plus one.
  */
 export const ACCOUNT_URGENT_DAYS = 14;
 
@@ -127,13 +126,9 @@ export function accountTimeLeft(
     const ends = at !== null && at > 0 ? new Date(at * 1000) : null;
     if (facts.reportedExpired) return { kind: 'expired', since: ends };
     if (!ends || at === null) return { kind: 'no-date' };
-    const secondsLeft = at - nowMs / 1000;
-    if (secondsLeft <= 0) return { kind: 'expired', since: ends };
-    return {
-        kind: 'active',
-        days: Math.ceil(secondsLeft / SECONDS_PER_DAY),
-        ends,
-    };
+    const days = accountDaysLeft(at, nowMs);
+    if (days <= 0) return { kind: 'expired', since: ends };
+    return { kind: 'active', days, ends };
 }
 
 export type AccountState = 'ok' | 'ko' | 'neutral';
@@ -180,18 +175,22 @@ export function accountBigLine(left: AccountTimeLeft): AccountBigLine {
 
 /**
  * The timeline runs from today (left) to the end (right); Aurora's warning
- * sits `SOURCE_EXPIRY_WARNING_DAYS` before the end. Null without a date
- * ahead; no mark once the warning day has come.
+ * sits `ACCOUNT_WARNING_DAYS` before the end. Null without a date
+ * ahead; no mark once the warning day has come, nor for an account the home
+ * page never asks (`warned` false: a Stalker portal) — it would promise a
+ * warning that never comes (`dashboard-provider-notice.component.ts`).
  */
 export function accountTimeline(
     left: AccountTimeLeft,
-    warningDays = SOURCE_EXPIRY_WARNING_DAYS
+    warned = true
 ): {
     readonly warnAtPercent: number | null;
     readonly warningDays: number;
 } | null {
     if (left.kind !== 'active') return null;
-    if (left.days <= warningDays) return { warnAtPercent: null, warningDays };
+    const warningDays = ACCOUNT_WARNING_DAYS;
+    if (!warned || left.days <= warningDays)
+        return { warnAtPercent: null, warningDays };
     const percent = ((left.days - warningDays) / left.days) * 100;
     return { warnAtPercent: Math.round(percent * 10) / 10, warningDays };
 }
@@ -271,23 +270,6 @@ export function accountInitials(title: string): string {
     return letters.toLocaleUpperCase();
 }
 
-/**
- * « 1er février 2027 » in French (the first of the month is « 1er »),
- * « February 1, 2027 » in English; `withYear` false: « 2 novembre ».
- */
-export function accountDate(
-    date: Date,
-    language: string,
-    withYear = true
-): string {
-    const text = new Intl.DateTimeFormat(language, {
-        day: 'numeric',
-        month: 'long',
-        ...(withYear ? { year: 'numeric' } : {}),
-    }).format(date);
-    return language.startsWith('fr') ? text.replace(/^1 /u, '1er ') : text;
-}
-
 /** An Xtream or Stalker account; an M3U playlist is not one. */
 export function isAccount(playlist: PlaylistMeta): boolean {
     return (
@@ -297,8 +279,7 @@ export function isAccount(playlist: PlaylistMeta): boolean {
 
 /**
  * The « Comptes » tab draws the poster as soon as there is one account;
- * « Playlists M3U » never does. The shell then folds its left column (the
- * mock-up has none) and the page sets the filters beside its list.
+ * « Playlists M3U » never does.
  */
 export function showsAccountPoster(
     playlists: readonly PlaylistMeta[],

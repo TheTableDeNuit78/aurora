@@ -13,11 +13,7 @@ import {
     signal,
 } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
-import {
-    PlaylistsService,
-    RuntimeCapabilitiesService,
-    PlaybackPositionRuntimeBridgeService,
-} from '@iptvnator/services';
+import { PlaylistsService } from '@iptvnator/services';
 import { SourceSyncService } from '@iptvnator/services/source-sync';
 import {
     ActivitySyncClient,
@@ -28,7 +24,6 @@ import {
     type ActivityLocalRecord,
 } from '@iptvnator/shared/interfaces/activity-sync';
 import {
-    ElectronXtreamDataSource,
     PwaXtreamDataSource,
     type IXtreamDataSource,
 } from '@iptvnator/portal/xtream/data-access';
@@ -48,16 +43,10 @@ import {
 
 @Injectable({ providedIn: 'root' })
 export class ActivitySyncRuntime {
-    private readonly capabilities = inject(RuntimeCapabilitiesService);
     private readonly sources = inject(SourceSyncService);
     private readonly playlists = inject(PlaylistsService);
-    private readonly positionsBridge = inject(
-        PlaybackPositionRuntimeBridgeService
-    );
     private readonly destroy = inject(DestroyRef);
-    private readonly raw = this.capabilities.supportsXtreamSqliteDataSource
-        ? inject(ElectronXtreamDataSource)
-        : inject(PwaXtreamDataSource);
+    private readonly raw = inject(PwaXtreamDataSource);
     private client?: ActivitySyncClient;
     private adapter?: ActivityPositionAdapter;
     private timer?: ReturnType<typeof setInterval>;
@@ -139,7 +128,6 @@ export class ActivitySyncRuntime {
                     busy: this.busy,
                     error: this.error,
                     state: this.state,
-                    supportsStorage: this.capabilities.supportsActivityStorage,
                     instanceId: this.client?.options.instanceId,
                     refreshSources: () => this.sources.refresh(),
                     client: () => this.ensureClient(),
@@ -315,8 +303,6 @@ export class ActivitySyncRuntime {
     private ensureClient(): ActivitySyncClient {
         if (!this.client) {
             const created = createActivityRuntimeClient(
-                this.capabilities,
-                this.positionsBridge,
                 {
                     changed: () => {
                         void this.summary().catch(() => {

@@ -1,4 +1,5 @@
 import { signal } from '@angular/core';
+import { createControlsViewModel } from './controls-view-model';
 import type { PlayerTrack } from './player-controls.model';
 import { WebVideoControlsAdapter } from './web-video-controls.adapter';
 import type { SeriesPlaybackNavigation } from '../portal-inline-player/series-playback-navigation';
@@ -91,6 +92,11 @@ describe('WebVideoControlsAdapter', () => {
         expect(state.canSeek).toBe(false);
     });
 
+    it('C416 A: asks nobody for the film sounds when none reads them', () => {
+        adapter.attach(createVideo({ duration: 600 }));
+        expect(() => adapter.commands.listFilmTracks?.()).not.toThrow();
+    });
+
     it('prefers getDuration over the element duration (raw-TS VOD)', () => {
         // mpegts VOD: <video>.duration stays Infinity, real duration on player.
         const video = createVideo({ duration: Infinity, seekableLength: 1 });
@@ -135,6 +141,38 @@ describe('WebVideoControlsAdapter', () => {
         expect(video.currentTime).toBe(15);
     });
 
+    // 3R-REPRISE-BANDEAU-ABSENT: a relay without a length reports no length
+    // and canSeek false, which hides the resume bandeau (controls-resume.ts);
+    // with the film's length, both come back.
+    it('reports canSeek false for a timeline of length 0, true with the film length', () => {
+        const seek = jest.fn();
+        const attachWithLength = (durationSeconds: number) => {
+            adapter.attach(
+                createVideo({
+                    duration: Infinity,
+                    seekableLength: 0,
+                    currentTime: 1,
+                }),
+                {
+                    isLive: () => false,
+                    timeline: () => ({
+                        offsetSeconds: 14,
+                        durationSeconds,
+                        seek,
+                    }),
+                }
+            );
+        };
+
+        attachWithLength(0);
+        expect(adapter.state().durationSeconds).toBeNull();
+        expect(adapter.state().canSeek).toBe(false);
+
+        attachWithLength(10690);
+        expect(adapter.state().durationSeconds).toBe(10690);
+        expect(adapter.state().canSeek).toBe(true);
+    });
+
     it('uses the element clock again once the timeline is gone', () => {
         const video = createVideo({
             duration: 90,
@@ -146,6 +184,101 @@ describe('WebVideoControlsAdapter', () => {
         expect(adapter.state().positionSeconds).toBe(20);
         adapter.commands.seekTo(40);
         expect(video.currentTime).toBe(40);
+    });
+
+    // 3R-ST-SAUT-LECTEUR-FERME (C1, C2): a burst of jumps holds the relay's
+    // element empty until its last restart; Play/Pause goes to that restart.
+    it('shows the loading while a burst of jumps restarts, Play/Pause going to its last restart, and to the element outside a burst', () => {
+        const video = createVideo({ networkState: 0, paused: true });
+        let restartPlays = true;
+        const toggleRestartPlay = jest.fn(() => {
+            restartPlays = !restartPlays;
+        });
+        adapter.attach(video, {
+            isLive: () => false,
+            timeline: () => ({
+                offsetSeconds: 72,
+                durationSeconds: 5400,
+                seek: jest.fn(),
+                restarting: true,
+                restartPlays,
+                toggleRestartPlay,
+            }),
+        });
+
+        expect(adapter.state().status).toBe('loading');
+        adapter.commands.togglePlay();
+        expect(toggleRestartPlay).toHaveBeenCalledTimes(1);
+        expect(adapter.state().status).toBe('paused');
+        expect(video.play).not.toHaveBeenCalled();
+        expect(video.pause).not.toHaveBeenCalled();
+        adapter.commands.togglePlay();
+        expect(toggleRestartPlay).toHaveBeenCalledTimes(2);
+        expect(adapter.state().status).toBe('loading');
+        expect(video.play).not.toHaveBeenCalled();
+
+        // Without a burst, the element's own status, as before.
+        adapter.attach(video, {
+            isLive: () => false,
+            timeline: () => ({
+                offsetSeconds: 72,
+                durationSeconds: 5400,
+                seek: jest.fn(),
+            }),
+        });
+        expect(adapter.state().status).toBe('idle');
+        // Not restarting: the element's own status and Play/Pause, even
+        // with the relay's members there (the player always hands them).
+        const toggleOutside = jest.fn();
+        adapter.attach(video, {
+            isLive: () => false,
+            timeline: () => ({
+                offsetSeconds: 72,
+                durationSeconds: 5400,
+                seek: jest.fn(),
+                restarting: false,
+                restartPlays: true,
+                toggleRestartPlay: toggleOutside,
+            }),
+        });
+        expect(adapter.state().status).toBe('idle');
+        adapter.commands.togglePlay();
+        expect(toggleOutside).not.toHaveBeenCalled();
+        expect(video.play).toHaveBeenCalledTimes(1);
+    });
+
+    // 3R-ESPACE-DEFILE-PAGE (Hugo, 7 Dec 2026: « espace fait descendre la
+    // page et ne met pas en pause le lecteur »): a burst's restart that plays
+    // shows the loading, and the controls still let Space and the button
+    // through to it — C2 was out of their reach. A click on the picture
+    // keeps waiting.
+    it('lets Space and the button reach a burst restart that loads', () => {
+        const video = createVideo({ networkState: 0, paused: true });
+        adapter.attach(video, {
+            isLive: () => false,
+            timeline: () => ({
+                offsetSeconds: 72,
+                durationSeconds: 5400,
+                seek: jest.fn(),
+                restarting: true,
+                restartPlays: true,
+                toggleRestartPlay: jest.fn(),
+            }),
+        });
+        const vm = createControlsViewModel({
+            state: adapter.state,
+            capabilities: adapter.capabilities,
+            volume: signal(1),
+            isFullscreen: signal(false),
+            canFullscreenNative: () => true,
+            showControls: signal(true),
+            autoHideVisible: signal(true),
+            anyMenuOpen: signal(false),
+        });
+
+        expect(adapter.state().status).toBe('loading');
+        expect(vm.canTogglePlay()).toBe(true);
+        expect(vm.canTogglePlayFromSurface()).toBe(false);
     });
 
     it('falls back to the element duration when getDuration returns NaN', () => {
@@ -283,13 +416,14 @@ describe('WebVideoControlsAdapter', () => {
         expect(video.currentTime).toBe(0);
     });
 
-    it('gates capabilities: recording always false, aspectRatio false', () => {
+    it('gates capabilities: no recording, the picture formats offered', () => {
         adapter.attach(createVideo({ duration: 100 }), {
             isLive: () => false,
         });
         const caps = adapter.capabilities();
-        expect(caps.recording).toBe(false);
-        expect(caps.aspectRatio).toBe(false);
+        // C125: the recorder is gone, so no capability names it.
+        expect('recording' in caps).toBe(false);
+        expect(caps.aspectRatio).toBe(true);
         expect(caps.seek).toBe(true);
         expect(caps.volume).toBe(true);
         expect(caps.playbackSpeed).toBe(true);

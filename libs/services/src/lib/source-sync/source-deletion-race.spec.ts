@@ -1,8 +1,8 @@
 import { firstValueFrom } from 'rxjs';
 import type { Playlist, SourceDefinition } from '@iptvnator/shared/interfaces';
 import { applySourceDefinition } from '@iptvnator/shared/interfaces/source-definition';
-import type { PlaylistDocumentStore } from '../playlist-storage-backend';
 import { PlaylistsService } from '../playlists.service';
+import { memoryPlaylistStore } from './memory-playlist-store.test-helpers';
 import { SourceCleanupQueue } from './source-cleanup-queue';
 import { SyncedPlaylistStore } from './synced-playlist-store';
 
@@ -43,31 +43,7 @@ describe('single-source deletion without Web Locks', () => {
                     },
                 ],
             ]);
-            const local: PlaylistDocumentStore = {
-                dbGetAppPlaylist: async (id) =>
-                    structuredClone(rows.get(id) ?? null),
-                dbGetAppPlaylists: async () => [...rows.values()],
-                dbMutateAppPlaylist: async (id, mutate) => {
-                    const next = mutate(structuredClone(rows.get(id) ?? null));
-                    rows.set(id, structuredClone(next));
-                    return next;
-                },
-                dbPruneAppPlaylist: async (id, revision, beforeDelete) => {
-                    if (rows.get(id)?.sourceSyncRevision !== revision)
-                        return false;
-                    beforeDelete();
-                    return rows.delete(id);
-                },
-                dbDeletePlaylist: async (id) => {
-                    rows.delete(id);
-                    return { success: true };
-                },
-                dbDeleteAllPlaylists: jest.fn(),
-                dbUpsertAppPlaylist: jest.fn(),
-                dbUpsertAppPlaylists: jest.fn(),
-                dbGetAppState: jest.fn(),
-                dbSetAppState: jest.fn(),
-            };
+            const local = memoryPlaylistStore(rows);
             const cleanup = jest.fn().mockResolvedValue(undefined);
             const queue = new SourceCleanupQueue(local, [cleanup], prefix);
             local.dbDeletePlaylist = queue.remove;

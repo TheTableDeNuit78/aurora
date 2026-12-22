@@ -1,15 +1,10 @@
 @if (xtreamImport.showAuroraLoadingScreen()) {
-    <!-- Aurora's loading screen: its own chunk, fetched while the app idles,
-         so it costs the startup nothing (proposal N2). -->
-    @defer (on immediate; prefetch on idle) {
+    <!-- Aurora's loading screen: its own chunk, fetched when it is first
+         shown, so it costs the startup nothing (proposal N2). -->
+    @defer (on immediate) {
         <app-aurora-loading-screen />
     } @placeholder {
         <!-- Covers the app while the chunk loads: no flash of what is under. -->
         <div class="aurora-loading-placeholder" aria-hidden="true"></div>
     }
-} @else {
-    <app-import-progress
-        [view]="progressView()"
-        (cancelRequested)="onCancel()"
-    />
 }

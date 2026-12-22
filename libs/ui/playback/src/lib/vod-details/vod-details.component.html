@@ -98,7 +98,7 @@
             [meta]="primary.meta"
             [icon]="primary.icon"
             [state]="primary.state"
-            [disabled]="isExternalLaunchPending() || playbackStartPending()"
+            [disabled]="playbackStartPending()"
             testId="vod-primary-action"
             (pressed)="onPrimaryAction()"
         />
@@ -115,19 +115,15 @@
         <!-- Download (Electron only) -->
         @if (isElectron() && !providerOnly()) {
             @if (isDownloaded()) {
-                @if (externalPrimaryButtonState() === 'idle') {
-                    <app-detail-icon-button
-                        [label]="
-                            'PORTALS.MULTI_SOURCE.PLAY_FROM_SOURCE' | translate
-                        "
-                        icon="play_arrow"
-                        testId="vod-play-provider"
-                        [disabled]="
-                            isExternalLaunchPending() || playbackStartPending()
-                        "
-                        (pressed)="onProviderAction()"
-                    />
-                }
+                <app-detail-icon-button
+                    [label]="
+                        'PORTALS.MULTI_SOURCE.PLAY_FROM_SOURCE' | translate
+                    "
+                    icon="play_arrow"
+                    testId="vod-play-provider"
+                    [disabled]="playbackStartPending()"
+                    (pressed)="onProviderAction()"
+                />
             } @else if (isPausedDownload()) {
                 <app-detail-icon-button
                     [label]="'DOWNLOADS.RESUME' | translate"
@@ -211,9 +207,6 @@
             (timeUpdate)="onInlineTimeUpdate($event)"
             (closed)="closeInlinePlayback()"
             (streamUrlCopied)="onStreamUrlCopied()"
-            (externalFallbackRequested)="
-                onInlineExternalFallbackRequested($event)
-            "
         />
     }
 

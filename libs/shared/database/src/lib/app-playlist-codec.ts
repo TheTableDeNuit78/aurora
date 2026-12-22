@@ -4,6 +4,7 @@
  * need are projected into columns. The Electron database worker and the
  * self-hosted web backend both use this module, so both write the same rows.
  */
+import { PlaylistUpdateState } from '@iptvnator/shared/interfaces';
 import * as schema from './schema';
 
 export const PLAYLIST_TYPES = {
@@ -115,6 +116,7 @@ export function buildPlaylistRow(
     const url = getStringValue(playlist['url']);
     const nowIso = new Date().toISOString();
     const updateDate = getNumericValue(playlist['updateDate']);
+    const epgLists = epgListsOf(playlist);
 
     return {
         id,
@@ -134,26 +136,10 @@ export function buildPlaylistRow(
         origin: getStringValue(playlist['origin']),
         referrer: getStringValue(playlist['referrer']),
         filePath: getStringValue(playlist['filePath']),
-        epgUrls:
-            playlist['epgUrls'] !== undefined
-                ? JSON.stringify(getStringArrayValue(playlist['epgUrls']))
-                : undefined,
-        detectedEpgUrls:
-            playlist['detectedEpgUrls'] !== undefined
-                ? JSON.stringify(
-                      getStringArrayValue(playlist['detectedEpgUrls'])
-                  )
-                : undefined,
-        manualEpgUrls:
-            playlist['manualEpgUrls'] !== undefined
-                ? JSON.stringify(getStringArrayValue(playlist['manualEpgUrls']))
-                : undefined,
-        disabledEpgUrls:
-            playlist['disabledEpgUrls'] !== undefined
-                ? JSON.stringify(
-                      getStringArrayValue(playlist['disabledEpgUrls'])
-                  )
-                : undefined,
+        epgUrls: JSON.stringify(epgLists.epgUrls),
+        detectedEpgUrls: JSON.stringify(epgLists.detectedEpgUrls),
+        manualEpgUrls: JSON.stringify(epgLists.manualEpgUrls),
+        disabledEpgUrls: JSON.stringify(epgLists.disabledEpgUrls),
         autoImportEpg:
             typeof playlist['autoImportEpg'] === 'boolean'
                 ? playlist['autoImportEpg']
@@ -174,9 +160,85 @@ export function buildPlaylistRow(
             playlist['recentlyViewed'] !== undefined
                 ? JSON.stringify(playlist['recentlyViewed'])
                 : undefined,
-        payload: JSON.stringify(playlist),
+        payload: payloadText(playlist, epgLists),
         lastUsage: getStringValue(playlist['lastUsage']) ?? nowIso,
     };
+}
+
+/**
+ * What has its own column, and leaves the payload: the favourites and the
+ * channels watched (3R-FIREBASE-M3U-FAVORI-RENVOIE-LISTE-F4), and the refresh
+ * date (3R-FIREBASE-M3U-RAFRAICHI-RENVOIE-LISTE-F1) — parseAppPlaylist reads
+ * it from its column only.
+ */
+const OWN_COLUMN_FIELDS = new Set([
+    'favorites',
+    'recentlyViewed',
+    'updateDate',
+]);
+
+type EpgLists = {
+    epgUrls: string[];
+    detectedEpgUrls: string[];
+    manualEpgUrls: string[];
+    disabledEpgUrls: string[];
+};
+
+/**
+ * The four EPG lists as parseAppPlaylist reads them back — an absent one is
+ * empty —, so a list is written the same at its add as at its first rewrite
+ * (3R-FIREBASE-M3U-1ER-FAVORI-RENVOIE-COMPTE-F2): written absent (NULL, and
+ * missing from the payload) at the add, then `[]` at the first favourite,
+ * they changed columns the backup watches, and the whole list left again.
+ */
+function epgListsOf(playlist: Record<string, unknown>): EpgLists {
+    return {
+        epgUrls: getStringArrayValue(playlist['epgUrls']),
+        detectedEpgUrls: getStringArrayValue(playlist['detectedEpgUrls']),
+        manualEpgUrls: getStringArrayValue(playlist['manualEpgUrls']),
+        disabledEpgUrls: getStringArrayValue(playlist['disabledEpgUrls']),
+    };
+}
+
+/**
+ * The document without them: the payload — every channel of an M3U list —
+ * no longer changes with a favourite or a refresh that changed nothing, so
+ * the backup never sends the whole list again for it. Its EPG lists as read
+ * back (they stay in it: the account sent to Firebase carries them all,
+ * detected ones included); and a refresh that succeeded is not kept
+ * (3R-FIREBASE-M3U-1ER-RAFRAICHI-RENVOIE-COMPTE-F2): every reader takes
+ * `updated` and nothing alike, and a failed one stays, for the « update
+ * failed » hint after a restart.
+ */
+function payloadText(
+    playlist: Record<string, unknown>,
+    epgLists: EpgLists
+): string {
+    const rest: Record<string, unknown> = {};
+    for (const key of Object.keys(playlist)) {
+        if (OWN_COLUMN_FIELDS.has(key)) continue;
+        if (
+            key === 'updateState' &&
+            playlist[key] === PlaylistUpdateState.UPDATED
+        )
+            continue;
+        rest[key] = playlist[key];
+    }
+    return JSON.stringify({ ...rest, ...epgLists });
+}
+
+/**
+ * A list's column; NULL — a row or a backup an older app wrote, its lists in
+ * the payload only — the payload's own copy.
+ */
+function storedList(
+    column: string | null | undefined,
+    inPayload: unknown
+): unknown[] {
+    if (column !== null && column !== undefined) {
+        return parseJsonValue<unknown[]>(column, []);
+    }
+    return Array.isArray(inPayload) ? inPayload : [];
 }
 
 export function getPlaylistItemCount(
@@ -202,8 +264,11 @@ export function parseAppPlaylist(
         null
     );
     const base = payload && typeof payload === 'object' ? payload : {};
-    const favorites = parseJsonValue<unknown[]>(row.favorites, []);
-    const recentlyViewed = parseJsonValue<unknown[]>(row.recentlyViewed, []);
+    const favorites = storedList(row.favorites, base['favorites']);
+    const recentlyViewed = storedList(
+        row.recentlyViewed,
+        base['recentlyViewed']
+    );
     const epgUrls = getStringArrayValue(
         row.epgUrls
             ? parseJsonValue<unknown[]>(row.epgUrls, [])

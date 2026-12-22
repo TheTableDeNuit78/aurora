@@ -13,7 +13,10 @@ describe('tokenizeSearchQuery', () => {
     });
 
     it('folds the Turkish dotted capital I like the list filters do', () => {
-        expect(tokenizeSearchQuery('İnşaat')).toEqual(['inşaat']);
+        // 3R-FILTRES-SANS-ACCENTS-F5: the list filters now drop accents too
+        // (« ş » → « s »), so the same fold gives « insaat » — still a plain
+        // « i », never « i » + U+0307.
+        expect(tokenizeSearchQuery('İnşaat')).toEqual(['insaat']);
     });
 });
 
@@ -82,5 +85,16 @@ describe('rankSearchMatch', () => {
     it('matches case-insensitively, accented letters included', () => {
         expect(rank('epg', { label: 'EPG sources' })).toBeGreaterThan(0);
         expect(rank('ÉPG', { label: 'épg' })).toBeGreaterThan(0);
+    });
+
+    // 3R-FILTRES-SANS-ACCENTS-F5 — Hugo, 9 Dec 2026 at 14:30: « si je mets
+    // pas d'accent ou de ' … il ne trouve pas ».
+    it('finds a word typed without its accents, still a word after an apostrophe', () => {
+        const label = { label: 'Lecture de l’épisode suivant' };
+
+        expect(rank('episode', label)).toBeGreaterThan(0);
+        expect(rank('épisode', label)).toBe(rank('episode', label));
+        // « épisode » starts a word after « l’ »: it beats a hit inside one.
+        expect(rank('episode', label)).toBeGreaterThan(rank('pisode', label));
     });
 });

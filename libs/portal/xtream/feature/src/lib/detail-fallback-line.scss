@@ -1,0 +1,90 @@
+// The sheets' one line under the head — a film the provider sent without its
+// detail (C139 a), a sheet whose detail did not come (C487 C, the film's and
+// the series') —, one style for all, included in each sheet's `:host`.
+@mixin fallback-line {
+    // The old sheet's line for a detail the provider did not send
+    // (`p.detailManquant.muted.small`, styles.css:4766-4772 and :507-512;
+    // common.tsx:45-63): its warning icon of 14px, then its sentence, dim and
+    // small — in place of IPTVnator's frosted card and its status chip (4.3,
+    // 24 Nov 2026). Where the old one stood: under the summary and the
+    // credits, before the buttons (MovieDetailPage.tsx:473-496), so in the
+    // hero's credits block. Its 12px above collapsed into the 14 the block
+    // above left (block flow); the credits block already starts 14 lower, so
+    // the line alone in it takes none, and 12 after a credits line. A direct
+    // `p.muted.small` of `.detailMeta`, it wore the credits' grey and shadow
+    // (styles.css:4583-4602, D301), as `app-detail-credits` does here.
+    ::ng-deep .details__fallback-note {
+        display: flex;
+        flex: 1 0 100%;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 8px;
+        max-width: 62ch;
+        margin: 0;
+        color: var(--app-credits-color, #b6b6c4);
+        font-size: 12px;
+        line-height: 1.5;
+        text-shadow: 0 1px 8px rgba(10, 10, 14, 0.7);
+
+        &:not(:first-child) {
+            margin-top: 12px;
+        }
+
+        mat-icon {
+            flex: none;
+            width: 14px;
+            height: 14px;
+            font-size: 14px;
+            line-height: 14px;
+        }
+
+        // The sentence takes the rest of the icon's line (14 + 8 px) and
+        // wraps inside it: on the phone it had gone under the icon, left
+        // alone on its line (capture of 11 Dec 2026, 02:53). « Réessayer »,
+        // after it, keeps its own line below, as on the PC.
+        > span {
+            flex: 1 1 calc(100% - 22px);
+            min-width: 0;
+        }
+    }
+
+    // C139 a: « Réessayer », the old `.btn.small` (styles.css:1709-1731,
+    // :1762-1776) — 5px 9px, 13 px, radius 9, greyed at .45 — in the sheet's
+    // plain button colours (detail-action-button.component.scss, `--secondary`).
+    ::ng-deep .details__fallback-retry {
+        display: inline-flex;
+        align-items: center;
+        padding: 5px 9px;
+        border: 1px solid var(--app-separator, #24242e);
+        border-radius: 9px;
+        background: var(--app-widget-bg, #1a1a22);
+        color: var(--text-primary, #eeeef2);
+        font: inherit;
+        font-size: 13px;
+        white-space: nowrap;
+        cursor: pointer;
+        transition:
+            background-color 130ms ease,
+            border-color 130ms ease,
+            transform 130ms ease;
+
+        &:hover:not(:disabled) {
+            border-color: var(--app-line-strong, #3a3a47);
+            background: var(--app-card-hover-bg, #24242e);
+        }
+
+        &:active:not(:disabled) {
+            transform: translateY(1px);
+        }
+
+        &:disabled {
+            opacity: 0.45;
+            cursor: default;
+        }
+
+        &:focus-visible {
+            outline: 2px solid var(--text-primary, #eeeef2);
+            outline-offset: 2px;
+        }
+    }
+}

@@ -1,68 +1,11 @@
+<!-- The posters of « On disk »: the tab above them holds the total, the
+     filter and « Rescan » (`download-disk-tab.component.html`). -->
 @if (entities().length > 0) {
     <section
         class="download-library"
         data-test-id="downloads-library-section"
-        [attr.aria-labelledby]="
-            headless() ? 'downloads-tab-disk' : 'downloads-library-heading'
-        "
+        aria-labelledby="downloads-tab-disk"
     >
-        @if (!headless()) {
-            <header class="download-library__header">
-                <h2 id="downloads-library-heading">
-                    <span>{{ 'DOWNLOADS.READY_TO_WATCH' | translate }}</span>
-                    <span class="app-count-badge" aria-hidden="true">
-                        {{ entities().length }}
-                    </span>
-                </h2>
-                <label class="download-library__filter">
-                    <mat-icon aria-hidden="true" svgIcon="search" />
-                    <input
-                        type="search"
-                        data-test-id="downloads-library-filter"
-                        autocomplete="off"
-                        spellcheck="false"
-                        [value]="query()"
-                        [attr.placeholder]="
-                            'DOWNLOADS.LIBRARY.FILTER' | translate
-                        "
-                        [attr.aria-label]="
-                            'DOWNLOADS.LIBRARY.FILTER_LABEL' | translate
-                        "
-                        (input)="setQuery($event)"
-                        (keydown.escape)="clearQuery()"
-                    />
-                </label>
-                <span class="download-library__tools">
-                    <span
-                        class="download-library__rescanned"
-                        data-test-id="downloads-library-rescanned"
-                        role="status"
-                        >{{
-                            rescanState() === 'done'
-                                ? ('DOWNLOADS.LIBRARY.RESCANNED' | translate)
-                                : ''
-                        }}</span
-                    >
-                    <button
-                        type="button"
-                        class="download-library__rescan"
-                        data-test-id="downloads-library-rescan"
-                        [attr.aria-busy]="rescanState() === 'busy'"
-                        [disabled]="rescanState() === 'busy'"
-                        (click)="requestRescan()"
-                    >
-                        <mat-icon aria-hidden="true" svgIcon="refresh" />
-                        {{
-                            (rescanState() === 'busy'
-                                ? 'DOWNLOADS.LIBRARY.RESCANNING'
-                                : 'DOWNLOADS.LIBRARY.RESCAN'
-                            ) | translate
-                        }}
-                    </button>
-                </span>
-            </header>
-        }
-
         @let room = space();
         @if (room.total > 0) {
             <div
@@ -78,25 +21,6 @@
                         ></span>
                     }
                 </span>
-                <!-- The « Bibliothèque » page says it once, by its title. -->
-                @if (!headless()) {
-                    <span
-                        class="download-library__space-total"
-                        data-test-id="downloads-library-space-total"
-                    >
-                        {{
-                            (room.files === 1
-                                ? 'DOWNLOADS.LIBRARY.SPACE_ONE'
-                                : 'DOWNLOADS.LIBRARY.SPACE_OTHER'
-                            )
-                                | translate
-                                    : {
-                                          size: room.totalText,
-                                          count: room.files,
-                                      }
-                        }}
-                    </span>
-                }
                 <ul class="download-library__legend">
                     @for (part of room.parts; track part.kind) {
                         <li
@@ -166,16 +90,6 @@
                     </div>
                 }
             </section>
-        } @empty {
-            <p
-                class="download-library__no-match"
-                data-test-id="downloads-library-no-match"
-            >
-                {{
-                    'DOWNLOADS.LIBRARY.NO_MATCH'
-                        | translate: { query: query().trim() }
-                }}
-            </p>
         }
     </section>
 }
@@ -351,19 +265,14 @@
             <button
                 type="button"
                 class="download-library__artwork-button"
-                [attr.data-test-id]="
-                    entity.kind === 'series'
-                        ? 'download-library-series-open'
-                        : null
-                "
-                [disabled]="isPending(representativeOf(entity))"
+                [disabled]="isPending(entity.item)"
                 [attr.aria-label]="
                     (entity.kind === 'catchup'
                         ? 'DOWNLOADS.PLAY'
                         : 'DOWNLOADS.OPEN_ARTWORK'
-                    ) | translate: { title: entityTitle(entity) }
+                    ) | translate: { title: entity.item.title }
                 "
-                (click)="openDetails(representativeOf(entity))"
+                (click)="openDetails(entity.item)"
             >
                 @if (artworkUrl(entity); as artwork) {
                     <img
@@ -380,7 +289,7 @@
                         [attr.aria-label]="
                             ('DOWNLOADS.ARTWORK_UNAVAILABLE' | translate) +
                             ': ' +
-                            entityTitle(entity)
+                            entity.item.title
                         "
                     >
                         <mat-icon
@@ -406,11 +315,11 @@
                 class="download-library__more"
                 [matMenuTriggerFor]="itemMenu"
                 #itemMoreTrigger="matMenuTrigger"
-                [disabled]="moreDisabled(entity)"
+                [disabled]="isPending(entity.item)"
                 [attr.aria-label]="
                     ('DOWNLOADS.MORE_ACTIONS' | translate) +
                     ': ' +
-                    entityTitle(entity)
+                    entity.item.title
                 "
                 [matTooltip]="'DOWNLOADS.MORE_ACTIONS' | translate"
                 [matTooltipDisabled]="itemMoreTrigger.menuOpen"
@@ -421,83 +330,67 @@
                 <app-download-source-menu-header
                     [sourceName]="entity.sourceName"
                 />
-                @if (entity.kind === 'series') {
-                    <button
-                        mat-menu-item
-                        type="button"
-                        [attr.aria-label]="
-                            ('DOWNLOADS.OPEN_EPISODES' | translate) +
-                            ': ' +
-                            entity.title
-                        "
-                        (click)="openEpisodes(entity)"
-                    >
-                        <mat-icon aria-hidden="true" svgIcon="video_library" />
-                        <span>{{ 'DOWNLOADS.OPEN_EPISODES' | translate }}</span>
-                    </button>
-                } @else {
-                    <button
-                        mat-menu-item
-                        type="button"
-                        [disabled]="isPending(entity.item)"
-                        [attr.aria-label]="
-                            ('DOWNLOADS.PLAY' | translate) +
-                            ': ' +
-                            entity.item.title
-                        "
-                        (click)="emitAction('play', entity.item)"
-                    >
-                        <mat-icon aria-hidden="true" svgIcon="play_arrow" />
-                        <span>{{ 'DOWNLOADS.PLAY' | translate }}</span>
-                    </button>
-                    <button
-                        mat-menu-item
-                        type="button"
-                        [disabled]="isPending(entity.item)"
-                        [attr.aria-label]="
-                            ('DOWNLOADS.REVEAL' | translate) +
-                            ': ' +
-                            entity.item.title
-                        "
-                        (click)="emitAction('reveal', entity.item)"
-                    >
-                        <mat-icon aria-hidden="true" svgIcon="folder_open" />
-                        <span>{{ 'DOWNLOADS.REVEAL' | translate }}</span>
-                    </button>
-                    <button
-                        mat-menu-item
-                        type="button"
-                        [disabled]="isPending(entity.item)"
-                        [attr.aria-label]="
-                            ('DOWNLOADS.COPY_URL' | translate) +
-                            ': ' +
-                            entity.item.title
-                        "
-                        (click)="emitAction('copy-url', entity.item)"
-                    >
-                        <mat-icon aria-hidden="true" svgIcon="content_copy" />
-                        <span>{{ 'DOWNLOADS.COPY_URL' | translate }}</span>
-                    </button>
-                    <mat-divider />
-                    <button
-                        mat-menu-item
-                        type="button"
-                        class="app-menu-item--danger"
-                        [disabled]="isPending(entity.item)"
-                        [attr.aria-label]="
-                            ('DOWNLOADS.REMOVE_FROM_DISK' | translate) +
-                            ': ' +
-                            entity.item.title
-                        "
-                        (click)="emitAction('remove', entity.item)"
-                    >
-                        <!-- C214 a: a file on the disk leaves with its file. -->
-                        <mat-icon aria-hidden="true" svgIcon="delete_outline" />
-                        <span>
-                            {{ 'DOWNLOADS.REMOVE_FROM_DISK' | translate }}
-                        </span>
-                    </button>
-                }
+                <button
+                    mat-menu-item
+                    type="button"
+                    [disabled]="isPending(entity.item)"
+                    [attr.aria-label]="
+                        ('DOWNLOADS.PLAY' | translate) +
+                        ': ' +
+                        entity.item.title
+                    "
+                    (click)="emitAction('play', entity.item)"
+                >
+                    <mat-icon aria-hidden="true" svgIcon="play_arrow" />
+                    <span>{{ 'DOWNLOADS.PLAY' | translate }}</span>
+                </button>
+                <button
+                    mat-menu-item
+                    type="button"
+                    [disabled]="isPending(entity.item)"
+                    [attr.aria-label]="
+                        ('DOWNLOADS.REVEAL' | translate) +
+                        ': ' +
+                        entity.item.title
+                    "
+                    (click)="emitAction('reveal', entity.item)"
+                >
+                    <mat-icon aria-hidden="true" svgIcon="folder_open" />
+                    <span>{{ 'DOWNLOADS.REVEAL' | translate }}</span>
+                </button>
+                <button
+                    mat-menu-item
+                    type="button"
+                    [disabled]="isPending(entity.item)"
+                    [attr.aria-label]="
+                        ('DOWNLOADS.COPY_URL' | translate) +
+                        ': ' +
+                        entity.item.title
+                    "
+                    (click)="emitAction('copy-url', entity.item)"
+                >
+                    <mat-icon aria-hidden="true" svgIcon="content_copy" />
+                    <span>{{ 'DOWNLOADS.COPY_URL' | translate }}</span>
+                </button>
+                <mat-divider />
+                <button
+                    mat-menu-item
+                    type="button"
+                    class="app-menu-item--danger"
+                    [disabled]="isPending(entity.item)"
+                    [attr.aria-label]="
+                        ('DOWNLOADS.REMOVE_FROM_DISK' | translate) +
+                        ': ' +
+                        entity.item.title
+                    "
+                    (click)="emitAction('remove', entity.item)"
+                >
+                    <!-- C214 a: a file on the disk leaves with its file. -->
+                    <mat-icon aria-hidden="true" svgIcon="delete_outline" />
+                    <span>
+                        {{ 'DOWNLOADS.REMOVE_FROM_DISK' | translate }}
+                    </span>
+                </button>
             </mat-menu>
         </div>
 
@@ -505,23 +398,18 @@
             <button
                 type="button"
                 class="download-library__title-button"
-                [attr.data-test-id]="
-                    entity.kind === 'series'
-                        ? 'download-library-series-open'
-                        : null
-                "
-                [disabled]="isPending(representativeOf(entity))"
+                [disabled]="isPending(entity.item)"
                 [attr.aria-label]="
                     ((entity.kind === 'catchup'
                         ? 'DOWNLOADS.PLAY'
                         : 'DOWNLOADS.OPEN_DETAILS'
                     ) | translate) +
                     ': ' +
-                    entityTitle(entity)
+                    entity.item.title
                 "
-                (click)="openDetails(representativeOf(entity))"
+                (click)="openDetails(entity.item)"
             >
-                {{ entityTitle(entity) }}
+                {{ entity.item.title }}
             </button>
             @if (entity.kind === 'catchup' && entity.item.catchup; as archive) {
                 <div class="download-library__facts">

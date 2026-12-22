@@ -26,9 +26,17 @@ function createContentDb(streamCount: number, timeline: string[]) {
         .mockReturnValueOnce({
             from: jest.fn(() => ({ where: categoriesWhere })),
         });
-    const run = jest.fn();
-    const values = jest.fn((_chunk: unknown[]) => ({
-        onConflictDoNothing: jest.fn(() => ({ run })),
+    // The rows of each statement run, whether a full chunk's shared prepared
+    // statement or a shorter chunk's own.
+    const statementRows: number[] = [];
+    const prepare = jest.fn((rows: number) => ({
+        run: () => statementRows.push(rows),
+    }));
+    const values = jest.fn((chunk: unknown[]) => ({
+        onConflictDoNothing: jest.fn(() => ({
+            run: () => statementRows.push(chunk.length),
+            prepare: () => prepare(chunk.length),
+        })),
     }));
     const insert = jest.fn(() => ({ values }));
     const transactionResults: unknown[] = [];
@@ -45,11 +53,12 @@ function createContentDb(streamCount: number, timeline: string[]) {
     }));
 
     return {
-        db: { select, transaction } as unknown as AppDatabase,
+        db: { insert, select, transaction } as unknown as AppDatabase,
+        prepare,
+        statementRows,
         streams,
         transaction,
         transactionResults,
-        values,
     };
 }
 
@@ -115,9 +124,7 @@ describe('content import performance phases', () => {
         // statements.
         expect(harness.transaction).toHaveBeenCalledTimes(1);
         expect(harness.transactionResults).toEqual([undefined]);
-        expect(
-            harness.values.mock.calls.map(([chunk]) => chunk.length)
-        ).toEqual([100, 100, 5]);
+        expect(harness.statementRows).toEqual([100, 100, 5]);
         expect(onProgress.mock.calls.map(([value]) => value.current)).toEqual([
             205,
         ]);
@@ -180,7 +187,11 @@ describe('content import performance phases', () => {
         ).resolves.toEqual({ success: true, count: 5100 });
 
         expect(harness.transaction).toHaveBeenCalledTimes(2);
-        expect(harness.values).toHaveBeenCalledTimes(51);
+        expect(harness.statementRows).toEqual(Array(51).fill(100));
+        // 3R-IMPORT-SERIES-LENTEUR-NUIT21-F2: one preparation for the 51
+        // full chunks, across both commits — each compiles the title index's
+        // trigger (103 nested replace() since 9e2eafa5ca).
+        expect(harness.prepare).toHaveBeenCalledTimes(1);
         expect(checkpoint).toHaveBeenCalledTimes(4);
         expect(onProgress.mock.calls.map(([value]) => value)).toEqual([
             {

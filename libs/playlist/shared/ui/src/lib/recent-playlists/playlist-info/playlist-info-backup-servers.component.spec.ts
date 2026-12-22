@@ -42,7 +42,7 @@ describe('PlaylistInfoComponent backup addresses', () => {
         url: 'https://example.com/playlist.m3u',
     } as Playlist & { id: string };
 
-    function render(playlist: Playlist & { id: string }) {
+    function render(playlist: Playlist & { id: string }, desktop = false) {
         TestBed.configureTestingModule({
             imports: [PlaylistInfoComponent, TranslateModule.forRoot()],
             providers: [
@@ -80,7 +80,7 @@ describe('PlaylistInfoComponent backup addresses', () => {
                     provide: RuntimeCapabilitiesService,
                     useValue: {
                         supportsDesktopFileSave: false,
-                        supportsXtreamSqliteDataSource: false,
+                        supportsXtreamSqliteDataSource: desktop,
                     },
                 },
                 { provide: STALKER_PLAYLIST_CONNECTION_EDITOR, useValue: {} },
@@ -130,6 +130,47 @@ describe('PlaylistInfoComponent backup addresses', () => {
             'http://backup-2.example',
         ]);
         expect(saved).not.toHaveProperty('backupServerUrlsText');
+    });
+
+    // 3R-ECRANS-IPTVNATOR (Hugo, 19 Dec 2026 at 01:12): the order and the pair
+    // of « Ajoute ton abonnement ».
+    it('asks in the order of the screen that adds an account, the access side by side', () => {
+        const host = render(xtream, true).nativeElement as HTMLElement;
+        const body = host.querySelector('.playlist-info-body') as HTMLElement;
+        const fields = [
+            ...body.querySelectorAll(
+                '[formControlName], app-xtream-content-selection'
+            ),
+        ].map(
+            (field) =>
+                field.getAttribute('formControlName') ??
+                field.tagName.toLowerCase()
+        );
+
+        expect(fields.slice(0, 6)).toEqual([
+            'title',
+            'serverUrl',
+            'backupServerUrlsText',
+            'username',
+            'password',
+            'app-xtream-content-selection',
+        ]);
+        expect(
+            [
+                ...body.querySelectorAll(
+                    '.playlist-info-pair [formControlName]'
+                ),
+            ].map((field) => field.getAttribute('formControlName'))
+        ).toEqual(['username', 'password']);
+    });
+
+    it('leaves no empty pair in the box of a playlist without access', () => {
+        const pair = (render(m3u).nativeElement as HTMLElement).querySelector(
+            '.playlist-info-pair'
+        );
+
+        // `:empty` hides it; a space or a text in it would leave a hole.
+        expect(pair?.matches(':empty')).toBe(true);
     });
 
     it('has no backups field for an M3U playlist', () => {

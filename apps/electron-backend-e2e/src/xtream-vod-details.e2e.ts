@@ -284,108 +284,88 @@ test.describe('Xtream VOD Details', () => {
     });
 });
 
-for (const theme of ['light', 'dark']) {
-    test(`detail action tooltips preserve one-press Escape (${theme})`, async ({
-        dataDir,
-        request,
-    }) => {
-        await resetMockServers(request, ['xtream']);
-        const app = await launchElectronApp(dataDir);
-        try {
-            const page = app.mainWindow;
-            await addXtreamPortal(page);
-            await waitForXtreamWorkspaceReady(page);
-            await page
-                .getByRole('link', { name: 'Movies', exact: true })
-                .click();
-            await page.evaluate(
-                (dark) => document.body.classList.toggle('dark-theme', dark),
-                theme === 'dark'
-            );
-            // The icon buttons of the row carry a tooltip; « Télécharger »
-            // spells itself out now, as on the old sheet, and has none.
-            for (const action of [
-                'vod-favorite-toggle',
-                'vod-watched-toggle',
-            ]) {
-                await page.locator('app-grid-list mat-card').first().click();
-                const shell = page.locator('app-portal-detail-shell');
-                await expect(
-                    shell.getByRole('heading', { level: 1 })
-                ).toBeVisible();
-                const button = shell.locator(`[data-testid="${action}"]`);
-                await button.focus();
-                await button.hover();
-                await expect(
-                    page.locator('.mat-mdc-tooltip-show')
-                ).toBeVisible();
-                await page.keyboard.press('Escape');
-                await expect(shell).toHaveCount(0);
-            }
-        } finally {
-            await closeElectronApp(app);
+test('detail action tooltips preserve one-press Escape', async ({
+    dataDir,
+    request,
+}) => {
+    await resetMockServers(request, ['xtream']);
+    const app = await launchElectronApp(dataDir);
+    try {
+        const page = app.mainWindow;
+        await addXtreamPortal(page);
+        await waitForXtreamWorkspaceReady(page);
+        await page.getByRole('link', { name: 'Movies', exact: true }).click();
+        // The icon buttons of the row carry a tooltip; « Télécharger »
+        // spells itself out now, as on the old sheet, and has none.
+        for (const action of ['vod-favorite-toggle', 'vod-watched-toggle']) {
+            await page.locator('app-grid-list mat-card').first().click();
+            const shell = page.locator('app-portal-detail-shell');
+            await expect(
+                shell.getByRole('heading', { level: 1 })
+            ).toBeVisible();
+            const button = shell.locator(`[data-testid="${action}"]`);
+            await button.focus();
+            await button.hover();
+            await expect(page.locator('.mat-mdc-tooltip-show')).toBeVisible();
+            await page.keyboard.press('Escape');
+            await expect(shell).toHaveCount(0);
         }
-    });
+    } finally {
+        await closeElectronApp(app);
+    }
+});
 
-    test(`supports keyboard and mouse scrolling in portal details (${theme})`, async ({
-        dataDir,
-        request,
-    }) => {
-        await resetMockServers(request, ['xtream']);
-        const app = await launchElectronApp(dataDir);
-        try {
-            const page = app.mainWindow;
-            await page.setViewportSize({ width: 1200, height: 540 });
-            await addXtreamPortal(page);
-            await waitForXtreamWorkspaceReady(page);
-            for (const section of ['Movies', 'Series']) {
-                await page
-                    .getByRole('link', { name: section, exact: true })
-                    .click();
-                await page.locator('app-grid-list mat-card').first().click();
-                const shell = page.locator('app-portal-detail-shell');
-                await expect(shell).toBeFocused();
-                await page.evaluate(
-                    (dark) =>
-                        document.body.classList.toggle('dark-theme', dark),
-                    theme === 'dark'
-                );
-                await expect
-                    .poll(() =>
-                        shell.evaluate(
-                            (el) => el.scrollHeight - el.clientHeight
-                        )
-                    )
-                    .toBeGreaterThan(0);
-                expect(
-                    await shell.evaluate(
-                        (el) => getComputedStyle(el).scrollbarWidth
-                    )
-                ).not.toBe('none');
-                await pressScrollKey(page, shell, 'PageDown');
-                expect(
-                    await shell.evaluate((el) => el.scrollTop)
-                ).toBeGreaterThan(0);
-                await pressScrollKey(page, shell, 'Home');
-                expect(await shell.evaluate((el) => el.scrollTop)).toBe(0);
-                const box = (await shell.boundingBox())!;
-                await page.mouse.move(
-                    box.x + box.width / 2,
-                    box.y + box.height / 2
-                );
-                await page.mouse.wheel(0, 300);
-                await expect
-                    .poll(() => shell.evaluate((el) => el.scrollTop))
-                    .toBeGreaterThan(0);
-                // Back lives in the header, which never scrolls away.
-                const back = page.getByTestId('workspace-header-back');
-                await expect(back).toBeInViewport();
-                await back.focus();
-                await page.keyboard.press('Enter');
-                await expect(shell).toHaveCount(0);
-            }
-        } finally {
-            await closeElectronApp(app);
+test('supports keyboard and mouse scrolling in portal details', async ({
+    dataDir,
+    request,
+}) => {
+    await resetMockServers(request, ['xtream']);
+    const app = await launchElectronApp(dataDir);
+    try {
+        const page = app.mainWindow;
+        await page.setViewportSize({ width: 1200, height: 540 });
+        await addXtreamPortal(page);
+        await waitForXtreamWorkspaceReady(page);
+        for (const section of ['Movies', 'Series']) {
+            await page
+                .getByRole('link', { name: section, exact: true })
+                .click();
+            await page.locator('app-grid-list mat-card').first().click();
+            const shell = page.locator('app-portal-detail-shell');
+            await expect(shell).toBeFocused();
+            await expect
+                .poll(() =>
+                    shell.evaluate((el) => el.scrollHeight - el.clientHeight)
+                )
+                .toBeGreaterThan(0);
+            expect(
+                await shell.evaluate(
+                    (el) => getComputedStyle(el).scrollbarWidth
+                )
+            ).not.toBe('none');
+            await pressScrollKey(page, shell, 'PageDown');
+            expect(await shell.evaluate((el) => el.scrollTop)).toBeGreaterThan(
+                0
+            );
+            await pressScrollKey(page, shell, 'Home');
+            expect(await shell.evaluate((el) => el.scrollTop)).toBe(0);
+            const box = (await shell.boundingBox())!;
+            await page.mouse.move(
+                box.x + box.width / 2,
+                box.y + box.height / 2
+            );
+            await page.mouse.wheel(0, 300);
+            await expect
+                .poll(() => shell.evaluate((el) => el.scrollTop))
+                .toBeGreaterThan(0);
+            // Back lives in the header, which never scrolls away.
+            const back = page.getByTestId('workspace-header-back');
+            await expect(back).toBeInViewport();
+            await back.focus();
+            await page.keyboard.press('Enter');
+            await expect(shell).toHaveCount(0);
         }
-    });
-}
+    } finally {
+        await closeElectronApp(app);
+    }
+});

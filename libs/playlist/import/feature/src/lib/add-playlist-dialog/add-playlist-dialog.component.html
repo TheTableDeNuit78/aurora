@@ -14,24 +14,19 @@
                 'HOME.ADD_PLAYLIST.METHOD_GROUP_LABEL' | translate
             "
         >
-            @for (opt of methodOptions; track opt.value) {
+            @for (opt of visibleMethodOptions(); track opt.value) {
                 <button
                     type="button"
                     [appRadioOption]="method() === opt.value"
                     class="apd-method"
                     [disabled]="urlImport.pending()"
-                    [class.active]="method() === opt.value"
+                    [class.is-active]="method() === opt.value"
                     [attr.aria-describedby]="
                         method() === opt.value ? 'apd-method-help' : null
                     "
                     (click)="selectMethod(opt.value)"
                 >
-                    <span class="apd-method__icon" aria-hidden="true">
-                        <mat-icon [svgIcon]="opt.icon" />
-                    </span>
-                    <span class="apd-method__title">
-                        {{ opt.labelKey | translate }}
-                    </span>
+                    {{ opt.labelKey | translate }}
                 </button>
             }
         </div>
@@ -41,21 +36,18 @@
 
         <div class="apd-form-area" (input)="urlImport.clearError()">
             @if (urlImport.pending()) {
-                <p role="status">
+                <p class="apd-import-wait" role="status">
                     {{ 'HOME.URL_UPLOAD.FETCHING' | translate }}
                 </p>
             } @else if (urlImport.errorKey(); as key) {
                 <p #urlFeedback class="apd-import-error" role="alert">
                     {{ key | translate }}
-                    @if (urlImport.errorCode(); as code) {
-                        {{ ' (' + code + ')' }}
-                    }
                 </p>
                 @if (urlImport.recovery(); as recovery) {
                     <button
-                        mat-button
+                        mat-flat-button
                         type="button"
-                        class="apd-import-recovery"
+                        class="app-dialog__secondary app-dialog__secondary--sm apd-import-recovery"
                         (click)="recovery.run()"
                     >
                         {{ recovery.actionKey | translate }}
@@ -84,7 +76,12 @@
                 }
                 @case ('xtream') {
                     @if (canReturnToM3u()) {
-                        <button mat-button type="button" (click)="backToM3u()">
+                        <button
+                            mat-button
+                            type="button"
+                            class="app-dialog__ghost apd-back-to-m3u"
+                            (click)="backToM3u()"
+                        >
                             {{ 'HOME.URL_UPLOAD.BACK_TO_M3U' | translate }}
                         </button>
                     }
@@ -118,14 +115,6 @@
             }
         </div>
         <div appDialogFooterStart>
-            @if (playlistType() === 'xtream') {
-                <p class="apd-connection-notice" id="xtream-http-test-notice">
-                    {{
-                        'HOME.XTREAM_PLAYLIST.CONNECTION_TEST.HTTP_PERMISSION'
-                            | translate
-                    }}
-                </p>
-            }
             <button
                 mat-button
                 type="button"
@@ -179,29 +168,8 @@
                 @case ('xtream') {
                     <button
                         mat-flat-button
-                        class="app-dialog__secondary"
                         type="button"
-                        [disabled]="
-                            !xtreamImport()?.form?.valid ||
-                            xtreamImport()?.isTestingConnection
-                        "
-                        (click)="xtreamImport()?.testConnection(true)"
-                        aria-describedby="xtream-http-test-notice"
-                    >
-                        {{
-                            (xtreamImport()?.isTestingConnection
-                                ? 'HOME.XTREAM_PLAYLIST.CONNECTION_TEST.TESTING'
-                                : 'HOME.XTREAM_PLAYLIST.CONNECTION_TEST.TEST_PROTOCOLS'
-                            ) | translate
-                        }}
-                    </button>
-                    <button
-                        mat-flat-button
-                        type="button"
-                        [disabled]="
-                            !xtreamImport()?.form?.valid ||
-                            xtreamImport()?.isTestingConnection
-                        "
+                        [disabled]="!xtreamImport()?.form?.valid"
                         (click)="xtreamImport()?.addPlaylist()"
                     >
                         {{ 'HOME.ADD_PLAYLIST.ADD_ACCOUNT_SUBMIT' | translate }}

@@ -1,7 +1,6 @@
 import {
     buildVodSourceMatchKey,
     buildVodSourceMatchKeyCandidates,
-    isTmdbMatchKey,
     buildVodSourceMatchKeyWriteKeys,
 } from './vod-source-match-key.util';
 
@@ -10,7 +9,6 @@ const MOVIE = { title: 'The Matrix', year: 1999, tmdbId: 603 };
 describe('buildVodSourceMatchKey', () => {
     it('prefers the TMDB id when there is a usable one', () => {
         expect(buildVodSourceMatchKey(MOVIE)).toBe('tmdb:603');
-        expect(isTmdbMatchKey('tmdb:603')).toBe(true);
     });
 
     it.each([[0], [''], [null], [undefined], ['abc']])(

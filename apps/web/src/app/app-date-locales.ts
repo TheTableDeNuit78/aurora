@@ -91,10 +91,6 @@ export class AppDateLocaleService {
     private readonly translate = inject(TranslateService);
     private latestRequest = 0;
 
-    register(language: string | null | undefined): Promise<void> {
-        return registerAppDateLocale(language);
-    }
-
     /**
      * Persists the startup hint synchronously, registers the locale data,
      * then switches the UI language. Switches are

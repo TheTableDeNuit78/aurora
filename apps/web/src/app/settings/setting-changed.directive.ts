@@ -30,6 +30,10 @@ export const SETTINGS_CHANGED_ROWS = new InjectionToken<SettingsChangedRows>(
  * settings page around it (a section rendered alone), it does nothing.
  */
 @Directive({
+    // It follows the rows' own `data-setting-id` attribute (the settings
+    // search and the focus on a revealed row read it
+    // too), so its selector can be neither camelCase nor `app`-prefixed.
+    // eslint-disable-next-line @angular-eslint/directive-selector
     selector: '[data-setting-id]',
     host: { '[class.setting-item--changed]': 'changed()' },
 })

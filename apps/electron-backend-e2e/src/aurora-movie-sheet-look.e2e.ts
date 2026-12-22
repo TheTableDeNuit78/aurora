@@ -1,3 +1,5 @@
+import { existsSync, mkdirSync, readFileSync } from 'fs';
+import { join, parse } from 'path';
 import type { Locator, Page } from '@playwright/test';
 import {
     addXtreamPortal,
@@ -12,11 +14,28 @@ import {
     setSwitch,
     test,
     waitForXtreamWorkspaceReady,
+    xtreamMockServer,
 } from './electron-test-fixtures';
 import { fetchXtreamVodFixture, getXtreamTitle } from './portal-mock-fixtures';
 import { waitForSheetHeadSettled } from './support/sheet-head';
+import {
+    SUNK,
+    box,
+    css,
+    expectOldMoreMenu,
+    expectOldPageScrollbar,
+    pressed,
+} from './support/sheet-look';
+import { openDownloads } from './workspace-bar.helpers';
 
-// A movie's sheet redrawn on the old Aurora (Hugo, 17 Nov 2026 at 13:46: « le
+// A movie's sheet, in two journeys: without TMDB (its look, its « ⋯ », its
+// buttons held, the file quality and the subtitles the provider lists, the
+// film downloaded), then with TMDB (its saga, « Similar titles », its words in
+// French). Each `test.step` was its own test, from the same start: ten
+// launches of the app became two (Hugo, 22 Dec 2026 at 01:53: « les réduire
+// au maximum, du coup les fusionner et mettre à jour »).
+//
+// Its look, redrawn on the old Aurora (Hugo, 17 Nov 2026 at 13:46: « le
 // visuel à 100% » ; 18 Nov at 02:45: « tu fais comme avec accueil »). No
 // capture of the old sheet exists: its own markup and stylesheet were rendered
 // at 1600 × 900 (notes/fenetre-5-fiche-film/reference/rendre-fiche.cjs), and
@@ -24,52 +43,228 @@ import { waitForSheetHeadSettled } from './support/sheet-head';
 // notes/ecrans-ancien/fiche-film.md. `marketing` keeps fixed dates and the
 // mock's own artwork; its first movie is « Black Harbor ».
 
-type Box = { x: number; y: number; width: number; height: number };
+const credentials = { username: 'marketing', password: 'marketing' };
 
-async function box(locator: Locator): Promise<Box> {
-    const found = await locator.boundingBox();
-    expect(found).not.toBeNull();
-    return found as Box;
-}
-
-function css(locator: Locator, property: string): Promise<string> {
-    return locator.evaluate(
-        (element, name) => getComputedStyle(element).getPropertyValue(name),
-        property
-    );
-}
-
-async function openBlackHarbor(page: Page): Promise<void> {
+/** The movie at `index` in the first category, opened from its card. */
+async function openMovieCard(page: Page, index: number): Promise<void> {
     await page.getByTestId('bar-tab-movies').click();
     await expect(page).toHaveURL(/\/vod/);
     await page
         .locator('app-workspace-context-panel .category-item:visible')
         .first()
         .click();
-    const card = page.locator('.category-content-layout mat-card').first();
+    const card = page.locator('.category-content-layout mat-card').nth(index);
     await expect(card).toBeVisible({ timeout: 20_000 });
     await card.click();
+    await expect(page.locator('.details__title')).toBeVisible({
+        timeout: 20_000,
+    });
+    await page.mouse.move(1, 1);
+}
+
+async function openBlackHarbor(page: Page): Promise<void> {
+    await openMovieCard(page, 0);
     await expect(page.locator('.details__title')).toContainText(
         'Black Harbor',
         { timeout: 20_000 }
     );
-    await page.mouse.move(1, 1);
 }
 
-test('@electron @aurora draws the top of a movie sheet like the old Aurora', async ({
+function chipTexts(page: Page): Promise<string[]> {
+    return page
+        .locator('app-content-hero .details__tags app-meta-chip')
+        .evaluateAll((elements) =>
+            elements.map((element) =>
+                (element.textContent ?? '').replace(/\s+/g, ' ').trim()
+            )
+        );
+}
+
+async function vodRows(page: Page) {
+    return page.evaluate(async () =>
+        ((await window.electron?.downloadsGetList?.()) ?? [])
+            .filter((row) => row.contentType === 'vod')
+            .map((row) => ({
+                id: row.id,
+                status: row.status,
+                filePath: row.filePath,
+            }))
+    );
+}
+
+// TMDB's French names end on « - Saga » (« Star Wars - Saga »): the row's
+// title says it once (seen twice in the exe on 23 Nov 2026).
+const SAGA = { id: 7_001, name: 'Harbor - Saga' };
+
+/** TMDB's films; `saga: true` puts one in SAGA. */
+const FILMS = [
+    { id: 93_001, title: 'Black Harbor', day: '2026-01-01', saga: true },
+    { id: 93_002, title: 'House of Tides', day: '2025-05-01', saga: true },
+    { id: 93_003, title: 'White Room Six', day: '2026-02-01', saga: true },
+    // No day at TMDB yet: last, as an announced film.
+    { id: 93_004, title: 'Copper Rain', day: '', saga: true },
+    // Not in the account: never shown.
+    { id: 93_005, title: 'The Harbor Prequel', day: '2010-01-01', saga: true },
+    { id: 93_006, title: 'Signal Nine', day: '2026-03-01', saga: false },
+];
+
+// S2-16, « Black Harbor » alone: TMDB's French answer keeps « Reality » in
+// English, and its role words too.
+const GENRES = [
+    { id: 10_764, name: 'Reality' },
+    { id: 18, name: 'Drama' },
+];
+const CAST = [
+    {
+        id: 501,
+        name: 'Philippe Caubère',
+        character: 'Uncle Jules',
+        profile_path: null,
+        order: 0,
+    },
+    {
+        id: 502,
+        name: 'Nathalie Roussel',
+        character: 'Self (voice)',
+        profile_path: null,
+        order: 1,
+    },
+    {
+        id: 503,
+        name: 'Julien Ciamaca',
+        character: 'Marcel',
+        profile_path: null,
+        order: 2,
+    },
+];
+
+/**
+ * What TMDB recommends beside a film. « Black Harbor »: « Signal Nine », and
+ * a film of its saga, as TMDB does (S2-16): the saga row shows it, « Similar
+ * titles » no more. « Signal Nine », in no saga: `similar`, whose release
+ * dates give the cards their year line.
+ */
+function recommended(title: string, similar: readonly string[]) {
+    if (title === 'Black Harbor') {
+        return [
+            {
+                id: 93_002,
+                title: 'House of Tides',
+                release_date: '2025-05-01',
+            },
+            { id: 93_006, title: 'Signal Nine', release_date: '2026-03-01' },
+        ];
+    }
+    if (title !== 'Signal Nine') return [];
+    return similar.map((name, index) => ({
+        id: 94_001 + index,
+        title: name,
+        release_date: `${2018 - index}-05-01`,
+    }));
+}
+
+function tmdbFilm(film: (typeof FILMS)[number], similar: readonly string[]) {
+    const harbor = film.title === 'Black Harbor';
+    return {
+        id: film.id,
+        title: film.title,
+        original_title: film.title,
+        release_date: film.day,
+        overview: '',
+        genres: harbor ? GENRES : [],
+        credits: { cast: harbor ? CAST : [], crew: [] },
+        belongs_to_collection: film.saga
+            ? { id: SAGA.id, name: SAGA.name, poster_path: null }
+            : null,
+        recommendations: { results: recommended(film.title, similar) },
+    };
+}
+
+/** TMDB's answers; counts the `/collection/{id}` requests. */
+async function routeTmdb(
+    page: Page,
+    similar: readonly string[]
+): Promise<() => number> {
+    let collectionRequests = 0;
+    await page.route('https://api.themoviedb.org/**', (route) => {
+        const url = new URL(route.request().url());
+        if (url.pathname.endsWith('/search/movie')) {
+            const query = (url.searchParams.get('query') ?? '').toLowerCase();
+            return route.fulfill({
+                json: {
+                    page: 1,
+                    total_pages: 1,
+                    results: FILMS.filter(
+                        (film) => film.title.toLowerCase() === query
+                    ).map((film) => tmdbFilm(film, similar)),
+                },
+            });
+        }
+        if (url.pathname.endsWith(`/collection/${SAGA.id}`)) {
+            collectionRequests += 1;
+            // TMDB's own order is not the order they came out.
+            const order = [93_004, 93_003, 93_005, 93_001, 93_002];
+            return route.fulfill({
+                json: {
+                    id: SAGA.id,
+                    name: SAGA.name,
+                    parts: order.flatMap((id) =>
+                        FILMS.filter((item) => item.id === id).map((film) => ({
+                            id: film.id,
+                            title: film.title,
+                            release_date: film.day,
+                            poster_path: null,
+                        }))
+                    ),
+                },
+            });
+        }
+        const film = FILMS.find((item) =>
+            url.pathname.endsWith(`/movie/${item.id}`)
+        );
+        if (film) {
+            return route.fulfill({ json: tmdbFilm(film, similar) });
+        }
+        // The provider's own `tmdb_id` (its stream id): unknown, so the
+        // title search decides, as it does for a wrong provider id.
+        return route.fulfill({ status: 404, json: { status_code: 34 } });
+    });
+    await page.route('https://image.tmdb.org/**', (route) =>
+        route.fulfill({ status: 404, body: '' })
+    );
+    return () => collectionRequests;
+}
+
+function cardTitles(rail: Locator): Promise<string[]> {
+    return rail.locator('.similar-card__title').allInnerTexts();
+}
+
+test('@electron @aurora draws the top of a movie sheet like the old Aurora, with the file quality and the subtitles its provider lists, downloaded with the film', async ({
     dataDir,
     request,
 }) => {
-    test.setTimeout(120_000);
+    test.setTimeout(240_000);
     await resetMockServers(request, ['xtream']);
+    const catalog = await fetchXtreamVodFixture(request, credentials);
+    const harbor = catalog.items.find((item) => item.name === 'Black Harbor');
+    expect(harbor).toBeDefined();
+    const subtitled = catalog.items.filter(
+        (item) => item.category_id === harbor?.category_id
+    )[1];
+    expect(subtitled).toBeDefined();
+    /** What the provider answers for a film. */
+    const providerInfo = async (streamId: string | number | undefined) => {
+        const vodInfo = await request.get(
+            `${xtreamMockServer}/player_api.php?action=get_vod_info&username=marketing&password=marketing&vod_id=${streamId}`
+        );
+        expect(vodInfo.ok()).toBe(true);
+        return vodInfo.json();
+    };
     const app = await launchElectronApp(dataDir);
     const page = app.mainWindow;
     try {
         await page.setViewportSize({ width: 1600, height: 900 });
-        await addXtreamPortal(page, {
-            username: 'marketing',
-            password: 'marketing',
-        });
+        await addXtreamPortal(page, credentials);
         await waitForXtreamWorkspaceReady(page);
         await openBlackHarbor(page);
 
@@ -103,7 +298,7 @@ test('@electron @aurora draws the top of a movie sheet like the old Aurora', asy
             'rgba(0, 0, 0, 0.6) 0px 18px 50px 0px'
         );
 
-        // `h1`: 30 px, 800, -0.02em, line-height 1.1, the year beside it in
+        // `h1`: 30 px, 700, -0.02em, line-height 1.1, the year beside it in
         // the dim text colour; 24 px right of the poster. The heading's own
         // name stays the title alone (e2e helpers find a sheet by it).
         const title = page.locator('app-content-hero .details__heading');
@@ -116,7 +311,9 @@ test('@electron @aurora draws the top of a movie sheet like the old Aurora', asy
             })
         ).toBeVisible();
         expect(await css(title, 'font-size')).toBe('30px');
-        expect(await css(title, 'font-weight')).toBe('800');
+        // 700 since C444 a: Familjen Grotesk, the theme's variable face,
+        // stops at 700 — the old 800 already drew as 700.
+        expect(await css(title, 'font-weight')).toBe('700');
         expect(await css(title, 'letter-spacing')).toBe('-0.6px');
         expect(await css(title, 'line-height')).toBe('33px');
         const titleBox = await box(title);
@@ -231,6 +428,9 @@ test('@electron @aurora draws the top of a movie sheet like the old Aurora', asy
                 )
         ).toEqual([
             'vod-primary-action',
+            // « Sur la télé » (C228 d), always offered in the app
+            // (`TvCastService.available`: the bridge is there).
+            'vod-send-to-tv',
             'vod-download-start',
             'vod-favorite-toggle',
             'vod-watched-toggle',
@@ -251,17 +451,23 @@ test('@electron @aurora draws the top of a movie sheet like the old Aurora', asy
         expect(await css(play, 'font-weight')).toBe('400');
         expect(await css(play, 'color')).toBe('rgb(255, 255, 255)');
         expect(await css(play, 'background-image')).toBe(
-            'linear-gradient(120deg, rgb(106, 92, 255) 0%, rgb(157, 92, 255) 48%, rgb(255, 108, 171) 100%)'
+            'linear-gradient(120deg, rgb(106, 92, 255) 0%, rgb(145, 79, 241) 48%, rgb(205, 61, 128) 100%)'
         );
         expect(await css(play, 'box-shadow')).toBe(
             'rgba(124, 92, 255, 0.45) 0px 10px 30px -6px'
         );
         expect((await box(play.locator('mat-icon'))).width).toBeCloseTo(16, 0);
 
+        // « Sur la télé » (C228 d) sits between « Lire » and « Télécharger »,
+        // the row's 10 px on each side, as high as its neighbours.
+        const tvBox = await box(button('vod-send-to-tv'));
+        expect(tvBox.x - (playBox.x + playBox.width)).toBeCloseTo(10, 0);
+        expect(tvBox.height).toBeCloseTo(39, 0);
+
         const download = button('vod-download-start');
         await expect(download).toHaveText('Download');
         const downloadBox = await box(download);
-        expect(downloadBox.x - (playBox.x + playBox.width)).toBeCloseTo(10, 0);
+        expect(downloadBox.x - (tvBox.x + tvBox.width)).toBeCloseTo(10, 0);
         expect(downloadBox.height).toBeCloseTo(39, 0);
         expect(await css(download, 'background-color')).toBe('rgb(26, 26, 34)');
         expect(await css(download, 'border-top')).toBe(
@@ -289,9 +495,10 @@ test('@electron @aurora draws the top of a movie sheet like the old Aurora', asy
         expect(await css(star, 'border-top')).toBe('1px solid rgb(36, 36, 46)');
         expect(await css(star, 'border-top-left-radius')).toBe('9px');
         expect(await css(star, 'padding')).toBe('8px 13px');
-        expect(
-            await star.locator('mat-icon').getAttribute('data-mat-icon-name')
-        ).toBe('star_border');
+        await expect(star.locator('mat-icon')).toHaveAttribute(
+            'data-mat-icon-name',
+            'star_border'
+        );
         expect((await box(star.locator('mat-icon'))).width).toBeCloseTo(16, 0);
         const watchedButton = button('vod-watched-toggle');
         await expect(watchedButton).toHaveText('Watched');
@@ -322,13 +529,26 @@ test('@electron @aurora draws the top of a movie sheet like the old Aurora', asy
         await page.mouse.move(1, 1);
 
         // `.backdrop`: 420 px from the top of the page, edge to edge, faded
-        // out from 52 % down; the page's own ink under it.
+        // out from 52 % down; the page's own ink under it. C263 a (Hugo,
+        // 1 Dec 2026 at 03:31): the sheet runs under the top bar and the Back
+        // pill, its band as much taller at its top, the fade as much lower —
+        // what they cover, read from the head's clearance (20 px + the cover).
+        const cover = await page
+            .locator('app-content-hero .hero')
+            .evaluate(
+                (hero) => parseFloat(getComputedStyle(hero).paddingTop) - 20
+            );
+        expect(cover).toBeCloseTo(90 + 38, 0);
         const backdrop = page.locator('app-content-hero .hero__backdrop');
         const backdropBox = await box(backdrop);
-        expect(backdropBox.height).toBeCloseTo(420, 0);
+        expect(backdropBox.height - cover).toBeCloseTo(420, 0);
         expect(backdropBox.x).toBeCloseTo(0, 0);
-        expect(await css(backdrop, 'mask-image')).toContain('52%');
-        expect(backdropBox.y).toBeCloseTo(headBox.y - 20, 0);
+        expect(backdropBox.y).toBeCloseTo(0, 0);
+        const fadeFrom = Number(
+            /([\d.]+)px/.exec(await css(backdrop, 'mask-image'))?.[1]
+        );
+        expect((fadeFrom - cover) / 420).toBeCloseTo(0.52, 2);
+        expect(backdropBox.y).toBeCloseTo(headBox.y - 20 - cover, 0);
         expect(
             await css(
                 page.locator('app-content-hero .hero'),
@@ -340,54 +560,246 @@ test('@electron @aurora draws the top of a movie sheet like the old Aurora', asy
         // cast row never touches the poster.
         const rows = await box(page.locator('.shell__extras'));
         expect(rows.y - (headBox.y + headBox.height)).toBeCloseTo(28, 0);
+
+        await test.step('the sheet scrolls in the old page’s bar, 16px', () =>
+            expectOldPageScrollbar(page));
+
+        await test.step('its « ⋯ » list is the old sheet’s', () =>
+            expectOldMoreMenu(page, 'vod-more-menu'));
+
+        await test.step('its buttons sink 1 px while held', async () => {
+            // 4.2 g — « Lire », « Télécharger » and « ⋯ ». The sheet's buttons
+            // carry `data-testid` (detail-action-button.html:11,
+            // vod-more-menu.html:12), not this suite's `data-test-id`.
+            for (const id of [
+                'vod-primary-action',
+                // « Télécharger » (vod-details-route.component.html:122).
+                'vod-download-start',
+                'vod-more-menu',
+            ]) {
+                // read once: a gesture, its transform read while it is held
+                expect(
+                    await pressed(page, page.locator(`[data-testid="${id}"]`)),
+                    id
+                ).toBe(SUNK);
+            }
+            // h — the film's « Lire » keeps its 16 px icon (fiche-film.md:82).
+            await expect
+                .poll(() =>
+                    css(
+                        page.locator(
+                            '[data-testid="vod-primary-action"] mat-icon'
+                        ),
+                        'font-size'
+                    )
+                )
+                .toBe('16px');
+        });
+
+        // Idea 5 (CHOISIES.md:25; Hugo, 22 Nov 2026 at 14:45: « prend en
+        // compte que le reste dans ton tableau c'est a faire »): a film's
+        // sheet shows its file's real quality, from the provider's own scan,
+        // as the old sheet's chips did (MediaChips.tsx:19-52) — « 4K »
+        // (« 3840×1600 px »), « H.265 », the bit rate, « 23.98 i/s » (« fps »
+        // in English), just before « .mkv ». `marketing`'s first movie,
+        // « Black Harbor », carries an ffprobe scan; the others only the
+        // codec, in a list, as most panels send it.
+        await test.step('the file quality the provider scanned, and nothing it did not', async () => {
+            // The bit rate the provider states, in kb/s.
+            const kbps = Number(
+                (await providerInfo(harbor?.stream_id)).info.bitrate
+            );
+            expect(kbps).toBeGreaterThan(1000);
+
+            // « Black Harbor »: its scan, in the old order, « .mkv » last.
+            const resolution = page.getByTestId('detail-resolution');
+            await expect(resolution).toHaveText('4K');
+            await expect(resolution).toHaveAttribute('title', '3840×1600 px');
+            const texts = await chipTexts(page);
+            expect(texts.slice(-5)).toEqual([
+                '4K',
+                'H.265',
+                `${(kbps / 1000).toFixed(1)} Mb/s`,
+                // The app runs in English here; French says « 23.98 i/s ».
+                '23.98 fps',
+                '.mkv',
+            ]);
+            // The plain `.chip`, as the old sheet drew them.
+            await expect
+                .poll(() =>
+                    resolution.evaluate(
+                        (element) => getComputedStyle(element).fontWeight
+                    )
+                )
+                .toBe('400');
+
+            // Another movie: the codec alone in a list, a bit rate, no sizes —
+            // no resolution and no frame rate are made up.
+            await openMovieCard(page, 1);
+            await expect(page.locator('.details__title')).not.toContainText(
+                'Black Harbor'
+            );
+            await expect(page.getByTestId('detail-codec')).toHaveText('H.264');
+            await expect(page.getByTestId('detail-bitrate')).toHaveText(
+                /^\d+\.\d Mb\/s$/
+            );
+            await expect(page.getByTestId('detail-resolution')).toHaveCount(0);
+            await expect(page.getByTestId('detail-frame-rate')).toHaveCount(0);
+            expect((await chipTexts(page)).at(-1)).toBe('.mkv');
+        });
+
+        // Idea 6 (CHOISIES.md:29; Hugo, 22 Nov 2026 at 14:45, the same
+        // words): a film's sheet says which subtitles its provider lists, as
+        // the old app read them (client.ts:1155-1170) — « Sous-titres :
+        // français, anglais » (« Subtitles: French, English » in English, as
+        // the e2e app runs), the whole list in its hint, just before
+        // « .mkv ». `marketing` lists French and English for this movie, next
+        // to « Black Harbor », whose sheet lists none and shows none.
+        await test.step('the subtitles the provider lists, and none it does not', async () => {
+            // What the provider answers for it: two tracks, French and English.
+            const listed = (await providerInfo(subtitled?.stream_id)).movie_data
+                ?.subtitles;
+            expect(
+                (listed as { language: string }[]).map(
+                    (track) => track.language
+                )
+            ).toEqual(['fr', 'en']);
+
+            // The movie next to « Black Harbor »: its two languages, named.
+            await expect(page.locator('.details__title')).toContainText(
+                String(subtitled?.name)
+            );
+            const chip = page.getByTestId('detail-subtitles');
+            await expect(chip).toHaveText('Subtitles: French, English');
+            await expect(chip).toHaveAttribute(
+                'title',
+                'Subtitles your provider lists: French, English'
+            );
+            // After the file's quality, just before its format.
+            expect((await chipTexts(page)).slice(-2)).toEqual([
+                'Subtitles: French, English',
+                '.mkv',
+            ]);
+
+            // « Black Harbor » lists none: no chip is made up.
+            await openBlackHarbor(page);
+            await expect(page.getByTestId('detail-resolution')).toHaveText(
+                '4K'
+            );
+            await expect(page.getByTestId('detail-subtitles')).toHaveCount(0);
+            // Nor does its sheet say any would come with the film.
+            await expect(
+                page.getByTestId('vod-subtitles-download-note')
+            ).toHaveCount(0);
+        });
+
+        // 4-14 (F7 and idea 19, Hugo, 9 Dec 2026 at 20:17: « pour les sous
+        // titre a part fait le faire alors ecrit le dans les md »): the
+        // subtitles a provider sends apart from the film are downloaded with
+        // it, beside it (`Film.fr.srt`, `Film.en.srt`), the sheet says so
+        // before (« 2 subtitle tracks will be downloaded with the film. » in
+        // English, as the e2e app runs), and « Supprimer du disque » takes
+        // them away with the film. The mock serves them itself: nothing
+        // leaves the machine.
+        await test.step('the subtitles sent apart are downloaded with the film, and deleted with it', async () => {
+            // This test's folder, chosen as a user would, before anything
+            // starts.
+            const folder = join(dataDir, 'e2e-subtitles-downloads');
+            mkdirSync(folder, { recursive: true });
+            await openDownloads(page);
+            await page.waitForURL(/\/workspace\/downloads(?:\?.*)?$/);
+            await app.electronApp.evaluate(({ dialog }, target) => {
+                dialog.showOpenDialog = async () =>
+                    ({ canceled: false, filePaths: [target] }) as Awaited<
+                        ReturnType<typeof dialog.showOpenDialog>
+                    >;
+            }, folder);
+            await page.getByRole('button', { name: 'Change Folder' }).click();
+            await expect(page.getByTestId('downloads-folder')).toContainText(
+                'e2e-subtitles-downloads'
+            );
+
+            // The movie that lists two: the sheet says both will come.
+            await openMovieCard(page, 1);
+            await expect(page.locator('.details__title')).toContainText(
+                String(subtitled?.name)
+            );
+            const note = page.getByTestId('vod-subtitles-download-note');
+            await expect(note).toHaveText(
+                '2 subtitle tracks will be downloaded with the film.'
+            );
+            // The sheet as he sees it, the line under its buttons (CAPTURE_PNG
+            // puts it in notes/captures-cases/ for the passage).
+            await page.screenshot({
+                animations: 'disabled',
+                path:
+                    process.env['CAPTURE_PNG'] ||
+                    test.info().outputPath('vod-subtitles-download-note.png'),
+            });
+
+            await page.locator('[data-testid="vod-download-start"]').click();
+            await expect
+                .poll(async () => (await vodRows(page))[0]?.status ?? null, {
+                    timeout: 60_000,
+                })
+                .toBe('completed');
+            const [row] = await vodRows(page);
+            expect(row.filePath?.startsWith(folder)).toBe(true);
+            const film = String(row.filePath);
+            const { dir, name } = parse(film);
+            const french = join(dir, `${name}.fr.srt`);
+            const english = join(dir, `${name}.en.srt`);
+
+            // Beside the film, each in its language, once the film is
+            // complete.
+            await expect.poll(() => existsSync(english)).toBe(true);
+            expect(existsSync(french)).toBe(true);
+            expect(readFileSync(french, 'utf8')).toContain('[fr] ');
+            expect(readFileSync(english, 'utf8')).toContain('[en] ');
+            expect(readFileSync(french, 'utf8')).toContain(
+                '00:00:01,000 --> 00:00:04,000'
+            );
+            // Downloaded: the sheet no longer announces them.
+            await expect(note).toHaveCount(0);
+
+            // « Supprimer du disque »: the subtitles leave with the film.
+            const removed = await page.evaluate(
+                (id) => window.electron?.downloadsRemoveFile?.(id, 'permanent'),
+                row.id
+            );
+            expect(removed).toBeTruthy();
+            await expect.poll(() => existsSync(film)).toBe(false);
+            expect(existsSync(french)).toBe(false);
+            expect(existsSync(english)).toBe(false);
+        });
     } finally {
         await closeElectronApp(app);
     }
 });
 
-test('@electron @aurora draws « Titres similaires » like the old Aurora', async ({
+test('@electron @aurora @tmdb with TMDB, a movie sheet shows the other films of its saga, then « Titres similaires » like the old Aurora, and its words in French', async ({
     dataDir,
     request,
 }) => {
-    test.setTimeout(150_000);
+    test.setTimeout(240_000);
     await resetMockServers(request, ['xtream']);
-    const credentials = { username: 'marketing', password: 'marketing' };
-    // TMDB recommends six titles of the same catalog: the old row only kept
-    // the ones the account can play, as IPTVnator's does.
+    // TMDB recommends, beside « Signal Nine », titles of the same catalog, as
+    // many as the app keeps (12, `MAX_RECOMMENDATIONS`), enough to overflow
+    // the row at 1600 px: the old row only kept the ones the account can play,
+    // as IPTVnator's does.
     const catalog = await fetchXtreamVodFixture(request, credentials);
-    const titles = catalog.items
-        .map(getXtreamTitle)
-        .filter((name) => name !== 'Black Harbor')
-        .slice(0, 6);
-    expect(titles.length).toBeGreaterThan(1);
-    const movie = {
-        id: 93001,
-        title: 'Black Harbor',
-        original_title: 'Black Harbor',
-        release_date: '2026-01-01',
-    };
+    const titles = [
+        'Black Harbor',
+        ...catalog.items
+            .map(getXtreamTitle)
+            .filter((name) => !['Black Harbor', 'Signal Nine'].includes(name)),
+    ].slice(0, 12);
+    expect(titles.length).toBeGreaterThan(11);
     const app = await launchElectronApp(dataDir);
     const page = app.mainWindow;
     try {
         await page.setViewportSize({ width: 1600, height: 900 });
-        await page.route('https://api.themoviedb.org/**', (route) => {
-            const path = new URL(route.request().url()).pathname;
-            return route.fulfill({
-                json: path.includes('/search/')
-                    ? { results: [movie] }
-                    : {
-                          ...movie,
-                          recommendations: {
-                              // A release date gives the card its year line.
-                              results: titles.map((title, index) => ({
-                                  id: 93002 + index,
-                                  title,
-                                  release_date: `${2018 + index}-05-01`,
-                              })),
-                          },
-                      },
-            });
-        });
+        const collectionRequests = await routeTmdb(page, titles);
         await openSettings(page);
         await openSettingsSection(page, 'tmdb');
         await setSwitch(
@@ -401,74 +813,238 @@ test('@electron @aurora draws « Titres similaires » like the old Aurora', asyn
         await waitForXtreamWorkspaceReady(page);
         await openBlackHarbor(page);
 
-        const rail = page.getByTestId('tmdb-similar');
-        const cards = rail.locator('.similar-card');
-        await expect(cards.first()).toBeVisible({ timeout: 20_000 });
-        await expect(cards).toHaveCount(titles.length);
+        const saga = page.getByTestId('tmdb-saga');
+        const similar = page.getByTestId('tmdb-similar');
 
-        // The first row under the head, 28 px below it, on the head's gutter
-        // (67.2 px here): `.relatedRow` right after `.detailHead`.
-        const head = page.locator('app-content-hero .hero__content');
-        await waitForSheetHeadSettled(page);
-        const headBox = await box(head);
-        const extras = page.locator('.shell__extras [detail-extras]');
-        expect(
-            await extras.evaluate((element) =>
-                element.firstElementChild?.tagName.toLowerCase()
-            )
-        ).toBe('app-similar-rail');
-        const heading = rail.locator('.section-header__title');
-        await expect(heading).toHaveText('Similar titles');
-        const headingBox = await box(heading);
-        expect(headingBox.x).toBeCloseTo(67.2, 0);
-        expect(headingBox.y - (headBox.y + headBox.height)).toBeCloseTo(28, 0);
-        // `.sectionTitle`: 15 px, 600, -0.01em, the text ink; 22.5 px high.
-        expect(headingBox.height).toBeCloseTo(22.5, 0);
-        expect(await css(heading, 'font-size')).toBe('15px');
-        expect(await css(heading, 'font-weight')).toBe('600');
-        expect(await css(heading, 'letter-spacing')).toBe('-0.15px');
-        expect(await css(heading, 'color')).toBe('rgb(238, 238, 242)');
+        // Idea 20 (notes/comparaison-aurora/CHOISIES.md:94; Hugo, 22 Nov 2026
+        // at 14:45: « prend en compte que le reste dans ton tableau c'est a
+        // faire »): on a film's sheet, the other films of its saga, above
+        // « Titres similaires », as the old Aurora's sheet put them
+        // (MovieDetailPage.tsx:643-650) — in the order they came out, only
+        // those the account has.
+        await test.step('the other films of its saga, above « Similar titles »', async () => {
+            await expect(saga.locator('.similar-card').first()).toBeVisible({
+                timeout: 20_000,
+            });
+            await expect(saga.locator('.section-header__title')).toHaveText(
+                'Collection — Harbor'
+            );
+            // In the order they came out, the open film out, the one the
+            // account lacks out, the one with no day last.
+            await expect
+                .poll(() => cardTitles(saga))
+                .toEqual(['House of Tides', 'White Room Six', 'Copper Rain']);
+            await expect(saga.locator('.similar-card__year')).toHaveText([
+                '2025',
+                '2026',
+            ]);
 
-        // `.rowItem`: 132 px, 14 px apart, 12 px under the title.
-        const first = await box(cards.nth(0));
-        const second = await box(cards.nth(1));
-        expect(first.x).toBeCloseTo(67.2, 0);
-        expect(first.width).toBeCloseTo(132, 0);
-        expect(second.x - first.x).toBeCloseTo(146, 0);
-        expect(first.y - (headingBox.y + headingBox.height)).toBeCloseTo(12, 0);
+            // The first row under the head, then « Similar titles »: the old
+            // sheet's order.
+            // S2-16: « House of Tides » is the saga's, shown once, above; read
+            // again until the saga lands, when its card leaves this row.
+            await expect
+                .poll(() => cardTitles(similar), { timeout: 20_000 })
+                .toEqual(['Signal Nine']);
+            const rows = page.locator('.shell__extras [detail-extras] > *');
+            await expect(rows.nth(0).getByTestId('tmdb-saga')).toHaveCount(1);
+            await expect(rows.nth(1).getByTestId('tmdb-similar')).toHaveCount(
+                1
+            );
+            await page.screenshot({
+                path: test.info().outputPath('saga-row.png'),
+            });
 
-        // `.poster`: 132 × 198, radius 14, the #24242e line, no shadow.
-        const poster = cards.nth(0).locator('.similar-card__poster');
-        const posterBox = await box(poster);
-        expect(posterBox.width).toBeCloseTo(132, 0);
-        expect(posterBox.height).toBeCloseTo(198, 0);
-        expect(await css(poster, 'border-top-left-radius')).toBe('14px');
-        expect(await css(poster, 'border-top')).toBe(
-            '1px solid rgb(36, 36, 46)'
-        );
-        expect(await css(poster, 'box-shadow')).toBe('none');
+            // A card opens its film, whose own saga row comes from the cache.
+            await saga
+                .locator('.similar-card')
+                .filter({ hasText: 'White Room Six' })
+                .click();
+            await expect(page.locator('.details__title')).toContainText(
+                'White Room Six',
+                { timeout: 20_000 }
+            );
+            await expect
+                .poll(() => cardTitles(saga), { timeout: 20_000 })
+                .toEqual(['House of Tides', 'Black Harbor', 'Copper Rain']);
+            expect(collectionRequests()).toBe(1);
 
-        // `.mediaTitle` right under the poster: 13 px, 1.35, two lines at
-        // most; `.muted.small`: 12 px in the dim ink.
-        const cardTitle = cards.nth(0).locator('.similar-card__title');
-        const cardTitleBox = await box(cardTitle);
-        expect(cardTitleBox.y).toBeCloseTo(posterBox.y + posterBox.height, 0);
-        expect(await css(cardTitle, 'font-size')).toBe('13px');
-        expect(await css(cardTitle, 'line-height')).toBe('17.55px');
-        expect(await css(cardTitle, '-webkit-line-clamp')).toBe('2');
-        expect(await css(cardTitle, 'color')).toBe('rgb(238, 238, 242)');
-        const year = cards.nth(0).locator('.similar-card__year');
-        await expect(year).toHaveText('2018');
-        expect(await css(year, 'font-size')).toBe('12px');
-        expect(await css(year, 'color')).toBe('rgb(148, 148, 164)');
+            // A film in no saga: no row, and nothing left of the last one.
+            await page.goBack();
+            await expect(page.locator('.details__title')).toContainText(
+                'Black Harbor',
+                { timeout: 20_000 }
+            );
+            await similar
+                .locator('.similar-card')
+                .filter({ hasText: 'Signal Nine' })
+                .click();
+            await expect(page.locator('.details__title')).toContainText(
+                'Signal Nine',
+                { timeout: 20_000 }
+            );
+            await expect(similar.locator('.similar-card').first()).toHaveText(
+                /Black Harbor/,
+                { timeout: 20_000 }
+            );
+            await expect(saga).toHaveCount(0);
+        });
 
-        // Hovered, the title takes the iris text colour; the poster stays.
-        await cards.nth(0).hover();
-        await expect
-            .poll(() => css(cardTitle, 'color'))
-            .toBe('rgb(149, 123, 255)');
-        expect(await css(poster, 'transform')).toBe('none');
-        await page.mouse.move(1, 1);
+        await test.step('« Titres similaires » is the old row, right under the head', async () => {
+            const rail = page.getByTestId('tmdb-similar');
+            const cards = rail.locator('.similar-card');
+            await expect(cards.first()).toBeVisible({ timeout: 20_000 });
+            await expect(cards).toHaveCount(titles.length);
+
+            // The first row under the head, 28 px below it, on the head's gutter
+            // (67.2 px here): `.relatedRow` right after `.detailHead`.
+            const head = page.locator('app-content-hero .hero__content');
+            await waitForSheetHeadSettled(page);
+            const headBox = await box(head);
+            const extras = page.locator('.shell__extras [detail-extras]');
+            expect(
+                await extras.evaluate((element) =>
+                    element.firstElementChild?.tagName.toLowerCase()
+                )
+            ).toBe('app-similar-rail');
+            const heading = rail.locator('.section-header__title');
+            await expect(heading).toHaveText('Similar titles');
+            const headingBox = await box(heading);
+            expect(headingBox.x).toBeCloseTo(67.2, 0);
+            // This row overflows: its 30 px arrows, IPTVnator's, make its line
+            // taller than the 22.5 px title, centred on it. The old gaps (28 px
+            // above, 12 px below) are the line's.
+            const line = await box(rail.locator('app-detail-section-header'));
+            expect(line.height).toBeCloseTo(30, 0);
+            expect(line.y - (headBox.y + headBox.height)).toBeCloseTo(28, 0);
+            expect(headingBox.y + headingBox.height / 2).toBeCloseTo(
+                line.y + line.height / 2,
+                0
+            );
+            // `.sectionTitle`: 15 px, 600, -0.01em, the text ink; 22.5 px high.
+            expect(headingBox.height).toBeCloseTo(22.5, 0);
+            expect(await css(heading, 'font-size')).toBe('15px');
+            expect(await css(heading, 'font-weight')).toBe('600');
+            expect(await css(heading, 'letter-spacing')).toBe('-0.15px');
+            expect(await css(heading, 'color')).toBe('rgb(238, 238, 242)');
+
+            // `.rowItem`: 132 px, 14 px apart, 12 px under the title's line.
+            const first = await box(cards.nth(0));
+            const second = await box(cards.nth(1));
+            expect(first.x).toBeCloseTo(67.2, 0);
+            expect(first.width).toBeCloseTo(132, 0);
+            expect(second.x - first.x).toBeCloseTo(146, 0);
+            expect(first.y - (line.y + line.height)).toBeCloseTo(12, 0);
+
+            // `.poster`: 132 × 198, radius 14, the #24242e line, no shadow.
+            const poster = cards.nth(0).locator('.similar-card__poster');
+            const posterBox = await box(poster);
+            expect(posterBox.width).toBeCloseTo(132, 0);
+            expect(posterBox.height).toBeCloseTo(198, 0);
+            expect(await css(poster, 'border-top-left-radius')).toBe('14px');
+            expect(await css(poster, 'border-top')).toBe(
+                '1px solid rgb(36, 36, 46)'
+            );
+            expect(await css(poster, 'box-shadow')).toBe('none');
+
+            // `.mediaTitle` right under the poster: 13 px, 1.35, two lines at
+            // most; `.muted.small`: 12 px in the dim ink.
+            const cardTitle = cards.nth(0).locator('.similar-card__title');
+            const cardTitleBox = await box(cardTitle);
+            expect(cardTitleBox.y).toBeCloseTo(
+                posterBox.y + posterBox.height,
+                0
+            );
+            expect(await css(cardTitle, 'font-size')).toBe('13px');
+            expect(await css(cardTitle, 'line-height')).toBe('17.55px');
+            expect(await css(cardTitle, '-webkit-line-clamp')).toBe('2');
+            expect(await css(cardTitle, 'color')).toBe('rgb(238, 238, 242)');
+            const year = cards.nth(0).locator('.similar-card__year');
+            await expect(year).toHaveText('2018');
+            expect(await css(year, 'font-size')).toBe('12px');
+            expect(await css(year, 'color')).toBe('rgb(148, 148, 164)');
+
+            // Hovered, the title takes the iris text colour; the poster stays.
+            await cards.nth(0).hover();
+            await expect
+                .poll(() => css(cardTitle, 'color'))
+                .toBe('rgb(149, 123, 255)');
+            expect(await css(poster, 'transform')).toBe('none');
+            await page.mouse.move(1, 1);
+        });
+
+        // 4.2 f (Hugo, 24 Nov 2026 at 20:23: « commence par la série 1 »): a
+        // sheet's rows (« Titres similaires », the cast) scrolled sideways
+        // with no bar at all, IPTVnator's `scrollbar-width: none`; the old row
+        // (`.relatedRow .rowScroll`, styles.css:3129-3135) kept a thin one,
+        // and set no `scrollbar-color` (styles.css:421): the system's thin
+        // bar.
+        await test.step('its row overflows, with the old thin bar', async () => {
+            const scroller = similar.locator('.rail__scroller');
+            await expect
+                .poll(() => css(scroller, 'scrollbar-width'))
+                .toBe('thin');
+            await expect
+                .poll(() => css(scroller, 'scrollbar-color'))
+                .toBe('auto');
+            const bar = await scroller.evaluate((element: HTMLElement) => ({
+                overflows: element.scrollWidth > element.clientWidth,
+                height: element.offsetHeight - element.clientHeight,
+            }));
+            expect(bar.overflows).toBe(true);
+            // The engine's thin bar, measured on 25 Nov 2026 (10 px; 0 while
+            // IPTVnator hid it). The old app's own 16 px bar
+            // (styles.css:423-426) never drew here: a `scrollbar-width` drops
+            // the `::-webkit-scrollbar` rules (Chromium 121+; the old Electron
+            // 44, ours 43).
+            expect(bar.height).toBe(10);
+        });
+
+        // S2-16: in a French app, a film's sheet showed English words — a
+        // genre (« Reality », which TMDB leaves untranslated in French, as
+        // providers write their own genres) and TMDB's role words (« Uncle
+        // Jules », « Aunt Rose » on « Le Château de ma mère »; the exe, 23 Nov
+        // 2026). They are French-worded now; a character's name stays as TMDB
+        // wrote it. The language, a setting, changes last.
+        await test.step('in French, its genres and TMDB’s role words are French, the names kept', async () => {
+            await openSettings(page);
+            await page.getByTestId('select-language').click();
+            await page.getByTestId('fr').click();
+            await saveSettings(page);
+            await page.goBack();
+            await expect(page).toHaveURL(/\/workspace\/xtreams\//);
+            await openBlackHarbor(page);
+
+            // TMDB's genres, French-worded: « Reality » no more.
+            const genres = page
+                .locator('app-meta-chip .meta-chip__list')
+                .filter({ hasText: 'Drame' });
+            await expect(genres).toHaveText('Téléréalité, Drame', {
+                timeout: 20_000,
+            });
+
+            // TMDB's role words in French, the character's name as written —
+            // read person by person: the provider's director may come first.
+            const cast = page.getByTestId('detail-cast-crew');
+            const roleOf = (name: string) =>
+                cast
+                    .locator('.person')
+                    .filter({
+                        has: page.locator('.person__name', { hasText: name }),
+                    })
+                    .locator('.person__role');
+            await expect(roleOf('Philippe Caubère')).toHaveText('Oncle Jules', {
+                timeout: 20_000,
+            });
+            await expect(roleOf('Nathalie Roussel')).toHaveText(
+                'Dans son propre rôle (voix)'
+            );
+            await expect(roleOf('Julien Ciamaca')).toHaveText('Marcel');
+            await cast.scrollIntoViewIfNeeded();
+            await page.screenshot({
+                path: test.info().outputPath('fiche-mots-francais.png'),
+            });
+        });
     } finally {
         await closeElectronApp(app);
     }

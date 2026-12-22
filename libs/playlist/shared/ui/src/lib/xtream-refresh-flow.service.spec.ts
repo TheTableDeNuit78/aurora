@@ -12,8 +12,8 @@ import {
     DbOperationEvent,
     PlaybackPositionService,
     SourceActivityService,
-    XtreamDailyRefreshService,
 } from '@iptvnator/services';
+import { XtreamDailyRefreshService } from '@iptvnator/services/xtream-daily-refresh';
 import {
     CONNECTIVITY_GUARD_RESET,
     PlaylistMeta,
@@ -42,6 +42,11 @@ function createPlaylistMeta(
         ...overrides,
     } as PlaylistMeta;
 }
+
+/** What the database holds of the account, type by type. */
+const titles = (
+    held: Partial<Record<'live' | 'movie' | 'series', number>>
+) => ({ live: 0, movie: 0, series: 0, ...held });
 
 /**
  * Records the reporter contract as the flow exercises it. `overrides` replaces
@@ -90,6 +95,8 @@ describe('XtreamRefreshFlowService', () => {
         deleteXtreamPlaylistContent: jest.Mock;
         updateXtreamPlaylistDetails: jest.Mock;
         hasXtreamContent: jest.Mock;
+        hasXtreamCategories: jest.Mock;
+        countContent: jest.Mock;
     };
     let dataService: { sendIpcEvent: jest.Mock };
     let dialogService: { openConfirmDialog: jest.Mock };
@@ -129,6 +136,8 @@ describe('XtreamRefreshFlowService', () => {
             }),
             updateXtreamPlaylistDetails: jest.fn().mockResolvedValue(true),
             hasXtreamContent: jest.fn().mockResolvedValue(false),
+            hasXtreamCategories: jest.fn().mockResolvedValue(false),
+            countContent: jest.fn().mockResolvedValue(titles({})),
         };
         dataService = {
             sendIpcEvent: jest.fn((event: string) => {
@@ -803,38 +812,72 @@ describe('XtreamRefreshFlowService', () => {
             ).not.toHaveBeenCalled();
         });
 
-        it('hands over to the re-import when a type unticked since its import still holds its catalog', async () => {
+        it('updates in place, asks nothing and leaves alone a type unticked since its import that still holds its catalog (C597 B)', async () => {
             const { reporter, runs } = createReporter();
             const item = createPlaylistMeta({ xtreamContentTypes: ['movie'] });
-            // Films ticked; Direct unticked but still stored; Séries empty.
-            databaseService.hasXtreamContent.mockImplementation(
-                (_id: string, type: string) => Promise.resolve(type === 'live')
+            // Films ticked; Direct unticked, its channels still stored.
+            databaseService.countContent.mockResolvedValue(
+                titles({ live: 40, movie: 12 })
             );
-
-            await service.refresh(item, reporter);
-
-            expect(dailyRefresh.updateAccount).not.toHaveBeenCalled();
-            expect(dialogService.openConfirmDialog).toHaveBeenCalledTimes(1);
-            expect(databaseService.hasXtreamContent.mock.calls).toEqual([
-                [item._id, 'live'],
-            ]);
-            await confirmPromise;
-            expect(new Set(runs.map(({ mode }) => mode))).toEqual(
-                new Set(['update', 'reimport'])
-            );
-
-            // Once that catalog is gone, the next « Actualiser » is in place.
-            databaseService.hasXtreamContent.mockResolvedValue(false);
-            dailyRefresh.updateAccount.mockResolvedValueOnce({
+            dailyRefresh.updateAccount.mockResolvedValue({
                 status: 'done',
                 outcome: { types: [] },
                 updateDate: 1,
                 shrunk: [],
                 changed: false,
             });
+
+            // The next one too: it used to ask again every time.
             await service.refresh(item, reporter);
-            expect(dailyRefresh.updateAccount).toHaveBeenCalledTimes(1);
-            expect(dialogService.openConfirmDialog).toHaveBeenCalledTimes(1);
+            await service.refresh(item, reporter);
+
+            expect(dailyRefresh.updateAccount.mock.calls).toEqual([
+                [item],
+                [item],
+            ]);
+            expect(dialogService.openConfirmDialog).not.toHaveBeenCalled();
+            expect(
+                databaseService.deleteXtreamPlaylistContent
+            ).not.toHaveBeenCalled();
+            expect(router.navigate).not.toHaveBeenCalled();
+            // Its titles are not even counted.
+            expect(databaseService.countContent).not.toHaveBeenCalled();
+            expect(new Set(runs.map(({ mode }) => mode))).toEqual(
+                new Set(['update'])
+            );
+        });
+
+        it('says there is nothing to update with nothing ticked: nothing asked, read or emptied, the button never held (C597 B)', async () => {
+            const { reporter, calls } = createReporter();
+            // Every type unticked since its import, all still stored.
+            databaseService.countContent.mockResolvedValue(
+                titles({ live: 40, movie: 12, series: 9 })
+            );
+            // What the update answers when no type is ticked.
+            dailyRefresh.updateAccount.mockResolvedValue({
+                status: 'skipped',
+                reason: 'not-imported',
+            });
+
+            await service.refresh(
+                createPlaylistMeta({ xtreamContentTypes: [] }),
+                reporter
+            );
+
+            expect(snackBar.open.mock.calls).toEqual([
+                [
+                    'HOME.PLAYLISTS.REFRESH_XTREAM_DIALOG.NOTHING_SELECTED',
+                    undefined,
+                    { duration: 6000 },
+                ],
+            ]);
+            expect(calls).toEqual([]);
+            expect(dailyRefresh.updateAccount).not.toHaveBeenCalled();
+            expect(dialogService.openConfirmDialog).not.toHaveBeenCalled();
+            expect(
+                databaseService.deleteXtreamPlaylistContent
+            ).not.toHaveBeenCalled();
+            expect(router.navigate).not.toHaveBeenCalled();
         });
 
         it('stays in place while a backup’s history or hidden categories wait for their items: the update applies them (C219 b)', async () => {
@@ -895,43 +938,336 @@ describe('XtreamRefreshFlowService', () => {
             expect(localStorage.getItem(key)).toBe('{bad');
         });
 
-        it('hands over to the re-import when a ticked type’s import failed, was stopped or never ran — not while it runs', async () => {
-            const { reporter } = createReporter();
-            const item = createPlaylistMeta({
-                xtreamContentTypes: ['live', 'movie'],
-            });
-            let confirms = 0;
-            for (const status of ['failed', 'cancelled', 'idle'] as const) {
-                databaseService.getXtreamImportStatus.mockImplementation(
-                    (_id: string, type: string) =>
-                        Promise.resolve(type === 'live' ? status : 'completed')
-                );
-                await service.refresh(item, reporter);
-                confirms += 1;
-                expect(dailyRefresh.updateAccount).not.toHaveBeenCalled();
-                expect(dialogService.openConfirmDialog).toHaveBeenCalledTimes(
-                    confirms
-                );
-                await confirmPromise;
-            }
-
-            // Running: the busy guard waits for it; the update stays in place.
-            databaseService.getXtreamImportStatus.mockImplementation(
-                (_id: string, type: string) =>
-                    Promise.resolve(type === 'live' ? 'importing' : 'completed')
-            );
-            dailyRefresh.updateAccount.mockResolvedValueOnce({
+        describe('a ticked type whose import did not finish (C220 b)', () => {
+            const dialogKey = (name: string) =>
+                `HOME.PLAYLISTS.REFRESH_XTREAM_DIALOG.${name}`;
+            const updatedInPlace = () => ({
                 status: 'done',
                 outcome: { types: [] },
                 updateDate: 1,
                 shrunk: [],
                 changed: false,
             });
-            await service.refresh(item, reporter);
-            expect(dailyRefresh.updateAccount).toHaveBeenCalledTimes(1);
-            expect(dialogService.openConfirmDialog).toHaveBeenCalledTimes(
-                confirms
+            const emptiedTypes = () =>
+                databaseService.deleteXtreamPlaylistContent.mock.calls.map(
+                    ([, options]) => options.contentTypes
+                );
+            // Films finished; Direct left with this status.
+            const directLeft = (status: string) =>
+                databaseService.getXtreamImportStatus.mockImplementation(
+                    (_id: string, type: string) =>
+                        Promise.resolve(type === 'live' ? status : 'completed')
+                );
+
+            it.each(['failed', 'cancelled', 'idle'] as const)(
+                'imports a type left « %s » on its own: no confirmation, the finished catalog updated in place and never emptied',
+                async (status) => {
+                    const { reporter, calls, runs } = createReporter();
+                    const item = createPlaylistMeta({
+                        xtreamContentTypes: ['live', 'movie'],
+                    });
+                    directLeft(status);
+                    // A failed or stopped import kept what it had saved of
+                    // Direct; one that never ran saved nothing.
+                    const leftovers = status !== 'idle';
+                    databaseService.hasXtreamCategories.mockImplementation(
+                        (_id: string, type: string) =>
+                            Promise.resolve(leftovers && type === 'live')
+                    );
+                    dailyRefresh.updateAccount.mockResolvedValueOnce(
+                        updatedInPlace()
+                    );
+                    localStorage.setItem(
+                        'xtream-init-cancelled:playlist-1',
+                        'true'
+                    );
+                    const prepare = jest.spyOn(
+                        TestBed.inject(XtreamDeferredCatalogRestoreService),
+                        'prepare'
+                    );
+
+                    await service.refresh(item, reporter);
+
+                    expect(
+                        dialogService.openConfirmDialog
+                    ).not.toHaveBeenCalled();
+                    // Films updated in place first, as when all is finished.
+                    expect(dailyRefresh.updateAccount.mock.calls).toEqual([
+                        [item],
+                    ]);
+                    // Only Direct's leftovers are emptied, never Films.
+                    expect(emptiedTypes()).toEqual(leftovers ? [['live']] : []);
+                    if (leftovers) {
+                        // Their user data parked before anything is deleted.
+                        expect(
+                            databaseService.setAppState
+                        ).toHaveBeenCalledWith(
+                            'xtream-history-recovery:playlist-1',
+                            expect.any(String)
+                        );
+                        expect(
+                            databaseService.setAppState.mock
+                                .invocationCallOrder[0]
+                        ).toBeLessThan(
+                            databaseService.deleteXtreamPlaylistContent.mock
+                                .invocationCallOrder[0]
+                        );
+                        expect(
+                            localStorage.getItem('xtream-restore-playlist-1')
+                        ).not.toBeNull();
+                        // Parked for Direct alone: Films is not emptied.
+                        expect(prepare.mock.calls[0]?.[2]).toEqual(['live']);
+                    } else {
+                        // Nothing to empty: nothing parked either.
+                        expect(prepare).not.toHaveBeenCalled();
+                        expect(
+                            databaseService.setAppState
+                        ).not.toHaveBeenCalled();
+                        expect(
+                            localStorage.getItem('xtream-restore-playlist-1')
+                        ).toBeNull();
+                    }
+                    // A new day re-opens the account on its route, on Direct,
+                    // a stopped import no longer holding it back.
+                    const { updateDate } =
+                        databaseService.updateXtreamPlaylistDetails.mock
+                            .calls[0][0];
+                    expect(updateDate).toEqual(expect.any(Number));
+                    expect(
+                        store.dispatch.mock.calls.at(-1)?.[0].playlist
+                    ).toEqual({ ...item, updateDate });
+                    expect(router.navigate).toHaveBeenCalledWith([
+                        '/workspace',
+                        'xtreams',
+                        item._id,
+                        'live',
+                    ]);
+                    expect(
+                        localStorage.getItem('xtream-init-cancelled:playlist-1')
+                    ).toBeNull();
+                    expect(calls).toEqual(['begin', 'end', 'begin', 'end']);
+                    expect(runs.map(({ mode }) => mode)).toEqual([
+                        'update',
+                        'update',
+                        'reimport',
+                        'reimport',
+                    ]);
+                    // Not « up to date » while Direct is still to import.
+                    expect(
+                        snackBar.open.mock.calls.map(([message]) => message)
+                    ).toEqual([dialogKey('UPDATING'), dialogKey('STARTED')]);
+                }
             );
+
+            it('imports only that type again, and asks nothing, when an unticked type still holds its catalog besides (C597 B)', async () => {
+                const { reporter } = createReporter();
+                const item = createPlaylistMeta({
+                    xtreamContentTypes: ['movie', 'series'],
+                });
+                // Direct unticked but still stored; Films failed; Séries
+                // finished.
+                databaseService.countContent.mockResolvedValue(
+                    titles({ live: 40, series: 9 })
+                );
+                databaseService.getXtreamImportStatus.mockImplementation(
+                    (_id: string, type: string) =>
+                        Promise.resolve(
+                            type === 'movie' ? 'failed' : 'completed'
+                        )
+                );
+                // What the failed import of Films had saved.
+                databaseService.hasXtreamCategories.mockImplementation(
+                    (_id: string, type: string) =>
+                        Promise.resolve(type !== 'series')
+                );
+                dailyRefresh.updateAccount.mockResolvedValueOnce(
+                    updatedInPlace()
+                );
+
+                await service.refresh(item, reporter);
+
+                expect(dialogService.openConfirmDialog).not.toHaveBeenCalled();
+                // Séries in place, then Films alone emptied and imported:
+                // neither Séries nor the unticked Direct.
+                expect(dailyRefresh.updateAccount.mock.calls).toEqual([[item]]);
+                expect(emptiedTypes()).toEqual([['movie']]);
+                expect(router.navigate).toHaveBeenCalledWith([
+                    '/workspace',
+                    'xtreams',
+                    item._id,
+                    'vod',
+                ]);
+            });
+
+            it('starts nothing again for a type still importing: the update stays in place', async () => {
+                const { reporter } = createReporter();
+                const item = createPlaylistMeta({
+                    xtreamContentTypes: ['live', 'movie'],
+                });
+                directLeft('importing');
+                dailyRefresh.updateAccount.mockResolvedValueOnce(
+                    updatedInPlace()
+                );
+
+                await service.refresh(item, reporter);
+
+                expect(dailyRefresh.updateAccount).toHaveBeenCalledTimes(1);
+                expect(dialogService.openConfirmDialog).not.toHaveBeenCalled();
+                expect(
+                    databaseService.deleteXtreamPlaylistContent
+                ).not.toHaveBeenCalled();
+                expect(
+                    databaseService.updateXtreamPlaylistDetails
+                ).not.toHaveBeenCalled();
+                expect(router.navigate).not.toHaveBeenCalled();
+                expect(
+                    snackBar.open.mock.calls.map(([message]) => message)
+                ).toEqual([dialogKey('UPDATING'), dialogKey('UPDATED')]);
+            });
+
+            it.each<{
+                name: string;
+                answer: () => Promise<unknown>;
+                message: string;
+            }>([
+                {
+                    name: 'a failed update',
+                    answer: () => Promise.reject(new Error('offline')),
+                    message: 'ERROR',
+                },
+                {
+                    name: 'a list not read',
+                    answer: () =>
+                        Promise.resolve({
+                            status: 'done',
+                            outcome: { types: [] },
+                            shrunk: [],
+                            changed: false,
+                        }),
+                    message: 'NOT_READ',
+                },
+                {
+                    name: 'a refused short list',
+                    answer: () =>
+                        Promise.resolve({
+                            status: 'done',
+                            outcome: { types: [] },
+                            shrunk: ['movie'],
+                            changed: true,
+                        }),
+                    message: 'SHRUNK',
+                },
+            ])(
+                'still imports the type after $name, without covering its message',
+                async ({ answer, message }) => {
+                    jest.spyOn(console, 'error').mockImplementation(
+                        () => undefined
+                    );
+                    snackBar.open.mockReturnValue({
+                        onAction: () => new Subject<void>(),
+                    });
+                    const { reporter } = createReporter();
+                    const item = createPlaylistMeta({
+                        xtreamContentTypes: ['live', 'movie'],
+                    });
+                    directLeft('failed');
+                    dailyRefresh.updateAccount.mockImplementationOnce(answer);
+
+                    await service.refresh(item, reporter);
+
+                    expect(
+                        dialogService.openConfirmDialog
+                    ).not.toHaveBeenCalled();
+                    expect(router.navigate).toHaveBeenCalledWith([
+                        '/workspace',
+                        'xtreams',
+                        item._id,
+                        'live',
+                    ]);
+                    expect(
+                        snackBar.open.mock.calls.map(([text]) => text)
+                    ).toEqual([dialogKey('UPDATING'), dialogKey(message)]);
+                }
+            );
+
+            it('asks first for a restore waiting or an older main process, imports nothing for a busy or non-Xtream source, and imports alone when nothing is finished', async () => {
+                const { reporter } = createReporter();
+                const item = createPlaylistMeta({
+                    xtreamContentTypes: ['live', 'movie'],
+                });
+                directLeft('failed');
+                for (const answer of [
+                    { status: 'skipped', reason: 'restore' },
+                    { status: 'unsupported' },
+                    { status: 'skipped', reason: 'busy' },
+                    { status: 'skipped', reason: 'not-xtream' },
+                ]) {
+                    dailyRefresh.updateAccount.mockResolvedValueOnce(answer);
+                    await service.refresh(item, reporter);
+                    await confirmPromise;
+                    confirmPromise = undefined;
+                    // Each answer on its own: no state parked by the last.
+                    localStorage.clear();
+                }
+                expect(dialogService.openConfirmDialog).toHaveBeenCalledTimes(
+                    2
+                );
+                // The two confirmed re-imports emptied every ticked type.
+                expect(emptiedTypes()).toEqual([
+                    ['live', 'movie'],
+                    ['live', 'movie'],
+                ]);
+                expect(router.navigate).toHaveBeenCalledTimes(2);
+
+                // Nothing finished: Films failed too, with rows left behind;
+                // Direct never saved any. Imported on their own, unasked.
+                databaseService.getXtreamImportStatus.mockResolvedValue(
+                    'failed'
+                );
+                databaseService.hasXtreamContent.mockImplementation(
+                    (_id: string, type: string) =>
+                        Promise.resolve(type === 'movie')
+                );
+                dailyRefresh.updateAccount.mockResolvedValueOnce({
+                    status: 'skipped',
+                    reason: 'not-imported',
+                });
+                await service.refresh(item, reporter);
+
+                expect(dialogService.openConfirmDialog).toHaveBeenCalledTimes(
+                    2
+                );
+                expect(emptiedTypes().at(-1)).toEqual(['movie']);
+                expect(router.navigate).toHaveBeenCalledTimes(3);
+                expect(router.navigate.mock.calls.at(-1)?.[0]).toEqual([
+                    '/workspace',
+                    'xtreams',
+                    item._id,
+                    'vod',
+                ]);
+            });
+
+            it('stays on the section it was refreshed from while the type imports', async () => {
+                const { reporter } = createReporter();
+                const item = createPlaylistMeta({
+                    xtreamContentTypes: ['live', 'series'],
+                });
+                router.url = `/workspace/xtreams/${item._id}/series`;
+                directLeft('cancelled');
+                dailyRefresh.updateAccount.mockResolvedValueOnce(
+                    updatedInPlace()
+                );
+
+                await service.refresh(item, reporter);
+
+                expect(router.navigate).toHaveBeenCalledWith([
+                    '/workspace',
+                    'xtreams',
+                    item._id,
+                    'series',
+                ]);
+                expect(dialogService.openConfirmDialog).not.toHaveBeenCalled();
+            });
         });
 
         it('a refused short list offers « Appliquer quand même »: nothing applies without the click, which updates again with those catalogs accepted (C221 c)', async () => {

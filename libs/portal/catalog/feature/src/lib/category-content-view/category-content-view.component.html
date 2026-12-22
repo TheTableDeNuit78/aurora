@@ -46,7 +46,42 @@
                                     inputs: showcase.inputs()
                                 "
                             />
+                        } @else {
+                            <!-- 3R-TEL-FILMS-SAUT-IMPORT-F5: on a phone, the
+                                 showcase's place while its code loads (the
+                                 app opened on Films), its skeleton's own
+                                 cards — nothing below moves when it lands.
+                                 The PC draws nothing (the stylesheet). -->
+                            <div
+                                class="catalog-showcase-placeholder"
+                                data-test-id="catalog-showcase-placeholder"
+                                aria-hidden="true"
+                            >
+                                <div
+                                    class="catalog-showcase-placeholder__track"
+                                >
+                                    <span
+                                        class="catalog-showcase-placeholder__card"
+                                    ></span>
+                                    <span
+                                        class="catalog-showcase-placeholder__card"
+                                    ></span>
+                                </div>
+                                <div
+                                    class="catalog-showcase-placeholder__points"
+                                ></div>
+                            </div>
                         }
+                    }
+                    <!-- C276 a: with no showcase above it (a search, the
+                         showcase loading), the top of the title, watched
+                         to tell the bar nothing is under it yet. -->
+                    @if (!(showcase.visible() && showcase.component())) {
+                        <div
+                            #titleBarMark
+                            class="catalog-page-title-mark"
+                            aria-hidden="true"
+                        ></div>
                     }
                     <h1 class="catalog-page-title">
                         {{ showcase.titleKey() | translate }}
@@ -94,229 +129,361 @@
                             />
                         </label>
                     }
-                    @if (showcase.mode()) {
-                        <ng-container *ngTemplateOutlet="sortLists" />
-                        <button
-                            type="button"
-                            class="catalog-toolbar__button"
-                            data-test-id="catalog-refresh"
-                            [class.is-busy]="toolbar.refreshing()"
-                            [attr.aria-busy]="toolbar.refreshing()"
-                            [disabled]="!toolbar.canRefresh()"
-                            (click)="toolbar.refresh()"
-                            [matTooltip]="
-                                'WORKSPACE.SHOWCASE_TOOLBAR.REFRESH_TOOLTIP'
-                                    | translate
-                            "
-                        >
-                            <mat-icon aria-hidden="true" svgIcon="refresh" />
-                            <span>{{
-                                (toolbar.refreshing()
-                                    ? 'WORKSPACE.SHOWCASE_TOOLBAR.REFRESHING'
-                                    : 'WORKSPACE.SHOWCASE_TOOLBAR.REFRESH'
-                                ) | translate
-                            }}</span>
-                        </button>
-                        <button
-                            type="button"
-                            class="catalog-toolbar__button"
-                            data-test-id="catalog-manage-categories"
-                            [attr.aria-label]="
-                                'WORKSPACE.CONTEXT.MANAGE_CATEGORIES'
-                                    | translate
-                            "
-                            [disabled]="!toolbar.canManageCategories()"
-                            [class.is-on]="toolbar.categoriesShown() !== null"
-                            (click)="toolbar.manageCategories()"
-                            [matTooltip]="
-                                'WORKSPACE.SHOWCASE_TOOLBAR.CATEGORIES_TOOLTIP'
-                                    | translate
-                            "
-                        >
-                            <mat-icon aria-hidden="true" svgIcon="tune" />
-                            <!-- The old « Catégories (N) » while some are
-                                 masked (C69 A). -->
-                            @let shown = toolbar.categoriesShown();
-                            @if (shown !== null) {
-                                <span>{{
-                                    'WORKSPACE.SHOWCASE_TOOLBAR.CATEGORIES_SHOWN'
-                                        | translate: { count: shown }
-                                }}</span>
-                            } @else {
-                                <span>{{
-                                    'WORKSPACE.SHOWCASE_TOOLBAR.CATEGORIES'
-                                        | translate
-                                }}</span>
-                            }
-                        </button>
-                        <!-- The old grid / list pill (C61 2 B; films.md
-                             § 2.2 point 5), kept for Films and Series apart. -->
-                        @let catalogView = showcase.catalogView.view();
+                    <!-- T-CATEGORIES-PASTILLES: on a phone held upright, the
+                         column's categories as one row of pills between the
+                         field and the tools, as its mock. The workspace lends
+                         them there only: the PC draws none. -->
+                    @if (showcase.mode() && toolbar.categories(); as cats) {
                         <div
-                            class="catalog-toolbar__views"
-                            role="group"
-                            data-test-id="catalog-view-toggle"
+                            class="catalog-category-pills"
+                            data-test-id="catalog-category-pills"
+                            role="list"
+                            [attr.aria-label]="
+                                'WORKSPACE.SHOWCASE_TOOLBAR.CATEGORIES'
+                                    | translate
+                            "
                         >
-                            <button
-                                type="button"
-                                data-test-id="catalog-view-grid"
-                                [class.is-on]="catalogView === 'grid'"
-                                [attr.aria-pressed]="catalogView === 'grid'"
-                                [attr.aria-label]="
-                                    'WORKSPACE.SHOWCASE_TOOLBAR.VIEW_GRID'
-                                        | translate
-                                "
-                                (click)="showcase.catalogView.setView('grid')"
+                            <span
+                                class="catalog-category-pills__item"
+                                role="listitem"
                             >
-                                <mat-icon aria-hidden="true" svgIcon="movie" />
-                            </button>
-                            <button
-                                type="button"
-                                data-test-id="catalog-view-list"
-                                [class.is-on]="catalogView === 'list'"
-                                [attr.aria-pressed]="catalogView === 'list'"
-                                [attr.aria-label]="
-                                    'WORKSPACE.SHOWCASE_TOOLBAR.VIEW_LIST'
-                                        | translate
-                                "
-                                (click)="showcase.catalogView.setView('list')"
+                                <button
+                                    type="button"
+                                    class="catalog-toolbar__button"
+                                    data-test-id="catalog-category-pills-all-list"
+                                    (click)="cats.openList()"
+                                >
+                                    <mat-icon
+                                        aria-hidden="true"
+                                        svgIcon="tune"
+                                    />
+                                    <span>{{
+                                        'WORKSPACE.SHOWCASE_TOOLBAR.CATEGORIES_SHOWN'
+                                            | translate: { count: cats.count() }
+                                    }}</span>
+                                </button>
+                            </span>
+                            <span
+                                class="catalog-category-pills__item"
+                                role="listitem"
                             >
-                                <mat-icon
-                                    aria-hidden="true"
-                                    svgIcon="playlist_play"
-                                />
-                            </button>
-                        </div>
-                        @if (catalogView === 'grid') {
-                            <!-- The old size pill (C61 2 B; films.md § 2.2
-                                 point 6), hidden in the list view: the
-                                 cover-size setting Settings shows. -->
-                            @let coverSize = showcase.coverSizes.current();
-                            <div
-                                class="catalog-toolbar__views catalog-toolbar__sizes"
-                                role="group"
-                                data-test-id="catalog-size-toggle"
-                                [attr.aria-label]="
-                                    'WORKSPACE.SHOWCASE_TOOLBAR.SIZES'
-                                        | translate
-                                "
-                            >
-                                @for (
-                                    size of showcase.coverSizes.options;
-                                    track size.value
-                                ) {
+                                <button
+                                    type="button"
+                                    class="catalog-toolbar__button catalog-category-pill"
+                                    data-test-id="catalog-category-pill"
+                                    data-category-id=""
+                                    [class.is-chosen]="cats.chosenId() === null"
+                                    [attr.aria-pressed]="
+                                        cats.chosenId() === null
+                                    "
+                                    (click)="cats.choose(null)"
+                                >
+                                    {{ 'WORKSPACE.CONTEXT.ALL' | translate }}
+                                </button>
+                            </span>
+                            @for (category of cats.items(); track category.id) {
+                                @let chosen = category.id === cats.chosenId();
+                                <span
+                                    class="catalog-category-pills__item"
+                                    role="listitem"
+                                >
                                     <button
                                         type="button"
-                                        [attr.data-test-id]="
-                                            'catalog-size-' + size.value
-                                        "
-                                        [class.is-on]="coverSize === size.value"
-                                        [attr.aria-pressed]="
-                                            coverSize === size.value
-                                        "
-                                        [attr.aria-label]="
-                                            size.labelKey | translate
-                                        "
-                                        [matTooltip]="size.labelKey | translate"
-                                        (click)="
-                                            showcase.coverSizes.set(size.value)
-                                        "
+                                        class="catalog-toolbar__button catalog-category-pill"
+                                        data-test-id="catalog-category-pill"
+                                        [attr.data-category-id]="category.id"
+                                        [class.is-chosen]="chosen"
+                                        [attr.aria-pressed]="chosen"
+                                        (click)="cats.choose(category.id)"
                                     >
-                                        <span
-                                            class="catalog-toolbar__cover"
-                                            aria-hidden="true"
-                                            [style.height.px]="size.height"
-                                            [style.width.px]="size.width"
-                                        ></span>
+                                        {{ category.label }}
                                     </button>
+                                </span>
+                            }
+                        </div>
+                    }
+                    @if (showcase.mode()) {
+                        <!-- The tools in one box: on the PC it draws no box
+                             of its own (`display: contents`), so the row stays
+                             as it was; on a phone held upright, one row of
+                             pills that slides sideways, as its mock
+                             (`category-showcase-phone.scss`). -->
+                        <div
+                            class="catalog-toolbar__tools"
+                            data-test-id="catalog-toolbar-tools"
+                        >
+                            <ng-container *ngTemplateOutlet="sortLists" />
+                            <!-- On a phone held upright, the two lists as
+                                 pills that open their sheet from the bottom
+                                 (T-FEUILLES-OUTILS, `catalog-phone-sheets.ts`);
+                                 hidden on the PC, which keeps its lists. -->
+                            @if (canSortContent()) {
+                                @let sortKey = phoneSheets.sortLabelKey();
+                                <button
+                                    type="button"
+                                    class="catalog-toolbar__button catalog-phone-menu"
+                                    data-test-id="catalog-sort-pill"
+                                    aria-haspopup="dialog"
+                                    [attr.aria-label]="
+                                        'WORKSPACE.SHOWCASE_TOOLBAR.SORT_PILL'
+                                            | translate
+                                                : { value: sortKey | translate }
+                                    "
+                                    (click)="phoneSheets.openSort()"
+                                >
+                                    <mat-icon
+                                        aria-hidden="true"
+                                        svgIcon="sort"
+                                    />
+                                    <span>{{ sortKey | translate }}</span>
+                                    <mat-icon
+                                        class="catalog-phone-menu__chevron"
+                                        aria-hidden="true"
+                                        svgIcon="expand_more"
+                                    />
+                                </button>
+                            }
+                            @if (watchFilter.canFilter()) {
+                                @let watchKey = phoneSheets.watchLabelKey();
+                                <button
+                                    type="button"
+                                    class="catalog-toolbar__button catalog-phone-menu"
+                                    data-test-id="catalog-watch-pill"
+                                    aria-haspopup="dialog"
+                                    [class.is-on]="watchFilter.active()"
+                                    [attr.aria-label]="
+                                        'WORKSPACE.SHOWCASE_TOOLBAR.WATCH_PILL'
+                                            | translate
+                                                : {
+                                                      value:
+                                                          watchKey | translate,
+                                                  }
+                                    "
+                                    (click)="phoneSheets.openWatch()"
+                                >
+                                    <mat-icon
+                                        aria-hidden="true"
+                                        svgIcon="visibility"
+                                    />
+                                    <span>{{ watchKey | translate }}</span>
+                                    <mat-icon
+                                        class="catalog-phone-menu__chevron"
+                                        aria-hidden="true"
+                                        svgIcon="expand_more"
+                                    />
+                                </button>
+                            }
+                            <button
+                                type="button"
+                                class="catalog-toolbar__button"
+                                data-test-id="catalog-refresh"
+                                [class.is-busy]="toolbar.refreshing()"
+                                [attr.aria-busy]="toolbar.refreshing()"
+                                [disabled]="!toolbar.canRefresh()"
+                                (click)="toolbar.refresh()"
+                                [matTooltip]="
+                                    'WORKSPACE.SHOWCASE_TOOLBAR.REFRESH_TOOLTIP'
+                                        | translate
+                                "
+                            >
+                                <mat-icon
+                                    aria-hidden="true"
+                                    svgIcon="refresh"
+                                />
+                                <span>{{
+                                    (toolbar.refreshing()
+                                        ? 'WORKSPACE.SHOWCASE_TOOLBAR.REFRESHING'
+                                        : 'WORKSPACE.SHOWCASE_TOOLBAR.REFRESH'
+                                    ) | translate
+                                }}</span>
+                            </button>
+                            <button
+                                type="button"
+                                class="catalog-toolbar__button"
+                                data-test-id="catalog-manage-categories"
+                                [attr.aria-label]="
+                                    'WORKSPACE.CONTEXT.MANAGE_CATEGORIES'
+                                        | translate
+                                "
+                                [disabled]="!toolbar.canManageCategories()"
+                                [class.is-on]="
+                                    toolbar.categoriesShown() !== null
+                                "
+                                (click)="toolbar.manageCategories()"
+                                [matTooltip]="
+                                    'WORKSPACE.SHOWCASE_TOOLBAR.CATEGORIES_TOOLTIP'
+                                        | translate
+                                "
+                            >
+                                <mat-icon aria-hidden="true" svgIcon="tune" />
+                                <!-- The old « Catégories (N) » while some are
+                                 masked (C69 A). -->
+                                @let shown = toolbar.categoriesShown();
+                                @if (shown !== null) {
+                                    <span>{{
+                                        'WORKSPACE.SHOWCASE_TOOLBAR.CATEGORIES_SHOWN'
+                                            | translate: { count: shown }
+                                    }}</span>
+                                } @else {
+                                    <span>{{
+                                        'WORKSPACE.SHOWCASE_TOOLBAR.CATEGORIES'
+                                            | translate
+                                    }}</span>
                                 }
+                            </button>
+                            <!-- The old grid / list pill (C61 2 B; films.md
+                             § 2.2 point 5), kept for Films and Series apart. -->
+                            @let catalogView = showcase.catalogView.view();
+                            <div
+                                class="catalog-toolbar__views"
+                                role="group"
+                                data-test-id="catalog-view-toggle"
+                            >
+                                <button
+                                    type="button"
+                                    data-test-id="catalog-view-grid"
+                                    [class.is-on]="catalogView === 'grid'"
+                                    [attr.aria-pressed]="catalogView === 'grid'"
+                                    [attr.aria-label]="
+                                        'WORKSPACE.SHOWCASE_TOOLBAR.VIEW_GRID'
+                                            | translate
+                                    "
+                                    (click)="
+                                        showcase.catalogView.setView('grid')
+                                    "
+                                >
+                                    <mat-icon
+                                        aria-hidden="true"
+                                        svgIcon="movie"
+                                    />
+                                </button>
+                                <button
+                                    type="button"
+                                    data-test-id="catalog-view-list"
+                                    [class.is-on]="catalogView === 'list'"
+                                    [attr.aria-pressed]="catalogView === 'list'"
+                                    [attr.aria-label]="
+                                        'WORKSPACE.SHOWCASE_TOOLBAR.VIEW_LIST'
+                                            | translate
+                                    "
+                                    (click)="
+                                        showcase.catalogView.setView('list')
+                                    "
+                                >
+                                    <mat-icon
+                                        aria-hidden="true"
+                                        svgIcon="playlist_play"
+                                    />
+                                </button>
                             </div>
-                        }
-                        <!-- No « Masquer les vus » any more, in Films, Series
+                            @if (catalogView === 'grid') {
+                                <!-- The old size pill (C61 2 B; films.md § 2.2
+                                 point 6), hidden in the list view: the
+                                 cover-size setting Settings shows. -->
+                                @let coverSize = showcase.coverSizes.current();
+                                <div
+                                    class="catalog-toolbar__views catalog-toolbar__sizes"
+                                    role="group"
+                                    data-test-id="catalog-size-toggle"
+                                    [attr.aria-label]="
+                                        'WORKSPACE.SHOWCASE_TOOLBAR.SIZES'
+                                            | translate
+                                    "
+                                >
+                                    @for (
+                                        size of showcase.coverSizes.options;
+                                        track size.value
+                                    ) {
+                                        <button
+                                            type="button"
+                                            [attr.data-test-id]="
+                                                'catalog-size-' + size.value
+                                            "
+                                            [class.is-on]="
+                                                coverSize === size.value
+                                            "
+                                            [attr.aria-pressed]="
+                                                coverSize === size.value
+                                            "
+                                            [attr.aria-label]="
+                                                size.labelKey | translate
+                                            "
+                                            [matTooltip]="
+                                                size.labelKey | translate
+                                            "
+                                            (click)="setCoverSize(size.value)"
+                                        >
+                                            <span
+                                                class="catalog-toolbar__cover"
+                                                aria-hidden="true"
+                                                [style.height.px]="size.height"
+                                                [style.width.px]="size.width"
+                                            ></span>
+                                        </button>
+                                    }
+                                </div>
+                            }
+                            <!-- No « Masquer les vus » any more, in Films, Series
                              or anywhere (Hugo, 29 Nov 2026 at 03:05): a
                              finished title stays, its « Vu » badge says it. -->
-                        <!-- The old « Masquer ceux qui ne répondent pas »
-                             (C72 A; films.md § 2.2): there once a film page
-                             opened has answered without a byte. -->
-                        @let muted = catalog.mutedTitles;
-                        @if (muted && muted.supported() && muted.count() > 0) {
-                            <button
-                                type="button"
-                                class="catalog-toolbar__button"
-                                data-test-id="catalog-hide-muted"
-                                [class.is-on]="muted.enabled()"
-                                [attr.aria-pressed]="muted.enabled()"
-                                (click)="muted.setEnabled(!muted.enabled())"
-                                [matTooltip]="
-                                    'WORKSPACE.SHOWCASE_TOOLBAR.HIDE_MUTED_TOOLTIP'
-                                        | translate
-                                "
-                            >
-                                <mat-icon
-                                    aria-hidden="true"
-                                    svgIcon="warning"
-                                />
-                                <span>{{
-                                    'WORKSPACE.SHOWCASE_TOOLBAR.HIDE_MUTED'
-                                        | translate: { count: muted.count() }
-                                }}</span>
-                            </button>
-                        }
-                        <!-- The old « Sans doublons » (C61 2 B; films.md
+                            <!-- The old « Sans doublons » (C61 2 B; films.md
                              § 2.2 point 9): each title once. -->
-                        @let merge = catalog.mergeDuplicates;
-                        @if (merge && merge.supported()) {
-                            <button
-                                type="button"
-                                class="catalog-toolbar__button"
-                                data-test-id="catalog-merge-duplicates"
-                                [class.is-on]="merge.enabled()"
-                                [attr.aria-pressed]="merge.enabled()"
-                                (click)="merge.setEnabled(!merge.enabled())"
-                                [matTooltip]="
-                                    'WORKSPACE.SHOWCASE_TOOLBAR.MERGE_DUPLICATES_TOOLTIP'
-                                        | translate
-                                "
-                            >
-                                <mat-icon
-                                    aria-hidden="true"
-                                    svgIcon="folder_sync"
-                                />
-                                <span>{{
-                                    'WORKSPACE.SHOWCASE_TOOLBAR.MERGE_DUPLICATES'
-                                        | translate
-                                }}</span>
-                            </button>
-                        }
-                        <!-- The old ghost chip (C73 B; films.md § 2.2 point
+                            @let merge = catalog.mergeDuplicates;
+                            @if (merge && merge.supported()) {
+                                <button
+                                    type="button"
+                                    class="catalog-toolbar__button"
+                                    data-test-id="catalog-merge-duplicates"
+                                    [class.is-on]="merge.enabled()"
+                                    [attr.aria-pressed]="merge.enabled()"
+                                    (click)="merge.setEnabled(!merge.enabled())"
+                                    [matTooltip]="
+                                        'WORKSPACE.SHOWCASE_TOOLBAR.MERGE_DUPLICATES_TOOLTIP'
+                                            | translate
+                                    "
+                                >
+                                    <mat-icon
+                                        aria-hidden="true"
+                                        svgIcon="folder_sync"
+                                    />
+                                    <span>{{
+                                        'WORKSPACE.SHOWCASE_TOOLBAR.MERGE_DUPLICATES'
+                                            | translate
+                                    }}</span>
+                                </button>
+                            }
+                            <!-- The old ghost chip (C73 B; films.md § 2.2 point
                              10): the titles hidden one by one, shown again. -->
-                        @let hiddenTitles = catalog.hiddenTitles;
-                        @if (
-                            hiddenTitles &&
-                            hiddenTitles.supported() &&
-                            hiddenTitles.count() > 0
-                        ) {
-                            <button
-                                type="button"
-                                class="catalog-toolbar__button catalog-toolbar__chip"
-                                data-test-id="catalog-hidden-titles"
-                                (click)="hiddenTitles.unhideShown()"
-                                [matTooltip]="
-                                    'WORKSPACE.SHOWCASE_TOOLBAR.HIDDEN_TITLES_TOOLTIP'
-                                        | translate
-                                "
-                            >
-                                <mat-icon
-                                    aria-hidden="true"
-                                    svgIcon="wifi_off"
-                                />
-                                <span>{{
-                                    'WORKSPACE.SHOWCASE_TOOLBAR.HIDDEN_TITLES'
-                                        | translate
-                                            : { count: hiddenTitles.count() }
-                                }}</span>
-                            </button>
-                        }
+                            @let hiddenTitles = catalog.hiddenTitles;
+                            @if (
+                                hiddenTitles &&
+                                hiddenTitles.supported() &&
+                                hiddenTitles.count() > 0
+                            ) {
+                                <button
+                                    type="button"
+                                    class="catalog-toolbar__button catalog-toolbar__chip"
+                                    data-test-id="catalog-hidden-titles"
+                                    (click)="hiddenTitles.unhideShown()"
+                                    [matTooltip]="
+                                        'WORKSPACE.SHOWCASE_TOOLBAR.HIDDEN_TITLES_TOOLTIP'
+                                            | translate
+                                    "
+                                >
+                                    <mat-icon
+                                        aria-hidden="true"
+                                        svgIcon="wifi_off"
+                                    />
+                                    <span>{{
+                                        'WORKSPACE.SHOWCASE_TOOLBAR.HIDDEN_TITLES'
+                                            | translate
+                                                : {
+                                                      count: hiddenTitles.count(),
+                                                  }
+                                    }}</span>
+                                </button>
+                            }
+                        </div>
                     }
                     <div class="category-meta">
                         <!-- The showcase's page title names the list: this
@@ -343,6 +510,18 @@
                                     ? toolbar.count()
                                     : categoryItemSubtitle();
                             {{ subtitle.key | translate: subtitle.params }}
+                            <!-- With the phone's pills, its mock names the
+                                 list after the count: « · Tout ». -->
+                            @if (showcase.mode() && toolbar.categories()) {
+                                <span data-test-id="catalog-result-scope"
+                                    >·
+                                    {{
+                                        selectedCategoryTitle() ??
+                                            ('WORKSPACE.CONTEXT.ALL'
+                                                | translate)
+                                    }}</span
+                                >
+                            }
                         </div>
                     </div>
                     <!-- Affiner is gone (C170 a, Hugo, 28 Nov 2026 at 21:35
@@ -414,11 +593,11 @@
                     </select>
                 }
             </ng-template>
-            @if (hideWatched.error()) {
+            @if (positionsLoad.error()) {
                 <div
                     class="catalog-progress-notice"
                     role="alert"
-                    [attr.aria-busy]="hideWatched.retrying()"
+                    [attr.aria-busy]="positionsLoad.retrying()"
                 >
                     <span>{{
                         'WORKSPACE.REFINE_HIDE_WATCHED_ERROR' | translate
@@ -426,13 +605,13 @@
                     <button
                         type="button"
                         mat-button
-                        [disabled]="hideWatched.retrying()"
-                        (click)="hideWatched.retry()"
+                        [disabled]="positionsLoad.retrying()"
+                        (click)="positionsLoad.retry()"
                     >
                         {{ 'RETRY' | translate }}
                     </button>
                 </div>
-            } @else if (hideWatched.supported() && hideWatched.loading()) {
+            } @else if (positionsLoad.supported() && positionsLoad.loading()) {
                 <div class="catalog-progress-notice" role="status">
                     {{ 'WORKSPACE.REFINE_WATCH_LOADING' | translate }}
                 </div>
@@ -445,15 +624,16 @@
                             'PORTALS.CATALOG_LOAD_ERROR.DESCRIPTION' | translate
                         "
                         [showActionButtons]="false"
-                    />
-                    <button
-                        mat-flat-button
-                        type="button"
-                        (click)="retryContent()"
                     >
-                        <mat-icon svgIcon="refresh" />
-                        {{ 'RETRY' | translate }}
-                    </button>
+                        <button
+                            type="button"
+                            class="catalog-load-error__retry"
+                            (click)="retryContent()"
+                        >
+                            <mat-icon svgIcon="refresh" />
+                            {{ 'RETRY' | translate }}
+                        </button>
+                    </app-playlist-error-view>
                 </section>
             } @else if (watchFilter.pending()) {
                 <div
@@ -515,23 +695,11 @@
                     [infiniteHasMore]="infiniteHasMore()"
                     [infiniteAppending]="infiniteAppending()"
                     [infiniteItemCount]="contentWithProgress().length"
-                    [infiniteResetKey]="
-                        gridResetKey() + hideWatched.resumeVersion()
-                    "
+                    [infiniteResetKey]="gridResetKey()"
                     (infiniteLoadMore)="onLoadMore()"
-                    (infiniteAutoFillStalled)="hideWatched.pause()"
                     [isLoading]="isPaginatedContentLoading()"
                     [isAppending]="infiniteAppending()"
                     [appendError]="infiniteAppendError()"
-                    [refinementActive]="
-                        hideWatched.active() || hideWatched.toolbar.emptied()
-                    "
-                    [refinementEmptyKey]="hideWatched.toolbar.emptyKey()"
-                    [refinementClearKey]="hideWatched.toolbar.clearKey()"
-                    [sourceHasMore]="sourceHasMore()"
-                    [loadMorePaused]="hideWatched.paused()"
-                    (continueLoading)="hideWatched.continueLoading()"
-                    (clearRefinement)="hideWatched.toolbar.clear()"
                     (retryLoadMore)="onRetryAppend()"
                     [items]="contentWithProgress()"
                     (itemClicked)="onItemClick($event)"
@@ -553,14 +721,9 @@
                     (favoriteToggled)="showcase.favorites?.toggle($event)"
                     (cardMenuRequested)="cardMenu.open($event)"
                     [seenHintKey]="
-                        cardActions?.supported()
+                        cardActions?.supported() && !phone()
                             ? 'WORKSPACE.SEEN_BADGE.HINT_MENU'
                             : 'WORKSPACE.SEEN_BADGE.HINT'
-                    "
-                    [mutedIds]="
-                        headerInGrid && catalog.mutedTitles?.supported()
-                            ? (catalog.mutedTitles?.ids() ?? null)
-                            : null
                     "
                     [countryScope]="
                         headerInGrid ? showcase.country.scope() : null

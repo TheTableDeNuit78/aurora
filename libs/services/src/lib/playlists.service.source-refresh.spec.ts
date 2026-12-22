@@ -6,8 +6,8 @@ import type {
 } from '@iptvnator/shared/interfaces';
 import { applySourceDefinition } from '@iptvnator/shared/interfaces/source-definition';
 import { PlaylistsService } from './playlists.service';
-import type { PlaylistDocumentStore } from './playlist-storage-backend';
 import type { DataService } from './data.service';
+import { memoryPlaylistStore } from './source-sync/memory-playlist-store.test-helpers';
 import { materializeSource } from './source-sync/source-materializer';
 import { SyncedPlaylistStore } from './source-sync/synced-playlist-store';
 
@@ -33,29 +33,26 @@ describe('shared M3U refresh authority', () => {
     ] as const)(
         'keeps the accepted definition after a delayed %s refresh (%j)',
         async (mode, edit, stale) => {
-            let row: Playlist = {
-                ...applySourceDefinition(before),
-                sourceSyncBase: before,
-                sourceSyncRevision: '"1"',
-                playlist: payload('Original'),
-                count: 1,
-                favorites: ['private'],
-            };
-            const local = {
-                dbGetAppPlaylist: async () => structuredClone(row),
-                dbGetAppState: async () => '1',
-                dbUpsertAppPlaylist: async (next: Playlist) => {
-                    row = structuredClone(next);
-                    return { success: true };
-                },
-            } as unknown as PlaylistDocumentStore;
+            const rows = new Map<string, Playlist>([
+                [
+                    before.id,
+                    {
+                        ...applySourceDefinition(before),
+                        sourceSyncBase: before,
+                        sourceSyncRevision: '"1"',
+                        playlist: payload('Original'),
+                        count: 1,
+                        favorites: ['private'],
+                    },
+                ],
+            ]);
             const request = jest.fn(async (command: SourceServerRequest) => ({
                 status: 200,
                 etag: '"3"',
                 body: command.source!,
             }));
             const store = new SyncedPlaylistStore(
-                local,
+                memoryPlaylistStore(rows, { dbGetAppState: async () => '1' }),
                 request,
                 (source, current) =>
                     materializeSource(source, current, {
@@ -87,7 +84,9 @@ describe('shared M3U refresh authority', () => {
             };
             const accepted = { ...before, ...edit };
             await store.project(accepted, '"2"');
-            const acceptedChannels = structuredClone(row.playlist);
+            const acceptedChannels = structuredClone(
+                rows.get(before.id)?.playlist
+            );
             if (mode === 'single')
                 await firstValueFrom(
                     service.updatePlaylist(before.id, downloaded)
@@ -95,6 +94,7 @@ describe('shared M3U refresh authority', () => {
             else
                 await firstValueFrom(service.updateManyPlaylists([downloaded]));
             expect(request).not.toHaveBeenCalled();
+            const row = rows.get(before.id);
             expect(row).toMatchObject({
                 url: accepted.url,
                 userAgent: accepted.userAgent,
@@ -103,7 +103,7 @@ describe('shared M3U refresh authority', () => {
                 sourceSyncRevision: '"2"',
                 favorites: ['private'],
             });
-            expect(row.playlist).toEqual(
+            expect(row?.playlist).toEqual(
                 stale ? acceptedChannels : downloaded.playlist
             );
         }

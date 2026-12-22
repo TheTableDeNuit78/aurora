@@ -13,6 +13,7 @@ import {
 import {
     CONNECTION_KEY,
     DISABLED_KEY,
+    isSourceBackendRequest,
     prepareSourceConnection,
     sourceConnection,
     sourceProfileName,
@@ -35,7 +36,9 @@ describe('source server selection and authorization', () => {
         globalThis.fetch = originalFetch;
     });
 
-    it('keeps the token in the tab while a disconnected browser starts locally', async () => {
+    // C233 a: kept on the device (a phone that scanned the PC's QR stays
+    // connected once its browser closed), no longer in the tab only.
+    it('keeps the token on the device while a disconnected browser starts locally', async () => {
         const connection = {
             apiUrl: 'https://nas.test/api',
             instanceId: 'nas',
@@ -49,9 +52,10 @@ describe('source server selection and authorization', () => {
         await prepareSourceConnection(connection.apiUrl);
         expect(sourceProfileName()).toBe('iptvnator');
         expect(probe).not.toHaveBeenCalled();
-        expect(sessionStorage.getItem(tokenKey(connection))).toBe(
+        expect(localStorage.getItem(tokenKey(connection))).toBe(
             'synthetic-token'
         );
+        expect(sessionStorage.getItem(tokenKey(connection))).toBeNull();
         expect(readSavedBrowserSourceConnection()).toEqual({
             ...connection,
             hasToken: true,
@@ -61,7 +65,41 @@ describe('source server selection and authorization', () => {
         await prepareSourceConnection(connection.apiUrl);
         expect(probe).not.toHaveBeenCalled();
         expect(readSavedBrowserSourceConnection()).toBeNull();
+        expect(localStorage.getItem(tokenKey(connection))).toBeNull();
         expect(sessionStorage.getItem(tokenKey(connection))).toBeNull();
+    });
+
+    it('stays authorized once the browser closed, and still reads a tab-only token', async () => {
+        const connection = {
+            apiUrl: 'https://nas.test/api',
+            instanceId: 'nas',
+        };
+        const instance = {
+            service: 'iptvnator',
+            apiVersion: 1,
+            storage: 'server',
+            instanceId: connection.instanceId,
+            capabilities: ['sources-v1'],
+        };
+        saveBrowserSourceConnection(connection, 'kept-token');
+        sessionStorage.clear(); // the phone's browser was closed
+        await prepareSourceConnection();
+        verifySourceInstance(instance);
+        expect(sourceAuthorization(`${connection.apiUrl}/v1/sources`)).toEqual({
+            Authorization: 'Bearer kept-token',
+        });
+
+        // A token IPTVnator left in the tab is newer: it is read first…
+        sessionStorage.setItem(tokenKey(connection), 'tab-token');
+        expect(sourceAuthorization(`${connection.apiUrl}/v1/sources`)).toEqual({
+            Authorization: 'Bearer tab-token',
+        });
+        // …and keeping a code moves it to the device, clearing the tab's.
+        saveBrowserSourceConnection(connection, 'new-token');
+        expect(sessionStorage.getItem(tokenKey(connection))).toBeNull();
+        expect(sourceAuthorization(`${connection.apiUrl}/v1/sources`)).toEqual({
+            Authorization: 'Bearer new-token',
+        });
     });
 
     it.each([
@@ -118,15 +156,30 @@ describe('source server selection and authorization', () => {
         }
     });
 
-    it('uses an isolated recovery namespace when native connection reads fail', async () => {
-        window.electron = {
-            sourceSyncConnection: () => {
-                throw new Error('unreadable');
-            },
-        } as never;
+    // C572 A (Hugo, 18 Dec 2026 at 13:47): the desktop app reads its own base,
+    // whatever its storage or its page's address says.
+    it('never links the desktop app to a server', async () => {
+        const saved = { apiUrl: 'https://nas.test/api', instanceId: 'nas' };
+        localStorage.setItem(CONNECTION_KEY, JSON.stringify(saved));
         await prepareSourceConnection();
-        expect(sourceConnectionReadFailed()).toBe(true);
-        expect(sourceProfileName()).toBe('iptvnator-recovery');
+        expect(sourceConnection()).toEqual(saved);
+
+        window.electron = {} as typeof window.electron;
+        const probe = jest.fn();
+        globalThis.fetch = probe;
+        for (const raw of [JSON.stringify(saved), '{broken', null]) {
+            if (raw) localStorage.setItem(CONNECTION_KEY, raw);
+            else localStorage.removeItem(CONNECTION_KEY);
+            await prepareSourceConnection('https://nas.test/api');
+            expect(sourceConnection()).toBeNull();
+            expect(sourceConnectionReadFailed()).toBe(false);
+            expect(sourceProfileName()).toBe('iptvnator');
+            expect(
+                isSourceBackendRequest('https://nas.test/api/v1/sources')
+            ).toBe(false);
+            expect(localStorage.getItem(CONNECTION_KEY)).toBe(raw);
+        }
+        expect(probe).not.toHaveBeenCalled();
     });
 
     it('does not accept an identity proof started before a newer outage', async () => {
@@ -469,7 +522,7 @@ describe('browser server settings', () => {
         expect(readSavedBrowserSourceConnection()).toBeNull();
     });
 
-    it('clears the previous tab token when the user connects to a different server', async () => {
+    it('clears the previous token when the user connects to a different server', async () => {
         saveBrowserSourceConnection(connection, token);
         disconnectBrowserSourceConnection();
         const next = { apiUrl: 'https://other.test/api', instanceId: 'other' };
@@ -485,11 +538,12 @@ describe('browser server settings', () => {
             null
         );
 
+        expect(localStorage.getItem(tokenKey(connection))).toBeNull();
         expect(sessionStorage.getItem(tokenKey(connection))).toBeNull();
-        expect(sessionStorage.getItem(tokenKey(next))).toBe('other-token');
+        expect(localStorage.getItem(tokenKey(next))).toBe('other-token');
     });
 
-    it.each([401, 503])(
+    it.each([401, 429, 503])(
         'reports a protected connection check returning HTTP %s',
         async (status) => {
             fetchServer
@@ -509,7 +563,9 @@ describe('browser server settings', () => {
             ).rejects.toThrow(
                 status === 401
                     ? 'SOURCE_SYNC.LOCKED'
-                    : 'SOURCE_SYNC.CONNECTION_FAILED'
+                    : status === 429
+                      ? 'SOURCE_SYNC.TOO_MANY_ATTEMPTS'
+                      : 'SOURCE_SYNC.CONNECTION_FAILED'
             );
             expect(localStorage.getItem(CONNECTION_KEY)).toBeNull();
         }

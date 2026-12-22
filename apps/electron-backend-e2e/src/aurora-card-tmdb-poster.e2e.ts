@@ -251,6 +251,8 @@ test('@electron @tmdb C161 c: a dead film card wears the poster TMDB gave its Fr
         await openSettings(page);
         await openSettingsSection(page, 'tmdb');
         await page.getByTestId('tmdb-clear-cache').click();
+        // 4-18: the question first.
+        await page.getByTestId('confirm-dialog-confirm').click();
         await expect(page.getByTestId('tmdb-clear-cache')).toBeDisabled({
             timeout: 10_000,
         });

@@ -34,7 +34,6 @@ function createFakeController(withGoToLive: boolean) {
         setQualityLevel: jest.fn(),
         setPlaybackSpeed: jest.fn(),
         setAspectRatio: jest.fn(),
-        toggleRecording: jest.fn(),
         togglePictureInPicture: jest.fn(),
         ...(withGoToLive ? { goToLive } : {}),
     } as jest.Mocked<PlayerControlsCommands>;

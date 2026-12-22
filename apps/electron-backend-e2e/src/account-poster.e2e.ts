@@ -12,7 +12,10 @@ import {
     test,
     xtreamMockServer,
 } from './electron-test-fixtures';
-import { openM3uPlaylists } from './support/open-active-account';
+import {
+    openActiveAccount,
+    openM3uPlaylists,
+} from './support/open-active-account';
 
 // T19 « Comptes », the mock-up Hugo validated on 17 Nov 2026 at 13:22
 // (`notes/maquettes-validees/comptes.html`): on the Sources page, the open
@@ -122,18 +125,47 @@ test('Sources: the open account as a poster, the others as cards, a click openin
         await page.setViewportSize({ width: 1600, height: 1200 });
         await expect.poll(() => gapAboveBoxes(page)).toBeLessThanOrEqual(48);
         expect(await gapAboveBoxes(page)).toBeGreaterThanOrEqual(32);
+        const bigSize = () =>
+            page
+                .getByTestId('account-big')
+                .evaluate((el) => parseFloat(getComputedStyle(el).fontSize));
+        // A tall window keeps the mock-up's 150 px.
+        expect(await bigSize()).toBe(150);
+
+        // C227 b (Hugo, 30 Nov 2026 at 15:24: « Le choix 227B. »): in his
+        // 1280×720 window (1264×681 inside) the time left follows the height
+        // too (it stayed at 150 px, and his one-account page scrolled 9 px).
+        // Here the other accounts' cards follow the poster, so the page
+        // scrolls for them: the poster's boxes stay in the first screen.
+        await page.setViewportSize({ width: 1264, height: 681 });
+        await expect.poll(bigSize).toBeLessThanOrEqual(0.2 * 681 + 0.5);
+        const boxesOverflow = () =>
+            page.evaluate(() => {
+                const scroller = document.querySelector(
+                    '.sources-page--poster'
+                );
+                const box = document.querySelector(
+                    '[data-test-id="account-catalogue"]'
+                );
+                if (!scroller || !box) return Number.NaN;
+                scroller.scrollTop = 0;
+                return (
+                    box.getBoundingClientRect().bottom -
+                    scroller.getBoundingClientRect().bottom
+                );
+            });
+        await expect.poll(boxesOverflow).toBeLessThanOrEqual(0);
+        await page.setViewportSize({ width: 1600, height: 1200 });
 
         // T19d: nothing imported yet, the box says so; Préparer imports the
-        // mock server's catalogue (IPTVnator's refresh, its own dialog), and
-        // the box counts it from the app's database.
+        // mock server's catalogue, and the box counts it from the app's
+        // database. 3B-C220B (1 Dec 2026): a type whose import never ran
+        // imports on its own, without IPTVnator's question — no dialog.
         const catalogue = page.getByTestId('account-catalogue');
         await expect(catalogue.locator('.box__value')).toHaveText('—');
         await expect(catalogue).toContainText('nothing yet — click “Prepare”');
         await page.getByTestId('account-prepare').click();
-        await page
-            .locator('mat-dialog-container')
-            .getByRole('button', { name: 'Refresh playlist', exact: true })
-            .click();
+        await expect(page.locator('mat-dialog-container')).toHaveCount(0);
         // IPTVnator's refresh opens the account's films once imported; back on
         // the Sources, the box counts what the import wrote.
         await expect(page).toHaveURL(/\/workspace\/xtreams\/mine\//u, {
@@ -170,21 +202,33 @@ test('Sources: the open account as a poster, the others as cards, a click openin
 
         // S2-6 (C167 b, Hugo, 28 Nov 2026 at 21:26: « c'était iptvnator ça je
         // le veux pas, je veux vraiment comme la maquette »): the poster
-        // alone — the shell's column folds, and neither IPTVnator's list nor
-        // its filters come under it.
+        // alone — no column on its left, and no list under it.
         await expect(
-            page.locator(
-                'app-workspace-shell-context-sidebar app-workspace-sources-filters-panel'
-            )
+            page.locator('app-workspace-shell-context-sidebar')
         ).toHaveCount(0);
         await expect(
-            page.locator('app-workspace-sources app-workspace-sources-filters-panel')
+            page.locator('app-workspace-sources app-source-row')
         ).toHaveCount(0);
-        await expect(page.locator('app-workspace-sources app-source-row')).toHaveCount(
-            0
-        );
 
         await poster.screenshot({ path: testInfo.outputPath('comptes.png') });
+
+        // C531 (Hugo, 16 Dec 2026 at 16:38: « infos du compte oui tout est
+        // dans compte »): from inside an account, « Comptes » comes back to
+        // its poster — IPTVnator's dialog is gone, and the palette's
+        // « Account info » with it (3R-PALETTE-CTRL-K-SUPPRIMER-F1). Entered
+        // from « Playlists M3U », whose filter would leave the poster out.
+        await openM3uPlaylists(page);
+        await openActiveAccount(page);
+        await openSources(page);
+        await expect(page).toHaveURL(/\/workspace\/sources$/u);
+        await expect(poster.locator('.poster__name')).toHaveText(
+            'Mon abonnement'
+        );
+        await expect(page.locator('mat-dialog-container')).toHaveCount(0);
+        await expect(
+            page.locator('app-workspace-sources app-source-row')
+        ).toHaveCount(0);
+        await expect(page.getByTestId('account-card')).toHaveCount(2);
 
         // A click on a card makes it the open account.
         await card(page, 'Salon').click();
@@ -207,9 +251,9 @@ test('Sources: the open account as a poster, the others as cards, a click openin
         // and no account in it.
         await openM3uPlaylists(page);
         await expect(sourceRowByTitle(page, 'Liste M3U').first()).toBeVisible();
-        await expect(page.locator('app-workspace-sources app-source-row')).toHaveCount(
-            1
-        );
+        await expect(
+            page.locator('app-workspace-sources app-source-row')
+        ).toHaveCount(1);
     } finally {
         await closeElectronApp(app);
     }

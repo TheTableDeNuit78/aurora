@@ -1,0 +1,35 @@
+:host {
+    display: block;
+}
+
+// The still runs edge to edge under the header: it cancels the body's padding
+// on three sides (the shell's --app-dialog-bleed: 16px in Aurora, 20px in the
+// other themes).
+.episode-info__thumb {
+    display: block;
+    width: calc(100% - 2 * var(--app-dialog-bleed));
+    margin: var(--app-dialog-bleed) var(--app-dialog-bleed) 14px;
+    aspect-ratio: 16 / 9;
+    object-fit: cover;
+}
+
+// « S01E05 · 45 min · 12 mars 2021 · ★ 8.1 »: the old sheet's grey line.
+.episode-info__facts {
+    display: flex;
+    flex-wrap: wrap;
+    column-gap: 4px;
+    margin: 0;
+    color: var(--app-muted-color);
+    font-size: 13px;
+    line-height: 1.5;
+
+    > * + *::before {
+        content: '· ';
+    }
+}
+
+// Named: a Material dialog's body imposes its own grey on what inherits.
+.episode-info__plot {
+    margin: 8px 0 0;
+    color: var(--app-on-surface);
+}

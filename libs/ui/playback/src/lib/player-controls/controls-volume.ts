@@ -5,6 +5,7 @@ import {
     volumeIcon,
 } from './controls-format.utils';
 import type { PlayerController } from './player-controls.model';
+import { isTouchPhone } from './touch-phone';
 
 const VOLUME_POPOVER_CLOSE_DELAY_MS = 220;
 
@@ -28,7 +29,13 @@ export interface ControlsVolumeDeps {
  * `reveal()` around these and binds the slider to `value`.
  */
 export class ControlsVolume {
-    readonly value = signal(readStoredVolume());
+    /**
+     * 3R-TEL-BOUTON-SON-LECTEUR-F1: a phone has no sound button left in the
+     * player (its own keys set the volume), so nothing there could undo a
+     * volume lowered or cut before: it always starts whole.
+     */
+    private readonly phone = isTouchPhone();
+    readonly value = signal(this.phone ? 1 : readStoredVolume());
 
     private mutedVolume = 0;
     private closeTimer: number | null = null;
@@ -72,7 +79,7 @@ export class ControlsVolume {
             return;
         }
         this.initializedControllers.add(controller);
-        if (localStorage.getItem('volume') !== null) {
+        if (this.phone || localStorage.getItem('volume') !== null) {
             this.deps.apply(this.value());
             this.pendingInitialSnapshots.set(controller, snapshot);
         } else {

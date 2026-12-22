@@ -9,14 +9,17 @@ import {
 } from '@angular/core';
 import { MatIconModule } from '@angular/material/icon';
 import { MatTooltipModule } from '@angular/material/tooltip';
-import { injectTranslationTick, type DownloadItem } from '@iptvnator/services';
+import {
+    formatByteAmount,
+    injectTranslationTick,
+    type DownloadItem,
+} from '@iptvnator/services';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import type { DownloadItemAction } from '../download-actions';
 import type {
     DownloadLibraryEntity,
     DownloadSeriesCardViewModel,
 } from '../download-library.viewmodel';
-import { formatByteAmount } from '../throughput/throughput-format';
 import { libraryGroupOf, libraryTitle } from './download-library-layout';
 import {
     injectLibraryPositions,

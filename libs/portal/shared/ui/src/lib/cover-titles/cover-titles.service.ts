@@ -18,7 +18,7 @@ const HOVER_CAPABLE_QUERY = '(any-hover: hover)';
  * so on touch-only devices the preference is ignored and the titles stay
  * under the covers — a tap already opens the item, leaving no gesture to
  * peek at a hidden name. `any-hover` rather than `hover`: the latter
- * describes only the PRIMARY pointer, so a touch-first tablet with a mouse
+ * describes only the PRIMARY pointer, so a touch-first screen with a mouse
  * or hover-capable stylus attached would wrongly lose the wall.
  *
  * Consumers still apply their own exemptions (live grids, search results)

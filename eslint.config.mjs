@@ -1,5 +1,6 @@
 import { builtinModules } from 'node:module';
 import nx from '@nx/eslint-plugin';
+import playwright from 'eslint-plugin-playwright';
 import { maxLinesBaseline } from './tools/eslint/max-lines-baseline.mjs';
 import {
     MAX_LINES_OPTIONS,
@@ -15,7 +16,6 @@ const legacyBareAliases = [
     'services',
     'shared-interfaces',
     'shared-portals',
-    'remote-control',
     'database',
     'database-schema',
     'database-path-utils',
@@ -30,6 +30,19 @@ export default [
     ...nx.configs['flat/javascript'],
     {
         ignores: ['**/dist', '**/.astro'],
+    },
+    // 3R-LINT-RACINE-E2E-PLAYWRIGHT: an e2e file linted from the root
+    // (`pnpm exec eslint <file>`) gets what its project's config gives it —
+    // the Playwright rules on every file, and web-e2e's ignored fixture —
+    // else its `eslint-disable … playwright/…` comments are errors there
+    // (« Definition for rule … was not found »). Root-relative: through a
+    // project's own config these match nothing (it adds the same).
+    {
+        ...playwright.configs['flat/recommended'],
+        files: ['apps/electron-backend-e2e/**', 'apps/web-e2e/**'],
+    },
+    {
+        ignores: ['apps/web-e2e/src/fixtures/playback/corrupt.ts'],
     },
     {
         files: ['**/*.ts', '**/*.tsx', '**/*.js', '**/*.jsx'],
@@ -271,7 +284,8 @@ export default [
     },
     {
         // The lazy /workspace route is entered at every start: these barrels would
-        // put the web players (video.js, hls.js, mpegts.js, ArtPlayer, ~2.7 MB) on it.
+        // put the web players (hls.js, mpegts.js; ~2.7 MB measured while Video.js
+        // was still one of them, before C318 c removed it) on it.
         files: ['libs/workspace/shell/feature/src/**/*.ts'],
         ignores: ['**/*.spec.ts'],
         rules: {
@@ -287,12 +301,43 @@ export default [
                         {
                             name: '@iptvnator/ui/playback',
                             message:
-                                'The workspace shell loads at every start: import @iptvnator/ui/playback/embedded-mpv-player; the barrel adds the web players.',
+                                'The workspace shell loads at every start: import @iptvnator/ui/playback/playing-streams; the barrel adds the web players.',
                         },
                         {
                             name: '@iptvnator/portal/shared/ui',
                             message:
                                 'The workspace shell loads at every start: use a file-level entry (e.g. @iptvnator/portal/shared/ui/global-favorites-list); the barrel adds the web players.',
+                        },
+                    ],
+                    patterns: legacyBareAliases.map((name) => ({
+                        group: [`${name}/*`],
+                        message:
+                            'Use the scoped @iptvnator/* path alias instead of the legacy bare alias.',
+                    })),
+                },
+            ],
+        },
+    },
+    {
+        // The home page is the first screen of every start: the playback barrel
+        // put every web player (~2.8 MB) before its first content (30 Nov 2026,
+        // startup +110 ms; dashboard-playing-streams-entry.spec.ts).
+        files: ['libs/workspace/dashboard/feature/src/**/*.ts'],
+        ignores: ['**/*.spec.ts'],
+        rules: {
+            'no-restricted-imports': [
+                'error',
+                {
+                    paths: [
+                        ...legacyBareAliases.map((name) => ({
+                            name,
+                            message:
+                                'Use the scoped @iptvnator/* path alias instead of the legacy bare alias.',
+                        })),
+                        {
+                            name: '@iptvnator/ui/playback',
+                            message:
+                                'The home page opens at every start: import @iptvnator/ui/playback/playing-streams (or another file-level entry); the barrel adds the web players.',
                         },
                     ],
                     patterns: legacyBareAliases.map((name) => ({

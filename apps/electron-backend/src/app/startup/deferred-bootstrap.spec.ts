@@ -113,33 +113,31 @@ describe('deferred main-process bootstrap', () => {
     });
 
     it('reports a failure fired by the window event instead of leaving it unhandled', async () => {
-        const unhandled = jest.fn();
-        process.on('unhandledRejection', unhandled);
-        try {
-            const onError = jest.fn();
-            const webContents = new EventEmitter();
-            const bootstrap = createDeferredBootstrap({
-                load: loadResolved,
-                run: () => {
-                    throw new Error('handler registration failed');
-                },
-                onError,
-            });
-            bootstrap.armOn(webContents);
+        const onError = jest.fn();
+        const webContents = new EventEmitter();
+        const bootstrap = createDeferredBootstrap({
+            load: loadResolved,
+            run: () => {
+                throw new Error('handler registration failed');
+            },
+            onError,
+        });
+        bootstrap.armOn(webContents);
 
-            webContents.emit('did-start-loading');
-            await macrotask();
-            await macrotask();
+        webContents.emit('did-start-loading');
+        await macrotask();
+        await macrotask();
 
-            expect(onError).toHaveBeenCalledTimes(1);
-            expect(unhandled).not.toHaveBeenCalled();
-            // A later awaiting caller still sees the failure.
-            await expect(bootstrap.trigger()).rejects.toThrow(
-                'handler registration failed'
-            );
-            expect(onError).toHaveBeenCalledTimes(1);
-        } finally {
-            process.off('unhandledRejection', unhandled);
-        }
+        expect(onError).toHaveBeenCalledTimes(1);
+        // No guard of our own: jest's sandbox keeps a spec's
+        // process.on('unhandledRejection') deaf (its `process` is a copy).
+        // Jest itself fails this test on a native rejection left unhandled,
+        // which node reports during the turns awaited above.
+
+        // A later awaiting caller still sees the failure.
+        await expect(bootstrap.trigger()).rejects.toThrow(
+            'handler registration failed'
+        );
+        expect(onError).toHaveBeenCalledTimes(1);
     });
 });

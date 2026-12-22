@@ -1,28 +1,12 @@
-import { ElectronBridgeRemoteControlStatus } from '@iptvnator/shared/interfaces';
-
 export type RemoteChannelDirection = 'up' | 'down';
 
 /**
- * The status snapshot every live surface publishes when it stops owning
- * playback (destroy, or nothing selected). The main process treats a
- * non-live update as authoritative, so this exact shape clears stale
- * now-playing data on the remote. One shared constant — the docs specify
- * this shape as "the reset snapshot", and hand-copied literals would fork
- * that contract silently.
- */
-export const REMOTE_CONTROL_RESET_STATUS: ElectronBridgeRemoteControlStatus =
-    Object.freeze({
-        portal: 'unknown',
-        isLiveView: false,
-        supportsVolume: false,
-    });
-
-/**
- * Returns the adjacent item in the list for remote channel navigation.
+ * Returns the adjacent item in the list for channel zapping (the player's
+ * ⏮ / ⏭ and the media keys; PageUp / PageDown in the M3U player).
  * Uses wraparound when reaching the start or end of the list.
  */
 export function getAdjacentChannelItem<T>(
-    items: T[],
+    items: readonly T[],
     activeId: string | number | null | undefined,
     direction: RemoteChannelDirection,
     getId: (item: T) => string | number | null | undefined

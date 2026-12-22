@@ -139,20 +139,19 @@ window drag region, with Retry excluded so it stays clickable. Its static,
 monochrome SVG watermark inherits the theme heading color, fades toward the
 content, and is clipped, pointer-transparent and hidden from assistive technology.
 
-Validation: `electron-backend-e2e:e2e-ci--src/legacy-playlist-migration.e2e.ts`
-seeds the exact v0.19 IndexedDB schema and verbatim SQL CREATE statements with
-61 Stalker sources, three Xtream sources, M3U, and linked cached user data.
-It exercises source-list UI, alternate last-used sources, retained settings,
-recovery consent, existing data, write failure, restart, and deletion after
-migration. The refusal case holds a mocked recovery dialog pending until startup
-reaches it, then checks that Sources renders the current source in the same
-launch. Native operating-system dialogs still require separate manual verification.
-The same suite holds EPG reconciliation pending and injects failed metadata reads
-to check preparation, error feedback and recovery through Retry, including a
-second failure after importing a backup into an already loaded session. These use
-controlled IPC faults rather than adding a large, timing-dependent database to CI.
-Local macOS Electron verification does not substitute for installed
-Linux Mint MATE, Snap, or Flatpak upgrade testing.
+Validation: Aurora never looks for an IPTVnator v0.19 profile outside the E2E
+fixtures (`legacyProfileRoot`, `aurora-profile.ts`), so its recovery and the
+IndexedDB migration are covered by Jest alone: `aurora-profile.spec.ts`,
+`legacy-profile-recovery.spec.ts` (consent, refusal, a corrupt profile, no
+replay after deletion), `playlist-migration.spec.ts` (the original kept, a
+failed migration retried) and `connection-upgrades.spec.ts` (the v0.19 schema
+upgraded on real SQLite). The rollback of `migrateAppPlaylists` in SQLite has no
+test of its own.
+`electron-backend-e2e:e2e-ci--src/startup-preparing-library.e2e.ts` holds EPG
+reconciliation pending and injects failed metadata reads to check preparation,
+error feedback and recovery through Retry, including a second failure after
+importing a backup into an already loaded session. These use controlled IPC
+faults rather than adding a large, timing-dependent database.
 
 ## Module Structure
 
@@ -163,7 +162,7 @@ Linux Mint MATE, Snap, or Flatpak upgrade testing.
 ├─────────────────────────────────────────────────────────────────────┤
 │  ┌─────────────┐  ┌──────────────────────┐  ┌────────────────────┐ │
 │  │   Sidebar   │  │    Video Player      │  │  EPG Timeline      │ │
-│  │             │  │  (ArtPlayer/Video.js)│  │  (panel below)     │ │
+│  │             │  │    (HTML5 player)    │  │  (panel below)     │ │
 │  │ ┌─────────┐ │  │                      │  │                    │ │
 │  │ │Channel  │ │  │                      │  │                    │ │
 │  │ │List     │ │  │                      │  │                    │ │
@@ -190,7 +189,7 @@ All four parse call sites (Electron `playlist-source.ts` import, `playlist-refre
 `freearhey/iptv-playlist-parser` (currently synced to v0.15.2) plus three deliberate deltas iptvnator depends on:
 
 - **`radio` attribute** — `item.radio` (string). Aurora has no radio (Hugo, 17 Nov 2026 at 03:28): `'true'` marks a station that every entry point drops (`isRadioStation` / `withoutRadioStations` in `@iptvnator/shared/interfaces`: import, refresh, the channel store, favorites, recently viewed). Upstream does not have this field; it must survive every upstream sync, since the filter reads it.
-- **Pipe stripping** — `item.url` is cut at the first `|`; `|User-Agent=` / `|Referer=` params still land in `item.http`. Upstream 0.15.0 stopped stripping, but iptvnator consumes `item.url` verbatim in hls.js/mpv/vlc, catch-up URL building, and url-keyed favorites.
+- **Pipe stripping** — `item.url` is cut at the first `|`; `|User-Agent=` / `|Referer=` params still land in `item.http`. Upstream 0.15.0 stopped stripping, but iptvnator consumes `item.url` verbatim in hls.js, catch-up URL building, and url-keyed favorites.
 - **`#KODIPROP` lines before `#EXTINF` are preserved** (since `v0.15.2-iptvnator.2`) — Kodi property lines apply to the _next_ list entry, so ones placed above the `#EXTINF` are buffered and attached to that item's `raw` in file order (case-insensitive prefix); other stray `#` lines outside an open item are still dropped. The DASH + ClearKey feature extracts `inputstream.adaptive.license_*` config from `item.raw`, so this delta must survive every upstream sync.
 
 There is intentionally **no URL validation** (upstream removed it in 0.15.0): any non-empty non-`#` line after `#EXTINF` becomes the item URL. This is what fixes issue #1189 (Pluto TV JWT URLs longer than validator's 2084-char IE-era limit used to be rejected, and the stalled item index collapsed the whole playlist into one channel). `#` comment lines and unknown directives are appended to `item.raw` and never treated as URLs.
@@ -585,7 +584,6 @@ interface PlaylistState {
     activePlaybackUrl: string | null;
     activeEpgProgram: EpgProgram | undefined;
     currentEpgProgram: EpgProgram | undefined;
-    epgAvailable: boolean;
     channelsLoading: boolean; // Route still resolving channel data
     channels: Channel[]; // All channels from current playlist
     playlists: PlaylistMetaState; // Playlist metadata (entity adapter)
@@ -609,7 +607,7 @@ used by the groups view to remember which group titles the user has hidden.
 | -------------------- | -------------------------------------------------------------------------------------- | ------------------------------ |
 | **PlaylistActions**  | `loadPlaylists`, `addPlaylist`, `removePlaylist`, `parsePlaylist`, `setActivePlaylist` | Playlist CRUD                  |
 | **ChannelActions**   | `setChannels`, `setActiveChannel`, `setAdjacentChannelAsActive`                        | Channel selection & navigation |
-| **EpgActions**       | `setActiveEpgProgram`, `setCurrentEpgProgram`, `setEpgAvailableFlag`                   | EPG state                      |
+| **EpgActions**       | `setActiveEpgProgram`, `setCurrentEpgProgram`                                          | EPG state                      |
 | **FavoritesActions** | `updateFavorites`, `setFavorites`, `hydrateFavorites`                                  | Favorites management           |
 | **FilterActions**    | `setSelectedFilters`                                                                   | Playlist type filtering        |
 
@@ -629,7 +627,6 @@ selectActivePlaylist; // Active playlist object
 selectPlaylistTitle; // Title with "Global favorites" fallback
 
 // EPG selectors
-selectIsEpgAvailable; // EPG data available flag
 selectCurrentEpgProgram; // Current playing program
 ```
 
@@ -735,6 +732,10 @@ channel-list-container/
 - The dialog operates on the full grouped dataset, while the left rail and
   channel pane render only groups whose titles are not listed in
   `hiddenGroupTitles`.
+- The dialog is the portals' « Catégories à afficher » box: both sheets include
+  `libs/ui/styles/_check-list.scss`, and `group-management-dialog.look.spec.ts`
+  compares them. Its « Tout » and « Rien » act on the groups the search shows;
+  the others keep their tick.
 - `ChannelListContainerComponent` reads `hiddenGroupTitles` from the active M3U
   playlist metadata and passes it into the groups view. Saving dialog changes
   dispatches `PlaylistActions.updatePlaylistMeta`.
@@ -760,10 +761,21 @@ channel-list-container/
 
 ### Channel Sorting
 
-- `AllChannelsViewComponent` owns sorting for the all-channels list and
-  persists the selected mode under `m3u-all-channels-sort-mode`.
-- `GroupsViewComponent` owns sorting for the selected group's channel pane and
-  persists the selected mode under `m3u-groups-channel-sort-mode`.
+- While nothing plays, `/all` has no list: `M3uLiveTilesComponent`
+  (`libs/playlist/m3u/feature-player/src/lib/live-tiles/`) shows the channels as
+  tiles on Direct's own page (`LiveTilesPageComponent`). The channel that plays
+  brings the list back beside the player; the list's back arrow returns to the
+  tiles. Meanwhile the header's « hide the list » and Ctrl+B are withdrawn
+  (`LiveLayoutSidebarStateService.withoutList`).
+- `/groups` does the same for the selected group: the groups stand alone in the
+  sidebar (`railOnly`, 260px, no resize handle) and the tiles show that group
+  (`group`). The groups can still be hidden, the button that brings them back
+  floating over the tiles. The channel that plays restores the two panes at the
+  width they were left at.
+- `AllChannelsSortService` owns the sort the list and the tiles of `/all` share,
+  and persists the selected mode under `m3u-all-channels-sort-mode`.
+- `GroupChannelsSortService` does so for `/groups`, one mode for every group,
+  under `m3u-groups-channel-sort-mode`.
 - Both views support three modes: `Playlist Order`, `Name A-Z`, and `Name Z-A`.
   `Playlist Order` is the default and preserves the original channel order from
   the M3U playlist.
@@ -849,9 +861,8 @@ preference, clear data) need the import and data-management bridges.
 EPG display times also support a global **`Settings.epgOffsetMinutes`**
 correction (Settings → EPG → _EPG time offset_; whole minutes, clamped to ±720,
 default 0) for guides whose provider labels programme times with the wrong
-timezone. It is **display-only**: parsed XMLTV values, SQLite rows, catch-up
-URLs and recording snapshots keep the provider's own times, so changing it
-never needs a guide refresh.
+timezone. It is **display-only**: parsed XMLTV values, SQLite rows and catch-up
+URLs keep the provider's own times, so changing it never needs a guide refresh.
 
 The contract lives in `libs/shared/interfaces/src/lib/epg-display-offset.util.ts`
 and has two equivalent forms — **display** (`epgDisplayTimeMs`: shift a
@@ -863,8 +874,8 @@ comparison; applying both doubles the shift.
 - **Display form** — everything in `ui/epg` (`getProgramTimeMs` feeds the
   timeline geometry, list rows, date keys, dedup/equality, the collapsed
   header's range and progress) receives the offset as the `offsetMinutes`
-  input from each host; `app-channel-list-item`, the dashboard time range and
-  the recording detail shift their labels the same way. The programme dialog
+  input from each host; `app-channel-list-item` and the dashboard time range
+  shift their labels the same way. The programme dialog
   and the programme guide are opened imperatively, so they read
   `SettingsStore.resolvedEpgOffsetMinutes` themselves.
 - **Clock form** — every "currently airing" decision, so the row picked as
@@ -881,14 +892,13 @@ comparison; applying both doubles the shift.
   changed setting drops the queue's cut windows, cached empty results and
   failure cooldowns as one, and a request that completes after the change is
   retired and re-queued whatever its outcome), the M3U player's
-  `setCurrentEpgProgram` mirror and recording-start snapshot, the unified
-  collection resolver (`StreamResolverService.loadEpgForItems`), the dashboard
-  live cards' progress, and the recording stop-time overlap
-  (`filterRecordingProgramsOverlap`).
+  `setCurrentEpgProgram` mirror, the unified collection resolver
+  (`StreamResolverService.loadEpgForItems`), and the dashboard live cards'
+  progress. Recordings, their programme snapshots and their stop-time overlap
+  left the app (C125, Hugo, 24 Nov 2026).
 
 Deliberately unshifted: catch-up URLs (built from the raw `programActivated`
-programme), recording snapshots (provider data; only their display is
-shifted), and the remote-control payload. Known limit: Stalker's bulk
+programme). Known limit: Stalker's bulk
 `get_epg_info` and `get_short_epg` also start at the portal's "now" and the app
 uses no past-reaching Stalker endpoint, so with a positive offset a Stalker
 sidebar row whose true programme lies in the portal's past shows no preview
@@ -953,16 +963,15 @@ action is reachable whichever view the setting selects.
   `summary` and emits `programActivated`, `returnToLive`, `selectedDateChange`,
   `openEpgSettings`, `retry`, `collapsedChange`. The host layout owns playback,
   persists the collapse state (`live-epg-panel-state` in localStorage), and (for
-  the M3U player) the `EpgActions.setCurrentEpgProgram` / `setEpgAvailableFlag`
-  / `setActiveEpgProgram` dispatches. The timeline owns the **single** panel
+  the M3U player) the `EpgActions.setCurrentEpgProgram` /
+  `setActiveEpgProgram` dispatches. The timeline owns the **single** panel
   bar — collapse chevron + channel name on the left, return-to-live / jump /
   date stepper on the right — and the collapsed inline summary; the former
   `app-live-epg-panel` wrapper has been removed from the live layouts.
 - **Dynamic bar subtitle.** Under the channel name the bar shows the
   **now-playing programme title** when expanded and a `summary` exists
-  (`.epg-timeline__subtitle`) — readable title style, not the uppercase mono
-  label. During timeshift it switches to the archive programme with a `history`
-  icon and cyan accent (`.is-arch`). It falls back to the static `sourceLabel`
+  (`.epg-timeline__subtitle`). During timeshift it switches to the archive programme with a `history`
+  icon and the accent's ink (`.is-arch`). It falls back to the static `sourceLabel`
   (`Timeline` / `Xtream` / `Stalker Portal`) only when collapsed or when the
   channel has no programme.
 - **State-aware toolbar controls.** The right-side controls are **hidden** (not
@@ -973,17 +982,23 @@ action is reachable whichever view the setting selects.
   (the only states where the channel has EPG on some day), hiding it for the
   no-EPG-anywhere states and while loading. Return-to-live is a playback control
   (`!isLivePlayback()`) and is independent of EPG state.
-- **State-driven affordances.** Blocks are coloured past / now / future, with a
-  red "now" playhead. Catch-up "Watch" appears on past blocks — and as a
+- **The Guide TV's drawing.** The ribbon and the list share the Guide TV's
+  chips, badge, now line and pills (`_epg-channel-panel.scss`, C531 A):
+  borderless 9px chips, past ones at half opacity, the programme on the screen
+  ringed (`is-watched`: the live one, or the one played from the archive), and
+  the old app's beating dot and 3px iris bar for what is on. Hours step aside
+  under the now badge (`guideNowBadgeCoversTick`), as in the Guide TV.
+- **State-driven affordances.** Catch-up "Watch" appears on past blocks — and as a
   start-over replay button on the currently-airing block — only when
   `archivePlaybackAvailable` (Xtream `tv_archive`, M3U `catchup-*`); Stalker is
   schedule-only (dimmed past + a notice, no false buttons). The "i" button opens
   the shared `app-epg-item-description` dialog with a state-aware action.
 - **Empty / error states.** `emptyReason` selects one of six states
   (`loading` skeleton, `empty-day`, `channel-unmapped`, `provider-no-epg`,
-  `m3u-needs-setup`, `error`) via `app-epg-timeline-empty-state`. Icon tone is
-  neutral for info, blue for actionable, red for errors; an action button is
-  shown only when one really exists. The empty-state host `flex: 1`-fills the
+  `m3u-needs-setup`, `error`) via `app-epg-timeline-empty-state`, on the common
+  small state (`libs/ui/styles/_empty-state.scss`). Icon tone is neutral for
+  info, the accent's for actionable, all in the danger's ink for errors; an
+  action button is shown only when one really exists. The empty-state host `flex: 1`-fills the
   area below the toolbar and centres within **that** (compact icon/title/sub),
   rather than a fixed `min-height` that used to overflow the compact inline panel
   and push the icon/text — and the `empty-day` action buttons — below the visible
@@ -1021,8 +1036,8 @@ action is reachable whichever view the setting selects.
   height allows and are clipped (not single-line ellipsis); the foot ("ON NOW"
   tag / "Watch") stays pinned at the bottom. With an inline player the guide is
   a compact panel (`.epg.epg--inline` → `flex: 0 0 clamp(180px, 36vh, 264px)`
-  in `_portal-layout.scss`) so the player stays dominant; with an external
-  player the guide keeps `flex: 1` and fills the whole content area. In **list
+  in `_portal-layout.scss`) so the player stays dominant; with no player
+  yet the guide keeps `flex: 1` and fills the whole content area. In **list
   mode** the hosts also set `.epg--list`, which raises only the inline clamp
   (`--epg-inline-height: clamp(280px, 46vh, 430px)`) — vertical rows need more
   height than the ribbon; the timeline height is unchanged, and the collapsed
@@ -1284,7 +1299,6 @@ cannot start after the chunk arrives or survive an EPG off/on cycle.
 Re-enabling restores ordinary loading and freshness checks without a restart.
 Archive browsing through the programme guide is unavailable while EPG is off.
 
-
 ### Xtream channel-row programme refresh
 
 The "current programme" line under each Xtream Live TV channel used to be
@@ -1302,7 +1316,7 @@ rules, each of which exists to avoid a specific failure:
   programme that is **on air or upcoming** may replace it. A finished
   programme is never re-applied — it would keep presenting itself as current,
   and the earliest-item fallback that fills a blank row on first paint would
-  move an advanced row *backwards*.
+  move an advanced row _backwards_.
 - A cached guide whose programmes have **all** ended is dropped
   (`EpgQueueService.invalidate`) and refetched, because the queue skips any
   stream that still holds a cached answer. An **empty** answer means the
@@ -1383,7 +1397,7 @@ Both surfaces also offer a folder button that opens the native file picker
 absolute path into the row. Relative paths are refused: the main process
 has no meaningful working directory to resolve them against. The value is stored exactly as typed
 (trimmed) and is the source key everywhere — freshness, reconciliation, the
-progress panel and `epg_channel_sources` all treat it like a URL string.
+progress events and `epg_channel_sources` all treat it like a URL string.
 
 The shape rules live in one place, `classifyEpgSourceReference()` in
 `libs/shared/interfaces/src/lib/epg-source-reference.util.ts`, and both
@@ -1415,7 +1429,7 @@ so two layers guard it:
   `EpgLocalSourceAuthorizer` (`epg-local-source-authorizer.ts`) before a
   local path reaches the worker. A path the native picker returned is trusted
   at once; a hand-typed path is confirmed once in a native message box the
-  renderer cannot fake, and a refusal fails that fetch — the progress panel
+  renderer cannot fake, and a refusal fails that fetch — Settings > EPG
   shows it with Retry ("Retry to be asked again") and the IPC result does
   not report success. Allowed paths persist under
   `TRUSTED_LOCAL_EPG_SOURCES` in the main-process config (`store.service.ts`)
@@ -1466,23 +1480,20 @@ class EpgService {
 
 **Location**: `libs/playlist/m3u/feature-player/src/lib/video-player/`
 
-### Supported Players
+### The player
 
-- **ArtPlayer** (default) - Modern player with plugins
-- **Video.js** - Fallback with HLS support
-- **HTML5** - Basic video element
-- **Audio** - For radio streams
+The page plays every channel in `WebPlayerViewComponent`, the built-in HTML5
+player. Video.js, ArtPlayer, MPV and VLC left the app (C318 c).
 
 ### Player Features
 
 - Channel navigation (prev/next)
 - Favorites toggle
 - EPG sidebar
-- Collapsible inline EPG panel for internal players, persisted through the
+- Collapsible inline EPG panel, persisted through the
   shared `live-epg-panel-state` preference
 - Programme guide (multi-channel grid) in guide mode — see "Programme guide" below
 - Channel info overlay
-- External player support (MPV, VLC) in Electron
 - M3U archive/catch-up playback for supported replay schemes
 
 ### Archive / Catch-Up Playback
@@ -1508,7 +1519,7 @@ class EpgService {
   different explicit catch-up scheme that IPTVNator does not understand or when
   the stream URL itself is not an HTTP(S) replay target.
 - Active replay is stored separately from the selected channel in
-  `playlistState.activePlaybackUrl`. Inline and external players use
+  `playlistState.activePlaybackUrl`. The inline player uses
   `activePlaybackUrl ?? activeChannel.url`, and returning to live playback
   clears the override.
 - The unified favorites/recent live tab
@@ -1517,7 +1528,7 @@ class EpgService {
   its own `activeTimeshift` signal and hands it to
   `createUnifiedLiveCatchup` (`unified-live-catchup.ts`), which resolves the
   replay URL with `resolveM3uCatchupUrl` and swaps the inline player's
-  playback target (or hands the URL to the configured external player).
+  playback target.
   Selecting another channel,
   closing the player, or "Return to live" clears the override.
 - Catch-up activation is never silent: if the replay URL cannot be resolved
@@ -1589,22 +1600,18 @@ Guide mode is host layout, not an overlay: `VideoPlayerComponent.guideOpen`
 hides the sidebar and the timeline, renders the guide, and CSS reflows the
 untouched `app-web-player-view` into a 128 px docked strip
 (`.content-container.is-guide`) beside `app-epg-guide-now-playing`; the strip
-collapses to one 48 px line (`epg-guide:dock-collapsed`), which is also the
-fixed height of the strip shown for an external MPV/VLC session — that one has
-no video to reveal, so it hides the Collapse toggle (`collapsible=false`) and
-writes no preference. Short screens also use the compact strip without
-changing the saved dock preference. Nothing remounts, so playback and native-view Embedded
-MPV bounds survive. While the guide is open the docked `.video-player` carries
+collapses to one 48 px line (`epg-guide:dock-collapsed`). Short screens also
+use the compact strip without changing the saved dock preference. Nothing
+remounts, so playback survives. While the guide is open the docked `.video-player` carries
 `data-player-shortcuts-suspended`, which makes `ControlsShortcuts` (shared and
 legacy player shortcuts alike) yield ↑/↓, Space, F and M to the guide's own
 keyboard controller. Entry points: the workspace header action
-(`m3u-epg-guide`), the command palette, the Guide button in the EPG panel's
+(`m3u-epg-guide`), the Guide button in the EPG panel's
 toolbar (`openGuide` on both `EpgTimelineComponent` and `EpgListViewComponent`,
 so the action survives the list-view setting) and the `G` key on the player
 page.
 The header action reports `disabled` whenever the guide cannot open, which
-greys out the header button and disables its palette command instead of
-offering a no-op. Player fullscreen, radio, recognised movies, switching to
+greys out the header button instead of offering a no-op. Player fullscreen, radio, recognised movies, switching to
 another playlist and the PWA close or withhold it. `openGuide()` itself also
 refuses while ANY element is fullscreen or a CDK dialog is open — the guide
 mounts in the page flow, so it would be painted over and still swallow the
@@ -1641,33 +1648,24 @@ with an empty list, so a caller can tell "queried, nothing found" apart from
 "not queried at all". An invalid window (bad instants, `fromMs >= toMs`, no
 usable keys) returns `{}`/`[]` rather than throwing.
 
-### External Player Request Headers
+### Stream Request Headers
 
-The built-in web players inherit the playlist-level custom
-User-Agent/Referer through the Electron `webRequest` header override
-(`set-user-agent` IPC: the playlist values form the session-wide override, the
-active channel's `#EXTVLCOPT` values a stream-scoped one on top). External
-MPV/VLC and the embedded MPV player make their own HTTP requests, so those
-launches carry the headers in the payload instead:
+The built-in player inherits the playlist-level custom User-Agent/Referer
+through the Electron `webRequest` header override (`set-user-agent` IPC: the
+playlist values form the session-wide override, the active channel's
+`#EXTVLCOPT` values a stream-scoped one on top).
 `resolveExternalPlayerHttpHeaders()` in
 `libs/m3u-state/src/lib/external-player-payload.util.ts` resolves each of
 User-Agent/Referer/Origin independently — the channel's `#EXTVLCOPT` value
 wins, the playlist-level value (import dialog / playlist settings) is the
-fallback, and blank values count as absent. Every M3U external launch path
-goes through it: the auto-launch and catch-up effects in `m3u-state`, the
-manual MPV/VLC fallback in `VideoPlayerComponent`, and the embedded MPV
-payload (`embeddedPlayback`). In the main process both players emit the same
-header field list (`buildHttpHeaderFields`): a real `Origin: ...` header
-(deduplicated against the custom headers map) plus every non-empty custom
-header — MPV via `--http-header-fields`, VLC via per-input `:http-header=`
-options in both the fresh-spawn and RC-enqueue paths. VLC additionally keeps
-its legacy origin-as-Referer fallback when no Referer is set.
+fallback, and blank values count as absent. `VideoPlayerComponent` puts the
+result in its playback payload (`embeddedPlayback`). MPV and VLC, the first
+readers of that helper (hence its name), left the app (C318 c).
 
 ### DASH + ClearKey Playback
 
 MPEG-DASH (`.mpd`) channels play through a Shaka Player _source engine_ inside
-the existing built-in players — exactly like hls.js/mpegts.js. There is no new
-player in settings.
+the built-in HTML5 player, exactly like hls.js and mpegts.js.
 
 **DRM data flow** (M3U module only; Xtream/Stalker have no DRM concept):
 
@@ -1708,9 +1706,8 @@ player in settings.
    including `supported: false`, takes precedence over the raw fallback.
 
 `UnifiedLiveTabComponent` applies the same M3U DASH routing to favorites and
-recent selections: ArtPlayer keeps its Shaka engine; all other preferences
-use HTML5/Shaka inline. This also applies to a resolved DASH catch-up URL and
-does not change the saved player preference. Clear DASH needs this routing too.
+recent selections: HTML5 with its Shaka engine, inline. This also applies to a
+resolved DASH catch-up URL. Clear DASH needs this routing too.
 
 **Engine selection and routing:**
 
@@ -1718,7 +1715,7 @@ does not change the saved player preference. Clear DASH needs this routing too.
   engine: lazy `import('shaka-player')` on first use (the module is a separate
   lazy chunk, ~217 KB transfer), `drm.clearKeys` configuration, an operation
   queue + generation guard against channel-switch races. The DOM-free Shaka
-  `5.2.12` public-error boundary lives in `libs/playback/util`; it version-locks
+  `5.2.22` public-error boundary lives in `libs/playback/util`; it version-locks
   its allowlisted
   severity/category/code values, emits only structured sanitized
   `PlaybackDiagnosticSource.Shaka` evidence, ignores recoverable error events,
@@ -1736,24 +1733,18 @@ does not change the saved player preference. Clear DASH needs this routing too.
   `Player.isBrowserSupported()` preflight also stays unknown rather than
   claiming container incompatibility. It carries only the enumerated,
   app-owned `PlaybackRuntimeSupport.ShakaBrowserUnsupported` marker — never a
-  producer recommendation hint or engine payload. Clear DASH still offers
-  configured external-player actions, while KODIPROP DRM keeps them disabled
-  because those players never receive its keys.
+  producer recommendation hint or engine payload.
   Channels with `drm.supported === false` emit a `DrmOrEncryption` diagnostic
   with a fixed safe detail string and without starting an engine.
 - HTML5 player: the `dash` branch of `playChannel()` (source kind from the
-  shared `resolvePlaybackUrlSourceKind()`). ArtPlayer: `customType.mpd` in
-  `ArtPlayerSourceSession`. Shared-controls bridge:
+  shared `resolvePlaybackUrlSourceKind()`). Shared-controls bridge:
   `WebVideoControlsSource` kind `'shaka'` + `WebVideoShakaControls`
   (audio/text tracks via the Shaka 5 API — selecting a text track shows it,
   `selectTextTrack(null)` hides).
-- DASH channels always play inline (radio precedent): `isDashChannel()` gates
-  `shouldShowInlinePlayer()`, the MPV/VLC auto-launch in `m3u-state` effects
-  (`shouldAutoLaunchExternalPlayer()`), and the `playerOverride` passed to
-  `app-web-player-view` — ArtPlayer stays ArtPlayer, every other configured
-  player (Video.js without a DASH bridge, embedded/external MPV, VLC) falls
-  back to the HTML5 player. External players cannot receive KODIPROP ClearKey
-  configuration (VLC upstream feature request #29465).
+- DASH channels play inline through the HTML5 player and its Shaka source
+  engine (`isDashChannel()`, `@iptvnator/shared/m3u-utils`). MPV and VLC,
+  which could not receive KODIPROP ClearKey configuration, left the app
+  (C318 c).
 - ClearKey EME works in stock Electron (`org.w3.clearkey`; no Widevine CDM
   required) — EME needs a secure context, which `file://` (packaged) and
   `http://localhost` (dev/PWA) both satisfy. Widevine/FairPlay are out of
@@ -1762,8 +1753,7 @@ does not change the saved player preference. Clear DASH needs this routing too.
 **Testing:** offline VP9+Opus CENC fixtures in
 `apps/web-e2e/src/fixtures/dash/` (generated with ffmpeg + Shaka Packager —
 see the README there for why), e2e suites `web-e2e:src/dash-clearkey.e2e.ts`
-(Chromium; the Angular service worker is blocked because SW-routed requests
-bypass Playwright interception) and
+(Chromium) and
 `electron-backend-e2e:src/dash-clearkey.e2e.ts` (real ClearKey EME in
 Electron).
 
@@ -1781,10 +1771,10 @@ without a VOD path retain live mode. No network probing is performed.
 
 `VideoPlayerComponent.embeddedPlayback()` is the mode owner for both the
 ordinary M3U player and the movie detail host: a catch-up URL or positive VOD
-evidence sets `isLive: false`. HTML5, Video.js, ArtPlayer and Embedded MPV
-consume that existing flag without provider-specific changes. Actual seeking
-still requires a usable duration and a seekable source. External MPV/VLC
-launch payloads, session identity, headers, DRM and radio playback are unchanged.
+evidence sets `isLive: false`. The HTML5 player consumes that existing flag
+without provider-specific changes. Actual seeking still requires a usable
+duration and a seekable source. Session identity, headers, DRM and radio
+playback are unchanged.
 Xtream and Stalker continue to determine their own playback modes.
 
 Coverage includes the detection utility and M3U host specs, plus real seek
@@ -1855,9 +1845,6 @@ releaseTagYear(channel.name) })` — the resolver already normalizes titles
   stale resolution.
 - No TMDB match keeps the thin provider presentation (entry name + logo) in
   the detail layout rather than jumping back to the EPG view.
-- External MPV/VLC users keep Browse: the m3u-state effects launch the
-  external player on activation exactly as before, and
-  `inlinePlayerAvailable=false` means the host never mounts an inline player.
 
 **Out of scope (v1)**: series episode metadata (movie detection skips them;
 episode playback still receives VOD controls when its URL qualifies), playback
@@ -1902,7 +1889,6 @@ interface PlaylistState {
     active: Channel | undefined;
     activePlaybackUrl: string | null;
     currentEpgProgram: EpgProgram | undefined;
-    epgAvailable: boolean;
     channels: Channel[];
 }
 ```
@@ -1963,12 +1949,10 @@ Routes live in `libs/playlist/m3u/feature-player/src/lib/m3u-workspace.routes.ts
 The parser worker stages incoming channel and programme batches in
 connection-private, file-backed SQLite temporary tables. It publishes the new
 guide only after the stream and XML parser finish successfully with at least one
-channel. Source replacement, channel provenance/freshness, programmes and FTS
-updates commit in one transaction; an insert failure rolls back the entire
-replacement. A truncated stream, invalid XML, empty feed or worker terminated
+channel. A truncated stream, invalid XML, empty feed or worker terminated
 before publication leaves the previous guide available. Temporary rows disappear
 when the worker connection closes. Downloads do not hold the live database write lock, and the
-final commit reads bounded batches instead of loading the whole feed into JS
+publication reads bounded batches instead of loading the whole feed into JS
 memory. The existing source isolation and seven-day archive policy still apply.
 UTF-8 decoding retains partial code points across decoded stream chunks. Progress
 counts describe staged rows, not visible rows; success is sent only after commit
@@ -1976,14 +1960,28 @@ and connection close. An empty feed remains an error. Channel-only feeds keep
 the existing replacement semantics.
 
 Temporary storage grows with the serialized feed (in addition to live database
-and WAL space); its SQLite page cache is capped at 2 MiB, not its disk usage.
-The final publication holds the writer transaction for the complete replacement,
-so other writers can wait up to their busy timeout or fail and retry. WAL readers
-continue seeing the preceding committed guide. A terminated worker inside the
-transaction rolls it back; once SQLite commits, the new guide is valid. Source
+and WAL space); its SQLite page cache is capped at 16 MiB, not its disk usage.
+The staged feed is compared with the live rows before anything is written, and
+the publication writes only the difference: a refresh mostly repeats what the
+guide already holds. It writes channel by channel, in 300 ms transactions with a
+pause between two: one long transaction shut other writers (a favorite, a resume
+point) out past their 5 s busy timeout. A channel's old and new programmes, and
+their FTS rows, change in the same transaction, so a WAL reader finds each
+channel whole, old or new. Channel metadata and provenance/freshness commit last,
+in a transaction of their own. A failed insert or a terminated worker rolls back
+the channel being written; the channels already published stay, the source is not
+fresh, and the next refresh writes what is left. If the source has fewer rows
+than expected at the end (Clear All in between), the comparison runs again under
+the lock and the missing rows come back. Source
 removal and Clear All still retire generations and await confirmed worker exit
 before deleting rows, including when termination races publication. Imports
 remain serialized by `EpgWorkerService`; do not bypass its shutdown barriers.
+
+Clear All, and the removal of the only source with programmes, drop the table and
+its search index at once (`epg-programme-removal.ts`): SQLite does so only without
+a delete trigger and with `foreign_keys` off on that connection. One source among
+others goes row by row, in the same short transactions; cut short, the next
+reconciliation finds the remaining rows.
 
 `epg-import-atomicity.spec.ts` exercises the real parser worker and native SQLite,
 including a termination barrier after a full publication batch, retry, source
@@ -1997,8 +1995,8 @@ an input is a draft edit; only a successful IndexedDB write authorizes source
 reconciliation. A storage write failure restores the previous in-memory EPG
 URLs. If subsequent cache cleanup fails, the saved URLs remain authoritative,
 the settings form remains retryable and shows the existing EPG cleanup failure
-message rather than claiming settings storage failed. Electron settings and
-external-player paths still mirror the committed values after a cleanup failure;
+message rather than claiming settings storage failed. Electron settings
+still mirror the committed values after a cleanup failure;
 a failed storage write never mirrors them. Ordinary settings saves
 compare normalized source sets and skip reconciliation when they are unchanged,
 so unrelated preferences do not depend on cache cleanup. An explicitly edited
@@ -2114,16 +2112,16 @@ continues through its existing APIs. Playlist refresh is not EPG cache cleanup.
 
 ## Desktop source health
 
-The source switcher and Sources rows share `SourceHealthService` in portal
-shared data access. Electron checks Xtream account info, Stalker account/profile
+The Sources rows use `SourceHealthService` in portal shared data access (the
+source switcher that shared it left with C215 a). Electron checks Xtream account info, Stalker account/profile
 facts through the existing session, and the first 64 KiB of M3U URL responses.
 An M3U success describes the playlist URL, not every channel. Local files and
 text imports have no network indicator. PWA retains its existing Xtream path.
 Lists read one status per source through `SourceStatusService`, which falls
 back to the last conclusive result kept by `SourceHealthHistoryService`
 (localStorage, by playlist ID: state, check time, the start of a failing
-run, the check's cause and a 32-bit fingerprint of the checked connection;
-no URL or credential). A result kept for an edited address or account is
+run and a 32-bit fingerprint of the checked connection; no URL or
+credential). A result kept for an edited address or account is
 ignored, and the next check starts the history over. Deleting a source or
 resetting the library clears its entry. The Sources page keeps every
 library source checked while it is open (`keepSourcesChecked`), so a status
@@ -2167,14 +2165,12 @@ Sources > Clean up inactive sources scans every network source, independently
 of page filters. The dialog uses the shared health queue with fresh checks;
 only explicit account expiry/disablement is preselected. Uncertain network,
 HTTP, content and authorization failures require manual selection. Local files
-and text imports are excluded. Sources with active external playback, import,
-refresh or deletion are skipped; identity, presence, current health and busy
+and text imports are excluded. Sources with an import,
+refresh or deletion in flight are skipped; identity, presence, current health and busy
 state are checked again before each deletion. The shared header refresh action
 tracks its M3U source ID through completion, independently of source-row state.
 All shared delete actions reserve source IDs in `SourceActivityService` until
-persistence and cleanup settle, including header-switcher deletion. Closed
-external-player sessions and failures without a live process are not busy; the
-canonical `isLiveExternalPlayerSession` predicate governs that protection.
+persistence and cleanup settle.
 Startup auto-refresh reserves source IDs in `SourceActivityService` until its
 fetch settles. Batch persistence also skips rows deleted while a refresh was
 running, and only surviving writes trigger scoped EPG fetches. Shared refresh
@@ -2203,8 +2199,8 @@ and playback positions; no deletion happens on merely opening the dialog.
 ## Opening playlists from the operating system
 
 Electron only: a `.m3u`/`.m3u8` path passed
-on the command line, opened through a file association, or delivered by macOS'
-`open-file` event is normalized to an absolute path in the main process
+on the command line or opened through a file association is normalized to an
+absolute path in the main process
 (`apps/electron-backend/src/app/services/playlist-open-request.ts`) and queued there. The renderer
 (`apps/web/src/app/services/playlist-open-request.service.ts`) subscribes to the
 `OPEN_FILE` push **before** calling `announcePlaylistOpenListener`, which is
@@ -2230,23 +2226,13 @@ playlist-scoped EPG, and the navigation to the new playlist all behave exactly
 like a dialog import.
 
 The OS-level registration that makes those paths reachable is
-`fileAssociations` in `electron-builder.json` — one entry per extension, each
-with its own `mimeType`. Electron Builder derives all three platform
-registrations from it: macOS `CFBundleDocumentTypes` (which is what makes
-`open-file` fire from Finder), the NSIS registry entries, and, on Linux, the
-desktop entry's `MimeType` plus `/usr/share/mime/packages/iptvnator.xml` for
-deb/rpm/pacman. Two traps: it assigns the derived `MimeType` _after_ spreading
-`linux.desktop.entry`, so declaring `MimeType` there is silently overwritten and
-must not be used; and it appends `%U` to `Exec`, so Linux file managers hand
-over percent-encoded `file://` URIs rather than paths —
-`createPlaylistOpenRequest` decodes them before the extension check. `%U` is
-also the _plural_ exec code, so a multi-file selection arrives as one launch
-with one argument per file; `extractPlaylistOpenRequestsFromArgv` returns all
-of them and `enqueueAll` queues the batch, because stopping at the first match
-would silently drop the rest of the selection. Adding an exec code to
-`linux.executableArgs` would suppress the `%U` but also pass that code to the
-app as a real argument, so it is not an option.
-
+`fileAssociations` in `electron-builder.json`, one entry per extension, from
+which Electron Builder writes the NSIS registry entries. The association command
+passes a plain path; `createPlaylistOpenRequest` also decodes a percent-encoded
+`file://` URI before the extension check. One launch may carry several files, one
+argument each: `extractPlaylistOpenRequestsFromArgv` returns all of them and
+`enqueueAll` queues the batch, because stopping at the first match would silently
+drop the rest of the selection.
 
 ## Optional shared favorites
 
@@ -2257,7 +2243,6 @@ tvg-id inference. Explicit favorite actions use the optional composition bridge;
 source/refresh writes never infer uploads from playlist snapshots. Original local
 favorites remain available for preview/import. Unmatched references remain
 unresolved; switching profiles does not transplant memberships or queued actions.
-
 
 ## Optional shared recently-viewed history
 

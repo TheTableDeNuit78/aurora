@@ -158,21 +158,21 @@ async function dispatchStalkerRequest<T>(
  * configuration is PROVEN to work — the request is retried against it.
  * Healthy portals never probe.
  *
- * Four callers deliberately issue `STALKER_REQUEST` themselves, because each
+ * Three callers deliberately issue `STALKER_REQUEST` themselves, because each
  * runs BELOW or BEFORE what this routes on:
  *
  * - `StalkerAuthApi` — `handshake`/`get_profile`/`do_auth` are what the
  *   full-portal branch here is implemented in terms of, so routing them back
  *   through it would recurse.
  * - `StalkerPortalDiscoveryService` — probes precede the mode they determine.
- * - `StalkerAccountInfoService.fetchViaProfile()` — a profile request, so it
- *   takes the same exemption as the auth layer.
  * - `StreamResolverService`, for a collection item carrying its own portal
  *   coordinates with no playlist row — there is no meta to route or repair
  *   with. Its row-backed branch does come through here.
  *
- * The exemption is from the ROUTING, not from the repair hooked above — but
- * only `fetchViaProfile()` wires `StalkerPortalRepairService` itself.
+ * (IPTVnator's fourth, the account-info dialog's profile refresh, left with
+ * that dialog: C570, Hugo, 18 Dec 2026.) The exemption is from the ROUTING,
+ * not from the repair hooked above — none of the three wires
+ * `StalkerPortalRepairService` itself.
  * Discovery is what repair drives, the row-less branch has no playlist to
  * repair, and the auth layer needs nothing: a terminal handshake failure
  * propagates out of the full-portal branch below and is caught here, which is

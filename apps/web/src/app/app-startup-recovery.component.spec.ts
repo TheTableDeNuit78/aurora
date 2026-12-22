@@ -1,7 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 import { provideMockStore } from '@ngrx/store/testing';
 import { TranslateModule } from '@ngx-translate/core';
-import type { ElectronBridgeAppUpdateStatus } from '@iptvnator/shared/interfaces';
 import { RuntimeCapabilitiesService } from '@iptvnator/services';
 import { AppStartupRecoveryComponent } from './app-startup-recovery.component';
 import { AppMaintenanceService } from './services/app-maintenance.service';
@@ -9,13 +8,17 @@ import { AppMaintenanceService } from './services/app-maintenance.service';
 // « La version de l'app, je m'en fous, tu supprimes » (Hugo, 17 Nov 2026 at
 // 03:51). IPTVnator printed « IPTVnator 0.25.0 · Stable » under the recovery
 // buttons; Aurora prints no build line, even if a bridge offered the status.
+// Its « Check for updates » left with its updater (C531 A): an old bridge that
+// still offered one adds no button either.
 describe('startup recovery', () => {
     afterEach(() => {
         delete (window as { electron?: unknown }).electron;
     });
 
-    it('shows no app version, channel or upstream name', async () => {
-        const status: ElectronBridgeAppUpdateStatus = {
+    it('shows no app version, channel, upstream name or update check', async () => {
+        // The status an IPTVnator bridge answered, as a plain object: its type
+        // left the shared interfaces with the updater.
+        const status = {
             currentVersion: '0.25.0',
             installedChannel: 'stable',
             channel: 'stable',
@@ -24,16 +27,14 @@ describe('startup recovery', () => {
             manualDownloadUrl: 'https://example.invalid/releases',
         };
         const getAppUpdateStatus = jest.fn(() => Promise.resolve(status));
-        (window as { electron?: unknown }).electron = { getAppUpdateStatus };
+        const checkForAppUpdate = jest.fn();
+        (window as { electron?: unknown }).electron = {
+            getAppUpdateStatus,
+            checkForAppUpdate,
+        };
         await TestBed.configureTestingModule({
             imports: [AppStartupRecoveryComponent, TranslateModule.forRoot()],
-            providers: [
-                provideMockStore(),
-                {
-                    provide: AppMaintenanceService,
-                    useValue: { canCheckForUpdates: false },
-                },
-            ],
+            providers: [provideMockStore()],
         }).compileComponents();
         const fixture = TestBed.createComponent(AppStartupRecoveryComponent);
         fixture.detectChanges();
@@ -47,6 +48,11 @@ describe('startup recovery', () => {
         expect(element.textContent).not.toContain('0.25.0');
         expect(element.textContent).not.toMatch(/IPTVnator/i);
         expect(getAppUpdateStatus).not.toHaveBeenCalled();
+        expect(
+            element.querySelector('[data-test-id="startup-check-updates"]')
+        ).toBeNull();
+        expect(element.textContent).not.toContain('CHECK_UPDATES');
+        expect(checkForAppUpdate).not.toHaveBeenCalled();
         // The recovery actions themselves stay.
         expect(
             element.querySelector('[data-test-id="startup-open-settings"]')
@@ -67,7 +73,7 @@ describe('startup recovery', () => {
                 provideMockStore(),
                 {
                     provide: AppMaintenanceService,
-                    useValue: { canCheckForUpdates: false },
+                    useValue: { openSettings: jest.fn() },
                 },
                 { provide: RuntimeCapabilitiesService, useValue: runtime },
             ],
@@ -92,7 +98,9 @@ describe('startup recovery', () => {
             '[data-test-id="startup-open-menu"]'
         );
 
-        expect(menu?.textContent?.trim()).toBe('MENU.OPEN');
+        // C589 B: « Menu », its whole name for assistive technologies.
+        expect(menu?.textContent?.trim()).toBe('STARTUP.MENU');
+        expect(menu?.getAttribute('aria-label')).toBe('MENU.OPEN');
         expect(menu?.getAttribute('aria-haspopup')).toBe('menu');
         // After « Open settings », in the same row.
         expect(actions.map((b) => b.dataset['testId'])).toEqual([

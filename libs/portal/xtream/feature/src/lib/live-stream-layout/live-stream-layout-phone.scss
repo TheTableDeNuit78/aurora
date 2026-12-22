@@ -1,0 +1,4 @@
+@use '../../../../../../ui/styles/live-tiles-page' as live;
+
+// A phone held upright: the tiles' page, the same for every account.
+@include live.phone;

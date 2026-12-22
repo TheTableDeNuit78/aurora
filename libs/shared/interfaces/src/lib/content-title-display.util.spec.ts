@@ -165,10 +165,13 @@ describe('titleDisplay with the account (D798)', () => {
         'FR - Kaamelott (AD)',
         'Furia (2025) (ES)',
     ];
-    const countries = {
-        apart: titlesToldApartByCountry(titles),
-        language: 'fr',
-    };
+    let countries: NonNullable<Parameters<typeof titleDisplay>[1]>;
+    beforeEach(() => {
+        countries = {
+            apart: titlesToldApartByCountry(titles),
+            language: 'fr',
+        };
+    });
 
     it('splits a title into its language tag and the rest', () => {
         expect(titleCountryEntry('FR - Love Island (US) (2019)')).toEqual({

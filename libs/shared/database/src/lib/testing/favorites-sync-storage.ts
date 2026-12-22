@@ -3,14 +3,8 @@ import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import Database from 'better-sqlite3';
-import {
-    SqliteFavoriteLocalStore,
-    SqliteFavoriteServerStore,
-} from '../../favorites-sync';
-import {
-    emptyFavoriteState,
-    type FavoriteAddress,
-} from '@iptvnator/shared/interfaces/favorites-sync';
+import { SqliteFavoriteServerStore } from '../../favorites-sync';
+import type { FavoriteAddress } from '@iptvnator/shared/interfaces/favorites-sync';
 const address: FavoriteAddress = {
     instanceId: 'nas',
     scope: 'shared',
@@ -62,7 +56,6 @@ async function main() {
             assert.equal(a.instanceId, 'nas');
             assert.equal(a.sourceIncarnation, 'first');
         };
-        let local = new SqliteFavoriteLocalStore(db, 'nas');
         let server = new SqliteFavoriteServerStore(db, authorize);
         const add = {
             operationId: 'add',
@@ -71,30 +64,6 @@ async function main() {
             member: true,
             snapshot: { title: 'Synthetic item' },
         };
-        const pending = {
-            address,
-            consentGeneration: 'consent-1',
-            operation: add,
-        };
-        await local.mutate(address, () => ({
-            base: emptyFavoriteState(),
-            state: { revision: 1, member: true },
-            pending: [pending],
-        }));
-        await assert.rejects(
-            local.mutate(address, (current) => ({
-                ...current!,
-                pending: [pending, pending],
-            }))
-        );
-        await assert.rejects(
-            local.mutate(address, () => {
-                throw new Error('synthetic failure');
-            })
-        );
-        await assert.rejects(local.read({ ...address, instanceId: 'other' }));
-        assert.equal((await local.pending()).length, 1);
-        assert.equal((await local.entries('source')).length, 1);
         const first = server.apply(address, add);
         assert.equal(first.status, 'applied');
         assert.deepEqual(
@@ -165,11 +134,9 @@ async function main() {
         );
         db.close();
         db = new Database(path);
-        local = new SqliteFavoriteLocalStore(db, 'nas');
         server = new SqliteFavoriteServerStore(db, authorize);
         assert.deepEqual(server.apply(address, add), first);
         assert.equal(server.read(address).revision, 2);
-        assert.equal((await local.read(address))?.pending.length, 1);
         for (const { name, rows } of originals)
             assert.deepEqual(
                 db

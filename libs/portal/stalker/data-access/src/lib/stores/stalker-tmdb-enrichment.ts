@@ -63,6 +63,8 @@ export async function enrichStalkerSelectionWithTmdb(
                   mediaType,
                   itemId,
                   catalog: contentType === 'series' ? 'series' : 'vod',
+                  // C204 d: the provider's name — every copy's choice.
+                  title: info?.name,
               }
             : undefined;
     const matches = matchIdentity ? await enrichment.getMatches?.() : null;

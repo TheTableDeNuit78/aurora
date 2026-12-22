@@ -6,12 +6,7 @@ import {
     output,
 } from '@angular/core';
 import { LIVE_CATEGORIES_POPOVER } from '@iptvnator/portal/shared/util';
-import { type PlaybackFallbackRequest } from '@iptvnator/ui/playback';
-import {
-    EpgProgram,
-    RecordingStartMetadata,
-    RecordingStoppedEvent,
-} from '@iptvnator/shared/interfaces';
+import { EpgProgram } from '@iptvnator/shared/interfaces';
 
 /**
  * Stand-ins for the children StalkerLiveStreamLayoutComponent renders, mirroring
@@ -63,9 +58,9 @@ export class StubWebPlayerViewComponent {
     readonly streamUrl = input('');
     readonly title = input('');
     readonly playback = input<unknown>(null);
-    readonly recordingMetadata = input<RecordingStartMetadata | null>(null);
-    readonly externalFallbackRequested = output<PlaybackFallbackRequest>();
-    readonly recordingStopped = output<RecordingStoppedEvent>();
+    // A tripwire: the real view lost this output (3R-LECTEURS-HTML5-SEUL-F5,
+    // U1, with its PlaybackFallbackRequest type) — emitting it must start
+    // nothing.
 }
 
 // Matches both live-panel selectors so the host's timeline ↔ list swap can be

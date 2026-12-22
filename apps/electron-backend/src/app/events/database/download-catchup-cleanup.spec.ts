@@ -1,7 +1,6 @@
 import { readArchiveStats } from './download-catchup-stats';
 import {
     link,
-    lstat,
     mkdtemp,
     readdir,
     readFile,
@@ -11,10 +10,7 @@ import {
 } from 'node:fs/promises';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
-import {
-    cleanupCatchupFile,
-    cleanupCatchupPartial,
-} from './download-catchup-cleanup';
+import { cleanupCatchupFile } from './download-catchup-cleanup';
 
 jest.mock('node:fs/promises', () => {
     const actual = jest.requireActual('node:fs/promises');
@@ -98,12 +94,3 @@ it.each(['EEXIST', 'ENOTSUP'])(
         }
     }
 );
-
-it('preserves an unopened partial and removes it only with matching ownership', async () => {
-    const { path } = await prepare();
-    const final = path.slice(0, -'.part'.length);
-    expect(await cleanupCatchupPartial(final, undefined)).toBe(false);
-    expect(await readFile(path, 'utf8')).toBe('archive');
-    expect(await cleanupCatchupPartial(final, await readArchiveStats(path))).toBe(true);
-    await expect(lstat(path)).rejects.toMatchObject({ code: 'ENOENT' });
-});

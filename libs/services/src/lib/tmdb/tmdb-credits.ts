@@ -2,7 +2,6 @@ export {
     fullCast,
     fullTvCast,
     limitCast,
-    topCast,
     pickAggregateRole,
     unifiedTvCast,
     castNames,

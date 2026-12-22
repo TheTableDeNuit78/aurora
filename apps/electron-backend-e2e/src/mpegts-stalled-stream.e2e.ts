@@ -10,11 +10,11 @@ import {
     launchElectronApp,
     test,
 } from './electron-test-fixtures';
+import { createLocalMediaServer } from './local-media-server';
 
 const transportStream = readFileSync(
     join(__dirname, '../../xtream-mock-server/src/fixtures/live.mpegts')
 );
-const nextStreamUrl = 'https://stalled-stream-fixture.test/next.webm';
 const nextStream = readFileSync(
     join(__dirname, '../../web-e2e/src/fixtures/playback/episode.webm')
 );
@@ -69,6 +69,17 @@ test('@playback @electron switching away from a stalled MPEG-TS channel closes i
     dataDir,
 }) => {
     const fixture = await startStalledStreamServer();
+    // The next channel from a real local server, not from `page.route`
+    // alone: the clip has no sound track, so the PC's player hands it to the
+    // sound relay, whose PC side asks the film's server whether it answers
+    // when its stream stops — the PC never sees a host only the page's
+    // routes answer (3R-E2E-HOTE-FICTIF-RELAIS-F4).
+    const next = await createLocalMediaServer({
+        body: nextStream,
+        resourcePath: '/next.webm',
+        contentType: 'video/webm',
+    });
+    const nextStreamUrl = next.url;
     try {
         const playlistPath = join(dataDir, 'stalled-stream.m3u');
         writeFileSync(
@@ -82,16 +93,13 @@ test('@playback @electron switching away from a stalled MPEG-TS channel closes i
             ].join('\n')
         );
 
-        // The fresh profile defaults to Video.js, exercising its real
+        // The fresh profile defaults to HTML5 (C316 b), exercising its real
         // MPEG-TS session and the shipped mpegts.js bundle.
         const app = await launchElectronApp(dataDir);
         try {
             const page = app.mainWindow;
             const rendererErrors: string[] = [];
             page.on('pageerror', (error) => rendererErrors.push(error.message));
-            await page.route(nextStreamUrl, (route) =>
-                route.fulfill({ contentType: 'video/webm', body: nextStream })
-            );
             await goToDashboard(page);
             await importM3uPlaylistFromNativeDialog(app, playlistPath);
             await page.waitForURL(/\/workspace\/playlists\/.+/);
@@ -142,5 +150,6 @@ test('@playback @electron switching away from a stalled MPEG-TS channel closes i
         }
     } finally {
         await fixture.close();
+        await next.close();
     }
 });

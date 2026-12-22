@@ -1,6 +1,5 @@
 import { TestBed } from '@angular/core/testing';
 import { DatabaseService } from './database-electron.service';
-import { PlaylistStorageBackend } from './playlist-storage-backend';
 import { XtreamDeferredCatalogRestoreService } from './xtream-deferred-catalog-restore.service';
 import { XtreamPendingRestoreState } from '@iptvnator/shared/interfaces';
 
@@ -16,12 +15,7 @@ const originalElectron = window.electron;
 beforeEach(() => {
     localStorage.clear();
     TestBed.configureTestingModule({
-        providers: [
-            {
-                provide: PlaylistStorageBackend,
-                useValue: { kind: () => 'electron' },
-            },
-        ],
+        providers: [],
     });
 });
 afterEach(() => {

@@ -1,4 +1,5 @@
 import { join } from 'node:path';
+import type { Page } from '@playwright/test';
 import {
     addXtreamPortal,
     closeElectronApp,
@@ -13,7 +14,10 @@ import {
     type LaunchedElectronApp,
 } from './electron-test-fixtures';
 import { enterAccountFirstSection } from './support/open-active-account';
-import { recordCatalogRequests } from './xtream-selection.e2e-support';
+import {
+    leaveMoviesUnfinished,
+    recordCatalogRequests,
+} from './xtream-selection.e2e-support';
 
 async function faultRecoveryReset(
     app: LaunchedElectronApp,
@@ -48,36 +52,119 @@ async function faultRecoveryReset(
     );
 }
 
-test('explicit backup retry resets a journal left by an interrupted cache recovery', async ({
+/** The account's two chosen catalogs, live and movies, are imported. */
+async function waitForBothCatalogs(page: Page, title: string): Promise<void> {
+    await expect
+        .poll(() =>
+            page.evaluate(async (title) => {
+                const row = (await window.electron.dbGetAppPlaylists()).find(
+                    (row) => row.title === title
+                );
+                if (!row) return false;
+                return (
+                    await Promise.all(
+                        ['live', 'movie'].map((type) =>
+                            window.electron.dbGetAppState(
+                                `xtream-import-status:${row._id}:${type}`
+                            )
+                        )
+                    )
+                ).every((status) => status === 'completed');
+            }, title)
+        )
+        .toBe(true);
+}
+
+test('ordinary selective refresh retry preserves history and progress changed after failure; explicit backup retry resets a journal left by an interrupted cache recovery', async ({
     dataDir,
 }) => {
+    test.setTimeout(180000);
+    const recorder = await recordCatalogRequests();
     let app = await launchElectronApp(dataDir);
     let page = app.mainWindow;
-    const title = 'Explicit backup journal reset';
+    const title = 'Ordinary selective recovery';
+    const backup = 'Explicit backup journal reset';
     try {
         await addXtreamPortal(page, {
             name: title,
+            serverUrl: recorder.url,
+            contentTypes: ['movie', 'live'],
+        });
+        await waitForBothCatalogs(page, title);
+        const saved = await page.evaluate(async (title) => {
+            const source = (await window.electron.dbGetAppPlaylists()).find(
+                (row) => row.title === title
+            )!;
+            const live = (
+                await window.electron.dbGetContent(source._id, 'live')
+            ).slice(0, 4);
+            const [movie] = await window.electron.dbGetContent(
+                source._id,
+                'movie'
+            );
+            if (live.length < 4 || !movie)
+                throw new Error('Missing fixture content');
+            for (const row of [...live.slice(0, 3), movie])
+                await window.electron.dbAddRecentItem(row.id, source._id);
+            await window.electron.dbSavePlaybackPosition(source._id, {
+                contentXtreamId: movie.xtream_id,
+                contentType: 'vod',
+                positionSeconds: 9,
+            });
+            return { id: source._id, live, movie };
+        }, title);
+        await openSources(page);
+        const dialog = await openSourceEditor(page, title);
+        await dialog
+            .getByTestId('xtream-load-live')
+            .getByRole('checkbox')
+            .uncheck();
+        await saveSourceDialog(page, dialog);
+        const recover = recorder.fail('get_vod_streams');
+        await leaveMoviesUnfinished(page, saved.id);
+        await refreshSource(page, title);
+        await expect
+            .poll(
+                () =>
+                    page.evaluate(
+                        (id) =>
+                            window.electron.dbGetAppState(
+                                `xtream-import-status:${id}:movie`
+                            ),
+                        saved.id
+                    ),
+                { timeout: 30000 }
+            )
+            .toBe('failed');
+        await page.evaluate(async ({ id, live, movie }) => {
+            await window.electron.dbAddRecentItem(live[0].id, id);
+            await window.electron.dbAddRecentItem(live[3].id, id);
+            await window.electron.dbRemoveRecentItem(live[1].id, id);
+            await window.electron.dbRemoveRecentItemsBatch([
+                { playlistId: id, contentId: live[2].id },
+            ]);
+            await window.electron.dbSavePlaybackPosition(id, {
+                contentXtreamId: movie.xtream_id,
+                contentType: 'vod',
+                positionSeconds: 22,
+            });
+            const [category] = await window.electron.dbGetAllCategories(
+                id,
+                'live'
+            );
+            await window.electron.dbUpdateCategoryVisibility(
+                [category.id],
+                true
+            );
+        }, saved);
+
+        // A second account, its restore waiting behind a journal its reset
+        // could not clear.
+        await addXtreamPortal(page, {
+            name: backup,
             contentTypes: ['live', 'movie'],
         });
-        await expect
-            .poll(() =>
-                page.evaluate(async (title) => {
-                    const row = (
-                        await window.electron.dbGetAppPlaylists()
-                    ).find((row) => row.title === title);
-                    if (!row) return false;
-                    return (
-                        await Promise.all(
-                            ['live', 'movie'].map((type) =>
-                                window.electron.dbGetAppState(
-                                    `xtream-import-status:${row._id}:${type}`
-                                )
-                            )
-                        )
-                    ).every((status) => status === 'completed');
-                }, title)
-            )
-            .toBe(true);
+        await waitForBothCatalogs(page, backup);
         const seeded = await page.evaluate(async (title) => {
             const source = (await window.electron.dbGetAppPlaylists()).find(
                 (row) => row.title === title
@@ -125,7 +212,7 @@ test('explicit backup retry resets a journal left by an interrupted cache recove
                 })
             );
             return { id: source._id, movie: movie.xtream_id, key };
-        }, title);
+        }, backup);
         await faultRecoveryReset(app, dataDir, seeded.id, true);
         const rejected = await page.evaluate(async (key) => {
             try {
@@ -143,9 +230,12 @@ test('explicit backup retry resets a journal left by an interrupted cache recove
                 seeded.key
             )
         ).toBeTruthy();
+        recover();
         app = await restartElectronApp(app, dataDir);
         page = app.mainWindow;
-        await enterAccountFirstSection(page, title);
+
+        // The explicit restore replaces the history, and clears the journal.
+        await enterAccountFirstSection(page, backup);
         await expect
             .poll(() =>
                 page.evaluate(
@@ -154,126 +244,22 @@ test('explicit backup retry resets a journal left by an interrupted cache recove
                 )
             )
             .toBeNull();
-        const history = await page.evaluate(
+        const restored = await page.evaluate(
             (id) => window.electron.dbGetRecentItems(id, { all: true }),
             seeded.id
         );
-        expect(history.map((row) => `${row.type}:${row.xtream_id}`)).toEqual([
+        expect(restored.map((row) => `${row.type}:${row.xtream_id}`)).toEqual([
             `movie:${seeded.movie}`,
         ]);
-        expect(history[0].viewed_at).toBe('2026-02-01');
+        expect(restored[0].viewed_at).toBe('2026-02-01');
         expect(
             await page.evaluate(
                 (key) => window.electron.dbGetAppState(key),
                 seeded.key
             )
         ).toBe('');
-    } finally {
-        await closeElectronApp(app);
-    }
-});
 
-test('ordinary selective refresh retry preserves history and progress changed after failure', async ({
-    dataDir,
-}) => {
-    test.setTimeout(120000);
-    const recorder = await recordCatalogRequests();
-    let app = await launchElectronApp(dataDir);
-    let page = app.mainWindow;
-    const title = 'Ordinary selective recovery';
-    try {
-        await addXtreamPortal(page, {
-            name: title,
-            serverUrl: recorder.url,
-            contentTypes: ['movie', 'live'],
-        });
-        await expect
-            .poll(() =>
-                page.evaluate(async (title) => {
-                    const row = (
-                        await window.electron.dbGetAppPlaylists()
-                    ).find((row) => row.title === title);
-                    if (!row) return false;
-                    return (
-                        await Promise.all(
-                            ['live', 'movie'].map((type) =>
-                                window.electron.dbGetAppState(
-                                    `xtream-import-status:${row._id}:${type}`
-                                )
-                            )
-                        )
-                    ).every((status) => status === 'completed');
-                }, title)
-            )
-            .toBe(true);
-        const saved = await page.evaluate(async (title) => {
-            const source = (await window.electron.dbGetAppPlaylists()).find(
-                (row) => row.title === title
-            )!;
-            const live = (
-                await window.electron.dbGetContent(source._id, 'live')
-            ).slice(0, 4);
-            const [movie] = await window.electron.dbGetContent(
-                source._id,
-                'movie'
-            );
-            if (live.length < 4 || !movie)
-                throw new Error('Missing fixture content');
-            for (const row of [...live.slice(0, 3), movie])
-                await window.electron.dbAddRecentItem(row.id, source._id);
-            await window.electron.dbSavePlaybackPosition(source._id, {
-                contentXtreamId: movie.xtream_id,
-                contentType: 'vod',
-                positionSeconds: 9,
-            });
-            return { id: source._id, live, movie };
-        }, title);
-        await openSources(page);
-        const dialog = await openSourceEditor(page, title);
-        await dialog
-            .getByTestId('xtream-load-live')
-            .getByRole('checkbox')
-            .uncheck();
-        await saveSourceDialog(page, dialog);
-        const recover = recorder.fail('get_vod_streams');
-        await refreshSource(page, title, { confirm: true });
-        await expect
-            .poll(
-                () =>
-                    page.evaluate(
-                        (id) =>
-                            window.electron.dbGetAppState(
-                                `xtream-import-status:${id}:movie`
-                            ),
-                        saved.id
-                    ),
-                { timeout: 30000 }
-            )
-            .toBe('failed');
-        await page.evaluate(async ({ id, live, movie }) => {
-            await window.electron.dbAddRecentItem(live[0].id, id);
-            await window.electron.dbAddRecentItem(live[3].id, id);
-            await window.electron.dbRemoveRecentItem(live[1].id, id);
-            await window.electron.dbRemoveRecentItemsBatch([
-                { playlistId: id, contentId: live[2].id },
-            ]);
-            await window.electron.dbSavePlaybackPosition(id, {
-                contentXtreamId: movie.xtream_id,
-                contentType: 'vod',
-                positionSeconds: 22,
-            });
-            const [category] = await window.electron.dbGetAllCategories(
-                id,
-                'live'
-            );
-            await window.electron.dbUpdateCategoryVisibility(
-                [category.id],
-                true
-            );
-        }, saved);
-        recover();
-        app = await restartElectronApp(app, dataDir);
-        page = app.mainWindow;
+        // The first account keeps what changed after its failed refresh.
         await enterAccountFirstSection(page, title);
         await expect
             .poll(

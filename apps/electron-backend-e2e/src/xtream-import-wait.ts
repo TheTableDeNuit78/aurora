@@ -23,6 +23,8 @@ const CATEGORY_TYPE: Record<XtreamImportType, string> = {
     series: 'series',
 };
 const POLL_MS = 100;
+/** The loading screen, looked at often: every test that adds an account waits here. */
+const SCREEN_POLL_MS = 20;
 const DEFAULT_TIMEOUT_MS = 60_000;
 
 /** The portal id of an `/workspace/xtreams/<id>/…` URL, or null. */
@@ -114,4 +116,40 @@ export async function waitForXtreamImportCompleted(
         await page.waitForTimeout(POLL_MS);
         state = await readXtreamImportState(page, playlistId);
     }
+}
+
+/**
+ * Leaves Aurora's loading screen by its own « Open Aurora » as soon as it is
+ * ready, or returns at once without one. Left alone it stays 0.3 s once ready
+ * and 1.4 s in all, a pause meant for the eye (held by
+ * `workspace-shell-xtream-import.service.spec.ts` and
+ * `aurora-loading-screen.e2e.ts`) that every added account paid here.
+ *
+ * Never before « ready »: the same button then says « Continue without
+ * waiting » and leaves the import running. One click only: once the screen
+ * has closed, a second one would dismiss the next import's screen.
+ */
+export async function openAuroraOnceReady(
+    page: Page,
+    timeoutMs = DEFAULT_TIMEOUT_MS
+): Promise<void> {
+    await page.waitForFunction(
+        () => {
+            const screen = document.querySelector(
+                '[data-test-id="aurora-loading-screen"]'
+            );
+            if (!screen) return true;
+            if (!screen.classList.contains('aurora-loading--ready')) {
+                return false;
+            }
+            screen
+                .querySelector<HTMLElement>(
+                    '[data-test-id="aurora-loading-continue"]'
+                )
+                ?.click();
+            return true;
+        },
+        undefined,
+        { polling: SCREEN_POLL_MS, timeout: timeoutMs }
+    );
 }

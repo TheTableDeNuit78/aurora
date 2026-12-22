@@ -8,15 +8,12 @@ import {
 import {
     EpgItem,
     EpgProgram,
-    RecordingStartMetadata,
-    RecordingStoppedEvent,
     ResolvedPortalPlayback,
 } from '@iptvnator/shared/interfaces';
 import {
     EpgProgramActivationEvent,
     EpgTimelineSummary,
 } from '@iptvnator/ui/epg';
-import { PlaybackFallbackRequest } from '@iptvnator/ui/playback';
 import type { PlaybackDiagnosticCode } from '@iptvnator/playback/util';
 
 @Component({
@@ -30,7 +27,8 @@ export class StubPortalChannelsListComponent {
     readonly channelsOverride = input<unknown[] | null>(null);
     readonly searchTermInput = input('');
     readonly revealRequest = input<unknown>(null);
-    readonly mutedIds = input<ReadonlySet<string> | null>(null);
+    /** The channel whose start waits (3R-CASE-ROND-SONDE). */
+    readonly startingIds = input<ReadonlySet<string> | null>(null);
     readonly filteredChannels = signal<unknown[]>([]);
     readonly playClicked = output<unknown>();
     readonly playbackRequested = output<unknown>();
@@ -59,8 +57,8 @@ export class StubGridListComponent {
     /** The tiles' stars (C68 A). */
     readonly favoriteIds = input<ReadonlySet<string> | null>(null);
     readonly favoriteToggled = output<unknown>();
-    /** The channels known to answer without a byte (C103 A). */
-    readonly mutedIds = input<ReadonlySet<string> | null>(null);
+    /** The channel whose start waits on « Compte plein » (3R-SONDE-ATTENTE-VISIBLE). */
+    readonly startingIds = input<ReadonlySet<string> | null>(null);
     /** The programme on air under each tile on screen (C88 A). */
     readonly tilePrograms = input<ReadonlyMap<string, unknown> | null>(null);
     /** Direct's category names, for the 4K badge (Hugo, 27 Nov 2026). */
@@ -82,16 +80,15 @@ export class StubWebPlayerViewComponent {
     readonly title = input('');
     readonly playback = input<unknown>(null);
     readonly timelineSegments = input<unknown>(null);
-    readonly recordingMetadata = input<RecordingStartMetadata | null>(null);
-    readonly externalFallbackRequested = output<PlaybackFallbackRequest>();
+    // A tripwire: the real view lost this output (3R-LECTEURS-HTML5-SEUL-F5,
+    // U1, with its PlaybackFallbackRequest type) — emitting it must start
+    // nothing.
     readonly playbackStarted = output<ResolvedPortalPlayback>();
     readonly playbackFailed = output<PlaybackDiagnosticCode>();
-    readonly playbackStalled = output<void>();
     readonly playbackReconnecting = output<void>();
     readonly accountInUse = input(false);
     readonly hasStartedPlayback = signal(false);
     readonly retryFailedPlayback = jest.fn(() => false);
-    readonly recordingStopped = output<RecordingStoppedEvent>();
 }
 
 // Matches both live-panel selectors so the host's timeline ↔ list swap can be

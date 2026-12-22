@@ -6,12 +6,10 @@ import { ActivatedRoute } from '@angular/router';
 import {
     PORTAL_EXTERNAL_PLAYBACK,
     PORTAL_PLAYBACK_POSITIONS,
-    PORTAL_PLAYER,
 } from '@iptvnator/portal/shared/util';
 import { XtreamStore } from '@iptvnator/portal/xtream/data-access';
 import { DownloadsService, SettingsStore } from '@iptvnator/services';
 import {
-    VideoPlayer,
     XtreamCategory,
     XtreamVodDetails,
     XtreamVodStream,
@@ -41,6 +39,8 @@ export function createVodDetailsRouteStubs() {
         selectedItem: signal<XtreamVodDetails | null>(null),
         isLoadingDetails: signal(false),
         detailsError: signal<string | null>(null),
+        detailsErrorStatus: signal<number | null>(null),
+        detailsErrorCode: signal<string | null>(null),
         isFavorite: signal(false),
         currentPlaylist: signal<{
             id: string;
@@ -73,13 +73,9 @@ export function createVodDetailsRouteStubs() {
         savePlaybackPosition: jest.fn().mockResolvedValue(undefined),
         activeSession: signal<unknown>(null),
         closeSession: jest.fn(),
-        isEmbeddedPlayer: jest.fn().mockReturnValue(false),
-        openResolvedPlayback: jest.fn(),
-        openExternalPlayback: jest.fn(),
         snackBarOpen: jest.fn(),
         startDownload: jest.fn().mockResolvedValue(undefined),
         locationBack: jest.fn(),
-        selectedPlayer: signal<VideoPlayer>(VideoPlayer.Html5Player),
         updateSettings: jest.fn().mockResolvedValue(undefined),
     };
 }
@@ -94,13 +90,14 @@ export function resetVodDetailsRouteStubs(stubs: VodDetailsRouteStubs): void {
     stubs.selectedItem.set(null);
     stubs.isLoadingDetails.set(false);
     stubs.detailsError.set(null);
+    stubs.detailsErrorStatus.set(null);
+    stubs.detailsErrorCode.set(null);
     stubs.isFavorite.set(false);
     stubs.currentPlaylist.set(null);
     stubs.vodStreams.set([]);
     stubs.vodCategories.set([]);
     stubs.downloadsAvailable.set(false);
     stubs.activeSession.set(null);
-    stubs.selectedPlayer.set(VideoPlayer.Html5Player);
     stubs.updateSettings.mockClear().mockResolvedValue(undefined);
 
     for (const value of Object.values(stubs)) {
@@ -113,7 +110,6 @@ export function resetVodDetailsRouteStubs(stubs: VodDetailsRouteStubs): void {
     stubs.isDownloading.mockReturnValue(false);
     stubs.isPausedDownload.mockReturnValue(false);
     stubs.getDownloadedFilePath.mockReturnValue(undefined);
-    stubs.isEmbeddedPlayer.mockReturnValue(false);
 }
 
 /**
@@ -195,6 +191,8 @@ export async function configureVodDetailsRouteTestBed(
                     selectedItem: stubs.selectedItem,
                     isLoadingDetails: stubs.isLoadingDetails,
                     detailsError: stubs.detailsError,
+                    detailsErrorStatus: stubs.detailsErrorStatus,
+                    detailsErrorCode: stubs.detailsErrorCode,
                     isFavorite: stubs.isFavorite,
                     currentPlaylist: stubs.currentPlaylist,
                     vodStreams: stubs.vodStreams,
@@ -220,10 +218,8 @@ export async function configureVodDetailsRouteTestBed(
             {
                 provide: SettingsStore,
                 useValue: {
-                    theme: signal('dark'),
                     language: signal('en'),
                     ageRatingCountry: signal('auto'),
-                    player: stubs.selectedPlayer,
                     updateSettings: stubs.updateSettings,
                 },
             },
@@ -259,14 +255,6 @@ export async function configureVodDetailsRouteTestBed(
                 useValue: {
                     getPlaybackPosition: stubs.getPlaybackPosition,
                     savePlaybackPosition: stubs.savePlaybackPosition,
-                },
-            },
-            {
-                provide: PORTAL_PLAYER,
-                useValue: {
-                    isEmbeddedPlayer: stubs.isEmbeddedPlayer,
-                    openResolvedPlayback: stubs.openResolvedPlayback,
-                    openExternalPlayback: stubs.openExternalPlayback,
                 },
             },
             { provide: MatSnackBar, useValue: { open: stubs.snackBarOpen } },

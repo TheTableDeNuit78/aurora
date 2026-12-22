@@ -4,7 +4,6 @@ import {
     type HistoryStore,
     type HistoryRecord,
     type HistoryScope,
-    type HistoryLocalRequest,
 } from '@iptvnator/shared/interfaces/history-sync';
 export class IndexedDbHistoryStore implements HistoryStore {
     constructor(private readonly instanceId: string) {}
@@ -78,38 +77,5 @@ export class IndexedDbHistoryStore implements HistoryStore {
         } finally {
             db.close();
         }
-    }
-}
-export class ElectronHistoryStore implements HistoryStore {
-    constructor(
-        private readonly send: (
-            request: HistoryLocalRequest
-        ) => Promise<unknown>
-    ) {}
-    read(scope: HistoryScope): Promise<HistoryRecord | null> {
-        return this.send({
-            operation: 'read',
-            instanceId: scope.instanceId,
-            scope,
-        }) as Promise<HistoryRecord | null>;
-    }
-    async mutate(
-        scope: HistoryScope,
-        update: (value: HistoryRecord | null) => HistoryRecord
-    ): Promise<HistoryRecord> {
-        for (let attempt = 0; attempt < 20; attempt++) {
-            const current = await this.read(scope);
-            const expected = current ? JSON.stringify(current) : null;
-            const value = update(current);
-            const result = (await this.send({
-                operation: 'commit',
-                instanceId: scope.instanceId,
-                scope,
-                expected,
-                value,
-            })) as { value?: HistoryRecord; conflict?: boolean };
-            if (!result.conflict && result.value) return result.value;
-        }
-        throw new Error('History storage busy');
     }
 }

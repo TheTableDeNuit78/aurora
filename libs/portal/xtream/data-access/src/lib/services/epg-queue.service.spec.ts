@@ -1,5 +1,5 @@
 import { TestBed } from '@angular/core/testing';
-import { SettingsStore } from '@iptvnator/services';
+import { EpgSourceSettingsService, SettingsStore } from '@iptvnator/services';
 import { EpgQueueService } from './epg-queue.service';
 import { XtreamApiService } from './xtream-api.service';
 import { XtreamXmltvFallbackService } from './xtream-xmltv-fallback.service';
@@ -118,6 +118,31 @@ describe('EpgQueueService', () => {
             'Provider now',
             'Next',
         ]);
+    });
+
+    // 3R-GUIDE-SOURCE-AJOUTEE-CHAINE-QUI-JOUE-F4: the empty answer held a
+    // channel without its programme for five minutes after the import.
+    it('forgets its empty answers when a source’s programmes are in, and keeps the others', async () => {
+        await priv().fetchEpg(credentials, 42);
+        xtreamApi.getShortEpg.mockResolvedValue([listing('On air', -15, 30)]);
+        await priv().fetchEpg(credentials, 43);
+        let answer!: (items: EpgItem[]) => void;
+        xtreamApi.getShortEpg.mockReturnValueOnce(
+            new Promise<EpgItem[]>((resolve) => (answer = resolve))
+        );
+        const onItsWay = priv().fetchEpg(credentials, 44);
+        (service as unknown as { inFlight: Set<number> }).inFlight.add(44);
+        expect(service.getCached(42)).toEqual([]);
+
+        TestBed.inject(EpgSourceSettingsService).imported$.next(
+            'https://example.com/guide.xml'
+        );
+        answer([]);
+        await onItsWay;
+
+        expect(service.getCached(42)).toBeNull();
+        expect(service.getCached(43)).toHaveLength(1);
+        expect(service.getCached(44)).toBeNull();
     });
 
     it('keeps using the cheap short EPG without an offset and drops the cache when the offset changes', async () => {
