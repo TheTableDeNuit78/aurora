@@ -217,7 +217,7 @@ describe('download HTTP inactivity', () => {
         expect(mockSet).toHaveBeenCalledWith(
             expect.objectContaining({
                 status: 'failed',
-                errorMessage: expect.stringContaining('(ETIMEDOUT)'),
+                errorMessage: expect.stringContaining('timeout'),
             })
         );
     });

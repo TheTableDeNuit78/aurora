@@ -220,22 +220,44 @@ describe('dashboard « Tout retirer » and the ⋮ of « En direct »', () => {
         }
     });
 
-    it('removes the one channel whose ⋮ was used', () => {
-        const live = [recent(1, 'live'), recent(2, 'live')];
-        const { component, data } = build({
-            history: live,
-            continueWatching: [],
-        });
-        const card = component.recentLiveCards()[1];
+    // 5-ACCUEIL-RETIRER-UNE-CARTE-AU-CLIC-F4: its card waited for the write,
+    // then for the whole history read again.
+    it.each([true, false])(
+        'takes the one channel whose ⋮ was used off at once, held until its removal is over (saved: %s)',
+        async (saved) => {
+            const live = [recent(1, 'live'), recent(2, 'live')];
+            const { component, data, snackBar } = build({
+                history: live,
+                continueWatching: [],
+            });
+            let over: () => void = () => undefined;
+            data.removeGlobalRecentItem.mockReturnValue(
+                new Promise<void>((resolve, reject) => {
+                    over = () =>
+                        saved ? resolve() : reject(new Error('disk full'));
+                })
+            );
+            const card = component.recentLiveCards()[1];
 
-        component.onRecentLiveActionSelected({
-            card,
-            action: card.actions?.[0],
-        } as DashboardRailActionSelection);
+            component.onRecentLiveActionSelected({
+                card,
+                action: card.actions?.[0],
+            } as DashboardRailActionSelection);
 
-        expect(data.removeGlobalRecentItem).toHaveBeenCalledTimes(1);
-        expect(data.removeGlobalRecentItem).toHaveBeenCalledWith(live[1]);
-    });
+            expect(data.holdGlobalRecentItems).toHaveBeenCalledWith([live[1]]);
+            expect(data.removeGlobalRecentItem).toHaveBeenCalledTimes(1);
+            expect(data.removeGlobalRecentItem).toHaveBeenCalledWith(live[1]);
+            await flush();
+            expect(data.releaseGlobalRecentItems).not.toHaveBeenCalled();
+
+            over();
+            await flush();
+            expect(data.releaseGlobalRecentItems).toHaveBeenCalledWith([
+                live[1],
+            ]);
+            expect(snackBar.open).toHaveBeenCalledTimes(saved ? 0 : 1);
+        }
+    );
 
     // The old Aurora's message after « Vider » (`accueil.md` 602-603, Hugo,
     // 24 Nov 2026 at 13:31: « il n'y a pas de bouton « Annuler » comme dans
@@ -515,6 +537,9 @@ describe('dashboard « Tout retirer » and the ⋮ of « En direct »', () => {
         expect(
             recommendations.keepAsSeeds.mock.invocationCallOrder[0]
         ).toBeLessThan(data.removeGlobalRecentItem.mock.invocationCallOrder[0]);
+        expect(
+            recommendations.keepAsSeeds.mock.invocationCallOrder[0]
+        ).toBeLessThan(data.holdGlobalRecentItems.mock.invocationCallOrder[0]);
     });
 
     it('keeps no seed when « En direct » is emptied: a channel seeds nothing', async () => {

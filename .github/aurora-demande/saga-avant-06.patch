@@ -1,0 +1,12 @@
+diff --git a/libs/shared/tmdb/src/lib/tmdb-person.ts b/libs/shared/tmdb/src/lib/tmdb-person.ts
+--- a/libs/shared/tmdb/src/lib/tmdb-person.ts
++++ b/libs/shared/tmdb/src/lib/tmdb-person.ts
+@@ -70,7 +70,7 @@ export interface ActorFilmographyCredit {
+ }
+ 
+ /** One TMDB request per creator: the first two are enough for a row. */
+-const MAX_CREATORS = 2;
++const MAX_CREATORS = 3;
+ 
+ export interface TmdbCreator {
+     readonly id: number;

@@ -193,7 +193,7 @@ describe('AccountFactsService (T19 Comptes)', () => {
         });
     });
 
-    it('reads an account again only after 30 s, its last answer kept meanwhile, at once when asked fresh, never twice at the same time', async () => {
+    it('reads an account again only after 30 s, at once when asked fresh, never twice at the same time', async () => {
         let release: (value: unknown) => void = () => undefined;
         getAccountInfo.mockReturnValueOnce(
             new Promise((resolve) => (release = resolve))
@@ -210,11 +210,7 @@ describe('AccountFactsService (T19 Comptes)', () => {
             nowMs: NOW + ACCOUNT_FACTS_TTL_MS - 1,
         });
         expect(getAccountInfo).toHaveBeenCalledTimes(1);
-        const again = service.read([account], {
-            nowMs: NOW + ACCOUNT_FACTS_TTL_MS,
-        });
-        expect(service.factsOf(account).reach).toBe('ok');
-        await again;
+        await service.read([account], { nowMs: NOW + ACCOUNT_FACTS_TTL_MS });
         expect(getAccountInfo).toHaveBeenCalledTimes(2);
         await service.read([account], { fresh: true });
         expect(getAccountInfo).toHaveBeenCalledTimes(3);

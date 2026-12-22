@@ -317,6 +317,14 @@ export class SerialDetailsComponent implements OnDestroy {
         this.navigation.openActor(member, this.tmdbMatch()?.tmdbId);
     }
 
+    prefetchActor(member: TmdbEnrichedCastMember): void {
+        this.navigation.prefetchActor(member);
+    }
+
+    prefetchSeason(seasonKey: string): void {
+        this.seasons.prepare(seasonKey);
+    }
+
     onSeasonSelected(seasonKey: string): void {
         this.seasons.select(seasonKey);
     }

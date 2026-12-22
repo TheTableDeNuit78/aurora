@@ -14,7 +14,6 @@ import {
     SerialDetailsCreatorService,
     creatorCredits,
     ownersOf,
-    pickCreators,
 } from './serial-details-creator.service';
 import type { XtreamSerieDetailsView } from './serial-details-playback.service';
 
@@ -533,25 +532,6 @@ describe('SerialDetailsCreatorService', () => {
                 originalTitle: EL_CAMINO_ORIGINAL,
             }),
         ]);
-    });
-});
-
-describe('pickCreators', () => {
-    it('keeps the first two with a person id and a name, each once', () => {
-        expect(
-            pickCreators([
-                { name: 'Sans Id' },
-                { name: 'A', tmdbPersonId: 1 },
-                { name: 'A encore', tmdbPersonId: 1 },
-                { name: ' ', tmdbPersonId: 5 },
-                { name: 'B', tmdbPersonId: 2 },
-                { name: 'C', tmdbPersonId: 3 },
-            ] as unknown as Parameters<typeof pickCreators>[0])
-        ).toEqual([
-            { id: 1, name: 'A' },
-            { id: 2, name: 'B' },
-        ]);
-        expect(pickCreators(undefined)).toEqual([]);
     });
 });
 

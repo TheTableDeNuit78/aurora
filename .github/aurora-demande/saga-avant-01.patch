@@ -1,0 +1,12 @@
+diff --git a/libs/shared/tmdb/src/lib/tmdb-collection-client.ts b/libs/shared/tmdb/src/lib/tmdb-collection-client.ts
+--- a/libs/shared/tmdb/src/lib/tmdb-collection-client.ts
++++ b/libs/shared/tmdb/src/lib/tmdb-collection-client.ts
+@@ -59,7 +59,7 @@ export class TmdbCollectionClient {
+         const language = this.runtime.language();
+         const ahead = this.ahead.take(`${id}|${language}`);
+         // One taken on its way that fails is asked again, as for a person.
+-        return (await ahead) ?? this.readCollection(id, language, ref?.name);
++        return ahead ?? this.readCollection(id, language, ref?.name);
+     }
+ 
+     private idToAsk(ref: TmdbCollectionRef | null | undefined): number | null {

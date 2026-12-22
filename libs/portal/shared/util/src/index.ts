@@ -20,6 +20,7 @@ export * from './lib/portal-sheet-prefetch';
 export * from './lib/portal-external-playback';
 export * from './lib/portal-playback-positions';
 export * from './lib/portal-series-badge';
+export * from './lib/season-auto-select.util';
 export * from './lib/series-next-up';
 export * from './lib/series-quick-start';
 export * from './lib/portal-shell-actions';

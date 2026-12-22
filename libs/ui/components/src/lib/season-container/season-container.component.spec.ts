@@ -39,6 +39,7 @@ interface DownloadsServiceStub {
     readonly loadDownloads: jest.MockedFunction<
         DownloadsService['loadDownloads']
     >;
+    readonly isResuming: jest.MockedFunction<DownloadsService['isResuming']>;
     readonly resumeDownload: jest.MockedFunction<
         DownloadsService['resumeDownload']
     >;
@@ -203,6 +204,7 @@ describe('SeasonContainerComponent', () => {
             downloads: signal<DownloadItem[]>([]),
             startDownload: jest.fn().mockResolvedValue({ success: true }),
             loadDownloads: jest.fn().mockResolvedValue(undefined),
+            isResuming: jest.fn().mockReturnValue(false),
             resumeDownload: jest.fn().mockResolvedValue({ success: true }),
             playDownload: jest.fn().mockResolvedValue({ success: true }),
         };
@@ -992,10 +994,29 @@ describe('SeasonContainerComponent', () => {
         episodeAction(102).click();
         await fixture.whenStable();
 
+        // Pressed, the engine not heard yet: on its way, pressed once only.
+        downloadsServiceStub.isResuming.mockImplementation((id) => id === 71);
+        downloadsServiceStub.downloads.update((rows) => [...rows]);
+        fixture.detectChanges();
+        expect(episodeAction(101).disabled).toBe(true);
         expect(downloadsServiceStub.resumeDownload).toHaveBeenCalledWith(71);
         expect(downloadsServiceStub.playDownload).toHaveBeenCalledWith(
             '/authorized/downloads/local.mp4'
         );
+
+        // Refused: « Reprendre » is there again, and it is said.
+        expect(snackBarOpen).not.toHaveBeenCalled();
+        downloadsServiceStub.isResuming.mockImplementation(() => false);
+        downloadsServiceStub.resumeDownload.mockResolvedValue({
+            success: false,
+        });
+        downloadsServiceStub.downloads.update((rows) => [...rows]);
+        fixture.detectChanges();
+        episodeAction(101).click();
+        await fixture.whenStable();
+        expect(snackBarOpen).toHaveBeenCalledWith('Action failed', undefined, {
+            duration: 5000,
+        });
     });
 
     it('dispatches one submission for rapid duplicate episode clicks without success feedback', async () => {

@@ -34,6 +34,7 @@ import { SettingsStore } from '@iptvnator/services';
 import { applyChannelNameStrip } from '@iptvnator/shared/m3u-utils';
 import { SheetPrefetchDirective } from '@iptvnator/ui/components';
 import type { DashboardRemainingLabel } from './dashboard-playback.utils';
+import { dashboardRailFirstCards } from './dashboard-rail-first-cards';
 import { DashboardRailPictures } from './dashboard-rail-pictures';
 import {
     dashboardRailMarks,
@@ -285,6 +286,8 @@ export class DashboardRailComponent implements AfterViewInit, OnDestroy {
     /** The channel rows whose logo broke, by card id. */
     readonly failedImages = signal<Record<string, true>>({});
     protected readonly pictures = new DashboardRailPictures();
+    /** The cards its window shows, then all of them (5-ACCUEIL-F4). */
+    protected readonly cards = dashboardRailFirstCards(this);
     private readonly viewReady = signal(false);
 
     private resizeObserver?: ResizeObserver;
@@ -577,12 +580,13 @@ export class DashboardRailComponent implements AfterViewInit, OnDestroy {
             : NO_QUALITIES;
     }
 
-    selectAction(
-        card: DashboardRailCard,
-        action: DashboardRailAction,
-        event: Event
-    ): void {
-        event.stopPropagation();
+    /**
+     * A row of the ⋮. Its click goes on to the menu's panel, which closes on
+     * it: stopped here, the menu stayed open until its card left, so for good
+     * on a series marked watched, whose card goes on with the next episode
+     * (5-ACCUEIL-RETIRER-UNE-CARTE-AU-CLIC-F4).
+     */
+    selectAction(card: DashboardRailCard, action: DashboardRailAction): void {
         this.actionSelected.emit({ card, action });
     }
 

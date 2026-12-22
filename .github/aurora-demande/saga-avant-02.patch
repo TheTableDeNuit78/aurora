@@ -1,0 +1,12 @@
+diff --git a/libs/services/src/lib/tmdb/tmdb-enrichment.service.ts b/libs/services/src/lib/tmdb/tmdb-enrichment.service.ts
+--- a/libs/services/src/lib/tmdb/tmdb-enrichment.service.ts
++++ b/libs/services/src/lib/tmdb/tmdb-enrichment.service.ts
+@@ -134,7 +134,7 @@ export class TmdbEnrichmentService extends TmdbMetadataClient {
+ 
+     /** A film's saga asked before the click; its sheet's row takes it. */
+     askSagaAhead(ref: TmdbCollectionRef | null | undefined): void {
+-        this.injector.get(TmdbCollectionService).askAhead(ref);
++        void ref;
+     }
+ 
+     /** A person asked before the click; `getPersonDetails` takes the answer. */

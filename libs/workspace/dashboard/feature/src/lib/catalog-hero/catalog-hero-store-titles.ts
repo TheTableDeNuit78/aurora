@@ -183,8 +183,8 @@ function gridRows(
 
 /**
  * Reads the store's titles for the showcase, again only when the store's
- * list has changed: the grid's next page asks again (`revision`), and the
- * same list gives the same titles, the same array.
+ * list has changed: asked again (`revision`), the same list gives the same
+ * titles, the same array.
  */
 export function createStoreTitlesReader(limit: number) {
     let last: {

@@ -1,57 +1,214 @@
 {
- "source": "36131b23c80479ee3be86724316c036180cdc2b2",
+ "source": "e8062e4766e944376a600f937a8a974a4e7c06c7",
  "lots": [
-  "f5",
-  "guide-coupe.json"
+  "f4",
+  "petits.json"
  ],
- "base": "4a24d803710e6dfa4e85ea315621c9c37c5d02d6",
- "copie": "f5",
+ "base": "d1c3b7ab3d331d4e7c13f4a9b1cb19787b70ecfb",
+ "copie": "f4",
  "verts": [],
  "fausses": [],
  "petits": {
   "verts": [
-   "apps/electron-backend/src/app/events/epg-guide-query.service.spec.ts",
-   "apps/electron-backend/src/app/events/epg-query.service.spec.ts",
-   "apps/electron-backend/src/app/events/epg-query.service.sqlite.spec.ts",
-   "apps/electron-backend/src/app/events/epg.events.spec.ts"
+   "libs/portal/xtream/data-access/src/lib/stores/xtream-sheet-prefetch.spec.ts",
+   "libs/portal/xtream/data-access/src/lib/stores/xtream-sheets-ahead.spec.ts",
+   "libs/portal/xtream/data-access/src/lib/stores/xtream-tmdb-enrichment.spec.ts",
+   "libs/portal/xtream/data-access/src/lib/stores/xtream-tmdb-kept-merges.disk.spec.ts",
+   "libs/portal/xtream/data-access/src/lib/stores/xtream-tmdb-kept-seasons.spec.ts",
+   "libs/portal/xtream/data-access/src/lib/stores/xtream-tmdb-title-choice.spec.ts",
+   "libs/portal/xtream/feature/src/lib/serial-details/serial-details-category-name.spec.ts",
+   "libs/portal/xtream/feature/src/lib/serial-details/serial-details-creator.service.spec.ts",
+   "libs/portal/xtream/feature/src/lib/serial-details/serial-details-hero.presenter.spec.ts",
+   "libs/portal/xtream/feature/src/lib/serial-details/serial-details-menu.service.spec.ts",
+   "libs/portal/xtream/feature/src/lib/serial-details/serial-details-playback-position-state.spec.ts",
+   "libs/portal/xtream/feature/src/lib/serial-details/serial-details-playback.service.spec.ts",
+   "libs/portal/xtream/feature/src/lib/serial-details/serial-details-preview.spec.ts",
+   "libs/portal/xtream/feature/src/lib/serial-details/serial-details-resume-target.token.spec.ts",
+   "libs/portal/xtream/feature/src/lib/serial-details/serial-details-season-watch.service.spec.ts",
+   "libs/portal/xtream/feature/src/lib/serial-details/serial-details-seasons.service.spec.ts",
+   "libs/portal/xtream/feature/src/lib/serial-details/serial-details-similar.service.spec.ts",
+   "libs/portal/xtream/feature/src/lib/serial-details/serial-details-watch-toggles.spec.ts",
+   "libs/portal/xtream/feature/src/lib/serial-details/serial-details.component.spec.ts",
+   "libs/portal/xtream/feature/src/lib/serial-details/serial-details.player-title.spec.ts",
+   "libs/portal/xtream/feature/src/lib/serial-details/serial-details.preview.spec.ts",
+   "libs/portal/xtream/feature/src/lib/serial-details/serial-details.row-extras.spec.ts",
+   "libs/portal/xtream/feature/src/lib/serial-details/serial-details.season-watch.spec.ts",
+   "libs/portal/xtream/feature/src/lib/tmdb-similar.util.spec.ts",
+   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-build-playback.spec.ts",
+   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-category-name.spec.ts",
+   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-download-on-arrival.spec.ts",
+   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-download-queue.spec.ts",
+   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-downloads.service.spec.ts",
+   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-external-session.spec.ts",
+   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-fallback.util.spec.ts",
+   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-hero.presenter.spec.ts",
+   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-hero.subtitles.spec.ts",
+   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-menu.service.spec.ts",
+   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-playback-start.spec.ts",
+   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-playback.service.spec.ts",
+   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-position-state.spec.ts",
+   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-preview.spec.ts",
+   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-retry.spec.ts",
+   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-route-auto-failover.spec.ts",
+   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-route-caption.spec.ts",
+   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-route-playback.spec.ts",
+   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-route.actions.spec.ts",
+   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-route.component.spec.ts",
+   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-route.fallback-name.spec.ts",
+   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-route.preview.spec.ts",
+   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-route.row-extras.spec.ts",
+   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-route.subtitles-note.spec.ts",
+   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-route.waiting-name.spec.ts",
+   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-saga.service.spec.ts",
+   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-selection.service.spec.ts",
+   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-similar.service.spec.ts",
+   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-watched.service.spec.ts",
+   "libs/portal/xtream/feature/src/lib/xtream-catalog-facade.service.spec.ts",
+   "libs/portal/xtream/feature/src/lib/xtream-feature.routes.spec.ts",
+   "libs/portal/xtream/feature/src/lib/xtream-sheet-countries.spec.ts",
+   "libs/portal/xtream/feature/src/lib/xtream-workspace-route-session.service.spec.ts",
+   "libs/services/src/lib/tmdb/tmdb-airing.service.spec.ts",
+   "libs/services/src/lib/tmdb/tmdb-cache-payload.spec.ts",
+   "libs/services/src/lib/tmdb/tmdb-cache.service.spec.ts",
+   "libs/services/src/lib/tmdb/tmdb-card-poster-lookup.spec.ts",
+   "libs/services/src/lib/tmdb/tmdb-card-posters.service.spec.ts",
+   "libs/services/src/lib/tmdb/tmdb-card-titles.auto-poster.spec.ts",
+   "libs/services/src/lib/tmdb/tmdb-card-titles.auto-sheet.spec.ts",
+   "libs/services/src/lib/tmdb/tmdb-card-titles.original.spec.ts",
+   "libs/services/src/lib/tmdb/tmdb-card-titles.service.spec.ts",
+   "libs/services/src/lib/tmdb/tmdb-card-titles.sheet-name.spec.ts",
+   "libs/services/src/lib/tmdb/tmdb-card-titles.sheet.spec.ts",
+   "libs/services/src/lib/tmdb/tmdb-card-titles.sort-tick.spec.ts",
+   "libs/services/src/lib/tmdb/tmdb-certification-merge.spec.ts",
+   "libs/services/src/lib/tmdb/tmdb-collection.service.spec.ts",
+   "libs/services/src/lib/tmdb/tmdb-enrichment.service.spec.ts",
+   "libs/services/src/lib/tmdb/tmdb-episode-merge.spec.ts",
+   "libs/services/src/lib/tmdb/tmdb-id-resolver.service.spec.ts",
+   "libs/services/src/lib/tmdb/tmdb-manual-selection.spec.ts",
+   "libs/services/src/lib/tmdb/tmdb-match.service.spec.ts",
+   "libs/services/src/lib/tmdb/tmdb-merge-series-cast.spec.ts",
+   "libs/services/src/lib/tmdb/tmdb-merge-stalker.spec.ts",
+   "libs/services/src/lib/tmdb/tmdb-merge.spec.ts",
+   "libs/services/src/lib/tmdb/tmdb-pc-relay.service.spec.ts",
+   "libs/services/src/lib/tmdb/tmdb-person.spec.ts",
+   "libs/services/src/lib/tmdb/tmdb-sheet-names.spec.ts",
+   "libs/services/src/lib/tmdb/tmdb-title-choice.spec.ts",
+   "libs/services/src/lib/tmdb/tmdb-trending.service.spec.ts",
+   "libs/shared/database/src/lib/tmdb-search-cache-cleanup.spec.ts",
+   "libs/shared/interfaces/src/lib/vod-details-adapters.spec.ts",
+   "libs/shared/tmdb/src/lib/tmdb-aggregate-role.spec.ts",
+   "libs/shared/tmdb/src/lib/tmdb-airing-client.spec.ts",
+   "libs/shared/tmdb/src/lib/tmdb-airing.spec.ts",
+   "libs/shared/tmdb/src/lib/tmdb-api-client.relay.spec.ts",
+   "libs/shared/tmdb/src/lib/tmdb-api-client.summary.spec.ts",
+   "libs/shared/tmdb/src/lib/tmdb-cache-payload-loading.spec.ts",
+   "libs/shared/tmdb/src/lib/tmdb-card-title.abroad.spec.ts",
+   "libs/shared/tmdb/src/lib/tmdb-card-title.head.spec.ts",
+   "libs/shared/tmdb/src/lib/tmdb-card-title.namesakes.spec.ts",
+   "libs/shared/tmdb/src/lib/tmdb-card-title.original.spec.ts",
+   "libs/shared/tmdb/src/lib/tmdb-card-title.parts.spec.ts",
+   "libs/shared/tmdb/src/lib/tmdb-card-title.spec.ts",
+   "libs/shared/tmdb/src/lib/tmdb-certification-cache.spec.ts",
+   "libs/shared/tmdb/src/lib/tmdb-certifications.spec.ts",
+   "libs/shared/tmdb/src/lib/tmdb-client.spec.ts",
+   "libs/shared/tmdb/src/lib/tmdb-collection-client.spec.ts",
+   "libs/shared/tmdb/src/lib/tmdb-collection.spec.ts",
+   "libs/shared/tmdb/src/lib/tmdb-config.spec.ts",
+   "libs/shared/tmdb/src/lib/tmdb-credits.spec.ts",
+   "libs/shared/tmdb/src/lib/tmdb-id-resolver.abroad.spec.ts",
+   "libs/shared/tmdb/src/lib/tmdb-language-fallback.spec.ts",
+   "libs/shared/tmdb/src/lib/tmdb-manual-match.spec.ts",
+   "libs/shared/tmdb/src/lib/tmdb-matcher.namesakes.spec.ts",
+   "libs/shared/tmdb/src/lib/tmdb-matcher.spec.ts",
+   "libs/shared/tmdb/src/lib/tmdb-namesakes.fiche.spec.ts",
+   "libs/shared/tmdb/src/lib/tmdb-namesakes.spec.ts",
+   "libs/shared/tmdb/src/lib/tmdb-person-client.spec.ts",
+   "libs/shared/tmdb/src/lib/tmdb-provider-id.spec.ts",
+   "libs/shared/tmdb/src/lib/tmdb-search-ambiguity.spec.ts",
+   "libs/shared/tmdb/src/lib/tmdb-season-client.spec.ts",
+   "libs/shared/tmdb/src/lib/tmdb-textless-backdrop.spec.ts",
+   "libs/ui/components/src/lib/tmdb-match-dialog/tmdb-match-dialog-look.spec.ts",
+   "libs/ui/components/src/lib/tmdb-match-dialog/tmdb-match-dialog.component.spec.ts",
+   "libs/ui/playback/src/lib/vod-details/vod-details-hero.state.spec.ts",
+   "libs/ui/playback/src/lib/vod-details/vod-details-presentation.spec.ts",
+   "libs/ui/playback/src/lib/vod-details/vod-details.component.spec.ts"
   ],
   "fausses": [
    {
-    "id": "guide-coupe-1",
+    "id": "saga-avant-00",
     "specs": [
-     "apps/electron-backend/src/app/events/epg-query.service.sqlite.spec.ts"
+     "libs/shared/tmdb/src/lib/tmdb-collection-client.spec.ts"
     ],
-    "tombe": "schedule up to its newest programme, oldest first",
-    "dit": "le programme coupé à 500 comme avant"
+    "tombe": "gives the sheet the answer on its way",
+    "dit": ""
    },
    {
-    "id": "guide-coupe-2",
+    "id": "saga-avant-01",
     "specs": [
-     "apps/electron-backend/src/app/events/epg-query.service.sqlite.spec.ts"
+     "libs/shared/tmdb/src/lib/tmdb-collection-client.spec.ts"
     ],
-    "tombe": "schedule up to its newest programme, oldest first",
-    "dit": "compté depuis le plus ancien"
+    "tombe": "lets the sheet ask by itself",
+    "dit": ""
    },
    {
-    "id": "guide-coupe-3",
+    "id": "saga-avant-02",
     "specs": [
-     "apps/electron-backend/src/app/events/epg-query.service.sqlite.spec.ts"
+     "libs/services/src/lib/tmdb/tmdb-enrichment.service.spec.ts"
     ],
-    "tombe": "schedule up to its newest programme, oldest first",
-    "dit": "rendu à l’envers, le plus récent en premier"
+    "tombe": "asks a film's saga ahead",
+    "dit": ""
    },
    {
-    "id": "guide-coupe-4",
+    "id": "saga-avant-03",
     "specs": [
-     "apps/electron-backend/src/app/events/epg-query.service.sqlite.spec.ts"
+     "libs/portal/xtream/data-access/src/lib/stores/xtream-sheet-prefetch.spec.ts"
     ],
-    "tombe": "schedule up to its newest programme, oldest first",
-    "dit": "les vieilles lignes sans source oubliées"
+    "tombe": "asks a hovered film's saga",
+    "dit": ""
+   },
+   {
+    "id": "saga-avant-04",
+    "specs": [
+     "libs/portal/xtream/data-access/src/lib/stores/xtream-sheet-prefetch.spec.ts"
+    ],
+    "tombe": "asks a hovered film's saga",
+    "dit": ""
+   },
+   {
+    "id": "saga-avant-05",
+    "specs": [
+     "libs/portal/xtream/data-access/src/lib/stores/xtream-sheet-prefetch.spec.ts"
+    ],
+    "tombe": "asks a hovered series' first two creators",
+    "dit": ""
+   },
+   {
+    "id": "saga-avant-06",
+    "specs": [
+     "libs/shared/tmdb/src/lib/tmdb-person-client.spec.ts"
+    ],
+    "tombe": "keeps the first two with a person id",
+    "dit": ""
    }
   ],
   "formes": [
-   "apps/electron-backend/src/app/events/epg-query.service.sqlite.spec.ts",
-   "apps/electron-backend/src/app/events/epg-query.service.ts"
+   "libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.spec.ts",
+   "libs/portal/xtream/data-access/src/lib/stores/xtream-sheet-prefetch.spec.ts",
+   "libs/portal/xtream/data-access/src/lib/stores/xtream-sheet-prefetch.ts",
+   "libs/portal/xtream/feature/src/lib/serial-details/serial-details-creator.service.spec.ts",
+   "libs/portal/xtream/feature/src/lib/serial-details/serial-details-creator.service.ts",
+   "libs/services/src/lib/tmdb/tmdb-collection.service.ts",
+   "libs/services/src/lib/tmdb/tmdb-enrichment.service.spec.ts",
+   "libs/services/src/lib/tmdb/tmdb-enrichment.service.ts",
+   "libs/shared/tmdb/src/lib/tmdb-asked-ahead.ts",
+   "libs/shared/tmdb/src/lib/tmdb-collection-client.spec.ts",
+   "libs/shared/tmdb/src/lib/tmdb-collection-client.ts",
+   "libs/shared/tmdb/src/lib/tmdb-person-client.spec.ts",
+   "libs/shared/tmdb/src/lib/tmdb-person-client.ts",
+   "libs/shared/tmdb/src/lib/tmdb-person.ts",
+   "libs/shared/tmdb/src/lib/tmdb-season-client.ts",
+   "libs/workspace/shell/feature/src/lib/workspace-shell/components/aurora-loading-screen/aurora-loading-screen.component.html",
+   "libs/workspace/shell/feature/src/lib/workspace-shell/components/aurora-loading-screen/aurora-loading-screen.component.spec.ts"
   ]
  }
 }
