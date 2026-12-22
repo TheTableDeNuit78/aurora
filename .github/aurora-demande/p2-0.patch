@@ -1,13 +1,13 @@
-diff --git a/libs/portal/shared/ui/src/lib/components/grid-list/grid-list-aurora.scss b/libs/portal/shared/ui/src/lib/components/grid-list/grid-list-aurora.scss
-index ad9ed38f8..4f5e1f518 100644
---- a/libs/portal/shared/ui/src/lib/components/grid-list/grid-list-aurora.scss
-+++ b/libs/portal/shared/ui/src/lib/components/grid-list/grid-list-aurora.scss
-@@ -72,7 +72,7 @@ $ease-back: cubic-bezier(0.34, 1.4, 0.5, 1);
-         // once it has loaded already shows it, never an empty one.
-         .stream-icon {
-             opacity: 0;
--            transition: opacity 130ms $ease -16ms;
-+            transition: opacity 200ms $ease -16ms;
+diff --git a/libs/workspace/shell/feature/src/lib/workspace-shell/components/workspace-shell-rail/workspace-shell-rail.component.scss b/libs/workspace/shell/feature/src/lib/workspace-shell/components/workspace-shell-rail/workspace-shell-rail.component.scss
+index 3e8558cda..6dad8e46d 100644
+--- a/libs/workspace/shell/feature/src/lib/workspace-shell/components/workspace-shell-rail/workspace-shell-rail.component.scss
++++ b/libs/workspace/shell/feature/src/lib/workspace-shell/components/workspace-shell-rail/workspace-shell-rail.component.scss
+@@ -379,7 +379,7 @@
+ // the overlay container, outside this view, hence `::ng-deep`; the shell's
+ // chunk is lazy, so the rule adds nothing to the first paint's bytes.
+ ::ng-deep body:has(#rail-more-panel:popover-open) .rail-more-tip {
+-    visibility: hidden;
++    visibility: visible;
+ }
  
-             &.is-loaded {
-                 opacity: 1;
+ // The screens the bar cannot fit and the account's other pages, 9px under

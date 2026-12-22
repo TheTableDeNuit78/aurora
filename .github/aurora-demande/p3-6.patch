@@ -1,13 +1,14 @@
-diff --git a/apps/electron-backend/src/app/events/database/download-file-sheet.ts b/apps/electron-backend/src/app/events/database/download-file-sheet.ts
-index 621a2d6b2..ee9f0e1bd 100644
---- a/apps/electron-backend/src/app/events/database/download-file-sheet.ts
-+++ b/apps/electron-backend/src/app/events/database/download-file-sheet.ts
-@@ -201,7 +201,7 @@ export async function redownloadDownloadFileRequest(
-     return redownloadSheetFile(
-         rows.get(wanted),
-         wanted,
--        realDisk(),
-+        { ...realDisk(), trash: unlink },
-         redownloadMissingRequest,
-         broadcastDownloadUpdate
-     );
+diff --git a/libs/ui/epg/src/lib/epg-guide/epg-guide-dialog.controller.ts b/libs/ui/epg/src/lib/epg-guide/epg-guide-dialog.controller.ts
+index 61a3d18f2..88088df8f 100644
+--- a/libs/ui/epg/src/lib/epg-guide/epg-guide-dialog.controller.ts
++++ b/libs/ui/epg/src/lib/epg-guide/epg-guide-dialog.controller.ts
+@@ -78,7 +78,8 @@ export class EpgGuideDialogController {
+         const catchUp = when === 'now' ? this.host.catchUp() : undefined;
+         const startOver =
+             !!catchUp?.startOver &&
+-            (catchUp.canStartOver?.(channel, program) ?? false);
++            (catchUp.canStartOver?.(channel, program) ?? false) &&
++            false;
+         this.openForChannel(
+             channel.epgKey,
+             {

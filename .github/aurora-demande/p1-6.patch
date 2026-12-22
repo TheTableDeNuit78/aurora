@@ -1,13 +1,13 @@
-diff --git a/libs/ui/components/src/lib/detail-ui/detail-rail.component.scss b/libs/ui/components/src/lib/detail-ui/detail-rail.component.scss
-index f216b31fa..b7fbf4f81 100644
---- a/libs/ui/components/src/lib/detail-ui/detail-rail.component.scss
-+++ b/libs/ui/components/src/lib/detail-ui/detail-rail.component.scss
-@@ -50,7 +50,7 @@
-     overflow-x: auto;
-     padding-bottom: 6px;
-     scroll-behavior: smooth;
--    scrollbar-width: thin;
-+    scrollbar-width: none;
-     scrollbar-color: auto;
- }
+diff --git a/libs/ui/components/src/lib/season-container/season-tabs.component.scss b/libs/ui/components/src/lib/season-container/season-tabs.component.scss
+index 4afdd7894..1fdafc968 100644
+--- a/libs/ui/components/src/lib/season-container/season-tabs.component.scss
++++ b/libs/ui/components/src/lib/season-container/season-tabs.component.scss
+@@ -199,7 +199,7 @@
+     // « Saison 1 6 »: the count right after a space, the same size, faded.
+     .season-tabs__count {
+         font-weight: inherit;
+-        opacity: 0.55;
++        opacity: 0.8;
+     }
  
+     .season-tabs__done {

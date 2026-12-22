@@ -1,13 +1,13 @@
-diff --git a/libs/workspace/shell/feature/src/lib/workspace-shell/components/workspace-shell-rail/workspace-shell-rail.component.scss b/libs/workspace/shell/feature/src/lib/workspace-shell/components/workspace-shell-rail/workspace-shell-rail.component.scss
-index 3e8558cda..ab3209c62 100644
---- a/libs/workspace/shell/feature/src/lib/workspace-shell/components/workspace-shell-rail/workspace-shell-rail.component.scss
-+++ b/libs/workspace/shell/feature/src/lib/workspace-shell/components/workspace-shell-rail/workspace-shell-rail.component.scss
-@@ -597,7 +597,7 @@
-         inset: 0;
-         background: linear-gradient(
-             180deg,
--            rgba(0, 0, 0, 0.55),
-+            rgba(0, 0, 0, 0.35),
-             rgba(0, 0, 0, 0)
-         );
-     }
+diff --git a/libs/ui/components/src/lib/season-container/season-container.component.scss b/libs/ui/components/src/lib/season-container/season-container.component.scss
+index 4d5d1a45d..434365d83 100644
+--- a/libs/ui/components/src/lib/season-container/season-container.component.scss
++++ b/libs/ui/components/src/lib/season-container/season-container.component.scss
+@@ -150,7 +150,7 @@
+ .season-description {
+     display: block;
+     max-width: 72ch;
+-    margin: 4px 0 24px;
++    margin: 4px 0 40px;
+     padding-left: 18px;
+     font-size: 13px;
+     line-height: 1.55;

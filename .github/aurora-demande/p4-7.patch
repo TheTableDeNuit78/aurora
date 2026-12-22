@@ -1,13 +1,13 @@
-diff --git a/libs/ui/components/src/lib/season-container/episode-item.component.html b/libs/ui/components/src/lib/season-container/episode-item.component.html
-index bb58778ef..24e4a617b 100644
---- a/libs/ui/components/src/lib/season-container/episode-item.component.html
-+++ b/libs/ui/components/src/lib/season-container/episode-item.component.html
-@@ -229,7 +229,7 @@
-         <mat-icon svgIcon="more_horiz" />
-     </button>
-     <mat-menu #episodeMenu="matMenu" xPosition="before">
--        @if (phone()) {
-+        @if (!phone()) {
-             <button
-                 mat-menu-item
-                 data-testid="episode-menu-watched"
+diff --git a/libs/portal/stalker/data-access/src/lib/stores/features/with-stalker-content.feature.ts b/libs/portal/stalker/data-access/src/lib/stores/features/with-stalker-content.feature.ts
+index 6acbf4ffb..c41462bb0 100644
+--- a/libs/portal/stalker/data-access/src/lib/stores/features/with-stalker-content.feature.ts
++++ b/libs/portal/stalker/data-access/src/lib/stores/features/with-stalker-content.feature.ts
+@@ -407,7 +407,7 @@ export function withStalkerContent() {
+                                     })
+                                 );
+                                 const categories =
+-                                    prependAllCategory(normalizedCategories);
++                                    prependAllCategory(normalizedCategories).slice(1);
+ 
+                                 patchState(store, {
+                                     ...buildCategoryPatch(

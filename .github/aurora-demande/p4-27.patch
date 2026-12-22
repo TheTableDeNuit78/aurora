@@ -1,13 +1,13 @@
-diff --git a/apps/web/src/app/global-collection-route.component.ts b/apps/web/src/app/global-collection-route.component.ts
-index 4be133e43..efceb4ee3 100644
---- a/apps/web/src/app/global-collection-route.component.ts
-+++ b/apps/web/src/app/global-collection-route.component.ts
-@@ -251,7 +251,7 @@ export class GlobalCollectionDetailHostComponent implements OnDestroy {
-                     routerLink="/workspace/global-recent"
-                     [replaceUrl]="true"
-                     [class.is-active]="!favorites"
--                    [attr.aria-current]="favorites ? null : 'page'"
-+                    [attr.aria-current]="null"
-                     data-test-id="collection-switch-recent"
-                     >{{ 'WORKSPACE.SHELL.BAR.HISTORY' | translate }}</a
-                 >
+diff --git a/libs/portal/stalker/data-access/src/lib/stalker-auth.api.ts b/libs/portal/stalker/data-access/src/lib/stalker-auth.api.ts
+index 8cb654247..fecf98330 100644
+--- a/libs/portal/stalker/data-access/src/lib/stalker-auth.api.ts
++++ b/libs/portal/stalker/data-access/src/lib/stalker-auth.api.ts
+@@ -416,7 +416,7 @@ export class StalkerAuthApi {
+             // at the wrong problem entirely.
+             throw new StalkerPortalError(
+                 isStalkerDeviceConflictMessage(portalText)
+-                    ? 'device-conflict'
++                    ? 'blocked'
+                     : 'blocked',
+                 portalText
+             );

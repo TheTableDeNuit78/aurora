@@ -71,25 +71,10 @@ async function closeProgrammeDialog(page: Page, dialog: Locator) {
     await page.waitForSelector('.epg-dialog', { state: 'detached' });
 }
 
-test('@epg @xtream @electron opens the programme dialog from a timeline block, reacts to zoom, and stacks the dialog actions on a phone', async ({
+test('@epg @xtream @electron opens the programme dialog from a timeline block and reacts to zoom', async ({
     dataDir,
     request,
 }) => {
-    test.setTimeout(120_000);
-    // French carries the longest primary label ("watch from start").
-    const fr = JSON.parse(
-        readFileSync(
-            join(__dirname, '../../web/src/assets/i18n/fr.json'),
-            'utf8'
-        )
-    ) as {
-        WORKSPACE: { SHELL: { BAR: { LIVE: string } } };
-        EPG: {
-            PREVIOUS_DAY: string;
-            PROGRAM_DIALOG: { SHOW_PROGRAM_DETAILS: string };
-            TIMELINE: { WATCH_FROM_START: string };
-        };
-    };
     await resetMockServers(request, ['xtream']);
     const fixture = await fetchXtreamEpgFixture(request, epgCredentials);
     const currentProgram = fixture.shortEpg[0];
@@ -290,25 +275,78 @@ test('@epg @xtream @electron opens the programme dialog from a timeline block, r
             await expectProgrammeDialog(app.mainWindow)
         );
 
-        // The dialog's actions on a phone, in French (it was its own test,
-        // from the same start; the list is chosen above).
+        // Keep a fresh channel's EPG IPC pending so the real list loading
+        // template stays mounted through its contrast checks.
+        await app.electronApp.evaluate(({ ipcMain }) => {
+            ipcMain.removeHandler('XTREAM_REQUEST');
+            ipcMain.handle(
+                'XTREAM_REQUEST',
+                () =>
+                    new Promise(() => {
+                        // Released when this isolated Electron test app closes.
+                    })
+            );
+        });
+        await app.mainWindow
+            .locator('[data-test-id="channel-item"]')
+            .nth(1)
+            .click();
+        const skeleton = guide.locator('.sk-time').first();
+        await expect(skeleton).toBeVisible();
+        await expectSkeletonContrast(skeleton, guide);
+        await expectSkeletonContrast(guide.locator('.sk-title').first(), guide);
+    } finally {
+        await closeElectronApp(app);
+    }
+});
+
+test('@epg @xtream @electron stacks the programme dialog actions on a phone', async ({
+    dataDir,
+    request,
+}) => {
+    // French carries the longest primary label ("watch from start").
+    const fr = JSON.parse(
+        readFileSync(
+            join(__dirname, '../../web/src/assets/i18n/fr.json'),
+            'utf8'
+        )
+    ) as {
+        WORKSPACE: { SHELL: { BAR: { LIVE: string } } };
+        EPG: {
+            PREVIOUS_DAY: string;
+            PROGRAM_DIALOG: { SHOW_PROGRAM_DETAILS: string };
+            TIMELINE: { WATCH_FROM_START: string };
+        };
+    };
+    await resetMockServers(request, ['xtream']);
+    const fixture = await fetchXtreamEpgFixture(request, epgCredentials);
+    const app = await launchElectronApp(dataDir, { env: { TZ: 'UTC' } });
+
+    try {
+        await app.mainWindow.route('https://test-streams.mux.dev/**', () => {
+            // Keep the external demo request pending; guide data is local.
+        });
+        await addXtreamPortal(app.mainWindow, {
+            name: 'Xtream Phone Dialog',
+            username: epgCredentials.username,
+            password: epgCredentials.password,
+        });
+        await waitForXtreamWorkspaceReady(app.mainWindow);
         await openSettings(app.mainWindow);
-        await openSettingsSection(app.mainWindow, 'general');
         await app.mainWindow.getByTestId('select-language').click();
         await app.mainWindow.locator('mat-option[data-test-id="fr"]').click();
+        await openSettingsSection(app.mainWindow, 'epg');
+        await app.mainWindow.getByTestId('epg-view-mode-list').click();
         await saveSettings(app.mainWindow);
 
         // The bar names Live TV « Direct » in French (SHELL.BAR.LIVE), not
         // the rail's « TV en direct » (SHELL.RAIL_LIVE).
         await openWorkspaceSection(app.mainWindow, fr.WORKSPACE.SHELL.BAR.LIVE);
-        await expect(
-            app.mainWindow.locator(
-                'app-workspace-context-panel .category-item[aria-current="true"]'
-            )
-        ).toContainText(fixture.categoryName);
+        await clickCategoryByNameExact(app.mainWindow, fixture.categoryName);
         await channelItemByTitle(app.mainWindow, fixture.stream.name ?? '')
             .first()
             .click();
+        const guide = app.mainWindow.locator('app-epg-list-view');
         await expect(guide.locator('[data-when="now"]').first()).toBeVisible();
         // The mock's 30-minute slots run relative to now, so in the first half
         // hour after UTC midnight today holds only the programme on air: step
@@ -322,10 +360,6 @@ test('@epg @xtream @electron opens the programme dialog from a timeline block, r
 
         // The window cannot shrink below its desktop minimum, so emulate a
         // phone viewport below the 640px breakpoint.
-        const desktop = await app.mainWindow.evaluate(() => ({
-            width: window.innerWidth,
-            height: window.innerHeight,
-        }));
         await app.mainWindow.setViewportSize({ width: 360, height: 800 });
         await guide
             .locator('[data-when="past"]')
@@ -334,15 +368,15 @@ test('@epg @xtream @electron opens the programme dialog from a timeline block, r
                 name: fr.EPG.PROGRAM_DIALOG.SHOW_PROGRAM_DETAILS,
             })
             .click();
-        const phoneDialog = app.mainWindow.getByRole('dialog');
-        await expect(phoneDialog).toBeVisible();
-        await expect(
-            phoneDialog.locator('.epg-dialog__btn--primary')
-        ).toContainText(fr.EPG.TIMELINE.WATCH_FROM_START);
+        const dialog = app.mainWindow.getByRole('dialog');
+        await expect(dialog).toBeVisible();
+        await expect(dialog.locator('.epg-dialog__btn--primary')).toContainText(
+            fr.EPG.TIMELINE.WATCH_FROM_START
+        );
 
         // Every action row stacks one full-width button per row in DOM
         // order, and no label spills out of its button.
-        const rows = await phoneDialog
+        const rows = await dialog
             .locator('.epg-dialog__tools, .epg-dialog__actions')
             .evaluateAll((containers) =>
                 containers.map((container) => {
@@ -376,32 +410,6 @@ test('@epg @xtream @electron opens the programme dialog from a timeline block, r
                 }
             });
         }
-        await phoneDialog.locator('.epg-dialog__close').click();
-        await app.mainWindow.waitForSelector('.epg-dialog', {
-            state: 'detached',
-        });
-        await app.mainWindow.setViewportSize(desktop);
-
-        // Keep a fresh channel's EPG IPC pending so the real list loading
-        // template stays mounted through its contrast checks.
-        await app.electronApp.evaluate(({ ipcMain }) => {
-            ipcMain.removeHandler('XTREAM_REQUEST');
-            ipcMain.handle(
-                'XTREAM_REQUEST',
-                () =>
-                    new Promise(() => {
-                        // Released when this isolated Electron test app closes.
-                    })
-            );
-        });
-        await app.mainWindow
-            .locator('[data-test-id="channel-item"]')
-            .nth(1)
-            .click();
-        const skeleton = guide.locator('.sk-time').first();
-        await expect(skeleton).toBeVisible();
-        await expectSkeletonContrast(skeleton, guide);
-        await expectSkeletonContrast(guide.locator('.sk-title').first(), guide);
     } finally {
         await closeElectronApp(app);
     }

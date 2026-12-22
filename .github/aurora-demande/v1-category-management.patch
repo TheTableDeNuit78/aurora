@@ -1,0 +1,27 @@
+diff --git a/libs/portal/xtream/feature/src/lib/category-management-dialog/category-management-dialog.component.ts b/libs/portal/xtream/feature/src/lib/category-management-dialog/category-management-dialog.component.ts
+index 4aba4293b..6ffa7bf14 100644
+--- a/libs/portal/xtream/feature/src/lib/category-management-dialog/category-management-dialog.component.ts
++++ b/libs/portal/xtream/feature/src/lib/category-management-dialog/category-management-dialog.component.ts
+@@ -337,7 +337,8 @@ export class CategoryManagementDialogComponent implements OnInit {
+         try {
+             const categories = this.categories();
+             try {
+-                await this.saveVisibility(categories);
++                if (this.data.contentType !== 'series')
++                    await this.saveVisibility(categories);
+             } catch (error) {
+                 this.logger.error('Error saving category visibility', error);
+                 // Said in the dialog: a snack-bar sat on « Save » on a phone.
+diff --git a/libs/workspace/shell/feature/src/lib/workspace-shell/workspace-shell.component.ts b/libs/workspace/shell/feature/src/lib/workspace-shell/workspace-shell.component.ts
+index 36804fb55..50e0283f9 100644
+--- a/libs/workspace/shell/feature/src/lib/workspace-shell/workspace-shell.component.ts
++++ b/libs/workspace/shell/feature/src/lib/workspace-shell/workspace-shell.component.ts
+@@ -300,7 +300,7 @@ export class WorkspaceShellComponent {
+         // command palette left (3R-PALETTE-CTRL-K-SUPPRIMER-F1).
+         inject(DestroyRef).onDestroy(
+             this.catalogLayout.lend('refresh', {
+-                run: () => this.facade.refreshCurrentPlaylist(),
++                run: () => undefined,
+                 enabled: this.facade.canRefreshPlaylist,
+                 busy: this.facade.isRefreshingPlaylist,
+             })

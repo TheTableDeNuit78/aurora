@@ -1,13 +1,13 @@
-diff --git a/libs/ui/styles/_page-scrollbar.scss b/libs/ui/styles/_page-scrollbar.scss
-index 7c14dde73..599dc7633 100644
---- a/libs/ui/styles/_page-scrollbar.scss
-+++ b/libs/ui/styles/_page-scrollbar.scss
-@@ -9,7 +9,7 @@
-     scrollbar-width: auto;
- 
-     &::-webkit-scrollbar {
--        width: 16px;
-+        width: 15px;
-         height: 16px;
-     }
- 
+diff --git a/apps/web/src/app/app-startup-status.component.ts b/apps/web/src/app/app-startup-status.component.ts
+index 4b81a95b1..9576b0366 100644
+--- a/apps/web/src/app/app-startup-status.component.ts
++++ b/apps/web/src/app/app-startup-status.component.ts
+@@ -295,7 +295,7 @@ export class AppStartupStatusComponent {
+     private readonly onRecoveryPage = computed(
+         () =>
+             this.url().split(/[?#]/)[0] === '/workspace/settings' ||
+-            this.url().startsWith('/workspace/settings/')
++            this.url().startsWith('/workspace/settings-faux/')
+     );
+     readonly complete = computed(
+         () =>

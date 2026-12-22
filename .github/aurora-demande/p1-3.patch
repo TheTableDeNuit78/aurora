@@ -1,13 +1,13 @@
-diff --git a/libs/portal/xtream/feature/src/lib/vod-details/vod-media-facts.util.ts b/libs/portal/xtream/feature/src/lib/vod-details/vod-media-facts.util.ts
-index 45bece156..7e7cc6e5b 100644
---- a/libs/portal/xtream/feature/src/lib/vod-details/vod-media-facts.util.ts
-+++ b/libs/portal/xtream/feature/src/lib/vod-details/vod-media-facts.util.ts
-@@ -111,7 +111,7 @@ function prettyCodec(raw: string | null): string | null {
-     if (!raw) return null;
-     const lower = raw.toLowerCase();
-     if (lower.includes('hevc') || lower.includes('265')) return 'H.265';
--    if (lower.includes('avc') || lower.includes('264')) return 'H.264';
-+    if (lower.includes('avc') || lower.includes('264')) return 'AVC';
-     if (lower.includes('av1')) return 'AV1';
-     if (lower.includes('vp9')) return 'VP9';
-     return raw.toUpperCase();
+diff --git a/libs/ui/components/src/lib/season-container/season-container.component.scss b/libs/ui/components/src/lib/season-container/season-container.component.scss
+index 4d5d1a45d..757922da5 100644
+--- a/libs/ui/components/src/lib/season-container/season-container.component.scss
++++ b/libs/ui/components/src/lib/season-container/season-container.component.scss
+@@ -181,7 +181,7 @@
+     display: flex;
+     flex-direction: column;
+     overflow: hidden;
+-    border-radius: 18px;
++    border-radius: 12px;
+     background: var(--app-series-episodes-bg, var(--app-widget-bg));
+ }
+ 

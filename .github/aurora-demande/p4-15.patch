@@ -1,13 +1,13 @@
-diff --git a/libs/portal/catalog/feature/src/lib/category-content-view/catalog-phone-sheets.ts b/libs/portal/catalog/feature/src/lib/category-content-view/catalog-phone-sheets.ts
-index 58e11065a..c01a925a0 100644
---- a/libs/portal/catalog/feature/src/lib/category-content-view/catalog-phone-sheets.ts
-+++ b/libs/portal/catalog/feature/src/lib/category-content-view/catalog-phone-sheets.ts
-@@ -79,7 +79,7 @@ export function createCatalogPhoneSheets(page: CatalogPhoneSheetsPage) {
-             .afterClosed()
-             .subscribe((choice) => {
-                 open = false;
--                if (choice && choice.value !== sheet.chosen) {
-+                if (choice && choice.value === sheet.chosen) {
-                     apply(choice.value);
-                 }
-             });
+diff --git a/libs/portal/stalker/data-access/src/lib/stalker-content-types.ts b/libs/portal/stalker/data-access/src/lib/stalker-content-types.ts
+index 519eac85a..b18dfca1e 100644
+--- a/libs/portal/stalker/data-access/src/lib/stalker-content-types.ts
++++ b/libs/portal/stalker/data-access/src/lib/stalker-content-types.ts
+@@ -9,7 +9,7 @@ export const StalkerContentTypes = {
+         title: 'Live streams',
+         getContentAction: StalkerPortalActions.GetOrderedList,
+         getCategoryAction: StalkerPortalActions.GetGenres,
+-        getLink: StalkerPortalActions.CreateLink,
++        getLink: StalkerPortalActions.GetOrderedList,
+     },
+     vod: {
+         title: 'VOD streams',

@@ -1,397 +1,308 @@
 {
- "source": "a3ee7b9d80e610b45252c5050cde5554871bcb9a",
+ "source": "0f0e9bd632ccc56749ac75e682ab95362fbf149a",
  "lots": [
-  "d0f369825e..f9d45d8fc4",
-  "f9d45d8fc4..a3ee7b9d80"
+  "4e05a668e3..90eea66bb8",
+  "3b1fab9cd4..ad2713b513",
+  "ad2713b513..3cc7e0e975",
+  "3cc7e0e975..0f0e9bd632"
  ],
  "verts": [
   {
-   "e2e": "apps/electron-backend-e2e/src/aurora-actor-look.e2e.ts",
+   "e2e": "apps/electron-backend-e2e/src/aurora-downloads-look.e2e.ts",
    "sorte": "electron",
    "telephone": false
   },
   {
-   "e2e": "apps/electron-backend-e2e/src/aurora-films-initials.e2e.ts",
+   "e2e": "apps/electron-backend-e2e/src/aurora-epg-guide-display.e2e.ts",
    "sorte": "electron",
    "telephone": false
   },
   {
-   "e2e": "apps/electron-backend-e2e/src/aurora-films-showcase.e2e.ts",
+   "e2e": "apps/electron-backend-e2e/src/aurora-home-category-language.e2e.ts",
    "sorte": "electron",
    "telephone": false
   },
   {
-   "e2e": "apps/electron-backend-e2e/src/aurora-intro.e2e.ts",
+   "e2e": "apps/electron-backend-e2e/src/aurora-live-frames.e2e.ts",
    "sorte": "electron",
    "telephone": false
   },
   {
-   "e2e": "apps/electron-backend-e2e/src/aurora-movie-sheet-look.e2e.ts",
+   "e2e": "apps/electron-backend-e2e/src/aurora-live-play-view.e2e.ts",
    "sorte": "electron",
    "telephone": false
   },
   {
-   "e2e": "apps/electron-backend-e2e/src/aurora-series-next-episode.e2e.ts",
+   "e2e": "apps/electron-backend-e2e/src/aurora-live-previous-channel.e2e.ts",
    "sorte": "electron",
    "telephone": false
   },
   {
-   "e2e": "apps/electron-backend-e2e/src/aurora-series-opening-wait.e2e.ts",
+   "e2e": "apps/electron-backend-e2e/src/aurora-live-start-over.e2e.ts",
    "sorte": "electron",
    "telephone": false
   },
   {
-   "e2e": "apps/electron-backend-e2e/src/aurora-series-season-disk.e2e.ts",
+   "e2e": "apps/electron-backend-e2e/src/aurora-player-media-keys.e2e.ts",
    "sorte": "electron",
    "telephone": false
   },
   {
-   "e2e": "apps/electron-backend-e2e/src/aurora-series-showcase.e2e.ts",
+   "e2e": "apps/electron-backend-e2e/src/aurora-series-sheet-look.e2e.ts",
    "sorte": "electron",
    "telephone": false
   },
   {
-   "e2e": "apps/electron-backend-e2e/src/aurora-sheet-disk-actions.e2e.ts",
+   "e2e": "apps/electron-backend-e2e/src/aurora-sheet-hover.e2e.ts",
    "sorte": "electron",
    "telephone": false
   },
   {
-   "e2e": "apps/electron-backend-e2e/src/aurora-sheet-head-glide.e2e.ts",
+   "e2e": "apps/electron-backend-e2e/src/aurora-top-bar.e2e.ts",
    "sorte": "electron",
    "telephone": false
   },
   {
-   "e2e": "apps/electron-backend-e2e/src/aurora-sheet-hero-backdrop.e2e.ts",
+   "e2e": "apps/electron-backend-e2e/src/catalog-sorting.e2e.ts",
    "sorte": "electron",
    "telephone": false
   },
   {
-   "e2e": "apps/electron-backend-e2e/src/dashboard-continue-watching.e2e.ts",
+   "e2e": "apps/electron-backend-e2e/src/category-management.e2e.ts",
    "sorte": "electron",
    "telephone": false
   },
   {
-   "e2e": "apps/electron-backend-e2e/src/database-too-recent.e2e.ts",
+   "e2e": "apps/electron-backend-e2e/src/category-prefix-groups.e2e.ts",
    "sorte": "electron",
    "telephone": false
   },
   {
-   "e2e": "apps/electron-backend-e2e/src/downloads.e2e.ts",
+   "e2e": "apps/electron-backend-e2e/src/detail-header-back.e2e.ts",
    "sorte": "electron",
    "telephone": false
   },
   {
-   "e2e": "apps/electron-backend-e2e/src/epg-timeline-interaction.e2e.ts",
+   "e2e": "apps/electron-backend-e2e/src/favorites.e2e.ts",
    "sorte": "electron",
    "telephone": false
   },
   {
-   "e2e": "apps/electron-backend-e2e/src/live-sidebar-collapse.e2e.ts",
+   "e2e": "apps/electron-backend-e2e/src/file-import.e2e.ts",
    "sorte": "electron",
    "telephone": false
   },
   {
-   "e2e": "apps/electron-backend-e2e/src/recent.e2e.ts",
+   "e2e": "apps/electron-backend-e2e/src/providers.e2e.ts",
    "sorte": "electron",
    "telephone": false
   },
   {
-   "e2e": "apps/electron-backend-e2e/src/search-before-typing.e2e.ts",
+   "e2e": "apps/electron-backend-e2e/src/search-card-language.e2e.ts",
    "sorte": "electron",
    "telephone": false
   },
   {
-   "e2e": "apps/electron-backend-e2e/src/smoke.e2e.ts",
+   "e2e": "apps/electron-backend-e2e/src/sources.e2e.ts",
    "sorte": "electron",
    "telephone": false
   },
   {
-   "e2e": "apps/electron-backend-e2e/src/xtream-catchup-timezone.e2e.ts",
+   "e2e": "apps/electron-backend-e2e/src/startup-preparing-library.e2e.ts",
    "sorte": "electron",
    "telephone": false
   },
   {
-   "e2e": "apps/electron-backend-e2e/src/xtream-epg.e2e.ts",
-   "sorte": "electron",
-   "telephone": false
-  },
-  {
-   "e2e": "apps/electron-backend-e2e/src/xtream-film-subtitles.e2e.ts",
-   "sorte": "electron",
-   "telephone": false
-  },
-  {
-   "e2e": "apps/web-e2e/src/aurora-telephone-acteur.e2e.ts",
+   "e2e": "apps/web-e2e/src/stalker.e2e.ts",
    "sorte": "web",
    "telephone": false
   },
   {
-   "e2e": "apps/web-e2e/src/aurora-telephone-barre.e2e.ts",
-   "sorte": "web",
-   "telephone": false
-  },
-  {
-   "e2e": "apps/web-e2e/src/aurora-telephone-bienvenue.e2e.ts",
-   "sorte": "web",
-   "telephone": false
-  },
-  {
-   "e2e": "apps/web-e2e/src/aurora-telephone-fiche.e2e.ts",
-   "sorte": "web",
-   "telephone": false
-  },
-  {
-   "e2e": "apps/web-e2e/src/aurora-telephone-films-liste-neuve.e2e.ts",
-   "sorte": "web",
-   "telephone": false
-  },
-  {
-   "e2e": "apps/web-e2e/src/aurora-telephone-films.e2e.ts",
-   "sorte": "web",
-   "telephone": false
-  },
-  {
-   "e2e": "apps/web-e2e/src/aurora-telephone-haut.e2e.ts",
+   "e2e": "apps/web-e2e/src/xtream.e2e.ts",
    "sorte": "web",
    "telephone": false
   }
  ],
  "fausses": [
   {
-   "id": "v1-aurora-actor-look",
-   "e2e": "apps/electron-backend-e2e/src/aurora-actor-look.e2e.ts",
+   "id": "v1-aurora-downloads-look",
+   "e2e": "apps/electron-backend-e2e/src/aurora-downloads-look.e2e.ts",
    "sorte": "electron",
    "telephone": false,
    "nom": "",
    "lieu": null
   },
   {
-   "id": "v1-aurora-films-initials",
-   "e2e": "apps/electron-backend-e2e/src/aurora-films-initials.e2e.ts",
+   "id": "v1-aurora-series-sheet-look",
+   "e2e": "apps/electron-backend-e2e/src/aurora-series-sheet-look.e2e.ts",
    "sorte": "electron",
    "telephone": false,
    "nom": "",
    "lieu": null
   },
   {
-   "id": "v1-aurora-films-showcase",
-   "e2e": "apps/electron-backend-e2e/src/aurora-films-showcase.e2e.ts",
+   "id": "v1-aurora-sheet-hover",
+   "e2e": "apps/electron-backend-e2e/src/aurora-sheet-hover.e2e.ts",
    "sorte": "electron",
    "telephone": false,
    "nom": "",
    "lieu": null
   },
   {
-   "id": "v1-aurora-intro",
-   "e2e": "apps/electron-backend-e2e/src/aurora-intro.e2e.ts",
+   "id": "v1-catalog-sorting",
+   "e2e": "apps/electron-backend-e2e/src/catalog-sorting.e2e.ts",
    "sorte": "electron",
    "telephone": false,
    "nom": "",
    "lieu": null
   },
   {
-   "id": "v1-aurora-movie-sheet-look",
-   "e2e": "apps/electron-backend-e2e/src/aurora-movie-sheet-look.e2e.ts",
+   "id": "v1-category-management",
+   "e2e": "apps/electron-backend-e2e/src/category-management.e2e.ts",
    "sorte": "electron",
    "telephone": false,
    "nom": "",
    "lieu": null
   },
   {
-   "id": "v1-aurora-series-next-episode",
-   "e2e": "apps/electron-backend-e2e/src/aurora-series-next-episode.e2e.ts",
+   "id": "v1-detail-header-back",
+   "e2e": "apps/electron-backend-e2e/src/detail-header-back.e2e.ts",
    "sorte": "electron",
    "telephone": false,
    "nom": "",
    "lieu": null
   },
   {
-   "id": "v1-aurora-series-opening-wait",
-   "e2e": "apps/electron-backend-e2e/src/aurora-series-opening-wait.e2e.ts",
+   "id": "v1-favorites",
+   "e2e": "apps/electron-backend-e2e/src/favorites.e2e.ts",
    "sorte": "electron",
    "telephone": false,
    "nom": "",
    "lieu": null
   },
   {
-   "id": "v1-aurora-series-season-disk",
-   "e2e": "apps/electron-backend-e2e/src/aurora-series-season-disk.e2e.ts",
+   "id": "v1-file-import",
+   "e2e": "apps/electron-backend-e2e/src/file-import.e2e.ts",
    "sorte": "electron",
    "telephone": false,
    "nom": "",
    "lieu": null
   },
   {
-   "id": "v1-aurora-series-showcase",
-   "e2e": "apps/electron-backend-e2e/src/aurora-series-showcase.e2e.ts",
+   "id": "v1-providers",
+   "e2e": "apps/electron-backend-e2e/src/providers.e2e.ts",
    "sorte": "electron",
    "telephone": false,
    "nom": "",
    "lieu": null
   },
   {
-   "id": "v1-aurora-sheet-disk-actions",
-   "e2e": "apps/electron-backend-e2e/src/aurora-sheet-disk-actions.e2e.ts",
+   "id": "v1-sources",
+   "e2e": "apps/electron-backend-e2e/src/sources.e2e.ts",
    "sorte": "electron",
    "telephone": false,
    "nom": "",
    "lieu": null
   },
   {
-   "id": "v1-aurora-sheet-head-glide",
-   "e2e": "apps/electron-backend-e2e/src/aurora-sheet-head-glide.e2e.ts",
+   "id": "v1-startup-preparing-library",
+   "e2e": "apps/electron-backend-e2e/src/startup-preparing-library.e2e.ts",
    "sorte": "electron",
    "telephone": false,
    "nom": "",
    "lieu": null
   },
   {
-   "id": "v1-aurora-sheet-hero-backdrop",
-   "e2e": "apps/electron-backend-e2e/src/aurora-sheet-hero-backdrop.e2e.ts",
+   "id": "v2-aurora-home-category-language",
+   "e2e": "apps/electron-backend-e2e/src/aurora-home-category-language.e2e.ts",
    "sorte": "electron",
    "telephone": false,
    "nom": "",
    "lieu": null
   },
   {
-   "id": "v1-dashboard-continue-watching",
-   "e2e": "apps/electron-backend-e2e/src/dashboard-continue-watching.e2e.ts",
+   "id": "v2-aurora-live-frames",
+   "e2e": "apps/electron-backend-e2e/src/aurora-live-frames.e2e.ts",
    "sorte": "electron",
    "telephone": false,
    "nom": "",
    "lieu": null
   },
   {
-   "id": "v1-database-too-recent",
-   "e2e": "apps/electron-backend-e2e/src/database-too-recent.e2e.ts",
+   "id": "v2-aurora-live-previous-channel",
+   "e2e": "apps/electron-backend-e2e/src/aurora-live-previous-channel.e2e.ts",
    "sorte": "electron",
    "telephone": false,
    "nom": "",
    "lieu": null
   },
   {
-   "id": "v1-downloads",
-   "e2e": "apps/electron-backend-e2e/src/downloads.e2e.ts",
+   "id": "v2-aurora-player-media-keys",
+   "e2e": "apps/electron-backend-e2e/src/aurora-player-media-keys.e2e.ts",
    "sorte": "electron",
    "telephone": false,
    "nom": "",
    "lieu": null
   },
   {
-   "id": "v1-epg-timeline-interaction",
-   "e2e": "apps/electron-backend-e2e/src/epg-timeline-interaction.e2e.ts",
+   "id": "v2-aurora-top-bar",
+   "e2e": "apps/electron-backend-e2e/src/aurora-top-bar.e2e.ts",
    "sorte": "electron",
    "telephone": false,
    "nom": "",
    "lieu": null
   },
   {
-   "id": "v1-live-sidebar-collapse",
-   "e2e": "apps/electron-backend-e2e/src/live-sidebar-collapse.e2e.ts",
+   "id": "v2-category-prefix-groups",
+   "e2e": "apps/electron-backend-e2e/src/category-prefix-groups.e2e.ts",
    "sorte": "electron",
    "telephone": false,
    "nom": "",
    "lieu": null
   },
   {
-   "id": "v1-recent",
-   "e2e": "apps/electron-backend-e2e/src/recent.e2e.ts",
+   "id": "v2-search-card-language",
+   "e2e": "apps/electron-backend-e2e/src/search-card-language.e2e.ts",
    "sorte": "electron",
    "telephone": false,
    "nom": "",
    "lieu": null
   },
   {
-   "id": "v1-search-before-typing",
-   "e2e": "apps/electron-backend-e2e/src/search-before-typing.e2e.ts",
+   "id": "v3-aurora-epg-guide-display",
+   "e2e": "apps/electron-backend-e2e/src/aurora-epg-guide-display.e2e.ts",
    "sorte": "electron",
    "telephone": false,
    "nom": "",
    "lieu": null
   },
   {
-   "id": "v1-smoke",
-   "e2e": "apps/electron-backend-e2e/src/smoke.e2e.ts",
+   "id": "v3-aurora-live-play-view",
+   "e2e": "apps/electron-backend-e2e/src/aurora-live-play-view.e2e.ts",
    "sorte": "electron",
    "telephone": false,
    "nom": "",
    "lieu": null
   },
   {
-   "id": "v1-xtream-catchup-timezone",
-   "e2e": "apps/electron-backend-e2e/src/xtream-catchup-timezone.e2e.ts",
+   "id": "v3-aurora-live-start-over",
+   "e2e": "apps/electron-backend-e2e/src/aurora-live-start-over.e2e.ts",
    "sorte": "electron",
    "telephone": false,
    "nom": "",
    "lieu": null
   },
   {
-   "id": "v1-xtream-epg",
-   "e2e": "apps/electron-backend-e2e/src/xtream-epg.e2e.ts",
-   "sorte": "electron",
-   "telephone": false,
-   "nom": "",
-   "lieu": null
-  },
-  {
-   "id": "v1-xtream-film-subtitles",
-   "e2e": "apps/electron-backend-e2e/src/xtream-film-subtitles.e2e.ts",
-   "sorte": "electron",
-   "telephone": false,
-   "nom": "",
-   "lieu": null
-  },
-  {
-   "id": "v2-aurora-telephone-acteur",
-   "e2e": "apps/web-e2e/src/aurora-telephone-acteur.e2e.ts",
+   "id": "v4-stalker",
+   "e2e": "apps/web-e2e/src/stalker.e2e.ts",
    "sorte": "web",
    "telephone": false,
    "nom": "",
    "lieu": null
   },
   {
-   "id": "v2-aurora-telephone-barre",
-   "e2e": "apps/web-e2e/src/aurora-telephone-barre.e2e.ts",
-   "sorte": "web",
-   "telephone": false,
-   "nom": "",
-   "lieu": null
-  },
-  {
-   "id": "v2-aurora-telephone-bienvenue",
-   "e2e": "apps/web-e2e/src/aurora-telephone-bienvenue.e2e.ts",
-   "sorte": "web",
-   "telephone": false,
-   "nom": "",
-   "lieu": null
-  },
-  {
-   "id": "v2-aurora-telephone-fiche",
-   "e2e": "apps/web-e2e/src/aurora-telephone-fiche.e2e.ts",
-   "sorte": "web",
-   "telephone": false,
-   "nom": "",
-   "lieu": null
-  },
-  {
-   "id": "v2-aurora-telephone-films-liste-neuve",
-   "e2e": "apps/web-e2e/src/aurora-telephone-films-liste-neuve.e2e.ts",
-   "sorte": "web",
-   "telephone": false,
-   "nom": "",
-   "lieu": null
-  },
-  {
-   "id": "v2-aurora-telephone-films",
-   "e2e": "apps/web-e2e/src/aurora-telephone-films.e2e.ts",
-   "sorte": "web",
-   "telephone": false,
-   "nom": "",
-   "lieu": null
-  },
-  {
-   "id": "v2-aurora-telephone-haut",
-   "e2e": "apps/web-e2e/src/aurora-telephone-haut.e2e.ts",
+   "id": "v4-xtream",
+   "e2e": "apps/web-e2e/src/xtream.e2e.ts",
    "sorte": "web",
    "telephone": false,
    "nom": "",
@@ -399,950 +310,722 @@
   },
   {
    "id": "p1-0",
-   "e2e": "apps/electron-backend-e2e/src/aurora-movie-sheet-look.e2e.ts",
+   "e2e": "apps/electron-backend-e2e/src/favorites.e2e.ts",
    "sorte": "electron",
    "telephone": false,
-   "nom": "the sheet scrolls in the old page’s bar, 16px",
+   "nom": "favorites, Stalker ouvert en ligne depuis les favoris : « Lire » ne lance plus rien",
    "lieu": {
-    "fichier": "apps/electron-backend-e2e/src/support/sheet-look.ts",
-    "de": 79,
-    "a": 80
+    "fichier": "apps/electron-backend-e2e/src/favorites.e2e.ts",
+    "de": 870,
+    "a": 918
    }
   },
   {
    "id": "p1-1",
-   "e2e": "apps/electron-backend-e2e/src/aurora-movie-sheet-look.e2e.ts",
+   "e2e": "apps/electron-backend-e2e/src/aurora-series-sheet-look.e2e.ts",
    "sorte": "electron",
    "telephone": false,
-   "nom": "its « ⋯ » list is the old sheet’s",
+   "nom": "fiche série, la tête : 20px entre le titre et les pastilles au lieu de 12",
    "lieu": {
-    "fichier": "apps/electron-backend-e2e/src/support/sheet-look.ts",
-    "de": 119,
-    "a": 120
+    "fichier": "apps/electron-backend-e2e/src/aurora-series-sheet-look.e2e.ts",
+    "de": 133,
+    "a": 191
    }
   },
   {
    "id": "p1-2",
-   "e2e": "apps/electron-backend-e2e/src/aurora-movie-sheet-look.e2e.ts",
+   "e2e": "apps/electron-backend-e2e/src/aurora-series-sheet-look.e2e.ts",
    "sorte": "electron",
    "telephone": false,
-   "nom": "its buttons sink 1 px while held",
+   "nom": "fiche série, la rangée des saisons : 16px sous la recherche d'épisode au lieu de 24",
    "lieu": {
-    "fichier": "apps/electron-backend-e2e/src/aurora-movie-sheet-look.e2e.ts",
-    "de": 584,
-    "a": 585
+    "fichier": "apps/electron-backend-e2e/src/aurora-series-sheet-look.e2e.ts",
+    "de": 191,
+    "a": 248
    }
   },
   {
    "id": "p1-3",
-   "e2e": "apps/electron-backend-e2e/src/aurora-movie-sheet-look.e2e.ts",
+   "e2e": "apps/electron-backend-e2e/src/aurora-series-sheet-look.e2e.ts",
    "sorte": "electron",
    "telephone": false,
-   "nom": "the file quality the provider scanned, and nothing it did not",
+   "nom": "fiche série, le cadre des épisodes : coins de 12px au lieu de 18",
    "lieu": {
-    "fichier": "apps/electron-backend-e2e/src/aurora-movie-sheet-look.e2e.ts",
-    "de": 642,
-    "a": 643
+    "fichier": "apps/electron-backend-e2e/src/aurora-series-sheet-look.e2e.ts",
+    "de": 248,
+    "a": 317
    }
   },
   {
    "id": "p1-4",
-   "e2e": "apps/electron-backend-e2e/src/aurora-movie-sheet-look.e2e.ts",
+   "e2e": "apps/electron-backend-e2e/src/aurora-series-sheet-look.e2e.ts",
    "sorte": "electron",
    "telephone": false,
-   "nom": "the subtitles the provider lists, and none it does not",
+   "nom": "fiche série, « Télécharger ▾ » : sa liste 12px sous le bouton au lieu de 4",
    "lieu": {
-    "fichier": "apps/electron-backend-e2e/src/aurora-movie-sheet-look.e2e.ts",
-    "de": 674,
-    "a": 675
+    "fichier": "apps/electron-backend-e2e/src/aurora-series-sheet-look.e2e.ts",
+    "de": 317,
+    "a": 440
    }
   },
   {
    "id": "p1-5",
-   "e2e": "apps/electron-backend-e2e/src/aurora-movie-sheet-look.e2e.ts",
+   "e2e": "apps/electron-backend-e2e/src/aurora-series-sheet-look.e2e.ts",
    "sorte": "electron",
    "telephone": false,
-   "nom": "« Titres similaires » is the old row, right under the head",
+   "nom": "fiche série, les boutons sous les saisons : l'étoile allumée n'est plus jaune",
    "lieu": {
-    "fichier": "apps/electron-backend-e2e/src/aurora-movie-sheet-look.e2e.ts",
-    "de": 968,
-    "a": 969
+    "fichier": "apps/electron-backend-e2e/src/aurora-series-sheet-look.e2e.ts",
+    "de": 440,
+    "a": 597
    }
   },
   {
    "id": "p1-6",
-   "e2e": "apps/electron-backend-e2e/src/aurora-movie-sheet-look.e2e.ts",
+   "e2e": "apps/electron-backend-e2e/src/aurora-series-sheet-look.e2e.ts",
    "sorte": "electron",
    "telephone": false,
-   "nom": "its row overflows, with the old thin bar",
+   "nom": "fiche série, les onglets des saisons : le nombre à .8 au lieu de .55",
    "lieu": {
-    "fichier": "apps/electron-backend-e2e/src/aurora-movie-sheet-look.e2e.ts",
-    "de": 983,
-    "a": 984
+    "fichier": "apps/electron-backend-e2e/src/aurora-series-sheet-look.e2e.ts",
+    "de": 793,
+    "a": 885
    }
   },
   {
    "id": "p1-7",
-   "e2e": "apps/electron-backend-e2e/src/aurora-movie-sheet-look.e2e.ts",
+   "e2e": "apps/electron-backend-e2e/src/aurora-series-sheet-look.e2e.ts",
    "sorte": "electron",
    "telephone": false,
-   "nom": "in French, its genres and TMDB’s role words are French, the names kept",
+   "nom": "fiche série, la lecture en ligne (S1, la dernière étape) : la rangée de boutons ne se replie plus",
    "lieu": {
-    "fichier": "apps/electron-backend-e2e/src/aurora-movie-sheet-look.e2e.ts",
-    "de": 1033,
-    "a": 1034
+    "fichier": "apps/electron-backend-e2e/src/aurora-series-sheet-look.e2e.ts",
+    "de": 885,
+    "a": 896
    }
   },
   {
    "id": "p1-8",
-   "e2e": "apps/electron-backend-e2e/src/aurora-series-next-episode.e2e.ts",
+   "e2e": "apps/electron-backend-e2e/src/startup-preparing-library.e2e.ts",
    "sorte": "electron",
    "telephone": false,
-   "nom": "the sheet scrolls in the old page’s bar, 16px",
+   "nom": "démarrage, les Réglages après une sauvegarde importée : l'écran de démarrage les recouvre encore",
    "lieu": {
-    "fichier": "apps/electron-backend-e2e/src/support/sheet-look.ts",
-    "de": 79,
-    "a": 80
+    "fichier": "apps/electron-backend-e2e/src/startup-preparing-library.e2e.ts",
+    "de": 144,
+    "a": 199
    }
   },
   {
    "id": "p1-9",
-   "e2e": "apps/electron-backend-e2e/src/aurora-series-next-episode.e2e.ts",
+   "e2e": "apps/electron-backend-e2e/src/aurora-downloads-look.e2e.ts",
    "sorte": "electron",
    "telephone": false,
-   "nom": "its « ⋯ » list is the old sheet’s",
+   "nom": "téléchargements, un fichier manquant : les boutons ne passent plus sous le texte, le titre se coupe",
    "lieu": {
-    "fichier": "apps/electron-backend-e2e/src/support/sheet-look.ts",
-    "de": 119,
-    "a": 120
+    "fichier": "apps/electron-backend-e2e/src/aurora-downloads-look.e2e.ts",
+    "de": 182,
+    "a": 251
    }
   },
   {
    "id": "p1-10",
-   "e2e": "apps/electron-backend-e2e/src/aurora-series-next-episode.e2e.ts",
+   "e2e": "apps/electron-backend-e2e/src/aurora-downloads-look.e2e.ts",
    "sorte": "electron",
    "telephone": false,
-   "nom": "its season’s buttons sink 1 px while held",
+   "nom": "téléchargements, la confirmation : « Annuler » n'a plus le focus",
    "lieu": {
-    "fichier": "apps/electron-backend-e2e/src/aurora-series-next-episode.e2e.ts",
-    "de": 365,
-    "a": 366
+    "fichier": "apps/electron-backend-e2e/src/aurora-downloads-look.e2e.ts",
+    "de": 251,
+    "a": 318
    }
   },
   {
-   "id": "p2-0",
-   "e2e": "apps/electron-backend-e2e/src/aurora-films-initials.e2e.ts",
+   "id": "p1-11",
+   "e2e": "apps/electron-backend-e2e/src/category-management.e2e.ts",
    "sorte": "electron",
    "telephone": false,
-   "nom": "its colour, then its letters after 300 ms, until its poster fades in over them",
+   "nom": "catégories, l'étape Movies de la boucle : cacher des catégories de Films ne s'enregistre plus",
    "lieu": {
-    "fichier": "apps/electron-backend-e2e/src/aurora-films-initials.e2e.ts",
-    "de": 290,
-    "a": 291
+    "fichier": "apps/electron-backend-e2e/src/category-management.e2e.ts",
+    "de": 128,
+    "a": 242
    }
   },
   {
-   "id": "p2-1",
-   "e2e": "apps/electron-backend-e2e/src/aurora-films-initials.e2e.ts",
+   "id": "p1-12",
+   "e2e": "apps/electron-backend-e2e/src/category-management.e2e.ts",
    "sorte": "electron",
    "telephone": false,
-   "nom": "no copy flies, the poster is in its place from its first frame",
+   "nom": "catégories, une cachée puis « Actualiser » de Comptes : l'actualisation rend les catégories cachées",
    "lieu": {
-    "fichier": "apps/electron-backend-e2e/src/aurora-films-initials.e2e.ts",
-    "de": 189,
-    "a": 190
+    "fichier": "apps/electron-backend-e2e/src/category-management.e2e.ts",
+    "de": 338,
+    "a": 432
    }
   },
   {
-   "id": "p2-2",
-   "e2e": "apps/electron-backend-e2e/src/aurora-films-initials.e2e.ts",
+   "id": "p1-13",
+   "e2e": "apps/electron-backend-e2e/src/detail-header-back.e2e.ts",
    "sorte": "electron",
    "telephone": false,
-   "nom": "back from its sheet, nothing flies back: the card is shown in its place",
+   "nom": "Retour, l'historique : le Retour paraît aussi sur une liste de la barre",
    "lieu": {
-    "fichier": "apps/electron-backend-e2e/src/aurora-films-initials.e2e.ts",
-    "de": 363,
-    "a": 364
+    "fichier": "apps/electron-backend-e2e/src/detail-header-back.e2e.ts",
+    "de": 379,
+    "a": 419
    }
   },
   {
-   "id": "p2-3",
-   "e2e": "apps/electron-backend-e2e/src/aurora-films-initials.e2e.ts",
+   "id": "p1-14",
+   "e2e": "apps/electron-backend-e2e/src/detail-header-back.e2e.ts",
    "sorte": "electron",
    "telephone": false,
-   "nom": "under « reduce motion », the card hands its poster all the same, posed from its first frame",
+   "nom": "Retour, pendant la lecture : il quitte la fiche au lieu de fermer le lecteur",
    "lieu": {
-    "fichier": "apps/electron-backend-e2e/src/aurora-films-initials.e2e.ts",
-    "de": 189,
-    "a": 190
-   }
-  },
-  {
-   "id": "p2-4",
-   "e2e": "apps/electron-backend-e2e/src/aurora-films-showcase.e2e.ts",
-   "sorte": "electron",
-   "telephone": false,
-   "nom": "the grid scrolls back to its place and shows the card, and no copy flies either way",
-   "lieu": {
-    "fichier": "apps/electron-backend-e2e/src/aurora-films-showcase.e2e.ts",
-    "de": 747,
-    "a": 748
-   }
-  },
-  {
-   "id": "p2-5",
-   "e2e": "apps/electron-backend-e2e/src/aurora-films-showcase.e2e.ts",
-   "sorte": "electron",
-   "telephone": false,
-   "nom": "writes where a started series stands on its card, its hint on hover",
-   "lieu": {
-    "fichier": "apps/electron-backend-e2e/src/aurora-films-showcase.e2e.ts",
-    "de": 795,
-    "a": 796
-   }
-  },
-  {
-   "id": "p2-6",
-   "e2e": "apps/electron-backend-e2e/src/aurora-sheet-head-glide.e2e.ts",
-   "sorte": "electron",
-   "telephone": false,
-   "nom": "a film: the head at once, « Lire » waits for the detail, then starts; reopened at once",
-   "lieu": {
-    "fichier": "apps/electron-backend-e2e/src/aurora-sheet-head-glide.e2e.ts",
-    "de": 377,
-    "a": 378
-   }
-  },
-  {
-   "id": "p2-7",
-   "e2e": "apps/electron-backend-e2e/src/aurora-sheet-head-glide.e2e.ts",
-   "sorte": "electron",
-   "telephone": false,
-   "nom": "another title and a lone `rating` in the detail change neither the name nor the rating",
-   "lieu": {
-    "fichier": "apps/electron-backend-e2e/src/aurora-sheet-head-glide.e2e.ts",
+    "fichier": "apps/electron-backend-e2e/src/detail-header-back.e2e.ts",
     "de": 419,
-    "a": 420
+    "a": 434
    }
   },
   {
-   "id": "p2-8",
-   "e2e": "apps/electron-backend-e2e/src/aurora-sheet-head-glide.e2e.ts",
+   "id": "p1-15",
+   "e2e": "apps/electron-backend-e2e/src/detail-header-back.e2e.ts",
    "sorte": "electron",
    "telephone": false,
-   "nom": "a series: the head at once, the episodes grey, over the backdrop the list sent",
+   "nom": "Retour, la souris : son bouton Retour n'est plus reconnu",
    "lieu": {
-    "fichier": "apps/electron-backend-e2e/src/aurora-sheet-head-glide.e2e.ts",
-    "de": 486,
-    "a": 487
-   }
-  },
-  {
-   "id": "p2-9",
-   "e2e": "apps/electron-backend-e2e/src/aurora-sheet-head-glide.e2e.ts",
-   "sorte": "electron",
-   "telephone": false,
-   "nom": "then the detail: the same head filled, the episodes in the place of the grey",
-   "lieu": {
-    "fichier": "apps/electron-backend-e2e/src/aurora-sheet-head-glide.e2e.ts",
-    "de": 525,
-    "a": 526
-   }
-  },
-  {
-   "id": "p2-10",
-   "e2e": "apps/electron-backend-e2e/src/aurora-sheet-head-glide.e2e.ts",
-   "sorte": "electron",
-   "telephone": false,
-   "nom": "the title glides up when the summary comes in; it jumps with less motion",
-   "lieu": {
-    "fichier": "apps/electron-backend-e2e/src/aurora-sheet-head-glide.e2e.ts",
-    "de": 549,
-    "a": 550
-   }
-  },
-  {
-   "id": "p3-0",
-   "e2e": "apps/electron-backend-e2e/src/aurora-sheet-hero-backdrop.e2e.ts",
-   "sorte": "electron",
-   "telephone": false,
-   "nom": "a film: the title’s avatar under the poster — its letters at once without one, after 300 ms while one comes, the card’s poster over it, then the sheet’s faded i",
-   "lieu": {
-    "fichier": "apps/electron-backend-e2e/src/aurora-sheet-hero-backdrop.e2e.ts",
-    "de": 540,
-    "a": 541
-   }
-  },
-  {
-   "id": "p3-1",
-   "e2e": "apps/electron-backend-e2e/src/aurora-sheet-hero-backdrop.e2e.ts",
-   "sorte": "electron",
-   "telephone": false,
-   "nom": "a film: the backdrop shown once decoded, sharp even when it is the poster, the veil alone without one, and the summary whole",
-   "lieu": {
-    "fichier": "apps/electron-backend-e2e/src/aurora-sheet-hero-backdrop.e2e.ts",
-    "de": 617,
-    "a": 618
-   }
-  },
-  {
-   "id": "p3-2",
-   "e2e": "apps/electron-backend-e2e/src/aurora-sheet-hero-backdrop.e2e.ts",
-   "sorte": "electron",
-   "telephone": false,
-   "nom": "a series: no backdrop leaves the veil alone, the summary whole, and its poster as a film’s",
-   "lieu": {
-    "fichier": "apps/electron-backend-e2e/src/aurora-sheet-hero-backdrop.e2e.ts",
-    "de": 711,
-    "a": 712
-   }
-  },
-  {
-   "id": "p3-3",
-   "e2e": "apps/electron-backend-e2e/src/aurora-sheet-disk-actions.e2e.ts",
-   "sorte": "electron",
-   "telephone": false,
-   "nom": "« Supprimer du disque » asks, then the recycle bin or for good; a refused bin erases nothing",
-   "lieu": {
-    "fichier": "apps/electron-backend-e2e/src/aurora-sheet-disk-actions.e2e.ts",
-    "de": 391,
-    "a": 392
-   }
-  },
-  {
-   "id": "p3-4",
-   "e2e": "apps/electron-backend-e2e/src/aurora-sheet-disk-actions.e2e.ts",
-   "sorte": "electron",
-   "telephone": false,
-   "nom": "« Retélécharger » puts the old file in the recycle bin and downloads the film again",
-   "lieu": {
-    "fichier": "apps/electron-backend-e2e/src/aurora-sheet-disk-actions.e2e.ts",
-    "de": 424,
-    "a": 425
-   }
-  },
-  {
-   "id": "p3-5",
-   "e2e": "apps/electron-backend-e2e/src/aurora-series-season-disk.e2e.ts",
-   "sorte": "electron",
-   "telephone": false,
-   "nom": "« Supprimer la saison du disque » asks once for the whole season, then every file goes to the recycle bin and the group leaves the menu",
-   "lieu": {
-    "fichier": "apps/electron-backend-e2e/src/aurora-series-season-disk.e2e.ts",
-    "de": 455,
+    "fichier": "apps/electron-backend-e2e/src/detail-header-back.e2e.ts",
+    "de": 434,
     "a": 456
    }
   },
   {
-   "id": "p3-6",
-   "e2e": "apps/electron-backend-e2e/src/aurora-series-season-disk.e2e.ts",
+   "id": "p2-0",
+   "e2e": "apps/electron-backend-e2e/src/aurora-top-bar.e2e.ts",
    "sorte": "electron",
    "telephone": false,
-   "nom": "« Retélécharger la saison » puts every old file in the recycle bin and queues each episode again, once",
+   "nom": "barre, la bulle de « ⋯ » : dessinée sous son menu ouvert (R3-bulle-plus)",
    "lieu": {
-    "fichier": "apps/electron-backend-e2e/src/aurora-series-season-disk.e2e.ts",
-    "de": 519,
-    "a": 520
+    "fichier": "apps/electron-backend-e2e/src/aurora-top-bar.e2e.ts",
+    "de": 122,
+    "a": 187
    }
   },
   {
-   "id": "p3-7",
-   "e2e": "apps/electron-backend-e2e/src/aurora-series-opening-wait.e2e.ts",
+   "id": "p2-1",
+   "e2e": "apps/electron-backend-e2e/src/aurora-top-bar.e2e.ts",
    "sorte": "electron",
    "telephone": false,
-   "nom": "the grid stays while the answer asked ahead is on its way, 150 ms at most; a press alone opens at once",
+   "nom": "barre, « Bibliothèque » avec un compte : une page de ce nom revient sous « ⋯ »",
    "lieu": {
-    "fichier": "apps/electron-backend-e2e/src/aurora-series-opening-wait.e2e.ts",
-    "de": 674,
-    "a": 675
+    "fichier": "apps/electron-backend-e2e/src/aurora-top-bar.e2e.ts",
+    "de": 187,
+    "a": 205
+   }
+  },
+  {
+   "id": "p2-2",
+   "e2e": "apps/electron-backend-e2e/src/aurora-top-bar.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "nom": "barre, le focus : « ⋯ » fermé, il retombe sur le body",
+   "lieu": {
+    "fichier": "apps/electron-backend-e2e/src/aurora-top-bar.e2e.ts",
+    "de": 205,
+    "a": 240
+   }
+  },
+  {
+   "id": "p2-4",
+   "e2e": "apps/electron-backend-e2e/src/aurora-live-frames.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "nom": "cadres, le réglage « Montrer les faux titres de Direct » : il ne remontre rien",
+   "lieu": {
+    "fichier": "apps/electron-backend-e2e/src/aurora-live-frames.e2e.ts",
+    "de": 143,
+    "a": 169
+   }
+  },
+  {
+   "id": "p2-6",
+   "e2e": "apps/electron-backend-e2e/src/aurora-live-previous-channel.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "nom": "lecteur de Direct, une seule chaîne jouée : ⌫ et son bouton la proposent déjà",
+   "lieu": {
+    "fichier": "apps/electron-backend-e2e/src/aurora-live-previous-channel.e2e.ts",
+    "de": 131,
+    "a": 149
+   }
+  },
+  {
+   "id": "p2-7",
+   "e2e": "apps/electron-backend-e2e/src/aurora-live-previous-channel.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "nom": "lecteur de Direct, les flèches : ↓ baisse le son de 10 % au lieu de 5",
+   "lieu": {
+    "fichier": "apps/electron-backend-e2e/src/aurora-live-previous-channel.e2e.ts",
+    "de": 149,
+    "a": 208
+   }
+  },
+  {
+   "id": "p2-8",
+   "e2e": "apps/electron-backend-e2e/src/aurora-live-previous-channel.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "nom": "lecteur de Direct, la chaîne précédente : la touche ⌫ ne répond plus",
+   "lieu": {
+    "fichier": "apps/electron-backend-e2e/src/aurora-live-previous-channel.e2e.ts",
+    "de": 208,
+    "a": 264
+   }
+  },
+  {
+   "id": "p2-11",
+   "e2e": "apps/electron-backend-e2e/src/category-prefix-groups.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "nom": "préfixes, la colonne de Direct : le groupe 4K remonte en tête",
+   "lieu": {
+    "fichier": "apps/electron-backend-e2e/src/category-prefix-groups.e2e.ts",
+    "de": 305,
+    "a": 315
+   }
+  },
+  {
+   "id": "p2-13",
+   "e2e": "apps/electron-backend-e2e/src/aurora-home-category-language.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "nom": "langue de la catégorie, la recherche : la carte ne la reçoit plus",
+   "lieu": {
+    "fichier": "apps/electron-backend-e2e/src/aurora-home-category-language.e2e.ts",
+    "de": 244,
+    "a": 281
+   }
+  },
+  {
+   "id": "p2-14",
+   "e2e": "apps/electron-backend-e2e/src/aurora-home-category-language.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "nom": "langue de la catégorie, les favoris : la carte ne la reçoit plus",
+   "lieu": {
+    "fichier": "apps/electron-backend-e2e/src/aurora-home-category-language.e2e.ts",
+    "de": 281,
+    "a": 304
+   }
+  },
+  {
+   "id": "p3-0",
+   "e2e": "apps/electron-backend-e2e/src/aurora-epg-guide-display.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "nom": "guide, les icônes : le svg reprend les 24 px de Material dans son bouton",
+   "lieu": {
+    "fichier": "apps/electron-backend-e2e/src/aurora-epg-guide-display.e2e.ts",
+    "de": 523,
+    "a": 543
+   }
+  },
+  {
+   "id": "p3-1",
+   "e2e": "apps/electron-backend-e2e/src/aurora-epg-guide-display.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "nom": "guide, « Affichage » : « Lignes compactes » ferme le menu",
+   "lieu": {
+    "fichier": "apps/electron-backend-e2e/src/aurora-epg-guide-display.e2e.ts",
+    "de": 543,
+    "a": 679
+   }
+  },
+  {
+   "id": "p3-2",
+   "e2e": "apps/electron-backend-e2e/src/aurora-epg-guide-display.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "nom": "guide, le champ : un programme choisi le laisse plein, sa chaîne reste cachée",
+   "lieu": {
+    "fichier": "apps/electron-backend-e2e/src/aurora-epg-guide-display.e2e.ts",
+    "de": 679,
+    "a": 818
+   }
+  },
+  {
+   "id": "p3-3",
+   "e2e": "apps/electron-backend-e2e/src/aurora-epg-guide-display.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "nom": "guide, les durées : 5 h oubliée quand il se rouvre",
+   "lieu": {
+    "fichier": "apps/electron-backend-e2e/src/aurora-epg-guide-display.e2e.ts",
+    "de": 818,
+    "a": 944
+   }
+  },
+  {
+   "id": "p3-5",
+   "e2e": "apps/electron-backend-e2e/src/aurora-live-start-over.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "nom": "revoir, le coin du lecteur : « Revenir au direct » ne ramène plus au direct",
+   "lieu": {
+    "fichier": "apps/electron-backend-e2e/src/aurora-live-start-over.e2e.ts",
+    "de": 110,
+    "a": 156
+   }
+  },
+  {
+   "id": "p3-6",
+   "e2e": "apps/electron-backend-e2e/src/aurora-live-start-over.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "nom": "revoir, le guide par la touche I : la fiche ne le propose plus",
+   "lieu": {
+    "fichier": "apps/electron-backend-e2e/src/aurora-live-start-over.e2e.ts",
+    "de": 156,
+    "a": 202
    }
   },
   {
    "id": "p3-8",
-   "e2e": "apps/electron-backend-e2e/src/aurora-series-opening-wait.e2e.ts",
+   "e2e": "apps/electron-backend-e2e/src/aurora-live-play-view.e2e.ts",
    "sorte": "electron",
    "telephone": false,
-   "nom": "a film and a series reopened show TMDB at once, then nothing moves",
+   "nom": "Direct, « Rechercher dans cette liste… » : les vignettes ne se filtrent plus",
    "lieu": {
-    "fichier": "apps/electron-backend-e2e/src/aurora-series-opening-wait.e2e.ts",
-    "de": 797,
-    "a": 798
-   }
-  },
-  {
-   "id": "p3-9",
-   "e2e": "apps/electron-backend-e2e/src/aurora-series-opening-wait.e2e.ts",
-   "sorte": "electron",
-   "telephone": false,
-   "nom": "a film and a series opened before a restart show TMDB at once after it",
-   "lieu": {
-    "fichier": "apps/electron-backend-e2e/src/aurora-series-opening-wait.e2e.ts",
-    "de": 863,
-    "a": 864
+    "fichier": "apps/electron-backend-e2e/src/aurora-live-play-view.e2e.ts",
+    "de": 82,
+    "a": 253
    }
   },
   {
    "id": "p4-0",
-   "e2e": "apps/web-e2e/src/aurora-telephone-fiche.e2e.ts",
+   "e2e": "apps/web-e2e/src/xtream.e2e.ts",
    "sorte": "web",
    "telephone": false,
-   "nom": "fiche — film, la tête : une affiche de 96 px au lieu de 100",
+   "nom": "xtream, le compte ajouté : son nom changé sur l'affiche de « Comptes »",
    "lieu": {
-    "fichier": "apps/web-e2e/src/aurora-telephone-fiche.e2e.ts",
-    "de": 357,
-    "a": 387
+    "fichier": "apps/web-e2e/src/xtream.e2e.ts",
+    "de": 553,
+    "a": 559
    }
   },
   {
    "id": "p4-1",
-   "e2e": "apps/web-e2e/src/aurora-telephone-fiche.e2e.ts",
+   "e2e": "apps/web-e2e/src/xtream.e2e.ts",
    "sorte": "web",
    "telephone": false,
-   "nom": "fiche — film, la barre : ses ronds moins flous",
+   "nom": "xtream, ses détails changés : le mot de passe neuf n'est pas gardé",
    "lieu": {
-    "fichier": "apps/web-e2e/src/aurora-telephone-fiche.e2e.ts",
-    "de": 387,
-    "a": 399
-   }
-  },
-  {
-   "id": "p4-2",
-   "e2e": "apps/web-e2e/src/aurora-telephone-fiche.e2e.ts",
-   "sorte": "web",
-   "telephone": false,
-   "nom": "fiche — film, sous la tête : des photos de 72 px, comme au PC",
-   "lieu": {
-    "fichier": "apps/web-e2e/src/aurora-telephone-fiche.e2e.ts",
-    "de": 399,
-    "a": 524
-   }
-  },
-  {
-   "id": "p4-3",
-   "e2e": "apps/web-e2e/src/aurora-telephone-fiche.e2e.ts",
-   "sorte": "web",
-   "telephone": false,
-   "nom": "fiche — série, la barre : un dégradé plus clair que la maquette",
-   "lieu": {
-    "fichier": "apps/web-e2e/src/aurora-telephone-fiche.e2e.ts",
-    "de": 533,
-    "a": 539
-   }
-  },
-  {
-   "id": "p4-4",
-   "e2e": "apps/web-e2e/src/aurora-telephone-fiche.e2e.ts",
-   "sorte": "web",
-   "telephone": false,
-   "nom": "fiche — série, ses boutons : « Lire » ne prend plus toute la largeur",
-   "lieu": {
-    "fichier": "apps/web-e2e/src/aurora-telephone-fiche.e2e.ts",
-    "de": 539,
-    "a": 556
-   }
-  },
-  {
-   "id": "p4-5",
-   "e2e": "apps/web-e2e/src/aurora-telephone-fiche.e2e.ts",
-   "sorte": "web",
-   "telephone": false,
-   "nom": "fiche — série, ses épisodes : des vignettes de 120 px au lieu de 128",
-   "lieu": {
-    "fichier": "apps/web-e2e/src/aurora-telephone-fiche.e2e.ts",
-    "de": 556,
-    "a": 591
-   }
-  },
-  {
-   "id": "p4-6",
-   "e2e": "apps/web-e2e/src/aurora-telephone-fiche.e2e.ts",
-   "sorte": "web",
-   "telephone": false,
-   "nom": "fiche — série, ses saisons : des pastilles de 32 px au lieu de 34",
-   "lieu": {
-    "fichier": "apps/web-e2e/src/aurora-telephone-fiche.e2e.ts",
-    "de": 591,
-    "a": 672
-   }
-  },
-  {
-   "id": "p4-7",
-   "e2e": "apps/web-e2e/src/aurora-telephone-fiche.e2e.ts",
-   "sorte": "web",
-   "telephone": false,
-   "nom": "fiche — série, « ⋯ » : « Marquer comme vu » n’y est plus au téléphone",
-   "lieu": {
-    "fichier": "apps/web-e2e/src/aurora-telephone-fiche.e2e.ts",
-    "de": 672,
-    "a": 687
-   }
-  },
-  {
-   "id": "p4-8",
-   "e2e": "apps/web-e2e/src/aurora-telephone-fiche.e2e.ts",
-   "sorte": "web",
-   "telephone": false,
-   "nom": "fiche — série, une seule saison : son titre à 16 px au lieu de 18",
-   "lieu": {
-    "fichier": "apps/web-e2e/src/aurora-telephone-fiche.e2e.ts",
-    "de": 687,
-    "a": 730
-   }
-  },
-  {
-   "id": "p4-9",
-   "e2e": "apps/web-e2e/src/aurora-telephone-fiche.e2e.ts",
-   "sorte": "web",
-   "telephone": false,
-   "nom": "fiche — PC, la tête : les crédits serrés comme au téléphone",
-   "lieu": {
-    "fichier": "apps/web-e2e/src/aurora-telephone-fiche.e2e.ts",
-    "de": 739,
-    "a": 781
-   }
-  },
-  {
-   "id": "p4-10",
-   "e2e": "apps/web-e2e/src/aurora-telephone-fiche.e2e.ts",
-   "sorte": "web",
-   "telephone": false,
-   "nom": "fiche — PC, la barre : son voile s’arrête 20 px plus haut",
-   "lieu": {
-    "fichier": "apps/web-e2e/src/aurora-telephone-fiche.e2e.ts",
-    "de": 781,
-    "a": 810
-   }
-  },
-  {
-   "id": "p4-12",
-   "e2e": "apps/web-e2e/src/aurora-telephone-films.e2e.ts",
-   "sorte": "web",
-   "telephone": false,
-   "nom": "films — la vitrine : les ajouts les plus anciens au lieu des récents",
-   "lieu": {
-    "fichier": "apps/web-e2e/src/aurora-telephone-films.e2e.ts",
-    "de": 90,
-    "a": 127
-   }
-  },
-  {
-   "id": "p4-13",
-   "e2e": "apps/web-e2e/src/aurora-telephone-films.e2e.ts",
-   "sorte": "web",
-   "telephone": false,
-   "nom": "films — sous la vitrine : le champ à 40 px au lieu de 46",
-   "lieu": {
-    "fichier": "apps/web-e2e/src/aurora-telephone-films.e2e.ts",
-    "de": 127,
-    "a": 228
-   }
-  },
-  {
-   "id": "p4-14",
-   "e2e": "apps/web-e2e/src/aurora-telephone-films.e2e.ts",
-   "sorte": "web",
-   "telephone": false,
-   "nom": "films — tourné : « Tourne ton téléphone » ne vient plus",
-   "lieu": {
-    "fichier": "apps/web-e2e/src/aurora-telephone-films.e2e.ts",
-    "de": 228,
-    "a": 247
-   }
-  },
-  {
-   "id": "p4-15",
-   "e2e": "apps/web-e2e/src/aurora-telephone-films.e2e.ts",
-   "sorte": "web",
-   "telephone": false,
-   "nom": "films — le tri : la ligne touchée ne change plus rien",
-   "lieu": {
-    "fichier": "apps/web-e2e/src/aurora-telephone-films.e2e.ts",
-    "de": 247,
-    "a": 374
-   }
-  },
-  {
-   "id": "p4-16",
-   "e2e": "apps/web-e2e/src/aurora-telephone-films.e2e.ts",
-   "sorte": "web",
-   "telephone": false,
-   "nom": "films — les pastilles : une catégorie touchée ouvre la page au lieu de filtrer",
-   "lieu": {
-    "fichier": "apps/web-e2e/src/aurora-telephone-films.e2e.ts",
-    "de": 374,
-    "a": 498
-   }
-  },
-  {
-   "id": "p4-17",
-   "e2e": "apps/web-e2e/src/aurora-telephone-films.e2e.ts",
-   "sorte": "web",
-   "telephone": false,
-   "nom": "films — la page Catégories : plus de « ‹ »",
-   "lieu": {
-    "fichier": "apps/web-e2e/src/aurora-telephone-films.e2e.ts",
-    "de": 498,
+    "fichier": "apps/web-e2e/src/xtream.e2e.ts",
+    "de": 559,
     "a": 627
    }
   },
   {
-   "id": "p4-18",
-   "e2e": "apps/web-e2e/src/aurora-telephone-films.e2e.ts",
+   "id": "p4-2",
+   "e2e": "apps/web-e2e/src/xtream.e2e.ts",
    "sorte": "web",
    "telephone": false,
-   "nom": "films — Séries : sa feuille du tri parle de films",
+   "nom": "xtream, la saison vue : la coche manque à la saison choisie",
    "lieu": {
-    "fichier": "apps/web-e2e/src/aurora-telephone-films.e2e.ts",
-    "de": 627,
-    "a": 664
+    "fichier": "apps/web-e2e/src/xtream.e2e.ts",
+    "de": 737,
+    "a": 822
+   }
+  },
+  {
+   "id": "p4-3",
+   "e2e": "apps/web-e2e/src/xtream.e2e.ts",
+   "sorte": "web",
+   "telephone": false,
+   "nom": "xtream, l'en-tête des saisons : son texte à 40 px des épisodes au lieu de 24",
+   "lieu": {
+    "fichier": "apps/web-e2e/src/xtream.e2e.ts",
+    "de": 822,
+    "a": 867
+   }
+  },
+  {
+   "id": "p4-4",
+   "e2e": "apps/web-e2e/src/xtream.e2e.ts",
+   "sorte": "web",
+   "telephone": false,
+   "nom": "xtream, la série vue : elle ne marque que la saison choisie",
+   "lieu": {
+    "fichier": "apps/web-e2e/src/xtream.e2e.ts",
+    "de": 867,
+    "a": 926
+   }
+  },
+  {
+   "id": "p4-5",
+   "e2e": "apps/web-e2e/src/xtream.e2e.ts",
+   "sorte": "web",
+   "telephone": false,
+   "nom": "xtream, la fiche défilée : elle ne prend plus le clavier en s'ouvrant",
+   "lieu": {
+    "fichier": "apps/web-e2e/src/xtream.e2e.ts",
+    "de": 1240,
+    "a": 1267
+   }
+  },
+  {
+   "id": "p4-7",
+   "e2e": "apps/web-e2e/src/stalker.e2e.ts",
+   "sorte": "web",
+   "telephone": false,
+   "nom": "stalker, les catégories : « Toutes » n'est plus dans la liste",
+   "lieu": {
+    "fichier": "apps/web-e2e/src/stalker.e2e.ts",
+    "de": 188,
+    "a": 196
+   }
+  },
+  {
+   "id": "p4-8",
+   "e2e": "apps/web-e2e/src/stalker.e2e.ts",
+   "sorte": "web",
+   "telephone": false,
+   "nom": "stalker, le contenu : la grille reste vide",
+   "lieu": {
+    "fichier": "apps/web-e2e/src/stalker.e2e.ts",
+    "de": 196,
+    "a": 209
+   }
+  },
+  {
+   "id": "p4-9",
+   "e2e": "apps/web-e2e/src/stalker.e2e.ts",
+   "sorte": "web",
+   "telephone": false,
+   "nom": "stalker, le compte : le nom tapé à l'ajout n'est pas gardé",
+   "lieu": {
+    "fichier": "apps/web-e2e/src/stalker.e2e.ts",
+    "de": 209,
+    "a": 214
+   }
+  },
+  {
+   "id": "p4-10",
+   "e2e": "apps/web-e2e/src/stalker.e2e.ts",
+   "sorte": "web",
+   "telephone": false,
+   "nom": "stalker, « Modifier » : son adresse MAC en minuscules",
+   "lieu": {
+    "fichier": "apps/web-e2e/src/stalker.e2e.ts",
+    "de": 214,
+    "a": 238
+   }
+  },
+  {
+   "id": "p4-11",
+   "e2e": "apps/web-e2e/src/stalker.e2e.ts",
+   "sorte": "web",
+   "telephone": false,
+   "nom": "stalker, la liste entière : « Toutes » n'a plus son compte",
+   "lieu": {
+    "fichier": "apps/web-e2e/src/stalker.e2e.ts",
+    "de": 245,
+    "a": 398
+   }
+  },
+  {
+   "id": "p4-12",
+   "e2e": "apps/web-e2e/src/stalker.e2e.ts",
+   "sorte": "web",
+   "telephone": false,
+   "nom": "stalker, la catégorie pour adultes : un « 0 » qui trompe",
+   "lieu": {
+    "fichier": "apps/web-e2e/src/stalker.e2e.ts",
+    "de": 398,
+    "a": 443
+   }
+  },
+  {
+   "id": "p4-13",
+   "e2e": "apps/web-e2e/src/stalker.e2e.ts",
+   "sorte": "web",
+   "telephone": false,
+   "nom": "stalker, les colonnes : le retour de la fenêtre des catégories a un cadre",
+   "lieu": {
+    "fichier": "apps/web-e2e/src/stalker.e2e.ts",
+    "de": 556,
+    "a": 677
+   }
+  },
+  {
+   "id": "p4-14",
+   "e2e": "apps/web-e2e/src/stalker.e2e.ts",
+   "sorte": "web",
+   "telephone": false,
+   "nom": "stalker, le guide : l'heure au lieu du titre sur la ligne",
+   "lieu": {
+    "fichier": "apps/web-e2e/src/stalker.e2e.ts",
+    "de": 677,
+    "a": 694
+   }
+  },
+  {
+   "id": "p4-15",
+   "e2e": "apps/web-e2e/src/stalker.e2e.ts",
+   "sorte": "web",
+   "telephone": false,
+   "nom": "stalker, le lien : la chaîne qui en demande un ne l'a plus",
+   "lieu": {
+    "fichier": "apps/web-e2e/src/stalker.e2e.ts",
+    "de": 694,
+    "a": 721
+   }
+  },
+  {
+   "id": "p4-16",
+   "e2e": "apps/web-e2e/src/stalker.e2e.ts",
+   "sorte": "web",
+   "telephone": false,
+   "nom": "stalker, le guide redemandé à chaque chaîne",
+   "lieu": {
+    "fichier": "apps/web-e2e/src/stalker.e2e.ts",
+    "de": 721,
+    "a": 725
+   }
+  },
+  {
+   "id": "p4-17",
+   "e2e": "apps/web-e2e/src/stalker.e2e.ts",
+   "sorte": "web",
+   "telephone": false,
+   "nom": "stalker, une autre catégorie coupe la chaîne",
+   "lieu": {
+    "fichier": "apps/web-e2e/src/stalker.e2e.ts",
+    "de": 725,
+    "a": 732
+   }
+  },
+  {
+   "id": "p4-18",
+   "e2e": "apps/web-e2e/src/stalker.e2e.ts",
+   "sorte": "web",
+   "telephone": false,
+   "nom": "stalker, le favori : son portail s'ouvre sans la chaîne",
+   "lieu": {
+    "fichier": "apps/web-e2e/src/stalker.e2e.ts",
+    "de": 732,
+    "a": 737
    }
   },
   {
    "id": "p4-19",
-   "e2e": "apps/web-e2e/src/aurora-telephone-films.e2e.ts",
+   "e2e": "apps/web-e2e/src/stalker.e2e.ts",
    "sorte": "web",
    "telephone": false,
-   "nom": "films — import : l’écran de chargement monte encore sur Films rempli",
+   "nom": "stalker, le guide refusé : un message d'erreur s'affiche",
    "lieu": {
-    "fichier": "apps/web-e2e/src/aurora-telephone-films.e2e.ts",
-    "de": 679,
-    "a": 738
+    "fichier": "apps/web-e2e/src/stalker.e2e.ts",
+    "de": 737,
+    "a": 793
    }
   },
   {
    "id": "p4-20",
-   "e2e": "apps/web-e2e/src/aurora-telephone-films.e2e.ts",
+   "e2e": "apps/web-e2e/src/stalker.e2e.ts",
    "sorte": "web",
    "telephone": false,
-   "nom": "films — import : la vitrine ne garde plus sa place",
+   "nom": "stalker, la saison vue : son bouton dit encore « marquer vue »",
    "lieu": {
-    "fichier": "apps/web-e2e/src/aurora-telephone-films.e2e.ts",
-    "de": 738,
-    "a": 837
+    "fichier": "apps/web-e2e/src/stalker.e2e.ts",
+    "de": 824,
+    "a": 863
    }
   },
   {
    "id": "p4-21",
-   "e2e": "apps/web-e2e/src/aurora-telephone-films.e2e.ts",
+   "e2e": "apps/web-e2e/src/stalker.e2e.ts",
    "sorte": "web",
    "telephone": false,
-   "nom": "films — les cartes : la langue 10 px trop haut",
+   "nom": "stalker, la série vue : sa ligne dit encore « marquer vue »",
    "lieu": {
-    "fichier": "apps/web-e2e/src/aurora-telephone-films.e2e.ts",
-    "de": 837,
-    "a": 913
+    "fichier": "apps/web-e2e/src/stalker.e2e.ts",
+    "de": 863,
+    "a": 905
    }
   },
   {
    "id": "p4-22",
-   "e2e": "apps/web-e2e/src/aurora-telephone-films-liste-neuve.e2e.ts",
+   "e2e": "apps/web-e2e/src/stalker.e2e.ts",
    "sorte": "web",
    "telephone": false,
-   "nom": "films-liste-neuve — sur la vitrine : une autre catégorie descend la page",
+   "nom": "stalker, le favori : l'épisode sorti depuis n'arrive pas",
    "lieu": {
-    "fichier": "apps/web-e2e/src/aurora-telephone-films-liste-neuve.e2e.ts",
-    "de": 188,
-    "a": 203
+    "fichier": "apps/web-e2e/src/stalker.e2e.ts",
+    "de": 905,
+    "a": 987
    }
   },
   {
    "id": "p4-23",
-   "e2e": "apps/web-e2e/src/aurora-telephone-films-liste-neuve.e2e.ts",
+   "e2e": "apps/web-e2e/src/stalker.e2e.ts",
    "sorte": "web",
    "telephone": false,
-   "nom": "films-liste-neuve — une catégorie, la page descendue : elle remonte sur la vitrine",
+   "nom": "stalker, la séance : le premier signe de vie n'est plus envoyé",
    "lieu": {
-    "fichier": "apps/web-e2e/src/aurora-telephone-films-liste-neuve.e2e.ts",
-    "de": 203,
-    "a": 225
+    "fichier": "apps/web-e2e/src/stalker.e2e.ts",
+    "de": 1040,
+    "a": 1092
+   }
+  },
+  {
+   "id": "p4-24",
+   "e2e": "apps/web-e2e/src/stalker.e2e.ts",
+   "sorte": "web",
+   "telephone": false,
+   "nom": "stalker, la séance : la clé gardée n'est plus présentée",
+   "lieu": {
+    "fichier": "apps/web-e2e/src/stalker.e2e.ts",
+    "de": 1092,
+    "a": 1147
    }
   },
   {
    "id": "p4-25",
-   "e2e": "apps/web-e2e/src/aurora-telephone-barre.e2e.ts",
+   "e2e": "apps/web-e2e/src/stalker.e2e.ts",
    "sorte": "web",
    "telephone": false,
-   "nom": "barre — la barre du bas : 64 px au lieu de 74",
+   "nom": "stalker, la séance perdue : plus de nouvelle clé",
    "lieu": {
-    "fichier": "apps/web-e2e/src/aurora-telephone-barre.e2e.ts",
-    "de": 107,
-    "a": 172
+    "fichier": "apps/web-e2e/src/stalker.e2e.ts",
+    "de": 1147,
+    "a": 1206
    }
   },
   {
    "id": "p4-26",
-   "e2e": "apps/web-e2e/src/aurora-telephone-barre.e2e.ts",
+   "e2e": "apps/web-e2e/src/stalker.e2e.ts",
    "sorte": "web",
    "telephone": false,
-   "nom": "barre — tourné : « Tourne ton téléphone » ne vient plus",
+   "nom": "stalker, un appareil refusé est ajouté quand même",
    "lieu": {
-    "fichier": "apps/web-e2e/src/aurora-telephone-barre.e2e.ts",
-    "de": 172,
-    "a": 184
+    "fichier": "apps/web-e2e/src/stalker.e2e.ts",
+    "de": 1267,
+    "a": 1330
    }
   },
   {
    "id": "p4-27",
-   "e2e": "apps/web-e2e/src/aurora-telephone-barre.e2e.ts",
+   "e2e": "apps/web-e2e/src/stalker.e2e.ts",
    "sorte": "web",
    "telephone": false,
-   "nom": "barre — l’étoile : le segment « Historique » ne se dit plus ouvert",
+   "nom": "stalker, l'appareil en conflit : le message général",
    "lieu": {
-    "fichier": "apps/web-e2e/src/aurora-telephone-barre.e2e.ts",
-    "de": 184,
-    "a": 243
-   }
-  },
-  {
-   "id": "p4-28",
-   "e2e": "apps/web-e2e/src/aurora-telephone-barre.e2e.ts",
-   "sorte": "web",
-   "telephone": false,
-   "nom": "barre — « ‹ » et le nom : l’écran nommé en 20 px au lieu de 18",
-   "lieu": {
-    "fichier": "apps/web-e2e/src/aurora-telephone-barre.e2e.ts",
-    "de": 243,
-    "a": 347
-   }
-  },
-  {
-   "id": "p4-29",
-   "e2e": "apps/web-e2e/src/aurora-telephone-barre.e2e.ts",
-   "sorte": "web",
-   "telephone": false,
-   "nom": "barre — l’en-tête : le retour d’une fiche n’est plus rond",
-   "lieu": {
-    "fichier": "apps/web-e2e/src/aurora-telephone-barre.e2e.ts",
-    "de": 347,
-    "a": 441
-   }
-  },
-  {
-   "id": "p4-30",
-   "e2e": "apps/web-e2e/src/aurora-telephone-barre.e2e.ts",
-   "sorte": "web",
-   "telephone": false,
-   "nom": "barre — la loupe : plus au même écart que l’étoile et la roue",
-   "lieu": {
-    "fichier": "apps/web-e2e/src/aurora-telephone-barre.e2e.ts",
-    "de": 441,
-    "a": 536
-   }
-  },
-  {
-   "id": "p4-31",
-   "e2e": "apps/web-e2e/src/aurora-telephone-barre.e2e.ts",
-   "sorte": "web",
-   "telephone": false,
-   "nom": "barre — les Réglages : « Comptes » sous les mauvais groupes",
-   "lieu": {
-    "fichier": "apps/web-e2e/src/aurora-telephone-barre.e2e.ts",
-    "de": 546,
-    "a": 624
-   }
-  },
-  {
-   "id": "p4-32",
-   "e2e": "apps/web-e2e/src/aurora-telephone-barre.e2e.ts",
-   "sorte": "web",
-   "telephone": false,
-   "nom": "barre — l’utile seul : la recherche dit « Serveur » au téléphone",
-   "lieu": {
-    "fichier": "apps/web-e2e/src/aurora-telephone-barre.e2e.ts",
-    "de": 624,
-    "a": 727
-   }
-  },
-  {
-   "id": "p4-33",
-   "e2e": "apps/web-e2e/src/aurora-telephone-barre.e2e.ts",
-   "sorte": "web",
-   "telephone": false,
-   "nom": "barre — deux comptes : « ‹ » mène à l’Accueil au lieu des Réglages",
-   "lieu": {
-    "fichier": "apps/web-e2e/src/aurora-telephone-barre.e2e.ts",
-    "de": 727,
-    "a": 767
-   }
-  },
-  {
-   "id": "p4-34",
-   "e2e": "apps/web-e2e/src/aurora-telephone-barre.e2e.ts",
-   "sorte": "web",
-   "telephone": false,
-   "nom": "barre — PC, les onglets : les segments du téléphone y sont",
-   "lieu": {
-    "fichier": "apps/web-e2e/src/aurora-telephone-barre.e2e.ts",
-    "de": 810,
-    "a": 845
-   }
-  },
-  {
-   "id": "p4-35",
-   "e2e": "apps/web-e2e/src/aurora-telephone-barre.e2e.ts",
-   "sorte": "web",
-   "telephone": false,
-   "nom": "barre — PC, le champ : la loupe du téléphone à sa place",
-   "lieu": {
-    "fichier": "apps/web-e2e/src/aurora-telephone-barre.e2e.ts",
-    "de": 845,
-    "a": 860
-   }
-  },
-  {
-   "id": "p4-37",
-   "e2e": "apps/web-e2e/src/aurora-telephone-bienvenue.e2e.ts",
-   "sorte": "web",
-   "telephone": false,
-   "nom": "bienvenue — la marge et le titre : un titre de 26 px au lieu de 30",
-   "lieu": {
-    "fichier": "apps/web-e2e/src/aurora-telephone-bienvenue.e2e.ts",
-    "de": 48,
-    "a": 93
-   }
-  },
-  {
-   "id": "p4-38",
-   "e2e": "apps/web-e2e/src/aurora-telephone-bienvenue.e2e.ts",
-   "sorte": "web",
-   "telephone": false,
-   "nom": "bienvenue — la marge et le titre, sur Comptes : 8 px de trop à gauche",
-   "lieu": {
-    "fichier": "apps/web-e2e/src/aurora-telephone-bienvenue.e2e.ts",
-    "de": 48,
-    "a": 93
-   }
-  },
-  {
-   "id": "p4-39",
-   "e2e": "apps/web-e2e/src/aurora-telephone-bienvenue.e2e.ts",
-   "sorte": "web",
-   "telephone": false,
-   "nom": "bienvenue — Xtream : l’identifiant et le mot de passe côte à côte",
-   "lieu": {
-    "fichier": "apps/web-e2e/src/aurora-telephone-bienvenue.e2e.ts",
-    "de": 95,
-    "a": 119
-   }
-  },
-  {
-   "id": "p4-40",
-   "e2e": "apps/web-e2e/src/aurora-telephone-bienvenue.e2e.ts",
-   "sorte": "web",
-   "telephone": false,
-   "nom": "bienvenue — le bas : « Restaurer » revenu au téléphone",
-   "lieu": {
-    "fichier": "apps/web-e2e/src/aurora-telephone-bienvenue.e2e.ts",
-    "de": 119,
-    "a": 147
-   }
-  },
-  {
-   "id": "p4-41",
-   "e2e": "apps/web-e2e/src/aurora-telephone-bienvenue.e2e.ts",
-   "sorte": "web",
-   "telephone": false,
-   "nom": "bienvenue — M3U : le fichier de « ce PC » au téléphone",
-   "lieu": {
-    "fichier": "apps/web-e2e/src/aurora-telephone-bienvenue.e2e.ts",
-    "de": 147,
-    "a": 166
-   }
-  },
-  {
-   "id": "p4-42",
-   "e2e": "apps/web-e2e/src/aurora-telephone-bienvenue.e2e.ts",
-   "sorte": "web",
-   "telephone": false,
-   "nom": "bienvenue — Stalker : son lien moins haut qu’un doigt",
-   "lieu": {
-    "fichier": "apps/web-e2e/src/aurora-telephone-bienvenue.e2e.ts",
-    "de": 166,
-    "a": 180
-   }
-  },
-  {
-   "id": "p4-43",
-   "e2e": "apps/web-e2e/src/aurora-telephone-acteur.e2e.ts",
-   "sorte": "web",
-   "telephone": false,
-   "nom": "acteur — l’image d’où tu viens : 14 px de moins",
-   "lieu": {
-    "fichier": "apps/web-e2e/src/aurora-telephone-acteur.e2e.ts",
-    "de": 194,
-    "a": 259
-   }
-  },
-  {
-   "id": "p4-44",
-   "e2e": "apps/web-e2e/src/aurora-telephone-acteur.e2e.ts",
-   "sorte": "web",
-   "telephone": false,
-   "nom": "acteur — défilée : la barre prend son voile 50 px trop tard",
-   "lieu": {
-    "fichier": "apps/web-e2e/src/aurora-telephone-acteur.e2e.ts",
-    "de": 259,
-    "a": 271
-   }
-  },
-  {
-   "id": "p4-45",
-   "e2e": "apps/web-e2e/src/aurora-telephone-acteur.e2e.ts",
-   "sorte": "web",
-   "telephone": false,
-   "nom": "acteur — « Dans ton IPTV » : des cartes à 8 px au lieu de 12",
-   "lieu": {
-    "fichier": "apps/web-e2e/src/aurora-telephone-acteur.e2e.ts",
-    "de": 271,
-    "a": 337
-   }
-  },
-  {
-   "id": "p4-46",
-   "e2e": "apps/web-e2e/src/aurora-telephone-haut.e2e.ts",
-   "sorte": "web",
-   "telephone": false,
-   "nom": "haut — Direct : les 4 tailles revenues au téléphone",
-   "lieu": {
-    "fichier": "apps/web-e2e/src/aurora-telephone-haut.e2e.ts",
-    "de": 108,
-    "a": 139
-   }
-  },
-  {
-   "id": "p4-47",
-   "e2e": "apps/web-e2e/src/aurora-telephone-haut.e2e.ts",
-   "sorte": "web",
-   "telephone": false,
-   "nom": "haut — les barres de défilement revenues au téléphone",
-   "lieu": {
-    "fichier": "apps/web-e2e/src/aurora-telephone-haut.e2e.ts",
-    "de": 139,
-    "a": 158
-   }
-  },
-  {
-   "id": "p4-48",
-   "e2e": "apps/web-e2e/src/aurora-telephone-haut.e2e.ts",
-   "sorte": "web",
-   "telephone": false,
-   "nom": "haut — Favoris : des pastilles de 32 px au lieu de 34",
-   "lieu": {
-    "fichier": "apps/web-e2e/src/aurora-telephone-haut.e2e.ts",
-    "de": 158,
-    "a": 179
-   }
-  },
-  {
-   "id": "p4-49",
-   "e2e": "apps/web-e2e/src/aurora-telephone-haut.e2e.ts",
-   "sorte": "web",
-   "telephone": false,
-   "nom": "haut — Historique : « Tout vider » à 40 px au lieu de 36",
-   "lieu": {
-    "fichier": "apps/web-e2e/src/aurora-telephone-haut.e2e.ts",
-    "de": 179,
-    "a": 223
+    "fichier": "apps/web-e2e/src/stalker.e2e.ts",
+    "de": 1330,
+    "a": 1396
    }
   }
  ]

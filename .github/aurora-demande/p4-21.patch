@@ -1,13 +1,13 @@
-diff --git a/libs/portal/shared/ui/src/lib/components/grid-list/_grid-card-language.scss b/libs/portal/shared/ui/src/lib/components/grid-list/_grid-card-language.scss
-index 93fbdfe63..a660da370 100644
---- a/libs/portal/shared/ui/src/lib/components/grid-list/_grid-card-language.scss
-+++ b/libs/portal/shared/ui/src/lib/components/grid-list/_grid-card-language.scss
-@@ -5,7 +5,7 @@
- @mixin frame {
-     position: absolute;
-     right: 6px;
--    bottom: 6px;
-+    bottom: 16px;
-     z-index: 2;
-     padding: 3px 6px;
-     border-radius: 4px;
+diff --git a/libs/ui/components/src/lib/detail-ui/series-hero.state.ts b/libs/ui/components/src/lib/detail-ui/series-hero.state.ts
+index aa5816dc7..c47d99f55 100644
+--- a/libs/ui/components/src/lib/detail-ui/series-hero.state.ts
++++ b/libs/ui/components/src/lib/detail-ui/series-hero.state.ts
+@@ -383,7 +383,7 @@ export function buildSeriesMenuSections(
+         watching.push({
+             id: SERIES_MENU_ACTION.SeriesWatched,
+             labelKey: input.seriesFullyWatched
+-                ? 'XTREAM.MARK_SERIES_UNWATCHED'
++                ? 'XTREAM.MARK_SERIES_WATCHED'
+                 : input.seriesCountKnown
+                   ? 'XTREAM.MARK_SERIES_WATCHED'
+                   : 'XTREAM.MARK_SERIES_WATCHED_ALL',

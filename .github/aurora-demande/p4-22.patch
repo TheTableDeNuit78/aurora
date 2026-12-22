@@ -1,13 +1,13 @@
-diff --git a/libs/portal/catalog/feature/src/lib/category-content-view/catalog-new-list-scroll.ts b/libs/portal/catalog/feature/src/lib/category-content-view/catalog-new-list-scroll.ts
-index 948f8fdc0..0f9eb9ac2 100644
---- a/libs/portal/catalog/feature/src/lib/category-content-view/catalog-new-list-scroll.ts
-+++ b/libs/portal/catalog/feature/src/lib/category-content-view/catalog-new-list-scroll.ts
-@@ -40,7 +40,7 @@ export function newListScrollTop(grid: HTMLElement): number | null {
-         0,
-         Math.round(leadBottom - (Number.isFinite(stuckAt) ? stuckAt : 0))
-     );
--    return grid.scrollTop > start ? start : null;
-+    return start;
- }
+diff --git a/libs/portal/stalker/data-access/src/lib/stores/features/with-stalker-snapshot-refresh.feature.ts b/libs/portal/stalker/data-access/src/lib/stores/features/with-stalker-snapshot-refresh.feature.ts
+index 068ff430f..ec57d5c0f 100644
+--- a/libs/portal/stalker/data-access/src/lib/stores/features/with-stalker-snapshot-refresh.feature.ts
++++ b/libs/portal/stalker/data-access/src/lib/stores/features/with-stalker-snapshot-refresh.feature.ts
+@@ -165,7 +165,7 @@ export function withStalkerSnapshotRefresh() {
+                             return false;
+                         }
  
- /**
+-                        if (!fresh || !hasEmbeddedSeries(fresh)) {
++                        if (!fresh || !hasEmbeddedSeries(fresh) || !!title) {
+                             return false;
+                         }
+ 

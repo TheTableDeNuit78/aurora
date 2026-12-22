@@ -1,13 +1,12 @@
-diff --git a/libs/ui/components/src/lib/season-container/season-disk-actions.ts b/libs/ui/components/src/lib/season-container/season-disk-actions.ts
-index 10ad46192..845e4469c 100644
---- a/libs/ui/components/src/lib/season-container/season-disk-actions.ts
-+++ b/libs/ui/components/src/lib/season-container/season-disk-actions.ts
-@@ -88,7 +88,7 @@ export const DISK_KEPT_REASON_KEYS: Readonly<
- /** The summary's first part, by what the action did. */
- const SUMMARY_KEYS: Readonly<Record<SeasonDiskKind, string>> = {
-     redownload: 'PORTALS.DETAIL.DISK.SEASON_REQUEUED',
--    trash: 'PORTALS.DETAIL.DISK.SEASON_TRASHED',
-+    trash: 'PORTALS.DETAIL.DISK.SEASON_DELETED',
-     permanent: 'PORTALS.DETAIL.DISK.SEASON_DELETED',
- };
+diff --git a/libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-live-start-over.ts b/libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-live-start-over.ts
+index d0b1658b6..96485da0d 100644
+--- a/libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-live-start-over.ts
++++ b/libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-live-start-over.ts
+@@ -105,6 +105,6 @@ export class XtreamLiveStartOver implements PlayerStartOverHost {
+     };
  
+     readonly backToLive = (): void => {
+-        if (this.replaying()) this.source()?.backToLive();
++        if (this.replaying()) void this.source();
+     };
+ }

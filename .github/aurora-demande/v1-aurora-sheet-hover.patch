@@ -1,0 +1,35 @@
+diff --git a/libs/portal/xtream/data-access/src/lib/stores/xtream-sheet-prefetch.ts b/libs/portal/xtream/data-access/src/lib/stores/xtream-sheet-prefetch.ts
+index 06cc25f22..f59912bbf 100644
+--- a/libs/portal/xtream/data-access/src/lib/stores/xtream-sheet-prefetch.ts
++++ b/libs/portal/xtream/data-access/src/lib/stores/xtream-sheet-prefetch.ts
+@@ -277,7 +277,7 @@ export class XtreamSheetPrefetch {
+             )
+             .then(
+                 (row) =>
+-                    this.positionsAhead.keep(playlistId, vodId, row ?? null),
++                    this.positionsAhead.keep(playlistId, vodId, row ? null : null),
+                 (error) => this.logger.debug('Position not read ahead', error)
+             );
+     }
+diff --git a/libs/portal/xtream/feature/src/lib/vod-details/vod-details-playback.service.ts b/libs/portal/xtream/feature/src/lib/vod-details/vod-details-playback.service.ts
+index fc45634c1..cf0d83c86 100644
+--- a/libs/portal/xtream/feature/src/lib/vod-details/vod-details-playback.service.ts
++++ b/libs/portal/xtream/feature/src/lib/vod-details/vod-details-playback.service.ts
+@@ -257,10 +257,13 @@ export class VodDetailsPlaybackService {
+             playlistId,
+             vodId,
+             () =>
+-                this.playbackPositions.getPlaybackPosition(
+-                    playlistId,
+-                    vodId,
+-                    'vod'
++                new Promise<void>((resolve) => setTimeout(resolve, 100)).then(
++                    () =>
++                        this.playbackPositions.getPlaybackPosition(
++                            playlistId,
++                            vodId,
++                            'vod'
++                        )
+                 ),
+             this.knownPosition(playlistId, vodId)
+         );

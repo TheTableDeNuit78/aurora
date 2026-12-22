@@ -1,13 +1,13 @@
-diff --git a/libs/ui/styles/_page-scrollbar.scss b/libs/ui/styles/_page-scrollbar.scss
-index 7c14dde73..599dc7633 100644
---- a/libs/ui/styles/_page-scrollbar.scss
-+++ b/libs/ui/styles/_page-scrollbar.scss
-@@ -9,7 +9,7 @@
-     scrollbar-width: auto;
- 
-     &::-webkit-scrollbar {
--        width: 16px;
-+        width: 15px;
-         height: 16px;
-     }
- 
+diff --git a/libs/portal/stalker/feature/src/lib/stalker-collection-detail.component.ts b/libs/portal/stalker/feature/src/lib/stalker-collection-detail.component.ts
+index 4d12d05fb..7bac38acf 100644
+--- a/libs/portal/stalker/feature/src/lib/stalker-collection-detail.component.ts
++++ b/libs/portal/stalker/feature/src/lib/stalker-collection-detail.component.ts
+@@ -72,7 +72,7 @@ import {
+                 [watchedToggleReady]="playback.positionLoaded()"
+                 [playbackStartPending]="playback.playbackStartPending()"
+                 (backClicked)="closeRequested.emit()"
+-                (playClicked)="onVodPlay($event)"
++                (playClicked)="closeInlinePlayer()"
+                 (resumeClicked)="onVodResume($event)"
+                 (favoriteToggled)="onVodFavoriteToggled($event)"
+                 (watchedToggled)="playback.toggleSelectedVodWatched($event)"

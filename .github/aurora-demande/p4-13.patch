@@ -1,13 +1,13 @@
-diff --git a/libs/portal/catalog/feature/src/lib/category-content-view/category-showcase-phone.scss b/libs/portal/catalog/feature/src/lib/category-content-view/category-showcase-phone.scss
-index c6b6d0704..6867f5515 100644
---- a/libs/portal/catalog/feature/src/lib/category-content-view/category-showcase-phone.scss
-+++ b/libs/portal/catalog/feature/src/lib/category-content-view/category-showcase-phone.scss
-@@ -142,7 +142,7 @@ $violet: var(--app-iris-focus-ring, var(--app-selection-color, #7c5cff));
-         }
- 
-         input {
--            height: 46px;
-+            height: 40px;
-             padding: 0 14px 0 42px;
-             border-radius: 14px;
-             font-size: 15px;
+diff --git a/libs/workspace/shell/feature/src/lib/workspace-live-categories-popover/workspace-live-categories-popover.component.html b/libs/workspace/shell/feature/src/lib/workspace-live-categories-popover/workspace-live-categories-popover.component.html
+index a389cdd9f..185482a47 100644
+--- a/libs/workspace/shell/feature/src/lib/workspace-live-categories-popover/workspace-live-categories-popover.component.html
++++ b/libs/workspace/shell/feature/src/lib/workspace-live-categories-popover/workspace-live-categories-popover.component.html
+@@ -11,7 +11,7 @@
+ }
+ <div class="popover-footer">
+     <button
+-        mat-button
++        mat-stroked-button
+         type="button"
+         class="popover-footer__action"
+         data-test-id="live-categories-popover-show-panel"

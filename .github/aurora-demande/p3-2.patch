@@ -1,13 +1,12 @@
-diff --git a/libs/portal/xtream/feature/src/lib/serial-details/serial-details.component.html b/libs/portal/xtream/feature/src/lib/serial-details/serial-details.component.html
-index f5a9f77db..c475be587 100644
---- a/libs/portal/xtream/feature/src/lib/serial-details/serial-details.component.html
-+++ b/libs/portal/xtream/feature/src/lib/serial-details/serial-details.component.html
-@@ -13,7 +13,7 @@
-         [kindLabel]="hero.kindLabel()"
-         [description]="info.plot"
-         [posterUrl]="info.cover"
--        [posterAlternates]="[heroPresenter.preview()?.info?.cover]"
-+        [posterAlternates]="[]"
-         [backdropUrl]="info.backdrop_path?.[0]"
-         [trailerBackdropUrl]="heroPresenter.trailerBackdropUrl()"
-         [contentKey]="
+diff --git a/libs/ui/epg/src/lib/epg-guide/epg-guide.component.ts b/libs/ui/epg/src/lib/epg-guide/epg-guide.component.ts
+index d0e5d87c4..a40e8de9d 100644
+--- a/libs/ui/epg/src/lib/epg-guide/epg-guide.component.ts
++++ b/libs/ui/epg/src/lib/epg-guide/epg-guide.component.ts
+@@ -401,7 +401,6 @@ export class EpgGuideComponent implements OnDestroy {
+      */
+     openSearchResult(hit: EpgGuideSearchHit): void {
+         if (this.hiddenByField(hit)) {
+-            this.clearField();
+             this.afterNextGuideRender(() => this.dialogs.openSearchResult(hit));
+             return;
+         }

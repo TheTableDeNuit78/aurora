@@ -1,13 +1,13 @@
-diff --git a/libs/portal/catalog/feature/src/lib/category-content-view/catalog-phone-sheets.ts b/libs/portal/catalog/feature/src/lib/category-content-view/catalog-phone-sheets.ts
-index 58e11065a..6a5885768 100644
---- a/libs/portal/catalog/feature/src/lib/category-content-view/catalog-phone-sheets.ts
-+++ b/libs/portal/catalog/feature/src/lib/category-content-view/catalog-phone-sheets.ts
-@@ -107,7 +107,7 @@ export function createCatalogPhoneSheets(page: CatalogPhoneSheetsPage) {
-                 {
-                     titleKey:
-                         page.contentType() === 'series'
--                            ? SORT_SHEET_SERIES
-+                            ? SORT_SHEET_MOVIES
-                             : SORT_SHEET_MOVIES,
-                     options: sortRows(),
-                     chosen,
+diff --git a/libs/portal/shared/ui/src/lib/components/unified-collection/unified-live-tab.component.ts b/libs/portal/shared/ui/src/lib/components/unified-collection/unified-live-tab.component.ts
+index 3b0416faf..9f6da9d4d 100644
+--- a/libs/portal/shared/ui/src/lib/components/unified-collection/unified-live-tab.component.ts
++++ b/libs/portal/shared/ui/src/lib/components/unified-collection/unified-live-tab.component.ts
+@@ -392,7 +392,7 @@ export class UnifiedLiveTabComponent implements FullscreenChannelPanelHost {
+         if (!current || isCatalogUnavailable(current)) return;
+         const target = getLiveCollectionPlaylistNavigation(current);
+         if (target) {
+-            void this.router.navigate(target.link, { state: target.state });
++            void this.router.navigate(target.link);
+         }
+     }
+ 

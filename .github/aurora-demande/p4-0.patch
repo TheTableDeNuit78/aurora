@@ -1,13 +1,13 @@
-diff --git a/libs/ui/components/src/lib/content-hero/content-hero.phone.scss b/libs/ui/components/src/lib/content-hero/content-hero.phone.scss
-index 0c95b2ceb..2bac4db03 100644
---- a/libs/ui/components/src/lib/content-hero/content-hero.phone.scss
-+++ b/libs/ui/components/src/lib/content-hero/content-hero.phone.scss
-@@ -53,7 +53,7 @@
-     // First in the grid, it takes its first cell.
-     .poster {
-         display: block;
--        width: 100px;
-+        width: 96px;
-     }
+diff --git a/libs/workspace/shell/feature/src/lib/workspace-sources/account-poster.component.html b/libs/workspace/shell/feature/src/lib/workspace-sources/account-poster.component.html
+index c4e4b349e..71cab33b2 100644
+--- a/libs/workspace/shell/feature/src/lib/workspace-sources/account-poster.component.html
++++ b/libs/workspace/shell/feature/src/lib/workspace-sources/account-poster.component.html
+@@ -46,7 +46,7 @@
  
-     // The details column laid flat: each of its blocks is a row of the grid,
+     <ng-template #accountBody>
+         <div class="poster__head">
+-            <h2 id="account-poster-name" class="poster__name">{{ p.title }}</h2>
++            <h2 id="account-poster-name" class="poster__name">{{ p.title }} (compte)</h2>
+             <span
+                 class="state"
+                 [class.state--ok]="p.state === 'ok'"

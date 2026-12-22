@@ -1,13 +1,13 @@
-diff --git a/libs/ui/components/src/lib/detail-ui/vod-more-menu.component.scss b/libs/ui/components/src/lib/detail-ui/vod-more-menu.component.scss
-index 31e05b5cf..6deea9e7c 100644
---- a/libs/ui/components/src/lib/detail-ui/vod-more-menu.component.scss
-+++ b/libs/ui/components/src/lib/detail-ui/vod-more-menu.component.scss
-@@ -108,7 +108,7 @@
-     display: flex;
-     flex-direction: column;
-     box-sizing: border-box;
--    min-width: 200px;
-+    min-width: 260px;
-     max-width: calc(100vw - 24px);
-     max-height: min(380px, 60vh);
-     padding: 4px;
+diff --git a/libs/portal/downloads/feature/src/lib/download-queue.component.scss b/libs/portal/downloads/feature/src/lib/download-queue.component.scss
+index 9824f4ef7..81aa4fcea 100644
+--- a/libs/portal/downloads/feature/src/lib/download-queue.component.scss
++++ b/libs/portal/downloads/feature/src/lib/download-queue.component.scss
+@@ -78,7 +78,7 @@
+ 
+ // `.dlInfo`: takes the room, so the title shortens, never the buttons.
+ .download-queue__content {
+-    flex: 1 1 180px;
++    flex: 1 1 0;
+     min-width: 0;
+ }
+ 

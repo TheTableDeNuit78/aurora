@@ -1,14 +1,14 @@
-diff --git a/libs/workspace/shell/feature/src/lib/workspace-shell/services/workspace-shell-xtream-import.service.ts b/libs/workspace/shell/feature/src/lib/workspace-shell/services/workspace-shell-xtream-import.service.ts
-index 18205cb73..76dc516f5 100644
---- a/libs/workspace/shell/feature/src/lib/workspace-shell/services/workspace-shell-xtream-import.service.ts
-+++ b/libs/workspace/shell/feature/src/lib/workspace-shell/services/workspace-shell-xtream-import.service.ts
-@@ -249,7 +249,8 @@ export class WorkspaceShellXtreamImportService {
-             const workRunning = this.xtreamStore.isImporting() || preparing;
-             // Up only over a page that waits (a refresh always counts);
-             // once up, it stays for the whole wait.
--            const mayCover = preparing || this.isShownPageWaiting();
-+            const mayCover =
-+                preparing || workRunning || this.isShownPageWaiting();
-             untracked(() => {
-                 const state = this.auroraScreenState();
-                 if (providerWait) {
+diff --git a/libs/portal/stalker/data-access/src/lib/stores/features/with-stalker-epg.feature.ts b/libs/portal/stalker/data-access/src/lib/stores/features/with-stalker-epg.feature.ts
+index 788ba4bdb..f5ef94bf3 100644
+--- a/libs/portal/stalker/data-access/src/lib/stores/features/with-stalker-epg.feature.ts
++++ b/libs/portal/stalker/data-access/src/lib/stores/features/with-stalker-epg.feature.ts
+@@ -172,8 +172,7 @@ export function withStalkerEpg() {
+                             executeStalkerRequest<StalkerEpgResponse>(
+                                 requestDeps,
+                                 playlist,
+-                                queryParams,
+-                                { silent: true }
++                                queryParams
+                             ),
+                         { js: [] }
+                     );

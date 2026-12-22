@@ -1,0 +1,13 @@
+diff --git a/apps/web/src/app/app-startup-status.component.ts b/apps/web/src/app/app-startup-status.component.ts
+index 4b81a95b1..eb22ef14d 100644
+--- a/apps/web/src/app/app-startup-status.component.ts
++++ b/apps/web/src/app/app-startup-status.component.ts
+@@ -92,7 +92,7 @@ const LATE_AFTER_MS = 15_000;
+                 </div>
+                 @if (!stopped()) {
+                     <div class="startup-box">
+-                        <h1>{{ 'STARTUP.PREPARING' | translate }}</h1>
++                        <h1>{{ 'STARTUP.FAILED' | translate }}</h1>
+                         <ul class="startup-steps">
+                             <li [class.startup-done]="sourcesReady()">
+                                 {{ 'STARTUP.STEP_SOURCES' | translate }}

@@ -1,13 +1,13 @@
-diff --git a/libs/workspace/dashboard/feature/src/lib/catalog-hero/catalog-hero-sources.ts b/libs/workspace/dashboard/feature/src/lib/catalog-hero/catalog-hero-sources.ts
-index 617f5f3ad..f6ed9af9c 100644
---- a/libs/workspace/dashboard/feature/src/lib/catalog-hero/catalog-hero-sources.ts
-+++ b/libs/workspace/dashboard/feature/src/lib/catalog-hero/catalog-hero-sources.ts
-@@ -61,7 +61,7 @@ export function pickCatalogHeroSources(
-     return items
-         .filter((item) => item.playlist_id === playlistId)
-         .map((item, index) => ({ item, index, rank: rank(item) }))
--        .sort((a, b) => a.rank - b.rank || a.index - b.index)
-+        .sort((a, b) => a.rank - b.rank || b.index - a.index)
-         .slice(0, count)
-         .map(({ item }) => ({ kind: 'added' as const, item }));
- }
+diff --git a/libs/workspace/shell/feature/src/lib/workspace-context-panel/components/workspace-context-category-view.component.ts b/libs/workspace/shell/feature/src/lib/workspace-context-panel/components/workspace-context-category-view.component.ts
+index 64d6cde7e..582abcafc 100644
+--- a/libs/workspace/shell/feature/src/lib/workspace-context-panel/components/workspace-context-category-view.component.ts
++++ b/libs/workspace/shell/feature/src/lib/workspace-context-panel/components/workspace-context-category-view.component.ts
+@@ -240,7 +240,7 @@ export class WorkspaceContextCategoryViewComponent {
+     }
+ 
+     hasItemCount(item: WorkspaceCategoryViewItem): boolean {
+-        if (!this.omitMissingCounts()) {
++        if (!this.omitMissingCounts() || this.itemCounts().size > 0) {
+             return true;
+         }
+ 

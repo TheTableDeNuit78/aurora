@@ -1,13 +1,13 @@
-diff --git a/libs/ui/components/src/lib/detail-ui/vod-more-menu.component.scss b/libs/ui/components/src/lib/detail-ui/vod-more-menu.component.scss
-index 31e05b5cf..338e83faa 100644
---- a/libs/ui/components/src/lib/detail-ui/vod-more-menu.component.scss
-+++ b/libs/ui/components/src/lib/detail-ui/vod-more-menu.component.scss
-@@ -47,7 +47,7 @@
-     }
+diff --git a/libs/ui/components/src/lib/season-container/season-container.component.scss b/libs/ui/components/src/lib/season-container/season-container.component.scss
+index 4d5d1a45d..f74dbee76 100644
+--- a/libs/ui/components/src/lib/season-container/season-container.component.scss
++++ b/libs/ui/components/src/lib/season-container/season-container.component.scss
+@@ -13,7 +13,7 @@
+ // sheet's skeleton keeps this same box (serial-details.component.ts).
+ .episode-search {
+     max-width: 320px;
+-    margin: 8px 0 24px;
++    margin: 8px 0 16px;
+     @include toolbar.list-search;
+ }
  
-     &:active:not(:disabled) {
--        transform: translateY(1px);
-+        transform: translateY(2px);
-     }
- 
-     &:disabled {

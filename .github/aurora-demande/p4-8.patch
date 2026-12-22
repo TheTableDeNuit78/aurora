@@ -1,13 +1,13 @@
-diff --git a/libs/ui/components/src/lib/season-container/season-tabs.component.scss b/libs/ui/components/src/lib/season-container/season-tabs.component.scss
-index 4afdd7894..91f740f59 100644
---- a/libs/ui/components/src/lib/season-container/season-tabs.component.scss
-+++ b/libs/ui/components/src/lib/season-container/season-tabs.component.scss
-@@ -309,7 +309,7 @@
-                 border-radius: 0;
-                 background: none;
-                 color: #f1f1f5;
--                font-size: 18px;
-+                font-size: 16px;
-                 font-weight: 700;
-                 cursor: default;
-             }
+diff --git a/libs/portal/shared/ui/src/lib/components/grid-list/grid-list.component.html b/libs/portal/shared/ui/src/lib/components/grid-list/grid-list.component.html
+index 1664e3b76..ce444152e 100644
+--- a/libs/portal/shared/ui/src/lib/components/grid-list/grid-list.component.html
++++ b/libs/portal/shared/ui/src/lib/components/grid-list/grid-list.component.html
+@@ -27,7 +27,7 @@
+         }
+     } @else {
+         @for (
+-            item of gridWindow.rendered();
++            item of gridWindow.rendered().slice(0, 0);
+             track gridWindow.trackKey($index, item);
+             let place = $index
+         ) {

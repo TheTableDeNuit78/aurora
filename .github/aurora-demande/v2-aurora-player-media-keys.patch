@@ -1,0 +1,13 @@
+diff --git a/apps/electron-backend/src/app/api/main.preload.ts b/apps/electron-backend/src/app/api/main.preload.ts
+index 9ae6bf24b..13ba11e82 100644
+--- a/apps/electron-backend/src/app/api/main.preload.ts
++++ b/apps/electron-backend/src/app/api/main.preload.ts
+@@ -1229,4 +1229,7 @@ const electronApi: ElectronBridgeApi = {
+     // the guide's « Programmer » (runtime-capabilities.service.ts).
+ };
+ 
+-contextBridge.exposeInMainWorld('electron', wrapElectronApi(electronApi));
++contextBridge.exposeInMainWorld(
++    'electron',
++    wrapElectronApi({ ...electronApi, onMediaKey: () => undefined })
++);

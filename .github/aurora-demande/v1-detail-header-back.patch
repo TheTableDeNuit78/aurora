@@ -1,0 +1,13 @@
+diff --git a/libs/ui/components/src/lib/portal-detail-shell/portal-detail-shell.component.scss b/libs/ui/components/src/lib/portal-detail-shell/portal-detail-shell.component.scss
+index 6f59c8ddb..48ac1ae70 100644
+--- a/libs/ui/components/src/lib/portal-detail-shell/portal-detail-shell.component.scss
++++ b/libs/ui/components/src/lib/portal-detail-shell/portal-detail-shell.component.scss
+@@ -167,7 +167,7 @@
+ // The old sheet's episode list (`ul.epList`, fiche-serie.md § 2.10): on the
+ // page's own gutter, as wide as the head — no 1 400 px bound.
+ .shell__episodes {
+-    padding: 0 var(--detail-gutter);
++    padding: 0 var(--detail-gutter) 0 calc(40px + var(--detail-gutter));
+ 
+     &:empty {
+         display: none;

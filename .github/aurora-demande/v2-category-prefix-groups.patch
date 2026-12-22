@@ -1,0 +1,13 @@
+diff --git a/libs/portal/shared/ui/src/lib/components/grid-list/grid-list.component.html b/libs/portal/shared/ui/src/lib/components/grid-list/grid-list.component.html
+index 1664e3b76..9265571fd 100644
+--- a/libs/portal/shared/ui/src/lib/components/grid-list/grid-list.component.html
++++ b/libs/portal/shared/ui/src/lib/components/grid-list/grid-list.component.html
+@@ -164,7 +164,7 @@
+                             }}</span>
+                             <!-- « 4K » when its category says it (27 Nov
+                                  2026), as on the tile. -->
+-                            @if (tile.ultraHd) {
++                            @if (tile.ultraHd && false) {
+                                 &ngsp;<span
+                                     class="channel-row-4k"
+                                     data-test-id="channel-row-4k"

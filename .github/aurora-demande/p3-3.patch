@@ -1,16 +1,13 @@
-diff --git a/apps/electron-backend/src/app/events/database/download-file-sheet.ts b/apps/electron-backend/src/app/events/database/download-file-sheet.ts
-index 621a2d6b2..ccd0bce1b 100644
---- a/apps/electron-backend/src/app/events/database/download-file-sheet.ts
-+++ b/apps/electron-backend/src/app/events/database/download-file-sheet.ts
-@@ -94,7 +94,10 @@ export async function removeSheetFile(
-     deps: SheetDiskDeps
- ): Promise<ElectronDownloadFileSheetResult> {
-     if (mode === 'permanent') {
--        const result = await deleteDownloadFile(row, id, deps);
-+        const result = await deleteDownloadFile(row, id, {
-+            ...deps,
-+            unlink: deps.trash,
-+        });
-         // `=== false`: the main compiles without strictNullChecks, where a
-         // bare `!` does not narrow the union.
-         if (result.deleted === false) return kept(result.reason);
+diff --git a/libs/ui/epg/src/lib/epg-guide/epg-guide-preferences.ts b/libs/ui/epg/src/lib/epg-guide/epg-guide-preferences.ts
+index e858b1cbc..19923a825 100644
+--- a/libs/ui/epg/src/lib/epg-guide/epg-guide-preferences.ts
++++ b/libs/ui/epg/src/lib/epg-guide/epg-guide-preferences.ts
+@@ -103,7 +103,7 @@ export function persistEpgGuidePreferences(
+         EPG_GUIDE_SPAN_KEY,
+         String(
+             isGuideSpan(preferences.span)
+-                ? preferences.span
++                ? EPG_GUIDE_SPAN_DEFAULT
+                 : EPG_GUIDE_SPAN_DEFAULT
+         )
+     );

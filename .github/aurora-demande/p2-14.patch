@@ -1,0 +1,26 @@
+diff --git a/libs/portal/shared/ui/src/lib/components/unified-collection/unified-favorites-families.component.html b/libs/portal/shared/ui/src/lib/components/unified-collection/unified-favorites-families.component.html
+index fa3a8815f..f1c4defbb 100644
+--- a/libs/portal/shared/ui/src/lib/components/unified-collection/unified-favorites-families.component.html
++++ b/libs/portal/shared/ui/src/lib/components/unified-collection/unified-favorites-families.component.html
+@@ -61,7 +61,7 @@
+                     [playlistId]="
+                         item.sourceType === 'xtream' ? item.playlistId : null
+                     "
+-                    [categoryId]="item.categoryId ?? null"
++                    [categoryId]="null"
+                     [showTypeBadge]="false"
+                     [showRemoveButton]="true"
+                     [removeTooltip]="
+diff --git a/libs/portal/shared/ui/src/lib/components/unified-collection/unified-grid-tab.component.html b/libs/portal/shared/ui/src/lib/components/unified-collection/unified-grid-tab.component.html
+index 34c48f53b..5f688e29b 100644
+--- a/libs/portal/shared/ui/src/lib/components/unified-collection/unified-grid-tab.component.html
++++ b/libs/portal/shared/ui/src/lib/components/unified-collection/unified-grid-tab.component.html
+@@ -44,7 +44,7 @@
+                 [playlistId]="
+                     item.sourceType === 'xtream' ? item.playlistId : null
+                 "
+-                [categoryId]="item.categoryId ?? null"
++                [categoryId]="null"
+                 [showTypeBadge]="false"
+                 [date]="item.addedAt ?? item.viewedAt"
+                 [showRemoveButton]="true"

@@ -1,13 +1,13 @@
-diff --git a/libs/workspace/shell/feature/src/lib/workspace-shell/components/workspace-shell-rail/workspace-shell-rail.component.scss b/libs/workspace/shell/feature/src/lib/workspace-shell/components/workspace-shell-rail/workspace-shell-rail.component.scss
-index 3e8558cda..34af7fc49 100644
---- a/libs/workspace/shell/feature/src/lib/workspace-shell/components/workspace-shell-rail/workspace-shell-rail.component.scss
-+++ b/libs/workspace/shell/feature/src/lib/workspace-shell/components/workspace-shell-rail/workspace-shell-rail.component.scss
-@@ -98,7 +98,7 @@
-     &::before {
-         content: '';
-         position: absolute;
--        inset: 0 0 -60px 0;
-+        inset: 0 0 -40px 0;
-         z-index: -1;
-         pointer-events: none;
-         opacity: 0;
+diff --git a/libs/playlist/shared/ui/src/lib/recent-playlists/playlist-info/playlist-info-form.ts b/libs/playlist/shared/ui/src/lib/recent-playlists/playlist-info/playlist-info-form.ts
+index d45635182..9a8fc5c28 100644
+--- a/libs/playlist/shared/ui/src/lib/recent-playlists/playlist-info/playlist-info-form.ts
++++ b/libs/playlist/shared/ui/src/lib/recent-playlists/playlist-info/playlist-info-form.ts
+@@ -112,7 +112,7 @@ export function createPlaylistDetailsForm(
+               }
+             : {}),
+         macAddress: new FormControl(
+-            playlist.macAddress,
++            (playlist.macAddress ?? '').toLowerCase(),
+             // Grandfathered: a playlist stored before this validation
+             // existed may hold anything, and on a panel that ignores the
+             // MAC it works. Blocking Save over it would strand the user's

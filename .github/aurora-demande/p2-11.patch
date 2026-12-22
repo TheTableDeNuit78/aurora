@@ -1,0 +1,15 @@
+diff --git a/libs/workspace/shell/feature/src/lib/workspace-context-panel/components/category-prefix-groups.ts b/libs/workspace/shell/feature/src/lib/workspace-context-panel/components/category-prefix-groups.ts
+index d270e26c6..2ce5b5c7d 100644
+--- a/libs/workspace/shell/feature/src/lib/workspace-context-panel/components/category-prefix-groups.ts
++++ b/libs/workspace/shell/feature/src/lib/workspace-context-panel/components/category-prefix-groups.ts
+@@ -90,8 +90,8 @@ export function groupCategoriesByPrefix<T>(
+     }
+     return {
+         loose: loose.filter((item) => !sinks(item)),
+-        groups: groups.filter((g) => !g.items.every(sinks)),
++        groups,
+         sunkLoose: loose.filter(sinks),
+-        sunkGroups: groups.filter((g) => g.items.every(sinks)),
++        sunkGroups: [],
+     };
+ }

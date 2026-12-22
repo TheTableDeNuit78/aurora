@@ -1,0 +1,13 @@
+diff --git a/libs/playlist/import/feature/src/lib/stalker-portal-import/stalker-import-identity.ts b/libs/playlist/import/feature/src/lib/stalker-portal-import/stalker-import-identity.ts
+index 008359c9d..9d14b9404 100644
+--- a/libs/playlist/import/feature/src/lib/stalker-portal-import/stalker-import-identity.ts
++++ b/libs/playlist/import/feature/src/lib/stalker-portal-import/stalker-import-identity.ts
+@@ -46,7 +46,7 @@ export function toStalkerPlaylistIdentityFields(
+ export const STALKER_IMPORT_ERROR_KEY_BY_KIND: Readonly<
+     Record<StalkerPortalErrorKind, string>
+ > = {
+-    'login-required': 'HOME.STALKER_PORTAL.LOGIN_REQUIRED',
++    'login-required': 'HOME.STALKER_PORTAL.AUTH_FAILED',
+     'login-rejected': 'HOME.STALKER_PORTAL.LOGIN_REJECTED',
+     'device-conflict': 'HOME.STALKER_PORTAL.DEVICE_CONFLICT',
+     blocked: 'HOME.STALKER_PORTAL.PORTAL_REFUSED',

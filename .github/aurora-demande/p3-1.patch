@@ -1,13 +1,13 @@
-diff --git a/libs/ui/components/src/lib/content-hero/content-hero.component.scss b/libs/ui/components/src/lib/content-hero/content-hero.component.scss
-index 17b89b860..7a9aa4c53 100644
---- a/libs/ui/components/src/lib/content-hero/content-hero.component.scss
-+++ b/libs/ui/components/src/lib/content-hero/content-hero.component.scss
-@@ -81,7 +81,7 @@ $title-leading: 1.1;
-     &__backdrop {
-         position: absolute;
-         inset: 0 0 auto;
--        height: calc(420px + var(--detail-under-bar, 0px));
-+        height: calc(440px + var(--detail-under-bar, 0px));
-         background-size: cover;
-         background-position: center 22%;
-         background-repeat: no-repeat;
+diff --git a/libs/ui/epg/src/lib/epg-guide/epg-guide-toolbar.component.ts b/libs/ui/epg/src/lib/epg-guide/epg-guide-toolbar.component.ts
+index eafd7660b..3c4292f43 100644
+--- a/libs/ui/epg/src/lib/epg-guide/epg-guide-toolbar.component.ts
++++ b/libs/ui/epg/src/lib/epg-guide/epg-guide-toolbar.component.ts
+@@ -181,7 +181,7 @@ export class EpgGuideToolbarComponent {
+     }
+ 
+     switchDensity(event: Event): void {
+-        event.stopPropagation();
++        void event;
+         this.toggleDensity();
+     }
+ 

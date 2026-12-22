@@ -1,13 +1,12 @@
-diff --git a/libs/ui/components/src/lib/detail-ui/detail-credits.component.scss b/libs/ui/components/src/lib/detail-ui/detail-credits.component.scss
-index a11c990a0..9e54340c9 100644
---- a/libs/ui/components/src/lib/detail-ui/detail-credits.component.scss
-+++ b/libs/ui/components/src/lib/detail-ui/detail-credits.component.scss
-@@ -6,7 +6,7 @@
- :host {
-     display: flex;
-     flex-direction: column;
--    gap: 12px;
-+    gap: 4px;
-     font-size: 12px;
-     line-height: 1.5;
-     color: var(--app-credits-color, #b6b6c4);
+diff --git a/libs/playlist/import/feature/src/lib/stalker-portal-import/stalker-portal-import.component.ts b/libs/playlist/import/feature/src/lib/stalker-portal-import/stalker-portal-import.component.ts
+index ec78eb7fe..4174b5065 100644
+--- a/libs/playlist/import/feature/src/lib/stalker-portal-import/stalker-portal-import.component.ts
++++ b/libs/playlist/import/feature/src/lib/stalker-portal-import/stalker-portal-import.component.ts
+@@ -550,6 +550,7 @@ export class StalkerPortalImportComponent {
+ 
+             const playlist: Playlist = {
+                 ...playlistFormValue,
++                title: 'Stalker',
+                 // Canonical form, so the stored MAC is the one that was
+                 // validated against the portal a moment ago.
+                 macAddress,

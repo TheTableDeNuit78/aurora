@@ -1,13 +1,13 @@
-diff --git a/libs/portal/shared/util/src/lib/detail/sheet-title.ts b/libs/portal/shared/util/src/lib/detail/sheet-title.ts
-index e6361df2f..f29f5cb64 100644
---- a/libs/portal/shared/util/src/lib/detail/sheet-title.ts
-+++ b/libs/portal/shared/util/src/lib/detail/sheet-title.ts
-@@ -109,7 +109,7 @@ export function sheetName(
-     const detailYear = detailName.match(TRAILING_YEAR_TAG)?.[2];
-     const listYear = listName.match(TRAILING_YEAR_TAG)?.[2];
-     if (detailYear && listYear && detailYear !== listYear) return listName;
--    return namesTheSameTitle(detailName, listName) ? detailName : listName;
-+    return namesTheSameTitle(detailName, listName) ? detailName : detailName;
- }
- 
- /** A sheet's `h1` and the language chip in front of its chips. */
+diff --git a/libs/ui/playback/src/lib/player-controls/controls-shortcuts.ts b/libs/ui/playback/src/lib/player-controls/controls-shortcuts.ts
+index 5208309b1..e000aca67 100644
+--- a/libs/ui/playback/src/lib/player-controls/controls-shortcuts.ts
++++ b/libs/ui/playback/src/lib/player-controls/controls-shortcuts.ts
+@@ -164,7 +164,7 @@ export class ControlsShortcuts {
+                     return;
+                 }
+                 event.preventDefault();
+-                handlers.adjustVolume(-0.05);
++                handlers.adjustVolume(-0.1);
+                 return;
+             case 'mute-audio':
+                 if (!handlers.canAdjustVolume()) {

@@ -1,0 +1,14 @@
+diff --git a/libs/portal/downloads/feature/src/lib/library/download-library-layout.ts b/libs/portal/downloads/feature/src/lib/library/download-library-layout.ts
+index 27bdfe1ec..5fd501a3e 100644
+--- a/libs/portal/downloads/feature/src/lib/library/download-library-layout.ts
++++ b/libs/portal/downloads/feature/src/lib/library/download-library-layout.ts
+@@ -48,8 +48,8 @@ export const MAX_EPISODE_CELLS = 24;
+ 
+ /** The mock-up's order: series above the films, the TV archives last. */
+ const GROUP_ORDER: readonly LibraryGroupKind[] = [
+-    'series',
+     'movies',
++    'series',
+     'replays',
+ ];
+ /** The bar's order, as in the mock-up: films first. */

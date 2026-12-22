@@ -1,0 +1,13 @@
+diff --git a/libs/workspace/shell/feature/src/lib/workspace-back-gestures/workspace-back-gestures.service.ts b/libs/workspace/shell/feature/src/lib/workspace-back-gestures/workspace-back-gestures.service.ts
+index e68b4b573..bae5f62da 100644
+--- a/libs/workspace/shell/feature/src/lib/workspace-back-gestures/workspace-back-gestures.service.ts
++++ b/libs/workspace/shell/feature/src/lib/workspace-back-gestures/workspace-back-gestures.service.ts
+@@ -18,7 +18,7 @@ export type WorkspaceBackGestureSource =
+ export type WorkspaceBackGestureResult = 'back' | 'blocked' | 'none';
+ 
+ /** `MouseEvent.button` of the mouse Back button. */
+-const MOUSE_BACK_BUTTON = 3;
++const MOUSE_BACK_BUTTON = 4;
+ 
+ /**
+  * In Electron one mouse Back press also reaches the window as `app-command`,

@@ -1,13 +1,13 @@
-diff --git a/libs/portal/xtream/feature/src/lib/serial-details/serial-details-preview.ts b/libs/portal/xtream/feature/src/lib/serial-details/serial-details-preview.ts
-index 70229ff27..ad8d5a6e9 100644
---- a/libs/portal/xtream/feature/src/lib/serial-details/serial-details-preview.ts
-+++ b/libs/portal/xtream/feature/src/lib/serial-details/serial-details-preview.ts
-@@ -71,7 +71,7 @@ export function seriesCatalogPreview(
-             last_modified: '',
-             rating: text(row.rating) ?? '',
-             rating_5based: 0,
--            backdrop_path: backdrop ? [backdrop] : [],
-+            backdrop_path: backdrop ? [] : [],
-             youtube_trailer: '',
-             episode_run_time: '',
-             category_id: '',
+diff --git a/libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-live-channel-recall.ts b/libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-live-channel-recall.ts
+index 9b1ba0651..1558d596d 100644
+--- a/libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-live-channel-recall.ts
++++ b/libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-live-channel-recall.ts
+@@ -105,7 +105,7 @@ export class XtreamLiveChannelRecall implements PlayerChannelRecallHost {
+      */
+     handleKey(event: KeyboardEvent, host: HTMLElement): boolean {
+         if (
+-            event.key !== 'Backspace' ||
++            event.key !== 'BrowserBack' ||
+             event.ctrlKey ||
+             event.altKey ||
+             event.shiftKey ||
