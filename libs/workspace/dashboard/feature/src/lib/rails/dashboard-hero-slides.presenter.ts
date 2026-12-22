@@ -134,25 +134,40 @@ export class DashboardHeroSlidesPresenter {
      * on its first load. Every such source counts, not only the history:
      * the Xtream recently-added query waits for the favorites, so dropping
      * the skeleton when the history resolved empty removed the hero and
-     * inserted it again moments later, moving every rail below twice. A
-     * title still waiting for TMDB to say whether it has a wide image counts
-     * too: the showcase appears with its first real backdrop, never with a
-     * poster swapped a moment later. Once the skeleton has gone it does not
-     * come back: a later reload must not shift the page either.
+     * inserted it again moments later, moving every rail below twice. Once
+     * over it does not come back: a later reload, which may bring nothing,
+     * must not shift the page either.
      */
-    readonly loading = linkedSignal<boolean, boolean>({
+    private readonly firstLoad = linkedSignal<boolean, boolean>({
         source: () =>
             this.slides().length === 0 &&
-            ((this.ownSources
+            (this.ownSources
                 ? this.ownSources.loading()
                 : this.data.globalRecentLoading() ||
                   !this.data.continueWatchingSettled() ||
                   this.data.globalFavoritesLoading() ||
-                  this.data.xtreamRecentlyAddedLoading()) ||
-                this.sources().length > 0),
+                  this.data.xtreamRecentlyAddedLoading()),
         computation: (loading, previous) =>
             previous?.value === false ? false : loading,
-    }).asReadonly();
+    });
+
+    /**
+     * The skeleton: the first load, or a title still waiting for TMDB to say
+     * whether it has a wide image — the showcase appears with its first real
+     * backdrop, never with a poster swapped a moment later. That title holds
+     * the showcase's place even once the first load is over: the home page
+     * opened without an account, then with its first one, drew « Nouveautés »
+     * at the top, and the showcase pushed it 386 px down half a second later,
+     * from under the pointer (3R-E2E-SHEET-HOVER-796-INSTABLE-F2, 22 Dec
+     * 2026). Its place now comes with the rows, in the same frame.
+     */
+    readonly loading = computed(() => {
+        const firstLoad = this.firstLoad();
+        return (
+            this.slides().length === 0 &&
+            (firstLoad || this.sources().length > 0)
+        );
+    });
 
     /**
      * C77 A (Hugo, 19 Nov 2026 at 14:29): a title hidden from Films or

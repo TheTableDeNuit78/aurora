@@ -291,6 +291,13 @@ export function withStalkerContent() {
                         category: storeContext.selectedCategoryId(),
                         search: storeContext.searchPhrase(),
                     });
+                const hasNoCategory = computed(() =>
+                    getCategoriesByType(
+                        store,
+                        storeContext.selectedContentType(),
+                        stalkerPlaylistKey(storeContext.currentPlaylist())
+                    ).every((category) => String(category.category_id) === '*')
+                );
                 const props = {
                     saveCatalogSimilarReturn(navigationId: number): boolean {
                         const window = latestCatalogWindow;
@@ -458,16 +465,13 @@ export function withStalkerContent() {
                                           storeContext.currentPlaylist()
                                       )
                                     : 0,
-                            availableCategoryCount: getCategoriesByType(
-                                store,
-                                storeContext.selectedContentType(),
-                                stalkerPlaylistKey(
-                                    storeContext.currentPlaylist()
-                                )
-                            ).filter(
-                                (category) =>
-                                    String(category.category_id) !== '*'
-                            ).length,
+                            // Read for "All" only, as a yes or no: any other
+                            // genre would ask the portal again for the page on
+                            // its way when the genres land after it.
+                            awaitsCategories:
+                                storeContext.selectedCategoryId() === '*' &&
+                                storeContext.selectedContentType() !== 'itv' &&
+                                hasNoCategory(),
                         }),
                         loader: async ({
                             params,
@@ -484,12 +488,7 @@ export function withStalkerContent() {
                                 return [];
                             }
 
-                            if (
-                                params.category === '*' &&
-                                (params.contentType === 'vod' ||
-                                    params.contentType === 'series') &&
-                                params.availableCategoryCount === 0
-                            ) {
+                            if (params.awaitsCategories) {
                                 patchState(
                                     store,
                                     buildEmptyContentPatch(
