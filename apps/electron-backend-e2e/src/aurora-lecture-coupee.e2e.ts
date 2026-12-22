@@ -30,7 +30,7 @@ import {
 // not: « Your provider is not answering », the plain truth of that night (his
 // provider refused everything) and the words C510 B gives a title that falls
 // before its first image. « Playback was cut off » stays for the jump stuck
-// in a film already playing (the two tests below, unchanged).
+// in a film already playing (the two jumps at the end of the test).
 // ---------------------------------------------------------------------------
 
 const EPISODE = readFileSync(
@@ -129,28 +129,64 @@ async function episodeServer(path: string) {
     };
 }
 
-test.describe('Aurora: a file the player read, its provider gone (3R-DIAG-CONTENEUR-PAR-EXTENSION-F5)', () => {
-    test('@electron @m3u @playback opened again, its provider refusing: it says the provider is not answering — never the container', async ({
+// ---------------------------------------------------------------------------
+// 3R-SAUT-BLOQUE-SANS-MESSAGE-F4 (seen measuring Hugo's jump of 10 Dec 2026
+// at 02:01: « j'ai voulu passer 10 secondes en avant »): a jump beyond what
+// the player held, its provider refusing every connection, left the film on
+// the wheel without an error, ever (90 s measured in this Chromium:
+// lecteur-mkv/mesure-chromium, resultat-4.json). The player now says the cut
+// after 10 s without a byte; a provider answering 403 at the jump gets the
+// same words at once (Chromium's own error 2), no longer « The stream could
+// not be loaded … Check the stream URL ».
+// ---------------------------------------------------------------------------
+
+test.describe('Aurora: a film its provider no longer sends (3R-DIAG-CONTENEUR-PAR-EXTENSION-F5, 3R-SAUT-BLOQUE-SANS-MESSAGE-F4)', () => {
+    // One app, a server per film: the app keeps for two minutes that a server
+    // let no connection in, by its port (`StreamProbeService`).
+    test('@electron @m3u @playback opened again, its provider refusing: not answering, never the container; stuck in a jump: the cut after 10 s, or at once on a 403', async ({
         dataDir,
     }) => {
-        test.setTimeout(180_000);
+        test.setTimeout(300_000);
         const watched = await episodeServer('/series/u/p/921625.mkv');
         const other = await episodeServer('/series/u/p/921626.mkv');
+        const refusing = await episodeServer('/series/u/p/921627.mkv');
+        const forbidding = await episodeServer('/series/u/p/921628.mkv');
         const app = await launchElectronApp(dataDir);
         const page = app.mainWindow;
         const banner = page.getByTestId('playback-diagnostic-banner');
         const video = page.locator('video').first();
-        const playedFor = (seconds: number) =>
-            expect
+        /** The channel opened, its own file played `seconds`, nothing said. */
+        const playedFor = async (
+            name: string,
+            url: string,
+            seconds: number
+        ) => {
+            await channelItemByTitle(page, name).first().click();
+            // The file by its address: the element is the same from one
+            // channel to the next, and the last one's time is past 2 s.
+            await expect
                 .poll(
                     () =>
-                        video.evaluate(
-                            (element) =>
-                                (element as HTMLVideoElement).currentTime
-                        ),
+                        video.evaluate((element, mine) => {
+                            const player = element as HTMLVideoElement;
+                            return player.currentSrc === mine
+                                ? player.currentTime
+                                : 0;
+                        }, url),
                     { timeout: 60_000 }
                 )
                 .toBeGreaterThan(seconds);
+            await expect(banner).toHaveCount(0);
+        };
+        /** +30 s, beyond the ~13 s the player holds of the 60 s clip. */
+        const jump = () =>
+            video.evaluate((element) => {
+                const player = element as HTMLVideoElement;
+                player.currentTime = Math.min(player.currentTime + 30, 55);
+            });
+        const details = banner.locator(
+            '[data-test-id="playback-diagnostic-details"]'
+        );
         try {
             const playlist = join(dataDir, 'lecture-coupee.m3u');
             writeFileSync(
@@ -158,23 +194,18 @@ test.describe('Aurora: a file the player read, its provider gone (3R-DIAG-CONTEN
                 buildM3uContent([
                     { name: 'Prison Break S01E11', url: watched.url },
                     { name: 'Prison Break S01E12', url: other.url },
+                    { name: 'Prison Break S01E13', url: refusing.url },
+                    { name: 'Prison Break S01E14', url: forbidding.url },
                 ])
             );
             await importM3uPlaylistFromNativeDialog(app, playlist);
 
             // Read by the player itself: two seconds played.
-            await channelItemByTitle(page, 'Prison Break S01E11')
-                .first()
-                .click();
-            await playedFor(2);
-            await expect(banner).toHaveCount(0);
+            await playedFor('Prison Break S01E11', watched.url, 2);
 
             // The provider goes: its port refuses every connection.
             await watched.close();
-            await channelItemByTitle(page, 'Prison Break S01E12')
-                .first()
-                .click();
-            await playedFor(1);
+            await playedFor('Prison Break S01E12', other.url, 1);
 
             // « Reprendre »: the same file opened again.
             await channelItemByTitle(page, 'Prison Break S01E11')
@@ -191,74 +222,16 @@ test.describe('Aurora: a file the player read, its provider gone (3R-DIAG-CONTEN
                 'This file could not be opened'
             );
             await expect(banner).not.toContainText(/MPV|VLC|IINA/);
-            const details = banner.locator(
-                '[data-test-id="playback-diagnostic-details"]'
-            );
             await details.locator('summary').click();
             await expect(details).toContainText('network-error');
             await page.screenshot({
                 path: test.info().outputPath('lecture-coupee.png'),
             });
-        } finally {
-            await closeElectronApp(app);
-            await watched.close();
-            await other.close();
-        }
-    });
-});
 
-// ---------------------------------------------------------------------------
-// 3R-SAUT-BLOQUE-SANS-MESSAGE-F4 (seen measuring Hugo's jump of 10 Dec 2026
-// at 02:01: « j'ai voulu passer 10 secondes en avant »): a jump beyond what
-// the player held, its provider refusing every connection, left the film on
-// the wheel without an error, ever (90 s measured in this Chromium:
-// lecteur-mkv/mesure-chromium, resultat-4.json). The player now says the cut
-// after 10 s without a byte; a provider answering 403 at the jump gets the
-// same words at once (Chromium's own error 2), no longer « The stream could
-// not be loaded … Check the stream URL ».
-// ---------------------------------------------------------------------------
-
-test.describe('Aurora: a jump in a film its provider no longer sends (3R-SAUT-BLOQUE-SANS-MESSAGE-F4)', () => {
-    async function playTwoSeconds(dataDir: string, name: string, url: string) {
-        const app = await launchElectronApp(dataDir);
-        const page = app.mainWindow;
-        const playlist = join(dataDir, 'saut-bloque.m3u');
-        writeFileSync(playlist, buildM3uContent([{ name, url }]));
-        await importM3uPlaylistFromNativeDialog(app, playlist);
-        await channelItemByTitle(page, name).first().click();
-        const video = page.locator('video').first();
-        await expect
-            .poll(
-                () =>
-                    video.evaluate(
-                        (element) => (element as HTMLVideoElement).currentTime
-                    ),
-                { timeout: 60_000 }
-            )
-            .toBeGreaterThan(2);
-        const banner = page.getByTestId('playback-diagnostic-banner');
-        await expect(banner).toHaveCount(0);
-        /** +30 s, beyond the ~13 s the player holds of the 60 s clip. */
-        const jump = () =>
-            video.evaluate((element) => {
-                const player = element as HTMLVideoElement;
-                player.currentTime = Math.min(player.currentTime + 30, 55);
-            });
-        return { app, page, video, banner, jump };
-    }
-
-    test('@electron @m3u @playback stuck in a jump, its provider refusing: the cut said after 10 s', async ({
-        dataDir,
-    }) => {
-        test.setTimeout(180_000);
-        const watched = await episodeServer('/series/u/p/921625.mkv');
-        const { app, page, video, banner, jump } = await playTwoSeconds(
-            dataDir,
-            'Prison Break S01E11',
-            watched.url
-        );
-        try {
-            await watched.close();
+            // A jump stuck in a film playing, its provider refusing: the cut
+            // said after 10 s.
+            await playedFor('Prison Break S01E13', refusing.url, 2);
+            await refusing.close();
             const jumpedAt = Date.now();
             await jump();
             // Chromium alone: stuck, no error. The message comes after the
@@ -272,38 +245,23 @@ test.describe('Aurora: a jump in a film its provider no longer sends (3R-SAUT-BL
             await expect(banner).toContainText('It is not its format');
             await expect(banner).not.toContainText(/MPV|VLC|IINA/);
             // No error of Chromium's: the player's own count said it.
-            expect(
-                await video.evaluate(
-                    (element) =>
-                        (element as HTMLVideoElement).error?.code ?? null
+            await expect
+                .poll(() =>
+                    video.evaluate(
+                        (element) =>
+                            (element as HTMLVideoElement).error?.code ?? null
+                    )
                 )
-            ).toBeNull();
-            const details = banner.locator(
-                '[data-test-id="playback-diagnostic-details"]'
-            );
+                .toBeNull();
             await details.locator('summary').click();
             await expect(details).toContainText('network-error');
             await page.screenshot({
                 path: test.info().outputPath('saut-bloque.png'),
             });
-        } finally {
-            await closeElectronApp(app);
-            await watched.close();
-        }
-    });
 
-    test('@electron @m3u @playback a jump its provider answers 403: the cut said at once', async ({
-        dataDir,
-    }) => {
-        test.setTimeout(180_000);
-        const watched = await episodeServer('/series/u/p/921625.mkv');
-        const { app, banner, jump } = await playTwoSeconds(
-            dataDir,
-            'Prison Break S01E11',
-            watched.url
-        );
-        try {
-            watched.answer(403);
+            // A jump its provider answers 403: the cut said at once.
+            await playedFor('Prison Break S01E14', forbidding.url, 2);
+            forbidding.answer(403);
             await jump();
             // Before the player's own count (10 s): Chromium's error 2.
             await expect(banner).toContainText('Playback was cut off', {
@@ -316,6 +274,9 @@ test.describe('Aurora: a jump in a film its provider no longer sends (3R-SAUT-BL
         } finally {
             await closeElectronApp(app);
             await watched.close();
+            await other.close();
+            await refusing.close();
+            await forbidding.close();
         }
     });
 });

@@ -1,0 +1,12 @@
+diff --git a/libs/portal/xtream/feature/src/lib/vod-details/vod-details-selection.service.ts b/libs/portal/xtream/feature/src/lib/vod-details/vod-details-selection.service.ts
+index 99ee02f83..fa221ab10 100644
+--- a/libs/portal/xtream/feature/src/lib/vod-details/vod-details-selection.service.ts
++++ b/libs/portal/xtream/feature/src/lib/vod-details/vod-details-selection.service.ts
+@@ -101,6 +101,7 @@ export class VodDetailsSelectionService {
+             }
+             const kept = previous?.value ?? null;
+             return kept &&
++                !item &&
+                 previous?.source.playlistId === playlistId &&
+                 resolveVodIdentity(kept) === id
+                 ? kept

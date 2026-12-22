@@ -1,0 +1,13 @@
+diff --git a/libs/ui/playback/src/lib/portal-inline-player/inline-player-mini.component.html b/libs/ui/playback/src/lib/portal-inline-player/inline-player-mini.component.html
+index aa3f046ee..57f012342 100644
+--- a/libs/ui/playback/src/lib/portal-inline-player/inline-player-mini.component.html
++++ b/libs/ui/playback/src/lib/portal-inline-player/inline-player-mini.component.html
+@@ -67,7 +67,7 @@
+     </button>
+     @if (!failed()) {
+         <div class="mini__center">
+-            @if (!live()) {
++            @if (progress() >= 0) {
+                 <button
+                     type="button"
+                     class="mini__button mini__jump"

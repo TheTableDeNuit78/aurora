@@ -1,0 +1,13 @@
+diff --git a/libs/portal/stalker/feature/src/lib/stalker-live-stream-layout/stalker-live-stream-layout.component.ts b/libs/portal/stalker/feature/src/lib/stalker-live-stream-layout/stalker-live-stream-layout.component.ts
+index 38facbf1e..097ae2986 100644
+--- a/libs/portal/stalker/feature/src/lib/stalker-live-stream-layout/stalker-live-stream-layout.component.ts
++++ b/libs/portal/stalker/feature/src/lib/stalker-live-stream-layout/stalker-live-stream-layout.component.ts
+@@ -306,7 +306,7 @@ export class StalkerLiveStreamLayoutComponent
+     readonly showsOverview = computed(
+         () =>
+             !this.stalkerStore.selectedCategoryId() &&
+-            (!this.stalkerStore.selectedItem() || this.phonePlayer())
++            !this.stalkerStore.selectedItem()
+     );
+     readonly isItvOverviewVisible = computed(
+         () =>

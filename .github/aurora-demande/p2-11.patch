@@ -1,0 +1,13 @@
+diff --git a/libs/ui/playback/src/lib/portal-inline-player/inline-player-mini-link.ts b/libs/ui/playback/src/lib/portal-inline-player/inline-player-mini-link.ts
+index 7388d0681..fee28d987 100644
+--- a/libs/ui/playback/src/lib/portal-inline-player/inline-player-mini-link.ts
++++ b/libs/ui/playback/src/lib/portal-inline-player/inline-player-mini-link.ts
+@@ -92,7 +92,7 @@ export class InlinePlayerMiniLink implements MiniPlayerClient {
+             const changed = !!lastStream && next !== lastStream;
+             lastStream = next;
+             // « Lire » on the sheet shown under the mini: the new title big.
+-            if (changed && untracked(this.mini) && this.service.unpark(false)) {
++            if (changed && !next && untracked(this.mini) && this.service.unpark(false)) {
+                 untracked(() => this.service.expand());
+             }
+         });

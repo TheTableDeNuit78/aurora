@@ -239,8 +239,6 @@ export async function runEpgImportScenario(
                 server.close(() => resolveClosed())
             );
         }
-        // On a busy machine Windows can hold the emptied folder for a moment: a
-        // refused removal would fail a scenario that has already succeeded.
-        rmSync(directory, { recursive: true, force: true, maxRetries: 10 });
+        rmSync(directory, { recursive: true, force: true });
     }
 }

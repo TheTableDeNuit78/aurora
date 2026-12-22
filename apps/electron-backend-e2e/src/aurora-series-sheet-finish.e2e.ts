@@ -104,7 +104,7 @@ async function createStillPortal() {
     };
 }
 
-async function openSkylineSentinels(page: Page): Promise<void> {
+async function clickSkylineSentinels(page: Page): Promise<void> {
     await page.getByTestId('bar-tab-series').click();
     await expect(page).toHaveURL(/\/series/);
     await page
@@ -117,23 +117,80 @@ async function openSkylineSentinels(page: Page): Promise<void> {
         .first();
     await expect(card).toBeVisible({ timeout: 20_000 });
     await card.click();
+}
+
+async function openSkylineSentinels(page: Page): Promise<void> {
+    await clickSkylineSentinels(page);
     await expect(page.locator('app-episode-item').first()).toBeVisible({
         timeout: 20_000,
     });
     await page.mouse.move(1, 1);
 }
 
-test('@electron @aurora the series sheet: the gaps, the season fade, the title and the empty search', async ({
+test('@electron @aurora the series sheet: an episode without its image, the waiting rows, the gaps, the season fade, the title and the empty search', async ({
     dataDir,
     request,
 }) => {
-    test.setTimeout(150_000);
+    test.setTimeout(240_000);
     await resetMockServers(request, ['xtream']);
+    const portal = await createStillPortal();
+    const slow = await startSlowXtreamPortal({ get_series_info: 6_000 });
     const app = await launchElectronApp(dataDir);
     const page = app.mainWindow;
     try {
         await page.setViewportSize({ width: 1600, height: 900 });
+
+        // 12 — an episode without its image shows the poster, sharp.
+        portal.state.still = 'no-still';
         await addXtreamPortal(page, {
+            name: 'Stills account',
+            username: 'marketing',
+            password: 'marketing',
+            serverUrl: portal.origin,
+        });
+        await waitForXtreamWorkspaceReady(page);
+        await openSkylineSentinels(page);
+
+        const second = page.locator('app-episode-item').nth(1);
+        const image = second.locator('.episode-item__thumb img');
+        await expect(image).toHaveAttribute('src', portal.state.cover);
+        expect(await css(image, 'opacity')).toBe('1');
+        expect(await css(image, 'filter')).toBe('none');
+
+        // No poster either: « 02 », 14 px, 700, the faint ink. C145 d1
+        // (Hugo, 25 Nov 2026 at 21:00): a sheet opened again shows the
+        // answer it kept, and nothing moves; the provider's fresher one,
+        // without the poster, is kept for the next opening.
+        const cover = portal.state.cover;
+        portal.state.still = 'no-still-no-poster';
+        await page.goBack();
+        await openSkylineSentinels(page);
+        await expect.poll(() => portal.state.cover).toBe('');
+        await expect(image).toHaveAttribute('src', cover);
+        await page.goBack();
+        await openSkylineSentinels(page);
+        const number = second.locator('.episode-item__still-number');
+        await expect(number).toHaveText('02');
+        await expect(number).toHaveCSS('font-size', '14px');
+        await expect(number).toHaveCSS('font-weight', '700');
+        await expect(number).toHaveCSS('color', 'rgb(139, 139, 148)');
+
+        // 10 — the waiting rows let the pointer through: another account,
+        // whose sheet's answer is held 6 s.
+        await addXtreamPortal(page, {
+            name: 'Slow account',
+            username: 'marketing',
+            password: 'marketing',
+            serverUrl: slow.origin,
+        });
+        await waitForXtreamWorkspaceReady(page);
+        await clickSkylineSentinels(page);
+        const waiting = page.locator('app-episode-skeleton');
+        await expect(waiting).toBeVisible();
+        await expect(waiting).toHaveCSS('pointer-events', 'none');
+
+        await addXtreamPortal(page, {
+            name: 'Skyline account',
             username: 'marketing',
             password: 'marketing',
         });
@@ -234,105 +291,7 @@ test('@electron @aurora the series sheet: the gaps, the season fade, the title a
         ).toHaveCount(1);
     } finally {
         await closeElectronApp(app);
-    }
-});
-
-test('@electron @aurora an episode without its image shows the poster, sharp, else its number', async ({
-    dataDir,
-    request,
-}) => {
-    test.setTimeout(150_000);
-    await resetMockServers(request, ['xtream']);
-    const portal = await createStillPortal();
-    try {
-        portal.state.still = 'no-still';
-        const app = await launchElectronApp(dataDir);
-        const page = app.mainWindow;
-        try {
-            await page.setViewportSize({ width: 1600, height: 900 });
-            await addXtreamPortal(page, {
-                username: 'marketing',
-                password: 'marketing',
-                serverUrl: portal.origin,
-            });
-            await waitForXtreamWorkspaceReady(page);
-            await openSkylineSentinels(page);
-
-            const second = page.locator('app-episode-item').nth(1);
-            const image = second.locator('.episode-item__thumb img');
-            await expect(image).toHaveAttribute('src', portal.state.cover);
-            expect(await css(image, 'opacity')).toBe('1');
-            expect(await css(image, 'filter')).toBe('none');
-
-            // No poster either: « 02 », 14 px, 700, the faint ink. C145 d1
-            // (Hugo, 25 Nov 2026 at 21:00): a sheet opened again shows the
-            // answer it kept, and nothing moves; the provider's fresher one,
-            // without the poster, is kept for the next opening.
-            const cover = portal.state.cover;
-            portal.state.still = 'no-still-no-poster';
-            await page.goBack();
-            await openSkylineSentinels(page);
-            await expect.poll(() => portal.state.cover).toBe('');
-            await expect(
-                page
-                    .locator('app-episode-item')
-                    .nth(1)
-                    .locator('.episode-item__thumb img')
-            ).toHaveAttribute('src', cover);
-            await page.goBack();
-            await openSkylineSentinels(page);
-            const number = page
-                .locator('app-episode-item')
-                .nth(1)
-                .locator('.episode-item__still-number');
-            await expect(number).toHaveText('02');
-            await expect(number).toHaveCSS('font-size', '14px');
-            await expect(number).toHaveCSS('font-weight', '700');
-            await expect(number).toHaveCSS('color', 'rgb(139, 139, 148)');
-        } finally {
-            await closeElectronApp(app);
-        }
-    } finally {
         await portal.close();
-    }
-});
-
-test('@electron @aurora the waiting rows let the pointer through', async ({
-    dataDir,
-    request,
-}) => {
-    test.setTimeout(120_000);
-    await resetMockServers(request, ['xtream']);
-    const portal = await startSlowXtreamPortal({ get_series_info: 6_000 });
-    try {
-        const app = await launchElectronApp(dataDir);
-        const page = app.mainWindow;
-        try {
-            await page.setViewportSize({ width: 1600, height: 900 });
-            await addXtreamPortal(page, {
-                username: 'marketing',
-                password: 'marketing',
-                serverUrl: portal.origin,
-            });
-            await waitForXtreamWorkspaceReady(page);
-            await page.getByTestId('bar-tab-series').click();
-            await page
-                .locator('app-workspace-context-panel .category-item:visible')
-                .first()
-                .click();
-            const card = page
-                .locator('.category-content-layout mat-card')
-                .filter({ hasText: 'Skyline Sentinels' })
-                .first();
-            await expect(card).toBeVisible({ timeout: 20_000 });
-            await card.click();
-            const waiting = page.locator('app-episode-skeleton');
-            await expect(waiting).toBeVisible();
-            await expect(waiting).toHaveCSS('pointer-events', 'none');
-        } finally {
-            await closeElectronApp(app);
-        }
-    } finally {
-        await portal.close();
+        await slow.close();
     }
 });

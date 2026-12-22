@@ -225,44 +225,10 @@ async function recordVisibleHiddenGroups(
 }
 
 test.describe('Electron M3U group management', () => {
-    test('keeps groups hidden in Manage groups after a restart (#1894)', async ({
+    test('groups hidden in Manage groups never show when the Groups route opens before the playlist inventory, and stay hidden after a restart (#1894); with many groups the list scrolls, not the body', async ({
         dataDir,
     }) => {
-        const app = await launchElectronApp(dataDir);
-
-        try {
-            await importAndHideGroups(app, dataDir);
-
-            const restarted = await restartElectronApp(app, dataDir);
-            app.electronApp = restarted.electronApp;
-            app.mainWindow = restarted.mainWindow;
-
-            await openSources(app.mainWindow);
-            await sourceRowByTitle(app.mainWindow, SOURCE_TITLE)
-                .first()
-                .click();
-            await waitForM3uCatalog(app.mainWindow);
-            await openWorkspaceSection(app.mainWindow, 'Groups');
-            await expect(groupNavLabels(app.mainWindow)).toHaveText(['News']);
-
-            // The dialog opens from the restored state, so saving it again
-            // cannot silently unhide the groups.
-            const reopened = await openGroupManagement(app.mainWindow);
-            await expect(groupCheckbox(reopened, 'News')).toBeChecked();
-            await expect(groupCheckbox(reopened, 'Movies')).not.toBeChecked();
-            await expect(groupCheckbox(reopened, 'Sports')).not.toBeChecked();
-            await reopened
-                .getByRole('button', { name: 'Close', exact: true })
-                .click();
-            await expect(reopened).toBeHidden();
-        } finally {
-            await closeElectronApp(app);
-        }
-    });
-
-    test('never shows hidden groups when the Groups route opens before the playlist inventory', async ({
-        dataDir,
-    }) => {
+        test.setTimeout(120_000);
         const app = await launchWithReconcileScript(dataDir);
 
         try {
@@ -294,24 +260,39 @@ test.describe('Electron M3U group management', () => {
                     VISIBLE_HIDDEN_GROUPS_KEY
                 )
             ).toEqual([]);
-        } finally {
-            await closeElectronApp(app);
-        }
-    });
 
-    test('keeps the search and bulk actions in view with many groups: the list scrolls, not the body', async ({
-        dataDir,
-    }) => {
-        // Eighty groups overflow the dialog's cap many times over. Only the
-        // list may scroll; the body itself holds still, so the search box
-        // and the bulk actions stay where they are.
-        const channels = Array.from({ length: 80 }, (_, index) => ({
-            groupTitle: `Group ${String(index + 1).padStart(2, '0')}`,
-            name: `Channel ${index + 1}`,
-            url: `https://streams.example.test/many-${index + 1}.m3u8`,
-        }));
-        const app = await launchElectronApp(dataDir);
-        try {
+            const restarted = await restartElectronApp(app, dataDir);
+            app.electronApp = restarted.electronApp;
+            app.mainWindow = restarted.mainWindow;
+
+            await openSources(app.mainWindow);
+            await sourceRowByTitle(app.mainWindow, SOURCE_TITLE)
+                .first()
+                .click();
+            await waitForM3uCatalog(app.mainWindow);
+            await openWorkspaceSection(app.mainWindow, 'Groups');
+            await expect(groupNavLabels(app.mainWindow)).toHaveText(['News']);
+
+            // The dialog opens from the restored state, so saving it again
+            // cannot silently unhide the groups.
+            const reopened = await openGroupManagement(app.mainWindow);
+            await expect(groupCheckbox(reopened, 'News')).toBeChecked();
+            await expect(groupCheckbox(reopened, 'Movies')).not.toBeChecked();
+            await expect(groupCheckbox(reopened, 'Sports')).not.toBeChecked();
+            await reopened
+                .getByRole('button', { name: 'Close', exact: true })
+                .click();
+            await expect(reopened).toBeHidden();
+
+            // Eighty groups, in another playlist, overflow the dialog's cap
+            // many times over. Only the list may scroll; the body itself holds
+            // still, so the search box and the bulk actions stay where they
+            // are.
+            const channels = Array.from({ length: 80 }, (_, index) => ({
+                groupTitle: `Group ${String(index + 1).padStart(2, '0')}`,
+                name: `Channel ${index + 1}`,
+                url: `https://streams.example.test/many-${index + 1}.m3u8`,
+            }));
             const filePath = writeTemporaryM3uFile(
                 dataDir,
                 'many-groups.m3u',

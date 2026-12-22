@@ -1,0 +1,13 @@
+diff --git a/libs/portal/stalker/feature/src/lib/stalker-live-stream-layout/stalker-live-stream-layout.component.html b/libs/portal/stalker/feature/src/lib/stalker-live-stream-layout/stalker-live-stream-layout.component.html
+index 69602e176..21c9f00d8 100644
+--- a/libs/portal/stalker/feature/src/lib/stalker-live-stream-layout/stalker-live-stream-layout.component.html
++++ b/libs/portal/stalker/feature/src/lib/stalker-live-stream-layout/stalker-live-stream-layout.component.html
+@@ -196,7 +196,7 @@
+         }
+         <!-- The guide is the PC's: on a phone the player is the whole
+              screen (lecteur.html's « Direct » view), then the mini. -->
+-        @if (supportsProviderEpg && !showsOverview() && !phonePlayer()) {
++        @if (supportsProviderEpg && !showsOverview()) {
+             @let canCollapseEpgPanel = !!streamUrl();
+             <div
+                 class="epg"

@@ -1,0 +1,13 @@
+diff --git a/libs/ui/playback/src/lib/web-player-view/playing-streams.service.ts b/libs/ui/playback/src/lib/web-player-view/playing-streams.service.ts
+index 9f236113f..286614996 100644
+--- a/libs/ui/playback/src/lib/web-player-view/playing-streams.service.ts
++++ b/libs/ui/playback/src/lib/web-player-view/playing-streams.service.ts
+@@ -215,7 +215,7 @@ export class PlayingStreamsService {
+             if (!this.playing.delete(id)) return;
+             this.reading.set([...this.playing.values()]);
+             // A refused address opened no place: nothing to count after it.
+-            if (!this.refusedIds.delete(id)) {
++            if (!this.refusedIds.delete(id) || url) {
+                 this.stopped.push({ url, at: now() });
+                 this.stopCount.update((count) => count + 1);
+             }
