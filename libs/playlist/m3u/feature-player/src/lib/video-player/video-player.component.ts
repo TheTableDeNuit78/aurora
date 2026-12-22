@@ -23,6 +23,7 @@ import { MatTooltipModule } from '@angular/material/tooltip';
 import { ActivatedRoute, Router } from '@angular/router';
 import { Store } from '@ngrx/store';
 import { TranslatePipe } from '@ngx-translate/core';
+import { OnTouchPipe } from '@iptvnator/pipes';
 import { ResizableDirective } from '@iptvnator/ui/components';
 import {
     applyChannelNameStrip,
@@ -197,6 +198,7 @@ function isInsideScrollableRegion(
         PortalEmptyStateComponent,
         ResizableDirective,
         SidebarComponent,
+        OnTouchPipe,
         TranslatePipe,
         WebPlayerViewComponent,
     ],
@@ -1188,14 +1190,14 @@ export class VideoPlayerComponent
             // and never from a dialog or menu that owns the keystroke.
             if (isGuideKey && !this.isInsideOverlaySurface(event)) {
                 event.preventDefault();
-                this.closeGuide();
+                if (!event.repeat) this.closeGuide();
             }
             return;
         }
         if (isGuideKey && this.canOpenGuide()) {
             // A G from a focused control inside a dialog or menu belongs to
             // that surface, not to the page behind it.
-            if (!this.isInsideOverlaySurface(event)) {
+            if (!event.repeat && !this.isInsideOverlaySurface(event)) {
                 this.openGuide();
             }
             if (this.guideOpen()) {
@@ -1208,7 +1210,7 @@ export class VideoPlayerComponent
             event.key.toLowerCase() === 'b'
         ) {
             event.preventDefault();
-            if (!this.columnless()) this.toggleSidebar();
+            if (!event.repeat && !this.columnless()) this.toggleSidebar();
             return;
         }
         if (event.metaKey || event.ctrlKey || event.altKey) {

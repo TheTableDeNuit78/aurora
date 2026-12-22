@@ -3,11 +3,19 @@ import type { ReservedPartialDownloadFile } from './download-file-path';
 import type { DownloadsDatabase, DownloadTask } from './download-task';
 import {
     InterruptedTransferError,
+    RefusedTransferError,
     TruncatedTransferError,
 } from './download-transfer';
+import { toRefusedTransfer } from './download-transfer-errors';
 
 jest.mock('./download-file-path', () => ({
     getPartialDownloadSize: jest.fn(() => 0),
+}));
+// jest's fake clock leaves this module alone: the wait goes through the
+// global timer, which a test can move.
+jest.mock('node:timers/promises', () => ({
+    setTimeout: (delayMs: number) =>
+        new Promise((resolve) => setTimeout(resolve, delayMs)),
 }));
 
 import { getPartialDownloadSize } from './download-file-path';
@@ -35,6 +43,15 @@ function interrupted(bytesDownloaded: number): InterruptedTransferError {
     return new InterruptedTransferError(
         { bytesDownloaded, totalBytes: 1_000_000 },
         'ECONNRESET'
+    );
+}
+
+function refused(bytesDownloaded: number): RefusedTransferError {
+    return new RefusedTransferError(
+        { bytesDownloaded, totalBytes: 1_000_000 },
+        Object.assign(new Error('Request failed with status code 458'), {
+            response: { status: 458 },
+        })
     );
 }
 
@@ -308,6 +325,86 @@ describe('transferWithReconnects', () => {
             })
         ).rejects.toThrow('Server returned an invalid resume range');
         expect(transfer).toHaveBeenCalledTimes(1);
+    });
+
+    // 3R-TELECHARGEMENT-REFUS-A-LA-REPRISE-EFFACE-F5: a provider may count
+    // the connection that was just cut for some seconds more.
+    it('asks again when a film that was coming is refused, then goes on', async () => {
+        const transfer = jest
+            .fn()
+            .mockRejectedValueOnce(interrupted(200_000))
+            .mockRejectedValueOnce(refused(200_000))
+            .mockResolvedValue({
+                bytesDownloaded: 1_000_000,
+                totalBytes: 1_000_000,
+            });
+
+        await expect(
+            transferWithReconnects(db, createTask(), reservation, {
+                delayMs: 0,
+                transfer,
+            })
+        ).resolves.toMatchObject({ bytesDownloaded: 1_000_000 });
+        expect(transfer).toHaveBeenCalledTimes(3);
+    });
+
+    it('waits longer after a refusal, and hears a pause meanwhile', async () => {
+        jest.useFakeTimers();
+        try {
+            const task = createTask();
+            const transfer = jest
+                .fn()
+                .mockRejectedValueOnce(interrupted(200_000))
+                .mockRejectedValue(refused(200_000));
+            // Read, never awaited: a pause not heard fails here, not in a hang.
+            let outcome: unknown;
+            void transferWithReconnects(db, task, reservation, {
+                transfer,
+            }).catch((error) => (outcome = error));
+
+            await jest.advanceTimersByTimeAsync(1_000);
+            expect(transfer).toHaveBeenCalledTimes(2);
+            await jest.advanceTimersByTimeAsync(4_000);
+            expect(transfer).toHaveBeenCalledTimes(2);
+            await jest.advanceTimersByTimeAsync(1_000);
+            expect(transfer).toHaveBeenCalledTimes(3);
+
+            task.pauseRequested = true;
+            await jest.advanceTimersByTimeAsync(250);
+            expect(outcome).toBeInstanceOf(RefusedTransferError);
+            expect(transfer).toHaveBeenCalledTimes(3);
+        } finally {
+            jest.useRealTimers();
+        }
+    });
+
+    it('never says a refused film is whole: a retry would take it as it is', () => {
+        const kept = (bytes: number, total: number | null) =>
+            toRefusedTransfer(new Error('refused'), bytes, total)?.progress;
+
+        expect(kept(40, 100)?.totalBytes).toBe(100);
+        expect(kept(100, 100)).toEqual({
+            bytesDownloaded: 100,
+            totalBytes: null,
+        });
+    });
+
+    it('gives a refusal back, with its bytes, once the attempts are spent', async () => {
+        const transfer = jest
+            .fn()
+            .mockRejectedValueOnce(interrupted(200_000))
+            .mockRejectedValue(refused(200_000));
+
+        await expect(
+            transferWithReconnects(db, createTask(), reservation, {
+                delayMs: 0,
+                transfer,
+            })
+        ).rejects.toMatchObject({
+            message: expect.stringContaining('DOWNLOAD_REFUSED (458)'),
+            progress: { bytesDownloaded: 200_000, totalBytes: 1_000_000 },
+        });
+        expect(transfer).toHaveBeenCalledTimes(4);
     });
 
     it('converts a refused reconnect into a retained interruption instead of losing the partial', async () => {

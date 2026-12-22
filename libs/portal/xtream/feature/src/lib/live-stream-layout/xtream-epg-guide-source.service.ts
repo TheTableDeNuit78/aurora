@@ -5,7 +5,9 @@ import {
     linkedSignal,
     signal,
 } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { TranslateService } from '@ngx-translate/core';
+import { merge } from 'rxjs';
 import {
     PortalCategorySortStateService,
     sortPortalChannelItems,
@@ -67,6 +69,14 @@ export class XtreamEpgGuideSourceService implements EpgGuideSource {
     private readonly translate = inject(TranslateService);
     private readonly languageTick = injectTranslationTick();
     private readonly session = signal<AbortController | null>(null);
+    /** The guides on this PC changed: what was read is read anew at the next opening. */
+    private outdated = false;
+
+    constructor() {
+        merge(this.sources.imported$, this.sources.edited$)
+            .pipe(takeUntilDestroyed())
+            .subscribe(() => (this.outdated = true));
+    }
 
     readonly deferredCoverage = true;
     readonly searchAcrossScopes = true;
@@ -301,6 +311,8 @@ export class XtreamEpgGuideSourceService implements EpgGuideSource {
 
     open(): void {
         this.close();
+        if (this.outdated) this.schedules.clear();
+        this.outdated = false;
         this.session.set(new AbortController());
         this.setScope(categoryKey(this.store.selectedCategoryId()) || ALL);
     }
@@ -308,7 +320,7 @@ export class XtreamEpgGuideSourceService implements EpgGuideSource {
     close(): void {
         this.session()?.abort();
         this.session.set(null);
-        this.schedules.clear();
+        this.schedules.stop();
         this.favorites.set(new Map());
         this.scopeId.set(ALL);
     }
@@ -355,11 +367,17 @@ export class XtreamEpgGuideSourceService implements EpgGuideSource {
         signal?: AbortSignal,
         report?: (update: EpgGuideSearchUpdate) => void
     ): Promise<EpgGuideSearchHit[]> {
-        const { read, checkCurrent } = this.schedules.reader(signal);
+        const { order, read, checkCurrent } = this.schedules.reader(signal);
         const term = foldSearchText(query);
         const catalog = new Map<string, XtreamLiveChannelItem>();
+        // What is looked at stays ahead of the rest: the search ends at its
+        // limit. In each, this PC's channels first.
         for (const rows of [this.scopedItems(), this.items()]) {
-            for (const item of rows) {
+            const listed = rows.filter(
+                (item) => !catalog.has(scheduleKey(item))
+            );
+            const ordered = order(listed, (item) => item);
+            for (const item of ordered ? await ordered : listed) {
                 const key = scheduleKey(item);
                 if (!catalog.has(key)) catalog.set(key, item);
             }

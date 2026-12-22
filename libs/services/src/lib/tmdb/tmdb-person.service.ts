@@ -13,11 +13,6 @@ export class TmdbPersonService {
         inject(TmdbCacheService),
         (message) => console.warn(message)
     );
-
-    askAhead(personId: number): void {
-        this.client.askAhead(personId);
-    }
-
     getPersonDetails(personId: number) {
         return this.client.getPersonDetails(personId);
     }

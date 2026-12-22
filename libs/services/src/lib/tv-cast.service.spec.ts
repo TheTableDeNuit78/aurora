@@ -11,6 +11,7 @@ import type {
 import { LazySnackBar } from './lazy-snack-bar/lazy-snack-bar';
 import { requestSourceServer } from './source-sync/source-api';
 import { sourceConnection } from './source-sync/source-connection';
+import { TvBarGate } from './tv-bar-gate';
 import { TV_ANSWER_POLL_MS } from './tv-cast-remote';
 import { castQueueItem, TvCastService } from './tv-cast.service';
 
@@ -57,6 +58,9 @@ function status(over: Partial<CastPlaybackStatus> = {}): CastPlaybackStatus {
         ...over,
     };
 }
+
+/** Whether the page brought the TV's bar (its code waits for this). */
+const barAsked = () => TestBed.inject(TvBarGate).asked();
 
 describe('TvCastService (C228 d — rien ne part à la télé sans son clic)', () => {
     const original = window.electron;
@@ -136,6 +140,7 @@ describe('TvCastService (C228 d — rien ne part à la télé sans son clic)', (
         expect(castDiscover).not.toHaveBeenCalled();
         expect(castStart).not.toHaveBeenCalled();
         expect(castControl).not.toHaveBeenCalled();
+        expect(barAsked()).toBe(false);
     });
 
     /** « Sur la télé », then the click on the TV in the list (always shown). */
@@ -152,7 +157,12 @@ describe('TvCastService (C228 d — rien ne part à la télé sans son clic)', (
     it('lists even the only TV found (Hugo, 1 Dec. 2026 at 15:07), and sends nothing before the pick', async () => {
         const tv = setUp();
         const beforeStart = jest.fn();
-        await expect(tv.sendToTv([film], { beforeStart })).resolves.toBe(false);
+        await Promise.resolve();
+        expect(barAsked()).toBe(false);
+        const listed = tv.sendToTv([film], { beforeStart });
+        // The bar that lists them comes while they are looked for.
+        expect(barAsked()).toBe(true);
+        await expect(listed).resolves.toBe(false);
         expect(tv.choices()?.devices).toEqual([freebox]);
         expect(castStart).not.toHaveBeenCalled();
         expect(beforeStart).not.toHaveBeenCalled();
@@ -189,9 +199,16 @@ describe('TvCastService (C228 d — rien ne part à la télé sans son clic)', (
         const tv = setUp();
         const run = [film, { ...film, title: 'É2' }, { ...film, title: 'É3' }];
         await sendAndPick(tv, run, { index: 2 });
-        expect(castStart).toHaveBeenLastCalledWith({ deviceId: 'tv-1', queue: run, index: 2 });
+        expect(castStart).toHaveBeenLastCalledWith({
+            deviceId: 'tv-1',
+            queue: run,
+            index: 2,
+        });
         await sendAndPick(tv, run, { index: 0 });
-        expect(castStart).toHaveBeenLastCalledWith({ deviceId: 'tv-1', queue: run });
+        expect(castStart).toHaveBeenLastCalledWith({
+            deviceId: 'tv-1',
+            queue: run,
+        });
     });
 
     it('sends nothing when no TV answers — and the PC keeps its player', async () => {
@@ -304,6 +321,7 @@ describe('TvCastService (C228 d — rien ne part à la télé sans son clic)', (
         await Promise.resolve();
         expect(castState).toHaveBeenCalledTimes(1);
         expect(tv.status()).toEqual(tvStatus);
+        expect(barAsked()).toBe(true);
         // Still one of the account's places, though this page sent nothing.
         expect(tv.playingUrl()).toBe(film.url);
         expect(castStart).not.toHaveBeenCalled();
@@ -311,6 +329,10 @@ describe('TvCastService (C228 d — rien ne part à la télé sans son clic)', (
 
     it("passes the bar's clicks to the TV, and stops listening when the app goes", () => {
         const tv = setUp();
+        statusListener?.(status({ state: 'stopped' }));
+        expect(barAsked()).toBe(false);
+        statusListener?.(status({ state: 'connecting' }));
+        expect(barAsked()).toBe(true);
         tv.control({ type: 'seek-by', seconds: 30 });
         expect(castControl).toHaveBeenCalledWith({
             type: 'seek-by',
@@ -456,7 +478,10 @@ describe('TvCastService on the phone joined to the PC (C249 b — the TV through
             .map(([request]) => request)
             .filter((request) => request.operation === 'tv-request');
         expect(requests.map((r) => r.tv.kind)).toEqual(['discover', 'start']);
-        expect(requests[1].tv.start).toEqual({ deviceId: 'tv-1', queue: [film] });
+        expect(requests[1].tv.start).toEqual({
+            deviceId: 'tv-1',
+            queue: [film],
+        });
         expect(order).toEqual(['beforeStart', 'done:true']);
         expect(said).toEqual(['CAST.SENT|Freebox Player POP']);
         expect(tv.busy()).toBe(false);
@@ -491,7 +516,12 @@ describe('TvCastService on the phone joined to the PC (C249 b — the TV through
         expect(
             server.mock.calls.find(([r]) => r.operation === 'tv-request')?.[0]
                 .tv
-        ).toEqual(expect.objectContaining({ kind: 'control', control: { type: 'pause' } }));
+        ).toEqual(
+            expect.objectContaining({
+                kind: 'control',
+                control: { type: 'pause' },
+            })
+        );
         expect(said).toEqual([]);
     });
 

@@ -20,13 +20,9 @@ import {
 import { keptTmdbSeason } from './xtream-tmdb-kept-seasons';
 import { xtreamMatchIdentity } from './xtream-tmdb-match-identity';
 import {
-    type OpeningSeasonStore,
-    openingSeasonAhead,
+    firstSeasonAhead,
     tmdbSeasonNumber,
 } from './xtream-tmdb-season-number';
-
-/** For the hover, which loads this code already (`XtreamSheetPrefetch`). */
-export { openingSeasonKey } from '@iptvnator/portal/shared/util';
 
 /**
  * Async TMDB enrichment of the currently selected Xtream detail item.
@@ -38,9 +34,10 @@ export { openingSeasonKey } from '@iptvnator/portal/shared/util';
  * enrichment service — provider data is never degraded.
  */
 
-interface EnrichableSelectionStore<TItem> extends OpeningSeasonStore {
+interface EnrichableSelectionStore<TItem> {
     selectedItem: () => TItem | null;
     setSelectedItem: (item: TItem | null) => void;
+    currentPlaylist?: () => { id: string } | null;
     resetTmdbSeasonMetadata?: (seriesId: string | number) => void;
 }
 
@@ -255,7 +252,7 @@ export async function enrichSerialSelectionWithTmdb<
         title: info.name ?? '',
         year: extractYear(info.releaseDate, info.name),
         ...(matchIdentity ? { matchIdentity } : {}),
-        ...openingSeasonAhead(store, selected, info.name, (tmdbId, season) => {
+        ...firstSeasonAhead(selected, info.name, (tmdbId, season) => {
             if (isCurrent()) enrichment.askSeasonAhead(tmdbId, season);
         }),
     });
