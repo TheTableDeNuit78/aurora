@@ -110,7 +110,9 @@ jobs:
                   c=0; pnpm run test:unit:ci > verif.txt 2>&1 || c=$?
                   cat verif.txt
                   if [ "$c" -ne 0 ]; then
-                      l=$( { grep -aE '(^| )FAIL |● |Test Suites:|^Tests:|Failed tasks|^ +- [^ ]+:test' verif.txt || true; } | head -80 | sed 's/%/%25/g; s/\r//g' | awk 'BEGIN { ORS = "%0A" } { print }')
+                      # Au run n° 3, les 80 lignes gardées n'étaient que « ● Console » et des bilans tout verts, aucun FAIL :
+                      # les couleurs s'ôtent d'abord, puis ces deux sortes s'écartent.
+                      l=$( { sed 's/\x1b\[[0-9;]*m//g' verif.txt | grep -aE '(^| )FAIL |● |^Test Suites:.* failed|^Tests:.* failed|Failed tasks|^ +- [^ ]+:test|Cannot find module|Command failed' | grep -avE '● Console' || true; } | head -80 | sed 's/%/%25/g; s/\r//g' | awk 'BEGIN { ORS = "%0A" } { print }')
                       echo "::error title=Jest, tous les projets::${l:-aucune ligne reconnue : le journal du job (connecté)}"
                   fi
                   exit $c
@@ -141,6 +143,55 @@ jobs:
             - name: Install Dependencies
               run: pnpm install --frozen-lockfile
 
+            # Le serveur du téléphone : la cible e2e ne dépend que de electron-backend:build-e2e
+            # (apps/electron-backend-e2e/project.json:33-34 ; la cible de la l. 26 a aussi web-backend:build et web:build-hosted) ;
+            # sans eux, chaque e2e qui démarre le serveur tombe (« the server files missing (dist/apps/web-backend/main.cjs,
+            # dist/apps/hosted-pwa) » : 3 rouges au run n° 1, le 22 déc. 2026). Le PC les bâtit à part avant ses e2e Electron
+            # (passage-groupe.sh, batir_electron). Deux étapes : pwsh ne juge que le code de la dernière commande d'un bloc.
+            - name: Build du serveur du téléphone (web-backend)
+              run: pnpm exec nx run web-backend:build --output-style=static
+
+            - name: Build de la PWA hébergée (web:build-hosted)
+              run: pnpm exec nx run web:build-hosted --output-style=static
+
+            # La suite pilote Electron par _electron de Playwright : aucun navigateur à installer.
+            - name: Run Electron E2E Tests
+              run: pnpm nx run electron-backend-e2e:e2e --output-style=static -- --shard=${{ matrix.shard }}/10 --reporter=list,github,json
+
+            - name: Upload Electron Test Results
+              if: ${{ failure() }}
+              uses: actions/upload-artifact@v7
+              with:
+                  name: electron-e2e-${{ matrix.shard }}
+                  path: |
+                      dist/test-results/electron-backend-e2e/
+                  if-no-files-found: ignore
+                  retention-days: 7
+
+    # LE RELEVÉ (provisoire, la 2, 22 déc. 2026 ; notes/fenetre-2-plan-lourd/github-s4/poser-releve.cjs) : 3 e2e tombent ici aux
+    # runs n° 1 à 3, jamais sur le PC. Ce job dit pourquoi, en annotations ; il ne fait jamais tomber le run.
+    releve:
+        name: Relevé des 3 e2e de souris (provisoire)
+        runs-on: windows-latest
+        timeout-minutes: 30
+        continue-on-error: true
+        env:
+            IPTVNATOR_ALLOW_PRIVATE_NETWORK_URLS: '1'
+        steps:
+            - uses: actions/checkout@v7
+
+            - name: Install pnpm
+              uses: pnpm/action-setup@v6.1.0
+
+            - name: Setup Node.js
+              uses: actions/setup-node@v7
+              with:
+                  node-version-file: '.nvmrc'
+                  cache: 'pnpm'
+
+            - name: Install Dependencies
+              run: pnpm install --frozen-lockfile
+
             # Le relevé du survol (3O-GITHUB-RUN1-ROUGES-PUIS-NUIT-SUR-GITHUB-F2, 22 déc. 2026 à 01:27) : 3 e2e de survol ou de
             # glisser tombent ici aux runs n° 1 et 2, avec le même code (aurora-home-star:29, aurora-live-previous-channel:38,
             # os-color-scheme:229). La piste : la machine virtuelle n'a pas de souris, Chromium y répond « (hover: none) », et
@@ -151,9 +202,9 @@ jobs:
               continue-on-error: true
               shell: bash
               run: |
-                  s="${{ matrix.shard }}"
+                  s="relevé"
                   m=$(powershell -NoProfile -Command "Add-Type -AssemblyName System.Windows.Forms; 'MousePresent=' + [System.Windows.Forms.SystemInformation]::MousePresent + ' ; Win32_PointingDevice=' + @(Get-CimInstance Win32_PointingDevice).Count" 2>&1 | tr -d '\r' | tr '\n' ' ')
-                  echo "::notice title=Souris vue par Windows (tranche $s)::$m"
+                  echo "::notice title=Souris vue par Windows::$m"
                   cat > "$RUNNER_TEMP/releve-survol.cjs" <<'FIN'
                   const { app, BrowserWindow } = require('electron');
                   const mode = process.env.RELEVE_MODE || 'a';
@@ -190,33 +241,132 @@ jobs:
                       c=0; RELEVE_MODE=$mode RELEVE_SORTIE="$f" timeout 90 pnpm exec electron "$RUNNER_TEMP/releve-survol.cjs" > "$RUNNER_TEMP/electron-$mode.txt" 2>&1 || c=$?
                       r=$(cat "$f" 2>/dev/null | tr -d '\r' || true)
                       [ -n "$r" ] || r="aucune ligne (code $c) : $(tail -c 400 "$RUNNER_TEMP/electron-$mode.txt" | tr -d '\r' | tr '\n' ' ')"
-                      echo "::notice title=Survol vu par Electron, mode $mode (tranche $s)::$r"
+                      echo "::notice title=Survol vu par Electron, mode $mode::$r"
                   done
 
-            # Le serveur du téléphone : la cible e2e ne dépend que de electron-backend:build-e2e
-            # (apps/electron-backend-e2e/project.json:33-34 ; la cible de la l. 26 a aussi web-backend:build et web:build-hosted) ;
-            # sans eux, chaque e2e qui démarre le serveur tombe (« the server files missing (dist/apps/web-backend/main.cjs,
-            # dist/apps/hosted-pwa) » : 3 rouges au run n° 1, le 22 déc. 2026). Le PC les bâtit à part avant ses e2e Electron
-            # (passage-groupe.sh, batir_electron). Deux étapes : pwsh ne juge que le code de la dernière commande d'un bloc.
-            - name: Build du serveur du téléphone (web-backend)
-              run: pnpm exec nx run web-backend:build --output-style=static
+            - name: La carte de dépôt, et les 2 e2e de survol avec la souris déclarée
+              shell: bash
+              run: |
+                  cat > apps/electron-backend-e2e/src/releve-depot.e2e.ts <<'FIN'
+                  // LE RELEVÉ DE LA CARTE DE DÉPÔT (3O-GITHUB-RUN1-ROUGES-PUIS-NUIT-SUR-GITHUB-F2 ; la 2, 22 déc. 2026, 02:15) — jamais dans le
+                  // dépôt de l'app : le job « Relevé » du workflow le pose à côté des e2e, le joue une fois, et publie ses lignes.
+                  // os-color-scheme.e2e.ts:229 tombe sur les machines de GitHub aux runs n° 1 à 3 : la carte « dépose ton fichier » se referme
+                  // toute seule. Elle ne se referme que sur un pointermove, un blur de la fenêtre ou Échap (playlist-drop-zone.directive.ts) :
+                  // lequel arrive là-bas ? Trois façons, deux fois chacune : telle quelle ; les pointermove réels retenus ; et les blur aussi.
+                  import { appendFileSync } from 'node:fs';
+                  import {
+                      closeElectronApp,
+                      goToDashboard,
+                      launchElectronApp,
+                      openSources,
+                      test,
+                  } from './electron-test-fixtures';
 
-            - name: Build de la PWA hébergée (web:build-hosted)
-              run: pnpm exec nx run web:build-hosted --output-style=static
+                  const FACONS = ['telle quelle', 'sans pointermove', 'sans pointermove ni blur'];
 
-            # La suite pilote Electron par _electron de Playwright : aucun navigateur à installer.
-            - name: Run Electron E2E Tests
-              run: pnpm nx run electron-backend-e2e:e2e --output-style=static -- --shard=${{ matrix.shard }}/10 --reporter=list,github,json
-
-            - name: Upload Electron Test Results
-              if: ${{ failure() }}
-              uses: actions/upload-artifact@v7
-              with:
-                  name: electron-e2e-${{ matrix.shard }}
-                  path: |
-                      dist/test-results/electron-backend-e2e/
-                  if-no-files-found: ignore
-                  retention-days: 7
+                  test('relevé : ce qui referme la carte de dépôt', async ({ dataDir }) => {
+                      test.setTimeout(240_000);
+                      const sortie = process.env['RELEVE_DEPOT'];
+                      if (!sortie) throw new Error('RELEVE_DEPOT absent');
+                      const dire = (ligne: string) => appendFileSync(sortie, `${ligne}\n`);
+                      const app = await launchElectronApp(dataDir);
+                      const page = app.mainWindow;
+                      try {
+                          await page.emulateMedia({ colorScheme: 'dark' });
+                          await goToDashboard(page);
+                          await openSources(page);
+                          const fenetre = await app.electronApp.evaluate(
+                              ({ BrowserWindow, screen }) => {
+                                  const w = BrowserWindow.getAllWindows()[0];
+                                  const c = screen.getCursorScreenPoint();
+                                  const b = w.getContentBounds();
+                                  return {
+                                      focus: w.isFocused(),
+                                      fenetre: `${b.x},${b.y} ${b.width}x${b.height}`,
+                                      curseur: `${c.x},${c.y}`,
+                                      curseurDessus:
+                                          c.x >= b.x &&
+                                          c.x < b.x + b.width &&
+                                          c.y >= b.y &&
+                                          c.y < b.y + b.height,
+                                  };
+                              }
+                          );
+                          dire(`la fenêtre : ${JSON.stringify(fenetre)}`);
+                          for (const facon of [...FACONS, ...FACONS]) {
+                              const vu = await page.evaluate(async (mode) => {
+                                  const TYPES = ['pointermove', 'mousemove', 'blur', 'focus', 'keydown'];
+                                  const recus: string[] = [];
+                                  const t0 = performance.now();
+                                  const noter = (e: Event) => {
+                                      const m = e as MouseEvent;
+                                      const ou = 'clientX' in e ? ` ${m.clientX},${m.clientY} (${m.movementX},${m.movementY})` : '';
+                                      if (recus.length < 8)
+                                          recus.push(
+                                              `${e.type}${e.isTrusted ? '' : ' faux'} à ${Math.round(performance.now() - t0)} ms${ou}`
+                                          );
+                                      if (
+                                          (e.type === 'pointermove' && mode !== 'telle quelle') ||
+                                          (e.type === 'blur' && mode === 'sans pointermove ni blur')
+                                      )
+                                          e.stopImmediatePropagation();
+                                  };
+                                  for (const t of TYPES) window.addEventListener(t, noter, true);
+                                  const cible = document.querySelector('.workspace-shell');
+                                  if (!cible) throw new Error('.workspace-shell absent');
+                                  const dataTransfer = new DataTransfer();
+                                  dataTransfer.items.add(new File(['#EXTM3U'], 'channels.m3u'));
+                                  for (const type of ['dragenter', 'dragover'])
+                                      cible.dispatchEvent(
+                                          new DragEvent(type, {
+                                              bubbles: true,
+                                              cancelable: true,
+                                              dataTransfer,
+                                          })
+                                      );
+                                  let ouverte = -1;
+                                  let fermee = -1;
+                                  while (performance.now() - t0 < 3000) {
+                                      await new Promise((r) => setTimeout(r, 10));
+                                      const la = !!document.querySelector('.drop-overlay__card');
+                                      if (la && ouverte < 0) ouverte = Math.round(performance.now() - t0);
+                                      if (!la && ouverte >= 0) {
+                                          fermee = Math.round(performance.now() - t0);
+                                          break;
+                                      }
+                                  }
+                                  for (const t of TYPES) window.removeEventListener(t, noter, true);
+                                  const etat =
+                                      ouverte < 0
+                                          ? 'jamais vue'
+                                          : fermee < 0
+                                            ? 'ouverte 3 s, jamais refermée'
+                                            : `ouverte à ${ouverte} ms, refermée à ${fermee} ms`;
+                                  return `${etat} ; reçus : ${recus.join(' | ') || 'rien'} ; page au premier plan : ${document.hasFocus()}`;
+                              }, facon);
+                              dire(`${facon} : ${vu}`);
+                              await page.keyboard.press('Escape');
+                              await page.waitForTimeout(300);
+                          }
+                      } finally {
+                          await closeElectronApp(app);
+                      }
+                  });
+                  FIN
+                  l=apps/electron-backend-e2e/src/e2e-main-loader.cjs
+                  if grep -q primaryHoverType "$l"; then echo "::notice title=Souris déclarée::déjà dans le chargeur de ce commit"; else
+                      printf "\n%s\n" "app.commandLine.appendSwitch('blink-settings', 'primaryHoverType=2,availableHoverTypes=2,primaryPointerType=4,availablePointerTypes=4');" >> "$l"
+                      echo "::notice title=Souris déclarée::ajoutée au chargeur pour ce job seul"
+                  fi
+                  export RELEVE_DEPOT="$RUNNER_TEMP/depot.txt"; : > "$RELEVE_DEPOT"
+                  c=0; pnpm nx run electron-backend-e2e:e2e --output-style=static -- src/releve-depot.e2e.ts src/aurora-home-star.e2e.ts src/aurora-live-previous-channel.e2e.ts --retries=0 --reporter=list > releve.txt 2>&1 || c=$?
+                  tail -80 releve.txt
+                  [ -s "$RELEVE_DEPOT" ] || echo "aucune ligne (code $c)" >> "$RELEVE_DEPOT"
+                  while IFS= read -r ligne; do echo "::notice title=Carte de dépôt::$ligne"; done < "$RELEVE_DEPOT"
+                  r=$( { sed 's/\x1b\[[0-9;]*m//g' releve.txt | grep -aE '^ +(ok|x|✓|✘|-) +[0-9]+ |[0-9]+ (passed|failed|flaky)' || true; } | cut -c1-200 | awk 'BEGIN { ORS = "%0A" } { print }')
+                  echo "::warning title=Les 3 essais du relevé (code $c)::${r:-aucune ligne reconnue}"
+                  exit $c
+    # FIN DU RELEVÉ
 
     web-e2e:
         name: Web E2E Chromium (${{ matrix.shard }}/4)
