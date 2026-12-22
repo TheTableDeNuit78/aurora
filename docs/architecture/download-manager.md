@@ -352,9 +352,7 @@ available after restart and after the source archive expires.
   data is deleted. “Clear finished” communicates both outcomes and preserves
   playlist scope when the page is opened under a source route. VOD and episode
   detail views continue to render a paused download as an active Resume button
-  (`DownloadsService.isPaused()` / `resumeDownloadByContent()`). Pressed, it
-  reads as waiting its turn (`isResuming()`) until the list is read after
-  the engine's answer, the listed status untouched; a refusal is said. Artwork and
+  (`DownloadsService.isPaused()` / `resumeDownloadByContent()`). Artwork and
   titles on every completed card — movie, grouped series, and standalone
   episode alike — open the focused offline detail for that download; the
   explicit Play command in the poster's overflow menu still starts the local

@@ -1,0 +1,11 @@
+{
+ "source": "82f8cf353da6586c3713964be6c60fe5e64bfcf0",
+ "lots": [],
+ "verts": [
+  { "e2e": "apps/web-e2e/src/aurora-telephone-compte-plein.e2e.ts", "sorte": "web", "telephone": false, "images": ["film-coupe-reconnexion.png", "film-coupe-compte-plein.png"] }
+ ],
+ "fausses": [
+  { "id": "film-coupe-ecran-plein", "e2e": "apps/web-e2e/src/aurora-telephone-compte-plein.e2e.ts", "sorte": "web", "telephone": false, "nom": "le film coupé repart alors que la place est prise", "lieu": { "fichier": "apps/web-e2e/src/aurora-telephone-compte-plein.e2e.ts", "de": 393, "a": 415 } },
+  { "id": "film-coupe-ecran-avant", "e2e": "apps/web-e2e/src/aurora-telephone-compte-plein.e2e.ts", "sorte": "web", "telephone": false, "nom": "rien ne repart, comme l'ancien code", "lieu": { "fichier": "apps/web-e2e/src/aurora-telephone-compte-plein.e2e.ts", "de": 372, "a": 392 }, "images": ["film-coupe-reconnexion.png"] }
+ ]
+}

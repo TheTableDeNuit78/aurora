@@ -80,7 +80,6 @@ export function unifiedCollectionPageBed(
     const playlists = signal<PlaylistMeta[]>([]);
     const favoritesData = {
         isXtreamFavorite: jest.fn().mockResolvedValue(true),
-        membershipUid: (item: { uid: string }) => item.uid,
         addFavorite: jest.fn().mockResolvedValue(undefined),
         getFavorites: jest.fn().mockResolvedValue([]),
         clearFavorites: jest.fn().mockResolvedValue(undefined),

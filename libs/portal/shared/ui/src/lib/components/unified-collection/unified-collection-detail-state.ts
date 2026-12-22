@@ -10,7 +10,6 @@ import {
 } from '@angular/core';
 import { Router } from '@angular/router';
 import {
-    CATALOG_LIST_SEARCH,
     clearNavigationStateKeys,
     CollectionContentType,
     getOpenCollectionDetailItemState,
@@ -45,8 +44,6 @@ export interface CollectionDetailState {
         item: UnifiedCollectionItem,
         seriesResume?: SeriesResumeTarget | null
     ): void;
-    /** Open a title of the list: one step back is the list, as it was. */
-    openOverList(item: UnifiedCollectionItem): void;
     clear(): void;
     /**
      * The page the mini-player kept aside is on screen again. « Agrandir »
@@ -88,7 +85,6 @@ export function createCollectionDetailState(options: {
     page?: Element;
 }): CollectionDetailState {
     const router = inject(Router);
-    const listSearch = inject(CATALOG_LIST_SEARCH);
     const item = signal<UnifiedCollectionItem | null>(null);
     const seriesResume = signal<SeriesResumeTarget | null>(null);
     const pendingItem = signal(
@@ -128,17 +124,6 @@ export function createCollectionDetailState(options: {
         if (isCatalogUnavailable(next)) return;
         sheets.opening(next);
         show(next, nextSeriesResume);
-    };
-
-    /** What was typed goes into the list's entry before one covers it. */
-    const push = (next: UnifiedCollectionItem): void => {
-        listSearch?.keep?.();
-        pushOpenCollectionDetailState(next);
-    };
-
-    const openOverList = (next: UnifiedCollectionItem): void => {
-        push(next);
-        open(next);
     };
 
     const leave = (): void => {
@@ -181,7 +166,7 @@ export function createCollectionDetailState(options: {
         page: options.page,
         show: (left) => {
             // « Agrandir » over the list: one step back is the list again.
-            push(left.item);
+            pushOpenCollectionDetailState(left.item);
             show(left.item, left.seriesResume);
         },
     });
@@ -277,7 +262,6 @@ export function createCollectionDetailState(options: {
         sheets: sheets.all,
         canOpen,
         open,
-        openOverList,
         clear,
         pageBack,
         syncFromHistory,

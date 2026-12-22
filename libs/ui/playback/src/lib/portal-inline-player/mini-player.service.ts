@@ -25,7 +25,6 @@ import {
     takeOwnBack,
 } from './mini-player-full-entry';
 import { createMiniParking } from './mini-player-parking';
-import { tellPhoneApp } from './mini-player-phone-app';
 
 export { MINI_PARKING_CLASS } from './mini-player-parking';
 
@@ -164,7 +163,6 @@ export class MiniPlayerService {
             optional: true,
         }) as Partial<MiniPlayerHost> | null;
         host?.connectMiniPlayer?.(this);
-        tellPhoneApp(() => this.state() === 'full' && this.page === null);
         inject(DestroyRef).onDestroy(() => {
             if (runningKeeps === ownKeeps) {
                 runningKeeps = null;
