@@ -3,42 +3,7 @@
  "lots": [],
  "verts": [
   {
-   "e2e": "apps/web-e2e/src/aurora-telephone-direct-lecteur.e2e.ts",
-   "sorte": "web",
-   "telephone": false
-  },
-  {
-   "e2e": "apps/web-e2e/src/m3u-group-header.e2e.ts",
-   "sorte": "web",
-   "telephone": false
-  },
-  {
-   "e2e": "apps/web-e2e/src/m3u-movie-details.e2e.ts",
-   "sorte": "web",
-   "telephone": false
-  },
-  {
-   "e2e": "apps/web-e2e/src/mobile-layout.e2e.ts",
-   "sorte": "web",
-   "telephone": false
-  },
-  {
    "e2e": "apps/web-e2e/src/stalker.e2e.ts",
-   "sorte": "web",
-   "telephone": false
-  },
-  {
-   "e2e": "apps/web-e2e/src/ui-consistency.e2e.ts",
-   "sorte": "web",
-   "telephone": false
-  },
-  {
-   "e2e": "apps/web-e2e/src/xtream-live-sidebar.e2e.ts",
-   "sorte": "web",
-   "telephone": false
-  },
-  {
-   "e2e": "apps/web-e2e/src/xtream.e2e.ts",
    "sorte": "web",
    "telephone": false
   }
@@ -50,7 +15,7 @@
    "sorte": "web",
    "telephone": false,
    "ligne": 181,
-   "fois": 40,
+   "fois": 100,
    "workers": 2
   }
  ]
