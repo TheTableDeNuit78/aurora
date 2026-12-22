@@ -52,6 +52,8 @@ export interface AudioRelayInspection {
     readonly subtitles?: readonly AudioRelaySubtitleTrack[];
     /** C416 A: its sound tracks, once read (the phone's menu « Langue »). */
     readonly audioTracks?: readonly AudioRelayAudioTrack[];
+    /** Their codecs, in the file's order (5-FILM-SON-RETENU), once read. */
+    readonly audioCodecs?: readonly string[];
 }
 
 /** What the server needs of a spawned ffmpeg; `ChildProcess` fits it. */
@@ -233,19 +235,19 @@ export class AudioRelayServer {
                 settled = true;
                 clearTimeout(timer);
                 const read = verdict !== 'unknown';
+                const probe = read ? parseAudioRelayProbe(stderr) : null;
                 resolve({
                     verdict,
                     durationSeconds: read
                         ? parseAudioRelayDuration(stderr)
                         : null,
                     bitRateKbps: read ? parseAudioRelayBitRate(stderr) : null,
-                    video: read
-                        ? (parseAudioRelayProbe(stderr)?.video ?? null)
-                        : null,
+                    video: probe?.video ?? null,
                     ...(read && this.deps.filmSubtitles === true
                         ? listedSubtitles(stderr)
                         : {}),
                     ...(read ? listedAudioTracks(stderr) : {}),
+                    ...(probe ? { audioCodecs: probe.audio } : {}),
                 });
             };
             let child: RelayProcess;

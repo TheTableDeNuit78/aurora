@@ -326,6 +326,8 @@ describe('listAudioRelayTracks (C416 A)', () => {
             verdict: 'relay',
             durationSeconds: null,
             subtitles: read,
+            // 5-FILM-SON-RETENU: and every sound's codec, for its resume row.
+            audioCodecs: ['ac3', 'aac'],
         });
 
         const result = await openAudioRelay(
@@ -338,6 +340,7 @@ describe('listAudioRelayTracks (C416 A)', () => {
             ok: true,
             token: 'tok',
             url: 'http://127.0.0.1:5000/audio-relay/tok',
+            audioCodecs: ['ac3', 'aac'],
             subtitleTracks: [],
         });
         expect(

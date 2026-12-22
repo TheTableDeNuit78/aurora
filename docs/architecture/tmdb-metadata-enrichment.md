@@ -732,6 +732,12 @@ tmdb_metadata (
 )
 ```
 
+The cards' names (`cardTitle:<provider's name>` rows with a payload) have a
+partial index of their own, `tmdb_metadata_card_titles`: they are the first
+read of every start (`getTmdbCardTitles`), and Home waits behind it. SQLite
+takes that index only for a query that writes its condition out (the two key
+bounds and `payload IS NOT NULL`); a `LIKE 'cardTitle:%'` walks the table.
+
 TTLs (enforced at read time in `TmdbCacheService.isFresh`): details and
 positive matches 30 days, negative matches 7 days.
 

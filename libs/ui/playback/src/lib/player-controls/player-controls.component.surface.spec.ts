@@ -118,53 +118,43 @@ describe('PlayerControlsComponent surface, fullscreen and shortcuts', () => {
             expect(component.controlsAreVisible()).toBe(true);
         });
 
-        it('does not toggle playback from the surface while loading', () => {
-            setState({ status: 'loading' });
-            fixture.detectChanges();
-
-            surface.dispatchEvent(new MouseEvent('click', { bubbles: true }));
-            setState({ status: 'playing' });
-            fixture.detectChanges();
-
-            expect(fake.commands.togglePlay).not.toHaveBeenCalled();
-        });
-
-        it('a click pauses at once; a double-click undoes it, even if the film starts loading in between, and toggles fullscreen', () => {
-            setCapabilities({ fullscreen: true });
-            setState({ status: 'playing' });
-            fixture.detectChanges();
-
-            surface.dispatchEvent(
-                new MouseEvent('click', { bubbles: true, detail: 1 })
-            );
-            expect(fake.commands.togglePlay).toHaveBeenCalledTimes(1);
-
-            setState({ status: 'loading' });
-            fixture.detectChanges();
-            surface.dispatchEvent(
-                new MouseEvent('click', { bubbles: true, detail: 2 })
-            );
-            surface.dispatchEvent(
-                new MouseEvent('dblclick', { bubbles: true, detail: 2 })
-            );
-
-            expect(fake.commands.togglePlay).toHaveBeenCalledTimes(2);
-            expect(requestFullscreen).toHaveBeenCalledTimes(1);
-        });
-
-        it('a click restarts a finished film only once no second click can follow', () => {
+        it('toggles play after a short delay on a plain viewport click', () => {
             jest.useFakeTimers();
-            setState({ status: 'ended' });
-            fixture.detectChanges();
-
             surface.dispatchEvent(new MouseEvent('click', { bubbles: true }));
             expect(fake.commands.togglePlay).not.toHaveBeenCalled();
 
-            jest.advanceTimersByTime(500);
+            jest.advanceTimersByTime(250);
             expect(fake.commands.togglePlay).toHaveBeenCalledTimes(1);
+        });
+
+        it('does not toggle playback from the surface while loading', () => {
+            jest.useFakeTimers();
+            setState({ status: 'loading' });
+            fixture.detectChanges();
+
+            surface.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+            setState({ status: 'playing' });
+            fixture.detectChanges();
+            jest.advanceTimersByTime(250);
+
+            expect(fake.commands.togglePlay).not.toHaveBeenCalled();
+        });
+
+        it('does not toggle playback if loading starts during the click delay', () => {
+            jest.useFakeTimers();
+            setState({ status: 'playing' });
+            fixture.detectChanges();
+
+            surface.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+            setState({ status: 'loading' });
+            fixture.detectChanges();
+            jest.advanceTimersByTime(250);
+
+            expect(fake.commands.togglePlay).not.toHaveBeenCalled();
         });
 
         it('detaches surface interactions while controls are disabled', () => {
+            jest.useFakeTimers();
             setCapabilities({ fullscreen: true });
             const reveal = jest.spyOn(component, 'reveal');
             fixture.componentRef.setInput('showControls', false);
@@ -175,13 +165,30 @@ describe('PlayerControlsComponent surface, fullscreen and shortcuts', () => {
             surface.dispatchEvent(
                 new MouseEvent('dblclick', { bubbles: true })
             );
+            jest.advanceTimersByTime(1000);
 
             expect(reveal).not.toHaveBeenCalled();
             expect(fake.commands.togglePlay).not.toHaveBeenCalled();
             expect(requestFullscreen).not.toHaveBeenCalled();
         });
 
+        it('a double-click cancels the pending pause and toggles fullscreen', () => {
+            jest.useFakeTimers();
+            setCapabilities({ fullscreen: true });
+            fixture.detectChanges();
+
+            surface.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+            surface.dispatchEvent(
+                new MouseEvent('dblclick', { bubbles: true })
+            );
+            jest.advanceTimersByTime(1000);
+
+            expect(fake.commands.togglePlay).not.toHaveBeenCalled();
+            expect(requestFullscreen).toHaveBeenCalledTimes(1);
+        });
+
         it('ignores clicks and double-clicks on interactive elements', () => {
+            jest.useFakeTimers();
             setCapabilities({ fullscreen: true });
             fixture.detectChanges();
             const button = document.createElement('button');
@@ -189,16 +196,19 @@ describe('PlayerControlsComponent surface, fullscreen and shortcuts', () => {
 
             button.dispatchEvent(new MouseEvent('click', { bubbles: true }));
             button.dispatchEvent(new MouseEvent('dblclick', { bubbles: true }));
+            jest.advanceTimersByTime(1000);
 
             expect(fake.commands.togglePlay).not.toHaveBeenCalled();
             expect(requestFullscreen).not.toHaveBeenCalled();
         });
 
         it('a click while a menu is open dismisses it instead of pausing', () => {
+            jest.useFakeTimers();
             component.toggleMenu('settings');
             expect(component.anyMenuOpen()).toBe(true);
 
             surface.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+            jest.advanceTimersByTime(1000);
 
             expect(component.anyMenuOpen()).toBe(false);
             expect(fake.commands.togglePlay).not.toHaveBeenCalled();
