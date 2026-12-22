@@ -1,0 +1,52 @@
+{
+ "source": "2e354ccf0487360ac1ba62d1d3bc1244fc4db6a8",
+ "lots": [
+  "commit",
+  "coches-master-2.json",
+  "coches-2203.json",
+  "coches-2225.json"
+ ],
+ "base": "c929d1884044c0ea978e9e17f07303d28990504c",
+ "copie": null,
+ "verts": [],
+ "fausses": [],
+ "petits": {
+  "verts": [
+   "apps/electron-backend/src/app/database/operations/phone-catalog-french-box.spec.ts",
+   "apps/electron-backend/src/app/database/phone-catalog.sqlite.spec.ts",
+   "apps/electron-backend/src/app/events/epg-query.service.spec.ts",
+   "apps/electron-backend/src/app/events/epg-query.service.sqlite.spec.ts",
+   "apps/electron-backend/src/app/events/epg.events.spec.ts",
+   "apps/electron-backend/src/app/services/hosted-catalog-push.spec.ts",
+   "apps/electron-backend/src/app/workers/database-worker-french-content-only.spec.ts",
+   "apps/web/src/app/app.component.spec.ts",
+   "apps/web/src/app/entrance-first-frame.spec.ts",
+   "apps/web/src/app/xtream-waited-arrivals.spec.ts",
+   "libs/portal/downloads/feature/src/lib/downloads.component.spec.ts",
+   "libs/portal/shared/data-access/src/lib/multi-source/vod-source-resolver.service.spec.ts",
+   "libs/portal/xtream/data-access/src/lib/services/xtream-api.service.stale-short-epg.spec.ts",
+   "libs/portal/xtream/data-access/src/lib/stores/xtream-sheet-prefetch.spec.ts",
+   "libs/portal/xtream/feature/src/lib/search-results/search-results-phone.spec.ts",
+   "libs/portal/xtream/feature/src/lib/search-results/search-results.component.spec.ts",
+   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-download-queue.spec.ts",
+   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-route.actions.spec.ts",
+   "libs/portal/xtream/feature/src/lib/vod-details/vod-multi-source-host-pin.spec.ts",
+   "libs/services/src/lib/downloads.service.spec.ts",
+   "libs/services/src/lib/tmdb/tmdb-cache.service.spec.ts",
+   "libs/services/src/lib/tmdb/tmdb-trending.service.spec.ts",
+   "libs/shared/tmdb/src/lib/tmdb-client.spec.ts",
+   "libs/shared/tmdb/src/lib/tmdb-collection-client.spec.ts",
+   "libs/shared/tmdb/src/lib/tmdb-namesakes.fiche.spec.ts",
+   "libs/ui/components/src/lib/channel-list-container/channel-list-container.component.spec.ts",
+   "libs/ui/components/src/lib/season-container/season-container.component.spec.ts",
+   "libs/ui/components/src/lib/vod-sources/vod-sources-menu.component.spec.ts",
+   "libs/ui/playback/src/lib/portal-inline-player/inline-player-mini.component.spec.ts",
+   "libs/ui/playback/src/lib/portal-inline-player/portal-inline-player-phone.spec.ts",
+   "libs/workspace/dashboard/data-access/src/lib/dashboard-hidden-titles.util.spec.ts",
+   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-rail.component.spec.ts",
+   "libs/workspace/shell/util/src/lib/workspace-scroll-memory.service.spec.ts"
+  ],
+  "fausses": [],
+  "formes": []
+ }
+}
