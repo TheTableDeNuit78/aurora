@@ -38,6 +38,11 @@ export interface CollectionDetailState {
         seriesResume?: SeriesResumeTarget | null
     ): void;
     clear(): void;
+    /**
+     * Keep the open item when the rows are read again, though the entry says
+     * nothing of it: the mini-player brought the page back by its address.
+     */
+    hold(): void;
     /** Open, keep, or close the inline detail per the history entry. */
     syncFromHistory(): void;
 }
@@ -62,6 +67,12 @@ export function createCollectionDetailState(options: {
     onOpen: (contentType: CollectionContentType) => void;
     /** The detail closed: fall back to a tab that still has rows. */
     onClear: () => void;
+    /**
+     * False while the mini-player keeps the page aside, alive: the history
+     * entry is then another page's, and says nothing of this detail, whose
+     * player goes on.
+     */
+    isOnScreen?: () => boolean;
 }): CollectionDetailState {
     const router = inject(Router);
     const item = signal<UnifiedCollectionItem | null>(null);
@@ -139,7 +150,10 @@ export function createCollectionDetailState(options: {
         });
     });
 
+    let held = false;
     const syncFromHistory = (): void => {
+        if (options.isOnScreen?.() === false) return;
+        held = false;
         const detailState = getOpenCollectionDetailItemState(
             window.history.state
         );
@@ -170,7 +184,14 @@ export function createCollectionDetailState(options: {
 
     effect(() => {
         options.items();
-        if (!options.isLoading()) untracked(syncFromHistory);
+        if (options.isLoading()) return;
+        untracked(() => {
+            const holds =
+                held &&
+                item() &&
+                !getOpenCollectionDetailItemState(window.history.state);
+            if (!holds) syncFromHistory();
+        });
     });
 
     return {
@@ -196,6 +217,7 @@ export function createCollectionDetailState(options: {
         canOpen,
         open,
         clear,
+        hold: () => (held = true),
         syncFromHistory,
     };
 }
