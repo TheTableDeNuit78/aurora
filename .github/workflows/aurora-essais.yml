@@ -215,7 +215,7 @@ jobs:
 
     # LES LONGS D'ABORD (3O-GITHUB-JEST-EN-TRANCHES-F2, 22 déc. 2026) : GitHub ne nous donne que 13 ou 14 machines à la fois, et
     # les sert dans l'ordre où les jobs naissent. Un job qui a « needs » ne naît qu'à la fin de celui qu'il attend : les courts
-    # (lint et types, jest, le téléphone) naissent donc après les tranches Electron et web, et bouchent les trous de la fin.
+    # (lint et types, jest) naissent donc après les tranches Electron et web, et bouchent les trous de la fin.
     depart:
         name: Départ des essais courts
         # après le partage, comme les longs : né avant eux, il ferait passer les courts devant ; un partage tombé ne les retient pas
@@ -697,7 +697,9 @@ jobs:
 
     telephone-synchro-e2e:
         name: E2E du téléphone relié au PC
-        needs: depart
+        # un long : 10 min 50 s ; né avec les courts, il finissait le run (n° 47 et n° 53). Un partage tombé ne le retient pas.
+        needs: partage-e2e
+        if: ${{ !cancelled() && !startsWith(github.event.head_commit.message, 'Voie courte') && !startsWith(github.event.head_commit.message, 'Releve') }}
         runs-on: windows-latest
         timeout-minutes: 60
         env:
