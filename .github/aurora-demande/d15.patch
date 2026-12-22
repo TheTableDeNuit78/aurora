@@ -1,0 +1,12 @@
+diff --git a/libs/workspace/dashboard/data-access/src/lib/dashboard-data.service.ts b/libs/workspace/dashboard/data-access/src/lib/dashboard-data.service.ts
+index 4bd5acb..88ec5ee 100644
+--- a/libs/workspace/dashboard/data-access/src/lib/dashboard-data.service.ts
++++ b/libs/workspace/dashboard/data-access/src/lib/dashboard-data.service.ts
+@@ -1359,7 +1359,6 @@ export class DashboardDataService {
+                 item.playlist_id
+             );
+             if (!saved) throw new Error('The history could not be saved');
+-            noteCollectionWrite('recent');
+         } else {
+             await this.xtreamDataSource.removeRecentItem(
+                 {

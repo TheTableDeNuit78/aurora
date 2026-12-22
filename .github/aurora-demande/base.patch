@@ -1,657 +1,2985 @@
-diff --git a/apps/electron-backend/src/app/database/operations/tmdb.operations.spec.ts b/apps/electron-backend/src/app/database/operations/tmdb.operations.spec.ts
-index ad647329..94ded9e3 100644
---- a/apps/electron-backend/src/app/database/operations/tmdb.operations.spec.ts
-+++ b/apps/electron-backend/src/app/database/operations/tmdb.operations.spec.ts
-@@ -1,6 +1,4 @@
- import type { TmdbCacheEntry } from '@iptvnator/shared/interfaces';
--import type { SQL } from 'drizzle-orm';
--import { SQLiteSyncDialect } from 'drizzle-orm/sqlite-core';
- import type { AppDatabase } from '../database.types';
+diff --git a/apps/web/src/app/services/activity-disable-transition.spec.ts b/apps/web/src/app/services/activity-disable-transition.spec.ts
+index c17ce727..b146cef5 100644
+--- a/apps/web/src/app/services/activity-disable-transition.spec.ts
++++ b/apps/web/src/app/services/activity-disable-transition.spec.ts
+@@ -2,7 +2,6 @@ import { signal } from '@angular/core';
+ import { TestBed } from '@angular/core/testing';
+ import { RuntimeCapabilitiesService } from '@iptvnator/services';
+ import { PwaXtreamDataSource } from '@iptvnator/portal/xtream/data-access';
+-import { collectionWriteStamp } from '@iptvnator/portal/shared/util';
+ import { activityDataSourceFactory } from './activity-sync.providers';
+ import { ActivitySyncClient } from '@iptvnator/services/activity-sync';
+ import { prepareSourceConnection } from '@iptvnator/services/source-sync/connection';
+@@ -796,43 +795,6 @@ describe('retryable activity disable transition', () => {
+         expect(f.rows()[0].positionSeconds).toBe(55);
+         expect(f.request).not.toHaveBeenCalled();
+     });
+-    // 5-AUTRES-ECRANS-F1: the rows Favourites and the history kept.
+-    it('outdates the kept lists once a favorite or a history row is written, never on a reading', async () => {
+-        let done!: () => void;
+-        const raw = {
+-            addFavorite: () => new Promise<void>((resolve) => (done = resolve)),
+-            clearRecentItems: async () => {
+-                throw new Error('Synthetic refused write');
+-            },
+-            getRecentItems: async () => [],
+-        };
+-        TestBed.configureTestingModule({
+-            providers: [
+-                {
+-                    provide: RuntimeCapabilitiesService,
+-                    useValue: { supportsXtreamSqliteDataSource: false },
+-                },
+-                { provide: PwaXtreamDataSource, useValue: raw },
+-            ],
+-        });
+-        const source = TestBed.runInInjectionContext(activityDataSourceFactory);
+-        const before = collectionWriteStamp('recent');
+-        await source.getRecentItems('synthetic-source');
+-        const adding = source.addFavorite(
+-            { id: 42, providerId: 42, type: 'movie' },
+-            'synthetic-source'
+-        );
+-        expect(collectionWriteStamp('recent')).toBe(before);
+-
+-        done();
+-        await adding;
+-        const added = collectionWriteStamp('recent');
+-        expect(added).not.toBe(before);
+-        await expect(
+-            source.clearRecentItems('synthetic-source')
+-        ).rejects.toThrow('Synthetic refused write');
+-        expect(collectionWriteStamp('recent')).not.toBe(added);
+-    });
+     it('keeps actions during a paused transition local and preserves them on retry', async () => {
+         const f = fixture();
+         const { runtime } = f.makeRuntime();
+diff --git a/apps/web/src/app/services/activity-sync.providers.ts b/apps/web/src/app/services/activity-sync.providers.ts
+index 5487bcc4..fd182701 100644
+--- a/apps/web/src/app/services/activity-sync.providers.ts
++++ b/apps/web/src/app/services/activity-sync.providers.ts
+@@ -8,10 +8,6 @@ import {
+     type PlaybackPositionData,
+ } from '@iptvnator/shared/interfaces';
+ import { EnvironmentInjector, inject } from '@angular/core';
+-import {
+-    noteCollectionWrite,
+-    type CollectionWriteKind,
+-} from '@iptvnator/portal/shared/util/tokens';
  import {
-     clearTmdbMetadata,
-@@ -116,23 +114,17 @@ describe('tmdb.operations', () => {
- describe('tmdb cache maintenance', () => {
-     function createStatsDb(rows: unknown[]) {
-         const all = jest.fn().mockResolvedValue(rows);
--        const run = jest.fn().mockResolvedValue({ changes: rows.length });
-+        const run = jest.fn().mockResolvedValue(undefined);
-         return { db: { all, run } as unknown as AppDatabase, all, run };
-     }
+     xtreamDataSourceFactory,
+     type IXtreamDataSource,
+@@ -20,13 +16,6 @@ import { activityEnabled } from './activity-consent';
+ import type { ActivitySyncRuntime } from './activity-sync-runtime';
  
-     it('reports entry count and payload bytes', async () => {
--        const { db, all } = createStatsDb([{ entries: 42, bytes: 123456 }]);
-+        const { db } = createStatsDb([{ entries: 42, bytes: 123456 }]);
+ const runtimes = new WeakMap<EnvironmentInjector, ActivitySyncRuntime>();
+-const COLLECTION_WRITES: Readonly<Record<string, CollectionWriteKind>> = {
+-    addFavorite: 'favorites',
+-    removeFavorite: 'favorites',
+-    addRecentItem: 'recent',
+-    removeRecentItem: 'recent',
+-    clearRecentItems: 'recent',
+-};
  
-         await expect(getTmdbCacheStats(db)).resolves.toEqual({
-             entries: 42,
-             bytes: 123456,
-         });
--        // 5-GESTES-F1: sized without loading 155,000 payloads. A cast, or
--        // LENGTH() on a blob, would hold the worker again.
--        const [query] = all.mock.calls[0] as [SQL];
--        const text = new SQLiteSyncDialect().sqlToQuery(query).sql;
--        expect(text).toContain('SUM(OCTET_LENGTH(payload))');
--        expect(text).not.toMatch(/CAST/i);
-     });
- 
-     it('reports zeroes for an empty table', async () => {
-@@ -154,15 +146,13 @@ describe('tmdb cache maintenance', () => {
-         });
-     });
- 
--    it('deletes every row and reports how many there were, sizing none first', async () => {
--        const { db, run, all } = createStatsDb([]);
--        run.mockResolvedValueOnce({ changes: 7 });
-+    it('deletes every row and reports how many there were', async () => {
-+        const { db, run } = createStatsDb([{ entries: 7, bytes: 900 }]);
- 
-         await expect(clearTmdbMetadata(db)).resolves.toEqual({
-             success: true,
-             deleted: 7,
-         });
-         expect(run).toHaveBeenCalledTimes(1);
--        expect(all).not.toHaveBeenCalled();
-     });
- });
-diff --git a/apps/electron-backend/src/app/database/operations/tmdb.operations.ts b/apps/electron-backend/src/app/database/operations/tmdb.operations.ts
-index 512707e0..ae0a37c4 100644
---- a/apps/electron-backend/src/app/database/operations/tmdb.operations.ts
-+++ b/apps/electron-backend/src/app/database/operations/tmdb.operations.ts
-@@ -73,10 +73,8 @@ export async function setTmdbMetadata(
- }
+ export function activityDataSourceFactory(): IXtreamDataSource {
+     const injector = inject(EnvironmentInjector);
+@@ -36,17 +25,6 @@ export function activityDataSourceFactory(): IXtreamDataSource {
+             if (typeof value !== 'function') return value;
+             const local = value.bind(target);
+             const method = String(key);
+-            /** Told once written, or refused: the pages kept their rows before. */
+-            const noted =
+-                (call: (...args: unknown[]) => Promise<unknown>) =>
+-                async (...args: unknown[]) => {
+-                    try {
+-                        return await call(...args);
+-                    } finally {
+-                        const kind = COLLECTION_WRITES[method];
+-                        if (kind) noteCollectionWrite(kind);
+-                    }
+-                };
+             if (
+                 [
+                     'getFavorites',
+@@ -55,11 +33,10 @@ export function activityDataSourceFactory(): IXtreamDataSource {
+                     'isFavorite',
+                 ].includes(method)
+             )
+-                return noted((...args) =>
++                return (...args: unknown[]) =>
+                     favoritesProfileUsed()
+                         ? invokeFavorites(injector, target, method, args)
+-                        : local(...args)
+-                );
++                        : local(...args);
+             if (
+                 [
+                     'getRecentItems',
+@@ -68,11 +45,10 @@ export function activityDataSourceFactory(): IXtreamDataSource {
+                     'clearRecentItems',
+                 ].includes(method)
+             )
+-                return noted((...args) =>
++                return (...args: unknown[]) =>
+                     historyProfileUsed()
+                         ? invokeHistory(injector, target, method, args)
+-                        : local(...args)
+-                );
++                        : local(...args);
+             if (!method.includes('PlaybackPosition')) return local;
+             return async (...args: unknown[]) => {
+                 const existing = runtimes.get(injector);
+diff --git a/apps/web/src/app/services/history-adapters.spec.ts b/apps/web/src/app/services/history-adapters.spec.ts
+index 64308d97..c7a42716 100644
+--- a/apps/web/src/app/services/history-adapters.spec.ts
++++ b/apps/web/src/app/services/history-adapters.spec.ts
+@@ -5,7 +5,6 @@ import {
+     UnifiedFavoritesDataService,
+     UnifiedRecentDataService,
+ } from '@iptvnator/portal/shared/data-access';
+-import { ClickedStars } from '@iptvnator/portal/shared/util';
+ import { signal } from '@angular/core';
+ import { of } from 'rxjs';
+ import { HistorySyncClient } from '@iptvnator/services/history-sync';
+@@ -234,11 +233,6 @@ describe('history provider projections', () => {
+                     isLoading: signal(true),
+                     isFirstLoad: signal(true),
+                     favoriteUidSet: signal(new Set<string>()),
+-                    heartsKnown: signal(false),
+-                    clickedStars: new ClickedStars(),
+-                    heartWrites: new Map(),
+-                    heartsWritten: 0,
+-                    ownChanges: 0,
+                     reloadIndicator: {
+                         begin: () => undefined,
+                         settle: () => undefined,
+@@ -252,7 +246,6 @@ describe('history provider projections', () => {
+                 portalType: 'stalker',
+             });
+             expect(items).toHaveLength(2);
+-            await collection.heartsRead();
+             const live = items!.find((item) => item.contentType === 'live')!;
+             const movie = items!.find((item) => item.contentType === 'movie')!;
+             expect(collection.favoriteUidSet().has(live.uid)).toBe(true);
+@@ -438,10 +431,6 @@ describe('history provider projections', () => {
+                 Object.create(UnifiedCollectionDataService.prototype),
+                 {
+                     favoriteUidSet: signal(new Set<string>()),
+-                    clickedStars: new ClickedStars(),
+-                    heartWrites: new Map(),
+-                    heartsWritten: 0,
+-                    ownChanges: 0,
+                     favoritesData: favorites,
+                 }
+             ) as UnifiedCollectionDataService;
+diff --git a/libs/portal/catalog/feature/src/lib/category-content-view/catalog-list-place.ts b/libs/portal/catalog/feature/src/lib/category-content-view/catalog-list-place.ts
+index 16bb8749..187e415c 100644
+--- a/libs/portal/catalog/feature/src/lib/category-content-view/catalog-list-place.ts
++++ b/libs/portal/catalog/feature/src/lib/category-content-view/catalog-list-place.ts
+@@ -6,12 +6,12 @@ import { newListScrollTop, scrollForNewList } from './catalog-new-list-scroll';
+ const KEPT = 8;
  
  /**
-- * Row count and payload size for the settings panel. `OCTET_LENGTH()` gives
-- * bytes (`LENGTH()` on TEXT counts characters) without loading the payload:
-- * a cast to BLOB read each of them in full, and the worker, which serves one
-- * request at a time, was held meanwhile (5-GESTES-F1).
-+ * Row count and payload size for the settings panel. `LENGTH()` on TEXT
-+ * counts CHARACTERS, so the cast to BLOB is what makes this bytes.
-  * Negative-match rows have a NULL payload; SUM skips them.
+- * 3R-FILMS-CATEGORIE-OUVERTE-AU-MILIEU-F5: a page left right after a pick (on
+- * Stalker, « Tout » and a category are two routes, the page built again
+- * between them) goes before the frame that places the new list: its own
+- * offset is saved in the new list's name, and the category opened as far down
+- * as « Tout » had gone. The lists a page left so are kept here, for the page
+- * that shows them to place them.
++ * 3R-FILMS-CATEGORIE-OUVERTE-AU-MILIEU-F5: « Tout » and a category are routes
++ * of their own, the page built again between them (`catalog-page-entrance.ts`).
++ * Their code once loaded, the old page goes before the frame that places the
++ * new list: its own offset is saved in the new list's name, and the category
++ * opened as far down as « Tout » had gone. The lists a page left so are kept
++ * here, for the page that shows them to place them.
   */
- export async function getTmdbCacheStats(
-@@ -85,7 +83,7 @@ export async function getTmdbCacheStats(
-     const rows = (await db.all(sql`
-         SELECT
-             COUNT(*) AS entries,
--            COALESCE(SUM(OCTET_LENGTH(payload)), 0) AS bytes
-+            COALESCE(SUM(LENGTH(CAST(payload AS BLOB))), 0) AS bytes
-         FROM tmdb_metadata
-     `)) as { entries: number; bytes: number }[];
- 
-@@ -103,6 +101,7 @@ export async function getTmdbCacheStats(
- export async function clearTmdbMetadata(
-     db: AppDatabase
- ): Promise<{ success: boolean; deleted: number }> {
--    const { changes } = await db.run(sql`DELETE FROM tmdb_metadata`);
--    return { success: true, deleted: changes };
-+    const { entries } = await getTmdbCacheStats(db);
-+    await db.run(sql`DELETE FROM tmdb_metadata`);
-+    return { success: true, deleted: entries };
- }
-diff --git a/apps/web/src/app/settings/settings-favorites-section.component.spec.ts b/apps/web/src/app/settings/settings-favorites-section.component.spec.ts
-index 8d7dc52c..669875b1 100644
---- a/apps/web/src/app/settings/settings-favorites-section.component.spec.ts
-+++ b/apps/web/src/app/settings/settings-favorites-section.component.spec.ts
-@@ -52,11 +52,7 @@ describe('independent favorite settings consent', () => {
-     });
-     it('shows preview counts without importing and imports only after an explicit action', async () => {
-         const f = fixture();
--        const previewed = f.component.previewImport();
--        // 5-GESTES-F1: the buttons answer the click, not the server.
--        expect(f.component.busy()).toBe(true);
--        await previewed;
--        expect(f.component.busy()).toBe(false);
-+        await f.component.previewImport();
-         expect(f.component.count()).toBe(1);
-         expect(f.runtime.importFavorites).not.toHaveBeenCalled();
-         await f.component.importFavorites();
-diff --git a/apps/web/src/app/settings/settings-hosted-server.component.spec.ts b/apps/web/src/app/settings/settings-hosted-server.component.spec.ts
-index a856420d..80155e33 100644
---- a/apps/web/src/app/settings/settings-hosted-server.component.spec.ts
-+++ b/apps/web/src/app/settings/settings-hosted-server.component.spec.ts
-@@ -54,9 +54,6 @@ describe('hosted server settings', () => {
-         expect(component.shareLan()).toBe(false);
-         control.mockResolvedValueOnce({ state: 'running', localUrl });
-         component.start();
--        // 5-GESTES-F1: the card answers the click, not the server.
--        expect(component.busy()).toBe(true);
--        expect(component.status().state).toBe('starting');
-         component.start();
-         expect(control.mock.calls).toEqual([['status'], [{ start: true }]]);
-         await jest.advanceTimersByTimeAsync(0);
-@@ -64,10 +61,6 @@ describe('hosted server settings', () => {
-             state: 'running',
-             localUrl,
-         });
--        const stopped = component.control('stop');
--        expect(component.status().state).toBe('stopping');
--        await stopped;
--        expect(component.status().state).toBe('stopped');
-     });
- 
-     // C531 A (Hugo #2347): its « Comment lancer un serveur sur cet
-diff --git a/libs/portal/downloads/feature/src/lib/downloads.component.spec.ts b/libs/portal/downloads/feature/src/lib/downloads.component.spec.ts
-index 8364c495..bb0a3aa2 100644
---- a/libs/portal/downloads/feature/src/lib/downloads.component.spec.ts
-+++ b/libs/portal/downloads/feature/src/lib/downloads.component.spec.ts
-@@ -11,13 +11,7 @@ import {
-     type ParamMap,
-     Router,
- } from '@angular/router';
--import { MockStore, provideMockStore } from '@ngrx/store/testing';
- import { TranslateModule, TranslateService } from '@ngx-translate/core';
--import {
--    selectAllPlaylistsMeta,
--    selectPlaylistsLoadFailed,
--    selectPlaylistsLoadingFlag,
--} from '@iptvnator/m3u-state';
+ @Injectable({ providedIn: 'root' })
+ export class CatalogUnplacedLists {
+diff --git a/libs/portal/catalog/feature/src/lib/category-content-view/catalog-page-entrance.ts b/libs/portal/catalog/feature/src/lib/category-content-view/catalog-page-entrance.ts
+index 6184f444..03383fae 100644
+--- a/libs/portal/catalog/feature/src/lib/category-content-view/catalog-page-entrance.ts
++++ b/libs/portal/catalog/feature/src/lib/category-content-view/catalog-page-entrance.ts
+@@ -16,11 +16,10 @@ export function catalogPageOf(url: string): string | null {
+  * Whether the page arrives from elsewhere: the old Films and Series came in
+  * as the old `.page` (`fadeUp`, 220ms; films.md:84-85, series.md:172-173,
+  * communs.md:220-224) once a visit — a category, « Tout » or a closed sheet
+- * stayed on the same page. Here a sheet (`vod/:categoryId/:id`) is a route
+- * of its own — on Stalker, « Tout » (`vod`) and a category
+- * (`vod/:categoryId`) are two as well —, so the page is built again after
+- * it: it comes in only when the address it leaves is not this page's. The
+- * app's first page comes in.
++ * stayed on the same page. Here « Tout » (`vod`), a category
++ * (`vod/:categoryId`) and a sheet (`vod/:categoryId/:id`) are routes of
++ * their own, so the page is built again between them: it comes in only when
++ * the address it leaves is not this page's. The app's first page comes in.
+  */
+ export function arrivesFromElsewhere(from: string | null, to: string): boolean {
+     if (from === null) return true;
+diff --git a/libs/portal/shared/data-access/src/lib/collection/index.ts b/libs/portal/shared/data-access/src/lib/collection/index.ts
+index 4059cced..5c1d9fde 100644
+--- a/libs/portal/shared/data-access/src/lib/collection/index.ts
++++ b/libs/portal/shared/data-access/src/lib/collection/index.ts
+@@ -1,4 +1,3 @@
+-export * from './collection-last-visit.service';
+ export * from './collection-reload-indicator';
+ export * from './unified-collection-data.service';
+ export * from './unified-favorites-data.service';
+diff --git a/libs/portal/shared/data-access/src/lib/collection/unified-collection-data.service.ts b/libs/portal/shared/data-access/src/lib/collection/unified-collection-data.service.ts
+index eff032d5..1d2cf55b 100644
+--- a/libs/portal/shared/data-access/src/lib/collection/unified-collection-data.service.ts
++++ b/libs/portal/shared/data-access/src/lib/collection/unified-collection-data.service.ts
+@@ -1,19 +1,9 @@
++import { DestroyRef, inject, Injectable, Signal, signal } from '@angular/core';
  import {
-     type DownloadItem,
-     DownloadsService,
-@@ -27,12 +21,9 @@ import {
-     PORTAL_SHELL_ACTIONS,
-     PortalCollectionContextService,
- } from '@iptvnator/portal/shared/util';
--import type {
--    PlaylistMeta,
--    XtreamCategory,
--} from '@iptvnator/shared/interfaces';
-+import type { Playlist, XtreamCategory } from '@iptvnator/shared/interfaces';
- import { DialogService } from '@iptvnator/ui/components';
--import { BehaviorSubject, NEVER, type Observable, Subject } from 'rxjs';
-+import { BehaviorSubject, type Observable, Subject } from 'rxjs';
- import { DownloadLibraryNavigationService } from './download-library-navigation.service';
- import type { DownloadActionResult } from './download-actions';
- import { DownloadManagerActionsService } from './download-manager-actions.service';
-@@ -72,8 +63,8 @@ interface ExpectedDownloadsComponent {
-     setFilter(filter: string): void;
- }
- 
--function playlist(id: string, title: string): PlaylistMeta {
--    return { _id: id, title } as PlaylistMeta;
-+function playlist(id: string, title: string): Playlist {
-+    return { _id: id, title } as Playlist;
- }
- 
- describe('DownloadsComponent', () => {
-@@ -92,6 +83,7 @@ describe('DownloadsComponent', () => {
-         };
-     };
-     let router: { url: string; navigate: jest.Mock };
-+    let playlistItems: BehaviorSubject<Playlist[]>;
-     let collectionContext: PortalCollectionContextService;
-     let dialogConfigs: ConfirmConfig[];
-     let dialogActionListener:
-@@ -162,6 +154,10 @@ describe('DownloadsComponent', () => {
-             url: '/workspace/downloads?q=signal',
-             navigate: jest.fn(async () => true),
-         };
-+        playlistItems = new BehaviorSubject([
-+            playlist('playlist-a', 'Alpha source'),
-+            playlist('playlist-b', 'Beta source'),
-+        ]);
-         dialogConfigs = [];
-         dialogClosed = new Subject<void>();
-         dialogActionUnsubscribe = jest.fn();
-@@ -246,25 +242,12 @@ describe('DownloadsComponent', () => {
-                     provide: DownloadsService,
-                     useValue: downloadsService,
-                 },
--                // The accounts come from the app's store: asked, the database
--                // would never answer here.
-                 {
-                     provide: PlaylistsService,
--                    useValue: { getAllPlaylists: jest.fn(() => NEVER) },
-+                    useValue: {
-+                        getAllPlaylists: () => playlistItems.asObservable(),
-+                    },
-                 },
--                provideMockStore({
--                    selectors: [
--                        {
--                            selector: selectAllPlaylistsMeta,
--                            value: [
--                                playlist('playlist-a', 'Alpha source'),
--                                playlist('playlist-b', 'Beta source'),
--                            ],
--                        },
--                        { selector: selectPlaylistsLoadingFlag, value: true },
--                        { selector: selectPlaylistsLoadFailed, value: false },
--                    ],
--                }),
-                 {
-                     provide: DialogService,
-                     useValue: {
-@@ -435,7 +418,7 @@ describe('DownloadsComponent', () => {
-         );
-     });
- 
--    it('keeps the folder tail visible while exposing the complete path, and changes it within the click', () => {
-+    it('keeps the folder tail visible while exposing the complete path', () => {
-         const folder = '/Users/viewer/Media/Very Long Folder/Downloads';
-         downloadsService.downloadFolder.set(folder);
-         fixture.detectChanges();
-@@ -455,11 +438,6 @@ describe('DownloadsComponent', () => {
-                 .querySelector('[data-test-id="downloads-folder"]')
-                 ?.getAttribute('title')
-         ).toBe(folder);
--
--        fixture.nativeElement
--            .querySelector('[data-test-id="downloads-change-folder"]')
--            .click();
--        expect(downloadsService.selectFolder).toHaveBeenCalledTimes(1);
-     });
- 
-     it('shapes the loading state as both queue rows and poster cards', () => {
-@@ -544,9 +522,7 @@ describe('DownloadsComponent', () => {
-     });
- 
-     it('keeps retained offline downloads visible after the last source is removed', async () => {
--        const store = TestBed.inject(MockStore);
--        store.overrideSelector(selectAllPlaylistsMeta, []);
--        store.refreshState();
-+        playlistItems.next([]);
-         downloads.set([
-             download(4, {
-                 playlistId: 'removed-playlist',
-diff --git a/libs/portal/downloads/feature/src/lib/downloads.component.ts b/libs/portal/downloads/feature/src/lib/downloads.component.ts
-index eb1dc424..377a2818 100644
---- a/libs/portal/downloads/feature/src/lib/downloads.component.ts
-+++ b/libs/portal/downloads/feature/src/lib/downloads.component.ts
-@@ -13,17 +13,12 @@ import { MatDialog, MatDialogModule } from '@angular/material/dialog';
- import { MatIcon } from '@angular/material/icon';
- import { MatTooltip } from '@angular/material/tooltip';
- import { ActivatedRoute, Router } from '@angular/router';
--import { Store } from '@ngrx/store';
- import { TranslatePipe, TranslateService } from '@ngx-translate/core';
+-    computed,
+-    DestroyRef,
+-    inject,
+-    Injectable,
+-    Signal,
+-    signal,
+-} from '@angular/core';
 -import {
--    selectAllPlaylistsMeta,
--    selectPlaylistsLoadFailed,
--    selectPlaylistsLoadingFlag,
--} from '@iptvnator/m3u-state';
- import {
-     type DownloadItem,
-     DownloadQueueOrderService,
-     DownloadsService,
-+    PlaylistsService,
-     injectTranslationTick,
- } from '@iptvnator/services';
- import { EmptyStateComponent } from '@iptvnator/playlist/shared/ui';
-@@ -35,8 +30,8 @@ import {
-     createPortalCollectionContext,
-     queryParamSignal,
+-    ClickedStars,
+     CollectionContentType,
+     CollectionScope,
+-    noteCollectionWrite,
+     UnifiedCollectionItem,
  } from '@iptvnator/portal/shared/util';
--import type { XtreamCategory } from '@iptvnator/shared/interfaces';
--import { map, take } from 'rxjs';
-+import type { Playlist, XtreamCategory } from '@iptvnator/shared/interfaces';
-+import { map, startWith, take } from 'rxjs';
- import type {
-     DownloadActionResult,
-     DownloadItemAction,
-@@ -96,7 +91,7 @@ const FILTER_KEYS = {
- export class DownloadsComponent {
-     private readonly route = inject(ActivatedRoute);
-     private readonly router = inject(Router);
--    private readonly store = inject(Store);
-+    private readonly playlistsService = inject(PlaylistsService);
-     private readonly collectionCtx = inject(PortalCollectionContextService);
-     private readonly dialog = inject(MatDialog);
-     private readonly navigation = inject(DownloadLibraryNavigationService);
-@@ -167,27 +162,15 @@ export class DownloadsComponent {
-     readonly libraryLoaded = computed(
-         () => this.playlistsLoaded() && !this.showDownloadSkeleton()
-     );
+-import { CollectionLastVisitService } from './collection-last-visit.service';
+ import { createCollectionReloadIndicator } from './collection-reload-indicator';
+ import { UnifiedFavoritesDataService } from './unified-favorites-data.service';
+ import { UnifiedRecentDataService } from './unified-recent-data.service';
+@@ -26,26 +16,6 @@ export interface CollectionLoadRequest {
+     portalType?: string;
+ }
+ 
+-export interface CollectionPageRequest extends CollectionLoadRequest {
+-    mode: CollectionMode;
 -    /**
--     * The accounts the app already holds: asked of the database again, they
--     * kept the page on its skeleton at each visit (5-AUTRES-ECRANS-F1).
+-     * What the sources hold now; without it nothing is kept for the next
+-     * visit, nor shown from the last one.
 -     */
--    readonly playlistItems = this.store.selectSignal(selectAllPlaylistsMeta);
--    private readonly playlistsRead = this.store.selectSignal(
--        selectPlaylistsLoadingFlag
+-    sources?: string | null;
+-}
+-
+-function isSameList(
+-    a: CollectionLoadRequest,
+-    b: CollectionLoadRequest
+-): boolean {
+-    return (
+-        a.scope === b.scope &&
+-        a.playlistId === b.playlistId &&
+-        a.portalType === b.portalType
 -    );
--    private readonly playlistsFailed = this.store.selectSignal(
--        selectPlaylistsLoadFailed
-+    readonly playlists = toSignal(
-+        this.playlistsService.getAllPlaylists().pipe(startWith(null)),
-+        { initialValue: null as Playlist[] | null }
+-}
+-
+ /**
+  * Reads and writes the rows of one unified collection (a favorites or a
+  * recently-viewed list) and owns their loading state. Not `providedIn:
+@@ -57,7 +27,6 @@ function isSameList(
+ export class UnifiedCollectionDataService {
+     private readonly favoritesData = inject(UnifiedFavoritesDataService);
+     private readonly recentData = inject(UnifiedRecentDataService);
+-    private readonly lastVisit = inject(CollectionLastVisitService);
+     private readonly reloadIndicator = createCollectionReloadIndicator(
+         inject(DestroyRef)
      );
-     readonly languageChange = injectTranslationTick();
--    /** Kept during a reload; after a failed one, the files still show. */
--    readonly playlistsLoaded = computed(
--        () =>
--            this.playlistsRead() ||
--            this.playlistsFailed() ||
--            this.playlistItems().length > 0
+@@ -81,21 +50,6 @@ export class UnifiedCollectionDataService {
+     readonly showReloadIndicator = this.reloadIndicator.visible;
+     readonly allItems = signal<UnifiedCollectionItem[]>([]);
+     readonly favoriteUidSet = signal<ReadonlySet<string>>(new Set<string>());
+-    private readonly heartsKnown = signal(false);
+-    private readonly clickedStars = new ClickedStars();
+-    /** The last write of each heart: the next click on it waits for its end. */
+-    private readonly heartWrites = new Map<string, Promise<void>>();
+-    /** Hearts written so far: those read meanwhile may be from before. */
+-    private heartsWritten = 0;
+-    /**
+-     * The hearts to draw. `null` until they are read: an empty heart that
+-     * fills under the finger would say "not a favorite" of one that is.
+-     */
+-    readonly shownHearts = computed<ReadonlySet<string> | null>(() =>
+-        this.heartsKnown()
+-            ? this.clickedStars.over(this.favoriteUidSet())
+-            : null
 -    );
-+    readonly playlistItems = computed(() => this.playlists() ?? []);
-+    readonly playlistsLoaded = computed(() => this.playlists() !== null);
-     readonly hasNoPlaylists = computed(
--        () => this.playlistsRead() && this.playlistItems().length === 0
-+        () => this.playlistsLoaded() && this.playlistItems().length === 0
-     );
-     readonly availablePlaylistIds = computed(
-         () => new Set(this.playlistItems().map(({ _id }) => _id))
-@@ -216,13 +199,10 @@ export class DownloadsComponent {
-         const model = this.model();
-         return model.active.length + model.attention.length > 0;
-     });
--    /** A list read as empty stays so while it is read again, no flash. */
-     readonly showDownloadSkeleton = computed(
-         () =>
-             !this.hasScopedDownloads() &&
--            (!this.hasLoadedDownloads() ||
--                (this.isLoadingDownloads() &&
--                    !this.downloadsService.hasAuthoritativeDownloadList()))
-+            (!this.hasLoadedDownloads() || this.isLoadingDownloads())
-     );
-     readonly skeletonItems = Array.from({ length: 6 }, (_, index) => index);
-     readonly skeletonCards = Array.from({ length: 5 }, (_, index) => index);
-diff --git a/libs/portal/downloads/feature/src/lib/testing/downloads-opening.cases.ts b/libs/portal/downloads/feature/src/lib/testing/downloads-opening.cases.ts
-index 6144e41c..07ad7c80 100644
---- a/libs/portal/downloads/feature/src/lib/testing/downloads-opening.cases.ts
-+++ b/libs/portal/downloads/feature/src/lib/testing/downloads-opening.cases.ts
-@@ -1,16 +1,9 @@
- import type { WritableSignal } from '@angular/core';
--import { TestBed, type ComponentFixture } from '@angular/core/testing';
-+import type { ComponentFixture } from '@angular/core/testing';
- import { convertToParamMap, type ParamMap } from '@angular/router';
--import { MockStore } from '@ngrx/store/testing';
--import {
--    selectAllPlaylistsMeta,
--    selectPlaylistsLoadFailed,
--    selectPlaylistsLoadingFlag,
--} from '@iptvnator/m3u-state';
--import { type DownloadItem, PlaylistsService } from '@iptvnator/services';
--import type { PlaylistMeta } from '@iptvnator/shared/interfaces';
-+import type { DownloadItem } from '@iptvnator/services';
- import type { BehaviorSubject } from 'rxjs';
--import { DownloadsComponent } from '../downloads.component';
-+import type { DownloadsComponent } from '../downloads.component';
- import { LIBRARY_VIEW_STORAGE_KEY } from '../library/download-disk-tab.component';
- import { deferred, download } from './download-item.fixture';
  
-@@ -27,8 +20,6 @@ export interface DownloadsOpeningState {
-     };
-     readonly downloads: WritableSignal<DownloadItem[]>;
-     readonly downloadsService: {
--        readonly isLoadingDownloads: WritableSignal<boolean>;
--        readonly hasAuthoritativeDownloadList: WritableSignal<boolean>;
-         readonly pauseDownload: jest.Mock;
-         readonly playDownload: jest.Mock;
-     };
-@@ -50,110 +41,6 @@ export interface DownloadsOpeningState {
-  * stays under the file-length budget (eslint max-lines, 1200 for tests).
-  */
- export function registerOpeningCases(state: () => DownloadsOpeningState) {
--    // 5-AUTRES-ECRANS-F1: each visit drew its skeleton until the database had
--    // said again the accounts the app already holds.
--    describe('the page opened again', () => {
--        const account = (id: string, title: string) =>
--            ({ _id: id, title }) as PlaylistMeta;
+     private readonly request = signal<CollectionLoadRequest | null>(null);
+     /**
+@@ -110,62 +64,18 @@ export class UnifiedCollectionDataService {
+         this.request.asReadonly();
+ 
+     private requestId = 0;
+-    /** The next reading only checks the last visit's rows, on screen already. */
+-    private showsLastVisit = false;
+-    /** Changes the page made itself: its rows hold them. */
+-    private ownChanges = 0;
+-    /**
+-     * The history's hearts, read once its rows are on screen: reading every
+-     * favorite, then each row's own, held the whole page back
+-     * (5-AUTRES-ECRANS-F1).
+-     */
+-    private hearts: Promise<void> = Promise.resolve();
 -
--        /** A new page, on what the app's store says of the accounts. */
--        function open(
--            accounts: PlaylistMeta[],
--            read: 'read' | 'reading' | 'failed',
--            items: DownloadItem[]
--        ) {
--            state().fixture.destroy();
--            const store = TestBed.inject(MockStore);
--            const hold = (held: PlaylistMeta[]) => {
--                store.overrideSelector(selectAllPlaylistsMeta, held);
--                store.refreshState();
+-    /**
+-     * Put the rows of the last visit on screen, when nothing changed since:
+-     * the page opens on them, and `load` reads them again behind. `null`
+-     * when there are none to show.
+-     */
+-    showLastVisit(
+-        params: CollectionPageRequest
+-    ): UnifiedCollectionItem[] | null {
+-        const stamp = this.stampOf(params);
+-        if (stamp === null || !this.isFirstLoad()) return null;
+-        const visit = this.lastVisit.read(params, stamp);
+-        if (!visit) return null;
+-        this.showsLastVisit = true;
+-        this.allItems.set(visit.items);
+-        this.favoriteUidSet.set(visit.favoriteUids);
+-        this.heartsKnown.set(true);
+-        this.request.set({
+-            scope: params.scope,
+-            playlistId: params.playlistId,
+-            portalType: params.portalType,
+-        });
+-        this.isLoading.set(false);
+-        this.isFirstLoad.set(false);
+-        return visit.items;
+-    }
+-
+     /**
+      * Replace the collection with the rows the request resolves to. Returns
+      * the loaded rows, or `null` when the load was superseded by a newer one
+      * or failed — in both cases the caller must not post-process it.
+      */
+     async load(
+-        params: CollectionPageRequest
++        params: CollectionLoadRequest & { mode: CollectionMode }
+     ): Promise<UnifiedCollectionItem[] | null> {
+         const requestId = ++this.requestId;
+-        const stamp = this.stampOf(params);
+-        const ownChanges = this.ownChanges;
+-        const shown = this.allItems();
+-        // Behind the last visit's rows: nobody asked for it, so no bar and
+-        // no dimming. The next one is an ordinary reload again.
+-        const behind = this.showsLastVisit;
+-        this.showsLastVisit = false;
+-        if (shown.length === 0) {
++        if (this.allItems().length === 0) {
+             this.isLoading.set(true);
+-        } else if (!behind) {
++        } else {
+             this.reloadIndicator.begin();
+         }
+ 
+@@ -182,45 +92,26 @@ export class UnifiedCollectionDataService {
+                           params.playlistId,
+                           params.portalType
+                       );
++            const favoriteUids =
++                params.mode === 'favorites'
++                    ? new Set(items.map((item) => item.uid))
++                    : await this.loadFavoriteUidSet(params, items);
+             if (requestId !== this.requestId) {
+                 return null;
+             }
+-            // Read before what was just clicked was saved: the rows on
+-            // screen hold that change, these may not.
+-            if (behind && ownChanges !== this.ownChanges) {
+-                return null;
+-            }
+-            // The same rows keep their place, an open sheet included.
+-            if (!behind || JSON.stringify(shown) !== JSON.stringify(items)) {
+-                this.allItems.set(items);
+-            }
+-            const before = this.request();
+-            const rows: CollectionLoadRequest = {
++            this.allItems.set(items);
++            this.request.set({
+                 scope: params.scope,
+                 playlistId: params.playlistId,
+                 portalType: params.portalType,
 -            };
--            store.overrideSelector(selectPlaylistsLoadingFlag, read === 'read');
--            store.overrideSelector(
--                selectPlaylistsLoadFailed,
--                read === 'failed'
+-            this.request.set(rows);
+-            if (params.mode === 'favorites') {
+-                const favoriteUids = new Set(items.map((item) => item.uid));
+-                this.favoriteUidSet.set(favoriteUids);
+-                this.heartsKnown.set(true);
+-                this.keepVisit(params, stamp, items, favoriteUids);
+-            } else {
+-                // The same list read again keeps its hearts meanwhile;
+-                // another list's say nothing of these rows.
+-                if (before && !isSameList(before, rows))
+-                    this.heartsKnown.set(false);
+-                this.hearts = this.readHearts(rows, items, (favoriteUids) =>
+-                    this.keepVisit(params, stamp, items, favoriteUids)
+-                );
+-            }
++            });
++            this.favoriteUidSet.set(favoriteUids);
+             return items;
+         } catch {
+             if (requestId !== this.requestId) {
+                 return null;
+             }
+-            if (!behind) this.allItems.set([]);
++            this.allItems.set([]);
+             return null;
+         } finally {
+             if (requestId === this.requestId) {
+@@ -231,73 +122,33 @@ export class UnifiedCollectionDataService {
+         }
+     }
+ 
+-    /** The hearts of the rows on screen are the saved ones from here on. */
+-    async heartsRead(): Promise<void> {
+-        let read: Promise<void>;
+-        do {
+-            read = this.hearts;
+-            await read;
+-        } while (read !== this.hearts);
+-    }
+-
+     async removeItem(
+         mode: CollectionMode,
+         item: UnifiedCollectionItem
+     ): Promise<void> {
+         if (mode === 'favorites') {
+-            await this.saved(
+-                'favorites',
+-                this.favoritesData.removeFavorite(item)
 -            );
--            hold(accounts);
--            state().downloads.set(items);
--            const page = TestBed.createComponent(DownloadsComponent);
--            page.detectChanges();
--            const shows = (selector: string) =>
--                page.nativeElement.querySelector(selector) !== null;
--            const row = (id: number) =>
--                page.nativeElement.querySelector(
--                    `[data-test-id="download-queue-item-${id}"]`
--                ) as HTMLElement | null;
--            const sources = () =>
--                page.componentInstance
--                    .model()
--                    .active.map(({ sourceName }) => sourceName);
--            return { hold, page, row, shows, sources };
++            await this.favoritesData.removeFavorite(item);
+             this.favoriteUidSet.update((favoriteUids) => {
+                 const nextFavoriteUids = new Set(favoriteUids);
+                 nextFavoriteUids.delete(item.uid);
+                 return nextFavoriteUids;
+             });
+         } else {
+-            await this.saved('recent', this.recentData.removeRecentItem(item));
++            await this.recentData.removeRecentItem(item);
+         }
+         this.allItems.update((items) =>
+             items.filter((i) => i.uid !== item.uid)
+         );
+     }
+ 
+-    /**
+-     * Turn over the heart on screen, at the click: the base follows
+-     * (5-GESTES-F1). A double click writes once each way; a refused write
+-     * rejects, and the heart is the saved one again.
+-     */
+-    toggleFavorite(item: UnifiedCollectionItem): Promise<void> {
+-        const starred = !(
+-            this.clickedStars.shown(item.uid) ??
+-            this.favoriteUidSet().has(item.uid)
+-        );
+-        const over = this.clickedStars.click(item.uid, starred);
+-        const previous = this.heartWrites.get(item.uid) ?? Promise.resolve();
+-        const write = previous
+-            .catch(() => undefined)
+-            .then(() => this.writeFavorite(item, starred))
+-            .finally(over);
+-        this.heartWrites.set(item.uid, write);
+-        return write;
+-    }
+-
+-    private async writeFavorite(
+-        item: UnifiedCollectionItem,
+-        starred: boolean
+-    ): Promise<void> {
+-        await this.heartsRead();
+-        // Read since, or the click before it refused: the base holds already
+-        // what this one asks for.
+-        if (this.favoriteUidSet().has(item.uid) === starred) return;
+-        await this.saved(
+-            'favorites',
+-            starred
+-                ? this.favoritesData.addFavorite(item)
+-                : this.favoritesData.removeFavorite(item)
+-        );
++    async toggleFavorite(item: UnifiedCollectionItem): Promise<void> {
++        const starred = !this.favoriteUidSet().has(item.uid);
++        if (starred) {
++            await this.favoritesData.addFavorite(item);
++        } else {
++            await this.favoritesData.removeFavorite(item);
++        }
+ 
+-        this.heartsWritten++;
+         // On the hearts of the moment, not those of the click: another one
+         // clicked before this write ended stays as it was clicked.
+         this.favoriteUidSet.update((favoriteUids) => {
+@@ -329,10 +180,7 @@ export class UnifiedCollectionDataService {
+         const ordered = [...live, ...items.slice(next)];
+         const nonLive = this.allItems().filter((i) => i.contentType !== 'live');
+         this.allItems.set([...ordered, ...nonLive]);
+-        await this.saved(
+-            'favorites',
+-            this.favoritesData.reorder(ordered, request)
+-        );
++        await this.favoritesData.reorder(ordered, request);
+     }
+ 
+     /**
+@@ -344,7 +192,6 @@ export class UnifiedCollectionDataService {
+         contentType: CollectionContentType,
+         only?: ReadonlySet<string>
+     ): void {
+-        this.ownChanges++;
+         this.allItems.update((items) =>
+             items.filter(
+                 (item) =>
+@@ -355,22 +202,15 @@ export class UnifiedCollectionDataService {
+     }
+ 
+     clearFavorites(items: UnifiedCollectionItem[]): Promise<void> {
+-        return this.saved(
+-            'favorites',
+-            this.favoritesData.clearFavorites(items)
+-        );
++        return this.favoritesData.clearFavorites(items);
+     }
+ 
+     removeRecentItemsBatch(items: UnifiedCollectionItem[]): Promise<void> {
+-        return this.saved(
+-            'recent',
+-            this.recentData.removeRecentItemsBatch(items)
+-        );
++        return this.recentData.removeRecentItemsBatch(items);
+     }
+ 
+     /** Move a just-played item back to the head of the recent list. */
+     promoteRecentItem(item: UnifiedCollectionItem): void {
+-        this.ownChanges++;
+         this.allItems.update((items) => {
+             const nextItems = [
+                 item,
+@@ -384,62 +224,10 @@ export class UnifiedCollectionDataService {
+         });
+     }
+ 
+-    /** `null` as long as the sources are not known: nothing is kept. */
+-    private stampOf(params: CollectionPageRequest): string | null {
+-        return params.sources == null
+-            ? null
+-            : this.lastVisit.stamp(params.mode, params.sources);
+-    }
+-
+-    private keepVisit(
+-        params: CollectionPageRequest,
+-        stamp: string | null,
+-        items: UnifiedCollectionItem[],
+-        favoriteUids: ReadonlySet<string>
+-    ): void {
+-        if (stamp !== null)
+-            this.lastVisit.keep(params, { stamp, items, favoriteUids });
+-    }
+-
+-    /** The page's own writes: some go to the base without the data source. */
+-    private async saved<T>(
+-        kind: CollectionMode,
+-        write: Promise<T>
+-    ): Promise<T> {
+-        this.ownChanges++;
+-        try {
+-            return await write;
+-        } finally {
+-            noteCollectionWrite(kind);
 -        }
--        const running = () => [download(26, { status: 'downloading' })];
+-    }
 -
--        it('shows its rows at once with the accounts the app holds, and follows them', () => {
--            const { hold, page, row, shows, sources } = open(
--                [account('playlist-a', 'Alpha source')],
--                'read',
--                running()
+-    /** Never rejects: `loadFavoriteUidSet` answers a failure with `null`. */
+-    private async readHearts(
+-        rows: CollectionLoadRequest,
+-        items: UnifiedCollectionItem[],
+-        keep: (favoriteUids: ReadonlySet<string>) => void
+-    ): Promise<void> {
+-        let favoriteUids: ReadonlySet<string> | null;
+-        let written: number;
+-        do {
+-            written = this.heartsWritten;
+-            favoriteUids = await this.loadFavoriteUidSet(rows, items);
+-            // Other rows took their place: their own reading answers for them.
+-            if (this.request() !== rows) return;
+-            // A heart written meanwhile: these may be from before it.
+-        } while (written !== this.heartsWritten);
+-        this.favoriteUidSet.set(favoriteUids ?? new Set<string>());
+-        this.heartsKnown.set(true);
+-        // Unread hearts look empty: kept, a click would add the favorite it
+-        // means to take off.
+-        if (favoriteUids) keep(favoriteUids);
+-    }
+-
+     private async loadFavoriteUidSet(
+         params: CollectionLoadRequest,
+         recentItems: UnifiedCollectionItem[]
+-    ): Promise<ReadonlySet<string> | null> {
++    ): Promise<ReadonlySet<string>> {
+         try {
+             const favorites = await this.favoritesData.getFavorites(
+                 params.scope,
+@@ -471,7 +259,7 @@ export class UnifiedCollectionDataService {
+             );
+             return uids;
+         } catch {
+-            return null;
++            return new Set<string>();
+         }
+     }
+ }
+diff --git a/libs/portal/shared/data-access/src/lib/collection/unified-favorites-data.service.spec.ts b/libs/portal/shared/data-access/src/lib/collection/unified-favorites-data.service.spec.ts
+index ec65950d..f1f4849f 100644
+--- a/libs/portal/shared/data-access/src/lib/collection/unified-favorites-data.service.spec.ts
++++ b/libs/portal/shared/data-access/src/lib/collection/unified-favorites-data.service.spec.ts
+@@ -822,7 +822,6 @@ describe('UnifiedFavoritesDataService', () => {
+             const collection = TestBed.inject(UnifiedCollectionDataService);
+             const request = { mode: 'recent', scope: 'all' } as const;
+             await collection.load(request);
+-            await collection.heartsRead();
+             expect(collection.favoriteUidSet().has(item.uid)).toBe(false);
+             expect(databaseService.isFavorite).toHaveBeenCalledWith(
+                 42,
+@@ -833,11 +832,9 @@ describe('UnifiedFavoritesDataService', () => {
+             );
+             expect(electronApi.dbRemoveFavorite).not.toHaveBeenCalled();
+             await collection.load(request);
+-            await collection.heartsRead();
+             expect(collection.favoriteUidSet().has(item.uid)).toBe(false);
+             databaseService.isFavorite.mockResolvedValue(true);
+             await collection.load(request);
+-            await collection.heartsRead();
+             expect(collection.favoriteUidSet().has(item.uid)).toBe(true);
+         }
+     );
+@@ -878,52 +875,6 @@ describe('UnifiedFavoritesDataService', () => {
+         expect(collection.favoriteUidSet().size).toBe(0);
+     });
+ 
+-    it('shows the history before its hearts are read, draws none meanwhile, and never takes off a favorite not shown', async () => {
+-        const item: UnifiedCollectionItem = {
+-            uid: 'xtream::xtream-1::live:101',
+-            name: 'Recent channel',
+-            contentType: 'live',
+-            sourceType: 'xtream',
+-            playlistId: 'xtream-1',
+-            playlistName: 'Xtream One',
+-            xtreamId: 101,
+-            contentId: 42,
+-        };
+-        let answer: (rows: UnifiedCollectionItem[]) => void = () => undefined;
+-        jest.spyOn(service, 'getFavorites').mockReturnValue(
+-            new Promise((resolve) => (answer = resolve))
+-        );
+-        jest.spyOn(
+-            TestBed.inject(UnifiedRecentDataService),
+-            'getRecentItems'
+-        ).mockResolvedValue([item]);
+-        databaseService.isFavorite.mockResolvedValue(true);
+-        const collection = TestBed.inject(UnifiedCollectionDataService);
+-
+-        await collection.load({ mode: 'recent', scope: 'all' });
+-        expect(collection.allItems()).toEqual([item]);
+-        expect(collection.isLoading()).toBe(false);
+-        expect(collection.shownHearts()).toBeNull();
+-
+-        const click = collection.toggleFavorite(item);
+-        answer([{ ...item, favoriteId: 5 }]);
+-        await click;
+-        expect(electronApi.dbAddFavorite).not.toHaveBeenCalled();
+-        expect(electronApi.dbRemoveFavorite).not.toHaveBeenCalled();
+-        expect(collection.shownHearts()?.has(item.uid)).toBe(true);
+-
+-        // The same list again: its hearts stay on screen while they are read.
+-        await collection.load({ mode: 'recent', scope: 'all' });
+-        expect(collection.shownHearts()?.has(item.uid)).toBe(true);
+-        // Another list: the hearts of the last one say nothing of its rows.
+-        await collection.load({
+-            mode: 'recent',
+-            scope: 'playlist',
+-            playlistId: 'xtream-1',
+-        });
+-        expect(collection.shownHearts()).toBeNull();
+-    });
+-
+     it('passes the rendered PWA identity to status, add and stale-heart removal', async () => {
+         Object.defineProperty(window, 'electron', {
+             value: undefined,
+diff --git a/libs/portal/shared/data-access/src/lib/collection/unified-favorites-identity.spec.ts b/libs/portal/shared/data-access/src/lib/collection/unified-favorites-identity.spec.ts
+index 447eddf5..bf99fc1b 100644
+--- a/libs/portal/shared/data-access/src/lib/collection/unified-favorites-identity.spec.ts
++++ b/libs/portal/shared/data-access/src/lib/collection/unified-favorites-identity.spec.ts
+@@ -106,7 +106,6 @@ describe('typed shared Stalker favorites collection', () => {
+             playlistId: 'synthetic-source',
+             portalType: 'stalker',
+         });
+-        await collection.heartsRead();
+         expect(collection.favoriteUidSet().has(recent.uid)).toBe(true);
+         await collection.toggleFavorite(recent);
+         expect(collection.favoriteUidSet().has(recent.uid)).toBe(false);
+diff --git a/libs/portal/shared/data-access/src/lib/collection/unified-recent-data.service.spec.ts b/libs/portal/shared/data-access/src/lib/collection/unified-recent-data.service.spec.ts
+index 7279b309..f8304a73 100644
+--- a/libs/portal/shared/data-access/src/lib/collection/unified-recent-data.service.spec.ts
++++ b/libs/portal/shared/data-access/src/lib/collection/unified-recent-data.service.spec.ts
+@@ -13,10 +13,7 @@ import {
+     Playlist,
+     PlaylistMeta,
+ } from '@iptvnator/shared/interfaces';
+-import {
+-    collectionWriteStamp,
+-    UnifiedCollectionItem,
+-} from '@iptvnator/portal/shared/util';
++import { UnifiedCollectionItem } from '@iptvnator/portal/shared/util';
+ import { XTREAM_DATA_SOURCE } from '@iptvnator/portal/xtream/data-access';
+ import { UnifiedRecentDataService } from './unified-recent-data.service';
+ 
+@@ -353,12 +350,9 @@ describe('UnifiedRecentDataService', () => {
+             playlistName: 'Xtream One',
+             xtreamId: 290,
+         } satisfies UnifiedCollectionItem;
+-        const kept = collectionWriteStamp('recent');
+ 
+         const recorded = await service.recordLivePlayback(item);
+ 
+-        // The rows the history kept from its last visit miss this one.
+-        expect(collectionWriteStamp('recent')).not.toBe(kept);
+         expect(dbService.getContentByXtreamId).toHaveBeenCalledWith(
+             290,
+             'xtream-1',
+diff --git a/libs/portal/shared/data-access/src/lib/collection/unified-recent-data.service.ts b/libs/portal/shared/data-access/src/lib/collection/unified-recent-data.service.ts
+index 869630dd..ed490906 100644
+--- a/libs/portal/shared/data-access/src/lib/collection/unified-recent-data.service.ts
++++ b/libs/portal/shared/data-access/src/lib/collection/unified-recent-data.service.ts
+@@ -33,7 +33,6 @@ import {
+     buildCollectionUid,
+     buildXtreamCollectionUid,
+     CollectionScope,
+-    noteCollectionWrite,
+     UnifiedCollectionItem,
+     xtreamContentType,
+ } from '@iptvnator/portal/shared/util';
+@@ -330,7 +329,6 @@ export class UnifiedRecentDataService {
+                         contentId,
+                         item.playlistId
+                     );
+-                    noteCollectionWrite('recent');
+                 } else {
+                     await this.xtreamDataSource.addRecentItem(
+                         {
+diff --git a/libs/portal/shared/ui/src/lib/components/global-favorites-list/global-favorites-list.component.spec.ts b/libs/portal/shared/ui/src/lib/components/global-favorites-list/global-favorites-list.component.spec.ts
+index b28453dc..a4041ce9 100644
+--- a/libs/portal/shared/ui/src/lib/components/global-favorites-list/global-favorites-list.component.spec.ts
++++ b/libs/portal/shared/ui/src/lib/components/global-favorites-list/global-favorites-list.component.spec.ts
+@@ -182,32 +182,14 @@ describe('GlobalFavoritesListComponent', () => {
+         ).toHaveLength(1);
+     });
+ 
+-    it('renders favorite state from the supplied favorite ids in recent mode, and only its place until they are read', () => {
++    it('renders favorite state from the supplied favorite ids in recent mode', () => {
+         fixture.componentRef.setInput('mode', 'recent');
+-        fixture.componentRef.setInput('favoriteUids', null);
++        fixture.componentRef.setInput('favoriteUids', new Set<string>(['b']));
+         fixture.componentRef.setInput('channels', [
+             buildChannel('a', 'Alpha'),
+             buildChannel('b', 'Beta'),
+         ]);
+         fixture.detectChanges();
+-        const places: HTMLButtonElement[] = Array.from(
+-            fixture.nativeElement.querySelectorAll('.favorite-button')
+-        );
+-        expect(
+-            places.map((star) => [
+-                star.disabled,
+-                star.classList.contains('slot-empty'),
+-            ])
+-        ).toEqual([
+-            [true, true],
+-            [true, true],
+-        ]);
+-
+-        fixture.componentRef.setInput('favoriteUids', new Set<string>(['b']));
+-        fixture.detectChanges();
+-        expect(
+-            fixture.nativeElement.querySelector('.favorite-button.slot-empty')
+-        ).toBeNull();
+ 
+         const icons = Array.from(
+             fixture.nativeElement.querySelectorAll('.favorite-button mat-icon'),
+diff --git a/libs/portal/shared/ui/src/lib/components/global-favorites-list/global-favorites-list.component.ts b/libs/portal/shared/ui/src/lib/components/global-favorites-list/global-favorites-list.component.ts
+index b766789b..8fe9d3f8 100644
+--- a/libs/portal/shared/ui/src/lib/components/global-favorites-list/global-favorites-list.component.ts
++++ b/libs/portal/shared/ui/src/lib/components/global-favorites-list/global-favorites-list.component.ts
+@@ -108,10 +108,7 @@ export class GlobalFavoritesListComponent {
+                 this.runtime.supportsProviderEpg,
+         };
+     }
+-    /** `null`: not read yet, each row keeps its star's place empty. */
+-    readonly favoriteUids = input<ReadonlySet<string> | null>(
+-        new Set<string>()
+-    );
++    readonly favoriteUids = input<ReadonlySet<string>>(new Set<string>());
+     readonly epgMap = input<Map<string, EpgProgram | null>>(new Map());
+     readonly progressTick = input<number>(0);
+     readonly activeUid = input<string | null>(null);
+@@ -330,10 +327,9 @@ export class GlobalFavoritesListComponent {
+         this.removeRequested.emit(channel);
+     }
+ 
+-    isChannelFavorite(channel: UnifiedFavoriteChannel): boolean | null {
++    isChannelFavorite(channel: UnifiedFavoriteChannel): boolean {
+         return (
+-            this.mode() === 'favorites' ||
+-            (this.favoriteUids()?.has(channel.uid) ?? null)
++            this.mode() === 'favorites' || this.favoriteUids().has(channel.uid)
+         );
+     }
+ 
+diff --git a/libs/portal/shared/ui/src/lib/components/unified-collection/testing/unified-collection-page.bed.ts b/libs/portal/shared/ui/src/lib/components/unified-collection/testing/unified-collection-page.bed.ts
+index b35ae73e..7b432d93 100644
+--- a/libs/portal/shared/ui/src/lib/components/unified-collection/testing/unified-collection-page.bed.ts
++++ b/libs/portal/shared/ui/src/lib/components/unified-collection/testing/unified-collection-page.bed.ts
+@@ -80,7 +80,6 @@ export function unifiedCollectionPageBed(
+     const playlists = signal<PlaylistMeta[]>([]);
+     const favoritesData = {
+         isXtreamFavorite: jest.fn().mockResolvedValue(true),
+-        membershipUid: (item: { uid: string }) => item.uid,
+         addFavorite: jest.fn().mockResolvedValue(undefined),
+         getFavorites: jest.fn().mockResolvedValue([]),
+         clearFavorites: jest.fn().mockResolvedValue(undefined),
+diff --git a/libs/portal/shared/ui/src/lib/components/unified-collection/unified-collection-load.ts b/libs/portal/shared/ui/src/lib/components/unified-collection/unified-collection-load.ts
+index 50b1c322..d889bbc9 100644
+--- a/libs/portal/shared/ui/src/lib/components/unified-collection/unified-collection-load.ts
++++ b/libs/portal/shared/ui/src/lib/components/unified-collection/unified-collection-load.ts
+@@ -17,35 +17,6 @@ import {
+ } from '@iptvnator/portal/shared/data-access';
+ import { CollectionScope } from '@iptvnator/portal/shared/util';
+ 
+-/**
+- * What the sources hold, for the rows kept from the last visit: M3U and
+- * Stalker sources carry their own favorites and history, a refresh renumbers
+- * a catalog, a renamed source renames its rows. `null` until they are read.
+- * Must run in an injection context.
+- */
+-export function createCollectionSources(
+-    mode: Signal<CollectionMode>
+-): Signal<string | null> {
+-    const store = inject(Store);
+-    const playlists = store.selectSignal(selectAllPlaylistsMeta);
+-    const playlistsLoaded = store.selectSignal(selectPlaylistsLoadingFlag);
+-    return computed(() =>
+-        playlistsLoaded()
+-            ? JSON.stringify(
+-                  playlists().map((playlist) => [
+-                      playlist._id,
+-                      playlist.title,
+-                      playlist.importDate,
+-                      playlist.updateDate,
+-                      playlist.xtreamContentTypes,
+-                      playlist.favorites,
+-                      mode() === 'recent' ? playlist.recentlyViewed : null,
+-                  ])
+-              )
+-            : null
+-    );
+-}
+-
+ /**
+  * Re-load the collection whenever what it should contain changes: its mode,
+  * the playlist or scope it is bound to, and — for favorites — the playlist
+diff --git a/libs/portal/shared/ui/src/lib/components/unified-collection/unified-collection-page.component.html b/libs/portal/shared/ui/src/lib/components/unified-collection/unified-collection-page.component.html
+index 57ba9407..7289b51a 100644
+--- a/libs/portal/shared/ui/src/lib/components/unified-collection/unified-collection-page.component.html
++++ b/libs/portal/shared/ui/src/lib/components/unified-collection/unified-collection-page.component.html
+@@ -400,7 +400,7 @@
+                             [mode]="mode()"
+                             [searchTerm]="workspaceSearchTerm()"
+                             [autoOpenItem]="pendingAutoOpenLiveItem()"
+-                            [favoriteUids]="shownHearts()"
++                            [favoriteUids]="favoriteUidSet()"
+                             [sortMode]="favoritesSort.mode()"
+                             [isSidebarCollapsed]="isSidebarCollapsed()"
+                             [reloading]="showReloadIndicator()"
+diff --git a/libs/portal/shared/ui/src/lib/components/unified-collection/unified-collection-page.component.spec.ts b/libs/portal/shared/ui/src/lib/components/unified-collection/unified-collection-page.component.spec.ts
+index 87f0ed56..761c0fe2 100644
+--- a/libs/portal/shared/ui/src/lib/components/unified-collection/unified-collection-page.component.spec.ts
++++ b/libs/portal/shared/ui/src/lib/components/unified-collection/unified-collection-page.component.spec.ts
+@@ -557,9 +557,9 @@ describe('UnifiedCollectionPageComponent', () => {
+         // « Chaînes » gives the history IPTVnator's live tab (T16).
+         fixture.componentInstance.favorites.choose('live');
+         fixture.componentInstance.allItems.set([recentItem]);
+-        fixture.debugElement.injector
+-            .get(UnifiedCollectionDataService)
+-            .favoriteUidSet.set(new Set<string>([recentItem.uid]));
++        fixture.componentInstance.favoriteUidSet.set(
++            new Set<string>([recentItem.uid])
++        );
+         fixture.detectChanges();
+ 
+         const liveTab = fixture.debugElement.query(
+@@ -568,21 +568,22 @@ describe('UnifiedCollectionPageComponent', () => {
+ 
+         expect(liveTab.favoriteUids().has(recentItem.uid)).toBe(true);
+ 
+-        const click = async () => {
+-            liveTab.favoriteToggled.emit(recentItem);
+-            await loaded();
+-            fixture.detectChanges();
+-        };
+-        await click();
++        liveTab.favoriteToggled.emit(recentItem);
++        await fixture.whenStable();
+ 
+         expect(favoritesData.removeFavorite).toHaveBeenCalledWith(recentItem);
+-        expect(liveTab.favoriteUids().has(recentItem.uid)).toBe(false);
++        expect(
++            fixture.componentInstance.favoriteUidSet().has(recentItem.uid)
++        ).toBe(false);
+         expect(fixture.componentInstance.allItems()).toEqual([recentItem]);
+ 
+-        await click();
++        liveTab.favoriteToggled.emit(recentItem);
++        await fixture.whenStable();
+ 
+         expect(favoritesData.addFavorite).toHaveBeenCalledWith(recentItem);
+-        expect(liveTab.favoriteUids().has(recentItem.uid)).toBe(true);
++        expect(
++            fixture.componentInstance.favoriteUidSet().has(recentItem.uid)
++        ).toBe(true);
+         expect(fixture.componentInstance.allItems()).toEqual([recentItem]);
+     });
+ 
+diff --git a/libs/portal/shared/ui/src/lib/components/unified-collection/unified-collection-page.component.ts b/libs/portal/shared/ui/src/lib/components/unified-collection/unified-collection-page.component.ts
+index 8e291997..b6489c99 100644
+--- a/libs/portal/shared/ui/src/lib/components/unified-collection/unified-collection-page.component.ts
++++ b/libs/portal/shared/ui/src/lib/components/unified-collection/unified-collection-page.component.ts
+@@ -67,10 +67,7 @@ import {
+     setupCollectionViewStateSync,
+ } from './unified-collection-history';
+ import { createCollectionModeLabels } from './unified-collection-labels';
+-import {
+-    createCollectionSources,
+-    setupCollectionLoad,
+-} from './unified-collection-load';
++import { setupCollectionLoad } from './unified-collection-load';
+ import { setupHistoryClearPhoneAction } from './unified-collection-phone-bar';
+ import { createCollectionRowActions } from './unified-collection-row-actions';
+ import { createCollectionScopeState } from './unified-collection-scope';
+@@ -170,7 +167,7 @@ export class UnifiedCollectionPageComponent implements AfterContentInit {
+     readonly allItems = this.data.allItems;
+     /** The rows the tabs show: "Show French content only" (C56 B, C142 a). */
+     readonly visibleItems = frenchOnlyCollectionItems(this.allItems);
+-    readonly shownHearts = this.data.shownHearts;
++    readonly favoriteUidSet = this.data.favoriteUidSet;
+     readonly skeletonCards = Array.from({ length: 8 }, (_, i) => i);
+     readonly pendingAutoOpenLiveItem = signal(
+         getOpenLiveCollectionItemState(window.history.state)
+@@ -256,7 +253,6 @@ export class UnifiedCollectionPageComponent implements AfterContentInit {
+     readonly isSidebarCollapsed = this.liveSidebar.isCollapsedFor('collection');
+     readonly showSidebarToggle = this.favorites.liveTabShown;
+ 
+-    private readonly sources = createCollectionSources(this.mode);
+     private readonly loadEffect = setupCollectionLoad({
+         mode: this.mode,
+         portalType: this.portalType,
+@@ -433,14 +429,11 @@ export class UnifiedCollectionPageComponent implements AfterContentInit {
+     private async loadData(
+         params: CollectionLoadRequest & { mode: CollectionMode }
+     ): Promise<void> {
+-        const request = { ...params, sources: this.sources() };
+-        // The last visit's rows first, read again behind.
+-        this.settleRows(this.data.showLastVisit(request));
+-        this.settleRows(await this.data.load(request));
+-    }
++        const items = await this.data.load(params);
++        if (!items) {
++            return;
++        }
+ 
+-    private settleRows(items: UnifiedCollectionItem[] | null): void {
+-        if (!items) return;
+         this.autoSelectContentType();
+         if (
+             this.pendingAutoOpenLiveItem() &&
+diff --git a/libs/portal/shared/ui/src/lib/components/unified-collection/unified-collection-page.reload-feedback.spec.ts b/libs/portal/shared/ui/src/lib/components/unified-collection/unified-collection-page.reload-feedback.spec.ts
+index 7ffe86f8..c06e7512 100644
+--- a/libs/portal/shared/ui/src/lib/components/unified-collection/unified-collection-page.reload-feedback.spec.ts
++++ b/libs/portal/shared/ui/src/lib/components/unified-collection/unified-collection-page.reload-feedback.spec.ts
+@@ -3,10 +3,8 @@ import { MatButtonToggleGroup } from '@angular/material/button-toggle';
+ import { By } from '@angular/platform-browser';
+ import {
+     CollectionScope,
+-    noteCollectionWrite,
+     UnifiedCollectionItem,
+ } from '@iptvnator/portal/shared/util';
+-import { PlaylistMeta } from '@iptvnator/shared/interfaces';
+ import { COLLECTION_RELOAD_INDICATOR_DELAY_MS } from '@iptvnator/portal/shared/data-access';
+ import { SettingsStore } from '@iptvnator/services';
+ import { patchState } from '@ngrx/signals';
+@@ -24,9 +22,7 @@ describe('UnifiedCollectionPageComponent', () => {
+     const bed = unifiedCollectionPageBed();
+     const {
+         playlistsLoaded,
+-        playlists,
+         favoritesData,
+-        recentData,
+         dialogService,
+         setRouteParams,
+         setRouteQueryParams,
+@@ -37,187 +33,6 @@ describe('UnifiedCollectionPageComponent', () => {
+         fixture = await bed.setUp();
+     });
+ 
+-    // 5-AUTRES-ECRANS-F1: the page is built again at each visit.
+-    describe('the rows of the last visit', () => {
+-        const film = (xtreamId: number) =>
+-            ({
+-                uid: `xtream::source::movie:${xtreamId}`,
+-                name: `Film ${xtreamId}`,
+-                contentType: 'movie',
+-                sourceType: 'xtream',
+-                playlistId: 'source',
+-                playlistName: 'Source',
+-                xtreamId,
+-            }) satisfies UnifiedCollectionItem;
+-
+-        async function settle(): Promise<void> {
+-            for (let i = 0; i < 4; i++) {
+-                await new Promise((resolve) => setTimeout(resolve, 0));
+-                fixture.detectChanges();
+-            }
+-        }
+-
+-        /** The visit before, then the page left. */
+-        async function visited(
+-            mode: 'favorites' | 'recent',
+-            rows: UnifiedCollectionItem[]
+-        ): Promise<void> {
+-            // The bed's own page would hear the events, and read for ours.
+-            fixture.destroy();
+-            playlistsLoaded.set(true);
+-            favoritesData.getFavorites.mockResolvedValue(rows);
+-            recentData.getRecentItems.mockResolvedValue(rows);
+-            open(mode);
+-            await settle();
+-            expect(fixture.componentInstance.allItems()).toEqual(rows);
+-            fixture.destroy();
+-        }
+-
+-        /** A new visit, whose reading `answer` ends. */
+-        function open(mode: 'favorites' | 'recent') {
+-            let answer!: (rows: UnifiedCollectionItem[]) => void;
+-            let fail!: (error: Error) => void;
+-            const reading = new Promise<UnifiedCollectionItem[]>(
+-                (resolve, reject) => {
+-                    answer = resolve;
+-                    fail = reject;
+-                }
 -            );
--            expect(shows('.downloads__skeleton')).toBe(false);
--            expect(row(26)).not.toBeNull();
--            expect(sources()).toEqual(['Alpha source']);
--            expect(
--                TestBed.inject(PlaylistsService).getAllPlaylists
--            ).not.toHaveBeenCalled();
+-            // A new entry: the tab comes from the rows, not from the last one.
+-            window.history.replaceState({}, document.title);
+-            fixture = TestBed.createComponent(UnifiedCollectionPageComponent);
+-            fixture.componentRef.setInput('mode', mode);
+-            fixture.componentRef.setInput('defaultScope', 'all');
+-            return {
+-                answer,
+-                fail,
+-                /** Hold the reading: what shows meanwhile is what was kept. */
+-                held() {
+-                    (mode === 'favorites'
+-                        ? favoritesData.getFavorites
+-                        : recentData.getRecentItems
+-                    ).mockReturnValue(reading);
+-                    fixture.detectChanges();
+-                },
+-            };
+-        }
 -
--            hold([account('playlist-a', 'Renamed source')]);
--            expect(sources()).toEqual(['Renamed source']);
--            page.destroy();
+-        const page = () => fixture.componentInstance;
+-        const opensOnSkeleton = () =>
+-            fixture.nativeElement.querySelector('.collection-content') === null;
+-
+-        afterEach(() => {
+-            fixture.destroy();
+-            favoritesData.getFavorites.mockReset().mockResolvedValue([]);
+-            recentData.getRecentItems.mockReset().mockResolvedValue([]);
 -        });
 -
--        it('waits for the first read of the accounts, not for a later one', () => {
--            const first = open([], 'reading', running());
--            expect(first.shows('.downloads__skeleton')).toBe(true);
--            first.page.destroy();
+-        it('opens Favourites on them, reads them again without a bar, and takes what is new', async () => {
+-            await visited('favorites', [film(1)]);
+-            // Watching a film changes nothing in Favourites.
+-            noteCollectionWrite('recent');
 -
--            const later = open(
--                [account('playlist-a', 'Alpha source')],
--                'reading',
--                running()
+-            const visit = open('favorites');
+-            visit.held();
+-            expect(opensOnSkeleton()).toBe(false);
+-            expect(page().visibleItems()).toEqual([film(1)]);
+-            expect(page().selectedContentType()).toBe('movie');
+-            expect(page().isReloading()).toBe(false);
+-
+-            visit.answer([film(1), film(2)]);
+-            await settle();
+-            expect(page().allItems()).toEqual([film(1), film(2)]);
+-            // The next reload is one the user sees again.
+-            favoritesData.getFavorites.mockReturnValue(
+-                new Promise(() => undefined)
 -            );
--            expect(later.shows('.downloads__skeleton')).toBe(false);
--            expect(later.row(26)).not.toBeNull();
--            later.page.destroy();
+-            page().onFavoritesChanged();
+-            expect(page().isReloading()).toBe(true);
 -        });
 -
--        it('opens after a failed read of the accounts, without saying there are none', () => {
--            const { page, row, shows } = open([], 'failed', running());
--            expect(row(26)).not.toBeNull();
+-        it('leaves the rows alone when the reading finds the same, or fails', async () => {
+-            await visited('favorites', [film(1)]);
+-            const same = open('favorites');
+-            same.held();
+-            const rows = page().allItems();
+-            same.answer([film(1)]);
+-            await settle();
+-            expect(page().allItems()).toBe(rows);
+-            fixture.destroy();
 -
--            state().downloads.set([]);
--            page.detectChanges();
--            expect(shows('app-empty-state')).toBe(false);
--            expect(shows('[data-test-id="downloads-empty"]')).toBe(true);
--            page.destroy();
+-            const failed = open('favorites');
+-            failed.held();
+-            failed.fail(new Error('Synthetic unreadable base'));
+-            await settle();
+-            expect(page().allItems()).toEqual([film(1)]);
 -        });
 -
--        it('keeps saying the list is empty while it reads it again', () => {
--            const { downloadsService } = state();
--            downloadsService.isLoadingDownloads.set(true);
--            const { page, shows } = open(
--                [account('playlist-a', 'Alpha source')],
--                'read',
--                []
--            );
--            expect(shows('.downloads__skeleton')).toBe(false);
--            expect(shows('[data-test-id="downloads-empty"]')).toBe(true);
+-        it('keeps a row taken off while they are read again', async () => {
+-            await visited('favorites', [film(1), film(2)]);
+-            const visit = open('favorites');
+-            visit.held();
+-            await page().onRemoveItem(film(1));
+-            // Read before the row was taken off, one more row in it: the
+-            // very same rows would not have been drawn again anyway.
+-            visit.answer([film(1), film(2), film(3)]);
+-            await settle();
+-            expect(page().allItems()).toEqual([film(2)]);
+-            fixture.destroy();
 -
--            // The read before it failed: nothing is known yet.
--            downloadsService.hasAuthoritativeDownloadList.set(false);
--            page.detectChanges();
--            expect(shows('.downloads__skeleton')).toBe(true);
--            page.destroy();
+-            open('favorites').held();
+-            expect(opensOnSkeleton()).toBe(true);
+-        });
+-
+-        it.each([
+-            ['a favorite saved', () => noteCollectionWrite('favorites')],
+-            [
+-                'a change of another device',
+-                () =>
+-                    window.dispatchEvent(
+-                        new Event('iptvnator-favorites-changed')
+-                    ),
+-            ],
+-            [
+-                'a source changed',
+-                () => playlists.set([{ _id: 'new' } as PlaylistMeta]),
+-            ],
+-            ['sources not read yet', () => playlistsLoaded.set(false)],
+-        ])('reads first, as before, after %s', async (_name, change) => {
+-            await visited('favorites', [film(1)]);
+-            change();
+-            open('favorites').held();
+-            expect(opensOnSkeleton()).toBe(true);
+-        });
+-
+-        it('opens the history on them, hearts included, until something is watched', async () => {
+-            await visited('recent', [film(1)]);
+-            open('recent').held();
+-            expect(page().visibleItems()).toEqual([film(1)]);
+-            expect(page().shownHearts()?.has(film(1).uid)).toBe(true);
+-            fixture.destroy();
+-
+-            noteCollectionWrite('recent');
+-            open('recent').held();
+-            expect(opensOnSkeleton()).toBe(true);
+-        });
+-
+-        it('never keeps hearts that could not be read', async () => {
+-            await visited('recent', [film(1)]);
+-            noteCollectionWrite('recent');
+-            favoritesData.getFavorites.mockRejectedValue(
+-                new Error('Synthetic unreadable base')
+-            );
+-            recentData.getRecentItems.mockResolvedValue([film(1)]);
+-            open('recent');
+-            await settle();
+-            expect(page().shownHearts()?.size).toBe(0);
+-            fixture.destroy();
+-
+-            open('recent').held();
+-            expect(opensOnSkeleton()).toBe(true);
 -        });
 -    });
 -
-     it('uses the isolated navigation seam and reports a rejected route', async () => {
-         const { component, navigation, snackBar } = state();
-         const item = download(12);
-diff --git a/libs/services/src/lib/downloads.service.spec.ts b/libs/services/src/lib/downloads.service.spec.ts
-index 184b8137..86240b67 100644
---- a/libs/services/src/lib/downloads.service.spec.ts
-+++ b/libs/services/src/lib/downloads.service.spec.ts
-@@ -323,10 +323,7 @@ describe('DownloadsService', () => {
-         testWindow.electron = electron;
-         const service = createService();
+     describe('reload feedback while items stay on screen', () => {
+         const liveItem = {
+             uid: 'm3u::playlist-1::https://example.com/one.m3u8',
+diff --git a/libs/portal/shared/ui/src/lib/components/unified-collection/unified-live-tab.component.ts b/libs/portal/shared/ui/src/lib/components/unified-collection/unified-live-tab.component.ts
+index 02861717..3b0416fa 100644
+--- a/libs/portal/shared/ui/src/lib/components/unified-collection/unified-live-tab.component.ts
++++ b/libs/portal/shared/ui/src/lib/components/unified-collection/unified-live-tab.component.ts
+@@ -100,10 +100,7 @@ export class UnifiedLiveTabComponent implements FullscreenChannelPanelHost {
+     readonly mode = input<'favorites' | 'recent'>('favorites');
+     readonly searchTerm = input('');
+     readonly autoOpenItem = input<OpenLiveCollectionItemState | null>(null);
+-    /** `null`: not read yet. */
+-    readonly favoriteUids = input<ReadonlySet<string> | null>(
+-        new Set<string>()
+-    );
++    readonly favoriteUids = input<ReadonlySet<string>>(new Set<string>());
+     readonly sortMode = input<FavoritesChannelSortMode>(
+         DEFAULT_FAVORITES_CHANNEL_SORT_MODE
+     );
+diff --git a/libs/portal/shared/util/src/index.ts b/libs/portal/shared/util/src/index.ts
+index 986bdd3f..9487166f 100644
+--- a/libs/portal/shared/util/src/index.ts
++++ b/libs/portal/shared/util/src/index.ts
+@@ -53,7 +53,6 @@ export * from './lib/downloads/download-metadata-snapshot';
+ export * from './lib/downloads/episode-download-identity';
+ export * from './lib/portal-watch-state';
+ export * from './lib/vod-watched-toggle';
+-export * from './lib/clicked-stars';
+ export * from './lib/pending-playback-start';
+ export * from './lib/detail/season-title';
+ export * from './lib/detail/playback-progress';
+diff --git a/libs/portal/shared/util/src/lib/collection/index.ts b/libs/portal/shared/util/src/lib/collection/index.ts
+index 1c1d77f7..df818836 100644
+--- a/libs/portal/shared/util/src/lib/collection/index.ts
++++ b/libs/portal/shared/util/src/lib/collection/index.ts
+@@ -3,4 +3,3 @@ export * from './unified-favorite-channel.interface';
+ export * from './collection-helpers';
+ export * from './scope-toggle.service';
+ export * from './collection-epg-key';
+-export * from './collection-writes';
+diff --git a/libs/portal/shared/util/src/tokens.ts b/libs/portal/shared/util/src/tokens.ts
+index 3e646d0d..52f1cc7e 100644
+--- a/libs/portal/shared/util/src/tokens.ts
++++ b/libs/portal/shared/util/src/tokens.ts
+@@ -3,7 +3,6 @@
+ // portal helper that lazy routes use onto the renderer's initial path.
+ export * from './lib/account-search-initial.token';
+ export * from './lib/catalog-showcase';
+-export * from './lib/collection/collection-writes';
+ export * from './lib/portal-external-playback';
+ export * from './lib/portal-playback-positions';
+ export * from './lib/portal-sheet-prefetch';
+diff --git a/libs/portal/xtream/data-access/src/lib/with-favorites.feature.spec.ts b/libs/portal/xtream/data-access/src/lib/with-favorites.feature.spec.ts
+index 6864062f..2ac374a3 100644
+--- a/libs/portal/xtream/data-access/src/lib/with-favorites.feature.spec.ts
++++ b/libs/portal/xtream/data-access/src/lib/with-favorites.feature.spec.ts
+@@ -352,67 +352,6 @@ describe('withFavorites', () => {
+             }
+         );
  
--        const selected = service.selectFolder();
--        // 5-AUTRES-ECRANS-F1: nothing is waited for before the dialog opens.
--        expect(electron.downloadsSelectFolder).toHaveBeenCalledTimes(1);
--        await expect(selected).resolves.toBe('/selected');
-+        await expect(service.selectFolder()).resolves.toBe('/selected');
-         expect(service.downloadFolder()).toBe('/selected');
-         expect(electron.downloadsSelectFolder).toHaveBeenCalledTimes(1);
-     });
-diff --git a/libs/services/src/lib/settings-store.service.spec.ts b/libs/services/src/lib/settings-store.service.spec.ts
-index f2cfa9f0..05e3772e 100644
---- a/libs/services/src/lib/settings-store.service.spec.ts
-+++ b/libs/services/src/lib/settings-store.service.spec.ts
-@@ -1146,17 +1146,13 @@ describe('SettingsStore storage failure reporting', () => {
-         const store = injector.get(SettingsStore);
-         await store.loadSettings();
-         expect(store.language()).toBe(Language.ENGLISH);
--        // 5-GESTES-F1: a setting applies before its write, never after it.
--        let duringWrite: Language | undefined;
-         storage.set.mockImplementationOnce(() => {
--            duringWrite = store.language();
-             throw new Error('quota exceeded');
-         });
-         await expect(
-             store.updateSettings({ language: Language.FRENCH })
-         ).rejects.toThrow('quota exceeded');
+-        it('shows the star at the click, before the base has read or written anything', async () => {
+-            stored = false;
+-            await store.checkFavoriteStatus(42, 'p1', 'movie', identity);
+-            let answer: (row: { id: number }) => void = () => undefined;
+-            dataSource.getContentByXtreamId.mockReturnValueOnce(
+-                new Promise((resolve) => (answer = resolve))
+-            );
+-            const toggling = store.toggleFavorite(
+-                42,
+-                'p1',
+-                'movie',
+-                undefined,
+-                identity
+-            );
+-            expect(store.isFavorite()).toBe(true);
+-            await settle();
+-            // A check that reads before the write does not take it back.
+-            await store.checkFavoriteStatus(42, 'p1', 'movie', identity);
+-            expect(store.isFavorite()).toBe(true);
+-            answer({ id: 42 });
+-            await settle();
+-            finishWrite();
+-            await toggling;
+-            await settle();
+-            expect(stored).toBe(true);
+-            expect(store.isFavorite()).toBe(true);
+-        });
+-
+-        it.each(['getContentByXtreamId', 'isFavorite', 'addFavorite'] as const)(
+-            'takes the star back when %s fails, and says so once',
+-            async (step) => {
+-                stored = false;
+-                await store.checkFavoriteStatus(42, 'p1', 'movie', identity);
+-                dataSource[step].mockRejectedValueOnce(new Error('busy'));
+-                const toggling = store
+-                    .toggleFavorite(42, 'p1', 'movie', undefined, identity)
+-                    .catch(() => undefined);
+-                expect(store.isFavorite()).toBe(true);
+-                await toggling;
+-                expect(store.isFavorite()).toBe(false);
+-                expect(snackBar.open.mock.calls).toEqual([
+-                    [
+-                        'PORTALS.FAVORITE_SAVE_FAILED',
+-                        undefined,
+-                        { duration: 6000 },
+-                    ],
+-                ]);
+-            }
+-        );
+-
+-        it('waits for the base when the status on screen was never read', async () => {
+-            stored = true;
+-            const toggling = store.toggleFavorite(42, 'p1', 'movie');
+-            expect(store.isFavorite()).toBe(false);
+-            await settle();
+-            finishWrite();
+-            await toggling;
+-            expect(stored).toBe(false);
+-            expect(store.isFavorite()).toBe(false);
+-        });
+-
+         it('turns a double click into on then off, never the same write twice', async () => {
+             stored = false;
+             await store.checkFavoriteStatus(42, 'p1', 'movie', identity);
+@@ -430,13 +369,9 @@ describe('withFavorites', () => {
+                 undefined,
+                 identity
+             );
+-            expect(store.isFavorite()).toBe(false);
+             await settle();
+             finishWrite();
+             await settle();
+-            // The first write is over, the star still shows the second click.
+-            expect(stored).toBe(true);
+-            expect(store.isFavorite()).toBe(false);
+             finishWrite();
+             await Promise.all([first, second]);
+             await settle();
+@@ -726,11 +661,6 @@ describe('withFavorites', () => {
+         const result = await store.toggleFavorite(290, 'playlist-1', 'series');
  
--        expect(duringWrite).toBe(Language.FRENCH);
-         expect(store.storageFailure()).toBe('save');
-         // Nothing reached disk and the screen kept English: so does the store.
-         expect(store.language()).toBe(Language.ENGLISH);
-diff --git a/libs/ui/playback/src/lib/playback-diagnostic-panel/playback-diagnostic-panel.component.html b/libs/ui/playback/src/lib/playback-diagnostic-panel/playback-diagnostic-panel.component.html
-index b15b871d..3d32c8f9 100644
---- a/libs/ui/playback/src/lib/playback-diagnostic-panel/playback-diagnostic-panel.component.html
-+++ b/libs/ui/playback/src/lib/playback-diagnostic-panel/playback-diagnostic-panel.component.html
-@@ -159,9 +159,7 @@
-                 class="web-player-diagnostic__utility-button"
-                 type="button"
-                 [cdkCopyToClipboard]="diagnosticReport()"
--                (cdkCopyToClipboardCopied)="
--                    onCopied($event, 'PLAYBACK_DIAGNOSTICS.REPORT_COPIED')
--                "
-+                (cdkCopyToClipboardCopied)="onReportCopied($event)"
-                 [matTooltip]="'PLAYBACK_DIAGNOSTICS.REPORT_PRIVACY' | translate"
-                 data-test-id="playback-copy-diagnostic"
-             >
-@@ -172,9 +170,6 @@
-                 class="web-player-diagnostic__utility-button"
-                 type="button"
-                 [cdkCopyToClipboard]="playback().streamUrl"
--                (cdkCopyToClipboardCopied)="
--                    onCopied($event, 'PORTALS.STREAM_URL_COPIED')
--                "
-                 [matTooltip]="playback().streamUrl"
-                 data-test-id="playback-copy-url"
-             >
-diff --git a/libs/ui/playback/src/lib/playback-diagnostic-panel/playback-diagnostic-panel.component.spec.ts b/libs/ui/playback/src/lib/playback-diagnostic-panel/playback-diagnostic-panel.component.spec.ts
-index 55a9df5a..dfe37739 100644
---- a/libs/ui/playback/src/lib/playback-diagnostic-panel/playback-diagnostic-panel.component.spec.ts
-+++ b/libs/ui/playback/src/lib/playback-diagnostic-panel/playback-diagnostic-panel.component.spec.ts
-@@ -978,7 +978,7 @@ describe('PlaybackDiagnosticPanelComponent', () => {
-         expect(JSON.parse(copy.text).code).toBe('network-error');
-     });
+         expect(result).toBe(false);
+-        expect(snackBar.open).toHaveBeenCalledWith(
+-            'PORTALS.FAVORITE_SAVE_FAILED',
+-            undefined,
+-            { duration: 6000 }
+-        );
+         expect(dataSource.addFavorite).not.toHaveBeenCalled();
+         expect(dataSource.removeFavorite).not.toHaveBeenCalled();
+         expect(store.isFavorite()).toBe(false);
+diff --git a/libs/portal/xtream/data-access/src/lib/with-favorites.feature.ts b/libs/portal/xtream/data-access/src/lib/with-favorites.feature.ts
+index 69b4c650..b6e7bfa3 100644
+--- a/libs/portal/xtream/data-access/src/lib/with-favorites.feature.ts
++++ b/libs/portal/xtream/data-access/src/lib/with-favorites.feature.ts
+@@ -45,33 +45,10 @@ export const withFavorites = function () {
+                 const sqlite = () => runtime.supportsXtreamSqliteDataSource;
+                 let request = 0;
+                 let activeTarget = '';
+-                /** The title whose saved status the star shows. */
+-                let known = '';
+-                /** Clicks not over yet, and what the base held before. */
+-                const clicks = new Map<
+-                    string,
+-                    { left: number; saved: boolean }
+-                >();
+                 /** The click being written; the next one waits for it. */
+                 let writing: Promise<void> = Promise.resolve();
+-                const publish = (
+-                    owner: number,
+-                    isFavorite: boolean,
+-                    item: string,
+-                    targetKey: string
+-                ) => {
+-                    // Read while a click is being written, the status may be
+-                    // from before the write: the click answers for its title.
+-                    if (owner !== request || clicks.has(item)) return;
+-                    known = targetKey;
+-                    patchState(store, { isFavorite });
+-                };
+-                /** Once the title left the screen, nobody asks any more. */
+-                const say = (targetKey: string, key: string) => {
+-                    if (activeTarget !== targetKey) return;
+-                    void snackBar.open(translate.instant(key), undefined, {
+-                        duration: 6000,
+-                    });
++                const publish = (owner: number, isFavorite: boolean) => {
++                    if (owner === request) patchState(store, { isFavorite });
+                 };
+                 let refresh: (() => Promise<void>) | undefined;
+                 const changed = () => {
+@@ -138,25 +115,6 @@ export const withFavorites = function () {
+                             return false;
+                         }
  
--    it('always renders Copy URL, whose click is answered too, and Technical details', () => {
-+    it('always renders Copy URL and Technical details utilities', () => {
+-                        // The star follows the click and the base follows the
+-                        // star: three round trips, each waiting its turn
+-                        // behind an import or a search (5-GESTES-F1). Only a
+-                        // status already read can be turned over.
+-                        const item = `${playlistId}:${contentType}:${normalizedXtreamId}`;
+-                        const flipped = known === targetKey;
+-                        const click = clicks.get(item) ?? {
+-                            left: 0,
+-                            saved: store.isFavorite(),
+-                        };
+-                        click.left++;
+-                        clicks.set(item, click);
+-                        if (flipped)
+-                            patchState(store, {
+-                                isFavorite: !store.isFavorite(),
+-                            });
+-                        /** What the base holds after this click; null: unread. */
+-                        let saved: boolean | null = null;
+-
+                         // One click after the other: a double click reads
+                         // the state the first click wrote, so it gives on
+                         // then off, never the same write twice.
+@@ -185,12 +143,15 @@ export const withFavorites = function () {
+                                               contentType
+                                           )
+                                         : null;
+-                                say(
+-                                    targetKey,
+-                                    candidate
+-                                        ? 'PORTALS.FAVORITE_IDENTITY_CONFLICT'
+-                                        : 'PORTALS.FAVORITE_SAVE_FAILED'
+-                                );
++                                if (candidate && activeTarget === targetKey) {
++                                    void snackBar.open(
++                                        translate.instant(
++                                            'PORTALS.FAVORITE_IDENTITY_CONFLICT'
++                                        ),
++                                        undefined,
++                                        { duration: 6000 }
++                                    );
++                                }
+                                 logger.error(
+                                     'Content not found for xtream ID',
+                                     normalizedXtreamId
+@@ -217,47 +178,37 @@ export const withFavorites = function () {
+                                     );
+                             } catch (error) {
+                                 nextStatus = currentStatus;
+-                                say(
+-                                    targetKey,
+-                                    error instanceof Error &&
++                                if (activeTarget === targetKey) {
++                                    const key =
++                                        error instanceof Error &&
+                                         error.message ===
+                                             XTREAM_FAVORITE_IDENTITY_CONFLICT
+-                                        ? 'PORTALS.FAVORITE_IDENTITY_CONFLICT'
+-                                        : 'PORTALS.FAVORITE_SAVE_FAILED'
+-                                );
+-                            }
+-                            saved = nextStatus;
+-                            return nextStatus;
+-                        } catch (error) {
+-                            // The base could not even be read: the star that
+-                            // turned at the click goes back, and says why.
+-                            say(targetKey, 'PORTALS.FAVORITE_SAVE_FAILED');
+-                            throw error;
+-                        } finally {
+-                            if (saved !== null) click.saved = saved;
+-                            // The last click on a title shows what the base
+-                            // holds; an earlier one would undo its star.
+-                            if (--click.left === 0) {
+-                                clicks.delete(item);
+-                                if (
+-                                    activeTarget === targetKey &&
+-                                    (flipped ||
+-                                        (saved !== null && owner === request))
+-                                ) {
+-                                    known = targetKey;
+-                                    patchState(store, {
+-                                        isFavorite: click.saved,
+-                                    });
++                                            ? 'PORTALS.FAVORITE_IDENTITY_CONFLICT'
++                                            : 'PORTALS.FAVORITE_SAVE_FAILED';
++                                    void snackBar.open(
++                                        translate.instant(key),
++                                        undefined,
++                                        { duration: 6000 }
++                                    );
+                                 }
++                            }
++                            if (
++                                activeTarget === targetKey &&
++                                owner === request
++                            ) {
++                                publish(owner, nextStatus);
++                            } else if (nextStatus !== currentStatus) {
+                                 // A newer check started while this click
+                                 // wrote (the detail view checks again when
+                                 // its info arrives): it may have read the
+-                                // state from before the write, so it was not
+-                                // shown. Read the item on screen again, after
+-                                // the write (R2, 18 Nov 2026: the heart did
+-                                // not change now and then).
+-                                if (owner !== request) changed();
++                                // state from before the write and, being
++                                // newer, been the one shown. Read the item on
++                                // screen again, after the write (R2, 18 Nov
++                                // 2026: the heart did not change now and then).
++                                changed();
+                             }
++                            return nextStatus;
++                        } finally {
+                             release();
+                         }
+                     },
+@@ -284,13 +235,12 @@ export const withFavorites = function () {
+                             identity
+                         );
+                         activeTarget = targetKey;
+-                        const item = `${playlistId}:${contentType}:${normalizedXtreamId}`;
+                         if (
+                             !Number.isFinite(normalizedXtreamId) ||
+                             normalizedXtreamId <= 0 ||
+                             !playlistId
+                         ) {
+-                            publish(owner, false, item, targetKey);
++                            publish(owner, false);
+                             return;
+                         }
+ 
+@@ -302,7 +252,7 @@ export const withFavorites = function () {
+                         );
+ 
+                         if (!target) {
+-                            publish(owner, false, item, targetKey);
++                            publish(owner, false);
+                             return;
+                         }
+ 
+@@ -311,7 +261,7 @@ export const withFavorites = function () {
+                             playlistId
+                         );
+ 
+-                        publish(owner, isFavorite, item, targetKey);
++                        publish(owner, isFavorite);
+                     },
+                 };
+                 return methods;
+diff --git a/libs/portal/xtream/feature/src/lib/portal-channels-list/portal-channels-list.component.html b/libs/portal/xtream/feature/src/lib/portal-channels-list/portal-channels-list.component.html
+index 1f313baf..9588a753 100644
+--- a/libs/portal/xtream/feature/src/lib/portal-channels-list/portal-channels-list.component.html
++++ b/libs/portal/xtream/feature/src/lib/portal-channels-list/portal-channels-list.component.html
+@@ -51,7 +51,7 @@
+                 [showFavoriteButton]="true"
+                 [showProgramInfoButton]="true"
+                 [showDetailsContextMenu]="supportsEpgMapping"
+-                [isFavorite]="isFavoriteShown(item)"
++                [isFavorite]="favorites.get(favoriteKeyFor(item)) ?? false"
+                 (clicked)="playClicked.emit(item)"
+                 (keyboardActivated)="playbackRequested.emit(item)"
+                 (favoriteToggled)="toggleFavorite($event, item)"
+diff --git a/libs/portal/xtream/feature/src/lib/portal-channels-list/portal-channels-list.component.spec.ts b/libs/portal/xtream/feature/src/lib/portal-channels-list/portal-channels-list.component.spec.ts
+index 3aafdf09..237e7c87 100644
+--- a/libs/portal/xtream/feature/src/lib/portal-channels-list/portal-channels-list.component.spec.ts
++++ b/libs/portal/xtream/feature/src/lib/portal-channels-list/portal-channels-list.component.spec.ts
+@@ -48,13 +48,6 @@ function buildEpgItem(params: {
+     };
+ }
+ 
+-const demoPlaylist = {
+-    id: 'playlist-1',
+-    password: 'secret',
+-    serverUrl: 'http://demo.example',
+-    username: 'demo',
+-};
+-
+ describe('PortalChannelsListComponent', () => {
+     const testWindow = window as unknown as { electron?: unknown };
+     const originalElectron = testWindow.electron;
+@@ -347,7 +340,12 @@ describe('PortalChannelsListComponent', () => {
+                 xtream_id: 50,
+             },
+         ]);
+-        currentPlaylist.set(demoPlaylist);
++        currentPlaylist.set({
++            id: 'playlist-1',
++            password: 'secret',
++            serverUrl: 'http://demo.example',
++            username: 'demo',
++        });
+ 
          fixture.detectChanges();
  
-         const copy = fixture.nativeElement.querySelector(
-@@ -993,14 +993,6 @@ describe('PlaybackDiagnosticPanelComponent', () => {
-         expect(copy.textContent).toContain(
-             'PLAYBACK_DIAGNOSTICS.ACTION_COPY_URL'
+@@ -436,7 +434,12 @@ describe('PortalChannelsListComponent', () => {
+             { title: 'Cartoon Network', xtream_id: 50 },
+             { title: 'Boomerang', xtream_id: 51 },
+         ]);
+-        currentPlaylist.set(demoPlaylist);
++        currentPlaylist.set({
++            id: 'playlist-1',
++            password: 'secret',
++            serverUrl: 'http://demo.example',
++            username: 'demo',
++        });
+         epgQueueService.getCached.mockImplementation((streamId: number) =>
+             streamId === 50 ? [current] : null
          );
--        fixture.debugElement
--            .query(By.css('[data-test-id="playback-copy-url"]'))
--            .injector.get(CdkCopyToClipboard)
--            .copied.emit(true);
--        fixture.detectChanges();
--        expect(fixture.nativeElement.textContent).toContain(
--            'PORTALS.STREAM_URL_COPIED'
--        );
-         expect(details).not.toBeNull();
-         expect(details.textContent).toContain(
-             'PLAYBACK_DIAGNOSTICS.DETAILS_SUMMARY'
-diff --git a/libs/ui/playback/src/lib/playback-diagnostic-panel/playback-diagnostic-panel.component.ts b/libs/ui/playback/src/lib/playback-diagnostic-panel/playback-diagnostic-panel.component.ts
-index 94a5a949..76536b31 100644
---- a/libs/ui/playback/src/lib/playback-diagnostic-panel/playback-diagnostic-panel.component.ts
-+++ b/libs/ui/playback/src/lib/playback-diagnostic-panel/playback-diagnostic-panel.component.ts
-@@ -223,8 +223,7 @@ export class PlaybackDiagnosticPanelComponent {
-     private readonly document = inject(DOCUMENT);
-     private readonly copyResult = signal<{
-         issue: PlaybackDiagnostic;
--        /** What was copied, in its own words; null when it was not. */
--        copied: string | null;
-+        success: boolean;
-     } | null>(null);
-     /**
-      * 3R-DIAG-SANS-CAUSE-F5 (Hugo, 10 Dec 2026 at 02:07: his copied
-@@ -281,14 +280,13 @@ export class PlaybackDiagnosticPanelComponent {
-     readonly copyStatusKey = computed(() => {
-         const result = this.copyResult();
-         if (!result || result.issue !== this.diagnostic()) return '';
--        return result.copied ?? 'PLAYBACK_DIAGNOSTICS.COPY_FAILED';
-+        return result.success
-+            ? 'PLAYBACK_DIAGNOSTICS.REPORT_COPIED'
-+            : 'PLAYBACK_DIAGNOSTICS.COPY_FAILED';
+@@ -495,7 +498,12 @@ describe('PortalChannelsListComponent', () => {
+                 xtream_id: 50,
+             },
+         ]);
+-        currentPlaylist.set(demoPlaylist);
++        currentPlaylist.set({
++            id: 'playlist-1',
++            password: 'secret',
++            serverUrl: 'http://demo.example',
++            username: 'demo',
++        });
+ 
+         fixture.detectChanges();
+         await renderViewport(fixture);
+@@ -561,7 +569,12 @@ describe('PortalChannelsListComponent', () => {
+                 xtream_id: 50,
+             },
+         ]);
+-        currentPlaylist.set(demoPlaylist);
++        currentPlaylist.set({
++            id: 'playlist-1',
++            password: 'secret',
++            serverUrl: 'http://demo.example',
++            username: 'demo',
++        });
+ 
+         fixture.detectChanges();
+         await renderViewport(fixture);
+@@ -635,7 +648,12 @@ describe('PortalChannelsListComponent', () => {
+                 xtream_id: index + 1,
+             }))
+         );
+-        currentPlaylist.set(demoPlaylist);
++        currentPlaylist.set({
++            id: 'playlist-1',
++            password: 'secret',
++            serverUrl: 'http://demo.example',
++            username: 'demo',
++        });
+ 
+         fixture.detectChanges();
+         epgQueueService.enqueue.mockClear();
+@@ -663,7 +681,12 @@ describe('PortalChannelsListComponent', () => {
+         jest.setSystemTime(new Date(nowIso));
+         selectedTypeContentLoading.set(false);
+         selectedChannels.set([{ title: 'Cartoon Network', xtream_id: 50 }]);
+-        currentPlaylist.set(demoPlaylist);
++        currentPlaylist.set({
++            id: 'playlist-1',
++            password: 'secret',
++            serverUrl: 'http://demo.example',
++            username: 'demo',
++        });
+ 
+         fixture.detectChanges();
+         await renderViewport(fixture);
+@@ -1107,7 +1130,12 @@ describe('PortalChannelsListComponent', () => {
+                 xtream_id: 290,
+             },
+         ]);
+-        currentPlaylist.set(demoPlaylist);
++        currentPlaylist.set({
++            id: 'playlist-1',
++            password: 'secret',
++            serverUrl: 'http://demo.example',
++            username: 'demo',
++        });
+ 
+         fixture.detectChanges();
+ 
+@@ -1130,7 +1158,12 @@ describe('PortalChannelsListComponent', () => {
+         favoritesService.getFavorites.mockReturnValue(favorites$);
+         selectedTypeContentLoading.set(false);
+         selectedChannels.set([{ title: 'Cartoon Network', xtream_id: 50 }]);
+-        currentPlaylist.set(demoPlaylist);
++        currentPlaylist.set({
++            id: 'playlist-1',
++            password: 'secret',
++            serverUrl: 'http://demo.example',
++            username: 'demo',
++        });
+         fixture.detectChanges();
+         await fixture.whenStable();
+         fixture.detectChanges();
+@@ -1284,43 +1317,41 @@ describe('PortalChannelsListComponent', () => {
+         expect(viewport().hasAttribute('tabindex')).toBe(true);
      });
  
--    onCopied(success: boolean, copied: string): void {
--        this.copyResult.set({
--            issue: this.diagnostic(),
--            copied: success ? copied : null,
--        });
-+    onReportCopied(success: boolean): void {
-+        this.copyResult.set({ issue: this.diagnostic(), success });
+-    it('lights the star at the click, takes it back when nothing was written, and passes the live content type', async () => {
++    it('passes the live content type when toggling a channel favorite', async () => {
+         selectedTypeContentLoading.set(false);
+-        currentPlaylist.set(demoPlaylist);
++        currentPlaylist.set({
++            id: 'playlist-1',
++            password: 'secret',
++            serverUrl: 'http://demo.example',
++            username: 'demo',
++        });
++
+         fixture.detectChanges();
+-        let answer: (isFavorite: boolean) => void = () => undefined;
+-        storeSignals.toggleFavorite.mockReturnValueOnce(
+-            new Promise<boolean>((resolve) => (answer = resolve))
+-        );
+-        const channel = { title: 'Cartoon Network', xtream_id: 253 };
+-        const component = fixture.componentInstance;
+-        const click = () =>
+-            component.toggleFavorite(new MouseEvent('click'), channel);
+-        const shown = () => component['isFavoriteShown'](channel);
+-        const settle = () => new Promise((resolve) => setTimeout(resolve));
+-
+-        expect(shown()).toBe(false);
+-        click();
+-        expect(shown()).toBe(true);
++
++        fixture.componentInstance.toggleFavorite(new MouseEvent('click'), {
++            title: 'Cartoon Network',
++            xtream_id: 253,
++        });
++        await Promise.resolve();
++
+         expect(storeSignals.toggleFavorite).toHaveBeenCalledWith(
+             253,
+             'playlist-1',
+             'live'
+         );
+-        answer(false);
+-        await settle();
+-        expect(shown()).toBe(false);
+-
+-        click();
+-        await settle();
+-        expect(component.favorites.get('live:253')).toBe(true);
++        expect(fixture.componentInstance.favorites.get('live:253')).toBe(true);
+     });
+ 
+     it('shares favorite toggles with the other list instances of the playlist', async () => {
+         // The sidebar and the fullscreen channel panel each mount their own
+         // instance; a heart toggled in one must flip in the other too.
+         selectedTypeContentLoading.set(false);
+-        currentPlaylist.set(demoPlaylist);
++        currentPlaylist.set({
++            id: 'playlist-1',
++            password: 'secret',
++            serverUrl: 'http://demo.example',
++            username: 'demo',
++        });
+         fixture.detectChanges();
+ 
+         const marks = TestBed.inject(XtreamFavoriteMarksService);
+diff --git a/libs/portal/xtream/feature/src/lib/portal-channels-list/portal-channels-list.component.ts b/libs/portal/xtream/feature/src/lib/portal-channels-list/portal-channels-list.component.ts
+index 14a2c1e9..4e5c2012 100644
+--- a/libs/portal/xtream/feature/src/lib/portal-channels-list/portal-channels-list.component.ts
++++ b/libs/portal/xtream/feature/src/lib/portal-channels-list/portal-channels-list.component.ts
+@@ -42,7 +42,6 @@ import {
+     EpgMappingDialogComponent,
+ } from '@iptvnator/ui/components';
+ import {
+-    ClickedStars,
+     createLogger,
+     getXtreamCatchupDays,
+     isXtreamCatchupAvailable,
+@@ -200,7 +199,6 @@ export class PortalChannelsListComponent implements AfterViewInit, OnDestroy {
+     });
+ 
+     favorites = new Map<string, boolean>();
+-    private readonly clickedStars = new ClickedStars();
+     epgPrograms = new Map<number, EpgProgram>();
+     currentProgramsProgress = new Map<number, number>();
+ 
+@@ -716,12 +714,8 @@ export class PortalChannelsListComponent implements AfterViewInit, OnDestroy {
+ 
+         const favoriteKey = this.favoriteKeyFor(item);
+         const contentType = this.getContentTypeForItem(item);
+-        const over = this.clickedStars.click(
+-            favoriteKey,
+-            !this.isFavoriteShown(item)
+-        );
+ 
+-        void this.xtreamStore
++        this.xtreamStore
+             .toggleFavorite(item.xtream_id, playlistId, contentType)
+             .then((result: boolean) => {
+                 if (result) {
+@@ -735,15 +729,7 @@ export class PortalChannelsListComponent implements AfterViewInit, OnDestroy {
+                     key: favoriteKey,
+                     isFavorite: result,
+                 });
+-            })
+-            .finally(over)
+-            // Said by the store already.
+-            .catch(() => undefined);
+-    }
+-
+-    protected isFavoriteShown(item: XtreamChannelListItem): boolean {
+-        const key = this.favoriteKeyFor(item);
+-        return this.clickedStars.shown(key) ?? this.favorites.get(key) ?? false;
++            });
      }
  
-     readonly visibleAlternatives = computed(() =>
-diff --git a/libs/ui/playback/src/lib/portal-inline-player/portal-inline-player-phone.spec.ts b/libs/ui/playback/src/lib/portal-inline-player/portal-inline-player-phone.spec.ts
-index 960479a5..f8cc2d48 100644
---- a/libs/ui/playback/src/lib/portal-inline-player/portal-inline-player-phone.spec.ts
-+++ b/libs/ui/playback/src/lib/portal-inline-player/portal-inline-player-phone.spec.ts
-@@ -1,4 +1,3 @@
--import { Clipboard } from '@angular/cdk/clipboard';
- import { Component, input, output } from '@angular/core';
- import { ComponentFixture, TestBed } from '@angular/core/testing';
- import { TranslateModule } from '@ngx-translate/core';
-@@ -713,23 +712,17 @@ describe('the fiches’ player on a phone: ‹', () => {
-         expect(closed).not.toHaveBeenCalled();
+     favoriteKeyFor(item: XtreamChannelListItem): string {
+diff --git a/libs/portal/xtream/feature/src/lib/xtream-feature.routes.spec.ts b/libs/portal/xtream/feature/src/lib/xtream-feature.routes.spec.ts
+index 55030403..1f1f9808 100644
+--- a/libs/portal/xtream/feature/src/lib/xtream-feature.routes.spec.ts
++++ b/libs/portal/xtream/feature/src/lib/xtream-feature.routes.spec.ts
+@@ -2,15 +2,11 @@ import {
+     Component,
+     createEnvironmentInjector,
+     EnvironmentInjector,
+-    inject,
+     OnDestroy,
+     signal,
+-    type Type,
+ } from '@angular/core';
+-import { toSignal } from '@angular/core/rxjs-interop';
+ import { TestBed } from '@angular/core/testing';
+ import {
+-    ActivatedRoute,
+     ActivatedRouteSnapshot,
+     provideRouter,
+     Router,
+@@ -31,17 +27,6 @@ import {
+ @Component({ template: '<router-outlet />', imports: [RouterOutlet] })
+ class ContentGateStubComponent {}
+ 
+-@Component({ template: '' })
+-class ListStubComponent {
+-    private readonly params = toSignal(inject(ActivatedRoute).paramMap);
+-    readonly category = () => this.params()?.get('categoryId') ?? null;
+-}
+-
+-@Component({ template: '' })
+-class SheetStubComponent {
+-    readonly params = toSignal(inject(ActivatedRoute).params);
+-}
+-
+ @Component({ template: '' })
+ class LiveLayoutStubComponent implements OnDestroy {
+     readonly activePlayback = signal<string | null>(null);
+@@ -268,85 +253,6 @@ describe('createXtreamRoutes', () => {
+         });
      });
  
--    it('has no ‹ on the PC: no phone query, or none that matches; its link is copied, and said so, within the click', async () => {
-+    it('has no ‹ on the PC: no phone query, or none that matches', async () => {
-         let host = await mount(undefined);
-         expect(
-             host.querySelector('[data-testid="inline-player-phone-back"]')
-         ).toBeNull();
-         expect(host.querySelector('.player-shell--phone')).toBeNull();
--        // 5-GESTES-F1: neither the base nor the provider is asked for it.
--        const copy = jest
--            .spyOn(TestBed.inject(Clipboard), 'copy')
--            .mockReturnValue(true);
--        const said = jest.fn();
--        fixture.componentInstance.streamUrlCopied.subscribe(said);
--        host.querySelector<HTMLButtonElement>(
--            '.player-shell__actions [aria-label="PORTALS.COPY_STREAM_URL"]'
--        )?.click();
--        expect(copy.mock.calls).toEqual([[PLAYBACK.streamUrl]]);
--        expect(said).toHaveBeenCalledTimes(1);
-+        expect(
-+            host.querySelector(
-+                '.player-shell__actions [aria-label="PORTALS.COPY_STREAM_URL"]'
-+            )
-+        ).not.toBeNull();
-         fixture.destroy();
-         TestBed.resetTestingModule();
+-    // 5-FILMS-VITRINE-RENAIT-CATEGORIE-F6: built again between « Tout » and a
+-    // category, the page lost its showcase for 80 ms (22 Dec 2026).
+-    describe.each([
+-        ['vod', 'vodId'],
+-        ['series', 'serialId'],
+-    ])('the list page of %s', (section, sheetParam) => {
+-        const space = '/workspace/xtreams/playlist-1/';
+-
+-        async function openPages() {
+-            const routes = createXtreamRoutes();
+-            routes[0].providers = [];
+-            const gate = routes[0].children?.find(
+-                (route) => route.path === '' && route.loadComponent
+-            );
+-            if (!gate) throw new Error('Xtream content gate is missing.');
+-            gate.loadComponent = async () => ContentGateStubComponent;
+-            for (const { path, children } of gate.children ?? []) {
+-                if (path !== 'vod' && path !== 'series') continue;
+-                for (const route of children ?? []) {
+-                    const sheet = route.path?.includes('/');
+-                    route.loadComponent = async () =>
+-                        sheet ? SheetStubComponent : ListStubComponent;
+-                    delete route.resolve;
+-                }
+-            }
+-            TestBed.configureTestingModule({
+-                providers: [
+-                    provideRouter([{ path: 'workspace', children: routes }]),
+-                ],
+-            });
+-            const harness = await RouterTestingHarness.create();
+-            return async (address: string) => {
+-                await harness.navigateByUrl(space + address);
+-                expect(TestBed.inject(Router).url).toBe(space + address);
+-                const shown = <T>(type: Type<T>): T | null =>
+-                    harness.routeDebugElement?.query(
+-                        (element) => element.componentInstance instanceof type
+-                    )?.componentInstance ?? null;
+-                return {
+-                    list: shown(ListStubComponent),
+-                    sheet: shown(SheetStubComponent),
+-                };
+-            };
+-        }
+-
+-        it('stays the same page from « Tout » to a category, to another, and back', async () => {
+-            const open = await openPages();
+-            const { list } = await open(section);
+-            expect(list).toBeInstanceOf(ListStubComponent);
+-            expect(list?.category()).toBeNull();
+-
+-            for (const [address, category] of [
+-                [`${section}/42`, '42'],
+-                [`${section}/43`, '43'],
+-                [section, null],
+-            ] as const) {
+-                expect((await open(address)).list).toBe(list);
+-                expect(list?.category()).toBe(category);
+-            }
+-        });
+-
+-        it('leaves its place to a sheet, and to the other section', async () => {
+-            const open = await openPages();
+-            const { list } = await open(`${section}/42`);
+-
+-            const opened = await open(`${section}/42/7`);
+-            expect(opened.list).toBeNull();
+-            expect(opened.sheet?.params()).toEqual({
+-                id: 'playlist-1',
+-                categoryId: '42',
+-                [sheetParam]: '7',
+-            });
+-
+-            const other = await open(section === 'vod' ? 'series' : 'vod');
+-            expect(other.list).toBeInstanceOf(ListStubComponent);
+-            expect(other.list).not.toBe(list);
+-        });
+-    });
+-
+     describe('Xtream live route lifecycle', () => {
+         let router: Router;
+         const guard = jest.fn((route: ActivatedRouteSnapshot) =>
+diff --git a/libs/portal/xtream/feature/src/lib/xtream-feature.routes.ts b/libs/portal/xtream/feature/src/lib/xtream-feature.routes.ts
+index 23234c95..8ad2089a 100644
+--- a/libs/portal/xtream/feature/src/lib/xtream-feature.routes.ts
++++ b/libs/portal/xtream/feature/src/lib/xtream-feature.routes.ts
+@@ -39,24 +39,6 @@ const matchLiveRoute: UrlMatcher = (segments) => {
+     };
+ };
  
+-/**
+- * Films' and Series' list: « Tout » (`vod`) and a category
+- * (`vod/:categoryId`) on one route, as Direct's. On two, the page was built
+- * again between them, its showcase with it: the wide image left for 80 ms,
+- * then came in again on another title (22 Dec 2026,
+- * 5-FILMS-VITRINE-RENAIT-CATEGORIE-F6).
+- */
+-const matchCatalogListRoute: UrlMatcher = (segments) => {
+-    if (segments.length > 1) {
+-        return null;
+-    }
+-
+-    return {
+-        consumed: segments,
+-        ...(segments[0] ? { posParams: { categoryId: segments[0] } } : {}),
+-    };
+-};
+-
+ const loadCategoryContentViewComponent: ComponentLoader = () =>
+     import('@iptvnator/portal/catalog/feature').then(
+         (c) => c.CategoryContentViewComponent
+@@ -192,7 +174,12 @@ export function createXtreamRoutes(): Route[] {
+                             providers: provideXtreamCatalogFacade(),
+                             children: [
+                                 {
+-                                    matcher: matchCatalogListRoute,
++                                    path: '',
++                                    loadComponent:
++                                        loadCategoryContentViewComponent,
++                                },
++                                {
++                                    path: ':categoryId',
+                                     loadComponent:
+                                         loadCategoryContentViewComponent,
+                                 },
+@@ -207,7 +194,12 @@ export function createXtreamRoutes(): Route[] {
+                             providers: provideXtreamCatalogFacade(),
+                             children: [
+                                 {
+-                                    matcher: matchCatalogListRoute,
++                                    path: '',
++                                    loadComponent:
++                                        loadCategoryContentViewComponent,
++                                },
++                                {
++                                    path: ':categoryId',
+                                     loadComponent:
+                                         loadCategoryContentViewComponent,
+                                 },
+diff --git a/libs/portal/xtream/feature/src/lib/xtream-grid-favorites.spec.ts b/libs/portal/xtream/feature/src/lib/xtream-grid-favorites.spec.ts
+index f5ba841d..74a50448 100644
+--- a/libs/portal/xtream/feature/src/lib/xtream-grid-favorites.spec.ts
++++ b/libs/portal/xtream/feature/src/lib/xtream-grid-favorites.spec.ts
+@@ -148,22 +148,6 @@ describe('injectXtreamGridFavorites', () => {
+         window.removeEventListener('iptvnator-favorites-changed', changed);
+     });
+ 
+-    it('lights the star at the click, and takes it back when nothing was written', async () => {
+-        let answer: (isFavorite: boolean) => void = () => undefined;
+-        toggleFavorite.mockReturnValue(
+-            new Promise<boolean>((resolve) => (answer = resolve))
+-        );
+-        const grid = create();
+-        await settle();
+-
+-        grid.toggle({ xtream_id: 13 });
+-        expect([...(grid.ids() ?? [])]).toEqual(['11', '12', '13']);
+-
+-        answer(false);
+-        await settle();
+-        expect([...(grid.ids() ?? [])]).toEqual(['11', '12']);
+-    });
+-
+     it('tells nobody when the write did not change anything', async () => {
+         toggleFavorite.mockResolvedValue(true);
+         const grid = create();
+diff --git a/libs/portal/xtream/feature/src/lib/xtream-grid-favorites.ts b/libs/portal/xtream/feature/src/lib/xtream-grid-favorites.ts
+index 8dc8c3d8..814ecb5d 100644
+--- a/libs/portal/xtream/feature/src/lib/xtream-grid-favorites.ts
++++ b/libs/portal/xtream/feature/src/lib/xtream-grid-favorites.ts
+@@ -7,10 +7,7 @@ import {
+     untracked,
+ } from '@angular/core';
+ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+-import {
+-    ClickedStars,
+-    type PortalCatalogGridFavorites,
+-} from '@iptvnator/portal/shared/util';
++import type { PortalCatalogGridFavorites } from '@iptvnator/portal/shared/util';
+ import {
+     FavoritesService,
+     XtreamStore,
+@@ -58,9 +55,6 @@ export function injectXtreamGridFavorites(
+     const destroyRef = inject(DestroyRef);
+     const read = signal<FavoriteIdsRead | null>(null);
+     const revision = signal(0);
+-    const clicked = new ClickedStars();
+-    const starPrefix = (playlistId: string, kind: XtreamGridFavoriteType) =>
+-        `${playlistId}:${kind}:`;
+ 
+     // Its own toggle is already marked: hearing it would read every
+     // favourite again for nothing (the event is dispatched synchronously).
+@@ -141,10 +135,7 @@ export function injectXtreamGridFavorites(
+         return current &&
+             current.playlistId === accountId() &&
+             current.type === type()
+-            ? clicked.over(
+-                  current.ids,
+-                  starPrefix(current.playlistId, current.type)
+-              )
++            ? current.ids
+             : null;
+     });
+ 
+@@ -162,37 +153,26 @@ export function injectXtreamGridFavorites(
+             ) {
+                 return;
+             }
+-            const id = String(xtreamId);
+-            // No star is drawn before the favourites are read: none to turn.
+-            const shown = ids();
+-            const over = shown
+-                ? clicked.click(
+-                      starPrefix(playlistId, kind) + id,
+-                      !shown.has(id)
+-                  )
+-                : () => undefined;
+-            void store
+-                .toggleFavorite(xtreamId, playlistId, kind)
+-                .then(
+-                    (isFavorite) => {
+-                        if (!mark(playlistId, kind, id, isFavorite)) return;
+-                        marks.notify({
+-                            playlistId,
+-                            key: `${kind}:${xtreamId}`,
+-                            isFavorite,
+-                        });
+-                        telling = true;
+-                        try {
+-                            window.dispatchEvent(
+-                                new Event('iptvnator-favorites-changed')
+-                            );
+-                        } finally {
+-                            telling = false;
+-                        }
+-                    },
+-                    () => undefined
+-                )
+-                .finally(over);
++            void store.toggleFavorite(xtreamId, playlistId, kind).then(
++                (isFavorite) => {
++                    if (!mark(playlistId, kind, String(xtreamId), isFavorite))
++                        return;
++                    marks.notify({
++                        playlistId,
++                        key: `${kind}:${xtreamId}`,
++                        isFavorite,
++                    });
++                    telling = true;
++                    try {
++                        window.dispatchEvent(
++                            new Event('iptvnator-favorites-changed')
++                        );
++                    } finally {
++                        telling = false;
++                    }
++                },
++                () => undefined
++            );
+         },
+     };
+ }
+diff --git a/libs/ui/components/src/lib/channel-list-container/channel-list-item/channel-list-item.component.html b/libs/ui/components/src/lib/channel-list-container/channel-list-item/channel-list-item.component.html
+index 4dd2d4ef..188cebf9 100644
+--- a/libs/ui/components/src/lib/channel-list-container/channel-list-item/channel-list-item.component.html
++++ b/libs/ui/components/src/lib/channel-list-container/channel-list-item/channel-list-item.component.html
+@@ -108,9 +108,6 @@
+                 <button
+                     mat-icon-button
+                     class="favorite-button"
+-                    [class.slot-empty]="isFavorite() === null"
+-                    [disabled]="isFavorite() === null"
+-                    [attr.aria-hidden]="isFavorite() === null || null"
+                     [matTooltip]="
+                         (isFavorite()
+                             ? 'CHANNELS.REMOVE_FAVORITE'
+diff --git a/libs/ui/components/src/lib/channel-list-container/channel-list-item/channel-list-item.component.scss b/libs/ui/components/src/lib/channel-list-container/channel-list-item/channel-list-item.component.scss
+index d98ae0db..b3ed7f8b 100644
+--- a/libs/ui/components/src/lib/channel-list-container/channel-list-item/channel-list-item.component.scss
++++ b/libs/ui/components/src/lib/channel-list-container/channel-list-item/channel-list-item.component.scss
+@@ -500,9 +500,7 @@
+ }
+ 
+ /* Reserved slot: keeps the column geometry stable while the row has no
+-   programme yet (or none at all), so the star never jumps; and the star's
+-   own place until its favorites are read. */
+-.favorite-button.slot-empty,
++   programme yet (or none at all), so the star never jumps. */
+ .program-info-button.slot-empty {
+     visibility: hidden;
+     pointer-events: none;
+diff --git a/libs/ui/components/src/lib/channel-list-container/channel-list-item/channel-list-item.component.ts b/libs/ui/components/src/lib/channel-list-container/channel-list-item/channel-list-item.component.ts
+index 61819ee3..30c5286c 100644
+--- a/libs/ui/components/src/lib/channel-list-container/channel-list-item/channel-list-item.component.ts
++++ b/libs/ui/components/src/lib/channel-list-container/channel-list-item/channel-list-item.component.ts
+@@ -77,8 +77,7 @@ export class ChannelListItemComponent {
+     readonly showAuxActionButton = input(false);
+     readonly showProgramInfoButton = input(true);
+     readonly showDetailsContextMenu = input(false);
+-    /** `null`: not read yet, the star's place is kept without it. */
+-    readonly isFavorite = input<boolean | null>(false);
++    readonly isFavorite = input(false);
+     readonly selected = input(false);
+     readonly showEpg = input(true);
+     /** Shows the provider catch-up (archive) badge next to the channel name */
+diff --git a/libs/ui/components/src/lib/confirm-dialog/dialog.service.spec.ts b/libs/ui/components/src/lib/confirm-dialog/dialog.service.spec.ts
+index 0c1c41f7..5f1657ab 100644
+--- a/libs/ui/components/src/lib/confirm-dialog/dialog.service.spec.ts
++++ b/libs/ui/components/src/lib/confirm-dialog/dialog.service.spec.ts
+@@ -1,7 +1,6 @@
+ import { TestBed } from '@angular/core/testing';
+ import { MatDialog } from '@angular/material/dialog';
+ import { of } from 'rxjs';
+-import { LazyMatDialog } from '../lazy-dialog/lazy-mat-dialog';
+ import { ConfirmDialogComponent } from './confirm-dialog.component';
+ import { DialogService } from './dialog.service';
+ 
+@@ -27,25 +26,18 @@ describe('DialogService', () => {
+         service = TestBed.inject(DialogService);
+     });
+ 
+-    it('opens the confirm dialog with the expected config once its chunks, asked for together, are in', async () => {
++    it('opens the confirm dialog with the expected config once its chunk is in', async () => {
+         dialog.open.mockReturnValue({
+             afterClosed: () => of(false),
+         });
+-        const material = jest.spyOn(TestBed.inject(LazyMatDialog), 'resolve');
+-        const content = jest.spyOn(service, 'loadConfirmDialog');
+ 
+-        const opened = service.openConfirmDialog({
++        await service.openConfirmDialog({
+             title: 'Remove',
+             message: 'Confirm removal?',
+             confirmLabel: 'Remove playlist',
+             onConfirm: jest.fn(),
+         });
+ 
+-        // One after the other, the first dialog would wait for both trips.
+-        expect(material).toHaveBeenCalledTimes(1);
+-        expect(content).toHaveBeenCalledTimes(1);
+-        await opened;
+-
+         expect(dialog.open).toHaveBeenCalledWith(
+             ConfirmDialogComponent,
+             expect.objectContaining({
+diff --git a/libs/ui/components/src/lib/resizable/resizable.directive.spec.ts b/libs/ui/components/src/lib/resizable/resizable.directive.spec.ts
+index 839578a1..74ca5085 100644
+--- a/libs/ui/components/src/lib/resizable/resizable.directive.spec.ts
++++ b/libs/ui/components/src/lib/resizable/resizable.directive.spec.ts
+@@ -1,5 +1,3 @@
+-import { readFileSync } from 'node:fs';
+-import { resolve } from 'node:path';
+ import { ChangeDetectorRef, Component } from '@angular/core';
+ import { ComponentFixture, TestBed } from '@angular/core/testing';
+ import { ResizableDirective } from './resizable.directive';
+@@ -149,22 +147,6 @@ describe('ResizableDirective', () => {
+         expect(localStorage.getItem('sidebar-width')).toBe('380');
+     });
+ 
+-    // Inherited, the width restyled every row of the list at each step of a
+-    // drag, which cost nearly twice as much.
+-    it('hands its width to the blocks that ask for it alone', () => {
+-        const styles = readFileSync(
+-            resolve(
+-                process.cwd(),
+-                'libs/ui/components/src/lib/resizable/resizable.scss'
+-            ),
+-            'utf8'
+-        );
+-
+-        expect(
+-            styles.match(/@property --resizable-width \{([^}]*)\}/)?.[1]
+-        ).toContain('inherits: false;');
+-    });
+-
+     it('persists a left-handle drag on a key of its own', () => {
+         localStorage.setItem('live-channels-sidebar-width', '400');
+         const aside = render({
+diff --git a/libs/workspace/dashboard/data-access/src/lib/dashboard-data.service.spec.ts b/libs/workspace/dashboard/data-access/src/lib/dashboard-data.service.spec.ts
+index b0748bb7..54ba99b3 100644
+--- a/libs/workspace/dashboard/data-access/src/lib/dashboard-data.service.spec.ts
++++ b/libs/workspace/dashboard/data-access/src/lib/dashboard-data.service.spec.ts
+@@ -23,7 +23,6 @@ import {
+ } from '@iptvnator/shared/interfaces';
+ import { auroraHomeHiddenMark } from '@iptvnator/shared/interfaces/aurora-sync';
+ import {
+-    collectionWriteStamp,
+     PORTAL_PLAYBACK_POSITIONS,
+     getOpenCollectionDetailItemState,
+ } from '@iptvnator/portal/shared/util';
+@@ -853,67 +852,9 @@ describe('DashboardDataService', () => {
+                 { duration: 6000 }
+             );
+             expect(changes).toBe(0);
+-            expect(service.isXtreamFavorite(favorite)).toBe(true);
+             warn.mockRestore();
+         });
+ 
+-        it('lights the star at the click, and keeps it while the favorites are read again', async () => {
+-            const added = { ...favorite, xtream_id: 7007 };
+-            let row: (value: { id: number }) => void = () => undefined;
+-            let list: (value: unknown[]) => void = () => undefined;
+-            xtreamDataSourceMock.getContentByXtreamId.mockReturnValueOnce(
+-                new Promise((resolve) => (row = resolve))
+-            );
+-            xtreamDataSourceMock.isFavorite.mockResolvedValueOnce(false);
+-            dbServiceMock.getAllGlobalFavorites.mockReturnValueOnce(
+-                new Promise((resolve) => (list = resolve))
+-            );
+-
+-            const toggling = service.toggleXtreamFavorite(added);
+-            expect(service.isXtreamFavorite(added)).toBe(true);
+-            row({ id: 870 });
+-            await toggling;
+-            await new Promise((resolve) => setTimeout(resolve));
+-            expect(service.isXtreamFavorite(added)).toBe(true);
+-
+-            // What the base says at last is what stays.
+-            list([savedFilm]);
+-            await new Promise((resolve) => setTimeout(resolve));
+-            expect(service.isXtreamFavorite(added)).toBe(false);
+-        });
+-
+-        it('turns a double click into on then off, never the same write twice', async () => {
+-            const added = { ...favorite, xtream_id: 7007 };
+-            let stored = false;
+-            const write = (next: boolean) => async () => {
+-                stored = next;
+-            };
+-            xtreamDataSourceMock.getContentByXtreamId
+-                .mockResolvedValueOnce({ id: 870 })
+-                .mockResolvedValueOnce({ id: 870 });
+-            const read = async () => stored;
+-            xtreamDataSourceMock.isFavorite
+-                .mockImplementationOnce(read)
+-                .mockImplementationOnce(read);
+-            xtreamDataSourceMock.addFavorite.mockImplementationOnce(write(true));
+-            xtreamDataSourceMock.removeFavorite.mockImplementationOnce(
+-                write(false)
+-            );
+-
+-            const clicks = [
+-                service.toggleXtreamFavorite(added),
+-                service.toggleXtreamFavorite(added),
+-            ];
+-            expect(service.isXtreamFavorite(added)).toBe(false);
+-
+-            await expect(Promise.all(clicks)).resolves.toEqual([true, false]);
+-            expect(xtreamDataSourceMock.addFavorite).toHaveBeenCalledTimes(1);
+-            expect(xtreamDataSourceMock.removeFavorite).toHaveBeenCalledTimes(
+-                1
+-            );
+-            expect(stored).toBe(false);
+-        });
+-
+         it('writes nothing for a channel or a title of another provider', async () => {
+             await expect(
+                 service.toggleXtreamFavorite({ ...favorite, type: 'live' })
+@@ -3980,30 +3921,6 @@ describe('DashboardDataService', () => {
+         ).toHaveBeenCalledWith('m3u-1', 'https://example.com/stream-1.m3u8');
+     });
+ 
+-    // 5-AUTRES-ECRANS-F1: on the PC this write does not pass the data source.
+-    it('outdates the rows the history kept when an Xtream title leaves the home on the PC', async () => {
+-        const kept = collectionWriteStamp('recent');
+-        dbServiceMock.removeRecentItem.mockResolvedValueOnce(true);
+-        await service.removeGlobalRecentItem({
+-            id: 91,
+-            category_id: 18,
+-            title: 'Recent Movie',
+-            viewed_at: '2026-04-21T10:00:00.000Z',
+-            poster_url: 'https://example.com/recent-movie.png',
+-            xtream_id: 7001,
+-            type: 'movie',
+-            playlist_id: 'xtream-1',
+-            playlist_name: 'Xtream Playlist',
+-            source: 'xtream',
+-        });
+-
+-        expect(dbServiceMock.removeRecentItem).toHaveBeenCalledWith(
+-            91,
+-            'xtream-1'
+-        );
+-        expect(collectionWriteStamp('recent')).not.toBe(kept);
+-    });
+-
+     it('removes PWA Xtream recently viewed through the active data source', async () => {
+         Object.defineProperty(window, 'electron', {
+             value: undefined,
+diff --git a/libs/workspace/dashboard/data-access/src/lib/dashboard-data.service.ts b/libs/workspace/dashboard/data-access/src/lib/dashboard-data.service.ts
+index 4bd5acb7..7f08db96 100644
+--- a/libs/workspace/dashboard/data-access/src/lib/dashboard-data.service.ts
++++ b/libs/workspace/dashboard/data-access/src/lib/dashboard-data.service.ts
+@@ -83,9 +83,7 @@ import {
+     toTimestamp,
+ } from './dashboard-mappers';
+ import {
+-    ClickedStars,
+     COLLECTION_VIEW_STATE_KEY,
+-    noteCollectionWrite,
+     PORTAL_PLAYBACK_POSITIONS,
+     WorkspaceNavigationTarget,
+ } from '@iptvnator/portal/shared/util';
+@@ -736,9 +734,7 @@ export class DashboardDataService {
+                 if (shared) this.homeHiddenMarks.set(shared);
+             });
+         });
+-        const refreshFavorites = () => {
+-            this.favoritesReload = this.reloadGlobalFavorites();
+-        };
++        const refreshFavorites = () => void this.reloadGlobalFavorites();
+         window.addEventListener(
+             'iptvnator-favorites-changed',
+             refreshFavorites
+@@ -1359,7 +1355,6 @@ export class DashboardDataService {
+                 item.playlist_id
+             );
+             if (!saved) throw new Error('The history could not be saved');
+-            noteCollectionWrite('recent');
+         } else {
+             await this.xtreamDataSource.removeRecentItem(
+                 {
+@@ -1424,15 +1419,9 @@ export class DashboardDataService {
+      * — the showcase's and each poster's (4-7) — reads its state here at
+      * once, rather than walking the whole list for every card.
+      */
+-    readonly xtreamFavoriteKeys = computed<ReadonlySet<string>>(() =>
+-        this.clickedStars.over(
+-            new Set(this.xtreamGlobalFavorites().map(xtreamFavoriteKey))
+-        )
++    readonly xtreamFavoriteKeys = computed<ReadonlySet<string>>(
++        () => new Set(this.xtreamGlobalFavorites().map(xtreamFavoriteKey))
+     );
+-    private readonly clickedStars = new ClickedStars();
+-    /** The star being written; the next click waits for it. */
+-    private starWriting: Promise<void> = Promise.resolve();
+-    private favoritesReload: Promise<void> = Promise.resolve();
+ 
+     /**
+      * Whether an Xtream film or series is among the saved favorites, read
+@@ -1452,9 +1441,6 @@ export class DashboardDataService {
+      * the same data source call. Every open view hears of the change; this
+      * one reloads its favorites on it. Resolves with the new status, or the
+      * shown one when nothing could be written, with the detail page's toast.
+-     * The star itself turns at the click and stays so until the favorites are
+-     * read again (5-GESTES-F1); a double click gives on then off, never the
+-     * same write twice.
+      */
+     async toggleXtreamFavorite(item: PortalActivityItem): Promise<boolean> {
+         const shown = this.isXtreamFavorite(item);
+@@ -1470,12 +1456,7 @@ export class DashboardDataService {
+             return shown;
+         }
+         const type = item.type;
+-        const over = this.clickedStars.click(xtreamFavoriteKey(item), !shown);
+-        const previous = this.starWriting;
+-        let release: () => void = () => undefined;
+-        this.starWriting = new Promise((resolve) => (release = resolve));
+         try {
+-            await previous;
+             const sqlite = this.runtime.supportsXtreamSqliteDataSource;
+             const content = await this.xtreamDataSource.getContentByXtreamId(
+                 xtreamId,
+@@ -1501,10 +1482,8 @@ export class DashboardDataService {
+                 );
+             }
+             window.dispatchEvent(new Event('iptvnator-favorites-changed'));
+-            void this.favoritesReload.finally(over);
+             return !saved;
+         } catch (err) {
+-            over();
+             console.warn('[DashboardData] Failed to toggle a favorite', err);
+             void this.snackBar.open(
+                 this.translate.instant('PORTALS.FAVORITE_SAVE_FAILED'),
+@@ -1512,8 +1491,6 @@ export class DashboardDataService {
+                 { duration: 6000 }
+             );
+             return shown;
+-        } finally {
+-            release();
+         }
+     }
+ 
+diff --git a/libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero-phone.component.html b/libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero-phone.component.html
+index db25dfda..fde28c35 100644
+--- a/libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero-phone.component.html
++++ b/libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero-phone.component.html
+@@ -157,7 +157,6 @@
+                 type="button"
+                 class="hero-phone__point"
+                 data-test-id="dashboard-hero-dot"
+-                [style.order]="bars().order[$index]"
+                 [class.is-active]="current"
+                 [class.hero__dot--active]="current"
+                 [attr.aria-current]="current ? 'true' : null"
+@@ -175,7 +174,7 @@
+                 <span class="hero-phone__bar">
+                     <!-- A new one for each title shown: it starts from
+                          nothing. Its end shows the next title. -->
+-                    @if (current && fillShown()) {
++                    @if (current) {
+                         <i
+                             class="hero-phone__fill hero__dot-fill"
+                             [class.hero-phone__fill--running]="canRotate()"
+@@ -186,14 +185,5 @@
+                 </span>
+             </button>
+         }
+-        @for (place of bars().waiting; track place) {
+-            <span
+-                class="hero-phone__point hero-phone__point--waiting"
+-                aria-hidden="true"
+-                [style.order]="place"
+-            >
+-                <span class="hero-phone__bar"></span>
+-            </span>
+-        }
+     </div>
+ </div>
+diff --git a/libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero-phone.component.scss b/libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero-phone.component.scss
+index 8d3c7aaf..7f22bbe2 100644
+--- a/libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero-phone.component.scss
++++ b/libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero-phone.component.scss
+@@ -295,11 +295,6 @@
+             @include focus-ring.focus-ring-declarations($offset: 2px);
+         }
+     }
+-
+-    // Its title is on its way: a bar in its place, nothing to touch.
+-    &--waiting {
+-        pointer-events: none;
+-    }
+ }
+ 
+ .hero-phone__bar {
+diff --git a/libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero-phone.component.spec.ts b/libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero-phone.component.spec.ts
+index 3ccc19c0..0bb71793 100644
+--- a/libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero-phone.component.spec.ts
++++ b/libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero-phone.component.spec.ts
+@@ -12,10 +12,6 @@ import {
+     DASHBOARD_HERO_IMAGE_DECODER,
+     type DashboardHeroImageDecoder,
+ } from './dashboard-hero-image-decoder';
+-import {
+-    HERO_THUMBNAILS_ALL_SHOWN,
+-    type DashboardHeroThumbnailRow,
+-} from './dashboard-hero-places';
+ import { DASHBOARD_HERO_CLOCK } from './dashboard-hero-rotation-clock';
+ import { DashboardHeroSlidesPresenter } from './dashboard-hero-slides.presenter';
+ import type { DashboardHeroSlide } from './dashboard-hero.utils';
+@@ -187,30 +183,6 @@ describe('DashboardHeroPhoneComponent', () => {
+         expect(toggled).toHaveBeenCalledTimes(1);
+     });
+ 
+-    // 5-FILMS-VITRINE-VIGNETTES-SAUTENT-F6: the bar waits for the others only
+-    // when it is about to run; standing still, it says which title is shown.
+-    it.each([
+-        ['waits empty, about to run', false, 0],
+-        ['stands full under reduced motion', true, 1],
+-    ])(
+-        'while the other titles are on their way, the bar %s',
+-        (_, reducedMotion, fills) => {
+-            render([slide('a', 'First')], 0);
+-            fixture.componentRef.setInput('canRotate', false);
+-            fixture.componentRef.setInput('reducedMotion', reducedMotion);
+-            fixture.componentRef.setInput('bars', {
+-                waiting: [1, 2],
+-                order: [0],
+-            });
+-            fixture.detectChanges();
+-
+-            expect(host.querySelectorAll('.hero-phone__fill')).toHaveLength(
+-                fills
+-            );
+-            expect(host.querySelector('.hero-phone__fill--running')).toBeNull();
+-        }
+-    );
+-
+     it('stars only a title that can be a favorite', () => {
+         render(
+             [slide('a', 'First'), slide('b', 'Second', { active: false })],
+@@ -226,8 +198,6 @@ describe('DashboardHeroPhoneComponent', () => {
+ describe('DashboardHeroComponent on a phone held upright', () => {
+     const realMatchMedia = globalThis.matchMedia;
+     let query: FakeMediaQueryList;
+-    let slides: ReturnType<typeof signal<DashboardHeroSlide[]>>;
+-    let thumbnails: ReturnType<typeof signal<DashboardHeroThumbnailRow>>;
+     let fixture: ComponentFixture<DashboardHeroComponent>;
+     let host: HTMLElement;
+ 
+@@ -243,8 +213,6 @@ describe('DashboardHeroComponent on a phone held upright', () => {
+                       media,
+                       false
+                   )) as unknown as MediaQueryList) as typeof globalThis.matchMedia;
+-        slides = signal(loading ? [] : threeSlides());
+-        thumbnails = signal(HERO_THUMBNAILS_ALL_SHOWN);
+         const decode: DashboardHeroImageDecoder = () => Promise.resolve();
+         TestBed.configureTestingModule({
+             imports: [DashboardHeroComponent, TranslateModule.forRoot()],
+@@ -260,8 +228,7 @@ describe('DashboardHeroComponent on a phone held upright', () => {
+                     {
+                         provide: DashboardHeroSlidesPresenter,
+                         useValue: {
+-                            slides,
+-                            thumbnails,
++                            slides: signal(loading ? [] : threeSlides()),
+                             loading: signal(loading),
+                             markImageFailed: jest.fn<void, [string]>(),
+                             toggleFavorite: jest.fn().mockResolvedValue(true),
+@@ -308,54 +275,6 @@ describe('DashboardHeroComponent on a phone held upright', () => {
+         );
+     });
+ 
+-    // 5-FILMS-VITRINE-VIGNETTES-SAUTENT-F6: the row grew by one at each wide
+-    // image that came in, and jumped (22 Dec 2026).
+-    it.each([
+-        ['a phone', true, '.hero-phone__dots', 'hero-phone__point--waiting'],
+-        ['the PC', false, '.hero__dots', 'hero__dot--waiting'],
+-    ])(
+-        'keeps a place per title in the row from the first one shown, on %s',
+-        (_, phone, row, waiting) => {
+-            render(phone);
+-            const [first, second, third] = slides();
+-            slides.set([second]);
+-            thumbnails.set({ waiting: [0, 2], order: [1] });
+-            fixture.detectChanges();
+-            const places = () =>
+-                [...host.querySelectorAll<HTMLElement>(`${row} > *`)].map(
+-                    (place) => [
+-                        place.tagName,
+-                        String(place.style.order ?? ''),
+-                        place.classList.contains(waiting),
+-                    ]
+-                );
+-            const pauseShown = () =>
+-                !!host.querySelector(
+-                    '[data-test-id=dashboard-hero-pause]:not(.hero__pause--waiting)'
+-                );
+-            // Two empty places, one on each side of the title shown.
+-            expect(places()).toEqual([
+-                ['BUTTON', '1', false],
+-                ['SPAN', '0', true],
+-                ['SPAN', '2', true],
+-            ]);
+-            const button = host.querySelector(`${row} > button`);
+-            // Nothing to turn to yet: no full bar that would start again.
+-            expect(pauseShown()).toBe(false);
+-            expect(host.querySelector('.hero-phone__fill')).toBeNull();
+-            expect(host.querySelector('.hero__controls--still')).toBeNull();
+-
+-            slides.set([first, second, third]);
+-            thumbnails.set(HERO_THUMBNAILS_ALL_SHOWN);
+-            fixture.detectChanges();
+-            expect(places()).toEqual(
+-                Array.from({ length: 3 }, () => ['BUTTON', '', false])
+-            );
+-            expect(host.querySelectorAll(`${row} > button`)[1]).toBe(button);
+-            expect(pauseShown()).toBe(true);
+-        }
+-    );
+-
+     // 3R-TEL-FILMS-SAUT-IMPORT-F5: while the titles load, a phone's skeleton
+     // stands where its cards will come — their box, the next one at the
+     // edge, the row of bars — not the PC's (360 px, then ~460 at once).
+diff --git a/libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero-phone.component.ts b/libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero-phone.component.ts
+index 7b90cc1f..5ff0050f 100644
+--- a/libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero-phone.component.ts
++++ b/libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero-phone.component.ts
+@@ -3,7 +3,6 @@ import {
+     afterRenderEffect,
+     ChangeDetectionStrategy,
+     Component,
+-    computed,
+     DestroyRef,
+     ElementRef,
+     inject,
+@@ -16,7 +15,6 @@ import { RouterLink } from '@angular/router';
+ import { TranslatePipe } from '@ngx-translate/core';
+ import { SheetPrefetchDirective } from '@iptvnator/ui/components';
+ import { heroPhoneIndexAt, heroPhonePill } from './dashboard-hero-phone.utils';
+-import { HERO_THUMBNAILS_ALL_SHOWN } from './dashboard-hero-places';
+ import type { DashboardHeroSlide } from './dashboard-hero.utils';
+ 
+ /** Without `scrollend`, the track is at rest once no scroll came for this long. */
+@@ -61,8 +59,6 @@ export class DashboardHeroPhoneComponent {
+     /** More than one title and motion allowed: the fill runs. */
+     readonly canRotate = input(false);
+     readonly reducedMotion = input(false);
+-    /** The bars' places: a title still off screen keeps its own. */
+-    readonly bars = input(HERO_THUMBNAILS_ALL_SHOWN);
+ 
+     readonly selected = output<number>();
+     readonly pauseToggled = output<void>();
+@@ -75,17 +71,6 @@ export class DashboardHeroPhoneComponent {
+ 
+     readonly pillOf = heroPhonePill;
+ 
+-    /**
+-     * The shown title's bar is filled, running or standing still. About to
+-     * run, it waits for a second title: full, it would start again from nothing.
+-     */
+-    readonly fillShown = computed(
+-        () =>
+-            this.canRotate() ||
+-            this.reducedMotion() ||
+-            this.bars().waiting.length === 0
+-    );
+-
+     private readonly track =
+         viewChild.required<ElementRef<HTMLElement>>('track');
+     /** The title the track was last brought to. */
+diff --git a/libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero-places.ts b/libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero-places.ts
+index 37a8eb9c..120661a0 100644
+--- a/libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero-places.ts
++++ b/libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero-places.ts
+@@ -24,32 +24,3 @@ export function dashboardHeroFirstPlaces(
+     }
+     return places;
+ }
+-
+-/**
+- * The row of thumbnails (on a phone, of bars): a place per title from the
+- * first one shown. Drawn only as each wide image came in, the row, held to
+- * the right, jumped three times in 0.4 s when Films opened (22 Dec 2026,
+- * 5-FILMS-VITRINE-VIGNETTES-SAUTENT-F6).
+- */
+-export interface DashboardHeroThumbnailRow {
+-    /** The places, from 0, whose title is still off screen. */
+-    readonly waiting: readonly number[];
+-    /** Each shown title's place while others wait; empty once none does. */
+-    readonly order: readonly number[];
+-}
+-
+-export const HERO_THUMBNAILS_ALL_SHOWN: DashboardHeroThumbnailRow = {
+-    waiting: [],
+-    order: [],
+-};
+-
+-export function dashboardHeroThumbnailRow(
+-    places: readonly DashboardHeroSource[],
+-    shown: readonly DashboardHeroSource[]
+-): DashboardHeroThumbnailRow {
+-    const order = shown.map((source) => places.indexOf(source));
+-    const waiting = places
+-        .map((_, place) => place)
+-        .filter((place) => !order.includes(place));
+-    return waiting.length > 0 ? { waiting, order } : HERO_THUMBNAILS_ALL_SHOWN;
+-}
+diff --git a/libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero-second-image.spec.ts b/libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero-second-image.spec.ts
+index f90681c7..1b259352 100644
+--- a/libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero-second-image.spec.ts
++++ b/libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero-second-image.spec.ts
+@@ -16,7 +16,6 @@ import {
+     dashboardHeroSecondImages,
+     HERO_SECOND_IMAGE_IDLE_MS,
+ } from './dashboard-hero-second-image';
+-import { HERO_THUMBNAILS_ALL_SHOWN } from './dashboard-hero-places';
+ import { DashboardHeroSlidesPresenter } from './dashboard-hero-slides.presenter';
+ import { HERO_ROTATION_MS } from './dashboard-hero-slides.utils';
+ import { DashboardHeroTmdbService } from './dashboard-hero-tmdb.service';
+@@ -267,7 +266,6 @@ describe('DashboardHeroComponent second image', () => {
+                             markImageFailed: jest.fn(),
+                             toggleFavorite: jest.fn(),
+                             secondImages,
+-                            thumbnails: signal(HERO_THUMBNAILS_ALL_SHOWN),
+                         },
+                     },
+                 ],
+diff --git a/libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero-slides.presenter.films.spec.ts b/libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero-slides.presenter.films.spec.ts
+index 9b13b296..51147051 100644
+--- a/libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero-slides.presenter.films.spec.ts
++++ b/libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero-slides.presenter.films.spec.ts
+@@ -243,10 +243,6 @@ describe('DashboardHeroSlidesPresenter', () => {
+                 await Promise.resolve();
+                 await Promise.resolve();
+             };
+-            const wide = (id: number): PortalAddedItem => ({
+-                ...film(id),
+-                backdrop_url: `https://images.example.test/wide-${id}.jpg`,
+-            });
+ 
+             it('shows no slide with a wide image before it is decoded, then shows it', async () => {
+                 const { done } = pending();
+@@ -284,6 +280,10 @@ describe('DashboardHeroSlidesPresenter', () => {
+ 
+             it('gives the place of a title whose wide image fails to decode to the next', async () => {
+                 const { done, failed } = pending();
++                const wide = (id: number): PortalAddedItem => ({
++                    ...film(id),
++                    backdrop_url: `https://images.example.test/wide-${id}.jpg`,
++                });
+                 const presenter = create(
+                     1024,
+                     filmsOwn(added([wide(1), wide(2), wide(3)])),
+@@ -304,43 +304,6 @@ describe('DashboardHeroSlidesPresenter', () => {
+                 ]);
+             });
+ 
+-            // 5-FILMS-VITRINE-VIGNETTES-SAUTENT-F6: the row grew by one
+-            // thumbnail at each image, and jumped (22 Dec 2026).
+-            it('keeps in the thumbnails’ row the place of each title whose image is on its way', async () => {
+-                const { done } = pending();
+-                const presenter = create(
+-                    1024,
+-                    filmsOwn(added([wide(1), wide(2), wide(3)])),
+-                    true
+-                );
+-                TestBed.tick();
+-
+-                done['https://images.example.test/wide-2.jpg']();
+-                await settle();
+-                expect(presenter.slides().map((slide) => slide.title)).toEqual([
+-                    'Film 2',
+-                ]);
+-                expect(presenter.thumbnails()).toEqual({
+-                    waiting: [0, 2],
+-                    order: [1],
+-                });
+-
+-                done['https://images.example.test/wide-3.jpg']();
+-                await settle();
+-                expect(presenter.thumbnails()).toEqual({
+-                    waiting: [0],
+-                    order: [1, 2],
+-                });
+-
+-                done['https://images.example.test/wide-1.jpg']();
+-                await settle();
+-                expect(presenter.slides()).toHaveLength(3);
+-                expect(presenter.thumbnails()).toEqual({
+-                    waiting: [],
+-                    order: [],
+-                });
+-            });
+-
+             it('decodes TMDB’s wide image with text apart too, when the provider has none', async () => {
+                 const { done } = pending();
+                 tmdbEnabled.set(true);
+diff --git a/libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero-slides.presenter.ts b/libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero-slides.presenter.ts
+index 9794d838..eea1073a 100644
+--- a/libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero-slides.presenter.ts
++++ b/libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero-slides.presenter.ts
+@@ -37,10 +37,7 @@ import {
+     type DashboardHeroSource,
+     type DashboardHeroSourceInput,
+ } from './dashboard-hero-slides.utils';
+-import {
+-    dashboardHeroFirstPlaces,
+-    dashboardHeroThumbnailRow,
+-} from './dashboard-hero-places';
++import { dashboardHeroFirstPlaces } from './dashboard-hero-places';
+ import { dashboardHeroSkeleton } from './dashboard-hero-skeleton';
+ import {
+     DASHBOARD_HERO_DECODE_FIRST,
+@@ -253,11 +250,6 @@ export class DashboardHeroSlidesPresenter {
+         return this.shownSources().map((source) => this.toSlide(source));
+     });
+ 
+-    /** The thumbnails' places: a title still off screen keeps its own. */
+-    readonly thumbnails = computed(() =>
+-        dashboardHeroThumbnailRow(this.sources(), this.shownSources())
+-    );
+-
+     /**
+      * C261: each slide's second wide image, at the size of its first, by
+      * slide id — in Films' and Series' showcase only; the home page has none.
+diff --git a/libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero-styles.spec.ts b/libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero-styles.spec.ts
+index f999b69d..5ea62fff 100644
+--- a/libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero-styles.spec.ts
++++ b/libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero-styles.spec.ts
+@@ -234,16 +234,4 @@ describe('DashboardHeroComponent title and thumbnails', () => {
+         );
+         expect(rule('.hero__dot')).toContain('width: var(--vignette);');
+     });
+-
+-    // 5-FILMS-VITRINE-VIGNETTES-SAUTENT-F6: hidden, the pause keeps its box;
+-    // the rail is full under reduced motion alone, never while one title
+-    // waits for the others.
+-    it('keeps the place of the pause before it can be used', () => {
+-        expect(rule('.hero__pause')).toMatch(
+-            /&--waiting \{\s*visibility: hidden;\s*\}/
+-        );
+-        expect(rule('.hero__trait')).toMatch(
+-            /\.hero__controls--still \.hero__dot--active & \{\s*background: var\(--hero-pink\);/
+-        );
+-    });
+ });
+diff --git a/libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero-title-link.spec.ts b/libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero-title-link.spec.ts
+index 9db79187..f457009e 100644
+--- a/libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero-title-link.spec.ts
++++ b/libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero-title-link.spec.ts
+@@ -4,7 +4,6 @@ import { provideRouter, Router } from '@angular/router';
+ import { TranslateModule } from '@ngx-translate/core';
+ import { DashboardHeroComponent } from './dashboard-hero.component';
+ import { DASHBOARD_HERO_IMAGE_DECODER } from './dashboard-hero-image-decoder';
+-import { HERO_THUMBNAILS_ALL_SHOWN } from './dashboard-hero-places';
+ import { DASHBOARD_HERO_CLOCK } from './dashboard-hero-rotation-clock';
+ import { DashboardHeroSlidesPresenter } from './dashboard-hero-slides.presenter';
+ import type { DashboardHeroSlide } from './dashboard-hero.utils';
+@@ -51,7 +50,6 @@ describe('DashboardHeroComponent title link (C120 1)', () => {
+                             markImageFailed: jest.fn(),
+                             toggleFavorite: jest.fn().mockResolvedValue(true),
+                             secondImages: signal(new Map<string, string>()),
+-                            thumbnails: signal(HERO_THUMBNAILS_ALL_SHOWN),
+                         },
+                     },
+                 ],
+diff --git a/libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero.component.html b/libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero.component.html
+index 587870f3..730f8f54 100644
+--- a/libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero.component.html
++++ b/libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero.component.html
+@@ -27,7 +27,6 @@
+                 [userPaused]="userPaused()"
+                 [canRotate]="canRotate()"
+                 [reducedMotion]="reducedMotion()"
+-                [bars]="presenter.thumbnails()"
+                 (selected)="show($event)"
+                 (pauseToggled)="togglePaused()"
+                 (rotationEnded)="onRotationTick()"
+@@ -486,20 +485,12 @@
+             {{ active.title }}
+         </p>
+ 
+-        <!-- A place per title from the first one shown, the pause's too,
+-             unseen until there is a second title to turn to: nothing moves
+-             when the others' images come in. -->
+-        @let row = presenter.thumbnails();
+-        @if (!phone() && slides().length + row.waiting.length > 1) {
+-            <div
+-                class="hero__controls"
+-                [class.hero__controls--still]="reducedMotion()"
+-            >
+-                @if (!reducedMotion()) {
++        @if (!phone() && slides().length > 1) {
++            <div class="hero__controls">
++                @if (canRotate()) {
+                     <button
+                         type="button"
+                         class="hero__pause"
+-                        [class.hero__pause--waiting]="!canRotate()"
+                         data-test-id="dashboard-hero-pause"
+                         [attr.aria-pressed]="userPaused()"
+                         [attr.aria-label]="
+@@ -534,7 +525,6 @@
+                             type="button"
+                             class="hero__dot"
+                             data-test-id="dashboard-hero-dot"
+-                            [style.order]="row.order[$index]"
+                             [class.hero__dot--active]="$index === activeIndex()"
+                             [attr.aria-current]="
+                                 $index === activeIndex() ? 'true' : null
+@@ -586,17 +576,6 @@
+                             }}</span>
+                         </button>
+                     }
+-                    @for (place of row.waiting; track place) {
+-                        <span
+-                            class="hero__dot hero__dot--waiting"
+-                            aria-hidden="true"
+-                            [style.order]="place"
+-                        >
+-                            <span class="hero__vignette"></span>
+-                            <span class="hero__trait"></span>
+-                            <span class="hero__nom">&nbsp;</span>
+-                        </span>
+-                    }
+                 </div>
+             </div>
+         }
+diff --git a/libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero.component.scss b/libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero.component.scss
+index 1247f5c2..e6c5169b 100644
+--- a/libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero.component.scss
++++ b/libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero.component.scss
+@@ -587,11 +587,6 @@
+     &:focus-visible {
+         @include focus-ring.focus-ring-declarations($offset: 1px);
+     }
+-
+-    // One title in, the others on their way: its place is kept.
+-    &--waiting {
+-        visibility: hidden;
+-    }
+ }
+ 
+ .hero__dots {
+@@ -639,11 +634,6 @@
+             font-weight: 600;
+         }
+     }
+-
+-    // Its wide image is on its way: the grey ground, nothing to click.
+-    &--waiting {
+-        pointer-events: none;
+-    }
+ }
+ 
+ .hero__vignette {
+@@ -679,8 +669,8 @@
+     background: rgba(238, 238, 242, 0.22);
+     overflow: hidden;
+ 
+-    // Reduced motion, nothing rotates: the shown title's rail is full.
+-    .hero__controls--still .hero__dot--active & {
++    // Not rotating (stopped, reduced motion): the shown title's rail is full.
++    .hero:not(.hero--rotating) .hero__dot--active & {
+         background: var(--hero-pink);
+     }
+ }
+diff --git a/libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero.component.spec.ts b/libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero.component.spec.ts
+index 0c17840d..37681091 100644
+--- a/libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero.component.spec.ts
++++ b/libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero.component.spec.ts
+@@ -8,7 +8,6 @@ import {
+ } from '@iptvnator/workspace/shell/util';
+ import { DashboardHeroComponent } from './dashboard-hero.component';
+ import { DASHBOARD_HERO_IMAGE_DECODER } from './dashboard-hero-image-decoder';
+-import { HERO_THUMBNAILS_ALL_SHOWN } from './dashboard-hero-places';
+ import {
+     DASHBOARD_HERO_CLOCK,
+     HERO_CLOCK_CHECK_MS,
+@@ -102,7 +101,6 @@ describe('DashboardHeroComponent', () => {
+                             markImageFailed,
+                             toggleFavorite,
+                             secondImages: signal(new Map<string, string>()),
+-                            thumbnails: signal(HERO_THUMBNAILS_ALL_SHOWN),
+                         },
+                     },
+                 ],

@@ -50,12 +50,8 @@ export interface AudioRelayInspection {
     readonly video?: string | null;
     /** Its text subtitle tracks (`filmSubtitles` only), once read. */
     readonly subtitles?: readonly AudioRelaySubtitleTrack[];
-    /** No text subtitle, but picture ones (`listedSubtitles`). */
-    readonly pictureSubtitlesOnly?: true;
     /** C416 A: its sound tracks, once read (the phone's menu « Langue »). */
     readonly audioTracks?: readonly AudioRelayAudioTrack[];
-    /** Their codecs, in the file's order (5-FILM-SON-RETENU), once read. */
-    readonly audioCodecs?: readonly string[];
 }
 
 /** What the server needs of a spawned ffmpeg; `ChildProcess` fits it. */
@@ -128,8 +124,6 @@ export interface AudioRelayOpenOptions {
      * when it could not (the first request lists them, once).
      */
     readonly subtitleTracks?: readonly AudioRelaySubtitleTrack[] | null;
-    /** That listing read no text subtitle, but picture ones. */
-    readonly pictureSubtitlesOnly?: true;
 }
 
 export interface AudioRelayOpened {
@@ -239,19 +233,19 @@ export class AudioRelayServer {
                 settled = true;
                 clearTimeout(timer);
                 const read = verdict !== 'unknown';
-                const probe = read ? parseAudioRelayProbe(stderr) : null;
                 resolve({
                     verdict,
                     durationSeconds: read
                         ? parseAudioRelayDuration(stderr)
                         : null,
                     bitRateKbps: read ? parseAudioRelayBitRate(stderr) : null,
-                    video: probe?.video ?? null,
+                    video: read
+                        ? (parseAudioRelayProbe(stderr)?.video ?? null)
+                        : null,
                     ...(read && this.deps.filmSubtitles === true
                         ? listedSubtitles(stderr)
                         : {}),
                     ...(read ? listedAudioTracks(stderr) : {}),
-                    ...(probe ? { audioCodecs: probe.audio } : {}),
                 });
             };
             let child: RelayProcess;
@@ -309,10 +303,7 @@ export class AudioRelayServer {
             hlsDuration,
             subtitles:
                 this.deps.filmSubtitles === true
-                    ? new AudioRelaySessionSubtitles(
-                          options.subtitleTracks,
-                          options.pictureSubtitlesOnly
-                      )
+                    ? new AudioRelaySessionSubtitles(options.subtitleTracks)
                     : null,
             process: null,
         });

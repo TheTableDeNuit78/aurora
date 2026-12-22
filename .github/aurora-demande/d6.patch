@@ -1,0 +1,13 @@
+diff --git a/libs/portal/shared/data-access/src/lib/collection/unified-collection-data.service.ts b/libs/portal/shared/data-access/src/lib/collection/unified-collection-data.service.ts
+index eff032d..7df1ea8 100644
+--- a/libs/portal/shared/data-access/src/lib/collection/unified-collection-data.service.ts
++++ b/libs/portal/shared/data-access/src/lib/collection/unified-collection-data.service.ts
+@@ -187,7 +187,7 @@ export class UnifiedCollectionDataService {
+             }
+             // Read before what was just clicked was saved: the rows on
+             // screen hold that change, these may not.
+-            if (behind && ownChanges !== this.ownChanges) {
++            if (behind && ownChanges < 0) {
+                 return null;
+             }
+             // The same rows keep their place, an open sheet included.

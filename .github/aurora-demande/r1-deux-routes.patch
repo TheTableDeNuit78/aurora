@@ -1,0 +1,32 @@
+diff --git a/libs/portal/xtream/feature/src/lib/xtream-feature.routes.ts b/libs/portal/xtream/feature/src/lib/xtream-feature.routes.ts
+index 23234c9..04967d6 100644
+--- a/libs/portal/xtream/feature/src/lib/xtream-feature.routes.ts
++++ b/libs/portal/xtream/feature/src/lib/xtream-feature.routes.ts
+@@ -192,7 +192,12 @@ export function createXtreamRoutes(): Route[] {
+                             providers: provideXtreamCatalogFacade(),
+                             children: [
+                                 {
+-                                    matcher: matchCatalogListRoute,
++                                    path: '',
++                                    loadComponent:
++                                        loadCategoryContentViewComponent,
++                                },
++                                {
++                                    path: ':categoryId',
+                                     loadComponent:
+                                         loadCategoryContentViewComponent,
+                                 },
+@@ -207,7 +212,12 @@ export function createXtreamRoutes(): Route[] {
+                             providers: provideXtreamCatalogFacade(),
+                             children: [
+                                 {
+-                                    matcher: matchCatalogListRoute,
++                                    path: '',
++                                    loadComponent:
++                                        loadCategoryContentViewComponent,
++                                },
++                                {
++                                    path: ':categoryId',
+                                     loadComponent:
+                                         loadCategoryContentViewComponent,
+                                 },

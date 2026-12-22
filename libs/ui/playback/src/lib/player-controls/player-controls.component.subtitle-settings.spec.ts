@@ -83,8 +83,6 @@ describe('PlayerControlsComponent subtitle settings', () => {
                     FILM_SUBTITLES: 'Film subtitles',
                     FILM_SUBTITLES_LOADING: "Looking for the film's subtitles…",
                     FILM_SUBTITLES_NONE: 'This film has no subtitles',
-                    FILM_SUBTITLES_PICTURES:
-                        'This film only has picture subtitles',
                     FILM_SUBTITLES_FAILED:
                         "The film's subtitles could not be read",
                     SUBTITLE_DELAY: 'Subtitle delay',
@@ -305,26 +303,17 @@ describe('PlayerControlsComponent subtitle settings', () => {
             expect(fake.commands.loadFilmSubtitles).not.toHaveBeenCalled();
         });
 
-        it('says the film has none — or only picture ones —, with no row to click', () => {
-            const said = (which: string) =>
-                query(
-                    `[data-test-id="player-controls-film-subtitles-${which}"]`
-                )?.textContent?.trim();
+        it('says the film has none, with no row to click', () => {
             setState({ filmSubtitles: 'none' });
             fixture.detectChanges();
             openSubtitleMenu();
 
             expect(filmRow()).toBeNull();
-            expect(said('none')).toBe('This film has no subtitles');
-
-            // 3R-MENU-SOUS-TITRES-EN-IMAGE-DIT-AUCUN-F4
-            setState({ filmSubtitles: 'pictures' });
-            fixture.detectChanges();
-            expect(filmRow()).toBeNull();
-            expect(said('none')).toBeUndefined();
-            expect(said('pictures')).toBe(
-                'This film only has picture subtitles'
-            );
+            expect(
+                query(
+                    '[data-test-id="player-controls-film-subtitles-none"]'
+                )?.textContent?.trim()
+            ).toBe('This film has no subtitles');
         });
 
         it('says a failed read and lets the user ask again', () => {

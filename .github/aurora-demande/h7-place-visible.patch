@@ -1,0 +1,12 @@
+diff --git a/libs/ui/components/src/lib/channel-list-container/channel-list-item/channel-list-item.component.html b/libs/ui/components/src/lib/channel-list-container/channel-list-item/channel-list-item.component.html
+index 4dd2d4e..7a3bccc 100644
+--- a/libs/ui/components/src/lib/channel-list-container/channel-list-item/channel-list-item.component.html
++++ b/libs/ui/components/src/lib/channel-list-container/channel-list-item/channel-list-item.component.html
+@@ -108,7 +108,6 @@
+                 <button
+                     mat-icon-button
+                     class="favorite-button"
+-                    [class.slot-empty]="isFavorite() === null"
+                     [disabled]="isFavorite() === null"
+                     [attr.aria-hidden]="isFavorite() === null || null"
+                     [matTooltip]="

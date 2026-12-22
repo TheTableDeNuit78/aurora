@@ -1,0 +1,12 @@
+diff --git a/libs/portal/shared/data-access/src/lib/collection/unified-collection-data.service.ts b/libs/portal/shared/data-access/src/lib/collection/unified-collection-data.service.ts
+index eff032d..16370fc 100644
+--- a/libs/portal/shared/data-access/src/lib/collection/unified-collection-data.service.ts
++++ b/libs/portal/shared/data-access/src/lib/collection/unified-collection-data.service.ts
+@@ -136,7 +136,6 @@ export class UnifiedCollectionDataService {
+         this.showsLastVisit = true;
+         this.allItems.set(visit.items);
+         this.favoriteUidSet.set(visit.favoriteUids);
+-        this.heartsKnown.set(true);
+         this.request.set({
+             scope: params.scope,
+             playlistId: params.playlistId,

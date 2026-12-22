@@ -1,0 +1,13 @@
+diff --git a/libs/portal/xtream/data-access/src/lib/with-favorites.feature.ts b/libs/portal/xtream/data-access/src/lib/with-favorites.feature.ts
+index 69b4c65..74e1c75 100644
+--- a/libs/portal/xtream/data-access/src/lib/with-favorites.feature.ts
++++ b/libs/portal/xtream/data-access/src/lib/with-favorites.feature.ts
+@@ -185,7 +185,7 @@ export const withFavorites = function () {
+                                               contentType
+                                           )
+                                         : null;
+-                                say(
++                                if (candidate) say(
+                                     targetKey,
+                                     candidate
+                                         ? 'PORTALS.FAVORITE_IDENTITY_CONFLICT'

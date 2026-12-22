@@ -1,0 +1,13 @@
+diff --git a/libs/portal/shared/data-access/src/lib/collection/unified-collection-data.service.ts b/libs/portal/shared/data-access/src/lib/collection/unified-collection-data.service.ts
+index eff032d..a6c78c8 100644
+--- a/libs/portal/shared/data-access/src/lib/collection/unified-collection-data.service.ts
++++ b/libs/portal/shared/data-access/src/lib/collection/unified-collection-data.service.ts
+@@ -220,7 +220,7 @@ export class UnifiedCollectionDataService {
+             if (requestId !== this.requestId) {
+                 return null;
+             }
+-            if (!behind) this.allItems.set([]);
++            this.allItems.set([]);
+             return null;
+         } finally {
+             if (requestId === this.requestId) {

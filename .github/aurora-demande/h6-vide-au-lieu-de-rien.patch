@@ -1,0 +1,13 @@
+diff --git a/libs/portal/shared/ui/src/lib/components/global-favorites-list/global-favorites-list.component.ts b/libs/portal/shared/ui/src/lib/components/global-favorites-list/global-favorites-list.component.ts
+index b766789..956759d 100644
+--- a/libs/portal/shared/ui/src/lib/components/global-favorites-list/global-favorites-list.component.ts
++++ b/libs/portal/shared/ui/src/lib/components/global-favorites-list/global-favorites-list.component.ts
+@@ -333,7 +333,7 @@ export class GlobalFavoritesListComponent {
+     isChannelFavorite(channel: UnifiedFavoriteChannel): boolean | null {
+         return (
+             this.mode() === 'favorites' ||
+-            (this.favoriteUids()?.has(channel.uid) ?? null)
++            (this.favoriteUids()?.has(channel.uid) ?? false)
+         );
+     }
+ 

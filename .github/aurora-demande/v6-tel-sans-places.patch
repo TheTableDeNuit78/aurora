@@ -1,0 +1,13 @@
+diff --git a/libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero.component.html b/libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero.component.html
+index 587870f..b170112 100644
+--- a/libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero.component.html
++++ b/libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero.component.html
+@@ -27,7 +27,7 @@
+                 [userPaused]="userPaused()"
+                 [canRotate]="canRotate()"
+                 [reducedMotion]="reducedMotion()"
+-                [bars]="presenter.thumbnails()"
++                
+                 (selected)="show($event)"
+                 (pauseToggled)="togglePaused()"
+                 (rotationEnded)="onRotationTick()"

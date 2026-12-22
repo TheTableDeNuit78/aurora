@@ -1,0 +1,13 @@
+diff --git a/libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero-slides.presenter.ts b/libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero-slides.presenter.ts
+index 9794d83..5db723c 100644
+--- a/libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero-slides.presenter.ts
++++ b/libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero-slides.presenter.ts
+@@ -255,7 +255,7 @@ export class DashboardHeroSlidesPresenter {
+ 
+     /** The thumbnails' places: a title still off screen keeps its own. */
+     readonly thumbnails = computed(() =>
+-        dashboardHeroThumbnailRow(this.sources(), this.shownSources())
++        dashboardHeroThumbnailRow(this.shownSources(), this.shownSources())
+     );
+ 
+     /**

@@ -1,0 +1,13 @@
+diff --git a/libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero.component.scss b/libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero.component.scss
+index 1247f5c..78ae1dc 100644
+--- a/libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero.component.scss
++++ b/libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero.component.scss
+@@ -590,7 +590,7 @@
+ 
+     // One title in, the others on their way: its place is kept.
+     &--waiting {
+-        visibility: hidden;
++        display: none;
+     }
+ }
+ 

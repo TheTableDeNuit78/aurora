@@ -1,0 +1,15 @@
+diff --git a/libs/portal/xtream/data-access/src/lib/with-favorites.feature.ts b/libs/portal/xtream/data-access/src/lib/with-favorites.feature.ts
+index 69b4c65..fd1cdd2 100644
+--- a/libs/portal/xtream/data-access/src/lib/with-favorites.feature.ts
++++ b/libs/portal/xtream/data-access/src/lib/with-favorites.feature.ts
+@@ -150,10 +150,6 @@ export const withFavorites = function () {
+                         };
+                         click.left++;
+                         clicks.set(item, click);
+-                        if (flipped)
+-                            patchState(store, {
+-                                isFavorite: !store.isFavorite(),
+-                            });
+                         /** What the base holds after this click; null: unread. */
+                         let saved: boolean | null = null;
+ 

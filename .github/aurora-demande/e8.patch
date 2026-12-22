@@ -1,0 +1,13 @@
+diff --git a/libs/workspace/dashboard/data-access/src/lib/dashboard-data.service.ts b/libs/workspace/dashboard/data-access/src/lib/dashboard-data.service.ts
+index 4bd5acb..e29d9f6 100644
+--- a/libs/workspace/dashboard/data-access/src/lib/dashboard-data.service.ts
++++ b/libs/workspace/dashboard/data-access/src/lib/dashboard-data.service.ts
+@@ -1501,7 +1501,7 @@ export class DashboardDataService {
+                 );
+             }
+             window.dispatchEvent(new Event('iptvnator-favorites-changed'));
+-            void this.favoritesReload.finally(over);
++            over();
+             return !saved;
+         } catch (err) {
+             over();

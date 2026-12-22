@@ -1,0 +1,12 @@
+diff --git a/libs/portal/shared/ui/src/lib/components/unified-collection/unified-collection-page.component.ts b/libs/portal/shared/ui/src/lib/components/unified-collection/unified-collection-page.component.ts
+index 8e29199..6865cf2 100644
+--- a/libs/portal/shared/ui/src/lib/components/unified-collection/unified-collection-page.component.ts
++++ b/libs/portal/shared/ui/src/lib/components/unified-collection/unified-collection-page.component.ts
+@@ -435,7 +435,6 @@ export class UnifiedCollectionPageComponent implements AfterContentInit {
+     ): Promise<void> {
+         const request = { ...params, sources: this.sources() };
+         // The last visit's rows first, read again behind.
+-        this.settleRows(this.data.showLastVisit(request));
+         this.settleRows(await this.data.load(request));
+     }
+ 

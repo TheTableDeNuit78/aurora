@@ -1,0 +1,13 @@
+diff --git a/libs/portal/xtream/data-access/src/lib/with-favorites.feature.ts b/libs/portal/xtream/data-access/src/lib/with-favorites.feature.ts
+index 69b4c65..5de9f75 100644
+--- a/libs/portal/xtream/data-access/src/lib/with-favorites.feature.ts
++++ b/libs/portal/xtream/data-access/src/lib/with-favorites.feature.ts
+@@ -62,7 +62,7 @@ export const withFavorites = function () {
+                 ) => {
+                     // Read while a click is being written, the status may be
+                     // from before the write: the click answers for its title.
+-                    if (owner !== request || clicks.has(item)) return;
++                    if (owner !== request) return;
+                     known = targetKey;
+                     patchState(store, { isFavorite });
+                 };

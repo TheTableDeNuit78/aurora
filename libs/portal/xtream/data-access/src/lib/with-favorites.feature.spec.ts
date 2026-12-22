@@ -352,6 +352,67 @@ describe('withFavorites', () => {
             }
         );
 
+        it('shows the star at the click, before the base has read or written anything', async () => {
+            stored = false;
+            await store.checkFavoriteStatus(42, 'p1', 'movie', identity);
+            let answer: (row: { id: number }) => void = () => undefined;
+            dataSource.getContentByXtreamId.mockReturnValueOnce(
+                new Promise((resolve) => (answer = resolve))
+            );
+            const toggling = store.toggleFavorite(
+                42,
+                'p1',
+                'movie',
+                undefined,
+                identity
+            );
+            expect(store.isFavorite()).toBe(true);
+            await settle();
+            // A check that reads before the write does not take it back.
+            await store.checkFavoriteStatus(42, 'p1', 'movie', identity);
+            expect(store.isFavorite()).toBe(true);
+            answer({ id: 42 });
+            await settle();
+            finishWrite();
+            await toggling;
+            await settle();
+            expect(stored).toBe(true);
+            expect(store.isFavorite()).toBe(true);
+        });
+
+        it.each(['getContentByXtreamId', 'isFavorite', 'addFavorite'] as const)(
+            'takes the star back when %s fails, and says so once',
+            async (step) => {
+                stored = false;
+                await store.checkFavoriteStatus(42, 'p1', 'movie', identity);
+                dataSource[step].mockRejectedValueOnce(new Error('busy'));
+                const toggling = store
+                    .toggleFavorite(42, 'p1', 'movie', undefined, identity)
+                    .catch(() => undefined);
+                expect(store.isFavorite()).toBe(true);
+                await toggling;
+                expect(store.isFavorite()).toBe(false);
+                expect(snackBar.open.mock.calls).toEqual([
+                    [
+                        'PORTALS.FAVORITE_SAVE_FAILED',
+                        undefined,
+                        { duration: 6000 },
+                    ],
+                ]);
+            }
+        );
+
+        it('waits for the base when the status on screen was never read', async () => {
+            stored = true;
+            const toggling = store.toggleFavorite(42, 'p1', 'movie');
+            expect(store.isFavorite()).toBe(false);
+            await settle();
+            finishWrite();
+            await toggling;
+            expect(stored).toBe(false);
+            expect(store.isFavorite()).toBe(false);
+        });
+
         it('turns a double click into on then off, never the same write twice', async () => {
             stored = false;
             await store.checkFavoriteStatus(42, 'p1', 'movie', identity);
@@ -369,9 +430,13 @@ describe('withFavorites', () => {
                 undefined,
                 identity
             );
+            expect(store.isFavorite()).toBe(false);
             await settle();
             finishWrite();
             await settle();
+            // The first write is over, the star still shows the second click.
+            expect(stored).toBe(true);
+            expect(store.isFavorite()).toBe(false);
             finishWrite();
             await Promise.all([first, second]);
             await settle();
@@ -661,6 +726,11 @@ describe('withFavorites', () => {
         const result = await store.toggleFavorite(290, 'playlist-1', 'series');
 
         expect(result).toBe(false);
+        expect(snackBar.open).toHaveBeenCalledWith(
+            'PORTALS.FAVORITE_SAVE_FAILED',
+            undefined,
+            { duration: 6000 }
+        );
         expect(dataSource.addFavorite).not.toHaveBeenCalled();
         expect(dataSource.removeFavorite).not.toHaveBeenCalled();
         expect(store.isFavorite()).toBe(false);

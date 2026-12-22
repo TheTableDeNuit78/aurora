@@ -1,0 +1,13 @@
+diff --git a/libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero-phone.component.html b/libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero-phone.component.html
+index db25dfd..3477476 100644
+--- a/libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero-phone.component.html
++++ b/libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero-phone.component.html
+@@ -175,7 +175,7 @@
+                 <span class="hero-phone__bar">
+                     <!-- A new one for each title shown: it starts from
+                          nothing. Its end shows the next title. -->
+-                    @if (current && fillShown()) {
++                    @if (current) {
+                         <i
+                             class="hero-phone__fill hero__dot-fill"
+                             [class.hero-phone__fill--running]="canRotate()"

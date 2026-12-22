@@ -1,0 +1,11 @@
+diff --git a/libs/portal/shared/util/src/lib/collection/collection-writes.ts b/libs/portal/shared/util/src/lib/collection/collection-writes.ts
+index 8b9664d..10e669b 100644
+--- a/libs/portal/shared/util/src/lib/collection/collection-writes.ts
++++ b/libs/portal/shared/util/src/lib/collection/collection-writes.ts
+@@ -17,5 +17,5 @@ export function collectionWriteStamp(kind: CollectionWriteKind): string {
+     // The history's rows carry hearts: a favorite changes its page too.
+     return kind === 'favorites'
+         ? `${writes.favorites}`
+-        : `${writes.favorites}/${writes.recent}`;
++        : `${writes.favorites}/`;
+ }

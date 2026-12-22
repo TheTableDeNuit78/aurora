@@ -1,0 +1,12 @@
+diff --git a/libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero-phone.component.ts b/libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero-phone.component.ts
+index 7b90cc1..42a6677 100644
+--- a/libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero-phone.component.ts
++++ b/libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero-phone.component.ts
+@@ -82,7 +82,6 @@ export class DashboardHeroPhoneComponent {
+     readonly fillShown = computed(
+         () =>
+             this.canRotate() ||
+-            this.reducedMotion() ||
+             this.bars().waiting.length === 0
+     );
+ 

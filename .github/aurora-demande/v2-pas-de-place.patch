@@ -1,0 +1,13 @@
+diff --git a/libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero.component.html b/libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero.component.html
+index 587870f..446007c 100644
+--- a/libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero.component.html
++++ b/libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero.component.html
+@@ -586,7 +586,7 @@
+                             }}</span>
+                         </button>
+                     }
+-                    @for (place of row.waiting; track place) {
++                    @for (place of row.order.slice(9); track place) {
+                         <span
+                             class="hero__dot hero__dot--waiting"
+                             aria-hidden="true"

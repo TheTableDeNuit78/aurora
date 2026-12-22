@@ -125,32 +125,6 @@ describe('hostedAudioRelayBridge (C329 a, the phone asks its server)', () => {
         }
     });
 
-    it('5-TEL-FILM-SON-RETENU: gives the codecs of its sounds; one wrong entry and none is trusted', async () => {
-        const open = async (audioCodecs: unknown) => {
-            globalThis.fetch = answer(200, {
-                ok: true,
-                token: TOKEN,
-                url: '/v1/aurora/audio-relay/stream/' + TOKEN,
-                audioCodecs,
-            });
-            return hostedAudioRelayBridge()?.openAudioRelay({ url: FILM });
-        };
-
-        await expect(open(['ac3', 'pcm_s16le'])).resolves.toMatchObject({
-            audioCodecs: ['ac3', 'pcm_s16le'],
-        });
-        for (const wrong of [
-            [],
-            ['ac3', 7],
-            ['a c3'],
-            Array.from({ length: 33 }, () => 'ac3'),
-            'ac3',
-        ])
-            await expect(open(wrong)).resolves.not.toHaveProperty(
-                'audioCodecs'
-            );
-    });
-
     it('C416 A: trusts 32 sounds at most, as many as the PC names', () => {
         const sounds = (count: number) =>
             Array.from({ length: count }, (_, index) => ({
@@ -204,9 +178,7 @@ describe('hostedAudioRelayBridge (C329 a, the phone asks its server)', () => {
                 hostedAudioRelayBridge()?.listAudioRelayTracks({ url: FILM })
             ).resolves.toBeNull();
         }
-        globalThis.fetch = jest
-            .fn()
-            .mockRejectedValue(new TypeError('offline'));
+        globalThis.fetch = jest.fn().mockRejectedValue(new TypeError('offline'));
         await expect(
             hostedAudioRelayBridge()?.listAudioRelayTracks({ url: FILM })
         ).resolves.toBeNull();
@@ -252,24 +224,9 @@ describe('hostedAudioRelayBridge (C329 a, the phone asks its server)', () => {
     });
 
     it.each([
-        [
-            'a refusal of the PC',
-            200,
-            { ok: false, reason: 'no-audio' },
-            { ok: false, reason: 'no-audio' },
-        ],
-        [
-            'no PC',
-            503,
-            { ok: false, reason: 'unavailable' },
-            { ok: false, reason: 'unavailable' },
-        ],
-        [
-            'an unknown refusal',
-            200,
-            { ok: false, reason: 'lost' },
-            { ok: false, reason: 'unavailable' },
-        ],
+        ['a refusal of the PC', 200, { ok: false, reason: 'no-audio' }, { ok: false, reason: 'no-audio' }],
+        ['no PC', 503, { ok: false, reason: 'unavailable' }, { ok: false, reason: 'unavailable' }],
+        ['an unknown refusal', 200, { ok: false, reason: 'lost' }, { ok: false, reason: 'unavailable' }],
         [
             'a stream elsewhere',
             200,
@@ -277,21 +234,16 @@ describe('hostedAudioRelayBridge (C329 a, the phone asks its server)', () => {
             { ok: false, reason: 'unavailable' },
         ],
         ['no JSON object', 200, null, { ok: false, reason: 'unavailable' }],
-    ])(
-        'passes %s on as a refusal: the film plays as it is',
-        async (_label, status, body, expected) => {
-            globalThis.fetch = answer(status, body);
+    ])('passes %s on as a refusal: the film plays as it is', async (_label, status, body, expected) => {
+        globalThis.fetch = answer(status, body);
 
-            await expect(
-                hostedAudioRelayBridge()?.openAudioRelay({ url: FILM })
-            ).resolves.toEqual(expected);
-        }
-    );
+        await expect(
+            hostedAudioRelayBridge()?.openAudioRelay({ url: FILM })
+        ).resolves.toEqual(expected);
+    });
 
     it('says unavailable when the network fails', async () => {
-        globalThis.fetch = jest
-            .fn()
-            .mockRejectedValue(new TypeError('offline'));
+        globalThis.fetch = jest.fn().mockRejectedValue(new TypeError('offline'));
 
         await expect(
             hostedAudioRelayBridge()?.openAudioRelay({ url: FILM })
@@ -312,13 +264,7 @@ describe('hostedAudioRelayBridge (C329 a, the phone asks its server)', () => {
     });
 
     it('closes and reads the subtitles with the code; a failure gives null', async () => {
-        // 3R-MENU-SOUS-TITRES-EN-IMAGE-DIT-AUCUN-F4: picture ones told too.
-        const update = {
-            tracks: [],
-            pictureSubtitlesOnly: true,
-            cues: [],
-            next: 2,
-        };
+        const update = { tracks: [], cues: [], next: 2 };
         const fetchMock = answer(200, update);
         globalThis.fetch = fetchMock;
         const bridge = hostedAudioRelayBridge();
@@ -342,9 +288,7 @@ describe('hostedAudioRelayBridge (C329 a, the phone asks its server)', () => {
         await expect(
             bridge?.readAudioRelaySubtitles(TOKEN, 0)
         ).resolves.toBeNull();
-        globalThis.fetch = jest
-            .fn()
-            .mockRejectedValue(new TypeError('offline'));
+        globalThis.fetch = jest.fn().mockRejectedValue(new TypeError('offline'));
         await expect(bridge?.closeAudioRelay(TOKEN)).resolves.toBeUndefined();
     });
 

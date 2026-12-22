@@ -1,0 +1,12 @@
+diff --git a/libs/portal/shared/data-access/src/lib/collection/unified-collection-data.service.ts b/libs/portal/shared/data-access/src/lib/collection/unified-collection-data.service.ts
+index eff032d..d70c0ca 100644
+--- a/libs/portal/shared/data-access/src/lib/collection/unified-collection-data.service.ts
++++ b/libs/portal/shared/data-access/src/lib/collection/unified-collection-data.service.ts
+@@ -286,7 +286,6 @@ export class UnifiedCollectionDataService {
+         item: UnifiedCollectionItem,
+         starred: boolean
+     ): Promise<void> {
+-        await this.heartsRead();
+         // Read since, or the click before it refused: the base holds already
+         // what this one asks for.
+         if (this.favoriteUidSet().has(item.uid) === starred) return;

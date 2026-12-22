@@ -1,0 +1,13 @@
+diff --git a/libs/portal/shared/data-access/src/lib/collection/collection-last-visit.service.ts b/libs/portal/shared/data-access/src/lib/collection/collection-last-visit.service.ts
+index 3e640eb..8ddd416 100644
+--- a/libs/portal/shared/data-access/src/lib/collection/collection-last-visit.service.ts
++++ b/libs/portal/shared/data-access/src/lib/collection/collection-last-visit.service.ts
+@@ -51,7 +51,7 @@ export class CollectionLastVisitService {
+ 
+     /** Take it before reading: a write made meanwhile must outdate the rows. */
+     stamp(mode: CollectionWriteKind, sources: string): string {
+-        return [this.told, collectionWriteStamp(mode), sources].join('|');
++        return [this.told, collectionWriteStamp(mode)].join('|');
+     }
+ 
+     read(key: CollectionVisitKey, stamp: string): CollectionVisit | null {
