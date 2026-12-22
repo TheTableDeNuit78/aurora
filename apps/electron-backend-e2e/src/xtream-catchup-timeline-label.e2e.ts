@@ -15,6 +15,10 @@ import {
     test,
     waitForXtreamWorkspaceReady,
 } from './electron-test-fixtures';
+import {
+    expectRendererReloadedOnRoute,
+    reloadFromRenderer,
+} from './renderer-reload.support';
 import { fetchXtreamEpgFixture } from './portal-mock-fixtures';
 
 /**
@@ -53,11 +57,10 @@ function valueText(template: string, title: string, time: string): string {
     return template.replace('{{title}}', title).replace('{{time}}', time);
 }
 
-/** Imports the source and opens the guide of the catch-up channel. */
-async function openChannel(
+/** Imports the source; tells the catch-up channel's category and title. */
+async function importSource(
     page: Page,
-    request: Parameters<typeof fetchXtreamEpgFixture>[0],
-    locale: string | null
+    request: Parameters<typeof fetchXtreamEpgFixture>[0]
 ) {
     const fixture = await fetchXtreamEpgFixture(request, CREDENTIALS);
     const longTitle = fixture.fullEpg
@@ -72,25 +75,25 @@ async function openChannel(
         ...CREDENTIALS,
     });
     await waitForXtreamWorkspaceReady(page);
-    if (locale) {
-        await openSettings(page);
-        await page.getByTestId('select-language').click();
-        await page.locator(`mat-option[data-test-id="${locale}"]`).click();
-        await saveSettings(page);
-    }
+    return { categoryName: fixture.categoryName, longTitle: longTitle ?? '' };
+}
+
+/** Opens the guide of the catch-up channel, from the Live tab. */
+async function openChannel(
+    page: Page,
+    locale: 'en' | 'fr',
+    categoryName: string
+): Promise<Locator> {
     // The bar's own label: « Direct » in French, not the rail's
     // « TV en direct » (SHELL.RAIL_LIVE).
-    await openWorkspaceSection(
-        page,
-        messages(locale ?? 'en').WORKSPACE.SHELL.BAR.LIVE
-    );
-    await clickCategoryByNameExact(page, fixture.categoryName);
+    await openWorkspaceSection(page, messages(locale).WORKSPACE.SHELL.BAR.LIVE);
+    await clickCategoryByNameExact(page, categoryName);
     const row = channelItemByTitle(page, CHANNEL).first();
     await expect(row).toBeVisible({ timeout: 20000 });
     await row.click();
     const player = page.locator('app-web-player-view');
     await expect(player).toBeVisible({ timeout: 20000 });
-    return { player, row, longTitle: longTitle ?? '' };
+    return player;
 }
 
 /** Plays the long-titled programme's archive from the guide. */
@@ -210,7 +213,50 @@ async function expectLabelInsidePlayer(
     return placement;
 }
 
-test('@epg @xtream @electron keyboard reaches the catch-up programme name and its label stays inside the player', async ({
+/** The label from the keyboard alone: at both ends, and a second in. */
+async function walkSeekBar(
+    page: Page,
+    { controls, slider }: { controls: Locator; slider: Locator },
+    template: string,
+    title: string
+) {
+    await tabToSeekBar(controls, slider);
+
+    // Keyboard focus alone shows the label at the position.
+    await expect(
+        controls.locator('[data-test-id="player-controls-timeline-label"]')
+    ).toBeVisible();
+
+    // The left end: the label is pinned inside the player.
+    await page.keyboard.press('Home');
+    await expect(slider).toHaveAttribute(
+        'aria-valuetext',
+        valueText(template, title, '0:00')
+    );
+    const start = await expectLabelInsidePlayer(controls, {
+        title,
+        time: '0:00',
+    });
+    expect(start?.background).toBe(LABEL_GLASS);
+
+    // An arrow moves into the next second of the programme.
+    await page.keyboard.press('ArrowRight');
+    await expect(slider).toHaveAttribute(
+        'aria-valuetext',
+        valueText(template, title, '0:01')
+    );
+    await expectLabelInsidePlayer(controls, { title, time: '0:01' });
+
+    // The right end.
+    await page.keyboard.press('End');
+    await expect(slider).toHaveAttribute(
+        'aria-valuetext',
+        valueText(template, title, '0:06')
+    );
+    await expectLabelInsidePlayer(controls, { title, time: '0:06' });
+}
+
+test('@epg @xtream @electron keyboard reaches the catch-up programme name and its label stays inside the player, in English and in French', async ({
     dataDir,
     request,
 }) => {
@@ -218,120 +264,57 @@ test('@epg @xtream @electron keyboard reaches the catch-up programme name and it
     await resetMockServers(request, ['xtream']);
     const app = await launchElectronApp(dataDir);
     const page = app.mainWindow;
-    const template =
-        messages('en').EMBEDDED_MPV.PLAYER.TIMELINE_SEGMENT_POSITION;
 
     try {
-        const { player, longTitle } = await openChannel(page, request, null);
-        const { controls, slider } = await playCatchup(page, player, longTitle);
+        const { categoryName, longTitle } = await importSource(page, request);
+        let player = await openChannel(page, 'en', categoryName);
+        let seekBar = await playCatchup(page, player, longTitle);
+        await page.setViewportSize({ width: 1280, height: 800 });
+        await walkSeekBar(
+            page,
+            seekBar,
+            messages('en').EMBEDDED_MPV.PLAYER.TIMELINE_SEGMENT_POSITION,
+            longTitle
+        );
+        await page.screenshot({
+            path: test.info().outputPath('aurora-1280.png'),
+        });
 
-        for (const width of [1280, 800]) {
-            await page.setViewportSize({ width, height: 800 });
-            if (width < 900) {
-                // Below the desktop window's minimum width the guide pushes
-                // the player off-screen; hiding the categories is how such a
-                // narrow layout gets a (narrow) player.
-                await hideCategories(page, player);
-            }
-            await tabToSeekBar(controls, slider);
+        // Aurora ships English and French only (Hugo, 16 nov. 2026). The page
+        // loads anew: the programme left above would go on small.
+        await openSettings(page);
+        await page.getByTestId('select-language').click();
+        await page.locator('mat-option[data-test-id="fr"]').click();
+        await saveSettings(page);
+        await reloadFromRenderer(app);
+        await expectRendererReloadedOnRoute(page, /\/workspace\/settings\//);
 
-            // Keyboard focus alone shows the label at the position.
-            await expect(
-                controls.locator(
-                    '[data-test-id="player-controls-timeline-label"]'
-                )
-            ).toBeVisible();
+        const french = messages('fr').EMBEDDED_MPV.PLAYER;
+        player = await openChannel(page, 'fr', categoryName);
+        // Live playback: the translated badge, announced by its name.
+        await expect(
+            player.getByRole('img', {
+                name: french.LIVE_STREAM,
+                exact: true,
+            })
+        ).toHaveText(french.LIVE_BADGE, { timeout: 20000 });
 
-            // The left end: the label is pinned inside the player.
-            await page.keyboard.press('Home');
-            await expect(slider).toHaveAttribute(
-                'aria-valuetext',
-                valueText(template, longTitle, '0:00')
-            );
-            const start = await expectLabelInsidePlayer(controls, {
-                title: longTitle,
-                time: '0:00',
-            });
-            expect(start?.background).toBe(LABEL_GLASS);
-
-            // An arrow moves into the next second of the programme.
-            await page.keyboard.press('ArrowRight');
-            await expect(slider).toHaveAttribute(
-                'aria-valuetext',
-                valueText(template, longTitle, '0:01')
-            );
-            await expectLabelInsidePlayer(controls, {
-                title: longTitle,
-                time: '0:01',
-            });
-
-            // The right end.
-            await page.keyboard.press('End');
-            await expect(slider).toHaveAttribute(
-                'aria-valuetext',
-                valueText(template, longTitle, '0:06')
-            );
-            await expectLabelInsidePlayer(controls, {
-                title: longTitle,
-                time: '0:06',
-            });
-            await page.screenshot({
-                path: test.info().outputPath(`aurora-${width}.png`),
-            });
-        }
+        seekBar = await playCatchup(page, player, longTitle);
+        // Below the desktop window's minimum width the guide pushes the
+        // player off-screen; hiding the categories is how such a narrow
+        // layout gets a (narrow) player.
+        await page.setViewportSize({ width: 800, height: 800 });
+        await hideCategories(page, player);
+        await walkSeekBar(
+            page,
+            seekBar,
+            french.TIMELINE_SEGMENT_POSITION,
+            longTitle
+        );
+        await page.screenshot({
+            path: test.info().outputPath('fr-800.png'),
+        });
     } finally {
         await closeElectronApp(app);
     }
 });
-
-// Aurora ships English and French only (Hugo, 16 nov. 2026).
-for (const locale of ['fr'] as const) {
-    test(`@epg @xtream @electron names the catch-up programme and LIVE in the ${locale} locale`, async ({
-        dataDir,
-        request,
-    }) => {
-        test.setTimeout(240000);
-        await resetMockServers(request, ['xtream']);
-        const app = await launchElectronApp(dataDir);
-        const page = app.mainWindow;
-        const player$ = messages(locale).EMBEDDED_MPV.PLAYER;
-
-        try {
-            const { player, longTitle } = await openChannel(
-                page,
-                request,
-                locale
-            );
-            // Live playback: the translated badge, announced by its name.
-            await expect(
-                player.getByRole('img', {
-                    name: player$.LIVE_STREAM,
-                    exact: true,
-                })
-            ).toHaveText(player$.LIVE_BADGE, { timeout: 20000 });
-
-            const { controls, slider } = await playCatchup(
-                page,
-                player,
-                longTitle
-            );
-            await page.setViewportSize({ width: 800, height: 800 });
-            await hideCategories(page, player);
-            await tabToSeekBar(controls, slider);
-            await page.keyboard.press('Home');
-            await expect(slider).toHaveAttribute(
-                'aria-valuetext',
-                valueText(player$.TIMELINE_SEGMENT_POSITION, longTitle, '0:00')
-            );
-            await expectLabelInsidePlayer(controls, {
-                title: longTitle,
-                time: '0:00',
-            });
-            await page.screenshot({
-                path: test.info().outputPath(`${locale}-800.png`),
-            });
-        } finally {
-            await closeElectronApp(app);
-        }
-    });
-}

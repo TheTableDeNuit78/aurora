@@ -1,0 +1,13 @@
+diff --git a/libs/playlist/shared/ui/src/lib/source-row/source-row.component.scss b/libs/playlist/shared/ui/src/lib/source-row/source-row.component.scss
+index 6eace2395..39c5bccb9 100644
+--- a/libs/playlist/shared/ui/src/lib/source-row/source-row.component.scss
++++ b/libs/playlist/shared/ui/src/lib/source-row/source-row.component.scss
+@@ -264,7 +264,7 @@
+ .source-row__remove {
+     @include mat.icon-button-overrides(
+         (
+-            icon-color: var(--app-m3u-danger, var(--mat-sys-error)),
++            icon-color: var(--mat-sys-on-surface),
+         )
+     );
+ 

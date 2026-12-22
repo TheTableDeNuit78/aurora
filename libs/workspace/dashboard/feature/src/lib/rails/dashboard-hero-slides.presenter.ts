@@ -94,9 +94,15 @@ export class DashboardHeroSlidesPresenter {
     private readonly data = inject(DashboardDataService);
     /**
      * D798: a title's account, for its closing country — the keys the home
-     * page's cards read, so Films' showcase reads nothing more.
+     * page's cards read, so Films' showcase reads nothing more. On the home
+     * page, read once its own rows are in, as its cards do
+     * (3R-DEMARRAGE-PAYS-APRES-ACCUEIL-F1); Films' and Series' showcase
+     * (`ownSources`) never waits for the home page's rows.
      */
-    private readonly titleCountries = injectDashboardTitleCountries(this.data);
+    private readonly titleCountries = injectDashboardTitleCountries(
+        this.data,
+        () => !!this.ownSources || this.data.dashboardReady()
+    );
     private readonly heroDraw = inject(DashboardHeroDraw);
     private readonly heroTmdb = inject(DashboardHeroTmdbService);
     private readonly translate = inject(TranslateService);

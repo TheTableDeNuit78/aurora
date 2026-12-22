@@ -1,0 +1,13 @@
+diff --git a/libs/services/src/lib/xtream-deferred-catalog-restore.service.ts b/libs/services/src/lib/xtream-deferred-catalog-restore.service.ts
+index d407dc096..5afc475b1 100644
+--- a/libs/services/src/lib/xtream-deferred-catalog-restore.service.ts
++++ b/libs/services/src/lib/xtream-deferred-catalog-restore.service.ts
+@@ -330,7 +330,7 @@ export class XtreamDeferredCatalogRestoreService {
+     }
+ 
+     clearAll(): void {
+-        for (const id of this.ids()) this.clear(id);
++        for (const id of this.ids()) this.clearHistory(id);
+     }
+ 
+     /** Explicit history clearing must not resurrect dormant history later. */

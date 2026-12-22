@@ -33,6 +33,11 @@ export class MockGridListComponent {
     restoreScrollPosition(top: number): void {
         this.host.scrollTo({ top });
     }
+    /** The cards the page asked to show whole, focus back on them. */
+    readonly revealedCards: HTMLElement[] = [];
+    revealCard(card: HTMLElement): void {
+        this.revealedCards.push(card);
+    }
     /** How many size changes asked to keep the title at the top (C123 2). */
     keptTopTitles = 0;
     /** The title at the top the grid reports (4-12-RETOUR-REGLAGES-F4). */

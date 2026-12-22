@@ -1,0 +1,12 @@
+diff --git a/libs/portal/stalker/feature/src/lib/stalker-catalog-positions.ts b/libs/portal/stalker/feature/src/lib/stalker-catalog-positions.ts
+index 0291e1333..4369837f0 100644
+--- a/libs/portal/stalker/feature/src/lib/stalker-catalog-positions.ts
++++ b/libs/portal/stalker/feature/src/lib/stalker-catalog-positions.ts
+@@ -102,7 +102,6 @@ export function createStalkerCatalogPositions(
+     }
+     const unsubscribe = bridge.onPlaybackPositionUpdate((data) => {
+         if (!data.playlistId || data.playlistId !== current()) return;
+-        applyPosition(data);
+         void persistence
+             .savePlaybackPosition(data.playlistId, data)
+             .catch(() => undefined);

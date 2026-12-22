@@ -1,13 +1,13 @@
-diff --git a/libs/portal/shared/ui/src/lib/components/content-card/content-card-aurora.scss b/libs/portal/shared/ui/src/lib/components/content-card/content-card-aurora.scss
-index 91c308baf..82a569d57 100644
---- a/libs/portal/shared/ui/src/lib/components/content-card/content-card-aurora.scss
-+++ b/libs/portal/shared/ui/src/lib/components/content-card/content-card-aurora.scss
-@@ -155,7 +155,7 @@ $ease-back: cubic-bezier(0.34, 1.4, 0.5, 1);
-         top: auto;
-         right: auto;
-         bottom: 5px;
--        left: 5px;
-+        left: 12px;
-         z-index: 2;
-         pointer-events: auto;
-         display: grid;
+diff --git a/libs/portal/shared/ui/src/lib/components/unified-collection/unified-collection-history.ts b/libs/portal/shared/ui/src/lib/components/unified-collection/unified-collection-history.ts
+index 21c4676e2..1489adfb4 100644
+--- a/libs/portal/shared/ui/src/lib/components/unified-collection/unified-collection-history.ts
++++ b/libs/portal/shared/ui/src/lib/components/unified-collection/unified-collection-history.ts
+@@ -140,7 +140,7 @@ export function setupCollectionViewStateSync(options: {
+     return {
+         restore(): void {
+             const collectionViewState = options.history.refresh();
+-            if (collectionViewState?.selectedContentType) {
++            if (collectionViewState?.selectedContentType && collectionViewState.selectedContentType !== 'series') {
+                 options.selectedContentType.set(
+                     collectionViewState.selectedContentType
+                 );

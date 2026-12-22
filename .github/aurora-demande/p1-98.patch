@@ -1,0 +1,12 @@
+diff --git a/apps/electron-backend/src/app/services/application-menu.ts b/apps/electron-backend/src/app/services/application-menu.ts
+index 658f45ccf..12f14d04b 100644
+--- a/apps/electron-backend/src/app/services/application-menu.ts
++++ b/apps/electron-backend/src/app/services/application-menu.ts
+@@ -155,6 +155,7 @@ export function applicationMenuTemplate(
+             // brings its own keys, and the app's zoom left
+             // (3R-ENLEVER-ZOOM-APP-F4).
+             submenu: [
++                { role: 'reload' },
+                 { role: 'toggleDevTools', label: labels.toggleDevTools },
+                 { type: 'separator' },
+                 {

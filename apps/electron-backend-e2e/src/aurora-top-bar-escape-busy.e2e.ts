@@ -26,13 +26,14 @@ async function escapeWhileBusy(
 ): Promise<{ openedBeforeEscape: boolean; stillOpen: boolean }> {
     const button = page.locator('[data-test-id="rail-more"]');
     const panel = page.locator('#rail-more-panel');
-    const tooltip = page.locator('.rail-more-tip');
+    await addXtreamPortal(page);
+    await waitForXtreamWorkspaceReady(page);
+    await button.waitFor({ state: 'visible' });
     if (withTooltip) {
         await button.hover();
-        await tooltip.waitFor({ state: 'visible' });
+        await page.locator('.rail-more-tip').waitFor({ state: 'visible' });
     } else {
         await page.mouse.move(5, 300);
-        await tooltip.waitFor({ state: 'hidden' });
     }
     const busy = page.evaluate(() => {
         (
@@ -54,34 +55,31 @@ async function escapeWhileBusy(
     return { openedBeforeEscape, stillOpen };
 }
 
-// One launch and one account for both cases: they were two tests, each its
-// own app and its own account (the hunt for duplicate tests,
-// 3O-CHASSE-QUASI-DOUBLONS-F1, Hugo #189, 21 Dec 2026). The case without the
-// tooltip first, as on a fresh app; then the one the fix is about.
-test('@electron Escape closes « ⋯ » even when it comes before the opening is done, without then with its tooltip', async ({
+test('@electron Escape closes « ⋯ » even when it comes before the opening is done, its tooltip shown', async ({
     dataDir,
     request,
 }) => {
     await resetMockServers(request, ['xtream']);
     const app = await launchElectronApp(dataDir);
     try {
-        const page = app.mainWindow;
-        await addXtreamPortal(page);
-        await waitForXtreamWorkspaceReady(page);
-        await page.locator('[data-test-id="rail-more"]').waitFor({
-            state: 'visible',
-        });
-        for (const [withTooltip, tip] of [
-            [false, 'no tooltip'],
-            [true, 'tooltip shown'],
-        ] as const) {
-            const result = await escapeWhileBusy(page, withTooltip);
-            expect(result.openedBeforeEscape, tip).toBe(true);
-            expect(
-                result.stillOpen,
-                `« ⋯ » still open after Escape (${tip})`
-            ).toBe(false);
-        }
+        const result = await escapeWhileBusy(app.mainWindow, true);
+        expect(result.openedBeforeEscape).toBe(true);
+        expect(result.stillOpen, '« ⋯ » still open after Escape').toBe(false);
+    } finally {
+        await closeElectronApp(app);
+    }
+});
+
+test('@electron Escape closes « ⋯ » even when it comes before the opening is done, no tooltip', async ({
+    dataDir,
+    request,
+}) => {
+    await resetMockServers(request, ['xtream']);
+    const app = await launchElectronApp(dataDir);
+    try {
+        const result = await escapeWhileBusy(app.mainWindow, false);
+        expect(result.openedBeforeEscape).toBe(true);
+        expect(result.stillOpen, '« ⋯ » still open after Escape').toBe(false);
     } finally {
         await closeElectronApp(app);
     }

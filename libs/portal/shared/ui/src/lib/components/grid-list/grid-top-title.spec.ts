@@ -3,6 +3,7 @@ import { resolve } from 'node:path';
 import {
     gridTopLine,
     gridTopTitleCard,
+    revealGridCard,
     scrollGridCardToLine,
 } from './grid-top-title';
 
@@ -176,6 +177,62 @@ describe('the title at the top of the grid (C123 2)', () => {
         card.remove();
         scrollGridCardToLine(host, card);
         expect(host.scrollTop).toBe(1200);
+    });
+
+    /*
+     * 3R-E2E-A11Y-RETOUR-FICHE-HAUTEUR-226-F2: the card the focus comes back
+     * to, whole in the view. The view: the line (230) to the host's bottom
+     * (100 + 640).
+     */
+    describe('the focused card shown whole', () => {
+        beforeEach(() => {
+            Object.defineProperty(host, 'clientHeight', {
+                configurable: true,
+                value: 640,
+            });
+            addCards(40);
+            host.scrollTop = 1200;
+        });
+
+        it('brings a card cut under the header down to the line', () => {
+            // Row 3's top is 42px above the line, hidden under the header.
+            expect(cardTop(12)).toBe(188);
+            expect(revealGridCard(host, cards()[12])).toBe(true);
+            expect(cardTop(12)).toBe(230);
+            expect(host.scrollTop).toBe(1158);
+        });
+
+        it('brings a card cut at the bottom up by what is hidden', () => {
+            // Row 4: 484 to 764, 24px under the host's bottom (740).
+            expect(cardTop(16)).toBe(484);
+            expect(revealGridCard(host, cards()[16])).toBe(true);
+            expect(cardTop(16) + HEIGHT).toBe(740);
+            expect(host.scrollTop).toBe(1224);
+        });
+
+        it('leaves a card already whole where it is, on the line too', () => {
+            host.scrollTop = 1158;
+            expect(revealGridCard(host, cards()[12])).toBe(false);
+            expect(revealGridCard(host, cards()[13])).toBe(false);
+            expect(host.scrollTop).toBe(1158);
+        });
+
+        it('never takes a card taller than the view past the line', () => {
+            Object.defineProperty(host, 'clientHeight', { value: 200 });
+            // The view is 230 to 300: row 4 (484-764) comes up to the line.
+            expect(revealGridCard(host, cards()[16])).toBe(true);
+            expect(cardTop(16)).toBe(230);
+        });
+
+        it('moves nothing on a host that does not scroll, nor for a card gone', () => {
+            const card = cards()[12];
+            styles.overflowY = 'visible';
+            expect(revealGridCard(host, card)).toBe(false);
+            styles.overflowY = 'auto';
+            card.remove();
+            expect(revealGridCard(host, card)).toBe(false);
+            expect(host.scrollTop).toBe(1200);
+        });
     });
 });
 

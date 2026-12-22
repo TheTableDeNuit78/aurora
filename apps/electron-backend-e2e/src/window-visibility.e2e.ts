@@ -85,50 +85,10 @@ async function minimizeUntilThePageHears(
  * attaches to as visible (see `electron-unautomated-launch.ts`).
  */
 test.describe('Main window visibility', () => {
-    test('@electron reports a hidden window as hidden and a shown one as visible', async ({
+    test('@electron reports a hidden window as hidden and a shown one as visible, releases the playback display lock while it is hidden, and reports a minimized window as hidden until it is restored', async ({
         dataDir,
     }) => {
-        const app = await launchUnautomatedElectronApp(dataDir);
-        try {
-            await waitUntilShown(app);
-
-            await setWindowState(app, 'hide');
-            await expect
-                .poll(() => visibility(app), { timeout: 10_000 })
-                .toBe('hidden');
-            await expect.poll(() => app.isWindowNativelyVisible()).toBe(false);
-
-            await setWindowState(app, 'show');
-            await expect
-                .poll(() => visibility(app), { timeout: 10_000 })
-                .toBe('visible');
-            await expect.poll(() => app.isWindowNativelyVisible()).toBe(true);
-        } finally {
-            await app.close();
-        }
-    });
-
-    test('@electron reports a minimized window as hidden until it is restored', async ({
-        dataDir,
-    }) => {
-        const app = await launchUnautomatedElectronApp(dataDir);
-        try {
-            await waitUntilShown(app);
-
-            await minimizeUntilThePageHears(app);
-
-            await setWindowState(app, 'restore');
-            await expect
-                .poll(() => minimizedState(app), { timeout: 10_000 })
-                .toEqual({ minimized: false, page: 'visible' });
-        } finally {
-            await app.close();
-        }
-    });
-
-    test('@electron releases the playback display lock while the window is hidden', async ({
-        dataDir,
-    }) => {
+        test.setTimeout(120_000);
         const app = await launchUnautomatedElectronApp(dataDir);
         try {
             await waitUntilShown(app);
@@ -163,10 +123,25 @@ test.describe('Main window visibility', () => {
             await expect.poll(heldBlockers, { timeout: 10_000 }).toBe(1);
 
             await setWindowState(app, 'hide');
+            await expect
+                .poll(() => visibility(app), { timeout: 10_000 })
+                .toBe('hidden');
+            await expect.poll(() => app.isWindowNativelyVisible()).toBe(false);
             await expect.poll(heldBlockers, { timeout: 10_000 }).toBe(0);
 
             await setWindowState(app, 'show');
+            await expect
+                .poll(() => visibility(app), { timeout: 10_000 })
+                .toBe('visible');
+            await expect.poll(() => app.isWindowNativelyVisible()).toBe(true);
             await expect.poll(heldBlockers, { timeout: 10_000 }).toBe(1);
+
+            await minimizeUntilThePageHears(app);
+
+            await setWindowState(app, 'restore');
+            await expect
+                .poll(() => minimizedState(app), { timeout: 10_000 })
+                .toEqual({ minimized: false, page: 'visible' });
         } finally {
             await app.close();
         }

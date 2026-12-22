@@ -1,0 +1,13 @@
+diff --git a/libs/portal/xtream/feature/src/lib/xtream-detail-navigation.ts b/libs/portal/xtream/feature/src/lib/xtream-detail-navigation.ts
+index 81346a5c7..1d71f2cbb 100644
+--- a/libs/portal/xtream/feature/src/lib/xtream-detail-navigation.ts
++++ b/libs/portal/xtream/feature/src/lib/xtream-detail-navigation.ts
+@@ -97,7 +97,7 @@ export function injectXtreamDetailNavigation(
+                                     parent[2],
+                                     contentType
+                                 ));
+-                            categoryId = item?.category_id;
++                            categoryId = routeItem ? routeItem.category_id : item && route.snapshot.params['categoryId'];
+                         } catch {
+                             // An unavailable row still has a safe catalog root.
+                         }

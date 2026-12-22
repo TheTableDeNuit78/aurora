@@ -53,12 +53,42 @@ async function roundTripToMain(page: Page): Promise<void> {
 }
 
 test.describe('Electron Settings', () => {
-    // No About, no app version, no update control (Hugo, 16 and 17 Nov 2026):
-    // their test left with the hunt for duplicate tests
-    // (3O-CHASSE-QUASI-DOUBLONS-F1, Hugo #189, 21 Dec 2026) — none of its ids
-    // is left in apps/web or libs, startup-recovery.e2e.ts checks the same
-    // absences in Electron (and the menu with no « check for updates »), and
-    // web-e2e settings.e2e.ts the settings nav and About's old address.
+    // Aurora has no automatic updates (Hugo, 16 Nov 2026 at 23:35: « Et sup
+    // les maj auto aussi »), no About page (17 Nov 2026 at 02:56) and shows
+    // no app version (03:51): no update control anywhere in Settings.
+    test('@settings @electron shows no About, version or app update control', async ({
+        dataDir,
+    }) => {
+        const app = await launchElectronApp(dataDir);
+
+        try {
+            await openSettings(app.mainWindow);
+            await expect(
+                app.mainWindow.getByTestId('settings-section-about')
+            ).toHaveCount(0);
+            await expect(
+                app.mainWindow.getByTestId('settings-nav-version')
+            ).toHaveCount(0);
+            await expect(app.mainWindow.getByTestId('app-version')).toHaveCount(
+                0
+            );
+            for (const id of [
+                'app-update-status',
+                'app-update-status-chip',
+                'app-update-check',
+                'app-update-open-release',
+                'app-update-channel',
+                'app-update-download',
+            ]) {
+                await expect(app.mainWindow.getByTestId(id)).toHaveCount(0);
+            }
+            await expect(
+                app.mainWindow.getByTestId('app-update-install')
+            ).toHaveCount(0);
+        } finally {
+            await closeElectronApp(app);
+        }
+    });
 
     // 3R-ELECTRON-FR-JSON-ADRESSE-RELATIVE-F1: the packaged `<base href="./">`
     // followed every route, so French picked in Settings was asked for under
@@ -136,12 +166,10 @@ test.describe('Electron Settings', () => {
         } finally {
             await closeElectronApp(runningApp);
         }
-        // The lock is released on exit, so a later launch starts normally:
-        // every test that relaunches the same profile proves it (« persists
-        // changed desktop settings across app restart », below), and the
-        // refused instance quits before it could take anything
-        // (single-instance.ts). Its own relaunch left with the hunt for
-        // duplicate tests (3O-CHASSE-SETTINGS-ELECTRON-FONDUS-F1, Hugo #2446).
+
+        // The lock is released on exit, so a later launch starts normally.
+        const relaunch = await launchElectronApp(dataDir);
+        await closeElectronApp(relaunch);
     });
 
     test('@settings @persistence @electron persists changed desktop settings across app restart', async ({
@@ -187,31 +215,6 @@ test.describe('Electron Settings', () => {
                 .locator('.epg-source-row input')
                 .first()
                 .fill(epgServer.resourceUrl);
-            // The guide's list view and its display offset, and the TMDB
-            // rail below: each had a test of its own with two more launches,
-            // fused here (3O-CHASSE-SETTINGS-ELECTRON-FONDUS-F1, Hugo #2446).
-            const listToggle = firstLaunch.mainWindow.locator(
-                '[data-test-id="epg-view-mode-list"]'
-            );
-            await expect(listToggle).toBeVisible();
-            await listToggle.click();
-            await expect(listToggle).toHaveAttribute('aria-checked', 'true');
-            const offsetInput = firstLaunch.mainWindow.locator(
-                '[data-test-id="epg-offset-minutes"]'
-            );
-            await expect(offsetInput).toHaveValue('0');
-            await offsetInput.fill('-90');
-            // The TMDB recommendations rail itself needs the TMDB opt-in, live
-            // TMDB data and catalog matches, so its rendering is covered by
-            // unit tests rather than here. What IS deterministic — and what a
-            // form regression would silently break — is that its toggle
-            // persists.
-            await openSettingsSection(firstLaunch.mainWindow, 'dashboard');
-            const tmdbRailToggle = firstLaunch.mainWindow
-                .getByTestId('toggle-dashboard-rail-tmdb-recommendations')
-                .locator('[role="switch"]');
-            await expect(tmdbRailToggle).toBeChecked();
-            await setSwitch(tmdbRailToggle, false);
             await saveSettings(firstLaunch.mainWindow);
         } finally {
             await closeElectronApp(firstLaunch);
@@ -262,22 +265,6 @@ test.describe('Electron Settings', () => {
             await expect(
                 secondLaunch.mainWindow.locator('.epg-source-row input').first()
             ).toHaveValue(epgServer.resourceUrl);
-            await expect(
-                secondLaunch.mainWindow.locator(
-                    '[data-test-id="epg-view-mode-list"]'
-                )
-            ).toHaveAttribute('aria-checked', 'true');
-            await expect(
-                secondLaunch.mainWindow.locator(
-                    '[data-test-id="epg-offset-minutes"]'
-                )
-            ).toHaveValue('-90');
-            await openSettingsSection(secondLaunch.mainWindow, 'dashboard');
-            await expect(
-                secondLaunch.mainWindow
-                    .getByTestId('toggle-dashboard-rail-tmdb-recommendations')
-                    .locator('[role="switch"]')
-            ).not.toBeChecked();
         } finally {
             await closeElectronApp(secondLaunch);
             await epgServer.close();
@@ -499,22 +486,26 @@ test.describe('Electron Settings', () => {
 
         // The save the dialog promised actually landed before the close.
         const relaunch = await launchElectronApp(dataDir);
-        const page = relaunch.mainWindow;
+
+        try {
+            await openSettings(relaunch.mainWindow);
+            await expect(
+                relaunch.mainWindow.getByTestId('select-language')
+            ).toContainText('Français');
+        } finally {
+            await closeElectronApp(relaunch);
+        }
+    });
+
+    test('@settings @electron shares one unsaved-settings decision between navigation and window close', async ({
+        dataDir,
+    }) => {
+        const app = await launchElectronApp(dataDir);
+        const page = app.mainWindow;
 
         try {
             await openSettings(page);
-            await expect(page.getByTestId('select-language')).toContainText(
-                'Français'
-            );
-
-            // « shares one unsaved-settings decision between navigation and
-            // window close » was a test of its own, two more launches; it goes
-            // on in this one (3O-CHASSE-SETTINGS-ELECTRON-FONDUS-F1, Hugo
-            // #2446), on another setting: once French is saved, English is no
-            // longer offered (offeredAppLanguages keeps the default and the
-            // languages already seen).
-            await openSettingsSection(page, 'playback');
-            await selectSettingsOption(page, 'select-stream-format', 'ts');
+            await selectSettingsOption(page, 'select-language', 'fr');
             await expect(
                 page.getByTestId('settings-unsaved-bar')
             ).toBeVisible();
@@ -536,7 +527,7 @@ test.describe('Electron Settings', () => {
                         }
                     );
                 });
-                await relaunch.electronApp.evaluate(({ BrowserWindow }) => {
+                await app.electronApp.evaluate(({ BrowserWindow }) => {
                     BrowserWindow.getAllWindows()[0].close();
                 });
                 await expect(
@@ -552,20 +543,86 @@ test.describe('Electron Settings', () => {
                     ).toBeVisible();
                 }
             }
-            await expect.poll(() => noVisibleWindow(relaunch)).toBe(true);
+            await expect.poll(() => noVisibleWindow(app)).toBe(true);
+        } finally {
+            await closeElectronApp(app);
+        }
+
+        const relaunch = await launchElectronApp(dataDir);
+        try {
+            await openSettings(relaunch.mainWindow);
+            await expect(
+                relaunch.mainWindow.getByTestId('select-language')
+            ).toContainText('Français');
         } finally {
             await closeElectronApp(relaunch);
         }
+    });
 
-        const lastLaunch = await launchElectronApp(dataDir);
+    test('@settings @persistence @electron persists the EPG view mode across app restart', async ({
+        dataDir,
+    }) => {
+        const firstLaunch = await launchElectronApp(dataDir);
+
         try {
-            await openSettings(lastLaunch.mainWindow);
-            await openSettingsSection(lastLaunch.mainWindow, 'playback');
-            await expect(
-                lastLaunch.mainWindow.getByTestId('select-stream-format')
-            ).toContainText('ts');
+            await openSettings(firstLaunch.mainWindow);
+            await openSettingsSection(firstLaunch.mainWindow, 'epg');
+            const listToggle = firstLaunch.mainWindow.locator(
+                '[data-test-id="epg-view-mode-list"]'
+            );
+            await expect(listToggle).toBeVisible();
+            await listToggle.click();
+            await expect(listToggle).toHaveAttribute('aria-checked', 'true');
+            await saveSettings(firstLaunch.mainWindow);
         } finally {
-            await closeElectronApp(lastLaunch);
+            await closeElectronApp(firstLaunch);
+        }
+
+        const secondLaunch = await launchElectronApp(dataDir);
+
+        try {
+            await openSettings(secondLaunch.mainWindow);
+            await openSettingsSection(secondLaunch.mainWindow, 'epg');
+            await expect(
+                secondLaunch.mainWindow.locator(
+                    '[data-test-id="epg-view-mode-list"]'
+                )
+            ).toHaveAttribute('aria-checked', 'true');
+        } finally {
+            await closeElectronApp(secondLaunch);
+        }
+    });
+
+    test('@settings @persistence @electron persists the EPG display offset across app restart', async ({
+        dataDir,
+    }) => {
+        const firstLaunch = await launchElectronApp(dataDir);
+
+        try {
+            await openSettings(firstLaunch.mainWindow);
+            await openSettingsSection(firstLaunch.mainWindow, 'epg');
+            const offsetInput = firstLaunch.mainWindow.locator(
+                '[data-test-id="epg-offset-minutes"]'
+            );
+            await expect(offsetInput).toHaveValue('0');
+            await offsetInput.fill('-90');
+            await saveSettings(firstLaunch.mainWindow);
+        } finally {
+            await closeElectronApp(firstLaunch);
+        }
+
+        const secondLaunch = await launchElectronApp(dataDir);
+
+        try {
+            await openSettings(secondLaunch.mainWindow);
+            await openSettingsSection(secondLaunch.mainWindow, 'epg');
+            await expect(
+                secondLaunch.mainWindow.locator(
+                    '[data-test-id="epg-offset-minutes"]'
+                )
+            ).toHaveValue('-90');
+        } finally {
+            await closeElectronApp(secondLaunch);
         }
     });
 
@@ -724,13 +781,69 @@ test.describe('Electron Settings', () => {
         }
     });
 
-    // « restores the last section-level view across restart when configured »
-    // and « ignores settings and restores only the section root after a
-    // detail route » were two tests, two launches each; chained here, the
-    // second restart brings back the section-level view opened after the
-    // first one: three launches (3O-CHASSE-SETTINGS-ELECTRON-FONDUS-F1,
-    // Hugo #2446).
-    test('ignores settings and restores only the section root after a detail route, then the last section-level view', async ({
+    // The TMDB recommendations rail itself needs the TMDB opt-in, live
+    // TMDB data and catalog matches, so its rendering is covered by unit
+    // tests rather than here. What IS deterministic — and what a form
+    // regression would silently break — is that its toggle persists.
+    test('@settings @dashboard @electron persists the TMDB recommendations rail toggle across a restart', async ({
+        dataDir,
+    }) => {
+        let app = await launchElectronApp(dataDir);
+
+        try {
+            await openSettings(app.mainWindow);
+            await openSettingsSection(app.mainWindow, 'dashboard');
+
+            const toggle = app.mainWindow
+                .getByTestId('toggle-dashboard-rail-tmdb-recommendations')
+                .locator('[role="switch"]');
+            await expect(toggle).toBeChecked();
+            await setSwitch(toggle, false);
+            await saveSettings(app.mainWindow);
+        } finally {
+            app = await restartElectronApp(app, dataDir);
+        }
+
+        try {
+            await openSettings(app.mainWindow);
+            await openSettingsSection(app.mainWindow, 'dashboard');
+            await expect(
+                app.mainWindow
+                    .getByTestId('toggle-dashboard-rail-tmdb-recommendations')
+                    .locator('[role="switch"]')
+            ).not.toBeChecked();
+        } finally {
+            await closeElectronApp(app);
+        }
+    });
+
+    test('restores the last section-level view across restart when configured', async ({
+        dataDir,
+    }) => {
+        let app = await launchElectronApp(dataDir);
+
+        try {
+            await openSettings(app.mainWindow);
+            await selectSettingsOption(
+                app.mainWindow,
+                'select-startup-behavior',
+                'restore-last-view'
+            );
+            await saveSettings(app.mainWindow);
+
+            await openGlobalRecent(app.mainWindow);
+        } finally {
+            app = await restartElectronApp(app, dataDir);
+        }
+
+        try {
+            await app.mainWindow.waitForURL(/\/workspace\/global-recent$/);
+        } finally {
+            await closeElectronApp(app);
+        }
+    });
+
+    test('ignores settings and restores only the section root after a detail route', async ({
         dataDir,
         request,
     }) => {
@@ -772,14 +885,6 @@ test.describe('Electron Settings', () => {
             await app.mainWindow.waitForURL(
                 /\/workspace\/xtreams\/[^/]+\/vod$/
             );
-
-            await openGlobalRecent(app.mainWindow);
-        } finally {
-            app = await restartElectronApp(app, dataDir);
-        }
-
-        try {
-            await app.mainWindow.waitForURL(/\/workspace\/global-recent$/);
         } finally {
             await closeElectronApp(app);
         }

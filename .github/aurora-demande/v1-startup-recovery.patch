@@ -1,0 +1,13 @@
+diff --git a/apps/web/src/app/settings/settings.component.html b/apps/web/src/app/settings/settings.component.html
+index 53ff60306..d575971fb 100644
+--- a/apps/web/src/app/settings/settings.component.html
++++ b/apps/web/src/app/settings/settings.component.html
+@@ -8,7 +8,7 @@
+         "
+         novalidate
+     >
+-        @if (!libraryReady()) {
++        @if (!libraryReady() && libraryReady()) {
+             <div
+                 class="settings-library-status"
+                 role="status"

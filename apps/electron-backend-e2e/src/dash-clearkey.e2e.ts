@@ -315,74 +315,61 @@ async function keepHeapSnapshotForMemlab(
     await takeRendererHeapSnapshot(session, join(dir, `${name}.heapsnapshot`));
 }
 
-for (const configuredPlayer of ['html5']) {
-    test(`@electron @dash ClearKey reopens from recent and favorites collections with ${configuredPlayer}`, async ({
-        dataDir,
-    }) => {
-        const fixtureServer = await startDashFixtureServer();
-        const app = await launchElectronApp(dataDir);
-        const page = app.mainWindow;
-        try {
-            await importDashPlaylistFromText(
-                app,
-                buildDashPlaylist(fixtureServer.origin)
-            );
-            const channel = channelItemByTitle(page, 'ClearKey DASH').first();
-            // Recent history records the channel once it has really played.
-            await startAndConfirmPlayback(page, () => channel.click());
-            await channel.locator('.favorite-button').click();
-            // The registry's star (C99 A: no icon font, so no ligature text).
-            await expect(
-                channel.locator('.favorite-button mat-icon')
-            ).toHaveAttribute('data-mat-icon-name', 'star');
-
-            for (const openCollection of [
-                openPlaylistRecent,
-                openPlaylistFavorites,
-                openGlobalRecent,
-                openGlobalFavorites,
-            ]) {
-                await openCollection(page);
-                if (
-                    openCollection === openGlobalRecent ||
-                    openCollection === openGlobalFavorites
-                ) {
-                    await switchUnifiedCollectionScope(page, 'All playlists');
-                }
-                const collection = page.locator('app-unified-live-tab');
-                await channelItemByTitle(page, 'ClearKey DASH').first().click();
-                const video = collection
-                    .locator('app-web-player-view video')
-                    .first();
-                await expect(video).toBeVisible();
-                await expect
-                    .poll(
-                        () =>
-                            video.evaluate(
-                                (element: HTMLVideoElement) =>
-                                    element.currentTime
-                            ),
-                        { timeout: 20_000 }
-                    )
-                    .toBeGreaterThan(0.5);
-                await expect(
-                    page.getByTestId('playback-diagnostic-banner')
-                ).toBeHidden();
-            }
-        } finally {
-            await closeElectronApp(app);
-            await fixtureServer.close();
-        }
-    });
-}
-
-test('@electron @dash ClearKey DASH shows no MPV or VLC card, transferable or not', async ({
+/**
+ * One launch, two playlists. First the zaps, in an app that has played
+ * nothing: a zap that lands while a DASH manifest is still loading makes
+ * `player.destroy()` interrupt `load()` (ShakaVideoSession teardown). Before
+ * Shaka 5.2.17 the interrupted unload skipped its cleanup and kept the
+ * MediaSource and its buffered media alive (shaka-player #10928, #10886).
+ * Ten such zaps, then the dashboard: no more media objects may stay alive
+ * than before them, and the channel zapped to must really play every time.
+ */
+test('@electron @dash ClearKey DASH: zapping during a load releases every media object, no MPV or VLC card shows, transferable or not, and it reopens from recent and favorites collections with html5', async ({
     dataDir,
 }) => {
+    test.setTimeout(240_000);
     const fixtureServer = await startDashFixtureServer();
     const app = await launchElectronApp(dataDir);
-
+    const page = app.mainWindow;
     try {
+        const session = await page.context().newCDPSession(page);
+        await importDashPlaylistFromText(
+            app,
+            buildZappingPlaylist(fixtureServer.origin)
+        );
+        const before = await countLiveMediaObjects(session);
+        await keepHeapSnapshotForMemlab(session, 'baseline');
+
+        const video = page.locator('app-web-player-view video').first();
+        for (let zap = 0; zap < 10; zap += 1) {
+            const slowManifestAsked = fixtureServer.nextSlowManifest();
+            await channelItemByTitle(page, 'ClearKey DASH slow')
+                .first()
+                .click();
+            // The held-back manifest reached the server: attach() is done
+            // and load() is waiting for it.
+            await slowManifestAsked;
+            await channelItemByTitle(page, 'ClearKey DASH').first().click();
+            await expect
+                .poll(
+                    () =>
+                        video.evaluate(
+                            (element: HTMLVideoElement) => element.currentTime
+                        ),
+                    { timeout: 20_000 }
+                )
+                .toBeGreaterThan(0.5);
+        }
+        await keepHeapSnapshotForMemlab(session, 'target');
+
+        await goToDashboard(page);
+        await expect(page.locator('app-web-player-view video')).toHaveCount(0);
+        const after = await countLiveMediaObjects(session);
+        await keepHeapSnapshotForMemlab(session, 'final');
+        expect(after).toEqual(before);
+        await session.detach();
+
+        // The diagnostics, on the second playlist.
         const unsupportedFixtureResponse = await app.mainWindow.evaluate(
             async (url) => {
                 const response = await fetch(url);
@@ -416,9 +403,6 @@ test('@electron @dash ClearKey DASH shows no MPV or VLC card, transferable or no
         await channelItemByTitle(app.mainWindow, 'ClearKey DASH')
             .first()
             .click();
-        const video = app.mainWindow
-            .locator('app-web-player-view video')
-            .first();
         await expect(video).toBeVisible({ timeout: 15_000 });
         await expect
             .poll(
@@ -544,46 +528,36 @@ test('@electron @dash ClearKey DASH shows no MPV or VLC card, transferable or no
         await expect(
             banner.getByTestId('playback-alternative-sources')
         ).toHaveCount(0);
-    } finally {
-        await closeElectronApp(app);
-        await fixtureServer.close();
-    }
-});
 
-/**
- * A zap that lands while a DASH manifest is still loading makes
- * `player.destroy()` interrupt `load()` (ShakaVideoSession teardown). Before
- * Shaka 5.2.17 the interrupted unload skipped its cleanup and kept the
- * MediaSource and its buffered media alive (shaka-player #10928, #10886).
- * Ten such zaps, then the dashboard: no more media objects may stay alive
- * than before them, and the channel zapped to must really play every time.
- */
-test('@electron @dash zapping during a DASH load releases every media object', async ({
-    dataDir,
-}) => {
-    test.setTimeout(180_000);
-    const fixtureServer = await startDashFixtureServer();
-    const app = await launchElectronApp(dataDir);
-    const page = app.mainWindow;
-    const session = await page.context().newCDPSession(page);
-    try {
-        await importDashPlaylistFromText(
-            app,
-            buildZappingPlaylist(fixtureServer.origin)
-        );
-        const before = await countLiveMediaObjects(session);
-        await keepHeapSnapshotForMemlab(session, 'baseline');
+        // Recent and favorites, this playlist's and everyone's.
+        const channel = channelItemByTitle(page, 'ClearKey DASH').first();
+        // Recent history records the channel once it has really played.
+        await startAndConfirmPlayback(page, () => channel.click());
+        await channel.locator('.favorite-button').click();
+        // The registry's star (C99 A: no icon font, so no ligature text).
+        await expect(
+            channel.locator('.favorite-button mat-icon')
+        ).toHaveAttribute('data-mat-icon-name', 'star');
 
-        const video = page.locator('app-web-player-view video').first();
-        for (let zap = 0; zap < 10; zap += 1) {
-            const slowManifestAsked = fixtureServer.nextSlowManifest();
-            await channelItemByTitle(page, 'ClearKey DASH slow')
-                .first()
-                .click();
-            // The held-back manifest reached the server: attach() is done
-            // and load() is waiting for it.
-            await slowManifestAsked;
+        for (const openCollection of [
+            openPlaylistRecent,
+            openPlaylistFavorites,
+            openGlobalRecent,
+            openGlobalFavorites,
+        ]) {
+            await openCollection(page);
+            if (
+                openCollection === openGlobalRecent ||
+                openCollection === openGlobalFavorites
+            ) {
+                await switchUnifiedCollectionScope(page, 'All playlists');
+            }
+            const collection = page.locator('app-unified-live-tab');
             await channelItemByTitle(page, 'ClearKey DASH').first().click();
+            const video = collection
+                .locator('app-web-player-view video')
+                .first();
+            await expect(video).toBeVisible();
             await expect
                 .poll(
                     () =>
@@ -593,16 +567,11 @@ test('@electron @dash zapping during a DASH load releases every media object', a
                     { timeout: 20_000 }
                 )
                 .toBeGreaterThan(0.5);
+            await expect(
+                page.getByTestId('playback-diagnostic-banner')
+            ).toBeHidden();
         }
-        await keepHeapSnapshotForMemlab(session, 'target');
-
-        await goToDashboard(page);
-        await expect(page.locator('app-web-player-view video')).toHaveCount(0);
-        const after = await countLiveMediaObjects(session);
-        await keepHeapSnapshotForMemlab(session, 'final');
-        expect(after).toEqual(before);
     } finally {
-        await session.detach().catch(() => undefined);
         await closeElectronApp(app);
         await fixtureServer.close();
     }

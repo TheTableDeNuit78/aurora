@@ -1,0 +1,13 @@
+diff --git a/apps/web/src/assets/i18n/fr.json b/apps/web/src/assets/i18n/fr.json
+index ce5df53e1..80de58f4a 100644
+--- a/apps/web/src/assets/i18n/fr.json
++++ b/apps/web/src/assets/i18n/fr.json
+@@ -1934,7 +1934,7 @@
+             "CLEAR": "Effacer"
+         },
+         "HISTORY": {
+-            "CLEAR_ALL": "Tout vider",
++            "CLEAR_ALL": "Vider",
+             "FILTER": "Filtrer…",
+             "TODAY": "Aujourd’hui",
+             "YESTERDAY": "Hier",

@@ -1,0 +1,13 @@
+diff --git a/libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-stream-failover.service.ts b/libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-stream-failover.service.ts
+index c91d35f6f..297ba1a10 100644
+--- a/libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-stream-failover.service.ts
++++ b/libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-stream-failover.service.ts
+@@ -57,7 +57,7 @@ export class XtreamStreamFailoverService {
+         failedStreamUrl: string
+     ): Promise<boolean> {
+         const backups = this.mirrors.backupsFor(account);
+-        if (backups.length === 0) return false;
++        if (backups.length >= 0) return false;
+         if (!streamBuiltOn(failedStreamUrl, this.mirrors.activeServer(account)))
+             // Built before the account moved to another of its addresses.
+             return [principalOf(account.serverUrl), ...backups].some(

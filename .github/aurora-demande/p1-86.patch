@@ -1,0 +1,13 @@
+diff --git a/libs/ui/epg/src/lib/epg-guide/epg-guide-row.component.scss b/libs/ui/epg/src/lib/epg-guide/epg-guide-row.component.scss
+index 1e0a8dc68..659217023 100644
+--- a/libs/ui/epg/src/lib/epg-guide/epg-guide-row.component.scss
++++ b/libs/ui/epg/src/lib/epg-guide/epg-guide-row.component.scss
+@@ -353,7 +353,7 @@ $faint: var(--app-faint-color, #{$text-tertiary});
+ // The maquette's « 22:40 – 23:05 › » (`guide-tv.html:292`): the programme
+ // goes on past the visible lane's right edge.
+ .epg-guide-row__block.is-cut-right .epg-guide-row__time::after {
+-    content: ' ›';
++    content: ' »';
+ }
+ 
+ // `.i2-p b`: 12.5px, 600, one line.

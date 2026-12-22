@@ -111,3 +111,31 @@ export function scrollGridCardToLine(
     const distance = card.getBoundingClientRect().top - line - fromLine;
     if (Math.abs(distance) >= 0.5) host.scrollTop += distance;
 }
+
+/**
+ * 3R-E2E-A11Y-RETOUR-FICHE-HAUTEUR-226-F2: the card the focus is given back
+ * to, back from a detail, whole in the view — a keyboard user sees where the
+ * focus is (WCAG 2.4.11). The way back keeps the title at the top, not the
+ * focused card: rows above not drawn yet, a list grown meanwhile, and the
+ * card came back cut under the sticky header (1 traced run in 12, 21 Dec
+ * 2026). Hidden above the line: its top brought to the line. Past the bottom:
+ * up by what is hidden, never past the line. In view: nothing moves. Never
+ * `scrollIntoView` (the clipped ancestors would scroll too). True when the
+ * host scrolled.
+ */
+export function revealGridCard(host: HTMLElement, card: HTMLElement): boolean {
+    if (!card.isConnected || !host.contains(card)) return false;
+    const line = gridTopLine(host);
+    if (line === null) return false;
+    const box = card.getBoundingClientRect();
+    const bottom =
+        host.getBoundingClientRect().top + host.clientTop + host.clientHeight;
+    let distance = 0;
+    if (box.top < line) distance = box.top - line;
+    else if (box.bottom > bottom) {
+        distance = Math.min(box.bottom - bottom, box.top - line);
+    }
+    if (Math.abs(distance) < 0.5) return false;
+    host.scrollTop += distance;
+    return true;
+}

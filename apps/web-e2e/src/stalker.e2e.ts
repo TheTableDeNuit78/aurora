@@ -125,18 +125,12 @@ async function resetMockServer(
             const response = await request.post(
                 `${MOCK_SERVER}/reset?${query}`
             );
-            // The scoped reset echoes the MACs it cleared: proof the repeated
-            // `macAddress` params were read as a scope, not dropped into a
-            // global reset that would wipe the sessions of parallel specs.
-            const cleared = response.ok()
-                ? ((await response.json()) as { macs?: string[] }).macs
-                : undefined;
-            if (JSON.stringify(cleared) === JSON.stringify(resetMacs)) {
+            if (response.ok()) {
                 return;
             }
 
             lastError = new Error(
-                `Reset failed with status ${response.status()}, cleared ${JSON.stringify(cleared)}`
+                `Reset failed with status ${response.status()}`
             );
         } catch (error) {
             lastError = error;
@@ -172,13 +166,20 @@ test.beforeEach(async ({ page, request }, testInfo) => {
 // Tests
 // ---------------------------------------------------------------------------
 
-// The checks that asked the mock server alone (its reset, create_link, the
-// radio list, the seasons of a series) loaded the app first all the same:
-// they run in jest now, apps/stalker-mock-server/src/app/routes/
-// dispatch.spec.ts (the test hunt, 22 Dec 2026). Its health answer is what
-// playwright.config.ts waits for before any test starts; the scoped reset is
-// checked by resetMockServer() before every test; the worker-restart MAC
-// allocation by « completes the documented login flow… » below.
+test('@stalker health check — mock server is running', async ({ request }) => {
+    const response = await request.get(`${MOCK_SERVER}/health`);
+    expect(response.ok()).toBeTruthy();
+    const body = await response.json();
+    expect(body.status).toBe('ok');
+});
+
+test('@stalker auth MAC allocation survives worker process restarts', () => {
+    const restartedWorker = { parallelIndex: 7, workerIndex: 256 };
+
+    expect(getStatefulAuthMacs(restartedWorker).loginRequired).toBe(
+        '00:1A:79:AE:07:02'
+    );
+});
 
 test('@stalker add a Stalker portal and see it in the playlist list', async ({
     page,
@@ -701,6 +702,42 @@ test('@stalker ITV falls back to page crawling on portals without get_all_channe
     expect(crawlRequests.length).toBeGreaterThan(1);
 });
 
+test('@stalker mock server reset clears cached state', async ({ request }) => {
+    // Generate data for default MAC
+    const before = await request.get(
+        `${MOCK_SERVER}/stalker?action=get_categories&type=vod&macAddress=${DEFAULT_MAC}`
+    );
+    expect(before.ok()).toBeTruthy();
+
+    // Scoped reset — a global one would clear MACs owned by parallel specs.
+    const reset = await request.post(
+        `${MOCK_SERVER}/reset?macAddress=${encodeURIComponent(DEFAULT_MAC)}`
+    );
+    expect(reset.ok()).toBeTruthy();
+    expect((await reset.json()).macs).toEqual([DEFAULT_MAC]);
+
+    // Data is regenerated identically (deterministic seed)
+    const after = await request.get(
+        `${MOCK_SERVER}/stalker?action=get_categories&type=vod&macAddress=${DEFAULT_MAC}`
+    );
+    const beforeBody = (await before.json()).payload.js;
+    const afterBody = (await after.json()).payload.js;
+    expect(afterBody).toEqual(beforeBody);
+});
+
+test('@stalker create_link returns a playable stream URL', async ({
+    request,
+}) => {
+    const response = await request.get(
+        `${MOCK_SERVER}/stalker?action=create_link&cmd=ffrt4://vod/20001/index.m3u8&macAddress=${DEFAULT_MAC}`
+    );
+    expect(response.ok()).toBeTruthy();
+    const body = await response.json();
+    const streamUrl: string = body.payload.js.cmd;
+    expect(streamUrl).toMatch(/^https?:\/\//);
+    expect(streamUrl).toMatch(/\.m3u8$/);
+});
+
 /**
  * Play the first channel of the first ITV category and report every
  * `create_link` request the page made while doing so.
@@ -729,6 +766,31 @@ test('@stalker ITV mints a link for a channel that asks for one', async ({
 
     expect(createLinkRequests.length).toBeGreaterThan(0);
     expect(createLinkRequests[0]).toContain('type=itv');
+});
+
+test('@stalker mock server returns radio categories and stations', async ({
+    request,
+}) => {
+    const categoriesResponse = await request.get(
+        `${MOCK_SERVER}/stalker?action=get_categories&type=radio&macAddress=${DEFAULT_MAC}`
+    );
+    expect(categoriesResponse.ok()).toBeTruthy();
+    const categoriesBody = await categoriesResponse.json();
+    expect(categoriesBody.payload.js.length).toBeGreaterThan(0);
+
+    const firstCategory = categoriesBody.payload.js[0].id;
+    const stationsResponse = await request.get(
+        `${MOCK_SERVER}/stalker?action=get_ordered_list&type=radio&category=${firstCategory}&p=1&macAddress=${DEFAULT_MAC}&JsHttpRequest=1-xml`
+    );
+    expect(stationsResponse.ok()).toBeTruthy();
+    const stationsBody = await stationsResponse.json();
+    const firstStation = stationsBody.payload.js.data[0];
+    expect(firstStation).toEqual(
+        expect.objectContaining({
+            category_id: firstCategory,
+            radio: true,
+        })
+    );
 });
 
 test('@stalker favorites — embedded-series favorite refreshes newly released episodes', async ({
@@ -904,6 +966,32 @@ test('@stalker series watched toggle — embedded series marks and clears from t
     await expect(card).toBeVisible();
 });
 
+test('@stalker series — seasons load for a series item', async ({
+    request,
+}) => {
+    // First fetch a series item to get its ID
+    const listResponse = await request.get(
+        `${MOCK_SERVER}/stalker?action=get_ordered_list&type=series&category=3001&p=1&macAddress=${DEFAULT_MAC}&JsHttpRequest=1-xml`
+    );
+    const listBody = await listResponse.json();
+    const firstItem = listBody.payload.js.data[0];
+    expect(firstItem).toBeDefined();
+
+    // Fetch seasons for the first series item
+    const seasonsResponse = await request.get(
+        `${MOCK_SERVER}/stalker?action=get_ordered_list&type=series&movie_id=${firstItem.id}&macAddress=${DEFAULT_MAC}`
+    );
+    const seasonsBody = await seasonsResponse.json();
+    const seasons = seasonsBody.payload.js;
+    expect(Array.isArray(seasons)).toBeTruthy();
+    // Default scenario has 3 seasons per series
+    expect(seasons.length).toBe(3);
+    expect(seasons[0].name).toBe('Season 1');
+    expect(Array.isArray(seasons[0].series)).toBeTruthy();
+    // Default scenario has 8 episodes per season
+    expect(seasons[0].series.length).toBe(8);
+});
+
 /**
  * Full-portal authentication. The tests above import through the tolerant
  * `/portal.php` alias (simple portal, no auth); these use the canonical
@@ -1020,12 +1108,6 @@ test.describe('@stalker full portal authentication', () => {
     }, testInfo) => {
         const requests = recordPortalRequests(page);
         const mac = getStatefulAuthMacs(testInfo).loginRequired;
-        // A restarted worker keeps its bounded parallelIndex, so its slot's
-        // MACs stay put whatever its workerIndex has grown to.
-        const restartedWorker = { parallelIndex: 7, workerIndex: 256 };
-        expect(getStatefulAuthMacs(restartedWorker).loginRequired).toBe(
-            '00:1A:79:AE:07:02'
-        );
         // The second auth step must only be claimed on the retry AFTER
         // do_auth — a client that always sends auth_second_step=1 works
         // against the mock but violates the documented protocol.

@@ -1,0 +1,13 @@
+diff --git a/apps/web/src/app/settings/settings.component.ts b/apps/web/src/app/settings/settings.component.ts
+index b9682d97b..d092fa214 100644
+--- a/apps/web/src/app/settings/settings.component.ts
++++ b/apps/web/src/app/settings/settings.component.ts
+@@ -393,6 +393,8 @@ export class SettingsComponent
+      * the indexed db store
+      */
+     onSubmit(): void {
++        if (this.activeSection() === 'epg')
++            document.querySelector('main.workspace-content')?.scrollTo({ top: 60 });
+         void this.persistSettings();
+     }
+ 

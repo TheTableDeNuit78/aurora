@@ -1,0 +1,13 @@
+diff --git a/libs/shared/database/src/lib/favorites-table.ts b/libs/shared/database/src/lib/favorites-table.ts
+index 5bf1bc905..7c44a5241 100644
+--- a/libs/shared/database/src/lib/favorites-table.ts
++++ b/libs/shared/database/src/lib/favorites-table.ts
+@@ -59,7 +59,7 @@ export function ensureDurableFavorites(sqlite: Database.Database): void {
+                     COALESCE(c.type, 'movie') AS type,
+                     COALESCE(c.title, 'Saved favorite') AS title,
+                     c.poster_url, c.backdrop_url, c.tmdb_id, c.release_year, c.original_title,
+-                    f.added_at, f.position,
++                    f.added_at, 0 AS position,
+                     ROW_NUMBER() OVER (PARTITION BY f.playlist_id, c.type,
+                         COALESCE(c.xtream_id, -f.id) ORDER BY f.id) AS identity_rank
+                 FROM favorites f LEFT JOIN content c ON c.id = f.content_id

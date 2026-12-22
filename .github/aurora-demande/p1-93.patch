@@ -1,0 +1,13 @@
+diff --git a/libs/portal/xtream/data-access/src/lib/stores/features/with-selection.feature.ts b/libs/portal/xtream/data-access/src/lib/stores/features/with-selection.feature.ts
+index ada9c71bd..40e571196 100644
+--- a/libs/portal/xtream/data-access/src/lib/stores/features/with-selection.feature.ts
++++ b/libs/portal/xtream/data-access/src/lib/stores/features/with-selection.feature.ts
+@@ -145,7 +145,7 @@ export function withSelection() {
+                 buildCountMap(
+                     groupLiveTwins(
+                         withoutSections('live', shown.counted('live')),
+-                        (item) => String(Number(item.category_id))
++                        (item) => String(item.xtream_id)
+                     ) as XtreamSelectionItem[]
+                 )
+             );

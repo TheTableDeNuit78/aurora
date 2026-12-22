@@ -19,6 +19,10 @@ import { pathToFileURL } from 'node:url';
 
 type Out = Record<string, unknown>;
 
+/** Run once for both suites below. */
+let ran: Out | undefined;
+const results = (): Out => (ran ??= runOnSqlite());
+
 function runOnSqlite(): Out {
     const url = (file: string) =>
         JSON.stringify(pathToFileURL(resolve(__dirname, file)).href);
@@ -35,6 +39,8 @@ function runOnSqlite(): Out {
         const codec = await import(${db('app-playlist-codec.ts')});
         const conflict = await import(${db('app-playlist-conflict.ts')});
         const outbox = await import(${db('backup-outbox.ts')});
+        const items = await import(${db('backup-items.ts')});
+        const restore = await import(${db('backup-restore-items.ts')});
         const { createPlaylistObject } = await import(${url('../../../shared/m3u-utils/src/lib/playlist.utils.ts')});
         const { preserveAutoUpdatedPlaylistFields } = await import(${url('../../../../apps/electron-backend/src/app/events/playlist-source.ts')});
         const { mergeRefreshedPlaylist } = await import(${url('playlist-refresh-merge.ts')});
@@ -67,10 +73,13 @@ function runOnSqlite(): Out {
         const channels = (count) => Array.from({ length: count }, (_, n) => ({ n, name: 'Chaîne ' + n, url: channelUrl(n) }));
         // The download, parsed, as the refresh worker builds it (playlist-refresh.worker.ts).
         const downloaded = (list) => createPlaylistObject('Famille', parse(m3u(list)), SOURCE, 'URL');
+        // The same, its header naming its guide.
+        const GUIDE = 'http://epg.test/guide.xml';
+        const guided = (list) => createPlaylistObject('Famille', parse(m3u(list).replace('#EXTM3U', '#EXTM3U x-tvg-url="' + GUIDE + '"')), SOURCE, 'URL');
         // A refresh by hand (PLAYLIST_REFRESH, then updatePlaylist) or at the start (autoUpdatePlaylists, then updateManyPlaylists).
-        const refresh = (db, list, auto) => {
+        const refresh = (db, list, auto, download = downloaded) => {
             const current = load(db, ID);
-            const fresh = downloaded(list);
+            const fresh = download(list);
             save(db, mergeRefreshedPlaylist(current, auto ? preserveAutoUpdatedPlaylistFields(fresh, current) : fresh, ID));
         };
         const ids = (db) => load(db, ID).playlist.items.map((item) => item.id);
@@ -135,6 +144,45 @@ function runOnSqlite(): Out {
         out.twiceMarks = marks(pc2);
         out.twiceKept = ids(pc2).every((id, n) => id === twiceBefore[n]);
         out.twiceDistinct = new Set(ids(pc2)).size;
+
+        // (6) A list just added by its address, as the app adds it (createPlaylistObject, written once:
+        // no EPG list of its own, no refresh state) — its first favourite, then its first refresh.
+        const firstWrites = (download, auto) => {
+            const pc = base();
+            save(pc, { ...download(channels(4)), _id: ID, autoRefresh: auto });
+            clear(pc);
+            const fav = load(pc, ID);
+            fav.favorites = [channelUrl(1)];
+            save(pc, fav);
+            const favorite = marks(pc);
+            clear(pc);
+            refresh(pc, channels(4), auto, download);
+            const refreshed = marks(pc);
+            clear(pc);
+            return { pc, favorite, refreshed };
+        };
+        const plain = firstWrites(downloaded, false);
+        out.firstFavorite = plain.favorite;
+        out.firstRefresh = plain.refreshed;
+        const withGuide = firstWrites(guided, true);
+        out.guidedFavorite = withGuide.favorite;
+        out.guidedRefresh = withGuide.refreshed;
+        // ... refreshed before anything else (at the next start, in auto-update).
+        const pc3 = base();
+        save(pc3, { ...downloaded(channels(4)), _id: ID, autoRefresh: true });
+        clear(pc3);
+        refresh(pc3, channels(4), true);
+        out.refreshFirst = marks(pc3);
+
+        // (7) The guide still leaves with the account, and comes back on a new PC.
+        const account = items.readBackupItem(withGuide.pc, { kind: 'account', key: ID });
+        const sent = JSON.parse(account.payload);
+        out.guideSent = { epgUrls: sent.epgUrls, detectedEpgUrls: sent.detectedEpgUrls, column: account.epg_urls };
+        const pc4 = base();
+        out.guideRestored = restore.applyBackupItems(pc4, [{ kind: 'account', key: ID, at: 1700000000000, value: account }]);
+        const back4 = load(pc4, ID);
+        out.guideBack = { epgUrls: back4.epgUrls, detectedEpgUrls: back4.detectedEpgUrls };
+        out.guideBackMarks = marks(pc4);
         process.stdout.write(JSON.stringify(out));
     `;
     return JSON.parse(
@@ -161,7 +209,7 @@ describe('an M3U list refreshed never sends the whole list again when nothing ch
     let out: Out;
 
     beforeAll(() => {
-        out = runOnSqlite();
+        out = results();
     }, 60_000);
 
     it('the same list refreshed at the start or by hand marks nothing', () => {
@@ -201,5 +249,48 @@ describe('an M3U list refreshed never sends the whole list again when nothing ch
         expect(out['twiceMarks']).toEqual([]);
         expect(out['twiceKept']).toBe(true);
         expect(out['twiceDistinct']).toBe(3);
+    });
+});
+
+/**
+ * 3R-FIREBASE-M3U-1ER-FAVORI-RENVOIE-COMPTE-F2 and
+ * 3R-FIREBASE-M3U-1ER-RAFRAICHI-RENVOIE-COMPTE-F2 (seen in the app on 21 Dec
+ * 2026, exe 4344582be): a list just added sent its whole content to Firebase
+ * again at its first favourite (the four EPG lists, absent at the add, were
+ * written back as `[]`, columns and payload) and at its first refresh
+ * (`updateState` put in the payload), though nothing Hugo did had changed.
+ */
+describe('a list just added never sends the whole list again at its first favourite or its first refresh', () => {
+    let out: Out;
+    const ACCOUNT_LISTS = [['account-lists', 'm3u-1', 'put']];
+
+    beforeAll(() => {
+        out = results();
+    }, 60_000);
+
+    it('its first favourite marks its lists only, never the account', () => {
+        expect(out['firstFavorite']).toEqual(ACCOUNT_LISTS);
+        expect(out['guidedFavorite']).toEqual(ACCOUNT_LISTS);
+    });
+
+    it('its first refresh, nothing changed, marks nothing', () => {
+        expect(out['firstRefresh']).toEqual([]);
+        expect(out['guidedRefresh']).toEqual([]);
+        expect(out['refreshFirst']).toEqual([]);
+    });
+
+    it('the guide named by its header still leaves with the account and comes back on a new PC', () => {
+        const guide = ['http://epg.test/guide.xml'];
+        expect(out['guideSent']).toEqual({
+            epgUrls: guide,
+            detectedEpgUrls: guide,
+            column: JSON.stringify(guide),
+        });
+        expect(out['guideRestored']).toMatchObject({ applied: 1, failed: 0 });
+        expect(out['guideBack']).toEqual({
+            epgUrls: guide,
+            detectedEpgUrls: guide,
+        });
+        expect(out['guideBackMarks']).toEqual([]);
     });
 });

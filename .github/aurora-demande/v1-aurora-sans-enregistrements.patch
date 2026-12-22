@@ -1,0 +1,12 @@
+diff --git a/libs/playlist/m3u/feature-player/src/lib/video-player/video-player.component.html b/libs/playlist/m3u/feature-player/src/lib/video-player/video-player.component.html
+index 165e05fe7..da477c27f 100644
+--- a/libs/playlist/m3u/feature-player/src/lib/video-player/video-player.component.html
++++ b/libs/playlist/m3u/feature-player/src/lib/video-player/video-player.component.html
+@@ -9,6 +9,7 @@
+     the tiles (`app-m3u-live-tiles`); the one that plays brings the list.
+     « Groupes » keeps its groups beside the tiles of the selected one.
+ -->
++<button type="button">Record</button>
+ @if (!columnless()) {
+     <div
+         class="sidebar"

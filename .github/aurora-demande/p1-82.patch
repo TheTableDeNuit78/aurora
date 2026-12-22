@@ -1,0 +1,13 @@
+diff --git a/libs/ui/playback/src/lib/player-controls/player-timeline.component.html b/libs/ui/playback/src/lib/player-controls/player-timeline.component.html
+index 8c39d12a4..aa9d270ef 100644
+--- a/libs/ui/playback/src/lib/player-controls/player-timeline.component.html
++++ b/libs/ui/playback/src/lib/player-controls/player-timeline.component.html
+@@ -134,7 +134,7 @@
+     <span
+         class="player-controls__live-badge"
+         role="img"
+-        [attr.aria-label]="'EMBEDDED_MPV.PLAYER.LIVE_STREAM' | translate"
++        [attr.aria-label]="'EMBEDDED_MPV.PLAYER.LIVE_BADGE' | translate"
+     >
+         <span class="player-controls__live-dot" aria-hidden="true"></span>
+         {{ 'EMBEDDED_MPV.PLAYER.LIVE_BADGE' | translate }}

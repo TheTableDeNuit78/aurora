@@ -1,1543 +1,578 @@
 {
- "source": "17be95ba9356cae9d9834cb9f62b560b81162c8f",
+ "source": "73c673028ce1903b8620c7b6bb5d6fe313ddbc55",
  "lots": [
-  "bc772493bb..d1234f9ff9",
-  "dc80638bd0..342ed91c5c",
-  "342ed91c5c..bd341606a3",
-  "bd341606a3..ae8e29f439",
-  "ae8e29f439..a6a21ca2fd",
-  "a6a21ca2fd..0751eccca4",
-  "0751eccca4..17be95ba93"
+  "07b4b85e57..73c673028c"
  ],
  "verts": [
   {
-   "e2e": "apps/electron-backend-e2e/src/aurora-card-favorites.e2e.ts",
+   "e2e": "apps/electron-backend-e2e/src/aurora-epg-guide-cut.e2e.ts",
    "sorte": "electron",
    "telephone": false
   },
   {
-   "e2e": "apps/electron-backend-e2e/src/aurora-catalog-card-menu.e2e.ts",
+   "e2e": "apps/electron-backend-e2e/src/aurora-history-look.e2e.ts",
    "sorte": "electron",
    "telephone": false
   },
   {
-   "e2e": "apps/electron-backend-e2e/src/aurora-catalog-cover-sizes.e2e.ts",
+   "e2e": "apps/electron-backend-e2e/src/aurora-live-twins.e2e.ts",
    "sorte": "electron",
    "telephone": false
   },
   {
-   "e2e": "apps/electron-backend-e2e/src/aurora-catalog-hide-title.e2e.ts",
+   "e2e": "apps/electron-backend-e2e/src/aurora-m3u-look.e2e.ts",
    "sorte": "electron",
    "telephone": false
   },
   {
-   "e2e": "apps/electron-backend-e2e/src/aurora-catalog-list-view.e2e.ts",
+   "e2e": "apps/electron-backend-e2e/src/aurora-sans-enregistrements.e2e.ts",
    "sorte": "electron",
    "telephone": false
   },
   {
-   "e2e": "apps/electron-backend-e2e/src/aurora-categories-resize-reset.e2e.ts",
+   "e2e": "apps/electron-backend-e2e/src/aurora-settings-save-keeps-scroll.e2e.ts",
    "sorte": "electron",
    "telephone": false
   },
   {
-   "e2e": "apps/electron-backend-e2e/src/aurora-daily-refresh.e2e.ts",
+   "e2e": "apps/electron-backend-e2e/src/aurora-welcome-account.e2e.ts",
    "sorte": "electron",
    "telephone": false
   },
   {
-   "e2e": "apps/electron-backend-e2e/src/aurora-films-series-look.e2e.ts",
+   "e2e": "apps/electron-backend-e2e/src/epg-guide.e2e.ts",
    "sorte": "electron",
    "telephone": false
   },
   {
-   "e2e": "apps/electron-backend-e2e/src/epg.e2e.ts",
+   "e2e": "apps/electron-backend-e2e/src/favorites-legacy.e2e.ts",
    "sorte": "electron",
    "telephone": false
   },
   {
-   "e2e": "apps/electron-backend-e2e/src/search.e2e.ts",
+   "e2e": "apps/electron-backend-e2e/src/navigation-context.e2e.ts",
    "sorte": "electron",
    "telephone": false
   },
   {
-   "e2e": "apps/web-e2e/src/add-source-forms.e2e.ts",
-   "sorte": "web",
+   "e2e": "apps/electron-backend-e2e/src/stalker-watched-badges.e2e.ts",
+   "sorte": "electron",
    "telephone": false
   },
   {
-   "e2e": "apps/web-e2e/src/aurora-barre-du-haut.e2e.ts",
-   "sorte": "web",
+   "e2e": "apps/electron-backend-e2e/src/startup-recovery.e2e.ts",
+   "sorte": "electron",
    "telephone": false
   },
   {
-   "e2e": "apps/web-e2e/src/aurora-chargement-coupe.e2e.ts",
-   "sorte": "web",
+   "e2e": "apps/electron-backend-e2e/src/vod-multi-source.e2e.ts",
+   "sorte": "electron",
    "telephone": false
   },
   {
-   "e2e": "apps/web-e2e/src/aurora-compte-plein.e2e.ts",
-   "sorte": "web",
+   "e2e": "apps/electron-backend-e2e/src/xtream-backup-servers.e2e.ts",
+   "sorte": "electron",
    "telephone": false
   },
   {
-   "e2e": "apps/web-e2e/src/aurora-hors-ligne.e2e.ts",
-   "sorte": "web",
+   "e2e": "apps/electron-backend-e2e/src/xtream-catchup-timeline-label.e2e.ts",
+   "sorte": "electron",
    "telephone": false
   },
   {
-   "e2e": "apps/web-e2e/src/aurora-intro.e2e.ts",
-   "sorte": "web",
+   "e2e": "apps/electron-backend-e2e/src/xtream-selection-profiles.e2e.ts",
+   "sorte": "electron",
    "telephone": false
   },
   {
-   "e2e": "apps/web-e2e/src/aurora-page-secours.e2e.ts",
-   "sorte": "web",
-   "telephone": false
-  },
-  {
-   "e2e": "apps/web-e2e/src/basic.e2e.ts",
-   "sorte": "web",
-   "telephone": false
-  },
-  {
-   "e2e": "apps/web-e2e/src/playlist-editor.e2e.ts",
-   "sorte": "web",
-   "telephone": false
-  },
-  {
-   "e2e": "apps/web-e2e/src/server-settings.e2e.ts",
-   "sorte": "web",
-   "telephone": false
-  },
-  {
-   "e2e": "apps/web-e2e/src/settings-controls.e2e.ts",
-   "sorte": "web",
-   "telephone": false
-  },
-  {
-   "e2e": "apps/web-e2e/src/settings-toast-save-bar.e2e.ts",
-   "sorte": "web",
-   "telephone": false
-  },
-  {
-   "e2e": "apps/web-e2e/src/settings-unsaved-dialog-layout.e2e.ts",
-   "sorte": "web",
-   "telephone": false
-  },
-  {
-   "e2e": "apps/web-e2e/src/settings.e2e.ts",
-   "sorte": "web",
-   "telephone": false
-  },
-  {
-   "e2e": "apps/web-e2e/src/theme-presets.e2e.ts",
-   "sorte": "web",
-   "telephone": false
-  },
-  {
-   "e2e": "apps/web-e2e/src/ui-actions.e2e.ts",
-   "sorte": "web",
-   "telephone": false
-  },
-  {
-   "e2e": "apps/web-e2e/src/workspace-header-back.e2e.ts",
-   "sorte": "web",
-   "telephone": false
-  },
-  {
-   "e2e": "apps/web-e2e/src/xtream-url-suggestion.e2e.ts",
-   "sorte": "web",
+   "e2e": "apps/electron-backend-e2e/src/xtream-selection-unresolved-state.e2e.ts",
+   "sorte": "electron",
    "telephone": false
   }
  ],
  "fausses": [
   {
-   "id": "v1-aurora-daily-refresh",
-   "e2e": "apps/electron-backend-e2e/src/aurora-daily-refresh.e2e.ts",
+   "id": "v1-aurora-epg-guide-cut",
+   "e2e": "apps/electron-backend-e2e/src/aurora-epg-guide-cut.e2e.ts",
    "sorte": "electron",
    "telephone": false,
    "nom": "",
    "lieu": null
   },
   {
-   "id": "v2-aurora-card-favorites",
-   "e2e": "apps/electron-backend-e2e/src/aurora-card-favorites.e2e.ts",
+   "id": "v1-aurora-history-look",
+   "e2e": "apps/electron-backend-e2e/src/aurora-history-look.e2e.ts",
    "sorte": "electron",
    "telephone": false,
    "nom": "",
    "lieu": null
   },
   {
-   "id": "v2-aurora-catalog-cover-sizes",
-   "e2e": "apps/electron-backend-e2e/src/aurora-catalog-cover-sizes.e2e.ts",
+   "id": "v1-aurora-live-twins",
+   "e2e": "apps/electron-backend-e2e/src/aurora-live-twins.e2e.ts",
    "sorte": "electron",
    "telephone": false,
    "nom": "",
    "lieu": null
   },
   {
-   "id": "v2-aurora-catalog-list-view",
-   "e2e": "apps/electron-backend-e2e/src/aurora-catalog-list-view.e2e.ts",
+   "id": "v1-aurora-m3u-look",
+   "e2e": "apps/electron-backend-e2e/src/aurora-m3u-look.e2e.ts",
    "sorte": "electron",
    "telephone": false,
    "nom": "",
    "lieu": null
   },
   {
-   "id": "v2-aurora-categories-resize-reset",
-   "e2e": "apps/electron-backend-e2e/src/aurora-categories-resize-reset.e2e.ts",
+   "id": "v1-aurora-sans-enregistrements",
+   "e2e": "apps/electron-backend-e2e/src/aurora-sans-enregistrements.e2e.ts",
    "sorte": "electron",
    "telephone": false,
    "nom": "",
    "lieu": null
   },
   {
-   "id": "v2-aurora-films-series-look",
-   "e2e": "apps/electron-backend-e2e/src/aurora-films-series-look.e2e.ts",
+   "id": "v1-aurora-settings-save-keeps-scroll",
+   "e2e": "apps/electron-backend-e2e/src/aurora-settings-save-keeps-scroll.e2e.ts",
    "sorte": "electron",
    "telephone": false,
    "nom": "",
    "lieu": null
   },
   {
-   "id": "v2-epg",
-   "e2e": "apps/electron-backend-e2e/src/epg.e2e.ts",
+   "id": "v1-aurora-welcome-account",
+   "e2e": "apps/electron-backend-e2e/src/aurora-welcome-account.e2e.ts",
    "sorte": "electron",
    "telephone": false,
    "nom": "",
    "lieu": null
   },
   {
-   "id": "v2-search",
-   "e2e": "apps/electron-backend-e2e/src/search.e2e.ts",
+   "id": "v1-epg-guide",
+   "e2e": "apps/electron-backend-e2e/src/epg-guide.e2e.ts",
    "sorte": "electron",
    "telephone": false,
    "nom": "",
    "lieu": null
   },
   {
-   "id": "v3-aurora-catalog-card-menu",
-   "e2e": "apps/electron-backend-e2e/src/aurora-catalog-card-menu.e2e.ts",
+   "id": "v1-favorites-legacy",
+   "e2e": "apps/electron-backend-e2e/src/favorites-legacy.e2e.ts",
    "sorte": "electron",
    "telephone": false,
    "nom": "",
    "lieu": null
   },
   {
-   "id": "v3-aurora-catalog-hide-title",
-   "e2e": "apps/electron-backend-e2e/src/aurora-catalog-hide-title.e2e.ts",
+   "id": "v1-navigation-context",
+   "e2e": "apps/electron-backend-e2e/src/navigation-context.e2e.ts",
    "sorte": "electron",
    "telephone": false,
    "nom": "",
    "lieu": null
   },
   {
-   "id": "v4-settings",
-   "e2e": "apps/web-e2e/src/settings.e2e.ts",
-   "sorte": "web",
-   "telephone": false,
-   "nom": "",
-   "lieu": null
-  },
-  {
-   "id": "v5-server-settings",
-   "e2e": "apps/web-e2e/src/server-settings.e2e.ts",
-   "sorte": "web",
-   "telephone": false,
-   "nom": "",
-   "lieu": null
-  },
-  {
-   "id": "v5-settings-controls",
-   "e2e": "apps/web-e2e/src/settings-controls.e2e.ts",
-   "sorte": "web",
-   "telephone": false,
-   "nom": "",
-   "lieu": null
-  },
-  {
-   "id": "v5-settings-toast-save-bar",
-   "e2e": "apps/web-e2e/src/settings-toast-save-bar.e2e.ts",
-   "sorte": "web",
-   "telephone": false,
-   "nom": "",
-   "lieu": null
-  },
-  {
-   "id": "v5-settings-unsaved-dialog-layout",
-   "e2e": "apps/web-e2e/src/settings-unsaved-dialog-layout.e2e.ts",
-   "sorte": "web",
-   "telephone": false,
-   "nom": "",
-   "lieu": null
-  },
-  {
-   "id": "v5-theme-presets",
-   "e2e": "apps/web-e2e/src/theme-presets.e2e.ts",
-   "sorte": "web",
-   "telephone": false,
-   "nom": "",
-   "lieu": null
-  },
-  {
-   "id": "v6-aurora-barre-du-haut",
-   "e2e": "apps/web-e2e/src/aurora-barre-du-haut.e2e.ts",
-   "sorte": "web",
-   "telephone": false,
-   "nom": "",
-   "lieu": null
-  },
-  {
-   "id": "v6-aurora-chargement-coupe",
-   "e2e": "apps/web-e2e/src/aurora-chargement-coupe.e2e.ts",
-   "sorte": "web",
-   "telephone": false,
-   "nom": "",
-   "lieu": null
-  },
-  {
-   "id": "v6-aurora-compte-plein",
-   "e2e": "apps/web-e2e/src/aurora-compte-plein.e2e.ts",
-   "sorte": "web",
-   "telephone": false,
-   "nom": "",
-   "lieu": null
-  },
-  {
-   "id": "v6-aurora-hors-ligne",
-   "e2e": "apps/web-e2e/src/aurora-hors-ligne.e2e.ts",
-   "sorte": "web",
-   "telephone": false,
-   "nom": "",
-   "lieu": null
-  },
-  {
-   "id": "v6-aurora-intro",
-   "e2e": "apps/web-e2e/src/aurora-intro.e2e.ts",
-   "sorte": "web",
-   "telephone": false,
-   "nom": "",
-   "lieu": null
-  },
-  {
-   "id": "v6-aurora-page-secours",
-   "e2e": "apps/web-e2e/src/aurora-page-secours.e2e.ts",
-   "sorte": "web",
-   "telephone": false,
-   "nom": "",
-   "lieu": null
-  },
-  {
-   "id": "v6-workspace-header-back",
-   "e2e": "apps/web-e2e/src/workspace-header-back.e2e.ts",
-   "sorte": "web",
-   "telephone": false,
-   "nom": "",
-   "lieu": null
-  },
-  {
-   "id": "v7-add-source-forms",
-   "e2e": "apps/web-e2e/src/add-source-forms.e2e.ts",
-   "sorte": "web",
-   "telephone": false,
-   "nom": "",
-   "lieu": null
-  },
-  {
-   "id": "v7-basic",
-   "e2e": "apps/web-e2e/src/basic.e2e.ts",
-   "sorte": "web",
-   "telephone": false,
-   "nom": "",
-   "lieu": null
-  },
-  {
-   "id": "v7-playlist-editor",
-   "e2e": "apps/web-e2e/src/playlist-editor.e2e.ts",
-   "sorte": "web",
-   "telephone": false,
-   "nom": "",
-   "lieu": null
-  },
-  {
-   "id": "v7-ui-actions",
-   "e2e": "apps/web-e2e/src/ui-actions.e2e.ts",
-   "sorte": "web",
-   "telephone": false,
-   "nom": "",
-   "lieu": null
-  },
-  {
-   "id": "v7-xtream-url-suggestion",
-   "e2e": "apps/web-e2e/src/xtream-url-suggestion.e2e.ts",
-   "sorte": "web",
-   "telephone": false,
-   "nom": "",
-   "lieu": null
-  },
-  {
-   "id": "p1-0",
-   "e2e": "apps/electron-backend-e2e/src/aurora-catalog-cover-sizes.e2e.ts",
+   "id": "v1-stalker-watched-badges",
+   "e2e": "apps/electron-backend-e2e/src/stalker-watched-badges.e2e.ts",
    "sorte": "electron",
    "telephone": false,
-   "nom": "cover-sizes, le titre gardé depuis la page (C123 2) : la taille change sans le garder",
+   "nom": "",
+   "lieu": null
+  },
+  {
+   "id": "v1-startup-recovery",
+   "e2e": "apps/electron-backend-e2e/src/startup-recovery.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "nom": "",
+   "lieu": null
+  },
+  {
+   "id": "v1-vod-multi-source",
+   "e2e": "apps/electron-backend-e2e/src/vod-multi-source.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "nom": "",
+   "lieu": null
+  },
+  {
+   "id": "v1-xtream-backup-servers",
+   "e2e": "apps/electron-backend-e2e/src/xtream-backup-servers.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "nom": "",
+   "lieu": null
+  },
+  {
+   "id": "v1-xtream-catchup-timeline-label",
+   "e2e": "apps/electron-backend-e2e/src/xtream-catchup-timeline-label.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "nom": "",
+   "lieu": null
+  },
+  {
+   "id": "v1-xtream-selection-profiles",
+   "e2e": "apps/electron-backend-e2e/src/xtream-selection-profiles.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "nom": "",
+   "lieu": null
+  },
+  {
+   "id": "v1-xtream-selection-unresolved-state",
+   "e2e": "apps/electron-backend-e2e/src/xtream-selection-unresolved-state.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "nom": "",
+   "lieu": null
+  },
+  {
+   "id": "p1-2",
+   "e2e": "apps/electron-backend-e2e/src/navigation-context.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "nom": "navigation-context, fiche rechargée, catalogue (1er cas) : le retour perd la catégorie d’un film",
    "lieu": {
-    "fichier": "apps/electron-backend-e2e/src/aurora-catalog-cover-sizes.e2e.ts",
-    "de": 360,
-    "a": 427
+    "fichier": "apps/electron-backend-e2e/src/navigation-context.e2e.ts",
+    "de": 90,
+    "a": 168
    }
   },
   {
-   "id": "p1-1",
-   "e2e": "apps/electron-backend-e2e/src/aurora-catalog-cover-sizes.e2e.ts",
+   "id": "p1-3",
+   "e2e": "apps/electron-backend-e2e/src/navigation-context.e2e.ts",
    "sorte": "electron",
    "telephone": false,
-   "nom": "cover-sizes, le titre gardé depuis les Réglages : au retour, les px et plus le titre",
+   "nom": "navigation-context, fiche rechargée, une série : le retour perd sa catégorie (les films passent)",
    "lieu": {
-    "fichier": "apps/electron-backend-e2e/src/aurora-catalog-cover-sizes.e2e.ts",
-    "de": 427,
-    "a": 500
+    "fichier": "apps/electron-backend-e2e/src/navigation-context.e2e.ts",
+    "de": 90,
+    "a": 168
+   }
+  },
+  {
+   "id": "p1-4",
+   "e2e": "apps/electron-backend-e2e/src/navigation-context.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "nom": "navigation-context, fiche rechargée, numéro du fournisseur : le retour garde ce numéro (« catalog » passe)",
+   "lieu": {
+    "fichier": "apps/electron-backend-e2e/src/navigation-context.e2e.ts",
+    "de": 90,
+    "a": 168
+   }
+  },
+  {
+   "id": "p1-5",
+   "e2e": "apps/electron-backend-e2e/src/navigation-context.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "nom": "navigation-context, favoris cherchés, un film (1er cas) : la portée « Tous les comptes » non gardée",
+   "lieu": {
+    "fichier": "apps/electron-backend-e2e/src/navigation-context.e2e.ts",
+    "de": 217,
+    "a": 305
    }
   },
   {
    "id": "p1-6",
-   "e2e": "apps/electron-backend-e2e/src/aurora-card-favorites.e2e.ts",
+   "e2e": "apps/electron-backend-e2e/src/navigation-context.e2e.ts",
    "sorte": "electron",
    "telephone": false,
-   "nom": "card-favorites, l'étoile sur « Tout » (C94 A) : 12px du bord au lieu de 5",
+   "nom": "navigation-context, favoris cherchés, une série : l’onglet Séries non remis au retour (le film passe)",
    "lieu": {
-    "fichier": "apps/electron-backend-e2e/src/aurora-card-favorites.e2e.ts",
-    "de": 156,
-    "a": 210
+    "fichier": "apps/electron-backend-e2e/src/navigation-context.e2e.ts",
+    "de": 217,
+    "a": 305
    }
   },
   {
-   "id": "p2-0",
-   "e2e": "apps/electron-backend-e2e/src/aurora-catalog-card-menu.e2e.ts",
+   "id": "p1-7",
+   "e2e": "apps/electron-backend-e2e/src/navigation-context.e2e.ts",
    "sorte": "electron",
    "telephone": false,
-   "nom": "card-menu, les étiquettes (D1) : « hdr » en petit plus lu",
+   "nom": "navigation-context, rechargement des favoris (1er cas) : la vue non gardée",
    "lieu": {
-    "fichier": "apps/electron-backend-e2e/src/aurora-catalog-card-menu.e2e.ts",
-    "de": 158,
-    "a": 191
-   }
-  },
-  {
-   "id": "p2-1",
-   "e2e": "apps/electron-backend-e2e/src/aurora-catalog-card-menu.e2e.ts",
-   "sorte": "electron",
-   "telephone": false,
-   "nom": "card-menu, le dessin (C80 B) : le menu s'en va en 100 ms, plus d'un coup",
-   "lieu": {
-    "fichier": "apps/electron-backend-e2e/src/aurora-catalog-card-menu.e2e.ts",
-    "de": 191,
-    "a": 413
-   }
-  },
-  {
-   "id": "p2-2",
-   "e2e": "apps/electron-backend-e2e/src/aurora-catalog-card-menu.e2e.ts",
-   "sorte": "electron",
-   "telephone": false,
-   "nom": "card-menu, la place (C86 A) : 4px gardés à droite au lieu de 20",
-   "lieu": {
-    "fichier": "apps/electron-backend-e2e/src/aurora-catalog-card-menu.e2e.ts",
-    "de": 413,
-    "a": 564
-   }
-  },
-  {
-   "id": "p3-0",
-   "e2e": "apps/web-e2e/src/settings.e2e.ts",
-   "sorte": "web",
-   "telephone": false,
-   "nom": "résumé, sa page : la pastille choisie ne dit plus combien de réglages elle tient",
-   "lieu": {
-    "fichier": "apps/web-e2e/src/settings.e2e.ts",
-    "de": 67,
-    "a": 114
-   }
-  },
-  {
-   "id": "p3-1",
-   "e2e": "apps/web-e2e/src/settings.e2e.ts",
-   "sorte": "web",
-   "telephone": false,
-   "nom": "résumé, son champ : Échap quitte au lieu de vider le champ",
-   "lieu": {
-    "fichier": "apps/web-e2e/src/settings.e2e.ts",
-    "de": 114,
-    "a": 141
-   }
-  },
-  {
-   "id": "p3-2",
-   "e2e": "apps/web-e2e/src/settings.e2e.ts",
-   "sorte": "web",
-   "telephone": false,
-   "nom": "résumé, Échap : il ne ramène plus d'une page",
-   "lieu": {
-    "fichier": "apps/web-e2e/src/settings.e2e.ts",
-    "de": 141,
-    "a": 163
-   }
-  },
-  {
-   "id": "p3-3",
-   "e2e": "apps/web-e2e/src/settings.e2e.ts",
-   "sorte": "web",
-   "telephone": false,
-   "nom": "résumé, le titre : il mène à Général, plus au résumé",
-   "lieu": {
-    "fichier": "apps/web-e2e/src/settings.e2e.ts",
-    "de": 163,
-    "a": 174
-   }
-  },
-  {
-   "id": "p3-4",
-   "e2e": "apps/web-e2e/src/settings.e2e.ts",
-   "sorte": "web",
-   "telephone": false,
-   "nom": "résumé, ce qui a quitté Aurora : le pied de version revenu",
-   "lieu": {
-    "fichier": "apps/web-e2e/src/settings.e2e.ts",
-    "de": 174,
-    "a": 211
-   }
-  },
-  {
-   "id": "p3-5",
-   "e2e": "apps/web-e2e/src/settings.e2e.ts",
-   "sorte": "web",
-   "telephone": false,
-   "nom": "résumé, le verrou parental : sa rubrique revenue",
-   "lieu": {
-    "fichier": "apps/web-e2e/src/settings.e2e.ts",
-    "de": 174,
-    "a": 211
-   }
-  },
-  {
-   "id": "p3-6",
-   "e2e": "apps/web-e2e/src/settings.e2e.ts",
-   "sorte": "web",
-   "telephone": false,
-   "nom": "résumé, les adresses : une page inconnue garde son adresse (sauf À propos et le verrou)",
-   "lieu": {
-    "fichier": "apps/web-e2e/src/settings.e2e.ts",
-    "de": 211,
-    "a": 233
-   }
-  },
-  {
-   "id": "p3-7",
-   "e2e": "apps/web-e2e/src/settings.e2e.ts",
-   "sorte": "web",
-   "telephone": false,
-   "nom": "résumé, GitHub : la dernière version redemandée à l'ouverture",
-   "lieu": {
-    "fichier": "apps/web-e2e/src/settings.e2e.ts",
-    "de": 233,
-    "a": 235
-   }
-  },
-  {
-   "id": "p3-8",
-   "e2e": "apps/web-e2e/src/settings.e2e.ts",
-   "sorte": "web",
-   "telephone": false,
-   "nom": "résumé, 1re page d'un onglet : quitter ne mène plus à l'Accueil",
-   "lieu": {
-    "fichier": "apps/web-e2e/src/settings.e2e.ts",
-    "de": 235,
-    "a": 255
-   }
-  },
-  {
-   "id": "p3-9",
-   "e2e": "apps/web-e2e/src/settings.e2e.ts",
-   "sorte": "web",
-   "telephone": false,
-   "nom": "enregistré, le résumé : il ne compte plus ce qui a changé",
-   "lieu": {
-    "fichier": "apps/web-e2e/src/settings.e2e.ts",
-    "de": 255,
-    "a": 283
-   }
-  },
-  {
-   "id": "p3-10",
-   "e2e": "apps/web-e2e/src/settings.e2e.ts",
-   "sorte": "web",
-   "telephone": false,
-   "nom": "enregistré, Ctrl+S : il n'enregistre plus",
-   "lieu": {
-    "fichier": "apps/web-e2e/src/settings.e2e.ts",
-    "de": 283,
-    "a": 304
-   }
-  },
-  {
-   "id": "p3-11",
-   "e2e": "apps/web-e2e/src/settings.e2e.ts",
-   "sorte": "web",
-   "telephone": false,
-   "nom": "enregistré, « Enregistrer et partir » : il part sans enregistrer",
-   "lieu": {
-    "fichier": "apps/web-e2e/src/settings.e2e.ts",
-    "de": 304,
-    "a": 326
-   }
-  },
-  {
-   "id": "p3-12",
-   "e2e": "apps/web-e2e/src/settings.e2e.ts",
-   "sorte": "web",
-   "telephone": false,
-   "nom": "enregistré, le guide et les commandes communes : l'interrupteur coupé revient allumé",
-   "lieu": {
-    "fichier": "apps/web-e2e/src/settings.e2e.ts",
-    "de": 326,
-    "a": 372
-   }
-  },
-  {
-   "id": "p3-13",
-   "e2e": "apps/web-e2e/src/settings.e2e.ts",
-   "sorte": "web",
-   "telephone": false,
-   "nom": "enregistré, le guide : son décalage n'est plus gardé",
-   "lieu": {
-    "fichier": "apps/web-e2e/src/settings.e2e.ts",
-    "de": 326,
-    "a": 372
-   }
-  },
-  {
-   "id": "p3-14",
-   "e2e": "apps/web-e2e/src/settings.e2e.ts",
-   "sorte": "web",
-   "telephone": false,
-   "nom": "enregistré, en français (C81 A) : la confirmation n'attend plus la langue",
-   "lieu": {
-    "fichier": "apps/web-e2e/src/settings.e2e.ts",
-    "de": 372,
-    "a": 401
-   }
-  },
-  {
-   "id": "p3-15",
-   "e2e": "apps/web-e2e/src/settings.e2e.ts",
-   "sorte": "web",
-   "telephone": false,
-   "nom": "cartes, deux par deux : étirées à la hauteur de leur rangée",
-   "lieu": {
-    "fichier": "apps/web-e2e/src/settings.e2e.ts",
-    "de": 408,
-    "a": 540
-   }
-  },
-  {
-   "id": "p3-16",
-   "e2e": "apps/web-e2e/src/settings.e2e.ts",
-   "sorte": "web",
-   "telephone": false,
-   "nom": "cartes, Lecture : un choix de lecteur revenu",
-   "lieu": {
-    "fichier": "apps/web-e2e/src/settings.e2e.ts",
-    "de": 540,
-    "a": 552
-   }
-  },
-  {
-   "id": "p3-17",
-   "e2e": "apps/web-e2e/src/settings.e2e.ts",
-   "sorte": "web",
-   "telephone": false,
-   "nom": "cartes, un téléphone : deux interrupteurs par rangée",
-   "lieu": {
-    "fichier": "apps/web-e2e/src/settings.e2e.ts",
-    "de": 552,
-    "a": 560
-   }
-  },
-  {
-   "id": "p3-18",
-   "e2e": "apps/web-e2e/src/settings.e2e.ts",
-   "sorte": "web",
-   "telephone": false,
-   "nom": "apparence, le curseur : son bouton plus sur le cran choisi",
-   "lieu": {
-    "fichier": "apps/web-e2e/src/settings.e2e.ts",
-    "de": 571,
-    "a": 616
-   }
-  },
-  {
-   "id": "p3-19",
-   "e2e": "apps/web-e2e/src/settings.e2e.ts",
-   "sorte": "web",
-   "telephone": false,
-   "nom": "apparence, « changé » : collé au titre pour un lecteur d'écran",
-   "lieu": {
-    "fichier": "apps/web-e2e/src/settings.e2e.ts",
-    "de": 616,
-    "a": 693
-   }
-  },
-  {
-   "id": "p3-20",
-   "e2e": "apps/web-e2e/src/settings.e2e.ts",
-   "sorte": "web",
-   "telephone": false,
-   "nom": "apparence, la barre : elle ne compte plus un seul changement",
-   "lieu": {
-    "fichier": "apps/web-e2e/src/settings.e2e.ts",
-    "de": 693,
-    "a": 746
-   }
-  },
-  {
-   "id": "p3-21",
-   "e2e": "apps/web-e2e/src/settings.e2e.ts",
-   "sorte": "web",
-   "telephone": false,
-   "nom": "apparence, partir : « Continuer » part quand même",
-   "lieu": {
-    "fichier": "apps/web-e2e/src/settings.e2e.ts",
-    "de": 746,
-    "a": 790
-   }
-  },
-  {
-   "id": "p3-22",
-   "e2e": "apps/web-e2e/src/settings.e2e.ts",
-   "sorte": "web",
-   "telephone": false,
-   "nom": "apparence, l'essai : « Revenir » nomme encore une valeur quand deux choses sont à l'essai",
-   "lieu": {
-    "fichier": "apps/web-e2e/src/settings.e2e.ts",
-    "de": 790,
-    "a": 939
-   }
-  },
-  {
-   "id": "p3-23",
-   "e2e": "apps/web-e2e/src/settings.e2e.ts",
-   "sorte": "web",
-   "telephone": false,
-   "nom": "recherche, depuis l'Accueil : le réglage trouvé ne prend plus le curseur",
-   "lieu": {
-    "fichier": "apps/web-e2e/src/settings.e2e.ts",
-    "de": 949,
-    "a": 976
-   }
-  },
-  {
-   "id": "p3-24",
-   "e2e": "apps/web-e2e/src/settings.e2e.ts",
-   "sorte": "web",
-   "telephone": false,
-   "nom": "recherche, le champ de la page : le réglage trouvé reste éclairé",
-   "lieu": {
-    "fichier": "apps/web-e2e/src/settings.e2e.ts",
-    "de": 976,
-    "a": 1033
-   }
-  },
-  {
-   "id": "p3-25",
-   "e2e": "apps/web-e2e/src/settings.e2e.ts",
-   "sorte": "web",
-   "telephone": false,
-   "nom": "recherche, Entrée : elle n'ouvre plus le meilleur résultat",
-   "lieu": {
-    "fichier": "apps/web-e2e/src/settings.e2e.ts",
-    "de": 1033,
-    "a": 1050
-   }
-  },
-  {
-   "id": "p4-0",
-   "e2e": "apps/web-e2e/src/theme-presets.e2e.ts",
-   "sorte": "web",
-   "telephone": false,
-   "nom": "thème : une ligne « thème » revenue dans l'Apparence",
-   "lieu": {
-    "fichier": "apps/web-e2e/src/theme-presets.e2e.ts",
-    "de": 63,
-    "a": 88
-   }
-  },
-  {
-   "id": "p4-1",
-   "e2e": "apps/web-e2e/src/theme-presets.e2e.ts",
-   "sorte": "web",
-   "telephone": false,
-   "nom": "thème, la recherche : le réglage trouvé ne prend plus le curseur",
-   "lieu": {
-    "fichier": "apps/web-e2e/src/theme-presets.e2e.ts",
-    "de": 88,
-    "a": 124
-   }
-  },
-  {
-   "id": "p4-2",
-   "e2e": "apps/web-e2e/src/theme-presets.e2e.ts",
-   "sorte": "web",
-   "telephone": false,
-   "nom": "thème, Enregistrer et Annuler : le préfixe des pays n'est plus gardé",
-   "lieu": {
-    "fichier": "apps/web-e2e/src/theme-presets.e2e.ts",
-    "de": 124,
-    "a": 181
-   }
-  },
-  {
-   "id": "p4-4",
-   "e2e": "apps/web-e2e/src/settings-controls.e2e.ts",
-   "sorte": "web",
-   "telephone": false,
-   "nom": "choix au clavier : « Début » va au 2e choix",
-   "lieu": {
-    "fichier": "apps/web-e2e/src/settings-controls.e2e.ts",
-    "de": 18,
-    "a": 61
-   }
-  },
-  {
-   "id": "p4-5",
-   "e2e": "apps/web-e2e/src/settings-controls.e2e.ts",
-   "sorte": "web",
-   "telephone": false,
-   "nom": "boutons : un bouton grisé à 50 %, plus à 40 %",
-   "lieu": {
-    "fichier": "apps/web-e2e/src/settings-controls.e2e.ts",
-    "de": 61,
-    "a": 93
-   }
-  },
-  {
-   "id": "p4-7",
-   "e2e": "apps/web-e2e/src/settings-toast-save-bar.e2e.ts",
-   "sorte": "web",
-   "telephone": false,
-   "nom": "le message au téléphone, sans la barre : 40 px trop bas",
-   "lieu": {
-    "fichier": "apps/web-e2e/src/settings-toast-save-bar.e2e.ts",
-    "de": 219,
-    "a": 247
-   }
-  },
-  {
-   "id": "p4-9",
-   "e2e": "apps/web-e2e/src/settings-unsaved-dialog-layout.e2e.ts",
-   "sorte": "web",
-   "telephone": false,
-   "nom": "quitter, en anglais : un bouton trop long pour la rangée",
-   "lieu": {
-    "fichier": "apps/web-e2e/src/settings-unsaved-dialog-layout.e2e.ts",
-    "de": 184,
-    "a": 211
-   }
-  },
-  {
-   "id": "p4-10",
-   "e2e": "apps/web-e2e/src/settings-unsaved-dialog-layout.e2e.ts",
-   "sorte": "web",
-   "telephone": false,
-   "nom": "quitter, en français : un bouton trop long pour la rangée",
-   "lieu": {
-    "fichier": "apps/web-e2e/src/settings-unsaved-dialog-layout.e2e.ts",
-    "de": 184,
-    "a": 211
-   }
-  },
-  {
-   "id": "p4-12",
-   "e2e": "apps/web-e2e/src/server-settings.e2e.ts",
-   "sorte": "web",
-   "telephone": false,
-   "nom": "serveur, la page : un lien vers le dehors revenu",
-   "lieu": {
-    "fichier": "apps/web-e2e/src/server-settings.e2e.ts",
-    "de": 36,
-    "a": 54
-   }
-  },
-  {
-   "id": "p4-13",
-   "e2e": "apps/web-e2e/src/server-settings.e2e.ts",
-   "sorte": "web",
-   "telephone": false,
-   "nom": "serveur, l'adresse : une adresse refusée efface le code tapé",
-   "lieu": {
-    "fichier": "apps/web-e2e/src/server-settings.e2e.ts",
-    "de": 54,
-    "a": 72
-   }
-  },
-  {
-   "id": "p4-14",
-   "e2e": "apps/web-e2e/src/server-settings.e2e.ts",
-   "sorte": "web",
-   "telephone": false,
-   "nom": "serveur, l'attente : l'adresse se change pendant la connexion",
-   "lieu": {
-    "fichier": "apps/web-e2e/src/server-settings.e2e.ts",
-    "de": 72,
-    "a": 104
-   }
-  },
-  {
-   "id": "p4-15",
-   "e2e": "apps/web-e2e/src/server-settings.e2e.ts",
-   "sorte": "web",
-   "telephone": false,
-   "nom": "serveur, oublier : l'adresse gardée revient après un relancement",
-   "lieu": {
-    "fichier": "apps/web-e2e/src/server-settings.e2e.ts",
-    "de": 104,
-    "a": 224
-   }
-  },
-  {
-   "id": "p4-16",
-   "e2e": "apps/web-e2e/src/server-settings.e2e.ts",
-   "sorte": "web",
-   "telephone": false,
-   "nom": "serveur, en français : le titre reste en anglais",
-   "lieu": {
-    "fichier": "apps/web-e2e/src/server-settings.e2e.ts",
-    "de": 224,
-    "a": 265
-   }
-  },
-  {
-   "id": "p4-17",
-   "e2e": "apps/web-e2e/src/server-settings.e2e.ts",
-   "sorte": "web",
-   "telephone": false,
-   "nom": "serveur relié, ses boutons : « Connecté » n'est plus le bouton principal",
-   "lieu": {
-    "fichier": "apps/web-e2e/src/server-settings.e2e.ts",
-    "de": 312,
-    "a": 355
-   }
-  },
-  {
-   "id": "p4-18",
-   "e2e": "apps/web-e2e/src/server-settings.e2e.ts",
-   "sorte": "web",
-   "telephone": false,
-   "nom": "serveur relié, un import vide : « Fermer » ne ferme plus",
-   "lieu": {
-    "fichier": "apps/web-e2e/src/server-settings.e2e.ts",
-    "de": 355,
-    "a": 380
-   }
-  },
-  {
-   "id": "p4-19",
-   "e2e": "apps/web-e2e/src/server-settings.e2e.ts",
-   "sorte": "web",
-   "telephone": false,
-   "nom": "serveur relié, l'activité : trop près de la connexion",
-   "lieu": {
-    "fichier": "apps/web-e2e/src/server-settings.e2e.ts",
-    "de": 380,
-    "a": 400
-   }
-  },
-  {
-   "id": "p4-20",
-   "e2e": "apps/web-e2e/src/server-settings.e2e.ts",
-   "sorte": "web",
-   "telephone": false,
-   "nom": "serveur relié, un arrêt coupé : l'import reste offert pendant la pause",
-   "lieu": {
-    "fichier": "apps/web-e2e/src/server-settings.e2e.ts",
-    "de": 400,
-    "a": 454
-   }
-  },
-  {
-   "id": "p5-0",
-   "e2e": "apps/web-e2e/src/aurora-barre-du-haut.e2e.ts",
-   "sorte": "web",
-   "telephone": false,
-   "nom": "barre, une seule : l'écran ouvert n'est plus marqué",
-   "lieu": {
-    "fichier": "apps/web-e2e/src/aurora-barre-du-haut.e2e.ts",
-    "de": 131,
-    "a": 205
-   }
-  },
-  {
-   "id": "p5-1",
-   "e2e": "apps/web-e2e/src/aurora-barre-du-haut.e2e.ts",
-   "sorte": "web",
-   "telephone": false,
-   "nom": "barre, Ctrl+K : la barre retient encore la touche",
-   "lieu": {
-    "fichier": "apps/web-e2e/src/aurora-barre-du-haut.e2e.ts",
-    "de": 205,
-    "a": 243
-   }
-  },
-  {
-   "id": "p5-2",
-   "e2e": "apps/web-e2e/src/aurora-barre-du-haut.e2e.ts",
-   "sorte": "web",
-   "telephone": false,
-   "nom": "barre, « ⋯ » : « Raccourcis clavier » revenu",
-   "lieu": {
-    "fichier": "apps/web-e2e/src/aurora-barre-du-haut.e2e.ts",
-    "de": 243,
-    "a": 273
-   }
-  },
-  {
-   "id": "p5-3",
-   "e2e": "apps/web-e2e/src/aurora-barre-du-haut.e2e.ts",
-   "sorte": "web",
-   "telephone": false,
-   "nom": "barre étroite : le cadre des écrans défile de nouveau",
-   "lieu": {
-    "fichier": "apps/web-e2e/src/aurora-barre-du-haut.e2e.ts",
-    "de": 273,
-    "a": 311
-   }
-  },
-  {
-   "id": "p5-4",
-   "e2e": "apps/web-e2e/src/aurora-barre-du-haut.e2e.ts",
-   "sorte": "web",
-   "telephone": false,
-   "nom": "barre au clavier : « Fin » s'arrête à l'avant-dernière entrée",
-   "lieu": {
-    "fichier": "apps/web-e2e/src/aurora-barre-du-haut.e2e.ts",
-    "de": 311,
-    "a": 362
-   }
-  },
-  {
-   "id": "p5-5",
-   "e2e": "apps/web-e2e/src/aurora-barre-du-haut.e2e.ts",
-   "sorte": "web",
-   "telephone": false,
-   "nom": "barre, « Playlists M3U » ouverte : « ⋯ » ne se marque plus",
-   "lieu": {
-    "fichier": "apps/web-e2e/src/aurora-barre-du-haut.e2e.ts",
-    "de": 362,
-    "a": 412
-   }
-  },
-  {
-   "id": "p5-6",
-   "e2e": "apps/web-e2e/src/aurora-barre-du-haut.e2e.ts",
-   "sorte": "web",
-   "telephone": false,
-   "nom": "barre étroite, un écran de « ⋯ » ouvert : « ⋯ » ne se marque plus",
-   "lieu": {
-    "fichier": "apps/web-e2e/src/aurora-barre-du-haut.e2e.ts",
-    "de": 412,
-    "a": 481
-   }
-  },
-  {
-   "id": "p5-8",
-   "e2e": "apps/web-e2e/src/aurora-hors-ligne.e2e.ts",
-   "sorte": "web",
-   "telephone": false,
-   "nom": "réseau revenu sur Films : Séries ne se charge plus seule",
-   "lieu": {
-    "fichier": "apps/web-e2e/src/aurora-hors-ligne.e2e.ts",
-    "de": 93,
-    "a": 120
-   }
-  },
-  {
-   "id": "p5-11",
-   "e2e": "apps/web-e2e/src/aurora-page-secours.e2e.ts",
-   "sorte": "web",
-   "telephone": false,
-   "nom": "secours : le focus perdu par le plantage ne revient pas au titre",
-   "lieu": {
-    "fichier": "apps/web-e2e/src/aurora-page-secours.e2e.ts",
-    "de": 129,
-    "a": 205
-   }
-  },
-  {
-   "id": "p5-12",
-   "e2e": "apps/web-e2e/src/aurora-page-secours.e2e.ts",
-   "sorte": "web",
-   "telephone": false,
-   "nom": "secours : un autre écran ouvert, l'écran de secours reste",
-   "lieu": {
-    "fichier": "apps/web-e2e/src/aurora-page-secours.e2e.ts",
-    "de": 224,
-    "a": 236
-   }
-  },
-  {
-   "id": "p5-14",
-   "e2e": "apps/web-e2e/src/aurora-compte-plein.e2e.ts",
-   "sorte": "web",
-   "telephone": false,
-   "nom": "compte plein, un film : il démarre sans demander",
-   "lieu": {
-    "fichier": "apps/web-e2e/src/aurora-compte-plein.e2e.ts",
-    "de": 164,
-    "a": 209
-   }
-  },
-  {
-   "id": "p5-15",
-   "e2e": "apps/web-e2e/src/aurora-compte-plein.e2e.ts",
-   "sorte": "web",
-   "telephone": false,
-   "nom": "compte plein, Aurora rouverte : le film qu’elle vient de lâcher est oublié",
-   "lieu": {
-    "fichier": "apps/web-e2e/src/aurora-compte-plein.e2e.ts",
-    "de": 216,
-    "a": 226
-   }
-  },
-  {
-   "id": "p5-17",
-   "e2e": "apps/web-e2e/src/aurora-intro.e2e.ts",
-   "sorte": "web",
-   "telephone": false,
-   "nom": "l'intro part de l'instant de sa chauffe, plus de zéro (D764)",
-   "lieu": {
-    "fichier": "apps/web-e2e/src/aurora-intro.e2e.ts",
-    "de": 120,
-    "a": 157
-   }
-  },
-  {
-   "id": "p5-18",
-   "e2e": "apps/web-e2e/src/aurora-intro.e2e.ts",
-   "sorte": "web",
-   "telephone": false,
-   "nom": "intro : un clic la coupe",
-   "lieu": {
-    "fichier": "apps/web-e2e/src/aurora-intro.e2e.ts",
-    "de": 165,
-    "a": 193
-   }
-  },
-  {
-   "id": "p5-19",
-   "e2e": "apps/web-e2e/src/aurora-intro.e2e.ts",
-   "sorte": "web",
-   "telephone": false,
-   "nom": "intro : Échap la coupe",
-   "lieu": {
-    "fichier": "apps/web-e2e/src/aurora-intro.e2e.ts",
-    "de": 165,
-    "a": 193
-   }
-  },
-  {
-   "id": "p5-20",
-   "e2e": "apps/web-e2e/src/aurora-intro.e2e.ts",
-   "sorte": "web",
-   "telephone": false,
-   "nom": "intro : Espace la coupe",
-   "lieu": {
-    "fichier": "apps/web-e2e/src/aurora-intro.e2e.ts",
-    "de": 165,
-    "a": 193
-   }
-  },
-  {
-   "id": "p5-21",
-   "e2e": "apps/web-e2e/src/aurora-intro.e2e.ts",
-   "sorte": "web",
-   "telephone": false,
-   "nom": "intro : jouée malgré « moins d'animations »",
-   "lieu": {
-    "fichier": "apps/web-e2e/src/aurora-intro.e2e.ts",
-    "de": 204,
-    "a": 215
-   }
-  },
-  {
-   "id": "p5-23",
-   "e2e": "apps/web-e2e/src/workspace-header-back.e2e.ts",
-   "sorte": "web",
-   "telephone": false,
-   "nom": "retour, la souris et la touche : le geste est avalé, la page reste",
-   "lieu": {
-    "fichier": "apps/web-e2e/src/workspace-header-back.e2e.ts",
-    "de": 100,
-    "a": 130
-   }
-  },
-  {
-   "id": "p5-24",
-   "e2e": "apps/web-e2e/src/workspace-header-back.e2e.ts",
-   "sorte": "web",
-   "telephone": false,
-   "nom": "retour depuis la recherche : la page du compte, plus l'Accueil d'où on venait",
-   "lieu": {
-    "fichier": "apps/web-e2e/src/workspace-header-back.e2e.ts",
-    "de": 130,
-    "a": 154
-   }
-  },
-  {
-   "id": "p5-25",
-   "e2e": "apps/web-e2e/src/workspace-header-back.e2e.ts",
-   "sorte": "web",
-   "telephone": false,
-   "nom": "retour d'un acteur ouvert en premier : il mène au Direct",
-   "lieu": {
-    "fichier": "apps/web-e2e/src/workspace-header-back.e2e.ts",
-    "de": 154,
-    "a": 185
-   }
-  },
-  {
-   "id": "p6-0",
-   "e2e": "apps/web-e2e/src/basic.e2e.ts",
-   "sorte": "web",
-   "telephone": false,
-   "nom": "détection : le mot de passe trouvé ne se recopie pas",
-   "lieu": {
-    "fichier": "apps/web-e2e/src/basic.e2e.ts",
-    "de": 27,
-    "a": 76
-   }
-  },
-  {
-   "id": "p6-1",
-   "e2e": "apps/web-e2e/src/basic.e2e.ts",
-   "sorte": "web",
-   "telephone": false,
-   "nom": "détection : le message collé perdu au retour",
-   "lieu": {
-    "fichier": "apps/web-e2e/src/basic.e2e.ts",
-    "de": 76,
-    "a": 117
-   }
-  },
-  {
-   "id": "p6-3",
-   "e2e": "apps/web-e2e/src/xtream-url-suggestion.e2e.ts",
-   "sorte": "web",
-   "telephone": false,
-   "nom": "lien : un lien à jeton propose Xtream",
-   "lieu": {
-    "fichier": "apps/web-e2e/src/xtream-url-suggestion.e2e.ts",
-    "de": 49,
-    "a": 73
-   }
-  },
-  {
-   "id": "p6-4",
-   "e2e": "apps/web-e2e/src/xtream-url-suggestion.e2e.ts",
-   "sorte": "web",
-   "telephone": false,
-   "nom": "lien : les réglages en plus ouverts d’office",
-   "lieu": {
-    "fichier": "apps/web-e2e/src/xtream-url-suggestion.e2e.ts",
-    "de": 73,
-    "a": 127
-   }
-  },
-  {
-   "id": "p6-5",
-   "e2e": "apps/web-e2e/src/xtream-url-suggestion.e2e.ts",
-   "sorte": "web",
-   "telephone": false,
-   "nom": "lien : le « user agent » du brouillon perdu",
-   "lieu": {
-    "fichier": "apps/web-e2e/src/xtream-url-suggestion.e2e.ts",
-    "de": 127,
-    "a": 230
-   }
-  },
-  {
-   "id": "p6-6",
-   "e2e": "apps/web-e2e/src/xtream-url-suggestion.e2e.ts",
-   "sorte": "web",
-   "telephone": false,
-   "nom": "lien : le mot de passe codé reste codé",
-   "lieu": {
-    "fichier": "apps/web-e2e/src/xtream-url-suggestion.e2e.ts",
-    "de": 127,
-    "a": 230
-   }
-  },
-  {
-   "id": "p6-8",
-   "e2e": "apps/web-e2e/src/add-source-forms.e2e.ts",
-   "sorte": "web",
-   "telephone": false,
-   "nom": "M3U : la mauvaise phrase sous une adresse refusée",
-   "lieu": {
-    "fichier": "apps/web-e2e/src/add-source-forms.e2e.ts",
-    "de": 67,
-    "a": 101
-   }
-  },
-  {
-   "id": "p6-9",
-   "e2e": "apps/web-e2e/src/add-source-forms.e2e.ts",
-   "sorte": "web",
-   "telephone": false,
-   "nom": "M3U : ETIMEDOUT n’a plus sa phrase",
-   "lieu": {
-    "fichier": "apps/web-e2e/src/add-source-forms.e2e.ts",
-    "de": 101,
-    "a": 140
-   }
-  },
-  {
-   "id": "p6-10",
-   "e2e": "apps/web-e2e/src/add-source-forms.e2e.ts",
-   "sorte": "web",
-   "telephone": false,
-   "nom": "M3U : ENETUNREACH n’a plus sa phrase",
-   "lieu": {
-    "fichier": "apps/web-e2e/src/add-source-forms.e2e.ts",
-    "de": 101,
-    "a": 140
-   }
-  },
-  {
-   "id": "p6-11",
-   "e2e": "apps/web-e2e/src/add-source-forms.e2e.ts",
-   "sorte": "web",
-   "telephone": false,
-   "nom": "M3U : ENOTFOUND n’a plus sa phrase",
-   "lieu": {
-    "fichier": "apps/web-e2e/src/add-source-forms.e2e.ts",
-    "de": 101,
-    "a": 140
-   }
-  },
-  {
-   "id": "p6-12",
-   "e2e": "apps/web-e2e/src/add-source-forms.e2e.ts",
-   "sorte": "web",
-   "telephone": false,
-   "nom": "M3U : un code inconnu dit une autre panne",
-   "lieu": {
-    "fichier": "apps/web-e2e/src/add-source-forms.e2e.ts",
-    "de": 101,
-    "a": 140
-   }
-  },
-  {
-   "id": "p6-13",
-   "e2e": "apps/web-e2e/src/add-source-forms.e2e.ts",
-   "sorte": "web",
-   "telephone": false,
-   "nom": "M3U : le nom tapé perdu après un échec",
-   "lieu": {
-    "fichier": "apps/web-e2e/src/add-source-forms.e2e.ts",
-    "de": 140,
-    "a": 211
-   }
-  },
-  {
-   "id": "p6-14",
-   "e2e": "apps/web-e2e/src/add-source-forms.e2e.ts",
-   "sorte": "web",
-   "telephone": false,
-   "nom": "Xtream : la mauvaise phrase sous une adresse refusée",
-   "lieu": {
-    "fichier": "apps/web-e2e/src/add-source-forms.e2e.ts",
-    "de": 211,
-    "a": 248
-   }
-  },
-  {
-   "id": "p6-15",
-   "e2e": "apps/web-e2e/src/add-source-forms.e2e.ts",
-   "sorte": "web",
-   "telephone": false,
-   "nom": "Stalker : le mot de passe en clair",
-   "lieu": {
-    "fichier": "apps/web-e2e/src/add-source-forms.e2e.ts",
-    "de": 253,
-    "a": 272
-   }
-  },
-  {
-   "id": "p6-16",
-   "e2e": "apps/web-e2e/src/add-source-forms.e2e.ts",
-   "sorte": "web",
-   "telephone": false,
-   "nom": "Stalker : « Annuler » ne ferme plus pendant la recherche",
-   "lieu": {
-    "fichier": "apps/web-e2e/src/add-source-forms.e2e.ts",
-    "de": 272,
-    "a": 313
-   }
-  },
-  {
-   "id": "p6-18",
-   "e2e": "apps/web-e2e/src/ui-actions.e2e.ts",
-   "sorte": "web",
-   "telephone": false,
-   "nom": "Stalker : la 2e signature n’est pas gardée",
-   "lieu": {
-    "fichier": "apps/web-e2e/src/ui-actions.e2e.ts",
-    "de": 32,
-    "a": 98
-   }
-  },
-  {
-   "id": "p6-19",
-   "e2e": "apps/web-e2e/src/ui-actions.e2e.ts",
-   "sorte": "web",
-   "telephone": false,
-   "nom": "Stalker : la liste cachée ne revient pas",
-   "lieu": {
-    "fichier": "apps/web-e2e/src/ui-actions.e2e.ts",
-    "de": 98,
-    "a": 122
-   }
-  },
-  {
-   "id": "p6-20",
-   "e2e": "apps/web-e2e/src/ui-actions.e2e.ts",
-   "sorte": "web",
-   "telephone": false,
-   "nom": "Stalker : « Réessayer » de la recherche ne relance rien",
-   "lieu": {
-    "fichier": "apps/web-e2e/src/ui-actions.e2e.ts",
-    "de": 122,
-    "a": 210
-   }
-  },
-  {
-   "id": "p6-22",
-   "e2e": "apps/web-e2e/src/playlist-editor.e2e.ts",
-   "sorte": "web",
-   "telephone": false,
-   "nom": "éditeur : les noms des champs presque invisibles",
-   "lieu": {
-    "fichier": "apps/web-e2e/src/playlist-editor.e2e.ts",
-    "de": 247,
-    "a": 277
-   }
-  },
-  {
-   "id": "p6-23",
-   "e2e": "apps/web-e2e/src/playlist-editor.e2e.ts",
-   "sorte": "web",
-   "telephone": false,
-   "nom": "éditeur : le nom du champ collé à sa case",
-   "lieu": {
-    "fichier": "apps/web-e2e/src/playlist-editor.e2e.ts",
-    "de": 277,
-    "a": 304
-   }
-  },
-  {
-   "id": "p6-24",
-   "e2e": "apps/web-e2e/src/playlist-editor.e2e.ts",
-   "sorte": "web",
-   "telephone": false,
-   "nom": "éditeur : une ligne EPG déborde en fenêtre étroite",
-   "lieu": {
-    "fichier": "apps/web-e2e/src/playlist-editor.e2e.ts",
-    "de": 304,
+    "fichier": "apps/electron-backend-e2e/src/navigation-context.e2e.ts",
+    "de": 305,
     "a": 397
    }
   },
   {
-   "id": "p6-25",
-   "e2e": "apps/web-e2e/src/playlist-editor.e2e.ts",
-   "sorte": "web",
+   "id": "p1-8",
+   "e2e": "apps/electron-backend-e2e/src/navigation-context.e2e.ts",
+   "sorte": "electron",
    "telephone": false,
-   "nom": "éditeur Xtream : le mot de passe gardé avec ses espaces",
+   "nom": "navigation-context, rechargement de l'historique : la vue non gardée (les favoris passent)",
    "lieu": {
-    "fichier": "apps/web-e2e/src/playlist-editor.e2e.ts",
-    "de": 397,
-    "a": 458
+    "fichier": "apps/electron-backend-e2e/src/navigation-context.e2e.ts",
+    "de": 305,
+    "a": 397
    }
   },
   {
-   "id": "p6-26",
-   "e2e": "apps/web-e2e/src/playlist-editor.e2e.ts",
-   "sorte": "web",
+   "id": "p1-9",
+   "e2e": "apps/electron-backend-e2e/src/navigation-context.e2e.ts",
+   "sorte": "electron",
    "telephone": false,
-   "nom": "EPG : « Enregistrer » oublie l’adresse en attente",
+   "nom": "navigation-context, plus aucun compte : le choix de la portée reste dessiné",
    "lieu": {
-    "fichier": "apps/web-e2e/src/playlist-editor.e2e.ts",
-    "de": 462,
-    "a": 491
+    "fichier": "apps/electron-backend-e2e/src/navigation-context.e2e.ts",
+    "de": 422,
+    "a": 440
    }
   },
   {
-   "id": "p6-27",
-   "e2e": "apps/web-e2e/src/playlist-editor.e2e.ts",
-   "sorte": "web",
+   "id": "p1-81",
+   "e2e": "apps/electron-backend-e2e/src/xtream-catchup-timeline-label.e2e.ts",
+   "sorte": "electron",
    "telephone": false,
-   "nom": "EPG : l’adresse enregistrée reste dans la case",
+   "nom": "xtream-catchup-timeline-label, l'anglais à 1280 : l'étiquette sort d'un lecteur large (800 passe)",
    "lieu": {
-    "fichier": "apps/web-e2e/src/playlist-editor.e2e.ts",
-    "de": 491,
-    "a": 524
+    "fichier": "apps/electron-backend-e2e/src/xtream-catchup-timeline-label.e2e.ts",
+    "de": 270,
+    "a": 283
    }
   },
   {
-   "id": "p6-28",
-   "e2e": "apps/web-e2e/src/playlist-editor.e2e.ts",
-   "sorte": "web",
+   "id": "p1-82",
+   "e2e": "apps/electron-backend-e2e/src/xtream-catchup-timeline-label.e2e.ts",
+   "sorte": "electron",
    "telephone": false,
-   "nom": "EPG : une source activée ou ôtée perd le focus",
+   "nom": "xtream-catchup-timeline-label, la pastille du direct : annoncée par son texte, plus par son nom",
    "lieu": {
-    "fichier": "apps/web-e2e/src/playlist-editor.e2e.ts",
-    "de": 524,
-    "a": 589
+    "fichier": "apps/electron-backend-e2e/src/xtream-catchup-timeline-label.e2e.ts",
+    "de": 292,
+    "a": 303
    }
   },
   {
-   "id": "p6-29",
-   "e2e": "apps/web-e2e/src/playlist-editor.e2e.ts",
-   "sorte": "web",
+   "id": "p1-83",
+   "e2e": "apps/electron-backend-e2e/src/aurora-m3u-look.e2e.ts",
+   "sorte": "electron",
    "telephone": false,
-   "nom": "EPG : « ajoutée à la main » ne se dit plus",
+   "nom": "aurora-m3u-look, les cartes : l'icône « supprimer » n'est plus rouge",
    "lieu": {
-    "fichier": "apps/web-e2e/src/playlist-editor.e2e.ts",
-    "de": 589,
-    "a": 641
+    "fichier": "apps/electron-backend-e2e/src/aurora-m3u-look.e2e.ts",
+    "de": 94,
+    "a": 236
    }
   },
   {
-   "id": "p6-30",
-   "e2e": "apps/web-e2e/src/playlist-editor.e2e.ts",
-   "sorte": "web",
+   "id": "p1-84",
+   "e2e": "apps/electron-backend-e2e/src/xtream-backup-servers.e2e.ts",
+   "sorte": "electron",
    "telephone": false,
-   "nom": "EPG : la liste refermée garde ses 50 lignes",
+   "nom": "xtream-backup-servers, la panne pendant la lecture : la chaîne ne passe plus au secours",
    "lieu": {
-    "fichier": "apps/web-e2e/src/playlist-editor.e2e.ts",
-    "de": 641,
-    "a": 692
+    "fichier": "apps/electron-backend-e2e/src/xtream-backup-servers.e2e.ts",
+    "de": 115,
+    "a": 161
    }
   },
   {
-   "id": "p6-31",
-   "e2e": "apps/web-e2e/src/playlist-editor.e2e.ts",
-   "sorte": "web",
+   "id": "p1-85",
+   "e2e": "apps/electron-backend-e2e/src/xtream-backup-servers.e2e.ts",
+   "sorte": "electron",
    "telephone": false,
-   "nom": "en français : « Ajouter une ligne » en ajoute deux",
+   "nom": "xtream-backup-servers, « Secours » : plus de temps « N ms » quand un secours répond (« Bascule » n'en lit que la phrase)",
    "lieu": {
-    "fichier": "apps/web-e2e/src/playlist-editor.e2e.ts",
-    "de": 704,
-    "a": 750
+    "fichier": "apps/electron-backend-e2e/src/xtream-backup-servers.e2e.ts",
+    "de": 167,
+    "a": 200
+   }
+  },
+  {
+   "id": "p1-86",
+   "e2e": "apps/electron-backend-e2e/src/aurora-epg-guide-cut.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "nom": "aurora-epg-guide-cut, le bord droit : « » » au lieu de « › »",
+   "lieu": {
+    "fichier": "apps/electron-backend-e2e/src/aurora-epg-guide-cut.e2e.ts",
+    "de": 445,
+    "a": 489
+   }
+  },
+  {
+   "id": "p1-87",
+   "e2e": "apps/electron-backend-e2e/src/aurora-history-look.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "nom": "aurora-history-look, le dessin : le coin des rangées à 8 px",
+   "lieu": {
+    "fichier": "apps/electron-backend-e2e/src/aurora-history-look.e2e.ts",
+    "de": 110,
+    "a": 171
+   }
+  },
+  {
+   "id": "p1-88",
+   "e2e": "apps/electron-backend-e2e/src/aurora-history-look.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "nom": "aurora-history-look, les gestes : « Filtrer… » n'écrit plus « ?q= »",
+   "lieu": {
+    "fichier": "apps/electron-backend-e2e/src/aurora-history-look.e2e.ts",
+    "de": 171,
+    "a": 286
+   }
+  },
+  {
+   "id": "p1-89",
+   "e2e": "apps/electron-backend-e2e/src/epg-guide.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "nom": "epg-guide, le guide de la liste : « Maintenant » et N ne ramènent plus",
+   "lieu": {
+    "fichier": "apps/electron-backend-e2e/src/epg-guide.e2e.ts",
+    "de": 155,
+    "a": 281
+   }
+  },
+  {
+   "id": "p1-90",
+   "e2e": "apps/electron-backend-e2e/src/favorites-legacy.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "nom": "favorites-legacy, la base d'avant : la place des favoris perdue à la mise à jour",
+   "lieu": {
+    "fichier": "apps/electron-backend-e2e/src/favorites-legacy.e2e.ts",
+    "de": 171,
+    "a": 175
+   }
+  },
+  {
+   "id": "p1-91",
+   "e2e": "apps/electron-backend-e2e/src/favorites-legacy.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "nom": "favorites-legacy, la reprise hors ligne : un favori sans titre perd son numéro",
+   "lieu": {
+    "fichier": "apps/electron-backend-e2e/src/favorites-legacy.e2e.ts",
+    "de": 192,
+    "a": 294
+   }
+  },
+  {
+   "id": "p1-92",
+   "e2e": "apps/electron-backend-e2e/src/aurora-live-twins.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "nom": "aurora-live-twins, la grille : chaque jumelle a sa tuile",
+   "lieu": {
+    "fichier": "apps/electron-backend-e2e/src/aurora-live-twins.e2e.ts",
+    "de": 77,
+    "a": 94
+   }
+  },
+  {
+   "id": "p1-93",
+   "e2e": "apps/electron-backend-e2e/src/aurora-live-twins.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "nom": "aurora-live-twins, les catégories : leur compte garde les jumelles",
+   "lieu": {
+    "fichier": "apps/electron-backend-e2e/src/aurora-live-twins.e2e.ts",
+    "de": 94,
+    "a": 122
+   }
+  },
+  {
+   "id": "p1-94",
+   "e2e": "apps/electron-backend-e2e/src/aurora-live-twins.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "nom": "aurora-live-twins, la chaîne en panne : sa jumelle ne prend plus la suite",
+   "lieu": {
+    "fichier": "apps/electron-backend-e2e/src/aurora-live-twins.e2e.ts",
+    "de": 149,
+    "a": 174
+   }
+  },
+  {
+   "id": "p1-95",
+   "e2e": "apps/electron-backend-e2e/src/vod-multi-source.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "nom": "vod-multi-source, un seul compte : « Autres sources » se montre quand même",
+   "lieu": {
+    "fichier": "apps/electron-backend-e2e/src/vod-multi-source.e2e.ts",
+    "de": 61,
+    "a": 79
+   }
+  },
+  {
+   "id": "p1-96",
+   "e2e": "apps/electron-backend-e2e/src/aurora-sans-enregistrements.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "nom": "aurora-sans-enregistrements, la fiche d'un programme : un bouton « Schedule recording »",
+   "lieu": {
+    "fichier": "apps/electron-backend-e2e/src/aurora-sans-enregistrements.e2e.ts",
+    "de": 78,
+    "a": 169
+   }
+  },
+  {
+   "id": "p1-97",
+   "e2e": "apps/electron-backend-e2e/src/stalker-watched-badges.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "nom": "stalker-watched-badges, le favori : marqué vu, il ne se démarque plus",
+   "lieu": {
+    "fichier": "apps/electron-backend-e2e/src/stalker-watched-badges.e2e.ts",
+    "de": 36,
+    "a": 67
+   }
+  },
+  {
+   "id": "p1-98",
+   "e2e": "apps/electron-backend-e2e/src/startup-recovery.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "nom": "startup-recovery, Ctrl+R : le menu a de nouveau « recharger »",
+   "lieu": {
+    "fichier": "apps/electron-backend-e2e/src/startup-recovery.e2e.ts",
+    "de": 33,
+    "a": 54
+   }
+  },
+  {
+   "id": "p1-99",
+   "e2e": "apps/electron-backend-e2e/src/xtream-selection-unresolved-state.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "nom": "xtream-selection-unresolved-state, l'archive : ses catégories cachées qui attendent sont perdues",
+   "lieu": {
+    "fichier": "apps/electron-backend-e2e/src/xtream-selection-unresolved-state.e2e.ts",
+    "de": 28,
+    "a": 254
+   }
+  },
+  {
+   "id": "p1-100",
+   "e2e": "apps/electron-backend-e2e/src/aurora-welcome-account.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "nom": "aurora-welcome-account, la liste M3U : « c'est bien une liste » ne se dit plus",
+   "lieu": {
+    "fichier": "apps/electron-backend-e2e/src/aurora-welcome-account.e2e.ts",
+    "de": 50,
+    "a": 83
+   }
+  },
+  {
+   "id": "p1-101",
+   "e2e": "apps/electron-backend-e2e/src/aurora-settings-save-keeps-scroll.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "nom": "aurora-settings-save-keeps-scroll, « Général » : enregistrer après la liste fait défiler la page",
+   "lieu": {
+    "fichier": "apps/electron-backend-e2e/src/aurora-settings-save-keeps-scroll.e2e.ts",
+    "de": 32,
+    "a": 46
    }
   }
  ]

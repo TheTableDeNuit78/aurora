@@ -1,0 +1,13 @@
+diff --git a/libs/portal/xtream/feature/src/lib/xtream-detail-navigation.ts b/libs/portal/xtream/feature/src/lib/xtream-detail-navigation.ts
+index 81346a5c7..a3d84605f 100644
+--- a/libs/portal/xtream/feature/src/lib/xtream-detail-navigation.ts
++++ b/libs/portal/xtream/feature/src/lib/xtream-detail-navigation.ts
+@@ -103,7 +103,7 @@ export function injectXtreamDetailNavigation(
+                         }
+                     }
+                 }
+-                if (categoryId) parent.push(String(categoryId));
++                if (categoryId && mediaType === 'movie') parent.push(String(categoryId));
+                 return router.serializeUrl(
+                     router.createUrlTree(parent, {
+                         queryParams: route.snapshot.queryParams,
