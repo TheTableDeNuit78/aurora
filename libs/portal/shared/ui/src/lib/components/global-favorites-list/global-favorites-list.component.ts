@@ -263,14 +263,15 @@ export class GlobalFavoritesListComponent {
             return;
         }
 
-        void this.openEpgMappingDialog(channelKey, item);
+        this.openEpgMappingDialog(channelKey, item);
     }
 
-    private async openEpgMappingDialog(
+    private openEpgMappingDialog(
         channelKey: string,
         item: UnifiedFavoriteChannel
-    ): Promise<void> {
-        const before = await this.epgBridge
+    ): void {
+        // Awaited once the window is closed: it opens at the click.
+        const before = this.epgBridge
             .getEpgMapping(channelKey)
             .catch(() => null);
 
@@ -286,7 +287,7 @@ export class GlobalFavoritesListComponent {
                     .catch(() => null);
                 if (
                     (after?.epgChannelId ?? null) !==
-                    (before?.epgChannelId ?? null)
+                    ((await before)?.epgChannelId ?? null)
                 ) {
                     this.epgMappingChanged.emit();
                 }

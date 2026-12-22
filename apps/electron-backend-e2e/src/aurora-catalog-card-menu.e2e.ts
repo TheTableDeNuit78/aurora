@@ -355,8 +355,8 @@ test.describe('Aurora: the old card menu on Films (C75 A), its look (C80 B) and 
                     NONE
                 );
 
-                // Gone at once, as the old menu: its leaving takes no time,
-                // not Material's 100ms fade after 25ms (styles.scss).
+                // Gone at once, as the old menu: its leaving takes 1ms, not
+                // Material's 100ms fade after 25ms.
                 await page.evaluate(() => {
                     const el = document.querySelector(
                         '.catalog-card-menu-panel'
@@ -397,7 +397,7 @@ test.describe('Aurora: the old card menu on Films (C75 A), its look (C80 B) and 
                                 }
                             ).leaving
                     )
-                ).toEqual(['_mat-menu-exit', '0s', '0s']);
+                ).toEqual(['_mat-menu-exit', '0.001s', '0s']);
                 await expect(rows).toHaveCount(0);
 
                 // « Refine » left (C170 a): its sort and watch status are the

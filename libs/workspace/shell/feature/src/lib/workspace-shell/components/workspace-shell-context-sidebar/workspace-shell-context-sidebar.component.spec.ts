@@ -580,7 +580,21 @@ describe('WorkspaceShellContextSidebarComponent', () => {
             );
         });
 
-        it('folds the categories rail on the first level already (categories-hidden), on the live root too, since the all-items view carries the way back', () => {
+        it('folds the categories rail on the first level already (categories-hidden)', () => {
+            setupLiveCategory('live');
+
+            liveSidebarService.setState('portal', 'categories-hidden');
+            fixture.detectChanges();
+
+            const aside = fixture.nativeElement.querySelector(
+                'aside.context-panel--route'
+            );
+            expect(aside.classList.contains('context-panel--collapsed')).toBe(
+                true
+            );
+        });
+
+        it('folds the rail on the live root (no selected category) at categories-hidden too, since the all-items view carries the way back', () => {
             setupLiveCategory('live');
 
             liveSidebarService.setState('portal', 'categories-hidden');

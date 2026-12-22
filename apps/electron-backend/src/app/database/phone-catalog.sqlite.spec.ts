@@ -71,7 +71,15 @@ it('gives the phone every row, marked by « French only », whatever the PC’s 
         const ticked = await read();
         const pcScreensTicked = (await content.getContent(db, 'synthetic-x', 'movie')).map((r) => r.title).sort();
         const boxAfterTicked = filter.isFrenchContentOnlyFilterActive();
-        console.log(JSON.stringify({ ticked, unticked, pcScreensTicked, pcScreensUnticked, boxAfterTicked, boxAfterUnticked }));
+        // What the worker answers (5-CATALOGUE-TELEPHONE-BLOQUE-MOTEUR-F5): the same rows, as text.
+        const textOf = async (type) => JSON.parse(Buffer.concat((await phone.getPhoneCatalogText(db, 'synthetic-x', type)).parts).toString());
+        const same = async (type, categoryType) => {
+            const text = await textOf(type);
+            const rows = { categories: await phone.getPhoneCatalogCategories(db, 'synthetic-x', categoryType), items: await phone.getPhoneCatalogContent(db, 'synthetic-x', type) };
+            return text.type === type && text.count === rows.items.length && text.count > 0 && JSON.stringify([text.categories, text.items]) === JSON.stringify([rows.categories, rows.items]);
+        };
+        const asText = { movie: await same('movie', 'movies'), live: await same('live', 'live') };
+        console.log(JSON.stringify({ asText, ticked, unticked, pcScreensTicked, pcScreensUnticked, boxAfterTicked, boxAfterUnticked }));
         sqlite.close();
     `;
     const out = JSON.parse(
@@ -93,6 +101,7 @@ it('gives the phone every row, marked by « French only », whatever the PC’s 
         )
     );
 
+    expect(out.asText).toEqual({ movie: true, live: true });
     // The PC's box changes nothing the phone receives.
     expect(out.unticked).toEqual(out.ticked);
     // Nor does the read leave the PC's box changed.

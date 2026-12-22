@@ -1,0 +1,13 @@
+diff --git a/apps/electron-backend/src/app/events/epg-query.service.ts b/apps/electron-backend/src/app/events/epg-query.service.ts
+index 7013645..28c25d0 100644
+--- a/apps/electron-backend/src/app/events/epg-query.service.ts
++++ b/apps/electron-backend/src/app/events/epg-query.service.ts
+@@ -673,7 +673,7 @@ export class EpgQueryService {
+         const nowMs = Date.parse(now);
+         const { fromSlackIso, toSlackIso } = slackBounds(nowMs, nowMs);
+         return and(
+-            lt(schema.epgPrograms.start, toSlackIso),
++            lt(sql`datetime(${schema.epgPrograms.start})`, toSlackIso),
+             gt(schema.epgPrograms.stop, fromSlackIso),
+             sql`datetime(${schema.epgPrograms.start}) <= datetime(${now})`,
+             sql`datetime(${schema.epgPrograms.stop}) >= datetime(${now})`

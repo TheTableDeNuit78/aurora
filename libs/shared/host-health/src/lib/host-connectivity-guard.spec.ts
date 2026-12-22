@@ -252,7 +252,6 @@ describe('HostConnectivityGuard', () => {
         // settle instead of closing on the handshake alone.
         failRequest();
         expect(opened).toEqual([HOST]);
-        expectBlocked();
         advance(OPEN_DURATION_MS + 1);
         const trial = expectAllowed();
         guard.reportConnected(trial);
@@ -261,8 +260,12 @@ describe('HostConnectivityGuard', () => {
         expectAllowed();
     });
 
-    it('allows a host it has never seen, and still after a single failure', () => {
+    it('allows requests to a host it has never seen', () => {
         expect(guard.check(HOST).allowed).toBe(true);
+        expect(opened).toEqual([]);
+    });
+
+    it('still allows the request after a single failure', () => {
         failRequest(30_000);
 
         expect(guard.check(HOST).allowed).toBe(true);
@@ -356,6 +359,14 @@ describe('HostConnectivityGuard', () => {
 
         expectAllowed();
         expect(opened).toEqual([]);
+    });
+
+    it('counts a new attempt after a failure even in the same millisecond', () => {
+        failRequest();
+        failRequest();
+
+        expectBlocked();
+        expect(opened).toEqual([HOST]);
     });
 
     it('does not extend the cooldown for same-millisecond siblings', () => {
@@ -518,11 +529,17 @@ describe('HostConnectivityGuard', () => {
             expect(opened).toEqual([HOST, HOST]);
         });
 
-        it('offers the trial slot again once cancelled, and lets only the request holding it release it', () => {
+        it('offers the trial slot again when the trial is cancelled', () => {
+            const trial = expectAllowed();
+            guard.reportInconclusive(trial);
+
+            const retry = expectAllowed();
+            expect(retry.trial).toBe(true);
+        });
+
+        it('lets only the request holding the slot release it', () => {
             // Cleanup may run again after a replacement has acquired the slot.
             const abandoned = expectAllowed();
-            expectBlocked();
-            // The request owner's finally is independent of outcome reporting.
             guard.reportInconclusive(abandoned);
             const replacement = expectAllowed();
             expect(replacement.trial).toBe(true);
@@ -543,6 +560,16 @@ describe('HostConnectivityGuard', () => {
             expectBlocked();
             guard.reportSuccess(replacement);
             expect(expectAllowed().trial).toBe(false);
+        });
+
+        it('recovers when the owner releases a trial without an outcome report', () => {
+            const trial = expectAllowed();
+            expectBlocked();
+            // The request owner's finally is independent of outcome reporting.
+            guard.reportInconclusive(trial);
+
+            const replacement = expectAllowed();
+            expect(replacement.trial).toBe(true);
         });
     });
 

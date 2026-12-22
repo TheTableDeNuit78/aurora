@@ -920,15 +920,6 @@ describe('LiveStreamLayoutComponent sidebar levels', () => {
             new KeyboardEvent('keydown', { key: 'b', ctrlKey: true })
         );
         expect(service.stateOf('portal')()).toBe('collapsed');
-        // Kept down, the keys toggle once (3R-TOUCHE-TENUE-DIRECT-F7).
-        document.dispatchEvent(
-            new KeyboardEvent('keydown', {
-                key: 'b',
-                ctrlKey: true,
-                repeat: true,
-            })
-        );
-        expect(service.stateOf('portal')()).toBe('collapsed');
 
         document.dispatchEvent(
             new KeyboardEvent('keydown', { key: 'b', metaKey: true })

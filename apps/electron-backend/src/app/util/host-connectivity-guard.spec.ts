@@ -53,7 +53,7 @@ describe('reportGuardedHostFailure', () => {
         resetHostConnectivityGuardForTests();
     });
 
-    it('opens on failures of the guarded endpoint itself, lets all through when disabled, starts fresh when re-enabled', () => {
+    it('bypasses an open guard when disabled and starts fresh when re-enabled', () => {
         attempt(ownFailure());
         attempt(ownFailure());
         expect(() => beginGuardedHostRequest(URL_ON_ENDPOINT)).toThrow(
@@ -148,6 +148,15 @@ describe('reportGuardedHostFailure', () => {
         attempt(ownFailure());
 
         expect(() => beginGuardedHostRequest(URL_ON_ENDPOINT)).not.toThrow();
+    });
+
+    it('still counts a failure the guarded endpoint itself produced', () => {
+        attempt(ownFailure());
+        attempt(ownFailure());
+
+        expect(() => beginGuardedHostRequest(URL_ON_ENDPOINT)).toThrow(
+            HostConnectivityGuardError
+        );
     });
 
     it('credits an accepted connection when it happens, not when the hung request times out', () => {

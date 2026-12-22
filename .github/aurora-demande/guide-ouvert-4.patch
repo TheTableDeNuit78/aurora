@@ -1,0 +1,13 @@
+diff --git a/apps/web/src/app/services/guide-age-checks.ts b/apps/web/src/app/services/guide-age-checks.ts
+index 7fa9f45..e64dbb1 100644
+--- a/apps/web/src/app/services/guide-age-checks.ts
++++ b/apps/web/src/app/services/guide-age-checks.ts
+@@ -2,7 +2,7 @@ import { DestroyRef, inject } from '@angular/core';
+ 
+ const GUIDE_AGE_CHECK_MS = 60 * 60 * 1000;
+ /** The hour is read on the clock: a PC that slept is seen soon after it wakes. */
+-const CLOCK_LOOK_MS = 5 * 60 * 1000;
++const CLOCK_LOOK_MS = 60 * 60 * 1000;
+ 
+ /**
+  * Closed, Aurora stays in the notification area, open for days, while a guide

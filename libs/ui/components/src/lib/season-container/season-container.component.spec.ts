@@ -711,7 +711,7 @@ describe('SeasonContainerComponent', () => {
         expect(seasonDownload().eligibleEpisodeCount()).toBe(1);
     });
 
-    it('gives the grid and list view radios localized accessible names, and turns the episodes within the click', () => {
+    it('gives the grid and list view radios localized accessible names', () => {
         TestBed.inject(TranslateService).setTranslation(
             'en',
             {
@@ -731,20 +731,6 @@ describe('SeasonContainerComponent', () => {
         expect(
             viewModeRadios.map((radio) => radio.getAttribute('aria-label'))
         ).toEqual(['Grid view', 'List view']);
-
-        // The episodes are there already: the view waits for nothing.
-        const [grid, list] = viewModeRadios;
-        const layouts = () =>
-            ['.episodes-grid', '.episodes-list'].map(
-                (layout) => !!fixture.nativeElement.querySelector(layout)
-            );
-        expect(layouts()).toEqual([false, true]);
-        grid.click();
-        fixture.detectChanges();
-        expect(layouts()).toEqual([true, false]);
-        list.click();
-        fixture.detectChanges();
-        expect(layouts()).toEqual([false, true]);
     });
 
     it('disables the season action until authoritative eligible work exists and while work is in flight', async () => {

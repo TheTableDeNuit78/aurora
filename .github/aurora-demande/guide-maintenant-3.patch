@@ -1,0 +1,13 @@
+diff --git a/apps/electron-backend/src/app/events/epg-guide-window.util.ts b/apps/electron-backend/src/app/events/epg-guide-window.util.ts
+index f49bb17..2bbdb6c 100644
+--- a/apps/electron-backend/src/app/events/epg-guide-window.util.ts
++++ b/apps/electron-backend/src/app/events/epg-guide-window.util.ts
+@@ -87,7 +87,7 @@ export function slackBounds(
+ ): Pick<NormalizedGuideWindow, 'fromSlackIso' | 'toSlackIso'> {
+     return {
+         fromSlackIso: slackIso(fromMs - GUIDE_WINDOW_SLACK_MS),
+-        toSlackIso: slackIso(toMs + GUIDE_WINDOW_SLACK_MS),
++        toSlackIso: slackIso(toMs),
+     };
+ }
+ 

@@ -1,141 +1,130 @@
 {
- "source": "7105f6d25825fda19c9e7f3685aea0d3ae35020b",
+ "source": "64caee79947eca51a51d6a5501c3625ac59e6296",
  "lots": [
-  "f7",
-  "menus-ferment.cjs",
-  "premiere-image.cjs"
+  "f5",
+  "guide-maintenant.json",
+  "guide-ouvert.json"
  ],
- "base": "49b16a6b230945bc55ddbb788a213e2536daef90",
- "copie": "f7",
+ "base": "193185533c402e3cf7597b99bd1af7a2e038f9c2",
+ "copie": "f5",
  "verts": [],
  "fausses": [],
  "petits": {
   "verts": [
-   "apps/web/src/m3-theme.spec.ts",
-   "apps/web/src/styles.dialog-shell.spec.ts",
-   "libs/portal/catalog/feature/src/lib/category-content-view/catalog-card-menu/catalog-card-menu.component.spec.ts"
+   "apps/electron-backend/src/app/events/epg-guide-query.service.spec.ts",
+   "apps/electron-backend/src/app/events/epg-guide.events.spec.ts",
+   "apps/electron-backend/src/app/events/epg-query.service.spec.ts",
+   "apps/electron-backend/src/app/events/epg-query.service.sqlite.spec.ts",
+   "apps/electron-backend/src/app/events/epg-worker.service.database.spec.ts",
+   "apps/electron-backend/src/app/events/epg-worker.service.progress.spec.ts",
+   "apps/electron-backend/src/app/events/epg-worker.service.queue.spec.ts",
+   "apps/electron-backend/src/app/events/epg-worker.service.spec.ts",
+   "apps/electron-backend/src/app/events/epg.events.spec.ts",
+   "apps/web/src/app/app.component.spec.ts"
   ],
   "fausses": [
    {
-    "id": "menus-ferment-1",
+    "id": "guide-maintenant-1",
     "specs": [
-     "apps/web/src/styles.dialog-shell.spec.ts"
+     "apps/electron-backend/src/app/events/epg-query.service.sqlite.spec.ts"
     ],
-    "tombe": "takes a closed menu or list away at once",
-    "dit": "la cause : le menu et la liste gardent le fondu de Material"
+    "tombe": "on air in any time zone without reading the whole history",
+    "dit": "l’heure de début cachée à la base : tout l’historique relu"
    },
    {
-    "id": "menus-ferment-2",
+    "id": "guide-maintenant-2",
     "specs": [
-     "apps/web/src/styles.dialog-shell.spec.ts"
+     "apps/electron-backend/src/app/events/epg-query.service.sqlite.spec.ts"
     ],
-    "tombe": "takes a closed menu or list away at once",
-    "dit": "la liste déroulante oubliée"
+    "tombe": "on air in any time zone without reading the whole history",
+    "dit": "aucune marge avant : l’émission du fuseau -12 h perdue"
    },
    {
-    "id": "menus-ferment-3",
+    "id": "guide-maintenant-3",
     "specs": [
-     "apps/web/src/styles.dialog-shell.spec.ts"
+     "apps/electron-backend/src/app/events/epg-query.service.sqlite.spec.ts"
     ],
-    "tombe": "takes a closed menu or list away at once",
-    "dit": "le menu oublié"
+    "tombe": "on air in any time zone without reading the whole history",
+    "dit": "aucune marge après : l’émission du fuseau +14 h perdue"
    },
    {
-    "id": "menus-ferment-4",
+    "id": "guide-maintenant-4",
     "specs": [
-     "apps/web/src/styles.dialog-shell.spec.ts"
+     "apps/electron-backend/src/app/events/epg-query.service.sqlite.spec.ts"
     ],
-    "tombe": "takes a closed menu or list away at once",
-    "dit": "les 25 ms d’attente du menu gardées"
+    "tombe": "returns the current programme for every channel id",
+    "dit": "deux valeurs de trop pour la base : une grande liste sans aucun programme"
    },
    {
-    "id": "menus-ferment-5",
+    "id": "guide-maintenant-sonde",
     "specs": [
-     "apps/web/src/styles.dialog-shell.spec.ts"
+     "apps/electron-backend/src/app/events/epg-query.service.sqlite.spec.ts"
     ],
-    "tombe": "takes a closed menu or list away at once",
-    "dit": "une sortie de 1 ms : une image de trop"
+    "tombe": "guide probe",
+    "dit": "une sonde, pas un défaut : les temps sont dans le titre tombé"
    },
    {
-    "id": "menus-ferment-6",
+    "id": "guide-ouvert-1",
     "specs": [
-     "apps/web/src/styles.dialog-shell.spec.ts"
+     "apps/electron-backend/src/app/events/epg.events.spec.ts"
     ],
-    "tombe": "takes a closed menu or list away at once",
-    "dit": "plus d’animation du tout : Material attend 200 ms"
+    "tombe": "reads a guide again once it is twelve hours old, the app never closed",
+    "dit": "un guide lu une fois ne se relit plus, comme avant"
    },
    {
-    "id": "premiere-image-1",
+    "id": "guide-ouvert-2",
     "specs": [
-     "apps/web/src/styles.dialog-shell.spec.ts"
+     "apps/electron-backend/src/app/events/epg.events.spec.ts"
     ],
-    "tombe": "opens a dialog, a menu, a list and a toast 16ms in",
-    "dit": "la cause : menu, liste et message partent d’une image vide"
+    "tombe": "reads a guide again once it is twelve hours old, the app never closed",
+    "dit": "l’âge compté depuis le lancement, pas depuis ses données"
    },
    {
-    "id": "premiere-image-2",
+    "id": "guide-ouvert-3",
     "specs": [
-     "apps/web/src/styles.dialog-shell.spec.ts"
+     "apps/web/src/app/app.component.spec.ts"
     ],
-    "tombe": "opens a dialog, a menu, a list and a toast 16ms in",
-    "dit": "le menu oublié"
+    "tombe": "looks at the age of the guide again while the app stays open",
+    "dit": "l’âge regardé seulement au lancement, comme avant"
    },
    {
-    "id": "premiere-image-3",
+    "id": "guide-ouvert-4",
     "specs": [
-     "apps/web/src/styles.dialog-shell.spec.ts"
+     "apps/web/src/app/app.component.spec.ts"
     ],
-    "tombe": "opens a dialog, a menu, a list and a toast 16ms in",
-    "dit": "la liste déroulante oubliée"
+    "tombe": "looks at the age of the guide again while the app stays open",
+    "dit": "après une nuit en veille, une heure d’attente de plus"
    },
    {
-    "id": "premiere-image-4",
+    "id": "guide-ouvert-5",
     "specs": [
-     "apps/web/src/styles.dialog-shell.spec.ts"
+     "apps/web/src/app/app.component.spec.ts"
     ],
-    "tombe": "opens a dialog, a menu, a list and a toast 16ms in",
-    "dit": "le message du bas oublié"
+    "tombe": "looks at the age of the guide again while the app stays open",
+    "dit": "la minuterie jamais arrêtée"
    },
    {
-    "id": "premiere-image-5",
+    "id": "guide-ouvert-6",
     "specs": [
-     "apps/web/src/styles.dialog-shell.spec.ts"
+     "apps/web/src/app/app.component.spec.ts"
     ],
-    "tombe": "opens a dialog, a menu, a list and a toast 16ms in",
-    "dit": "la boîte d’une fenêtre part de sa place basse"
-   },
-   {
-    "id": "premiere-image-6",
-    "specs": [
-     "apps/web/src/styles.dialog-shell.spec.ts"
-    ],
-    "tombe": "opens a dialog, a menu, a list and a toast 16ms in",
-    "dit": "le contenu d’une fenêtre part invisible"
-   },
-   {
-    "id": "premiere-image-7",
-    "specs": [
-     "apps/web/src/styles.dialog-shell.spec.ts"
-    ],
-    "tombe": "opens a dialog, a menu, a list and a toast 16ms in",
-    "dit": "le voile sans sa boîte"
-   },
-   {
-    "id": "premiere-image-8",
-    "specs": [
-     "apps/web/src/styles.dialog-shell.spec.ts"
-    ],
-    "tombe": "opens a dialog, a menu, a list and a toast 16ms in",
-    "dit": "le décalage aussi sur le voile qui part"
+    "tombe": "looks at the age of the guide again while the app stays open",
+    "dit": "les guides des playlists M3U oubliés"
    }
   ],
   "formes": [
-   "apps/electron-backend-e2e/src/aurora-catalog-card-menu.e2e.ts",
-   "apps/electron-backend-e2e/src/material-motion.e2e.ts",
-   "apps/web/src/m3-theme.scss",
-   "apps/web/src/styles.dialog-shell.spec.ts",
-   "apps/web/src/styles.scss",
-   "libs/portal/catalog/feature/src/lib/category-content-view/catalog-card-menu/catalog-card-menu.component.ts"
+   "apps/electron-backend/src/app/events/epg-fetch-operation.ts",
+   "apps/electron-backend/src/app/events/epg-fetch.service.ts",
+   "apps/electron-backend/src/app/events/epg-fetched-sources.ts",
+   "apps/electron-backend/src/app/events/epg-guide-window.util.ts",
+   "apps/electron-backend/src/app/events/epg-query.service.spec.ts",
+   "apps/electron-backend/src/app/events/epg-query.service.sqlite.spec.ts",
+   "apps/electron-backend/src/app/events/epg-query.service.ts",
+   "apps/electron-backend/src/app/events/epg-worker.service.ts",
+   "apps/electron-backend/src/app/events/epg.events.spec.ts",
+   "apps/web/src/app/app.component.spec.ts",
+   "apps/web/src/app/app.component.ts",
+   "apps/web/src/app/services/guide-age-checks.ts"
   ]
  }
 }

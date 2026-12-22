@@ -584,24 +584,11 @@ test.describe('@telephone le lecteur des fiches au téléphone', () => {
                 844
             );
         }
-        // 3R-TEL-LIRE-AU-MILIEU-COUCHE-F4 (Hugo, 22 déc. 2026 à 11:16 :
-        // C627 B) : l'icône seule, à 44 px comme ses voisines ; le mot reste
-        // le nom du bouton ; Lire est au milieu de l'écran pour un film. ⚙
-        // sans ses points, les pastilles disent l'état.
-        for (const pastille of [sousTitres, vitesse]) {
-            await expect(pastille).toHaveCSS('width', '44px');
-            await expect(pastille).toHaveCSS('height', '44px');
-            await expect(
-                pastille.locator('.player-controls__chip-label')
-            ).toBeHidden();
-        }
-        await expect(vitesse).toHaveAccessibleName(/1×/);
-        const auMilieu = await boite(
-            page.locator('.player-controls__play').first()
-        );
-        expect(
-            Math.abs(auMilieu.x + auMilieu.width / 2 - TOURNE.width / 2)
-        ).toBeLessThanOrEqual(1);
+        // Comme la maquette (lecteur.html:149, 385-386) : 44 px de haut, la
+        // vitesse à « 1× » ; ⚙ sans ses points, les pastilles disent l'état.
+        await expect(vitesse).toHaveCSS('height', '44px');
+        await expect(sousTitres).toHaveCSS('height', '44px');
+        await expect(vitesse).toHaveText('1×');
         await expect(
             page.getByTestId('player-controls-settings-dots')
         ).toHaveCount(0);

@@ -1,0 +1,13 @@
+diff --git a/apps/electron-backend/src/app/events/epg-fetched-sources.ts b/apps/electron-backend/src/app/events/epg-fetched-sources.ts
+index 5f3a8b0..b7a3af5 100644
+--- a/apps/electron-backend/src/app/events/epg-fetched-sources.ts
++++ b/apps/electron-backend/src/app/events/epg-fetched-sources.ts
+@@ -17,7 +17,7 @@ export class EpgFetchedSources {
+         const at = this.readAt.get(url);
+         return (
+             at !== undefined &&
+-            Date.now() - at < EPG_FRESHNESS_MAX_AGE_HOURS * 60 * 60 * 1000
++            at > 0
+         );
+     }
+ 

@@ -60,7 +60,6 @@ export function registerShowcaseCases({
         provider: 'xtream' | 'stalker';
         contentType: WritableSignal<string>;
         paginatedContent: WritableSignal<unknown[]>;
-        catalogTitles: WritableSignal<readonly object[]>;
         selectedCategoryTitle: WritableSignal<string | null>;
     } & Parameters<typeof registerShowcaseToolbarCases>[0]['catalog'] &
         Parameters<typeof registerShowcaseTopCases>[0]['catalog'] &
@@ -98,7 +97,6 @@ export function registerShowcaseCases({
         afterEach(() => {
             // The facade stub is shared: the next tests start from an empty page.
             catalog.paginatedContent.set([]);
-            catalog.catalogTitles.set([]);
         });
 
         beforeEach(() => {
@@ -192,10 +190,8 @@ export function registerShowcaseCases({
             });
 
             // An account just added fills the database while Films opens:
-            // its titles arriving tell the showcase to look again. The cards
-            // alone (a sort, a category, a page more) do not: it read the
-            // database again at each, for the same titles (5-FILMS-F3).
-            it('tells the showcase when the catalogue changes, not the cards, the component loaded once', async () => {
+            // the cards arriving tell the showcase to look again.
+            it('tells the showcase when the cards change, the component loaded once', async () => {
                 await render();
                 const revision = () =>
                     query('.test-showcase')?.getAttribute('data-revision');
@@ -211,15 +207,20 @@ export function registerShowcaseCases({
                     { xtream_id: 2, category_id: 5, title: 'Next', added: now },
                 ]);
                 await render();
-                expect(revision()).toBe('1');
 
-                catalog.catalogTitles.set([{ xtream_id: 1 }, { xtream_id: 2 }]);
-                await render();
                 expect(revision()).toBe('2');
 
-                // A category hidden: as many titles, another list — the
-                // showcase looks again too.
-                catalog.catalogTitles.set([{ xtream_id: 3 }, { xtream_id: 2 }]);
+                // A category hidden reloads the first page: as many cards,
+                // another list — the showcase looks again too.
+                catalog.paginatedContent.set([
+                    {
+                        xtream_id: 3,
+                        category_id: 6,
+                        title: 'Other',
+                        added: now,
+                    },
+                    { xtream_id: 2, category_id: 5, title: 'Next', added: now },
+                ]);
                 await render();
                 expect(revision()).toBe('3');
                 expect(loader).toHaveBeenCalledTimes(1);

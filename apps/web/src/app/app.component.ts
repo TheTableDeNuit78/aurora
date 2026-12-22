@@ -1,5 +1,6 @@
 import { startAppMenuActions } from './services/app-menu-actions';
 import { startHiddenToTrayPause } from './services/hidden-to-tray-pause';
+import { startGuideAgeChecks } from './services/guide-age-checks';
 import {
     Component,
     effect,
@@ -120,6 +121,12 @@ export class AppComponent implements OnInit {
     constructor() {
         startAppMenuActions();
         startHiddenToTrayPause();
+        startGuideAgeChecks(
+            () =>
+                void this.fetchStaleEpgData(
+                    this.epgSources.getFetchableSourceUrls()
+                )
+        );
         syncDocumentLanguage();
 
         // Playlist files the OS asked us to open (command line argument, file
@@ -178,8 +185,7 @@ export class AppComponent implements OnInit {
                     // The switch re-renders every date with the new locale;
                     // its data is a lazy chunk that must be registered first.
                     void this.dateLocales.use(resolvedLang);
-                    if (this.epgBridge.supportsImport)
-                        void this.fetchStaleEpgData();
+                    void this.fetchStaleEpgData();
                 }
             });
     }
@@ -187,10 +193,16 @@ export class AppComponent implements OnInit {
     /**
      * Fetches EPG data only for URLs that have stale or missing data.
      * Data is considered fresh if updated within the last 12 hours.
+     * The playlists' own guides are read at the launch by the M3U effects.
      */
-    private async fetchStaleEpgData(): Promise<void> {
+    private async fetchStaleEpgData(
+        playlistGuides: string[] = []
+    ): Promise<void> {
+        if (!this.epgBridge.supportsImport) return;
         await this.settingsStore.loadSettings();
-        const urls = this.settingsStore.epgUrl();
+        const urls = [
+            ...new Set([...this.settingsStore.epgUrl(), ...playlistGuides]),
+        ];
         if (urls.length === 0) return;
 
         const revision = this.epgSources.revision();

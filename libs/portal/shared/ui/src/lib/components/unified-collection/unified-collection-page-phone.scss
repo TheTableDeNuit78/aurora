@@ -47,13 +47,8 @@
         display: none;
     }
 
-    // The sort (`favoris.html:68`, `.bouton.petit`): 36px, corners of 14px,
-    // its icon 20px in the middle. Without its padding, Material's icon
-    // button sets the icon on the text line, 3px too high: hence the flex.
+    // The sort (`favoris.html:68`, `.bouton.petit`): 36px, corners of 14px.
     .favorites-sort-button {
-        display: inline-flex;
-        align-items: center;
-        justify-content: center;
         width: 50px;
         height: 36px;
         padding: 0;
@@ -61,11 +56,6 @@
         border-radius: 14px;
         background: #1f1f2a;
         color: #f1f1f5;
-
-        mat-icon {
-            width: 20px;
-            height: 20px;
-        }
     }
 
     // `.outils`: the field on its own line, then the kinds (12px apart).
