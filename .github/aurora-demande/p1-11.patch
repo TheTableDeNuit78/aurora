@@ -1,13 +1,13 @@
-diff --git a/libs/portal/stalker/feature/src/lib/stalker-search/stalker-search.component.ts b/libs/portal/stalker/feature/src/lib/stalker-search/stalker-search.component.ts
-index ce0a5a787..d7ad046c0 100644
---- a/libs/portal/stalker/feature/src/lib/stalker-search/stalker-search.component.ts
-+++ b/libs/portal/stalker/feature/src/lib/stalker-search/stalker-search.component.ts
-@@ -274,7 +274,7 @@ export class StalkerSearchComponent {
-                 }
-                 const item = origin.item as StalkerVodSource;
-                 this.selectItem(item);
--                this.savedResultsScrollTop = origin.search.scrollTop;
-+                this.savedResultsScrollTop = 0;
-             });
-         });
- 
+diff --git a/libs/ui/playback/src/lib/web-video-support/mpegts-live-recovery.ts b/libs/ui/playback/src/lib/web-video-support/mpegts-live-recovery.ts
+index d3958a8ee..d2a8790ee 100644
+--- a/libs/ui/playback/src/lib/web-video-support/mpegts-live-recovery.ts
++++ b/libs/ui/playback/src/lib/web-video-support/mpegts-live-recovery.ts
+@@ -68,7 +68,7 @@ export interface MpegTsLiveRecoveryInput {
+ export function decideMpegTsLiveRecovery(
+     input: MpegTsLiveRecoveryInput
+ ): MpegTsLiveRecoveryAction {
+-    if (!input.isLive || !input.played) {
++    if (!input.isLive) {
+         return { kind: 'give-up' };
+     }
+     if (input.event === 'end') {

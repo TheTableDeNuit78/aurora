@@ -1,0 +1,15 @@
+diff --git a/libs/portal/stalker/feature/src/lib/stalker-catalog-detail/stalker-catalog-detail.component.ts b/libs/portal/stalker/feature/src/lib/stalker-catalog-detail/stalker-catalog-detail.component.ts
+index d690ccd5e..368ea8bd6 100644
+--- a/libs/portal/stalker/feature/src/lib/stalker-catalog-detail/stalker-catalog-detail.component.ts
++++ b/libs/portal/stalker/feature/src/lib/stalker-catalog-detail/stalker-catalog-detail.component.ts
+@@ -334,7 +334,9 @@ export class StalkerCatalogDetailComponent implements OnDestroy {
+         currentTime: number;
+         duration: number;
+     }): void {
+-        this.positionWriter.handleTimeUpdate(event);
++        if (event.currentTime < event.duration * 0.9) {
++            this.positionWriter.handleTimeUpdate(event);
++        }
+     }
+ 
+     closeInlinePlayer(): void {

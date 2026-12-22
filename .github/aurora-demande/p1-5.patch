@@ -1,13 +1,13 @@
-diff --git a/libs/playlist/m3u/feature-player/src/lib/m3u-vod-detail/m3u-vod-detail.component.ts b/libs/playlist/m3u/feature-player/src/lib/m3u-vod-detail/m3u-vod-detail.component.ts
-index 0935d00b3..90af13deb 100644
---- a/libs/playlist/m3u/feature-player/src/lib/m3u-vod-detail/m3u-vod-detail.component.ts
-+++ b/libs/playlist/m3u/feature-player/src/lib/m3u-vod-detail/m3u-vod-detail.component.ts
-@@ -182,7 +182,7 @@ export class M3uVodDetailComponent {
-     });
-     readonly directorNames = computed(() =>
-         (this.tmdb()?.credits?.crew ?? [])
--            .filter((member) => member.job === 'Director')
-+            .filter((member) => member.job === 'Directing')
-             .map((member) => member.name)
-     );
-     readonly directorMembers = computed(() =>
+diff --git a/libs/portal/stalker/feature/src/lib/stalker-live-stream-layout/stalker-live-stream-layout.component.ts b/libs/portal/stalker/feature/src/lib/stalker-live-stream-layout/stalker-live-stream-layout.component.ts
+index 38facbf1e..e6473e4e5 100644
+--- a/libs/portal/stalker/feature/src/lib/stalker-live-stream-layout/stalker-live-stream-layout.component.ts
++++ b/libs/portal/stalker/feature/src/lib/stalker-live-stream-layout/stalker-live-stream-layout.component.ts
+@@ -1170,7 +1170,7 @@ export class StalkerLiveStreamLayoutComponent
+ 
+     setOverviewSortMode(mode: PortalChannelSortMode): void {
+         this.overviewSortMode.set(mode);
+-        persistPortalChannelSortMode(OVERVIEW_SORT_STORAGE_KEY, mode);
++        persistPortalChannelSortMode(OVERVIEW_SORT_STORAGE_KEY, 'server');
+     }
+ 
+     onLiveEpgPanelCollapsedChange(collapsed: boolean): void {

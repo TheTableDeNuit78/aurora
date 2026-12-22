@@ -1,0 +1,13 @@
+diff --git a/libs/ui/playback/src/lib/web-video-support/web-video-external-subtitles.ts b/libs/ui/playback/src/lib/web-video-support/web-video-external-subtitles.ts
+index 25e18e2de..807a69bd4 100644
+--- a/libs/ui/playback/src/lib/web-video-support/web-video-external-subtitles.ts
++++ b/libs/ui/playback/src/lib/web-video-support/web-video-external-subtitles.ts
+@@ -185,8 +185,6 @@ export class WebVideoExternalSubtitles {
+             if (track?.mode !== 'showing') {
+                 continue;
+             }
+-            track.mode = 'hidden';
+-            track.mode = 'showing';
+         }
+     }
+ 

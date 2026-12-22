@@ -1,0 +1,12 @@
+diff --git a/libs/ui/styles/_portal-sidebar.scss b/libs/ui/styles/_portal-sidebar.scss
+index 056f71dc5..8959af48b 100644
+--- a/libs/ui/styles/_portal-sidebar.scss
++++ b/libs/ui/styles/_portal-sidebar.scss
+@@ -20,6 +20,7 @@
+     flex-shrink: 0; // Prevent sidebar from shrinking
+ 
+     .sidebar-header {
++        margin-right: 6px;
+         padding: 8px 12px;
+         background: var(
+             --app-widget-header-bg,

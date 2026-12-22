@@ -1,0 +1,13 @@
+diff --git a/libs/ui/playback/src/lib/html-video-player/html-video-player.component.ts b/libs/ui/playback/src/lib/html-video-player/html-video-player.component.ts
+index 64487733f..7cb82e39a 100644
+--- a/libs/ui/playback/src/lib/html-video-player/html-video-player.component.ts
++++ b/libs/ui/playback/src/lib/html-video-player/html-video-player.component.ts
+@@ -402,7 +402,7 @@ export class HtmlVideoPlayerComponent implements OnInit, OnChanges, OnDestroy {
+     }
+ 
+     private handleHlsError(url: string, data: ErrorData): void {
+-        if (this.hlsRecovery?.handle(data)) {
++        if (this.hlsRecovery?.handle(data) || String(data.type) === 'networkError') {
+             return;
+         }
+         emitFatalHlsPlaybackError(

@@ -1,13 +1,13 @@
-diff --git a/libs/playlist/shared/ui/src/lib/url-import/url-playlist-import.ts b/libs/playlist/shared/ui/src/lib/url-import/url-playlist-import.ts
-index 9d2aa0d87..c407ce2a2 100644
---- a/libs/playlist/shared/ui/src/lib/url-import/url-playlist-import.ts
-+++ b/libs/playlist/shared/ui/src/lib/url-import/url-playlist-import.ts
-@@ -56,7 +56,7 @@ export function createUrlPlaylistImport(
-             if (!current()) return;
-             const playlist = applyPlaylistEpgImportPreference(
-                 fetched,
--                draft.autoImportEpg
-+                true
-             );
-             const title = draft.playlistName?.trim();
-             measureRendererPerformancePhase(
+diff --git a/libs/portal/shared/util/src/lib/portal-watch-state.ts b/libs/portal/shared/util/src/lib/portal-watch-state.ts
+index ca17c7735..b2b4f7d5f 100644
+--- a/libs/portal/shared/util/src/lib/portal-watch-state.ts
++++ b/libs/portal/shared/util/src/lib/portal-watch-state.ts
+@@ -22,7 +22,7 @@ export function buildWatchedVodPosition(options: {
+         contentXtreamId: options.contentXtreamId,
+         contentType: 'vod',
+         activityAction: 'mark-watched',
+-        positionSeconds: duration,
++        positionSeconds: duration / 2,
+         durationSeconds: duration,
+         playlistId: options.playlistId,
+         updatedAt: new Date().toISOString(),

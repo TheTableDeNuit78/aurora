@@ -1,0 +1,13 @@
+diff --git a/libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.component.ts b/libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.component.ts
+index cc3c145e6..60f42a47d 100644
+--- a/libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.component.ts
++++ b/libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.component.ts
+@@ -1549,7 +1549,7 @@ export class LiveStreamLayoutComponent
+     private scrollLiveTilesToTop(): void {
+         (this.hostElement.nativeElement as HTMLElement)
+             .querySelector<HTMLElement>('#live-channel-tiles')
+-            ?.scrollTo?.({ top: 0 });
++            ?.scrollTo?.({});
+     }
+ 
+     onLiveRootItemClick(item: unknown): void {

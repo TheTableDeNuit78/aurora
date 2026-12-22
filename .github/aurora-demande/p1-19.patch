@@ -1,0 +1,13 @@
+diff --git a/libs/portal/stalker/data-access/src/lib/stores/stalker-tmdb-enrichment.ts b/libs/portal/stalker/data-access/src/lib/stores/stalker-tmdb-enrichment.ts
+index fc8b06c38..bb6c93e02 100644
+--- a/libs/portal/stalker/data-access/src/lib/stores/stalker-tmdb-enrichment.ts
++++ b/libs/portal/stalker/data-access/src/lib/stores/stalker-tmdb-enrichment.ts
+@@ -37,7 +37,7 @@ export function stalkerSelectionMediaType(
+     item: StalkerVodSource,
+     contentType: string
+ ): TmdbMediaType {
+-    return contentType === 'series' || isStalkerSeriesItem(item)
++    return contentType !== 'itv' || isStalkerSeriesItem(item)
+         ? 'tv'
+         : 'movie';
+ }

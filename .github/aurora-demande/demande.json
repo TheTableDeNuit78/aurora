@@ -1,58 +1,97 @@
 {
- "source": "4a787a7b44929f70cfdc2b908f57b81db9eb7eaf",
+ "source": "eaf9220b9c14983b1285adb2a9944c12f04d8ad3",
  "lots": [
-  "058ba9955e..4a787a7b44"
+  "4a787a7b44..eaf9220b9c"
  ],
  "verts": [
   {
-   "e2e": "apps/web-e2e/src/m3u-epg-import.e2e.ts",
+   "e2e": "apps/web-e2e/src/age-ratings.e2e.ts",
    "sorte": "web",
    "telephone": false
   },
   {
-   "e2e": "apps/web-e2e/src/m3u-movie-details.e2e.ts",
+   "e2e": "apps/web-e2e/src/hls-live-recovery.e2e.ts",
    "sorte": "web",
    "telephone": false
   },
   {
-   "e2e": "apps/web-e2e/src/player-controls-keyboard.e2e.ts",
+   "e2e": "apps/web-e2e/src/mpegts-live-recovery.e2e.ts",
    "sorte": "web",
    "telephone": false
   },
   {
-   "e2e": "apps/web-e2e/src/stalker-similar.e2e.ts",
+   "e2e": "apps/web-e2e/src/stalker-live-overview.e2e.ts",
+   "sorte": "web",
+   "telephone": false
+  },
+  {
+   "e2e": "apps/web-e2e/src/stalker-watched-badges.e2e.ts",
+   "sorte": "web",
+   "telephone": false
+  },
+  {
+   "e2e": "apps/web-e2e/src/xtream-live-sidebar.e2e.ts",
+   "sorte": "web",
+   "telephone": false
+  },
+  {
+   "e2e": "apps/web-e2e/src/xtream-provider-epg.e2e.ts",
    "sorte": "web",
    "telephone": false
   }
  ],
  "fausses": [
   {
-   "id": "v1-m3u-epg-import",
-   "e2e": "apps/web-e2e/src/m3u-epg-import.e2e.ts",
+   "id": "v1-age-ratings",
+   "e2e": "apps/web-e2e/src/age-ratings.e2e.ts",
    "sorte": "web",
    "telephone": false,
    "nom": "",
    "lieu": null
   },
   {
-   "id": "v1-m3u-movie-details",
-   "e2e": "apps/web-e2e/src/m3u-movie-details.e2e.ts",
+   "id": "v1-hls-live-recovery",
+   "e2e": "apps/web-e2e/src/hls-live-recovery.e2e.ts",
    "sorte": "web",
    "telephone": false,
    "nom": "",
    "lieu": null
   },
   {
-   "id": "v1-player-controls-keyboard",
-   "e2e": "apps/web-e2e/src/player-controls-keyboard.e2e.ts",
+   "id": "v1-mpegts-live-recovery",
+   "e2e": "apps/web-e2e/src/mpegts-live-recovery.e2e.ts",
    "sorte": "web",
    "telephone": false,
    "nom": "",
    "lieu": null
   },
   {
-   "id": "v1-stalker-similar",
-   "e2e": "apps/web-e2e/src/stalker-similar.e2e.ts",
+   "id": "v1-stalker-live-overview",
+   "e2e": "apps/web-e2e/src/stalker-live-overview.e2e.ts",
+   "sorte": "web",
+   "telephone": false,
+   "nom": "",
+   "lieu": null
+  },
+  {
+   "id": "v1-stalker-watched-badges",
+   "e2e": "apps/web-e2e/src/stalker-watched-badges.e2e.ts",
+   "sorte": "web",
+   "telephone": false,
+   "nom": "",
+   "lieu": null
+  },
+  {
+   "id": "v1-xtream-live-sidebar",
+   "e2e": "apps/web-e2e/src/xtream-live-sidebar.e2e.ts",
+   "sorte": "web",
+   "telephone": false,
+   "nom": "",
+   "lieu": null
+  },
+  {
+   "id": "v1-xtream-provider-epg",
+   "e2e": "apps/web-e2e/src/xtream-provider-epg.e2e.ts",
    "sorte": "web",
    "telephone": false,
    "nom": "",
@@ -60,146 +99,206 @@
   },
   {
    "id": "p1-0",
-   "e2e": "apps/web-e2e/src/player-controls-keyboard.e2e.ts",
+   "e2e": "apps/web-e2e/src/xtream-provider-epg.e2e.ts",
    "sorte": "web",
    "telephone": false,
-   "nom": "player-controls-keyboard, la puce : une vitesse changée ne se voit plus",
+   "nom": "xtream-provider-epg, la liste : le guide court des rangées ne se demande plus",
    "lieu": {
-    "fichier": "apps/web-e2e/src/player-controls-keyboard.e2e.ts",
-    "de": 181,
-    "a": 226
+    "fichier": "apps/web-e2e/src/xtream-provider-epg.e2e.ts",
+    "de": 420,
+    "a": 455
    }
   },
   {
    "id": "p1-1",
-   "e2e": "apps/web-e2e/src/player-controls-keyboard.e2e.ts",
+   "e2e": "apps/web-e2e/src/xtream-provider-epg.e2e.ts",
    "sorte": "web",
    "telephone": false,
-   "nom": "player-controls-keyboard, le clavier : les flèches butent au bout des vitesses",
+   "nom": "xtream-provider-epg, le favori : la lecture attend le guide",
    "lieu": {
-    "fichier": "apps/web-e2e/src/player-controls-keyboard.e2e.ts",
-    "de": 226,
-    "a": 380
+    "fichier": "apps/web-e2e/src/xtream-provider-epg.e2e.ts",
+    "de": 455,
+    "a": 527
    }
   },
   {
-   "id": "p1-2",
-   "e2e": "apps/web-e2e/src/player-controls-keyboard.e2e.ts",
+   "id": "p1-3",
+   "e2e": "apps/web-e2e/src/stalker-live-overview.e2e.ts",
    "sorte": "web",
    "telephone": false,
-   "nom": "player-controls-keyboard, la feuille : le point violet oublie la vitesse",
+   "nom": "stalker-live-overview, l’attente : ses mots ne sont plus annoncés",
    "lieu": {
-    "fichier": "apps/web-e2e/src/player-controls-keyboard.e2e.ts",
-    "de": 380,
-    "a": 430
+    "fichier": "apps/web-e2e/src/stalker-live-overview.e2e.ts",
+    "de": 155,
+    "a": 202
    }
   },
   {
    "id": "p1-4",
-   "e2e": "apps/web-e2e/src/m3u-movie-details.e2e.ts",
+   "e2e": "apps/web-e2e/src/stalker-live-overview.e2e.ts",
    "sorte": "web",
    "telephone": false,
-   "nom": "m3u-movie-details, TMDB jamais allumé : la fiche s’ouvre quand même",
+   "nom": "stalker-live-overview, les programmes : la liste montre le nom de la chaîne à leur place",
    "lieu": {
-    "fichier": "apps/web-e2e/src/m3u-movie-details.e2e.ts",
-    "de": 287,
-    "a": 294
+    "fichier": "apps/web-e2e/src/stalker-live-overview.e2e.ts",
+    "de": 202,
+    "a": 300
    }
   },
   {
    "id": "p1-5",
-   "e2e": "apps/web-e2e/src/m3u-movie-details.e2e.ts",
+   "e2e": "apps/web-e2e/src/stalker-live-overview.e2e.ts",
    "sorte": "web",
    "telephone": false,
-   "nom": "m3u-movie-details, la fiche : le réalisateur manque",
+   "nom": "stalker-live-overview, le tri : il n’est plus gardé",
    "lieu": {
-    "fichier": "apps/web-e2e/src/m3u-movie-details.e2e.ts",
-    "de": 294,
-    "a": 356
-   }
-  },
-  {
-   "id": "p1-6",
-   "e2e": "apps/web-e2e/src/m3u-movie-details.e2e.ts",
-   "sorte": "web",
-   "telephone": false,
-   "nom": "m3u-movie-details, TMDB allumé : un épisode prend la fiche d’un film",
-   "lieu": {
-    "fichier": "apps/web-e2e/src/m3u-movie-details.e2e.ts",
-    "de": 356,
-    "a": 360
+    "fichier": "apps/web-e2e/src/stalker-live-overview.e2e.ts",
+    "de": 300,
+    "a": 338
    }
   },
   {
    "id": "p1-7",
-   "e2e": "apps/web-e2e/src/m3u-movie-details.e2e.ts",
+   "e2e": "apps/web-e2e/src/hls-live-recovery.e2e.ts",
    "sorte": "web",
    "telephone": false,
-   "nom": "m3u-movie-details, le volume : « Lire » reprend celui d’avant",
+   "nom": "hls-live-recovery, en pleine lecture : la chaîne refusée ne revient plus",
    "lieu": {
-    "fichier": "apps/web-e2e/src/m3u-movie-details.e2e.ts",
-    "de": 360,
-    "a": 433
+    "fichier": "apps/web-e2e/src/hls-live-recovery.e2e.ts",
+    "de": 153,
+    "a": 188
    }
   },
   {
-   "id": "p1-8",
-   "e2e": "apps/web-e2e/src/m3u-movie-details.e2e.ts",
+   "id": "p1-9",
+   "e2e": "apps/web-e2e/src/mpegts-live-recovery.e2e.ts",
    "sorte": "web",
    "telephone": false,
-   "nom": "m3u-movie-details, Retour pendant la lecture : la liste se quitte, le lecteur avec",
+   "nom": "mpegts-live-recovery, coupée : la chaîne ne revient plus",
    "lieu": {
-    "fichier": "apps/web-e2e/src/m3u-movie-details.e2e.ts",
-    "de": 433,
-    "a": 473
+    "fichier": "apps/web-e2e/src/mpegts-live-recovery.e2e.ts",
+    "de": 295,
+    "a": 311
    }
   },
   {
    "id": "p1-10",
-   "e2e": "apps/web-e2e/src/stalker-similar.e2e.ts",
+   "e2e": "apps/web-e2e/src/mpegts-live-recovery.e2e.ts",
    "sorte": "web",
    "telephone": false,
-   "nom": "stalker-similar, depuis une série : ses semblables ne se trouvent plus parmi les films",
+   "nom": "mpegts-live-recovery, fermée : la chaîne se fige",
    "lieu": {
-    "fichier": "apps/web-e2e/src/stalker-similar.e2e.ts",
-    "de": 258,
-    "a": 341
+    "fichier": "apps/web-e2e/src/mpegts-live-recovery.e2e.ts",
+    "de": 311,
+    "a": 321
    }
   },
   {
    "id": "p1-11",
-   "e2e": "apps/web-e2e/src/stalker-similar.e2e.ts",
+   "e2e": "apps/web-e2e/src/mpegts-live-recovery.e2e.ts",
    "sorte": "web",
    "telephone": false,
-   "nom": "stalker-similar, depuis la recherche : la liste revient en haut",
+   "nom": "mpegts-live-recovery, refusée avant d’avoir joué : redemandée au lieu de le dire",
    "lieu": {
-    "fichier": "apps/web-e2e/src/stalker-similar.e2e.ts",
-    "de": 258,
-    "a": 341
+    "fichier": "apps/web-e2e/src/mpegts-live-recovery.e2e.ts",
+    "de": 321,
+    "a": 335
    }
   },
   {
    "id": "p1-13",
-   "e2e": "apps/web-e2e/src/m3u-epg-import.e2e.ts",
+   "e2e": "apps/web-e2e/src/stalker-watched-badges.e2e.ts",
    "sorte": "web",
    "telephone": false,
-   "nom": "m3u-epg-import, par adresse : le guide refusé est gardé allumé",
+   "nom": "stalker-watched-badges, à la main : « vu » n’écrit que la moitié du film",
    "lieu": {
-    "fichier": "apps/web-e2e/src/m3u-epg-import.e2e.ts",
-    "de": 100,
-    "a": 166
+    "fichier": "apps/web-e2e/src/stalker-watched-badges.e2e.ts",
+    "de": 35,
+    "a": 94
    }
   },
   {
-   "id": "p1-14",
-   "e2e": "apps/web-e2e/src/m3u-epg-import.e2e.ts",
+   "id": "p1-15",
+   "e2e": "apps/web-e2e/src/age-ratings.e2e.ts",
    "sorte": "web",
    "telephone": false,
-   "nom": "m3u-epg-import, par texte : le guide refusé est gardé allumé",
+   "nom": "age-ratings, le pays : il dépend de TMDB",
    "lieu": {
-    "fichier": "apps/web-e2e/src/m3u-epg-import.e2e.ts",
-    "de": 167,
-    "a": 197
+    "fichier": "apps/web-e2e/src/age-ratings.e2e.ts",
+    "de": 35,
+    "a": 56
+   }
+  },
+  {
+   "id": "p1-16",
+   "e2e": "apps/web-e2e/src/age-ratings.e2e.ts",
+   "sorte": "web",
+   "telephone": false,
+   "nom": "age-ratings, l’âge du fournisseur : ignoré pour un autre pays que le sien",
+   "lieu": {
+    "fichier": "apps/web-e2e/src/age-ratings.e2e.ts",
+    "de": 56,
+    "a": 68
+   }
+  },
+  {
+   "id": "p1-17",
+   "e2e": "apps/web-e2e/src/age-ratings.e2e.ts",
+   "sorte": "web",
+   "telephone": false,
+   "nom": "age-ratings, les séries : leur âge n’est plus lu chez TMDB",
+   "lieu": {
+    "fichier": "apps/web-e2e/src/age-ratings.e2e.ts",
+    "de": 68,
+    "a": 139
+   }
+  },
+  {
+   "id": "p1-18",
+   "e2e": "apps/web-e2e/src/age-ratings.e2e.ts",
+   "sorte": "web",
+   "telephone": false,
+   "nom": "age-ratings, les films : leur âge n’est plus lu chez TMDB",
+   "lieu": {
+    "fichier": "apps/web-e2e/src/age-ratings.e2e.ts",
+    "de": 68,
+    "a": 139
+   }
+  },
+  {
+   "id": "p1-19",
+   "e2e": "apps/web-e2e/src/age-ratings.e2e.ts",
+   "sorte": "web",
+   "telephone": false,
+   "nom": "age-ratings, le portail, un film : cherché parmi les séries",
+   "lieu": {
+    "fichier": "apps/web-e2e/src/age-ratings.e2e.ts",
+    "de": 149,
+    "a": 183
+   }
+  },
+  {
+   "id": "p1-20",
+   "e2e": "apps/web-e2e/src/age-ratings.e2e.ts",
+   "sorte": "web",
+   "telephone": false,
+   "nom": "age-ratings, le portail, une série : cherchée parmi les films",
+   "lieu": {
+    "fichier": "apps/web-e2e/src/age-ratings.e2e.ts",
+    "de": 149,
+    "a": 183
+   }
+  },
+  {
+   "id": "p1-22",
+   "e2e": "apps/web-e2e/src/xtream-live-sidebar.e2e.ts",
+   "sorte": "web",
+   "telephone": false,
+   "nom": "xtream-live-sidebar, une catégorie garde le défilement de l’autre",
+   "lieu": {
+    "fichier": "apps/web-e2e/src/xtream-live-sidebar.e2e.ts",
+    "de": 29,
+    "a": 54
    }
   }
  ]

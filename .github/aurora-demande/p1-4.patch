@@ -1,13 +1,13 @@
-diff --git a/libs/playlist/m3u/feature-player/src/lib/video-player/video-player.component.ts b/libs/playlist/m3u/feature-player/src/lib/video-player/video-player.component.ts
-index 4e443c62e..14e499d3c 100644
---- a/libs/playlist/m3u/feature-player/src/lib/video-player/video-player.component.ts
-+++ b/libs/playlist/m3u/feature-player/src/lib/video-player/video-player.component.ts
-@@ -365,7 +365,7 @@ export class VideoPlayerComponent
-     private opensMovieDetail(channel: Channel): boolean {
-         return (
-             this.settingsStore.m3uVodDetails?.() !== false &&
--            this.tmdbEnrichment.isEnabled() &&
-+            this.tmdbEnrichment.isEnabled() !== undefined &&
-             isLikelyM3uMovie(channel)
-         );
-     }
+diff --git a/libs/portal/shared/ui/src/lib/components/grid-list/grid-list.component.html b/libs/portal/shared/ui/src/lib/components/grid-list/grid-list.component.html
+index 1664e3b76..c60af442a 100644
+--- a/libs/portal/shared/ui/src/lib/components/grid-list/grid-list.component.html
++++ b/libs/portal/shared/ui/src/lib/components/grid-list/grid-list.component.html
+@@ -177,7 +177,7 @@
+                             &ngsp;<span
+                                 class="channel-row-now"
+                                 [attr.title]="program.title"
+-                                >{{ program.title }}</span
++                                >{{ tile.name }}</span
+                             >
+                         }
+                     </span>

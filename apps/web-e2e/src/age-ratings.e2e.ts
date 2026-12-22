@@ -27,151 +27,162 @@ test.beforeEach(async ({ page }) => {
     await configureMockProviderBackend(page);
 });
 
-test('@web @metadata age-rating country saves independently of TMDB', async ({
-    page,
-}) => {
-    await setAgeRatingCountry(page, 'DE');
-    await page.reload();
-    await expect(
-        page.locator('[data-test-id="age-rating-country"]')
-    ).toContainText('Germany');
-    await expect(
-        page.locator('[data-test-id="tmdb-enabled"] [role="switch"]')
-    ).not.toBeChecked();
-    await expect(page.locator('[data-test-id="tmdb-api-key"]')).toHaveCount(0);
-});
-
-for (const type of ['vod', 'series'] as const) {
-    test(`@web @metadata Xtream ${type} shows age classifications and region fallback`, async ({
-        page,
-        request,
-    }) => {
-        test.setTimeout(90_000);
-        await request.post(`${XTREAM_SERVER}/reset?username=user1&password=pass1`);
-        const tmdb = await interceptAgeRatingTmdb(page);
-        await setAgeRatingCountry(page, 'DE', true);
-        await interceptXtreamRequests(page);
-        await page.goto('/');
-        await addXtreamPortal(page);
-        if (type === 'series')
-            await page.goto(page.url().replace(/\/vod.*$/, '/series'));
-        await expect(page.locator('.category-item').nth(1)).toBeVisible();
-        await page.locator('.category-item').nth(1).click();
-        await page.locator('app-grid-list mat-card').first().click();
-        await expect(page.locator('app-content-hero')).toContainText(
-            'A fictional metadata fixture'
-        );
-        await expect(ageRating(page)).toHaveText(
-            type === 'vod' ? '12 · DE' : '16 · DE'
-        );
-        const detailUrl = page.url();
-        // Season details load in the background; region changes must reuse
-        // the search and classification metadata, independent of that work.
-        const before = tmdb.classificationRequests();
-        expect(tmdb.mediaTypes).toContain(type === 'vod' ? 'movie' : 'tv');
-        await setAgeRatingCountry(page, 'FR');
-        // Back from a settings page is their summary, then the detail.
-        const back = page.locator('[data-test-id="workspace-header-back"]');
-        await back.click();
-        await expect(page).toHaveURL(/\/workspace\/settings\/overview$/);
-        await back.click();
-        await expect(page).toHaveURL(detailUrl);
-        await expect(ageRating(page)).toHaveText(
-            type === 'vod' ? 'PG-13 · US' : 'TV-14 · US'
-        );
-        expect(tmdb.classificationRequests()).toBe(before);
-        const button = ageRating(page).getByRole('button');
-        await button.focus();
-        await expect(button).toHaveAttribute(
-            'aria-label',
-            /No classification for France/
-        );
-        await button.press('Enter');
-        const ratingTooltip = page
-            .locator('.mat-mdc-tooltip-show')
-            .filter({ hasText: 'Age classification:' });
-        await expect(ratingTooltip).toContainText('Source: TMDB');
-        await button.press('Enter');
-        await expect(ratingTooltip).toBeHidden();
-        if (type === 'vod') {
-            for (const theme of ['Aurora'] as const) {
-                await setAgeRatingTheme(page, theme, detailUrl);
-                await expect(ageRating(page)).toHaveText('PG-13 · US');
-                await page.locator('app-portal-detail-shell').screenshot({
-                    animations: 'disabled',
-                    path: test
-                        .info()
-                        .outputPath(`age-rating-${theme.toLowerCase()}.png`),
-                });
-            }
-            await page.setViewportSize({ width: 700, height: 800 });
-            await expect(ageRating(page)).toBeVisible();
-            await page.screenshot({
-                animations: 'disabled',
-                path: test.info().outputPath('age-rating-narrow.png'),
-            });
-        }
-    });
-}
-
-test('@web @metadata provider age rating is available without TMDB opt-in', async ({
+test('@web @metadata Xtream age classifications: the country kept without TMDB, the provider’s own rating, then those of series and movies with their region fallback', async ({
     page,
     request,
 }) => {
+    test.setTimeout(180_000);
+    await test.step('the country saves independently of TMDB', async () => {
+        await setAgeRatingCountry(page, 'DE');
+        await page.reload();
+        await expect(
+            page.locator('[data-test-id="age-rating-country"]')
+        ).toContainText('Germany');
+        await expect(
+            page.locator('[data-test-id="tmdb-enabled"] [role="switch"]')
+        ).not.toBeChecked();
+        await expect(page.locator('[data-test-id="tmdb-api-key"]')).toHaveCount(
+            0
+        );
+    });
+
     await request.post(`${XTREAM_SERVER}/reset?username=user1&password=pass1`);
     const tmdb = await interceptAgeRatingTmdb(page);
-    await setAgeRatingCountry(page, 'DE');
     await interceptXtreamRequests(page);
     await page.goto('/');
     await addXtreamPortal(page);
-    await page.locator('.category-item').nth(1).click();
-    await page.locator('app-grid-list mat-card').first().click();
-    await expect(ageRating(page)).toHaveText('PG-13 · US');
-    await expect(ageRating(page).getByRole('button')).toHaveAttribute(
-        'aria-label',
-        /Source: Provider/
-    );
-    expect(tmdb.requests()).toBe(0);
+    const portalUrl = page.url();
+
+    await test.step('the provider age rating is available without TMDB opt-in', async () => {
+        await page.locator('.category-item').nth(1).click();
+        await page.locator('app-grid-list mat-card').first().click();
+        await expect(ageRating(page)).toHaveText('PG-13 · US');
+        await expect(ageRating(page).getByRole('button')).toHaveAttribute(
+            'aria-label',
+            /Source: Provider/
+        );
+        expect(tmdb.requests()).toBe(0);
+    });
+
+    for (const type of ['series', 'vod'] as const) {
+        await test.step(`Xtream ${type} shows age classifications and region fallback`, async () => {
+            // From France back to Germany, TMDB on from the first of the two.
+            await setAgeRatingCountry(page, 'DE', true);
+            await page.goto(
+                type === 'series'
+                    ? portalUrl.replace(/\/vod.*$/, '/series')
+                    : portalUrl
+            );
+            tmdb.mediaTypes.length = 0;
+            await expect(page.locator('.category-item').nth(1)).toBeVisible();
+            await page.locator('.category-item').nth(1).click();
+            await page.locator('app-grid-list mat-card').first().click();
+            await expect(page.locator('app-content-hero')).toContainText(
+                'A fictional metadata fixture'
+            );
+            await expect(ageRating(page)).toHaveText(
+                type === 'vod' ? '12 · DE' : '16 · DE'
+            );
+            const detailUrl = page.url();
+            // Season details load in the background; region changes must reuse
+            // the search and classification metadata, independent of that work.
+            const before = tmdb.classificationRequests();
+            expect(tmdb.mediaTypes).toContain(type === 'vod' ? 'movie' : 'tv');
+            await setAgeRatingCountry(page, 'FR');
+            // Back from a settings page is their summary, then the detail.
+            const back = page.locator('[data-test-id="workspace-header-back"]');
+            await back.click();
+            await expect(page).toHaveURL(/\/workspace\/settings\/overview$/);
+            await back.click();
+            await expect(page).toHaveURL(detailUrl);
+            await expect(ageRating(page)).toHaveText(
+                type === 'vod' ? 'PG-13 · US' : 'TV-14 · US'
+            );
+            expect(tmdb.classificationRequests()).toBe(before);
+            const button = ageRating(page).getByRole('button');
+            await button.focus();
+            await expect(button).toHaveAttribute(
+                'aria-label',
+                /No classification for France/
+            );
+            await button.press('Enter');
+            const ratingTooltip = page
+                .locator('.mat-mdc-tooltip-show')
+                .filter({ hasText: 'Age classification:' });
+            await expect(ratingTooltip).toContainText('Source: TMDB');
+            await button.press('Enter');
+            await expect(ratingTooltip).toBeHidden();
+            if (type === 'vod') {
+                for (const theme of ['Aurora'] as const) {
+                    await setAgeRatingTheme(page, theme, detailUrl);
+                    await expect(ageRating(page)).toHaveText('PG-13 · US');
+                    await page.locator('app-portal-detail-shell').screenshot({
+                        animations: 'disabled',
+                        path: test
+                            .info()
+                            .outputPath(
+                                `age-rating-${theme.toLowerCase()}.png`
+                            ),
+                    });
+                }
+                await page.setViewportSize({ width: 700, height: 800 });
+                await expect(ageRating(page)).toBeVisible();
+                await page.screenshot({
+                    animations: 'disabled',
+                    path: test.info().outputPath('age-rating-narrow.png'),
+                });
+            }
+        });
+    }
 });
 
-for (const type of ['vod', 'series', 'embedded'] as const) {
-    test(`@web @metadata Stalker ${type} selects the correct age-classification media type`, async ({
-        page,
-        request,
-    }) => {
-        test.setTimeout(90_000);
-        const mac = type === 'embedded' ? EMBEDDED_SERIES_MAC : DEFAULT_MAC;
-        await request.post(
-            `${STALKER_SERVER}/reset?macAddress=${encodeURIComponent(mac)}`
-        );
-        const tmdb = await interceptAgeRatingTmdb(page);
-        await setAgeRatingCountry(page, 'DE', true);
-        await interceptStalkerRequests(page);
-        await page.goto('/');
-        await addStalkerPortal(page, { mac });
-        if (type === 'series')
-            await page.goto(page.url().replace(/\/vod.*$/, '/series'));
-        await expect(page.locator('.category-item').nth(1)).toBeVisible();
-        await page.locator('.category-item').nth(1).click();
-        const cards = page.locator('app-grid-list mat-card');
-        await expect(cards.first()).toBeVisible();
-        const response = await request.get(
-            `${STALKER_SERVER}/stalker?action=get_ordered_list&type=${type === 'series' ? 'series' : 'vod'}&category=${type === 'series' ? '3001' : '2001'}&p=1&macAddress=${mac}&JsHttpRequest=1-xml`
-        );
-        const body = await response.json();
-        const rows: { name: string; year: string; series?: unknown[] }[] =
-            body.payload.js.data;
-        const selected =
-            type === 'embedded'
-                ? rows.find((item) => item.series?.length)
-                : rows[0];
-        expect(selected).toBeDefined();
-        tmdb.setYear(selected!.year);
-        await cards.filter({ hasText: selected!.name }).first().click();
-        await expect(ageRating(page)).toHaveText(
-            type === 'vod' ? '12 · DE' : '16 · DE'
-        );
-        expect(tmdb.mediaTypes).toContain(type === 'vod' ? 'movie' : 'tv');
-        expect(tmdb.mediaTypes).not.toContain(type === 'vod' ? 'tv' : 'movie');
-    });
-}
+test('@web @metadata Stalker movies, series and embedded series each select the correct age-classification media type', async ({
+    page,
+    request,
+}) => {
+    test.setTimeout(180_000);
+    const tmdb = await interceptAgeRatingTmdb(page);
+    await setAgeRatingCountry(page, 'DE', true);
+    await interceptStalkerRequests(page);
+    let portalMac = '';
+    for (const type of ['vod', 'series', 'embedded'] as const) {
+        await test.step(`Stalker ${type} selects the correct media type`, async () => {
+            const mac = type === 'embedded' ? EMBEDDED_SERIES_MAC : DEFAULT_MAC;
+            if (mac !== portalMac) {
+                await request.post(
+                    `${STALKER_SERVER}/reset?macAddress=${encodeURIComponent(mac)}`
+                );
+                await page.goto('/');
+                await addStalkerPortal(page, { mac, name: `Stalker ${type}` });
+                portalMac = mac;
+            }
+            if (type === 'series')
+                await page.goto(page.url().replace(/\/vod.*$/, '/series'));
+            tmdb.mediaTypes.length = 0;
+            await expect(page.locator('.category-item').nth(1)).toBeVisible();
+            await page.locator('.category-item').nth(1).click();
+            const cards = page.locator('app-grid-list mat-card');
+            await expect(cards.first()).toBeVisible();
+            const response = await request.get(
+                `${STALKER_SERVER}/stalker?action=get_ordered_list&type=${type === 'series' ? 'series' : 'vod'}&category=${type === 'series' ? '3001' : '2001'}&p=1&macAddress=${mac}&JsHttpRequest=1-xml`
+            );
+            const body = await response.json();
+            const rows: { name: string; year: string; series?: unknown[] }[] =
+                body.payload.js.data;
+            const selected =
+                type === 'embedded'
+                    ? rows.find((item) => item.series?.length)
+                    : rows[0];
+            expect(selected).toBeDefined();
+            tmdb.setYear(selected!.year);
+            await cards.filter({ hasText: selected!.name }).first().click();
+            await expect(ageRating(page)).toHaveText(
+                type === 'vod' ? '12 · DE' : '16 · DE'
+            );
+            expect(tmdb.mediaTypes).toContain(type === 'vod' ? 'movie' : 'tv');
+            expect(tmdb.mediaTypes).not.toContain(
+                type === 'vod' ? 'tv' : 'movie'
+            );
+        });
+    }
+});

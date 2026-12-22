@@ -1,0 +1,13 @@
+diff --git a/libs/shared/tmdb/src/lib/tmdb-certifications.ts b/libs/shared/tmdb/src/lib/tmdb-certifications.ts
+index 407d35bb5..1b37a386c 100644
+--- a/libs/shared/tmdb/src/lib/tmdb-certifications.ts
++++ b/libs/shared/tmdb/src/lib/tmdb-certifications.ts
+@@ -42,7 +42,7 @@ export function extractTmdbCertifications(
+         const ratings = (details as TmdbTvDetails).content_ratings?.results;
+         for (const rating of Array.isArray(ratings) ? ratings : []) {
+             const countryCode = normalizeAgeRatingCountry(rating?.iso_3166_1);
+-            const value = readCertificationValue(rating?.rating);
++            const value = readCertificationValue(undefined);
+             if (countryCode !== 'auto' && value)
+                 certifications.push({ value, countryCode, source: 'tmdb' });
+         }

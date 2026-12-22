@@ -1,13 +1,12 @@
-diff --git a/libs/portal/stalker/data-access/src/lib/stalker-similar.service.ts b/libs/portal/stalker/data-access/src/lib/stalker-similar.service.ts
-index b093ab737..22c279d64 100644
---- a/libs/portal/stalker/data-access/src/lib/stalker-similar.service.ts
-+++ b/libs/portal/stalker/data-access/src/lib/stalker-similar.service.ts
-@@ -87,7 +87,7 @@ export class StalkerSimilarService {
-         const wanted = normalizeTitleKeys(recommendation.title).exact;
-         if (!wanted) return null;
-         const catalogs: StalkerSearchContentType[] =
--            subject.mediaType === 'tv' ? ['series', 'vod'] : ['vod'];
-+            subject.mediaType === 'tv' ? ['series'] : ['vod'];
-         const matches = new Map<string, StalkerSimilarMatch>();
-         for (const catalog of catalogs) {
-             if (signal.aborted) return null;
+diff --git a/libs/ui/playback/src/lib/html-video-player/html-video-mpegts.ts b/libs/ui/playback/src/lib/html-video-player/html-video-mpegts.ts
+index 48403af30..a0e10afa5 100644
+--- a/libs/ui/playback/src/lib/html-video-player/html-video-mpegts.ts
++++ b/libs/ui/playback/src/lib/html-video-player/html-video-mpegts.ts
+@@ -97,7 +97,6 @@ export class HtmlVideoMpegTs {
+             if (!current()) return;
+             // Complete: a 2xx read to its end (a refusal is an ERROR).
+             this.endedEmpty = !parsed;
+-            this.recovery?.handleEnd();
+         });
+         engine.load();
+         this.config.play();

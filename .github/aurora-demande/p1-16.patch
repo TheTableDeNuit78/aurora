@@ -1,0 +1,13 @@
+diff --git a/libs/shared/interfaces/src/lib/content-certification.util.ts b/libs/shared/interfaces/src/lib/content-certification.util.ts
+index beef32324..fb639c822 100644
+--- a/libs/shared/interfaces/src/lib/content-certification.util.ts
++++ b/libs/shared/interfaces/src/lib/content-certification.util.ts
+@@ -52,7 +52,7 @@ export function selectAgeRating(
+         forCountry('tmdb', country),
+         forCountry('provider', country),
+         forCountry('tmdb', 'US'),
+-        foreignProvider
++        foreignProvider && country === 'US'
+             ? forCountry('provider', foreignProvider.countryCode ?? '')
+             : [],
+         entries.filter(
