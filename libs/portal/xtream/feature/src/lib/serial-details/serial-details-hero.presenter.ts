@@ -58,7 +58,8 @@ export class SerialDetailsHeroPresenter {
 
     /**
      * H26 4-8: the series' own row (Electron), read only while its detail is
-     * on its way — the backdrop its list sent, the year a detail kept.
+     * not there — on its way, or failed (C487 C) —: the backdrop its list
+     * sent, the year a detail kept.
      */
     private readonly rowExtras = sheetRowExtras(() => {
         const bindings = this.bindings();
@@ -67,8 +68,7 @@ export class SerialDetailsHeroPresenter {
         return playlistId &&
             Number.isSafeInteger(xtreamId) &&
             xtreamId > 0 &&
-            !bindings?.selectedItem()?.info &&
-            !this.xtreamStore.detailsError()
+            !bindings?.selectedItem()?.info
             ? { playlistId, xtreamId, type: 'series' }
             : null;
     });
@@ -76,14 +76,14 @@ export class SerialDetailsHeroPresenter {
     /**
      * C141 a (Hugo, 25 Nov 2026): while the provider's detail is on its way,
      * the head drawn from the series' catalog row (`seriesCatalogPreview`) —
-     * only a row of the open playlist, and not once the detail has failed.
+     * only a row of the open playlist. C487 C (3R-FICHE-HORS-LIGNE-F5;
+     * Hugo, 10 Dec 2026 at 20:54: « impossible de charger cette fiche. C'est
+     * quand je n'ai pas de connexion »): kept once the detail has failed.
      */
     readonly preview = computed(() => {
         const store = this.xtreamStore;
         const playlistId = store.currentPlaylist()?.id;
-        return playlistId &&
-            store.serialStreamsPlaylistId() === playlistId &&
-            !store.detailsError()
+        return playlistId && store.serialStreamsPlaylistId() === playlistId
             ? seriesCatalogPreview(
                   store.serialStreams(),
                   this.bindings()?.serialId?.(),

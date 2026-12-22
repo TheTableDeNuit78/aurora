@@ -7,7 +7,6 @@ import { StorageMap } from '@ngx-pwa/local-storage';
 import { of } from 'rxjs';
 import { EpgService } from '@iptvnator/epg/data-access';
 import { PlaylistContextFacade } from '@iptvnator/playlist/shared/util';
-import { PORTAL_EXTERNAL_PLAYBACK } from '@iptvnator/portal/shared/util';
 import {
     DataService,
     PlaylistsService,
@@ -24,7 +23,6 @@ import {
     epgServiceMock,
     epgUrlSetting,
     epgViewMode,
-    externalSession,
     player,
     playlistId,
     playlistsServiceMock,
@@ -80,7 +78,6 @@ describe('VideoPlayerComponent — guide gating', () => {
         player.set(VideoPlayer.Html5Player);
         showCaptions.set(false);
         stripCountryPrefix.set(false);
-        externalSession.set(null);
         storeMock.dispatch.mockClear();
 
         await TestBed.configureTestingModule({
@@ -106,7 +103,6 @@ describe('VideoPlayerComponent — guide gating', () => {
                     useValue: {
                         supportsEpg: true,
                         isElectron: false,
-                        supportsRemoteControl: false,
                     },
                 },
                 { provide: PlaylistsService, useValue: playlistsServiceMock },
@@ -138,10 +134,6 @@ describe('VideoPlayerComponent — guide gating', () => {
                             of({ player: player() } as Partial<Settings>)
                         ),
                     },
-                },
-                {
-                    provide: PORTAL_EXTERNAL_PLAYBACK,
-                    useValue: { activeSession: externalSession },
                 },
             ],
         })
@@ -205,8 +197,8 @@ describe('VideoPlayerComponent — guide gating', () => {
         overlayContainer.appendChild(dialog);
         document.body.appendChild(overlayContainer);
 
-        // The header action and the command palette go through `openGuide()`
-        // without an event to inspect.
+        // The header action goes through `openGuide()` without an event to
+        // inspect.
         component.openGuide();
         expect(component.guideOpen()).toBe(false);
 

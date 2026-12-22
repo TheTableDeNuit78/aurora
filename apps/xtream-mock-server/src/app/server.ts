@@ -1,6 +1,7 @@
+import { installStreamsAsked } from './streams-asked.js';
 import { installTvFixtures } from './tv-fixtures.js';
 import { installTmdbFixtures } from './tmdb-fixtures.js';
-import { existsSync, readFileSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import cors from 'cors';
 import express, {
@@ -9,13 +10,9 @@ import express, {
     type Response,
 } from 'express';
 import { installLiveFormatFixture } from './live-format-fixture.js';
+import { installLocalVod, type LocalVodOption } from './local-vod.js';
 import { resolveXtreamMockPortString } from './mock-port.js';
-import { resetAccount, resetAll } from './data-store.js';
-import {
-    resetDroppingEpisodes,
-    streamDroppingEpisode,
-} from './dropping-episode.js';
-import { renderMarketingAssetSvg } from './generators/marketing.generator.js';
+import { resetFixtures } from './fixture-resets.js';
 import { answerCutLive, streamLoopingLive } from './looping-live.js';
 import { answerMuted } from './muted-titles.js';
 import { answerServerBusy, SERVER_BUSY_ROUTES } from './server-busy.js';
@@ -27,6 +24,7 @@ import {
 import { dispatchAction } from './routes/dispatch.js';
 import { getScenario, type ScenarioConfig } from './scenarios.js';
 import { answerStoppedTwin } from './stopped-twin.js';
+import { installMarketingAssetRoutes } from './marketing-asset-routes.js';
 import { renderDemoXmltv } from './demo-xmltv.js';
 import {
     LOCAL_MEDIA_EPISODE_DOWNLOAD_OPTIONS,
@@ -44,6 +42,8 @@ export interface XtreamMockServerOptions {
     };
     readonly host: string;
     readonly port: number;
+    /** Films and episodes from a local film (local-vod.ts). */
+    readonly localVod?: LocalVodOption;
 }
 
 export interface XtreamMockApplication extends express.Express {
@@ -70,10 +70,6 @@ const DEFAULT_NORMAL_HOST = '127.0.0.1';
 const DEFAULT_CONTROL_HOST = '127.0.0.1';
 const PERFORMANCE_USERNAME = 'performance';
 const PERFORMANCE_PASSWORD = 'performance';
-const marketingRasterAssetRoot = join(
-    process.cwd(),
-    'apps/xtream-mock-server/public/marketing'
-);
 
 export function createXtreamMockApp(
     options: XtreamMockServerOptions
@@ -95,6 +91,7 @@ export function createXtreamMockApp(
         installTmdbFixtures(app);
     }
     app.use(express.json());
+    installStreamsAsked(app);
 
     app.get('/health', (_request, response) => {
         response.json({
@@ -121,11 +118,9 @@ export function createXtreamMockApp(
                 response.status(400).json({ error: 'invalid-reset-identity' });
                 return;
             }
-            resetAccount(username, password);
-            resetDroppingEpisodes(username, password);
+            resetFixtures({ username, password });
         } else {
-            resetAll();
-            resetDroppingEpisodes();
+            resetFixtures();
         }
         response.json({ status: 'reset' });
     });
@@ -139,7 +134,7 @@ export function createXtreamMockApp(
             .set('Cache-Control', 'no-store')
             .send(M3U_FIXTURE);
     });
-    installMarketingAssetRoute(app);
+    installMarketingAssetRoutes(app);
     installDemoGuideRoute(app);
 
     app.get('/player_api.php', (request, response, next) => {
@@ -148,7 +143,8 @@ export function createXtreamMockApp(
         );
     });
     if (!controlEnabled) installLiveFormatFixture(app);
-    installStreamRoutes(app, controlEnabled);
+    const vodTarget = installLocalVod(app, options.localVod, HLS_STUB);
+    installStreamRoutes(app, controlEnabled, vodTarget);
     app.get('/xtream', (request, response, next) => {
         dispatchWithControl(controller, request, response, next, 'proxy', () =>
             dispatchProxyAction(request, response)
@@ -177,6 +173,7 @@ export function parseXtreamMockServerEnvironment(
             : {}),
         host,
         port,
+        localVod: environment['XTREAM_MOCK_LOCAL_VOD'] === '1' || undefined,
     };
     validateServerOptions(options);
     return options;
@@ -259,44 +256,10 @@ function installDemoGuideRoute(app: express.Express): void {
     });
 }
 
-function installMarketingAssetRoute(app: express.Express): void {
-    app.get('/assets/marketing/:kind/:slug', (request, response) => {
-        const kind = request.params['kind'] as
-            'backdrop' | 'episode' | 'logo' | 'poster' | 'season';
-        const slug = request.params['slug'] ?? '';
-        const size =
-            typeof request.query['size'] === 'string'
-                ? request.query['size']
-                : undefined;
-        if (
-            !['backdrop', 'episode', 'logo', 'poster', 'season'].includes(kind)
-        ) {
-            response.status(404).send('Unknown marketing asset kind');
-            return;
-        }
-        const rasterSlug = slug.replace(/\.(svg|png)$/i, '');
-        const rasterPath = join(
-            marketingRasterAssetRoot,
-            kind,
-            `${rasterSlug}.png`
-        );
-        if (existsSync(rasterPath)) {
-            response
-                .type('image/png')
-                .set('Cache-Control', 'public, max-age=3600')
-                .send(readFileSync(rasterPath));
-            return;
-        }
-        response
-            .type('image/svg+xml')
-            .set('Cache-Control', 'public, max-age=3600')
-            .send(renderMarketingAssetSvg(kind, slug, size));
-    });
-}
-
 function installStreamRoutes(
     app: express.Express,
-    controlEnabled: boolean
+    controlEnabled: boolean,
+    vodTarget: (request: Request) => string
 ): void {
     const streamResponse = (request: Request, response: Response) => {
         if (isPerformanceMediaRequest(request, controlEnabled)) {
@@ -344,7 +307,7 @@ function installStreamRoutes(
             );
             return;
         }
-        response.redirect(HLS_STUB);
+        response.redirect(vodTarget(request));
     };
     const seriesResponse = (request: Request, response: Response) => {
         if (isPerformanceMediaRequest(request, controlEnabled)) {
@@ -368,11 +331,7 @@ function installStreamRoutes(
             );
             return;
         }
-        if (fixture === 'dropping-episode') {
-            streamDroppingEpisode(request, response);
-            return;
-        }
-        response.redirect(HLS_STUB);
+        response.redirect(vodTarget(request));
     };
     app.all(SERVER_BUSY_ROUTES, answerServerBusy);
     app.post('/cut-live', answerCutLive);

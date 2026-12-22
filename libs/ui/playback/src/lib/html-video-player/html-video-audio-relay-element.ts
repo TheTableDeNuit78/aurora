@@ -1,4 +1,5 @@
 import { setNativeVideoSource } from '../web-video-support/web-video-native-source.util';
+import type { HtmlVideoAudioRelayConfig } from './html-video-audio-relay.types';
 
 /**
  * What the audio relay does to the <video> element: read where it stands,
@@ -68,6 +69,25 @@ export function relayLength(
 }
 
 /**
+ * load(), and no subtitle line stays on the picture. At a load() Chromium
+ * turns the lines shown off and leaves their boxes drawn (Blink's
+ * `CueTimeline::OnReadyStateReset`, read in Electron 43.8.7's): the line of
+ * a loaded file, or one of the film's a jump just moved under the time the
+ * element still has, stayed over the next lines until its own second came
+ * and went (3R-SOUS-TITRES-DEUX-A-LA-FOIS-APRES-SAUT-F5, « Bonjour 17 » and
+ * « Bonjour 27 » at once). A track hidden takes its boxes away; shown again
+ * on the emptied element, it draws nothing before the next stream plays.
+ */
+export function loadElement(video: HTMLVideoElement): void {
+    const shown = Array.from(video.textTracks ?? []).filter(
+        (track) => track.mode === 'showing'
+    );
+    for (const track of shown) track.mode = 'hidden';
+    video.load();
+    for (const track of shown) track.mode = 'showing';
+}
+
+/**
  * The film back on the element as it is, at `position` once its metadata
  * is read — unless `isCurrent` says another film came meanwhile.
  */
@@ -80,9 +100,10 @@ export function restoreElementSource(
     const resume = () => {
         video.removeEventListener('loadedmetadata', resume);
         // The session, heard first, may have put it there already: a
-        // second write would be a second jump to the same second.
-        if (!isCurrent() || position <= 0 || video.currentTime === position)
-            return;
+        // second write would be a second jump to the same second. 0 counts:
+        // « Recommencer », its relay refused, went back to the resume point
+        // the session had just written (3R-RECOMMENCER-PAS-A-ZERO-F1).
+        if (!isCurrent() || video.currentTime === position) return;
         try {
             video.currentTime = position;
         } catch {
@@ -91,7 +112,75 @@ export function restoreElementSource(
     };
     video.addEventListener('loadedmetadata', resume);
     setNativeVideoSource(video, source.url, source.mimeType);
-    video.load();
+    loadElement(video);
+}
+
+/**
+ * 3R-SAUT-BLOQUE-RELAIS-F4: how long a failed relay waits for the server's
+ * answer before giving the film back as before. A refused connection or an
+ * unknown name answers in milliseconds; a server that answers nothing at
+ * all is the stall's (10 s), not this.
+ */
+export const SOURCE_REACH_WAIT_MS = 2_000;
+
+/** The answer to `ask`, false when it fails or takes longer than `waitMs`. */
+function answerWithin(
+    ask: () => Promise<boolean>,
+    waitMs: number
+): Promise<boolean> {
+    return new Promise((resolve) => {
+        const timer = setTimeout(() => resolve(false), waitMs);
+        const settle = (value: boolean) => {
+            clearTimeout(timer);
+            resolve(value);
+        };
+        new Promise<boolean>((answer) => answer(ask())).then(
+            (value) => settle(value === true),
+            () => settle(false)
+        );
+    });
+}
+
+/**
+ * The film back on the element as it is ({@link restoreElementSource}),
+ * played; its converted or re-wrapped picture failed: today's notice
+ * (C367 C). After a failed relay (`failed`), 3R-SAUT-BLOQUE-RELAIS-F4: the
+ * film's server is asked first — letting no connection in, the player says
+ * so at once instead (`onSourceUnreachable`); answering, not answering
+ * within {@link SOURCE_REACH_WAIT_MS}, or nobody to ask: as before.
+ */
+export function giveFilmBack(
+    config: Pick<
+        HtmlVideoAudioRelayConfig,
+        | 'video'
+        | 'play'
+        | 'onPictureFailed'
+        | 'sourceUnreachable'
+        | 'onSourceUnreachable'
+    >,
+    source: { readonly url: string; readonly mimeType?: string },
+    position: number,
+    isCurrent: () => boolean,
+    failed?: { readonly convertVideo?: boolean; readonly rewrapVideo?: boolean }
+): void {
+    const giveBack = () => {
+        restoreElementSource(config.video, source, position, isCurrent);
+        config.play();
+        if (failed?.convertVideo === true || failed?.rewrapVideo === true)
+            config.onPictureFailed?.();
+    };
+    const { sourceUnreachable, onSourceUnreachable } = config;
+    if (!failed || !sourceUnreachable || !onSourceUnreachable)
+        return giveBack();
+    void answerWithin(
+        () => sourceUnreachable(source.url),
+        SOURCE_REACH_WAIT_MS
+    ).then((unreachable) => {
+        // Another film came meanwhile: it says its own.
+        if (!isCurrent()) return;
+        if (unreachable) onSourceUnreachable(source.url);
+        else giveBack();
+    });
 }
 
 /** The relay's stream on the element; `onFail`: its <source> failed. */
@@ -108,6 +197,6 @@ export function loadRelayStream(
     // on 17 Nov 2026, `notes/mesures-hooks/sonde-son/sonde-502.cjs`):
     // listening on the element alone left the film black at 0:00.
     video.lastElementChild?.addEventListener('error', onFail, { once: true });
-    video.load();
+    loadElement(video);
     video.playbackRate = rate;
 }

@@ -13,7 +13,6 @@ import {
     DEFAULT_SETTINGS,
     MatSnackBarStub,
     MockSettingsStore,
-    stubSettingsSideEffects,
 } from './test-stubs/settings-test-harness.stub';
 import { SettingsStore } from '../services/settings-store.service';
 
@@ -70,7 +69,6 @@ describe('SettingsComponent — the French-only switch on a phone', () => {
         pcSwitch = TestBed.inject(FrenchOnlySwitchService);
         jest.spyOn(pcSwitch, 'show');
         component = fixture.componentInstance;
-        stubSettingsSideEffects(component);
         fixture.detectChanges();
     });
 

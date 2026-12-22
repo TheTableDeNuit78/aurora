@@ -1,0 +1,75 @@
+@use './phone-box';
+
+// 3R-ECRANS-IPTVNATOR-OUBLIES (Hugo, 19 Dec 2026 at 01:12): what a phone
+// shares with the PC — where a film was left, the favourites, the history —
+// one box each, under « Ton PC » and drawn as it: the switch, the state, what
+// waits for an answer, then the actions. The three sections share this sheet.
+:host {
+    display: block;
+    min-width: 0;
+}
+
+.sync-block__title {
+    @include phone-box.title;
+}
+
+.sync-block__box {
+    @include phone-box.box;
+}
+
+.sync-block__line {
+    @include phone-box.line;
+}
+
+.sync-block__action {
+    @include phone-box.action;
+}
+
+.sync-block__body {
+    @include phone-box.body;
+}
+
+// A favourite's title is a heading: the line's own letters, no margin.
+.sync-block__name {
+    margin: 0;
+    font: inherit;
+    overflow-wrap: anywhere;
+}
+
+.sync-block__sub {
+    @include phone-box.sub;
+}
+
+// A line with its own answers: its words, then its buttons under them.
+.sync-block__line--choice {
+    display: grid;
+    gap: 10px;
+    padding-bottom: 14px;
+}
+
+.sync-block__line--error {
+    margin: 0;
+    font-size: 13px;
+    color: var(--app-danger-text);
+}
+
+.sync-block__line--note {
+    margin: 0;
+    @include phone-box.sub;
+}
+
+.sync-block__buttons {
+    @include phone-box.buttons;
+}
+
+// Under the box, what turning it on or off does.
+.sync-block__note {
+    margin: 0;
+    padding: 8px 14px 0;
+    @include phone-box.sub;
+}
+
+button,
+mat-slide-toggle {
+    app-region: no-drag;
+}

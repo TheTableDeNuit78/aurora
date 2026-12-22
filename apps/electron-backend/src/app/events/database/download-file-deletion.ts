@@ -14,6 +14,11 @@ import {
 import { isDownloadMediaFile } from './download-media-file';
 import { removeDownloadRequest } from './download-removal-requests';
 import {
+    decodeDownloadSubtitles,
+    removeWrittenSubtitles,
+    type WrittenDownloadSubtitle,
+} from './download-subtitles-record';
+import {
     broadcastDownloadUpdate,
     hasRuntimeDownload,
     isDownloadCommitting,
@@ -57,6 +62,8 @@ export interface DeletableDownload {
     readonly shared: boolean;
     /** True while a retry, a re-download or a finalization runs for it. */
     readonly busy: boolean;
+    /** 4-14: the subtitles written beside it, which leave with it. */
+    readonly subtitles?: readonly WrittenDownloadSubtitle[];
 }
 
 export interface DownloadFileDeletionDeps {
@@ -153,6 +160,27 @@ export async function removeRowAfterFile(
     }
 }
 
+/**
+ * 4-14: once the film left the disk (erased, or to the recycle bin with
+ * `remove` = the bin), the subtitles written for it follow, each checked and
+ * bounded (`removeWrittenSubtitles`); never throws, never keeps the film's
+ * outcome from being told.
+ */
+export async function removeFilmSubtitles(
+    row: DeletableDownload | undefined,
+    filmPath: string,
+    deps: Pick<DownloadFileDeletionDeps, 'lstat' | 'timeoutMs'> & {
+        readonly remove: (path: string) => Promise<void>;
+    }
+): Promise<number> {
+    if (!row?.subtitles?.length) return 0;
+    return removeWrittenSubtitles(filmPath, row.subtitles, {
+        lstat: deps.lstat,
+        unlink: deps.remove,
+        timeoutMs: deps.timeoutMs ?? UNLINK_TIMEOUT_MS,
+    });
+}
+
 /** One file, every check, in order; never throws. */
 export async function deleteDownloadFile(
     row: DeletableDownload | undefined,
@@ -169,6 +197,7 @@ export async function deleteDownloadFile(
     const { path, size } = checked;
     const unlinked = await boundedUnlink(path, deps);
     if (unlinked !== 'done') return kept(unlinked);
+    await removeFilmSubtitles(row, path, { ...deps, remove: deps.unlink });
     return (await removeRowAfterFile(id, deps))
         ? { id, deleted: true, bytes: size }
         : { id, deleted: true, bytes: size, rowKept: true };
@@ -239,6 +268,7 @@ export async function readDeletableRows(
                       contentType: schema.downloads.contentType,
                       bytesDownloaded: schema.downloads.bytesDownloaded,
                       totalBytes: schema.downloads.totalBytes,
+                      subtitles: schema.downloads.subtitles,
                   })
                   .from(schema.downloads)
                   .where(inArray(schema.downloads.id, [...wanted]));
@@ -284,6 +314,7 @@ export async function readDeletableRows(
                       positiveOrNull(row.totalBytes)),
             shared,
             busy: hasRuntimeDownload(row.id) || isDownloadCommitting(row.id),
+            subtitles: decodeDownloadSubtitles(row.subtitles).written,
         });
     }
     return rows;

@@ -33,7 +33,6 @@ export {
 const SOURCE_NOT_SUPPORTED_CODE = 4;
 const DECODE_ERROR_CODE = 3;
 const NETWORK_ERROR_CODE = 2;
-const NATIVE_ERROR_TYPE_PATTERN = /^[A-Za-z0-9._:-]{1,128}$/;
 
 export function classifyNativePlaybackIssue(
     error: NativePlaybackErrorInput | null | undefined,
@@ -42,21 +41,7 @@ export function classifyNativePlaybackIssue(
 ): PlaybackDiagnostic {
     const nativeErrorCode = error?.code;
     const nativeErrorMessage = error?.message || undefined;
-    const httpStatus = getNativeHttpStatus(error?.status);
-    const nativeErrorType = getNativeErrorType(error?.metadata?.errorType);
     const lowerNativeErrorMessage = nativeErrorMessage?.toLowerCase() ?? '';
-
-    if (httpStatus !== undefined) {
-        return createPlaybackDiagnostic({
-            code: DiagnosticCode.NetworkError,
-            source: DiagnosticSource.Native,
-            metadata,
-            nativeErrorCode,
-            nativeErrorMessage,
-            httpStatus,
-            nativeErrorType,
-        });
-    }
 
     if (nativeErrorCode === NETWORK_ERROR_CODE) {
         // Native MediaError details are often opaque for browser security
@@ -71,7 +56,6 @@ export function classifyNativePlaybackIssue(
             metadata,
             nativeErrorCode,
             nativeErrorMessage,
-            nativeErrorType,
             // 3R-SAUT-BLOQUE-SANS-MESSAGE-F4: a jump in a film this app read,
             // its provider answering 403 or 502, or cutting each connection
             // (Chromium gives up after 31 s): it stopped coming, as for a 4.
@@ -87,7 +71,6 @@ export function classifyNativePlaybackIssue(
             metadata,
             nativeErrorCode,
             nativeErrorMessage,
-            nativeErrorType,
         });
     }
 
@@ -109,8 +92,8 @@ export function classifyNativePlaybackIssue(
             metadata,
             nativeErrorCode,
             nativeErrorMessage,
-            nativeErrorType,
             sourceReadBefore: readBefore,
+            sourceAnsweredEmpty: context.sourceAnsweredEmpty === true,
         });
     }
 
@@ -120,7 +103,6 @@ export function classifyNativePlaybackIssue(
         metadata,
         nativeErrorCode,
         nativeErrorMessage,
-        nativeErrorType,
     });
 }
 
@@ -211,11 +193,11 @@ export function createPlaybackDiagnostic(options: {
     readonly nativeErrorCode?: number;
     readonly nativeErrorMessage?: string;
     readonly httpStatus?: number;
-    readonly nativeErrorType?: string;
     readonly hls?: HlsPlaybackEvidence;
     readonly mpegTs?: MpegTsPlaybackEvidence;
     readonly shaka?: ShakaPlaybackEvidence;
     readonly sourceReadBefore?: boolean;
+    readonly sourceAnsweredEmpty?: boolean;
 }): PlaybackDiagnostic {
     const {
         code,
@@ -226,11 +208,11 @@ export function createPlaybackDiagnostic(options: {
         nativeErrorCode,
         nativeErrorMessage,
         httpStatus,
-        nativeErrorType,
         hls,
         mpegTs,
         shaka,
         sourceReadBefore,
+        sourceAnsweredEmpty,
     } = options;
 
     return {
@@ -250,11 +232,11 @@ export function createPlaybackDiagnostic(options: {
         nativeErrorCode,
         nativeErrorMessage,
         httpStatus,
-        nativeErrorType,
         hls,
         mpegTs,
         shaka,
         ...(sourceReadBefore ? { sourceReadBefore: true as const } : {}),
+        ...(sourceAnsweredEmpty ? { sourceAnsweredEmpty: true as const } : {}),
     };
 }
 
@@ -282,22 +264,6 @@ function getMpegTsPlaybackDiagnosticCode(
         default:
             return DiagnosticCode.UnknownPlaybackError;
     }
-}
-
-function getNativeHttpStatus(status: unknown): number | undefined {
-    return typeof status === 'number' &&
-        Number.isInteger(status) &&
-        status >= 400 &&
-        status <= 599
-        ? status
-        : undefined;
-}
-
-function getNativeErrorType(errorType: unknown): string | undefined {
-    return typeof errorType === 'string' &&
-        NATIVE_ERROR_TYPE_PATTERN.test(errorType)
-        ? errorType
-        : undefined;
 }
 
 function hasCodecs(metadata: PlaybackSourceMetadata): boolean {

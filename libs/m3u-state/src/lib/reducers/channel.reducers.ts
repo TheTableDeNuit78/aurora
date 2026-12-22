@@ -10,6 +10,12 @@ export const channelReducers = [
             channelsLoading: action.loading,
         };
     }),
+    on(ChannelActions.clearChannels, (state): PlaylistState => {
+        return {
+            ...state,
+            channels: [],
+        };
+    }),
     on(
         ChannelActions.setActiveChannelSuccess,
         (state, action): PlaylistState => {

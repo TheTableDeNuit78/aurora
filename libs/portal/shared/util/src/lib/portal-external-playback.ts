@@ -1,21 +1,11 @@
 import { InjectionToken, Signal } from '@angular/core';
 import { ExternalPlayerSession } from '@iptvnator/shared/interfaces';
-import type { Observable } from 'rxjs';
 
+/** What « Sur la télé » (on hold) still asks before it sends: see the app's service. */
 export interface PortalExternalPlayback {
     readonly activeSession: Signal<ExternalPlayerSession | null>;
-    readonly visibleSession: Signal<ExternalPlayerSession | null>;
-    readonly stopRequested?: Observable<string>;
-    pendingStop?(sessionId: string): Promise<void> | undefined;
-    dismissActiveSession(): void;
-    restoreDismissedSession?(sessionId: string): void;
-    restoreDisplacedSession?(
-        session: ExternalPlayerSession,
-        displacedId: string
-    ): void;
     closeSession(
-        session: ExternalPlayerSession | null | undefined,
-        userRequested?: boolean
+        session: ExternalPlayerSession | null | undefined
     ): Promise<void>;
 }
 

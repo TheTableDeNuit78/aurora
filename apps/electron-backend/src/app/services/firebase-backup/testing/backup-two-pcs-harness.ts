@@ -70,6 +70,16 @@ export function log(message: string, error?: unknown): void {
     process.stderr.write(`[two-pcs] ${message} ${name} ${code}\n`);
 }
 
+/**
+ * 3R-FIREBASE-HORLOGE: how late this PC's clock is (`TWO_PCS_CLOCK_LAG_MS`,
+ * 0 by default) — its engine's `now`; its base's dates are moved back by the
+ * step itself (SQLite's `now` cannot be set).
+ */
+export function clockLagMs(): number {
+    const lag = Number(process.env['TWO_PCS_CLOCK_LAG_MS'] ?? '0');
+    return Number.isFinite(lag) && lag > 0 ? lag : 0;
+}
+
 /** What the mirrors of the settings and the lists are given. */
 export const mirror = { database: getDatabase, log };
 export const pause = (ms: number) =>
@@ -116,6 +126,9 @@ async function openPc(): Promise<Pc> {
                       }),
               }
             : {};
+    const lag = clockLagMs();
+    const runner: Partial<BackupRunnerDeps> =
+        lag > 0 ? { ...listening, now: () => Date.now() - lag } : listening;
     const service = new FirebaseBackupService({
         store: new BackupConfigStore({
             filePath: join(getIptvnatorDataRoot(), BACKUP_FILE),
@@ -123,7 +136,7 @@ async function openPc(): Promise<Pc> {
         }),
         createClient: (project) =>
             new FirebaseRestClient({ ...project, identityUrl, tokenUrl }),
-        runner: listening,
+        runner,
         base: async () =>
             backupBaseOfDrizzle(await getDatabase(), undefined, () =>
                 // What the worker does on `DB_RELOAD_HEARD_FRENCH`.

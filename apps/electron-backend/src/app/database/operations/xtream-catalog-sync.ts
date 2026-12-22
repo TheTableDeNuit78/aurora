@@ -8,6 +8,7 @@ import {
     normalizeXtreamCategories,
     type XtreamCategoryInput,
 } from './category.operations';
+import { contentPatchWriter, type ContentPatch } from './content-patch-writer';
 import { toXtreamContentValue } from './content.operations';
 import {
     reconcileCompletedFavoriteCatalog,
@@ -25,6 +26,7 @@ import {
 } from './xtream-catalog-first-import';
 import { emptyResult, newestAddedIds } from './xtream-catalog-sync-result';
 import { forgetXtreamDetailAnswersFor } from './xtream-detail-answers.operations';
+import { hasCatalogTitles } from './titles-of-his';
 import { keepHistoryRecovery } from './xtream-history-recovery';
 import {
     normalizeXtreamContentValues,
@@ -77,8 +79,6 @@ type KeptRow = {
     tvArchiveDuration: number | null;
     directSource: string | null;
 };
-
-type ContentPatch = Partial<typeof schema.content.$inferInsert>;
 
 // Moved out for the file's length (3B-COMPTE-NEUF-PREPARE), still given here.
 export { emptyResult };
@@ -232,8 +232,12 @@ export async function syncXtreamCatalog(
         )
         .all() as KeptRow[];
     // 3B-COMPTE-NEUF-PREPARE: a catalog no import ever filled — an account
-    // restored by its backup, added by the phone — is written whole, here.
-    if (kept.length === 0 && isNeverImportedStatus(status)) {
+    // restored by its backup, added by the phone, or taken back from a copy
+    // with the titles of his favorites alone — is written whole, here.
+    if (
+        isNeverImportedStatus(status) &&
+        (kept.length === 0 || !(await hasCatalogTitles(db, playlistId, type)))
+    ) {
         const written = await importXtreamCatalogFirst(
             db,
             playlistId,
@@ -392,21 +396,19 @@ export async function syncXtreamCatalog(
     result.removed = removed.length;
     if (historyKept > 0) result.historyKept = historyKept;
 
-    // 3. The rows changed: the provider's columns only.
+    // 3. The rows changed: the provider's columns only, one prepared
+    // statement per set of columns (3R-ACTUALISER-PREPARE-PAR-LIGNE-REGRESSION-F1).
     const renamedTitles: number[] = [];
     const patches = pairs.flatMap(({ row, value }) => {
         const patch = xtreamProviderPatch(row, value, type);
         if (patch?.title !== undefined) renamedTitles.push(row.xtreamId);
         return patch ? [{ id: row.id, patch }] : [];
     });
+    const writePatch = contentPatchWriter(db);
     for (const chunk of chunkValues(patches, CONTENT_ROWS_PER_TRANSACTION)) {
         await checkpointOperation(control);
-        db.transaction((tx) => {
-            for (const { id, patch } of chunk)
-                tx.update(schema.content)
-                    .set(patch)
-                    .where(eq(schema.content.id, id))
-                    .run();
+        db.transaction(() => {
+            for (const { id, patch } of chunk) writePatch(id, patch);
         });
     }
     result.updated = patches.length;

@@ -24,9 +24,6 @@ interface ContextOptions {
     readonly sourceKind?: PlaybackSourceKind;
     readonly activeTarget?: PlaybackRecommendationTarget;
     readonly targetCapabilities?: readonly PlaybackTargetCapability[];
-    readonly managedExternalPlayersAvailable?: boolean;
-    readonly drm?: 'none' | 'untransferable';
-    readonly externalTransferable?: boolean;
     readonly alternativeSourceCount?: number;
 }
 
@@ -52,17 +49,8 @@ function context(options: ContextOptions = {}): PlaybackRecommendationContext {
         activeTarget: options.activeTarget ?? InlinePlaybackPlayer.Html5,
         targetCapabilities:
             options.targetCapabilities ??
-            createPlaybackTargetCapabilities({
-                sourceKind,
-                managedExternalPlayersAvailable:
-                    options.managedExternalPlayersAvailable ?? true,
-            }),
-        source: {
-            kind: sourceKind,
-            isLive: false,
-            drm: options.drm ?? 'none',
-            externalTransferable: options.externalTransferable ?? true,
-        },
+            createPlaybackTargetCapabilities({ sourceKind }),
+        source: { kind: sourceKind, isLive: false },
         alternativeSourceCount: options.alternativeSourceCount ?? 1,
     };
 }
@@ -105,7 +93,6 @@ function untrustedCapabilityMatrix(
     return Object.freeze([
         ...createPlaybackTargetCapabilities({
             sourceKind: PlaybackSourceKind.Hls,
-            managedExternalPlayersAvailable: true,
         }),
         entry,
     ]) as readonly PlaybackTargetCapability[];
@@ -115,7 +102,6 @@ function sparseCapabilityMatrix(): readonly PlaybackTargetCapability[] {
     const capabilities: unknown[] = [
         ...createPlaybackTargetCapabilities({
             sourceKind: PlaybackSourceKind.Hls,
-            managedExternalPlayersAvailable: true,
         }),
     ];
     capabilities.length += 1;
@@ -198,13 +184,14 @@ describe('recommendPlaybackRecovery', () => {
             expected: [alternative('primary'), retryAfterAlternative()],
         },
         {
-            name: 'untransferable DASH DRM error',
+            // U1: no « untransferable » DRM left to say — it only kept MPV
+            // and VLC away, and they are gone from the context itself.
+            name: 'DASH DRM error',
             input: () =>
                 context({
                     code: PlaybackDiagnosticCode.DrmOrEncryption,
                     sourceKind: PlaybackSourceKind.Dash,
                     activeTarget: InlinePlaybackPlayer.Html5,
-                    drm: 'untransferable',
                 }),
             expected: [alternative('primary')],
         },
@@ -250,24 +237,16 @@ describe('recommendPlaybackRecovery', () => {
     ])(
         'C318 c: $code offers no inline player, without MPV or VLC',
         ({ code, expected }) => {
-            expect(
-                recommendPlaybackRecovery(
-                    context({ code, managedExternalPlayersAvailable: false })
-                )
-            ).toEqual(expected);
+            expect(recommendPlaybackRecovery(context({ code }))).toEqual(
+                expected
+            );
         }
     );
 
     it('fails closed when the active HTML5 capability is unavailable', () => {
         const targetCapabilities = createPlaybackTargetCapabilities({
             sourceKind: PlaybackSourceKind.Hls,
-            managedExternalPlayersAvailable: true,
-        }).map((capability) =>
-            capability.kind === 'inline' &&
-            capability.target === InlinePlaybackPlayer.Html5
-                ? { ...capability, available: false }
-                : capability
-        );
+        }).map((capability) => ({ ...capability, available: false }));
 
         expect(
             recommendPlaybackRecovery(
@@ -294,30 +273,10 @@ describe('recommendPlaybackRecovery', () => {
         ).toEqual([alternative('primary'), retryAfterAlternative()]);
     });
 
-    it.each([
-        {
-            name: 'PWA runtime',
-            options: { managedExternalPlayersAvailable: false },
-        },
-        {
-            name: 'untransferable ClearKey DRM',
-            options: { drm: 'untransferable' as const },
-        },
-    ])(
-        'offers another source, then « Réessayer », for DASH browser-support evidence in $name',
-        ({ options }) => {
-            expect(
-                recommendPlaybackRecovery(
-                    context({
-                        diagnostic: unsupportedShakaBrowserDiagnostic(),
-                        sourceKind: PlaybackSourceKind.Dash,
-                        activeTarget: InlinePlaybackPlayer.Html5,
-                        ...options,
-                    })
-                )
-            ).toEqual([alternative('primary'), retryAfterAlternative()]);
-        }
-    );
+    // U1 (3R-LECTEURS-HTML5-SEUL-F5): the « PWA runtime » (no managed MPV or
+    // VLC) and « untransferable ClearKey DRM » variants of the case above left
+    // with the two fields they set — the context has neither any more, so
+    // both were this very case again.
 
     it.each([
         {
@@ -374,20 +333,23 @@ describe('recommendPlaybackRecovery', () => {
         ).toEqual([alternative('primary')]);
     });
 
-    it('ignores capability array order', () => {
-        const targetCapabilities = [
-            ...createPlaybackTargetCapabilities({
-                sourceKind: PlaybackSourceKind.Hls,
-                managedExternalPlayersAvailable: true,
-            }),
-        ].reverse();
-
+    it('lists the HTML5 player alone, and the index takes it', () => {
+        // U1 (3R-LECTEURS-HTML5-SEUL-F5): « ignores capability array order »
+        // left — one entry has no order. What it guarded stays: the list the
+        // app builds is a valid one (an index refusing it would take the
+        // unusable-list branch, « Réessayer » first).
         const input = context({
             code: PlaybackDiagnosticCode.MediaDecodeError,
-            targetCapabilities,
         });
-        // The reversed matrix is still a valid one: an index refusing it
-        // would take the unusable-list branch (« Réessayer » first).
+
+        expect(input.targetCapabilities).toEqual([
+            {
+                kind: 'inline',
+                target: InlinePlaybackPlayer.Html5,
+                available: true,
+                engineFamily: PlaybackEngineFamily.HlsJs,
+            },
+        ]);
         expect(createPlaybackCapabilityIndex(input)).not.toBeNull();
         expect(recommendPlaybackRecovery(input)).toEqual([
             alternative('primary'),
@@ -395,19 +357,15 @@ describe('recommendPlaybackRecovery', () => {
         ]);
     });
 
-    it.each(['none', 'untransferable'] as const)(
-        'offers only another source (no « Réessayer », no external player) for a DRM error when drm is %s',
-        (drm) => {
-            expect(
-                recommendPlaybackRecovery(
-                    context({
-                        code: PlaybackDiagnosticCode.DrmOrEncryption,
-                        drm,
-                    })
-                )
-            ).toEqual([alternative('primary')]);
-        }
-    );
+    it('offers only another source (no « Réessayer », no other player) for a DRM error', () => {
+        // U1: once run for drm « none » and « untransferable » — the field
+        // left with MPV and VLC, whom it only kept away.
+        expect(
+            recommendPlaybackRecovery(
+                context({ code: PlaybackDiagnosticCode.DrmOrEncryption })
+            )
+        ).toEqual([alternative('primary')]);
+    });
 
     it('offers only another source for a DRM error even with an unusable capability list', () => {
         const input = context({
@@ -431,33 +389,9 @@ describe('recommendPlaybackRecovery', () => {
         ).toEqual([]);
     });
 
-    it.each([false, true])(
-        'offers another source, then « Réessayer », and no external player, when externalTransferable is %s',
-        (externalTransferable) => {
-            expect(
-                recommendPlaybackRecovery(
-                    context({
-                        code: PlaybackDiagnosticCode.UnsupportedContainer,
-                        externalTransferable,
-                    })
-                )
-            ).toEqual([alternative('primary'), retryAfterAlternative()]);
-        }
-    );
-
-    it.each([false, true])(
-        'offers another source, then « Réessayer », and no external player, when managedExternalPlayersAvailable is %s',
-        (managedExternalPlayersAvailable) => {
-            expect(
-                recommendPlaybackRecovery(
-                    context({
-                        code: PlaybackDiagnosticCode.BrowserAccessError,
-                        managedExternalPlayersAvailable,
-                    })
-                )
-            ).toEqual([alternative('primary'), retryAfterAlternative()]);
-        }
-    );
+    // U1: the two « when externalTransferable / managedExternalPlayersAvailable
+    // is %s » sweeps left with those fields; their codes (an unsupported
+    // container, a browser access error) stay in the first table above.
 
     it.each([
         {
@@ -465,7 +399,6 @@ describe('recommendPlaybackRecovery', () => {
             capabilities: () =>
                 createPlaybackTargetCapabilities({
                     sourceKind: PlaybackSourceKind.Hls,
-                    managedExternalPlayersAvailable: true,
                 }).filter(
                     (capability) =>
                         capability.target !== InlinePlaybackPlayer.Html5
@@ -476,7 +409,6 @@ describe('recommendPlaybackRecovery', () => {
             capabilities: () => [
                 ...createPlaybackTargetCapabilities({
                     sourceKind: PlaybackSourceKind.Hls,
-                    managedExternalPlayersAvailable: true,
                 }),
                 {
                     kind: 'inline' as const,
@@ -491,10 +423,10 @@ describe('recommendPlaybackRecovery', () => {
             capabilities: () =>
                 createPlaybackTargetCapabilities({
                     sourceKind: PlaybackSourceKind.Unknown,
-                    managedExternalPlayersAvailable: true,
                 }),
         },
         {
+            // U1: once followed by the MPV and VLC records — HTML5 alone now.
             name: 'null-family',
             capabilities: () => [
                 {
@@ -503,10 +435,6 @@ describe('recommendPlaybackRecovery', () => {
                     available: true,
                     engineFamily: null,
                 },
-                ...createPlaybackTargetCapabilities({
-                    sourceKind: PlaybackSourceKind.Hls,
-                    managedExternalPlayersAvailable: true,
-                }).slice(1),
             ],
         },
     ])(
@@ -528,19 +456,20 @@ describe('recommendPlaybackRecovery', () => {
 
     it.each([
         {
-            name: 'duplicate MPV availability records',
+            // U1: MPV is no target any more — an old « external » MPV record
+            // (once a duplicate of the listed one) is an unknown target.
+            name: 'a leftover MPV record',
             sourceKind: PlaybackSourceKind.Hls,
             activeTarget: InlinePlaybackPlayer.Html5,
             capabilities: () => [
                 ...createPlaybackTargetCapabilities({
                     sourceKind: PlaybackSourceKind.Hls,
-                    managedExternalPlayersAvailable: true,
                 }),
                 {
-                    kind: 'external' as const,
-                    target: 'mpv' as const,
+                    kind: 'external',
+                    target: 'mpv',
                     available: false,
-                },
+                } as unknown as PlaybackTargetCapability,
             ],
         },
         {
@@ -550,7 +479,6 @@ describe('recommendPlaybackRecovery', () => {
             capabilities: () => [
                 ...createPlaybackTargetCapabilities({
                     sourceKind: PlaybackSourceKind.Hls,
-                    managedExternalPlayersAvailable: true,
                 }),
                 {
                     kind: 'inline' as const,
@@ -561,14 +489,15 @@ describe('recommendPlaybackRecovery', () => {
             ],
         },
         {
-            name: 'wrong target and kind pairing',
+            // U1: once an MPV record in place of the listed one — MPV is no
+            // target any more, so this is an unknown one, inline or not.
+            name: 'an inline record naming MPV',
             sourceKind: PlaybackSourceKind.Hls,
             activeTarget: InlinePlaybackPlayer.Html5,
             capabilities: () => [
                 ...createPlaybackTargetCapabilities({
                     sourceKind: PlaybackSourceKind.Hls,
-                    managedExternalPlayersAvailable: true,
-                }).filter((capability) => capability.target !== 'mpv'),
+                }),
                 {
                     kind: 'inline',
                     target: 'mpv',
@@ -577,16 +506,8 @@ describe('recommendPlaybackRecovery', () => {
                 } as unknown as PlaybackTargetCapability,
             ],
         },
-        {
-            name: 'missing canonical target record',
-            sourceKind: PlaybackSourceKind.Hls,
-            activeTarget: InlinePlaybackPlayer.Html5,
-            capabilities: () =>
-                createPlaybackTargetCapabilities({
-                    sourceKind: PlaybackSourceKind.Hls,
-                    managedExternalPlayersAvailable: true,
-                }).filter((capability) => capability.target !== 'vlc'),
-        },
+        // U1: « missing canonical target record » (the VLC one) left — HTML5
+        // is the one canonical target, and its absence is « missing » above.
         {
             name: 'future target record',
             sourceKind: PlaybackSourceKind.Hls,
@@ -594,7 +515,6 @@ describe('recommendPlaybackRecovery', () => {
             capabilities: () => [
                 ...createPlaybackTargetCapabilities({
                     sourceKind: PlaybackSourceKind.Hls,
-                    managedExternalPlayersAvailable: true,
                 }),
                 {
                     kind: 'external',
@@ -610,15 +530,12 @@ describe('recommendPlaybackRecovery', () => {
             capabilities: () =>
                 createPlaybackTargetCapabilities({
                     sourceKind: PlaybackSourceKind.Hls,
-                    managedExternalPlayersAvailable: true,
-                }).map((capability) =>
-                    capability.kind === 'inline' &&
-                    capability.target === InlinePlaybackPlayer.Html5
-                        ? ({
-                              ...capability,
-                              engineFamily: 'future-family',
-                          } as unknown as PlaybackTargetCapability)
-                        : capability
+                }).map(
+                    (capability) =>
+                        ({
+                            ...capability,
+                            engineFamily: 'future-family',
+                        }) as unknown as PlaybackTargetCapability
                 ),
         },
         {
@@ -628,16 +545,10 @@ describe('recommendPlaybackRecovery', () => {
             capabilities: () =>
                 createPlaybackTargetCapabilities({
                     sourceKind: PlaybackSourceKind.Hls,
-                    managedExternalPlayersAvailable: true,
-                }).map((capability) =>
-                    capability.kind === 'inline' &&
-                    capability.target === InlinePlaybackPlayer.Html5
-                        ? {
-                              ...capability,
-                              engineFamily: PlaybackEngineFamily.Shaka,
-                          }
-                        : capability
-                ),
+                }).map((capability) => ({
+                    ...capability,
+                    engineFamily: PlaybackEngineFamily.Shaka,
+                })),
         },
         {
             name: 'available null-family path',
@@ -646,13 +557,7 @@ describe('recommendPlaybackRecovery', () => {
             capabilities: () =>
                 createPlaybackTargetCapabilities({
                     sourceKind: PlaybackSourceKind.Unknown,
-                    managedExternalPlayersAvailable: true,
-                }).map((capability) =>
-                    capability.kind === 'inline' &&
-                    capability.target === InlinePlaybackPlayer.Html5
-                        ? { ...capability, available: true }
-                        : capability
-                ),
+                }).map((capability) => ({ ...capability, available: true })),
         },
     ])(
         'fails closed for $name in the complete capability context',
@@ -674,16 +579,16 @@ describe('recommendPlaybackRecovery', () => {
     );
 
     it('omits an unavailable alternative when capability validation fails', () => {
+        // The list fails on a leftover MPV record (an unknown target since U1).
         const targetCapabilities = [
             ...createPlaybackTargetCapabilities({
                 sourceKind: PlaybackSourceKind.Hls,
-                managedExternalPlayersAvailable: true,
             }),
             {
-                kind: 'external' as const,
-                target: 'mpv' as const,
+                kind: 'external',
+                target: 'mpv',
                 available: false,
-            },
+            } as unknown as PlaybackTargetCapability,
         ];
 
         expect(
@@ -760,12 +665,15 @@ describe('recommendPlaybackRecovery', () => {
         ]);
     });
 
-    it('fails closed when the active capability is external', () => {
+    it('fails closed when the active target is MPV, no target any more', () => {
+        // U1: once « the active capability is external » — MPV has no
+        // capability left at all, so the index finds no active one.
         expect(
             recommendPlaybackRecovery(
                 context({
                     code: PlaybackDiagnosticCode.UnsupportedCodec,
-                    activeTarget: 'mpv',
+                    activeTarget:
+                        'mpv' as unknown as PlaybackRecommendationTarget,
                 })
             )
         ).toEqual([
@@ -808,7 +716,6 @@ describe('recommendPlaybackRecovery', () => {
         const targetCapabilities = Object.freeze(
             createPlaybackTargetCapabilities({
                 sourceKind: PlaybackSourceKind.Hls,
-                managedExternalPlayersAvailable: true,
             }).map((capability) => Object.freeze({ ...capability }))
         );
         const capabilitiesBefore = targetCapabilities.map((capability) => ({
@@ -876,26 +783,13 @@ describe('recommendPlaybackRecovery', () => {
 
 // 3R-LECTEURS-HTML5-SEUL-F5 (Hugo, 3 Dec 2026 at 14:03: « On garde que
 // HTML5 […] Pas besoin d'un lecteur tiers »): the recovery policy never
-// offers MPV or VLC. withExternalPlayers pins the context they used to come
-// from (both managed players available, a transferable source, no DRM);
-// each code-specific case also carries the player-oriented evidence, and
-// the last one sweeps every diagnostic code.
+// offers MPV or VLC. Since U1 the context cannot even name them: no MPV or
+// VLC capability, no « transferable » source, no DRM flag (withExternalPlayers
+// pinned those once); each code-specific case still carries the evidence
+// that used to call them, and the last one sweeps every diagnostic code.
 describe('recommendPlaybackRecovery without MPV or VLC', () => {
     const summary = (recoveryContext: PlaybackRecommendationContext) =>
-        recommendPlaybackRecovery(recoveryContext).map((r) =>
-            r.action === 'player' ? r.target : r.action
-        );
-
-    function withExternalPlayers(
-        options: ContextOptions
-    ): PlaybackRecommendationContext {
-        return context({
-            ...options,
-            managedExternalPlayersAvailable: true,
-            externalTransferable: true,
-            drm: 'none',
-        });
-    }
+        recommendPlaybackRecovery(recoveryContext).map((r) => r.action);
 
     it.each([
         {
@@ -916,7 +810,7 @@ describe('recommendPlaybackRecovery without MPV or VLC', () => {
         },
     ])('offers another source, then « Réessayer », for $name', ({ code }) => {
         const withAlternatives = (alternativeSourceCount: number) =>
-            withExternalPlayers({ code, alternativeSourceCount });
+            context({ code, alternativeSourceCount });
 
         expect(summary(withAlternatives(2))).toEqual([
             'alternative-source',
@@ -939,7 +833,7 @@ describe('recommendPlaybackRecovery without MPV or VLC', () => {
 
     it('offers another source, then « Réessayer », for DASH that Shaka cannot play in this browser', () => {
         const withAlternatives = (alternativeSourceCount: number) =>
-            withExternalPlayers({
+            context({
                 diagnostic: unsupportedShakaBrowserDiagnostic(),
                 sourceKind: PlaybackSourceKind.Dash,
                 alternativeSourceCount,
@@ -964,9 +858,9 @@ describe('recommendPlaybackRecovery without MPV or VLC', () => {
         ]);
     });
 
-    it('offers only another source for a transferable DRM error — retrying lifts no encryption', () => {
+    it('offers only another source for a DRM error — retrying lifts no encryption', () => {
         const drmWithAlternatives = (alternativeSourceCount: number) =>
-            withExternalPlayers({
+            context({
                 code: PlaybackDiagnosticCode.DrmOrEncryption,
                 alternativeSourceCount,
             });
@@ -976,17 +870,18 @@ describe('recommendPlaybackRecovery without MPV or VLC', () => {
     });
 
     it.each(Object.values(PlaybackDiagnosticCode))(
-        'never offers MPV or VLC for %s',
+        'never offers MPV, VLC or any other player for %s',
         (code) => {
             for (const alternativeSourceCount of [0, 2]) {
-                const anyCode = withExternalPlayers({
-                    code,
-                    alternativeSourceCount,
-                });
+                const recommendations = recommendPlaybackRecovery(
+                    context({ code, alternativeSourceCount })
+                );
 
-                expect(
-                    summary(anyCode).filter((t) => t === 'mpv' || t === 'vlc')
-                ).toEqual([]);
+                // Since 3R-LECTEUR-UNIQUE-MACHINERIE-MORTE-F4 the model has
+                // no « player » action either.
+                expect(JSON.stringify(recommendations)).not.toMatch(
+                    /"player"|"target"|html5|mpv|vlc|external/i
+                );
             }
         }
     );

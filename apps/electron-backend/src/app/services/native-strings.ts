@@ -13,8 +13,6 @@ import { appTranslationDirectory } from './app-icon';
  */
 export interface NativeStrings {
     selectDownloadFolder: string;
-    selectSubtitleFile: string;
-    subtitleFiles: string;
     playlistFiles: string;
     allFiles: string;
     localEpgTitle: string;
@@ -23,13 +21,42 @@ export interface NativeStrings {
     localEpgDetail: string;
     allow: string;
     cancel: string;
+    /** 4-24: the base set aside at startup (`{{path}}`: its folder). */
+    databaseUnreadableMessage: string;
+    databaseMigrationFailedMessage: string;
+    databaseSetAsideDetail: string;
+    /** 4-24: a base to replace that could not be kept (`{{path}}`). */
+    databaseNotKeptMessage: string;
+    databaseNotKeptDetail: string;
+    /** 4-24 b: a base of a newer Aurora — the question, then where it went. */
+    databaseTooRecentMessage: string;
+    databaseTooRecentDetail: string;
+    databaseStartFresh: string;
+    /** 4-24 d: `{{date}}` is the day the copy was taken. */
+    databaseTooRecentRestore: string;
+    databaseTooRecentSetAsideMessage: string;
+    /** Once taken back: the same day, and the newer base's folder. */
+    databaseRestoredMessage: string;
+    databaseRestoredDetail: string;
+    /**
+     * 4-24 c: a damaged base rebuilt at startup (`{{path}}`: the folder of
+     * the damaged one; `{{what}}`: his tables a damaged page cut).
+     */
+    databaseRebuiltMessage: string;
+    databaseRebuiltDetail: string;
+    databaseRebuiltPartialDetail: string;
+    databaseOwnFavorites: string;
+    databaseOwnHistory: string;
+    databaseOwnSources: string;
+    databaseOwnDownloads: string;
+    databaseOwnSettings: string;
+    ok: string;
+    quit: string;
 }
 
 /** The texts IPTVnator wrote in the code: the fallback of a missing key. */
 export const ENGLISH_NATIVE_STRINGS: NativeStrings = {
     selectDownloadFolder: 'Select Download Folder',
-    selectSubtitleFile: 'Select Subtitle File',
-    subtitleFiles: 'Subtitle files',
     playlistFiles: 'Playlists',
     allFiles: 'All Files',
     localEpgTitle: 'Allow local EPG file?',
@@ -38,6 +65,35 @@ export const ENGLISH_NATIVE_STRINGS: NativeStrings = {
         '{{path}}\n\nAurora will read the XMLTV guide data in this file. Only allow files you added yourself.',
     allow: 'Allow',
     cancel: 'Cancel',
+    databaseUnreadableMessage: 'Your database could not be read',
+    databaseMigrationFailedMessage: 'Your database could not be updated',
+    databaseSetAsideDetail:
+        'Aurora set it aside as it was, with its companion files, in:\n{{path}}\n\nIt starts again from a fresh database. If the Firebase backup is on, your accounts and what it keeps of them come back on their own.',
+    databaseNotKeptMessage: 'Aurora cannot start',
+    databaseNotKeptDetail:
+        'Your database had to be replaced, and it could not be set aside: Aurora leaves it as it is rather than risk losing it. It is in:\n{{path}}\n\nMost often the disk is full or another program holds the file: free some space or close that program, then start Aurora again.',
+    databaseTooRecentMessage: 'Your data comes from a newer version of Aurora',
+    databaseTooRecentDetail:
+        'This version cannot use it without risking damage to it: nothing was written to it. Quit, then start the newer version to find it again. Or start again from a fresh database: yours is kept as it is, in a folder beside it.',
+    databaseStartFresh: 'Start from a fresh database',
+    databaseTooRecentRestore: 'Take back your data of {{date}}',
+    databaseTooRecentSetAsideMessage:
+        'Your data from the newer version of Aurora is kept aside',
+    databaseRestoredMessage: 'Your data of {{date}} is back',
+    databaseRestoredDetail:
+        "Your sources, your favourites and your history came back. Your sources' catalogue and guide load again: give them a moment.\n\nThe data of the newer version is kept as it was, with its companion files, in:\n{{path}}",
+    databaseRebuiltMessage: 'Your database was damaged: Aurora rebuilt it',
+    databaseRebuiltDetail:
+        "Everything of yours was read back. Anything missing from your sources' catalogue or guide comes back with their next update. The damaged database is kept as it was, in:\n{{path}}",
+    databaseRebuiltPartialDetail:
+        'Part of {{what}} could not be read back; everything else came back. If the Firebase backup is on, what it keeps comes back on its own. The damaged database is kept as it was, in:\n{{path}}',
+    databaseOwnFavorites: 'your favourites',
+    databaseOwnHistory: 'your history and where you stopped',
+    databaseOwnSources: 'your sources',
+    databaseOwnDownloads: 'your downloads',
+    databaseOwnSettings: 'your settings',
+    ok: 'OK',
+    quit: 'Quit',
 };
 
 /** The four words of the right-click menu of a text field (`app.ts`). */

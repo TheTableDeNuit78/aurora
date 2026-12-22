@@ -2,10 +2,7 @@ import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { TranslateModule } from '@ngx-translate/core';
-import {
-    PORTAL_PLAYER,
-    UnifiedCollectionItem,
-} from '@iptvnator/portal/shared/util';
+import { UnifiedCollectionItem } from '@iptvnator/portal/shared/util';
 import {
     StreamResolverService,
     UnifiedRecentDataService,
@@ -48,19 +45,10 @@ describe('UnifiedLiveTabComponent channelsForList', () => {
                 {
                     provide: SettingsStore,
                     useValue: {
-                        openStreamOnDoubleClick: signal(false),
                         player: signal(VideoPlayer.Html5Player),
                         stripCountryPrefix: signal(false),
                         resolvedEpgViewMode: signal('timeline'),
                         resolvedEpgOffsetMinutes: signal(0),
-                    },
-                },
-                {
-                    provide: PORTAL_PLAYER,
-                    useValue: {
-                        isEmbeddedPlayer: jest.fn().mockReturnValue(false),
-                        openResolvedPlayback: jest.fn(),
-                        openExternalPlayback: jest.fn(),
                     },
                 },
                 { provide: MatSnackBar, useValue: { open: jest.fn() } },

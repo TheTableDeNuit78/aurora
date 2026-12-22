@@ -2,6 +2,7 @@ import { LegacyMuteMemory, LegacyPlayerShortcuts } from '../player-controls';
 import {
     applyVideoCurrentTime,
     applyVideoVolume,
+    canJumpNowhere,
 } from '../player-controls/web-video-controls.media-helpers';
 
 export interface HtmlVideoLegacyShortcutOptions {
@@ -26,9 +27,14 @@ export function attachHtmlVideoLegacyShortcuts(
         isAvailable: options.isAvailable,
         hostElement: options.hostElement,
         canSeek: () => {
-            const duration = options.video().duration;
+            const video = options.video();
+            const duration = video.duration;
             return (
-                !options.isLive() && Number.isFinite(duration) && duration > 0
+                !options.isLive() &&
+                Number.isFinite(duration) &&
+                duration > 0 &&
+                // Its jumps would all land on 0 (3R-SAUT-SANS-RANGE-RETOUR-A-0-F4).
+                !canJumpNowhere(video)
             );
         },
         canToggleFullscreen: () =>

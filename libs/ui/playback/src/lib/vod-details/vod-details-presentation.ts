@@ -1,7 +1,6 @@
 import {
     formatRemainingLabel,
     type ChipLabel,
-    type ExternalPlaybackButtonLabel,
     parseDurationSeconds,
     sheetGenreName,
     sheetGenreNames,
@@ -38,7 +37,6 @@ export interface VodPrimaryAction {
 }
 
 export const VOD_DETAILS_MENU_ACTION = {
-    ExternalPlayer: 'external-player',
     StartOver: 'start-over',
     ResetProgress: 'reset-progress',
 } as const;
@@ -116,9 +114,6 @@ export function buildSimilarRailItems(
 
 export function buildPrimaryAction(
     input: {
-        externalLabel: ExternalPlaybackButtonLabel | null;
-        externalIcon: string;
-        externalState: DetailActionButtonState;
         isOfflinePrimary: boolean;
         hasPlaybackPosition: boolean;
         positionSeconds: number | null;
@@ -127,19 +122,8 @@ export function buildPrimaryAction(
     },
     translate: Translate
 ): VodPrimaryAction {
-    const state = input.externalState;
-    const icon = input.isOfflinePrimary ? 'play_circle' : input.externalIcon;
-    if (input.externalLabel) {
-        return {
-            label: translate(
-                input.externalLabel.key,
-                input.externalLabel.params
-            ),
-            meta: null,
-            icon,
-            state,
-        };
-    }
+    const state: DetailActionButtonState = 'idle';
+    const icon = input.isOfflinePrimary ? 'play_circle' : 'play_arrow';
     if (input.isOfflinePrimary) {
         return {
             label: translate('DOWNLOADS.PLAY_LOCAL'),
@@ -193,9 +177,10 @@ export function formatPlaybackClock(
 export function buildVodMenuSections(input: {
     hasPlaybackPosition: boolean;
     hasStoredProgress: boolean;
-    /** An external player owns the row: its next tick would undo a reset. */
-    playbackActive: boolean;
-    /** A start still resolving its stream: a second launch would double it. */
+    /**
+     * A start still resolving its stream: a second launch would double it,
+     * and the player about to start would undo a reset.
+     */
     startPending: boolean;
 }): VodMoreMenuSection[] {
     const stateRows: VodMoreMenuSection['items'][number][] = [];
@@ -213,7 +198,7 @@ export function buildVodMenuSections(input: {
             id: VOD_DETAILS_MENU_ACTION.ResetProgress,
             labelKey: 'PORTALS.DETAIL.RESET_PROGRESS',
             icon: 'history_toggle_off',
-            disabled: input.playbackActive,
+            disabled: input.startPending,
             testId: 'vod-menu-reset-progress',
         });
     }

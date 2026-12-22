@@ -9,9 +9,8 @@ explicit hardened `webPreferences` object:
 
 - `contextIsolation: true`
 - `nodeIntegration: false`
-- `sandbox: !frameCopyExperiment` — `true` by default; the opt-in Embedded MPV
-  frame-copy experiment is the one path that disables the renderer sandbox
-  (`contextIsolation`/`nodeIntegration` stay hardened regardless)
+- `sandbox: true`, always: the one opt-in that relaxed it, the embedded MPV
+  frame-copy experiment, left the app (C318 c)
 - `webSecurity: true`
 - `backgroundThrottling: true` — Chromium's default, kept explicit: a hidden
   or minimized window must report `document.hidden` so idle timers pause and
@@ -63,7 +62,8 @@ default browser unless the app window is deliberately meant to host that URL.
 ## Desktop Maintenance Commands
 
 Native application menu commands use the push-only `APP:MENU_ACTION` channel.
-The preload accepts only `settings` and `check-for-updates`, retains the latest
+The preload accepts only `settings` (IPTVnator's `check-for-updates` left with
+its updater, C531 A), retains the latest
 command until Angular subscribes, and exposes an unsubscribe function. The
 renderer chooses the settings route through Angular's router and retains its
 unsaved-changes guards; the native menu never supplies an arbitrary URL. Menu
@@ -76,16 +76,13 @@ provide menu entries or commands.
 ## Window Back Gestures
 
 `apps/electron-backend/src/app/services/window-back-gestures.ts` forwards the
-main window's `app-command` `browser-backward` (Windows/Linux) and `swipe`
-left (macOS) to the renderer on the push-only channel `WINDOW:BACK_REQUESTED`
-(`WINDOW_BACK_REQUESTED`). The payload is the source name (`app-command` or
-`swipe`); the preload's `onWindowBackRequested` forwards only those two
-values and returns an unsubscribe. There is no renderer → main surface and no
-`ipcMain` handler: the renderer decides whether Back runs, and the main
-process never navigates the window. Forward commands are not forwarded.
-On Linux the Browser Back key is consumed in the window's
-`before-input-event` and sent once per press on the same channel, because
-Electron there raises `app-command` for both its keydown and keyup.
+main window's `app-command` `browser-backward` to the renderer on the
+push-only channel `WINDOW:BACK_REQUESTED` (`WINDOW_BACK_REQUESTED`). The
+payload is the source name (`app-command`); the preload's
+`onWindowBackRequested` forwards only that value and returns an unsubscribe.
+There is no renderer → main surface and no `ipcMain` handler: the renderer
+decides whether Back runs, and the main process never navigates the window.
+Forward commands are not forwarded.
 Electron's Chromium would also traverse history on an unprevented mouse Back
 press, even to entries from before a reload (which reloads the app), so the
 renderer prevents every mouse Back press while it subscribes.
@@ -94,52 +91,15 @@ Renderer code subscribes only behind
 contract is "Platform gestures" in
 [Header Back](./workspace-shell.md#header-back).
 
-## Desktop Auto Updates
+## Desktop Updates
 
-Desktop application updates are owned by the Electron main process. Renderer
-code talks only through the typed preload bridge:
-
-- `window.electron.getAppUpdateStatus()`
-- `window.electron.checkForAppUpdate()`
-- `window.electron.downloadAppUpdate()`
-- `window.electron.installAppUpdate()`
-- `window.electron.getAppUpdateReleaseNotes(...)`
-- `window.electron.onAppUpdateStatusChange(...)`
-
-The backend implementation lives in
-`apps/electron-backend/src/app/services/app-update.service.ts` and registers IPC
-handlers through `apps/electron-backend/src/app/events/app-update.events.ts`.
-The service uses `electron-updater` with `autoDownload = false`, so renderer
-actions explicitly ask to download and install. The main process starts one
-packaged startup check after IPC registration; it never downloads during that
-check. After a successful download, the renderer may show a restart/install
-action backed by `quitAndInstall()`.
-
-The renderer suspends only its DOM unload handler during installation. The
-main-process window guard stays armed until install IPC: `prepareQuit` clears
-pending close intents and prepares one close bypass in the same synchronous call
-before `quitAndInstall()`. An install failure revokes an unused bypass. Renderer
-receipt of close notifications is not used as evidence that main has no pending
-close.
-
-Self-update is supported only for packaged macOS builds, Windows NSIS builds,
-and Linux AppImage builds. Other Linux packages still point users to the latest
-GitHub Release through `manualDownloadUrl` because Snap, Flatpak, DEB, RPM, and
-Pacman installs have package-manager/store-specific update ownership. Packaged
-non-AppImage Linux builds may still check GitHub Releases for a newer stable
-version, but their update action remains a browser handoff to GitHub.
-
-Release notes are also fetched by the main process from the public GitHub
-Releases API. The updater service caches release pages lazily and filters out
-draft/prerelease entries before returning Markdown to the renderer. The Angular
-dialog renders that Markdown with the local Markdown renderer and Angular HTML
-sanitization; do not bypass sanitizer for release body content.
-
-Release CI must publish both installer artifacts and updater metadata generated
-by electron-builder (`latest.yml`, `latest-mac.yml`, `latest-linux*.yml`, and
-blockmap files when present). macOS must keep a signed/notarized app bundle,
-produce both `dmg` and `zip` targets, and publish a single merged
-`latest-mac.yml` containing both x64 and arm64 zip entries.
+Aurora ships no updater (Hugo, 16 Nov 2026: « Et sup les maj auto aussi »),
+and IPTVnator's left as dead code (C531 A, 3R-CODE-MORT-MAJ-DEBRANCHEES-F1):
+the main process registers no `APP_UPDATE:*` handler and packs no
+`electron-updater`, the preload exposes no update method, the application
+menu has no « Check for updates » and the settings no update channel. A new
+version is a new installer. The browser build says nothing of a new version
+either (3R-ENLEVER-NOUVELLE-VERSION-TEL-F5): its next opening is on it.
 
 ## Content Security Policy
 
@@ -304,7 +264,9 @@ Remote playlist TLS certificates are validated by default. The
 renderer can persist a host-scoped invalid-certificate trust decision for a
 playlist or EPG source host. The `IPTVNATOR_ALLOW_INSECURE_TLS=1` escape hatch
 is only for explicitly trusted providers with invalid or self-signed
-certificates when the host-scoped UI path is not available.
+certificates when the host-scoped UI path is not available. The sound relay's
+ffmpeg checks certificates too (9.1 does so by itself; the 6.1.1 before it took
+any), and the same variable is its only way out (`audio-relay-args.ts`).
 
 ## Sensitive Diagnostic Logging
 
@@ -340,15 +302,9 @@ Renderer IPC payloads are not filesystem authorization.
   returned by `DOWNLOADS_GET_DEFAULT_FOLDER`, so renderer-managed settings
   cannot substitute an arbitrary host path.
 - `DOWNLOADS_FOLDER_EXISTS` answers `true` only for an existing folder named by
-  a drive-letter path (Windows) or an absolute one (elsewhere), within 1 s.
-  Any other path gets `false` without being touched, and so do these: under
-  Windows, a UNC path (`\\host\share`, `//host/share`, `\\?\UNC\…`) or any
-  other `\\?\…` path; elsewhere, `/net`, `/Network` or below them (autofs,
-  macOS's network mounts; also from macOS's `/System/Volumes/Data`), in any
-  letter case. Outside Windows, the path is also resolved one component at a
-  time, each link and `..` as the disk sees them, and refused before it would
-  step into one of these mounts; a bind mount or a macOS firmlink is not a
-  link and is not seen. A mapped network drive is still probed: its answer
+  a drive-letter path, within 1 s. Any other path gets `false` without being
+  touched, a UNC path (`\\host\share`, `//host/share`, `\\?\UNC\…`) and any
+  other `\\?\…` path included. A mapped network drive is still probed: its answer
   comes within the same 1 s, while the stat itself, which cannot be
   cancelled, runs at most once per path at a time. It never authorizes that
   folder.

@@ -12,7 +12,8 @@ import {
     selectAllPlaylistsMeta,
     selectPlaylistsLoadingFlag,
 } from '@iptvnator/m3u-state';
-import { PORTAL_EXTERNAL_PLAYBACK } from '@iptvnator/portal/shared/util/tokens';
+import { WAITED_SEARCHES_STORAGE_KEY } from '@iptvnator/portal/shared/data-access';
+import { XTREAM_DATA_SOURCE } from '@iptvnator/portal/xtream/data-access';
 import {
     LazySnackBar,
     readXtreamNewTitlesList,
@@ -23,12 +24,10 @@ import {
     XtreamDailyRefreshService,
 } from '@iptvnator/services/xtream-daily-refresh';
 import type {
-    ExternalPlayerSession,
     PlaylistMeta,
     XtreamCatalogSyncResult,
     XtreamCatalogUpdateOutcome,
 } from '@iptvnator/shared/interfaces';
-import { Subject } from 'rxjs';
 import {
     countXtreamNewTitles,
     runXtreamDailyUpdate,
@@ -41,8 +40,8 @@ import {
     xtreamNewTitlesText,
     type XtreamNewTitles,
 } from './xtream-daily-update-runtime';
+import { newTitlesBar, toastRef } from './xtream-new-titles-bar.stub';
 import type { NewTitlesOnScreen } from './xtream-new-titles-notice';
-import type { XtreamNewTitlesToastData } from './xtream-new-titles-toast.component';
 
 const accounts = [
     { _id: 'a', title: 'Compte A' },
@@ -100,62 +99,6 @@ function addingTitles(movies: number[], series: number[]) {
     return update;
 }
 
-/** A toast's ref, as Material hands it: its button, its end. */
-function toastRef() {
-    const action = new Subject<void>();
-    const dismissed = new Subject<void>();
-    return {
-        action,
-        dismissed,
-        ref: {
-            onAction: () => action.asObservable(),
-            afterDismissed: () => dismissed.asObservable(),
-            dismiss: () => dismissed.next(),
-        },
-    };
-}
-
-/**
- * Material as the new titles' toast meets it (C369 2 B): each toast opened
- * from the component, its config, its ref; `_openedSnackBarRef` what a test
- * says opened over it.
- */
-function newTitlesBar() {
-    const toasts: {
-        readonly data: XtreamNewTitlesToastData;
-        readonly duration: number | undefined;
-        readonly toast: ReturnType<typeof toastRef>;
-        gone: boolean;
-    }[] = [];
-    const bar = {
-        _openedSnackBarRef: null as unknown,
-        openFromComponent: jest.fn(
-            (
-                _component: unknown,
-                config: { data: XtreamNewTitlesToastData; duration?: number }
-            ) => {
-                const toast = toastRef();
-                const entry = {
-                    data: config.data,
-                    duration: config.duration,
-                    toast,
-                    gone: false,
-                };
-                toast.dismissed.subscribe(() => (entry.gone = true));
-                toasts.push(entry);
-                return toast.ref;
-            }
-        ),
-    };
-    return {
-        bar,
-        toasts,
-        /** What each toast says now. */
-        texts: () => toasts.map(({ data }) => data.text()),
-        last: () => toasts[toasts.length - 1],
-    };
-}
-
 describe('runXtreamDailyUpdate (R5, C207 b)', () => {
     let store: MockStore;
     let refresh: { isDue: jest.Mock; updateAccount: jest.Mock };
@@ -166,16 +109,14 @@ describe('runXtreamDailyUpdate (R5, C207 b)', () => {
     let warn: jest.SpyInstance;
     /** What this app's players, the TV and the phone read. */
     let playing: { playingNow: WritableSignal<readonly string[]> };
-    /** MPV or VLC outside the app. */
-    let external: {
-        activeSession: WritableSignal<ExternalPlayerSession | null>;
-    };
     /** Loaded as the runtime loads it: in its own chunk, never statically. */
     let playingToken: unknown;
     /** What the message counts (C372). */
     let language: Pick<XtreamNewTitlesLanguage, 'count'> & {
         count: jest.Mock;
     };
+    /** The account's search, for the searches he waits for (idea 15). */
+    let dataSource: { searchContent: jest.Mock };
 
     beforeAll(async () => {
         ({ PlayingAnywhereService: playingToken } =
@@ -205,9 +146,7 @@ describe('runXtreamDailyUpdate (R5, C207 b)', () => {
         };
         router = { navigateByUrl: jest.fn().mockResolvedValue(true) };
         playing = { playingNow: signal<readonly string[]>([]) };
-        external = {
-            activeSession: signal<ExternalPlayerSession | null>(null),
-        };
+        dataSource = { searchContent: jest.fn().mockResolvedValue([]) };
         TestBed.configureTestingModule({
             providers: [
                 provideMockStore({
@@ -233,8 +172,8 @@ describe('runXtreamDailyUpdate (R5, C207 b)', () => {
                     },
                 },
                 { provide: playingToken, useValue: playing },
-                { provide: PORTAL_EXTERNAL_PLAYBACK, useValue: external },
                 { provide: XtreamNewTitlesLanguage, useValue: language },
+                { provide: XTREAM_DATA_SOURCE, useValue: dataSource },
             ],
         });
         store = TestBed.inject(MockStore);
@@ -657,6 +596,133 @@ describe('runXtreamDailyUpdate (R5, C207 b)', () => {
         });
     });
 
+    describe('the searches he waits for (4-15, idea 15 « Me prévenir quand il arrive »)', () => {
+        const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
+        const WAIT = 'PORTALS.SEARCH_VIEW.WAIT';
+
+        function waiting(term: string, playlistId = 'a') {
+            localStorage.setItem(
+                WAITED_SEARCHES_STORAGE_KEY,
+                JSON.stringify([
+                    {
+                        term,
+                        playlistId,
+                        types: ['movie'],
+                        excludeHidden: true,
+                        since: 1,
+                    },
+                ])
+            );
+        }
+
+        function stored(): { seen?: boolean; arrived?: unknown }[] {
+            return JSON.parse(
+                localStorage.getItem(WAITED_SEARCHES_STORAGE_KEY) ?? '[]'
+            );
+        }
+
+        /** Account « a » is due and waits for `term`; its update and its search answer so. */
+        function dueWaiting(
+            term: string,
+            update: ReturnType<typeof adding>,
+            found: { title: string; type: string }[]
+        ) {
+            waiting(term);
+            setUp(true);
+            refresh.isDue.mockImplementation(
+                (playlist: PlaylistMeta) => playlist._id === 'a'
+            );
+            refresh.updateAccount.mockResolvedValue(update);
+            dataSource.searchContent.mockResolvedValue(found);
+        }
+
+        beforeEach(() => localStorage.removeItem(WAITED_SEARCHES_STORAGE_KEY));
+        afterEach(() => localStorage.removeItem(WAITED_SEARCHES_STORAGE_KEY));
+
+        it('the update brings a waited title: its search runs as it was made, « Arrivé » comes before the new titles, and « Voir » opens the search on the term', async () => {
+            dueWaiting('dune', adding(1, 0), [
+                { title: 'Dune', type: 'movie' },
+            ]);
+
+            await TestBed.runInInjectionContext(runXtreamDailyUpdate);
+            await settle();
+
+            expect(dataSource.searchContent).toHaveBeenCalledWith(
+                'a',
+                'dune',
+                ['movie'],
+                true
+            );
+            expect(newTitles.texts()).toEqual([
+                `${WAIT}.ARRIVED_ONE|Dune|dune`,
+            ]);
+            const arrival = newTitles.toasts[0];
+            expect(arrival.duration).toBe(0);
+            expect(arrival.data.viewLabel).toBe(`${WAIT}.VIEW`);
+            expect(stored()[0].arrived).toEqual(
+                expect.objectContaining({ title: 'Dune', count: 1 })
+            );
+
+            arrival.toast.action.next();
+            expect(router.navigateByUrl).toHaveBeenCalledWith(
+                '/workspace/xtreams/a/search?q=dune'
+            );
+            expect(stored()[0].seen).toBe(true);
+
+            // The new titles once it is gone: one toast at a time.
+            arrival.toast.dismissed.next();
+            await settle();
+            expect(newTitles.texts()).toEqual([
+                `${WAIT}.ARRIVED_ONE|Dune|dune`,
+                `${NEW}.MOVIES_ONE|1`,
+            ]);
+        });
+
+        it('an arrival not seen is said once per launch, without a new title, and the update adding nothing runs no search', async () => {
+            dueWaiting('dune', adding(1, 0), [
+                { title: 'Dune', type: 'movie' },
+            ]);
+            await TestBed.runInInjectionContext(runXtreamDailyUpdate);
+            await settle();
+            // Closed by its cross: not seen.
+            newTitles.toasts[0].toast.dismissed.next();
+            await settle();
+            expect(stored()[0].seen).toBe(false);
+
+            // The next pass of the same launch: nothing said again.
+            refresh.updateAccount.mockResolvedValue(adding(0, 0));
+            const before = newTitles.toasts.length;
+            await TestBed.runInInjectionContext(runXtreamDailyUpdate);
+            await settle();
+            expect(newTitles.toasts).toHaveLength(before);
+            expect(dataSource.searchContent).toHaveBeenCalledTimes(1);
+
+            // The next launch: said again, though nothing new arrived.
+            TestBed.resetTestingModule();
+            setUp(true);
+            refresh.isDue.mockReturnValue(false);
+            await TestBed.runInInjectionContext(runXtreamDailyUpdate);
+            await settle();
+            expect(newTitles.texts()).toEqual([
+                `${WAIT}.ARRIVED_ONE|Dune|dune`,
+            ]);
+            expect(dataSource.searchContent).not.toHaveBeenCalled();
+        });
+
+        it('a search still finding nothing, or only Direct’s section titles, says nothing', async () => {
+            dueWaiting('sport', adding(0, 0, 3), [
+                { title: '##### SPORT #####', type: 'live' },
+            ]);
+
+            await TestBed.runInInjectionContext(runXtreamDailyUpdate);
+            await settle();
+
+            expect(dataSource.searchContent).toHaveBeenCalledTimes(1);
+            expect(newTitles.toasts).toEqual([]);
+            expect(stored()[0].arrived).toBeUndefined();
+        });
+    });
+
     describe('startXtreamDailyUpdate, once the chunk is loaded (R-octets-initiaux)', () => {
         type Bridge = Record<string, unknown> | undefined;
         const host = window as unknown as {
@@ -849,31 +915,6 @@ describe('runXtreamDailyUpdate (R5, C207 b)', () => {
                 expect(ids()).toEqual(['a', 'b']);
             });
 
-            it('nor while MPV or VLC reads outside the app; its closed session, kept by the app, no longer counts', async () => {
-                setUp(true);
-                refresh.updateAccount.mockResolvedValue(done(5));
-                const session = {
-                    id: 'outside',
-                    status: 'playing',
-                    title: 'Film',
-                    streamUrl: film,
-                } as ExternalPlayerSession;
-                external.activeSession.set(session);
-
-                startXtreamDailyUpdate(TestBed.inject(EnvironmentInjector));
-                tick();
-                await pass(10 * 60 * 1000);
-                expect(refresh.updateAccount).not.toHaveBeenCalled();
-
-                // The app's service never sets it back to null.
-                external.activeSession.set({ ...session, status: 'closed' });
-                tick();
-                await pass(XTREAM_UPDATE_IDLE_SETTLE_MS - 1);
-                expect(refresh.updateAccount).not.toHaveBeenCalled();
-                await pass(1);
-                expect(ids()).toEqual(['a', 'b']);
-            });
-
             it('a channel started during an update: the day follows at once, the lists and the toast wait for its end', async () => {
                 setUp(true);
                 let finishA: (value: unknown) => void = () => undefined;
@@ -949,6 +990,30 @@ describe('runXtreamDailyUpdate (R5, C207 b)', () => {
 
                 online.mockReturnValue(true);
                 await pass(XTREAM_UPDATE_CHECK_MS);
+                expect(ids()).toEqual(['a']);
+            });
+
+            // 4-26 (idea 6: « le catalogue se recharge seul quand internet
+            // revient »).
+            it('the network back, the pass skipped offline runs at once, not at the next check', async () => {
+                setUp(true);
+                const due = new Set<string>();
+                refresh.isDue.mockImplementation((playlist: PlaylistMeta) =>
+                    due.has(playlist._id)
+                );
+                refresh.updateAccount.mockResolvedValue(done(5));
+                online = jest
+                    .spyOn(window.navigator, 'onLine', 'get')
+                    .mockReturnValue(false);
+
+                startXtreamDailyUpdate(TestBed.inject(EnvironmentInjector));
+                await pass(0);
+                due.add('a');
+
+                online.mockReturnValue(true);
+                window.dispatchEvent(new Event('online'));
+                // Short of the first 30-min check: only the event can run it.
+                await pass(XTREAM_UPDATE_CHECK_MS - 1000);
                 expect(ids()).toEqual(['a']);
             });
 

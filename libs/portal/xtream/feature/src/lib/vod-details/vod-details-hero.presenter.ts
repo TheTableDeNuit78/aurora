@@ -4,7 +4,6 @@ import {
     durationChipLabel,
     formatRemainingLabel,
     playbackProgressPercent,
-    PORTAL_PLAYER,
     PORTAL_SHEET_PREFETCH,
     ratingChipLabel,
     sheetGenreName,
@@ -14,7 +13,6 @@ import {
     shortCountryList,
     shortCountryName,
     type ChipLabel,
-    type ExternalPlaybackButtonLabel,
     type RemainingTimeLabel,
     type SheetHeading,
 } from '@iptvnator/portal/shared/util';
@@ -44,7 +42,10 @@ import {
 import type { SimilarCatalogItem } from '../tmdb-similar.util';
 import { fileExtensionChipLabel, vodLengthSeconds } from './vod-chips.util';
 import { vodMediaFacts } from './vod-media-facts.util';
-import { vodSubtitleLanguages } from './vod-subtitles.util';
+import {
+    vodSubtitleDownloads,
+    vodSubtitleLanguages,
+} from './vod-subtitles.util';
 import { injectXtreamSheetCountries } from '../xtream-sheet-countries';
 
 export interface VodHeroGenreChip {
@@ -65,8 +66,8 @@ export interface VodHeroPrimaryAction {
     /**
      * The old sheet's hint on « Reprendre » (fiche-film.md:411-412,
      * MovieDetailPage.tsx:511-515): where it resumes, in the duration chip's
-     * words (« 1 h 02 », « 42 min »), and how to start over instead — here
-     * « ⋯ » › « Recommencer », the player offering no restart of its own.
+     * words (« 1 h 02 », « 42 min »), and how to start over instead — the
+     * app's own player offers « Recommencer » after a resume (C143 a).
      */
     readonly tooltip: string | null;
 }
@@ -76,9 +77,6 @@ interface VodDetailsHeroBindings {
     readonly position: Signal<PlaybackPositionData | null>;
     readonly hasPlaybackPosition: Signal<boolean>;
     readonly isOfflinePrimary: Signal<boolean>;
-    readonly externalLabel: Signal<ExternalPlaybackButtonLabel | null>;
-    readonly externalIcon: Signal<string>;
-    readonly externalState: Signal<DetailActionButtonState>;
     readonly formatPosition: () => string;
     readonly similarItems: Signal<readonly SimilarCatalogItem[]>;
     readonly similarInPortals: Signal<readonly CrossPortalSimilarItem[]>;
@@ -127,12 +125,6 @@ export class VodDetailsHeroPresenter {
     private readonly sheetPrefetch = inject(PORTAL_SHEET_PREFETCH, {
         optional: true,
     });
-    /**
-     * Where « Reprendre » plays: the same question the playback service asks
-     * (`vod-details-playback.service.ts`), so the hint says what the click
-     * will do — no player set yet means HTML5, an embedded one.
-     */
-    private readonly portalPlayer = inject(PORTAL_PLAYER);
     private readonly trailerDialog = inject(TrailerDialogService);
     private readonly bindings = signal<VodDetailsHeroBindings | null>(null);
 
@@ -267,6 +259,15 @@ export class VodDetailsHeroPresenter {
         };
     });
 
+    /**
+     * 4-14 (F7 and idea 19): how many subtitles a download of the film writes
+     * beside it — the listed tracks with an address, each once, as the
+     * download sends them (vod-subtitles.util.ts).
+     */
+    readonly subtitleDownloadCount = computed(
+        () => vodSubtitleDownloads(this.bindings()?.details?.() ?? null).length
+    );
+
     /** « .mkv », the file's format at the provider. */
     fileExtensionChip(extension: string | null | undefined): string | null {
         return fileExtensionChipLabel(extension);
@@ -321,23 +322,10 @@ export class VodDetailsHeroPresenter {
     readonly primaryAction = computed<VodHeroPrimaryAction>(() => {
         this.languageTick();
         const bindings = this.bindings();
-        const state = bindings?.externalState() ?? 'idle';
+        const state: DetailActionButtonState = 'idle';
         const icon = bindings?.isOfflinePrimary()
             ? 'play_circle'
-            : (bindings?.externalIcon() ?? 'play_arrow');
-        const externalLabel = bindings?.externalLabel();
-        if (externalLabel) {
-            return {
-                label: this.translate.instant(
-                    externalLabel.key,
-                    externalLabel.params
-                ),
-                meta: null,
-                icon,
-                state,
-                tooltip: null,
-            };
-        }
+            : 'play_arrow';
         if (bindings?.isOfflinePrimary()) {
             return {
                 label: this.translate.instant('DOWNLOADS.PLAY_LOCAL'),
@@ -361,16 +349,12 @@ export class VodDetailsHeroPresenter {
                 meta: remaining ?? bindings.formatPosition() ?? null,
                 icon,
                 state,
-                // S1-5 (C143 a, MovieDetailPage.tsx:513): an embedded player
-                // offers « Recommencer » itself after a resume; MPV and VLC
-                // do not, so their hint keeps the way through « ⋯ ».
+                // S1-5 (C143 a, MovieDetailPage.tsx:513): the app's player
+                // offers « Recommencer » itself after a resume.
                 tooltip: resumeAt
-                    ? this.translate.instant(
-                          this.portalPlayer.isEmbeddedPlayer()
-                              ? 'XTREAM.RESUME_TOOLTIP_INLINE'
-                              : 'XTREAM.RESUME_TOOLTIP',
-                          { time: resumeAt }
-                      )
+                    ? this.translate.instant('XTREAM.RESUME_TOOLTIP_INLINE', {
+                          time: resumeAt,
+                      })
                     : null,
             };
         }

@@ -1,7 +1,7 @@
 import {
     channelNameWithoutFrames,
     classifyTitleLanguage,
-    foldSearchText,
+    foldSearchCase,
 } from '@iptvnator/shared/interfaces';
 import { isLiveSectionTitle } from './live-section-titles.util';
 
@@ -17,13 +17,14 @@ import { isLiveSectionTitle } from './live-section-titles.util';
  * The key is the name itself, case-folded, spaces closed up: the only sure
  * sign of one channel. Not `duplicateTitleKey`, which drops the year, the
  * quality and the language: it would join « CANAL+ HD » and « CANAL+ 4K »,
- * two channels. Accents stay (`foldSearchText` keeps them), as the provider
- * writes a channel's backup the same way. The name is read without its
+ * two channels. Accents stay (`foldSearchCase` keeps them, not the filters'
+ * `foldSearchText`), as the provider writes a channel's backup the same way,
+ * and « FR - TF1 » stays apart from « FR TF1 ». The name is read without its
  * frames, as the tile writes it (idea 7): « CAFR - LCN HD ◉ » and « CAFR - LCN
  * HD » are one channel — 8 such pairs on Hugo's account.
  */
 export function liveTwinKey(name: string | null | undefined): string {
-    return foldSearchText(channelNameWithoutFrames(String(name ?? '')))
+    return foldSearchCase(channelNameWithoutFrames(String(name ?? '')))
         .replace(/\s+/gu, ' ')
         .trim();
 }
@@ -305,7 +306,7 @@ export function liveVersionsOf<T extends LiveVersionRow>(
  * C236 a (Hugo, 30 Nov 2026 at 18:12): the version of the same channel, in
  * the same country, that plays — the first in the list's order —, then (C330
  * b) France's on its guide for a French-speaking country's channel; or null.
- * `works` says which rows play (not muted, and answered of late).
+ * `works` says which rows play (their picture came of late).
  */
 export function liveWorkingVersion<T extends LiveVersionRow>(
     channel: T,
@@ -314,132 +315,6 @@ export function liveWorkingVersion<T extends LiveVersionRow>(
 ): T | null {
     const { sameCountry, frenchOnGuide } = liveVersionsOf(channel, index);
     return sameCountry.find(works) ?? frenchOnGuide.find(works) ?? null;
-}
-
-/**
- * C236 a: the muted channels that keep their ⚠ — the others have a version
- * in their own country that plays, which a click starts in their place.
- * `muted` holds stream ids as text, as the tiles read them; only they are
- * looked at, so it can run at each verdict. Nothing left out: the same set
- * back.
- */
-export function liveMutedStillShown<T extends LiveVersionRow>(
-    muted: ReadonlySet<string> | null,
-    index: LiveVersionIndex<T>,
-    works: (row: T) => boolean
-): ReadonlySet<string> | null {
-    if (!muted || muted.size === 0) return muted;
-    let shown: Set<string> | null = null;
-    for (const id of muted) {
-        const row = index.byId.get(id);
-        if (row && liveWorkingVersion(row, index, works)) {
-            shown ??= new Set(muted);
-            shown.delete(id);
-        }
-    }
-    return shown ?? muted;
-}
-
-/** A tile's key, as `groupLiveTwins` reads it: its name, else its own stream. */
-function tileKeyOf(row: LiveVersionRow): string | number {
-    return keyOf(row) || row.xtream_id;
-}
-
-/**
- * Each tile of `tiles` (« Tout », one per name as `groupLiveTwins` makes
- * it), by its name, to the stream id it shows: its first row.
- */
-export function liveTileFaces(
-    tiles: readonly LiveVersionRow[]
-): ReadonlyMap<string | number, string> {
-    const faces = new Map<string | number, string>();
-    for (const row of tiles) {
-        const key = tileKeyOf(row);
-        if (!faces.has(key)) faces.set(key, String(row.xtream_id));
-    }
-    return faces;
-}
-
-/** Each stream id's first place in `rows`, as text. */
-export function liveListOrder(
-    rows: readonly LiveVersionRow[]
-): ReadonlyMap<string, number> {
-    const order = new Map<string, number>();
-    rows.forEach((row, index) => {
-        const id = String(row.xtream_id);
-        if (!order.has(id)) order.set(id, index);
-    });
-    return order;
-}
-
-/** The id `order` puts first among `face` and `versions`. */
-function firstIn(
-    order: ReadonlyMap<string, number>,
-    face: string | undefined,
-    versions: readonly string[]
-): string | undefined {
-    let first = face;
-    let at = face === undefined ? Infinity : (order.get(face) ?? Infinity);
-    for (const id of versions) {
-        const place = order.get(id) ?? Infinity;
-        if (place < at) {
-            first = id;
-            at = place;
-        }
-    }
-    return first;
-}
-
-/** The tiles drawn with a ⚠ and their muted versions. */
-export interface LiveMutedTiles {
-    /** How many tiles show a ⚠: the switch's (N). */
-    readonly count: number;
-    /** Every muted version of those tiles, by stream id: what it hides. */
-    readonly ids: ReadonlySet<number>;
-}
-
-/**
- * C336 a (Hugo, 4 Dec 2026 at 00:15: « (a) Seulement les ⚠ vus »;
- * 3R-MASQUER-N-EXE): the tiles the grid draws with a ⚠ — read, as it
- * reads it, on the version each tile shows (`faces`, « Tout »'s) — and all
- * their muted versions, so the switch hides such a tile whole. A muted
- * version its tile does not show (its twin shows, without ⚠) is neither
- * counted nor hidden. `shown`: the ⚠ (`liveMutedStillShown`); `muted`:
- * every muted stream; `account`: the account's channels by id, where each
- * muted one is found — before they are read, each ⚠ counts as its own
- * tile. `order`: while the switch hides, the account's order
- * (`liveListOrder`), as « Tout » no longer holds the versions it hid: a
- * tile shows the first of its own, the sort keeping the provider's order
- * between the versions of one name; null while it is off.
- */
-export function liveMutedTiles<T extends LiveVersionRow>(
-    shown: ReadonlySet<string> | null,
-    muted: ReadonlySet<string> | null,
-    account: ReadonlyMap<string, T>,
-    faces: ReadonlyMap<string | number, string>,
-    order: ReadonlyMap<string, number> | null
-): LiveMutedTiles {
-    const ids = new Set<number>();
-    if (!shown || shown.size === 0 || !muted) return { count: 0, ids };
-    if (account.size === 0) {
-        for (const id of shown) ids.add(Number(id));
-        return { count: ids.size, ids };
-    }
-    const byTile = new Map<string | number, string[]>();
-    for (const id of muted) {
-        const row = account.get(id);
-        if (row) file(byTile, tileKeyOf(row), id);
-    }
-    let count = 0;
-    for (const [key, versions] of byTile) {
-        const face = order
-            ? firstIn(order, faces.get(key), versions)
-            : faces.get(key);
-        if (face === undefined || !shown.has(face)) continue;
-        count++;
-        for (const id of versions) ids.add(Number(id));
-    }
-    return { count, ids };
 }
 
 /**

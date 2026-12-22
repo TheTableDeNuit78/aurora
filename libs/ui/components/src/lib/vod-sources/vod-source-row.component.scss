@@ -1,10 +1,11 @@
 @use 'source-tag' as tag;
 @use '../../../../styles/focus-ring';
 
-$font-mono: ui-monospace, 'SF Mono', Menlo, monospace;
-
+// Its own width decides: the same row lies in the sheet's menu (660px), in the
+// phone's, and in the error screen's card (420px).
 :host {
     display: block;
+    container-type: inline-size;
 }
 
 // Status colours shared with the tag list and the copy row.
@@ -14,16 +15,18 @@ $font-mono: ui-monospace, 'SF Mono', Menlo, monospace;
 // inside <app-vod-source-tag-list>, which carries its own copy of these rules.
 @include tag.source-tag-base;
 
+// The words' buttons, shared with the copy row.
+@include tag.source-action('.source-row__action');
+
+// A row of the « ⋯ » menu it opens in (the old « .ctxItem »).
 .source-row {
     display: flex;
     align-items: center;
     gap: 10px;
-    padding: 7px 10px;
-    border-radius: 10px;
+    padding: 8px 10px;
+    border-radius: 9px;
     box-sizing: border-box;
-    transition:
-        background 0.15s ease,
-        outline-color 0.15s ease;
+    transition: background 0.15s ease;
 
     &:hover {
         background: var(--app-card-hover-bg);
@@ -32,32 +35,13 @@ $font-mono: ui-monospace, 'SF Mono', Menlo, monospace;
     &--active,
     &--active:hover {
         background: var(--app-selection-surface);
-        outline: 1px solid var(--app-selection-color);
-        outline-offset: -1px;
     }
-}
-
-.source-row__monogram {
-    flex: none;
-    width: 28px;
-    height: 28px;
-    // Concentric with the row: outer 10px radius minus 3px inset.
-    border-radius: 7px;
-    display: grid;
-    place-items: center;
-    background: var(--app-card-hover-bg);
-    color: var(--app-eyebrow-color);
-    font-weight: 700;
-    font-size: 13px;
-    letter-spacing: 0.02em;
 }
 
 .source-row__info {
     flex: 1;
     min-width: 0;
-    // One line, not three: the name takes what it needs, the tags sit on the
-    // horizontal space that was previously empty. Roughly halves row height,
-    // which doubles how many sources fit without touching the panel size.
+    // One line: the tags take what they need, the name the room they leave.
     display: flex;
     align-items: center;
     gap: 10px;
@@ -65,7 +49,7 @@ $font-mono: ui-monospace, 'SF Mono', Menlo, monospace;
 
 .source-row__name-line {
     display: flex;
-    align-items: center;
+    align-items: baseline;
     gap: 8px;
     min-width: 0;
     // Shrinks before the tags do — the status tags are the deciding
@@ -75,26 +59,19 @@ $font-mono: ui-monospace, 'SF Mono', Menlo, monospace;
 
 .source-row__name {
     font-size: 13px;
-    font-weight: 600;
-    line-height: 1.25;
+    line-height: 1.5;
     color: var(--app-on-surface);
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
+
+    .source-row--active & {
+        font-weight: 600;
+    }
 }
 
 .source-row__badge {
-    flex: none;
-    font-family: $font-mono;
-    font-weight: 600;
-    font-size: 9px;
-    line-height: 1.3;
-    letter-spacing: 0.08em;
-    text-transform: uppercase;
-    color: var(--app-selection-color);
-    background: color-mix(in srgb, var(--app-selection-color) 12%, transparent);
-    border-radius: 4px;
-    padding: 2px 6px;
+    @include tag.source-badge;
 }
 
 .source-row__tags {
@@ -102,8 +79,8 @@ $font-mono: ui-monospace, 'SF Mono', Menlo, monospace;
     align-items: center;
     justify-content: flex-end;
     gap: 6px;
-    flex: 0 1 auto;
-    min-width: 0;
+    flex: 0 0 auto;
+    max-width: 70%;
     // Never wrap to a second line; overflowing tags are clipped from the left
     // so the trailing status tag (the one that matters) always stays visible.
     flex-wrap: nowrap;
@@ -114,9 +91,12 @@ $font-mono: ui-monospace, 'SF Mono', Menlo, monospace;
     // The one tag the user can act on: no fill, dashed edge, so an unknown
     // never reads as a value.
     &--action {
-        border: 1px dashed var(--app-widget-border);
+        border: 1px dashed var(--app-separator);
         background: transparent;
         color: var(--app-eyebrow-color);
+        font-family: inherit;
+        font-size: 11px;
+        padding: 3px 7px;
         cursor: pointer;
         transition:
             color 0.15s ease,
@@ -133,8 +113,9 @@ $font-mono: ui-monospace, 'SF Mono', Menlo, monospace;
             );
         }
 
+        // Inside: its line of tags clips what goes past it.
         &:focus-visible {
-            @include focus-ring.focus-ring-declarations;
+            @include focus-ring.focus-ring-declarations(-2px);
         }
     }
 }
@@ -146,61 +127,17 @@ $font-mono: ui-monospace, 'SF Mono', Menlo, monospace;
     gap: 6px;
 }
 
-.source-row__action {
-    width: 30px;
-    height: 30px;
-    padding: 0;
-    box-sizing: border-box;
-    border-radius: 8px;
-    display: grid;
-    place-items: center;
-    border: 1px solid var(--app-widget-border);
-    background: transparent;
-    color: var(--app-eyebrow-color);
-    cursor: pointer;
-    transition:
-        color 0.15s ease,
-        background 0.15s ease,
-        border-color 0.15s ease;
-
-    mat-icon {
-        font-size: 16px;
-        width: 16px;
-        height: 16px;
-        line-height: 16px;
+// A phone: the tags go under the name, which keeps the whole line.
+@container (max-width: 400px) {
+    .source-row__info {
+        flex-direction: column;
+        align-items: stretch;
+        gap: 4px;
     }
 
-    &:hover {
-        color: var(--app-on-surface);
-        background: var(--app-card-hover-bg);
-    }
-
-    &.is-active {
-        color: var(--app-selection-color);
-        border-color: var(--app-selection-color);
-        background: color-mix(
-            in srgb,
-            var(--app-selection-color) 12%,
-            transparent
-        );
-    }
-
-    &--play {
-        border-color: transparent;
-        background: var(--app-selection-color);
-        color: var(--mat-sys-on-primary, #fff);
-
-        &:hover {
-            background: color-mix(
-                in srgb,
-                var(--app-selection-color) 86%,
-                var(--app-on-surface)
-            );
-            color: var(--mat-sys-on-primary, #fff);
-        }
-    }
-
-    &:focus-visible {
-        @include focus-ring.focus-ring-declarations;
+    .source-row__tags {
+        flex-wrap: wrap;
+        justify-content: flex-start;
+        max-width: none;
     }
 }

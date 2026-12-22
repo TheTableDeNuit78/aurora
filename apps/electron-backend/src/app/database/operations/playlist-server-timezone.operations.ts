@@ -20,7 +20,6 @@ import type { AppDatabase } from '../database.types';
 export {
     playlistConflictUpdate,
     readPayloadServerTimezone,
-    type PlaylistConflictUpdate,
 } from '@iptvnator/shared/database/app-playlist';
 
 export interface PlaylistConnectionIdentity {

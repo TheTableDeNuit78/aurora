@@ -12,7 +12,9 @@
  *   when it is sent, and a mark changed meanwhile (a bigger `seq`) stays,
  *   to leave with its newer value (`clearBackupMark` compares the `seq`).
  * - Never an account in clear at Google: its value is sealed
- *   (`backup-crypto.ts`) at its place, and its id — which may be an address
+ *   (`backup-crypto.ts`) at its place — a big one deflated, and in parts
+ *   under Firebase's 10 MiB a string (3R-FIREBASE-M3U-TROP-GROSSE-F4): an
+ *   M3U list never stops the send —, and its id — which may be an address
  *   holding a provider user name and password — is hashed in every path and
  *   travels sealed inside the account.
  * - Each place holds `{ v, at, by }`: the value, when it changed (the base's
@@ -35,7 +37,7 @@
 import { createHash } from 'node:crypto';
 import { backupKindModule } from '@iptvnator/shared/database';
 import type { BackupCoreKind, BackupMark } from '@iptvnator/shared/database';
-import { seal } from './backup-crypto';
+import { sealAsync } from './backup-crypto';
 import type { BackupKeyVerdict } from './backup-key';
 import {
     FirebaseBackupError,
@@ -49,8 +51,22 @@ import {
 export const BACKUP_MAX_PATHS = 500;
 /** About this much JSON in one PATCH (one bigger item still goes alone). */
 export const BACKUP_MAX_BYTES = 256 * 1024;
-/** The Realtime Database refuses a longer key (UTF-8 bytes). */
-const MAX_KEY_BYTES = 768;
+/**
+ * The Realtime Database refuses a path past 768 UTF-8 bytes — the whole path,
+ * `users/<uid>` and the keys inside the value included, not each key alone:
+ * Google's emulator refuses a key of 766 bytes under `users/<uid>`
+ * (3R-FIREBASE-CLE-768-F4). Counted here as Firebase's SDKs count it, a « / »
+ * before each key: never less than either of the server's two counts
+ * (testing/fake-firebase.ts `lengthRefusal`, 3R-FIREBASE-FAUX-UN-OCTET-F2), so
+ * a place that fits here is never refused.
+ */
+const MAX_PATH_BYTES = 768;
+/** `/users/<uid>`, with a uid at the 128 characters Firebase allows at most. */
+const USER_ROOT_BYTES = '/users/'.length + 128;
+/** Kept for the keys inside a place (`/v/<column>`). */
+const VALUE_ROOM_BYTES = 128;
+/** What a place under `users/<uid>` (`<branch>/…`) may take, at most. */
+const PLACE_BYTES = MAX_PATH_BYTES - USER_ROOT_BYTES - VALUE_ROOM_BYTES;
 /** `firebaseKey` escapes `%` itself and only writes `%XX` (upper-case hex) or `%uXXXX`. */
 const HASH_PREFIX = '%h';
 /** `BACKUP_KEY_SEPARATOR` of `backup-outbox.ts`: keep both equal. */
@@ -131,6 +147,12 @@ export interface BackupSenderDeps {
     readonly key: Buffer;
     /** This PC, written as `by` beside each value. */
     readonly deviceId: string;
+    /**
+     * 3R-FIREBASE-HORLOGE (C409 B): the gap of this PC's clock to
+     * Firebase's (`backup-clock.ts`), added to each mark's date — the `at`
+     * written, and the one compared with a date heard. Absent: 0.
+     */
+    readonly clockOffsetMs?: number;
     /** `readBackupMarks`: the oldest first, `limit` at most. */
     readonly readMarks: (limit: number) => Awaitable<readonly BackupMark[]>;
     /** `readBackupItem`: the item's current value; `null` when gone. */
@@ -180,7 +202,10 @@ export interface BackupSenderDeps {
 }
 
 export interface BackupStamp {
-    /** When it changed, ms since 1970, by the base's clock. */
+    /**
+     * When it changed, ms since 1970: by the base's clock, read as
+     * Firebase's (`clockOffsetMs`, 3R-FIREBASE-HORLOGE).
+     */
     readonly at: number;
     /** The PC that changed it. */
     readonly by: string;
@@ -226,12 +251,18 @@ export function hashedSegment(raw: string): string {
     return HASH_PREFIX + createHash('sha256').update(raw, 'utf8').digest('hex');
 }
 
-/** `firebaseKey`, or the hash when the escaped key exceeds 768 bytes. */
+/** A place's length as Firebase's SDKs count it: a « / » and each segment's bytes. */
+function placeBytes(segments: readonly string[]): number {
+    return segments.reduce(
+        (bytes, segment) => bytes + 1 + Buffer.byteLength(segment, 'utf8'),
+        0
+    );
+}
+
+/** `firebaseKey`, or the hash when the escaped key alone overfills a place. */
 export function backupPathSegment(raw: string): string {
     const key = firebaseKey(raw);
-    return Buffer.byteLength(key, 'utf8') <= MAX_KEY_BYTES
-        ? key
-        : hashedSegment(raw);
+    return placeBytes([key]) <= PLACE_BYTES ? key : hashedSegment(raw);
 }
 
 /** An account id, always hashed: it may be an address with a password. */
@@ -255,12 +286,21 @@ export function backupPath(
     const parts = mark.key.split(KEY_SEPARATOR);
     if (parts.length !== 3) return null;
     const [account, type, id] = parts;
-    return [
-        branch,
-        accountSegment(account),
-        backupPathSegment(type),
-        backupPathSegment(id),
-    ].join('/');
+    const head = [branch, accountSegment(account)];
+    const typeKey = backupPathSegment(type);
+    const idKey = backupPathSegment(id);
+    // The whole place within its room, the fewest segments hashed (the id
+    // first): read back from the value's own fields (`backup-restore.ts`).
+    const tails = [
+        [typeKey, idKey],
+        [typeKey, hashedSegment(id)],
+        [hashedSegment(type), idKey],
+        [hashedSegment(type), hashedSegment(id)],
+    ];
+    const tail =
+        tails.find((t) => placeBytes([...head, ...t]) <= PLACE_BYTES) ??
+        tails[3];
+    return [...head, ...tail].join('/');
 }
 
 /**
@@ -366,7 +406,7 @@ async function prepare(
             continue;
         }
         const there = deps.heard?.newestAt(path);
-        if (there !== undefined && there > mark.changedAt) {
+        if (there !== undefined && there > stampedAt(mark, deps)) {
             // Newer in Firebase: removed like a gone row, nothing written.
             gone.push(mark);
             continue;
@@ -385,20 +425,27 @@ async function prepare(
     return { entries, gone, unreadable };
 }
 
+/** The mark's date by Firebase's clock (`clockOffsetMs`). */
+function stampedAt(mark: BackupMark, deps: BackupSenderDeps): number {
+    return mark.changedAt + (deps.clockOffsetMs ?? 0);
+}
+
 /** What the mark's place receives; `null` for a put whose row is gone. */
 async function placeValue(
     mark: BackupMark,
     path: string,
     deps: BackupSenderDeps
 ): Promise<BackupPlace | null> {
-    const stamp: BackupStamp = { at: mark.changedAt, by: deps.deviceId };
+    const stamp: BackupStamp = { at: stampedAt(mark, deps), by: deps.deviceId };
     if (mark.op === 'delete') return { deleted: true, ...stamp };
     const item = await deps.readItem(mark);
     if (item === null) return null;
     if (!isSealedKind(mark.kind)) return { v: item, ...stamp };
     // The id last: the mark's key is the account's id (a sealed module's own
-    // key), whatever the row says.
-    return { v: seal({ ...item, id: mark.key }, deps.key, path), ...stamp };
+    // key), whatever the row says. A big M3U list deflates off the main
+    // thread (3R-FIREBASE-M3U-TROP-GROSSE-F4).
+    const v = await sealAsync({ ...item, id: mark.key }, deps.key, path);
+    return { v, ...stamp };
 }
 
 /** In order, at most `maxPaths` and about `maxBytes` each. */

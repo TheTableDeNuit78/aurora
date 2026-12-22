@@ -5,22 +5,19 @@ import {
     type Logger,
     type PortalPlaybackPositions,
     type InlinePlaybackPositionWriter,
-    type PortalPlayer,
     createInlinePlaybackPositionWriter,
     createPendingPlaybackStart,
 } from '@iptvnator/portal/shared/util';
-import type { PlaybackFallbackRequest } from '@iptvnator/ui/playback';
 import {
     PlaybackPositionData,
     ResolvedPortalPlayback,
 } from '@iptvnator/shared/interfaces';
-import type { PendingExternalLaunch } from './stalker-vod-detail-actions';
+import type { PendingDetailStart } from './stalker-vod-detail-actions';
 
 interface StalkerVodPlaybackControllerConfig {
     inlinePlayback: WritableSignal<ResolvedPortalPlayback | null>;
     selectedVodPosition: WritableSignal<PlaybackPositionData | null>;
     playbackPositions: PortalPlaybackPositions;
-    portalPlayer: PortalPlayer;
     snackBar: MatSnackBar;
     translateService: TranslateService;
     logger: Logger;
@@ -66,28 +63,21 @@ export class StalkerVodPlaybackController {
     }
 
     /**
-     * An explicit launch as one of this controller's starts: it supersedes
-     * an earlier start and is dropped once a later one begins.
+     * A progress reset as one of this controller's starts: it supersedes an
+     * earlier start and holds the next ones until it settles.
      */
-    beginPendingStart(): PendingExternalLaunch {
-        let requestId = ++this.playbackRequestId;
-        const playbackOwnerKey = this.config.playbackOwnerKey?.();
-        const startId = this.pendingStart.begin(playbackOwnerKey);
-        return {
-            settle: () => this.pendingStart.settle(startId),
-            isCurrent: () =>
-                this.isPlaybackRequestCurrent(requestId, playbackOwnerKey),
-            rebase: () => {
-                requestId = this.playbackRequestId;
-            },
-        };
+    beginPendingStart(): PendingDetailStart {
+        this.playbackRequestId += 1;
+        const startId = this.pendingStart.begin(
+            this.config.playbackOwnerKey?.()
+        );
+        return { settle: () => this.pendingStart.settle(startId) };
     }
 
     async startVodPlayback(
         resolvePlayback: () => Promise<ResolvedPortalPlayback>
     ): Promise<void> {
         const requestId = ++this.playbackRequestId;
-        const usesEmbeddedPlayer = this.config.portalPlayer.isEmbeddedPlayer();
         const playbackOwnerKey = this.config.playbackOwnerKey?.();
         const startId = this.pendingStart.begin(playbackOwnerKey);
         try {
@@ -99,13 +89,7 @@ export class StalkerVodPlaybackController {
             // The film being replaced keeps where it was left.
             this.positionWriter.flush();
             this.positionWriter.reset();
-            if (usesEmbeddedPlayer) {
-                this.config.inlinePlayback.set(playback);
-                return;
-            }
-
-            this.closeInlinePlayer();
-            void this.config.portalPlayer.openResolvedPlayback(playback, true);
+            this.config.inlinePlayback.set(playback);
         } catch (error) {
             if (!this.isPlaybackRequestCurrent(requestId, playbackOwnerKey)) {
                 return;
@@ -202,14 +186,5 @@ export class StalkerVodPlaybackController {
                 duration: 2000,
             }
         );
-    }
-
-    handleExternalFallbackRequest(request: PlaybackFallbackRequest): void {
-        const launch = this.config.portalPlayer.openExternalPlayback(
-            request.playback,
-            request.player
-        );
-        request.trackLaunch(launch);
-        void launch;
     }
 }

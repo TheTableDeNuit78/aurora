@@ -50,9 +50,14 @@ async function paintedColors(scope: Locator): Promise<Record<string, string>> {
     }, COLOR_PROPERTIES);
 }
 
-/** Lets entrance fades finish, so contrast reads the settled page. */
-async function settleAnimations(page: Page): Promise<void> {
-    await page.mouse.move(1, 1);
+/**
+ * Lets entrance fades finish, so contrast reads the settled page. The mouse
+ * leaves any hover first — unless a file is held over the page, which hears
+ * no mouse then: a move would say nothing is held, and the drop box goes
+ * (3R-DEPOT-FICHIER-BOITE-RESTE-F4).
+ */
+async function settleAnimations(page: Page, moveMouse = true): Promise<void> {
+    if (moveMouse) await page.mouse.move(1, 1);
     await finishTransitions(page);
 }
 
@@ -108,6 +113,8 @@ interface Surface {
     texts: Locator[];
     /** Cards whose hover changes their fill, with the text to re-measure. */
     hovered?: { card: Locator; texts: Locator[] }[];
+    /** Shown while a file is held over the page: the mouse stays still. */
+    held?: boolean;
 }
 
 /**
@@ -160,7 +167,7 @@ async function expectFollowsAppTheme(
         `${surface.name}: app ${theme} theme on a ${osScheme} OS`
     ).toEqual(underMatchingOs);
 
-    await settleAnimations(page);
+    await settleAnimations(page, !surface.held);
     const shot = testInfo.outputPath(
         `${surface.name}-app-${theme}-os-${osScheme}.png`
     );
@@ -300,6 +307,7 @@ test.describe('App theme over the OS colour scheme', () => {
                             card.locator('.drop-overlay__title'),
                             card.locator('.drop-overlay__body'),
                         ],
+                        held: true,
                     })
                 );
                 await page.keyboard.press('Escape');

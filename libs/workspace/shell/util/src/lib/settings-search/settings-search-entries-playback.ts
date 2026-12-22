@@ -1,6 +1,6 @@
 import { SettingsSearchEntry } from './settings-search.types';
 
-/** Playback section rows, in page order: Player, Watching, Xtream, Desktop. */
+/** Playback section rows, in page order: Player, Watching, Xtream. */
 export const PLAYBACK_SETTINGS_SEARCH_ENTRIES: readonly SettingsSearchEntry[] =
     [
         // 3R-LECTEURS-HTML5-SEUL-F5 (Hugo, 3 Dec 2026 at 14:18: « garde HTML5
@@ -89,14 +89,6 @@ export const PLAYBACK_SETTINGS_SEARCH_ENTRIES: readonly SettingsSearchEntry[] =
             labelKey: 'SETTINGS.STREAM_FORMAT',
             descriptionKey: 'SETTINGS.STREAM_FORMAT_DESCRIPTION',
             keywords: ['hls', 'm3u8', 'mpeg-ts', 'ts', 'format', 'xtream'],
-        },
-        {
-            id: 'show-external-playback-bar',
-            section: 'playback',
-            labelKey: 'SETTINGS.SHOW_EXTERNAL_PLAYBACK_BAR',
-            descriptionKey: 'SETTINGS.SHOW_EXTERNAL_PLAYBACK_BAR_DESCRIPTION',
-            keywords: ['playback bar', 'footer', 'external player'],
-            requires: ['desktop'],
         },
         // No recording folder row: the recordings left Aurora (C125, Hugo,
         // 24 Nov 2026 at 18:32: « si on peut totalement la supprimer »).

@@ -191,7 +191,61 @@ test.describe('Downloads, on the disk', () => {
                 const count = document.querySelector(
                     '.download-library__group-count'
                 );
+                const middle = (selector: string) => {
+                    const box = document
+                        .querySelector(selector)
+                        ?.getBoundingClientRect();
+                    return box ? box.y + box.height / 2 : NaN;
+                };
+                const right = (selector: string) =>
+                    document.querySelector(selector)?.getBoundingClientRect()
+                        .right ?? NaN;
+                const left = (selector: string) =>
+                    document.querySelector(selector)?.getBoundingClientRect()
+                        .left ?? NaN;
+                const facts = style(
+                    '.download-library__card--row .download-library__facts'
+                );
+                const episodes = style('.download-library__episodes-button');
+                const title = style(
+                    '.download-library__card--row .download-library__title-button'
+                );
+                const edge = (selector: string, side: 'top' | 'bottom') =>
+                    document.querySelector(selector)?.getBoundingClientRect()[
+                        side
+                    ] ?? NaN;
+                const film = '.download-library__grid .download-library__';
+                const size = style(film + 'size');
                 return {
+                    // Frame 2 of the validated mock-up (telechargements.html):
+                    // a group's heading 20 px under the bar; a film's poster,
+                    // its size and its ⋮ round.
+                    groupAir: Math.round(
+                        edge('.download-library__group-heading', 'top') -
+                            edge('.download-library__space', 'bottom')
+                    ),
+                    filmRadius: style(film + 'artwork')?.borderTopLeftRadius,
+                    filmSize: `${size?.padding} ${size?.fontSize} ${size?.fontWeight}`,
+                    filmMore: [
+                        style(film + 'more', '::before')?.width,
+                        style(film + 'more mat-icon')?.width,
+                    ],
+                    // the legend 18 px after the bar, on its line.
+                    legendOnTheBar:
+                        Math.abs(
+                            middle('.download-library__legend') -
+                                middle('.download-library__space-bar')
+                        ) <= 1,
+                    legendGap: Math.round(
+                        left('.download-library__legend') -
+                            right('.download-library__space-bar')
+                    ),
+                    facts: facts?.fontSize,
+                    episodes:
+                        episodes?.color === facts?.color
+                            ? `${episodes?.fontSize} ${episodes?.fontWeight}`
+                            : episodes?.color,
+                    rowTitleWeight: title?.fontWeight,
                     rowRadius: row?.borderTopLeftRadius,
                     rowPadding: row?.padding,
                     poster: poster
@@ -216,6 +270,15 @@ test.describe('Downloads, on the disk', () => {
                 };
             });
             expect(looks).toEqual({
+                groupAir: 20,
+                filmRadius: '12px',
+                filmSize: '2px 7px 10.5px 600',
+                filmMore: ['24px', '13px'],
+                legendOnTheBar: true,
+                legendGap: 18,
+                facts: '12.5px',
+                episodes: '12.5px 400',
+                rowTitleWeight: '600',
                 rowRadius: '9px',
                 rowPadding: '10px 14px',
                 poster: '44x66',

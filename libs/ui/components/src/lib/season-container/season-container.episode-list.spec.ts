@@ -1,4 +1,8 @@
-import { signal, type WritableSignal } from '@angular/core';
+import {
+    reflectComponentType,
+    signal,
+    type WritableSignal,
+} from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { MatDialog } from '@angular/material/dialog';
 import { MatSnackBar } from '@angular/material/snack-bar';
@@ -318,6 +322,77 @@ describe('SeasonContainerComponent episode list', () => {
         );
         expect(current.length).toBe(1);
         expect(current[0].getAttribute('data-episode-id')).toBe('102');
+    });
+
+    // 3R-LECTEURS-P18F-2-3: no episode opens or plays in MPV/VLC any more, so
+    // the container takes neither `openingEpisodeId` nor `activeEpisodeId`:
+    // a row's marks come from the app's own player alone.
+    it('takes no MPV/VLC episode inputs: a row plays from the app alone, never « opening » (3R-LECTEURS-P18F-2-3)', () => {
+        const inputs = reflectComponentType(
+            SeasonContainerComponent
+        )?.inputs.map((input) => input.propName);
+        expect(inputs).toContain('playingEpisodeId');
+        expect(inputs).not.toContain('openingEpisodeId');
+        expect(inputs).not.toContain('activeEpisodeId');
+
+        fixture.componentRef.setInput('playingEpisodeId', 101);
+        setRequiredInputs({ '1': [createEpisode()] });
+        fixture.detectChanges();
+        const item = fixture.nativeElement.querySelector(
+            '.episode-item'
+        ) as HTMLElement;
+        expect(item.classList).toContain('episode-item--playing');
+        expect(item.classList).not.toContain('episode-item--launching');
+    });
+
+    // 3R-EPISODE-ROND-DEMARRAGE-F4 (C507 B): the episode its host is starting
+    // in the app spins on its row and takes no second click; handed to the
+    // player, it spins on over the equalizer until the host drops it (its
+    // first picture), as a channel does in Direct.
+    it('spins the starting episode on its row, takes no second click, until its host drops it (3R-EPISODE-ROND-DEMARRAGE-F4)', () => {
+        const played: XtreamSerieEpisode[] = [];
+        component.episodeClicked.subscribe((episode) => played.push(episode));
+        setRequiredInputs({
+            '1': [
+                createEpisode(),
+                createEpisode({ id: '102', episode_num: 2, title: 'Next' }),
+            ],
+        });
+        fixture.componentRef.setInput('startingEpisodeId', 101);
+        fixture.detectChanges();
+
+        const [first, second] = Array.from(
+            fixture.nativeElement.querySelectorAll('.episode-item')
+        ) as HTMLElement[];
+        const target = (item: HTMLElement) =>
+            item.querySelector(
+                '[data-testid="episode-play-target"]'
+            ) as HTMLButtonElement;
+        expect(first.classList).toContain('episode-item--launching');
+        expect(first.querySelector('mat-progress-spinner')).not.toBeNull();
+        expect(target(first).getAttribute('aria-disabled')).toBe('true');
+        expect(second.classList).not.toContain('episode-item--launching');
+        expect(second.querySelector('mat-progress-spinner')).toBeNull();
+
+        target(first).click();
+        expect(played).toEqual([]);
+        target(second).click();
+        expect(played.map((episode) => episode.id)).toEqual(['102']);
+
+        fixture.componentRef.setInput('playingEpisodeId', 101);
+        fixture.detectChanges();
+        expect(first.classList).toContain('episode-item--playing');
+        expect(first.classList).toContain('episode-item--launching');
+        expect(first.querySelector('mat-progress-spinner')).not.toBeNull();
+
+        fixture.componentRef.setInput('startingEpisodeId', null);
+        fixture.detectChanges();
+        expect(first.classList).toContain('episode-item--playing');
+        expect(first.classList).not.toContain('episode-item--launching');
+        expect(first.querySelector('mat-progress-spinner')).toBeNull();
+        expect(target(first).getAttribute('aria-disabled')).toBeNull();
+        target(first).click();
+        expect(played.map((episode) => episode.id)).toEqual(['102', '101']);
     });
 
     it('plays from the beginning through the episode menu', () => {

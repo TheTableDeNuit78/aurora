@@ -1,4 +1,4 @@
-@use '../../../../../ui/styles/app-controls' as controls;
+@use '../../../../../ui/styles/empty-state' as empty;
 
 .xtream-content-gate {
     display: grid;
@@ -9,10 +9,8 @@
     overflow-wrap: anywhere;
 }
 
-.xtream-content-gate__actions {
-    display: flex;
-    justify-content: center;
-}
-.xtream-content-gate__actions button {
-    @include controls.accent-button;
+// « Réessayer », first among the error's buttons (the old `ErrorState`'s
+// `.btn`).
+.xtream-content-gate__retry {
+    @include empty.button;
 }

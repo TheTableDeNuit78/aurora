@@ -29,6 +29,16 @@ export interface HtmlVideoElementSessionConfig {
         readonly offsetSeconds: number;
         readonly durationSeconds: number;
     } | null;
+    /**
+     * 3R-TEL-REPRISE-1MIN-F4: at `ended`, true when the audio relay's stream
+     * was cut short of the film and restarts where it was — not the end.
+     */
+    restartCutStream?: () => boolean;
+    /**
+     * 3R-VERSIONS-CHAINE-VIDE-TS-F4: the source's server answered and closed
+     * without a picture (`HtmlVideoMpegTs.answeredEmpty`).
+     */
+    sourceAnsweredEmpty?: () => boolean;
 }
 
 /**
@@ -110,7 +120,10 @@ export class HtmlVideoElementSession {
                     url,
                     player: InlinePlaybackPlayer.Html5,
                 }),
-                { sourceReadBefore: wasSourceRead(url) }
+                {
+                    sourceReadBefore: wasSourceRead(url),
+                    sourceAnsweredEmpty: this.config.sourceAnsweredEmpty?.(),
+                }
             )
         );
     };
@@ -129,9 +142,18 @@ export class HtmlVideoElementSession {
         this.config.emitPlaybackStarted?.();
     };
 
+    /**
+     * 3R-RECOMMENCER-PAS-A-ZERO-F1: a jump is told as it is asked, as the
+     * relay's is. The element says its new second once a picture is there:
+     * « Recommencer » pressed while the provider refuses the connection
+     * left 1 h X as the last place known, where « Réessayer » and the next
+     * opening then went back. The resume's own seek comes before the film
+     * plays, and is not one: told, a film that cannot reach it would lose it.
+     */
     private readonly handleSeeking = (): void => {
         this.jumping = true;
         this.startStallCount();
+        if (this.played) this.reportJump();
     };
 
     /**
@@ -250,6 +272,9 @@ export class HtmlVideoElementSession {
 
     private readonly handlePlaybackEnded = (): void => {
         this.stopStallCount();
+        // The relay's stream ended, not the film: no next episode, no film
+        // written as finished (3R-TEL-REPRISE-1MIN-F4).
+        if (this.config.restartCutStream?.()) return;
         this.config.emitPlaybackEnded();
     };
 
@@ -300,6 +325,10 @@ export class HtmlVideoElementSession {
     announceJump(): void {
         if (!this.attached) return;
         this.jumping = true;
+        this.reportJump();
+    }
+
+    private reportJump(): void {
         const report = this.timeReport(false);
         if (!(report.duration > 0 && Number.isFinite(report.duration))) return;
         this.config.emitTimeUpdate(report);

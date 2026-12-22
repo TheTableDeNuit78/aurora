@@ -15,13 +15,11 @@
             [type]="'live'"
             [auroraTiles]="true"
             [favoriteIds]="tileIds()"
-            [mutedIds]="mutedTileIds()"
+            [unavailable]="unavailableTiles()"
             [tilePrograms]="tilePrograms()"
             [searchTerm]="searchTerm()"
             (favoriteToggled)="onTileStar($event)"
             (itemClicked)="onTileClicked($event)"
-            (visibleItemsChange)="onVisibleTiles($event)"
-            (aheadItemsChange)="onAheadTiles($event)"
         />
     </section>
 }

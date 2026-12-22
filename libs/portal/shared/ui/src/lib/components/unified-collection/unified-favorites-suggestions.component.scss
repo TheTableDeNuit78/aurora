@@ -71,7 +71,7 @@
     overflow: hidden;
     border: 1px solid var(--app-separator, #24242e);
     border-radius: 14px;
-    background: var(--app-favorites-card-bg, var(--app-hover-bg));
+    background: var(--app-favorites-card-bg);
 
     > * {
         grid-area: 1 / 1;

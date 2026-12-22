@@ -25,20 +25,17 @@ import { TranslatePipe } from '@ngx-translate/core';
 import { filter } from 'rxjs';
 import { PortalRailLink } from '@iptvnator/portal/shared/util';
 import {
-    type ServerConnectionState,
-    ServerStorageStatusService,
-} from '@iptvnator/services';
-import {
     isRailLinkActive,
     railLinkKey,
     resolveRailIcon,
-} from '../workspace-shell-rail-links/workspace-shell-rail-links.component';
+} from '../workspace-shell-rail-links/workspace-shell-rail-links.util';
 import type {
     WorkspaceBarTab,
     WorkspaceBarTabKey,
 } from '../../services/helpers/workspace-bar-tabs';
 import { touchPhone } from '../../services/helpers/touch-phone';
 import { BOTTOM_TAB_KEYS } from '../workspace-shell-bottom-bar/workspace-shell-bottom-bar.component';
+import { moveMoreFocus } from './rail-more-keys';
 
 /**
  * The screens behind the star of a phone held upright (M1, the phone's
@@ -69,9 +66,12 @@ export const STAR_TAB_KEYS: readonly WorkspaceBarTabKey[] = [
     templateUrl: './workspace-shell-rail.component.html',
     styleUrl: './workspace-shell-rail.component.scss',
     changeDetection: ChangeDetectionStrategy.OnPush,
+    host: {
+        '[class.back-band]': 'backBand()',
+        '[class.back-band--clear]': 'backBand() && overShowcase()',
+    },
 })
 export class WorkspaceShellRailComponent {
-    readonly isMacOS = input(false);
     /** The page scrolls under the bar (the home page): its blur shows. */
     readonly overContent = input(false);
     /** The showcase is under the bar: no background, white names. */
@@ -107,18 +107,33 @@ export class WorkspaceShellRailComponent {
         () => this.phone() && this.hasPageBack()
     );
     /**
-     * « ⋯ » on a phone held upright, only while it holds an account's own
-     * pages or a screen the bar cannot fit: « Playlists M3U » is a filter of
-     * Comptes, which Réglages leads to (M1), and a phone has no keyboard for
-     * the shortcuts' list — the mock-ups draw no « ⋯ » (#2170).
+     * 3R-LECTEUR-RETOUR-COUVRE-TITRE-DEFILE-F4 (seen by the 4 on 12 Dec 2026
+     * at 23:46: a playing film's page scrolled a few pixels, « Retour »
+     * covered « En lecture » and the title): a page that runs under the bar
+     * (C263 a) runs under the band where Back hangs too, and that band had
+     * no background — the text showed beside and under the pill. The band
+     * takes the bar's (`:host(.back-band)::after`), in the bar's states:
+     * clear while the image is under the bar (`back-band--clear`). On a
+     * phone, Back sits in the bar's own line: no band.
      */
-    readonly moreHidden = computed(
-        () =>
-            this.phone() &&
-            (this.pageTitled() ||
-                (this.moreLinks().length === 0 &&
-                    this.overflowTabs().length === 0))
+    readonly backBand = computed(
+        () => this.overContent() && this.hasPageBack() && !this.phone()
     );
+    /**
+     * No « ⋯ » with nothing under it: before an account, once every screen
+     * fits (the keyboard list, always there, left it:
+     * 3R-ENLEVER-RACCOURCIS-ET-TOUCHES-F4). On a phone held upright, only
+     * while it holds an account's own pages or a screen the bar cannot fit:
+     * « Playlists M3U » is a filter of Comptes, which Réglages leads to (M1)
+     * — the mock-ups draw no « ⋯ » (#2170).
+     */
+    readonly moreHidden = computed(() => {
+        if (this.phone() && this.pageTitled()) {
+            return true;
+        }
+        const tabs = this.phone() ? this.overflowTabs() : this.panelTabs();
+        return tabs.length === 0 && this.moreLinks().length === 0;
+    });
     /** The screens written in the bar's frame, which can go under "More". */
     readonly barTabs = computed(() => {
         const phone = this.phone();
@@ -169,14 +184,6 @@ export class WorkspaceShellRailComponent {
     );
 
     readonly tabSelected = output<WorkspaceBarTabKey>();
-    readonly shortcutsRequested = output<void>();
-
-    /** Self-hosted server storage: hidden while `inactive`. */
-    readonly serverState = inject(ServerStorageStatusService).state;
-    readonly serverIcon = computed(() => SERVER_ICONS[this.serverState()]);
-    readonly serverLabelKey = computed(
-        () => SERVER_LABEL_KEYS[this.serverState()]
-    );
 
     private readonly router = inject(Router);
     private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
@@ -325,18 +332,9 @@ export class WorkspaceShellRailComponent {
     }
 
     /**
-     * The focus is back on "More" before the keyboard list opens: the dialog
-     * gives the focus back, when it closes, to what held it when it opened.
-     */
-    onShortcuts(): void {
-        this.closeMore();
-        this.shortcutsRequested.emit();
-    }
-
-    /**
-     * Closes "More" from one of its entries (a screen, a page, the keyboard
-     * list). The focus then sat in a hidden panel and fell on the body (seen
-     * in the exe by the 5, 29 Nov 2026 at 09:16,
+     * Closes "More" from one of its entries (a screen, a page). The focus
+     * then sat in a hidden panel and fell on the body (seen in the exe by the
+     * 5, 29 Nov 2026 at 09:16,
      * `notes/fenetre-5-cases/s2/c196.txt`): it goes back to the "More"
      * button, as the native panel does on Escape, and Tab carries on there.
      */
@@ -360,6 +358,21 @@ export class WorkspaceShellRailComponent {
         );
     }
 
+    /**
+     * ↓ ↑ Home End in an open « ⋯ » (4-23, `rail-more-keys.ts`): from its
+     * button to its first entry, then from one entry to another. A closed
+     * « ⋯ » leaves every key alone.
+     */
+    onMoreKeydown(event: KeyboardEvent): void {
+        const panel = this.morePanel().nativeElement;
+        if (
+            this.isMoreOpen(panel) &&
+            moveMoreFocus(event, this.moreButton(panel), panel)
+        ) {
+            event.preventDefault();
+        }
+    }
+
     /** A plain Escape on an open « ⋯ » closes it, as the native panel does. */
     private onEscape(event: KeyboardEvent): void {
         if (
@@ -375,18 +388,30 @@ export class WorkspaceShellRailComponent {
             this.host.nativeElement.querySelector<HTMLElement>(
                 '.rail-more-panel'
             );
-        // The browser's own state — the `toggle` may not have come yet —, or
-        // the last `toggle` where popovers are unknown (jsdom).
-        if (panel && (panel.matches(':popover-open') || this.moreOpen())) {
+        if (panel && this.isMoreOpen(panel)) {
             this.closeMore();
         }
     }
 
     /**
+     * The browser's own state — the `toggle` may not have come yet —, or the
+     * last `toggle` where popovers are unknown (jsdom).
+     */
+    private isMoreOpen(panel: HTMLElement): boolean {
+        return panel.matches(':popover-open') || this.moreOpen();
+    }
+
+    /** The panel's own invoker (`popovertarget`), found in this bar. */
+    private moreButton(panel: HTMLElement): HTMLElement | null {
+        return this.host.nativeElement.querySelector<HTMLElement>(
+            `[popovertarget="${panel.id}"]`
+        );
+    }
+
+    /**
      * Never steals the focus: only a focus that is lost (nothing, the body)
      * or left inside the closed panel moves; one the opening page or a click
-     * elsewhere already took stays where it is. The button is the panel's
-     * own invoker (`popovertarget`), found in this bar.
+     * elsewhere already took stays where it is.
      */
     private returnLostFocusToMore(panel: HTMLElement): void {
         const doc = panel.ownerDocument;
@@ -394,9 +419,7 @@ export class WorkspaceShellRailComponent {
         if (active && active !== doc.body && !panel.contains(active)) {
             return;
         }
-        this.host.nativeElement
-            .querySelector<HTMLElement>(`[popovertarget="${panel.id}"]`)
-            ?.focus({ preventScroll: true });
+        this.moreButton(panel)?.focus({ preventScroll: true });
     }
 
     private setOverflow(keys: string[]): void {
@@ -413,17 +436,3 @@ export class WorkspaceShellRailComponent {
 
 /** The tab the bar always shows, after its frame. */
 const PINNED_TAB_KEY: WorkspaceBarTabKey = 'accounts';
-
-const SERVER_ICONS: Record<ServerConnectionState, string> = {
-    inactive: 'dns',
-    online: 'dns',
-    offline: 'cloud_off',
-    unauthorized: 'lock',
-};
-
-const SERVER_LABEL_KEYS: Record<ServerConnectionState, string> = {
-    inactive: 'SERVER_STORAGE.STATUS_ONLINE',
-    online: 'SERVER_STORAGE.STATUS_ONLINE',
-    offline: 'SERVER_STORAGE.STATUS_OFFLINE',
-    unauthorized: 'SERVER_STORAGE.STATUS_UNAUTHORIZED',
-};

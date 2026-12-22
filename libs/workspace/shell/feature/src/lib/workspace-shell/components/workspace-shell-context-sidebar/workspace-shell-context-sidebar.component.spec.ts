@@ -1,3 +1,5 @@
+import { existsSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import {
     Component,
     Directive,
@@ -9,7 +11,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { MatIcon } from '@angular/material/icon';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
-import { of } from 'rxjs';
+import { NEVER, of } from 'rxjs';
 import {
     CatalogShowcaseLayoutService,
     LiveLayoutSidebarStateService,
@@ -20,7 +22,6 @@ import {
     TOUCH_PHONE_MEDIA,
     WorkspaceShellContextDrawerService,
 } from '@iptvnator/workspace/shell/util';
-import { WorkspaceShellFacade } from '../../services/workspace-shell.facade';
 
 @Directive({
     selector: '[appResizable]',
@@ -76,50 +77,20 @@ class FakeMediaQueryList extends EventTarget {
     }
 }
 
-@Component({
-    selector: 'app-workspace-collection-context-panel',
-    template: '',
-    changeDetection: ChangeDetectionStrategy.Eager,
-    standalone: true,
-})
-class MockWorkspaceCollectionContextPanelComponent {}
-
-@Component({
-    selector: 'app-workspace-settings-context-panel',
-    template: '',
-    changeDetection: ChangeDetectionStrategy.Eager,
-    standalone: true,
-})
-class MockWorkspaceSettingsContextPanelComponent {}
-
-@Component({
-    selector: 'app-workspace-sources-filters-panel',
-    template: '',
-    changeDetection: ChangeDetectionStrategy.Eager,
-    standalone: true,
-})
-class MockWorkspaceSourcesFiltersPanelComponent {}
-
 describe('WorkspaceShellContextSidebarComponent', () => {
     let fixture: ComponentFixture<WorkspaceShellContextSidebarComponent>;
     let liveSidebarService: LiveLayoutSidebarStateService;
     const drawerOpen = signal(false);
     const xtreamBlocked = signal(false);
-    const columnShown = signal(true);
 
     beforeEach(async () => {
         localStorage.removeItem('live-sidebar-state:portal');
         drawerOpen.set(false);
         xtreamBlocked.set(false);
-        columnShown.set(true);
 
         await TestBed.configureTestingModule({
             imports: [WorkspaceShellContextSidebarComponent],
             providers: [
-                {
-                    provide: WorkspaceShellFacade,
-                    useValue: { showContextPanel: columnShown },
-                },
                 {
                     provide: WorkspaceShellContextDrawerService,
                     useValue: {
@@ -140,9 +111,9 @@ describe('WorkspaceShellContextSidebarComponent', () => {
                         instant: (key: string) => key,
                         get: (key: string) => of(key),
                         stream: (key: string) => of(key),
-                        onLangChange: of(null),
-                        onTranslationChange: of(null),
-                        onDefaultLangChange: of(null),
+                        onLangChange: NEVER,
+                        onTranslationChange: NEVER,
+                        onDefaultLangChange: NEVER,
                         currentLang: 'en',
                         defaultLang: 'en',
                     },
@@ -155,9 +126,6 @@ describe('WorkspaceShellContextSidebarComponent', () => {
                         MatIcon,
                         MockResizableDirective,
                         MockWorkspaceContextPanelComponent,
-                        MockWorkspaceCollectionContextPanelComponent,
-                        MockWorkspaceSettingsContextPanelComponent,
-                        MockWorkspaceSourcesFiltersPanelComponent,
                         TranslatePipe,
                     ],
                 },
@@ -172,7 +140,7 @@ describe('WorkspaceShellContextSidebarComponent', () => {
     });
 
     it('closes the phone drawer from its always-available close button', () => {
-        fixture.componentRef.setInput('variant', 'settings');
+        fixture.componentRef.setInput('variant', 'none');
         fixture.detectChanges();
 
         const button: HTMLButtonElement = fixture.nativeElement.querySelector(
@@ -189,15 +157,32 @@ describe('WorkspaceShellContextSidebarComponent', () => {
         expect(drawer.close).toHaveBeenCalledTimes(1);
     });
 
-    it('renders the settings panel for the settings variant', () => {
-        fixture.componentRef.setInput('variant', 'settings');
-        fixture.detectChanges();
-
-        expect(
-            fixture.nativeElement.querySelector(
-                'app-workspace-settings-context-panel'
+    // C508 A (Hugo, 11 Dec 2026 at 15:51: « 508 A »): since the settings
+    // mock-up of 17 Nov (a summary and pills, no column), no route asks for a
+    // settings column; IPTVnator's panel was loaded at each opening and never
+    // shown. It is gone, and nothing in the column names it any more.
+    it('keeps no settings column: the panel IPTVnator left is gone', () => {
+        const source = ['html', 'ts']
+            .map((ext) =>
+                readFileSync(
+                    join(
+                        __dirname,
+                        `workspace-shell-context-sidebar.component.${ext}`
+                    ),
+                    'utf8'
+                )
             )
-        ).not.toBeNull();
+            .join('\n');
+
+        expect(source).not.toMatch(/settings-context-panel|'settings'/i);
+        expect(
+            existsSync(
+                join(
+                    __dirname,
+                    '../../../workspace-context-panel/workspace-settings-context-panel.component.ts'
+                )
+            )
+        ).toBe(false);
     });
 
     it('renders the route context panel for category routes', () => {
@@ -327,10 +312,6 @@ describe('WorkspaceShellContextSidebarComponent', () => {
         fixture.componentRef.setInput('showcase', false);
         fixture.detectChanges();
         expect(handleOf('aside.context-panel--route')).toEqual([true, hint]);
-
-        fixture.componentRef.setInput('variant', 'settings');
-        fixture.detectChanges();
-        expect(handleOf('aside.context-panel--settings')).toEqual([false, '']);
     });
 
     // V (18 Nov 2026): Home → Films, opening a film and coming back each
@@ -545,37 +526,33 @@ describe('WorkspaceShellContextSidebarComponent', () => {
         });
     });
 
-    // T19 « Comptes »: under the account poster the shell keeps this column
-    // in the page, hidden and inert; a filters panel there would double the
-    // one the Sources page sets beside its list (its ids, its store reads),
-    // and tests that take the first one would pick the hidden copy.
-    it('renders the Sources filters only while the shell shows the column (T19)', () => {
-        fixture.componentRef.setInput('variant', 'sources');
-        fixture.detectChanges();
-        const panel = (): Element | null =>
-            fixture.nativeElement.querySelector(
-                'app-workspace-sources-filters-panel'
-            );
-        expect(panel()).not.toBeNull();
-
-        columnShown.set(false);
-        fixture.detectChanges();
-        expect(panel()).toBeNull();
-
-        columnShown.set(true);
-        fixture.detectChanges();
-        expect(panel()).not.toBeNull();
-    });
-
-    it('renders the shared collection panel for collection routes', () => {
-        fixture.componentRef.setInput('variant', 'collection');
-        fixture.detectChanges();
-
-        expect(
-            fixture.nativeElement.querySelector(
-                'app-workspace-collection-context-panel'
+    // C527 A (Hugo, 12 Dec 2026 at 13:35: « 527A »): since C225 a (86d2401ab,
+    // 30 Nov 2026) the downloads page has no column on the left and no route
+    // asks for IPTVnator's « filter by type » panel; it was loaded at each
+    // opening (~24.8 kB of the workspace chunk) and never shown. It is gone,
+    // and nothing in the column names it any more.
+    it('keeps no downloads column: the « filter by type » panel IPTVnator left is gone', () => {
+        const source = ['html', 'ts']
+            .map((ext) =>
+                readFileSync(
+                    join(
+                        __dirname,
+                        `workspace-shell-context-sidebar.component.${ext}`
+                    ),
+                    'utf8'
+                )
             )
-        ).not.toBeNull();
+            .join('\n');
+
+        expect(source).not.toMatch(/collection-context-panel|'collection'/i);
+        expect(
+            existsSync(
+                join(
+                    __dirname,
+                    '../../../workspace-context-panel/workspace-collection-context-panel.component.ts'
+                )
+            )
+        ).toBe(false);
     });
 
     describe('live sidebar collapse', () => {

@@ -4,11 +4,9 @@ import {
 } from '@angular/common/http/testing';
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { SwUpdate } from '@angular/service-worker';
 import { Store } from '@ngrx/store';
 import { signalStore, withState } from '@ngrx/signals';
 import { TranslateService } from '@ngx-translate/core';
-import { Subject } from 'rxjs';
 import {
     PwaXtreamDataSource,
     withContent,
@@ -116,10 +114,6 @@ describe('PWA Xtream request cancellation', () => {
                         dispatch: jest.fn(),
                         selectSignal: () => signal([]),
                     },
-                },
-                {
-                    provide: SwUpdate,
-                    useValue: { versionUpdates: new Subject() },
                 },
                 {
                     provide: TranslateService,

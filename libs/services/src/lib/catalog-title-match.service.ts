@@ -2,6 +2,7 @@ import { Injectable } from '@angular/core';
 import {
     CatalogTitleMatch,
     normalizeTitleKeys,
+    releaseTagYear,
     titleYearsCompatible,
 } from '@iptvnator/shared/interfaces';
 
@@ -63,7 +64,7 @@ export function pickTitleMatch(
     lookup: CatalogTitleLookup,
     grouped: ReadonlyMap<string, CatalogTitleMatch[]>
 ): CatalogTitleMatch | null {
-    const compatible: CatalogTitleMatch[] = [];
+    const compatible: { row: CatalogTitleMatch; year: number | null }[] = [];
     const seenKeys = new Set<string>();
     for (const title of lookup.titles) {
         const key = `${lookup.type}:${normalizeTitleKeys(title).exact}`;
@@ -75,20 +76,79 @@ export function pickTitleMatch(
         }
         seenKeys.add(key);
         for (const row of grouped.get(key) ?? []) {
-            if (titleYearsCompatible(lookup.year, row.trailingYear)) {
-                compatible.push(row);
+            const year = matchedRowYear(row);
+            if (titleYearsCompatible(lookup.year, year)) {
+                compatible.push({ row, year });
             }
         }
     }
 
-    return (
+    const best =
         (lookup.year !== null
-            ? compatible.find((row) => row.trailingYear === lookup.year)
+            ? compatible.find((hit) => hit.year === lookup.year)
             : undefined) ??
-        compatible.find((row) => row.trailingYear === null) ??
-        compatible[0] ??
-        null
-    );
+        compatible.find((hit) => hit.year === null) ??
+        compatible[0];
+    return best?.row ?? null;
+}
+
+/**
+ * The release year a matched row states. The worker and the phone's matcher
+ * report none for an exact hit, the bracketed tag being outside the key: so
+ * « FR - The Duel (2024) » answered the 2016 « The Duel » on an actor's page
+ * (Woody Harrelson, in Hugo's base, 10 Dec 2026), a risk each original-title
+ * alias adds. A trailing year that is part of the name (« Blade Runner
+ * 2049 ») is no tag — the portal index's rule (tmdb-similar.util.ts).
+ */
+function matchedRowYear(row: CatalogTitleMatch): number | null {
+    if (row.trailingYear !== null || !row.catalogTitle) {
+        return row.trailingYear;
+    }
+    const tag = releaseTagYear(row.catalogTitle);
+    return tag === normalizeTitleKeys(row.catalogTitle).trailingYear
+        ? null
+        : tag;
+}
+
+/** A TMDB title as the library is searched for it. */
+export interface TitleWithOriginal {
+    readonly title: string;
+    /** TMDB's original title; absent, empty or equal to `title` adds nothing */
+    readonly originalTitle?: string | null;
+}
+
+/**
+ * The aliases of one TMDB title, the app's language first: a provider often
+ * names a film in its original language (« FR - The Odyssey (2026) » for
+ * TMDB's « L'Odyssée » — Hugo, 10 Dec 2026 at 15:00: « Et quand je tape
+ * moi-même le nom en anglais, il le trouve. Donc on a toujours un problème
+ * sur les noms anglais-français des films et séries »). An original title
+ * that normalizes like the title (« Avengers: Doomsday » for « Avengers :
+ * Doomsday », « BLEACH ») would only cost the worker one more search.
+ */
+export function titleAliases(item: TitleWithOriginal): string[] {
+    const original = item.originalTitle?.trim();
+    return original &&
+        normalizeTitleKeys(original).exact !==
+            normalizeTitleKeys(item.title).exact
+        ? [item.title, original]
+        : [item.title];
+}
+
+/**
+ * The titles one batched `matchTitles` call looks up: each item's aliases,
+ * item by item, so the first items keep their place under the worker's
+ * `TITLE_MATCH_TITLE_LIMIT`. A loop, not flatMap: the web app compiles
+ * these libs against es2018.
+ */
+export function matchQueryTitles(
+    items: readonly TitleWithOriginal[]
+): string[] {
+    const titles: string[] = [];
+    for (const item of items) {
+        titles.push(...titleAliases(item));
+    }
+    return titles;
 }
 
 /**

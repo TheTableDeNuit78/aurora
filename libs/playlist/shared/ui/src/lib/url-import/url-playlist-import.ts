@@ -28,7 +28,6 @@ export function createUrlPlaylistImport(
     const destroyRef = inject(DestroyRef);
     const pending = signal(false);
     const errorKey = signal<string | null>(null);
-    const errorCode = signal<string | null>(null);
     const recovery = signal<PlaylistImportRecovery | null>(null);
     let generation = 0;
     const cancel = () => {
@@ -48,7 +47,6 @@ export function createUrlPlaylistImport(
         const current = () => owned === generation && !destroyRef.destroyed;
         pending.set(true);
         errorKey.set(null);
-        errorCode.set(null);
         recovery.set(null);
         try {
             const fetched = await data.fetchPlaylistDefinition(
@@ -79,8 +77,9 @@ export function createUrlPlaylistImport(
             completed();
         } catch (error) {
             if (!current()) return;
-            errorKey.set(importErrorKey(error));
-            errorCode.set(importErrorCode(error));
+            const plain = await plainFailureKey(error);
+            if (!current()) return;
+            errorKey.set(plain ?? importErrorKey(error));
             const action = data.playlistImportRecovery?.(error, () => {
                 if (current()) retry?.();
             });
@@ -101,14 +100,12 @@ export function createUrlPlaylistImport(
         if (!pending()) {
             generation++;
             errorKey.set(null);
-            errorCode.set(null);
             recovery.set(null);
         }
     };
     return {
         pending,
         errorKey,
-        errorCode,
         recovery,
         submit,
         cancel,
@@ -116,17 +113,21 @@ export function createUrlPlaylistImport(
     };
 }
 
-/** Only diagnostic identifiers, never provider messages or URLs. */
-function importErrorCode(error: unknown): string | null {
-    const details = error as {
-        code?: unknown;
-        error?: { code?: unknown };
-    } | null;
-    const code = details?.error?.code ?? details?.code;
-    return typeof code === 'string' &&
-        code.match(/^[A-Z][A-Z0-9_]{1,47}$/)?.[0] === code
-        ? code
-        : null;
+/**
+ * 3R-TEL-BANDEAU-LISTE-CODE-F4 (C481 C, Hugo, 10 Dec 2026 at 14:14: « C »;
+ * his go at 14:55): a list whose name is not found, or whose provider is
+ * silent, said in plain words, the same on the PC and the phone as its toast
+ * (`playlistFailureKey`) — no longer IPTVnator's raw code after the sentence
+ * (#2041, « … (ETIMEDOUT) »), which the PC never had. Loaded with the first
+ * failure, off the startup path (the welcome is on it: the initial-bytes
+ * ratchet); a helper that did not load keeps the import's own sentence.
+ * Through a module of this project (3R-LINT-IMPORT-DYNAMIQUE-INTERFACES-F4):
+ * see plain-failure-key.ts.
+ */
+function plainFailureKey(error: unknown): Promise<string | null> {
+    return import('./plain-failure-key')
+        .then(({ playlistFailureKey }) => playlistFailureKey(error))
+        .catch(() => null);
 }
 
 function importErrorKey(error: unknown): string {

@@ -76,7 +76,6 @@ export function createDbServiceMock() {
 
 export function createVodSourcePinServiceMock() {
     return {
-        listForPlaylist: jest.fn().mockResolvedValue([]),
         replaceForPlaylist: jest.fn().mockResolvedValue(true),
         set: jest.fn().mockResolvedValue(true),
     };
@@ -91,7 +90,6 @@ export function createPlaybackServiceMock() {
         getAllPlaybackPositions: jest.fn().mockResolvedValue([]),
         getAllPlaybackPositionsOrThrow: jest.fn().mockResolvedValue([]),
         clearPlaybackPosition: jest.fn().mockResolvedValue(undefined),
-        clearAllPlaybackPositions: jest.fn().mockResolvedValue(undefined),
         replaceAllPlaybackPositions: jest.fn().mockResolvedValue(undefined),
         assertSupportsAtomicReplacement: jest.fn(),
         savePlaybackPositionsBatch: jest.fn().mockResolvedValue(undefined),

@@ -6,6 +6,7 @@ import { gzipSync } from 'node:zlib';
 import { Page } from '@playwright/test';
 import {
     buildM3uContent,
+    CHANNEL_STAR,
     channelItemByTitle,
     closeElectronApp,
     createMutableTextServer,
@@ -21,6 +22,7 @@ import {
     test,
     waitForM3uCatalog,
 } from './electron-test-fixtures';
+import { guideImports, watchGuideImports } from './guide-imports.helpers';
 
 const fallbackLogoSvg = Buffer.from(
     `<svg xmlns="http://www.w3.org/2000/svg" width="96" height="96" viewBox="0 0 96 96"><rect width="96" height="96" rx="20" fill="#16436b"/><text x="48" y="58" text-anchor="middle" font-size="28" font-family="Arial" fill="#f5f7fb">GN</text></svg>`
@@ -103,62 +105,12 @@ async function createGzipEpgServer(xml: string, doubleGzip: boolean) {
 }
 
 test.describe('Electron EPG', () => {
-    for (const [name, doubleGzip] of [
-        ['double', true],
-        ['single', false],
-    ] as const) {
-        test(`@epg @electron imports ${name} gzip with UTF-8 across decompression chunks`, async ({
-            dataDir,
-        }) => {
-            const title = 'Été 日本 🎬 Новости';
-            const xml = createCurrentXmltvFixture(
-                'gzip-news',
-                'Gzip Новости 東京 📺',
-                title
-            );
-            // Gunzip emits 16 KiB chunks. Put the first byte of É at the end
-            // of one chunk so the real parser worker must carry UTF-8 state.
-            const titleOffset = Buffer.byteLength(
-                xml.slice(0, xml.indexOf(title))
-            );
-            const padding = ' '.repeat(16 * 1024 - 1 - titleOffset - 7);
-            const paddedXml = xml.replace('<tv>', `<tv><!--${padding}-->`);
-            expect(Buffer.from(paddedXml)[16 * 1024 - 1]).toBe(0xc3);
-            expect(Buffer.from(paddedXml)[16 * 1024]).toBe(0x89);
-            const server = await createGzipEpgServer(paddedXml, doubleGzip);
-            try {
-                const app = await launchElectronApp(dataDir);
-                try {
-                    const result = await app.mainWindow.evaluate(
-                        (url) => window.electron.forceFetchEpg(url),
-                        server.url
-                    );
-                    expect(result.success).toBe(true);
-                    expect(await getEpgChannelCount(app.mainWindow)).toBe(1);
-                    const metadata = await app.mainWindow.evaluate(() =>
-                        window.electron.getEpgChannelMetadata(['gzip-news'])
-                    );
-                    expect(metadata['gzip-news']).toMatchObject({
-                        displayName: 'Gzip Новости 東京 📺',
-                    });
-                    const programs = await app.mainWindow.evaluate(() =>
-                        window.electron.getChannelPrograms('gzip-news')
-                    );
-                    expect(programs.map((program) => program.title)).toEqual([
-                        title,
-                    ]);
-                } finally {
-                    await closeElectronApp(app);
-                }
-            } finally {
-                await server.close();
-            }
-        });
-    }
-
-    test('@epg @electron saves unrelated settings when EPG reconciliation is unavailable', async ({
+    test('@epg @electron saves unrelated settings when EPG reconciliation is unavailable, and mirrors them when source cleanup fails', async ({
         dataDir,
     }) => {
+        // Two tests' budgets: « mirrors saved desktop settings when source
+        // cleanup fails » goes on in this one (below).
+        test.setTimeout(120000);
         const app = await launchElectronApp(dataDir);
         try {
             await openSettings(app.mainWindow);
@@ -181,34 +133,28 @@ test.describe('Electron EPG', () => {
             await expect(
                 app.mainWindow.getByTestId('settings-unsaved-bar')
             ).not.toBeVisible();
+            const savedGuard = async () =>
+                JSON.parse(
+                    await readFile(
+                        join(dataDir, 'config', 'config.json'),
+                        'utf8'
+                    )
+                ).PORTAL_CONNECTIVITY_GUARD;
+            await expect.poll(savedGuard).toBe(false);
             await goToDashboard(app.mainWindow);
             await expect(
                 app.mainWindow.getByTestId('unsaved-dialog-save')
             ).not.toBeVisible();
-        } finally {
-            await closeElectronApp(app);
-        }
-    });
 
-    test('@epg @electron mirrors saved desktop settings when source cleanup fails', async ({
-        dataDir,
-    }) => {
-        const app = await launchElectronApp(dataDir);
-        try {
+            // « mirrors saved desktop settings when source cleanup fails » was
+            // a test of its own, one more launch on the same failing
+            // reconciliation; it goes on here (3O-CHASSE-EPG-FONDUS-F1, Hugo
+            // #2446), met this time by a save that changes the EPG sources.
+            // The guard goes back ON: the « false » saved above is already in
+            // config.json, so only « true » proves this save's mirror.
             await openSettings(app.mainWindow);
-            await app.electronApp.evaluate(({ ipcMain }) => {
-                ipcMain.removeHandler('EPG_RECONCILE_SOURCES');
-                ipcMain.handle('EPG_RECONCILE_SOURCES', () => {
-                    throw new Error('Synthetic cleanup failure');
-                });
-            });
             await openSettingsSection(app.mainWindow, 'general');
-            await setSwitch(
-                app.mainWindow
-                    .getByTestId('portal-connectivity-toggle')
-                    .getByRole('switch'),
-                false
-            );
+            await setSwitch(guard, true);
             await openSettingsSection(app.mainWindow, 'epg');
             await app.mainWindow
                 .getByRole('button', { name: 'Add EPG source' })
@@ -228,17 +174,7 @@ test.describe('Electron EPG', () => {
             await expect(
                 app.mainWindow.getByTestId('settings-unsaved-bar')
             ).toBeVisible();
-            await expect
-                .poll(async () => {
-                    const config = JSON.parse(
-                        await readFile(
-                            join(dataDir, 'config', 'config.json'),
-                            'utf8'
-                        )
-                    );
-                    return config.PORTAL_CONNECTIVITY_GUARD;
-                })
-                .toBe(false);
+            await expect.poll(savedGuard).toBe(true);
             // Restore cleanup so the explicit retry can finish and close normally.
             await app.electronApp.evaluate(({ ipcMain }) => {
                 ipcMain.removeHandler('EPG_RECONCILE_SOURCES');
@@ -257,9 +193,11 @@ test.describe('Electron EPG', () => {
         }
     });
 
-    test('@epg @electron omits source secrets from main and parser-worker diagnostics', async ({
+    test('@epg @electron omits source secrets from main and parser-worker diagnostics, then imports double and single gzip with UTF-8 across decompression chunks', async ({
         dataDir,
     }) => {
+        // Three tests' budgets: the two gzip imports go on in this one (below).
+        test.setTimeout(180000);
         const server = await createMutableTextServer(epgFixtureXml, {
             contentType: 'application/xml; charset=utf-8',
             resourcePath: '/epg-path-secret/guide.xml',
@@ -299,6 +237,62 @@ test.describe('Electron EPG', () => {
             expect(diagnostics).not.toContain('epg-path-secret');
             expect(diagnostics).not.toContain('epg-query-secret');
             expect(await getEpgChannelCount(app.mainWindow)).toBe(0);
+
+            // « imports double gzip… » and « imports single gzip with UTF-8
+            // across decompression chunks » were two tests of their own, two
+            // more launches that only called forceFetchEpg; they go on here
+            // (3O-CHASSE-EPG-FONDUS-F1, Hugo #2446). Each source is cleared
+            // after its checks, so the next one again reads a single channel.
+            const title = 'Été 日本 🎬 Новости';
+            const xml = createCurrentXmltvFixture(
+                'gzip-news',
+                'Gzip Новости 東京 📺',
+                title
+            );
+            // Gunzip emits 16 KiB chunks. Put the first byte of É at the end
+            // of one chunk so the real parser worker must carry UTF-8 state.
+            const titleOffset = Buffer.byteLength(
+                xml.slice(0, xml.indexOf(title))
+            );
+            const padding = ' '.repeat(16 * 1024 - 1 - titleOffset - 7);
+            const paddedXml = xml.replace('<tv>', `<tv><!--${padding}-->`);
+            expect(Buffer.from(paddedXml)[16 * 1024 - 1]).toBe(0xc3);
+            expect(Buffer.from(paddedXml)[16 * 1024]).toBe(0x89);
+            for (const doubleGzip of [true, false]) {
+                const gzipServer = await createGzipEpgServer(
+                    paddedXml,
+                    doubleGzip
+                );
+                try {
+                    const result = await app.mainWindow.evaluate(
+                        (url) => window.electron.forceFetchEpg(url),
+                        gzipServer.url
+                    );
+                    expect(result.success).toBe(true);
+                    expect(await getEpgChannelCount(app.mainWindow)).toBe(1);
+                    const metadata = await app.mainWindow.evaluate(() =>
+                        window.electron.getEpgChannelMetadata(['gzip-news'])
+                    );
+                    expect(metadata['gzip-news']).toMatchObject({
+                        displayName: 'Gzip Новости 東京 📺',
+                    });
+                    const programs = await app.mainWindow.evaluate(() =>
+                        window.electron.getChannelPrograms('gzip-news')
+                    );
+                    expect(programs.map((program) => program.title)).toEqual([
+                        title,
+                    ]);
+                    await app.mainWindow.evaluate(
+                        (url) => window.electron.clearEpgDataForSource(url),
+                        gzipServer.url
+                    );
+                    await expect
+                        .poll(() => getEpgChannelCount(app.mainWindow))
+                        .toBe(0);
+                } finally {
+                    await gzipServer.close();
+                }
+            }
         } finally {
             process.stdout?.off('data', capture);
             process.stderr?.off('data', capture);
@@ -346,19 +340,15 @@ test.describe('Electron EPG', () => {
                     checkboxChecked: false,
                 })) as typeof dialog.showMessageBox;
             });
+            await watchGuideImports(app.mainWindow);
             await app.mainWindow.getByTestId('epg-source-refresh').click();
-            await expect(
-                app.mainWindow.locator(
-                    '.epg-progress-panel .import-item.status-error'
-                )
-            ).toContainText('was not allowed');
+            const failure = app.mainWindow.getByTestId('epg-import-failure');
+            await expect(failure).toContainText('was not allowed');
             // The row says the cause in the app's words
             // (EPG.IMPORT_ERROR_FILE_REFUSED); the main process's own message
             // stays in its bubble.
             await expect(
-                app.mainWindow.locator(
-                    '.epg-progress-panel .import-item.status-error .error-text'
-                )
+                app.mainWindow.getByTestId('epg-import-failure-cause')
             ).toHaveAttribute('title', /local file was not allowed/);
             expect(await getEpgChannelCount(app.mainWindow)).toBe(0);
 
@@ -368,19 +358,16 @@ test.describe('Electron EPG', () => {
                     checkboxChecked: false,
                 })) as typeof dialog.showMessageBox;
             });
-            await app.mainWindow
-                .locator('.epg-progress-panel .retry-btn')
-                .click();
+            await app.mainWindow.getByTestId('epg-import-retry').click();
             await expect
                 .poll(() => getEpgChannelCount(app.mainWindow), {
                     timeout: 30000,
                 })
                 .toBeGreaterThan(0);
-            await expect(
-                app.mainWindow.locator(
-                    '.epg-progress-panel .import-item.status-complete'
-                )
-            ).toHaveCount(1);
+            await expect
+                .poll(() => guideImports(app.mainWindow))
+                .toEqual({ [localGuide]: 'complete' });
+            await expect(failure).toHaveCount(0);
 
             // A file chosen in the native picker is trusted without a prompt.
             const browsedGuide = join(dataDir, 'browsed guide.xml.gz');
@@ -397,11 +384,13 @@ test.describe('Electron EPG', () => {
             await app.mainWindow.getByTestId('epg-source-browse').click();
             await expect(field).toHaveValue(browsedGuide);
             await app.mainWindow.getByTestId('epg-source-refresh').click();
-            await expect(
-                app.mainWindow.locator(
-                    '.epg-progress-panel .import-item.status-complete'
-                )
-            ).toHaveCount(2);
+            await expect
+                .poll(() => guideImports(app.mainWindow))
+                .toEqual({
+                    [localGuide]: 'complete',
+                    [browsedGuide]: 'complete',
+                });
+            await expect(failure).toHaveCount(0);
 
             // Leave with a pristine form: a dirty settings form arms the
             // main-process close guard, and the app would then wait for a
@@ -415,9 +404,14 @@ test.describe('Electron EPG', () => {
         }
     });
 
-    test('@epg @electron adds an EPG source, fetches guide data, removes its stored EPG data on save', async ({
+    test('@epg @electron removes a retained error row after its import worker has finished, then adds an EPG source, fetches guide data, removes its stored EPG data on save', async ({
         dataDir,
     }) => {
+        // Two tests' budgets: « adds an EPG source… » goes on in this one.
+        test.setTimeout(120000);
+        const server = await createMutableTextServer(epgFixtureXml, {
+            contentType: 'application/xml',
+        });
         const epgServer = await createMutableTextServer(epgFixtureXml, {
             contentType: 'application/xml; charset=utf-8',
             resourcePath: '/guide.xml',
@@ -432,48 +426,81 @@ test.describe('Electron EPG', () => {
                 .click();
             await app.mainWindow
                 .locator('.epg-source-row input')
+                .fill(server.resourceUrl);
+            await watchGuideImports(app.mainWindow);
+            await saveSettings(app.mainWindow);
+            await expect
+                .poll(() => guideImports(app.mainWindow), { timeout: 30000 })
+                .toEqual({ [server.resourceUrl]: 'complete' });
+            // Capture the actual generation; a force-fetch also awaits termination.
+            const generation = await app.mainWindow.evaluate(async (url) => {
+                await window.electron.clearEpgDataForSource(url);
+                const completed = new Promise<number>((resolve) => {
+                    window.electron.onEpgProgress?.((progress) => {
+                        if (
+                            progress.url === url &&
+                            progress.status === 'complete'
+                        )
+                            resolve(progress.generation ?? 0);
+                    });
+                });
+                await window.electron.forceFetchEpg(url);
+                return completed;
+            }, server.resourceUrl);
+            await app.electronApp.evaluate(
+                ({ BrowserWindow }, { url, generation }) => {
+                    BrowserWindow.getAllWindows()[0].webContents.send(
+                        'EPG_PROGRESS_UPDATE',
+                        {
+                            url,
+                            status: 'error',
+                            generation,
+                            errorCode: 'invalid-tls-certificate',
+                            error: 'Synthetic retained TLS error',
+                        }
+                    );
+                },
+                { url: server.resourceUrl, generation }
+            );
+            const failure = app.mainWindow.getByTestId('epg-import-failure');
+            await expect(failure).toHaveCount(1);
+            await app.mainWindow.getByTestId('epg-source-remove').click();
+            await saveSettings(app.mainWindow);
+            await expect(failure).toHaveCount(0);
+            await expect.poll(() => getEpgChannelCount(app.mainWindow)).toBe(0);
+
+            // « adds an EPG source, fetches guide data, removes its stored EPG
+            // data on save » was a test of its own, one more launch; it goes
+            // on here (3O-CHASSE-EPG-FONDUS-F1, Hugo #2446), in this order: the
+            // part above ends with no source and no guide data, the start
+            // this one had on a fresh launch. The other way round, the save
+            // of a source already imported could start an automatic import
+            // while the generation above is read.
+            await app.mainWindow
+                .getByRole('button', { name: 'Add EPG source' })
+                .click();
+            await app.mainWindow
+                .locator('.epg-source-row input')
                 .first()
                 .fill(epgServer.resourceUrl);
 
             await app.mainWindow.getByTestId('epg-source-refresh').click();
-            await expect(
-                app.mainWindow.locator('.epg-progress-panel')
-            ).toBeVisible();
             await expect
                 .poll(() => getEpgChannelCount(app.mainWindow), {
                     timeout: 30000,
                 })
                 .toBeGreaterThan(0);
+            // The source's own row says it is loaded, and nothing floats over
+            // the page (Hugo, 19 Dec 2026 at 01:13).
             await expect(
-                app.mainWindow
-                    .locator('.epg-progress-panel .stat-badge')
-                    .first()
-            ).toBeVisible();
-
-            // The row must fit the 300px panel: Material icon buttons carry a
-            // 48px touch target that used to poke past the row padding and
-            // turn into a horizontal scrollbar.
-            const importsList = app.mainWindow.locator(
-                '.epg-progress-panel .imports-list'
-            );
-            await expect
-                .poll(() =>
-                    importsList.evaluate(
-                        (element) => element.scrollWidth - element.clientWidth
-                    )
-                )
-                .toBe(0);
+                app.mainWindow.locator('app-epg-source-status .status--fresh')
+            ).toHaveCount(1);
             await expect(
-                app.mainWindow.locator('.epg-progress-panel .item-url')
-            ).toHaveText(
-                `${new URL(epgServer.resourceUrl).hostname}/guide.xml`
-            );
+                app.mainWindow.getByTestId('epg-import-failure')
+            ).toHaveCount(0);
 
             // Refresh must replace even freshly imported data; the normal
             // twelve-hour freshness shortcut applies only to automatic fetches.
-            await expect(
-                app.mainWindow.locator('.epg-progress-panel .status-complete')
-            ).toHaveCount(1);
             epgServer.setBody(
                 epgFixtureXml.replace('Guide Bulletin', 'Updated Bulletin')
             );
@@ -509,6 +536,7 @@ test.describe('Electron EPG', () => {
                 .toBe(0);
         } finally {
             await closeElectronApp(app);
+            await server.close();
             await epgServer.close();
         }
     });
@@ -583,11 +611,15 @@ test.describe('Electron EPG', () => {
                     .nth(index)
                     .fill(`${origin}/${source}.xml`);
             }
-            await saveSettings(app.mainWindow);
-            const complete = app.mainWindow.locator(
-                '.epg-progress-panel .import-item.status-complete'
+            await watchGuideImports(app.mainWindow);
+            const [first, second] = ['first', 'second'].map(
+                (source) => `${origin}/${source}.xml`
             );
-            await expect(complete).toHaveCount(2);
+            const complete = { [first]: 'complete', [second]: 'complete' };
+            await saveSettings(app.mainWindow);
+            await expect
+                .poll(() => guideImports(app.mainWindow))
+                .toEqual(complete);
             expect(await getEpgChannelCount(app.mainWindow)).toBe(2);
             await observeStagedChannels(app.mainWindow);
             refreshing = true;
@@ -607,14 +639,18 @@ test.describe('Electron EPG', () => {
             expect(
                 requests.filter((source) => source === 'second')
             ).toHaveLength(0);
+            await expect
+                .poll(() => guideImports(app.mainWindow))
+                .toEqual({ [first]: 'loading', [second]: 'queued' });
+            // Each source's own row says where it is.
             await expect(
-                app.mainWindow.locator(
-                    '.epg-progress-panel .queue-item .queue-url'
-                )
-            ).toContainText('second.xml');
+                app.mainWindow.locator('app-epg-source-status .status--queued')
+            ).toHaveCount(1);
             if (!releaseFirst) throw new Error('First response was not held');
             releaseFirst();
-            await expect(complete).toHaveCount(2);
+            await expect
+                .poll(() => guideImports(app.mainWindow))
+                .toEqual(complete);
             expect(requests).toEqual(['first', 'second']);
             // Record the ordering for the entire held interval, including
             // requests that could arrive after the earlier zero-count check.
@@ -662,7 +698,9 @@ test.describe('Electron EPG', () => {
                         { length: 100 },
                         (_, index) =>
                             `<channel id="active-${index}"><display-name>Active ${index}</display-name></channel>`
-                    ).join('')
+                    ).join('') +
+                    // A closing tag is obeyed once the next one is read.
+                    '<channel id="held">'
             );
         });
         await new Promise<void>((resolve, reject) => {
@@ -714,75 +752,6 @@ test.describe('Electron EPG', () => {
         }
     });
 
-    test('@epg @electron removes a retained error row after its import worker has finished', async ({
-        dataDir,
-    }) => {
-        const server = await createMutableTextServer(epgFixtureXml, {
-            contentType: 'application/xml',
-        });
-        const app = await launchElectronApp(dataDir);
-        try {
-            await openSettings(app.mainWindow);
-            await openSettingsSection(app.mainWindow, 'epg');
-            await app.mainWindow
-                .getByRole('button', { name: 'Add EPG source' })
-                .click();
-            await app.mainWindow
-                .locator('.epg-source-row input')
-                .fill(server.resourceUrl);
-            await saveSettings(app.mainWindow);
-            await expect(
-                app.mainWindow.locator(
-                    '.epg-progress-panel .import-item.status-complete'
-                )
-            ).toHaveCount(1, { timeout: 30000 });
-            // Capture the actual generation; a force-fetch also awaits termination.
-            const generation = await app.mainWindow.evaluate(async (url) => {
-                await window.electron.clearEpgDataForSource(url);
-                const completed = new Promise<number>((resolve) => {
-                    window.electron.onEpgProgress?.((progress) => {
-                        if (
-                            progress.url === url &&
-                            progress.status === 'complete'
-                        )
-                            resolve(progress.generation ?? 0);
-                    });
-                });
-                await window.electron.forceFetchEpg(url);
-                return completed;
-            }, server.resourceUrl);
-            await app.electronApp.evaluate(
-                ({ BrowserWindow }, { url, generation }) => {
-                    BrowserWindow.getAllWindows()[0].webContents.send(
-                        'EPG_PROGRESS_UPDATE',
-                        {
-                            url,
-                            status: 'error',
-                            generation,
-                            errorCode: 'invalid-tls-certificate',
-                            error: 'Synthetic retained TLS error',
-                        }
-                    );
-                },
-                { url: server.resourceUrl, generation }
-            );
-            await expect(
-                app.mainWindow.locator(
-                    '.epg-progress-panel .import-item.status-error'
-                )
-            ).toHaveCount(1);
-            await app.mainWindow.getByTestId('epg-source-remove').click();
-            await saveSettings(app.mainWindow);
-            await expect(
-                app.mainWindow.locator('.epg-progress-panel .import-item')
-            ).toHaveCount(0);
-            await expect.poll(() => getEpgChannelCount(app.mainWindow)).toBe(0);
-        } finally {
-            await closeElectronApp(app);
-            await server.close();
-        }
-    });
-
     test('@epg @electron removes only the saved source, preserves shared IDs and mappings, and repairs old orphan data on restart', async ({
         dataDir,
     }) => {
@@ -818,6 +787,30 @@ test.describe('Electron EPG', () => {
                 await expect(inputs).toHaveCount(index + 1);
                 await inputs.nth(index).fill(url);
             }
+            // Both rows stand on the same columns, whatever their states say.
+            await expect
+                .poll(() =>
+                    app.mainWindow.locator('.epg-source-row').evaluateAll(
+                        (rows) =>
+                            new Set(
+                                rows.map((row) =>
+                                    [
+                                        '.mat-mdc-text-field-wrapper',
+                                        '.epg-source-row__state',
+                                        '.epg-source-row__actions',
+                                    ]
+                                        .map((part) => {
+                                            const box = row
+                                                .querySelector(part)
+                                                ?.getBoundingClientRect();
+                                            return `${box?.left} ${box?.width}`;
+                                        })
+                                        .join(' | ')
+                                )
+                            ).size
+                    )
+                )
+                .toBe(1);
             await saveSettings(app.mainWindow);
             const programs = () =>
                 app.mainWindow.evaluate(async () =>
@@ -986,22 +979,15 @@ test.describe('Electron EPG', () => {
         const app = await launchElectronApp(dataDir);
 
         try {
+            await watchGuideImports(app.mainWindow);
             await importM3uPlaylistFromUrl(
                 app.mainWindow,
                 playlistServer.resourceUrl
             );
 
-            await expect(
-                app.mainWindow.locator('.epg-progress-panel')
-            ).toBeVisible();
-            await expect(
-                app.mainWindow.locator('.epg-progress-panel .import-item')
-            ).toHaveCount(1);
-            await expect(
-                app.mainWindow.locator(
-                    '.epg-progress-panel .import-item.status-complete'
-                )
-            ).toHaveCount(1, { timeout: 30000 });
+            await expect
+                .poll(() => guideImports(app.mainWindow), { timeout: 30000 })
+                .toEqual({ [epgServer.resourceUrl]: 'complete' });
             await expect
                 .poll(() => getEpgChannelCount(app.mainWindow), {
                     timeout: 30000,
@@ -1015,10 +1001,11 @@ test.describe('Electron EPG', () => {
                 'Playlist Guide News'
             );
             await expect(channelItem).toBeVisible();
-            await expect(channelItem.locator('.epg-title')).toContainText(
-                'Playlist Scoped Bulletin',
-                { timeout: 30000 }
-            );
+            // Nothing plays: the playlist shows its tiles, not the list's
+            // rows (3R-ECRANS-IPTVNATOR-M3U-STALKER-F5, 19 Dec 2026).
+            await expect(
+                channelItem.locator('.epg-title, .channel-tile-now-title')
+            ).toContainText('Playlist Scoped Bulletin', { timeout: 30000 });
             await openSettings(app.mainWindow);
             await openSettingsSection(app.mainWindow, 'epg');
             await app.mainWindow
@@ -1111,15 +1098,14 @@ test.describe('Electron EPG', () => {
         const app = await launchElectronApp(dataDir);
 
         try {
+            await watchGuideImports(app.mainWindow);
             await importM3uPlaylistFromUrl(
                 app.mainWindow,
                 guideOwnerServer.resourceUrl
             );
-            await expect(
-                app.mainWindow.locator(
-                    '.epg-progress-panel .import-item.status-complete'
-                )
-            ).toHaveCount(1, { timeout: 30000 });
+            await expect
+                .poll(() => guideImports(app.mainWindow), { timeout: 30000 })
+                .toEqual({ [otherPlaylistEpgServer.resourceUrl]: 'complete' });
 
             await openSettings(app.mainWindow);
             await openSettingsSection(app.mainWindow, 'epg');
@@ -1149,11 +1135,10 @@ test.describe('Electron EPG', () => {
             );
             await expect(channelItem).toBeVisible({ timeout: 20000 });
             await channelItem.hover();
-            await channelItem.locator('.favorite-button').first().click();
-            // The registry's star (C99 A: no icon font, so no ligature text).
-            await expect(
-                channelItem.locator('.favorite-button mat-icon').first()
-            ).toHaveAttribute('data-mat-icon-name', /star/);
+            const star = channelItem.locator(CHANNEL_STAR).first();
+            await star.click();
+            // Said on the star itself, on a tile as on a row.
+            await expect(star).toHaveAttribute('aria-pressed', 'true');
 
             await goToDashboard(app.mainWindow);
             const card = app.mainWindow
@@ -1247,12 +1232,13 @@ test.describe('Electron EPG', () => {
                 'Guide News Live'
             );
             await expect(channelItem).toBeVisible();
-            await expect(channelItem.locator('.channel-logo')).toHaveAttribute(
-                'src',
-                fallbackLogoDataUrl
-            );
+            // On the playlist's tiles, as nothing plays; the row's own logo is
+            // read once the channel plays.
             await expect(
-                channelItem.locator('.channel-logo-fallback')
+                channelItem.locator('.channel-tile-logo img')
+            ).toHaveAttribute('src', fallbackLogoDataUrl);
+            await expect(
+                channelItem.getByTestId('channel-tile-initials')
             ).toHaveCount(0);
         } finally {
             await closeElectronApp(app);

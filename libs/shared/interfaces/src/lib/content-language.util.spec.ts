@@ -6,10 +6,14 @@ import {
     isCountryCode,
     isForeignLanguageTitle,
     titleLanguageLabel,
-    titleLanguageOrCategory,
     titleLanguageTags,
 } from './content-language.util';
 import { withoutForeignLanguageTitles } from './content-language-list.util';
+
+const titleLanguageOrCategory = (
+    title: string | null | undefined,
+    categoryName: string | null | undefined
+) => titleLanguageLabel(title).language ?? categoryLanguageCode(categoryName);
 
 // Choice C56 B (Hugo, 18 Nov 2026 at 01:07): his favorites and what he
 // started follow "Show French content only" too, hidden from view only.

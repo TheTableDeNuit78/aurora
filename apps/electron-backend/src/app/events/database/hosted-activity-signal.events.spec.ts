@@ -18,9 +18,6 @@ jest.mock('./worker-events.utils', () => ({
         mockHeldAtQuit.set(channel, heldAtQuit);
     },
 }));
-jest.mock('../../services/source-server-config', () => ({
-    readSourceServerConfig: jest.fn(),
-}));
 
 import {
     pcActivityChanged,
@@ -40,7 +37,6 @@ const WRITES = [
     'DB_REMOVE_RECENT_ITEM',
     'DB_REMOVE_RECENT_ITEMS_BATCH',
     'DB_SAVE_PLAYBACK_POSITION',
-    'DB_CLEAR_ALL_PLAYBACK_POSITIONS',
     'DB_CLEAR_PLAYBACK_POSITION',
     'DB_SAVE_PLAYBACK_POSITIONS_BATCH',
     'DB_CLEAR_PLAYBACK_POSITIONS_BATCH',

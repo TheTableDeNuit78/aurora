@@ -62,7 +62,7 @@ const applied = (items: readonly RemoteBackupItem[]): BackupRestoreResult => ({
     failed: 0,
 });
 
-function setup(withClient = true) {
+function setup(withClient = true, clockOffset?: () => number) {
     const streams: {
         path: readonly string[];
         handlers: FirebaseStreamHandlers;
@@ -89,7 +89,10 @@ function setup(withClient = true) {
     const createClient = jest.fn(() => ({ read: jest.fn(), update }));
     const timers: unknown[] = [];
     /** What the listening applies (the read-backs here have their own). */
-    const apply = jest.fn(applied);
+    const apply = jest.fn<
+        BackupRestoreResult,
+        [readonly RemoteBackupItem[], number?]
+    >(applied);
     const deps = {
         localAccountIds: () => ['acc-1'],
         apply,
@@ -120,6 +123,7 @@ function setup(withClient = true) {
         refused: jest.fn(),
         online: () => online,
         keyUnreadable,
+        ...(clockOffset === undefined ? {} : { clockOffset }),
     };
     const listening = new BackupListening(host);
     listening.use(SETTINGS, KEY);
@@ -236,7 +240,7 @@ describe('BackupListening (the engine side)', () => {
             apiKey: 'k',
             databaseUrl: 'https://aurora-test.example.app',
         });
-        expect(t.open()).toBe(8);
+        expect(t.open()).toBe(9);
 
         for (const state of [
             'restoring',
@@ -249,7 +253,7 @@ describe('BackupListening (the engine side)', () => {
             expect(t.listening.listening).toBeNull();
             t.listening.state('ready');
             await settle();
-            expect(t.open()).toBe(8);
+            expect(t.open()).toBe(9);
         }
     });
 
@@ -269,7 +273,7 @@ describe('BackupListening (the engine side)', () => {
         t.setOnline(true);
         t.listening.network(true);
         await settle();
-        expect(t.open()).toBe(8);
+        expect(t.open()).toBe(9);
     });
 
     it('a refusal: the engine told, the listening dropped', async () => {
@@ -439,7 +443,8 @@ describe('BackupListening (the engine side)', () => {
 
 describe('BackupListening: nothing applied twice at start (3R-FIREBASE-ECOUTE-SANS-DOUBLE)', () => {
     let current: ReturnType<typeof setup> | null = null;
-    const make = (withClient = true) => (current = setup(withClient));
+    const make = (withClient = true, clockOffset?: () => number) =>
+        (current = setup(withClient, clockOffset));
     afterEach(() => {
         current?.listening.state('off');
         current = null;
@@ -488,6 +493,35 @@ describe('BackupListening: nothing applied twice at start (3R-FIREBASE-ECOUTE-SA
         });
         expect(apply).toHaveBeenCalledTimes(1);
         expect(apply.mock.calls[0][0].map((i) => i.key)).toEqual([keyOf(3)]);
+        // 3R-FIREBASE-HORLOGE: an engine without a clock's gap: 0.
+        expect(apply.mock.calls[0][1]).toBe(0);
+    });
+
+    it("3R-FIREBASE-HORLOGE: a change heard applies with the engine's gap of the moment", async () => {
+        let gap = 4_000;
+        const t = make(true, () => gap);
+        await startWith(t, readClient({ favorites: arbre }));
+        t.listening.state('ready');
+        await settle();
+        await t.send('favorites', 'put', { path: '/', data: arbre });
+
+        await t.send('favorites', 'put', {
+            path: `/${favoritePath(3).join('/')}`,
+            data: favorite(3, 900),
+        });
+        gap = -2_000;
+        await t.send('favorites', 'put', {
+            path: `/${favoritePath(4).join('/')}`,
+            data: favorite(4, 950),
+        });
+
+        expect(t.apply.mock.calls.map((call) => call[0][0].key)).toEqual([
+            keyOf(3),
+            keyOf(4),
+        ]);
+        expect(t.apply.mock.calls.map((call) => call[1])).toEqual([
+            4_000, -2_000,
+        ]);
     });
 
     it('a read-back that fails: nothing kept, the first put applies all (as before)', async () => {
@@ -623,7 +657,7 @@ describe('BackupListening: the holes Stryker showed (3R-STRYKER-ECOUTE-ANCIENS)'
 
         expect(t.listening.listening).toBe(first);
         expect(t.createListenClient).toHaveBeenCalledTimes(1);
-        expect(t.open()).toBe(8);
+        expect(t.open()).toBe(9);
     });
 
     it('the network before any listening: nothing thrown, nothing opened', () => {

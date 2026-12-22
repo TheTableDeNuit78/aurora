@@ -11,7 +11,8 @@
 // across the width and 16 px apart, the chips, the summary cut at 3 lines with
 // « Plus », the credits and the buttons. After the PC's sheet, whose
 // narrow-column rule hides the poster: the later rule wins. Turned to
-// landscape (wider than 699 px), the PC's sheet alone comes back.
+// landscape, the app asks to stand the phone up again (3R-TEL-VERTICAL-F5,
+// `app-phone-turn-back`); under it, the PC's sheet.
 @media (hover: none) and (pointer: coarse) and (max-width: 699px) {
     .hero {
         padding-inline: 16px;

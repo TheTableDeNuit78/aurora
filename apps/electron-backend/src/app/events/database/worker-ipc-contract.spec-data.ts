@@ -9,6 +9,13 @@ type WorkerIpcContractCase = {
 
 export const playlistId = 'playlist-1';
 export const operationId = 'operation-1';
+const soundTracks = {
+    playlistId,
+    type: 'movie',
+    xtreamId: 42,
+    tracks: [{ language: 'fre', title: 'VFF' }],
+    complete: false,
+};
 const playlist = { id: playlistId, name: 'Playlist', type: 'xtream' };
 const playlists = [playlist];
 const playlistUpdates = { name: 'Updated playlist' };
@@ -65,22 +72,6 @@ const vodSourcePin = {
 };
 
 export const workerIpcContractCases: WorkerIpcContractCase[] = [
-    {
-        operation: 'DB_HISTORY_LOCAL',
-        args: [{ instanceId: 'activity-test-instance', operation: 'read' }],
-        payload: { instanceId: 'activity-test-instance', operation: 'read' },
-    },
-    {
-        operation: 'DB_FAVORITES_LOCAL',
-        args: [{ instanceId: 'activity-test-instance', operation: 'pending' }],
-        payload: { instanceId: 'activity-test-instance', operation: 'pending' },
-    },
-    {
-        operation: 'DB_ACTIVITY_LOCAL',
-        args: [{ instanceId: 'activity-test-instance', operation: 'pending' }],
-        payload: { instanceId: 'activity-test-instance', operation: 'pending' },
-    },
-    { operation: 'DB_GET_STANDALONE_SOURCES', args: [], payload: {} },
     {
         operation: 'DB_CREATE_PLAYLIST',
         args: [playlist],
@@ -374,11 +365,6 @@ export const workerIpcContractCases: WorkerIpcContractCase[] = [
         payload: { playlistId },
     },
     {
-        operation: 'DB_GET_GLOBAL_FAVORITES',
-        args: [],
-        payload: {},
-    },
-    {
         operation: 'DB_GET_ALL_GLOBAL_FAVORITES',
         args: [],
         payload: {},
@@ -458,11 +444,6 @@ export const workerIpcContractCases: WorkerIpcContractCase[] = [
         payload: { playlistId },
     },
     {
-        operation: 'DB_CLEAR_ALL_PLAYBACK_POSITIONS',
-        args: [playlistId],
-        payload: { playlistId },
-    },
-    {
         operation: 'DB_CLEAR_PLAYBACK_POSITION',
         args: [playlistId, 42, 'vod'],
         payload: { playlistId, contentXtreamId: 42, contentType: 'vod' },
@@ -513,6 +494,16 @@ export const workerIpcContractCases: WorkerIpcContractCase[] = [
         payload: {
             entry: { playlistId, kind: 'vod', itemId: '7', answer: '{}' },
         },
+    },
+    {
+        operation: 'DB_GET_HEARD_FRENCH_TITLES',
+        args: [],
+        payload: {},
+    },
+    {
+        operation: 'DB_NOTE_SOUND_TRACKS',
+        args: [soundTracks],
+        payload: { heard: soundTracks },
     },
     {
         operation: 'DB_GET_TMDB_CARD_TITLES',

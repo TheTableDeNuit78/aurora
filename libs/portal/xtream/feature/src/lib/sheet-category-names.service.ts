@@ -8,6 +8,7 @@ import {
 import { categoryNamesListing } from '@iptvnator/portal/shared/util';
 import {
     XTREAM_DATA_SOURCE,
+    XtreamCategoryRowsAhead,
     XtreamStore,
 } from '@iptvnator/portal/xtream/data-access';
 import { RuntimeCapabilitiesService } from '@iptvnator/services';
@@ -87,6 +88,7 @@ export class SheetCategoryNamesService {
         optional: true,
     });
     private readonly runtime = inject(RuntimeCapabilitiesService);
+    private readonly ahead = inject(XtreamCategoryRowsAhead);
     private readonly stored = signal<ReadonlyMap<string, StoredCategories>>(
         new Map()
     );
@@ -123,9 +125,13 @@ export class SheetCategoryNamesService {
         if (known?.listing !== listing && this.asked.get(key) !== listing) {
             this.readBase(playlistId, kind, key, listing);
         }
-        return known
-            ? sheetCategoryName(known.rows, providerId, playlistId)
-            : null;
+        // Before this read answers, the one its card's hover made
+        // (3R-FICHE-ACCUEIL-LIGNE-CATEGORIE-SAUTE-F5): the line is there in
+        // the sheet's first frame, not one frame after it.
+        const rows =
+            known?.rows ??
+            this.ahead.peek(playlistId, kind === 'movie' ? 'vod' : 'series');
+        return rows ? sheetCategoryName(rows, providerId, playlistId) : null;
     }
 
     /**

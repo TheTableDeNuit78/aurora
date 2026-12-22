@@ -72,11 +72,9 @@
             [playbackSessionKey]="playbackSessionKey()"
             [playback]="playback"
             [volume]="volume()"
-            [playerOverride]="playerOverride()"
             [overview]="overview()"
             [year]="year()"
             (closed)="closeInlinePlayback()"
-            (externalFallbackRequested)="externalFallbackRequested.emit($event)"
         />
     }
 

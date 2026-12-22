@@ -32,23 +32,7 @@ import {
             <p>{{ 'HOME.XTREAM_PLAYLIST.CONTENT_TO_LOAD_HINT' | translate }}</p>
         </fieldset>
     `,
-    styles: [
-        `
-            fieldset {
-                margin: 0;
-                padding: 0;
-                border: 0;
-                min-width: 0;
-            }
-            mat-checkbox {
-                margin-inline-end: 12px;
-            }
-            p {
-                color: var(--app-muted-color);
-                font-size: 12px;
-            }
-        `,
-    ],
+    styleUrl: './xtream-content-selection.component.scss',
 })
 export class XtreamContentSelectionComponent {
     readonly selected = input<XtreamContentType[]>([...XTREAM_CONTENT_TYPES]);

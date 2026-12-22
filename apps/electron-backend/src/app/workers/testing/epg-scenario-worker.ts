@@ -20,8 +20,8 @@ export async function runScenarioWorker(
         const transaction = Database.prototype.transaction;
         Database.prototype.transaction = function(fn) {
             const db = this;
-            const run = transaction.call(db, fn);
-            return (...args) => {
+            const transact = transaction.call(db, fn);
+            const measured = (run) => (...args) => {
                 if (args.length || db.inTransaction) return run(...args);
                 const started = performance.now();
                 const stagedBytes = db.pragma('temp.page_count', { simple: true }) *
@@ -32,6 +32,7 @@ export async function runScenarioWorker(
                     heapUsed: process.memoryUsage().heapUsed, rss: process.memoryUsage().rss };
                 return result;
             };
+            return Object.assign(measured(transact), { immediate: measured(transact.immediate) });
         };
         const post = parentPort.postMessage.bind(parentPort);
         parentPort.postMessage = (message) => post(

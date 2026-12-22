@@ -7,6 +7,7 @@ import {
     isCountryCode,
     titleLanguageLabel,
 } from './content-language.util';
+import { heardFrenchDisplay } from './heard-french-label.util';
 import {
     channelNameShown,
     channelsToldApartByCountry,
@@ -30,7 +31,10 @@ export interface TitleDisplay {
      * Floats (1998)" under an "EN" poster in 125142.png and 125202.png.
      */
     readonly cardName: string;
-    /** The language label framed beside it ("FR", "Québec"), or null. */
+    /**
+     * The language label framed beside it ("FR", "Québec"), or null. "FR" for
+     * a title of another language heard in French (`heardFrenchDisplay`).
+     */
     readonly language: string | null;
     /** The year the provider closed the name with ("… (2008)"), or null. */
     readonly year: number | null;
@@ -222,6 +226,14 @@ export function titleDisplay(
 export function providerTitleDisplay(
     title: string | null | undefined,
     countries: TitleCountries | null = null
+): TitleDisplay {
+    return heardFrenchDisplay(title, writtenTitleDisplay(title, countries));
+}
+
+/** The name and the label as the provider wrote them, kept per title. */
+function writtenTitleDisplay(
+    title: string | null | undefined,
+    countries: TitleCountries | null
 ): TitleDisplay {
     const raw = title ?? '';
     if (!countries) {

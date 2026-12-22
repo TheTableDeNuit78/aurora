@@ -1,0 +1,67 @@
+// 4b-1 — the PC's mini (notes/maquettes-validees/mini.html, frame 1,
+// l. 86-87, 97): one box for the fiches' player
+// (`portal-inline-player-mini-desktop.scss`) and Direct's
+// (`live-player-phone/live-player-desktop.scss`). Its place and size come from
+// `MiniPlayerService` (left/top/width/height, in `.mini-parking`); the
+// picture on top, the row of 56 px under it (`inline-player-mini-desktop`).
+
+/** The row under the picture (`MINI_DESKTOP_ROW`). */
+$row: 56px;
+
+// 16 px round, its border and shadow; let go, it slides into its corner.
+@mixin box {
+    position: absolute;
+    display: block;
+    box-sizing: border-box;
+    margin: 0;
+    overflow: hidden;
+    border: 1px solid #3a3a47;
+    border-radius: 16px;
+    background: #131318;
+    box-shadow: 0 26px 70px rgba(0, 0, 0, 0.66);
+    pointer-events: auto;
+    transition:
+        left 0.22s cubic-bezier(0.2, 0.8, 0.2, 1),
+        top 0.22s cubic-bezier(0.2, 0.8, 0.2, 1),
+        transform 0.15s ease,
+        box-shadow 0.15s ease;
+}
+
+// Under the mouse: it follows at once.
+@mixin moving {
+    transition:
+        transform 0.15s ease,
+        box-shadow 0.15s ease;
+}
+
+// Held by its picture (mini.html:97, `.i2-leve`).
+@mixin lifted {
+    box-shadow: 0 40px 90px rgba(0, 0, 0, 0.8);
+    cursor: grabbing;
+    transform: scale(1.03);
+}
+
+// The picture: the box less its row; the mini's surface takes the mouse. A
+// subtitle line stays over the title and its line, 68 px up from the
+// picture's foot (`.mini-desk__what`): written over it, neither could be read
+// (Hugo, 20 Dec 2026 at 16:19).
+@mixin picture {
+    --player-captions-floor: 74px;
+
+    position: absolute;
+    inset: 0 0 $row 0;
+    width: auto;
+    min-height: 0;
+    max-height: none;
+    padding: 0;
+    gap: 0;
+    border-radius: 0;
+    background: #000;
+    aspect-ratio: auto;
+    pointer-events: none;
+}
+
+// Windows' reduced motion: it settles without sliding.
+@mixin still {
+    transition: none;
+}

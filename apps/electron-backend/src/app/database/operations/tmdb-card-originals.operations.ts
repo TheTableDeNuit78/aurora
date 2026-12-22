@@ -108,13 +108,17 @@ export function withItsOriginalSql(title: SQL): SQL {
  * original's line: asked by it, once, never searched again. Read through the
  * names' keys, the batch's only, as `getTmdbCardPosters` reads. C419 B: and of
  * each one still without a name that `askedAgain` names (a recent title, asked
- * again after 3 days by its number, `tmdb-card-titles-recent.ts`).
+ * again after 3 days by its number, `tmdb-card-titles-recent.ts`). Never one
+ * `searchedAgain` names: its match itself is judged anew.
  */
 export async function matchesWithoutOriginal(
     db: AppDatabase,
     language: string,
     batch: readonly Pick<TmdbCardTitleCandidate, 'title' | 'type'>[],
-    matchCutoff: string,
+    searchedAgain: (
+        title: string,
+        match: { readonly payload: string | null; readonly fetchedAt: string }
+    ) => boolean,
     askedAgain: (title: string) => boolean
 ): Promise<Map<string, number>> {
     const known = new Map<string, number>();
@@ -147,7 +151,7 @@ export async function matchesWithoutOriginal(
         const match = found.get(
             `${media}\n${CARD_TITLE_LOOKUP_PREFIX}${title}`
         );
-        if (!match || match.tmdbId === null || match.fetchedAt <= matchCutoff)
+        if (!match || match.tmdbId === null || searchedAgain(title, match))
             continue;
         const again = match.payload === null && askedAgain(title);
         if (

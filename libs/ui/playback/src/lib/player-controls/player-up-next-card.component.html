@@ -21,7 +21,7 @@
         }}</span>
         @if (item().showCountdown !== false) {
             <span class="player-up-next__phone-count"
-                >· {{ shortCountdown() }}</span
+                >· {{ countdown() }} s</span
             >
         }
     </button>
@@ -70,12 +70,17 @@
                     · {{ item().label }}
                 }
                 @if (item().showCountdown !== false) {
-                    · {{ countdown().key | translate: countdown().params }}
+                    ·
+                    {{
+                        'EMBEDDED_MPV.PLAYER.UP_NEXT_IN_SECONDS'
+                            | translate: { seconds: countdown() }
+                    }}
                 }
             </span>
             @if (!collapsed()) {
                 <span class="player-up-next__title">
-                    {{ item().title || item().label }}
+                    {{ item().label
+                    }}{{ item().title ? ' · ' + item().title : '' }}
                 </span>
             }
         </span>

@@ -105,152 +105,136 @@ test.describe('@telephone La Recherche, téléphone tenu debout', () => {
     );
     test.use({ viewport: TELEPHONE, hasTouch: true, isMobile: true });
 
-    test('avant de taper : les recherches sur une ligne, les portes en colonne, le direct sans Guide', async ({
-        page,
-    }) => {
+    test('avant de taper, un mot tapé, puis rien trouvé', async ({ page }) => {
+        test.setTimeout(120_000);
         const portail = await preparer(page);
-        await page.goto(`${portail}/search`);
 
-        // Les dernières recherches : une ligne qui défile de côté, sans barre.
-        const recentes = page.locator('.bloc--recentes .recentes');
-        const pastilles = recentes.locator('.recente');
-        await expect(pastilles).toHaveCount(6);
-        const hauts = new Set<number>();
-        for (const pastille of await pastilles.all()) {
-            const b = await boite(pastille);
-            hauts.add(Math.round(b.y));
-            expect(Math.round(b.height)).toBe(34);
-        }
-        expect([...hauts]).toHaveLength(1);
-        expect(
-            await recentes.evaluate((e) => e.scrollWidth > e.clientWidth)
-        ).toBe(true);
-        expect(await style(recentes, 'scrollbar-width')).toBe('none');
+        await test.step('avant de taper : les recherches sur une ligne, les portes en colonne, le direct sans Guide', async () => {
+            await page.goto(`${portail}/search`);
 
-        // Les portes : une par ligne, toutes au même bord, de même largeur.
-        const portes = page.locator('[data-test-id^="search-door-"]');
-        expect(await portes.count()).toBeGreaterThan(1);
-        const bords = new Set<number>();
-        const largeurs = new Set<number>();
-        for (const porte of await portes.all()) {
-            const b = await boite(porte);
-            bords.add(Math.round(b.x));
-            largeurs.add(Math.round(b.width));
-        }
-        expect([...bords]).toHaveLength(1);
-        expect([...largeurs]).toHaveLength(1);
+            // Les dernières recherches : une ligne qui défile de côté, sans barre.
+            const recentes = page.locator('.bloc--recentes .recentes');
+            const pastilles = recentes.locator('.recente');
+            await expect(pastilles).toHaveCount(6);
+            const hauts = new Set<number>();
+            for (const pastille of await pastilles.all()) {
+                const b = await boite(pastille);
+                hauts.add(Math.round(b.y));
+                expect(Math.round(b.height)).toBe(34);
+            }
+            expect([...hauts]).toHaveLength(1);
+            expect(
+                await recentes.evaluate((e) => e.scrollWidth > e.clientWidth)
+            ).toBe(true);
+            expect(await style(recentes, 'scrollbar-width')).toBe('none');
 
-        // La porte du direct : « Chaînes — le direct », chez le fournisseur,
-        // vers le Direct ; jamais le Guide. Aucune porte du disque.
-        const direct = page.getByTestId('search-door-live');
-        await expect(direct).toContainText('Chaînes — le direct');
-        await expect(direct).toContainText('chez ton fournisseur');
-        await expect(direct).not.toContainText(/guide/i);
-        await expect(direct).toHaveAttribute('href', `${portail}/live`);
-        await expect(page.getByTestId('search-door-disk')).toHaveCount(0);
+            // Les portes : une par ligne, toutes au même bord, de même largeur.
+            const portes = page.locator('[data-test-id^="search-door-"]');
+            expect(await portes.count()).toBeGreaterThan(1);
+            const bords = new Set<number>();
+            const largeurs = new Set<number>();
+            for (const porte of await portes.all()) {
+                const b = await boite(porte);
+                bords.add(Math.round(b.x));
+                largeurs.add(Math.round(b.width));
+            }
+            expect([...bords]).toHaveLength(1);
+            expect([...largeurs]).toHaveLength(1);
 
-        await sansDebordement(page, TELEPHONE.width);
-    });
+            // La porte du direct : « Chaînes — le direct », chez le fournisseur,
+            // vers le Direct ; jamais le Guide. Aucune porte du disque.
+            const direct = page.getByTestId('search-door-live');
+            await expect(direct).toContainText('Chaînes — le direct');
+            await expect(direct).toContainText('chez ton fournisseur');
+            await expect(direct).not.toContainText(/guide/i);
+            await expect(direct).toHaveAttribute('href', `${portail}/live`);
+            await expect(page.getByTestId('search-door-disk')).toHaveCount(0);
 
-    test('un mot tapé : les pastilles, Films puis Séries puis Chaînes, 3 cartes par rangée', async ({
-        page,
-    }) => {
-        const portail = await preparer(page);
-        await page.goto(`${portail}/search?q=${MOT}`);
-
-        const films = page.getByTestId('search-phone-group-movie');
-        const series = page.getByTestId('search-phone-group-series');
-        const chaines = page.getByTestId('search-phone-group-live');
-        await expect(films).toBeVisible({ timeout: 30_000 });
-        await expect(series).toBeVisible();
-        await expect(chaines).toBeVisible();
-
-        // Les filtres : 4 pastilles de 34 px sur une ligne qui défile.
-        const filtres = page.getByTestId('search-phone-filters');
-        const pilules = filtres.locator('.search-pill');
-        await expect(pilules).toHaveCount(4);
-        const hauts = new Set<number>();
-        for (const pilule of await pilules.all()) {
-            const b = await boite(pilule);
-            hauts.add(Math.round(b.y));
-            expect(Math.round(b.height)).toBe(34);
-        }
-        expect([...hauts]).toHaveLength(1);
-        expect(
-            await filtres.evaluate((e) => e.scrollWidth > e.clientWidth)
-        ).toBe(true);
-        expect(await style(filtres, 'scrollbar-width')).toBe('none');
-
-        // Films, puis Séries, puis Chaînes, de haut en bas.
-        const yFilms = (await boite(films)).y;
-        const ySeries = (await boite(series)).y;
-        const yChaines = (await boite(chaines)).y;
-        expect(yFilms).toBeLessThan(ySeries);
-        expect(ySeries).toBeLessThan(yChaines);
-
-        // Les affiches : 3 colonnes.
-        for (const groupe of [films, series]) {
-            const grille = groupe.locator('.results-grid');
-            const colonnes = (await style(grille, 'grid-template-columns'))
-                .trim()
-                .split(/\s+/);
-            expect(colonnes).toHaveLength(3);
-            await expect(
-                grille.locator('app-content-card').first()
-            ).toBeVisible();
-        }
-
-        // La chaîne en ligne, son logo de 48 × 48.
-        const chaine = chaines
-            .locator('[data-test-id^="search-phone-channel-"]')
-            .first();
-        await expect(chaine).toContainText('Atlas Docs');
-        const logo = await boite(chaine.locator('.search-phone-channel__logo'));
-        expect(Math.round(logo.width)).toBe(48);
-        expect(Math.round(logo.height)).toBe(48);
-
-        // La gouttière de 16 px : le titre d'un groupe et sa 1re affiche.
-        const titre = await boite(films.locator('h2').first());
-        expect(Math.round(titre.x)).toBe(16);
-        const carte = await boite(films.locator('app-content-card').first());
-        expect(Math.round(carte.x)).toBe(16);
-
-        await sansDebordement(page, TELEPHONE.width);
-    });
-
-    test('rien trouvé : le rond de 72 px', async ({ page }) => {
-        const portail = await preparer(page);
-        await page.goto(`${portail}/search?q=zzqxwv`);
-        const rond = page
-            .locator('.results-container app-empty-state .empty-icon-container')
-            .first();
-        await expect(rond).toBeVisible({ timeout: 30_000 });
-        // Sa taille par son CSS : le rond grandit de 0,9 à 1 en entrant
-        // (`gentleFloat`, 0,6 s, une échelle qui ne change pas le CSS), et la
-        // page peut le redessiner pendant la mesure (une boîte lue alors
-        // manquait, 1 passage sur 2) ; toHaveCSS relit jusqu'à la bonne taille.
-        await expect(rond).toHaveCSS('width', '72px');
-        await expect(rond).toHaveCSS('height', '72px');
-        await sansDebordement(page, TELEPHONE.width);
-    });
-});
-
-test.describe('@telephone la Recherche du PC ne change pas', () => {
-    test.use({ viewport: { width: 1440, height: 900 } });
-
-    test('ni pastilles ni groupes du téléphone, les cases d’origine', async ({
-        page,
-    }) => {
-        const portail = await preparer(page);
-        await page.goto(`${portail}/search?q=${MOT}`);
-        await expect(page.locator('app-content-card').first()).toBeVisible({
-            timeout: 30_000,
+            await sansDebordement(page, TELEPHONE.width);
         });
-        await expect(
-            page.locator('[data-test-id^="search-phone-"]')
-        ).toHaveCount(0);
-        await expect(
-            page.locator('app-search-layout mat-checkbox')
-        ).toHaveCount(4);
+
+        await test.step('un mot tapé : les pastilles, Films puis Séries puis Chaînes, 3 cartes par rangée', async () => {
+            await page.goto(`${portail}/search?q=${MOT}`);
+
+            const films = page.getByTestId('search-phone-group-movie');
+            const series = page.getByTestId('search-phone-group-series');
+            const chaines = page.getByTestId('search-phone-group-live');
+            await expect(films).toBeVisible({ timeout: 30_000 });
+            await expect(series).toBeVisible();
+            await expect(chaines).toBeVisible();
+
+            // Les filtres : 4 pastilles de 34 px sur une ligne qui défile.
+            const filtres = page.getByTestId('search-phone-filters');
+            const pilules = filtres.locator('.search-pill');
+            await expect(pilules).toHaveCount(4);
+            const hauts = new Set<number>();
+            for (const pilule of await pilules.all()) {
+                const b = await boite(pilule);
+                hauts.add(Math.round(b.y));
+                expect(Math.round(b.height)).toBe(34);
+            }
+            expect([...hauts]).toHaveLength(1);
+            expect(
+                await filtres.evaluate((e) => e.scrollWidth > e.clientWidth)
+            ).toBe(true);
+            expect(await style(filtres, 'scrollbar-width')).toBe('none');
+
+            // Films, puis Séries, puis Chaînes, de haut en bas.
+            const yFilms = (await boite(films)).y;
+            const ySeries = (await boite(series)).y;
+            const yChaines = (await boite(chaines)).y;
+            expect(yFilms).toBeLessThan(ySeries);
+            expect(ySeries).toBeLessThan(yChaines);
+
+            // Les affiches : 3 colonnes.
+            for (const groupe of [films, series]) {
+                const grille = groupe.locator('.results-grid');
+                const colonnes = (await style(grille, 'grid-template-columns'))
+                    .trim()
+                    .split(/\s+/);
+                expect(colonnes).toHaveLength(3);
+                await expect(
+                    grille.locator('app-content-card').first()
+                ).toBeVisible();
+            }
+
+            // La chaîne en ligne, son logo de 48 × 48.
+            const chaine = chaines
+                .locator('[data-test-id^="search-phone-channel-"]')
+                .first();
+            await expect(chaine).toContainText('Atlas Docs');
+            const logo = await boite(
+                chaine.locator('.search-phone-channel__logo')
+            );
+            expect(Math.round(logo.width)).toBe(48);
+            expect(Math.round(logo.height)).toBe(48);
+
+            // La gouttière de 16 px : le titre d'un groupe et sa 1re affiche.
+            const titre = await boite(films.locator('h2').first());
+            expect(Math.round(titre.x)).toBe(16);
+            const carte = await boite(
+                films.locator('app-content-card').first()
+            );
+            expect(Math.round(carte.x)).toBe(16);
+
+            await sansDebordement(page, TELEPHONE.width);
+        });
+
+        await test.step('rien trouvé : le rond de 72 px', async () => {
+            await page.goto(`${portail}/search?q=zzqxwv`);
+            const rond = page
+                .locator(
+                    '.results-container app-empty-state .empty-icon-container'
+                )
+                .first();
+            await expect(rond).toBeVisible({ timeout: 30_000 });
+            // Sa taille par son CSS : le rond grandit de 0,9 à 1 en entrant
+            // (`gentleFloat`, 0,6 s, une échelle qui ne change pas le CSS), et la
+            // page peut le redessiner pendant la mesure (une boîte lue alors
+            // manquait, 1 passage sur 2) ; toHaveCSS relit jusqu'à la bonne taille.
+            await expect(rond).toHaveCSS('width', '72px');
+            await expect(rond).toHaveCSS('height', '72px');
+            await sansDebordement(page, TELEPHONE.width);
+        });
     });
 });

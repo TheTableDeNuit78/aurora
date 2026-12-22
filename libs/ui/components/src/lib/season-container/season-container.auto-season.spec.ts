@@ -172,7 +172,7 @@ describe('SeasonContainerComponent default-season fallback', () => {
         fixture.detectChanges();
         expect(component.selectedSeason()).toBe('1');
 
-        component.toggleWatched(new Event('click'), episode);
+        component.toggleWatched(episode);
         fixture.componentRef.setInput(
             'playbackPositions',
             new Map([[101, watchedPosition(101)]])

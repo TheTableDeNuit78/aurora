@@ -1,8 +1,4 @@
 import { app, BrowserWindow, Menu, screen, session, shell } from 'electron';
-import {
-    ElectronBridgeWindowState,
-    WINDOW_STATE_CHANGED,
-} from '@iptvnator/shared/interfaces';
 import { join, resolve } from 'path';
 import { fileURLToPath } from 'url';
 import { rendererAppName, rendererAppPort } from './constants';
@@ -26,14 +22,7 @@ import {
     store,
     WINDOW_BOUNDS,
 } from './services/store.service';
-import {
-    applyNativeThemeMode,
-    platformTitleBarOptions,
-} from './services/native-title-bar';
-import {
-    attachZoomLevelPersistence,
-    persistZoomLevel,
-} from './services/window-zoom-level';
+import { applyNativeThemeMode } from './services/native-title-bar';
 import {
     attachRendererReloadFallback,
     resolveRoutedRendererUrl,
@@ -47,6 +36,10 @@ import {
     requestFullScreen,
     trackNativeFullScreen,
 } from './services/native-fullscreen-transitions';
+import {
+    attachMiniFloat,
+    miniFloatOpenResponse,
+} from './services/mini-float-window';
 import { attachWindowBackGestures } from './services/window-back-gestures';
 import { resolveVisibleWindowBounds } from './services/window-bounds';
 import { windowIconPath } from './services/app-icon';
@@ -263,8 +256,8 @@ export default class App {
     /**
      * Whether the `--fullscreen` launch switch has already shaped a window.
      * See initMainWindow: the switch is consumed by the first window so a
-     * window re-created later in the same process (macOS Dock) follows the
-     * stored setting instead.
+     * window re-created later in the same process follows the stored setting
+     * instead.
      */
     private static launchFullscreenSwitchConsumed = false;
     private static rendererLoadingEnabled = false;
@@ -285,16 +278,7 @@ export default class App {
     }
 
     private static onWindowAllClosed() {
-        if (process.platform !== 'darwin') {
-            App.application.quit();
-        }
-    }
-
-    private static onClose() {
-        // Dereference the window object, usually you would store windows
-        // in an array if your app supports multi windows, this is the time
-        // when you should delete the corresponding element.
-        App.mainWindow = null;
+        App.application.quit();
     }
 
     private static startMainWindowLoad(): void {
@@ -319,9 +303,9 @@ export default class App {
      * Registers a listener that needs the current main window, and re-runs it
      * whenever a new one is created.
      *
-     * The main window is not created once per process: on macOS the window can
-     * be closed and rebuilt (dock `activate`, or a second launch handed over by
-     * the single-instance guard) while the process lives on. Anything that
+     * The main window may be created more than once per process: a second
+     * launch handed over by the single-instance guard, or the menu, rebuilds
+     * one that is gone (`ensureMainWindow`). Anything that
      * caches the window — `download-broadcast`'s module-level reference, for
      * one — would otherwise keep pointing at a destroyed window and silently
      * stop delivering to the renderer. Fires immediately when a window already
@@ -349,10 +333,9 @@ export default class App {
      * Brings the app back to a windowed state, re-creating the main window if
      * it is gone.
      *
-     * On macOS closing the last window deliberately keeps the process alive
-     * (`onWindowAllClosed`), so this is the recovery path for both the dock
-     * `activate` event and a second launch that the single-instance guard
-     * hands over to this process.
+     * The recovery path of a second launch that the single-instance guard
+     * hands over to this process, and of a menu entry chosen once the window is
+     * gone (`activate`, application-menu.ts).
      */
     static ensureMainWindow() {
         if (App.mainWindow === null) {
@@ -364,8 +347,6 @@ export default class App {
     }
 
     private static onActivate() {
-        // On macOS it's common to re-create a window in the app when the
-        // dock icon is clicked and there are no other windows open.
         App.ensureMainWindow();
     }
 
@@ -399,99 +380,12 @@ export default class App {
     }
 
     /**
-     * Windows draws its own title bar again, dark like the app (Hugo's
-     * choice C50 A, `services/native-title-bar.ts`). macOS keeps the system
-     * traffic lights (overlay), and Linux hides the native bar for the
-     * renderer-drawn window controls (`app-window-controls`) wired up via
-     * the WINDOW:* IPC channels. `frame` stays untouched so native resize
-     * borders and snapping keep working.
-     */
-    private static getPlatformTitleBarOptions(): Electron.BrowserWindowConstructorOptions {
-        return platformTitleBarOptions();
-    }
-
-    private static attachWindowStateEvents(win: Electron.BrowserWindow): void {
-        // Only Windows/Linux render custom window controls that subscribe
-        // to these pushes; macOS keeps the native traffic lights, so
-        // sending state updates there would be dead IPC traffic.
-        if (process.platform === 'darwin') {
-            return;
-        }
-
-        // Window state is never re-read at event time: on Windows both
-        // isFullScreen() and isMaximized() can still report the
-        // pre-transition value while the matching event fires (notably for
-        // HTML-element fullscreen, i.e. the video player). Since the
-        // renderer replaces both flags on every push and no later event
-        // corrects a stale one, polling left the controls hidden forever
-        // after leaving fullscreen — and, for the companion flag, the
-        // maximize/restore glyph stuck on the wrong icon.
-        //
-        // Instead the state is seeded once here (window creation, so no
-        // transition is in flight) and each event patches only the flag it
-        // names.
-        const state: ElectronBridgeWindowState = {
-            isMaximized: win.isMaximized(),
-            isFullScreen: win.isFullScreen(),
-        };
-
-        // Native (OS-level) and HTML-element fullscreen are tracked apart
-        // and OR-ed into the pushed flag. Electron remembers when the window
-        // was already natively fullscreen before the player entered HTML
-        // fullscreen and then leaves ONLY the HTML state on exit — no
-        // 'leave-full-screen' fires and the window stays fullscreen. A single
-        // flag cleared by 'leave-html-full-screen' would un-hide the window
-        // controls over a window that is still fullscreen, which a fullscreen
-        // launch or F11 followed by the player's F → Esc makes routine.
-        const fullscreen = { native: state.isFullScreen, html: false };
-
-        const push = (patch: Partial<ElectronBridgeWindowState>) => {
-            Object.assign(state, patch);
-
-            if (win.isDestroyed()) {
-                return;
-            }
-
-            // A copy per push: the renderer must not observe later
-            // mutations of the tracked state.
-            win.webContents.send(WINDOW_STATE_CHANGED, { ...state });
-        };
-        const pushFullScreen = () =>
-            push({ isFullScreen: fullscreen.native || fullscreen.html });
-
-        win.on('maximize', () => push({ isMaximized: true }));
-        win.on('unmaximize', () => push({ isMaximized: false }));
-        // The html variants cover HTML-element fullscreen; not every
-        // platform/trigger emits both pairs, and duplicate pushes with the
-        // same payload are harmless.
-        win.on('enter-full-screen', () => {
-            fullscreen.native = true;
-            pushFullScreen();
-        });
-        win.on('leave-full-screen', () => {
-            fullscreen.native = false;
-            pushFullScreen();
-        });
-        win.on('enter-html-full-screen', () => {
-            fullscreen.html = true;
-            pushFullScreen();
-        });
-        win.on('leave-html-full-screen', () => {
-            fullscreen.html = false;
-            pushFullScreen();
-        });
-    }
-
-    /**
-     * Persist the state restored on the next launch: window bounds and the
-     * zoom level. Runs from both the window 'close' and app 'before-quit'
-     * handlers, since either can be the last to run before the process ends.
-     * The zoom half is a no-op until the window's preload took ownership of
-     * the level (`services/window-zoom-level.ts`).
+     * Persist the window bounds, restored on the next launch. Runs from both
+     * the window 'close' and app 'before-quit' handlers, since either can be
+     * the last to run before the process ends.
      */
     private static persistWindowState(win: Electron.BrowserWindow): void {
         store.set(WINDOW_BOUNDS, win.getNormalBounds());
-        persistZoomLevel(win);
     }
 
     private static initMainWindow() {
@@ -505,9 +399,8 @@ export default class App {
         );
         const startupWindowMode = resolveStartupWindowMode({
             // One-shot: the switch describes the launch, not every window
-            // this process ever opens. On macOS the process outlives its
-            // last window and the Dock re-creates it through this same
-            // path, which must then follow the stored setting only.
+            // this process ever opens. A window re-created through this same
+            // path must follow the stored setting only.
             cliHasFullscreenSwitch:
                 !App.launchFullscreenSwitchConsumed &&
                 app.commandLine.hasSwitch(FULLSCREEN_LAUNCH_SWITCH),
@@ -520,10 +413,9 @@ export default class App {
         applyNativeThemeMode(store.get(NATIVE_THEME_MODE));
 
         // Create the browser window.
-        const icon = windowIconPath();
         App.mainWindow = new BrowserWindow({
             title: 'Aurora',
-            ...(icon ? { icon } : {}),
+            icon: windowIconPath(),
             width: width,
             height: height,
             show: false,
@@ -540,7 +432,6 @@ export default class App {
             ...(startupWindowMode === 'fullscreen' ? { fullscreen: true } : {}),
             minHeight: 600,
             minWidth: 900,
-            ...App.getPlatformTitleBarOptions(),
         });
         App.mainWindow.setMenu(null);
         attachMainWindowPerformanceCounters(
@@ -552,9 +443,8 @@ export default class App {
             }
         );
         attachWindowTrace(App.mainWindow);
-        App.attachWindowStateEvents(App.mainWindow);
-        // Mouse Back buttons and Browser Back (Windows/Linux) and the
-        // trackpad swipe (macOS) run the workspace header's Back.
+        // Mouse Back buttons and Browser Back run the workspace header's
+        // Back.
         attachWindowBackGestures(App.mainWindow);
         // Seeds the F11 tracker's fullscreen state now, while no transition
         // can be in flight; from here on it follows the window's events.
@@ -591,13 +481,26 @@ export default class App {
             }
         });
 
-        // Route target="_blank" / window.open() to the OS default browser
-        App.mainWindow.webContents.setWindowOpenHandler(({ url }) => {
-            if (isExternalBrowserUrl(url)) {
-                shell.openExternal(url);
+        // Route target="_blank" / window.open() to the OS default browser —
+        // except the PC's mini out of the app (4b-1 b): its own little
+        // window, by its name and about:blank only (mini-float-window.ts).
+        App.mainWindow.webContents.setWindowOpenHandler((details) => {
+            const float = miniFloatOpenResponse(details, () => ({
+                home: screen.getDisplayMatching(mainWindow.getBounds())
+                    .workArea,
+                areas: screen
+                    .getAllDisplays()
+                    .map((display) => display.workArea),
+            }));
+            if (float) {
+                return float;
+            }
+            if (isExternalBrowserUrl(details.url)) {
+                shell.openExternal(details.url);
             }
             return { action: 'deny' };
         });
+        attachMiniFloat(mainWindow);
 
         App.mainWindow.webContents.on(
             'will-navigate',
@@ -607,10 +510,6 @@ export default class App {
             'will-redirect',
             App.handleRendererNavigation
         );
-
-        // The preload restores the zoom level on every document load; the
-        // main process only saves it back before a reload drops it.
-        attachZoomLevelPersistence(App.mainWindow);
 
         // A reload on an in-app route asks file:// for a path that does not
         // exist; re-load the packaged index with that route instead of

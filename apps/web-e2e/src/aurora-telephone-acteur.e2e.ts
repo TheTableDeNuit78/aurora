@@ -185,145 +185,159 @@ test.describe('@telephone la fiche d’un acteur au téléphone tenu debout', ()
     );
     test.use({ viewport: TELEPHONE, hasTouch: true, isMobile: true });
 
-    test('l’image d’où tu viens sous la barre, le portrait sur son pied, le nom à côté', async ({
+    test('l’image d’où tu viens et le portrait, la barre qui se voile, puis « Dans ton IPTV » et la filmographie', async ({
         page,
     }) => {
-        test.setTimeout(90_000);
+        test.setTimeout(120_000);
         const vue = await ouvrirActeur(page, TELEPHONE);
 
-        // La page passe sous la barre : l'image du film monte jusqu'en haut,
-        // 230 px, sur toute la largeur ; la barre reste transparente dessus,
-        // ses ronds en verre.
-        await expect(page.locator('.workspace-shell')).toHaveClass(
-            /sheet-under-bar/
-        );
-        const image = await boite(vue.locator('.actor-view__origin-art'));
-        expect(image).toMatchObject({ x: 0, y: 0, width: 390, height: 230 });
-        const barre = page.locator('aside.app-rail');
-        await expect(barre).toHaveClass(/is-over-showcase/);
-        await expect(barre.getByRole('button', { name: 'Retour' })).toHaveCSS(
-            'backdrop-filter',
-            'blur(8px)'
-        );
-        // La légende à droite, 2 px sous la barre, 11 px.
-        const legende = vue.locator('.actor-view__origin-note');
-        expect((await boite(legende)).y).toBe(58);
-        await expect(legende).toHaveCSS('font-size', '11px');
+        await test.step('l’image d’où tu viens sous la barre, le portrait sur son pied, le nom à côté', async () => {
+            // La page passe sous la barre : l'image du film monte jusqu'en haut,
+            // 230 px, sur toute la largeur ; la barre reste transparente dessus,
+            // ses ronds en verre.
+            await expect(page.locator('.workspace-shell')).toHaveClass(
+                /sheet-under-bar/
+            );
+            const image = await boite(vue.locator('.actor-view__origin-art'));
+            expect(image).toMatchObject({
+                x: 0,
+                y: 0,
+                width: 390,
+                height: 230,
+            });
+            const barre = page.locator('aside.app-rail');
+            await expect(barre).toHaveClass(/is-over-showcase/);
+            await expect(
+                barre.getByRole('button', { name: 'Retour' })
+            ).toHaveCSS('backdrop-filter', 'blur(8px)');
+            // La légende à droite, 2 px sous la barre, 11 px.
+            const legende = vue.locator('.actor-view__origin-note');
+            expect((await boite(legende)).y).toBe(58);
+            await expect(legende).toHaveCSS('font-size', '11px');
 
-        // Le portrait 104 × 130 sur la marge, 76 px sur le pied de l'image ;
-        // « Distribution de… », la carrière et le nom à 16 px de lui, le nom
-        // calé sur son pied.
-        const portrait = await boite(vue.locator('.actor-view__photo'));
-        expect(portrait).toMatchObject({ x: 16, y: 154, width: 104 });
-        expect(Math.round(portrait.height)).toBe(130);
-        const dou = await boite(vue.locator('.actor-view__from'));
-        const carriere = await boite(vue.locator('.actor-view__career'));
-        const nom = vue.locator('h1');
-        const n = await boite(nom);
-        for (const texte of [dou, carriere, n]) expect(texte.x).toBe(136);
-        expect(dou.y).toBeLessThan(carriere.y);
-        expect(carriere.y).toBeLessThan(n.y);
-        expect(
-            Math.abs(n.y + n.height - (portrait.y + portrait.height))
-        ).toBeLessThan(1);
-        await expect(nom).toHaveCSS('font-size', '28px');
-        // Dessus l'image, pas dessous.
-        await expect(vue.locator('.actor-view__photo')).toHaveCSS(
-            'z-index',
-            '1'
-        );
+            // Le portrait 104 × 130 sur la marge, 76 px sur le pied de l'image ;
+            // « Distribution de… », la carrière et le nom à 16 px de lui, le nom
+            // calé sur son pied.
+            const portrait = await boite(vue.locator('.actor-view__photo'));
+            expect(portrait).toMatchObject({ x: 16, y: 154, width: 104 });
+            expect(Math.round(portrait.height)).toBe(130);
+            const dou = await boite(vue.locator('.actor-view__from'));
+            const carriere = await boite(vue.locator('.actor-view__career'));
+            const nom = vue.locator('h1');
+            const n = await boite(nom);
+            for (const texte of [dou, carriere, n]) expect(texte.x).toBe(136);
+            expect(dou.y).toBeLessThan(carriere.y);
+            expect(carriere.y).toBeLessThan(n.y);
+            // Sa dernière ligne, sans la place des queues (g, p…) gardée dessous
+            // et reprise sur la marge (`_tight-lines.scss`).
+            const queues = await nom.evaluate((h1) =>
+                parseFloat(getComputedStyle(h1).paddingBottom)
+            );
+            expect(
+                Math.abs(
+                    n.y + n.height - queues - (portrait.y + portrait.height)
+                )
+            ).toBeLessThan(1);
+            await expect(nom).toHaveCSS('font-size', '28px');
+            // Dessus l'image, pas dessous.
+            await expect(vue.locator('.actor-view__photo')).toHaveCSS(
+                'z-index',
+                '1'
+            );
 
-        // Puis, sur toute la largeur, 16 px sous le portrait : les puces, la
-        // biographie sur trois lignes de 13 px, « Lire toute la biographie ».
-        const faits = await boite(vue.locator('.actor-view__facts'));
-        expect(faits.y).toBe(portrait.y + portrait.height + 16);
-        expect(faits.x).toBe(16);
-        const bio = vue.locator('#actor-view-bio');
-        await expect(bio).toHaveCSS('font-size', '13px');
-        expect(Math.round((await boite(bio)).height)).toBe(59);
-        await expect(
-            vue.locator('.actor-view__bio-toggle .actor-view__round')
-        ).toHaveCSS('width', '32px');
+            // Puis, sur toute la largeur, 16 px sous le portrait : les puces, la
+            // biographie sur trois lignes de 13 px, « Lire toute la biographie ».
+            const faits = await boite(vue.locator('.actor-view__facts'));
+            expect(faits.y).toBe(portrait.y + portrait.height + 16);
+            expect(faits.x).toBe(16);
+            const bio = vue.locator('#actor-view-bio');
+            await expect(bio).toHaveCSS('font-size', '13px');
+            expect(Math.round((await boite(bio)).height)).toBe(59);
+            await expect(
+                vue.locator('.actor-view__bio-toggle .actor-view__round')
+            ).toHaveCSS('width', '32px');
 
-        // Rien ne dépasse de l'écran sur le côté.
-        expect(
-            await page.evaluate(() => document.documentElement.scrollWidth)
-        ).toBeLessThanOrEqual(TELEPHONE.width);
-    });
+            // Rien ne dépasse de l'écran sur le côté.
+            expect(
+                await page.evaluate(() => document.documentElement.scrollWidth)
+            ).toBeLessThanOrEqual(TELEPHONE.width);
+        });
 
-    test('« Dans ton IPTV » en rangée jusqu’aux bords, la filmographie en grille de trois', async ({
-        page,
-    }) => {
-        test.setTimeout(90_000);
-        const vue = await ouvrirActeur(page, TELEPHONE);
+        await test.step('défilée, la barre prend son voile quand le portrait arrive sous elle', async () => {
+            const barre = page.locator('aside.app-rail');
+            // 80 px : le portrait encore sous la barre, l'image seule dessous.
+            await vue.evaluate((v) => v.scrollTo({ top: 80 }));
+            await expect(barre).toHaveClass(/is-over-showcase/);
+            // 120 px : le portrait passé sous la barre.
+            await vue.evaluate((v) => v.scrollTo({ top: 120 }));
+            await expect(barre).not.toHaveClass(/is-over-showcase/);
+            await vue.evaluate((v) => v.scrollTo({ top: 0 }));
+            await expect(barre).toHaveClass(/is-over-showcase/);
+        });
 
-        // La rangée : des cartes de 112 px, 12 px l'une de l'autre, la 1re sur
-        // la marge, jusqu'au bord de l'écran ; « ▶ Lire » 32 px sur la
-        // carte ; la rangée ne redit pas « Dans ton IPTV » sur chacune.
-        const rangee = vue.locator('.actor-view__row--iptv');
-        const rang = await boite(rangee.locator('.actor-view__cards'));
-        expect(rang).toMatchObject({ x: 0, width: 390 });
-        const cartes = rangee.locator('.actor-card');
-        const [a, b] = [await boite(cartes.nth(0)), await boite(cartes.nth(1))];
-        expect(a).toMatchObject({ x: 16, width: 112 });
-        expect(b.x - (a.x + a.width)).toBe(12);
-        const lire = await boite(rangee.locator('.actor-card__play').first());
-        expect(lire).toMatchObject({ x: 16, width: 112, height: 32 });
-        await expect(rangee.locator('.actor-card__iptv').first()).toBeHidden();
-        // Le titre n'est plus écrit sous l'affiche, mais le bouton garde son
-        // nom pour le lecteur d'écran.
-        await expect(
-            cartes.first().locator('.actor-card__open')
-        ).toHaveAccessibleName(/Black Harbor/);
-        expect(
-            (await boite(cartes.first().locator('.actor-card__title'))).width
-        ).toBeLessThanOrEqual(1);
+        await test.step('« Dans ton IPTV » en rangée jusqu’aux bords, la filmographie en grille de trois', async () => {
+            // La rangée : des cartes de 112 px, 12 px l'une de l'autre, la 1re sur
+            // la marge, jusqu'au bord de l'écran ; « ▶ Lire » 32 px sur la
+            // carte ; la rangée ne redit pas « Dans ton IPTV » sur chacune.
+            const rangee = vue.locator('.actor-view__row--iptv');
+            const rang = await boite(rangee.locator('.actor-view__cards'));
+            expect(rang).toMatchObject({ x: 0, width: 390 });
+            const cartes = rangee.locator('.actor-card');
+            const [a, b] = [
+                await boite(cartes.nth(0)),
+                await boite(cartes.nth(1)),
+            ];
+            expect(a).toMatchObject({ x: 16, width: 112 });
+            expect(b.x - (a.x + a.width)).toBe(12);
+            const lire = await boite(
+                rangee.locator('.actor-card__play').first()
+            );
+            expect(lire).toMatchObject({ x: 16, width: 112, height: 32 });
+            await expect(
+                rangee.locator('.actor-card__iptv').first()
+            ).toBeHidden();
+            // Le titre n'est plus écrit sous l'affiche, mais le bouton garde son
+            // nom pour le lecteur d'écran.
+            await expect(
+                cartes.first().locator('.actor-card__open')
+            ).toHaveAccessibleName(/Black Harbor/);
+            expect(
+                (await boite(cartes.first().locator('.actor-card__title')))
+                    .width
+            ).toBeLessThanOrEqual(1);
 
-        // La filmographie : trois colonnes, 10 px entre elles ; les pastilles
-        // de la maquette sur leur ligne (34 px) ; un titre absent à 0,45.
-        const filmo = vue.locator(
-            '.actor-view__row:not(.actor-view__row--iptv)'
-        );
-        await expect(filmo.locator('.actor-view__pill').first()).toHaveCSS(
-            'height',
-            '34px'
-        );
-        const grille = filmo.locator('.actor-view__cards--grid .actor-card');
-        await expect(grille).toHaveCount(7);
-        const [g1, g2, g3, g4] = await Promise.all(
-            [0, 1, 2, 3].map((i) => boite(grille.nth(i)))
-        );
-        expect(g1.x).toBe(16);
-        expect(Math.round(g2.x - (g1.x + g1.width))).toBe(10);
-        expect(Math.round(g3.x + g3.width)).toBe(374);
-        expect(g4.x).toBe(16);
-        expect(g4.y).toBeGreaterThan(g1.y + g1.height);
-        await expect(
-            filmo.locator('.actor-card--off .actor-card__poster').first()
-        ).toHaveCSS('opacity', '0.45');
+            // La filmographie : trois colonnes, 10 px entre elles ; les pastilles
+            // de la maquette sur leur ligne (34 px) ; un titre absent à 0,45.
+            const filmo = vue.locator(
+                '.actor-view__row:not(.actor-view__row--iptv)'
+            );
+            await expect(filmo.locator('.actor-view__pill').first()).toHaveCSS(
+                'height',
+                '34px'
+            );
+            const grille = filmo.locator(
+                '.actor-view__cards--grid .actor-card'
+            );
+            await expect(grille).toHaveCount(7);
+            const [g1, g2, g3, g4] = await Promise.all(
+                [0, 1, 2, 3].map((i) => boite(grille.nth(i)))
+            );
+            expect(g1.x).toBe(16);
+            expect(Math.round(g2.x - (g1.x + g1.width))).toBe(10);
+            expect(Math.round(g3.x + g3.width)).toBe(374);
+            expect(g4.x).toBe(16);
+            expect(g4.y).toBeGreaterThan(g1.y + g1.height);
+            await expect(
+                filmo.locator('.actor-card--off .actor-card__poster').first()
+            ).toHaveCSS('opacity', '0.45');
 
-        // Défilée jusqu'au bout : la dernière carte au-dessus de la barre
-        // d'onglets.
-        await vue.evaluate((v) => v.scrollTo({ top: v.scrollHeight }));
-        const onglet = await boite(page.locator('a.bottom-tab').first());
-        const derniere = await boite(grille.last());
-        expect(derniere.y + derniere.height).toBeLessThanOrEqual(onglet.y);
-    });
-
-    test('défilée, la barre prend son voile quand le portrait arrive sous elle', async ({
-        page,
-    }) => {
-        test.setTimeout(90_000);
-        const vue = await ouvrirActeur(page, TELEPHONE);
-        const barre = page.locator('aside.app-rail');
-        // 80 px : le portrait encore sous la barre, l'image seule dessous.
-        await vue.evaluate((v) => v.scrollTo({ top: 80 }));
-        await expect(barre).toHaveClass(/is-over-showcase/);
-        // 120 px : le portrait passé sous la barre.
-        await vue.evaluate((v) => v.scrollTo({ top: 120 }));
-        await expect(barre).not.toHaveClass(/is-over-showcase/);
-        await vue.evaluate((v) => v.scrollTo({ top: 0 }));
-        await expect(barre).toHaveClass(/is-over-showcase/);
+            // Défilée jusqu'au bout : la dernière carte au-dessus de la barre
+            // d'onglets.
+            await vue.evaluate((v) => v.scrollTo({ top: v.scrollHeight }));
+            const onglet = await boite(page.locator('a.bottom-tab').first());
+            const derniere = await boite(grille.last());
+            expect(derniere.y + derniere.height).toBeLessThanOrEqual(onglet.y);
+        });
     });
 });
 

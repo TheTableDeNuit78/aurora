@@ -71,7 +71,7 @@ describe('Aurora keeps no recording texts (C125)', () => {
             // local « records ».
             .filter(
                 ([key]) =>
-                    !/^DOWNLOADS\.THROUGHPUT\.|DEVICE_ID_PINNED_WARNING$|COUNT_RECORDS_(ONE|MANY)$|XTREAM_REFRESH_PROGRESS$|REMOVE_DIALOG\.DELETING_PLAYLIST$/.test(
+                    !/^DOWNLOADS\.THROUGHPUT\.|DEVICE_ID_PINNED_WARNING$|COUNT_RECORDS_(ONE|MANY)$|REMOVE_DIALOG\.DELETING_PLAYLIST$/.test(
                         key
                     )
             )

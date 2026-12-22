@@ -8,7 +8,11 @@ import {
 import type { TmdbTrendingEntry } from '@iptvnator/services';
 import { CatalogTitleMatch } from '@iptvnator/shared/interfaces';
 import { DashboardDataService } from './dashboard-data.service';
-import { DashboardTrendingService } from './dashboard-trending.service';
+import {
+    DashboardTrendingService,
+    TRENDING_SEARCHED,
+    TRENDING_SHOWN,
+} from './dashboard-trending.service';
 
 describe('DashboardTrendingService', () => {
     const entry = (
@@ -117,7 +121,89 @@ describe('DashboardTrendingService', () => {
 
         await service.load();
 
-        expect(service.items()[0].match).toBeNull();
+        expect(service.items()).toEqual([]);
+    });
+
+    // C486 B (Hugo, 10 Dec 2026 at 15:44: « ne pas les mettre que des films
+    // français dans […] tendances de la semaine »): a card he cannot watch
+    // opened an empty search; 8 of the 18 at his place on 10 Dec.
+    describe('only the titles of the library (C486 B)', () => {
+        const numbered = (count: number) =>
+            Array.from({ length: count }, (_, index) =>
+                entry({
+                    tmdbId: index + 1,
+                    title: `Title ${index + 1}`,
+                    year: 2026,
+                    popularity: 100 - index,
+                })
+            );
+        const found = (...numbers: number[]) =>
+            numbers.map((n) =>
+                match({ queryTitle: `Title ${n}`, xtreamId: n })
+            );
+
+        it("searches TMDB's whole weekly page of films and series", async () => {
+            const service = createService();
+
+            await service.load();
+
+            expect(getTrendingWeek).toHaveBeenCalledWith(TRENDING_SEARCHED);
+            expect(TRENDING_SEARCHED).toBe(40);
+        });
+
+        it('leaves out the titles not found, in TMDB order', async () => {
+            getTrendingWeek.mockResolvedValue(numbered(5));
+            matchTitles.mockResolvedValue(found(4, 2));
+            const service = createService();
+
+            await service.load();
+
+            expect(service.items().map((item) => item.title)).toEqual([
+                'Title 2',
+                'Title 4',
+            ]);
+            expect(service.items().map((item) => item.match.xtreamId)).toEqual([
+                2, 4,
+            ]);
+        });
+
+        it(`stops at ${TRENDING_SHOWN} cards, the most popular found`, async () => {
+            getTrendingWeek.mockResolvedValue(numbered(40));
+            // Every odd title is in the library: 20 found.
+            const odd = Array.from({ length: 20 }, (_, index) => 2 * index + 1);
+            matchTitles.mockResolvedValue(found(...odd));
+            const service = createService();
+
+            await service.load();
+
+            expect(TRENDING_SHOWN).toBe(18);
+            expect(service.items().map((item) => item.tmdbId)).toEqual(
+                odd.slice(0, 18)
+            );
+        });
+
+        it('gives the place of a deleted account’s card to the next found', async () => {
+            getTrendingWeek.mockResolvedValue(numbered(20));
+            matchTitles.mockResolvedValue([
+                match({
+                    queryTitle: 'Title 1',
+                    playlistId: 'deleted',
+                    xtreamId: 1,
+                }),
+                ...found(...Array.from({ length: 19 }, (_, i) => i + 2)),
+            ]);
+            const service = createService();
+            await service.load();
+            expect(service.items().map((item) => item.tmdbId)).toEqual(
+                Array.from({ length: 18 }, (_, i) => i + 1)
+            );
+
+            gone.set(new Set(['deleted']));
+
+            expect(service.items().map((item) => item.tmdbId)).toEqual(
+                Array.from({ length: 18 }, (_, i) => i + 2)
+            );
+        });
     });
 
     it('picks the year-compatible row when the catalog holds several', async () => {
@@ -157,17 +243,67 @@ describe('DashboardTrendingService', () => {
             service.items().map((item) => item.match?.playlistId ?? null);
         expect(playlistOf()).toEqual(['deleted', 'deleted']);
 
+        // The Matrix was only in the deleted account: its card leaves.
         gone.set(new Set(['deleted']));
-        expect(playlistOf()).toEqual([null, 'kept']);
-        expect(service.items().map((item) => item.title)).toEqual([
-            'The Matrix',
-            'Dune',
-        ]);
+        expect(playlistOf()).toEqual(['kept']);
+        expect(service.items().map((item) => item.title)).toEqual(['Dune']);
 
         // Undo, or a backup bringing it back under its id.
         gone.set(new Set());
         expect(playlistOf()).toEqual(['deleted', 'deleted']);
         expect(getTrendingWeek).toHaveBeenCalledTimes(1);
+    });
+
+    // 3R-TENDANCES-TITRE-FR-EN-F5 (Hugo, 10 Dec 2026 at 15:00: « J'ai cliqué
+    // sur l'Odyssée et il ne trouve pas le film. Et quand je tape moi-même le
+    // nom en anglais, il le trouve. »): his provider names it in English.
+    it('finds a card by its original title when the provider names it so', async () => {
+        getTrendingWeek.mockResolvedValue([
+            entry({
+                tmdbId: 1,
+                title: "L'Odyssée",
+                originalTitle: 'The Odyssey',
+                year: 2026,
+            }),
+            entry(),
+        ]);
+        matchTitles.mockResolvedValue([
+            match({ queryTitle: 'The Odyssey', xtreamId: 2026 }),
+            match(),
+        ]);
+        const service = createService();
+
+        await service.load();
+
+        expect(matchTitles).toHaveBeenCalledWith([
+            "L'Odyssée",
+            'The Odyssey',
+            'The Matrix',
+        ]);
+        expect(service.items().map((item) => item.match?.xtreamId)).toEqual([
+            2026, 42,
+        ]);
+        // The card keeps TMDB's title in the app's language.
+        expect(service.items()[0].title).toBe("L'Odyssée");
+    });
+
+    it("keeps the row of the title in the app's language when both find one", async () => {
+        getTrendingWeek.mockResolvedValue([
+            entry({
+                title: 'Englouti',
+                originalTitle: 'Whalefall',
+                year: 2026,
+            }),
+        ]);
+        matchTitles.mockResolvedValue([
+            match({ queryTitle: 'Whalefall', xtreamId: 1 }),
+            match({ queryTitle: 'Englouti', xtreamId: 2 }),
+        ]);
+        const service = createService();
+
+        await service.load();
+
+        expect(service.items()[0].match?.xtreamId).toBe(2);
     });
 
     it('loads only once per session after a successful load', async () => {
@@ -190,7 +326,7 @@ describe('DashboardTrendingService', () => {
         announceContentLanguageChange();
         await service.load();
         expect(matchTitles).toHaveBeenCalledTimes(2);
-        expect(service.items()[0].match).toBeNull();
+        expect(service.items()).toEqual([]);
 
         await service.load();
         expect(matchTitles).toHaveBeenCalledTimes(2);
@@ -211,7 +347,7 @@ describe('DashboardTrendingService', () => {
         await new Promise((resolve) => setTimeout(resolve, 0));
 
         expect(matchTitles).toHaveBeenCalledTimes(2);
-        expect(service.items()[0].match).toBeNull();
+        expect(service.items()).toEqual([]);
     });
 
     it('retries on the next visit when the first load came back empty', async () => {

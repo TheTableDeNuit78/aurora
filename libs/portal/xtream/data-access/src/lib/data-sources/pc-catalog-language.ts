@@ -1,5 +1,5 @@
 import { effect, untracked, type Injector } from '@angular/core';
-import { SettingsStore } from '@iptvnator/services';
+import { noteHeardFrenchTitles, SettingsStore } from '@iptvnator/services';
 import {
     ALSO_IN_FRENCH_CATEGORY_IDS,
     PC_CATALOG_FRENCH,
@@ -101,9 +101,10 @@ export function pcCatalogFrenchOnly(
 
 /**
  * Whether a marked row is listed under the box (`null`: unmarked, always).
- * Ticked: all but the hidden ones. Unticked: every title — one heard in
- * French back in its own category — and every category but « Aussi en
- * français », which exists only with the box.
+ * Ticked: all but the hidden ones and those left out beside their French
+ * copy. Unticked: every title — one heard in French back in its own category
+ * — and every category but « Aussi en français », which exists only with the
+ * box.
  */
 export function listsPcRow(
     row: Row,
@@ -111,13 +112,54 @@ export function listsPcRow(
     category = false
 ): boolean {
     if (frenchOnly === null) return true;
-    if (frenchOnly) return row['fr'] !== PC_CATALOG_FRENCH.hidden;
+    if (frenchOnly)
+        return (
+            row['fr'] !== PC_CATALOG_FRENCH.hidden &&
+            row['fr'] !== PC_CATALOG_FRENCH.leftOut
+        );
     return !category || row['fr'] !== PC_CATALOG_FRENCH.alsoInFrench;
 }
 
 /**
+ * Heard in French, out of the ticked box's lists beside its French copy: a
+ * favorite or a history row of it must still find it, else the phone said it
+ * gone from the catalog.
+ */
+export const isLeftOutPcRow = (row: Row, frenchOnly: boolean | null): boolean =>
+    frenchOnly === true && row['fr'] === PC_CATALOG_FRENCH.leftOut;
+
+/**
+ * The titles of this catalog heard in French, for their « FR » label
+ * (`provideHeardFrenchLabels`): those ranged under « Aussi en français » and
+ * those left out beside their French copy. None unticked, as on the PC. A
+ * catalog read for no screen (no account) says nothing.
+ */
+export function noteHeardFrenchRows(
+    catalog: AuroraCatalog,
+    frenchOnly: boolean | null,
+    playlistId: string | undefined
+): void {
+    if (!playlistId || frenchOnly === null || catalog.type === 'live') return;
+    const titles: string[] = [];
+    if (frenchOnly) {
+        for (const row of catalog.items as readonly (Row | null)[]) {
+            const fr = row?.['fr'];
+            if (
+                fr !== PC_CATALOG_FRENCH.alsoInFrench &&
+                fr !== PC_CATALOG_FRENCH.leftOut
+            )
+                continue;
+            const title = row?.['title'];
+            if (typeof title === 'string') titles.push(title);
+        }
+    }
+    noteHeardFrenchTitles(`${playlistId}:${catalog.type}`, titles);
+}
+
+/**
  * A row the box ranges under « Aussi en français » takes that category's id,
- * as the PC's `getContent` gives it; any other row as it is.
+ * as the PC's `getContent` gives it — one left out too: it says to the
+ * favorites that it was heard (`HeardFrenchTitles`). Any other row as it is.
  */
 export function pcRowUnderBox(
     row: Row,
@@ -126,7 +168,8 @@ export function pcRowUnderBox(
 ): Row {
     return frenchOnly === true &&
         type !== 'live' &&
-        row['fr'] === PC_CATALOG_FRENCH.alsoInFrench
+        (row['fr'] === PC_CATALOG_FRENCH.alsoInFrench ||
+            row['fr'] === PC_CATALOG_FRENCH.leftOut)
         ? {
               ...row,
               category_id:

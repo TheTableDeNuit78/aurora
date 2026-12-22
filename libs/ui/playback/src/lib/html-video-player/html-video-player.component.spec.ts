@@ -548,6 +548,66 @@ describe('HtmlVideoPlayerComponent', () => {
                 await prepareSourceConnection();
             }
         });
+
+        // 3R-SAUT-BLOQUE-RELAIS-F4: the relay failed and the film's server
+        // lets no connection in — said at once, never the film given back mute.
+        it.each([
+            [true, { status: 0, latencyMs: 3, unreachable: true }],
+            [false, { status: 200, latencyMs: 3 }],
+        ])(
+            'its relay failing, says « Ton fournisseur ne répond pas » when its server is unreachable (%p)',
+            async (unreachable, probed) => {
+                const probeStreamUrl = jest.fn().mockResolvedValue(probed);
+                Object.defineProperty(window, 'electron', {
+                    configurable: true,
+                    value: {
+                        ...electronApi,
+                        probeStreamUrl,
+                        openAudioRelay: jest.fn().mockResolvedValue({
+                            ok: true,
+                            token: 'tok',
+                            url: 'http://127.0.0.1:5000/audio-relay/tok',
+                        }),
+                        closeAudioRelay: jest.fn().mockResolvedValue(undefined),
+                    },
+                });
+                const issues: unknown[] = [];
+                component.playbackIssue.subscribe((issue) =>
+                    issues.push(issue)
+                );
+                const { video } = playEpisode('eac3');
+                await flush();
+
+                video
+                    .querySelector('source')
+                    ?.dispatchEvent(new Event('error'));
+                await flush();
+                await flush();
+
+                expect(probeStreamUrl).toHaveBeenCalledWith(
+                    'https://stream.example/',
+                    'HEAD',
+                    undefined
+                );
+                const said = issues.filter((issue) => issue !== null);
+                expect(said).toEqual(
+                    unreachable
+                        ? [
+                              expect.objectContaining({
+                                  code: 'network-error',
+                                  sourceReadBefore: true,
+                                  sourceUrl: EPISODE,
+                              }),
+                          ]
+                        : []
+                );
+                expect(video.querySelector('source')?.getAttribute('src')).toBe(
+                    unreachable
+                        ? 'http://127.0.0.1:5000/audio-relay/tok?start=0'
+                        : EPISODE
+                );
+            }
+        );
     });
 
     it('emits a playback issue when the native video element reports an unsupported source', () => {

@@ -30,12 +30,10 @@ import { TranslatePipe } from '@ngx-translate/core';
 import { EMPTY, fromEvent, merge, of, Subscription } from 'rxjs';
 import { catchError, debounceTime, filter, switchMap } from 'rxjs/operators';
 import {
-    foldSearchText,
     buildXtreamEpgMappingKey,
     EpgItem,
     EpgProgram,
     epgProviderClockMs,
-    XtreamCategory,
     XtreamItem,
 } from '@iptvnator/shared/interfaces';
 import {
@@ -78,6 +76,10 @@ import {
     xtreamCredentialsOf,
 } from './epg-refresh-coordinator.service';
 import { XtreamFavoriteMarksService } from './xtream-favorite-marks.service';
+import {
+    prepareLiveChannelSearch,
+    searchLiveChannels,
+} from '../live-stream-layout/live-channel-search';
 
 export interface XtreamChannelListItem {
     readonly category_id?: string | number;
@@ -91,11 +93,6 @@ export interface XtreamChannelListItem {
     readonly epg_channel_id?: string | null;
     readonly tv_archive?: number | null;
     readonly tv_archive_duration?: number | string | null;
-}
-
-interface XtreamCategoryLike {
-    readonly category_id?: string | number;
-    readonly id?: string | number;
 }
 
 @Component({
@@ -133,21 +130,8 @@ export class PortalChannelsListComponent implements AfterViewInit, OnDestroy {
         sequence: number;
     } | null>(null);
     /**
-     * C201 a: Direct's channels that answer without a picture, by
-     * `String(xtream_id)` as the tiles keep them (`liveMuted.ids()`). Their
-     * rows carry the ⚠ the moment one is marked, during the playback. Null:
-     * no row carries it, as before.
-     */
-    readonly mutedIds = input<ReadonlySet<string> | null>(null);
-    /**
-     * 3R-T1, C232 a′: the channels not asked of late, kept as `mutedIds`
-     * (`liveMuted.uncheckedIds()`); their rows carry the grey hourglass. Null:
-     * no row carries it.
-     */
-    readonly uncheckedIds = input<ReadonlySet<string> | null>(null);
-    /**
      * 3R-CASE-ROND-SONDE: the channel still starting (`liveStartingIds()`,
-     * kept as `mutedIds`) — its row's logo carries the tile's spinner, since
+     * by `String(xtream_id)`) — its row's logo carries the tile's spinner, since
      * the tile leaves the screen once the player opens. Null: none.
      */
     readonly startingIds = input<ReadonlySet<string> | null>(null);
@@ -204,18 +188,14 @@ export class PortalChannelsListComponent implements AfterViewInit, OnDestroy {
         ) as XtreamChannelListItem[];
     });
     readonly filteredChannels = computed(() => {
-        const term = foldSearchText(this.searchTermInput().trim());
+        const term = this.searchTermInput();
         const channels = this.sortedChannels();
-
-        if (!term) {
+        if (!term.trim()) {
+            prepareLiveChannelSearch(channels);
             return channels;
         }
-
-        return channels.filter((item) =>
-            foldSearchText(`${item.title ?? ''} ${item.name ?? ''}`).includes(
-                term
-            )
-        );
+        // The sorted list is folded once, not at each letter (3R-FILTRES-PLI-LENTEUR-F5).
+        return searchLiveChannels(channels, term) as XtreamChannelListItem[];
     });
 
     favorites = new Map<string, boolean>();
@@ -241,9 +221,18 @@ export class PortalChannelsListComponent implements AfterViewInit, OnDestroy {
     private readonly settingsStore = inject(SettingsStore);
 
     constructor(private cdr: ChangeDetectorRef) {
+        const epgSources = inject(EpgSourceSettingsService);
         this.subscriptions.add(
-            inject(EpgSourceSettingsService).changed$.subscribe(() => {
+            epgSources.changed$.subscribe(() => {
                 this.repickPreviewsForOffsetChange();
+            })
+        );
+        // A source's programmes are in: the rows still empty ask again, as
+        // Direct's tiles (`live-tile-epg.ts`).
+        this.subscriptions.add(
+            epgSources.imported$.subscribe(() => {
+                this.loadEpgForVisibleChannels(this.channelsToPreview());
+                this.cdr.markForCheck();
             })
         );
         // A changed display offset moves "now" in the provider's clock, so
@@ -356,16 +345,6 @@ export class PortalChannelsListComponent implements AfterViewInit, OnDestroy {
 
     trackBy(_index: number, item: XtreamChannelListItem | XtreamItem) {
         return item.xtream_id;
-    }
-
-    /** Whether the row's channel is in `mutedIds`, by its provider id. */
-    protected isMuted(item: XtreamChannelListItem): boolean {
-        return this.mutedIds()?.has(String(item.xtream_id)) ?? false;
-    }
-
-    /** Whether the row's channel is in `uncheckedIds`, by its provider id. */
-    protected isUnchecked(item: XtreamChannelListItem): boolean {
-        return this.uncheckedIds()?.has(String(item.xtream_id)) ?? false;
     }
 
     /** Whether the row's channel is in `startingIds`, by its provider id. */
@@ -724,12 +703,6 @@ export class PortalChannelsListComponent implements AfterViewInit, OnDestroy {
         }
 
         this.currentProgramsProgress.set(streamId, progress);
-    }
-
-    isSelected(item: XtreamCategory | XtreamCategoryLike): boolean {
-        const selectedCategory = this.xtreamStore.selectedCategoryId();
-        const itemId = Number(item.category_id ?? item.id);
-        return selectedCategory !== null && selectedCategory === itemId;
     }
 
     toggleFavorite(event: Event, item: XtreamChannelListItem) {

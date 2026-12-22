@@ -5,8 +5,10 @@ import {
     type TitleCountries,
     titleQualityTags,
 } from '@iptvnator/shared/interfaces';
-import { splitCountryPrefix } from '@iptvnator/shared/m3u-utils';
-import { channelInitials } from '@iptvnator/ui/components';
+import {
+    channelInitials,
+    splitCountryPrefix,
+} from '@iptvnator/shared/m3u-utils';
 import { withCategoryUltraHd } from './grid-card-labels';
 
 /**

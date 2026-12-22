@@ -1,7 +1,7 @@
 import { ipcMain, type IpcMainInvokeEvent } from 'electron';
 import {
     HOSTED_SERVER_TMDB_KEY,
-    isTmdbTransferKey,
+    isTmdbApiKey,
     type HostedServerParentMessage,
 } from '@iptvnator/shared/interfaces';
 
@@ -15,7 +15,8 @@ interface TmdbKeyWorker {
  * The PC page's TMDB key, for its server to lend its phone: in this
  * process's memory only — never in `store`, never on the disk, never in a
  * log. The server takes it once ready, then at each change; with no key,
- * nothing is sent (the server starts without one).
+ * nothing is sent (the server starts without one). This process asks TMDB
+ * with it too (`tmdb-original-language.ts`).
  */
 export function createHostedTmdbKey() {
     let key: string | null = null;
@@ -23,11 +24,16 @@ export function createHostedTmdbKey() {
     return {
         /** From the PC page: its key, or null (none, or TMDB off). */
         set(value: unknown): void {
-            const next = isTmdbTransferKey(value) ? value : null;
+            const next = isTmdbApiKey(value) ? value : null;
             if (next === key) return;
             key = next;
             worker?.postMessage({ tmdbKey: key });
         },
+        /**
+         * For this process's own questions to TMDB (the French-sound
+         * listening): null without a key or with TMDB off.
+         */
+        get: (): string | null => key,
         /** The server is ready: it takes the key at once. */
         attach(process: TmdbKeyWorker): void {
             worker = process;

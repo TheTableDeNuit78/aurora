@@ -15,9 +15,7 @@ import {
     MatDialogRef,
 } from '@angular/material/dialog';
 import { MatFormFieldModule } from '@angular/material/form-field';
-import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
-import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import {
     EpgRuntimeBridgeService,
@@ -61,9 +59,7 @@ const SEARCH_MIN_CHARS = 2;
         MatButtonModule,
         MatDialogModule,
         MatFormFieldModule,
-        MatIconModule,
         MatInputModule,
-        MatProgressSpinnerModule,
         TranslatePipe,
     ],
 })
@@ -139,6 +135,9 @@ export class EpgMappingDialogComponent {
     onSearchInput(value: string): void {
         this.selectedId.set(null);
         this.searchTerm.set(value);
+        // From the first letter, not after the pause: « no channel » must not
+        // show before anything was asked.
+        this.loading.set(this.hasSearchTerm());
         this.search$.next(value);
     }
 

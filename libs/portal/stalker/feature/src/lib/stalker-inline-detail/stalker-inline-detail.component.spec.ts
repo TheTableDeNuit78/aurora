@@ -170,6 +170,26 @@ describe('StalkerInlineDetailComponent provider presentation', () => {
         });
     });
 
+    // 3R-LECTEURS-P18F-2-3: the movie plays in the app only — the sheet's
+    // MPV/VLC requests are neither fed a session nor relayed to the host.
+    it('relays no MPV/VLC request from the movie sheet', async () => {
+        fixture.componentRef.setInput('categoryId', 'vod');
+        fixture.componentRef.setInput('vodDetailsItem', VOD_ITEM);
+        await fixture.whenStable();
+
+        const child = fixture.debugElement.query(
+            By.directive(StubVodDetailsComponent)
+        ).componentInstance as StubVodDetailsComponent;
+        expect(child.externalPlayback()).toBeNull();
+        expect('externalPlayback' in fixture.componentInstance).toBe(false);
+        expect('externalPlayRequested' in fixture.componentInstance).toBe(
+            false
+        );
+        expect(
+            'inlineExternalFallbackRequested' in fixture.componentInstance
+        ).toBe(false);
+    });
+
     it.each([
         ['embedded VOD series', 'vod', { id: '42', series: [1] }, false],
         ['Ministra VOD series', 'vod', { id: '42' }, true],

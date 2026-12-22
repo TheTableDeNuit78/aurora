@@ -17,13 +17,8 @@ const settle = async () => {
 // account with backup addresses that stops on the network starts again on
 // the address that answers.
 describe('Direct plays a channel again on the address of the account that answers', () => {
-    const {
-        emptyList,
-        mutedTitles,
-        restoreElectron,
-        streamFailover,
-        xtreamStore,
-    } = setupLiveStreamLayoutNativeFixture();
+    const { emptyList, restoreElectron, streamFailover, xtreamStore } =
+        setupLiveStreamLayoutNativeFixture();
 
     afterEach(restoreElectron);
 
@@ -149,7 +144,7 @@ describe('Direct plays a channel again on the address of the account that answer
 
     // C96-2 B, again since H26-5-1b (ef43e7134): a .ts or HLS channel cut by
     // its provider starts again on the same address by the player's own
-    // recovery, so no failure comes; xtream-backup-servers.e2e.ts:164 saw it.
+    // recovery, so no failure comes; xtream-backup-servers.e2e.ts saw it.
     describe('while the player’s own recovery takes over', () => {
         it('listens to the inline player and starts the channel on the backup that answers', async () => {
             streamFailover.moveOn.mockResolvedValue(true);
@@ -202,13 +197,12 @@ describe('Direct plays a channel again on the address of the account that answer
             );
         });
 
-        it('opens no stream of its own: the muted-channel probe stays out', async () => {
+        it('opens no stream of its own', async () => {
             const { component } = playing();
 
             component.onInlinePlaybackReconnecting();
             await settle();
 
-            expect(mutedTitles.probeTitle).not.toHaveBeenCalled();
             expect(xtreamStore.constructStreamUrl).not.toHaveBeenCalled();
         });
 

@@ -43,12 +43,23 @@ export class PlaylistDropZoneDirective implements OnInit {
         optional: true,
     });
 
-    private dragDepth = 0;
     private rejectionTimer: ReturnType<typeof setTimeout> | null = null;
+    /**
+     * The page hears no mouse while a file is held over it: the first move
+     * says nothing is held any more, whatever end of the drag was lost.
+     */
+    private readonly onMouseBack = (): void => {
+        if (this.overlayState().kind === 'dragging') {
+            this.overlayState.set({ kind: 'idle' });
+        }
+    };
 
     readonly overlayState = signal<PlaylistDropOverlayState>({ kind: 'idle' });
 
     ngOnInit(): void {
+        this.destroyRef.onDestroy(() =>
+            window.removeEventListener('pointermove', this.onMouseBack)
+        );
         merge(
             fromEvent<KeyboardEvent>(window, 'keydown'),
             fromEvent(window, 'blur')
@@ -66,13 +77,7 @@ export class PlaylistDropZoneDirective implements OnInit {
     onDragEnter(event: DragEvent): void {
         if (!this.isFileDrag(event)) return;
         event.preventDefault();
-        this.dragDepth += 1;
-        const kind = this.overlayState().kind;
-        if (kind === 'rejected' || kind === 'restoring') return;
-        this.overlayState.set({
-            kind: 'dragging',
-            backup: this.backupRestorer() !== null && this.dragsBackup(event),
-        });
+        this.showDragging(event);
     }
 
     @HostListener('dragover', ['$event'])
@@ -82,13 +87,26 @@ export class PlaylistDropZoneDirective implements OnInit {
         if (event.dataTransfer) {
             event.dataTransfer.dropEffect = 'copy';
         }
+        if (this.overlayState().kind === 'idle') this.showDragging(event);
     }
 
+    /**
+     * Where the file goes, never a count of the enters and leaves: an element
+     * the page removes under the file takes its leave with it, the count never
+     * came back to zero, and the box stayed (3R-DEPOT-FICHIER-BOITE-RESTE-F4;
+     * Hugo, 20 Dec 2026).
+     */
     @HostListener('dragleave', ['$event'])
     onDragLeave(event: DragEvent): void {
         if (!this.isFileDrag(event)) return;
-        this.dragDepth = Math.max(0, this.dragDepth - 1);
-        if (this.dragDepth === 0 && this.overlayState().kind === 'dragging') {
+        const towards = event.relatedTarget;
+        if (
+            towards instanceof Node &&
+            this.host.nativeElement.contains(towards)
+        ) {
+            return;
+        }
+        if (this.overlayState().kind === 'dragging') {
             this.overlayState.set({ kind: 'idle' });
         }
     }
@@ -97,7 +115,6 @@ export class PlaylistDropZoneDirective implements OnInit {
     async onDrop(event: DragEvent): Promise<void> {
         if (!this.isFileDrag(event)) return;
         event.preventDefault();
-        this.dragDepth = 0;
         // One backup at a time: a file dropped mid-restore is ignored.
         if (this.overlayState().kind === 'restoring') return;
 
@@ -173,6 +190,18 @@ export class PlaylistDropZoneDirective implements OnInit {
         return actions.restoreBackupFile.bind(actions);
     }
 
+    private showDragging(event: DragEvent): void {
+        const kind = this.overlayState().kind;
+        if (kind === 'rejected' || kind === 'restoring') return;
+        this.overlayState.set({
+            kind: 'dragging',
+            backup: this.backupRestorer() !== null && this.dragsBackup(event),
+        });
+        window.addEventListener('pointermove', this.onMouseBack, {
+            once: true,
+        });
+    }
+
     /** While dragging, only the type is known: a JSON file is the backup. */
     private dragsBackup(event: DragEvent): boolean {
         const item = Array.from(event.dataTransfer?.items ?? []).find(
@@ -197,7 +226,6 @@ export class PlaylistDropZoneDirective implements OnInit {
     }
 
     private resetState(): void {
-        this.dragDepth = 0;
         if (this.overlayState().kind === 'restoring') return;
         this.clearRejectionTimer();
         this.overlayState.set({ kind: 'idle' });

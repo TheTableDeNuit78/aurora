@@ -1,4 +1,4 @@
-import { isTmdbTransferKey } from '@iptvnator/shared/interfaces';
+import { isTmdbApiKey } from '@iptvnator/shared/interfaces';
 
 export interface ParentTmdbKey {
     /** True when `data` was the PC's key (taken), false for anything else. */
@@ -19,7 +19,7 @@ export function createParentTmdbKey(): ParentTmdbKey {
             if (!data || typeof data !== 'object' || !('tmdbKey' in data))
                 return false;
             const value = (data as { tmdbKey: unknown }).tmdbKey;
-            current = isTmdbTransferKey(value) ? value : null;
+            current = isTmdbApiKey(value) ? value : null;
             return true;
         },
         key: () => current,

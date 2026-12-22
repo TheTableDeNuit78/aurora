@@ -41,39 +41,14 @@ export interface SavedSourceServerConnection extends SourceServerConnection {
     hasToken: boolean;
 }
 
-export const TMDB_TRANSFER_CODE_LENGTH = 4;
-export const TMDB_TRANSFER_CODE_ALPHABET = '23456789ABCDEFGHJKMNPQRSTVWXYZ';
-const tmdbTransferCodePattern = new RegExp(
-    `^[${TMDB_TRANSFER_CODE_ALPHABET}]{${TMDB_TRANSFER_CODE_LENGTH}}$`
-);
-
-export function isTmdbTransferCode(value: unknown): value is string {
-    return typeof value === 'string' && tmdbTransferCodePattern.test(value);
-}
-
-export function isTmdbTransferCapability(value: unknown): value is string {
-    return typeof value === 'string' && /^[A-Za-z0-9_-]{32}$/.test(value);
-}
-
-export function isTmdbTransferKey(value: unknown): value is string {
+/** A TMDB key as a user may have typed it: what may be sent on as one. */
+export function isTmdbApiKey(value: unknown): value is string {
     return (
         typeof value === 'string' &&
         value.length > 0 &&
         value.length <= 2048 &&
         !/[^!-~]/.test(value)
     );
-}
-
-// The shared trace redactor recognizes credential fields ending in Token.
-export type TmdbTransferRequest =
-    | { action: 'start'; codeFormat?: 'short' }
-    | { action: 'check' | 'status' | 'claim' | 'cancel'; transferToken: string }
-    | { action: 'send'; transferToken: string; apiKey: string };
-
-export interface TmdbTransferSession {
-    senderToken: string;
-    receiverToken: string;
-    expiresInMs: number;
 }
 
 /** Narrow IPC surface; paths and arbitrary headers are never caller-supplied. */
@@ -96,23 +71,15 @@ export interface SourceServerRequest {
         | 'favorites-list'
         | 'favorites-read'
         | 'favorites-apply'
-        // C246 a: the ⚠ titles shared with the PC (`cursor`: the revision).
-        | 'muted-read'
-        | 'muted-apply'
         // C277 b1: « Retirer de ton accueil », shared with the PC (`cursor`: the revision).
         | 'home-hidden-read'
         | 'home-hidden-apply'
-        // T3, step 5: what the phone reads now, for the PC's checker.
+        // T3, step 5: what the phone reads now, for the PC's downloads.
         | 'playing-report'
         // C249 b: the TV from the phone (asked, its answer, its state).
         | 'tv-request'
         | 'tv-answer'
-        | 'tv-status'
-        | 'tmdb-transfer';
-    tmdbTransfer?: {
-        connection: SourceServerConnection;
-        request: TmdbTransferRequest;
-    };
+        | 'tv-status';
     favorite?: {
         address: import('./favorites-sync/favorites-sync.contract').FavoriteAddress;
         operation?: import('./favorites-sync/favorites-sync.contract').FavoriteOperation;
@@ -122,7 +89,6 @@ export interface SourceServerRequest {
         operation: import('./history-sync/history.contract').HistoryOperation;
     };
     cursor?: string;
-    muted?: import('./aurora-muted-sync').AuroraMutedRequest;
     homeHidden?: import('./aurora-home-hidden-sync').AuroraHomeHiddenRequest;
     playing?: import('./aurora-playing').AuroraPlayingReport;
     tv?: import('./aurora-tv').AuroraTvRequest;

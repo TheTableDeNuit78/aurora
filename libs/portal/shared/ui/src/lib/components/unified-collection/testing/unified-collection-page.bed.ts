@@ -1,15 +1,20 @@
 import { Provider, signal, Type } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { MatSnackBar } from '@angular/material/snack-bar';
-import { ActivatedRoute, convertToParamMap, Router } from '@angular/router';
+import {
+    ActivatedRoute,
+    convertToParamMap,
+    Event as RouterEvent,
+    Navigation,
+    Router,
+} from '@angular/router';
 import { Store } from '@ngrx/store';
 import { TranslateModule } from '@ngx-translate/core';
-import { BehaviorSubject } from 'rxjs';
+import { BehaviorSubject, Subject } from 'rxjs';
 import { DialogService } from '@iptvnator/ui/components';
 import {
     CollectionScope,
     ScopeToggleService,
-    WorkspaceViewCommandService,
 } from '@iptvnator/portal/shared/util';
 import {
     UnifiedFavoritesDataService,
@@ -91,13 +96,25 @@ export function unifiedCollectionPageBed(
         openConfirmDialog: jest.fn(),
     };
     const snackBar = { open: jest.fn() };
-    const workspaceViewCommands = {
-        registerCommand: jest.fn(),
-    };
+    const startUrl = '/workspace/global-favorites';
+    const routerEvents = new Subject<RouterEvent>();
+    const currentNavigation = signal<Navigation | null>(null);
     const router = {
         navigate: jest.fn().mockResolvedValue(true),
-        url: '/workspace/global-favorites',
+        url: startUrl,
+        events: routerEvents.asObservable(),
+        currentNavigation: currentNavigation.asReadonly(),
     };
+
+    /** The router tells its event, the navigation it is about still current. */
+    function routerSays(
+        event: RouterEvent,
+        navigation: Partial<Navigation>
+    ): void {
+        currentNavigation.set({ extras: {}, ...navigation } as Navigation);
+        routerEvents.next(event);
+        currentNavigation.set(null);
+    }
 
     function setRouteParams(params: Record<string, unknown>): void {
         const nextParamMap = convertToParamMap(toParamMapRecord(params));
@@ -120,8 +137,11 @@ export function unifiedCollectionPageBed(
     > {
         playlistsLoaded.set(false);
         playlists.set([]);
+        // The router outlives each case: a case that moves its address must
+        // not open the next case's details as another provider's (shuffled
+        // order, 3O-MELANGE-15-SUITES-DEPENDENT-ORDRE-F2).
+        router.url = startUrl;
         jest.clearAllMocks();
-        workspaceViewCommands.registerCommand.mockReturnValue(jest.fn());
         routeParamMap$ = new BehaviorSubject(convertToParamMap({}));
         routeQueryParamMap$ = new BehaviorSubject(convertToParamMap({}));
         workspaceParamMap$ = new BehaviorSubject(convertToParamMap({}));
@@ -199,10 +219,6 @@ export function unifiedCollectionPageBed(
                     useValue: dialogService,
                 },
                 {
-                    provide: WorkspaceViewCommandService,
-                    useValue: workspaceViewCommands,
-                },
-                {
                     provide: RuntimeCapabilitiesService,
                     useValue: {
                         supportsEpg: false,
@@ -243,8 +259,8 @@ export function unifiedCollectionPageBed(
         recentData,
         dialogService,
         snackBar,
-        workspaceViewCommands,
         router,
+        routerSays,
         setRouteParams,
         setRouteQueryParams,
         setUp,

@@ -1,3 +1,4 @@
+import type { AuroraElsewhereStop } from './aurora-playing';
 import type { SourceDefinition } from './source-sync.interface';
 import type {
     AudioRelayFilmTracks,
@@ -13,6 +14,11 @@ export const HOSTED_SERVER_ACCESS_CODE = 'hosted-server:access-code';
  * for its server to lend its phone; kept in memory only.
  */
 export const HOSTED_SERVER_TMDB_KEY = 'hosted-server:tmdb-key';
+/**
+ * C407 D, the other way: the PC page's own stops (`{ url, at }`, the PC's
+ * clock), for its server to tell its phone; kept in memory only.
+ */
+export const HOSTED_SERVER_PC_STOPS = 'hosted-server:pc-stops';
 /** T3 (C245 b): accounts the phone added or changed, for the PC to take. */
 export const HOSTED_MIRROR_INCOMING = 'hosted-mirror:incoming';
 /** The PC page's answer: the account ids it wrote. */
@@ -76,13 +82,17 @@ export type HostedServerWorkerMessage =
     | { audioRelayRequest: HostedAudioRelayRequest };
 
 /**
- * What the PC sends its server: `stop`, the relay's answers, or its TMDB key
- * (3R-TEL-ACTEUR-TMDB-F5; null: none, or TMDB off on the PC).
+ * What the PC sends its server: `stop`, the relay's answers, its TMDB key
+ * (3R-TEL-ACTEUR-TMDB-F5; null: none, or TMDB off on the PC), or its own
+ * stops (C407 D: the whole list each time, oldest first), with what its
+ * players read now (4-IDEE-13-COMPTE-PLEIN-DIT-TON-TELEPHONE-F1, 2/2: absent,
+ * they read nothing).
  */
 export type HostedServerParentMessage =
     | 'stop'
     | { audioRelayAnswer: HostedAudioRelayAnswer }
-    | { tmdbKey: string | null };
+    | { tmdbKey: string | null }
+    | { pcStops: AuroraElsewhereStop[]; pcPlaying?: string[] };
 
 /**
  * C329 a (Hugo, 3 Dec 2026 at 19:56): the phone has no ffmpeg; its page asks
@@ -94,7 +104,9 @@ export type HostedAudioRelayRequest =
     | { id: number; kind: 'close'; token: string }
     | { id: number; kind: 'subtitles'; token: string; after: number }
     /** C416 A: the film's tracks listed, no relay opened. */
-    | { id: number; kind: 'tracks'; payload: AudioRelayOpenPayload };
+    | { id: number; kind: 'tracks'; payload: AudioRelayOpenPayload }
+    /** C510 B: a stream asked by the PC for its phone. */
+    | { id: number; kind: 'probe'; probe: HostedStreamProbeAsk };
 
 export type HostedAudioRelayAnswer =
     | { id: number; kind: 'open'; result: AudioRelayOpenResult }
@@ -105,9 +117,40 @@ export type HostedAudioRelayAnswer =
           id: number;
           kind: 'subtitles';
           update: AudioRelaySubtitlesUpdate | null;
-      };
+      }
+    /** Null: the PC could not ask (no probe there, or it failed). */
+    | { id: number; kind: 'probe'; response: HostedStreamProbeResponse | null };
+
+/**
+ * C510 B (Hugo, 11 Dec 2026 at 15:51: « 510. On fait ton avis »): the phone's
+ * browser cannot ask a provider itself (CORS: 200, 403 and 404 look alike), so
+ * its page asks the server, which asks the PC — the PC's own probe, the same
+ * checks. Only what the player says needs it: « Ton fournisseur ne répond
+ * pas », and the server's answer in the copied diagnostic.
+ */
+export interface HostedStreamProbeAsk {
+    readonly url: string;
+    readonly method: 'GET' | 'HEAD';
+    readonly userAgent?: string | null;
+    readonly referer?: string | null;
+    readonly origin?: string | null;
+    /** C72 A: a ranged GET's body read for « empty ». */
+    readonly detectEmptyBody?: true;
+}
+
+/** What the PC's probe heard — never the address (it holds the account). */
+export interface HostedStreamProbeResponse {
+    /** The HTTP status; 0 when nothing answered. */
+    readonly status: number;
+    readonly latencyMs?: number;
+    readonly emptyBody?: boolean;
+    /** With status 0 only: no connection let in at all. */
+    readonly unreachable?: true;
+}
 
 /** The phone's relay routes, under the server's API (`/api`). */
 export const HOSTED_AUDIO_RELAY_PATH = '/v1/aurora/audio-relay';
+/** C510 B: the phone's probe, asked of the PC (`/api`). */
+export const HOSTED_STREAM_PROBE_PATH = '/v1/aurora/stream-probe';
 /** Read by the phone's <video>, without a token header: the relay's own. */
 export const HOSTED_AUDIO_RELAY_STREAM_PATH = '/v1/aurora/audio-relay/stream';

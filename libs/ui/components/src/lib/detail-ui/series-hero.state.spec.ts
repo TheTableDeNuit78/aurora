@@ -54,7 +54,7 @@ describe('buildSeriesMenuSections', () => {
         expect(resetRow({})?.disabled).toBeFalsy();
     });
 
-    it('disables the progress reset while an episode plays or launches', () => {
+    it('disables the progress reset while an episode plays', () => {
         // The running player would write the position right back.
         expect(resetRow({ playbackActive: true })?.disabled).toBe(true);
         // Independent of the bulk watched action's own state.
@@ -79,10 +79,18 @@ describe('buildSeriesMenuSections', () => {
         })
             .flatMap((section) => section.items)
             .map((item) => item.id);
-        expect(ids).not.toContain(SERIES_MENU_ACTION.ExternalPlayer);
+        expect(ids).not.toContain('external-player');
         // The two rows the old one sat between are still offered.
         expect(ids).toContain(SERIES_MENU_ACTION.Sources);
         expect(ids).toContain(SERIES_MENU_ACTION.CopyUrl);
+    });
+
+    // 3R-LECTEURS-P18F-2-3: the action itself is gone from the menu's ids, so
+    // no page can build an « external player » row again.
+    it('has no external-player action left among the series menu ids (3R-LECTEURS-P18F-2-3)', () => {
+        expect(Object.values(SERIES_MENU_ACTION)).not.toContain(
+            'external-player'
+        );
     });
 
     it('leaves the season’s watched toggle to its own button (H26 4-5)', () => {
@@ -169,12 +177,6 @@ describe('buildSeriesDownloadSections', () => {
         expect(busy.items[0].labelKey).toBe('DOWNLOADS.ADDING_TO_QUEUE');
         expect(busy.items[0].disabled).toBe(true);
     });
-
-    it('offers nothing where downloads are not shown', () => {
-        expect(
-            buildSeriesDownloadSections({ ...DOWNLOAD, downloadVisible: false })
-        ).toEqual([]);
-    });
 });
 
 // C262 (Hugo, 1 Dec 2026, 03:36-03:41): « Retélécharger » and « Supprimer
@@ -251,9 +253,19 @@ describe('buildSeriesDownloadSections — the season on the disk (C262)', () => 
         expect(disk.items.map((item) => item.disabled)).toEqual([true, true]);
     });
 
-    it('offers nothing where downloads are not shown, files or not', () => {
+    it.each<[string, Partial<typeof DOWNLOAD>]>([
+        ['files on the disk', {}],
+        [
+            'episodes left to queue',
+            { downloadCount: 6, downloadDisabled: false, diskCount: 0 },
+        ],
+    ])('offers nothing where downloads are not shown, %s', (_what, state) => {
         expect(
-            buildSeriesDownloadSections({ ...DOWNLOAD, downloadVisible: false })
+            buildSeriesDownloadSections({
+                ...DOWNLOAD,
+                ...state,
+                downloadVisible: false,
+            })
         ).toEqual([]);
     });
 });

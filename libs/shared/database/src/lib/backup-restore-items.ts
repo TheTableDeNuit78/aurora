@@ -32,8 +32,9 @@ import {
  * restore never overwrites an item that is newer on the PC.
  *
  * For each remote item (a value or a `deleted` trace, with its `at`):
- * - a mark of the outbox for the same item, changed at or after `at`: the
- *   PC keeps its own (its change has not left yet, and it is newer);
+ * - a mark of the outbox for the same item, changed at or after `at` (its
+ *   date read by Firebase's clock, `localClockOffsetMs`): the PC keeps its
+ *   own (its change has not left yet, and it is newer);
  * - else the remote one is written, only when it differs from the row;
  * - the children of an account deleted remotely come back only when they
  *   changed after that deletion;
@@ -83,7 +84,13 @@ export function applyBackupItems(
     sqliteDb: Database.Database,
     items: readonly RemoteBackupItem[],
     /** Each kind written at least once, after the transaction committed. */
-    onAppliedKinds?: (kinds: ReadonlySet<string>) => void
+    onAppliedKinds?: (kinds: ReadonlySet<string>) => void,
+    /**
+     * 3R-FIREBASE-HORLOGE (C409 B): what to add to a date of this PC's clock
+     * (a mark's `changed_at`) to read it as Firebase's, as the sender stamps
+     * it (`backup-clock.ts`); 0 when not measured.
+     */
+    localClockOffsetMs = 0
 ): BackupRestoreResult {
     const result: BackupRestoreResult = {
         applied: 0,
@@ -364,7 +371,9 @@ export function applyBackupItems(
             }
         }
         const localAt = localMarks.get(markId(item.kind, item.key));
-        if (localAt !== undefined && localAt >= item.at) return 'kept';
+        // Both dates by Firebase's clock: the remote one as stamped.
+        if (localAt !== undefined && localAt + localClockOffsetMs >= item.at)
+            return 'kept';
         if (item.kind === 'setting')
             return applyBackupSetting(sqliteDb, item, settingsBefore);
         if (module !== undefined) return module.apply(sqliteDb, item);

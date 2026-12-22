@@ -40,6 +40,7 @@ interface SearchReturnSnapshot {
     key: string;
     page: number;
     results: StalkerVodSource[];
+    total: number | null;
     hasMore: boolean;
     retryAppend: boolean;
 }
@@ -91,6 +92,21 @@ export class StalkerSearchPagingController {
     private readonly accumulatedSearchResults = signal<StalkerVodSource[]>([]);
     readonly searchResults = this.accumulatedSearchResults.asReadonly();
     readonly searchHasMore = signal(false);
+    /** The portal's own count for this search, when it gives one. */
+    private readonly reportedTotal = signal<number | null>(null);
+    /**
+     * How many titles were FOUND, not how many are loaded: the portal sends
+     * one page at a time, so the header would count up while scrolling. Its
+     * total stands in until the last page; then the list itself is counted,
+     * since titles repeated across pages were dropped.
+     */
+    readonly searchResultsFound = computed(() => {
+        const loaded = this.accumulatedSearchResults().length;
+        const total = this.reportedTotal();
+        return loaded > 0 && total !== null && this.searchHasMore()
+            ? Math.max(total, loaded)
+            : loaded;
+    });
     /**
      * A failed append page. The next near-end RETRIES that page instead of
      * advancing — incrementing past it would silently omit its results.
@@ -182,6 +198,7 @@ export class StalkerSearchPagingController {
             key: this.searchResultsKey,
             page: this.searchPage(),
             results,
+            total: this.reportedTotal(),
             hasMore: this.searchHasMore(),
             retryAppend:
                 this.searchAppendError() || this.isAppendingSearchResults(),
@@ -206,6 +223,7 @@ export class StalkerSearchPagingController {
 
         this.searchResultsKey = snapshot.key;
         this.searchPage.set(snapshot.page);
+        this.reportedTotal.set(snapshot.total);
         this.searchHasMore.set(snapshot.hasMore);
         this.searchError.set(false);
         this.searchAppendError.set(snapshot.retryAppend);
@@ -240,6 +258,7 @@ export class StalkerSearchPagingController {
         // repeated page dedupes to no growth; either way a no-progress
         // append is the practical end of the results.
         const madeProgress = page === 1 || merged.length > previous.length;
+        this.reportedTotal.set(totalItems ?? null);
         this.searchHasMore.set(
             madeProgress &&
                 (typeof totalItems === 'number' && totalItems >= 0

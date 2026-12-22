@@ -5,15 +5,9 @@ import {
     playbackProgressPercent,
     ratingChipLabel,
     sheetHeading,
-    type ExternalPlaybackButtonLabel,
 } from '@iptvnator/portal/shared/util';
 import type { CrossPortalSimilarItem } from '@iptvnator/services';
-import {
-    VideoPlayer,
-    type ExternalPlayerName,
-    type NormalizedVodMeta,
-} from '@iptvnator/shared/interfaces';
-import type { DetailActionButtonState } from '@iptvnator/ui/components';
+import type { NormalizedVodMeta } from '@iptvnator/shared/interfaces';
 import {
     buildCastMembers,
     buildCountryChips,
@@ -37,11 +31,7 @@ export interface VodDetailsHeroStateDeps {
     /** Play/Resume clicked, stream still resolving (Stalker `create_link`). */
     readonly playbackStartPending: Signal<boolean>;
     readonly isOfflinePrimary: Signal<boolean>;
-    readonly externalLabel: Signal<ExternalPlaybackButtonLabel | null>;
-    readonly externalIcon: Signal<string>;
-    readonly externalState: Signal<DetailActionButtonState>;
     readonly similarInPortals: Signal<readonly CrossPortalSimilarItem[]>;
-    readonly configuredPlayer: Signal<VideoPlayer | null | undefined>;
     /** `currentLang` names the countries in the app's language (#16). */
     readonly translate: Pick<
         TranslateService,
@@ -80,9 +70,6 @@ export function createVodDetailsHeroState(deps: VodDetailsHeroStateDeps) {
     );
     const castMembers = computed(() => buildCastMembers(deps.meta()));
     const directorMembers = computed(() => buildDirectorMembers(deps.meta()));
-    const externalPlayer = computed<ExternalPlayerName>(() =>
-        deps.configuredPlayer() === VideoPlayer.VLC ? 'vlc' : 'mpv'
-    );
 
     return {
         kindLabel,
@@ -131,9 +118,6 @@ export function createVodDetailsHeroState(deps: VodDetailsHeroStateDeps) {
         primaryAction: computed(() =>
             buildPrimaryAction(
                 {
-                    externalLabel: deps.externalLabel(),
-                    externalIcon: deps.externalIcon(),
-                    externalState: deps.externalState(),
                     isOfflinePrimary: deps.isOfflinePrimary(),
                     hasPlaybackPosition: deps.hasPlaybackPosition(),
                     positionSeconds: deps.playbackPosition(),
@@ -148,18 +132,13 @@ export function createVodDetailsHeroState(deps: VodDetailsHeroStateDeps) {
         similarRailItems: computed(() =>
             buildSimilarRailItems(deps.similarInPortals())
         ),
-        externalPlayer,
         menuSections: computed(() =>
             buildVodMenuSections({
                 hasPlaybackPosition: deps.hasPlaybackPosition(),
                 hasStoredProgress:
                     (deps.playbackPosition() ?? 0) > 0 || deps.isWatched(),
-                // Inline playback collapses the hero; an external player, or
-                // a start still resolving its stream, can still own the row
-                // while the menu is reachable.
-                playbackActive:
-                    deps.externalState() !== 'idle' ||
-                    deps.playbackStartPending(),
+                // Inline playback collapses the hero; a start still resolving
+                // its stream can still own the row while the menu is reachable.
                 startPending: deps.playbackStartPending(),
             })
         ),

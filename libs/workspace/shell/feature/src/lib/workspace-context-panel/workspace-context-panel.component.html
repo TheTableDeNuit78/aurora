@@ -174,9 +174,6 @@
                 }
             </div>
         </div>
-        <!-- @if (subtitle(); as text) {
-            <span class="context-header__badge">{{ text }}</span>
-        } -->
     </header>
 
     <!-- Every French category hidden while "French only" is on: Films and
@@ -259,6 +256,17 @@
                 }
             </div>
         } @else {
+            <!-- 4-3: under « Tout », how many "French only" keeps off the
+                 list; a click opens « Catégories à afficher ». Its own file,
+                 as the notice above. -->
+            @defer (on immediate) {
+                <app-context-foreign-hidden-chip
+                    [provider]="context().provider"
+                    [playlistId]="context().playlistId"
+                    [section]="section()"
+                    (choose)="openManageCategories()"
+                />
+            }
             <app-workspace-context-category-view
                 [columnHandoff]="presentation() === 'sidebar'"
                 [showcase]="showcase()"

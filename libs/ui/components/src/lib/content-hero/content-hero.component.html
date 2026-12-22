@@ -301,8 +301,9 @@
                     </span>
                 }
 
-                <!-- Action Buttons Slot -->
-                <div class="action-buttons">
+                <!-- Action Buttons Slot: the PC's mini-player stands
+                     clear of each button (« ⋯ » was under it). -->
+                <div class="action-buttons" appMiniPlayerKeepClear="parts">
                     <ng-content select="[hero-actions]"></ng-content>
                 </div>
 

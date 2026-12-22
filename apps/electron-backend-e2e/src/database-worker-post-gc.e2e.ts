@@ -9,12 +9,17 @@ import {
 } from './electron-test-fixtures';
 import {
     installMainCapture,
+    readMainCaptureStatus,
     rolloverMainCapture,
     startMainCapture,
     stopMainCapture,
+    type MainCaptureStartOptions,
 } from './performance/m3u-refresh-main-capture';
 import type { MainCaptureMetrics } from './performance/m3u-refresh-cancellation-contract';
 import type { RendererWindowIdentity } from './performance/renderer-window-rss-session';
+
+/** How long the database worker must get no request to be at rest. */
+const DATABASE_REST_MS = 1_000;
 
 test('captures the exact database worker post-GC heap in built Electron', async ({
     dataDir,
@@ -42,6 +47,7 @@ test('captures the exact database worker post-GC heap in built Electron', async 
             rendererWindowIdentity,
         } as const;
 
+        await waitForDatabaseAtRest(app.electronApp, captureOptions);
         await startMainCapture(app.electronApp, captureOptions);
         await requestDatabaseWorker(app);
         const rollover = await rolloverMainCapture(
@@ -71,6 +77,38 @@ test('captures the exact database worker post-GC heap in built Electron', async 
         await Promise.all(launchedApps.map((app) => closeElectronApp(app)));
     }
 });
+
+/**
+ * The app still asks its database for a moment once its window is up, and the
+ * worker refuses to measure two requests that overlap: ours would not be alone.
+ * A first capture, thrown away, counts those requests until none comes anymore.
+ */
+async function waitForDatabaseAtRest(
+    electronApp: ElectronApplication,
+    captureOptions: MainCaptureStartOptions
+): Promise<void> {
+    await startMainCapture(electronApp, captureOptions);
+    let seenRequests = 0;
+    let restStartedAt = Date.now();
+    await expect
+        .poll(
+            async () => {
+                const { databasePending, databaseRequests } =
+                    await readMainCaptureStatus(electronApp);
+                if (databasePending > 0 || databaseRequests !== seenRequests) {
+                    seenRequests = databaseRequests;
+                    restStartedAt = Date.now();
+                }
+                return Date.now() - restStartedAt;
+            },
+            {
+                intervals: [100],
+                message: 'the app never stopped asking its database',
+            }
+        )
+        .toBeGreaterThanOrEqual(DATABASE_REST_MS);
+    await stopMainCapture(electronApp);
+}
 
 async function requestDatabaseWorker(app: LaunchedElectronApp): Promise<void> {
     await app.mainWindow.evaluate(() => window.electron.dbGetAppPlaylists());

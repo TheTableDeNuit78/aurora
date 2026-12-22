@@ -272,6 +272,64 @@ describe('PlaylistDropZoneDirective', () => {
         });
     });
 
+    describe('a file held over a page that changes (3R-DEPOT-FICHIER-BOITE-RESTE-F4)', () => {
+        const playlist = () => [new File(['#EXTM3U'], 'a.m3u')];
+
+        /** A leave towards an element, or out of the window (null). */
+        function leave(from: Element, towards: Element | null): void {
+            const event = dragEvent('dragleave', playlist(), ['']);
+            Object.defineProperty(event, 'relatedTarget', { value: towards });
+            from.dispatchEvent(event);
+        }
+
+        function renderWithParts() {
+            const { zone, host } = render(null);
+            const parts = ['first', 'second'].map((name) => {
+                const part = document.createElement('div');
+                part.className = name;
+                host.append(part);
+                return part;
+            });
+            return { zone, first: parts[0], second: parts[1] };
+        }
+
+        it('goes as the file leaves, even when an element it was over is gone', () => {
+            const { zone, first, second } = renderWithParts();
+            first.dispatchEvent(dragEvent('dragenter', playlist(), ['']));
+            // The page finishes loading under the file: its leave is lost.
+            first.remove();
+            second.dispatchEvent(dragEvent('dragenter', playlist(), ['']));
+            leave(first, second);
+            expect(zone.overlayState().kind).toBe('dragging');
+
+            leave(second, null);
+            expect(zone.overlayState()).toEqual({ kind: 'idle' });
+        });
+
+        it('stays while the file goes from one element of the app to another', () => {
+            const { zone, first, second } = renderWithParts();
+            first.dispatchEvent(dragEvent('dragenter', playlist(), ['']));
+            second.dispatchEvent(dragEvent('dragenter', playlist(), ['']));
+            leave(first, second);
+
+            expect(zone.overlayState().kind).toBe('dragging');
+        });
+
+        it('goes at the first move of the mouse when the last leave was lost, and comes back if a file is still held', () => {
+            const { zone, first, second } = renderWithParts();
+            first.dispatchEvent(dragEvent('dragenter', playlist(), ['']));
+            first.remove();
+            leave(first, null);
+            expect(zone.overlayState().kind).toBe('dragging');
+
+            window.dispatchEvent(new Event('pointermove'));
+            expect(zone.overlayState()).toEqual({ kind: 'idle' });
+
+            second.dispatchEvent(dragEvent('dragover', playlist(), ['']));
+            expect(zone.overlayState().kind).toBe('dragging');
+        });
+    });
+
     it('never names a backup while dragging when the shell cannot restore one', () => {
         const { zone, host } = render(null);
 

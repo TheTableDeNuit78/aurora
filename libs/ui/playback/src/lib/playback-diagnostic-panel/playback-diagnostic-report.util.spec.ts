@@ -12,7 +12,6 @@ const issue: PlaybackDiagnostic = {
     drmSystems: ['widevine'],
     httpStatus: 403,
     nativeErrorMessage: 'secret',
-    nativeErrorType: 'secret',
     details: 'secret',
     shaka: {
         category: 'network',
@@ -127,6 +126,42 @@ describe('safe diagnostic report', () => {
             const report = createDiagnosticReport(jump, '0.25.0', 'Android');
             for (const secret of ['provider.test', 'HUGO', 'MY_PASS', '921625'])
                 expect(report).not.toContain(secret);
+        });
+
+        // 3R-STRYKER-C-D-OUBLIE-F4 (the 4th window, 10 Dec 2026): the
+        // allowlist's edges, left open by the tests above.
+        it('keeps Chromium’s name alone or before « : », up to 64 letters, and only from a text', () => {
+            const kind = (nativeErrorMessage: unknown) =>
+                read({
+                    ...jump,
+                    nativeErrorMessage,
+                } as unknown as PlaybackDiagnostic).nativeErrorKind;
+            expect(kind('MEDIA_ELEMENT_ERROR')).toBe('MEDIA_ELEMENT_ERROR');
+            const longest = `A_${'B'.repeat(62)}`;
+            expect(longest).toHaveLength(64);
+            expect(kind(`${longest}: data source error`)).toBe(longest);
+            expect(kind(`${longest}C: data source error`)).toBeUndefined();
+            expect(kind(['PIPELINE_ERROR_READ: x'])).toBeUndefined();
+        });
+
+        it('takes a second only from a number, an empty body only from a yes or a no, and names « x-mpegurl » m3u8', () => {
+            expect(
+                read({
+                    ...jump,
+                    moment: { ...jump.moment, positionSeconds: '5' },
+                } as unknown as PlaybackDiagnostic).positionSeconds
+            ).toBeUndefined();
+            expect(
+                read(jump, {
+                    probe: 'answered',
+                    httpStatus: 200,
+                    emptyBody: 'yes',
+                } as unknown as Parameters<typeof createDiagnosticReport>[3])
+                    .providerEmptyBody
+            ).toBeUndefined();
+            expect(read({ ...jump, container: 'x-mpegurl' }).container).toBe(
+                'm3u8'
+            );
         });
 
         it('names the « Reprendre » that found the server shut, and nothing it cannot prove', () => {

@@ -10,10 +10,7 @@
 
 **Playback**
 
-- Built-in HTML5 player (HLS.js or Video.js) with a resizable, resumable inline view
-- Optional unified IPTVnator controls for HTML5, Video.js, and ArtPlayer, enabled in **Settings → Playback** _(experimental)_
-- External players — MPV, VLC, and IINA on macOS (`mpv.app` / `VLC.app` bundle paths supported) _(desktop)_
-- Embedded MPV — native mpv rendered inside the app window on macOS, Windows & Linux 🖥️ _(experimental · desktop)_
+- Built-in HTML5 player (hls.js, mpegts.js and Shaka Player for DASH) with one set of controls and a resizable, resumable inline view
 
 **Live TV & EPG**
 
@@ -37,14 +34,12 @@
 
 - Per-playlist and global favorites, aggregated across all playlists ⭐
 - Recently viewed / watch history
-- Command palette (`Ctrl/Cmd+K`) that also finds and opens individual settings
-- Settings search from the header search box on the Settings page
+- Settings search from the header search box on the Settings page, which
+  finds and opens individual settings
 
 **Platform**
 
-- Cross-platform desktop (Electron) and installable PWA
-- Desktop auto-updater and mobile remote control _(desktop)_
-- Docker self-hosting for the PWA + web backend
-- 21 language options, including Portuguese for Portugal and Brazil ([translation files](../apps/web/src/assets/i18n/)), light & dark themes, and keyboard shortcuts
+- Windows desktop app (Electron), which can [serve the installable PWA](server.md) to a phone or another computer
+- French and English ([translation files](../apps/web/src/assets/i18n/)), and [keyboard shortcuts](keyboard-shortcuts.md)
 
-For platform differences, see [Desktop vs browser](https://4gray.github.io/iptvnator/compare/desktop-vs-browser/).
+For platform differences, see [What the browser app cannot do](server.md#what-the-browser-app-cannot-do).

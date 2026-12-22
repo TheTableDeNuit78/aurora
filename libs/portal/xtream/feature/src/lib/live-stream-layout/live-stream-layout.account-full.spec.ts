@@ -13,7 +13,6 @@ describe('Direct asks « Compte plein » before the first start on an account', 
     const {
         accountFull,
         emptyList,
-        portalPlayer,
         restoreElectron,
         streamFailover,
         xtreamStore,
@@ -162,9 +161,8 @@ describe('Direct asks « Compte plein » before the first start on an account', 
         expect(xtreamStore.constructStreamUrl).toHaveBeenLastCalledWith(next);
     });
 
-    // 3R-SONDE-ATTENTE-VISIBLE: while the start waits on the provider (or on
-    // our own probe giving its place back, up to 32 s), the clicked channel's
-    // card shows it starts. The grid reads it as it reads the muted ids.
+    // 3R-SONDE-ATTENTE-VISIBLE: while the start waits on the provider, the
+    // clicked channel's card shows it starts.
     const KEY = (channel: { xtream_id: number }) => String(channel.xtream_id);
 
     it('shows the clicked channel as starting while the provider answers (3R-SONDE-ATTENTE-VISIBLE)', async () => {
@@ -206,7 +204,7 @@ describe('Direct asks « Compte plein » before the first start on an account', 
         expect(component['liveStartingIds']().size).toBe(0);
     });
 
-    it('drops the kept mark when the start fails, on stop, on an error, and at once with an outside player', async () => {
+    it('drops the kept mark when the start fails, on stop, on an error — never for an outside player', async () => {
         accountFull.holds.mockReturnValue(false);
         const { component } = open();
 
@@ -233,11 +231,13 @@ describe('Direct asks « Compte plein » before the first start on an account', 
         await settle();
         expect(component['liveStartingIds']().size).toBe(0);
 
-        // mpv or VLC: no inline picture would ever drop it.
-        portalPlayer.isEmbeddedPlayer.set(false);
+        // Tripwire (3R-LECTEURS-P18F-2-3): every channel plays in the app —
+        // the mark waits for the inline picture, as above, and nothing hands
+        // the channel to an outside player.
         component.playLive(sampleChannel, true);
         await settle();
-        expect(component['liveStartingIds']().size).toBe(0);
+        expect(component['liveStartingIds']().size).toBe(1);
+        expect(xtreamStore.openPlayer).not.toHaveBeenCalled();
     });
 
     it('moves the starting mark to the last channel clicked, and a late answer keeps it', async () => {

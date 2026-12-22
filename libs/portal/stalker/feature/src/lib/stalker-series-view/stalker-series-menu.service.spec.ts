@@ -1,7 +1,5 @@
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { RuntimeCapabilitiesService, SettingsStore } from '@iptvnator/services';
-import { VideoPlayer } from '@iptvnator/shared/interfaces';
 import {
     SERIES_MENU_ACTION,
     type SeasonContainerComponent,
@@ -23,17 +21,7 @@ describe('StalkerSeriesMenuService', () => {
         playbackActive.set(false);
         startPending.set(false);
         TestBed.configureTestingModule({
-            providers: [
-                StalkerSeriesMenuService,
-                {
-                    provide: RuntimeCapabilitiesService,
-                    useValue: { supportsManagedExternalPlayers: true },
-                },
-                {
-                    provide: SettingsStore,
-                    useValue: { player: signal(VideoPlayer.VLC) },
-                },
-            ],
+            providers: [StalkerSeriesMenuService],
         });
         service = TestBed.inject(StalkerSeriesMenuService);
         service.bind({
@@ -42,7 +30,6 @@ describe('StalkerSeriesMenuService', () => {
             playbackActive,
             startPending,
             resetProgress: jest.fn(),
-            openExternal: jest.fn(),
         });
     });
 
@@ -50,7 +37,7 @@ describe('StalkerSeriesMenuService', () => {
         return service
             .sections()
             .flatMap((section) => section.items)
-            .find((item) => item.id === SERIES_MENU_ACTION.ExternalPlayer);
+            .find((item) => item.id === 'external-player');
     }
 
     it('moves the season download out of the « ⋯ » into « Télécharger ▾ »', async () => {
@@ -108,7 +95,7 @@ describe('StalkerSeriesMenuService', () => {
             .flatMap((section) => section.items)
             .map((item) => item.id);
         expect(ids).toContain(SERIES_MENU_ACTION.SeriesWatched);
-        expect(ids).not.toContain(SERIES_MENU_ACTION.ExternalPlayer);
+        expect(ids).not.toContain('external-player');
         // Nor with progress, while it plays or while a start resolves.
         for (const state of [hasProgress, playbackActive, startPending]) {
             state.set(true);
@@ -117,9 +104,24 @@ describe('StalkerSeriesMenuService', () => {
                     .sections()
                     .flatMap((section) => section.items)
                     .map((item) => item.id)
-            ).not.toContain(SERIES_MENU_ACTION.ExternalPlayer);
+            ).not.toContain('external-player');
             state.set(false);
         }
+    });
+
+    it('launches nothing for the retired external-player action', async () => {
+        // 3R-LECTEURS-P18F-2-3: the series page has no MPV/VLC launch left.
+        const resetProgress = jest.fn();
+        service.bind({
+            seasonContainer,
+            hasProgress,
+            playbackActive,
+            startPending,
+            resetProgress,
+        });
+        await expect(service.run('external-player')).resolves.toBeUndefined();
+        expect(resetProgress).not.toHaveBeenCalled();
+        expect('externalPlayer' in service).toBe(false);
     });
 
     // C262: « Retélécharger » / « Supprimer du disque » of the season.

@@ -14,10 +14,7 @@ import { MatSelectModule } from '@angular/material/select';
 import { MatSlideToggleModule } from '@angular/material/slide-toggle';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { injectTranslationTick } from '@iptvnator/services';
-import {
-    StreamFormat,
-    reportsPlaybackFailures,
-} from '@iptvnator/shared/interfaces';
+import { StreamFormat } from '@iptvnator/shared/interfaces';
 import { trackLanguageOptions } from './settings-track-languages';
 import { markSectionForCheckOnFormEvents } from './settings-section-form-render';
 import { provideFormFieldDefaults } from '@iptvnator/ui/components/form-field-defaults';
@@ -45,7 +42,6 @@ export class SettingsPlaybackSectionComponent {
     readonly form = input.required<FormGroup>();
 
     readonly streamFormatEnum = input.required<typeof StreamFormat>();
-    readonly isDesktop = input(false);
     /**
      * Cross-playlist movie matching is Electron-only, so the auto-failover
      * toggle would control nothing in the PWA.
@@ -71,18 +67,10 @@ export class SettingsPlaybackSectionComponent {
     }
 
     /**
-     * HTML5 is the only player (P18d turns a saved MPV/VLC into it), but this
-     * still reads the saved `player`: the form keeps that control.
-     */
-    isWebPlayerSelected(): boolean {
-        return reportsPlaybackFailures(this.form().value.player);
-    }
-
-    /**
      * The fullscreen channel panel lives inside the fullscreen element the
      * shared controls own (the player view host). The legacy vendor chrome
-     * fullscreens the engine's own element and external MPV/VLC own their
-     * own window, so in both cases the toggle would control nothing.
+     * fullscreens the engine's own element, so the toggle would control
+     * nothing there.
      */
     supportsFullscreenChannelPanel(): boolean {
         return this.usesSharedControls();
@@ -94,9 +82,6 @@ export class SettingsPlaybackSectionComponent {
     }
 
     private usesSharedControls(): boolean {
-        return (
-            this.isWebPlayerSelected() &&
-            this.form().value.webPlayerSharedControls !== false
-        );
+        return this.form().value.webPlayerSharedControls !== false;
     }
 }

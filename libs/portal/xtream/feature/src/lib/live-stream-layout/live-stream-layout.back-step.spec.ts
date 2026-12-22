@@ -11,8 +11,7 @@ import { sampleChannel } from './live-stream-layout-stubs.spec-data';
 // Direct — the guide first if it is open, then the channel, back to Direct's
 // grid — and only then leave for the screen before.
 describe('Direct: « précédent » takes one step inside Direct (S2-3a)', () => {
-    const { portalPlayer, restoreElectron } =
-        setupLiveStreamLayoutNativeFixture();
+    const { restoreElectron } = setupLiveStreamLayoutNativeFixture();
 
     afterEach(restoreElectron);
 
@@ -75,15 +74,6 @@ describe('Direct: « précédent » takes one step inside Direct (S2-3a)', () =>
         fixture.detectChanges();
         TestBed.tick();
         expect(component.activeStreamUrl()).toBe('');
-    });
-
-    it('leaves an outside player alone: no step of its own', () => {
-        portalPlayer.isEmbeddedPlayer.set(false);
-        const { fixture, component, back } = mount();
-        component.playLive(sampleChannel, true);
-        fixture.detectChanges();
-        TestBed.tick();
-        expect(back.target()).toBeNull();
     });
 
     it('lets go of the step when Direct closes', () => {

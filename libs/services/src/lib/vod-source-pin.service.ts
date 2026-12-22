@@ -42,56 +42,15 @@ export class VodSourcePinService {
     }
 
     /**
-     * Drop every pin pointing at this playlist, in one statement.
+     * Every pin pointing at this playlist, empty when there are none. A failed
+     * read THROWS instead of reading as "none".
      *
-     * `clear()` caps its key list, so clearing a playlist through it would
-     * silently leave the surplus behind while reporting success.
-     */
-    async clearForPlaylist(playlistId: string): Promise<boolean> {
-        if (!this.isAvailable || !playlistId) {
-            return false;
-        }
-
-        try {
-            const result =
-                await window.electron.dbClearVodSourcePinsForPlaylist(
-                    playlistId
-                );
-            return result?.success === true;
-        } catch (error) {
-            console.warn(
-                'Clearing pinned VOD sources failed:',
-                redactSensitiveData(error)
-            );
-            return false;
-        }
-    }
-
-    /**
-     * Every pin pointing at this playlist, empty when there are none OR when
-     * the read failed. Only for callers that treat both the same way.
-     */
-    async listForPlaylist(playlistId: string): Promise<VodSourcePin[]> {
-        try {
-            return await this.readForPlaylist(playlistId);
-        } catch (error) {
-            console.warn(
-                'Listing pinned VOD sources failed:',
-                redactSensitiveData(error)
-            );
-            return [];
-        }
-    }
-
-    /**
-     * As above, but a failed read THROWS instead of reading as "none".
-     *
-     * Backup needs this distinction and nothing else does. An export writes
-     * `sourcePins` as the authoritative set for the playlist, and restore
-     * clears whatever is there before applying it — so a read that failed and
-     * returned `[]` produces a backup that looks complete and silently wipes
-     * every pin the user had. Losing the preferences is bad; losing them via a
-     * file created to protect them is worse.
+     * Backup needs this distinction. An export writes `sourcePins` as the
+     * authoritative set for the playlist, and restore clears whatever is there
+     * before applying it — so a read that failed and returned `[]` produces a
+     * backup that looks complete and silently wipes every pin the user had.
+     * Losing the preferences is bad; losing them via a file created to protect
+     * them is worse.
      */
     async listForPlaylistOrThrow(playlistId: string): Promise<VodSourcePin[]> {
         return this.readForPlaylist(playlistId);

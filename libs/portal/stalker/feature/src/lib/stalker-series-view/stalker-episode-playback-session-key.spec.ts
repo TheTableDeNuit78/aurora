@@ -3,11 +3,14 @@ import type { StalkerMappedEpisode } from '@iptvnator/portal/stalker/data-access
 import { STALKER_SERIES_DOWNLOAD_MODES } from './stalker-series-download.adapter';
 import {
     captureStalkerEpisodePlaybackSessionIdentity,
-    createStalkerEpisodePlaybackSessionKey,
     resolveStalkerEpisodeStateByIdentity,
     resolveStalkerEpisodeStateByStructuralIdentity,
     toStalkerEpisodePlaybackStructuralIdentity,
 } from './stalker-episode-playback-session-key';
+
+const createStalkerEpisodePlaybackSessionKey = (
+    ...args: Parameters<typeof captureStalkerEpisodePlaybackSessionIdentity>
+) => captureStalkerEpisodePlaybackSessionIdentity(...args)?.sessionKey ?? '';
 
 const episodeState = (
     episode: Partial<StalkerMappedEpisode>,

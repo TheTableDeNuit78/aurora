@@ -29,9 +29,10 @@ const DIAGNOSTIC: PlaybackDiagnostic = {
 function recommendations(options: {
     diagnostic?: PlaybackDiagnostic | null;
     binding?: PlaybackBinding | null;
-    playbackExternallyTransferable?: boolean;
     alternativeSourceCount?: number;
 }) {
+    // No "externally transferable" flag any more (U1): it only told whether
+    // MPV or VLC could take the stream over, and they left the app.
     return createWebPlayerRecommendations({
         diagnostic:
             options.diagnostic === undefined ? DIAGNOSTIC : options.diagnostic,
@@ -39,8 +40,6 @@ function recommendations(options: {
             options.binding === undefined
                 ? { generation: 1, target: InlinePlaybackPlayer.Html5 }
                 : options.binding,
-        playbackExternallyTransferable:
-            options.playbackExternallyTransferable ?? true,
         isLive: false,
         alternativeSourceCount: options.alternativeSourceCount ?? 1,
     });
@@ -73,9 +72,7 @@ const DRM_DIAGNOSTIC: PlaybackDiagnostic = {
 function targets(
     result: ReturnType<typeof recommendations>
 ): readonly string[] {
-    return result.map((item) =>
-        item.action === 'player' ? item.target : item.action
-    );
+    return result.map((item) => item.action);
 }
 
 describe('createWebPlayerRecommendations — the card after a failure', () => {
@@ -119,11 +116,9 @@ describe('createWebPlayerRecommendations — the card after a failure', () => {
     });
 
     it('offers another source alone, never « Réessayer », for DRM playback', () => {
+        // The error code alone decides it: retrying lifts no encryption.
         const labels = labelsOf(
-            recommendations({
-                diagnostic: DRM_DIAGNOSTIC,
-                playbackExternallyTransferable: false,
-            })
+            recommendations({ diagnostic: DRM_DIAGNOSTIC })
         );
 
         expect(labels).not.toContain(RETRY);

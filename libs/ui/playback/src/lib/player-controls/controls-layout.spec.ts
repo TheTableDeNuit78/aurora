@@ -265,19 +265,19 @@ describe('ControlsLayout', () => {
             expect(layout.roomy()).toBe(false);
         });
 
-        it('leaves the other players of the phone and the tablet as they were', () => {
+        it('leaves the other players of the phone and the PC as they were', () => {
             turned = true;
             const other = new ControlsLayout();
             other.attach(document.createElement('div'));
             callbacks[0]([entry(PHONE_TURNED_CHIPS_MIN_WIDTH)]);
             expect(other.chips()).toBe(false);
 
-            // A tablet (or the PC) never matches the turned phone's query.
+            // The PC never matches the turned phone's query.
             turned = false;
-            const tablet = new ControlsLayout();
-            tablet.attach(phoneHost());
+            const pc = new ControlsLayout();
+            pc.attach(phoneHost());
             callbacks[1]([entry(900)]);
-            expect(tablet.chips()).toBe(false);
+            expect(pc.chips()).toBe(false);
         });
 
         it('asks only the turned phone query, and stops listening on dispose', () => {

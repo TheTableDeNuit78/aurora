@@ -56,4 +56,19 @@ describe('PortalEmptyStateComponent', () => {
 
         expect(action).toHaveBeenCalledTimes(1);
     });
+
+    // C531 (6/n, RELEVE.md § E n° 3): the old app's `Empty` — its action is
+    // the old `.btn`, a plain button, not a Material one.
+    it('gives its action the old .btn, a plain button', () => {
+        fixture.componentRef.setInput('actionLabel', 'Do it');
+        fixture.detectChanges();
+
+        const button = (
+            fixture.nativeElement as HTMLElement
+        ).querySelector<HTMLButtonElement>('button.empty-state-action');
+
+        expect(button?.type).toBe('button');
+        expect(button?.classList).not.toContain('mat-mdc-button-base');
+        expect(button?.hasAttribute('mat-flat-button')).toBe(false);
+    });
 });

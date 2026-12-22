@@ -291,7 +291,7 @@ $iris: var(--app-iris-focus-ring, var(--app-selection-color, #7c5cff));
 }
 
 .rail__art-tag--4k {
-    background: linear-gradient(120deg, #6a5cff, #ff6cab);
+    background: linear-gradient(120deg, #6a5cff, #cd3d80);
 }
 
 .rail__art-tag--hdr {
@@ -460,35 +460,6 @@ $iris: var(--app-iris-focus-ring, var(--app-selection-color, #7c5cff));
     letter-spacing: 0.02em;
     white-space: nowrap;
     font-variant-numeric: tabular-nums;
-}
-
-// Subscription-expiry chip on portal source cards. Mirrors the episode
-// chip's geometry; the theme-aware token pairs (m3-theme.scss) keep the
-// small bold text at >= 4.5:1 contrast in both themes (amber = expiring
-// soon, error tone = already expired).
-.rail__card-expiry {
-    flex: 0 0 auto;
-    font-size: 0.66rem;
-    font-weight: 700;
-    line-height: 1;
-    padding: 2px 6px;
-    border-radius: 4px;
-    background: var(
-        --app-expiry-warn-surface,
-        color-mix(in srgb, #d97706 16%, transparent)
-    );
-    color: var(--app-expiry-warn-text, #8a5300);
-    letter-spacing: 0.02em;
-    white-space: nowrap;
-    font-variant-numeric: tabular-nums;
-}
-
-.rail__card-expiry--expired {
-    background: var(
-        --app-expiry-expired-surface,
-        color-mix(in srgb, #f44336 14%, transparent)
-    );
-    color: var(--app-expiry-expired-text, #b3261e);
 }
 
 // "12 min left" beside the episode chip: same tone as the subtitle, but it
@@ -725,35 +696,6 @@ $iris: var(--app-iris-focus-ring, var(--app-selection-color, #7c5cff));
 
 .rail__channel-row {
     @include geometry.channel-row;
-    // Holds the ⚠ of a channel that answers without a byte (R4).
-    position: relative;
-}
-
-// Direct's round « ⚠ » (`channel-tile-muted`, C103 A): 18px, on the logo's
-// corner; the logo itself fades as a muted tile's does.
-.rail__channel-muted {
-    position: absolute;
-    top: -4px;
-    left: -4px;
-    z-index: 1;
-    display: grid;
-    place-items: center;
-    width: 18px;
-    height: 18px;
-    border-radius: 999px;
-    background: rgba(0, 0, 0, 0.62);
-    color: #f4b740;
-
-    mat-icon {
-        width: 12px;
-        height: 12px;
-        font-size: 12px;
-        line-height: 12px;
-    }
-}
-
-.rail__channel-logo--muted {
-    opacity: 0.55;
 }
 
 .rail__channel-logo {

@@ -1,4 +1,5 @@
 import { epgLogger } from '../util/epg-logger';
+import { noteDatabaseDamage } from '../services/database-damage-note';
 import type { Worker } from 'worker_threads';
 import type {
     ElectronBridgeSecurityErrorCode,
@@ -211,6 +212,9 @@ export function runEpgFetch(
                             'Worker error:',
                             message.error
                         );
+                        // 4-24 c: the guide's worker writes the same base —
+                        // « malformed » there marks it for the next start.
+                        noteDatabaseDamage(message.error, 'epg-worker');
                         context.sendProgressToRenderer(
                             url,
                             'error',

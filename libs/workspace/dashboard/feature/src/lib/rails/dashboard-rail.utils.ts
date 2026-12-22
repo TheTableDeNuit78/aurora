@@ -1,5 +1,3 @@
-import type { PlaylistMeta } from '@iptvnator/shared/interfaces';
-import { isPortalAccountPlaylist } from '@iptvnator/shared/interfaces';
 import {
     buildCollectionViewState,
     COLLECTION_VIEW_STATE_KEY,
@@ -25,7 +23,6 @@ export const CONTINUE_WATCHING_RAIL_LIMIT = 20;
 // Six placeholder slots per skeleton rail fills a typical viewport without
 // taking the whole page. Mirrors the recently-added skeleton density.
 export const SKELETON_CARDS_PER_RAIL = [1, 2, 3, 4, 5, 6] as const;
-export const SKELETON_RAILS = [1, 2, 3] as const;
 
 /**
  * « Tout voir › » of a « Nouveautés » / « Nouvelles séries » row: the Films
@@ -40,50 +37,6 @@ export function recentlyAddedSeeAllLink(
     return newest
         ? ['/workspace', 'xtreams', newest.playlist_id, section]
         : null;
-}
-
-export type DashboardSourceActionId =
-    'refresh' | 'playlist-info' | 'account-info' | 'remove';
-
-export function buildDashboardSourceActions(
-    playlist: PlaylistMeta,
-    canRefresh: boolean
-): DashboardRailAction[] {
-    const actions: DashboardRailAction[] = [];
-
-    if (canRefresh) {
-        actions.push({
-            id: 'refresh',
-            icon: 'sync',
-            labelKey: playlist.serverUrl
-                ? 'HOME.PLAYLISTS.REFRESH_XTREAM'
-                : 'HOME.PLAYLISTS.REFRESH',
-        });
-    }
-
-    actions.push({
-        id: 'playlist-info',
-        icon: 'edit',
-        labelKey: 'HOME.PLAYLISTS.SHOW_DETAILS',
-    });
-
-    if (isPortalAccountPlaylist(playlist)) {
-        actions.push({
-            id: 'account-info',
-            icon: 'person',
-            labelKey: 'WORKSPACE.SHELL.ACCOUNT_INFO',
-        });
-    }
-
-    actions.push({
-        id: 'remove',
-        icon: 'delete',
-        labelKey: 'HOME.PLAYLISTS.REMOVE_DIALOG.TITLE',
-        destructive: true,
-        separatorBefore: true,
-    });
-
-    return actions;
 }
 
 export type DashboardContinueWatchingActionId =

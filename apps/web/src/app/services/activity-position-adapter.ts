@@ -35,14 +35,6 @@ export class ActivityPositionAdapter {
     private readonly seenLocalSessions = new Set<string>();
     constructor(
         private readonly client: ActivitySyncClient,
-        private readonly strict?: {
-            save(sourceId: string, data: PlaybackPositionData): Promise<void>;
-            clear(
-                sourceId: string,
-                id: number,
-                type: 'vod' | 'episode'
-            ): Promise<void>;
-        },
         private readonly localOnly = new ActivityLocalOnlyPositions()
     ) {}
 
@@ -82,8 +74,7 @@ export class ActivityPositionAdapter {
                         !position.activitySessionId &&
                         position.activityAction !== 'mark-watched'
                     ) {
-                        await (this.strict?.save(sourceId, position) ??
-                            raw.savePlaybackPosition(sourceId, position));
+                        await raw.savePlaybackPosition(sourceId, position);
                         continue;
                     }
                     const localSession = position.activitySessionId;
@@ -248,19 +239,13 @@ export class ActivityPositionAdapter {
                 this.localOnly.retry(sourceId, current);
                 if (current.clearing) {
                     const { contentXtreamId, contentType } = current.position;
-                    await (this.strict?.clear(
+                    await raw.clearPlaybackPosition(
                         sourceId,
                         contentXtreamId,
                         contentType
-                    ) ??
-                        raw.clearPlaybackPosition(
-                            sourceId,
-                            contentXtreamId,
-                            contentType
-                        ));
+                    );
                 } else
-                    await (this.strict?.save(sourceId, current.position) ??
-                        raw.savePlaybackPosition(sourceId, current.position));
+                    await raw.savePlaybackPosition(sourceId, current.position);
                 this.localOnly.complete(sourceId, current);
                 const newer = this.localOnly.latest(sourceId, current.position);
                 if (!newer || newer.token === current.token) return;
@@ -345,24 +330,18 @@ export class ActivityPositionAdapter {
                     const reset = localActivityPosition(
                         resetPosition(position)
                     );
-                    await (this.strict?.save(sourceId, reset) ??
-                        raw.savePlaybackPosition(sourceId, reset));
+                    await raw.savePlaybackPosition(sourceId, reset);
                 } else if (item.reset)
-                    await (this.strict?.clear(
+                    await raw.clearPlaybackPosition(
                         sourceId,
                         position.contentXtreamId,
                         position.contentType
-                    ) ??
-                        raw.clearPlaybackPosition(
-                            sourceId,
-                            position.contentXtreamId,
-                            position.contentType
-                        ));
-                else {
-                    const local = localActivityPosition(position);
-                    await (this.strict?.save(sourceId, local) ??
-                        raw.savePlaybackPosition(sourceId, local));
-                }
+                    );
+                else
+                    await raw.savePlaybackPosition(
+                        sourceId,
+                        localActivityPosition(position)
+                    );
                 // A sibling may have completed its newer write while this mirror waited.
                 const newer = this.localOnly.latest(sourceId, position);
                 if (newer) await this.persistLocal(raw, sourceId, newer);

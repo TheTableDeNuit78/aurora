@@ -9,7 +9,8 @@
 // Only inside the phone's two queries — upright, the shell's
 // `TOUCH_PHONE_MEDIA`; turned, its `max-height: 499px` twin — and only under
 // `.player-shell--phone`, which the player sets on a phone
-// (`inline-player-phone.ts`): the tablet and the PC do not change.
+// (`inline-player-phone.ts`): the PC does not change.
+@use './player-lock' as lock;
 
 $phone-upright: '(hover: none) and (pointer: coarse) and (max-width: 699px)';
 $phone-turned: '(hover: none) and (pointer: coarse) and (max-height: 499px)';
@@ -38,7 +39,7 @@ $phone-turned: '(hover: none) and (pointer: coarse) and (max-height: 499px)';
         display: block;
         margin: 0;
         background: #000;
-        color: #e7ecf3;
+        color: #eeeef2;
         animation: player-shell-phone-in 250ms ease both;
     }
 
@@ -130,18 +131,18 @@ $phone-turned: '(hover: none) and (pointer: coarse) and (max-height: 499px)';
         padding: 0;
         border: 1px solid rgba(255, 255, 255, 0.09);
         border-radius: 50%;
-        color: #e7ecf3;
-        background: rgba(12, 16, 23, 0.72);
+        color: #eeeef2;
+        background: rgba(20, 20, 28, 0.72);
         backdrop-filter: blur(12px);
         cursor: pointer;
     }
 
     .player-shell__phone-back:active {
-        background: rgba(12, 16, 23, 0.86);
+        background: rgba(20, 20, 28, 0.96);
     }
 
     .player-shell__phone-back:focus-visible {
-        outline: 2px solid #e7ecf3;
+        outline: 2px solid #eeeef2;
         outline-offset: 2px;
     }
 
@@ -170,65 +171,19 @@ $phone-turned: '(hover: none) and (pointer: coarse) and (max-height: 499px)';
     }
 
     .player-shell__phone-title-primary {
-        color: #e7ecf3;
+        color: #eeeef2;
         font-size: 17px;
         font-weight: 600;
     }
 
     .player-shell__phone-title-secondary {
-        color: #9aa3b2;
+        color: rgba(255, 255, 255, 0.85);
         font-size: 12.5px;
     }
 
-    // ⓘ's panel drops under the corner, over the title's line.
-    .player-shell__phone-top--stats-open .player-shell__phone-title {
-        visibility: hidden;
-    }
-
     // The corner: the sources, the TV, copy the address — the PC header's
-    // own buttons — 44 px each, left of the controls' corner (ⓘ), whose
-    // buttons are 44 px, 4 px apart (`--controls-corner-buttons`). On the
-    // video's palette in both themes (lecteur.html:11-13).
-    .player-shell__phone-corner {
-        grid-area: corner;
-        justify-self: end;
-        display: flex;
-        align-items: center;
-        gap: 4px;
-        min-width: 0;
-        margin-right: calc(var(--controls-corner-buttons, 0) * 48px);
-        --app-heading-color: #e7ecf3;
-        --app-on-surface: #ffffff;
-        --mat-button-outlined-container-height: 44px;
-        --mat-button-outlined-label-text-color: #e7ecf3;
-        --mat-button-outlined-outline-color: rgba(255, 255, 255, 0.35);
-    }
-
-    .player-shell__phone-corner > app-vod-sources-chip {
-        display: flex;
-        height: 44px;
-    }
-
-    .player-shell__phone-corner > button {
-        flex-shrink: 0;
-    }
-
-    .player-shell__phone-corner > .mat-mdc-icon-button {
-        width: 44px;
-        height: 44px;
-        padding: 10px;
-        border-radius: 12px;
-        color: #e7ecf3;
-        --mat-icon-button-icon-color: #e7ecf3;
-        --mat-icon-button-state-layer-size: 44px;
-        --mat-icon-button-container-shape: 12px;
-    }
-
-    .player-shell__phone-corner > .mat-mdc-icon-button mat-icon {
-        width: 24px;
-        height: 24px;
-        font-size: 24px;
-    }
+    // own buttons — and the lock, shared with Direct's (`_player-lock.scss`).
+    @include lock.corner-looks;
 }
 
 // Upright: ‹ and the corner on the first line, the title under them

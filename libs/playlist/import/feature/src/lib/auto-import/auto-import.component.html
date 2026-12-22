@@ -26,23 +26,15 @@
             data-test-id="auto-detect-candidate"
         >
             <div class="auto-import__candidate-head">
-                <mat-icon
-                    class="auto-import__candidate-icon"
-                    [svgIcon]="kindIcon(candidate.kind)"
-                />
                 <span class="auto-import__candidate-title">
                     {{ kindLabelKey(candidate.kind) | translate }}
                 </span>
-                <span
-                    class="auto-import__confidence"
-                    [class]="'auto-import__confidence--' + candidate.confidence"
-                >
+                <span class="auto-import__confidence">
                     {{ confidenceLabelKey(candidate.confidence) | translate }}
                 </span>
                 <button
                     mat-flat-button
-                    class="app-dialog__secondary"
-                    color="primary"
+                    class="app-dialog__secondary app-dialog__secondary--sm"
                     type="button"
                     data-test-id="auto-detect-use"
                     (click)="selectCandidate(candidate)"

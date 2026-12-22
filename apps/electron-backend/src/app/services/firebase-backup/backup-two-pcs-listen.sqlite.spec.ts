@@ -216,7 +216,7 @@ describe('B hears what A changes, without a restart (3R-FIREBASE-ECOUTE-DIRECT)'
             expect(b.theme).toBe('b-theme');
             // One stream per useful branch; neither a read-back nor a stream
             // opened again on B meanwhile.
-            expect(openAtReady).toBe(8);
+            expect(openAtReady).toBe(9);
             expect(relays.b.plainReads.slice(readsAtReady)).toEqual([]);
             expect(relays.b.streamPaths).toHaveLength(streamsAtReady);
             expect(relays.b.streamPaths.join(' ')).not.toMatch(

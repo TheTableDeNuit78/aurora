@@ -10,8 +10,6 @@ import {
 import {
     PORTAL_EXTERNAL_PLAYBACK,
     PORTAL_PLAYBACK_POSITIONS,
-    PORTAL_PLAYER,
-    createExternalPlaybackButtonState,
     createInlinePlaybackPositionWriter,
     createLogger,
     createPendingPlaybackStart,
@@ -22,32 +20,22 @@ import {
 } from '@iptvnator/portal/xtream/data-access';
 import { PlaybackPositionRuntimeBridgeService } from '@iptvnator/services';
 import {
-    ExternalPlayerName,
-    ExternalPlayerSession,
     PlaybackPositionData,
     PlayerContentInfo,
     ResolvedPortalPlayback,
     XtreamVodDetails,
     XtreamVodInfo,
 } from '@iptvnator/shared/interfaces';
-import type { PlaybackFallbackRequest } from '@iptvnator/ui/playback';
 import { AccountFullCheckService } from '../account-full/account-full-check.service';
-import {
-    closeRunningExternalSession,
-    runningExternalSession,
-} from './vod-details-external-session';
 import {
     createExternalLaunchOwner,
     startRouteOwnedPlayback,
 } from './vod-details-external-launch-owner';
+import { ownedExternalSession } from './vod-details-external-session';
 import {
     injectXtreamRecentHistory,
     xtreamPlayedDetail,
 } from '../xtream-recent-history';
-import {
-    settleOwnedExternalLaunch,
-    VodExternalLaunchClaim,
-} from './vod-details-external-launch';
 import { buildXtreamVodPlayback } from './vod-details-build-playback';
 import { VodDetailsPositionState } from './vod-details-position-state';
 import {
@@ -61,15 +49,11 @@ export interface VodDetailsPlaybackBindings {
     /** Usable metadata of the selected VOD, if any */
     vodInfo: Signal<XtreamVodInfo | null>;
     /**
-     * The source playing when it is NOT the route's own. An external player
-     * launched for an alternative carries that playlist's ids, so without
-     * this the session belongs to no page and never offers Stop.
+     * The source playing when it is NOT the route's own: its stored
+     * positions (and {@link VodDetailsPlaybackService.matchedExternalPlayback})
+     * are keyed by that playlist's ids.
      */
     activeSource?: Signal<PlayerContentInfo | null>;
-    /** Retires a source resolution that the accepted fallback now supersedes. */
-    supersedePendingSwitch: () => void;
-    /** An MPV/VLC launch failed while nothing superseded it; the page tells the user. */
-    reportExternalLaunchFailure?: (error: unknown) => void;
     /** The copy the page's actions act on, for telling a pending reset's copy apart. */
     resetTarget?: Signal<VodResetTarget | null>;
     /**
@@ -82,8 +66,9 @@ export interface VodDetailsPlaybackBindings {
 
 /**
  * Component-provided service that owns the playback concern of the VOD
- * details route: inline playback state, playback positions, external
- * player sessions, and play/resume actions.
+ * details route: inline playback state, playback positions, and
+ * play/resume actions. The film only plays in the app's own (HTML5) player
+ * (3R-LECTEURS-HTML5-SEUL-F5): MPV and VLC are gone.
  */
 @Injectable()
 export class VodDetailsPlaybackService {
@@ -91,7 +76,11 @@ export class VodDetailsPlaybackService {
     private readonly positionsAhead = inject(XtreamPositionsAhead);
     private readonly accountFull = inject(AccountFullCheckService);
     private readonly playbackPositions = inject(PORTAL_PLAYBACK_POSITIONS);
-    private readonly portalPlayer = inject(PORTAL_PLAYER);
+    /**
+     * Read only for {@link matchedExternalPlayback}, which « Sur la télé »
+     * still reads (`VodDetailsTvCastService`, untouched while the TV is on
+     * hold). No page opens an external player any more, so it stays empty.
+     */
     private readonly externalPlayback = inject(PORTAL_EXTERNAL_PLAYBACK);
     private readonly recordRecentItem = injectXtreamRecentHistory();
     private readonly playbackPositionBridge = inject(
@@ -105,10 +94,6 @@ export class VodDetailsPlaybackService {
     readonly externalLaunchOwner = createExternalLaunchOwner(
         () => this.xtreamStore.currentPlaylist()?.id,
         () => this.bindings()?.vodId()
-    );
-    /** What this page launched externally, see {@link VodExternalLaunchClaim}. */
-    private readonly externalLaunch = new VodExternalLaunchClaim(
-        this.externalLaunchOwner
     );
 
     /** Stored positions of the page, see {@link VodDetailsPositionState}. */
@@ -124,28 +109,14 @@ export class VodDetailsPlaybackService {
     /** The ROUTE copy's own row: what Resume, its label and its timecode read. */
     readonly routePlaybackPosition = this.positions.route;
 
-    private readonly externalButton = createExternalPlaybackButtonState({
-        session: this.externalPlayback.activeSession,
-        playlistId: computed(() => this.xtreamStore.currentPlaylist()?.id),
-        contentId: computed(() => this.bindings()?.vodId()),
-        alsoOwns: computed(
-            () =>
-                this.externalLaunchOwner.current() ??
-                this.bindings()?.activeSource?.() ??
-                null
-        ),
-    });
-
-    readonly matchedExternalPlayback = this.externalButton.matchedSession;
-    readonly externalPrimaryLabel = this.externalButton.primaryLabel;
-    readonly externalPrimaryIcon = this.externalButton.primaryIcon;
-    readonly isExternalLaunchPending = computed(
-        () =>
-            this.externalLaunch.pendingGeneration() !== null ||
-            this.externalButton.isLaunchPending()
+    /** Read by « Sur la télé » (`VodDetailsTvCastService`); always null now. */
+    readonly matchedExternalPlayback = computed(() =>
+        ownedExternalSession(this.externalPlayback.activeSession(), {
+            routePlaylistId: this.xtreamStore.currentPlaylist()?.id,
+            routeContentId: this.bindings()?.vodId(),
+            alternative: this.bindings()?.activeSource?.() ?? null,
+        })
     );
-    readonly isExternalStopAction = this.externalButton.isStopAction;
-    readonly externalPrimaryButtonState = this.externalButton.buttonState;
 
     /** Whether the ROUTE copy has somewhere to resume from. */
     readonly hasPlaybackPosition = this.positions.hasResumable;
@@ -219,38 +190,15 @@ export class VodDetailsPlaybackService {
         });
     }
 
-    /** `player` forces MPV/VLC (the "…" menu); the start is route-owned either way. */
-    async playVod(
-        vodItem: XtreamVodDetails | null,
-        player?: ExternalPlayerName
-    ): Promise<boolean> {
+    /** The start is route-owned: the page moving on drops it. */
+    async playVod(vodItem: XtreamVodDetails | null): Promise<boolean> {
         const playback = this.buildVodPlayback(vodItem, false);
-        return playback ? await this.startPlayback(playback, player) : false;
+        return playback ? await this.startPlayback(playback) : false;
     }
 
-    async resumeVod(
-        vodItem: XtreamVodDetails | null,
-        player?: ExternalPlayerName
-    ): Promise<boolean> {
+    async resumeVod(vodItem: XtreamVodDetails | null): Promise<boolean> {
         const playback = this.buildVodPlayback(vodItem, true);
-        return playback ? await this.startPlayback(playback, player) : false;
-    }
-
-    onPrimaryAction(vodItem: XtreamVodDetails | null): void {
-        if (!vodItem) return;
-        if (this.isExternalStopAction()) {
-            void this.stopExternalPlayback().catch(() => undefined);
-        } else if (this.hasPlaybackPosition()) {
-            void this.resumeVod(vodItem);
-        } else {
-            void this.playVod(vodItem);
-        }
-    }
-
-    stopExternalPlayback(): Promise<void> {
-        return this.externalPlayback.closeSession(
-            this.matchedExternalPlayback()
-        );
+        return playback ? await this.startPlayback(playback) : false;
     }
 
     closeInlinePlayer(): void {
@@ -290,34 +238,6 @@ export class VodDetailsPlaybackService {
      */
     flushInlinePosition(): void {
         this.positionWriter.flush();
-    }
-
-    handleExternalFallbackRequest(request: PlaybackFallbackRequest): void {
-        request.trackLaunch(
-            this.launchExternal(request.playback, request.player)
-        );
-    }
-
-    /**
-     * Hands the playback to MPV or VLC regardless of the configured player
-     * (the inline player's fallback), owned and settled like a regular
-     * external start.
-     */
-    launchExternal(
-        playback: ResolvedPortalPlayback,
-        player: ExternalPlayerName
-    ): Promise<ExternalPlayerSession | void> {
-        const routeIdentity = this.externalLaunchOwner.captureRoute();
-        this.bindings()?.supersedePendingSwitch();
-        const generation = ++this.startGeneration;
-        this.externalLaunch.claim(playback, generation);
-        const launch = this.portalPlayer.openExternalPlayback(playback, player);
-        void this.settleExternalLaunch(
-            generation,
-            () => this.externalLaunchOwner.ownsRoute(routeIdentity),
-            launch
-        );
-        return launch;
     }
 
     /**
@@ -370,23 +290,14 @@ export class VodDetailsPlaybackService {
         return store.playbackPositions().get(`vod_${vodId}`) ?? null;
     }
 
-    /**
-     * The single inline-vs-external fork. Public so multi-source can switch
-     * the playing source through exactly the same path a normal Play takes —
-     * a second, parallel start path is how the two drift apart.
-     *
-     * For an inline switch this is a single `.set()` on a signal the host
-     * template already renders through `@if`, so the player component and its
-     * engine survive and simply re-seek to `playback.startTime`.
-     */
-    /** Bumped by every start; only the newest may launch after its close. */
+    /** Bumped by every start; only the newest may play once « Compte plein » answers. */
     private startGeneration = 0;
 
     /**
-     * Starts still between the click and `inlinePlayback` / the external
-     * launch (closing the previous player is a round-trip). The watched
-     * toggle waits them out: a row written inside that window would be
-     * overwritten by the new player's first position tick.
+     * Starts still between the click and `inlinePlayback` (« Compte plein »
+     * can ask first). The watched toggle waits them out: a row written
+     * inside that window would be overwritten by the new player's first
+     * position tick.
      */
     private readonly pendingStart = createPendingPlaybackStart<
         number | undefined
@@ -407,31 +318,26 @@ export class VodDetailsPlaybackService {
             this.bindings()?.resetTarget?.()
         )
     );
-    /** No start may begin: a launch awaits the player or a reset is in flight. */
-    readonly startBlocked = computed(
-        () => this.isExternalLaunchPending() || this.resetPending()
-    );
+    /**
+     * No start may begin: a reset is in flight. Read by the page and by
+     * « Sur la télé » (`VodDetailsTvCastService`).
+     */
+    readonly startBlocked: Signal<boolean> = this.resetPending;
 
+    /**
+     * The single start path. Public so multi-source can switch the playing
+     * source through exactly the same path a normal Play takes — a second,
+     * parallel start path is how the two drift apart.
+     *
+     * A switch is a single `.set()` on a signal the host template already
+     * renders through `@if`, so the player component and its engine survive
+     * and simply re-seek to `playback.startTime`.
+     */
     async startResolvedPlayback(
         playback: ResolvedPortalPlayback,
-        isCurrent: () => boolean = () => true,
-        player?: ExternalPlayerName
+        isCurrent: () => boolean = () => true
     ): Promise<boolean> {
-        if (
-            this.externalLaunch.pendingGeneration() !== null ||
-            this.resetPending()
-        ) {
-            return false;
-        }
-        const runningSession = runningExternalSession(
-            this.externalPlayback.activeSession(),
-            this.externalLaunchOwner.retained(),
-            this.matchedExternalPlayback()
-        );
-        // A still-opening process has no exact closer yet. Denying this
-        // replacement must not supersede that launch generation, or its late
-        // successful result would be closed even though nothing replaced it.
-        if (runningSession && !runningSession.canClose) {
+        if (this.resetPending()) {
             return false;
         }
 
@@ -456,26 +362,9 @@ export class VodDetailsPlaybackService {
                 return false;
             }
 
-            // A switch REPLACES what is playing. With MPV or VLC and instance
-            // reuse off, the backend spawns a second detached player
-            // otherwise — both sources keep running and Stop owns only the
-            // newer one.
-            const previousPlayerClosed = await closeRunningExternalSession(
-                runningSession,
-                (session) => this.externalPlayback.closeSession(session),
-                (message, error) => this.logger.warn(message, error)
-            );
-
-            // Closing is a round-trip, and a second pick across it would
-            // otherwise reach this line too: both would have seen the same
-            // session, closed it once, and then launched independently — two
-            // detached players again, the older one holding a source the user
-            // has moved on from.
-            if (
-                !previousPlayerClosed ||
-                generation !== this.startGeneration ||
-                !isCurrent()
-            ) {
+            // « Compte plein » is a round-trip: a newer pick made meanwhile,
+            // or the page moving on to another film, wins over this one.
+            if (generation !== this.startGeneration || !isCurrent()) {
                 return false;
             }
 
@@ -483,7 +372,8 @@ export class VodDetailsPlaybackService {
             // name, whichever copy plays.
             const shown = this.titled(playback);
             this.recordView(shown);
-            return await this.applyPlayback(shown, isCurrent, player);
+            this.applyPlayback(shown);
+            return true;
         } finally {
             this.pendingStart.settle(startId);
         }
@@ -495,62 +385,16 @@ export class VodDetailsPlaybackService {
         return title ? { ...playback, title } : playback;
     }
 
-    private startPlayback(
-        playback: ResolvedPortalPlayback,
-        player?: ExternalPlayerName
-    ): Promise<boolean> {
+    private startPlayback(playback: ResolvedPortalPlayback): Promise<boolean> {
         return startRouteOwnedPlayback(this.externalLaunchOwner, (isCurrent) =>
-            this.startResolvedPlayback(playback, isCurrent, player)
+            this.startResolvedPlayback(playback, isCurrent)
         );
     }
 
-    /** `player` forces MPV/VLC regardless of the configured player. */
-    private async applyPlayback(
-        playback: ResolvedPortalPlayback,
-        isCurrent: () => boolean = () => true,
-        player?: ExternalPlayerName
-    ): Promise<boolean> {
-        // EVERY start claims the generation, not just the switch path. Play,
-        // Resume and Restart reach here directly, and a switch still waiting
-        // on its `closeSession` would otherwise pass the check afterwards and
-        // launch on top of what the user just chose.
-        const generation = ++this.startGeneration;
+    private applyPlayback(playback: ResolvedPortalPlayback): void {
         // The playback being replaced keeps where it was left.
         this.positionWriter.flush();
         this.positionWriter.reset();
-        if (!player && this.portalPlayer.isEmbeddedPlayer()) {
-            this.inlinePlayback.set(playback);
-            this.externalLaunch.release();
-            return true;
-        }
-
-        this.closeInlinePlayer();
-        this.externalLaunch.claim(playback, generation);
-        const launch = player
-            ? this.portalPlayer.openExternalPlayback(playback, player)
-            : this.portalPlayer.openResolvedPlayback(playback, true);
-        return await this.settleExternalLaunch(generation, isCurrent, launch);
-    }
-
-    private async settleExternalLaunch(
-        generation: number,
-        isCurrent: () => boolean,
-        launch: Promise<ExternalPlayerSession | void>
-    ): Promise<boolean> {
-        return await settleOwnedExternalLaunch({
-            launch,
-            owns: () => generation === this.startGeneration && isCurrent(),
-            close: (session) => this.externalPlayback.closeSession(session),
-            warnCloseFailure: (error) =>
-                this.logger.warn(
-                    'Closing a superseded external player failed.',
-                    error
-                ),
-            reportLaunchFailure: (error) =>
-                this.bindings()?.reportExternalLaunchFailure?.(error),
-            clearPending: () => this.externalLaunch.clearPending(generation),
-            clearOwnership: () =>
-                this.externalLaunch.clearOwnership(generation),
-        });
+        this.inlinePlayback.set(playback);
     }
 }

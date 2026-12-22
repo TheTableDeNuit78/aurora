@@ -1,6 +1,7 @@
 @use '../../styles/portal-layout' as portal;
 
 @include portal.live-layout;
+@include portal.live-layout-phone-player;
 
 .sidebar {
     > app-global-favorites-list {

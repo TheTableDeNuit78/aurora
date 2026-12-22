@@ -113,7 +113,11 @@ export class CatalogHeroSources implements DashboardHeroSourcesOverride {
     readonly contentType = signal<'vod' | 'series'>('vod');
     /** Changes when the page's catalogue may have changed. */
     readonly revision = signal(0);
+    /** The page's catalogue is still loading (an account being imported). */
+    readonly importing = signal(false);
     private readonly items = signal<readonly PortalAddedItem[] | null>(null);
+    /** The `revision` the latest read answered for. */
+    private readonly answered = signal<number | null>(null);
     /** The account and type `items` belong to (or are being read for). */
     private itemsFor: string | null = null;
     /** Only the latest read may answer. */
@@ -128,7 +132,22 @@ export class CatalogHeroSources implements DashboardHeroSourcesOverride {
         () => hiddenTitleKeysOf(this.hiddenTitles.titles())[this.contentType()]
     );
 
-    readonly loading = computed(() => this.items() === null);
+    /**
+     * 3R-TEL-FILMS-SAUT-IMPORT-F5 (10 Dec 2026): an account being imported
+     * has no title yet — read empty, the showcase rendered nothing, then its
+     * whole height at once when the import ended (90 then 480 px on a phone,
+     * every row below pushed down). With nothing to feature it keeps loading
+     * while the import runs, then until the read of the cards it brought has
+     * answered: the import ends and the cards arrive in the same tick, before
+     * that read — the showcase must not see « nothing » in between (its
+     * skeleton, once gone, never comes back).
+     */
+    readonly loading = computed(
+        () =>
+            this.items() === null ||
+            (this.sources().length === 0 &&
+                (this.importing() || this.answered() !== this.revision()))
+    );
     /** Films' download round: films only, where the app downloads. */
     readonly offersDownload = computed(
         () => this.downloads.isAvailable() && this.contentType() === 'vod'
@@ -157,13 +176,13 @@ export class CatalogHeroSources implements DashboardHeroSourcesOverride {
         effect(() => {
             const playlistId = this.playlistId();
             const contentType = this.contentType();
-            this.revision();
+            const revision = this.revision();
             if (!playlistId) {
                 return;
             }
             untracked(() => {
                 const fresh = this.itemsFor !== `${playlistId}::${contentType}`;
-                void this.load(playlistId, contentType, fresh);
+                void this.load(playlistId, contentType, fresh, revision);
             });
         });
     }
@@ -171,7 +190,8 @@ export class CatalogHeroSources implements DashboardHeroSourcesOverride {
     private async load(
         playlistId: string,
         contentType: 'vod' | 'series',
-        fresh: boolean
+        fresh: boolean,
+        revision: number
     ): Promise<void> {
         const read = ++this.reads;
         if (fresh) {
@@ -206,6 +226,7 @@ export class CatalogHeroSources implements DashboardHeroSourcesOverride {
         if (!current) {
             return;
         }
+        this.answered.set(revision);
         // A failed re-read keeps the titles on screen; a failed first read
         // shows nothing rather than a skeleton for ever.
         if (items === null && !fresh && this.items() !== null) {

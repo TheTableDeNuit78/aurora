@@ -77,15 +77,6 @@ export function withStalkerSelection() {
                         page: 0,
                     });
                 },
-                setSelectedSerialId(id: string) {
-                    patchState(store, { selectedSerialId: id });
-                },
-                setSelectedVodId(id: string) {
-                    patchState(store, { selectedVodId: id });
-                },
-                setSelectedItvId(id: string) {
-                    patchState(store, { selectedItvId: id });
-                },
                 setPage(page: number) {
                     if (store.page() === page) {
                         return;

@@ -25,9 +25,9 @@ export class StubSeasonContainerComponent {
     readonly playbackPositions = input<unknown>(null);
     readonly downloadAdapter = input<SeasonEpisodeDownloadAdapter | null>(null);
     readonly downloadsEnabled = input(true);
-    readonly openingEpisodeId = input<number | null>(null);
-    readonly activeEpisodeId = input<number | null>(null);
     readonly playingEpisodeId = input<number | null>(null);
+    /** 3R-EPISODE-ROND-DEMARRAGE-F4: the row that spins while it starts. */
+    readonly startingEpisodeId = input<number | null>(null);
     readonly seasonDescriptions = input<unknown>(null);
     readonly seriesDescription = input<unknown>(null);
     readonly seasonPosters = input<unknown>(null);
@@ -62,9 +62,11 @@ export class StubPortalInlinePlayerComponent {
     readonly episodePlaybackPositions = input<unknown>(null);
     readonly seasonLoadStates = input<unknown>(null);
     readonly timeUpdate = output<unknown>();
+    /** 3R-EPISODE-ROND-DEMARRAGE-F4: its first picture, and a failure. */
+    readonly playbackStarted = output<unknown>();
+    readonly playbackFailed = output<unknown>();
     readonly closed = output<void>();
     readonly streamUrlCopied = output<void>();
-    readonly externalFallbackRequested = output<unknown>();
     readonly playbackEnded = output<void>();
     readonly previousEpisodeRequested = output<void>();
     readonly nextEpisodeRequested = output<void>();

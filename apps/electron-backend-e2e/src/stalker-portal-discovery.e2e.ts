@@ -115,14 +115,14 @@ async function openSeededPortal(page: Page, title: string): Promise<void> {
     await waitForStalkerCatalog(page);
 }
 
-test('@electron @stalker Add and Edit discover bare, canonical, Ministra and reseller URLs', async ({
+test('@electron @stalker Add and Edit discover bare, canonical, Ministra and reseller URLs; lazy repair fixes misclassified stored portals and never touches working ones', async ({
     dataDir,
     request,
 }) => {
-    test.setTimeout(240_000);
+    test.setTimeout(300_000);
     await resetMockServers(request, ['stalker']);
 
-    const app = await launchElectronApp(dataDir);
+    let app = await launchElectronApp(dataDir);
 
     try {
         // 1) Canonical Ministra endpoint pasted directly (#850): the old
@@ -207,21 +207,7 @@ test('@electron @stalker Add and Edit discover bare, canonical, Ministra and res
                 portalUrl: `${stalkerMockServer}/ministra/server/load.php`,
                 isFullStalkerPortal: true,
             });
-    } finally {
-        await closeElectronApp(app);
-    }
-});
 
-test('@electron @stalker lazy repair fixes misclassified stored portals and never touches working ones', async ({
-    dataDir,
-    request,
-}) => {
-    test.setTimeout(240_000);
-    await resetMockServers(request, ['stalker']);
-
-    let app = await launchElectronApp(dataDir);
-
-    try {
         // Rows exactly as the pre-discovery code persisted them.
         await seedStalkerPlaylist(app.mainWindow, {
             id: 'repair-flag-only',

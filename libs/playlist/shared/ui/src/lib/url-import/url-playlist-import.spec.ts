@@ -5,6 +5,24 @@ import { Playlist } from '@iptvnator/shared/interfaces';
 import { RENDERER_PERFORMANCE_PHASE_HOOK_KEY } from '@iptvnator/shared/logging';
 import { createUrlPlaylistImport } from './url-playlist-import';
 
+/** The plain sentence's helper failing to load (a chunk lost). */
+let mockPlainSentenceFails = false;
+/** Run while the plain sentence is read, once its helper has loaded. */
+let mockWhilePlainSentenceLoads: (() => void) | null = null;
+jest.mock('@iptvnator/shared/interfaces/host-unreachable', () => {
+    const actual = jest.requireActual(
+        '@iptvnator/shared/interfaces/host-unreachable'
+    );
+    return {
+        ...actual,
+        playlistFailureKey: (failure: unknown) => {
+            if (mockPlainSentenceFails) throw new Error('chunk failed to load');
+            mockWhilePlainSentenceLoads?.();
+            return actual.playlistFailureKey(failure);
+        },
+    };
+});
+
 describe('dialog-owned URL playlist import', () => {
     const hookSymbol = Symbol.for(RENDERER_PERFORMANCE_PHASE_HOOK_KEY);
     const draft = { playlistUrl: 'https://fixture.example/list.m3u' };
@@ -17,6 +35,8 @@ describe('dialog-owned URL playlist import', () => {
     const playlist = { _id: 'fixture', title: 'Fetched playlist' } as Playlist;
 
     beforeEach(() => {
+        mockPlainSentenceFails = false;
+        mockWhilePlainSentenceLoads = null;
         fetchPlaylistDefinition = jest.fn(
             () =>
                 new Promise<Playlist>((r) => {
@@ -178,52 +198,144 @@ describe('dialog-owned URL playlist import', () => {
         }
     );
 
-    it.each(['ETIMEDOUT', 'ENETUNREACH', 'EAI_AGAIN'])(
-        'preserves the bounded PWA network code %s without raw error details',
-        async (code) => {
+    /**
+     * 3R-TEL-BANDEAU-LISTE-CODE-F4 (C481 C, Hugo, 10 Dec 2026 at 14:14): a
+     * list whose name is not found, or whose provider is silent, in plain
+     * words on the PC and the phone — IPTVnator's raw code after the
+     * sentence (#2041) is no longer shown, nor anything of the provider's.
+     */
+    const hostNotFound = 'HOME.URL_UPLOAD.ERROR_HOST_NOT_FOUND';
+    const silent = 'PORTALS.REQUEST_ERRORS.PROVIDER_UNREACHABLE';
+
+    it.each([
+        ['ETIMEDOUT', silent],
+        ['ENETUNREACH', silent],
+        ['ECONNREFUSED', silent],
+        ['EAI_AGAIN', hostNotFound],
+        ['ENOTFOUND', hostNotFound],
+    ])(
+        'says the phone proxy network code %s in plain words, without the code or raw details',
+        async (code, key) => {
             fetchPlaylistDefinition.mockRejectedValueOnce({
                 status: 500,
                 error: { code, message: 'https://user:secret@private.example' },
             });
             await state.submit(draft, completed);
-            expect(state.errorKey()).toBe('HOME.URL_UPLOAD.ERROR_FETCH_FAILED');
-            expect(state.errorCode()).toBe(code);
+            expect(state.errorKey()).toBe(key);
+            expect(Object.keys(state)).not.toContain('errorCode');
             state.clearError();
             expect(state.errorKey()).toBeNull();
-            expect(state.errorCode()).toBeNull();
         }
     );
 
     it.each([
-        'E'.repeat(49),
-        'ETIMEDOUT\n',
-        'ETIMEDOUT\r\n',
-        'ETIMEDOUT https://user:secret@private.example',
-        '<script>',
-        504,
-        null,
+        [
+            'its name not found',
+            'UnsafeUrlError: URL host could not be resolved',
+            hostNotFound,
+        ],
+        [
+            'its name not resolved by axios',
+            'Error: getaddrinfo ENOTFOUND liste-introuvable.invalid',
+            hostNotFound,
+        ],
+        [
+            'its provider refusing',
+            'Error: connect ECONNREFUSED 127.0.0.1:1',
+            silent,
+        ],
+        ['its provider too slow', 'Error: timeout of 30000ms exceeded', silent],
     ])(
-        'does not display an unbounded or malformed error code: %s',
-        async (code) => {
-            fetchPlaylistDefinition.mockRejectedValueOnce({
-                status: 500,
-                error: { code },
-            });
+        'says the PC list with %s in plain words',
+        async (_label, error, key) => {
+            fetchPlaylistDefinition.mockRejectedValueOnce(
+                new Error(
+                    `Error invoking remote method 'fetch-playlist-by-url': ${error}`
+                )
+            );
             await state.submit(draft, completed);
-            expect(state.errorCode()).toBeNull();
+            expect(state.errorKey()).toBe(key);
+            expect(state.pending()).toBe(false);
         }
     );
 
-    it('clears a previous network code before a new attempt and after success', async () => {
+    it.each([
+        ['a long code', 'E'.repeat(49)],
+        ['a list too large', 'PROVIDER_RESPONSE_TOO_LARGE'],
+        ['markup', '<script>'],
+        ['a number', 504],
+        ['nothing', null],
+    ])('keeps the fetch sentence alone for %s', async (_label, code) => {
+        fetchPlaylistDefinition.mockRejectedValueOnce({
+            status: 500,
+            error: { code },
+        });
+        await state.submit(draft, completed);
+        expect(state.errorKey()).toBe('HOME.URL_UPLOAD.ERROR_FETCH_FAILED');
+    });
+
+    it('keeps the status sentence when the provider answered', async () => {
+        fetchPlaylistDefinition.mockRejectedValueOnce({
+            status: 413,
+            error: { code: 'PROVIDER_RESPONSE_TOO_LARGE' },
+        });
+        await state.submit(draft, completed);
+        expect(state.errorKey()).toBe('HOME.URL_UPLOAD.ERROR_413');
+    });
+
+    it('lets the TLS recovery speak over the plain sentence', async () => {
+        playlistImportRecovery.mockReturnValue({
+            messageKey: 'HOME.URL_UPLOAD.ERROR_INVALID_TLS',
+            actionKey: 'HOME.URL_UPLOAD.TRUST_TLS_HOST',
+            run: jest.fn(),
+        });
+        fetchPlaylistDefinition.mockRejectedValueOnce(
+            new Error('Error: read ECONNRESET')
+        );
+        await state.submit(draft, completed);
+        expect(state.errorKey()).toBe('HOME.URL_UPLOAD.ERROR_INVALID_TLS');
+    });
+
+    it.each(['cancel', 'destroy'])(
+        'drops a failure whose sentence was still loading after %s',
+        async (action) => {
+            fetchPlaylistDefinition.mockRejectedValueOnce({
+                status: 500,
+                error: { code: 'ETIMEDOUT' },
+            });
+            mockWhilePlainSentenceLoads = () =>
+                action === 'cancel'
+                    ? state.cancel()
+                    : TestBed.resetTestingModule();
+            await state.submit(draft, completed);
+            expect(state.errorKey()).toBeNull();
+            expect(state.pending()).toBe(false);
+            expect(playlistImportRecovery).not.toHaveBeenCalled();
+        }
+    );
+
+    it('clears a previous failure before a new attempt and after success', async () => {
         fetchPlaylistDefinition.mockRejectedValueOnce({
             status: 500,
             error: { code: 'ETIMEDOUT' },
         });
         await state.submit(draft, completed);
+        expect(state.errorKey()).toBe(silent);
         const pending = state.submit(draft, completed);
-        expect(state.errorCode()).toBeNull();
+        expect(state.errorKey()).toBeNull();
         resolve(playlist);
         await pending;
-        expect(state.errorCode()).toBeNull();
+        expect(state.errorKey()).toBeNull();
+    });
+
+    it('keeps the import sentence when the plain sentence did not load', async () => {
+        mockPlainSentenceFails = true;
+        fetchPlaylistDefinition.mockRejectedValueOnce({
+            status: 500,
+            error: { code: 'ETIMEDOUT' },
+        });
+        await state.submit(draft, completed);
+        expect(state.errorKey()).toBe('HOME.URL_UPLOAD.ERROR_FETCH_FAILED');
+        expect(state.pending()).toBe(false);
     });
 });

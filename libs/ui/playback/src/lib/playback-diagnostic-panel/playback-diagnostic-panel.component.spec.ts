@@ -10,7 +10,6 @@ import {
     PlaybackRecommendationReason,
     type PlaybackDiagnostic,
     type PlaybackRecommendation,
-    type PlaybackRecommendationTarget,
 } from '@iptvnator/playback/util';
 import type {
     ResolvedPortalPlayback,
@@ -75,18 +74,9 @@ function recommendation(
             ...overrides,
         } as PlaybackRecommendation;
     }
-    if (action === 'alternative-source') {
-        return {
-            action,
-            reason: PlaybackRecommendationReason.AlternativeSourceAvailable,
-            priority: 'secondary',
-            ...overrides,
-        } as PlaybackRecommendation;
-    }
     return {
         action,
-        target: 'html5',
-        reason: PlaybackRecommendationReason.DifferentEngineFamily,
+        reason: PlaybackRecommendationReason.AlternativeSourceAvailable,
         priority: 'secondary',
         ...overrides,
     } as PlaybackRecommendation;
@@ -127,18 +117,7 @@ describe('PlaybackDiagnosticPanelComponent', () => {
         const translate = TestBed.inject(TranslateService);
         translate.setTranslation('en', {
             PLAYBACK_DIAGNOSTICS: {
-                ACTION_TRY_PLAYER: 'Try {{player}}',
-                ACTION_TRY_PLAYER_HINT:
-                    'This temporary player change applies only to the current playback session and leaves your saved preference unchanged.',
-                REASON_DIFFERENT_ENGINE_FAMILY:
-                    'This player uses a different playback engine that may support the stream format more reliably.',
                 RECOMMENDATIONS_LABEL: 'Recommended recovery actions',
-                ACTION_OPEN_MPV: 'Open in MPV',
-                ACTION_OPEN_VLC: 'Open in VLC',
-                ACTION_OPENING_MPV: 'Opening MPV…',
-                ACTION_REOPEN_MPV: 'Open MPV again',
-                EXTERNAL_OPENING: 'Opening player…',
-                EXTERNAL_STARTED: 'Player started',
             },
             PORTALS: {
                 MULTI_SOURCE: {
@@ -154,7 +133,7 @@ describe('PlaybackDiagnosticPanelComponent', () => {
         fixture.componentRef.setInput('diagnostic', DIAGNOSTIC);
         fixture.componentRef.setInput('recommendations', []);
         fixture.componentRef.setInput('playback', PLAYBACK);
-        fixture.componentRef.setInput('supportsManagedExternalPlayers', false);
+        fixture.componentRef.setInput('isDesktop', false);
         fixture.componentRef.setInput('playbackExternallyTransferable', true);
     });
 
@@ -210,11 +189,123 @@ describe('PlaybackDiagnosticPanelComponent', () => {
         expect(text('.web-player-diagnostic__badge')).not.toContain('Somebody');
     });
 
+    // 3R-LIGNE-TECHNIQUE-LECTEUR-F4 (the 4, 10 Dec 2026, a night choice):
+    // the grey monospace line under the explanation (« matroska »,
+    // « HTTP 407 », raw codec strings) is no longer shown — the explanation
+    // says the cause in words, the codec hint names the codecs plainly, and
+    // every value stays one click away in « Technical details ».
+    it('shows no technical line under the explanation; every value stays in the details (3R-LIGNE-TECHNIQUE-LECTEUR-F4)', () => {
+        const host = fixture.nativeElement as HTMLElement;
+        const meta = () => host.querySelector('.web-player-diagnostic__meta');
+        const details = () =>
+            host.querySelector('[data-test-id="playback-diagnostic-details"]')
+                ?.textContent ?? '';
+        const codecIssue: PlaybackDiagnostic = {
+            ...DIAGNOSTIC,
+            code: PlaybackDiagnosticCode.UnsupportedCodec,
+            audioCodecs: ['ac-3'],
+            videoCodecs: ['hvc1.1.6.L93.B0'],
+        };
+        const refused: PlaybackDiagnostic = {
+            ...DIAGNOSTIC,
+            code: PlaybackDiagnosticCode.NetworkError,
+            source: PlaybackDiagnosticSource.MpegTs,
+            httpStatus: 407,
+            mpegTs: {
+                engineType: 'NetworkError',
+                engineDetails: 'HttpStatusCodeInvalid',
+                disposition: 'terminal',
+                stage: 'loader',
+                failure: 'http',
+                httpStatus: 407,
+            },
+        };
+
+        // A container only: « matroska » used to sit under the explanation.
+        fixture.detectChanges();
+        expect(meta()).toBeNull();
+        expect(details()).toContain('matroska');
+
+        fixture.componentRef.setInput('diagnostic', codecIssue);
+        fixture.detectChanges();
+        expect(meta()).toBeNull();
+        expect(details()).toContain('hvc1.1.6.L93.B0');
+        expect(details()).toContain('ac-3');
+        expect(
+            host.querySelector('[data-test-id="playback-codec-hint"]')
+        ).not.toBeNull();
+
+        fixture.componentRef.setInput('diagnostic', refused);
+        fixture.detectChanges();
+        expect(meta()).toBeNull();
+        expect(details()).toContain('HTTP 407');
+
+        fixture.componentRef.setInput('accountInUse', true);
+        fixture.detectChanges();
+        expect(meta()).toBeNull();
+
+        fixture.componentRef.setInput('accountInUse', false);
+        fixture.componentRef.setInput('diagnostic', codecIssue);
+        fixture.componentRef.setInput('providerSilent', true);
+        fixture.detectChanges();
+        expect(meta()).toBeNull();
+        expect(details()).toContain('hvc1.1.6.L93.B0');
+    });
+
+    // 3R-DETAILS-TECHNIQUES-ANGLAIS-F4 (his capture: « Origine : Native
+    // media element », in English in the French app).
+    it('says the origin in the app language in the technical details, an engine name as it is (3R-DETAILS-TECHNIQUES-ANGLAIS-F4)', () => {
+        TestBed.inject(TranslateService).setTranslation(
+            'en',
+            {
+                PLAYBACK_DIAGNOSTICS: {
+                    DETAIL_SOURCE: 'Origine',
+                    ORIGIN_NATIVE: 'Lecteur du navigateur',
+                    ORIGIN_STREAM_INFO: 'Infos du flux',
+                },
+            },
+            true
+        );
+        const host = fixture.nativeElement as HTMLElement;
+        const origin = () =>
+            [
+                ...host.querySelectorAll(
+                    '[data-test-id="playback-diagnostic-details"] .web-player-diagnostic__detail-row'
+                ),
+            ]
+                .find(
+                    (row) =>
+                        row.querySelector('dt')?.textContent?.trim() ===
+                        'Origine'
+                )
+                ?.querySelector('dd')
+                ?.textContent?.trim();
+
+        fixture.detectChanges();
+        expect(origin()).toBe('Infos du flux');
+
+        fixture.componentRef.setInput('diagnostic', {
+            ...DIAGNOSTIC,
+            source: PlaybackDiagnosticSource.Native,
+        });
+        fixture.detectChanges();
+        expect(origin()).toBe('Lecteur du navigateur');
+
+        fixture.componentRef.setInput('diagnostic', {
+            ...DIAGNOSTIC,
+            source: PlaybackDiagnosticSource.Hls,
+        });
+        fixture.detectChanges();
+        expect(origin()).toBe('HLS.js');
+    });
+
     // C425 B (Hugo, 9 Dec 2026 at 02:10: « tu mas dis brothers pour une case ,
     // j'ai pris 2 screens le film ne marche pas »; 02:30: « erreur a cause du
     // fournisseur »): the provider answers Brothers without a byte — the
-    // panel says so, and MPV or VLC, which would get nothing more, go.
-    it('tells the provider’s silence as the cause, without MPV or VLC, « Réessayer » kept (C425 B)', () => {
+    // panel says so. (MPV or VLC, which would get nothing more, went here;
+    // since 3R-LECTEURS-HTML5-SEUL-F5, U1, no offer names them, and the
+    // silence leaves every offer as it is.)
+    it('tells the provider’s silence as the cause, every offer and « Réessayer » kept (C425 B)', () => {
         const codecIssue: PlaybackDiagnostic = {
             ...DIAGNOSTIC,
             code: PlaybackDiagnosticCode.UnsupportedCodec,
@@ -226,18 +317,22 @@ describe('PlaybackDiagnosticPanelComponent', () => {
             host.querySelector(selector)?.textContent ?? '';
         const offers = () =>
             [
-                ...host.querySelectorAll('.web-player-diagnostic__player-card'),
+                ...host.querySelectorAll(
+                    '.web-player-diagnostic__player-card, .web-player-diagnostic__alternatives'
+                ),
             ].map((card) => card.getAttribute('data-test-id'));
         fixture.componentRef.setInput('diagnostic', codecIssue);
-        fixture.componentRef.setInput('supportsManagedExternalPlayers', true);
+        fixture.componentRef.setInput('isDesktop', true);
         fixture.componentRef.setInput('recommendations', [
-            recommendation('player', { target: 'vlc', priority: 'primary' }),
-            recommendation('retry'),
-            recommendation('player', { target: 'mpv' }),
+            recommendation('retry', { priority: 'primary' }),
+            recommendation('alternative-source'),
         ]);
         fixture.detectChanges();
         const before = offers();
-        expect(before).toHaveLength(3);
+        expect(before).toEqual([
+            'playback-retry',
+            'playback-alternative-sources',
+        ]);
         expect(
             host.querySelector('[data-test-id="playback-codec-hint"]')
         ).not.toBeNull();
@@ -253,7 +348,7 @@ describe('PlaybackDiagnosticPanelComponent', () => {
         expect(text('.web-player-diagnostic__description')).toContain(
             'PLAYBACK_DIAGNOSTICS.PROVIDER_SILENT.DESCRIPTION'
         );
-        expect(offers()).toEqual(['playback-retry']);
+        expect(offers()).toEqual(before);
         expect(
             host.querySelector('[data-test-id="playback-codec-hint"]')
         ).toBeNull();
@@ -292,7 +387,7 @@ describe('PlaybackDiagnosticPanelComponent', () => {
         const offers = () =>
             [
                 ...host().querySelectorAll(
-                    '.web-player-diagnostic__player-card'
+                    '.web-player-diagnostic__player-card, .web-player-diagnostic__alternatives'
                 ),
             ].map((card) => card.getAttribute('data-test-id'));
         /** The host's probe of this server: refused, as on 10 Dec 2026. */
@@ -319,24 +414,22 @@ describe('PlaybackDiagnosticPanelComponent', () => {
         });
 
         beforeEach(() => {
-            fixture.componentRef.setInput(
-                'supportsManagedExternalPlayers',
-                true
-            );
+            fixture.componentRef.setInput('isDesktop', true);
+            // U1: once MPV and VLC around « Réessayer », taken out on a
+            // refused server — no offer names them any more.
             fixture.componentRef.setInput('recommendations', [
-                recommendation('player', {
-                    target: 'vlc',
-                    priority: 'primary',
-                }),
-                recommendation('retry'),
-                recommendation('player', { target: 'mpv' }),
+                recommendation('retry', { priority: 'primary' }),
+                recommendation('alternative-source'),
             ]);
         });
 
-        it('says so instead of the container, without MPV or VLC, « Réessayer » kept, and follows the server', async () => {
+        it('says so instead of the container, every offer and « Réessayer » kept, and follows the server', async () => {
             fixture.detectChanges();
             const before = offers();
-            expect(before).toHaveLength(3);
+            expect(before).toEqual([
+                'playback-retry',
+                'playback-alternative-sources',
+            ]);
             expect(text('.web-player-diagnostic__badge')).not.toContain(
                 'PROVIDER_UNREACHABLE'
             );
@@ -353,7 +446,7 @@ describe('PlaybackDiagnosticPanelComponent', () => {
             expect(text('.web-player-diagnostic__description')).toContain(
                 'PLAYBACK_DIAGNOSTICS.PROVIDER_UNREACHABLE.DESCRIPTION'
             );
-            expect(offers()).toEqual(['playback-retry']);
+            expect(offers()).toEqual(before);
 
             // The server answers again: the engine's own words come back.
             await serverAnswers();
@@ -435,6 +528,76 @@ describe('PlaybackDiagnosticPanelComponent', () => {
             expect(text('.web-player-diagnostic__description')).toContain(
                 'PLAYBACK_DIAGNOSTICS.PROVIDER_UNREACHABLE.DESCRIPTION'
             );
+        });
+
+        // 3R-REESSAYER-INDICE-INJOIGNABLE-F4 (the 4th window, 10 Dec 2026):
+        // under « Réessayer », the cause the panel tells — never « the error
+        // identified no other compatible player », which blamed the player.
+        it('says the cause under « Réessayer »: a provider not answering, sending nothing, or somebody on the account', async () => {
+            const hints = () =>
+                [
+                    ...host().querySelectorAll(
+                        '.web-player-diagnostic__player-card'
+                    ),
+                ].map((card) => [
+                    card.getAttribute('data-test-id'),
+                    card
+                        .querySelector('.web-player-diagnostic__player-hint')
+                        ?.textContent?.trim(),
+                ]);
+            fixture.componentRef.setInput('diagnostic', {
+                ...DIAGNOSTIC,
+                code: PlaybackDiagnosticCode.NetworkError,
+                httpStatus: 407,
+            });
+            fixture.componentRef.setInput('recommendations', [
+                recommendation('retry', {
+                    reason: PlaybackRecommendationReason.RetryUnknownFailure,
+                }),
+            ]);
+            fixture.detectChanges();
+            const before = hints();
+            expect(before).toEqual([
+                [
+                    'playback-retry',
+                    'PLAYBACK_DIAGNOSTICS.REASON_RETRY_UNKNOWN_FAILURE',
+                ],
+            ]);
+
+            // Somebody else on the account: « Réessayer » says when.
+            fixture.componentRef.setInput('accountInUse', true);
+            fixture.detectChanges();
+            expect(hints()).toEqual([
+                [
+                    'playback-retry',
+                    'PLAYBACK_DIAGNOSTICS.ACCOUNT_IN_USE.RETRY_HINT',
+                ],
+            ]);
+
+            await serverRefuses();
+            fixture.detectChanges();
+            expect(hints()).toEqual([
+                [
+                    'playback-retry',
+                    'PLAYBACK_DIAGNOSTICS.PROVIDER_UNREACHABLE.RETRY_HINT',
+                ],
+            ]);
+
+            fixture.componentRef.setInput('providerSilent', true);
+            fixture.detectChanges();
+            expect(hints()).toEqual([
+                [
+                    'playback-retry',
+                    'PLAYBACK_DIAGNOSTICS.PROVIDER_SILENT.RETRY_HINT',
+                ],
+            ]);
+
+            // Nothing known any more: its own reason again.
+            fixture.componentRef.setInput('providerSilent', false);
+            fixture.componentRef.setInput('accountInUse', false);
+            await serverAnswers();
+            fixture.detectChanges();
+            expect(hints()).toEqual(before);
         });
 
         // 3R-DIAG-SANS-CAUSE-F5 (Hugo, 10 Dec 2026 at 02:07): his copied
@@ -530,41 +693,49 @@ describe('PlaybackDiagnosticPanelComponent', () => {
 
     it('renders supplied policy-ranked action buttons in order with priority styling', () => {
         const rankedRecommendations = [
-            recommendation('player', {
-                target: 'html5',
-                priority: 'primary',
-            }),
-            recommendation('player', { target: 'mpv' }),
+            recommendation('alternative-source', { priority: 'primary' }),
             recommendation('retry'),
         ];
 
         fixture.componentRef.setInput('recommendations', rankedRecommendations);
         fixture.detectChanges();
 
-        const cards = fixture.debugElement.queryAll(
-            By.css('.web-player-diagnostic__player-card')
+        const host = fixture.nativeElement as HTMLElement;
+        const [alternatives, retry] = [
+            ...host.querySelectorAll<HTMLElement>(
+                '.web-player-diagnostic__alternatives, .web-player-diagnostic__player-card'
+            ),
+        ];
+
+        expect(alternatives.dataset['testId']).toBe(
+            'playback-alternative-sources'
         );
-
-        expect(cards.map((card) => card.attributes['data-test-id'])).toEqual([
-            'playback-recommendation-html5',
-            'playback-fallback-mpv',
-            'playback-retry',
-        ]);
         expect(
-            cards.map(
-                (card) =>
-                    card.classes[
-                        'web-player-diagnostic__player-card--primary'
-                    ] ?? false
+            alternatives.classList.contains(
+                'web-player-diagnostic__alternatives--primary'
             )
-        ).toEqual([true, false, false]);
-        for (const card of cards) {
-            const button = card.nativeElement as HTMLButtonElement;
+        ).toBe(true);
+        expect(retry.dataset['testId']).toBe('playback-retry');
+        expect(
+            retry.classList.contains(
+                'web-player-diagnostic__player-card--primary'
+            )
+        ).toBe(false);
+        expect(retry.tagName).toBe('BUTTON');
+        expect(retry.getAttribute('type')).toBe('button');
 
-            expect(button.tagName).toBe('BUTTON');
-            expect(button.getAttribute('type')).toBe('button');
-            expect(button.type).toBe('button');
-        }
+        // Ranked first in its turn, « Réessayer » takes the priority styling.
+        fixture.componentRef.setInput('recommendations', [
+            recommendation('retry', { priority: 'primary' }),
+        ]);
+        fixture.detectChanges();
+        expect(
+            host
+                .querySelector('[data-test-id="playback-retry"]')
+                ?.classList.contains(
+                    'web-player-diagnostic__player-card--primary'
+                )
+        ).toBe(true);
     });
 
     it('exposes the recommendation set and alternatives with native grouping semantics', () => {
@@ -607,20 +778,20 @@ describe('PlaybackDiagnosticPanelComponent', () => {
         const token = (name: string): string =>
             styles.getPropertyValue(name).trim();
         const expectedTokens: Readonly<Record<string, string>> = {
-            '--playback-diagnostic-source-surface': '#161b24',
-            '--playback-diagnostic-source-foreground': '#f3f6fb',
-            '--playback-diagnostic-source-muted': '#b9c2d3',
-            '--playback-diagnostic-source-accent': '#8bb7ff',
-            '--playback-diagnostic-source-on-accent': '#151515',
-            '--playback-diagnostic-source-hover': '#252d3b',
-            '--playback-diagnostic-source-selected': '#243b5c',
-            '--playback-diagnostic-source-border': '#657086',
+            '--playback-diagnostic-source-surface': '#1a1a22',
+            '--playback-diagnostic-source-foreground': '#eeeef2',
+            '--playback-diagnostic-source-muted': '#b6b6c4',
+            '--playback-diagnostic-source-accent': '#957bff',
+            '--playback-diagnostic-source-accent-text': '#b9a8ff',
+            '--playback-diagnostic-source-hover': '#24242e',
+            '--playback-diagnostic-source-selected': '#2a2348',
+            '--playback-diagnostic-source-border': '#6e6e82',
             '--playback-diagnostic-source-ok-foreground': '#4ade80',
-            '--playback-diagnostic-source-ok-surface': '#173928',
-            '--playback-diagnostic-source-warn-foreground': '#ffcf99',
-            '--playback-diagnostic-source-warn-surface': '#422e1d',
-            '--playback-diagnostic-source-bad-foreground': '#ff9aa6',
-            '--playback-diagnostic-source-bad-surface': '#451f27',
+            '--playback-diagnostic-source-ok-surface': '#16321f',
+            '--playback-diagnostic-source-warn-foreground': '#f2b34a',
+            '--playback-diagnostic-source-warn-surface': '#38290f',
+            '--playback-diagnostic-source-bad-foreground': '#ff8a96',
+            '--playback-diagnostic-source-bad-surface': '#3a1a20',
         };
 
         expect(alternatives.classList).toContain('dark-theme');
@@ -643,13 +814,13 @@ describe('PlaybackDiagnosticPanelComponent', () => {
             /--app-selection-color:\s*var\(--playback-diagnostic-source-accent\)/
         );
         expect(PANEL_STYLE_SOURCE).toMatch(
-            /--app-widget-border:\s*var\(--playback-diagnostic-source-border\)/
+            /--app-selection-text-color:\s*var\(--playback-diagnostic-source-accent-text\)/
+        );
+        expect(PANEL_STYLE_SOURCE).toMatch(
+            /--app-separator:\s*var\(--playback-diagnostic-source-border\)/
         );
         expect(PANEL_STYLE_SOURCE).toMatch(
             /--app-widget-bg:\s*var\(--playback-diagnostic-source-surface\)/
-        );
-        expect(PANEL_STYLE_SOURCE).toMatch(
-            /--mat-sys-on-primary:\s*var\(--playback-diagnostic-source-on-accent\)/
         );
         expect(PANEL_STYLE_SOURCE).toContain('--vod-source-ok-fg:');
         expect(PANEL_STYLE_SOURCE).toContain('--vod-source-warn-fg:');
@@ -669,6 +840,13 @@ describe('PlaybackDiagnosticPanelComponent', () => {
                 contrastRatio(color(foreground), surface)
             ).toBeGreaterThanOrEqual(4.5);
         }
+        // « Playing », on the row of the source in use.
+        expect(
+            contrastRatio(
+                color('--playback-diagnostic-source-accent-text'),
+                color('--playback-diagnostic-source-selected')
+            )
+        ).toBeGreaterThanOrEqual(4.5);
         expect(
             contrastRatio(color('--playback-diagnostic-source-border'), surface)
         ).toBeGreaterThanOrEqual(3);
@@ -680,12 +858,6 @@ describe('PlaybackDiagnosticPanelComponent', () => {
                 )
             ).toBeGreaterThanOrEqual(4.5);
         }
-        expect(
-            contrastRatio(
-                color('--playback-diagnostic-source-on-accent'),
-                color('--playback-diagnostic-source-accent')
-            )
-        ).toBeGreaterThanOrEqual(4.5);
     });
 
     it('disables recommendation buttons and source controls while pending', () => {
@@ -732,13 +904,11 @@ describe('PlaybackDiagnosticPanelComponent', () => {
         ).toContain('2');
     });
 
-    it('emits exact retry, player, source play, and source check requests', () => {
+    it('emits exact retry, source play, and source check requests', () => {
         const retries: void[] = [];
-        const players: PlaybackRecommendationTarget[] = [];
         const playedSources: string[] = [];
         const checkedSources: string[] = [];
         component.retryRequested.subscribe(() => retries.push(undefined));
-        component.playerRequested.subscribe((target) => players.push(target));
         component.alternativeSourceRequested.subscribe((id) =>
             playedSources.push(id)
         );
@@ -746,21 +916,12 @@ describe('PlaybackDiagnosticPanelComponent', () => {
             checkedSources.push(id)
         );
         fixture.componentRef.setInput('recommendations', [
-            recommendation('player', {
-                target: 'html5',
-                priority: 'primary',
-            }),
-            recommendation('retry'),
+            recommendation('retry', { priority: 'primary' }),
             recommendation('alternative-source'),
         ]);
         fixture.componentRef.setInput('alternativeSources', [source(8)]);
         fixture.detectChanges();
 
-        (
-            fixture.nativeElement.querySelector(
-                '[data-test-id="playback-recommendation-html5"]'
-            ) as HTMLButtonElement
-        ).click();
         (
             fixture.nativeElement.querySelector(
                 '[data-test-id="playback-retry"]'
@@ -777,7 +938,6 @@ describe('PlaybackDiagnosticPanelComponent', () => {
             ) as HTMLButtonElement
         ).click();
 
-        expect(players).toEqual(['html5']);
         expect(retries).toEqual([undefined]);
         expect(playedSources).toEqual(['playlist-8:xtream:8']);
         expect(checkedSources).toEqual(['playlist-8:xtream:8']);
@@ -845,7 +1005,7 @@ describe('PlaybackDiagnosticPanelComponent', () => {
             code: PlaybackDiagnosticCode.BrowserAccessError,
         };
         fixture.componentRef.setInput('diagnostic', browserIssue);
-        fixture.componentRef.setInput('supportsManagedExternalPlayers', true);
+        fixture.componentRef.setInput('isDesktop', true);
         fixture.componentRef.setInput('recommendations', []);
         fixture.detectChanges();
 
@@ -862,12 +1022,12 @@ describe('PlaybackDiagnosticPanelComponent', () => {
         ).toBeNull();
     });
 
-    it('uses PWA browser-access guidance when managed external players are unavailable', () => {
+    it('uses PWA browser-access guidance away from the PC (phone or browser)', () => {
         fixture.componentRef.setInput('diagnostic', {
             ...DIAGNOSTIC,
             code: PlaybackDiagnosticCode.BrowserAccessError,
         });
-        fixture.componentRef.setInput('supportsManagedExternalPlayers', false);
+        fixture.componentRef.setInput('isDesktop', false);
         fixture.componentRef.setInput('recommendations', []);
         fixture.detectChanges();
 
@@ -879,22 +1039,24 @@ describe('PlaybackDiagnosticPanelComponent', () => {
         );
     });
 
-    it('uses a native headline only when an external player is ranked', () => {
+    // 3R-LECTEURS-HTML5-SEUL-F5 (U1): « uses a native headline only when an
+    // external player is ranked » left — no offer names MPV or VLC, so the
+    // « MPV or VLC below » headline (NATIVE_FALLBACK_TITLE) is never said.
+    it('never says the « MPV or VLC below » headline', () => {
         fixture.componentRef.setInput('diagnostic', {
             ...DIAGNOSTIC,
             code: PlaybackDiagnosticCode.BrowserAccessError,
         });
-        fixture.componentRef.setInput('supportsManagedExternalPlayers', true);
+        fixture.componentRef.setInput('isDesktop', true);
         fixture.componentRef.setInput('recommendations', [
-            recommendation('player', {
-                target: 'vlc',
-                priority: 'primary',
-                reason: PlaybackRecommendationReason.ExternalBrowserAccess,
-            }),
+            recommendation('alternative-source', { priority: 'primary' }),
         ]);
         fixture.detectChanges();
 
         expect(fixture.nativeElement.textContent).toContain(
+            'PLAYBACK_DIAGNOSTICS.INLINE_FAILURE_TITLE'
+        );
+        expect(fixture.nativeElement.textContent).not.toContain(
             'PLAYBACK_DIAGNOSTICS.NATIVE_FALLBACK_TITLE'
         );
         expect(fixture.nativeElement.textContent).toContain(
@@ -902,18 +1064,16 @@ describe('PlaybackDiagnosticPanelComponent', () => {
         );
     });
 
-    it('keeps the retry headline when retrying is ranked above an external player (9b)', () => {
+    it('keeps the retry headline when retrying is ranked first (9b)', () => {
         fixture.componentRef.setInput('diagnostic', {
             ...DIAGNOSTIC,
             code: PlaybackDiagnosticCode.NetworkError,
         });
-        fixture.componentRef.setInput('supportsManagedExternalPlayers', true);
+        fixture.componentRef.setInput('isDesktop', true);
+        // U1: an MPV offer stood under « Réessayer » here — none can now.
         fixture.componentRef.setInput('recommendations', [
             recommendation('retry', { priority: 'primary' }),
-            recommendation('player', {
-                target: 'mpv',
-                reason: PlaybackRecommendationReason.ExternalOwnConnection,
-            }),
+            recommendation('alternative-source'),
         ]);
         fixture.detectChanges();
 
@@ -925,9 +1085,9 @@ describe('PlaybackDiagnosticPanelComponent', () => {
         );
         expect(
             fixture.nativeElement.querySelector(
-                '[data-test-id="playback-fallback-mpv"]'
+                '[data-test-id="playback-fallback-mpv"], [data-test-id="playback-fallback-vlc"]'
             )
-        ).not.toBeNull();
+        ).toBeNull();
     });
 
     it('uses a neutral headline for untransferable DRM without a ranked external target', () => {
@@ -935,7 +1095,7 @@ describe('PlaybackDiagnosticPanelComponent', () => {
             ...DIAGNOSTIC,
             code: PlaybackDiagnosticCode.DrmOrEncryption,
         });
-        fixture.componentRef.setInput('supportsManagedExternalPlayers', true);
+        fixture.componentRef.setInput('isDesktop', true);
         fixture.componentRef.setInput('playbackExternallyTransferable', false);
         fixture.componentRef.setInput('recommendations', [
             recommendation('alternative-source', { priority: 'primary' }),
@@ -951,42 +1111,9 @@ describe('PlaybackDiagnosticPanelComponent', () => {
         );
     });
 
-    it('shows the temporary hint only for built-in player targets', () => {
-        fixture.componentRef.setInput('recommendations', [
-            recommendation('player', {
-                target: 'html5',
-                priority: 'primary',
-            }),
-            recommendation('player', { target: 'mpv' }),
-            recommendation('player', { target: 'vlc' }),
-        ]);
-        fixture.detectChanges();
-
-        const builtIn = fixture.nativeElement.querySelector(
-            '[data-test-id="playback-recommendation-html5"]'
-        ) as HTMLButtonElement;
-        const mpv = fixture.nativeElement.querySelector(
-            '[data-test-id="playback-fallback-mpv"]'
-        ) as HTMLButtonElement;
-        const vlc = fixture.nativeElement.querySelector(
-            '[data-test-id="playback-fallback-vlc"]'
-        ) as HTMLButtonElement;
-
-        expect(builtIn.textContent).toContain(
-            'leaves your saved preference unchanged'
-        );
-        expect(mpv.textContent).not.toContain(
-            'leaves your saved preference unchanged'
-        );
-        expect(vlc.textContent).not.toContain(
-            'leaves your saved preference unchanged'
-        );
-    });
-
     it('wraps long translated action labels instead of ellipsizing them', () => {
         fixture.componentRef.setInput('recommendations', [
-            recommendation('player', { target: 'mpv', priority: 'primary' }),
-            recommendation('player', { target: 'vlc' }),
+            recommendation('retry', { priority: 'primary' }),
         ]);
         fixture.detectChanges();
 
@@ -996,7 +1123,7 @@ describe('PlaybackDiagnosticPanelComponent', () => {
             ) as NodeListOf<HTMLElement>
         );
 
-        expect(labels).toHaveLength(2);
+        expect(labels).toHaveLength(1);
         for (const label of labels) {
             const styles = getComputedStyle(label);
             expect(styles.whiteSpace).not.toBe('nowrap');
@@ -1006,12 +1133,19 @@ describe('PlaybackDiagnosticPanelComponent', () => {
         }
     });
 
-    it('wraps long translated reasons and temporary hints without clipping', () => {
+    it('wraps a long translated reason without clipping', () => {
+        TestBed.inject(TranslateService).setTranslation(
+            'en',
+            {
+                PLAYBACK_DIAGNOSTICS: {
+                    REASON_RETRY_TRANSIENT_FAILURE:
+                        'This failure may be temporary, so trying the same stream again in a moment is worth it before changing anything else.',
+                },
+            },
+            true
+        );
         fixture.componentRef.setInput('recommendations', [
-            recommendation('player', {
-                target: 'html5',
-                priority: 'primary',
-            }),
+            recommendation('retry', { priority: 'primary' }),
         ]);
         fixture.detectChanges();
 
@@ -1021,12 +1155,9 @@ describe('PlaybackDiagnosticPanelComponent', () => {
             ) as NodeListOf<HTMLElement>
         );
 
-        expect(hints).toHaveLength(2);
+        expect(hints).toHaveLength(1);
         expect(hints[0].textContent).toContain(
-            'different playback engine that may support the stream format'
-        );
-        expect(hints[1].textContent).toContain(
-            'leaves your saved preference unchanged'
+            'trying the same stream again in a moment is worth it'
         );
         for (const hint of hints) {
             const styles = getComputedStyle(hint);
@@ -1035,6 +1166,72 @@ describe('PlaybackDiagnosticPanelComponent', () => {
             expect(styles.textOverflow).toBe('clip');
             expect(styles.overflow).not.toBe('hidden');
         }
+    });
+
+    // 3R-ECRANS-IPTVNATOR-TOUS-SUPPRIMER-OU-REFAIRE-F5 (Hugo, 19 Dec 2026
+    // at 01:12: IPTVnator's screens, « soit les supprimer, ou les refaire »).
+    it('draws an offer as a pill, its hint under it, both inside the button', () => {
+        fixture.componentRef.setInput('recommendations', [
+            recommendation('retry', { priority: 'primary' }),
+        ]);
+        fixture.detectChanges();
+
+        const retry = fixture.nativeElement.querySelector(
+            '[data-test-id="playback-retry"]'
+        ) as HTMLButtonElement;
+        const [pill, hint] = Array.from(retry.children);
+
+        expect(retry.children).toHaveLength(2);
+        expect(pill.className).toBe('web-player-diagnostic__player-pill');
+        expect(pill.querySelector('mat-icon')).not.toBeNull();
+        expect(
+            pill.querySelector('.web-player-diagnostic__player-label')
+        ).not.toBeNull();
+        expect(hint.className).toBe('web-player-diagnostic__player-hint');
+        // Without it, Windows draws the button in its own typeface.
+        expect(PANEL_STYLE_SOURCE).toMatch(
+            /\.web-player-diagnostic__player-card \{[^}]*font: inherit;/
+        );
+        expect(PANEL_STYLE_SOURCE).toMatch(
+            /player-card--primary:hover\s+\.web-player-diagnostic__player-pill \{[^}]*background: var\(--app-chosen-bg, #6a5cff\);/
+        );
+    });
+
+    it('covers the player for good: no see-through background over its loading ring', () => {
+        const panel = /\.web-player-diagnostic \{([^}]*)\}/.exec(
+            PANEL_STYLE_SOURCE
+        )?.[1];
+
+        expect(panel).toMatch(/\),\s*#0b0b0f;/);
+        expect(panel).toContain('text-align: center');
+    });
+
+    it('says « copied » on a line of its own, always there for a screen reader, empty until then', () => {
+        fixture.detectChanges();
+        const status = fixture.nativeElement.querySelector(
+            '[data-test-id="playback-copy-diagnostic-status"]'
+        ) as HTMLElement;
+        const utilities = fixture.nativeElement.querySelector(
+            '.web-player-diagnostic__utilities'
+        ) as HTMLElement;
+
+        expect(status.getAttribute('aria-live')).toBe('polite');
+        expect(status.previousElementSibling).toBe(utilities);
+        expect(status.children).toHaveLength(0);
+        const buttons = utilities.children.length;
+
+        fixture.debugElement
+            .query(By.css('[data-test-id="playback-copy-diagnostic"]'))
+            .injector.get(CdkCopyToClipboard)
+            .copied.emit(true);
+        fixture.detectChanges();
+
+        expect(status.isConnected).toBe(true);
+        expect(status.querySelector('span')?.textContent).toBe(
+            'PLAYBACK_DIAGNOSTICS.REPORT_COPIED'
+        );
+        // Nothing joins the buttons' row, so nothing moves under the pointer.
+        expect(utilities.children).toHaveLength(buttons);
     });
 
     it('uses native focus order without autofocus or a focus trap', () => {
@@ -1059,7 +1256,11 @@ describe('PlaybackDiagnosticPanelComponent', () => {
         expect(styles).toContain(
             '.web-player-diagnostic__player-card:focus-visible'
         );
-        expect(styles).toContain('outline: 2px solid #ffb24c');
+        // The ring goes round the pill, in the app's violet.
+        expect(styles).toMatch(
+            /__player-card:focus-visible\s+\.web-player-diagnostic__player-pill,[^{]*\{\s*outline: 2px solid var\(--app-focus-ring\);/
+        );
+        expect(styles).toContain('--app-focus-ring: #957bff;');
         expect(styles).toContain(
             '@container playback-diagnostic (max-width: 520px)'
         );
@@ -1067,9 +1268,8 @@ describe('PlaybackDiagnosticPanelComponent', () => {
             '@container playback-diagnostic (max-height: 560px)'
         );
         expect(styles).toMatch(
-            /web-player-diagnostic__recommendations[\s\S]*grid-template-columns:\s*minmax\(0, 1fr\)/
+            /\.web-player-diagnostic__recommendations \{[^}]*flex-wrap: wrap;[^}]*justify-content: center;/
         );
-        expect(styles).toContain('flex-wrap: wrap');
         expect(styles).toContain('min-width: 0');
         expect(styles).toContain('overflow-wrap: anywhere');
         expect(styles).toContain('app-region: no-drag');

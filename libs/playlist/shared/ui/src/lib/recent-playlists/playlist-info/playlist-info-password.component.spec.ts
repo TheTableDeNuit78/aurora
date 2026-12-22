@@ -91,7 +91,6 @@ describe('PlaylistInfoComponent password field', () => {
         });
         expect(component.playlistDetails.invalid).toBe(true);
         await component.saveChanges(component.playlistDetails.value);
-        await component.connectionTest.test();
         expect(TestBed.inject(Store).dispatch).not.toHaveBeenCalled();
         expect(
             TestBed.inject(DatabaseService).updateXtreamPlaylistDetails
@@ -102,6 +101,24 @@ describe('PlaylistInfoComponent password field', () => {
             'not-a-url'
         );
         expect(component.isSaving()).toBe(false);
+    });
+
+    // 3R-ENLEVER-TESTER-HTTPS-HTTP-F4: an Xtream account had « Tester HTTPS et
+    // HTTP » under its credentials, with a notice and a result message.
+    it('offers an Xtream account no connection test: no button, notice or message', () => {
+        const fixture = render(xtream);
+        const root = fixture.nativeElement as HTMLElement;
+
+        expect(
+            root.querySelector('input[formcontrolname="password"]')
+        ).not.toBeNull();
+        expect(root.querySelector('#xtream-edit-http-test-notice')).toBeNull();
+        expect(
+            root.querySelector('[aria-describedby*="http-test"]')
+        ).toBeNull();
+        expect(root.querySelector('p[role="status"]')).toBeNull();
+        expect(root.textContent).not.toContain('CONNECTION_TEST');
+        expect('connectionTest' in fixture.componentInstance).toBe(false);
     });
 
     it('shows both required Xtream credential fields when stored values are missing', () => {

@@ -1,4 +1,4 @@
-import { isTmdbTransferKey } from '@iptvnator/shared/interfaces';
+import { isTmdbApiKey } from '@iptvnator/shared/interfaces';
 import {
     Router,
     type Express,
@@ -38,7 +38,7 @@ export function createTmdbProxyRouter(options: TmdbProxyOptions): Router {
     const timeoutMs = options.timeoutMs ?? TMDB_PROXY_TIMEOUT_MS;
     const currentKey = () => {
         const key = options.tmdbKey();
-        return isTmdbTransferKey(key) ? key : null;
+        return isTmdbApiKey(key) ? key : null;
     };
 
     router.use((req, res, next) => {

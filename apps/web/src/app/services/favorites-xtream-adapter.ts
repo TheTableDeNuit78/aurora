@@ -31,8 +31,7 @@ export class FavoritesXtreamAdapter {
     );
     constructor(
         private readonly client: FavoritesSyncClient,
-        private readonly enabled: () => boolean,
-        private readonly sqlite: boolean
+        private readonly enabled: () => boolean
     ) {}
     async project(
         raw: IXtreamDataSource,
@@ -59,7 +58,7 @@ export class FavoritesXtreamAdapter {
                 address.content.provider === 'xtream' &&
                 matchesTarget(address.content)
         );
-        if (hydrate && !this.sqlite) {
+        if (hydrate) {
             const kinds = new Set<XtreamRef['kind']>();
             for (const { address, record } of entries) {
                 const state =
@@ -124,7 +123,7 @@ export class FavoritesXtreamAdapter {
             });
             const existing = mapped.get(key);
             let candidate = existing ?? null;
-            if (!candidate && hydrate && !this.sqlite) {
+            if (!candidate && hydrate) {
                 const matches = candidates.get(`${ref.kind}:${ref.id}`) ?? [];
                 candidate =
                     matches.find(
@@ -190,35 +189,26 @@ export class FavoritesXtreamAdapter {
         sourceId: string,
         target: XtreamCollectionRef
     ): Promise<XtreamRef> {
-        if (typeof target !== 'number' && target.providerId != null)
+        if (typeof target !== 'number')
             return xtreamFavoriteReference({
                 type: target.type,
-                xtream_id: target.providerId,
+                xtream_id: target.providerId ?? target.id,
             });
-        if (!this.sqlite && typeof target !== 'number')
-            return xtreamFavoriteReference({
-                type: target.type,
-                xtream_id: target.id,
-            });
-        const id = typeof target === 'number' ? target : target.id;
         const candidates = (await raw.getFavorites(sourceId, false)).filter(
-            (item) =>
-                item.id === id &&
-                (typeof target === 'number' || item.type === target.type)
+            (item) => item.id === target
         );
         if (candidates.length === 1)
             return xtreamFavoriteReference(candidates[0]);
         // Legacy row callers resolve only against their own cached catalog; never guess provider IDs.
         const catalog = (
             await Promise.all(
-                (typeof target === 'number'
-                    ? (['live', 'movie', 'series'] as const)
-                    : [target.type]
-                ).map((type) => raw.getCachedContent(sourceId, type))
+                (['live', 'movie', 'series'] as const).map((type) =>
+                    raw.getCachedContent(sourceId, type)
+                )
             )
         )
             .reduce<XtreamContentItem[]>((all, rows) => all.concat(rows), [])
-            .filter((item) => item.id === id);
+            .filter((item) => item.id === target);
         if (catalog.length !== 1)
             throw new Error('Unresolved favorite identity');
         return xtreamFavoriteReference(catalog[0]);

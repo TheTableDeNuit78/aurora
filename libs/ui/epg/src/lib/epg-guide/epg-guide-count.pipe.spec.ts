@@ -2,7 +2,7 @@ import { EpgGuideCountPipe, formatEpgGuideCount } from './epg-guide-count.pipe';
 
 /**
  * The Guide wrote « 2319 chaînes sur 2319 » where Direct writes « 2 319
- * chaînes » (`formatLiveCount`, `live-page-header.component.ts:19`): seen in
+ * chaînes » (`formatLiveCount`, `live-page-header.component.ts`): seen in
  * the exe on Hugo's profile, 20 nov. 2026 at 00:28
  * (`notes/ecrans-1322/verif-cases.md`, « Défauts croisés »).
  */

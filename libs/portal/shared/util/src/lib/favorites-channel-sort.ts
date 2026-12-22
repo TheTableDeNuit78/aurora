@@ -61,9 +61,9 @@ export function getFavoritesChannelSortModeTranslationKey(
 /**
  * The list a collection surface actually renders: search-filtered, then
  * sorted in favorites mode (`sortMode: null` keeps the input order, as the
- * recent view does). Shared by the global favorites list and the unified
- * live tab's remote-control navigation so the remote's channel order can
- * never diverge from the rendered rows.
+ * recent view does). Shared by the global favorites list and the
+ * collection channel rows (`unified-live-channel-rows.ts`), so a surface's
+ * order can never diverge from its rendered rows.
  */
 export function deriveVisibleFavoriteChannels<T>(
     channels: readonly T[],

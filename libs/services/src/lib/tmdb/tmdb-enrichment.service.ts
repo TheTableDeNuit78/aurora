@@ -9,7 +9,6 @@ import { TmdbPersonService } from './tmdb-person.service';
 import { tellTmdbSheetName } from './tmdb-sheet-names';
 import { TmdbTrendingService } from './tmdb-trending.service';
 import {
-    TmdbEpisode,
     TmdbPersonDetails,
     TmdbSeasonDetails,
     TmdbTrendingEntry,
@@ -95,31 +94,28 @@ export class TmdbEnrichmentService extends TmdbMetadataClient {
             query.matchIdentity && matches?.read(query.matchIdentity);
         if (choice?.mode === 'provider') return null;
         if (choice?.mode !== 'manual') return super.enrichTv(query);
+        query.onShowMatched?.(choice.tmdbId);
         return this.getDetailsForMatch('tv', choice.tmdbId).catch(
             () => null
         ) as Promise<TmdbTvDetails | null>;
     }
 
-    async getSeasonEpisodes(
-        tmdbId: number,
-        seasonNumber: number
-    ): Promise<TmdbEpisode[] | null> {
-        return (await this.getSeasonClient()).getSeasonEpisodes(
-            tmdbId,
-            seasonNumber
-        );
-    }
-
     /**
-     * Full season payload (overview + episodes) in the app language, using
-     * the same cache rows as `getSeasonEpisodes`. Returns `null` when
-     * enrichment is off or the request fails.
+     * Full season payload (overview + episodes) in the app language, cached.
+     * Returns `null` when enrichment is off or the request fails.
      */
     async getSeason(
         tmdbId: number,
         seasonNumber: number
     ): Promise<TmdbSeasonDetails | null> {
         return (await this.getSeasonClient()).getSeason(tmdbId, seasonNumber);
+    }
+
+    /** 5-FICHES-F4: a season asked beside its show; `getSeason` takes it. */
+    askSeasonAhead(tmdbId: number, seasonNumber: number): void {
+        void this.getSeasonClient()
+            .then((seasons) => seasons.askAhead(tmdbId, seasonNumber))
+            .catch(() => undefined);
     }
 
     private async getSeasonClient() {

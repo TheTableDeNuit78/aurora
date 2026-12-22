@@ -1,7 +1,9 @@
 import type { Injector } from '@angular/core';
-import { MatSnackBar } from '@angular/material/snack-bar';
+import { MatSnackBar, type MatSnackBarRef } from '@angular/material/snack-bar';
 import { Router } from '@angular/router';
 import { TranslateService } from '@ngx-translate/core';
+import { WAITED_SEARCHES_AFTER_UPDATE } from '@iptvnator/portal/shared/util/tokens';
+import { firstValueFrom } from 'rxjs';
 import {
     countXtreamNewTitles,
     keepXtreamNewTitles,
@@ -56,11 +58,12 @@ export async function sayXtreamUpdated(
                   .catch(() => added)
     );
     if (!titles) {
-        snackBar.open(
+        const ref = snackBar.open(
             translate.instant(`${DIALOG_KEYS}.UPDATED`, { name }),
             undefined,
             { duration: UPDATED_TOAST_MS }
         );
+        checkWaitedAfter(injector, account._id, outcome, ref);
         return;
     }
     keepXtreamNewTitles(
@@ -69,12 +72,33 @@ export async function sayXtreamUpdated(
         false
     );
     const router = injector.get(Router);
-    snackBar
-        .open(
-            translate.instant(`${DIALOG_KEYS}.UPDATED_NEW`, { name, titles }),
-            translate.instant(`${XTREAM_NEW_TITLES_KEYS}.VIEW`),
-            { duration: XTREAM_NEW_TITLES_TOAST_MS }
-        )
-        .onAction()
-        .subscribe(() => void router.navigateByUrl(XTREAM_NEW_TITLES_URL));
+    const ref = snackBar.open(
+        translate.instant(`${DIALOG_KEYS}.UPDATED_NEW`, { name, titles }),
+        translate.instant(`${XTREAM_NEW_TITLES_KEYS}.VIEW`),
+        { duration: XTREAM_NEW_TITLES_TOAST_MS }
+    );
+    ref.onAction().subscribe(
+        () => void router.navigateByUrl(XTREAM_NEW_TITLES_URL)
+    );
+    checkWaitedAfter(injector, account._id, outcome, ref);
+}
+
+/**
+ * Idea 15: the account's waited searches run again now, what arrived said
+ * once this toast is gone — « à jour » stays the first word of his click.
+ * Not awaited: « Préparer » ends with its toast, as before.
+ */
+function checkWaitedAfter(
+    injector: Injector,
+    playlistId: string,
+    outcome: XtreamCatalogUpdateOutcome,
+    ref: MatSnackBarRef<unknown>
+): void {
+    const after = injector.get(WAITED_SEARCHES_AFTER_UPDATE, null);
+    if (!after) return;
+    after(
+        playlistId,
+        outcome,
+        firstValueFrom(ref.afterDismissed()).catch(() => undefined)
+    );
 }

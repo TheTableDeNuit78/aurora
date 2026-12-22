@@ -9,11 +9,7 @@ import { MatIcon } from '@angular/material/icon';
 import { MatTooltip } from '@angular/material/tooltip';
 import { TranslatePipe } from '@ngx-translate/core';
 import { VodSourceDescriptor } from '@iptvnator/shared/interfaces';
-import {
-    buildVodSourceTags,
-    sourceMonogram,
-    sourceNeedsCheck,
-} from './vod-source-tags';
+import { buildVodSourceTags, sourceNeedsCheck } from './vod-source-tags';
 import { VodSourceTagListComponent } from './vod-source-tag-list.component';
 import { playlistDisplayLabel } from '@iptvnator/shared/interfaces';
 
@@ -58,9 +54,6 @@ export class VodSourceRowComponent {
         )
     );
 
-    // From the display label, not the raw name: every URL-named playlist would
-    // otherwise monogram to "HT" (from "http://") and be indistinguishable.
-    readonly monogram = computed(() => sourceMonogram(this.displayLabel()));
     readonly tags = computed(() => buildVodSourceTags(this.source()));
     readonly showCheckChip = computed(() => sourceNeedsCheck(this.source()));
     readonly pinLabelKey = computed(() =>

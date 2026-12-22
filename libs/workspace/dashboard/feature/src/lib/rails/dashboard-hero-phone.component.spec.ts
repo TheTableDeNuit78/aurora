@@ -1,6 +1,8 @@
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { signal } from '@angular/core';
 import { TestBed, type ComponentFixture } from '@angular/core/testing';
-import { provideRouter } from '@angular/router';
+import { provideRouter, Router } from '@angular/router';
 import { TranslateModule } from '@ngx-translate/core';
 import { TOUCH_PHONE_MEDIA } from '@iptvnator/workspace/shell/util';
 import { DashboardHeroPhoneComponent } from './dashboard-hero-phone.component';
@@ -64,6 +66,7 @@ const slide = (
         testId: 'dashboard-hero-primary-action',
     },
     secondaryAction: null,
+    detailLink: null,
     download: null,
 });
 
@@ -107,6 +110,45 @@ describe('DashboardHeroPhoneComponent', () => {
         expect(
             points.map((point) => point.classList.contains('is-active'))
         ).toEqual([false, true, false]);
+    });
+
+    // Hugo's choice C120 1: touching a title opens its page, never playing;
+    // on the phone the whole card is the title's, off its buttons.
+    it("opens the title's page from its card, and a channel's card stays still", () => {
+        render(
+            [
+                {
+                    ...slide('a', 'First'),
+                    detailLink: {
+                        link: ['/workspace', 'a', 'details'],
+                        state: { fav: true },
+                    },
+                },
+                slide('b', 'Second'),
+            ],
+            0
+        );
+        const navigate = jest
+            .spyOn(TestBed.inject(Router), 'navigateByUrl')
+            .mockResolvedValue(true);
+
+        const cards = host.querySelectorAll('.hero-phone__card');
+        const open =
+            cards[0].querySelector<HTMLAnchorElement>('a.hero-phone__open');
+        expect(open?.getAttribute('href')).toBe('/workspace/a/details');
+        expect(open?.getAttribute('data-test-id')).toBe(
+            'dashboard-hero-title-link'
+        );
+        expect(open?.getAttribute('aria-label')).toBe(
+            'WORKSPACE.DASHBOARD.HERO_DETAILS'
+        );
+        expect(cards[1].querySelector('.hero-phone__open')).toBeNull();
+
+        open?.click();
+        expect(navigate).toHaveBeenCalledTimes(1);
+        expect(navigate.mock.calls[0][1]).toMatchObject({
+            state: { fav: true },
+        });
     });
 
     it('finds the card whose left edge is nearest to where the track rests', () => {
@@ -160,7 +202,7 @@ describe('DashboardHeroComponent on a phone held upright', () => {
     let host: HTMLElement;
 
     /** Mounted as `dashboard-hero.component.spec.ts` mounts it. */
-    function render(phone: boolean): void {
+    function render(phone: boolean, loading = false): void {
         query = new FakeMediaQueryList(TOUCH_PHONE_MEDIA, phone);
         // Each query its own answer: the phone's is the test's, reduced
         // motion is off.
@@ -186,8 +228,8 @@ describe('DashboardHeroComponent on a phone held upright', () => {
                     {
                         provide: DashboardHeroSlidesPresenter,
                         useValue: {
-                            slides: signal(threeSlides()),
-                            loading: signal(false),
+                            slides: signal(loading ? [] : threeSlides()),
+                            loading: signal(loading),
                             markImageFailed: jest.fn<void, [string]>(),
                             toggleFavorite: jest.fn().mockResolvedValue(true),
                             secondImages: signal(new Map<string, string>()),
@@ -231,5 +273,83 @@ describe('DashboardHeroComponent on a phone held upright', () => {
         expect(host.querySelector('.hero')?.classList).not.toContain(
             'hero--phone'
         );
+    });
+
+    // 3R-TEL-FILMS-SAUT-IMPORT-F5: while the titles load, a phone's skeleton
+    // stands where its cards will come — their box, the next one at the
+    // edge, the row of bars — not the PC's (360 px, then ~460 at once).
+    it("waits in the cards' own box on a phone, in the PC's elsewhere", () => {
+        render(true, true);
+
+        const skeleton = host.querySelector(
+            '[data-test-id="dashboard-hero-skeleton"]'
+        );
+        expect(skeleton?.classList).toContain('hero--phone');
+        expect(
+            skeleton?.querySelectorAll(
+                '.hero__phone-skeleton > .hero__phone-skeleton-card'
+            )
+        ).toHaveLength(2);
+        expect(
+            skeleton?.querySelector('.hero__phone-skeleton-points')
+        ).not.toBeNull();
+        expect(skeleton?.querySelector('.hero__content')).toBeNull();
+
+        query.turn(false);
+        fixture.detectChanges();
+        const pc = host.querySelector(
+            '[data-test-id="dashboard-hero-skeleton"]'
+        );
+        expect(pc?.classList).not.toContain('hero--phone');
+        expect(pc?.querySelector('.hero__phone-skeleton')).toBeNull();
+        expect(pc?.querySelector('.hero__content')).not.toBeNull();
+    });
+
+    // The skeleton and the cards share their box (one partial): the same
+    // width, ratio, ceiling, corners, and the same row of bars.
+    it('draws its skeleton with the very box of its cards', () => {
+        const read = (name: string) =>
+            readFileSync(resolve(__dirname, name), 'utf8');
+        const hero = read('dashboard-hero.component.scss');
+        const cards = read('dashboard-hero-phone.component.scss');
+        // The partial is shared with Films' place for the showcase too
+        // (`category-showcase-phone.scss`): `libs/ui/styles`.
+        const use =
+            "@use '../../../../../../ui/styles/showcase-phone-geometry' as geometry;";
+        const rule = (sheet: string, selector: string) =>
+            sheet.slice(sheet.indexOf(`${selector} {`)).split('\n}')[0];
+
+        expect(hero).toContain(use);
+        expect(cards).toContain(use);
+        expect(
+            readFileSync(
+                resolve(
+                    __dirname,
+                    '../../../../../../portal/catalog/feature/src/lib/category-content-view/category-showcase-phone.scss'
+                ),
+                'utf8'
+            )
+        ).toContain(use);
+        // 3R-TEL-FILMS-SAUT-IMPORT-F5: the phone's skeleton comes in place,
+        // no fade over Films' grey cards (a fade from nothing blinked them).
+        expect(rule(hero, '.hero--skeleton.hero--phone')).toContain(
+            'animation: none;'
+        );
+        for (const [mixin, skeleton, card] of [
+            ['track', '.hero__phone-skeleton', '.hero-phone__track'],
+            ['card', '.hero__phone-skeleton-card', '.hero-phone__card'],
+            ['points', '.hero__phone-skeleton-points', '.hero-phone__points'],
+        ]) {
+            expect(rule(hero, skeleton)).toContain(
+                `@include geometry.${mixin};`
+            );
+            expect(rule(cards, card)).toContain(`@include geometry.${mixin};`);
+        }
+        // No size of their own beside the shared box.
+        for (const prop of ['flex:', 'aspect-ratio', 'max-height', 'height:']) {
+            expect(rule(hero, '.hero__phone-skeleton-card')).not.toContain(
+                prop
+            );
+        }
     });
 });

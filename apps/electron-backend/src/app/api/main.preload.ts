@@ -4,6 +4,7 @@ import {
     HOSTED_MIRROR_WATCHED_CHANGED,
     HOSTED_SERVER_ACCESS_CODE,
     HOSTED_SERVER_CONTROL,
+    HOSTED_SERVER_PC_STOPS,
     HOSTED_SERVER_TMDB_KEY,
     type HostedMirrorIncoming,
     type HostedMirrorWatchedChanged,
@@ -22,16 +23,17 @@ import type {
     XtreamCatalogStateCondition,
 } from '@iptvnator/shared/interfaces';
 import type { SourceProbeContext } from '@iptvnator/shared/interfaces';
-import { contextBridge, ipcRenderer, webFrame, webUtils } from 'electron';
+import { contextBridge, ipcRenderer, webUtils } from 'electron';
 import {
     APP_MENU_OPEN,
     ACKNOWLEDGE_PLAYLIST_OPEN_REQUEST,
     ANNOUNCE_PLAYLIST_OPEN_LISTENER,
     OPEN_FILE,
+    DATABASE_CHECK_RUNNING,
     WINDOW_BACK_REQUESTED,
-    WINDOW_GET_ZOOM_LEVEL,
+    WINDOW_FOCUS_APP,
+    WINDOW_MINI_FLOAT_ON_TOP,
     WINDOW_SET_NATIVE_THEME,
-    WINDOW_ZOOM_LEVEL_APPLIED,
     FIREBASE_BACKUP_CONNECT,
     FIREBASE_BACKUP_DISCONNECT,
     FIREBASE_BACKUP_SEND_NOW,
@@ -42,14 +44,6 @@ import {
     FIREBASE_BACKUP_READ_SETTINGS,
     FIREBASE_BACKUP_KEEP_LISTS,
     FIREBASE_BACKUP_READ_LISTS,
-    SOURCE_SYNC_CONNECTION,
-    SOURCE_SYNC_CONFIGURE,
-    SOURCE_SYNC_DISCONNECT,
-    SOURCE_SYNC_FORGET,
-    SOURCE_SYNC_SAVED_CONNECTION,
-    SOURCE_SYNC_REQUEST,
-    SOURCE_SYNC_LOCAL_SOURCES,
-    SOURCE_SYNC_RESUME,
     HEARD_FRENCH_CHANGED_EVENT,
     TMDB_CARD_TITLES_KICK_EVENT,
 } from '@iptvnator/shared/interfaces/ipc-commands';
@@ -57,10 +51,6 @@ import {
     createPreloadPerformanceCapture,
     toPreloadPerformanceTargetMethod,
 } from './preload-performance-capture';
-import {
-    adjustFrameZoomLevel,
-    applyPersistedZoomLevel,
-} from './preload-zoom-level';
 import {
     createXtreamPreloadPerformanceCapture,
     isXtreamPreloadPerformanceCaptureEnabled,
@@ -73,29 +63,25 @@ import type {
     ElectronBridgeBackGestureSource,
     ElectronBridgeDbOperationEvent,
     ElectronBridgeDownloadStartPayload,
+    ElectronDownloadMovePlacement,
     ElectronBridgeCurrentProgramsOptions,
     ElectronBridgeEpgGuideWindow,
     ElectronBridgeEpgLookupOptions,
     ElectronBridgeEpgProgress,
     ElectronBridgePlaybackPositionInput,
-    ElectronBridgePlayerError,
     ElectronBridgePlaylistInput,
     ElectronBridgePlaylistOpenRequest,
     ElectronBridgePlaylistUpsertInput,
-    ElectronBridgeRemoteControlCommand,
-    ElectronBridgeRemoteControlStatus,
     ElectronBridgeTrustOptions,
     ElectronBridgePlaylistFetchOptions,
-    ElectronBridgeWindowState,
     ElectronBridgeXtreamContentStream,
-    ExternalPlayerSession,
     PlaybackPositionData,
-    PlayerContentInfo,
     Playlist,
     PlaylistRefreshEvent,
     PlaylistRefreshPayload,
     PortalDebugEvent,
     Settings,
+    SoundTracksOfTitle,
     TmdbCacheEntry,
     TmdbCacheMediaType,
     TmdbCardTitleCandidate,
@@ -107,6 +93,7 @@ import type {
     CastPlaybackStatus,
     CastStartPayload,
     VodSourcePin,
+    WaitedArrivalNotice,
     XtreamCatalogUpdateRequest,
     XtreamCategory,
     XtreamDetailAnswerWrite,
@@ -120,23 +107,19 @@ import {
 } from '../services/debug-trace';
 import { tmdbCardTitlesStartDelayMs } from '../services/tmdb-card-titles-start';
 import { xtreamDailyUpdateStartDelayMs } from '../services/xtream-daily-update-start';
-import { liveCheckEverywhereDelayMs } from '../services/live-check-everywhere-start';
 
 const PORTAL_DEBUG_EVENT = 'PORTAL_DEBUG_EVENT';
-const EXTERNAL_PLAYER_SESSION_UPDATE = 'EXTERNAL_PLAYER_SESSION_UPDATE';
 const DB_OPERATION_EVENT = 'DB_OPERATION_EVENT';
 const PLAYLIST_REFRESH_EVENT = 'PLAYLIST:REFRESH_EVENT';
-const WINDOW_MINIMIZE = 'WINDOW:MINIMIZE';
-const WINDOW_TOGGLE_MAXIMIZE = 'WINDOW:TOGGLE_MAXIMIZE';
 const WINDOW_TOGGLE_FULLSCREEN = 'WINDOW:TOGGLE_FULLSCREEN';
-const WINDOW_CLOSE = 'WINDOW:CLOSE';
-const WINDOW_GET_STATE = 'WINDOW:GET_STATE';
-const WINDOW_STATE_CHANGED = 'WINDOW:STATE_CHANGED';
 const WINDOW_SET_CLOSE_GUARD = 'WINDOW:SET_CLOSE_GUARD';
 const WINDOW_CONFIRM_CLOSE = 'WINDOW:CONFIRM_CLOSE';
 const WINDOW_CANCEL_CLOSE = 'WINDOW:CANCEL_CLOSE';
 const WINDOW_CLOSE_REQUESTED = 'WINDOW:CLOSE_REQUESTED';
 const WINDOW_HIDDEN_TO_TRAY = 'WINDOW:HIDDEN_TO_TRAY';
+const WAITED_ARRIVAL_NOTICE_SHOW = 'WAITED_ARRIVAL:NOTICE_SHOW';
+const WAITED_ARRIVAL_NOTICE_CLOSE = 'WAITED_ARRIVAL:NOTICE_CLOSE';
+const WAITED_ARRIVAL_NOTICE_CLICKED = 'WAITED_ARRIVAL:NOTICE_CLICKED';
 const PLAYBACK_SET_KEEP_AWAKE = 'PLAYBACK:SET_KEEP_AWAKE';
 
 const dbSaveContentProgressListeners = new Set<
@@ -319,34 +302,20 @@ function wrapElectronApi<T extends object>(api: T): T {
     ) as T;
 }
 
-const frameZoomPorts = {
-    getZoomLevel: () => webFrame.getZoomLevel(),
-    setZoomLevel: (level: number) => webFrame.setZoomLevel(level),
-};
-
 const electronApi: ElectronBridgeApi = {
     onAppMenuAction: createAppMenuListener(ipcRenderer),
-    sourceSyncConnection: () => {
-        const result = ipcRenderer.sendSync(SOURCE_SYNC_CONNECTION);
-        if (result?.error) throw new Error('SOURCE_SYNC.INCOMPATIBLE');
-        return result;
-    },
-    sourceSyncSavedConnection: () =>
-        ipcRenderer.sendSync(SOURCE_SYNC_SAVED_CONNECTION),
-    historyLocalRequest: (request) =>
-        ipcRenderer.invoke('DB_HISTORY_LOCAL', request),
-    favoritesLocalRequest: (request) =>
-        ipcRenderer.invoke('DB_FAVORITES_LOCAL', request),
-    activityLocalRequest: (request) =>
-        ipcRenderer.invoke('DB_ACTIVITY_LOCAL', request),
-    sourceSyncRequest: (request) =>
-        ipcRenderer.invoke(SOURCE_SYNC_REQUEST, request),
     hostedServerControl: (command) =>
         ipcRenderer.invoke(HOSTED_SERVER_CONTROL, command),
     hostedServerAccessCode: () => ipcRenderer.invoke(HOSTED_SERVER_ACCESS_CODE),
     // 3R-TEL-ACTEUR-TMDB-F5: the PC's TMDB key, kept in memory for its phone.
     hostedServerTmdbKey: (key) =>
         ipcRenderer.invoke(HOSTED_SERVER_TMDB_KEY, key),
+    // C407 D: the PC's own stops, kept in memory for its phone; and what it
+    // reads now, when it reads (4-IDEE-13-COMPTE-PLEIN-DIT-TON-TELEPHONE-F1).
+    hostedServerPcStops: (stops, playing) =>
+        playing === undefined
+            ? ipcRenderer.invoke(HOSTED_SERVER_PC_STOPS, stops)
+            : ipcRenderer.invoke(HOSTED_SERVER_PC_STOPS, stops, playing),
     // T3 (C245 b): the phone's accounts, written by the PC page.
     onHostedMirrorIncoming: (callback) => {
         const handler = (
@@ -417,28 +386,12 @@ const electronApi: ElectronBridgeApi = {
     },
     firebaseBackupReadSettings: () =>
         ipcRenderer.invoke(FIREBASE_BACKUP_READ_SETTINGS),
-    // The ⚠ titles and the titles taken off the Home page, kept for the
-    // backup; and those kept in the base, for a new PC.
+    // The titles taken off the Home page, kept for the backup; and those kept
+    // in the base, for a new PC.
     firebaseBackupKeepLists: (lists) =>
         ipcRenderer.invoke(FIREBASE_BACKUP_KEEP_LISTS, lists),
     firebaseBackupReadLists: () =>
         ipcRenderer.invoke(FIREBASE_BACKUP_READ_LISTS),
-    sourceSyncConfigure: (url, token, restart, savedInstanceId) =>
-        ipcRenderer.invoke(
-            SOURCE_SYNC_CONFIGURE,
-            url,
-            token,
-            restart,
-            savedInstanceId
-        ),
-    sourceSyncDisconnect: () => ipcRenderer.invoke(SOURCE_SYNC_DISCONNECT),
-    sourceSyncForget: () => ipcRenderer.invoke(SOURCE_SYNC_FORGET),
-    sourceSyncLocalSources: () => ipcRenderer.invoke(SOURCE_SYNC_LOCAL_SOURCES),
-    onSourceSyncResume: (callback) => {
-        const handler = () => callback();
-        ipcRenderer.on(SOURCE_SYNC_RESUME, handler);
-        return () => ipcRenderer.removeListener(SOURCE_SYNC_RESUME, handler);
-    },
     // The background listening showed or hid a film or series (C142 a).
     onHeardFrenchChanged: (callback) => {
         const handler = () => callback();
@@ -452,34 +405,6 @@ const electronApi: ElectronBridgeApi = {
         ipcRenderer.on(TMDB_CARD_TITLES_KICK_EVENT, handler);
         return () =>
             ipcRenderer.removeListener(TMDB_CARD_TITLES_KICK_EVENT, handler);
-    },
-    // Remote control channel change listener
-    onChannelChange: (
-        callback: (data: { direction: 'up' | 'down' }) => void
-    ) => {
-        const handler = (
-            _event: Electron.IpcRendererEvent,
-            data: { direction: 'up' | 'down' }
-        ) => callback(data);
-        ipcRenderer.on('CHANNEL_CHANGE', handler);
-        return () => ipcRenderer.off('CHANNEL_CHANGE', handler);
-    },
-    onRemoteControlCommand: (
-        callback: (data: ElectronBridgeRemoteControlCommand) => void
-    ) => {
-        const handler = (
-            _event: Electron.IpcRendererEvent,
-            data: ElectronBridgeRemoteControlCommand
-        ) => callback(data);
-        ipcRenderer.on('REMOTE_CONTROL_COMMAND', handler);
-        return () => ipcRenderer.off('REMOTE_CONTROL_COMMAND', handler);
-    },
-    updateRemoteControlStatus: (status: ElectronBridgeRemoteControlStatus) => {
-        ipcRenderer.send('REMOTE_CONTROL_STATUS_UPDATE', status);
-    },
-    // Player error listener
-    onPlayerError: (callback: (data: ElectronBridgePlayerError) => void) => {
-        ipcRenderer.on('player-error', (_event, data) => callback(data));
     },
     onPortalDebugEvent: (callback: (data: PortalDebugEvent) => void) => {
         const handler = (
@@ -503,16 +428,6 @@ const electronApi: ElectronBridgeApi = {
         ) => callback(data);
         ipcRenderer.on('playback-position-update', handler);
         return () => ipcRenderer.off('playback-position-update', handler);
-    },
-    onExternalPlayerSessionUpdate: (
-        callback: (data: ExternalPlayerSession) => void
-    ) => {
-        const handler = (
-            _event: Electron.IpcRendererEvent,
-            data: ExternalPlayerSession
-        ) => callback(data);
-        ipcRenderer.on(EXTERNAL_PLAYER_SESSION_UPDATE, handler);
-        return () => ipcRenderer.off(EXTERNAL_PLAYER_SESSION_UPDATE, handler);
     },
     onDbOperationEvent: (
         callback: (data: ElectronBridgeDbOperationEvent) => void
@@ -560,40 +475,27 @@ const electronApi: ElectronBridgeApi = {
         });
         dbSaveContentProgressListeners.clear();
     },
-    getAppVersion: () => ipcRenderer.invoke('get-app-version'),
     platform: process.platform,
     // No app update commands: Aurora has no automatic updates (Hugo #434,
     // 16 Nov 2026 at 23:35). Without them the renderer shows no update UI.
     showApplicationMenu: () => ipcRenderer.invoke(APP_MENU_OPEN),
     setNativeThemeMode: (mode: 'light' | 'dark' | 'system') =>
         ipcRenderer.invoke(WINDOW_SET_NATIVE_THEME, mode),
-    minimizeWindow: () => ipcRenderer.invoke(WINDOW_MINIMIZE),
-    toggleMaximizeWindow: () => ipcRenderer.invoke(WINDOW_TOGGLE_MAXIMIZE),
+    // 4b-1 b — the mini out of the app: « Ouvrir Aurora », and its pin.
+    focusAppWindow: () => ipcRenderer.invoke(WINDOW_FOCUS_APP),
+    setMiniFloatOnTop: (onTop: boolean) =>
+        ipcRenderer.invoke(WINDOW_MINI_FLOAT_ON_TOP, onTop === true),
     toggleFullScreenWindow: () => ipcRenderer.invoke(WINDOW_TOGGLE_FULLSCREEN),
-    closeWindow: () => ipcRenderer.invoke(WINDOW_CLOSE),
-    // Zoom shortcuts: same frame-bound webFrame route as the restore below;
-    // synchronous, no IPC — persistence reads the level back in main.
-    adjustZoomLevel: (action) => adjustFrameZoomLevel(frameZoomPorts, action),
-    getWindowState: () => ipcRenderer.invoke(WINDOW_GET_STATE),
-    onWindowStateChange: (
-        callback: (state: ElectronBridgeWindowState) => void
-    ) => {
-        const handler = (
-            _event: Electron.IpcRendererEvent,
-            state: ElectronBridgeWindowState
-        ) => callback(state);
-        ipcRenderer.on(WINDOW_STATE_CHANGED, handler);
-        return () => ipcRenderer.off(WINDOW_STATE_CHANGED, handler);
-    },
+    databaseCheckRunning: () => ipcRenderer.invoke(DATABASE_CHECK_RUNNING),
     onWindowBackRequested: (
         callback: (source: ElectronBridgeBackGestureSource) => void
     ) => {
-        // Only the two known sources cross the bridge.
+        // Only the known source crosses the bridge.
         const handler = (
             _event: Electron.IpcRendererEvent,
             source: unknown
         ) => {
-            if (source === 'app-command' || source === 'swipe') {
+            if (source === 'app-command') {
                 callback(source);
             }
         };
@@ -617,6 +519,18 @@ const electronApi: ElectronBridgeApi = {
         const handler = () => callback();
         ipcRenderer.on(WINDOW_HIDDEN_TO_TRAY, handler);
         return () => ipcRenderer.off(WINDOW_HIDDEN_TO_TRAY, handler);
+    },
+    showWaitedArrivalNotice: (notice: WaitedArrivalNotice) =>
+        ipcRenderer.invoke(WAITED_ARRIVAL_NOTICE_SHOW, {
+            title: String(notice?.title ?? ''),
+            body: String(notice?.body ?? ''),
+        }),
+    closeWaitedArrivalNotice: () =>
+        ipcRenderer.invoke(WAITED_ARRIVAL_NOTICE_CLOSE),
+    onWaitedArrivalNoticeClicked: (callback: () => void) => {
+        const handler = () => callback();
+        ipcRenderer.on(WAITED_ARRIVAL_NOTICE_CLICKED, handler);
+        return () => ipcRenderer.off(WAITED_ARRIVAL_NOTICE_CLICKED, handler);
     },
     setPlaybackKeepAwake: (active: boolean) =>
         ipcRenderer.invoke(PLAYBACK_SET_KEEP_AWAKE, active === true),
@@ -670,62 +584,6 @@ const electronApi: ElectronBridgeApi = {
             scopeUrl,
             credentials,
             origin
-        ),
-    openInMpv: (
-        url: string,
-        title: string,
-        thumbnail: string,
-        userAgent: string | undefined,
-        referer?: string,
-        origin?: string,
-        contentInfo?: PlayerContentInfo,
-        startTime?: number,
-        headers?: Record<string, string>,
-        launchId?: string
-    ): Promise<ExternalPlayerSession> =>
-        ipcRenderer.invoke(
-            'OPEN_MPV_PLAYER',
-            url,
-            title,
-            thumbnail,
-            userAgent,
-            referer,
-            origin,
-            contentInfo,
-            startTime,
-            headers,
-            launchId
-        ),
-    openInVlc: (
-        url: string,
-        title: string,
-        thumbnail: string,
-        userAgent: string | undefined,
-        referer?: string,
-        origin?: string,
-        contentInfo?: PlayerContentInfo,
-        startTime?: number,
-        headers?: Record<string, string>,
-        launchId?: string
-    ): Promise<ExternalPlayerSession> =>
-        ipcRenderer.invoke(
-            'OPEN_VLC_PLAYER',
-            url,
-            title,
-            thumbnail,
-            userAgent,
-            referer,
-            origin,
-            contentInfo,
-            startTime,
-            headers,
-            launchId
-        ),
-    closeExternalPlayerSession: (sessionId: string, exact?: boolean) =>
-        ipcRenderer.invoke(
-            'CLOSE_EXTERNAL_PLAYER_SESSION',
-            sessionId,
-            ...(exact ? [true] : [])
         ),
     autoUpdatePlaylists: (
         playlists: Playlist[],
@@ -790,15 +648,8 @@ const electronApi: ElectronBridgeApi = {
         ipcRenderer.invoke('EPG_MAPPING_DELETE', { channelKey }),
     searchEpgChannels: (searchTerm: string, limit?: number) =>
         ipcRenderer.invoke('EPG_CHANNEL_SEARCH', { searchTerm, limit }),
-    setMpvPlayerPath: (mpvPlayerPath: string) =>
-        ipcRenderer.invoke('SET_MPV_PLAYER_PATH', mpvPlayerPath),
-    getExternalPlayerAvailability: (paths?: { mpv?: string; vlc?: string }) =>
-        ipcRenderer.invoke('GET_EXTERNAL_PLAYER_AVAILABILITY', paths),
-    setVlcPlayerPath: (vlcPlayerPath: string) =>
-        ipcRenderer.invoke('SET_VLC_PLAYER_PATH', vlcPlayerPath),
     updateSettings: (settings: Partial<Settings>) =>
         ipcRenderer.invoke('SETTINGS_UPDATE', settings),
-    getAiSettings: () => ipcRenderer.invoke('GET_AI_SETTINGS'),
     cancelSourceProbe: (id: string) =>
         ipcRenderer.invoke('SOURCE_HEALTH_CANCEL', id),
     probeM3uSource: (payload: unknown) =>
@@ -815,6 +666,8 @@ const electronApi: ElectronBridgeApi = {
     }) => ipcRenderer.invoke('STALKER_REQUEST', payload),
     resetHostConnectivityGuard: (url: string) =>
         ipcRenderer.invoke('CONNECTIVITY_GUARD_RESET', { url }),
+    resetAllHostConnectivityGuards: () =>
+        ipcRenderer.invoke('CONNECTIVITY_GUARD_RESET', { all: true }),
     xtreamRequest: (payload: {
         userAgent?: string;
         probe?: SourceProbeContext;
@@ -833,21 +686,14 @@ const electronApi: ElectronBridgeApi = {
         url: string,
         method?: 'GET' | 'HEAD',
         headers?: StreamProbeHeaders,
-        options?: StreamProbeOptions & { probeId?: string }
+        options?: StreamProbeOptions
     ) =>
         ipcRenderer.invoke('STREAM_PROBE_URL', {
             url,
             method,
             ...headers,
             ...(options?.detectEmptyBody ? { detectEmptyBody: true } : {}),
-            ...(options?.probeId ? { probeId: options.probeId } : {}),
-            // C361 a: the ⚠'s probe asks a longer wait.
-            ...(typeof options?.waitMs === 'number'
-                ? { waitMs: options.waitMs }
-                : {}),
         }),
-    cancelStreamProbe: (probeId: string) =>
-        ipcRenderer.invoke('STREAM_PROBE_CANCEL', probeId),
     openAudioRelay: (payload: AudioRelayOpenPayload) =>
         ipcRenderer.invoke('AUDIO_RELAY_OPEN', {
             url: payload.url,
@@ -1011,8 +857,6 @@ const electronApi: ElectronBridgeApi = {
         ipcRenderer.invoke('XTREAM_UPDATE_CATALOG', request),
     // A value, not a method: read here, no IPC before the first card.
     xtreamDailyUpdateStartMs: xtreamDailyUpdateStartDelayMs(),
-    // 3R-T1: a value too, for the same reason.
-    liveCheckEverywhereMs: liveCheckEverywhereDelayMs(),
     dbClearXtreamImportCache: (
         playlistId: string,
         type: 'live' | 'movie' | 'series'
@@ -1066,7 +910,6 @@ const electronApi: ElectronBridgeApi = {
         ipcRenderer.invoke('DB_GET_FAVORITES_FOR_BACKUP', playlistId),
     dbGetFavorites: (playlistId: string) =>
         ipcRenderer.invoke('DB_GET_FAVORITES', playlistId),
-    dbGetGlobalFavorites: () => ipcRenderer.invoke('DB_GET_GLOBAL_FAVORITES'),
     dbGetAllGlobalFavorites: () =>
         ipcRenderer.invoke('DB_GET_ALL_GLOBAL_FAVORITES'),
     dbReorderGlobalFavorites: (
@@ -1163,6 +1006,16 @@ const electronApi: ElectronBridgeApi = {
         ipcRenderer.invoke('DB_GET_XTREAM_DETAIL_ANSWERS', playlistId),
     dbKeepXtreamDetailAnswer: (entry: XtreamDetailAnswerWrite) =>
         ipcRenderer.invoke('DB_KEEP_XTREAM_DETAIL_ANSWER', entry),
+    // The titles heard in French, whose label says « FR »
+    dbGetHeardFrenchTitles: () =>
+        ipcRenderer.invoke('DB_GET_HEARD_FRENCH_TITLES'),
+    // The sound tracks of the film or episode that plays
+    dbNoteSoundTracks: (heard: SoundTracksOfTitle) =>
+        ipcRenderer.invoke('DB_NOTE_SOUND_TRACKS', heard),
+    // The sound tracks of the titles kept, read from their files while
+    // nothing plays
+    readSoundTracks: () => ipcRenderer.invoke('SOUND_TRACKS_READ'),
+    stopReadingSoundTracks: () => ipcRenderer.invoke('SOUND_TRACKS_STOP'),
     // C144 a: the cards' names in French (the renderer's background pass)
     dbGetTmdbCardTitles: (language: string) =>
         ipcRenderer.invoke('DB_GET_TMDB_CARD_TITLES', language),
@@ -1213,6 +1066,8 @@ const electronApi: ElectronBridgeApi = {
         title: string;
         year?: number | null;
         excludePlaylistId?: string | null;
+        keepContentId?: number | null;
+        currentContentId?: number | null;
     }) => ipcRenderer.invoke('DB_FIND_TITLE_SOURCES', request),
     dbGetVodSourcePin: (matchKeys: string[]) =>
         ipcRenderer.invoke('DB_GET_VOD_SOURCE_PIN', matchKeys),
@@ -1277,8 +1132,6 @@ const electronApi: ElectronBridgeApi = {
             playlistId,
             items
         ),
-    dbClearAllPlaybackPositions: (playlistId: string) =>
-        ipcRenderer.invoke('DB_CLEAR_ALL_PLAYBACK_POSITIONS', playlistId),
     dbClearPlaybackPosition: (
         playlistId: string,
         contentXtreamId: number,
@@ -1308,7 +1161,6 @@ const electronApi: ElectronBridgeApi = {
             playlistId,
             items
         ),
-    getLocalIpAddresses: () => ipcRenderer.invoke('get-local-ip-addresses'),
     // Downloads
     downloadsStart: (data: ElectronBridgeDownloadStartPayload) =>
         ipcRenderer.invoke('DOWNLOADS_START', data),
@@ -1320,14 +1172,28 @@ const electronApi: ElectronBridgeApi = {
         ipcRenderer.invoke('DOWNLOADS_RESUME', downloadId, downloadFolder),
     downloadsRetry: (downloadId: number, downloadFolder: string) =>
         ipcRenderer.invoke('DOWNLOADS_RETRY', downloadId, downloadFolder),
+    // 4-22, monter ou descendre un téléchargement (C553 A)
+    downloadsMove: (
+        downloadId: number,
+        placement: ElectronDownloadMovePlacement,
+        downloadFolder: string
+    ) =>
+        ipcRenderer.invoke(
+            'DOWNLOADS_MOVE',
+            downloadId,
+            placement,
+            downloadFolder
+        ),
     downloadsRedownloadMissing: (downloadId: number) =>
         ipcRenderer.invoke('DOWNLOADS_REDOWNLOAD_MISSING', downloadId),
     downloadsRemove: (downloadId: number) =>
         ipcRenderer.invoke('DOWNLOADS_REMOVE', downloadId),
     downloadsGetList: (playlistId?: string) =>
         ipcRenderer.invoke('DOWNLOADS_GET_LIST', playlistId),
-    downloadsSpeedTest: (playlistId?: string) =>
-        ipcRenderer.invoke('DOWNLOADS_SPEED_TEST', playlistId),
+    downloadsSpeedTest: (playlistId?: string, orCatalogue?: boolean) =>
+        ipcRenderer.invoke('DOWNLOADS_SPEED_TEST', playlistId, orCatalogue),
+    downloadsCancelSpeedTest: () =>
+        ipcRenderer.invoke('DOWNLOADS_SPEED_TEST_CANCEL'),
     downloadsDeleteFiles: (downloadIds: number[]) =>
         ipcRenderer.invoke('DOWNLOADS_DELETE_FILES', downloadIds),
     downloadsRemoveFile: (downloadId: number, mode: 'trash' | 'permanent') =>
@@ -1366,26 +1232,5 @@ const electronApi: ElectronBridgeApi = {
     // and `recordingsSchedule`, the renderer's capabilities hide their tab and
     // the guide's « Programmer » (runtime-capabilities.service.ts).
 };
-
-// Restore the app zoom level (issue #1109). Must be webFrame (temporary,
-// frame-bound zoom), not a main-process setZoomLevel: under file:// Chromium
-// keys zoom by full URL, and the app's pushState routing would reset it on
-// the next resize. Applied at DOMContentLoaded, never earlier — see
-// preload-zoom-level.ts for the Linux/Windows ready-to-show trap.
-applyPersistedZoomLevel({
-    requestPersistedZoomLevel: () =>
-        ipcRenderer.sendSync(WINDOW_GET_ZOOM_LEVEL),
-    ...frameZoomPorts,
-    whenDocumentParsed: (apply) => {
-        if (document.readyState === 'loading') {
-            document.addEventListener('DOMContentLoaded', apply, {
-                once: true,
-            });
-        } else {
-            apply();
-        }
-    },
-    notifyApplied: () => ipcRenderer.send(WINDOW_ZOOM_LEVEL_APPLIED),
-});
 
 contextBridge.exposeInMainWorld('electron', wrapElectronApi(electronApi));

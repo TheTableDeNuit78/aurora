@@ -1,15 +1,12 @@
-import { createServer, Server } from 'http';
-import { readFileSync } from 'fs';
+import { createServer, IncomingMessage, Server, ServerResponse } from 'http';
+import { mkdirSync, readFileSync } from 'fs';
 import { basename, join } from 'path';
-import type {
-    ExternalPlayerName,
-    ExternalPlayerSession,
-    PlayerContentInfo,
-} from '@iptvnator/shared/interfaces';
+import type { CDPSession } from '@playwright/test';
 import {
     channelItemByTitle,
     closeElectronApp,
     expect,
+    goToDashboard,
     launchElectronApp,
     LaunchedElectronApp,
     openAddPlaylistDialog,
@@ -23,12 +20,17 @@ import {
     workspaceRoot,
 } from './electron-test-fixtures';
 import { startAndConfirmPlayback } from './playable-stream-fixture';
+import { SYSTEM_CLIPBOARD_LOCK, useSystemClipboard } from './e2e-locks';
+import { takeRendererHeapSnapshot } from './performance/m3u-import-renderer-artifacts';
 
 /**
  * DASH + ClearKey playback in the real Electron runtime — the only automated
  * proof that ClearKey EME works in the packaged `file://` renderer (secure
  * context). Uses the shared offline fixtures from apps/web-e2e/src/fixtures.
  */
+
+// The diagnostics are read back from the machine's clipboard (e2e-locks.ts).
+test.describe.configure({ lock: SYSTEM_CLIPBOARD_LOCK });
 
 const DASH_FIXTURE_DIR = join(workspaceRoot, 'apps/web-e2e/src/fixtures/dash');
 const PLAYBACK_FIXTURE_DIR = join(
@@ -77,14 +79,22 @@ const CLEARKEY_KEY = 'ffeeddccbbaa99887766554433221100';
 
 type DashFixtureServer = {
     close: () => Promise<void>;
+    /** Resolves when the next `?slow=1` manifest request reaches the server. */
+    nextSlowManifest: () => Promise<void>;
     origin: string;
 };
 
+/** How long a `?slow=1` manifest is held back: long enough for a zap to land
+ * while Shaka's load() still waits for it, short enough to never hang. */
+const SLOW_MANIFEST_MS = 4_000;
+
 /** Serves the explicit offline fixture allowlist with HTTP Range support
- * (Shaka fetches init segments and the sidx via byte ranges). */
+ * (Shaka fetches init segments and the sidx via byte ranges). A manifest
+ * asked with `?slow=1` is answered after {@link SLOW_MANIFEST_MS}. */
 async function startDashFixtureServer(): Promise<DashFixtureServer> {
+    const slowWaiters: (() => void)[] = [];
     const server: Server = createServer((request, response) => {
-        const pathname = (request.url ?? '').split('?')[0];
+        const [pathname, query = ''] = (request.url ?? '').split('?');
         const fileName = basename(pathname);
         const fixture = FIXTURE_FILES.get(fileName);
         if (!fixture) {
@@ -92,38 +102,20 @@ async function startDashFixtureServer(): Promise<DashFixtureServer> {
             response.end('not found');
             return;
         }
-        let body: Buffer;
-        try {
-            body = readFileSync(fixture.path);
-        } catch {
-            response.writeHead(404);
-            response.end('not found');
+        if (
+            fileName === 'clearkey.mpd' &&
+            new URLSearchParams(query).get('slow') === '1'
+        ) {
+            slowWaiters.shift()?.();
+            const timer = setTimeout(() => {
+                if (!response.destroyed) {
+                    serveFixture(request, response, fixture);
+                }
+            }, SLOW_MANIFEST_MS);
+            response.once('close', () => clearTimeout(timer));
             return;
         }
-
-        const range = /bytes=(\d+)-(\d+)?/.exec(request.headers.range ?? '');
-        if (!range) {
-            response.writeHead(200, {
-                'Content-Type': fixture.contentType,
-                'Accept-Ranges': 'bytes',
-                'Access-Control-Allow-Origin': '*',
-                'Content-Length': body.length,
-            });
-            response.end(body);
-            return;
-        }
-
-        const start = Number(range[1]);
-        const end = range[2] ? Number(range[2]) : body.length - 1;
-        const chunk = body.subarray(start, end + 1);
-        response.writeHead(206, {
-            'Content-Type': fixture.contentType,
-            'Accept-Ranges': 'bytes',
-            'Access-Control-Allow-Origin': '*',
-            'Content-Range': `bytes ${start}-${end}/${body.length}`,
-            'Content-Length': chunk.length,
-        });
-        response.end(chunk);
+        serveFixture(request, response, fixture);
     });
 
     await new Promise<void>((resolvePromise, reject) => {
@@ -140,8 +132,14 @@ async function startDashFixtureServer(): Promise<DashFixtureServer> {
 
     return {
         origin: `http://127.0.0.1:${address.port}`,
+        nextSlowManifest: () =>
+            new Promise<void>((resolvePromise) =>
+                slowWaiters.push(resolvePromise)
+            ),
         close: () =>
             new Promise<void>((resolvePromise, reject) => {
+                // A held-back manifest must not keep the server open.
+                server.closeAllConnections();
                 server.close((error) =>
                     error ? reject(error) : resolvePromise()
                 );
@@ -149,9 +147,48 @@ async function startDashFixtureServer(): Promise<DashFixtureServer> {
     };
 }
 
-function buildDashPlaylist(origin: string): string {
+function serveFixture(
+    request: IncomingMessage,
+    response: ServerResponse,
+    fixture: PlaybackFixture
+): void {
+    let body: Buffer;
+    try {
+        body = readFileSync(fixture.path);
+    } catch {
+        response.writeHead(404);
+        response.end('not found');
+        return;
+    }
+
+    const range = /bytes=(\d+)-(\d+)?/.exec(request.headers.range ?? '');
+    if (!range) {
+        response.writeHead(200, {
+            'Content-Type': fixture.contentType,
+            'Accept-Ranges': 'bytes',
+            'Access-Control-Allow-Origin': '*',
+            'Content-Length': body.length,
+        });
+        response.end(body);
+        return;
+    }
+
+    const start = Number(range[1]);
+    const end = range[2] ? Number(range[2]) : body.length - 1;
+    const chunk = body.subarray(start, end + 1);
+    response.writeHead(206, {
+        'Content-Type': fixture.contentType,
+        'Accept-Ranges': 'bytes',
+        'Access-Control-Allow-Origin': '*',
+        'Content-Range': `bytes ${start}-${end}/${body.length}`,
+        'Content-Length': chunk.length,
+    });
+    response.end(chunk);
+}
+
+function buildClearKeyLicense(): string {
     // Regression for #1466: ordinary Base64 includes + and / in this key.
-    const license = JSON.stringify({
+    return JSON.stringify({
         keys: [
             {
                 kty: 'oct',
@@ -161,6 +198,10 @@ function buildDashPlaylist(origin: string): string {
         ],
         type: 'temporary',
     });
+}
+
+function buildDashPlaylist(origin: string): string {
+    const license = buildClearKeyLicense();
     return [
         '#EXTM3U',
         '#EXTINF:-1 tvg-id="ck-dash" group-title="DASH",ClearKey DASH',
@@ -191,272 +232,144 @@ async function importDashPlaylistFromText(
     await waitForM3uCatalog(app.mainWindow);
 }
 
-type ExternalPlayerIpcArguments = [
-    url: string,
-    title: string,
-    thumbnail: string | undefined,
-    userAgent: string | undefined,
-    referer: string | undefined,
-    origin: string | undefined,
-    contentInfo: PlayerContentInfo | undefined,
-    startTime: number | undefined,
-    headers: Record<string, string> | undefined,
-];
+/** Two DASH channels: one whose manifest is held back (a zap lands while
+ * Shaka's load() still waits for it), one that plays at once. */
+function buildZappingPlaylist(origin: string): string {
+    const license = buildClearKeyLicense();
+    return [
+        '#EXTM3U',
+        '#EXTINF:-1 tvg-id="ck-dash" group-title="DASH",ClearKey DASH',
+        '#KODIPROP:inputstream.adaptive.license_type=clearkey',
+        `#KODIPROP:inputstream.adaptive.license_key=${license}`,
+        `${origin}/clearkey.mpd`,
+        '#EXTINF:-1 tvg-id="ck-dash-slow" group-title="DASH",ClearKey DASH slow',
+        '#KODIPROP:inputstream.adaptive.license_type=clearkey',
+        `#KODIPROP:inputstream.adaptive.license_key=${license}`,
+        `${origin}/clearkey.mpd?slow=1`,
+    ].join('\n');
+}
 
-type CapturedExternalPlayerLaunch = {
-    args: ExternalPlayerIpcArguments;
-    player: ExternalPlayerName;
-};
+/** Media objects that a destroyed player must release. `MediaSource` covers
+ * `ManagedMediaSource` (same prototype chain). */
+const RELEASED_MEDIA_PROTOTYPES = [
+    'MediaSource',
+    'SourceBuffer',
+    'MediaKeySession',
+] as const;
 
-type PlaybackRecommendationCaptureSnapshot = {
-    closed: string[];
-    completed: number;
-    launches: CapturedExternalPlayerLaunch[];
-    released: boolean;
-};
+type ReleasedMediaCounts = Record<
+    (typeof RELEASED_MEDIA_PROTOTYPES)[number],
+    number
+>;
 
-type PlaybackRecommendationCaptureState =
-    PlaybackRecommendationCaptureSnapshot & {
-        releaseFirstResponse: (() => void) | undefined;
-        sessions: Record<string, ExternalPlayerSession>;
-        waitForFirstResponse: Promise<void>;
-    };
-
-async function installPlaybackRecommendationLaunchCapture(
-    app: LaunchedElectronApp
-): Promise<void> {
-    await app.electronApp.evaluate(({ ipcMain }) => {
-        let releaseFirstResponse: (() => void) | undefined;
-        const waitForFirstResponse = new Promise<void>((resolve) => {
-            releaseFirstResponse = resolve;
+/** Live instances in the renderer heap after two full garbage collections
+ * (`Runtime.queryObjects` walks the heap; it would also list garbage that
+ * was not collected yet). */
+async function countLiveMediaObjects(
+    session: CDPSession
+): Promise<ReleasedMediaCounts> {
+    await session.send('HeapProfiler.enable');
+    await session.send('HeapProfiler.collectGarbage');
+    await session.send('HeapProfiler.collectGarbage');
+    const counts = {} as ReleasedMediaCounts;
+    for (const name of RELEASED_MEDIA_PROTOTYPES) {
+        const { result: prototype } = await session.send('Runtime.evaluate', {
+            expression: `${name}.prototype`,
         });
-        const state: PlaybackRecommendationCaptureState = {
-            closed: [],
-            completed: 0,
-            launches: [],
-            released: false,
-            releaseFirstResponse,
-            sessions: {},
-            waitForFirstResponse,
-        };
-        const globalRef = globalThis as typeof globalThis & {
-            __playbackRecommendationCapture?: PlaybackRecommendationCaptureState;
-        };
-        globalRef.__playbackRecommendationCapture = state;
-
-        const captureLaunch =
-            (player: ExternalPlayerName) =>
-            async (
-                rawEvent: unknown,
-                url: string,
-                title: string,
-                thumbnail?: string,
-                userAgent?: string,
-                referer?: string,
-                origin?: string,
-                contentInfo?: PlayerContentInfo,
-                startTime?: number,
-                headers?: Record<string, string>
-            ) => {
-                const invocation = state.launches.push({
-                    args: [
-                        url,
-                        title,
-                        thumbnail,
-                        userAgent,
-                        referer,
-                        origin,
-                        contentInfo,
-                        startTime,
-                        headers,
-                    ],
-                    player,
-                });
-                const now = new Date().toISOString();
-                const id = `e2e-recommended-${player}-${invocation}`;
-                const event = rawEvent as {
-                    sender: {
-                        send: (
-                            channel: string,
-                            session: ExternalPlayerSession
-                        ) => void;
-                    };
-                };
-                const launching: ExternalPlayerSession = {
-                    canClose: true,
-                    id,
-                    player,
-                    startedAt: now,
-                    status: 'launching',
-                    streamUrl: url,
-                    thumbnail: thumbnail ?? null,
-                    title,
-                    updatedAt: now,
-                };
-                state.sessions[id] = launching;
-                event.sender.send('EXTERNAL_PLAYER_SESSION_UPDATE', launching);
-
-                if (invocation === 1 && !state.released) {
-                    await state.waitForFirstResponse;
-                }
-
-                state.completed += 1;
-                const completed: ExternalPlayerSession = {
-                    ...launching,
-                    canClose: player === 'mpv',
-                    error:
-                        player === 'vlc'
-                            ? 'E2E player launch failed'
-                            : undefined,
-                    player,
-                    status: player === 'mpv' ? 'opened' : 'error',
-                    updatedAt: new Date().toISOString(),
-                };
-                state.sessions[id] = completed;
-                event.sender.send('EXTERNAL_PLAYER_SESSION_UPDATE', completed);
-                return completed;
-            };
-
-        ipcMain.removeHandler('OPEN_MPV_PLAYER');
-        ipcMain.removeHandler('OPEN_VLC_PLAYER');
-        ipcMain.handle('OPEN_MPV_PLAYER', captureLaunch('mpv'));
-        ipcMain.handle('OPEN_VLC_PLAYER', captureLaunch('vlc'));
-        ipcMain.removeHandler('CLOSE_EXTERNAL_PLAYER_SESSION');
-        ipcMain.handle(
-            'CLOSE_EXTERNAL_PLAYER_SESSION',
-            (rawEvent: unknown, sessionId: string) => {
-                const session = state.sessions[sessionId];
-                if (!session) return null;
-                const closed: ExternalPlayerSession = {
-                    ...session,
-                    canClose: false,
-                    status: 'closed',
-                    updatedAt: new Date().toISOString(),
-                };
-                state.closed.push(sessionId);
-                state.sessions[sessionId] = closed;
-                const event = rawEvent as {
-                    sender: {
-                        send: (
-                            channel: string,
-                            update: ExternalPlayerSession
-                        ) => void;
-                    };
-                };
-                event.sender.send('EXTERNAL_PLAYER_SESSION_UPDATE', closed);
-                return closed;
-            }
-        );
-    });
-}
-
-async function getPlaybackRecommendationCapture(
-    app: LaunchedElectronApp
-): Promise<PlaybackRecommendationCaptureSnapshot> {
-    return app.electronApp.evaluate(() => {
-        const globalRef = globalThis as typeof globalThis & {
-            __playbackRecommendationCapture?: PlaybackRecommendationCaptureState;
-        };
-        const capture = globalRef.__playbackRecommendationCapture;
-        if (!capture) {
-            throw new Error(
-                'Playback recommendation capture is not installed.'
-            );
+        if (!prototype.objectId) {
+            throw new Error(`renderer-has-no-${name}`);
         }
-        return {
-            closed: capture.closed,
-            completed: capture.completed,
-            launches: capture.launches,
-            released: capture.released,
-        };
-    });
+        const { objects } = await session.send('Runtime.queryObjects', {
+            prototypeObjectId: prototype.objectId,
+        });
+        const { result } = await session.send('Runtime.callFunctionOn', {
+            objectId: objects.objectId,
+            functionDeclaration: 'function () { return this.length; }',
+            returnByValue: true,
+        });
+        await session.send('Runtime.releaseObject', {
+            objectId: prototype.objectId,
+        });
+        if (objects.objectId) {
+            await session.send('Runtime.releaseObject', {
+                objectId: objects.objectId,
+            });
+        }
+        counts[name] = Number(result.value);
+    }
+    return counts;
 }
 
-async function releasePlaybackRecommendationCapture(
-    app: LaunchedElectronApp
+/** With AURORA_MEMLAB_DIR set, keeps a renderer heap snapshot for
+ * `memlab find-leaks --baseline --target --final` (each leak is then judged
+ * on its retainer chain, never on the count alone). */
+async function keepHeapSnapshotForMemlab(
+    session: CDPSession,
+    name: 'baseline' | 'target' | 'final'
 ): Promise<void> {
-    await app.electronApp.evaluate(() => {
-        const globalRef = globalThis as typeof globalThis & {
-            __playbackRecommendationCapture?: PlaybackRecommendationCaptureState;
-        };
-        const capture = globalRef.__playbackRecommendationCapture;
-        if (!capture || capture.released) {
-            return;
-        }
-        capture.released = true;
-        capture.releaseFirstResponse?.();
-        capture.releaseFirstResponse = undefined;
-    });
+    const dir = process.env['AURORA_MEMLAB_DIR'];
+    if (!dir) {
+        return;
+    }
+    mkdirSync(dir, { recursive: true });
+    await takeRendererHeapSnapshot(session, join(dir, `${name}.heapsnapshot`));
 }
 
-for (const configuredPlayer of ['html5']) {
-    test(`@electron @dash ClearKey reopens from recent and favorites collections with ${configuredPlayer}`, async ({
-        dataDir,
-    }) => {
-        const fixtureServer = await startDashFixtureServer();
-        const app = await launchElectronApp(dataDir);
-        const page = app.mainWindow;
-        try {
-            await importDashPlaylistFromText(
-                app,
-                buildDashPlaylist(fixtureServer.origin)
-            );
-            const channel = channelItemByTitle(page, 'ClearKey DASH').first();
-            // Recent history records the channel once it has really played.
-            await startAndConfirmPlayback(page, () => channel.click());
-            await channel.locator('.favorite-button').click();
-            // The registry's star (C99 A: no icon font, so no ligature text).
-            await expect(
-                channel.locator('.favorite-button mat-icon')
-            ).toHaveAttribute('data-mat-icon-name', 'star');
-
-            for (const openCollection of [
-                openPlaylistRecent,
-                openPlaylistFavorites,
-                openGlobalRecent,
-                openGlobalFavorites,
-            ]) {
-                await openCollection(page);
-                if (
-                    openCollection === openGlobalRecent ||
-                    openCollection === openGlobalFavorites
-                ) {
-                    await switchUnifiedCollectionScope(page, 'All playlists');
-                }
-                const collection = page.locator('app-unified-live-tab');
-                await channelItemByTitle(page, 'ClearKey DASH').first().click();
-                const video = collection
-                    .locator('app-web-player-view video')
-                    .first();
-                await expect(video).toBeVisible();
-                await expect
-                    .poll(
-                        () =>
-                            video.evaluate(
-                                (element: HTMLVideoElement) =>
-                                    element.currentTime
-                            ),
-                        { timeout: 20_000 }
-                    )
-                    .toBeGreaterThan(0.5);
-                await expect(
-                    page.getByTestId('playback-diagnostic-banner')
-                ).toBeHidden();
-            }
-        } finally {
-            await closeElectronApp(app);
-            await fixtureServer.close();
-        }
-    });
-}
-
-test('@electron @dash ClearKey DASH shows no MPV or VLC card, transferable or not', async ({
+/**
+ * One launch, two playlists. First the zaps, in an app that has played
+ * nothing: a zap that lands while a DASH manifest is still loading makes
+ * `player.destroy()` interrupt `load()` (ShakaVideoSession teardown). Before
+ * Shaka 5.2.17 the interrupted unload skipped its cleanup and kept the
+ * MediaSource and its buffered media alive (shaka-player #10928, #10886).
+ * Ten such zaps, then the dashboard: no more media objects may stay alive
+ * than before them, and the channel zapped to must really play every time.
+ */
+test('@electron @dash ClearKey DASH: zapping during a load releases every media object, no MPV or VLC card shows, transferable or not, and it reopens from recent and favorites collections with html5', async ({
     dataDir,
 }) => {
+    test.setTimeout(240_000);
     const fixtureServer = await startDashFixtureServer();
     const app = await launchElectronApp(dataDir);
-
+    const page = app.mainWindow;
     try {
+        const session = await page.context().newCDPSession(page);
+        await importDashPlaylistFromText(
+            app,
+            buildZappingPlaylist(fixtureServer.origin)
+        );
+        const before = await countLiveMediaObjects(session);
+        await keepHeapSnapshotForMemlab(session, 'baseline');
+
+        const video = page.locator('app-web-player-view video').first();
+        for (let zap = 0; zap < 10; zap += 1) {
+            const slowManifestAsked = fixtureServer.nextSlowManifest();
+            await channelItemByTitle(page, 'ClearKey DASH slow')
+                .first()
+                .click();
+            // The held-back manifest reached the server: attach() is done
+            // and load() is waiting for it.
+            await slowManifestAsked;
+            await channelItemByTitle(page, 'ClearKey DASH').first().click();
+            await expect
+                .poll(
+                    () =>
+                        video.evaluate(
+                            (element: HTMLVideoElement) => element.currentTime
+                        ),
+                    { timeout: 20_000 }
+                )
+                .toBeGreaterThan(0.5);
+        }
+        await keepHeapSnapshotForMemlab(session, 'target');
+
+        await goToDashboard(page);
+        await expect(page.locator('app-web-player-view video')).toHaveCount(0);
+        const after = await countLiveMediaObjects(session);
+        await keepHeapSnapshotForMemlab(session, 'final');
+        expect(after).toEqual(before);
+        await session.detach();
+
+        // The diagnostics, on the second playlist.
         const unsupportedFixtureResponse = await app.mainWindow.evaluate(
             async (url) => {
                 const response = await fetch(url);
@@ -490,9 +403,6 @@ test('@electron @dash ClearKey DASH shows no MPV or VLC card, transferable or no
         await channelItemByTitle(app.mainWindow, 'ClearKey DASH')
             .first()
             .click();
-        const video = app.mainWindow
-            .locator('app-web-player-view video')
-            .first();
         await expect(video).toBeVisible({ timeout: 15_000 });
         await expect
             .poll(
@@ -545,6 +455,7 @@ test('@electron @dash ClearKey DASH shows no MPV or VLC card, transferable or no
             name: 'Copy diagnostics',
             exact: true,
         });
+        await useSystemClipboard(app.mainWindow);
         await copyDiagnostic.click();
         await expect(
             banner.getByTestId('playback-copy-diagnostic-status')
@@ -567,7 +478,6 @@ test('@electron @dash ClearKey DASH shows no MPV or VLC card, transferable or no
             expect(drmReport).not.toContain(secret);
         }
 
-        await installPlaybackRecommendationLaunchCapture(app);
         await channelItemByTitle(app.mainWindow, 'Unsupported MKV')
             .first()
             .click();
@@ -596,9 +506,8 @@ test('@electron @dash ClearKey DASH shows no MPV or VLC card, transferable or no
         });
         expect(mkvReport).not.toHaveProperty('runtimeSupport');
 
-        // 3R-LECTEURS-HTML5-SEUL-F5: a transferable source, the managed
-        // players available — still no MPV or VLC card; the retry card
-        // (`playback-retry`) alone (no other source), and nothing launched.
+        // 3R-LECTEURS-HTML5-SEUL-F5: a transferable source — still no MPV or
+        // VLC card; the retry card (`playback-retry`) alone (no other source).
         const mpvFallback = banner.locator(
             '[data-test-id="playback-fallback-mpv"]'
         );
@@ -619,14 +528,50 @@ test('@electron @dash ClearKey DASH shows no MPV or VLC card, transferable or no
         await expect(
             banner.getByTestId('playback-alternative-sources')
         ).toHaveCount(0);
-        expect(await getPlaybackRecommendationCapture(app)).toEqual({
-            closed: [],
-            completed: 0,
-            launches: [],
-            released: false,
-        });
+
+        // Recent and favorites, this playlist's and everyone's.
+        const channel = channelItemByTitle(page, 'ClearKey DASH').first();
+        // Recent history records the channel once it has really played.
+        await startAndConfirmPlayback(page, () => channel.click());
+        await channel.locator('.favorite-button').click();
+        // The registry's star (C99 A: no icon font, so no ligature text).
+        await expect(
+            channel.locator('.favorite-button mat-icon')
+        ).toHaveAttribute('data-mat-icon-name', 'star');
+
+        for (const openCollection of [
+            openPlaylistRecent,
+            openPlaylistFavorites,
+            openGlobalRecent,
+            openGlobalFavorites,
+        ]) {
+            await openCollection(page);
+            if (
+                openCollection === openGlobalRecent ||
+                openCollection === openGlobalFavorites
+            ) {
+                await switchUnifiedCollectionScope(page, 'All playlists');
+            }
+            const collection = page.locator('app-unified-live-tab');
+            await channelItemByTitle(page, 'ClearKey DASH').first().click();
+            const video = collection
+                .locator('app-web-player-view video')
+                .first();
+            await expect(video).toBeVisible();
+            await expect
+                .poll(
+                    () =>
+                        video.evaluate(
+                            (element: HTMLVideoElement) => element.currentTime
+                        ),
+                    { timeout: 20_000 }
+                )
+                .toBeGreaterThan(0.5);
+            await expect(
+                page.getByTestId('playback-diagnostic-banner')
+            ).toBeHidden();
+        }
     } finally {
-        await releasePlaybackRecommendationCapture(app).catch(() => undefined);
         await closeElectronApp(app);
         await fixtureServer.close();
     }

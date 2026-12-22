@@ -17,12 +17,15 @@ import {
     ChangeDetectionStrategy,
 } from '@angular/core';
 import {
+    InlinePlaybackPlayer,
     type PlaybackDiagnostic,
     type PlaybackDiagnosticCode,
-    type PlaybackFallbackRequest,
-    type PlaybackRecommendationTarget,
 } from '@iptvnator/playback/util';
-import { RuntimeCapabilitiesService, SettingsStore } from '@iptvnator/services';
+import {
+    NetworkStatusService,
+    RuntimeCapabilitiesService,
+    SettingsStore,
+} from '@iptvnator/services';
 import { PlaybackHistoryGate } from '@iptvnator/playback/data-access';
 import {
     VideoPlayer,
@@ -57,12 +60,9 @@ import { WebPlayerLiveAutoFormat } from './web-player-live-auto-format';
 import { whenOnline } from './web-player-online';
 import { WebPlayerRecoveryController } from './web-player-recovery-controller';
 import { provideWebPlayerResumeOffer } from './web-player-resume-offer';
-import {
-    isPlaybackExternallyTransferable,
-    toInlinePlaybackPlayer,
-} from './web-player-recovery-policy';
-import { createWebPlayerSelectedPlayer } from './web-player-selected-player';
+import { isPlaybackExternallyTransferable } from './web-player-recovery-policy';
 import { provideWebPlayerSharedControls } from './web-player-shared-controls';
+import { provideWebPlayerSoundsHeard } from './web-player-sounds-heard';
 import { providePlayerTitleMemory } from './web-player-title-memory';
 
 @Component({
@@ -81,6 +81,8 @@ import { providePlayerTitleMemory } from './web-player-title-memory';
         providePlayerTitleMemory(() => WebPlayerViewComponent),
         // « Recommencer depuis le début » after a resume (C143 a).
         provideWebPlayerResumeOffer(() => WebPlayerViewComponent),
+        // A French sound heard ranges the title in French.
+        provideWebPlayerSoundsHeard(() => WebPlayerViewComponent),
     ],
     changeDetection: ChangeDetectionStrategy.OnPush,
     encapsulation: ViewEncapsulation.None,
@@ -100,7 +102,7 @@ export class WebPlayerViewComponent implements OnDestroy {
      */
     readonly fullscreenSurface: HTMLElement = inject(ElementRef<HTMLElement>)
         .nativeElement;
-    /** Its `supportsManagedExternalPlayers` is read by the template. */
+    /** Its `isElectron` is read by the template (the panel's `isDesktop`). */
     protected readonly runtime = inject(RuntimeCapabilitiesService);
     private readonly settingsStore = inject(SettingsStore);
     private readonly recoverySession = new PlaybackRecoverySession();
@@ -117,7 +119,6 @@ export class WebPlayerViewComponent implements OnDestroy {
     readonly playback = input<ResolvedPortalPlayback | null>(null);
     readonly startTime = input(0);
     readonly volume = input(1);
-    readonly playerOverride = input<VideoPlayer | null>(null);
     readonly seriesNavigation = input<SeriesPlaybackNavigation | null>(null);
     readonly mediaTitle = input<PlayerMediaTitle | null>(null);
     /** Next episode for the shared controls' "Up next" card; series hosts only. */
@@ -133,7 +134,6 @@ export class WebPlayerViewComponent implements OnDestroy {
     readonly providerSilent = input(false);
 
     readonly timeUpdate = output<PlayerTimeUpdate>();
-    readonly externalFallbackRequested = output<PlaybackFallbackRequest>();
     readonly alternativeSourceRequested = output<string>();
     readonly sourceCheckRequested = output<string>();
     readonly playbackFailed = output<PlaybackDiagnosticCode>();
@@ -163,12 +163,13 @@ export class WebPlayerViewComponent implements OnDestroy {
      */
     readonly channel = signal<Channel | undefined>(undefined);
 
-    // Follows the saved player live; see createWebPlayerSelectedPlayer.
-    readonly selectedPlayer = createWebPlayerSelectedPlayer({
-        override: this.playerOverride,
-        saved: () => this.settingsStore.player?.(),
-        temporary: this.recoverySession.temporaryPlayerOverride,
-    });
+    /**
+     * The player the settings keep, read live rather than once at mount.
+     * HTML5 is the one there is (3R-LECTEURS-HTML5-SEUL-F5).
+     */
+    readonly selectedPlayer = computed<VideoPlayer>(
+        () => this.settingsStore.player?.() ?? VideoPlayer.Html5Player
+    );
     private readonly liveAutoFormat = new WebPlayerLiveAutoFormat({
         playback: this.playback,
         sessionKey: this.playbackSessionKey,
@@ -202,6 +203,7 @@ export class WebPlayerViewComponent implements OnDestroy {
     readonly playbackExternallyTransferable = computed(() =>
         isPlaybackExternallyTransferable(this.resolvedPlayback())
     );
+    private readonly network = inject(NetworkStatusService);
     private readonly recovery = new WebPlayerRecoveryController({
         recoverySession: this.recoverySession,
         applicationHandoff: this.applicationHandoff,
@@ -213,9 +215,9 @@ export class WebPlayerViewComponent implements OnDestroy {
         reloadToken: this.reloadToken,
         playbackApplicationToken: this.playbackApplicationToken,
         resolvedIsLive: this.resolvedIsLive,
-        playbackExternallyTransferable: this.playbackExternallyTransferable,
         alternativeSourceCount: () => this.alternativeSources().length,
         tryAutoLiveFormat: (issue) => this.liveAutoFormat.tryFallback(issue),
+        offline: () => !this.network.check(),
         emitPlaybackFailed: (code) => {
             this.noteAnswer();
             this.playbackFailed.emit(code);
@@ -270,8 +272,8 @@ export class WebPlayerViewComponent implements OnDestroy {
         whenOnline(() => this.retryFailedPlayback(true));
         effect(() => this.activity.begin(this.playback()));
         effect(() => {
-            // Session sync may clear a temporary player override. Run it before
-            // tracking intent so that reset is folded into this application.
+            // Run the session sync before tracking intent, so that a new
+            // session's reset is folded into this application.
             this.recovery.syncSession();
             if (this.liveAutoFormat.pending()) return;
             void this.recovery.diagnosticIntentToken();
@@ -281,17 +283,10 @@ export class WebPlayerViewComponent implements OnDestroy {
             );
             const token = this.playbackApplicationToken();
             const playback = untracked(this.resolvedPlayback);
-            const selectedPlayer = untracked(this.selectedPlayer);
-            const target = toInlinePlaybackPlayer(selectedPlayer);
             this.channel.set(undefined);
             this.recovery.clearDiagnostic();
-            if (target === null) {
-                this.applicationHandoff.release();
-                this.recoverySession.clearPlaybackBinding();
-                return;
-            }
             const binding = untracked(() =>
-                this.recoverySession.beginPlayback(target)
+                this.recoverySession.beginPlayback(InlinePlaybackPlayer.Html5)
             );
             this.applicationHandoff.apply(
                 playback,
@@ -365,10 +360,6 @@ export class WebPlayerViewComponent implements OnDestroy {
         token = this.playbackApplicationToken()
     ): boolean {
         return !!binding && this.applicationHandoff.owns(binding, token);
-    }
-
-    requestRecommendedPlayer(target: PlaybackRecommendationTarget): void {
-        this.recovery.requestRecommendedPlayer(target);
     }
 
     retryPlayback(): void {

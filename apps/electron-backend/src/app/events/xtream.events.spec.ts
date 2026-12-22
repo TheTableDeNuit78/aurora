@@ -4,6 +4,8 @@ import {
     XTREAM_CANCEL_SESSION,
     buildHostConnectivityFastFailMessage,
 } from '@iptvnator/shared/interfaces';
+import { HOST_UNREACHABLE_MESSAGE } from '@iptvnator/shared/interfaces/host-unreachable';
+import { PROVIDER_HTTP_ERROR_MESSAGE } from '@iptvnator/shared/interfaces/provider-http-error';
 
 const registeredHandlers = new Map<string, (...args: unknown[]) => unknown>();
 const axiosMock = Object.assign(jest.fn(), {
@@ -85,7 +87,7 @@ describe('XtreamEvents session cancellation', () => {
     });
 
     it.each([false, true])(
-        'returns structured refused-port evidence (redirected=%s)',
+        'returns the same refused-port evidence, redirected or not (redirected=%s)',
         async (redirected) => {
             if (redirected)
                 axiosMock.mockResolvedValueOnce({
@@ -107,11 +109,8 @@ describe('XtreamEvents session cancellation', () => {
                     connectionTest: true,
                 }
             );
-            expect(result).toMatchObject({
-                connectionFailure: {
-                    kind: 'connection',
-                    canTryHttp: !redirected,
-                },
+            expect(result).toHaveProperty('connectionFailure', {
+                kind: 'connection',
             });
             expect(JSON.stringify(result)).not.toContain('secret');
             expect(JSON.stringify(result)).not.toContain('private credentials');
@@ -139,14 +138,11 @@ describe('XtreamEvents session cancellation', () => {
                     connectionTest: true,
                 }
             );
-            expect(result).toMatchObject({
-                connectionFailure: {
-                    kind:
-                        code === 'UNABLE_TO_VERIFY_LEAF_SIGNATURE'
-                            ? 'tls'
-                            : 'connection',
-                    canTryHttp: code === 'ECONNREFUSED',
-                },
+            expect(result).toHaveProperty('connectionFailure', {
+                kind:
+                    code === 'UNABLE_TO_VERIFY_LEAF_SIGNATURE'
+                        ? 'tls'
+                        : 'connection',
             });
             expect(JSON.stringify(result)).not.toContain('private address');
         }
@@ -171,7 +167,6 @@ describe('XtreamEvents session cancellation', () => {
             );
             expect(result).toHaveProperty('connectionFailure', {
                 kind: 'connection',
-                canTryHttp: false,
             });
             expect(axiosMock).toHaveBeenCalledTimes(requests);
             expect(JSON.stringify(result)).not.toContain('secret');
@@ -235,7 +230,7 @@ describe('XtreamEvents session cancellation', () => {
         }
     );
 
-    it('returns the provider HTTP error without enabling fallback', async () => {
+    it('returns the provider HTTP error with its status alone', async () => {
         axiosMock.mockResolvedValueOnce({
             status: 403,
             statusText: 'Forbidden',
@@ -247,9 +242,7 @@ describe('XtreamEvents session cancellation', () => {
                 {},
                 { url: 'https://example.com', params: {}, connectionTest: true }
             )
-        ).toMatchObject({
-            connectionFailure: { kind: 'http', status: 403, canTryHttp: false },
-        });
+        ).toHaveProperty('connectionFailure', { kind: 'http', status: 403 });
     });
 
     it.each([
@@ -703,6 +696,180 @@ describe('XtreamEvents expected outcomes', () => {
             expect(consoleWarnSpy).not.toHaveBeenCalled();
         }
     );
+
+    // 3R-BANDEAU-XTREAM-TECHNIQUE-F4 (the 4th window, 10 Dec 2026, seen in
+    // the packaged app): a film card opened with the provider down showed
+    // « Échec de la requête Xtream : Échec de la connexion au serveur Xtream »
+    // — the renderer read `[object Object]`, all Electron hands it of a
+    // rejection (its `toString()`), for each failure before the guard opens.
+    describe('a portal that let no connection in', () => {
+        it.each([
+            ['refused', 'ECONNREFUSED', 'connect ECONNREFUSED 10.0.0.1:8080'],
+            [
+                'a name gone',
+                'ENOTFOUND',
+                'getaddrinfo ENOTFOUND panel.example.com',
+            ],
+            [
+                'no connection in time',
+                'ECONNABORTED',
+                'timeout of 30000ms exceeded',
+            ],
+        ])(
+            'says so where Electron reads it (%s), without the address — its fields as before',
+            async (_label, code, message) => {
+                axiosMock.mockRejectedValue(
+                    Object.assign(new Error(message), { code })
+                );
+
+                const rejection = await request().then(
+                    () => {
+                        throw new Error('resolved');
+                    },
+                    (error: unknown) => error
+                );
+
+                expect(String(rejection)).toBe(HOST_UNREACHABLE_MESSAGE);
+                expect(`${rejection}`).not.toMatch(
+                    /10\.0\.0\.1|panel\.example|ECONN|ENOTFOUND|\[object/
+                );
+                expect(rejection).toEqual(
+                    expect.objectContaining({
+                        type: 'ERROR',
+                        status: 500,
+                        message,
+                    })
+                );
+                expect(consoleErrorSpy).toHaveBeenCalledTimes(1);
+            }
+        );
+
+        it.each([
+            [
+                'a reset — live hosts do that too',
+                Object.assign(new Error('socket hang up'), {
+                    code: 'ECONNRESET',
+                }),
+                false,
+                500,
+            ],
+        ])(
+            'keeps the plain rejection for %s',
+            async (_label, error, connected, status) => {
+                mockConnectHooks.length = 0;
+                axiosMock.mockImplementation(() => {
+                    if (connected) mockConnectHooks.at(-1)?.();
+                    return Promise.reject(error);
+                });
+
+                const rejection = await request().then(
+                    () => {
+                        throw new Error('resolved');
+                    },
+                    (failure: unknown) => failure
+                );
+
+                expect(String(rejection)).toBe('[object Object]');
+                expect(rejection).toEqual({
+                    type: 'ERROR',
+                    message: error.message,
+                    status,
+                });
+            }
+        );
+
+        // 3R-PC-XTREAM-DELAI-APRES-CONNEXION-F5: a panel that accepted the
+        // connection, then ran out of time — slow, not gone (the guard does
+        // not count it) — read `[object Object]` too, and the toast blamed
+        // the connection. It says its own words where Electron reads them.
+        it.each([
+            ['axios’s budget', 'ECONNABORTED', 'timeout of 30000ms exceeded'],
+            ['the system’s', 'ETIMEDOUT', 'read ETIMEDOUT'],
+        ])(
+            'says a timeout once the panel accepted the connection (%s) where Electron reads it — its fields as before',
+            async (_label, code, message) => {
+                mockConnectHooks.length = 0;
+                axiosMock.mockImplementation(() => {
+                    mockConnectHooks.at(-1)?.();
+                    return Promise.reject(
+                        Object.assign(new Error(message), { code })
+                    );
+                });
+
+                const rejection = await request().then(
+                    () => {
+                        throw new Error('resolved');
+                    },
+                    (failure: unknown) => failure
+                );
+
+                expect(String(rejection)).toBe(message);
+                expect(String(rejection)).not.toBe(HOST_UNREACHABLE_MESSAGE);
+                expect(rejection).toEqual(
+                    expect.objectContaining({
+                        type: 'ERROR',
+                        status: 500,
+                        message,
+                    })
+                );
+                expect(consoleErrorSpy).toHaveBeenCalledTimes(1);
+            }
+        );
+
+        // 3R-PC-XTREAM-5XX-DIT-CONNEXION-F5: a panel that answered with an
+        // error status read `[object Object]`, and the toast blamed the
+        // connection, which had worked.
+        it.each([
+            [502, false],
+            [503, true],
+        ])(
+            'says the panel answered with an error (%s) where Electron reads it — its fields as before',
+            async (status, connected) => {
+                const message = `Request failed with status code ${status}`;
+                mockConnectHooks.length = 0;
+                axiosMock.mockImplementation(() => {
+                    if (connected) mockConnectHooks.at(-1)?.();
+                    return Promise.reject(
+                        Object.assign(new Error(message), {
+                            code: 'ERR_BAD_RESPONSE',
+                            response: { status, data: {} },
+                        })
+                    );
+                });
+
+                const rejection = await request().then(
+                    () => {
+                        throw new Error('resolved');
+                    },
+                    (failure: unknown) => failure
+                );
+
+                expect(String(rejection)).toBe(
+                    `${PROVIDER_HTTP_ERROR_MESSAGE} (${status})`
+                );
+                expect(rejection).toEqual(
+                    expect.objectContaining({ type: 'ERROR', status, message })
+                );
+            }
+        );
+
+        it('keeps the probe rejection as it was', async () => {
+            axiosMock.mockRejectedValue(
+                Object.assign(new Error('connect ECONNREFUSED 10.0.0.1:8080'), {
+                    code: 'ECONNREFUSED',
+                })
+            );
+
+            await expect(
+                request({
+                    probe: {
+                        requestId: 'health',
+                        deadlineAt: Date.now() + 5000,
+                    },
+                })
+            ).rejects.toThrow('connect ECONNREFUSED 10.0.0.1:8080');
+        });
+    });
 });
 
 describe('XtreamEvents host connectivity guard', () => {

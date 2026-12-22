@@ -9,46 +9,35 @@ import {
     expect,
     importM3uPlaylistFromNativeDialog,
     launchElectronApp,
-    openSettings,
-    openSettingsSection,
     test,
     workspaceRoot,
 } from './electron-test-fixtures';
-
-import { applyTheme } from './theme-contrast';
+import { pageCopies } from './e2e-locks';
+import {
+    expectRendererReloadedOnRoute,
+    reloadFromRenderer,
+} from './renderer-reload.support';
 
 /**
  * Layout of the playback diagnostic banner in the M3U inline player, which
  * sits above the EPG panel and is about 400px tall in the default window.
  *
- * Each locale's panel text, card labels and "player started" status are
- * written into the rendered banner instead of being reached through the
- * cards. Since 3R-LECTEURS-HTML5-SEUL-F5 no card opens MPV or VLC; their
- * labels and status stay measured, as texts the view util can still put
- * on a card, until P18f removes them from the view util and the translations.
+ * Each locale's panel text and card labels are written into the rendered
+ * banner instead of being reached through the cards. Since
+ * 3R-LECTEURS-HTML5-SEUL-F5 no card opens MPV or VLC: their labels, then the
+ * "player started" line under the hint, left this measure with their texts
+ * (3R-TRADUCTIONS-MORTES-F4).
  */
 
 const I18N_DIR = join(workspaceRoot, 'apps/web/src/assets/i18n');
 
-/** Every label the view util can put on a card (playback-recommendation-view.util.ts; the MPV/VLC ones until P18f). */
-const CARD_LABEL_KEYS = [
-    'ACTION_OPEN_MPV',
-    'ACTION_OPEN_VLC',
-    'ACTION_OPENING_MPV',
-    'ACTION_OPENING_VLC',
-    'ACTION_REOPEN_MPV',
-    'ACTION_REOPEN_VLC',
-    'ACTION_RETRY_MPV',
-    'ACTION_RETRY_VLC',
-    'ACTION_RETRY',
-    'ACTION_TRY_PLAYER',
-] as const;
+/** Every label the view util can put on a card (playback-recommendation-view.util.ts). */
+const CARD_LABEL_KEYS = ['ACTION_RETRY'] as const;
 
 type LocaleTexts = {
     locale: string;
     /** Every label a card can show, in this locale. */
     labels: string[];
-    status: string;
     /** English panel strings paired with this locale's translation. */
     translations: [english: string, translated: string][];
 };
@@ -94,13 +83,11 @@ function localeTexts(): LocaleTexts[] {
             const strings = readDiagnosticStrings(file);
             return {
                 locale: file.replace(/\.json$/, ''),
+                // U1: the one player name a card can say (« Embedded MPV »
+                // stood in for the longest before).
                 labels: CARD_LABEL_KEYS.map((key) =>
-                    (strings.get(key) ?? '').replace(
-                        '{{player}}',
-                        'Embedded MPV'
-                    )
+                    (strings.get(key) ?? '').replace('{{player}}', 'HTML5')
                 ),
-                status: strings.get('EXTERNAL_STARTED') ?? '',
                 translations: [...english].map(([key, value]) => [
                     value,
                     strings.get(key) ?? value,
@@ -111,9 +98,9 @@ function localeTexts(): LocaleTexts[] {
 
 /**
  * Translates the banner into each locale, puts every card label of that
- * locale into every card with a status line under the hint, and reports
- * truncated labels and any content outside the banner's visible box at the
- * top of the scroll range and, when the banner scrolls, at its end.
+ * locale into every card, and reports truncated labels and any content
+ * outside the banner's visible box at the top of the scroll range and, when
+ * the banner scrolls, at its end.
  */
 async function measureLocales(
     banner: Locator,
@@ -143,17 +130,6 @@ async function measureLocales(
                 panelText.push({ node: text, english, original: text.data });
             }
         }
-        // A clone keeps the hint's encapsulation attribute, so the status
-        // class gets the panel's real status styles.
-        const statuses = cards.map((card) => {
-            const hint = card.querySelector(
-                '.web-player-diagnostic__player-hint'
-            ) as HTMLElement;
-            const status = hint.cloneNode(false) as HTMLElement;
-            status.className = 'web-player-diagnostic__player-status';
-            hint.after(status);
-            return status;
-        });
         const content = element.querySelector(
             '.web-player-diagnostic__content'
         ) as HTMLElement;
@@ -204,7 +180,6 @@ async function measureLocales(
             );
             const name = `${entry.locale}: ${entry.label}`;
             labels.forEach((label) => (label.textContent = entry.label));
-            statuses.forEach((status) => (status.textContent = entry.status));
             element.scrollTop = 0;
             if (labels.some((label) => label.scrollWidth > label.clientWidth)) {
                 layout.truncated.push(name);
@@ -226,7 +201,6 @@ async function measureLocales(
 
         element.scrollTop = 0;
         panelText.forEach((text) => (text.node.data = text.original));
-        statuses.forEach((status) => status.remove());
         labels.forEach(
             (label, index) => (label.textContent = originalLabels[index])
         );
@@ -253,13 +227,17 @@ async function waitForStableBox(locator: Locator): Promise<void> {
         .toBe(true);
 }
 
-test('@electron @m3u @playback diagnostic cards keep every locale label and status line visible in short inline players', async ({
+test('@electron @m3u @playback diagnostic cards keep every locale label visible in short inline players, and their utilities readable in Aurora', async ({
     dataDir,
-}) => {
+}, testInfo) => {
     const server = await createMutableTextServer(
         'This fixture declares Matroska without playable media bytes.\n',
         { contentType: 'video/x-matroska', resourcePath: '/broken.mkv' }
     );
+    const mp4Server = await createMutableTextServer('Unplayable fixture', {
+        contentType: 'video/mp4',
+        resourcePath: '/broken.mp4',
+    });
     const app = await launchElectronApp(dataDir);
     const page = app.mainWindow;
 
@@ -269,6 +247,7 @@ test('@electron @m3u @playback diagnostic cards keep every locale label and stat
             playlist,
             buildM3uContent([
                 { name: 'Unsupported MKV', url: server.resourceUrl },
+                { name: 'Broken fixture', url: mp4Server.resourceUrl },
             ])
         );
         await importM3uPlaylistFromNativeDialog(app, playlist);
@@ -318,6 +297,30 @@ test('@electron @m3u @playback diagnostic cards keep every locale label and stat
                 expect(box?.width ?? 0).toBeGreaterThan(760);
             }
 
+            // Aurora's look (3R-ECRANS-IPTVNATOR-TOUS-SUPPRIMER-OU-REFAIRE-F5):
+            // centred in the player, the button in the app's own typeface.
+            const look = await banner.evaluate((element) => {
+                const part = (name: string) =>
+                    element.querySelector(
+                        `.web-player-diagnostic__${name}`
+                    ) as HTMLElement;
+                const font = (name: string) =>
+                    getComputedStyle(part(name)).fontFamily;
+                const around = element.getBoundingClientRect();
+                const content = part('content').getBoundingClientRect();
+                return {
+                    left: content.left - around.left,
+                    right: around.right - content.right,
+                    top: content.top - around.top,
+                    bottom: around.bottom - content.bottom,
+                    retryFont: font('player-label'),
+                    textFont: font('description'),
+                };
+            });
+            expect(Math.abs(look.left - look.right)).toBeLessThanOrEqual(1);
+            expect(Math.abs(look.top - look.bottom)).toBeLessThanOrEqual(1);
+            expect(look.retryFont).toBe(look.textFont);
+
             const layout = await measureLocales(banner, locales);
             // The retry card's hint is one PLAYBACK_DIAGNOSTICS text, swapped
             // for each locale's (English when a locale lacks the key).
@@ -340,111 +343,87 @@ test('@electron @m3u @playback diagnostic cards keep every locale label and stat
         expect(shortLayout.truncated).toEqual([]);
         expect(shortLayout.clipped).toEqual([]);
         expect(shortLayout.scrolled).toBe(textCount);
+
+        // The other channel, on the page loaded anew, in the default window.
+        await page.setViewportSize({ width: 1280, height: 720 });
+        await reloadFromRenderer(app);
+        await expectRendererReloadedOnRoute(page, /\/workspace\/playlists\//);
+        await channelItemByTitle(page, 'Broken fixture').first().click();
+        // Inject a native failure after HTML5's listeners attach;
+        // codec support and error timing differ across platforms.
+        await page.locator('app-html-video-player video').evaluate((video) => {
+            Object.defineProperty(video, 'error', {
+                configurable: true,
+                value: {
+                    code: 4,
+                    message: 'E2E unsupported media',
+                },
+            });
+            video.dispatchEvent(new Event('error'));
+        });
+        await expect(banner).toBeVisible({ timeout: 20000 });
+        const utilities = [
+            banner.getByTestId('playback-copy-diagnostic'),
+            banner.getByTestId('playback-copy-url'),
+            banner.locator('summary'),
+        ];
+        // The app's own empty-screen button (libs/ui/styles/_empty-state.scss).
+        await expect(
+            page.getByRole('button', {
+                name: 'Open EPG settings',
+                exact: true,
+            })
+        ).toHaveCSS('border-top-left-radius', '9px');
+        for (const utility of utilities) {
+            await utility.scrollIntoViewIfNeeded();
+            // Conservative upper bound for the panel's near-black and
+            // the faint violet glow at its top.
+            const ratio = await utility.evaluate((el) => {
+                const values = (
+                    getComputedStyle(el).color.match(/[\d.]+/g) ?? []
+                ).map(Number);
+                const alpha = values[3] ?? 1;
+                const luminance = (rgb: number[]) =>
+                    rgb
+                        .map((v) => {
+                            const s = v / 255;
+                            return s <= 0.04045
+                                ? s / 12.92
+                                : ((s + 0.055) / 1.055) ** 2.4;
+                        })
+                        .reduce(
+                            (sum, v, i) =>
+                                sum + v * [0.2126, 0.7152, 0.0722][i],
+                            0
+                        );
+                const bg = [40, 40, 40];
+                const fg = values
+                    .slice(0, 3)
+                    .map((v, i) => alpha * v + (1 - alpha) * bg[i]);
+                return (luminance(fg) + 0.05) / (luminance(bg) + 0.05);
+            });
+            expect(ratio).toBeGreaterThanOrEqual(4.5);
+        }
+        await page.screenshot({
+            path: testInfo.outputPath('aurora-utilities.png'),
+        });
+        await utilities[0].click();
+        await expect(
+            banner.getByTestId('playback-copy-diagnostic-status')
+        ).toContainText(/copied/i);
+        // The report stayed in the page, off the machine's clipboard that
+        // the person at it shares (e2e-clipboard.preload.cjs).
+        const copies = await pageCopies(page);
+        expect(copies).toHaveLength(1);
+        expect(JSON.parse(copies[0])).toMatchObject({ app: 'Aurora' });
+        await utilities[2].press('Enter');
+        await expect(banner.locator('details')).toHaveAttribute('open', '');
+        await page.setViewportSize({ width: 1280, height: 460 });
+        await utilities[1].scrollIntoViewIfNeeded();
+        await expect(utilities[1]).toBeInViewport();
     } finally {
         await closeElectronApp(app);
         await server.close();
+        await mp4Server.close();
     }
 });
-
-for (const engine of ['html5']) {
-    test(`@electron @playback ${engine} diagnostics keep utilities readable in both themes`, async ({
-        dataDir,
-    }, testInfo) => {
-        const server = await createMutableTextServer('Unplayable fixture', {
-            contentType: 'video/mp4',
-            resourcePath: '/broken.mp4',
-        });
-        const app = await launchElectronApp(dataDir);
-        const page = app.mainWindow;
-        try {
-            await openSettings(page);
-            await openSettingsSection(page, 'playback');
-            const playlist = join(dataDir, 'utility-contrast.m3u');
-            writeFileSync(
-                playlist,
-                buildM3uContent([
-                    { name: 'Broken fixture', url: server.resourceUrl },
-                ])
-            );
-            await importM3uPlaylistFromNativeDialog(app, playlist);
-            await channelItemByTitle(page, 'Broken fixture').first().click();
-            if (engine === 'html5') {
-                // Inject a native failure after HTML5's listeners attach;
-                // codec support and error timing differ across platforms.
-                await page
-                    .locator('app-html-video-player video')
-                    .evaluate((video) => {
-                        Object.defineProperty(video, 'error', {
-                            configurable: true,
-                            value: {
-                                code: 4,
-                                message: 'E2E unsupported media',
-                            },
-                        });
-                        video.dispatchEvent(new Event('error'));
-                    });
-            }
-            const banner = page.getByTestId('playback-diagnostic-banner');
-            await expect(banner).toBeVisible({ timeout: 20000 });
-            const utilities = [
-                banner.getByTestId('playback-copy-diagnostic'),
-                banner.getByTestId('playback-copy-url'),
-                banner.locator('summary'),
-            ];
-            for (const theme of ['light', 'dark'] as const) {
-                await applyTheme(page, theme);
-                await expect(
-                    page.getByRole('button', {
-                        name: 'Open EPG settings',
-                        exact: true,
-                    })
-                ).toHaveCSS('border-top-left-radius', '10px');
-                for (const utility of utilities) {
-                    await utility.scrollIntoViewIfNeeded();
-                    // Conservative upper bound for the 96% black diagnostic
-                    // scrim plus its faint warm gradient over a white frame.
-                    const ratio = await utility.evaluate((el) => {
-                        const values = (
-                            getComputedStyle(el).color.match(/[\d.]+/g) ?? []
-                        ).map(Number);
-                        const alpha = values[3] ?? 1;
-                        const luminance = (rgb: number[]) =>
-                            rgb
-                                .map((v) => {
-                                    const s = v / 255;
-                                    return s <= 0.04045
-                                        ? s / 12.92
-                                        : ((s + 0.055) / 1.055) ** 2.4;
-                                })
-                                .reduce(
-                                    (sum, v, i) =>
-                                        sum + v * [0.2126, 0.7152, 0.0722][i],
-                                    0
-                                );
-                        const bg = [40, 40, 40];
-                        const fg = values
-                            .slice(0, 3)
-                            .map((v, i) => alpha * v + (1 - alpha) * bg[i]);
-                        return (luminance(fg) + 0.05) / (luminance(bg) + 0.05);
-                    });
-                    expect(ratio).toBeGreaterThanOrEqual(4.5);
-                }
-                await page.screenshot({
-                    path: testInfo.outputPath(`${theme}-utilities.png`),
-                });
-            }
-            await utilities[0].click();
-            await expect(
-                banner.getByTestId('playback-copy-diagnostic-status')
-            ).toContainText(/copied/i);
-            await utilities[2].press('Enter');
-            await expect(banner.locator('details')).toHaveAttribute('open', '');
-            await page.setViewportSize({ width: 1280, height: 460 });
-            await utilities[1].scrollIntoViewIfNeeded();
-            await expect(utilities[1]).toBeInViewport();
-        } finally {
-            await closeElectronApp(app);
-            await server.close();
-        }
-    });
-}

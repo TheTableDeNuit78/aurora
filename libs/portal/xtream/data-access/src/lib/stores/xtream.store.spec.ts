@@ -1,134 +1,31 @@
 import { createEnvironmentInjector, EnvironmentInjector } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { MatSnackBar } from '@angular/material/snack-bar';
 import { patchState } from '@ngrx/signals';
 import { unprotected } from '@ngrx/signals/testing';
 import { ActionsSubject } from '@ngrx/store';
 import { PlaylistActions } from '@iptvnator/m3u-state';
-import { TranslateService } from '@ngx-translate/core';
 import {
     announceContentLanguageChange,
-    DataService,
-    DatabaseService,
-    PlaybackPositionRuntimeBridgeService,
-    PlaylistsService,
-    RuntimeCapabilitiesService,
-    SettingsStore,
-    TmdbEnrichmentService,
     XTREAM_OPEN_CATALOGS,
-    XtreamPendingRestoreService,
 } from '@iptvnator/services';
 import { TmdbMatchService } from '@iptvnator/services/tmdb-match';
 import { tellOpenCatalogs } from '@iptvnator/services/xtream-daily-refresh';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { PORTAL_PLAYER } from '@iptvnator/portal/shared/util';
 import { XtreamVodStream } from '@iptvnator/shared/interfaces';
-import {
-    XTREAM_DATA_SOURCE,
-    XtreamPlaylistData,
-} from '../data-sources/xtream-data-source.interface';
-import { XtreamApiService } from '../services/xtream-api.service';
 import {
     resolveXtreamVodPlaybackSource,
     type XtreamVodPlaybackItem,
 } from '../services/xtream-vod-playback-source';
-import { XtreamUrlService } from '../services/xtream-url.service';
-import { XtreamXmltvFallbackService } from '../services/xtream-xmltv-fallback.service';
 import { XtreamStore } from './xtream.store';
+import {
+    configureStore,
+    createDeferred,
+    PLAYLIST,
+    waitForCondition,
+} from './xtream.store.spec-helpers';
 import * as tmdbHelpers from './xtream-tmdb-enrichment';
 import * as detailsHelpers from './xtream-details-request';
-
-const PLAYLIST: XtreamPlaylistData = {
-    id: 'playlist-b',
-    name: 'Portal B',
-    serverUrl: 'http://portal-b.example',
-    username: 'demo',
-    password: 'secret',
-    type: 'xtream',
-};
-
-function createDeferred<T>() {
-    let resolve!: (value: T) => void;
-    let reject!: (reason?: unknown) => void;
-    const promise = new Promise<T>((res, rej) => {
-        resolve = res;
-        reject = rej;
-    });
-
-    return { promise, reject, resolve };
-}
-
-async function waitForCondition(
-    predicate: () => boolean,
-    attempts = 20
-): Promise<void> {
-    for (let index = 0; index < attempts; index += 1) {
-        if (predicate()) {
-            return;
-        }
-        await Promise.resolve();
-        await new Promise((resolve) => setTimeout(resolve, 0));
-    }
-
-    throw new Error('Timed out waiting for test condition');
-}
-
-function configureStore(
-    xtreamApiService: {
-        getSeriesInfo?: jest.Mock;
-        getVodInfo: jest.Mock;
-        getVodStream: jest.Mock;
-    },
-    dataSource = {
-        getAllCategories: jest
-            .fn()
-            .mockResolvedValue([{ id: 7, xtream_id: 701 }]),
-        getCategories: jest.fn().mockResolvedValue([]),
-    },
-    tmdbEnrichment: object = { isEnabled: jest.fn(() => false) }
-) {
-    TestBed.configureTestingModule({
-        providers: [
-            XtreamStore,
-            { provide: MatSnackBar, useValue: { open: jest.fn() } },
-            {
-                provide: TranslateService,
-                useValue: { instant: (key: string) => key },
-            },
-            { provide: XTREAM_DATA_SOURCE, useValue: dataSource },
-            { provide: XtreamApiService, useValue: xtreamApiService },
-            { provide: DatabaseService, useValue: {} },
-            { provide: PlaylistsService, useValue: {} },
-            {
-                provide: PlaybackPositionRuntimeBridgeService,
-                useValue: {
-                    onPlaybackPositionUpdate: jest.fn(() => jest.fn()),
-                },
-            },
-            {
-                provide: RuntimeCapabilitiesService,
-                useValue: { supportsProviderEpg: false },
-            },
-            {
-                provide: SettingsStore,
-                useValue: {
-                    preferUploadedEpgOverXtream: jest.fn(() => false),
-                },
-            },
-            { provide: TmdbEnrichmentService, useValue: tmdbEnrichment },
-            { provide: XtreamPendingRestoreService, useValue: {} },
-            { provide: DataService, useValue: { sendIpcEvent: jest.fn() } },
-            { provide: XtreamUrlService, useValue: {} },
-            { provide: XtreamXmltvFallbackService, useValue: {} },
-            { provide: PORTAL_PLAYER, useValue: {} },
-        ],
-    });
-
-    const store = TestBed.inject(XtreamStore);
-    store.setCurrentPlaylist(PLAYLIST);
-    return store;
-}
 
 // C348 a (Hugo, 4 Dec 2026 at 13:36): « Masquer les vus » left on 29 Nov,
 // and the real store forgets its two saved choices as it starts.
@@ -208,7 +105,7 @@ describe('XtreamStore joins the open catalogs (R5-cache, C207 b, C216 a)', () =>
             .replace(/\/\/.*$/gm, '');
         expect(code).toMatch(/inject\(XTREAM_OPEN_CATALOGS\)/);
         expect(code).not.toMatch(
-            /XtreamDailyRefreshService|tellOpenCatalogs|observeUpdates|xtream-daily-refresh/
+            /XtreamDailyRefreshService|tellOpenCatalogs|xtream-daily-refresh/
         );
     });
 });

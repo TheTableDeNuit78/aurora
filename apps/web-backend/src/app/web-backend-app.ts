@@ -18,6 +18,7 @@ import {
     buildStalkerRequestUrl,
     normalizeXtreamServerUrl,
     describeXtreamConnectionFailure,
+    type AuroraElsewhereStop,
     type ParsedPlaylist,
 } from '@iptvnator/shared/interfaces';
 import { createPlaylistObject as createM3uPlaylist } from '@iptvnator/shared/m3u-utils';
@@ -36,6 +37,7 @@ import {
     logProviderRequestFailure,
     normalizeProviderError,
     ProviderError,
+    xtreamProviderErrorBody,
 } from './provider-error';
 
 import {
@@ -54,10 +56,7 @@ import {
     mountServerStorage,
 } from './storage/mount-server-storage';
 import type { ServerStorage } from './storage/server-storage';
-export type {
-    WebBackendHttpClient,
-    WebBackendHttpGetOptions,
-} from './validated-http-client';
+export type { WebBackendHttpClient } from './validated-http-client';
 import { mountTmdbProxy } from './tmdb-proxy/tmdb-proxy-router';
 
 interface PlaylistParseError {
@@ -92,6 +91,13 @@ export interface WebBackendAppOptions {
      * `/tmdb/3`, read at each call; absent or null, the phone hears 503.
      */
     readonly tmdbKey?: () => string | null;
+    /** C407 D: the PC's own stops, sent by the PC (memory only), for its phone. */
+    readonly pcStops?: () => readonly AuroraElsewhereStop[];
+    /**
+     * 4-IDEE-13-COMPTE-PLEIN-DIT-TON-TELEPHONE-F1 (2/2): what the PC reads
+     * now, sent with its stops, for its phone's « Compte plein ».
+     */
+    readonly pcPlaying?: () => readonly string[];
 }
 
 export function createWebBackendApp(
@@ -164,6 +170,8 @@ export function createWebBackendApp(
         accessToken: options.accessToken ?? null,
         maxDocumentBytes:
             options.maxDocumentBytes ?? DEFAULT_MAX_DOCUMENT_BYTES,
+        pcStops: options.pcStops,
+        pcPlaying: options.pcPlaying,
     });
     // After the storage: under its access guard when there is a code.
     mountTmdbProxy(app, corsMiddleware, {
@@ -371,14 +379,13 @@ export function createWebBackendApp(
                     error instanceof ProviderRequestError ? error : null;
                 res.json({
                     connectionFailure: wrapped?.policyError
-                        ? { kind: 'connection', canTryHttp: false }
+                        ? { kind: 'connection' }
                         : describeXtreamConnectionFailure(
-                              wrapped?.cause ?? error,
-                              wrapped?.initialResponded ?? true
+                              wrapped?.cause ?? error
                           ),
                 });
             } else {
-                res.json(normalizeProviderError(error));
+                res.json(xtreamProviderErrorBody(error));
             }
         } finally {
             res.off('close', abortUpstream);

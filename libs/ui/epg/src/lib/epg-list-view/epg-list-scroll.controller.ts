@@ -1,4 +1,5 @@
 import { EpgProgram } from '@iptvnator/shared/interfaces';
+import { observeEpgPageReturn } from '../epg-page-return';
 import { programsFocusKey } from '../epg-timeline/epg-timeline-scroll.controller';
 
 export interface EpgListScrollDeps {
@@ -81,6 +82,30 @@ export class EpgListScrollController {
     }
 
     /**
+     * Back on the on-air row when the list's page, kept aside by the
+     * mini-player, comes back with its scroll at 0: the timeline's
+     * `observeReturn`. Another day chosen stays, from its first programme.
+     */
+    observeReturn(list: HTMLElement): () => void {
+        let leftOnToday = false;
+        return observeEpgPageReturn(list, {
+            left: () => {
+                leftOnToday = this.deps.isViewToday();
+            },
+            returned: () => {
+                if (this.deps.isViewToday()) {
+                    this.scrollNowIntoView(false);
+                    this.updateNowStrip();
+                } else if (leftOnToday && this.deps.hasProgramsToday()) {
+                    // Midnight passed meanwhile: today's rows come first.
+                    this.deps.commitToday();
+                    this.focusNowAfterRender();
+                }
+            },
+        });
+    }
+
+    /**
      * Scroll to the now-row after the next render. Public for the toolbar
      * "Now" jump: committing today re-renders the rows, so a synchronous DOM
      * query would still see the previous day's rows and find no now-row —
@@ -148,9 +173,7 @@ export class EpgListScrollController {
         this.deps.setNowStripVisible(visible / rowRect.height < 0.5);
     }
 
-    private nowRowElement(
-        list: HTMLElement | undefined
-    ): HTMLElement | null {
+    private nowRowElement(list: HTMLElement | undefined): HTMLElement | null {
         return (
             list?.querySelector<HTMLElement>('.g-row[data-when="now"]') ?? null
         );

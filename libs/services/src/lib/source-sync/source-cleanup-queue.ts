@@ -1,5 +1,5 @@
 import type { ElectronBridgeResult } from '@iptvnator/shared/interfaces';
-import type { PlaylistDocumentStore } from '../playlist-storage-backend';
+import type { BrowserPlaylistStore } from '../playlist-storage-backend';
 import type { PlaylistDeleteCleanup } from '../playlist-delete-cleanup.token';
 import { sourceProfileStorageKey } from './source-profile-storage';
 
@@ -9,7 +9,7 @@ export class SourceCleanupQueue {
     private readonly clearLocal;
 
     constructor(
-        private readonly local: PlaylistDocumentStore,
+        private readonly local: BrowserPlaylistStore,
         private readonly cleanups: PlaylistDeleteCleanup[],
         private readonly prefix = sourceProfileStorageKey(
             'source-sync-cleanup:'
@@ -33,34 +33,20 @@ export class SourceCleanupQueue {
 
     prune = (id: string, revision: string | undefined): Promise<boolean> =>
         this.guard(async () => {
-            if (this.local.dbPruneAppPlaylist) {
-                const removed = await this.local.dbPruneAppPlaylist(
-                    id,
-                    revision,
-                    () => this.mark(id, JSON.stringify([revision ?? null]))
-                );
-                if (!removed) return false;
-            } else {
-                // Native writes share the exclusive owner; payload-free metas
-                // omit the revision, while browser pruning always checks it atomically.
-                const current = await this.local.dbGetAppPlaylist(id);
-                if (
-                    !current ||
-                    (revision !== undefined &&
-                        current.sourceSyncRevision !== revision)
-                )
-                    return false;
-                this.mark(id);
-            }
+            const removed = await this.local.dbPruneAppPlaylist(
+                id,
+                revision,
+                () => this.mark(id, JSON.stringify([revision ?? null]))
+            );
+            if (!removed) return false;
             await this.finish(id);
             return true;
         });
 
     clear = (): Promise<ElectronBridgeResult> =>
         this.guard(async () => {
-            const rows = await (this.local.dbGetAppPlaylistMetas?.() ??
-                this.local.dbGetAppPlaylists());
-            // Persist every marker before SQL/IndexedDB can remove the inventory.
+            const rows = await this.local.dbGetAppPlaylists();
+            // Persist every marker before IndexedDB can remove the inventory.
             for (const row of rows) this.mark(row._id);
             const result = await this.clearLocal();
             if (result?.success === false) throw new Error();
@@ -100,7 +86,6 @@ export class SourceCleanupQueue {
             const revision =
                 (JSON.parse(marker) as [string | null])[0] ?? undefined;
             if (await this.local.dbGetAppPlaylist(id)) {
-                if (!this.local.dbPruneAppPlaylist) throw new Error();
                 const removed = await this.local.dbPruneAppPlaylist(
                     id,
                     revision,
@@ -124,8 +109,7 @@ export class SourceCleanupQueue {
 
     private async guard<T>(operation: () => Promise<T>): Promise<T> {
         try {
-            return await (this.local.dbWithSourceCleanup?.(operation) ??
-                operation());
+            return await this.local.dbWithSourceCleanup(operation);
         } catch {
             // Keep markers in place and expose a translated recoverable error.
             throw new Error('SOURCE_SYNC.REQUEST_FAILED');

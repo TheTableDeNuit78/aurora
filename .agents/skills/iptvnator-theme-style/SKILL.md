@@ -7,23 +7,24 @@ description: Use when changing IPTVnator SCSS tokens, shared layout mixins, port
 
 ## Canonical Sources
 
-- Theme contexts: `apps/web/src/m3-theme.scss`; app palettes and warm Material
-  colors: `apps/web/src/_theme-palettes.scss`, `apps/web/src/_warm-theme.scss`
-- Shared forwarding inventory: `libs/ui/styles/_index.scss`
-- Shared partials: `libs/ui/styles/_portal-layout.scss`,
+- Theme contexts: `apps/web/src/m3-theme.scss`; app palettes and Aurora's
+  Material colors: `apps/web/src/_theme-palettes.scss`,
+  `apps/web/src/_dark-variant-themes.scss`
+- Shared partials (all of `libs/ui/styles/`): `libs/ui/styles/_portal-layout.scss`,
   `libs/ui/styles/_content-grid.scss`, `libs/ui/styles/_portal-sidebar.scss`,
   `libs/ui/styles/_panel-header.scss`, `libs/ui/styles/_detail-view.scss`, and
   `libs/ui/styles/_detail-view-actions.scss`
 - UI policy and migration debt: `docs/architecture/iptvnator-ui-guidelines.md`
 
-The index is a barrel; consumers `@use` partials by relative path.
+No barrel: consumers `@use` partials by relative path.
+`pnpm run styles:dead:validate` rejects unused classes, mixins and sheets.
 
 ## Token Boundary
 
 - App-owned surfaces, text, separators, hover states, selections, and provider
   accents use `--app-*` tokens from `m3-theme.scss`, switched by
-  the resolved `body[data-app-theme]` preset with exclusive light/dark mode
-  classes, not `prefers-color-scheme`.
+  the resolved `body[data-app-theme]` preset and the `.dark-theme` class, not
+  `prefers-color-scheme`.
 - Use `--app-selection-on-color` for foregrounds placed on the selection
   accent; do not assume white has enough contrast in both themes.
 - Material mixins/overrides may use Material tokens. `m3-theme.scss` declares `--mat-sys-*` for both theme contexts; use

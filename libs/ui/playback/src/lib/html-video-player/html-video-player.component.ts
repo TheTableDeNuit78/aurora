@@ -47,13 +47,17 @@ import {
 } from '../web-video-support/web-video-native-source.util';
 import { WebVideoSourceTracks } from '../web-video-support/web-video-source-tracks';
 import { attachHtmlVideoLegacyShortcuts } from './html-video-legacy-shortcuts';
-import { hostedAudioRelayBridge } from '@iptvnator/services';
+import {
+    hostedAudioRelayBridge,
+    StreamProbeService,
+} from '@iptvnator/services';
 import {
     HtmlVideoAudioRelay,
     readAudioRelayBridge,
 } from './html-video-audio-relay';
 import { PLAYER_TITLE_SOURCE } from '../player-controls/controls-title-memory';
 import { PLAYER_PREFERRED_LANGUAGES } from '../player-controls/preferred-language';
+import { isTouchPhone } from '../player-controls/touch-phone';
 import { titleWantedSound } from './html-video-wanted-sound';
 import { HtmlVideoElementSession } from './html-video-element-session';
 import { noPictureNotice } from './html-video-no-picture';
@@ -67,6 +71,7 @@ import {
     type HtmlVideoControlsSource,
 } from './html-video-player-controls.bridge';
 import { htmlVideoRelayControls } from './html-video-player-relay-controls';
+import { filmForRelay, relaySourceReach } from './html-video-relay-source';
 import type { PlayerTimeUpdate } from '../playback-history/player-time-update';
 
 const debugHtmlPlayer = createDevLogger('HtmlVideoPlayer');
@@ -131,6 +136,8 @@ export class HtmlVideoPlayerComponent implements OnInit, OnChanges, OnDestroy {
     private readonly preferredLanguages = inject(PLAYER_PREFERRED_LANGUAGES, {
         optional: true,
     });
+    /** 3R-SAUT-BLOQUE-RELAIS-F4: is the film's server there, its relay failed. */
+    private readonly probes = inject(StreamProbeService);
     private readonly seriesNavigationSignal =
         signal<SeriesPlaybackNavigation | null>(null);
 
@@ -236,12 +243,10 @@ export class HtmlVideoPlayerComponent implements OnInit, OnChanges, OnDestroy {
             );
         }
         if (changes['volume']?.currentValue !== undefined) {
-            debugHtmlPlayer(
-                'Setting HTML5 player volume to:',
-                changes['volume'].currentValue
-            );
-            this.videoPlayer.nativeElement.volume =
-                changes['volume'].currentValue;
+            // A phone's volume is its own keys' (`ControlsVolume`).
+            const volume = isTouchPhone() ? 1 : changes['volume'].currentValue;
+            debugHtmlPlayer('Setting HTML5 player volume to:', volume);
+            this.videoPlayer.nativeElement.volume = volume;
         }
     }
 
@@ -334,16 +339,7 @@ export class HtmlVideoPlayerComponent implements OnInit, OnChanges, OnDestroy {
                 if (!this.isLive()) {
                     // Films and episodes only: a live channel is not a file
                     // ffmpeg can start at a second.
-                    relay.watch({
-                        url,
-                        mimeType,
-                        userAgent: channel.http?.['user-agent'],
-                        referer: channel.http?.referrer,
-                        origin: channel.http?.origin,
-                        audioCodec: this.audioCodec(),
-                        videoNalLengthSize: this.videoNalLengthSize(),
-                        knownDurationSeconds: this.knownDurationSeconds(),
-                    });
+                    relay.watch(filmForRelay(url, mimeType, channel, this));
                 }
                 this.bindControlsSource({ kind: 'native' });
                 // C329 a: a sound announced as dropped goes to the relay first.
@@ -460,6 +456,9 @@ export class HtmlVideoPlayerComponent implements OnInit, OnChanges, OnDestroy {
             emitPlaybackEnded: () => this.playbackEnded.emit(),
             emitPlaybackStarted: () => this.playbackStarted.emit(),
             timeline: () => this.audioRelay?.timeline() ?? null,
+            restartCutStream: () =>
+                this.audioRelay?.restartCutStream() ?? false,
+            sourceAnsweredEmpty: () => this.mpegTs.answeredEmpty,
         });
         return this.videoSession;
     }
@@ -482,6 +481,10 @@ export class HtmlVideoPlayerComponent implements OnInit, OnChanges, OnDestroy {
             // C423 B: on the phone, the film starts in its wanted language.
             wantedSound: () =>
                 titleWantedSound(this.titleSource, this.preferredLanguages),
+            // 3R-SAUT-BLOQUE-RELAIS-F4: « Ton fournisseur ne répond pas ».
+            ...relaySourceReach(this.probes, (issue) =>
+                this.emitPlaybackIssue(issue)
+            ),
         });
         return this.audioRelay;
     }

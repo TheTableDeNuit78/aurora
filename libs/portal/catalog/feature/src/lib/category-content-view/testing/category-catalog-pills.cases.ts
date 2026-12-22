@@ -160,6 +160,10 @@ export function registerCatalogPillCases({
             ]);
             expect(size('medium').getAttribute('aria-pressed')).toBe('true');
 
+            const grid = getFixture().debugElement.query(
+                By.css('app-grid-list')
+            ).componentInstance as { keptTopTitles: number };
+            const keptBefore = grid.keptTopTitles;
             size('xsmall').click();
             await render();
             expect(settings.updateSettings).toHaveBeenCalledWith({
@@ -167,6 +171,14 @@ export function registerCatalogPillCases({
             });
             expect(size('xsmall').classList).toContain('is-on');
             expect(size('medium').getAttribute('aria-pressed')).toBe('false');
+            // C123 2: the grid keeps the title at the top across the change.
+            expect(grid.keptTopTitles).toBe(keptBefore + 1);
+
+            // The size already set: nothing saved, nothing moved.
+            size('xsmall').click();
+            await render();
+            expect(settings.updateSettings).toHaveBeenCalledTimes(1);
+            expect(grid.keptTopTitles).toBe(keptBefore + 1);
 
             // Rows have no covers to size: the pill leaves.
             (
@@ -222,79 +234,6 @@ export function registerCatalogPillCases({
             expect(button.getAttribute('aria-pressed')).toBe('true');
         } finally {
             own.destroy();
-            delete facade.mergeDuplicates;
-        }
-    });
-
-    // C72 A (Hugo, 18 Nov 2026 at 20:05; films.md § 2.2): the old
-    // « Masquer ceux qui ne répondent pas (N) », there once a film is muted.
-    it("offers the facade's muted films switch before « Sans doublons », and fades them in the grid", async () => {
-        const supported = signal(true);
-        const count = signal(0);
-        const ids = signal<ReadonlySet<string>>(new Set());
-        const enabled = signal(false);
-        const setEnabled = jest.fn((value: boolean) => enabled.set(value));
-        const facade = catalog as unknown as {
-            mutedTitles?: unknown;
-            mergeDuplicates?: unknown;
-        };
-        facade.mutedTitles = { supported, count, ids, enabled, setEnabled };
-        facade.mergeDuplicates = {
-            supported: signal(true),
-            enabled: signal(false),
-            setEnabled: jest.fn(),
-        };
-        const own = TestBed.createComponent(CategoryContentViewComponent);
-        const host = own.nativeElement as HTMLElement;
-        const button = () =>
-            host.querySelector<HTMLButtonElement>(
-                '[data-test-id="catalog-hide-muted"]'
-            );
-        const gridMuted = () =>
-            (
-                own.debugElement.query(By.css('app-grid-list'))
-                    .componentInstance as {
-                    mutedIds(): ReadonlySet<string> | null;
-                }
-            ).mutedIds();
-        try {
-            own.detectChanges();
-            await own.whenStable();
-            own.detectChanges();
-            // No film page has answered without a byte yet.
-            expect(button()).toBeNull();
-
-            count.set(2);
-            ids.set(new Set(['11', '12']));
-            own.detectChanges();
-            expect(button()?.nextElementSibling).toBe(
-                host.querySelector('[data-test-id="catalog-merge-duplicates"]')
-            );
-            expect(button()?.textContent).toContain(
-                'WORKSPACE.SHOWCASE_TOOLBAR.HIDE_MUTED'
-            );
-            expect(
-                button()
-                    ?.querySelector('mat-icon')
-                    ?.getAttribute('data-mat-icon-name')
-            ).toBe('warning');
-            expect(button()?.getAttribute('aria-pressed')).toBe('false');
-            expect([...(gridMuted() ?? [])]).toEqual(['11', '12']);
-
-            button()?.click();
-            own.detectChanges();
-            expect(setEnabled).toHaveBeenCalledWith(true);
-            expect(button()?.classList).toContain('is-on');
-            expect(button()?.getAttribute('aria-pressed')).toBe('true');
-
-            // Series: neither the switch nor a faded card.
-            supported.set(false);
-            own.detectChanges();
-            expect(button()).toBeNull();
-            expect(gridMuted()).toBeNull();
-        } finally {
-            own.destroy();
-            delete facade.mutedTitles;
             delete facade.mergeDuplicates;
         }
     });

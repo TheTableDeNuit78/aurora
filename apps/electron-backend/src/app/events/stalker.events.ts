@@ -7,6 +7,8 @@ import type { SourceProbeContext } from '@iptvnator/shared/interfaces';
 
 import axios from 'axios';
 import { ipcMain } from 'electron';
+import { classifyHostRequestFailure } from '@iptvnator/shared/host-health';
+import { HOST_UNREACHABLE_MESSAGE } from '@iptvnator/shared/interfaces/host-unreachable';
 import {
     classifyStalkerAuthFailureBody,
     createPortalRequestFailureEnvelope,
@@ -16,7 +18,6 @@ import {
     buildStalkerIdentityRequestContext,
     buildStalkerRequestUrl,
 } from '@iptvnator/shared/interfaces';
-import { rememberStalkerPlaybackContext } from '../services/stalker-playback-context.service';
 import { emitPortalDebugEvent } from './portal-debug.events';
 import {
     classifyExpectedPortalFailure,
@@ -43,6 +44,12 @@ export default class StalkerEvents {
         return ipcMain;
     }
 }
+
+/** The transport's timeouts: their wording is how a slow portal is told apart. */
+const STALKER_TIMEOUT_CODES: ReadonlySet<string | undefined> = new Set([
+    'ECONNABORTED',
+    'ETIMEDOUT',
+]);
 
 type StalkerResponseData = {
     js?: {
@@ -178,20 +185,6 @@ ipcMain.handle(
                 : response.data;
 
             // Return the response data
-            if (
-                params.action === 'create_link' &&
-                response.data?.js?.cmd &&
-                typeof response.data.js.cmd === 'string'
-            ) {
-                rememberStalkerPlaybackContext({
-                    streamUrl: response.data.js.cmd,
-                    portalUrl: url,
-                    macAddress,
-                    serialNumber: effectiveSerialNumber,
-                    token,
-                });
-            }
-
             if (requestId) {
                 const debugEvent: PortalDebugEvent = {
                     requestId,
@@ -281,8 +274,23 @@ ipcMain.handle(
                 // reaches the renderer as "[object Object]" and its
                 // timeout-vs-connection classification is lost — discovery
                 // would stop probing as if the whole host were unreachable.
+                //
+                // 3R-BANDEAU-STALKER-AVANT-GARDE-F4: a portal that let no
+                // connection in (refused, name not found…) says so without its
+                // address or the transport's English, as Xtream does — the
+                // renderer's toast turns it into its plain sentence. Timeouts
+                // keep their wording (source health and discovery read it),
+                // and so do discovery's own probes.
+                // eslint-disable-next-line preserve-caught-error -- the request in it carries the account password, and Electron logs a rejected handler whole
                 throw new Error(
-                    error.message || 'Failed to fetch data from Stalker portal'
+                    countsTowardsGuard &&
+                        !STALKER_TIMEOUT_CODES.has(error.code) &&
+                        classifyHostRequestFailure(error, {
+                            connected: socketConnected,
+                        }) === 'host-level'
+                        ? HOST_UNREACHABLE_MESSAGE
+                        : error.message ||
+                              'Failed to fetch data from Stalker portal'
                 );
             } else if (
                 error &&

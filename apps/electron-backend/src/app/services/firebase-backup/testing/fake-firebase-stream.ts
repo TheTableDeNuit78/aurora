@@ -10,6 +10,10 @@
  * One relay per PC is possible (each its own counts — what each PC read):
  * every relay in front of the same fake hears the writes of all of them
  * (never a write made on the fake directly).
+ *
+ * 3R-FIREBASE-COURSE-DEUX-PC: a relay can hold its PC's writes at its door
+ * (`holdWrites`, then `releaseWrites`): a send that left before another PC's
+ * arrives after it, as on a slow network — the race, played by two PCs.
  */
 import {
     createServer,
@@ -34,6 +38,21 @@ export interface FakeFirebaseStream {
     dropStreams(): void;
     /** Every open stream told `auth_revoked`, then ended. */
     revokeStreams(): void;
+    /**
+     * From now on, every write to the database (PUT, PATCH, DELETE) waits at
+     * this relay, unsent, until `releaseWrites`. Reads and streams pass.
+     */
+    holdWrites(): void;
+    /** The writes held go on to the fake; the next ones pass again. */
+    releaseWrites(): void;
+    /** The writes waiting at the door now. */
+    readonly heldWrites: number;
+    /**
+     * Each write to the database this relay passed on and the fake took, in
+     * order: the places it touched (`users/u1/favorites/a`), never a token.
+     */
+    readonly writtenPaths: readonly (readonly string[])[];
+    /** The held writes released first. */
     close(): Promise<void>;
 }
 
@@ -94,6 +113,15 @@ export async function startFakeFirebaseStream(
     everyStream.set(fake, all);
     const streamPaths: string[] = [];
     const plainReads: string[] = [];
+    /** Closed (`holdWrites`): the writes wait for it to open. */
+    let door: { readonly opened: Promise<void>; open(): void } | null = null;
+    let heldWrites = 0;
+    const writtenPaths: string[][] = [];
+    const releaseWrites = (): void => {
+        const was = door;
+        door = null;
+        was?.open();
+    };
 
     const forward = async (
         method: string,
@@ -157,7 +185,12 @@ export async function startFakeFirebaseStream(
             listener.res.write(event('patch', { path: '/', data: inside }));
     };
 
-    const written = (method: string, pathname: string, text: string) => {
+    /** Every stream told; the places the write touched, for `writtenPaths`. */
+    const written = (
+        method: string,
+        pathname: string,
+        text: string
+    ): string[] => {
         const base = segments(pathname);
         const body: unknown = text === '' ? null : JSON.parse(text);
         const writes: Write[] =
@@ -171,6 +204,7 @@ export async function startFakeFirebaseStream(
             listener.chain = listener.chain
                 .then(() => tell(listener, writes, method === 'PATCH'))
                 .catch(() => void listener.res.destroy());
+        return writes.map(([path]) => path.join('/'));
     };
 
     const listen = async (
@@ -229,12 +263,23 @@ export async function startFakeFirebaseStream(
             plainReads.push(segments(url.pathname).join('/'));
         const body = await bodyOf(req);
         const type = req.headers['content-type'];
+        const write = ['PUT', 'PATCH', 'DELETE'].indexOf(method) >= 0;
+        const waitFor = door;
+        if (database && write && waitFor !== null) {
+            heldWrites += 1;
+            try {
+                await waitFor.opened;
+            } finally {
+                heldWrites -= 1;
+            }
+        }
         const answer = await forward(method, req.url ?? '/', type, body);
         res.writeHead(answer.status, { 'content-type': answer.type });
         res.end(answer.body);
-        const write = ['PUT', 'PATCH', 'DELETE'].indexOf(method) >= 0;
         if (database && write && answer.status >= 200 && answer.status < 300)
-            written(method, url.pathname, body.toString('utf8'));
+            writtenPaths.push(
+                written(method, url.pathname, body.toString('utf8'))
+            );
     };
 
     const server = createServer((req, res) => {
@@ -277,7 +322,21 @@ export async function startFakeFirebaseStream(
                 end(listener);
             }
         },
+        holdWrites: () => {
+            if (door !== null) return;
+            let open: () => void = () => undefined;
+            const opened = new Promise<void>((resolve) => {
+                open = resolve;
+            });
+            door = { opened, open: () => open() };
+        },
+        releaseWrites,
+        get heldWrites() {
+            return heldWrites;
+        },
+        writtenPaths,
         close: async () => {
+            releaseWrites();
             clearInterval(keepAlive);
             for (const listener of Array.from(listeners)) end(listener);
             server.closeAllConnections();

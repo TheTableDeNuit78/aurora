@@ -21,49 +21,90 @@
                     <h3>{{ 'SETTINGS.COVER_SIZE' | translate }}</h3>
                     <p>{{ 'SETTINGS.COVER_SIZE_DESCRIPTION' | translate }}</p>
                 </div>
-                <div class="setting-item__control">
-                    <!-- A slider made of the four radio buttons: each
-                         notch is one size, its name under it. -->
-                    <div
-                        class="cover-size-slider"
-                        appRadioGroup
-                        [attr.aria-label]="'SETTINGS.COVER_SIZE' | translate"
-                        [style.--cover-size-step]="coverSizeStep()"
-                        [style.--cover-size-steps]="
-                            coverSizeOptions().length - 1
-                        "
-                        data-test-id="select-cover-size"
-                    >
-                        <span
-                            class="cover-size-slider__track"
-                            aria-hidden="true"
+                @if (phone()) {
+                    <!-- A phone held upright: the size and a chevron, its
+                         four steps hidden (reglages.html:130-134); the
+                         choice opens from the line. -->
+                    <div class="setting-item__control">
+                        <mat-form-field
+                            class="settings-select"
+                            appearance="outline"
+                            subscriptSizing="dynamic"
                         >
-                            <span class="cover-size-slider__fill"></span>
-                            <span class="cover-size-slider__knob"></span>
-                        </span>
-                        @for (
-                            option of coverSizeOptions();
-                            track option.value
-                        ) {
-                            @let chosen =
-                                form().value.coverSize === option.value;
-                            <button
-                                type="button"
-                                class="theme-switcher__option cover-size-slider__notch"
-                                [class.theme-switcher__option--selected]="
-                                    chosen
+                            <mat-select
+                                [value]="form().value.coverSize"
+                                [attr.aria-label]="
+                                    'SETTINGS.COVER_SIZE' | translate
                                 "
-                                [appRadioOption]="chosen"
-                                [attr.data-test-id]="
-                                    'cover-size-' + option.value
+                                data-test-id="select-cover-size"
+                                (selectionChange)="
+                                    selectCoverSize.emit($event.value)
                                 "
-                                (click)="selectCoverSize.emit(option.value)"
                             >
-                                {{ option.labelKey | translate }}
-                            </button>
-                        }
+                                @for (
+                                    option of coverSizeOptions();
+                                    track option.value
+                                ) {
+                                    <mat-option
+                                        [value]="option.value"
+                                        [attr.data-test-id]="
+                                            'cover-size-' + option.value
+                                        "
+                                        >{{
+                                            option.labelKey | translate
+                                        }}</mat-option
+                                    >
+                                }
+                            </mat-select>
+                        </mat-form-field>
                     </div>
-                </div>
+                } @else {
+                    <div class="setting-item__control">
+                        <!-- A slider made of the four radio buttons: each
+                         notch is one size, its name under it. -->
+                        <div
+                            class="cover-size-slider"
+                            appRadioGroup
+                            [attr.aria-label]="
+                                'SETTINGS.COVER_SIZE' | translate
+                            "
+                            [style.--cover-size-step]="coverSizeStep()"
+                            [style.--cover-size-steps]="
+                                coverSizeOptions().length - 1
+                            "
+                            data-test-id="select-cover-size"
+                        >
+                            <span
+                                class="cover-size-slider__track"
+                                aria-hidden="true"
+                            >
+                                <span class="cover-size-slider__fill"></span>
+                                <span class="cover-size-slider__knob"></span>
+                            </span>
+                            @for (
+                                option of coverSizeOptions();
+                                track option.value
+                            ) {
+                                @let chosen =
+                                    form().value.coverSize === option.value;
+                                <button
+                                    type="button"
+                                    class="theme-switcher__option cover-size-slider__notch"
+                                    [class.theme-switcher__option--selected]="
+                                        chosen
+                                    "
+                                    [appRadioOption]="chosen"
+                                    [attr.data-test-id]="
+                                        'cover-size-' + option.value
+                                    "
+                                    (click)="selectCoverSize.emit(option.value)"
+                                >
+                                    {{ option.labelKey | translate }}
+                                </button>
+                            }
+                        </div>
+                    </div>
+                }
             </div>
 
             <div class="setting-item" data-setting-id="cover-titles">
@@ -84,6 +125,109 @@
                     ></mat-slide-toggle>
                 </div>
             </div>
+
+            <!-- Idea 4 (4-20; Hugo, 9 Dec 2026 at 20:29: « Numéro 4. Je le
+                 veux. »): the top bar's screens in his order, each moved by
+                 its arrows; « Comptes » ends the bar, always. Not on a phone
+                 held upright: its bottom bar keeps the mock-up's screens. -->
+            @if (!phone()) {
+                <div
+                    class="setting-item setting-item--full-control"
+                    data-setting-id="bar-order"
+                >
+                    <div class="setting-item__meta">
+                        <h3 id="bar-order-label">
+                            {{ 'SETTINGS.BAR_ORDER' | translate }}
+                        </h3>
+                        <p id="bar-order-description">
+                            {{ 'SETTINGS.BAR_ORDER_DESCRIPTION' | translate }}
+                        </p>
+                    </div>
+                    <div class="setting-item__control bar-order">
+                        <ol
+                            class="bar-order__list"
+                            aria-labelledby="bar-order-label"
+                            aria-describedby="bar-order-description"
+                            data-test-id="bar-order-list"
+                        >
+                            @for (
+                                key of barScreens();
+                                track key;
+                                let first = $first, last = $last
+                            ) {
+                                @let name = barScreenLabelKeys[key] | translate;
+                                @let up =
+                                    'SETTINGS.BAR_ORDER_UP'
+                                        | translate: { screen: name };
+                                @let down =
+                                    'SETTINGS.BAR_ORDER_DOWN'
+                                        | translate: { screen: name };
+                                <li
+                                    class="bar-order__item"
+                                    [attr.data-bar-screen]="key"
+                                    data-test-id="bar-order-item"
+                                >
+                                    <span class="bar-order__name">{{
+                                        name
+                                    }}</span>
+                                    <button
+                                        mat-icon-button
+                                        type="button"
+                                        data-move="up"
+                                        [attr.data-test-id]="
+                                            'bar-order-up-' + key
+                                        "
+                                        [disabled]="first"
+                                        [matTooltip]="up"
+                                        [attr.aria-label]="up"
+                                        (click)="moveBarScreen(key, -1)"
+                                    >
+                                        <mat-icon svgIcon="arrow_upward" />
+                                    </button>
+                                    <button
+                                        mat-icon-button
+                                        type="button"
+                                        data-move="down"
+                                        [attr.data-test-id]="
+                                            'bar-order-down-' + key
+                                        "
+                                        [disabled]="last"
+                                        [matTooltip]="down"
+                                        [attr.aria-label]="down"
+                                        (click)="moveBarScreen(key, 1)"
+                                    >
+                                        <mat-icon svgIcon="arrow_downward" />
+                                    </button>
+                                </li>
+                            }
+                        </ol>
+                        <button
+                            mat-stroked-button
+                            type="button"
+                            data-test-id="bar-order-reset"
+                            [disabled]="isDefaultBarOrder()"
+                            (click)="resetBarOrder()"
+                        >
+                            {{ 'SETTINGS.BAR_ORDER_RESET' | translate }}
+                        </button>
+                        <p class="visually-hidden" aria-live="polite">
+                            @if (barScreenMoved(); as moved) {
+                                {{
+                                    'SETTINGS.BAR_ORDER_MOVED'
+                                        | translate
+                                            : {
+                                                  screen:
+                                                      (barScreenLabelKeys[
+                                                          moved.key
+                                                      ] | translate),
+                                                  place: moved.place,
+                                              }
+                                }}
+                            }
+                        </p>
+                    </div>
+                </div>
+            }
         </div>
     </section>
 </section>

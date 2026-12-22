@@ -5,18 +5,15 @@
  */
 export type SettingsSearchRequirement =
     | 'desktop'
+    /** The page opened in a browser, the phone's: not the desktop app. */
+    | 'browser-page'
     /** XMLTV sources: import and data management (desktop today). */
     | 'epg'
     /** Any guide, XMLTV or a portal's own: the EPG page's display rows. */
     | 'epg-display'
-    | 'remote-control'
     | 'startup-window-mode'
     | 'portal-connectivity-guard'
-    | 'managed-external-players'
-    | 'external-player-paths'
     | 'vod-multi-source'
-    /** The PWA runs against self-hosted server storage. */
-    | 'server-storage'
     /**
      * Not a phone held upright (`TOUCH_PHONE_MEDIA`). There, in server mode,
      * the accounts are the PC's: Backup's « remove all » would wipe them
@@ -58,14 +55,14 @@ export interface SettingsSearchEntry {
     readonly descriptionKey?: string;
     /**
      * Untranslated synonyms. They are matched in addition to the translated
-     * label and description, so English terms ("dark", "mpv", "subtitles")
+     * label and description, so English terms ("dark", "failover", "subtitles")
      * keep working under every UI language.
      */
     readonly keywords?: readonly string[];
     readonly requires?: readonly SettingsSearchRequirement[];
     /**
      * Row to reveal when this one is not rendered for the current form
-     * state, e.g. the VLC path row while another player is selected: the
+     * state, e.g. the Up Next card while the shared controls are off: the
      * user lands on the control that makes the searched row appear.
      */
     readonly fallbackId?: string;

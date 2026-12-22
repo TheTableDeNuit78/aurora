@@ -1,11 +1,16 @@
 import { Injectable } from '@angular/core';
-import type { TmdbMediaType } from '@iptvnator/shared/interfaces';
+import {
+    AURORA_SHEET_CHOICE_KEY_PREFIX,
+    type TmdbMediaType,
+} from '@iptvnator/shared/interfaces';
 import {
     parseTmdbMatchChoice,
     tellTmdbTitleChoice,
     tmdbMatchTitleKey,
 } from './tmdb-title-choice';
 import { createBrowserUserDataStorage } from '../user-data-storage';
+
+export { onTmdbTitleChoice } from './tmdb-title-choice';
 
 export interface TmdbMatchIdentity {
     provider: 'stalker' | 'xtream';
@@ -53,6 +58,39 @@ function keysOf(identity: TmdbMatchIdentity): string[] {
     return titleKey
         ? [tmdbMatchKey(identity), titleKey]
         : [tmdbMatchKey(identity)];
+}
+
+/**
+ * 3R-SAUVEGARDE-FICHES-CHOISIES-F1: the choices a new PC just took from its
+ * backup (`[key, text]`), told to the cards as a sheet's `save` tells them:
+ * a card already named by the automatic match follows at once, not when that
+ * match is asked again. The key gives back its title and year; one that does
+ * not lead to the very same key, an item's own, or a text no choice writes is
+ * told to nobody (the sheet still reads it).
+ */
+export function tellTmdbChoicesTaken(
+    taken: readonly (readonly [key: string, stored: string])[]
+): void {
+    const start = `${AURORA_SHEET_CHOICE_KEY_PREFIX}title:`;
+    for (const [key, stored] of taken) {
+        const choice = parseTmdbMatchChoice(stored);
+        if (!choice || !key.startsWith(start)) continue;
+        let parts: unknown;
+        try {
+            parts = JSON.parse(key.slice(start.length));
+        } catch {
+            continue;
+        }
+        if (!Array.isArray(parts)) continue;
+        const [mediaType, name, year] = parts as [
+            TmdbMediaType,
+            string,
+            number | null,
+        ];
+        const title = year === null ? name : `${name} (${year})`;
+        if (tmdbMatchTitleKey(mediaType, title) === key)
+            tellTmdbTitleChoice({ mediaType, title, choice });
+    }
 }
 
 /** Local choices, independent of disposable API caches. */

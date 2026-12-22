@@ -24,15 +24,6 @@ import {
 /** How long Undo stays available before the delete is committed. */
 export const SOURCE_REMOVAL_UNDO_MS = 4000;
 
-export interface SourceRemovalOptions {
-    /**
-     * For a surface that closes on delete, such as the switcher popover,
-     * whose focus trap the toast sits outside: Undo takes the focus at once,
-     * and it comes back here when the toast closes.
-     */
-    returnFocusTo?: HTMLElement | null;
-}
-
 interface PendingRemoval {
     playlist: PlaylistMeta;
     /** Its Undo toast, set once opened. */
@@ -50,7 +41,7 @@ interface PendingRemoval {
 }
 
 /**
- * Single-source delete with Undo, for the Sources page and the switcher.
+ * Single-source delete with Undo, for « Playlists M3U » and « Comptes ».
  *
  * Deleting a source drops its favourites, history and playback progress, so
  * nothing is deleted while Undo is offered: the source only leaves the
@@ -102,11 +93,7 @@ export class SourceRemovalService {
      * @param next The source to switch to when `playlist` is the active one:
      * the caller's next row, so the switch follows the list on screen.
      */
-    remove(
-        playlist: PlaylistMeta,
-        next: PlaylistMeta | null = null,
-        options: SourceRemovalOptions = {}
-    ): void {
+    remove(playlist: PlaylistMeta, next: PlaylistMeta | null = null): void {
         // A refresh from any entry point (or the startup auto-refresh) is
         // destructive too: it clears the catalog, then re-imports it.
         if (
@@ -164,7 +151,6 @@ export class SourceRemovalService {
                         'PORTALS.MULTI_SOURCE.UNDO'
                     ),
                     closeLabel: this.translate.instant('CLOSE'),
-                    returnFocusTo: options.returnFocusTo ?? null,
                     commitNow: () => this.settle(removal),
                 },
                 duration: SOURCE_REMOVAL_UNDO_MS,

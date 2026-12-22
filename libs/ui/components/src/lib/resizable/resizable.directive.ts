@@ -3,6 +3,7 @@ import {
     ElementRef,
     Injector,
     Renderer2,
+    RendererStyleFlags2,
     afterNextRender,
     inject,
     input,
@@ -47,6 +48,8 @@ function parseStoredWidth(value: string): number | null {
  * - Persists width to localStorage
  * - Respects min/max width constraints
  * - Emits width changes for reactive updates
+ * - Gives its content the same width in `--resizable-width`: a host that
+ *   slides open or shut keeps it laid out (`live-layout`'s sidebar)
  */
 @Directive({
     selector: '[appResizable]',
@@ -285,10 +288,9 @@ export class ResizableDirective
 
     /** Set width immediately without CSS transition */
     private setWidthImmediate(width: number): void {
-        this.currentWidth.set(width);
         // Temporarily disable transition for immediate application
         this.renderer.setStyle(this.el.nativeElement, 'transition', 'none');
-        this.renderer.setStyle(this.el.nativeElement, 'width', `${width}px`);
+        this.setWidth(width);
 
         // Re-enable transition after a frame
         requestAnimationFrame(() => {
@@ -414,8 +416,15 @@ export class ResizableDirective
     }
 
     private setWidth(width: number): void {
+        const el = this.el.nativeElement;
         this.currentWidth.set(width);
-        this.renderer.setStyle(this.el.nativeElement, 'width', `${width}px`);
+        this.renderer.setStyle(el, 'width', `${width}px`);
+        this.renderer.setStyle(
+            el,
+            '--resizable-width',
+            `${width}px`,
+            RendererStyleFlags2.DashCase
+        );
     }
 
     private persistWidth(): void {

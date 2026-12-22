@@ -191,6 +191,53 @@ describe('catalog title matching', () => {
                 pick({ titles: ['Unmatched'], year: null }, [match()])
             ).toBeNull();
         });
+
+        // An exact hit carries no year from the worker or the phone: the
+        // row's bracketed release tag decides (Woody Harrelson's 2016 « Le
+        // Duel » took « FR - The Duel (2024) » by its original title, in
+        // Hugo's base, 10 Dec 2026).
+        it('rejects an exact hit whose bracketed tag contradicts the year', () => {
+            expect(
+                pick({ titles: ['Le Duel', 'The Duel'], year: 2016 }, [
+                    match({
+                        queryTitle: 'The Duel',
+                        catalogTitle: 'FR - The Duel (2024)',
+                    }),
+                ])
+            ).toBeNull();
+        });
+
+        it('takes an exact hit tagged with the lookup year first', () => {
+            const picked = pick({ titles: ['The Odyssey'], year: 2026 }, [
+                match({ queryTitle: 'The Odyssey', xtreamId: 1 }),
+                match({
+                    queryTitle: 'The Odyssey',
+                    catalogTitle: 'FR - The Odyssey (2026)',
+                    xtreamId: 2,
+                }),
+            ]);
+
+            expect(picked?.xtreamId).toBe(2);
+        });
+
+        it('reads no tag in a year that belongs to the name', () => {
+            expect(
+                pick({ titles: ['Blade Runner 2049'], year: 2017 }, [
+                    match({
+                        queryTitle: 'Blade Runner 2049',
+                        catalogTitle: 'EN - Blade Runner 2049',
+                    }),
+                ])?.xtreamId
+            ).toBe(1);
+        });
+
+        it('keeps the worker year of a year-stripped hit', () => {
+            expect(
+                pick({ titles: ['Dune'], year: 2021 }, [
+                    match({ trailingYear: 1984, catalogTitle: 'Dune (2021)' }),
+                ])
+            ).toBeNull();
+        });
     });
 });
 

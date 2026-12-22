@@ -231,24 +231,6 @@ export class XtreamDailyRefreshService {
     } | null>(null);
     /** The last account whose catalog changed: open lists read it again. */
     readonly changed = this.changedState.asReadonly();
-    private readonly listeners = new Set<
-        (update: XtreamAccountUpdated) => void
-    >();
-
-    /**
-     * Told each update that wrote its account's day or changed its catalog,
-     * once written, after the open account has taken it
-     * (`tellOpenCatalogs`); a changed one given a `waitBeforeReload`, once
-     * that wait is over. Returns the way to stop listening.
-     */
-    observeUpdates(
-        listener: (update: XtreamAccountUpdated) => void
-    ): () => void {
-        this.listeners.add(listener);
-        return () => {
-            this.listeners.delete(listener);
-        };
-    }
 
     /**
      * `period`: {@link XTREAM_DAILY_UPDATE_MS}, or
@@ -276,11 +258,10 @@ export class XtreamDailyRefreshService {
      * `waitBeforeReload` (3R-NOUVEAUTES-AUTO, C251 b; Hugo, 1 Dec 2026:
      * « il recharge l'ecran ou il est sauf sil est entrain de lire un
      * film.serieou direct »): what a changed catalog's reload waits for — the
-     * open lists, the listeners and `changed`; the day's update hands it the
-     * end of a playback. The database, the open account's day and the result
-     * come at the same moment as without it, and the account is no longer
-     * « en cours » meanwhile: « Actualiser » stays usable, and reloads at
-     * once, without it.
+     * open lists and `changed`; the day's update hands it the end of a
+     * playback. The database, the open account's day and the result come at
+     * the same moment as without it, and the account is no longer « en cours »
+     * meanwhile: « Actualiser » stays usable, and reloads at once, without it.
      */
     async updateAccount(
         playlist: PlaylistMeta,
@@ -473,8 +454,8 @@ export class XtreamDailyRefreshService {
 
     /**
      * An update told: `changed` set when its catalog changed, the open
-     * account first, synchronously (R5-cache-vide), then the listeners, then,
-     * when it changed, the window ({@link XTREAM_CATALOG_CHANGED_EVENT}).
+     * account first, synchronously (R5-cache-vide), then, when it changed,
+     * the window ({@link XTREAM_CATALOG_CHANGED_EVENT}).
      * `dayTold`: the open account already holds the day (`tellOnceWaited`).
      */
     private tell(update: XtreamAccountUpdated, dayTold = false): void {
@@ -490,14 +471,6 @@ export class XtreamDailyRefreshService {
                 ? { playlistId: update.playlistId, changed: update.changed }
                 : update
         );
-        for (const listener of [...this.listeners]) {
-            // A reader that fails is its own: the update is done.
-            try {
-                listener(update);
-            } catch {
-                // Nothing to undo here.
-            }
-        }
         if (update.changed) announceCatalogChanged(update.playlistId);
     }
 

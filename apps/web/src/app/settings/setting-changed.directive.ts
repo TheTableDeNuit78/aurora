@@ -31,7 +31,7 @@ export const SETTINGS_CHANGED_ROWS = new InjectionToken<SettingsChangedRows>(
  */
 @Directive({
     // It follows the rows' own `data-setting-id` attribute (the settings
-    // search, the command palette and the focus on a revealed row read it
+    // search and the focus on a revealed row read it
     // too), so its selector can be neither camelCase nor `app`-prefixed.
     // eslint-disable-next-line @angular-eslint/directive-selector
     selector: '[data-setting-id]',

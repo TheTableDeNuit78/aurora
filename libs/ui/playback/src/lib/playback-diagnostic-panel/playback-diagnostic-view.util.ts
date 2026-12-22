@@ -61,7 +61,7 @@ export function namesAccountInUse(
 
 export function getDiagnosticDescriptionKey(
     issue: PlaybackDiagnostic,
-    supportsManagedExternalPlayers: boolean,
+    isDesktop: boolean,
     playbackExternallyTransferable: boolean
 ): string {
     const summary = getDiagnosticSummaryKey(issue);
@@ -75,25 +75,12 @@ export function getDiagnosticDescriptionKey(
 
     if (
         issue.code === PlaybackDiagnosticCode.BrowserAccessError &&
-        !supportsManagedExternalPlayers
+        !isDesktop
     ) {
         return 'PLAYBACK_DIAGNOSTICS.BROWSER_ACCESS_ERROR.PWA_DESCRIPTION';
     }
 
     return `${getDiagnosticTranslationBase(issue)}.DESCRIPTION`;
-}
-
-export function getDiagnosticMeta(issue: PlaybackDiagnostic): string {
-    if (issue.httpStatus !== undefined) {
-        return `HTTP ${issue.httpStatus}`;
-    }
-
-    const codecs = [...issue.videoCodecs, ...issue.audioCodecs].join(', ');
-    if (codecs) {
-        return codecs;
-    }
-
-    return issue.container || issue.mimeType || '';
 }
 
 export function getDiagnosticCodecHint(issue: PlaybackDiagnostic): string {
@@ -115,6 +102,7 @@ export function getDiagnosticDetails(
         {
             labelKey: 'PLAYBACK_DIAGNOSTICS.DETAIL_SOURCE',
             value: formatDiagnosticSource(issue.source),
+            ...diagnosticSourceValueKey(issue.source),
         },
         ...getDiagnosticEvidenceDetails(issue),
         {
@@ -198,13 +186,7 @@ function formatDiagnosticErrorDetails(issue: PlaybackDiagnostic): string {
             .join(' · ');
     }
 
-    return [
-        issue.httpStatus !== undefined ? `HTTP ${issue.httpStatus}` : '',
-        issue.nativeErrorType ?? '',
-        issue.details ?? '',
-    ]
-        .filter((value) => value.trim().length > 0)
-        .join(' · ');
+    return issue.details ?? '';
 }
 
 function getDiagnosticTranslationBase(issue: PlaybackDiagnostic): string {
@@ -240,6 +222,26 @@ function formatPlayer(player: PlaybackDiagnostic['player']): string {
         default:
             return '';
     }
+}
+
+/**
+ * 3R-DETAILS-TECHNIQUES-ANGLAIS-F4: the two origins written as English
+ * phrases (« Native media element », « Stream metadata ») are shown in the
+ * app's language, like the failure stage; the engines' own names (HLS.js,
+ * mpegts.js, Shaka Player) stay as they are. The copied report reads the
+ * diagnostic itself, never this: it keeps the raw source.
+ */
+const SOURCE_VALUE_KEYS: Partial<Record<PlaybackDiagnostic['source'], string>> =
+    {
+        native: 'PLAYBACK_DIAGNOSTICS.ORIGIN_NATIVE',
+        source: 'PLAYBACK_DIAGNOSTICS.ORIGIN_STREAM_INFO',
+    };
+
+function diagnosticSourceValueKey(source: PlaybackDiagnostic['source']): {
+    readonly valueKey?: string;
+} {
+    const valueKey = SOURCE_VALUE_KEYS[source];
+    return valueKey ? { valueKey } : {};
 }
 
 function formatDiagnosticSource(source: PlaybackDiagnostic['source']): string {

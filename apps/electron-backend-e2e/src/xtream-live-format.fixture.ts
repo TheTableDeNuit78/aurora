@@ -1,5 +1,9 @@
 import { expect, type Page } from '@playwright/test';
-import { openSettings, openSettingsSection } from './electron-test-fixtures';
+import {
+    openSettings,
+    openSettingsSection,
+    xtreamMockServer,
+} from './electron-test-fixtures';
 import { openAddPlaylist } from './workspace-bar.helpers';
 
 /**
@@ -15,7 +19,8 @@ export async function choosePlayer(page: Page): Promise<void> {
     ).toBeVisible();
 }
 
-export const liveFormatMock = `http://localhost:${process.env['XTREAM_MOCK_PORT'] ?? '3211'}`;
+// The Xtream mock of this worker (e2e-mock-ports.ts), not always the base one.
+export const liveFormatMock = xtreamMockServer;
 export type LiveFormatPlayer = 'html5';
 
 export async function configureLiveFormat(

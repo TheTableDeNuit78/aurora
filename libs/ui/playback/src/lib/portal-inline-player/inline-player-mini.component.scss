@@ -40,10 +40,82 @@ $phone-turned: '(hover: none) and (pointer: coarse) and (max-height: 499px)';
         display: block;
         width: 100%;
         height: 100%;
-        // The same blue as the big player's timeline, not the mock-up's
-        // gradient: one film, one progress colour, big or small.
+        // The big player's timeline fill, the mock-up's prism: one film,
+        // one bar, big or small.
         background: var(--pc-progress);
         transform-origin: left center;
+    }
+
+    // 3R-TEL-MINI-DIRECT-F5 — a channel's pill (mini-lecteur.html:54-55),
+    // in the phone's Direct blue; the mock-up's 650 is out of the app's
+    // weight scale (styles:font-weights:validate): 600. No z-index: the
+    // veil, after it, lies over it as over the picture (mini-lecteur.html:58).
+    .mini__live {
+        position: absolute;
+        bottom: 10px;
+        left: 8px;
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        padding: 3px 9px 3px 7px;
+        border-radius: 999px;
+        background: rgba(11, 11, 17, 0.72);
+        font-size: 11px;
+        font-weight: 600;
+        letter-spacing: 0.04em;
+        line-height: normal;
+        pointer-events: none;
+    }
+
+    .mini__live-dot {
+        width: 6px;
+        height: 6px;
+        border-radius: 50%;
+        background: #4ea8f5;
+        box-shadow: 0 0 0 3px rgba(78, 168, 245, 0.25);
+    }
+
+    // 3R-TEL-MINI-ERREUR-DEBORDE-F5 — the error card's badge
+    // (`playback-diagnostic-panel.component.scss`), its colours, at the
+    // pill's size: one line from the mini's least width (160 px) up, in the
+    // middle, clear of the corners and of the « Direct » pill. Above the veil
+    // (z 1: the middle buttons it stands in for lie there too), under the
+    // progress (z 2); never in the way of a touch.
+    .mini__failure {
+        position: absolute;
+        inset: 0;
+        z-index: 1;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        padding: 0 8px;
+        pointer-events: none;
+    }
+
+    .mini__failure-badge {
+        display: inline-flex;
+        align-items: center;
+        gap: 5px;
+        min-width: 0;
+        padding: 4px 9px;
+        border-radius: 999px;
+        background: rgb(242 179 74 / 14%);
+        color: #f2b34a;
+        font-size: 11px;
+        font-weight: 600;
+        line-height: normal;
+        text-align: center;
+    }
+
+    .mini__failure-icon {
+        flex: 0 0 auto;
+        width: 14px;
+        height: 14px;
+        fill: none;
+        stroke: currentColor;
+        stroke-width: 2;
+        stroke-linecap: round;
+        stroke-linejoin: round;
     }
 
     .mini__veil {

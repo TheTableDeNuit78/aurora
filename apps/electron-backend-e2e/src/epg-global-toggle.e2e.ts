@@ -65,12 +65,13 @@ test('@epg @electron global opt-out ignores declared XMLTV and preserves playlis
         await goToDashboard(app.mainWindow);
         await importM3uPlaylistFromUrl(app.mainWindow, playlist.resourceUrl);
         const channel = () => channelItemByTitle(app.mainWindow, 'Toggle News');
+        // The tiles ask for no guide either; the list's row comes as it plays.
+        await channel().click();
         await expect(channel()).toHaveClass(/compact/);
         await expect(channel().locator('.channel-logo')).toHaveAttribute(
             'src',
             logo
         );
-        await channel().click();
         await expect(
             app.mainWindow.locator(
                 'app-epg-timeline, app-epg-list-view, app-epg-guide'
@@ -84,6 +85,7 @@ test('@epg @electron global opt-out ignores declared XMLTV and preserves playlis
             .locator('app-source-row .source-row__body')
             .first()
             .click();
+        await channel().click();
         await expect(channel()).toHaveClass(/compact/);
         await expect(channel().locator('.channel-logo')).toHaveAttribute(
             'src',
@@ -101,6 +103,7 @@ test('@epg @electron global opt-out ignores declared XMLTV and preserves playlis
             .first()
             .click();
         await expect.poll(() => guideRequests).toBeGreaterThan(0);
+        await channel().click();
         await expect(channel().locator('.channel-logo')).toHaveAttribute(
             'src',
             logo

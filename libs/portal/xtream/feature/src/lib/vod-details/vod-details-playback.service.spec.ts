@@ -3,7 +3,6 @@ import { TestBed } from '@angular/core/testing';
 import {
     PORTAL_EXTERNAL_PLAYBACK,
     PORTAL_PLAYBACK_POSITIONS,
-    PORTAL_PLAYER,
 } from '@iptvnator/portal/shared/util';
 import {
     XTREAM_DATA_SOURCE,
@@ -28,11 +27,12 @@ import { VodDetailsPlaybackService } from './vod-details-playback.service';
 import { VodDetailsTvCastService } from './vod-details-tv-cast.service';
 
 /**
- * Which external session this page owns.
+ * The film sheet's playback: the film only plays in the app's own (HTML5)
+ * player (3R-LECTEURS-HTML5-SEUL-F5).
  *
- * Multi-source can launch MPV/VLC for a movie in ANOTHER playlist, and the
- * session then carries that playlist's ids — so the matcher decides whether
- * the primary button can stop it or silently launches a second player.
+ * An MPV/VLC session opened elsewhere can still carry ANOTHER playlist's
+ * ids (multi-source): the matcher still tells which one is this film's,
+ * for « Sur la télé » (on hold, untouched).
  */
 describe('VodDetailsPlaybackService — external session ownership', () => {
     const ROUTE_PLAYLIST = 'playlist-1';
@@ -43,15 +43,11 @@ describe('VodDetailsPlaybackService — external session ownership', () => {
     let positionListener: ((data: PlaybackPositionData) => void) | undefined;
     const addRecentItem = jest.fn();
     const xtreamDataSource = {
-        supportsPortableHistory: jest.fn().mockResolvedValue(false),
         getContentByXtreamId: jest.fn(),
         addRecentItem: jest.fn(),
     };
     const activeSession = signal<unknown>(null);
     const closeSession = jest.fn().mockResolvedValue(undefined);
-    const openResolvedPlayback = jest.fn();
-    const openExternalPlayback = jest.fn();
-    const supersedePendingSwitch = jest.fn();
     const activeSource = signal<PlayerContentInfo | null>(null);
     const currentPlaylist = signal<
         Pick<XtreamPlaylistData, 'id' | 'userAgent' | 'referrer' | 'origin'>
@@ -106,7 +102,6 @@ describe('VodDetailsPlaybackService — external session ownership', () => {
     }
 
     beforeEach(() => {
-        xtreamDataSource.supportsPortableHistory.mockResolvedValue(false);
         activeSession.set(null);
         activeSource.set(null);
         currentPlaylist.set({ id: ROUTE_PLAYLIST });
@@ -121,13 +116,6 @@ describe('VodDetailsPlaybackService — external session ownership', () => {
             .mockResolvedValue({ id: 77 });
         xtreamDataSource.addRecentItem.mockReset().mockResolvedValue(undefined);
         closeSession.mockReset().mockResolvedValue(undefined);
-        openResolvedPlayback
-            .mockReset()
-            .mockResolvedValue(sessionFor(ROUTE_PLAYLIST, ROUTE_VOD_ID));
-        openExternalPlayback
-            .mockReset()
-            .mockResolvedValue(sessionFor(ROUTE_PLAYLIST, ROUTE_VOD_ID));
-        supersedePendingSwitch.mockClear();
         getPlaybackPosition.mockReset();
         getPlaybackPosition.mockResolvedValue(null);
         beforeStart.mockReset().mockReturnValue(true);
@@ -166,14 +154,6 @@ describe('VodDetailsPlaybackService — external session ownership', () => {
                     },
                 },
                 {
-                    provide: PORTAL_PLAYER,
-                    useValue: {
-                        isEmbeddedPlayer: jest.fn().mockReturnValue(false),
-                        openResolvedPlayback,
-                        openExternalPlayback,
-                    },
-                },
-                {
                     provide: PlaybackPositionRuntimeBridgeService,
                     useValue: {
                         onPlaybackPositionUpdate: (
@@ -192,7 +172,6 @@ describe('VodDetailsPlaybackService — external session ownership', () => {
             vodId: routeVodId,
             vodInfo: signal(null),
             activeSource,
-            supersedePendingSwitch,
         });
     });
 
@@ -205,16 +184,9 @@ describe('VodDetailsPlaybackService — external session ownership', () => {
             },
         } as XtreamVodDetails;
 
-        it.each([
-            ['playVod', 'inline'],
-            ['resumeVod', 'inline'],
-            ['playVod', 'mpv'],
-            ['resumeVod', 'mpv'],
-            ['playVod', 'vlc'],
-            ['resumeVod', 'vlc'],
-        ] as const)(
-            'carries playlist headers, and the resume point only on Resume, for %s through %s',
-            async (action, target) => {
+        it.each(['playVod', 'resumeVod'] as const)(
+            'carries playlist headers, and the resume point only on Resume, for %s in the app player',
+            async (action) => {
                 currentPlaylist.set({
                     id: ROUTE_PLAYLIST,
                     userAgent: 'SyntheticPlayer/1.0',
@@ -224,40 +196,27 @@ describe('VodDetailsPlaybackService — external session ownership', () => {
                 service.routePlaybackPosition.set(
                     positionFor(ROUTE_PLAYLIST, ROUTE_VOD_ID, 120)
                 );
-                const player = TestBed.inject(PORTAL_PLAYER);
-                (player.isEmbeddedPlayer as jest.Mock).mockReturnValue(
-                    target === 'inline'
-                );
 
-                await service[action](
-                    movie,
-                    target === 'inline' ? undefined : target
-                );
+                await service[action](movie);
 
-                const expected = expect.objectContaining({
-                    userAgent: 'SyntheticPlayer/1.0',
-                    referer: 'https://portal.example/player',
-                    origin: 'https://portal.example',
-                    knownDurationSeconds: 7744,
-                    ...(action === 'resumeVod' ? { startTime: 120 } : {}),
-                    contentInfo: {
-                        playlistId: ROUTE_PLAYLIST,
-                        contentXtreamId: ROUTE_VOD_ID,
-                        contentType: 'vod',
-                    },
-                });
-                if (target === 'inline') {
-                    expect(service.inlinePlayback()).toEqual(expected);
-                } else {
-                    expect(openExternalPlayback).toHaveBeenCalledWith(
-                        expected,
-                        target
-                    );
-                }
+                expect(service.inlinePlayback()).toEqual(
+                    expect.objectContaining({
+                        userAgent: 'SyntheticPlayer/1.0',
+                        referer: 'https://portal.example/player',
+                        origin: 'https://portal.example',
+                        knownDurationSeconds: 7744,
+                        ...(action === 'resumeVod' ? { startTime: 120 } : {}),
+                        contentInfo: {
+                            playlistId: ROUTE_PLAYLIST,
+                            contentXtreamId: ROUTE_VOD_ID,
+                            contentType: 'vod',
+                        },
+                    })
+                );
                 // Play never sends the saved resume point; Resume always does.
-                const [ext] = openExternalPlayback.mock.calls[0] ?? [];
-                const sent = ext ?? service.inlinePlayback() ?? {};
-                expect('startTime' in sent).toBe(action === 'resumeVod');
+                expect('startTime' in (service.inlinePlayback() ?? {})).toBe(
+                    action === 'resumeVod'
+                );
             }
         );
 
@@ -275,37 +234,6 @@ describe('VodDetailsPlaybackService — external session ownership', () => {
             expect(playback?.referer).toBeUndefined();
             expect(playback?.origin).toBeUndefined();
         });
-    });
-
-    it('records the view when the menu opens the movie in MPV or VLC', async () => {
-        const movie = {
-            info: {},
-            movie_data: {
-                stream_id: ROUTE_VOD_ID,
-                name: 'Route movie',
-                container_extension: 'mkv',
-            },
-        } as never;
-        const launch = service.playVod(movie, 'vlc');
-        expect(launch).not.toBeNull();
-        await launch;
-
-        expect(openExternalPlayback).toHaveBeenCalledWith(
-            expect.objectContaining({
-                streamUrl: 'https://example.com/route.mkv',
-            }),
-            'vlc'
-        );
-        expect(addRecentItem).not.toHaveBeenCalled();
-        TestBed.inject(PlaybackHistoryGate).confirm({
-            streamUrls: ['https://example.com/route.mkv'],
-        });
-        expect(addRecentItem).toHaveBeenCalledWith(
-            expect.objectContaining({
-                xtreamId: ROUTE_VOD_ID,
-                contentType: 'movie',
-            })
-        );
     });
 
     // C228 d (Hugo, 30 Nov 2026 at 17:13: « on ouvre le film pour le mettre
@@ -376,8 +304,6 @@ describe('VodDetailsPlaybackService — external session ownership', () => {
 
         it('the PC player gives its place to the TV, and the film enters « Récents » once the TV plays it', async () => {
             tvTakes();
-            const player = TestBed.inject(PORTAL_PLAYER);
-            (player.isEmbeddedPlayer as jest.Mock).mockReturnValue(true);
             await service.playVod(movie);
             expect(service.inlinePlayback()).not.toBeNull();
             TestBed.inject(PlaybackHistoryGate).confirm({
@@ -464,8 +390,6 @@ describe('VodDetailsPlaybackService — external session ownership', () => {
 
         it('« Compte plein » asks first; « Annuler » sends nothing and closes nothing', async () => {
             tvTakes();
-            const player = TestBed.inject(PORTAL_PLAYER);
-            (player.isEmbeddedPlayer as jest.Mock).mockReturnValue(true);
             await service.playVod(movie);
             beforeStart.mockResolvedValueOnce(false);
 
@@ -479,8 +403,6 @@ describe('VodDetailsPlaybackService — external session ownership', () => {
         it('no TV answering leaves the PC player playing', async () => {
             tvCast.available = true;
             tvCast.sendToTv.mockResolvedValue(false);
-            const player = TestBed.inject(PORTAL_PLAYER);
-            (player.isEmbeddedPlayer as jest.Mock).mockReturnValue(true);
             await service.playVod(movie);
 
             await expect(
@@ -488,42 +410,6 @@ describe('VodDetailsPlaybackService — external session ownership', () => {
             ).resolves.toBe(false);
             expect(service.inlinePlayback()).not.toBeNull();
         });
-    });
-
-    it('replaces a running external session when the menu relaunches the movie', async () => {
-        const launched = sessionFor(ROUTE_PLAYLIST, ROUTE_VOD_ID);
-        await service.startResolvedPlayback({
-            streamUrl: 'https://example.com/route.mkv',
-            title: 'Route movie',
-            contentInfo: launched.contentInfo,
-        });
-        activeSession.set(launched);
-        closeSession.mockClear();
-        openExternalPlayback.mockClear();
-
-        await service.playVod(
-            {
-                info: {},
-                movie_data: {
-                    stream_id: ROUTE_VOD_ID,
-                    name: 'Route movie',
-                    container_extension: 'mkv',
-                },
-            } as never,
-            'mpv'
-        );
-
-        // Replaced, never doubled: the running player closes first.
-        expect(closeSession).toHaveBeenCalledWith(launched);
-        expect(closeSession.mock.invocationCallOrder[0]).toBeLessThan(
-            openExternalPlayback.mock.invocationCallOrder[0]
-        );
-        expect(openExternalPlayback).toHaveBeenCalledWith(
-            expect.objectContaining({
-                streamUrl: 'https://example.com/route.mkv',
-            }),
-            'mpv'
-        );
     });
 
     // « Compte plein » (C97, Hugo, 20 Nov 2026 at 20:49: « les 3 taches sont
@@ -544,7 +430,7 @@ describe('VodDetailsPlaybackService — external session ownership', () => {
         expect(service.playbackStartPending()).toBe(true);
         answer(false);
         await expect(start).resolves.toBe(false);
-        expect(openResolvedPlayback).not.toHaveBeenCalled();
+        expect(service.inlinePlayback()).toBeNull();
         expect(service.playbackStartPending()).toBe(false);
     });
 
@@ -573,15 +459,18 @@ describe('VodDetailsPlaybackService — external session ownership', () => {
     });
 
     it('leaves what plays on Annuler, replaces it on « Lancer quand même »', async () => {
+        // The alternative source plays in the app; an MPV session of the film
+        // opened elsewhere is neither closed nor joined (3R-LECTEURS-HTML5-SEUL-F5).
         const launched = sessionFor(ROUTE_PLAYLIST, ROUTE_VOD_ID);
         await service.startResolvedPlayback({
-            streamUrl: 'https://example.com/route.mkv',
-            title: 'Route movie',
+            streamUrl: 'https://example.com/alternative.mkv',
+            title: 'Alternative',
             contentInfo: launched.contentInfo,
         });
+        const playing = service.inlinePlayback();
+        expect(playing?.streamUrl).toBe('https://example.com/alternative.mkv');
         activeSession.set(launched);
         closeSession.mockClear();
-        openExternalPlayback.mockClear();
         const movie = {
             info: {},
             movie_data: {
@@ -592,14 +481,15 @@ describe('VodDetailsPlaybackService — external session ownership', () => {
         } as never;
 
         beforeStart.mockReturnValueOnce(Promise.resolve(false));
-        await expect(service.playVod(movie, 'mpv')).resolves.toBe(false);
-        expect(closeSession).not.toHaveBeenCalled();
-        expect(openExternalPlayback).not.toHaveBeenCalled();
+        await expect(service.playVod(movie)).resolves.toBe(false);
+        expect(service.inlinePlayback()).toBe(playing);
 
         beforeStart.mockReturnValueOnce(Promise.resolve(true));
-        await service.playVod(movie, 'mpv');
-        expect(closeSession).toHaveBeenCalledWith(launched);
-        expect(openExternalPlayback).toHaveBeenCalledTimes(1);
+        await expect(service.playVod(movie)).resolves.toBe(true);
+        expect(service.inlinePlayback()?.streamUrl).toBe(
+            'https://example.com/route.mkv'
+        );
+        expect(closeSession).not.toHaveBeenCalled();
     });
 
     it('records the movie as recently viewed only once its stream played', async () => {
@@ -629,8 +519,8 @@ describe('VodDetailsPlaybackService — external session ownership', () => {
     });
 
     it('saves a confirmation that arrives after a playlist switch without touching the store', async () => {
-        // Only a slow MPV/VLC launch can confirm after the page is gone; the
-        // store's recent list belongs to the other playlist by then.
+        // A « playing » can confirm after the page is gone (the TV's, a slow
+        // start); the store's recent list belongs to the other playlist by then.
         const detail = {
             name: 'Played replacement',
             tmdb_id: 200,
@@ -640,11 +530,10 @@ describe('VodDetailsPlaybackService — external session ownership', () => {
             vodId: routeVodId,
             vodInfo: signal(detail),
             activeSource,
-            supersedePendingSwitch,
         });
         await service.startResolvedPlayback({
             streamUrl: 'https://example.com/route.mkv',
-            title: 'Slow external launch',
+            title: 'Slow start',
         });
         currentPlaylist.set({ id: 'playlist-switched-meanwhile' });
         detail.name = 'Later detail';
@@ -674,15 +563,11 @@ describe('VodDetailsPlaybackService — external session ownership', () => {
     });
 
     it.each([
-        ['the API-only data source', false, 1, false],
-        ['the SQLite data source', true, 0, false],
-        ['verified portable native history', true, 1, true],
+        ['the API-only data source', false, 1],
+        ['the SQLite data source', true, 0],
     ])(
         'keys a late, uncached write by Xtream id only for %s',
-        async (_label, sqlite: boolean, saves: number, portable: boolean) => {
-            xtreamDataSource.supportsPortableHistory.mockResolvedValue(
-                portable
-            );
+        async (_label, sqlite: boolean, saves: number) => {
             // A partial Electron bridge still selects the API-only source.
             jest.spyOn(
                 TestBed.inject(RuntimeCapabilitiesService),
@@ -692,7 +577,7 @@ describe('VodDetailsPlaybackService — external session ownership', () => {
             xtreamDataSource.getContentByXtreamId.mockResolvedValue(null);
             await service.startResolvedPlayback({
                 streamUrl: 'https://example.com/route.mkv',
-                title: 'Slow external launch',
+                title: 'Slow start',
             });
             currentPlaylist.set({ id: 'playlist-switched-meanwhile' });
 
@@ -711,7 +596,7 @@ describe('VodDetailsPlaybackService — external session ownership', () => {
                     },
                     ROUTE_PLAYLIST,
                     undefined,
-                    expect.objectContaining({ title: 'Slow external launch' })
+                    expect.objectContaining({ title: 'Slow start' })
                 );
             }
         }
@@ -721,13 +606,11 @@ describe('VodDetailsPlaybackService — external session ownership', () => {
         activeSession.set(sessionFor(ROUTE_PLAYLIST, ROUTE_VOD_ID));
 
         expect(service.matchedExternalPlayback()).not.toBeNull();
-        expect(service.isExternalStopAction()).toBe(true);
     });
 
     it('owns a session launched for the alternative it switched to', () => {
-        // Same movie, other playlist, other stream id. Before this the page
-        // disowned its own session: the button never became Stop, stopping
-        // found nothing to stop, and another click opened a second player.
+        // Same movie, other playlist, other stream id: still this film's
+        // session, which « Sur la télé » closes before the TV takes the account.
         activeSource.set({
             playlistId: 'playlist-2',
             contentXtreamId: 991,
@@ -736,7 +619,6 @@ describe('VodDetailsPlaybackService — external session ownership', () => {
         activeSession.set(sessionFor('playlist-2', 991));
 
         expect(service.matchedExternalPlayback()).not.toBeNull();
-        expect(service.isExternalStopAction()).toBe(true);
     });
 
     it('disowns a session belonging to some other movie entirely', () => {
@@ -748,7 +630,6 @@ describe('VodDetailsPlaybackService — external session ownership', () => {
         activeSession.set(sessionFor('playlist-3', 12345));
 
         expect(service.matchedExternalPlayback()).toBeNull();
-        expect(service.isExternalStopAction()).toBe(false);
     });
 
     it('disowns an alternative session once playback moved back', () => {
@@ -759,140 +640,13 @@ describe('VodDetailsPlaybackService — external session ownership', () => {
         expect(service.matchedExternalPlayback()).toBeNull();
     });
 
-    it('disowns its previous external launch when the routed movie changes', async () => {
-        const launched = sessionFor(ROUTE_PLAYLIST, ROUTE_VOD_ID);
-        await service.startResolvedPlayback({
-            streamUrl: 'https://example.com/route.mkv',
-            title: 'First movie',
-            contentInfo: launched.contentInfo,
-        });
-        activeSession.set(launched);
+    it('disowns the previous movie’s session when the routed movie changes', () => {
+        activeSession.set(sessionFor(ROUTE_PLAYLIST, ROUTE_VOD_ID));
+        expect(service.matchedExternalPlayback()).not.toBeNull();
 
         routeVodId.set(ROUTE_VOD_ID + 1);
 
         expect(service.matchedExternalPlayback()).toBeNull();
-        expect(service.isExternalStopAction()).toBe(false);
-    });
-
-    it('closes the previous route launch before playing the new movie', async () => {
-        const launched = sessionFor(ROUTE_PLAYLIST, ROUTE_VOD_ID);
-        await service.startResolvedPlayback({
-            streamUrl: 'https://example.com/first.mkv',
-            title: 'First movie',
-            contentInfo: launched.contentInfo,
-        });
-        activeSession.set(launched);
-        routeVodId.set(ROUTE_VOD_ID + 1);
-        closeSession.mockClear();
-        openResolvedPlayback.mockClear();
-
-        service.playVod({
-            movie_data: {
-                stream_id: ROUTE_VOD_ID + 1,
-                name: 'Second movie',
-                container_extension: 'mkv',
-            },
-        } as never);
-        for (let attempt = 0; attempt < 10; attempt += 1) {
-            if (openResolvedPlayback.mock.calls.length > 0) break;
-            await Promise.resolve();
-        }
-
-        expect(closeSession).toHaveBeenCalledWith(launched);
-        expect(closeSession.mock.invocationCallOrder[0]).toBeLessThan(
-            openResolvedPlayback.mock.invocationCallOrder[0]
-        );
-    });
-
-    it('closes a diagnostic fallback before playing the next routed movie', async () => {
-        const launched = sessionFor(ROUTE_PLAYLIST, ROUTE_VOD_ID);
-        const launch = Promise.resolve(launched);
-        const trackLaunch = jest.fn();
-        openExternalPlayback.mockImplementationOnce(() => {
-            activeSession.set(launched);
-            expect(service.isExternalLaunchPending()).toBe(true);
-            expect(service.matchedExternalPlayback()).toBe(launched);
-            return launch;
-        });
-
-        service.handleExternalFallbackRequest({
-            player: 'mpv',
-            playback: {
-                streamUrl: 'https://example.com/first.mkv',
-                title: 'First movie',
-                contentInfo: launched.contentInfo,
-            },
-            diagnostic: {},
-            trackLaunch,
-        } as never);
-        expect(trackLaunch).toHaveBeenCalledWith(launch);
-        await launch;
-        await Promise.resolve();
-
-        routeVodId.set(ROUTE_VOD_ID + 1);
-        closeSession.mockClear();
-        openResolvedPlayback.mockClear();
-        service.playVod({
-            movie_data: {
-                stream_id: ROUTE_VOD_ID + 1,
-                name: 'Second movie',
-                container_extension: 'mkv',
-            },
-        } as never);
-        for (let attempt = 0; attempt < 10; attempt += 1) {
-            if (openResolvedPlayback.mock.calls.length > 0) break;
-            await Promise.resolve();
-        }
-
-        expect(closeSession).toHaveBeenCalledWith(launched);
-        expect(closeSession.mock.invocationCallOrder[0]).toBeLessThan(
-            openResolvedPlayback.mock.invocationCallOrder[0]
-        );
-    });
-
-    it('supersedes a pending source switch before starting a diagnostic fallback', () => {
-        const launched = sessionFor(ROUTE_PLAYLIST, ROUTE_VOD_ID);
-
-        service.handleExternalFallbackRequest({
-            player: 'mpv',
-            playback: {
-                streamUrl: 'https://example.com/first.mkv',
-                title: 'First movie',
-                contentInfo: launched.contentInfo,
-            },
-            diagnostic: {},
-            trackLaunch: jest.fn(),
-        } as never);
-
-        expect(supersedePendingSwitch).toHaveBeenCalledTimes(1);
-        expect(supersedePendingSwitch.mock.invocationCallOrder[0]).toBeLessThan(
-            openExternalPlayback.mock.invocationCallOrder[0]
-        );
-    });
-
-    it('closes a diagnostic fallback that resolves after its route changed', async () => {
-        const launched = sessionFor(ROUTE_PLAYLIST, ROUTE_VOD_ID);
-        const pending = deferred<typeof launched>();
-        const trackLaunch = jest.fn();
-        openExternalPlayback.mockReturnValueOnce(pending.promise);
-
-        service.handleExternalFallbackRequest({
-            player: 'mpv',
-            playback: {
-                streamUrl: 'https://example.com/first.mkv',
-                title: 'First movie',
-                contentInfo: launched.contentInfo,
-            },
-            diagnostic: {},
-            trackLaunch,
-        } as never);
-        routeVodId.set(ROUTE_VOD_ID + 1);
-        pending.resolve(launched);
-        await pending.promise;
-        await Promise.resolve();
-
-        expect(trackLaunch).toHaveBeenCalledWith(pending.promise);
-        expect(closeSession).toHaveBeenCalledWith(launched);
     });
 
     it('records a source started through multi-source as recently viewed', async () => {
@@ -900,8 +654,7 @@ describe('VodDetailsPlaybackService — external session ownership', () => {
         // primary Play, is still watching the movie — it belongs in Recently
         // Viewed exactly as an ordinary Play does.
         //
-        // Awaited: the handoff always yields once now, because replacing a
-        // running external player is a round-trip even when there is none.
+        // Awaited: a start is a round-trip (« Compte plein » can ask first).
         await service.startResolvedPlayback({
             streamUrl: 'https://example.com/alt.mkv',
             title: 'Example Movie',
@@ -1097,11 +850,13 @@ describe('VodDetailsPlaybackService — external session ownership', () => {
         });
     });
 
-    it('reports a start as pending until the previous player is closed', async () => {
+    it('reports a start as pending until « Compte plein » lets it play', async () => {
+        // No MPV/VLC to close first any more: the one wait between the click
+        // and the player is « Compte plein »'s question.
         const launched = sessionFor(ROUTE_PLAYLIST, ROUTE_VOD_ID);
         activeSession.set(launched);
-        const closing = deferred<void>();
-        closeSession.mockReturnValueOnce(closing.promise);
+        const answer = deferred<boolean>();
+        beforeStart.mockReturnValueOnce(answer.promise);
 
         const pending = service.startResolvedPlayback({
             streamUrl: 'https://example.com/second.mkv',
@@ -1109,30 +864,37 @@ describe('VodDetailsPlaybackService — external session ownership', () => {
             contentInfo: launched.contentInfo,
         });
         expect(service.playbackStartPending()).toBe(true);
+        expect(service.inlinePlayback()).toBeNull();
 
-        closing.resolve();
-        await pending;
+        answer.resolve(true);
+        await expect(pending).resolves.toBe(true);
 
         expect(service.playbackStartPending()).toBe(false);
+        expect(service.inlinePlayback()?.streamUrl).toBe(
+            'https://example.com/second.mkv'
+        );
+        expect(closeSession).not.toHaveBeenCalled();
     });
 
     it('does not carry a pending start over to the next routed movie', async () => {
-        const launched = sessionFor(ROUTE_PLAYLIST, ROUTE_VOD_ID);
-        activeSession.set(launched);
-        const closing = deferred<void>();
-        closeSession.mockReturnValueOnce(closing.promise);
+        const answer = deferred<boolean>();
+        beforeStart.mockReturnValueOnce(answer.promise);
 
         const pending = service.startResolvedPlayback({
             streamUrl: 'https://example.com/second.mkv',
             title: 'Second movie',
-            contentInfo: launched.contentInfo,
+            contentInfo: {
+                playlistId: ROUTE_PLAYLIST,
+                contentXtreamId: ROUTE_VOD_ID,
+                contentType: 'vod',
+            },
         });
         expect(service.playbackStartPending()).toBe(true);
 
         routeVodId.set(ROUTE_VOD_ID + 1);
         expect(service.playbackStartPending()).toBe(false);
 
-        closing.resolve();
+        answer.resolve(true);
         await pending;
         expect(service.playbackStartPending()).toBe(false);
     });

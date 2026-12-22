@@ -13,24 +13,45 @@ import {
     setSwitch,
     test,
 } from './electron-test-fixtures';
+import {
+    createLocalMediaServer,
+    type LocalMediaServer,
+} from './local-media-server';
 
-const streamHost = 'https://pip-fixture.test';
 const media = readFileSync(
     join(__dirname, '../../web-e2e/src/fixtures/playback/episode.webm')
 );
-const playlist = [
-    '#EXTM3U',
-    '#EXTINF:-1 tvg-id="pip-one" group-title="News",Channel 1',
-    `${streamHost}/one.webm`,
-    '#EXTINF:-1 tvg-id="pip-two" group-title="News",Positive News TV',
-    `${streamHost}/two.webm`,
-].join('\n');
+// Served by real local servers, not by `page.route` alone: the clip has no
+// sound track, so the PC's player hands it to the sound relay, whose PC side
+// asks the film's server whether it answers when its stream stops — the PC
+// never sees a host only the page's routes answer, and the player would
+// rightly say the provider is not answering (3R-E2E-HOTE-FICTIF-RELAIS-F4).
+const playlist = (one: string, two: string) =>
+    [
+        '#EXTM3U',
+        '#EXTINF:-1 tvg-id="pip-one" group-title="News",Channel 1',
+        one,
+        '#EXTINF:-1 tvg-id="pip-two" group-title="News",Positive News TV',
+        two,
+    ].join('\n');
+
+const serve = (resourcePath: string) =>
+    createLocalMediaServer({
+        body: media,
+        resourcePath,
+        contentType: 'video/webm',
+    });
 
 for (const player of ['html5']) {
     for (const sharedControls of [false, true]) {
         test(`@playback @electron closes ${player} PiP on channel change (shared controls: ${sharedControls})`, async ({
             dataDir,
         }) => {
+            const servers: LocalMediaServer[] = [
+                await serve('/one.webm'),
+                await serve('/two.webm'),
+            ];
+            const [one, two] = servers;
             const app = await launchElectronApp(dataDir);
             const page = app.mainWindow;
             try {
@@ -47,14 +68,7 @@ for (const player of ['html5']) {
                     await saveSettings(page);
                 }
                 const playlistPath = join(dataDir, 'pip.m3u');
-                writeFileSync(playlistPath, playlist);
-                await page.route(`${streamHost}/**`, (route) =>
-                    route.fulfill({
-                        status: 200,
-                        contentType: 'video/webm',
-                        body: media,
-                    })
-                );
+                writeFileSync(playlistPath, playlist(one.url, two.url));
                 await goToDashboard(page);
                 await importM3uPlaylistFromNativeDialog(app, playlistPath);
                 await page.waitForURL(/\/workspace\/playlists\/.+/);
@@ -76,7 +90,7 @@ for (const player of ['html5']) {
                         }))
                     )
                     .toEqual({
-                        source: `${streamHost}/two.webm`,
+                        source: two.url,
                         loaded: true,
                     });
                 // Emulate only the OS PiP API, unavailable on headless CI.
@@ -151,6 +165,7 @@ for (const player of ['html5']) {
                 await oldVideo.dispose();
             } finally {
                 await closeElectronApp(app);
+                await Promise.all(servers.map((server) => server.close()));
             }
         });
     }

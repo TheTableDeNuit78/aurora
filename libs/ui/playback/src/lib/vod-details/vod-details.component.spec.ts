@@ -24,7 +24,6 @@ import {
     SimilarRailComponent,
     VodMoreMenuComponent,
 } from '@iptvnator/ui/components';
-import { PORTAL_EXTERNAL_PLAYBACK } from '@iptvnator/portal/shared/util';
 import {
     CrossPortalSimilarService,
     DownloadItem,
@@ -32,7 +31,6 @@ import {
     SettingsStore,
 } from '@iptvnator/services';
 import {
-    ExternalPlayerSession,
     VideoPlayer,
     VodDetailsItem,
     createStalkerVodItem,
@@ -61,7 +59,6 @@ class StubPortalInlinePlayerComponent {
     readonly closed = output<void>();
     readonly backClicked = output<void>();
     readonly streamUrlCopied = output<void>();
-    readonly externalFallbackRequested = output<unknown>();
 }
 
 // The factory's own type (`StalkerVodItem`): the `const` it replaced was
@@ -88,33 +85,11 @@ beforeEach(() => {
     );
 });
 
-const MATCHING_MPV_SESSION: ExternalPlayerSession = {
-    id: 'mpv-session-1',
-    player: 'mpv',
-    status: 'playing',
-    title: 'Catalog Movie',
-    streamUrl: 'https://portal.example/movie.mp4',
-    contentInfo: {
-        playlistId: 'stalker-1',
-        contentXtreamId: 42,
-        contentType: 'vod',
-    },
-    startedAt: '2026-07-30T10:00:00.000Z',
-    updatedAt: '2026-07-30T10:01:00.000Z',
-    canClose: true,
-};
-
-const MATCHING_LAUNCHING_MPV_SESSION: ExternalPlayerSession = {
-    ...MATCHING_MPV_SESSION,
-    status: 'launching',
-};
-
 describe('VodDetailsComponent offline playback', () => {
     let VodDetailsComponent: typeof import('./vod-details.component').VodDetailsComponent;
     let fixture: ComponentFixture<VodDetailsComponentInstance>;
     let downloads: ReturnType<typeof signal<DownloadItem[]>>;
     let playDownload: jest.Mock;
-    let closeSession: jest.Mock;
     let playClicked: jest.Mock;
     let resumeClicked: jest.Mock;
     let trailerBackdrop: ReturnType<typeof signal<boolean | undefined>>;
@@ -171,13 +146,11 @@ describe('VodDetailsComponent offline playback', () => {
     const render = async ({
         item = STALKER_VOD,
         playbackPosition = null,
-        externalPlayback = null,
         providerOnly = false,
         isWatched = false,
     }: {
         item?: VodDetailsItem;
         playbackPosition?: number | null;
-        externalPlayback?: ExternalPlayerSession | null;
         providerOnly?: boolean;
         isWatched?: boolean;
     } = {}) => {
@@ -188,7 +161,6 @@ describe('VodDetailsComponent offline playback', () => {
             'stalker-host-owned-key'
         );
         fixture.componentRef.setInput('playbackPosition', playbackPosition);
-        fixture.componentRef.setInput('externalPlayback', externalPlayback);
         fixture.componentRef.setInput('providerOnly', providerOnly);
         fixture.componentRef.setInput('isWatched', isWatched);
         playClicked = jest.fn();
@@ -284,7 +256,6 @@ describe('VodDetailsComponent offline playback', () => {
     beforeEach(async () => {
         downloads = signal<DownloadItem[]>([]);
         playDownload = jest.fn().mockResolvedValue({ success: true });
-        closeSession = jest.fn().mockResolvedValue(undefined);
         trailerBackdrop = signal<boolean | undefined>(undefined);
 
         await TestBed.configureTestingModule({
@@ -346,15 +317,9 @@ describe('VodDetailsComponent offline playback', () => {
                         visible: <T>(items: T[]) => items,
                     },
                 },
-                {
-                    provide: PORTAL_EXTERNAL_PLAYBACK,
-                    useValue: {
-                        activeSession: signal(null),
-                        visibleSession: signal(null),
-                        dismissActiveSession: jest.fn(),
-                        closeSession,
-                    },
-                },
+                // TRAP (3R-LECTEURS-HTML5-SEUL-F5): no PORTAL_EXTERNAL_PLAYBACK
+                // here — a sheet that injects the MPV/VLC session service again
+                // fails every test with a NullInjectorError.
                 {
                     provide: SettingsStore,
                     useValue: {
@@ -408,10 +373,6 @@ describe('VodDetailsComponent offline playback', () => {
                 MARK_UNWATCHED: 'Mark as Unwatched',
             },
             WORKSPACE: { DASHBOARD: { HERO_CONTINUE: 'Continue' } },
-            EXTERNAL_PLAYER: {
-                OPENING_IN: 'Opening in {{player}}…',
-                STOP: 'Stop {{player}}',
-            },
             PORTALS: {
                 ADD_TO_FAVORITES: 'Add to favorites',
                 REMOVE_FROM_FAVORITES: 'Remove from favorites',
@@ -825,45 +786,31 @@ describe('VodDetailsComponent offline playback', () => {
         await closeMenu();
     });
 
-    it('keeps Stop MPV ahead of local and provider playback', async () => {
+    it('has no MPV/VLC interface left: no session input, no external output, no external menu action', async () => {
+        // 3R-LECTEURS-HTML5-SEUL-F5: no host fed `externalPlayback` nor
+        // listened to `externalPlayRequested` / `inlineExternalFallbackRequested`
+        // once every page plays in the app.
         completeDownload();
-        await render({ externalPlayback: MATCHING_MPV_SESSION });
+        await render({ playbackPosition: 83 });
+        const sheet = fixture.componentInstance;
 
-        expect(buttonText(primaryButton())).toContain('Stop MPV');
-        expect(providerPlayButton()).toBeNull();
+        for (const name of [
+            'externalPlayback',
+            'externalPlayRequested',
+            'inlineExternalFallbackRequested',
+            'matchedExternalPlayback',
+            'isExternalLaunchPending',
+            'stopExternalPlayback',
+        ]) {
+            expect(name in sheet).toBe(false);
+        }
+        // The downloaded sheet's two plays both stay offered and enabled.
+        expect(primaryButton().disabled).toBe(false);
+        expect(providerPlayButton()?.disabled).toBe(false);
 
-        primaryButton().click();
+        sheet.runMenuAction('external-player');
         await fixture.whenStable();
-
-        expect(closeSession).toHaveBeenCalledWith(MATCHING_MPV_SESSION);
         expect(playDownload).not.toHaveBeenCalled();
-        expect(playClicked).not.toHaveBeenCalled();
-        expect(resumeClicked).not.toHaveBeenCalled();
-    });
-
-    it('keeps an opening MPV session ahead of every downloaded action', async () => {
-        completeDownload();
-        await render({
-            playbackPosition: 83,
-            externalPlayback: MATCHING_LAUNCHING_MPV_SESSION,
-        });
-
-        expect(buttonText(primaryButton())).toContain('Opening in MPV…');
-        expect(primaryButton().disabled).toBe(true);
-        expect(providerPlayButton()).toBeNull();
-        expect(playDownload).not.toHaveBeenCalled();
-        expect(playClicked).not.toHaveBeenCalled();
-        expect(resumeClicked).not.toHaveBeenCalled();
-    });
-
-    it('hides Restart while an undownloaded MPV launch is pending', async () => {
-        await render({
-            playbackPosition: 83,
-            externalPlayback: MATCHING_LAUNCHING_MPV_SESSION,
-        });
-
-        expect(buttonText(primaryButton())).toContain('Opening in MPV…');
-        expect(primaryButton().disabled).toBe(true);
         expect(playClicked).not.toHaveBeenCalled();
         expect(resumeClicked).not.toHaveBeenCalled();
     });
@@ -977,22 +924,6 @@ describe('VodDetailsComponent offline playback', () => {
                         streamUrl: 'https://portal.example/movie.mp4',
                         title: 'Catalog Movie',
                     }),
-            ],
-            [
-                'an external session owns the movie',
-                () =>
-                    fixture.componentRef.setInput(
-                        'externalPlayback',
-                        MATCHING_MPV_SESSION
-                    ),
-            ],
-            [
-                'an external launch is pending',
-                () =>
-                    fixture.componentRef.setInput(
-                        'externalPlayback',
-                        MATCHING_LAUNCHING_MPV_SESSION
-                    ),
             ],
             [
                 'a watched write is in flight',

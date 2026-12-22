@@ -29,7 +29,7 @@ import type {
 
 type MiniPort = Pick<
     MiniPlayerService,
-    'state' | 'url' | 'park' | 'holdParked' | 'settle'
+    'state' | 'url' | 'park' | 'holdParked' | 'settle' | 'page' | 'leavePage'
 >;
 
 /** No player yet: never a mini, the router's own behaviour. */
@@ -39,7 +39,28 @@ const NO_MINI: MiniPort = {
     park: () => undefined,
     holdParked: () => undefined,
     settle: () => undefined,
+    page: null,
+    leavePage: () => false,
 };
+
+/**
+ * 4b-1 — the same page for a PC's player: only a list's category changed
+ * (Direct keeps one route for all of them, `live/:categoryId`), never the
+ * title (`:vodId`, `:serialId`).
+ */
+export function onlyCategoryChanged(
+    future: ActivatedRouteSnapshot,
+    curr: ActivatedRouteSnapshot
+): boolean {
+    const keys = new Set([
+        ...Object.keys(future.params),
+        ...Object.keys(curr.params),
+    ]);
+    keys.delete('categoryId');
+    return Array.from(keys).every(
+        (key) => future.params[key] === curr.params[key]
+    );
+}
 
 /** What the router stores in a `DetachedRouteHandle` (opaque in its types). */
 interface StoredRoute {
@@ -83,7 +104,8 @@ export function urlPath(url: string): string {
 
 /**
  * T-TEL-MINI-LECTEUR — Angular's own reuse (`BaseRouteReuseStrategy`), but
- * for the sheet whose player is the phone's mini: leaving it keeps it aside,
+ * for the sheet whose player is the mini (the phone's; 4b-1, the PC's, made
+ * small as the router leaves its page): leaving it keeps it aside,
  * alive (its component, its `<video>` in `.mini-parking`), until the mini
  * goes back to it (« remettre en grand ») or closes (✕, another player).
  *
@@ -113,15 +135,26 @@ export class MiniPlayerRouteReuseStrategy
         this.mini = mini;
     }
 
-    /** The mini's sheet alone (the leaf at its address), never on a PC. */
+    /**
+     * The mini's sheet alone (the leaf at its address). 4b-1: on a PC, the
+     * page whose player plays is torn down right now — its player becomes
+     * the mini first (a category of the same page never comes here: the
+     * route is reused, `shouldReuseRoute`).
+     */
     override shouldDetach(route: ActivatedRouteSnapshot): boolean {
+        if (!route.component || route.children.length !== 0) {
+            return false;
+        }
+        const path = routePath(route);
+        const page = this.mini.page;
+        if (page !== null && path === urlPath(page)) {
+            this.mini.leavePage();
+        }
         const url = this.mini.url();
         return (
             this.mini.state() === 'mini' &&
             url !== null &&
-            !!route.component &&
-            route.children.length === 0 &&
-            routePath(route) === urlPath(url)
+            path === urlPath(url)
         );
     }
 
@@ -166,7 +199,11 @@ export class MiniPlayerRouteReuseStrategy
             : null;
     }
 
-    /** Never one sheet's instance for another: the mini's keeps its own. */
+    /**
+     * Never one sheet's instance for another: the mini's keeps its own, and
+     * so does a PC's playing page (4b-1: film A → film B leaves A playing,
+     * small), unless only its list's category changed.
+     */
     override shouldReuseRoute(
         future: ActivatedRouteSnapshot,
         curr: ActivatedRouteSnapshot
@@ -182,9 +219,16 @@ export class MiniPlayerRouteReuseStrategy
                 this.mini.state() === 'mini' && url !== null
                     ? urlPath(url)
                     : null;
+            const page = this.mini.page;
+            const pcPage =
+                page !== null && !onlyCategoryChanged(future, curr)
+                    ? urlPath(page)
+                    : null;
             if (
                 leaving !== coming &&
-                (leaving === miniSheet || coming === this.parked?.path)
+                (leaving === miniSheet ||
+                    leaving === pcPage ||
+                    coming === this.parked?.path)
             ) {
                 return false;
             }

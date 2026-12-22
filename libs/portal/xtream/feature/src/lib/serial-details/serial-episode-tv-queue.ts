@@ -75,14 +75,6 @@ export function buildSerialTvRun(request: SerialTvQueueRequest): SerialTvRun {
     };
 }
 
-/** The episode sent, then the series' next ones: the TV's run from there. */
-export function buildSerialTvQueue(
-    request: SerialTvQueueRequest
-): CastQueueItem[] {
-    const run = buildSerialTvRun(request);
-    return run.queue.slice(run.index);
-}
-
 function queueItem(
     request: SerialTvQueueRequest,
     item: XtreamSerieEpisode,

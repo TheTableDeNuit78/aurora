@@ -5,6 +5,7 @@ import {
     inject,
     output,
 } from '@angular/core';
+import { MatButton } from '@angular/material/button';
 import { MatIcon } from '@angular/material/icon';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { LIVE_CATEGORIES_POPOVER } from '@iptvnator/portal/shared/util';
@@ -27,7 +28,12 @@ import { WorkspaceShellRouteStateService } from '../workspace-shell/services/wor
  */
 @Component({
     selector: 'app-workspace-live-categories-popover',
-    imports: [MatIcon, TranslatePipe, WorkspaceContextPanelComponent],
+    imports: [
+        MatButton,
+        MatIcon,
+        TranslatePipe,
+        WorkspaceContextPanelComponent,
+    ],
     templateUrl: './workspace-live-categories-popover.component.html',
     styleUrl: './workspace-live-categories-popover.component.scss',
     changeDetection: ChangeDetectionStrategy.OnPush,

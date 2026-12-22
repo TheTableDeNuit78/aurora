@@ -57,8 +57,20 @@ export class EpgSourceSettingsService {
     private failedReconciliation: { urls: string[] } | undefined;
     readonly revision = signal(0);
     readonly changed$ = new Subject<void>();
+    /**
+     * The programmes of a source (its address) are in, whatever asked for
+     * them. `changed$` comes at the save, before the import even starts: a
+     * guide read again then finds nothing new, and stayed empty
+     * (3R-GUIDE-SOURCE-AJOUTEE-CHAINE-QUI-JOUE-F4).
+     */
+    readonly imported$ = new Subject<string>();
 
     constructor() {
+        if (typeof window !== 'undefined') {
+            window.electron?.onEpgProgress?.(({ status, url }) => {
+                if (status === 'complete') this.imported$.next(url);
+            });
+        }
         this.preferences.changed$
             .pipe(takeUntilDestroyed(inject(DestroyRef)))
             .subscribe(() => {

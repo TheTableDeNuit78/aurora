@@ -36,11 +36,7 @@ export async function recordXtreamRecent(
         contentType,
         ...(sqlite && identity ? [identity] : [])
     );
-    const contentId =
-        content?.id ??
-        (!sqlite || (await dataSource.supportsPortableHistory?.(playlistId))
-            ? xtreamId
-            : null);
+    const contentId = content?.id ?? (sqlite ? null : xtreamId);
     if (!current() || contentId == null) return;
     await dataSource.addRecentItem(
         { id: contentId, type: contentType, providerId: xtreamId },

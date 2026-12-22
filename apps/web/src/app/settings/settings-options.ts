@@ -2,8 +2,6 @@ import {
     CoverSize,
     EpgViewMode,
     StartupBehavior,
-    Theme,
-    THEME_PRESETS,
 } from '@iptvnator/shared/interfaces';
 import {
     meetsSettingsRequirements,
@@ -16,20 +14,7 @@ import {
     SettingsSection,
     StartupBehaviorOption,
     StartupWindowModeOption,
-    ThemeOption,
 } from './settings.models';
-
-export const SETTINGS_THEME_OPTIONS: ThemeOption[] = [
-    ...THEME_PRESETS.map((preset) => ({
-        value: preset.value,
-        presetId: preset.id,
-        labelKey: `THEMES.${preset.value}`,
-    })),
-    {
-        value: Theme.SystemTheme,
-        labelKey: 'THEMES.SYSTEM_THEME',
-    },
-];
 
 export const SETTINGS_COVER_SIZE_OPTIONS: CoverSizeOption[] = [
     // The old Aurora's « très petites », also in the Films and Series
@@ -98,8 +83,6 @@ export const SETTINGS_STARTUP_WINDOW_MODE_OPTIONS: StartupWindowModeOption[] = [
 export interface SettingsSectionVisibility {
     /** The EPG page renders: its display settings at least. */
     supportsEpg: boolean;
-    supportsRemoteControl: boolean;
-    supportsServerStorage: boolean;
     /**
      * Not a phone held upright (`TOUCH_PHONE_MEDIA`): there, no Backup and
      * « Serveur » is « Connexion au PC » (Hugo, 7 Dec 2026 at 21:36, #2188).
@@ -109,14 +92,10 @@ export interface SettingsSectionVisibility {
 
 export function buildSettingsSectionNavItems({
     supportsEpg,
-    supportsRemoteControl,
-    supportsServerStorage,
     supportsPcLayout,
 }: SettingsSectionVisibility): SettingsSection[] {
     const capabilities = {
         'epg-display': supportsEpg,
-        'remote-control': supportsRemoteControl,
-        'server-storage': supportsServerStorage,
         'pc-layout': supportsPcLayout,
     };
     return SETTINGS_SECTION_DEFINITIONS.map((section) => ({

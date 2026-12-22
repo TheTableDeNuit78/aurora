@@ -1,7 +1,7 @@
 import { gzipSync } from 'node:zlib';
 import type { APIRequestContext, Browser, Page, Route } from '@playwright/test';
 import { expect, startInEnglish, test } from './fixtures';
-import { STORAGE_BACKEND_URL } from './server-storage-pwa.helpers';
+import { AURORA_STORAGE_BACKEND_URL } from './aurora-storage-backend.helpers';
 import { MOCK_SERVER } from './xtream-series-playback.fixture';
 
 /**
@@ -27,14 +27,26 @@ const PORTAL = {
 const ACCOUNT = { username: 'user1', password: 'pass1' };
 const CODE = 'phone-french-switch-code';
 const TELEPHONE = { width: 390, height: 844 };
-const CATALOG = `${STORAGE_BACKEND_URL}/v1/aurora/catalog/${PORTAL.id}/movie`;
-const REQUESTS = `${STORAGE_BACKEND_URL}/v1/aurora/categories/requests`;
+const CATALOG = `${AURORA_STORAGE_BACKEND_URL}/v1/aurora/catalog/${PORTAL.id}/movie`;
+const REQUESTS = `${AURORA_STORAGE_BACKEND_URL}/v1/aurora/categories/requests`;
 
 /** Les catégories de films du PC, un titre chacune ; 204 d'une autre langue. */
 const CATEGORIES = [
     { id: 7, xtreamId: 201, name: 'FR | Action', title: 'Film Action', fr: 1 },
-    { id: 8, xtreamId: 202, name: 'FR | Comédie', title: 'Film Comédie', fr: 1 },
-    { id: 9, xtreamId: 203, name: 'FR | Policier', title: 'Film Policier', fr: 1 },
+    {
+        id: 8,
+        xtreamId: 202,
+        name: 'FR | Comédie',
+        title: 'Film Comédie',
+        fr: 1,
+    },
+    {
+        id: 9,
+        xtreamId: 203,
+        name: 'FR | Policier',
+        title: 'Film Policier',
+        fr: 1,
+    },
     { id: 10, xtreamId: 204, name: 'EN | Drama', title: 'Film Drama', fr: 0 },
 ];
 
@@ -92,9 +104,11 @@ async function putCatalog(
 }
 
 async function seedPortal(request: APIRequestContext): Promise<void> {
-    await request.delete(`${STORAGE_BACKEND_URL}/v1/playlists/${PORTAL.id}`);
+    await request.delete(
+        `${AURORA_STORAGE_BACKEND_URL}/v1/playlists/${PORTAL.id}`
+    );
     const created = await request.put(
-        `${STORAGE_BACKEND_URL}/v1/playlists/${PORTAL.id}`,
+        `${AURORA_STORAGE_BACKEND_URL}/v1/playlists/${PORTAL.id}`,
         {
             data: {
                 _id: PORTAL.id,
@@ -120,7 +134,7 @@ async function newPhone(browser: Browser): Promise<Page> {
     await page.route('**/assets/app-config.js', (route) =>
         route.fulfill({
             contentType: 'application/javascript',
-            body: `window.__IPTVNATOR_CONFIG__ = { BACKEND_URL: ${JSON.stringify(STORAGE_BACKEND_URL)} };\n`,
+            body: `window.__IPTVNATOR_CONFIG__ = { BACKEND_URL: ${JSON.stringify(AURORA_STORAGE_BACKEND_URL)} };\n`,
         })
     );
     // Rien vers Internet : ni TMDB ni affiches.
@@ -132,7 +146,7 @@ async function newPhone(browser: Browser): Promise<Page> {
     // jamais un 304 sans corps à filtrer.
     await page.route(
         (url) =>
-            url.origin === new URL(STORAGE_BACKEND_URL).origin &&
+            url.origin === new URL(AURORA_STORAGE_BACKEND_URL).origin &&
             url.pathname === '/v1/sources',
         async (route) => {
             if (route.request().method() !== 'GET') return route.fallback();
@@ -195,8 +209,7 @@ async function fauxPc(page: Page) {
             new URL(route.request().url()).pathname.split('/').pop() ?? ''
         );
         const ok = reponses.get(id);
-        if (absent)
-            return repondre(route, 404, { error: 'unknown_request' });
+        if (absent) return repondre(route, 404, { error: 'unknown_request' });
         await repondre(
             route,
             200,
@@ -281,7 +294,9 @@ test.describe('@telephone « Français seul » remontre les catégories cachées
     let instanceId = '';
     test.beforeEach(async ({ request }) => {
         instanceId = (
-            await (await request.get(`${STORAGE_BACKEND_URL}/v1/instance`)).json()
+            await (
+                await request.get(`${AURORA_STORAGE_BACKEND_URL}/v1/instance`)
+            ).json()
         ).instanceId;
         await seedPortal(request);
         // Le PC a caché « FR | Policier » et « EN | Drama ».
@@ -289,7 +304,9 @@ test.describe('@telephone « Français seul » remontre les catégories cachées
     });
 
     test.afterEach(async ({ request }) => {
-        await request.delete(`${STORAGE_BACKEND_URL}/v1/playlists/${PORTAL.id}`);
+        await request.delete(
+            `${AURORA_STORAGE_BACKEND_URL}/v1/playlists/${PORTAL.id}`
+        );
     });
 
     test('décochée : le PC montre les deux cachées, et le téléphone le dit', async ({
@@ -316,11 +333,15 @@ test.describe('@telephone « Français seul » remontre les catégories cachées
             await putCatalog(request, instanceId, 'v2', []);
             pc.repond(demande, true);
 
-            const message = page.locator('mat-snack-bar-container');
-            await expect(message).toContainText(
-                'Settings saved · 2 hidden categories show again',
-                { timeout: 30_000 }
-            );
+            // L'enregistrement dit d'abord « Success! Configuration was
+            // saved. », puis le mot du PC le remplace : le temps que le premier
+            // s'efface, les deux sont là (vu le 10 déc. 2026 à 09:27 : « strict
+            // mode violation », deux mat-snack-bar-container). Celui du PC se
+            // cherche par son texte.
+            const message = page.locator('mat-snack-bar-container', {
+                hasText: 'Settings saved · 2 hidden categories show again',
+            });
+            await expect(message).toBeVisible({ timeout: 30_000 });
             await expect(
                 message.getByRole('button', { name: 'Undo' })
             ).toBeVisible();
@@ -392,10 +413,14 @@ test.describe('@telephone « Français seul » remontre les catégories cachées
             await ouvrirFilms(page);
             await decocherFrancaisSeul(page);
 
-            await expect(page.locator('mat-snack-bar-container')).toContainText(
-                "The PC isn't answering: the hidden categories stay hidden.",
-                { timeout: 30_000 }
-            );
+            // Après « Success! Configuration was saved. », qui s'efface : par
+            // son texte (les deux sont là un instant).
+            await expect(
+                page.locator('mat-snack-bar-container', {
+                    hasText:
+                        "The PC isn't answering: the hidden categories stay hidden.",
+                })
+            ).toBeVisible({ timeout: 30_000 });
             // Arrêté à la première demande sans réponse.
             expect(pc.demandes).toHaveLength(1);
             await revenirAuxFilms(page, ['201', '202']);

@@ -1,4 +1,4 @@
-import { signal } from '@angular/core';
+import { Component, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { MatDialog } from '@angular/material/dialog';
 import { MatSnackBar } from '@angular/material/snack-bar';
@@ -166,5 +166,139 @@ describe('PlaylistErrorViewComponent removal', () => {
         expect(dialogService.openConfirmDialog).not.toHaveBeenCalled();
         expect(playlistsService.deletePlaylist).not.toHaveBeenCalled();
         release();
+    });
+});
+
+/** The view under a host that projects its own « Réessayer ». */
+@Component({
+    imports: [PlaylistErrorViewComponent],
+    template: `
+        <app-playlist-error-view
+            title="Failed"
+            [viewType]="'ERROR'"
+            [showActionButtons]="actions()"
+        >
+            <button type="button" class="host-retry">Retry</button>
+        </app-playlist-error-view>
+    `,
+})
+class RetryHostComponent {
+    readonly actions = signal(true);
+}
+
+/**
+ * C531 (6/n, RELEVE.md § E n° 3): the old app's `Empty` and `ErrorState` in
+ * place of IPTVnator's drawings — an icon by kind, never an image, the old
+ * `.btn` for the actions, the host's own way out first.
+ */
+describe('PlaylistErrorViewComponent look', () => {
+    beforeEach(() => {
+        TestBed.configureTestingModule({
+            imports: [
+                PlaylistErrorViewComponent,
+                RetryHostComponent,
+                TranslateModule.forRoot(),
+            ],
+            providers: [
+                {
+                    provide: PlaylistContextFacade,
+                    useValue: { activePlaylist: signal(XTREAM_PLAYLIST) },
+                },
+                { provide: PlaylistsService, useValue: {} },
+                { provide: DatabaseService, useValue: {} },
+                { provide: RuntimeCapabilitiesService, useValue: {} },
+                { provide: DialogService, useValue: {} },
+                { provide: MatDialog, useValue: {} },
+                { provide: MatSnackBar, useValue: {} },
+                { provide: Store, useValue: {} },
+                provideRouter([]),
+            ],
+        });
+    });
+
+    function render(
+        viewType: 'ERROR' | 'EMPTY_CATEGORY' | 'NO_SEARCH_RESULTS',
+        inputs: Record<string, unknown> = {}
+    ): HTMLElement {
+        const fixture = TestBed.createComponent(PlaylistErrorViewComponent);
+        fixture.componentRef.setInput('title', 'Title');
+        fixture.componentRef.setInput('viewType', viewType);
+        for (const [name, value] of Object.entries(inputs)) {
+            fixture.componentRef.setInput(name, value);
+        }
+        fixture.detectChanges();
+        return fixture.nativeElement;
+    }
+
+    const iconOf = (host: HTMLElement): string | null | undefined =>
+        host
+            .querySelector('mat-icon.error-view__icon')
+            ?.getAttribute('data-mat-icon-name');
+
+    it('draws a failure as the old ErrorState: the warning icon, the danger ink', () => {
+        const host = render('ERROR');
+
+        expect(host.querySelector('img')).toBeNull();
+        expect(iconOf(host)).toBe('warning');
+        expect(
+            host
+                .querySelector('.error-view')
+                ?.classList.contains('error-view--error')
+        ).toBe(true);
+    });
+
+    it.each(['EMPTY_CATEGORY', 'NO_SEARCH_RESULTS'] as const)(
+        'draws %s as the old Empty: the search icon, the dim ink',
+        (viewType) => {
+            const host = render(viewType, { showActionButtons: false });
+
+            expect(host.querySelector('img')).toBeNull();
+            expect(iconOf(host)).toBe('search');
+            expect(host.querySelector('.error-view--error')).toBeNull();
+            // Nothing to act on: the row holds nothing and hides.
+            expect(
+                host.querySelector('.error-view__actions:empty')
+            ).not.toBeNull();
+        }
+    );
+
+    it('draws no icon at all without its illustration', () => {
+        const host = render('EMPTY_CATEGORY', { showIllustration: false });
+
+        expect(host.querySelector('mat-icon.error-view__icon')).toBeNull();
+        expect(host.querySelector('img')).toBeNull();
+    });
+
+    it('gives its actions the old .btn, « Supprimer » the danger one', () => {
+        const host = render('ERROR');
+        const buttons = Array.from(
+            host.querySelectorAll<HTMLButtonElement>(
+                '.error-view__actions button'
+            )
+        );
+
+        expect(buttons).toHaveLength(3);
+        for (const button of buttons) {
+            expect(button.type).toBe('button');
+            expect(button.classList).toContain('error-view__button');
+            expect(button.classList).not.toContain('mat-mdc-button-base');
+        }
+        expect(buttons[2].classList).toContain('error-view__button--danger');
+    });
+
+    it("puts the host's own way out first in the row", () => {
+        const fixture = TestBed.createComponent(RetryHostComponent);
+        fixture.detectChanges();
+        const row: HTMLElement = fixture.nativeElement.querySelector(
+            '.error-view__actions'
+        );
+
+        expect(row.firstElementChild?.classList).toContain('host-retry');
+        expect(row.querySelectorAll('button')).toHaveLength(4);
+
+        fixture.componentInstance.actions.set(false);
+        fixture.detectChanges();
+
+        expect(row.querySelectorAll('button')).toHaveLength(1);
     });
 });

@@ -5,6 +5,8 @@ import type {
     HostedAudioRelayAnswer,
     HostedAudioRelayRequest,
     HostedServerParentMessage,
+    HostedStreamProbeAsk,
+    HostedStreamProbeResponse,
 } from '@iptvnator/shared/interfaces';
 import type { AudioRelayServer } from './audio-relay.server';
 
@@ -28,6 +30,16 @@ export interface HostedAudioRelayDeps {
         payload: AudioRelayOpenPayload,
         relay: AudioRelayServer
     ) => Promise<AudioRelayFilmTracks | null>;
+    /**
+     * C510 B: `runStreamProbe`, the PC page's own probe (the same checks,
+     * the same waits); absent: the phone « could not check ».
+     */
+    readonly probe?: (ask: HostedStreamProbeAsk) => Promise<{
+        readonly status: number;
+        readonly latencyMs?: number;
+        readonly emptyBody?: boolean;
+        readonly unreachable?: true;
+    }>;
 }
 
 function isText(value: unknown): value is string {
@@ -53,6 +65,51 @@ function parsePayload(value: unknown): AudioRelayOpenPayload | null {
         ...(fields['convertVideo'] === true ? { convertVideo: true } : {}),
         // 3R-DBZ-NAL-3-OCTETS: `true` only, as above.
         ...(fields['rewrapVideo'] === true ? { rewrapVideo: true } : {}),
+    };
+}
+
+/** The stream a probe names (C510 B), or null without an address or method. */
+function parseProbe(value: unknown): HostedStreamProbeAsk | null {
+    if (!value || typeof value !== 'object') return null;
+    const fields = value as Partial<Record<string, unknown>>;
+    const url = fields['url'];
+    const method = fields['method'];
+    if (!isText(url) || (method !== 'GET' && method !== 'HEAD')) return null;
+    const header = (key: string): string | null => {
+        const text = fields[key];
+        return isText(text) ? text : null;
+    };
+    return {
+        url,
+        method,
+        userAgent: header('userAgent'),
+        referer: header('referer'),
+        origin: header('origin'),
+        // `true` only: anything else keeps the answer at the headers.
+        ...(fields['detectEmptyBody'] === true
+            ? { detectEmptyBody: true as const }
+            : {}),
+    };
+}
+
+/** The four facts the phone is given — never the address nor the error. */
+function probeFacts(heard: {
+    readonly status: number;
+    readonly latencyMs?: number;
+    readonly emptyBody?: boolean;
+    readonly unreachable?: true;
+}): HostedStreamProbeResponse {
+    return {
+        status: heard.status,
+        ...(typeof heard.latencyMs === 'number'
+            ? { latencyMs: heard.latencyMs }
+            : {}),
+        ...(typeof heard.emptyBody === 'boolean'
+            ? { emptyBody: heard.emptyBody }
+            : {}),
+        ...(heard.status === 0 && heard.unreachable === true
+            ? { unreachable: true as const }
+            : {}),
     };
 }
 
@@ -89,6 +146,10 @@ export function parseHostedAudioRelayRequest(
                               : 0,
                   }
                 : null;
+        }
+        case 'probe': {
+            const probe = parseProbe(request['probe']);
+            return probe ? { id, kind: 'probe', probe } : null;
         }
         default:
             return null;
@@ -147,6 +208,21 @@ export class HostedAudioRelay {
                     tracks = null;
                 }
                 return { id: request.id, kind: 'tracks', tracks };
+            }
+            case 'probe': {
+                // C510 B: the phone's player asks what its browser cannot.
+                let response: HostedStreamProbeResponse | null = null;
+                if (this.deps.probe) {
+                    try {
+                        response = probeFacts(
+                            await this.deps.probe(request.probe)
+                        );
+                    } catch {
+                        // The phone « could not check », as on a failed IPC.
+                        response = null;
+                    }
+                }
+                return { id: request.id, kind: 'probe', response };
             }
         }
     }

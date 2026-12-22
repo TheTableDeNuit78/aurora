@@ -4,12 +4,14 @@ import {
 } from '@iptvnator/shared/host-health';
 import type { HostedServerWorkerMessage } from '@iptvnator/shared/interfaces';
 import { createHostedAudioRelayRouter } from './app/audio-relay/hosted-audio-relay-router';
+import { createHostedStreamProbeRouter } from './app/audio-relay/hosted-stream-probe-router';
 import { createParentAudioRelayLink } from './app/audio-relay/parent-audio-relay-link';
 import { createHostedWebApp } from './app/hosted-web-app';
 import { listenHosted } from './app/hosted-listener';
 import { closeGracefully } from './app/graceful-shutdown';
 import { createWebBackendApp } from './app/web-backend-app';
 import { createParentTmdbKey } from './app/tmdb-proxy/parent-tmdb-key';
+import { createParentPcStops } from './app/storage/parent-pc-stops';
 import {
     readServerStorageConfig,
     serverStorageConfigProblem,
@@ -61,11 +63,16 @@ async function start(): Promise<void> {
     const port = Number(process.env['PORT'] ?? 3000);
     // 3R-TEL-ACTEUR-TMDB-F5: the PC's TMDB key, sent by the PC (memory only).
     const tmdbKey = createParentTmdbKey();
+    // C407 D: the PC's own stops, sent by the PC (memory only), for its phone;
+    // and what it reads (4-IDEE-13-COMPTE-PLEIN-DIT-TON-TELEPHONE-F1, 2/2).
+    const pcStops = createParentPcStops();
     const app = createWebBackendApp({
         storage,
         accessToken: config.accessToken,
         maxDocumentBytes: config.maxDocumentBytes,
         tmdbKey: tmdbKey.key,
+        pcStops: pcStops.stops,
+        pcPlaying: pcStops.playing,
     });
     if (hostedAssets) {
         if (!storage || !config.accessToken) {
@@ -85,10 +92,17 @@ async function start(): Promise<void> {
                 app,
                 hostedAssets,
                 (path) => parentPort!.postMessage({ changed: path }),
-                createHostedAudioRelayRouter({
-                    accessToken: config.accessToken,
-                    link: relayLink,
-                })
+                [
+                    createHostedAudioRelayRouter({
+                        accessToken: config.accessToken,
+                        link: relayLink,
+                    }),
+                    // C510 B: the phone's probe, asked of the PC's own.
+                    createHostedStreamProbeRouter({
+                        accessToken: config.accessToken,
+                        link: relayLink,
+                    }),
+                ]
             );
             listeners.push(await listenHosted(hostedApp, '127.0.0.1', port));
             const lan = process.env.IPTVNATOR_HOSTED_LAN;
@@ -96,7 +110,12 @@ async function start(): Promise<void> {
             // Every message, not only the first: the relay's answers come
             // on the same channel as `stop`.
             parentPort!.on('message', ({ data }) => {
-                if (relayLink.receive(data) || tmdbKey.receive(data)) return;
+                if (
+                    relayLink.receive(data) ||
+                    tmdbKey.receive(data) ||
+                    pcStops.receive(data)
+                )
+                    return;
                 if (data === 'stop' && !stopping) {
                     stopping = true;
                     relayLink.stop();
@@ -128,7 +147,19 @@ async function start(): Promise<void> {
         return;
     }
 
-    const server = app.listen(port, () => {
+    // 3R-WEB-BACKEND-PORT-PRIS-DIT-ECOUTE-F4: Express 5 hands a failed listen
+    // (a port already taken) to this callback, not to an 'error' event; read
+    // it, or the backend says it listens, then exits with code 0.
+    const server = app.listen(port, (error?: Error) => {
+        if (error) {
+            const code = (error as NodeJS.ErrnoException).code ?? error.message;
+            console.error(
+                `[web-backend] could not listen on port ${port}: ${code}`
+            );
+            storage?.database.close();
+            process.exit(1);
+            return;
+        }
         console.log(
             `IPTVnator web backend listening on http://localhost:${port}`
         );

@@ -1,13 +1,21 @@
 <ng-content select="ng-template[unifiedCollectionDetail]"></ng-content>
 
-@if (detailContext(); as detailContext) {
-    <ng-container
-        [ngTemplateOutlet]="detailTemplate()?.templateRef ?? null"
-        [ngTemplateOutletContext]="detailContext"
-    />
+<!-- The open title, and the one kept off the page while its player goes on
+     small (unified-collection-sheet-aside.ts). -->
+@for (sheet of detailSheets(); track sheet.key) {
+    <div class="collection-sheet" [appCollectionSheetAside]="sheet.aside">
+        <ng-container
+            [ngTemplateOutlet]="detailTemplate()?.templateRef ?? null"
+            [ngTemplateOutletContext]="sheet.context"
+        />
+    </div>
+}
+
+@if (detailContext()) {
+    <!-- The open title stands in place of all that follows. -->
 } @else if (isDetailPending()) {
     <app-portal-detail-shell [isLoading]="true" [backAvailable]="false" />
-} @else if (isLoading()) {
+} @else if (isLoading() && isFirstLoad()) {
     <div
         class="collection-header"
         [class.collection-header--favorites]="favorites.isAurora()"
@@ -81,35 +89,7 @@
             [ngTemplateOutletContext]="{ $implicit: true }"
         />
     }
-    @if (favorites.isHistory() && favorites.pill() === 'all') {
-        <app-unified-history-days [items]="[]" [skeleton]="true" />
-    } @else if (selectedContentType() === 'live') {
-        <div class="skeleton-list">
-            <app-channel-list-skeleton
-                [count]="12"
-                [showEpg]="skeletonShowsEpg()"
-                [actionCount]="1"
-            />
-        </div>
-    } @else {
-        <div class="skeleton-grid">
-            @for (card of skeletonCards; track card) {
-                <div class="grid-skeleton-card" aria-hidden="true">
-                    <div class="grid-skeleton-thumb">
-                        <span class="grid-skeleton-badge"></span>
-                    </div>
-                    <div class="grid-skeleton-title">
-                        <span
-                            class="grid-skeleton-line grid-skeleton-line--primary"
-                        ></span>
-                        <span
-                            class="grid-skeleton-line grid-skeleton-line--secondary"
-                        ></span>
-                    </div>
-                </div>
-            }
-        </div>
-    }
+    <ng-container [ngTemplateOutlet]="loadingRows" />
 } @else {
     <div
         class="collection-header"
@@ -381,9 +361,13 @@
     <div
         class="collection-content"
         [class.collection-content--reloading]="showReloadIndicator()"
-        [attr.aria-busy]="isReloading() ? 'true' : null"
+        [attr.aria-busy]="isReloading() || isLoading() ? 'true' : null"
     >
-        @if (favorites.historyRows(); as rows) {
+        @if (isLoading()) {
+            <!-- An empty list loading again: the header above stays, with the
+                 field being typed in; never « nothing here » meanwhile. -->
+            <ng-container [ngTemplateOutlet]="loadingRows" />
+        } @else if (favorites.historyRows(); as rows) {
             <app-unified-history-days
                 [items]="rows"
                 [allItems]="visibleItems()"
@@ -458,6 +442,7 @@
 
         <!-- The history says its own empty states (`app-unified-history-days`). -->
         @if (
+            !isLoading() &&
             !favorites.isHistory() &&
             ((!hasLive() && !hasMovies() && !hasSeries()) ||
                 favorites.chosenKindEmpty())
@@ -627,6 +612,39 @@
         }
     </div>
 }
+
+<!-- The rows to come, in the place of each kind's own. -->
+<ng-template #loadingRows>
+    @if (favorites.isHistory() && favorites.pill() === 'all') {
+        <app-unified-history-days [items]="[]" [skeleton]="true" />
+    } @else if (selectedContentType() === 'live') {
+        <div class="skeleton-list">
+            <app-channel-list-skeleton
+                [count]="12"
+                [showEpg]="skeletonShowsEpg()"
+                [actionCount]="1"
+            />
+        </div>
+    } @else {
+        <div class="skeleton-grid">
+            @for (card of skeletonCards; track card) {
+                <div class="grid-skeleton-card" aria-hidden="true">
+                    <div class="grid-skeleton-thumb">
+                        <span class="grid-skeleton-badge"></span>
+                    </div>
+                    <div class="grid-skeleton-title">
+                        <span
+                            class="grid-skeleton-line grid-skeleton-line--primary"
+                        ></span>
+                        <span
+                            class="grid-skeleton-line grid-skeleton-line--secondary"
+                        ></span>
+                    </div>
+                </div>
+            }
+        </div>
+    }
+</ng-template>
 
 <!-- The history's bar (`div.catToolbar`, `historique.md` § 3): « Filtrer… »,
      which writes IPTVnator's `?q=`, then « Tout · Films · Séries · Chaînes ».

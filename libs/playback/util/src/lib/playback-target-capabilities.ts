@@ -56,32 +56,20 @@ export function getInlinePlaybackEngineFamily(
     }
 }
 
+/**
+ * The one target the app plays with: the HTML5 player (3R-LECTEURS-HTML5-SEUL-F5
+ * — no MPV or VLC is listed any more, not even as unavailable).
+ */
 export function createPlaybackTargetCapabilities(options: {
     readonly sourceKind: PlaybackSourceKind;
-    readonly managedExternalPlayersAvailable: boolean;
 }): readonly PlaybackTargetCapability[] {
-    const inlineTargets = [InlinePlaybackPlayer.Html5] as const;
-    const inlineCapabilities = inlineTargets.map((target) => {
-        const engineFamily = getInlinePlaybackEngineFamily(options.sourceKind);
-        return {
-            kind: 'inline' as const,
-            target,
+    const engineFamily = getInlinePlaybackEngineFamily(options.sourceKind);
+    return [
+        {
+            kind: 'inline',
+            target: InlinePlaybackPlayer.Html5,
             available: engineFamily !== null,
             engineFamily,
-        };
-    });
-
-    return [
-        ...inlineCapabilities,
-        {
-            kind: 'external',
-            target: 'mpv',
-            available: options.managedExternalPlayersAvailable,
-        },
-        {
-            kind: 'external',
-            target: 'vlc',
-            available: options.managedExternalPlayersAvailable,
         },
     ];
 }

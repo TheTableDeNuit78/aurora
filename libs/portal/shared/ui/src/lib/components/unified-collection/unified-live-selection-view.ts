@@ -1,31 +1,25 @@
-import { computed, inject, Signal } from '@angular/core';
-import { isDashChannel, isDashStreamUrl } from '@iptvnator/shared/m3u-utils';
+import { computed, Signal } from '@angular/core';
 import { ResolvedLiveCollectionDetail } from '@iptvnator/portal/shared/data-access';
 import {
     getLiveCollectionPlaylistNavigation,
-    PORTAL_PLAYER,
     UnifiedCollectionItem,
     WorkspaceNavigationTarget,
 } from '@iptvnator/portal/shared/util';
-import { SettingsStore } from '@iptvnator/services';
 import {
     Channel,
     EpgItem,
     EpgProgram,
     playlistDisplayLabel,
     ResolvedPortalPlayback,
-    VideoPlayer,
 } from '@iptvnator/shared/interfaces';
 import { createUnifiedLivePlaybackSessionKey } from './unified-live-playback-session-key';
 import { UnifiedLiveTimeshift } from './unified-live-catchup';
 
 /**
  * Everything the live tab derives from "what is selected right now": the
- * source shape behind it, and which player surface it belongs on.
+ * source shape behind it, and the playback it asks for.
  */
 export interface UnifiedLiveSelectionView {
-    readonly player: Signal<VideoPlayer>;
-    readonly isEmbeddedPlayer: Signal<boolean>;
     /** Playback target for the inline player, honouring a catch-up override. */
     readonly inlinePlayback: Signal<ResolvedPortalPlayback | null>;
     readonly currentStreamUrl: Signal<string>;
@@ -33,10 +27,6 @@ export interface UnifiedLiveSelectionView {
     readonly currentPortalEpgItems: Signal<EpgItem[]>;
     readonly currentM3uPrograms: Signal<EpgProgram[]>;
     readonly currentM3uChannel: Signal<Channel | null>;
-    readonly isM3uDashSelection: Signal<boolean>;
-    /** Player the inline surface uses, after the DASH correction. */
-    readonly inlinePlayer: Signal<VideoPlayer>;
-    readonly shouldUseInlinePlayer: Signal<boolean>;
     /** Identity of the selection an EPG archive action would act on. */
     readonly archiveContextKey: Signal<string>;
     /**
@@ -47,11 +37,6 @@ export interface UnifiedLiveSelectionView {
     readonly openInPlaylistTarget: Signal<WorkspaceNavigationTarget | null>;
     readonly openInPlaylistName: Signal<string>;
     readonly playbackSessionKey: Signal<string>;
-    /** Whether activating this detail should launch the external player. */
-    shouldOpenExternalPlayback(
-        detail: ResolvedLiveCollectionDetail,
-        startPlayback?: boolean
-    ): boolean;
 }
 
 /**
@@ -63,12 +48,6 @@ export function createUnifiedLiveSelectionView(options: {
     activeDetail: Signal<ResolvedLiveCollectionDetail | null>;
     activeTimeshift: Signal<UnifiedLiveTimeshift | null>;
 }): UnifiedLiveSelectionView {
-    const settingsStore = inject(SettingsStore);
-    const portalPlayer = inject(PORTAL_PLAYER);
-
-    const player = settingsStore.player;
-    const isEmbeddedPlayer = computed(() => portalPlayer.isEmbeddedPlayer());
-
     const inlinePlayback = computed(() => {
         const playback = options.activeDetail()?.playback ?? null;
         const timeshift = options.activeTimeshift();
@@ -94,17 +73,7 @@ export function createUnifiedLiveSelectionView(options: {
 
     const currentStreamUrl = computed(() => inlinePlayback()?.streamUrl ?? '');
 
-    // Match the M3U player: DASH needs Shaka even with MPV/VLC selected.
-    const isM3uDashSelection = computed(
-        () =>
-            isM3uSelection() &&
-            (isDashStreamUrl(currentStreamUrl()) ||
-                isDashChannel(currentM3uChannel()))
-    );
-
     return {
-        player,
-        isEmbeddedPlayer,
         inlinePlayback,
         currentStreamUrl,
         isM3uSelection,
@@ -120,7 +89,6 @@ export function createUnifiedLiveSelectionView(options: {
             return detail.epgPrograms ?? [];
         }),
         currentM3uChannel,
-        isM3uDashSelection,
         archiveContextKey: computed(() =>
             JSON.stringify([
                 options.activeItem()?.uid,
@@ -138,22 +106,5 @@ export function createUnifiedLiveSelectionView(options: {
         playbackSessionKey: computed(() =>
             createUnifiedLivePlaybackSessionKey(options.activeItem())
         ),
-        // A DASH channel plays in the HTML5 player (its Shaka engine).
-        inlinePlayer: computed(() =>
-            isM3uDashSelection() ? VideoPlayer.Html5Player : player()
-        ),
-        shouldUseInlinePlayer: computed(
-            () => isM3uDashSelection() || isEmbeddedPlayer()
-        ),
-        shouldOpenExternalPlayback(
-            _detail: ResolvedLiveCollectionDetail,
-            startPlayback = false
-        ): boolean {
-            if (isM3uDashSelection() || portalPlayer.isEmbeddedPlayer()) {
-                return false;
-            }
-
-            return !settingsStore.openStreamOnDoubleClick() || startPlayback;
-        },
     };
 }

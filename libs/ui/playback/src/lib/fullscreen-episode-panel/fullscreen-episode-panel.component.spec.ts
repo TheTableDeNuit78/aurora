@@ -19,6 +19,7 @@ function item(
         episodeNumber,
         label: `S0${seasonKey}E0${episodeNumber}`,
         title: `Episode ${episodeNumber}`,
+        name: `Episode ${episodeNumber}`,
         thumbnailUrl: null,
         overview: '',
         durationLabel: null,
@@ -99,10 +100,13 @@ describe('FullscreenEpisodePanelComponent', () => {
         ).toEqual(['true', 'false', 'false']);
         const [first, second] = rows();
         expect(rows()).toHaveLength(2);
-        // No still: the numeral tile stands in.
+        // No still: its number stands in, as on the series sheet.
         expect(
             first.querySelector('.episode-panel__number')?.textContent?.trim()
-        ).toBe('1');
+        ).toBe('01');
+        expect(
+            first.querySelector('.episode-panel__code')?.textContent?.trim()
+        ).toBe('E01');
         expect(first.querySelector('.episode-panel__watched')).not.toBeNull();
         expect(first.getAttribute('aria-current')).toBeNull();
         // Still, overview, runtime, marker and progress on the playing row.
@@ -170,7 +174,72 @@ describe('FullscreenEpisodePanelComponent', () => {
             playingRow
                 .querySelector('.episode-panel__number')
                 ?.textContent?.trim()
-        ).toBe('2');
+        ).toBe('02');
+    });
+
+    it('names a row by its own name, else « Episode 2 », and says it was watched', () => {
+        const translate = TestBed.inject(TranslateService);
+        translate.setTranslation('en', {
+            PORTALS: {
+                DETAIL: { EPISODE_NUMBER: 'Episode {{episode}}' },
+                NOW_PLAYING: 'Now playing',
+            },
+            XTREAM: { WATCHED: 'Watched' },
+        });
+        translate.use('en');
+        fixture.componentRef.setInput('seasons', [
+            {
+                key: '1',
+                loadState: 'loaded',
+                episodes: [
+                    item(11, '1', 1, {
+                        title: 'NF - Lost in Space - S01E01 - Impact',
+                        name: 'Impact',
+                        watched: true,
+                    }),
+                    item(12, '1', 2, {
+                        title: 'NF - Lost in Space - S01E02',
+                        name: '',
+                        isPlaying: true,
+                        watched: true,
+                    }),
+                ],
+            },
+        ]);
+        fixture.detectChanges();
+
+        // What a screen reader says: the picture, its number and its check
+        // are hidden from it.
+        const said = (row: HTMLElement) => {
+            const copy = row.cloneNode(true) as HTMLElement;
+            copy.querySelectorAll('[aria-hidden="true"]').forEach((hidden) =>
+                hidden.remove()
+            );
+            return (copy.textContent ?? '')
+                .split(/[ \n]+/)
+                .join(' ')
+                .trim();
+        };
+        expect(rows().map(said)).toEqual([
+            'E01 Impact Watched',
+            'E02 Now playing Episode 2',
+        ]);
+    });
+
+    it('marks the row that plays over its title and keeps the ▶ for the others', () => {
+        fixture.componentRef.setInput('seasons', seasons(12));
+        fixture.detectChanges();
+
+        const [first, second] = rows();
+        expect(
+            first.querySelector('.episode-panel__play-glyph')
+        ).not.toBeNull();
+        expect(first.querySelector('.episode-panel__now-playing')).toBeNull();
+        expect(second.querySelector('.episode-panel__play-glyph')).toBeNull();
+        expect(
+            second.querySelector('.episode-panel__meta')?.firstElementChild
+                ?.className
+        ).toBe('episode-panel__now-playing');
     });
 
     it('emits a picked episode but ignores a click on the playing one', () => {
@@ -385,6 +454,11 @@ describe('FullscreenEpisodePanelComponent', () => {
 
         pills()[2].click();
         expect(selected).toEqual(['3']);
+        expect(
+            fixture.nativeElement.querySelector(
+                '.episode-panel__state--failed[data-test-id="fullscreen-episode-panel-unloaded"]'
+            )
+        ).not.toBeNull();
         const retry = fixture.nativeElement.querySelector(
             '[data-test-id="fullscreen-episode-panel-retry"]'
         ) as HTMLButtonElement;

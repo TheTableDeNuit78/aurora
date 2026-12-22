@@ -83,6 +83,57 @@ describe(SourceSyncStatusViewComponent.name, () => {
         }
     });
 
+    // 3R-TEL-AVIS-HAUT-SERVEUR-MOT-F5: the phone the PC serves says « Ton PC »
+    // at the top, as its toast below does; a page the PC does not serve (the
+    // dev server) and the desktop keep « Serveur indisponible ».
+    describe('an outage of the server', () => {
+        const win = window as { electron?: unknown };
+        const message = (root: HTMLElement) =>
+            root.querySelector('.server-status__message')?.textContent?.trim();
+        afterEach(() => {
+            delete window.__IPTVNATOR_CONFIG__;
+            delete win.electron;
+        });
+
+        it('says the PC on a page it serves, saved sources kept', async () => {
+            window.__IPTVNATOR_CONFIG__ = {
+                BACKEND_URL: '/api',
+                SERVED_BY_PC: true,
+            };
+            const { root } = await setup(true);
+            expect(message(root)).toBe('SOURCE_SYNC.CACHED_OFFLINE_PC');
+        });
+
+        it('says the PC on a page it serves, nothing saved yet', async () => {
+            window.__IPTVNATOR_CONFIG__ = {
+                BACKEND_URL: '/api',
+                SERVED_BY_PC: true,
+            };
+            const { fixture, root, sync } = await setup(false);
+            expect(message(root)).toBe('SOURCE_SYNC.OFFLINE_PC');
+
+            sync.errorKey.set('SOURCE_SYNC.REQUEST_FAILED');
+            fixture.detectChanges();
+            expect(message(root)).toBe('SOURCE_SYNC.REQUEST_FAILED');
+        });
+
+        it('keeps the server for a page the PC does not serve', async () => {
+            window.__IPTVNATOR_CONFIG__ = { BACKEND_URL: '/api' };
+            const { root } = await setup(true);
+            expect(message(root)).toBe('SOURCE_SYNC.CACHED_OFFLINE');
+        });
+
+        it('keeps the server on the desktop', async () => {
+            window.__IPTVNATOR_CONFIG__ = {
+                BACKEND_URL: '/api',
+                SERVED_BY_PC: true,
+            };
+            win.electron = {};
+            const { root } = await setup(false);
+            expect(message(root)).toBe('SOURCE_SYNC.OFFLINE');
+        });
+    });
+
     it('disables retry while the first inventory is connecting', async () => {
         const { fixture, root, sync } = await setup(false);
         sync.state.set('connecting');

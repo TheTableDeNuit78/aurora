@@ -158,19 +158,6 @@ export function isAvailableDownloadFile(
     }
 }
 
-export function getDownloadFileAvailability(
-    download: DownloadFileRow,
-    lstat: DownloadLstat = lstatSync
-): ElectronDownloadFileAvailability {
-    if (download.status !== 'completed') {
-        return 'not-applicable';
-    }
-
-    return isAvailableDownloadFile(download.filePath, lstat)
-        ? 'available'
-        : 'missing';
-}
-
 export async function getDownloadFileAvailabilityAsync(
     download: DownloadFileRow,
     probe: DownloadFileAvailabilityProbe = probeDownloadFileAvailability
@@ -211,22 +198,6 @@ export async function getDownloadFileAvailabilityWithTimeoutAsync(
             probe
         )
     );
-}
-
-export function decorateDownloadItem<T extends DownloadFileRow>(
-    download: T,
-    lstat: DownloadLstat = lstatSync
-): Omit<T, 'metadataSnapshot'> & {
-    metadataSnapshot: DownloadMetadataSnapshot | undefined;
-    fileAvailability: ElectronDownloadFileAvailability;
-} {
-    return {
-        ...download,
-        metadataSnapshot: decodeDownloadMetadataSnapshot(
-            download.metadataSnapshot
-        ),
-        fileAvailability: getDownloadFileAvailability(download, lstat),
-    };
 }
 
 export async function decorateDownloadItemAsync<T extends DownloadFileRow>(

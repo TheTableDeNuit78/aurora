@@ -255,7 +255,7 @@ export class TmdbApiClient {
     /**
      * C204 d (C312 b; Hugo, C260 1: « les homonymes avec leur affiche, leur
      * année ET leur réalisateur »): who made a title, for the rows of
-     * « Corriger la correspondance TMDB » — a film's directors (its credits
+     * « Choisir la bonne fiche » — a film's directors (its credits
      * alone), a series' creators (the show alone), each once, in TMDB's
      * order. Names are not translated: no language is asked.
      */

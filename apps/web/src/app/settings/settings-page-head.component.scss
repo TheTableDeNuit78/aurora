@@ -268,3 +268,69 @@
         height: 46px;
     }
 }
+
+// A section's head on a phone held upright (reglages.html:21-23 `.sec-tete`,
+// `.sec-sous`; the summary's square and badge, settings-overview-cards): the
+// square of its icon, its name at 18px, then what changed; its line under it.
+// The template renders it there only (`touchPhone()`); 16px under the bar,
+// like the mock-up's first section (`.contenu .sec:first-of-type`).
+.settings-phone-head {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    min-width: 0;
+    padding-top: 16px;
+}
+
+.settings-phone-head__icon {
+    display: grid;
+    place-items: center;
+    flex: none;
+    width: 36px;
+    height: 36px;
+    border-radius: 8px;
+    background: var(--settings-tile-icon-bg);
+    color: var(--settings-tile-icon-fg);
+
+    mat-icon {
+        width: 18px;
+        height: 18px;
+        font-size: 18px;
+    }
+}
+
+.settings-phone-head__title {
+    min-width: 0;
+    margin: 0;
+    overflow: hidden;
+    font-size: 18px;
+    font-weight: 700;
+    line-height: 1.35;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+    color: var(--app-heading-color);
+}
+
+.settings-phone-head__changed {
+    box-sizing: border-box;
+    display: inline-flex;
+    align-items: center;
+    flex: none;
+    height: 20px;
+    padding: 0 6px;
+    border-radius: 6px;
+    background: var(--settings-changed-bg);
+    color: var(--settings-changed-fg);
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.02em;
+    line-height: 1;
+}
+
+// 8px under the head (`.sec-sous`): the page column's 18px gap, less 10.
+.settings-phone-head__sub {
+    margin: -10px 0 0;
+    font-size: 13px;
+    line-height: 1.4;
+    color: var(--settings-tile-meta);
+}

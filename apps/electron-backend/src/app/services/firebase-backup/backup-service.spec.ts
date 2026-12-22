@@ -53,6 +53,9 @@ describe('FirebaseBackupService', () => {
     ): FirebaseBackupServiceWithPasswordChange => {
         const service = new FirebaseBackupServiceWithPasswordChange({
             store: new BackupConfigStore({ filePath: file(), box: sealing }),
+            // Each request counted here: the clock's (3R-FIREBASE-HORLOGE)
+            // has its own essays (backup-runner.clock.spec.ts).
+            clockFromFirebase: false,
             createClient: (project: FirebaseProjectConfig) => {
                 clients++;
                 return new FirebaseRestClient({
@@ -227,6 +230,17 @@ describe('FirebaseBackupService', () => {
             configured: true,
             state: 'ready',
         });
+    });
+
+    it("the clock on when nothing says otherwise: the engine reads Firebase's time (3R-FIREBASE-HORLOGE)", async () => {
+        const service = make({ clockFromFirebase: undefined });
+        await signIn(service);
+        await ready(service);
+        await waitFor(() =>
+            fake.requests.some(
+                (r) => r.method === 'GET' && r.path.endsWith('/clock/pc-1.json')
+            )
+        );
     });
 
     it('a write in the queue reaches Firebase without anyone asking (the watch)', async () => {

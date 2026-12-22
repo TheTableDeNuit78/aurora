@@ -84,6 +84,9 @@ describe('« Annuler » during « Envoyer maintenant » (3R-FIREBASE-ANNULER-ENV
                 filePath: join(folder, 'firebase-backup.json'),
                 box: box(),
             }),
+            // Each PATCH counted (and held) here: the clock's
+            // (3R-FIREBASE-HORLOGE) has its own essays.
+            clockFromFirebase: false,
             createClient: (project: FirebaseProjectConfig) =>
                 new SlowFirebaseClient(
                     {

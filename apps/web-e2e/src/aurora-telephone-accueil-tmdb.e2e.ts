@@ -1,9 +1,9 @@
 import type { APIRequestContext, Page } from '@playwright/test';
 import { expect, test } from './fixtures';
 import {
-    STORAGE_BACKEND_URL,
-    newServerPage,
-} from './server-storage-pwa.helpers';
+    AURORA_STORAGE_BACKEND_URL,
+    newAuroraServerPage,
+} from './aurora-storage-backend.helpers';
 import { MOCK_SERVER } from './xtream-series-playback.fixture';
 
 /**
@@ -21,14 +21,16 @@ import { MOCK_SERVER } from './xtream-series-playback.fixture';
 const PORTAL = { id: 'phone-tmdb-home', title: 'Phone TMDB home' };
 const ACCOUNT = { username: 'user1', password: 'pass1' };
 const CODE = 'phone-tmdb-home-code';
-const RELAY = `${STORAGE_BACKEND_URL}/tmdb`;
+const RELAY = `${AURORA_STORAGE_BACKEND_URL}/tmdb`;
 const TELEPHONE = { width: 390, height: 844 };
 const KEPT = { title: 'Synthetic Trend', xtreamId: 4242, categoryId: 101 };
 
 async function seedPortal(request: APIRequestContext): Promise<void> {
-    await request.delete(`${STORAGE_BACKEND_URL}/v1/playlists/${PORTAL.id}`);
+    await request.delete(
+        `${AURORA_STORAGE_BACKEND_URL}/v1/playlists/${PORTAL.id}`
+    );
     const created = await request.put(
-        `${STORAGE_BACKEND_URL}/v1/playlists/${PORTAL.id}`,
+        `${AURORA_STORAGE_BACKEND_URL}/v1/playlists/${PORTAL.id}`,
         {
             data: {
                 _id: PORTAL.id,
@@ -118,7 +120,7 @@ test.describe('@telephone l’Accueil et le TMDB du PC @self-hosted', () => {
     }) => {
         test.setTimeout(90_000);
         await seedPortal(request);
-        const page = await newServerPage(browser);
+        const page = await newAuroraServerPage(browser);
         try {
             await page.setViewportSize(TELEPHONE);
             const direct: string[] = [];
@@ -170,11 +172,14 @@ test.describe('@telephone l’Accueil et le TMDB du PC @self-hosted', () => {
             await expect(card).toBeVisible();
             // « Français seulement » coché au téléphone : le titre d'une
             // catégorie étrangère n'est pas « dans ta bibliothèque » — sa
-            // carte mène à la recherche, jamais à son compte.
-            const foreign = rail.getByRole('link', {
-                name: 'Synthetic Foreign',
-            });
-            await expect(foreign).toHaveAttribute('href', /\/search/);
+            // carte n'est pas dans la rangée (C486 B, Hugo, 10 déc. 2026 à
+            // 15:44 : « ne pas les mettre que des films français dans […]
+            // tendances de la semaine » ; avant, elle menait à une recherche
+            // vide).
+            await expect(rail.getByRole('link')).toHaveCount(1);
+            await expect(
+                rail.getByRole('link', { name: 'Synthetic Foreign' })
+            ).toHaveCount(0);
 
             await card.click();
             await expect(page).toHaveURL(

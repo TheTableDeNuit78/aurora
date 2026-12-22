@@ -9,7 +9,9 @@ import type {
 import type { AudioRelaySource } from '../services/audio-relay/audio-relay-args';
 import { AudioRelayServer } from '../services/audio-relay/audio-relay.server';
 import { resolveBundledFfmpeg } from '../services/audio-relay/audio-relay-binary';
+import { reachSource } from '../services/audio-relay/audio-relay-reach';
 import { HostedAudioRelay } from '../services/audio-relay/hosted-audio-relay';
+import { runStreamProbe } from './stream-probe';
 import { UnsafeUrlError, validateRemoteUrl } from './url-safety';
 
 export const AUDIO_RELAY_OPEN = 'AUDIO_RELAY_OPEN';
@@ -25,6 +27,8 @@ export const audioRelay = new AudioRelayServer({
     everyAudioTrack: true,
     // C291 b: and the film's own text subtitles, which <video> never shows.
     filmSubtitles: true,
+    // 3R-SAUT-BLOQUE-RELAIS-F4: a provider that refuses is told at once.
+    reach: (url) => reachSource(url),
 });
 
 function text(value: unknown): string | null {
@@ -154,11 +158,13 @@ export async function openAudioRelay(
 /**
  * C329 a: the phone's relays, asked through its server — the same relay and
  * the same checks as the PC's player (`hosted-server.service` attaches it).
+ * C510 B: and the phone's probe, the PC page's own (`STREAM_PROBE_URL`).
  */
 export const hostedAudioRelay = new HostedAudioRelay({
     relay: audioRelay,
     open: openAudioRelay,
     list: listAudioRelayTracks,
+    probe: runStreamProbe,
 });
 
 export function registerAudioRelayEvents(

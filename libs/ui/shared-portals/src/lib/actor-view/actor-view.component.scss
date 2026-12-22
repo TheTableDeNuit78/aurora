@@ -60,7 +60,7 @@
     --surface-bg: #0e0e12;
     --actor-soft: #b6b6c4;
     --actor-faint: #8b8b94;
-    --actor-chosen-bg: linear-gradient(120deg, #6a5cff, #9d5cff);
+    --actor-chosen-bg: var(--app-chosen-bg);
     --actor-chosen-ink: #fff;
     --actor-iptv: #957bff;
     --actor-iptv-line: rgba(149, 123, 255, 0.55);

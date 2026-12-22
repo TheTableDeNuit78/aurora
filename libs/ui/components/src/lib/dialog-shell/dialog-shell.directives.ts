@@ -16,7 +16,3 @@ export class DialogFooterDirective {}
  */
 @Directive({ selector: '[appDialogFooterStart]' })
 export class DialogFooterStartDirective {}
-
-/** Wraps content shown at the end of the header, before the close button. */
-@Directive({ selector: '[appDialogHeaderEnd]' })
-export class DialogHeaderEndDirective {}

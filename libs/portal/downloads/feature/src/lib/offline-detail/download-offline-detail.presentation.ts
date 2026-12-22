@@ -4,18 +4,15 @@ import type {
     DownloadMetadataSnapshot,
     TmdbEnrichedCastMember,
 } from '@iptvnator/shared/interfaces';
+import { episodeOwnName } from '@iptvnator/shared/m3u-utils';
 import type {
     DeepReadonly,
     DownloadOfflineDetail,
+    DownloadOfflineEpisode,
     DownloadOfflineSeason,
 } from './download-offline-detail.viewmodel';
 
 export type OfflineDetailItem = DeepReadonly<DownloadItem>;
-
-export interface OfflineSelectedSeason {
-    readonly identity: string;
-    readonly key: string;
-}
 
 export function parseOfflineDownloadId(
     value: string | null
@@ -31,17 +28,6 @@ export function offlineDetailRepresentative(
 ): OfflineDetailItem | undefined {
     if (!detail) return undefined;
     return detail.kind === 'movie' ? detail.item : detail.representative;
-}
-
-export function offlineDetailIdentity(
-    detail: DownloadOfflineDetail | undefined
-): string | undefined {
-    if (!detail) return undefined;
-    const item = offlineDetailRepresentative(detail);
-    if (!item) return undefined;
-    return detail.kind === 'series'
-        ? `series:${item.playlistId}:${item.seriesXtreamId ?? item.id}`
-        : `movie:${item.playlistId}:${item.id}`;
 }
 
 export function offlineMetadataResolutionKey(
@@ -93,11 +79,33 @@ export function offlineEpisodeCoordinate(
     return `${coordinate('S', seasonNumber)}${coordinate('E', episodeNumber)}`;
 }
 
-export function offlineEpisodeTitle(
-    item: OfflineDetailItem,
-    metadataTitle?: string
+/**
+ * The episode's own name beside « S01E02 », by the series sheet's rule:
+ * without the series' name nor the code; '' when nothing else is left.
+ */
+export function offlineEpisodeName(
+    episode: DownloadOfflineEpisode,
+    seriesTitle: string
 ): string {
-    return metadataTitle?.trim() || item.title;
+    return episodeOwnName(
+        episode.episodeMetadata?.title?.trim() || episode.item.title,
+        seriesTitle,
+        episode.seasonNumber,
+        episode.episodeNumber
+    );
+}
+
+/** « 04 », in the place of a still when there is no image at all. */
+export function offlineStillNumber(episode: DownloadOfflineEpisode): string {
+    return episode.episodeNumber === null
+        ? '??'
+        : String(episode.episodeNumber).padStart(2, '0');
+}
+
+export function offlineEpisodePlot(
+    episode: DownloadOfflineEpisode
+): string | undefined {
+    return episode.episodeMetadata?.plot?.trim() || undefined;
 }
 
 export function offlineFileByteCount(
@@ -157,27 +165,11 @@ export function offlinePeopleAsCast(
     }));
 }
 
-export function offlinePersonTrackKey(person: DownloadMetadataPerson): string {
-    return [person.tmdbPersonId ?? 'local', offlinePersonNameKey(person)].join(
-        ':'
-    );
-}
-
 function offlinePersonNameKey(person: DownloadMetadataPerson): string {
     return [
         person.name.trim().toLowerCase(),
         person.role?.trim().toLowerCase() ?? '',
     ].join(':');
-}
-
-export function offlineHasLocalFile(
-    item: OfflineDetailItem | undefined
-): boolean {
-    return (
-        item?.status === 'completed' &&
-        !!item.filePath?.trim() &&
-        item.fileAvailability !== 'missing'
-    );
 }
 
 export function safeOfflineManagerReturnUrl(

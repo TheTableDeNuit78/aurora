@@ -35,6 +35,9 @@ interface XtreamCollectionStateSnapshot {
     selectedItem: unknown;
     isLoadingDetails: boolean;
     detailsError: string | null;
+    /** What the failure carried, for the sheet to say why (C487 C). */
+    detailsErrorStatus: number | null;
+    detailsErrorCode: string | null;
 }
 
 /**
@@ -208,6 +211,8 @@ export class XtreamCollectionDetailComponent {
             selectedItem: this.xtreamStore.selectedItem(),
             isLoadingDetails: this.xtreamStore.isLoadingDetails(),
             detailsError: this.xtreamStore.detailsError(),
+            detailsErrorStatus: this.xtreamStore.detailsErrorStatus(),
+            detailsErrorCode: this.xtreamStore.detailsErrorCode(),
         };
     }
 
@@ -226,7 +231,10 @@ export class XtreamCollectionDetailComponent {
         this.xtreamStore.setIsLoadingDetails(
             this.originalState.isLoadingDetails
         );
-        this.xtreamStore.setDetailsError(this.originalState.detailsError);
+        this.xtreamStore.setDetailsError(this.originalState.detailsError, {
+            status: this.originalState.detailsErrorStatus,
+            code: this.originalState.detailsErrorCode,
+        });
     }
 
     private async loadPlaylist(playlistId: string): Promise<Playlist | null> {
