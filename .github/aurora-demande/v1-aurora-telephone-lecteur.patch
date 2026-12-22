@@ -1,0 +1,13 @@
+diff --git a/libs/ui/playback/src/lib/portal-inline-player/portal-inline-player.component.html b/libs/ui/playback/src/lib/portal-inline-player/portal-inline-player.component.html
+index 76a155f40..998d1e094 100644
+--- a/libs/ui/playback/src/lib/portal-inline-player/portal-inline-player.component.html
++++ b/libs/ui/playback/src/lib/portal-inline-player/portal-inline-player.component.html
+@@ -17,7 +17,7 @@
+         [style.height.px]="miniLink.height()"
+         [attr.data-testid]="miniLink.mini() ? 'mini-player' : null"
+     >
+-        @if (!phone.active()) {
++        @if (phone.active() && !phone.active()) {
+             <header
+                 class="player-shell__header"
+                 [class.player-shell__header--idle]="!headerControls.visible()"

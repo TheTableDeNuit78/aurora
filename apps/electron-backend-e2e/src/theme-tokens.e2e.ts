@@ -102,9 +102,14 @@ async function systemVariable(page: Page, name: string): Promise<string> {
 }
 
 test.describe('Theme tokens', () => {
-    test('@theme @electron declares Material system variables and applies app token overrides in Aurora', async ({
+    test('@theme @electron Aurora declares Material system variables and applies its token overrides, tints destructive actions, and frames its toasts as its dialogs', async ({
         dataDir,
     }) => {
+        test.setTimeout(120_000);
+        const epgServer = await createMutableTextServer(epgFixtureXml, {
+            contentType: 'application/xml; charset=utf-8',
+            resourcePath: '/guide.xml',
+        });
         const app = await launchElectronApp(dataDir);
         const page = app.mainWindow;
         try {
@@ -227,18 +232,8 @@ test.describe('Theme tokens', () => {
                 size: 11,
                 weight: '500',
             });
-        } finally {
-            await closeElectronApp(app);
-        }
-    });
 
-    test('@theme @electron destructive actions name the action and use the danger tint', async ({
-        dataDir,
-    }) => {
-        const app = await launchElectronApp(dataDir);
-        const page = app.mainWindow;
-        try {
-            await openSettings(page);
+            // Destructive actions name the action and use the danger tint.
             await openSettingsSection(page, 'epg');
 
             const dangerText = await resolveColor(
@@ -297,96 +292,74 @@ test.describe('Theme tokens', () => {
                 .getByRole('button', { name: 'Cancel', exact: true })
                 .click();
             await expect(dialog).toBeHidden();
+
+            await expectSharedFrame(page, epgServer.resourceUrl);
         } finally {
             await closeElectronApp(app);
-        }
-    });
-
-    test('@theme @electron toasts share the dialog frame in Aurora', async ({
-        dataDir,
-    }) => {
-        const epgServer = await createMutableTextServer(epgFixtureXml, {
-            contentType: 'application/xml; charset=utf-8',
-            resourcePath: '/guide.xml',
-        });
-        try {
-            await withFloatingSurfaces(dataDir, epgServer.resourceUrl);
-        } finally {
             await epgServer.close();
         }
     });
 });
 
 /**
- * Launches the app with one guide source and measures the dialog and a toast
- * in Aurora.
+ * With one guide source typed in Settings → EPG, already open: the dialog and
+ * the toast it leaves behind share the same frame.
  */
-async function withFloatingSurfaces(
-    dataDir: string,
-    guideUrl: string
-): Promise<void> {
-    const app = await launchElectronApp(dataDir);
-    const page = app.mainWindow;
-    try {
-        await openSettings(page);
-        await openSettingsSection(page, 'epg');
-        await page.getByRole('button', { name: 'Add EPG source' }).click();
-        await page.locator('.epg-source-row input').first().fill(guideUrl);
+async function expectSharedFrame(page: Page, guideUrl: string): Promise<void> {
+    await page.getByRole('button', { name: 'Add EPG source' }).click();
+    await page.locator('.epg-source-row input').first().fill(guideUrl);
 
-        // The old app's box and toast (`_theme-palettes.scss`): the same
-        // surface and line, each its own corner.
-        const surface = await resolveColor(
-            page,
-            'var(--app-dialog-bg)',
-            'backgroundColor'
-        );
-        const hairline = await resolveColor(page, 'var(--app-dialog-edge)');
+    // The old app's box and toast (`_theme-palettes.scss`): the same
+    // surface and line, each its own corner.
+    const surface = await resolveColor(
+        page,
+        'var(--app-dialog-bg)',
+        'backgroundColor'
+    );
+    const hairline = await resolveColor(page, 'var(--app-dialog-edge)');
 
-        // The dialog, and the toast its confirmation leaves behind.
-        await page
-            .getByRole('button', {
-                name: 'Clear EPG data',
-                exact: true,
-            })
-            .click();
-        const dialogSurface = page.locator(
-            'mat-dialog-container .mat-mdc-dialog-surface'
-        );
-        await expect(dialogSurface).toBeVisible();
-        await expect
-            .poll(() => frame(dialogSurface), {
-                message: 'dialog frame in Aurora',
-            })
-            .toEqual({
-                background: surface,
-                border: hairline,
-                radius: '18px',
-            });
-        await page
-            .locator('mat-dialog-container')
-            .getByTestId('confirm-dialog-confirm')
-            .click();
+    // The dialog, and the toast its confirmation leaves behind.
+    await page
+        .getByRole('button', {
+            name: 'Clear EPG data',
+            exact: true,
+        })
+        .click();
+    const dialogSurface = page.locator(
+        'mat-dialog-container .mat-mdc-dialog-surface'
+    );
+    await expect(dialogSurface).toBeVisible();
+    await expect
+        .poll(() => frame(dialogSurface), {
+            message: 'dialog frame in Aurora',
+        })
+        .toEqual({
+            background: surface,
+            border: hairline,
+            radius: '18px',
+        });
+    await page
+        .locator('mat-dialog-container')
+        .getByTestId('confirm-dialog-confirm')
+        .click();
 
-        const toast = page.locator(
-            '.mat-mdc-snack-bar-container .mat-mdc-snackbar-surface'
-        );
-        await expect(toast).toBeVisible();
-        await expect
-            .poll(() => frame(toast), {
-                message: 'toast frame in Aurora',
-            })
-            .toEqual({
-                background: surface,
-                border: hairline,
-                radius: '9px',
-            });
-        expect(
-            await toast
-                .locator('.mdc-snackbar__label')
-                .evaluate((el) => getComputedStyle(el).fontSize)
-        ).toBe('13.5px');
-        await expect(toast).toBeHidden({ timeout: 10_000 });
-    } finally {
-        await closeElectronApp(app);
-    }
+    const toast = page.locator(
+        '.mat-mdc-snack-bar-container .mat-mdc-snackbar-surface'
+    );
+    await expect(toast).toBeVisible();
+    await expect
+        .poll(() => frame(toast), {
+            message: 'toast frame in Aurora',
+        })
+        .toEqual({
+            background: surface,
+            border: hairline,
+            radius: '9px',
+        });
+    expect(
+        await toast
+            .locator('.mdc-snackbar__label')
+            .evaluate((el) => getComputedStyle(el).fontSize)
+    ).toBe('13.5px');
+    await expect(toast).toBeHidden({ timeout: 10_000 });
 }

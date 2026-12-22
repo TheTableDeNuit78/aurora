@@ -1,11 +1,15 @@
-diff --git a/libs/shared/interfaces/src/lib/xtream-favorite.interface.ts b/libs/shared/interfaces/src/lib/xtream-favorite.interface.ts
-index 0a8ae5ee0..333c89326 100644
---- a/libs/shared/interfaces/src/lib/xtream-favorite.interface.ts
-+++ b/libs/shared/interfaces/src/lib/xtream-favorite.interface.ts
-@@ -29,5 +29,5 @@ export const XTREAM_FAVORITE_IDENTITY_CONFLICT =
- export function isCatalogUnavailable(item: {
-     catalogStatus?: XtreamFavoriteCatalogStatus;
- }): boolean {
--    return item.catalogStatus === 'missing' || item.catalogStatus === 'unknown';
-+    return item.catalogStatus === 'missing';
- }
+diff --git a/libs/ui/playback/src/lib/live-player-phone/live-player-phone.scss b/libs/ui/playback/src/lib/live-player-phone/live-player-phone.scss
+index 13fcb4b66..94f704995 100644
+--- a/libs/ui/playback/src/lib/live-player-phone/live-player-phone.scss
++++ b/libs/ui/playback/src/lib/live-player-phone/live-player-phone.scss
+@@ -251,8 +251,8 @@ $mini: '.live-player-phone.player-shell--phone.live-player-phone--mini';
+         padding: 8px 14px 0;
+         grid-template-columns: auto minmax(0, 1fr);
+         grid-template-areas:
+-            'back corner'
+-            'title title'
++            'back title'
++            'corner corner'
+             'extra extra';
+     }
+ 

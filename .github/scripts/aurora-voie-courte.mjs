@@ -49,20 +49,26 @@ export function verifier(d) {
     return d;
 }
 
-/** Les essais d'un results.json de Playwright, par fichier : joués, sautés, et chaque tombé avec ses lignes et son message. */
+/**
+ * Les essais d'un results.json de Playwright, par fichier : joués, sautés, chaque tombé avec ses lignes et son message, les flous
+ * (tombés une fois, verts au rejeu), et la ligne où commence chaque essai.
+ */
 export function lire(json) {
     const parFichier = new Map();
     const voir = (suite) => {
         for (const s of suite.suites ?? []) voir(s);
         for (const spec of suite.specs ?? []) {
             const nom = base(spec.file ?? suite.file ?? '');
-            if (!parFichier.has(nom)) parFichier.set(nom, { joues: 0, sautes: 0, tombes: [] });
+            if (!parFichier.has(nom)) parFichier.set(nom, { joues: 0, sautes: 0, tombes: [], flous: [], essais: [] });
             const f = parFichier.get(nom);
+            f.essais.push({ ligne: spec.line ?? 0, saute: (spec.tests ?? []).every((t) => t.status === 'skipped') });
             for (const t of spec.tests ?? []) {
                 if (t.status === 'skipped') { f.sautes++; continue; }
                 f.joues++;
                 if (t.status === 'expected') continue;
-                const erreurs = (t.results ?? []).flatMap((r) => (r.errors?.length ? r.errors : r.error ? [r.error] : []));
+                if (t.status === 'flaky') { f.flous.push(spec.title); continue; }
+                // rejoué, c'est la dernière chute qui compte : la première a pu venir de la machine encore froide
+                const erreurs = (t.results ?? []).map((r) => (r.errors?.length ? r.errors : r.error ? [r.error] : [])).filter((x) => x.length).at(-1) ?? [];
                 const lignes = [];
                 for (const e of erreurs) {
                     // la pile seule (« at …/x.e2e.ts:412:17 ») : le titre d'un essai porte aussi une ligne, pas la bonne
@@ -91,17 +97,32 @@ export function jugerVert(e2e, r) {
     return { etat: 'vert', dit: `${base(e2e)} : ${f.joues} vert(s)${f.sautes ? `, ${f.sautes} sauté(s)` : ''}` };
 }
 
-/** Un e2e avec son défaut : « vert » veut dire que l'essai est tombé, et à sa place si le défaut en a une. */
-export function jugerFausse(item, r) {
+/** L'essai qui porte la partie attendue : le dernier qui commence avant elle ; null sans lieu, ou si elle est dans un autre fichier. */
+function attendu(item, f) {
+    if (!item.lieu || base(item.lieu.fichier) !== base(item.e2e)) return null;
+    const ligne = Math.max(...f.essais.map((x) => x.ligne).filter((l) => l > 0 && l <= item.lieu.de));
+    if (!Number.isFinite(ligne)) return null;
+    return { ligne, saute: f.essais.filter((x) => x.ligne === ligne).every((x) => x.saute) };
+}
+
+/**
+ * Un e2e avec son défaut : « vert » veut dire que l'essai est tombé, et à sa place si le défaut en a une. `rejouer` : la ligne de
+ * l'essai attendu, à rejouer seul sous le même défaut — il a été sauté (un essai d'avant est tombé dans un fichier en série), ou il est
+ * tombé une seule fois avant sa partie (`une` : ce tour n'avait pas de rejeu).
+ */
+export function jugerFausse(item, r, une = false) {
     const f = r?.parFichier.get(base(item.e2e));
     const nom = `${item.id} ${base(item.e2e)}${item.nom ? ` — ${item.nom}` : ''}`;
     if (!f || !f.joues) return { etat: 'panne', dit: `${nom} : l'essai n'a pas joué${r?.globales.length ? ` — ${r.globales[0]}` : ''}` };
-    if (!f.tombes.length) return { etat: 'rouge', dit: `${nom} : LE DÉFAUT PASSE, l'essai reste vert (${f.joues} joué(s))` };
     const vus = f.tombes.map((t) => `${t.titre} (${ou(t)})`).join(' ; ');
+    const cible = attendu(item, f);
+    if (cible?.saute) return { etat: 'panne', rejouer: cible.ligne, dit: `${nom} : PAS JOUÉ, l'essai attendu (l. ${cible.ligne}) est sauté${vus ? ` — tombé avant lui : ${vus}` : ''}` };
+    if (!f.tombes.length)
+        return { etat: 'rouge', dit: `${nom} : LE DÉFAUT PASSE, l'essai reste vert (${f.joues} joué(s)${f.flous.length ? ` ; tombé une fois, puis vert au rejeu : ${f.flous.join(' ; ')}` : ''})` };
     if (item.lieu) {
         const { fichier, de, a } = item.lieu;
         const ici = f.tombes.some((t) => t.lignes.some((l) => l.fichier === base(fichier) && l.ligne >= de && l.ligne < a));
-        if (!ici) return { etat: 'rouge', dit: `${nom} : TOMBE AILLEURS — ${vus} ; attendu ${base(fichier)}:${de}-${a - 1}` };
+        if (!ici) return { etat: 'rouge', rejouer: une && cible ? cible.ligne : undefined, dit: `${nom} : TOMBE AILLEURS — ${vus} ; attendu ${base(fichier)}:${de}-${a - 1}` };
     }
     return { etat: 'vert', dit: `${nom} : vu — ${vus}` };
 }
@@ -147,11 +168,16 @@ function batir(sorte, telephone) {
     }
     return null;
 }
-function jouer(sorte, e2es) {
+/**
+ * Joue ces e2e. `rejeu` : chaque essai tombé est rejoué une fois sur place, la machine chaude — seul un essai tombé deux fois compte ;
+ * `ligne` : seulement l'essai qui commence là.
+ */
+function jouer(sorte, e2es, { rejeu = false, ligne } = {}) {
     const json = path.join(TMP(), `resultats-${++rang}.json`);
     // le nom entier : « recent.e2e.ts » seul prendrait aussi « global-recent.e2e.ts »
     const filtres = e2es.map((e) => `[\\\\/]${base(e).replace(/\./g, '\\.')}$`);
-    const args = ['test', '--retries=0', '--reporter=list,json', ...filtres];
+    const args = ['test', `--retries=${rejeu ? 1 : 0}`, '--reporter=list,json', ...filtres.map((x) => (ligne ? `${x}:${ligne}` : x))];
+    if (rejeu) args.push('--trace=off'); // la config web en garde une au 1er rejeu, pour rien ici
     let cwd = 'apps/electron-backend-e2e';
     if (sorte === 'synchro') { cwd = '.'; args.push('--config=apps/electron-backend-e2e/playwright.source-sync.config.ts'); }
     if (sorte === 'web') { cwd = 'apps/web-e2e'; args.push('--project=chromium'); }
@@ -215,7 +241,14 @@ function main(quoi) {
             const fichiers = poser(x.id);
             console.log(`défaut ${x.id} posé : ${fichiers.join(', ')}`);
             const rate = batir(x.sorte, x.telephone);
-            juge = rate ? { etat: 'panne', dit: `${x.id} ${base(x.e2e)} : ${rate}` } : jugerFausse(x, jouer(x.sorte, [x.e2e]));
+            // le web seul : son serveur neuf rend le 1er écran lent, et l'essai tombait une fois sans le défaut
+            const web = x.sorte === 'web';
+            juge = rate ? { etat: 'panne', dit: `${x.id} ${base(x.e2e)} : ${rate}` } : jugerFausse(x, jouer(x.sorte, [x.e2e], { rejeu: web }), !web);
+            if (juge.rejouer) {
+                console.log(`${juge.dit} → rejoué seul`);
+                juge = jugerFausse(x, jouer(x.sorte, [x.e2e], { rejeu: true, ligne: juge.rejouer }));
+                juge.dit += ' (rejoué seul)';
+            }
         } catch (e) {
             juge = { etat: 'panne', dit: `${x.id} ${base(x.e2e)} : ${e.message}` };
         } finally {

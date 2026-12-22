@@ -1,0 +1,17 @@
+diff --git a/apps/web/src/app/phone-turn-back.component.scss b/apps/web/src/app/phone-turn-back.component.scss
+index 253131bd2..f23fca797 100644
+--- a/apps/web/src/app/phone-turn-back.component.scss
++++ b/apps/web/src/app/phone-turn-back.component.scss
+@@ -56,11 +56,7 @@ app-phone-turn-back {
+ // the veil is not for it. In mini, the sheet is the app again: the veil comes,
+ // the film goes on under it. Out of any query: `.player-shell--phone` only
+ // exists under the phone's.
+-app-root:has(
+-        app-portal-inline-player:not(.portal-inline-player--mini)
+-            .player-shell--phone
+-    )
+-    app-phone-turn-back {
++body:has(app-portal-inline-player .player-shell--phone) app-phone-turn-back {
+     display: none;
+ }
+ 

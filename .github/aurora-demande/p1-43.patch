@@ -1,0 +1,13 @@
+diff --git a/libs/ui/playback/src/lib/html-video-player/html-video-audio-relay.ts b/libs/ui/playback/src/lib/html-video-player/html-video-audio-relay.ts
+index 186010506..56a1df406 100644
+--- a/libs/ui/playback/src/lib/html-video-player/html-video-audio-relay.ts
++++ b/libs/ui/playback/src/lib/html-video-player/html-video-audio-relay.ts
+@@ -521,7 +521,7 @@ export class HtmlVideoAudioRelay {
+ 
+         const video = this.config.video;
+         const place = emptied ?? relayElement.elementPlace(this.config.video);
+-        const start = place.start;
++        const start = 0;
+         const active: ActiveRelay = {
+             token: result.token,
+             url: result.url,

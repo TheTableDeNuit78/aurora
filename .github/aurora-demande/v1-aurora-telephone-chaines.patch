@@ -1,0 +1,13 @@
+diff --git a/libs/ui/styles/_live-tiles-page.scss b/libs/ui/styles/_live-tiles-page.scss
+index 13ad2deb3..5defed657 100644
+--- a/libs/ui/styles/_live-tiles-page.scss
++++ b/libs/ui/styles/_live-tiles-page.scss
+@@ -176,7 +176,7 @@
+                 // page's 56px, the gutter's 16 taken off.
+                 &.category-content-header--rail-folded,
+                 &.live-page-header--restore {
+-                    padding-inline-start: 40px;
++                    padding-inline-start: 0;
+                 }
+             }
+ 

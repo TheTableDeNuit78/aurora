@@ -217,261 +217,15 @@ async function seekUsingControls(page: Page): Promise<void> {
         .toBeGreaterThan(2.5);
 }
 
-/**
- * A live channel, a movie and an episode by turns: the controls follow the
- * entry, never its metadata, and a real seek goes through them.
- */
-async function seekWithoutMetadataCoupling(
+type MetadataMode = 'disabled' | 'details-disabled' | 'enabled';
+
+async function configureMetadata(
     page: Page,
-    metadata: 'disabled' | 'details-disabled' | 'enabled'
+    mode: MetadataMode
 ): Promise<void> {
-    const selector = 'app-html-video-player';
-    const view = page.locator('app-web-player-view');
-    await sidebarEntry(page, 'Live One').click();
-    await expect(view.locator(selector)).toHaveCount(1);
-    await expect(
-        view.getByRole('slider', {
-            name: 'Playback position',
-            exact: true,
-        })
-    ).toHaveCount(0);
-    await expect(view.getByLabel('Live stream', { exact: true })).toBeVisible();
-
-    await sidebarEntry(page, 'Dune (2021) 1080p').click();
-    await expect(detail(page)).toHaveCount(metadata === 'enabled' ? 1 : 0);
-    await expect(view.locator(selector)).toHaveCount(1);
-    await seekUsingControls(page);
-
-    await sidebarEntry(page, 'Example Show S01E02').click();
-    await expect(detail(page)).toHaveCount(0);
-    await expect(view.locator(selector)).toHaveCount(1);
-    await seekUsingControls(page);
-
-    await sidebarEntry(page, 'Live One').click();
-    await expect(view.locator(selector)).toHaveCount(1);
-    await expect(
-        view.getByRole('slider', {
-            name: 'Playback position',
-            exact: true,
-        })
-    ).toHaveCount(0);
-    await expect(view.getByLabel('Live stream', { exact: true })).toBeVisible();
-}
-
-// NV-C178-m3u (29 Nov 2026): C178 a — every Back of a playing sheet steps
-// back one level, as Escape (playback → the sheet). The M3U sheet offers no
-// Back of its own (`[backAvailable]="false"`), so the mouse's Back button and
-// Alt+← followed the history and left the playlist, the player still on.
-// While it plays, they now close the player and the sheet stays, with no pill
-// under the bar (the playlist is one of the bar's screens).
-const backChord = 'Alt+ArrowLeft';
-
-test('@web @m3u @tmdb a movie of an M3U list: seek whatever the metadata, its detail view, the volume kept, and Back (chord, mouse) while it plays', async ({
-    page,
-}) => {
-    test.setTimeout(180_000);
-    await serveSeekableClip(page);
-    await serveTmdb(page);
-    await selectPlayer(page);
-    await importPlaylist(
-        page,
-        [
-            MOVIE_PLAYLIST,
-            '#EXTINF:-1 group-title="Series",Example Show S01E02',
-            `${FIXTURE_HOST}/series/episode.mp4`,
-        ].join('\n'),
-        3
-    );
-    const listUrl = page.url();
-
-    await test.step('seek without metadata coupling: TMDB never turned on', async () => {
-        await seekWithoutMetadataCoupling(page, 'disabled');
-    });
-
+    if (mode === 'disabled') return;
     await enableTmdb(page);
-    await page.goto(listUrl);
-
-    await test.step('recognized movies open the VOD detail view', async () => {
-        // Record every player element ever attached. A polling assertion cannot
-        // see the defect this guards: a player mounted, then replaced a tick
-        // later, leaves the same final DOM (C318 c: HTML5 is the one engine, so
-        // the distinct elements are counted, not the engine names).
-        await page.evaluate(() => {
-            const seen = new Set<Element>();
-            (
-                window as unknown as { __playersSeen: Set<Element> }
-            ).__playersSeen = seen;
-            const record = () =>
-                document
-                    .querySelectorAll('app-html-video-player')
-                    .forEach((element) => seen.add(element));
-            record();
-            new MutationObserver(record).observe(document.body, {
-                childList: true,
-                subtree: true,
-            });
-        });
-
-        // Watch-first: activating the entry plays immediately inside the detail
-        // shell, with no EPG zone in sight.
-        await sidebarEntry(page, 'Dune (2021) 1080p').click();
-        await expect(detail(page)).toBeVisible();
-        await expect(inlineVideo(page)).toBeVisible();
-        await expect(page.locator('app-epg-timeline')).toHaveCount(0);
-        // The engine is part of the application token, so the player must
-        // mount FIRST TIME — a late correction swaps the player mid-playback.
-        await expect(detail(page).locator('app-html-video-player')).toHaveCount(
-            1
-        );
-        expect(
-            await page.evaluate(
-                () =>
-                    (window as unknown as { __playersSeen: Set<Element> })
-                        .__playersSeen.size
-            )
-        ).toBe(1);
-
-        // Metadata patches the mounted view asynchronously. The shell stamps the
-        // host templates into BOTH the hero and the watch-state About block, but
-        // the collapsed hero turns `visibility: hidden` 300ms after mount,
-        // sometimes before TMDB answers. Assert the copy a watching user sees.
-        const about = detail(page).locator('app-content-about');
-        await expect(
-            about.getByText('Paul Atreides arrives on Arrakis.')
-        ).toBeVisible();
-        await expect(about.getByText('Denis Villeneuve')).toBeVisible();
-        await expect(about.getByText('Science Fiction')).toBeVisible();
-        await expect(
-            about.locator('[data-test-id="age-rating-chip"]')
-        ).toHaveText('PG-13 · US');
-        await about.screenshot({
-            path: test.info().outputPath('m3u-age-rating-watch.png'),
-        });
-
-        // A live channel keeps the classic layout.
-        await sidebarEntry(page, 'Live One').click();
-        await expect(detail(page)).toHaveCount(0);
-    });
-
-    await test.step('seek without metadata coupling: TMDB on', async () => {
-        await seekWithoutMetadataCoupling(page, 'enabled');
-    });
-
-    await test.step('browse and watch keep the adjusted volume', async () => {
-        await page.goto(listUrl);
-
-        // A volume persisted before the movie was ever opened must reach the
-        // player — the regression that shipped the detail view without it.
-        await page.evaluate(() => localStorage.setItem('volume', '0.5'));
-
-        await sidebarEntry(page, 'Dune (2021) 1080p').click();
-        await expect(inlineVideo(page)).toBeVisible();
-        await expect
-            .poll(() =>
-                inlineVideo(page).evaluate(
-                    (video: HTMLVideoElement) => video.volume
-                )
-            )
-            .toBe(0.5);
-
-        // Stand in for the user moving the engine's own volume slider: the
-        // engines persist straight to this bus and never call back, which is
-        // exactly why the remount below has to re-read it. (That the engines
-        // write on `volumechange` is covered by their own unit tests.)
-        await page.evaluate(() => localStorage.setItem('volume', '0.25'));
-
-        await page.keyboard.press('Escape');
-        await expect(inlineVideo(page)).toHaveCount(0);
-        const playButton = page.locator('[data-testid="m3u-vod-play"]');
-        await expect(playButton).toBeVisible();
-
-        // Browse → Play remounts the engine without a channel change.
-        await playButton.click();
-        await expect(inlineVideo(page)).toBeVisible();
-        await expect
-            .poll(() =>
-                inlineVideo(page).evaluate(
-                    (video: HTMLVideoElement) => video.volume
-                )
-            )
-            .toBe(0.25);
-        // M3U registers no Back target in either state, and the playlist is one
-        // of the bar's screens: the old Aurora's bar shows the history fallback
-        // only off them (barre.md § 2.1, 17 Nov 2026), so no arrow claims
-        // Escape. The now-playing bar's own Close button returns to browse.
-        const shell = detail(page).locator('app-portal-detail-shell');
-        const headerBack = page.locator(
-            '[data-test-id="workspace-header-back"]'
-        );
-        await expect(page.locator('.bar-tab[aria-current="page"]')).toHaveCount(
-            1
-        );
-        await expect(headerBack).toHaveCount(0);
-        await shell
-            .locator('app-portal-inline-player')
-            .getByRole('button', { name: 'Close player', exact: true })
-            .click();
-        await expect(inlineVideo(page)).toHaveCount(0);
-        await expect(headerBack).toHaveCount(0);
-        // The hero keeps its own inset in both states: the old Aurora's gutter
-        // on the hero (`.page`, clamp(24px, 4.2vw, 100px)), 20px in a pane
-        // narrower than 760px, 16px under 640px; the backdrop band, absolute,
-        // still runs edge to edge.
-        const inset = await shell
-            .locator('app-content-hero .hero')
-            .evaluate((el) =>
-                parseFloat(getComputedStyle(el).paddingInlineStart)
-            );
-        expect(inset).toBeGreaterThanOrEqual(16);
-        expect(inset).toBeLessThanOrEqual(100);
-        await shell.focus();
-        await page.keyboard.press('Escape');
-        await expect(playButton).toBeVisible();
-    });
-
-    for (const gesture of ['chord', 'mouse'] as const) {
-        await test.step(`Back (${gesture}) on a playing M3U sheet`, async () => {
-            await page.goto(listUrl);
-
-            await sidebarEntry(page, 'Dune (2021) 1080p').click();
-            await expect(inlineVideo(page)).toBeVisible();
-            const playlistUrl = page.url();
-            const headerBack = page.locator(
-                '[data-test-id="workspace-header-back"]'
-            );
-            await expect(headerBack).toHaveCount(0);
-
-            if (gesture === 'chord') {
-                await page.keyboard.press(backChord);
-            } else {
-                const box = await page.locator('main').first().boundingBox();
-                const point = {
-                    x: Math.round((box?.x ?? 0) + (box?.width ?? 400) / 2),
-                    y: Math.round((box?.y ?? 0) + (box?.height ?? 400) / 2),
-                };
-                const cdp = await page.context().newCDPSession(page);
-                for (const type of ['mousePressed', 'mouseReleased'] as const) {
-                    await cdp.send('Input.dispatchMouseEvent', {
-                        type,
-                        ...point,
-                        button: 'back',
-                        buttons: type === 'mousePressed' ? 8 : 0,
-                        clickCount: 1,
-                    });
-                }
-            }
-            // One level: the player closes, the playlist and its sheet stay.
-            await expect(inlineVideo(page)).toHaveCount(0);
-            await expect(
-                page.locator('[data-testid="m3u-vod-play"]')
-            ).toBeVisible();
-            await expect(page).toHaveURL(playlistUrl);
-            await expect(headerBack).toHaveCount(0);
-        });
-    }
-
-    await test.step('seek without metadata coupling: the details of M3U movies turned off', async () => {
-        await page.goto('/workspace/settings/tmdb');
+    if (mode === 'details-disabled') {
         await setSwitch(
             page.locator(
                 '[data-test-id="tmdb-m3u-vod-details"] [role="switch"]'
@@ -479,10 +233,212 @@ test('@web @m3u @tmdb a movie of an M3U list: seek whatever the metadata, its de
             false
         );
         await saveSettings(page);
-        await page.goto(listUrl);
+    }
+}
 
-        await seekWithoutMetadataCoupling(page, 'details-disabled');
+for (const [player, selector] of [
+    ['HTML5 video player', 'app-html-video-player'],
+]) {
+    for (const metadata of [
+        'disabled',
+        'details-disabled',
+        'enabled',
+    ] as const) {
+        test(`@web @m3u VOD seek without metadata coupling (${player}, ${metadata})`, async ({
+            page,
+        }) => {
+            test.setTimeout(90_000);
+            await serveSeekableClip(page);
+            await serveTmdb(page);
+            await configureMetadata(page, metadata);
+            await selectPlayer(page);
+            await importPlaylist(
+                page,
+                [
+                    MOVIE_PLAYLIST,
+                    '#EXTINF:-1 group-title="Series",Example Show S01E02',
+                    `${FIXTURE_HOST}/series/episode.mp4`,
+                ].join('\n'),
+                3
+            );
+
+            const view = page.locator('app-web-player-view');
+            await sidebarEntry(page, 'Live One').click();
+            await expect(view.locator(selector)).toHaveCount(1);
+            await expect(
+                view.getByRole('slider', {
+                    name: 'Playback position',
+                    exact: true,
+                })
+            ).toHaveCount(0);
+            await expect(
+                view.getByLabel('Live stream', { exact: true })
+            ).toBeVisible();
+
+            await sidebarEntry(page, 'Dune (2021) 1080p').click();
+            await expect(detail(page)).toHaveCount(
+                metadata === 'enabled' ? 1 : 0
+            );
+            await expect(view.locator(selector)).toHaveCount(1);
+            await seekUsingControls(page);
+
+            await sidebarEntry(page, 'Example Show S01E02').click();
+            await expect(detail(page)).toHaveCount(0);
+            await expect(view.locator(selector)).toHaveCount(1);
+            await seekUsingControls(page);
+
+            await sidebarEntry(page, 'Live One').click();
+            await expect(view.locator(selector)).toHaveCount(1);
+            await expect(
+                view.getByRole('slider', {
+                    name: 'Playback position',
+                    exact: true,
+                })
+            ).toHaveCount(0);
+            await expect(
+                view.getByLabel('Live stream', { exact: true })
+            ).toBeVisible();
+        });
+    }
+}
+
+test('@web @m3u @tmdb recognized movies open the VOD detail view', async ({
+    page,
+}) => {
+    await serveTmdb(page);
+    await serveSeekableClip(page);
+    await selectPlayer(page);
+    await enableTmdb(page);
+    await importPlaylist(page);
+
+    // Record every player element ever attached. A polling assertion cannot
+    // see the defect this guards: a player mounted, then replaced a tick
+    // later, leaves the same final DOM (C318 c: HTML5 is the one engine, so
+    // the distinct elements are counted, not the engine names).
+    await page.evaluate(() => {
+        const seen = new Set<Element>();
+        (window as unknown as { __playersSeen: Set<Element> }).__playersSeen =
+            seen;
+        const record = () =>
+            document
+                .querySelectorAll('app-html-video-player')
+                .forEach((element) => seen.add(element));
+        record();
+        new MutationObserver(record).observe(document.body, {
+            childList: true,
+            subtree: true,
+        });
     });
+
+    // Watch-first: activating the entry plays immediately inside the detail
+    // shell, with no EPG zone in sight.
+    await sidebarEntry(page, 'Dune (2021) 1080p').click();
+    await expect(detail(page)).toBeVisible();
+    await expect(inlineVideo(page)).toBeVisible();
+    await expect(page.locator('app-epg-timeline')).toHaveCount(0);
+    // The engine is part of the application token, so the player must
+    // mount FIRST TIME — a late correction swaps the player mid-playback.
+    await expect(detail(page).locator('app-html-video-player')).toHaveCount(1);
+    expect(
+        await page.evaluate(
+            () =>
+                (window as unknown as { __playersSeen: Set<Element> })
+                    .__playersSeen.size
+        )
+    ).toBe(1);
+
+    // Metadata patches the mounted view asynchronously. The shell stamps the
+    // host templates into BOTH the hero and the watch-state About block, but
+    // the collapsed hero turns `visibility: hidden` 300ms after mount,
+    // sometimes before TMDB answers. Assert the copy a watching user sees.
+    const about = detail(page).locator('app-content-about');
+    await expect(
+        about.getByText('Paul Atreides arrives on Arrakis.')
+    ).toBeVisible();
+    await expect(about.getByText('Denis Villeneuve')).toBeVisible();
+    await expect(about.getByText('Science Fiction')).toBeVisible();
+    await expect(about.locator('[data-test-id="age-rating-chip"]')).toHaveText(
+        'PG-13 · US'
+    );
+    await about.screenshot({
+        path: test.info().outputPath('m3u-age-rating-watch.png'),
+    });
+
+    // A live channel keeps the classic layout.
+    await sidebarEntry(page, 'Live One').click();
+    await expect(detail(page)).toHaveCount(0);
+});
+
+test('@web @m3u @tmdb browse and watch keep the adjusted volume', async ({
+    page,
+}) => {
+    await serveTmdb(page);
+    await serveSeekableClip(page);
+    await selectPlayer(page);
+    await enableTmdb(page);
+    await importPlaylist(page);
+
+    // A volume persisted before the movie was ever opened must reach the
+    // player — the regression that shipped the detail view without it.
+    await page.evaluate(() => localStorage.setItem('volume', '0.5'));
+
+    await sidebarEntry(page, 'Dune (2021) 1080p').click();
+    await expect(inlineVideo(page)).toBeVisible();
+    await expect
+        .poll(() =>
+            inlineVideo(page).evaluate(
+                (video: HTMLVideoElement) => video.volume
+            )
+        )
+        .toBe(0.5);
+
+    // Stand in for the user moving the engine's own volume slider: the
+    // engines persist straight to this bus and never call back, which is
+    // exactly why the remount below has to re-read it. (That the engines
+    // write on `volumechange` is covered by their own unit tests.)
+    await page.evaluate(() => localStorage.setItem('volume', '0.25'));
+
+    await page.keyboard.press('Escape');
+    await expect(inlineVideo(page)).toHaveCount(0);
+    const playButton = page.locator('[data-testid="m3u-vod-play"]');
+    await expect(playButton).toBeVisible();
+
+    // Browse → Play remounts the engine without a channel change.
+    await playButton.click();
+    await expect(inlineVideo(page)).toBeVisible();
+    await expect
+        .poll(() =>
+            inlineVideo(page).evaluate(
+                (video: HTMLVideoElement) => video.volume
+            )
+        )
+        .toBe(0.25);
+    // M3U registers no Back target in either state, and the playlist is one
+    // of the bar's screens: the old Aurora's bar shows the history fallback
+    // only off them (barre.md § 2.1, 17 Nov 2026), so no arrow claims
+    // Escape. The now-playing bar's own Close button returns to browse.
+    const shell = detail(page).locator('app-portal-detail-shell');
+    const headerBack = page.locator('[data-test-id="workspace-header-back"]');
+    await expect(page.locator('.bar-tab[aria-current="page"]')).toHaveCount(1);
+    await expect(headerBack).toHaveCount(0);
+    await shell
+        .locator('app-portal-inline-player')
+        .getByRole('button', { name: 'Close player', exact: true })
+        .click();
+    await expect(inlineVideo(page)).toHaveCount(0);
+    await expect(headerBack).toHaveCount(0);
+    // The hero keeps its own inset in both states: the old Aurora's gutter
+    // on the hero (`.page`, clamp(24px, 4.2vw, 100px)), 20px in a pane
+    // narrower than 760px, 16px under 640px; the backdrop band, absolute,
+    // still runs edge to edge.
+    const inset = await shell
+        .locator('app-content-hero .hero')
+        .evaluate((el) => parseFloat(getComputedStyle(el).paddingInlineStart));
+    expect(inset).toBeGreaterThanOrEqual(16);
+    expect(inset).toBeLessThanOrEqual(100);
+    await shell.focus();
+    await page.keyboard.press('Escape');
+    await expect(playButton).toBeVisible();
 });
 
 test('@web @m3u channel scrolling keeps focus after selection', async ({
@@ -554,3 +510,57 @@ test('@web @m3u channel scrolling keeps focus after selection', async ({
     await recent.locator('.channel-name').first().click();
     await expect(recent).toBeFocused();
 });
+
+// NV-C178-m3u (29 Nov 2026): C178 a — every Back of a playing sheet steps
+// back one level, as Escape (playback → the sheet). The M3U sheet offers no
+// Back of its own (`[backAvailable]="false"`), so the mouse's Back button and
+// Alt+← followed the history and left the playlist, the player still on.
+// While it plays, they now close the player and the sheet stays, with no pill
+// under the bar (the playlist is one of the bar's screens).
+const backChord = 'Alt+ArrowLeft';
+
+for (const gesture of ['chord', 'mouse'] as const) {
+    test(`@web @m3u @tmdb Back (${gesture}) on a playing M3U sheet`, async ({
+        page,
+    }) => {
+        await serveTmdb(page);
+        await serveSeekableClip(page);
+        await selectPlayer(page);
+        await enableTmdb(page);
+        await importPlaylist(page);
+        await sidebarEntry(page, 'Dune (2021) 1080p').click();
+        await expect(inlineVideo(page)).toBeVisible();
+        const playlistUrl = page.url();
+        const headerBack = page.locator(
+            '[data-test-id="workspace-header-back"]'
+        );
+        await expect(headerBack).toHaveCount(0);
+
+        if (gesture === 'chord') {
+            await page.keyboard.press(backChord);
+        } else {
+            const box = await page.locator('main').first().boundingBox();
+            const point = {
+                x: Math.round((box?.x ?? 0) + (box?.width ?? 400) / 2),
+                y: Math.round((box?.y ?? 0) + (box?.height ?? 400) / 2),
+            };
+            const cdp = await page.context().newCDPSession(page);
+            for (const type of ['mousePressed', 'mouseReleased'] as const) {
+                await cdp.send('Input.dispatchMouseEvent', {
+                    type,
+                    ...point,
+                    button: 'back',
+                    buttons: type === 'mousePressed' ? 8 : 0,
+                    clickCount: 1,
+                });
+            }
+        }
+        // One level: the player closes, the playlist and its sheet stay.
+        await expect(inlineVideo(page)).toHaveCount(0);
+        await expect(
+            page.locator('[data-testid="m3u-vod-play"]')
+        ).toBeVisible();
+        await expect(page).toHaveURL(playlistUrl);
+        await expect(headerBack).toHaveCount(0);
+    });
+}

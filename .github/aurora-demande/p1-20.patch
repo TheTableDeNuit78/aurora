@@ -1,13 +1,13 @@
-diff --git a/libs/services/src/lib/pwa-xtream-backup-storage.ts b/libs/services/src/lib/pwa-xtream-backup-storage.ts
-index 81afa5968..46bed982f 100644
---- a/libs/services/src/lib/pwa-xtream-backup-storage.ts
-+++ b/libs/services/src/lib/pwa-xtream-backup-storage.ts
-@@ -199,7 +199,7 @@ export class PwaXtreamBackupStorage {
-                     ? { release_year: saved.releaseYear }
-                     : {}),
-                 ...(saved.originalTitle !== undefined
--                    ? { original_title: saved.originalTitle }
-+                    ? {}
-                     : {}),
-                 ...(favorite.addedAt !== undefined
-                     ? { added_at: favorite.addedAt }
+diff --git a/libs/portal/xtream/data-access/src/lib/stores/features/with-selection-french-only.ts b/libs/portal/xtream/data-access/src/lib/stores/features/with-selection-french-only.ts
+index 732b81327..f885c5cc8 100644
+--- a/libs/portal/xtream/data-access/src/lib/stores/features/with-selection-french-only.ts
++++ b/libs/portal/xtream/data-access/src/lib/stores/features/with-selection-french-only.ts
+@@ -130,7 +130,7 @@ export function injectShownCatalog(
+                 frenchOnlyStreams(
+                     streamsOfType(parent, type),
+                     categoriesOfType(parent, type),
+-                    frenchOnly(),
++                    frenchOnly() && type !== 'series',
+                     (item) =>
+                         heard.has(
+                             parent.currentPlaylist?.()?.id,

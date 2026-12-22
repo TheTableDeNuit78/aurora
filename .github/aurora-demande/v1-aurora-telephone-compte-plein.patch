@@ -1,0 +1,13 @@
+diff --git a/libs/portal/xtream/feature/src/lib/account-full/account-full-check.service.ts b/libs/portal/xtream/feature/src/lib/account-full/account-full-check.service.ts
+index bae9a5f62..d42ae5e15 100644
+--- a/libs/portal/xtream/feature/src/lib/account-full/account-full-check.service.ts
++++ b/libs/portal/xtream/feature/src/lib/account-full/account-full-check.service.ts
+@@ -199,7 +199,7 @@ export class AccountFullCheckService {
+         // On the phone, what its PC said it reads, in the same read as its
+         // stops (2/2: « ton PC »); none on the PC. Left in `others`: the
+         // pause never counts the PC's players among its own.
+-        const pc = this.anywhere.pcReadingNow().filter(ours).length;
++        const pc = this.anywhere.pcReadingNow().length;
+         const sheet = accountFullSheet(userInfo, {
+             player: false,
+             pulling,

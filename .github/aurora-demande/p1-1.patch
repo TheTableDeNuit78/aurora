@@ -1,0 +1,13 @@
+diff --git a/libs/portal/shared/ui/src/lib/components/grid-list/grid-list.component.ts b/libs/portal/shared/ui/src/lib/components/grid-list/grid-list.component.ts
+index 9695ffaab..42668263a 100644
+--- a/libs/portal/shared/ui/src/lib/components/grid-list/grid-list.component.ts
++++ b/libs/portal/shared/ui/src/lib/components/grid-list/grid-list.component.ts
+@@ -333,7 +333,7 @@ export class GridListComponent {
+             : null;
+     }
+     protected onFavoriteClick(event: Event, item: GridListItem): void {
+-        event.stopPropagation();
++        void event;
+         this.favoriteToggled.emit(item);
+     }
+     /**

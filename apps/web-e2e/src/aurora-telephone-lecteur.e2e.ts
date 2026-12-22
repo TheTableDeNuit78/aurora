@@ -73,6 +73,36 @@ async function lireUnFilm(page: Page): Promise<void> {
     await expect(lecteur(page)).toBeVisible({ timeout: 15_000 });
 }
 
+/** Le film repris à son début, entre deux parties : il ne dure que 30 s. */
+const reprendreAuDebut = (page: Page) =>
+    page
+        .locator('video')
+        .first()
+        .evaluate((video: HTMLVideoElement) => {
+            video.currentTime = 0;
+        });
+
+/**
+ * ‹ touché ; la barre du haut se cache 2,5 s après le dernier geste : un
+ * toucher sur l'image (loin du bouton lecture) la ramène d'abord.
+ */
+async function reduire(page: Page): Promise<void> {
+    await expect(async () => {
+        const classes =
+            (await page
+                .locator('.player-shell__phone-top')
+                .getAttribute('class')) ?? '';
+        if (classes.includes('player-shell__phone-top--hidden')) {
+            const b = await boite(page.locator('video').first());
+            await page.touchscreen.tap(
+                b.x + b.width / 2,
+                b.y + b.height * 0.15
+            );
+        }
+        await retour(page).click({ timeout: 1_500 });
+    }).toPass({ timeout: 15_000 });
+}
+
 /** Le lecteur couvre tout l'écran, à (0, 0), en noir. */
 async function toutLEcran(
     page: Page,
@@ -246,7 +276,6 @@ async function tempsTourne(page: Page): Promise<void> {
     }
 }
 
-/** Ce qui est sous un point de l'écran est-il dans le lecteur ? */
 /** Le film ou l'épisode ne se lit pas : des octets qui ne sont pas une vidéo. */
 async function fluxIllisible(
     page: Page,
@@ -342,6 +371,7 @@ async function erreurSousLaBarre(
     expect(bandeau).toEqual({ blanc: 'normal', coupe: false });
 }
 
+/** Ce qui est sous un point de l'écran est-il dans le lecteur ? */
 function dansLeLecteur(page: Page, x: number, y: number): Promise<boolean> {
     return page.evaluate(
         ([px, py]) => {
@@ -376,9 +406,10 @@ test.describe('@telephone le lecteur des fiches au téléphone', () => {
     );
     test.use({ viewport: DEBOUT, hasTouch: true, isMobile: true });
 
-    test('debout : tout l’écran en noir, au-dessus des barres, ‹ en haut à gauche, sans l’en-tête du PC', async ({
+    test('un film, debout, tourné, en mini et rouvert : tout l’écran en noir, ‹, le titre, le temps et les pastilles à leur place ; illisible, la barre du haut au-dessus de l’écran d’erreur', async ({
         page,
     }) => {
+        test.setTimeout(120_000);
         await lireUnFilm(page);
         await expect(lecteur(page)).toHaveClass(/player-shell--phone/);
         await toutLEcran(page, DEBOUT);
@@ -430,38 +461,61 @@ test.describe('@telephone le lecteur des fiches au téléphone', () => {
         expect(
             await page.evaluate(() => document.documentElement.scrollWidth)
         ).toBeLessThanOrEqual(DEBOUT.width);
-    });
 
-    test('‹ met le lecteur en mini sur la fiche ; ✕ du mini le ferme ; « Lire » le rouvre en plein écran', async ({
-        page,
-    }) => {
-        await lireUnFilm(page);
-        await retour(page).click();
-        // T-TEL-MINI-LECTEUR : le ‹ laisse le film jouer, en petit.
-        const mini = page.locator('[data-testid="mini-player"]');
-        await expect(mini).toBeVisible();
-        const fermer = page.locator('[data-testid="mini-close"]');
-        if (!(await fermer.isVisible())) {
-            await mini.click();
-        }
-        await fermer.click();
-        await expect(lecteur(page)).toHaveCount(0);
-        const lire = page.locator('[data-testid="vod-primary-action"]');
-        await expect(lire).toBeVisible();
-        await lire.click();
-        await expect(lecteur(page)).toBeVisible({ timeout: 15_000 });
+        // Tourné : tout l'écran, ‹ à 20 px et 16 px ; debout → tourné →
+        // debout sans fermer.
+        await page.setViewportSize(TOURNE);
+        await toutLEcran(page, TOURNE);
+        // 3R-TEL-VERTICAL-F5 : un film se regarde couché, le voile
+        // « Tourne ton téléphone » n'est pas pour lui.
+        await expect(page.locator('app-phone-turn-back')).toBeHidden();
+        expect(await dansLeLecteur(page, 422, 10)).toBe(true);
+        await expect
+            .poll(async () => {
+                const b = await boite(retour(page));
+                return [b.x, b.y, b.width].map(Math.round).join(' ');
+            })
+            .toBe('20 16 44');
+        // Le titre sur la ligne du ‹, à sa droite.
+        const titreTourne = await boite(
+            page.locator('.player-shell__phone-title-primary')
+        );
+        expect(titreTourne.x).toBeGreaterThan(64);
+        expect(titreTourne.y).toBeLessThan(16 + 44);
+
+        await page.setViewportSize(DEBOUT);
         await toutLEcran(page, DEBOUT);
-    });
+        await expect
+            .poll(async () => {
+                const b = await boite(retour(page));
+                return [b.x, b.y].map(Math.round).join(' ');
+            })
+            .toBe('14 8');
 
-    // 3R-TEL-VERTICAL-F5 (Hugo, 8 déc. 2026 à 13:04 : « verrouiller qu'il
-    // soit en vertical, pas d'horizontal, sauf pour le lecteur ») : en mini,
-    // la fiche est l'app — tourné, le voile demande de redresser le
-    // téléphone, le film reste dessous ; debout, le mini revient tel quel.
-    test('en mini, tourné : le voile « Tourne ton téléphone » ; debout, le mini revient', async ({
-        page,
-    }) => {
-        await lireUnFilm(page);
-        await retour(page).click();
+        // 3R-TEL-LECTEUR-TEMPS-DEBOUT-F5 (Hugo, 8 déc. 2026 à 01:42, #314 ; la
+        // maquette lecteur.html) : la bande du doigt à 44 px ; debout, la barre
+        // seule en haut, et dessous la position, le reste et « fini à » ;
+        // tourné, la rangée du PC — chaque fois, sans fermer le lecteur.
+        await reprendreAuDebut(page);
+        await tempsDebout(page);
+        await page.setViewportSize(TOURNE);
+        await tempsTourne(page);
+        await page.setViewportSize(DEBOUT);
+        await tempsDebout(page);
+        // Un petit téléphone tourné prend les deux requêtes : la rangée du PC.
+        await page.setViewportSize({ width: 667, height: 375 });
+        await tempsTourne(page);
+        // Le lecteur n'a jamais été fermé en route.
+        await expect(lecteur(page)).toBeVisible();
+
+        // T-TEL-MINI-LECTEUR : le ‹ laisse le film jouer, en petit.
+        // 3R-TEL-VERTICAL-F5 (Hugo, 8 déc. 2026 à 13:04 : « verrouiller qu'il
+        // soit en vertical, pas d'horizontal, sauf pour le lecteur ») : en mini,
+        // la fiche est l'app — tourné, le voile demande de redresser le
+        // téléphone, le film reste dessous ; debout, le mini revient tel quel.
+        await page.setViewportSize(DEBOUT);
+        await reprendreAuDebut(page);
+        await reduire(page);
         const mini = page.locator('[data-testid="mini-player"]');
         await expect(mini).toBeVisible();
         const voile = page.locator('app-phone-turn-back');
@@ -476,162 +530,26 @@ test.describe('@telephone le lecteur des fiches au téléphone', () => {
         await page.setViewportSize(DEBOUT);
         await expect(voile).toBeHidden();
         await expect(mini).toBeVisible();
-    });
 
-    test('tourné : tout l’écran, ‹ à 20 px et 16 px ; debout → tourné → debout sans fermer', async ({
-        page,
-    }) => {
-        await lireUnFilm(page);
-        await page.setViewportSize(TOURNE);
-        await toutLEcran(page, TOURNE);
-        // 3R-TEL-VERTICAL-F5 : un film se regarde couché, le voile
-        // « Tourne ton téléphone » n'est pas pour lui.
-        await expect(page.locator('app-phone-turn-back')).toBeHidden();
-        expect(await dansLeLecteur(page, 422, 10)).toBe(true);
-        await expect
-            .poll(async () => {
-                const b = await boite(retour(page));
-                return [b.x, b.y, b.width].map(Math.round).join(' ');
-            })
-            .toBe('20 16 44');
-        // Le titre sur la ligne du ‹, à sa droite.
-        const titre = await boite(
-            page.locator('.player-shell__phone-title-primary')
-        );
-        expect(titre.x).toBeGreaterThan(64);
-        expect(titre.y).toBeLessThan(16 + 44);
-
-        await page.setViewportSize(DEBOUT);
-        await toutLEcran(page, DEBOUT);
-        await expect
-            .poll(async () => {
-                const b = await boite(retour(page));
-                return [b.x, b.y].map(Math.round).join(' ');
-            })
-            .toBe('14 8');
-    });
-
-    // La 5, 8 déc. 2026 à 06:36 : la liste des épisodes de la fiche passait
-    // par-dessus le lecteur et prenait ses touchers (le fondu de la fiche
-    // gardait un contexte d'empilement autour du lecteur).
-    // 3R-TEL-VERTICAL-F5 : l'épisode se trouve debout (couché, l'app demande
-    // de redresser le téléphone) ; seul le film qui joue se couche.
-    test('un épisode, tourné puis debout : la liste des épisodes reste sous le lecteur', async ({
-        page,
-    }) => {
-        const tourneLarge = { width: 915, height: 412 };
-        await routeEpisodeClip(page);
-        await rewriteSeriesEpisodesToMp4(page);
-        await playFirstSeriesEpisodeUpright(page);
-        await expect(lecteur(page)).toHaveClass(/player-shell--phone/, {
-            timeout: 15_000,
-        });
-        await page.setViewportSize(tourneLarge);
-        await expect(page.locator('.shell__episodes')).not.toBeEmpty();
-        await toutLEcran(page, tourneLarge);
-        for (const [x, y] of [
-            [457, 206],
-            [100, 300],
-            [457, 400],
-            [900, 380],
-        ]) {
-            expect(await dansLeLecteur(page, x, y)).toBe(true);
+        // ✕ du mini le ferme ; « Lire » le rouvre en plein écran.
+        const fermer = page.locator('[data-testid="mini-close"]');
+        if (!(await fermer.isVisible())) {
+            await mini.click();
         }
-
-        await page.setViewportSize(DEBOUT);
+        await fermer.click();
+        await expect(lecteur(page)).toHaveCount(0);
+        const lire = page.locator('[data-testid="vod-primary-action"]');
+        await expect(lire).toBeVisible();
+        await lire.click();
+        await expect(lecteur(page)).toBeVisible({ timeout: 15_000 });
         await toutLEcran(page, DEBOUT);
-        for (const [x, y] of [
-            [195, 422],
-            [195, 700],
-            [50, 830],
-        ]) {
-            expect(await dansLeLecteur(page, x, y)).toBe(true);
-        }
-    });
 
-    // 3R-TEL-ERREUR-LECTEUR-CHEVAUCHE-F5 (la capture de Hugo, 10 déc. 2026
-    // à 02:00, Prison Break S01E11) : ‹, le titre, « Sur la télé » et la
-    // copie passaient sur le bandeau et le titre de l'écran d'erreur, et le
-    // bandeau était coupé (« …PAS PRIS EN C… »).
-    test('une erreur de lecture d’un film : la barre du haut au-dessus de l’écran d’erreur, le bandeau entier, debout et tourné', async ({
-        page,
-    }) => {
-        await fluxIllisible(page, 'movie');
-        await lireUnFilm(page);
-        await expect(
-            page.getByTestId('playback-diagnostic-banner')
-        ).toBeVisible({ timeout: 20_000 });
-        await toutLEcran(page, DEBOUT);
-        await erreurSousLaBarre(page, DEBOUT);
-        await page.setViewportSize(TOURNE);
-        await toutLEcran(page, TOURNE);
-        await erreurSousLaBarre(page, TOURNE);
-        await page.setViewportSize(DEBOUT);
-        await erreurSousLaBarre(page, DEBOUT);
-    });
-
-    test('une erreur de lecture d’un épisode (le titre sur deux lignes) : la barre au-dessus de l’écran d’erreur, debout et tourné', async ({
-        page,
-    }) => {
-        const tourneLarge = { width: 915, height: 412 };
-        // En anglais (l'ajout du compte lit ses mots anglais) : le bandeau
-        // en deux lignes, c'est l'essai du film, en français.
-        await fluxIllisible(page, 'series');
-        await rewriteSeriesEpisodesToMp4(page);
-        // L'épisode se trouve debout, puis le téléphone se couche
-        // (3R-TEL-VERTICAL-F5).
-        await playFirstSeriesEpisodeUpright(page);
-        await expect(
-            page.getByTestId('playback-diagnostic-banner')
-        ).toBeVisible({ timeout: 20_000 });
-        await page.setViewportSize(tourneLarge);
-        await toutLEcran(page, tourneLarge);
-        await expect(
-            page.locator('.player-shell__phone-title-secondary')
-        ).not.toBeEmpty();
-        await erreurSousLaBarre(page, tourneLarge);
-        await page.setViewportSize(DEBOUT);
-        await toutLEcran(page, DEBOUT);
-        await erreurSousLaBarre(page, DEBOUT);
-        // Le titre de l'épisode, sa 2e ligne, au-dessus de l'écran d'erreur.
-        const episode = await boite(
-            page.locator('.player-shell__phone-title-secondary')
-        );
-        const carte = await boite(
-            page.getByTestId('playback-diagnostic-banner')
-        );
-        expect(episode.y + episode.height).toBeLessThanOrEqual(carte.y + 0.01);
-    });
-
-    // 3R-TEL-LECTEUR-TEMPS-DEBOUT-F5 (Hugo, 8 déc. 2026 à 01:42, #314 ; la
-    // maquette lecteur.html) : la bande du doigt à 44 px ; debout, la barre
-    // seule en haut, et dessous la position, le reste et « fini à » ; tourné,
-    // la rangée du PC — chaque fois, sans fermer le lecteur.
-    test('le temps : debout la barre seule en haut, tourné la rangée du PC, et retour', async ({
-        page,
-    }) => {
-        await lireUnFilm(page);
-        await tempsDebout(page);
-        await page.setViewportSize(TOURNE);
-        await tempsTourne(page);
-        await page.setViewportSize(DEBOUT);
-        await tempsDebout(page);
-        // Un petit téléphone tourné prend les deux requêtes : la rangée du PC.
-        await page.setViewportSize({ width: 667, height: 375 });
-        await tempsTourne(page);
-        // Le lecteur n'a jamais été fermé en route.
-        await expect(lecteur(page)).toBeVisible();
-    });
-
-    // 3R-TEL-LECTEUR-PASTILLES-PAYSAGE-F5 (la maquette lecteur.html, état
-    // « Paysage », validée le 8 déc. 2026) : tourné, la rangée du PC avec ses
-    // pastilles sous-titres et vitesse, sans rien qui déborde de l'écran ;
-    // debout, elles repartent dans ⚙ ; un toucher sur la vitesse ouvre son
-    // réglage, dans la feuille du bas du téléphone.
-    test('tourné : les pastilles sous-titres et vitesse dans la rangée, sans débordement ; debout, repliées', async ({
-        page,
-    }) => {
-        await lireUnFilm(page);
+        // 3R-TEL-LECTEUR-PASTILLES-PAYSAGE-F5 (la maquette lecteur.html, état
+        // « Paysage », validée le 8 déc. 2026) : tourné, la rangée du PC avec
+        // ses pastilles sous-titres et vitesse, sans rien qui déborde de
+        // l'écran ; debout, elles repartent dans ⚙ ; un toucher sur la vitesse
+        // ouvre son réglage, dans la feuille du bas du téléphone.
+        await reprendreAuDebut(page);
         await page.setViewportSize(TOURNE);
         await toutLEcran(page, TOURNE);
 
@@ -698,39 +616,106 @@ test.describe('@telephone le lecteur des fiches au téléphone', () => {
         // Le réglage ouvert, les pastilles se cachent, comme au PC.
         await expect(sousTitres).toHaveCount(0);
         await expect(lecteur(page)).toBeVisible();
+
+        // 3R-TEL-ERREUR-LECTEUR-CHEVAUCHE-F5 (la capture de Hugo, 10 déc. 2026
+        // à 02:00, Prison Break S01E11) : ‹, le titre, « Sur la télé » et la
+        // copie passaient sur le bandeau et le titre de l'écran d'erreur, et le
+        // bandeau était coupé (« …PAS PRIS EN C… »). La page rechargée, debout,
+        // et le film qui ne se lit plus.
+        await page.setViewportSize(DEBOUT);
+        await fluxIllisible(page, 'movie');
+        await page.reload();
+        await expect(lire).toBeVisible({ timeout: 20_000 });
+        await lire.click();
+        await expect(lecteur(page)).toBeVisible({ timeout: 15_000 });
+        await expect(
+            page.getByTestId('playback-diagnostic-banner')
+        ).toBeVisible({ timeout: 20_000 });
+        await toutLEcran(page, DEBOUT);
+        await erreurSousLaBarre(page, DEBOUT);
+        await page.setViewportSize(TOURNE);
+        await toutLEcran(page, TOURNE);
+        await erreurSousLaBarre(page, TOURNE);
+        await page.setViewportSize(DEBOUT);
+        await erreurSousLaBarre(page, DEBOUT);
+    });
+
+    // La 5, 8 déc. 2026 à 06:36 : la liste des épisodes de la fiche passait
+    // par-dessus le lecteur et prenait ses touchers (le fondu de la fiche
+    // gardait un contexte d'empilement autour du lecteur).
+    // 3R-TEL-VERTICAL-F5 : l'épisode se trouve debout (couché, l'app demande
+    // de redresser le téléphone) ; seul le film qui joue se couche.
+    test('un épisode, tourné puis debout : la liste des épisodes reste sous le lecteur ; illisible (le titre sur deux lignes) : la barre au-dessus de l’écran d’erreur', async ({
+        page,
+    }) => {
+        test.setTimeout(90_000);
+        const tourneLarge = { width: 915, height: 412 };
+        await routeEpisodeClip(page);
+        await rewriteSeriesEpisodesToMp4(page);
+        await playFirstSeriesEpisodeUpright(page);
+        await expect(lecteur(page)).toHaveClass(/player-shell--phone/, {
+            timeout: 15_000,
+        });
+        await page.setViewportSize(tourneLarge);
+        await expect(page.locator('.shell__episodes')).not.toBeEmpty();
+        await toutLEcran(page, tourneLarge);
+        for (const [x, y] of [
+            [457, 206],
+            [100, 300],
+            [457, 400],
+            [900, 380],
+        ]) {
+            expect(await dansLeLecteur(page, x, y)).toBe(true);
+        }
+
+        await page.setViewportSize(DEBOUT);
+        await toutLEcran(page, DEBOUT);
+        for (const [x, y] of [
+            [195, 422],
+            [195, 700],
+            [50, 830],
+        ]) {
+            expect(await dansLeLecteur(page, x, y)).toBe(true);
+        }
+
+        // La page rechargée, et l'épisode qui ne se lit plus. En anglais
+        // (l'ajout du compte lit ses mots anglais) : le bandeau en deux lignes,
+        // c'est l'essai du film, en français.
+        await fluxIllisible(page, 'series');
+        await page.reload();
+        const premier = page.locator('.episode-item').first();
+        await expect(premier).toBeVisible({ timeout: 20_000 });
+        await premier.click();
+        await expect(
+            page.getByTestId('playback-diagnostic-banner')
+        ).toBeVisible({ timeout: 20_000 });
+        await page.setViewportSize(tourneLarge);
+        await toutLEcran(page, tourneLarge);
+        await expect(
+            page.locator('.player-shell__phone-title-secondary')
+        ).not.toBeEmpty();
+        await erreurSousLaBarre(page, tourneLarge);
+        await page.setViewportSize(DEBOUT);
+        await toutLEcran(page, DEBOUT);
+        await erreurSousLaBarre(page, DEBOUT);
+        // Le titre de l'épisode, sa 2e ligne, au-dessus de l'écran d'erreur.
+        const episode = await boite(
+            page.locator('.player-shell__phone-title-secondary')
+        );
+        const carte = await boite(
+            page.getByTestId('playback-diagnostic-banner')
+        );
+        expect(episode.y + episode.height).toBeLessThanOrEqual(carte.y + 0.01);
     });
 });
 
 test.describe('@telephone le lecteur des fiches sur le PC', () => {
-    test('le PC garde son en-tête et sa place dans la fiche', async ({
-        page,
-    }) => {
-        await page.setViewportSize({ width: 1280, height: 800 });
-        await lireUnFilm(page);
-        await expect(lecteur(page)).not.toHaveClass(/player-shell--phone/);
-        await expect(retour(page)).toHaveCount(0);
-        await expect(page.locator('.player-shell__header')).toBeVisible();
-        const b = await boite(lecteur(page));
-        expect(Math.round(b.width)).toBeLessThan(1280);
-        // Sa ligne du temps aussi : la barre de 18 px à la souris (le petit
-        // lecteur du PC peut laisser « fini à » de côté : pas attendu ici).
-        await expect
-            .poll(
-                async () => {
-                    const l = await ligneDuTemps(page);
-                    return l.barre ? Math.round(l.barre.h) : null;
-                },
-                { timeout: 15_000 }
-            )
-            .toBe(18);
-    });
-
     // 3R-TEL-LECTEUR-PASTILLES-PAYSAGE-F5 : le PC garde sa règle — les
     // pastilles dans un lecteur d'au moins 960 px, sinon repliées dans ⚙.
     // Le seuil suit la largeur du lecteur, pas celle de la fenêtre : dans la
     // fiche, sa scène est bornée en hauteur (min(70vh, 720 px) en 16/9,
     // portal-inline-player.component.scss), d'où 1920 × 1080 en grand.
-    test('le PC garde ses pastilles à 960 px : repliées dans ⚙ en petit, montrées en grand', async ({
+    test('le PC garde ses pastilles à 960 px : repliées dans ⚙ en petit, montrées en grand ; son en-tête et sa place dans la fiche', async ({
         page,
     }) => {
         await page.setViewportSize({ width: 900, height: 600 });
@@ -747,5 +732,23 @@ test.describe('@telephone le lecteur des fiches sur le PC', () => {
         await expect(
             page.getByTestId('player-controls-speed-chip')
         ).toBeVisible();
+
+        await page.setViewportSize({ width: 1280, height: 800 });
+        await expect(lecteur(page)).not.toHaveClass(/player-shell--phone/);
+        await expect(retour(page)).toHaveCount(0);
+        await expect(page.locator('.player-shell__header')).toBeVisible();
+        const b = await boite(lecteur(page));
+        expect(Math.round(b.width)).toBeLessThan(1280);
+        // Sa ligne du temps aussi : la barre de 18 px à la souris (le petit
+        // lecteur du PC peut laisser « fini à » de côté : pas attendu ici).
+        await expect
+            .poll(
+                async () => {
+                    const l = await ligneDuTemps(page);
+                    return l.barre ? Math.round(l.barre.h) : null;
+                },
+                { timeout: 15_000 }
+            )
+            .toBe(18);
     });
 });

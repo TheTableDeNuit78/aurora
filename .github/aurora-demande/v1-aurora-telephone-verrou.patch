@@ -1,0 +1,13 @@
+diff --git a/libs/ui/playback/src/lib/portal-inline-player/portal-inline-player.component.ts b/libs/ui/playback/src/lib/portal-inline-player/portal-inline-player.component.ts
+index 7af48ac70..29178215b 100644
+--- a/libs/ui/playback/src/lib/portal-inline-player/portal-inline-player.component.ts
++++ b/libs/ui/playback/src/lib/portal-inline-player/portal-inline-player.component.ts
+@@ -443,7 +443,7 @@ export class PortalInlinePlayerComponent {
+         effect(() => {
+             const locked = this.lock.locked();
+             untracked(() =>
+-                this.miniLink.holdBack(locked ? () => this.lock.touch() : null)
++                this.miniLink.holdBack(locked ? () => undefined : null)
+             );
+         });
+         inject(DestroyRef).onDestroy(() => {

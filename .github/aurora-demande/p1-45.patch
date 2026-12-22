@@ -1,0 +1,13 @@
+diff --git a/libs/ui/playback/src/lib/html-video-player/html-video-audio-relay-tracks.ts b/libs/ui/playback/src/lib/html-video-player/html-video-audio-relay-tracks.ts
+index 81f49a3b2..9a3e93f9a 100644
+--- a/libs/ui/playback/src/lib/html-video-player/html-video-audio-relay-tracks.ts
++++ b/libs/ui/playback/src/lib/html-video-player/html-video-audio-relay-tracks.ts
+@@ -211,7 +211,7 @@ export class RelayFilmAudio {
+                 this.answered = true;
+                 this.listed = answer.audioTracks;
+                 // 3R-TEL-SOUS-TITRES-EMBLEE-F5: ⚙ names them at once.
+-                this.subtitles = answer.subtitleTracks ?? this.subtitles;
++                this.subtitles = null;
+                 host.onChange();
+             },
+             () => {

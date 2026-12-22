@@ -1,14 +1,13 @@
-diff --git a/libs/portal/xtream/data-access/src/lib/data-sources/pwa-favorite-write.ts b/libs/portal/xtream/data-access/src/lib/data-sources/pwa-favorite-write.ts
-index 29058125d..c05546e31 100644
---- a/libs/portal/xtream/data-access/src/lib/data-sources/pwa-favorite-write.ts
-+++ b/libs/portal/xtream/data-access/src/lib/data-sources/pwa-favorite-write.ts
-@@ -106,8 +106,7 @@ function addPwaFavorite(
-     cold?: ContentMetadataPatch
- ): void {
-     if (
--        storage.hasFavoriteIdentityConflict(playlistId, key) ||
--        storage.hasFavoriteIdentityConflict(playlistId, key, expected)
-+        storage.hasFavoriteIdentityConflict(playlistId, key)
-     ) {
-         throw new Error(XTREAM_FAVORITE_IDENTITY_CONFLICT);
+diff --git a/libs/ui/playback/src/lib/live-player-phone/live-player-phone-chrome.component.html b/libs/ui/playback/src/lib/live-player-phone/live-player-phone-chrome.component.html
+index 8093cc732..05bad95e2 100644
+--- a/libs/ui/playback/src/lib/live-player-phone/live-player-phone-chrome.component.html
++++ b/libs/ui/playback/src/lib/live-player-phone/live-player-phone-chrome.component.html
+@@ -56,7 +56,7 @@
+             <div class="live-player-phone__extra"><ng-content /></div>
+         </div>
      }
+-    @if (player.lock.locked() && !fullscreen.host()) {
++    @if (player.lock.locked() && fullscreen.host()) {
+         <ng-container [ngTemplateOutlet]="lockLayer" />
+     }
+ }

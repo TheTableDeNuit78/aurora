@@ -1,13 +1,13 @@
-diff --git a/libs/playlist/shared/ui/src/lib/recent-playlists/welcome-account/welcome-account.component.html b/libs/playlist/shared/ui/src/lib/recent-playlists/welcome-account/welcome-account.component.html
-index 05f6fe0e9..222449c68 100644
---- a/libs/playlist/shared/ui/src/lib/recent-playlists/welcome-account/welcome-account.component.html
-+++ b/libs/playlist/shared/ui/src/lib/recent-playlists/welcome-account/welcome-account.component.html
-@@ -87,7 +87,7 @@
-                 type="button"
-                 class="welcome-link welcome-account__stalker"
-                 data-test-id="welcome-stalker"
--                (click)="openDialog('stalker')"
-+                (click)="openDialog('file')"
-             >
-                 {{ 'WELCOME.ACCOUNT.STALKER' | translate }}
-             </button>
+diff --git a/libs/ui/playback/src/lib/portal-inline-player/mini-player.service.ts b/libs/ui/playback/src/lib/portal-inline-player/mini-player.service.ts
+index 0850a529b..50209b1f7 100644
+--- a/libs/ui/playback/src/lib/portal-inline-player/mini-player.service.ts
++++ b/libs/ui/playback/src/lib/portal-inline-player/mini-player.service.ts
+@@ -307,7 +307,7 @@ export class MiniPlayerService {
+                 this.settle();
+             }
+         };
+-        router.navigateByUrl(url).then(settle, settle);
++        router.navigateByUrl(router.url).then(settle, settle);
+     }
+ 
+     /** The ✕: the player stops, its waiting sheet (if any) is destroyed. */

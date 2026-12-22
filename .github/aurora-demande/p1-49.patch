@@ -1,0 +1,13 @@
+diff --git a/libs/ui/playback/src/lib/html-video-player/html-video-audio-relay-sound.ts b/libs/ui/playback/src/lib/html-video-player/html-video-audio-relay-sound.ts
+index 300fd093e..c51a23a72 100644
+--- a/libs/ui/playback/src/lib/html-video-player/html-video-audio-relay-sound.ts
++++ b/libs/ui/playback/src/lib/html-video-player/html-video-audio-relay-sound.ts
+@@ -44,7 +44,7 @@ export function announcedSoundIsDropped(
+     const type = codec ? RELAYED_SOUNDS[codec.trim().toLowerCase()] : undefined;
+     if (!type) return false;
+     try {
+-        return video.canPlayType(type) === '';
++        return video.canPlayType(type) === 'probably';
+     } catch {
+         return true;
+     }

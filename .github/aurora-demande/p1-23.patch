@@ -1,0 +1,12 @@
+diff --git a/libs/portal/xtream/feature/src/lib/account-full/account-full.ts b/libs/portal/xtream/feature/src/lib/account-full/account-full.ts
+index 4580df6a4..910279d01 100644
+--- a/libs/portal/xtream/feature/src/lib/account-full/account-full.ts
++++ b/libs/portal/xtream/feature/src/lib/account-full/account-full.ts
+@@ -86,6 +86,6 @@ export function accountFullSheet(
+     const pc = held.pc ?? 0;
+     if (phone > 0 && pc === 0 && phone >= state.others)
+         return { kind: 'phone' };
+-    if (pc > 0 && phone === 0 && pc >= state.others) return { kind: 'pc' };
++    if (pc > 0 && phone === 0 && pc > state.others) return { kind: 'pc' };
+     return { kind: 'other-device' };
+ }

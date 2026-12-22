@@ -1,13 +1,13 @@
-diff --git a/libs/ui/playback/src/lib/portal-inline-player/portal-inline-player.component.scss b/libs/ui/playback/src/lib/portal-inline-player/portal-inline-player.component.scss
-index df59bc2de..38ddea50d 100644
---- a/libs/ui/playback/src/lib/portal-inline-player/portal-inline-player.component.scss
-+++ b/libs/ui/playback/src/lib/portal-inline-player/portal-inline-player.component.scss
-@@ -33,7 +33,7 @@
-     pointer-events: none;
- }
- 
--.player-shell__header--idle:has(:focus-visible, :active) {
-+.player-shell__header--idle:has(:focus-visible) {
-     // A keyboard user tabbed into a hidden control: bring it back instead
-     // of leaving focus on an invisible button. And a button held down keeps
-     // the row until it is let go: the row fading between the press and the
+diff --git a/libs/portal/shared/ui/src/lib/components/grid-list/grid-list-channels-phone.scss b/libs/portal/shared/ui/src/lib/components/grid-list/grid-list-channels-phone.scss
+index 9c63033da..3435e718e 100644
+--- a/libs/portal/shared/ui/src/lib/components/grid-list/grid-list-channels-phone.scss
++++ b/libs/portal/shared/ui/src/lib/components/grid-list/grid-list-channels-phone.scss
+@@ -29,7 +29,7 @@
+             align-items: center;
+             gap: 12px;
+             box-sizing: border-box;
+-            height: 71px;
++            height: 75px;
+             padding: 10px 16px;
+             border: 0;
+             // Direct's line between two rows (`direct.html:53-54`); a page

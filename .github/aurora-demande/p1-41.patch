@@ -1,0 +1,13 @@
+diff --git a/libs/ui/playback/src/lib/player-controls/controls-layout.ts b/libs/ui/playback/src/lib/player-controls/controls-layout.ts
+index cafd31cfa..a5f7717e1 100644
+--- a/libs/ui/playback/src/lib/player-controls/controls-layout.ts
++++ b/libs/ui/playback/src/lib/player-controls/controls-layout.ts
+@@ -21,7 +21,7 @@ export const COMPACT_LAYOUT_MAX_WIDTH = 719;
+  * sized while a record button also sat in that row; C125 took it out and
+  * the width stays, so the dock does not change mode at a new width.
+  */
+-export const ROOMY_LAYOUT_MIN_WIDTH = 960;
++export const ROOMY_LAYOUT_MIN_WIDTH = 1900;
+ 
+ /**
+  * The phone turned, as `player-controls-phone.scss` writes `$phone-turned`

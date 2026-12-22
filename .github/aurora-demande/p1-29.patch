@@ -1,0 +1,13 @@
+diff --git a/libs/ui/playback/src/lib/player-controls/controls-orientation.ts b/libs/ui/playback/src/lib/player-controls/controls-orientation.ts
+index c55b64c57..e7bbaeabf 100644
+--- a/libs/ui/playback/src/lib/player-controls/controls-orientation.ts
++++ b/libs/ui/playback/src/lib/player-controls/controls-orientation.ts
+@@ -33,7 +33,7 @@ async function lieDown(orientation: ScreenOrientation): Promise<boolean> {
+ /** Locks the screen upright; a refusal or an abort is only waited for. */
+ async function standUpright(orientation: ScreenOrientation): Promise<void> {
+     try {
+-        await orientation.lock('portrait');
++        await orientation.lock('landscape');
+     } catch {
+         // Refused, or aborted by another lock: the leave goes on.
+     }

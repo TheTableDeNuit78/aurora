@@ -1,0 +1,13 @@
+diff --git a/libs/ui/playback/src/lib/html-video-player/html-video-audio-relay-start.ts b/libs/ui/playback/src/lib/html-video-player/html-video-audio-relay-start.ts
+index cf6365096..505c39b01 100644
+--- a/libs/ui/playback/src/lib/html-video-player/html-video-audio-relay-start.ts
++++ b/libs/ui/playback/src/lib/html-video-player/html-video-audio-relay-start.ts
+@@ -53,7 +53,7 @@ export function phoneWantsSound(
+     wanted: WantedSound | null | undefined
+ ): boolean {
+     if (listsOwnAudioTracks(video)) return false;
+-    return !!wanted && (!!wanted.label || !!wanted.language);
++    return !!wanted && wanted.label === '';
+ }
+ 
+ /**

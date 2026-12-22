@@ -143,9 +143,10 @@ test.describe('@telephone @stalker le lecteur du Direct de Stalker', () => {
     test.describe('tenu debout', () => {
         test.use({ viewport: DEBOUT, hasTouch: true, isMobile: true });
 
-        test('la grille : tout l’écran ; ‹ en petit sur la grille ; ✕ la laisse seule', async ({
+        test('la grille : tout l’écran ; ‹ en petit sur la grille ; ✕ la laisse seule ; une catégorie : de même, sur sa liste, qui prend la page, sans le guide', async ({
             page,
         }) => {
+            test.setTimeout(60_000);
             await jouer(page, STALKER, grille(page).first());
             await toutLEcran(page, STALKER);
             // La grille reste vivante dessous, pour le mini.
@@ -154,11 +155,9 @@ test.describe('@telephone @stalker le lecteur du Direct de Stalker', () => {
             await expect(grille(page).nth(1)).toBeVisible();
             await fermer(page, STALKER);
             await expect(grille(page).first()).toBeVisible();
-        });
 
-        test('une catégorie : tout l’écran ; ‹ en petit sur sa liste, qui prend la page, sans le guide', async ({
-            page,
-        }) => {
+            // Une catégorie : tout l'écran ; ‹ en petit sur sa liste, qui
+            // prend la page, sans le guide.
             await toucherUneCategorie(page);
             const chaines = page.locator(
                 `${STALKER} .sidebar [data-test-id="channel-item"]`

@@ -1,0 +1,16 @@
+diff --git a/libs/ui/playback/src/lib/web-video-support/web-video-film-subtitle-label.ts b/libs/ui/playback/src/lib/web-video-support/web-video-film-subtitle-label.ts
+index 5cab4540b..a980a96b0 100644
+--- a/libs/ui/playback/src/lib/web-video-support/web-video-film-subtitle-label.ts
++++ b/libs/ui/playback/src/lib/web-video-support/web-video-film-subtitle-label.ts
+@@ -43,10 +43,7 @@ export function filmSubtitleLabel(
+     const raw = textOf(described.language).trim();
+     const tag = languageTag(raw);
+     const name = tag ? languageName(tag, locale) : '';
+-    const own = ownSubtitleTitle(
+-        textOf(described.title),
+-        trackLanguageNames(raw, tag, locale)
+-    );
++    const own = textOf(described.title);
+     if (name && own) {
+         return `${name} · ${own}`;
+     }

@@ -101,6 +101,13 @@ async function joinAndPlayFirstEpisode(
     const episode = page.locator('.episode-item').first();
     await expect(episode).toBeVisible({ timeout: 15_000 });
     await beforeEpisode();
+    return failFirstEpisode(page);
+}
+
+/** The first episode of the open series' sheet: its error banner. */
+async function failFirstEpisode(page: Page): Promise<Locator> {
+    const episode = page.locator('.episode-item').first();
+    await expect(episode).toBeVisible({ timeout: 15_000 });
     await episode.click();
     const banner = page.getByTestId('playback-diagnostic-banner');
     await expect(banner).toBeVisible({ timeout: 20_000 });
@@ -160,17 +167,16 @@ async function copiedDiagnostic(
 test.use({ testIdAttribute: 'data-test-id' });
 
 test.describe('phone probe through the PC @self-hosted', () => {
-    test.describe.configure({ mode: 'serial' });
     test.skip(
         ({ browserName }) => browserName !== 'chromium',
         'One shared server database'
     );
 
-    test('an episode that fails before its first picture: the PC probes it for the phone, which says its provider is not answering', async ({
+    test('an episode that fails before its first picture: the PC probes it for the phone, which says its provider is not answering; without the PC (a server it did not start), the phone says nothing it could not check', async ({
         browser,
         request,
     }) => {
-        test.setTimeout(90_000);
+        test.setTimeout(120_000);
         const { instanceId } = await (
             await request.get(`${AURORA_STORAGE_BACKEND_URL}/v1/instance`)
         ).json();
@@ -250,35 +256,19 @@ test.describe('phone probe through the PC @self-hosted', () => {
                 phase: 'load',
                 providerProbe: 'unreachable',
             });
-        } finally {
-            await page.context().close();
-            await request.delete(
-                `${AURORA_STORAGE_BACKEND_URL}/v1/playlists/${PORTAL.id}`
-            );
-        }
-    });
 
-    test('without the PC (a server it did not start): the phone says nothing it could not check', async ({
-        browser,
-        request,
-    }) => {
-        test.setTimeout(90_000);
-        await seedPortal(request);
-        const page = await newAuroraServerPage(browser);
-        try {
+            // Without the PC (a server it did not start): the phone says
+            // nothing it could not check. The page reloaded: it keeps an
+            // unreachable server for 2 minutes.
             let answered = 0;
-            await episodesUnreadable(page);
             // The hosted server's answer without its PC (Docker).
             await page.route(PROBE, async (route) => {
                 await route.fulfill({ status: 503, json: null });
                 answered += 1;
             });
 
-            const banner = await joinAndPlayFirstEpisode(
-                page,
-                request,
-                async () => undefined
-            );
+            await page.reload();
+            await failFirstEpisode(page);
 
             await expect
                 .poll(() => answered, { timeout: 30_000 })

@@ -1,0 +1,15 @@
+diff --git a/apps/web/src/app/settings/settings-form.utils.ts b/apps/web/src/app/settings/settings-form.utils.ts
+index 4b606792a..a57813900 100644
+--- a/apps/web/src/app/settings/settings-form.utils.ts
++++ b/apps/web/src/app/settings/settings-form.utils.ts
+@@ -183,7 +183,9 @@ export function createSettingsFromFormValue(
+         showLiveSectionTitles: value.showLiveSectionTitles === true,
+         showStalkerPortals: value.showStalkerPortals === true,
+         portalConnectivityGuard: value.portalConnectivityGuard !== false,
+-        showFrenchContentOnly: value.showFrenchContentOnly !== false,
++        showFrenchContentOnly:
++            value.showFrenchContentOnly !== false &&
++            currentSettings.showFrenchContentOnly !== false,
+         coverSize: value.coverSize ?? 'medium',
+         showCoverTitles: value.showCoverTitles !== false,
+         barOrder: normalizeBarOrder(value.barOrder),
