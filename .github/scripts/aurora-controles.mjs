@@ -7,7 +7,8 @@
 // le temps ne compte pas. Un contrôle que package.json n'a plus se saute et se dit ; aucun trouvé : rouge (une liste vide ne prouve rien).
 // Chaque rouge publie la fin de sa sortie en une annotation, lisible sans connexion.
 import { spawnSync } from 'node:child_process';
-import { readFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync, renameSync } from 'node:fs';
+import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 
 // « x » : le script « x:validate » ; un tableau : ces scripts-là, tels quels
@@ -56,6 +57,37 @@ export const SUITES = [
         connus: [],
     },
 ];
+
+// Ce que l'instantané ajoute au commit (instantane.sh). Le reste de .github viendrait du commit lui-même.
+const LES_NOTRES =
+    /^(?:workflows\/aurora-essais\.yml|scripts\/aurora-[\w-]+\.mjs|aurora-fichiers\.txt|aurora-demande\/.+)$/;
+
+/**
+ * Joue <faire> sans le .github que l'instantané ajoute : « removed:test » veut qu'il n'y en ait aucun (C571), et GitHub ne tourne pas
+ * sans lui. Un seul fichier d'ailleurs dans .github : rien n'est mis à part, et le contrôle tombe, comme sur le PC.
+ */
+export function sansNotreGithub(faire, racine = '.') {
+    const ici = path.join(racine, '.github');
+    const apart = path.join(racine, 'node_modules', '.github-a-part');
+    const fichiers = existsSync(ici)
+        ? readdirSync(ici, { recursive: true, withFileTypes: true })
+              .filter((d) => d.isFile())
+              .map((d) =>
+                  path
+                      .relative(ici, path.join(d.parentPath, d.name))
+                      .split(path.sep)
+                      .join('/')
+              )
+        : [];
+    if (!fichiers.length || !fichiers.every((x) => LES_NOTRES.test(x)))
+        return faire();
+    renameSync(ici, apart);
+    try {
+        return faire();
+    } finally {
+        renameSync(apart, ici);
+    }
+}
 
 /** Les scripts à lancer et ceux que package.json n'a pas. */
 export function partager(scripts, controles = CONTROLES) {
@@ -117,7 +149,14 @@ export function jouer(scripts, faire = lancer, dire = console.log, suites = SUIT
         return 1;
     }
     const travaux = [
-        ...lances.map((s) => ({ nom: s, faire: () => ({ ...faire(`pnpm run --silent ${s}`), dit: '' }) })),
+        ...lances.map((s) => ({
+            nom: s,
+            faire: () => {
+                const lui = () => faire(`pnpm run --silent ${s}`);
+                const r = s === 'removed:test' ? sansNotreGithub(lui) : lui();
+                return { ...r, dit: '' };
+            },
+        })),
         ...suites.map((s) => ({
             nom: s.nom,
             faire: () => {
