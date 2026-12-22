@@ -1,8 +1,5 @@
 import type Database from 'better-sqlite3';
-import {
-    HEARD_FRENCH_COPIES_PREFIX,
-    HEARD_FRENCH_PREFIX,
-} from '@iptvnator/shared/interfaces';
+import { HEARD_FRENCH_PREFIX } from '@iptvnator/shared/interfaces';
 import {
     HEARD_FRENCH_TABLE,
     refreshShownHeardFrench,
@@ -97,9 +94,6 @@ export const HEARD_FRENCH_KEPT_STATEMENTS: readonly string[] = [
     // that takes them back gets its own row, made from them.
     `CREATE TRIGGER IF NOT EXISTS heard_french_shown_drop AFTER DELETE ON playlists BEGIN ` +
         `DELETE FROM app_state WHERE key = '${HEARD_FRENCH_PREFIX}' || OLD.id; END`,
-    // The French copies of its titles heard go the same way.
-    `CREATE TRIGGER IF NOT EXISTS heard_french_copies_drop AFTER DELETE ON playlists BEGIN ` +
-        `DELETE FROM app_state WHERE key = '${HEARD_FRENCH_COPIES_PREFIX}' || OLD.id; END`,
     // C347 b: its link, for another PC. One per account id: deleted again
     // (a restore with the same id), it changes only if its provider did.
     HEARD_FRENCH_LINK_TABLE_SQL,

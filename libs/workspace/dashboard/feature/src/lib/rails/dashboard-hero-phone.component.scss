@@ -5,7 +5,6 @@
 
 @use '../../../../../../ui/styles/focus-ring';
 @use '../../../../../../ui/styles/showcase-phone-geometry' as geometry;
-@use '../../../../../../ui/styles/tight-lines';
 
 :host {
     display: block;
@@ -143,10 +142,10 @@
 
 .hero-phone__title {
     margin: 0;
-    @include tight-lines.whole-tails(1.15);
     font-size: 30px;
     font-weight: 700;
     letter-spacing: -0.025em;
+    line-height: 1.15;
     color: #eeeef2;
     overflow: hidden;
     display: -webkit-box;

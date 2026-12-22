@@ -150,12 +150,6 @@ export class SettingsFormFacade {
 
     private savedSnapshot = this.form.getRawValue();
     private saveRevision = 0;
-    /**
-     * Something is left to save though no value differs: a save under way or
-     * failed (the store may hold its values), or a source removed with its
-     * address (its guide may be in the library, the save cleans it).
-     */
-    private saveOwed = false;
 
     /**
      * The look as last saved — what Discard brings back, so what the
@@ -175,10 +169,7 @@ export class SettingsFormFacade {
     constructor() {
         this.form.valueChanges
             .pipe(takeUntilDestroyed(this.destroyRef))
-            .subscribe(() => {
-                this.refreshChangedPaths();
-                this.settleWhenPutBack();
-            });
+            .subscribe(() => this.refreshChangedPaths());
         effect(() => {
             const key = this.settingsStore.savedTmdbApiKey();
             if (key !== undefined) untracked(() => this.syncSavedTmdbKey(key));
@@ -299,10 +290,9 @@ export class SettingsFormFacade {
      * @param index index of the item to remove
      */
     removeEpgSource(index: number): void {
-        if (this.epgUrl.at(index)?.value) this.saveOwed = true;
+        this.epgUrl.removeAt(index);
         this.epgUrl.markAsDirty();
         this.form.markAsDirty();
-        this.epgUrl.removeAt(index);
     }
 
     /**
@@ -313,7 +303,6 @@ export class SettingsFormFacade {
      */
     async save(onSaved: () => void): Promise<void> {
         const saveRevision = ++this.saveRevision;
-        this.saveOwed = true;
         // A save that threw after its switch never confirms it later.
         this.shownBySwitch = [];
         const submittedSnapshot = this.form.getRawValue();
@@ -489,7 +478,6 @@ export class SettingsFormFacade {
 
     private takeSavedSnapshot(snapshot = this.form.getRawValue()): void {
         this.savedSnapshot = snapshot;
-        this.saveOwed = false;
         this.savedLook.set(lookOf(snapshot));
         this.refreshChangedPaths();
     }
@@ -500,21 +488,6 @@ export class SettingsFormFacade {
         this.defaultChangedPaths.set(
             diffSettingsValues(staged, this.defaultsSnapshot)
         );
-    }
-
-    /**
-     * Every value back as saved: nothing is left to save, so the save bar and
-     * the question asked on leaving go. An edit marks the form before it
-     * changes a value, else its mark would come back after this.
-     */
-    private settleWhenPutBack(): void {
-        if (
-            this.form.dirty &&
-            !this.saveOwed &&
-            this.changedPaths().length === 0
-        ) {
-            this.form.markAsPristine();
-        }
     }
 
     private snapshotOfDefaults(): ReturnType<SettingsForm['getRawValue']> {
@@ -538,9 +511,9 @@ export class SettingsFormFacade {
         value: SettingsFormPatch,
         controlName: string
     ): void {
+        this.form.patchValue(value);
         this.form.get(controlName)?.markAsDirty();
         this.form.markAsDirty();
-        this.form.patchValue(value);
     }
 
     private syncDashboardControlsEnabledState(showDashboard: boolean): void {

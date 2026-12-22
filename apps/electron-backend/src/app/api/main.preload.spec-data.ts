@@ -20,13 +20,6 @@ type PreloadInvokeCase = {
 
 const playlistId = 'playlist-1';
 export const operationId = 'operation-1';
-const soundTracks = {
-    playlistId,
-    type: 'movie',
-    xtreamId: 42,
-    tracks: [{ language: 'fre', title: 'VFF' }],
-    complete: false,
-};
 const epgUrls = ['https://example.com/guide.xml'];
 const trustOptions = {
     trustedPrivateNetworkEpgUrls: ['http://192.168.1.20/guide.xml'],
@@ -545,30 +538,6 @@ export const dbPreloadCases: PreloadInvokeCase[] = [
         forwardedArgs: [{ playlistId, kind: 'vod', itemId: '7', answer: '{}' }],
     },
     {
-        method: 'dbGetHeardFrenchTitles',
-        args: [],
-        channel: 'DB_GET_HEARD_FRENCH_TITLES',
-        forwardedArgs: [],
-    },
-    {
-        method: 'dbNoteSoundTracks',
-        args: [soundTracks],
-        channel: 'DB_NOTE_SOUND_TRACKS',
-        forwardedArgs: [soundTracks],
-    },
-    {
-        method: 'readSoundTracks',
-        args: [],
-        channel: 'SOUND_TRACKS_READ',
-        forwardedArgs: [],
-    },
-    {
-        method: 'stopReadingSoundTracks',
-        args: [],
-        channel: 'SOUND_TRACKS_STOP',
-        forwardedArgs: [],
-    },
-    {
         method: 'dbGetTmdbCardTitles',
         args: ['fr-FR'],
         channel: 'DB_GET_TMDB_CARD_TITLES',
@@ -769,12 +738,6 @@ export const epgPreloadCases: PreloadInvokeCase[] = [
         channel: 'EPG_RECONCILE_SOURCES',
         forwardedArgs: [{ urls: epgUrls, epgEnabled }],
     })),
-    {
-        method: 'databaseCheckRunning',
-        args: [],
-        channel: 'DATABASE:CHECK_RUNNING',
-        forwardedArgs: [],
-    },
     {
         method: 'clearEpgDataForSource',
         args: ['https://example.com/guide.xml'],

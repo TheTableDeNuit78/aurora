@@ -7,9 +7,6 @@ export * from './lib/channel.interface';
 export * from './lib/content-language.util';
 export * from './lib/content-language-list.util';
 export * from './lib/french-audio.util';
-export * from './lib/heard-french-copies.util';
-export * from './lib/heard-french-label.util';
-export * from './lib/sound-tracks.util';
 export * from './lib/content-title-display.util';
 export * from './lib/card-title-translation.util';
 export * from './lib/trailing-country.util';
@@ -131,7 +128,6 @@ export * from './lib/hosted-server.interface';
 // (`@iptvnator/shared/interfaces/aurora-sync`): exported here, they are on
 // the startup path (3R-OCTETS-DEMARRAGE-DEPASSE).
 export * from './lib/aurora-sync-keys';
-export * from './lib/aurora-list-keys';
 export * from './lib/aurora-playing';
 export * from './lib/aurora-catalog';
 export * from './lib/aurora-recent';

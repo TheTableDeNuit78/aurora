@@ -238,7 +238,7 @@
         {
             "file": "libs/workspace/shell/feature/src/lib/workspace-shell/components/workspace-shell-rail/workspace-shell-rail.component.scss",
             "value": "var(--bar-focus)",
-            "count": 4,
+            "count": 3,
             "reason": "Aurora keeps this focus colour (C445 a)"
         }
     ]

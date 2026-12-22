@@ -21,11 +21,7 @@ import {
     type PlaybackDiagnostic,
     type PlaybackDiagnosticCode,
 } from '@iptvnator/playback/util';
-import {
-    NetworkStatusService,
-    RuntimeCapabilitiesService,
-    SettingsStore,
-} from '@iptvnator/services';
+import { RuntimeCapabilitiesService, SettingsStore } from '@iptvnator/services';
 import { PlaybackHistoryGate } from '@iptvnator/playback/data-access';
 import {
     VideoPlayer,
@@ -62,7 +58,6 @@ import { WebPlayerRecoveryController } from './web-player-recovery-controller';
 import { provideWebPlayerResumeOffer } from './web-player-resume-offer';
 import { isPlaybackExternallyTransferable } from './web-player-recovery-policy';
 import { provideWebPlayerSharedControls } from './web-player-shared-controls';
-import { provideWebPlayerSoundsHeard } from './web-player-sounds-heard';
 import { providePlayerTitleMemory } from './web-player-title-memory';
 
 @Component({
@@ -81,8 +76,6 @@ import { providePlayerTitleMemory } from './web-player-title-memory';
         providePlayerTitleMemory(() => WebPlayerViewComponent),
         // « Recommencer depuis le début » after a resume (C143 a).
         provideWebPlayerResumeOffer(() => WebPlayerViewComponent),
-        // A French sound heard ranges the title in French.
-        provideWebPlayerSoundsHeard(() => WebPlayerViewComponent),
     ],
     changeDetection: ChangeDetectionStrategy.OnPush,
     encapsulation: ViewEncapsulation.None,
@@ -203,7 +196,6 @@ export class WebPlayerViewComponent implements OnDestroy {
     readonly playbackExternallyTransferable = computed(() =>
         isPlaybackExternallyTransferable(this.resolvedPlayback())
     );
-    private readonly network = inject(NetworkStatusService);
     private readonly recovery = new WebPlayerRecoveryController({
         recoverySession: this.recoverySession,
         applicationHandoff: this.applicationHandoff,
@@ -217,7 +209,6 @@ export class WebPlayerViewComponent implements OnDestroy {
         resolvedIsLive: this.resolvedIsLive,
         alternativeSourceCount: () => this.alternativeSources().length,
         tryAutoLiveFormat: (issue) => this.liveAutoFormat.tryFallback(issue),
-        offline: () => !this.network.check(),
         emitPlaybackFailed: (code) => {
             this.noteAnswer();
             this.playbackFailed.emit(code);

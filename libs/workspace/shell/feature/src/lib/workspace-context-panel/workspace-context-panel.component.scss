@@ -18,21 +18,6 @@
     overflow: hidden;
 }
 
-// The PC's column slides over its content, which keeps the column's own width
-// on the way (`resizable.scss`). Following the slide, the names were cut to a
-// letter, « N d’une autre langue » took four lines and pushed the list down
-// (3R-DIRECT-CATEGORIES-ECRASEES-REPLI-F5).
-@media (min-width: 641px) {
-    :host,
-    .context-column {
-        --resizable-width: inherit;
-    }
-
-    .context-column {
-        min-width: var(--resizable-width);
-    }
-}
-
 // ─── Header ───────────────────────────────────────────────────────────────────
 .context-header {
     padding: 4px 6px 10px;

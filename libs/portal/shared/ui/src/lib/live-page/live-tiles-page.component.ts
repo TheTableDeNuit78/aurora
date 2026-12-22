@@ -151,13 +151,10 @@ export class LiveTilesPageComponent<T extends object> {
     /** Last of the fields: it tells the shell as the page is created. */
     readonly showcase = createLiveCatalogShowcase({
         // The header stands from the first render: so does the column, until
-        // it folds — alone, or with every panel hidden. Not on a phone, whose
-        // categories are a page of their own: nothing there to fold.
+        // it folds — alone, or with every panel hidden.
         shown: computed(
             () =>
-                !this.columnless() &&
-                !this.railFolded() &&
-                (this.phone() || !this.panelsHidden())
+                !this.railFolded() && !this.panelsHidden() && !this.columnless()
         ),
         tiles: computed(() => !this.loading()),
         lead: this.lead,

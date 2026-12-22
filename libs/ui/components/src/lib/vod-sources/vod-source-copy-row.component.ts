@@ -5,6 +5,7 @@ import {
     input,
     output,
 } from '@angular/core';
+import { MatIcon } from '@angular/material/icon';
 import { MatTooltip } from '@angular/material/tooltip';
 import { TranslatePipe } from '@ngx-translate/core';
 import { VodSourceDescriptor } from '@iptvnator/shared/interfaces';
@@ -26,7 +27,7 @@ import { buildVodSourceCopyTags } from './vod-source-tags';
     templateUrl: './vod-source-copy-row.component.html',
     styleUrls: ['./vod-source-copy-row.component.scss'],
     changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [MatTooltip, TranslatePipe, VodSourceTagListComponent],
+    imports: [MatIcon, MatTooltip, TranslatePipe, VodSourceTagListComponent],
 })
 export class VodSourceCopyRowComponent {
     readonly source = input.required<VodSourceDescriptor>();

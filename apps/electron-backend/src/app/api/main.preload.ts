@@ -29,7 +29,6 @@ import {
     ACKNOWLEDGE_PLAYLIST_OPEN_REQUEST,
     ANNOUNCE_PLAYLIST_OPEN_LISTENER,
     OPEN_FILE,
-    DATABASE_CHECK_RUNNING,
     WINDOW_BACK_REQUESTED,
     WINDOW_FOCUS_APP,
     WINDOW_MINI_FLOAT_ON_TOP,
@@ -81,7 +80,6 @@ import type {
     PlaylistRefreshPayload,
     PortalDebugEvent,
     Settings,
-    SoundTracksOfTitle,
     TmdbCacheEntry,
     TmdbCacheMediaType,
     TmdbCardTitleCandidate,
@@ -486,7 +484,6 @@ const electronApi: ElectronBridgeApi = {
     setMiniFloatOnTop: (onTop: boolean) =>
         ipcRenderer.invoke(WINDOW_MINI_FLOAT_ON_TOP, onTop === true),
     toggleFullScreenWindow: () => ipcRenderer.invoke(WINDOW_TOGGLE_FULLSCREEN),
-    databaseCheckRunning: () => ipcRenderer.invoke(DATABASE_CHECK_RUNNING),
     onWindowBackRequested: (
         callback: (source: ElectronBridgeBackGestureSource) => void
     ) => {
@@ -1006,16 +1003,6 @@ const electronApi: ElectronBridgeApi = {
         ipcRenderer.invoke('DB_GET_XTREAM_DETAIL_ANSWERS', playlistId),
     dbKeepXtreamDetailAnswer: (entry: XtreamDetailAnswerWrite) =>
         ipcRenderer.invoke('DB_KEEP_XTREAM_DETAIL_ANSWER', entry),
-    // The titles heard in French, whose label says « FR »
-    dbGetHeardFrenchTitles: () =>
-        ipcRenderer.invoke('DB_GET_HEARD_FRENCH_TITLES'),
-    // The sound tracks of the film or episode that plays
-    dbNoteSoundTracks: (heard: SoundTracksOfTitle) =>
-        ipcRenderer.invoke('DB_NOTE_SOUND_TRACKS', heard),
-    // The sound tracks of the titles kept, read from their files while
-    // nothing plays
-    readSoundTracks: () => ipcRenderer.invoke('SOUND_TRACKS_READ'),
-    stopReadingSoundTracks: () => ipcRenderer.invoke('SOUND_TRACKS_STOP'),
     // C144 a: the cards' names in French (the renderer's background pass)
     dbGetTmdbCardTitles: (language: string) =>
         ipcRenderer.invoke('DB_GET_TMDB_CARD_TITLES', language),
@@ -1066,8 +1053,6 @@ const electronApi: ElectronBridgeApi = {
         title: string;
         year?: number | null;
         excludePlaylistId?: string | null;
-        keepContentId?: number | null;
-        currentContentId?: number | null;
     }) => ipcRenderer.invoke('DB_FIND_TITLE_SOURCES', request),
     dbGetVodSourcePin: (matchKeys: string[]) =>
         ipcRenderer.invoke('DB_GET_VOD_SOURCE_PIN', matchKeys),

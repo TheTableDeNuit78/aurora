@@ -1,5 +1,5 @@
 import { SaxesParser, SaxesTagPlain } from 'saxes';
-import { XmltvDates } from './epg-xmltv-date';
+import { parseXmltvDate } from './epg-xmltv-date';
 import {
     endLine,
     HTML_ENTITIES,
@@ -79,8 +79,6 @@ export class StreamingEpgParser {
     private putBack = '';
 
     private readonly repair = new XmltvTextRepair();
-
-    private readonly dates = new XmltvDates();
 
     /** The first broken tag read past. */
     private brokenTag: Error | null = null;
@@ -322,8 +320,8 @@ export class StreamingEpgParser {
         // dropping the first rows.
         this.flushChannels();
         this.currentProgram = {
-            start: this.dates.parse(this.attribute(tag, 'start')),
-            stop: this.dates.parse(this.attribute(tag, 'stop')),
+            start: parseXmltvDate(this.attribute(tag, 'start')),
+            stop: parseXmltvDate(this.attribute(tag, 'stop')),
             channel: this.attribute(tag, 'channel'),
             title: [],
             desc: [],
@@ -408,16 +406,23 @@ export class StreamingEpgParser {
                 case 'date':
                     this.currentProgram.date = text;
                     break;
-                case 'value': {
-                    const rating = this.currentProgram.rating!.at(-1);
-                    if (rating && this.inRating()) rating.value = text;
+                case 'value':
+                    if (
+                        this.inRating() &&
+                        this.currentProgram.rating!.length > 0
+                    ) {
+                        this.currentProgram.rating![
+                            this.currentProgram.rating!.length - 1
+                        ].value = text;
+                    }
                     break;
-                }
-                case 'episode-num': {
-                    const episode = this.currentProgram.episodeNum!.at(-1);
-                    if (episode) episode.value = text;
+                case 'episode-num':
+                    if (this.currentProgram.episodeNum!.length > 0) {
+                        this.currentProgram.episodeNum![
+                            this.currentProgram.episodeNum!.length - 1
+                        ].value = text;
+                    }
                     break;
-                }
                 case 'programme':
                     this.programs.push(this.currentProgram as ParsedProgram);
                     this.totalPrograms++;

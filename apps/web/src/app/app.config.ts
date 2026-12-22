@@ -46,7 +46,6 @@ import {
 } from '@iptvnator/portal/xtream/data-access';
 import {
     DataService,
-    provideHeardFrenchLabels,
     provideLazySnackBarDefaults,
     provideTmdbCardTitles,
 } from '@iptvnator/services';
@@ -202,8 +201,6 @@ export const appConfig: ApplicationConfig = {
             useFactory: activityEventsFactory,
         },
         ...provideSourceSync(),
-        // « FR » on a title of another language heard in French
-        provideHeardFrenchLabels(),
         // C144 a: the cards' names in French, from TMDB (desktop app only)
         provideTmdbCardTitles(),
         // R5 (C207 b): each Xtream account updated once a day (desktop only)

@@ -25,9 +25,9 @@ export interface GridTopTitleKeeper {
      */
     anchor(): GridTopTitleAnchor | null;
     /**
-     * That title back at the top — on the line when the layout changed since
-     * (a cover size chosen in Settings, a wider window), at its very place
-     * otherwise; false when it cannot be: the caller restores the px.
+     * That title back at the top when the layout changed since (a cover size
+     * chosen in Settings, a wider window); false: the px are right, or there
+     * is nothing to do — the caller restores them.
      */
     restore(anchor: GridTopTitleAnchor): boolean;
 }
@@ -54,24 +54,20 @@ export function createGridTopTitleKeeper(
      * as the old Aurora's grid did (its anchor re-written on every scroll,
      * its own included). Scrolled to another row, the row's first card
      * again; a card re-used for another title (a new list in the same
-     * element) no longer shows its key. The page notes that same title on
-     * its way to Settings: two sizes chosen there one after the other
-     * drifted just as well (20 Dec 2026).
+     * element) no longer shows its key.
      */
     let kept: KeptTitle | null = null;
-    const topCard = (grid: HTMLElement): HTMLElement | null => {
-        const top = gridTopTitleCard(host, grid);
-        return top &&
-            kept &&
-            keyOf(kept.card) === kept.key &&
-            inSameGridRow(kept.card, top)
-            ? kept.card
-            : top;
-    };
     return {
         keep(change) {
             const grid = host.querySelector<HTMLElement>('.grid-list__grid');
-            const card = grid ? topCard(grid) : null;
+            const top = grid ? gridTopTitleCard(host, grid) : null;
+            const card =
+                top &&
+                kept &&
+                keyOf(kept.card) === kept.key &&
+                inSameGridRow(kept.card, top)
+                    ? kept.card
+                    : top;
             kept = null;
             if (!card) {
                 change();
@@ -92,7 +88,7 @@ export function createGridTopTitleKeeper(
         },
         anchor() {
             const grid = host.querySelector<HTMLElement>('.grid-list__grid');
-            return grid ? gridTopTitleAnchor(host, grid, topCard(grid)) : null;
+            return grid ? gridTopTitleAnchor(host, grid) : null;
         },
         restore(anchor) {
             const grid = host.querySelector<HTMLElement>('.grid-list__grid');

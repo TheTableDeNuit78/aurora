@@ -1,26 +1,21 @@
 /**
- * `releaseRoutesOnClose`, no browser: a fake one that notes its calls
+ * `releaseRoutesInFlight`, no browser: a fake context that notes its calls
  * (3R-E2E-SERVER-SETTINGS-INSTABLE-F4, 19 Dec 2026). What Playwright does
  * with a handler in flight is proven by `routes-in-flight.e2e.ts`.
  *   node --import tsx --test apps/web-e2e/src/routes-in-flight.test.ts
  */
 /* eslint-disable playwright/expect-expect -- node:test, asserting with node:assert */
-import type { Browser } from '@playwright/test';
+import type { BrowserContext } from '@playwright/test';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { releaseRoutesOnClose } from './routes-in-flight';
+import { releaseRoutesInFlight } from './routes-in-flight';
 
-const options = { serviceWorkers: 'block' } as const;
-
-/**
- * Opens then closes a context of `pages` pages, and returns what it was asked,
- * in order; the pages and the context named in `closed` refuse to be released.
- */
-async function openThenClose(pages: string[], closed: string[] = []) {
+/** A context of `pages` pages; the ones named in `closed` refuse the call. */
+function fakeContext(pages: string[], closed: string[] = []) {
     const calls: string[] = [];
     const routed = (name: string) => ({
-        unrouteAll: async (how?: { behavior?: string }) => {
-            calls.push(`${name} ${how?.behavior}`);
+        unrouteAll: async (options?: { behavior?: string }) => {
+            calls.push(`${name} ${options?.behavior}`);
             if (closed.includes(name)) {
                 throw new Error(
                     'Target page, context or browser has been closed'
@@ -28,46 +23,32 @@ async function openThenClose(pages: string[], closed: string[] = []) {
             }
         },
     });
-    const browser = {
-        newContext: async (asked: unknown) => {
-            assert.equal(asked, options);
-            return {
-                ...routed('context'),
-                pages: () => pages.map(routed),
-                close: async (how?: { reason?: string }) => {
-                    calls.push(`close ${how?.reason}`);
-                },
-            };
-        },
-    } as unknown as Browser;
-    releaseRoutesOnClose(browser);
-    const context = await browser.newContext(options);
-    assert.deepEqual(calls, []);
-    await context.close({ reason: 'Test ended.' });
-    return calls;
+    const context = { ...routed('context'), pages: () => pages.map(routed) };
+    return { calls, context: context as unknown as BrowserContext };
 }
 
-test('every page, then the context, ignoring errors, before it closes', async () => {
-    assert.deepEqual(await openThenClose(['first', 'second']), [
+test('every page of the context, then the context, ignoring errors', async () => {
+    const { calls, context } = fakeContext(['first', 'second']);
+    await releaseRoutesInFlight(context);
+    assert.deepEqual(calls, [
         'first ignoreErrors',
         'second ignoreErrors',
         'context ignoreErrors',
-        'close Test ended.',
     ]);
 });
 
 test('a page the test closed does not stop the others, nor fail the test', async () => {
-    assert.deepEqual(await openThenClose(['first', 'second'], ['first']), [
+    const { calls, context } = fakeContext(['first', 'second'], ['first']);
+    await releaseRoutesInFlight(context);
+    assert.deepEqual(calls, [
         'first ignoreErrors',
         'second ignoreErrors',
         'context ignoreErrors',
-        'close Test ended.',
     ]);
 });
 
-test('a context already gone is still asked to close', async () => {
-    assert.deepEqual(await openThenClose([], ['context']), [
-        'context ignoreErrors',
-        'close Test ended.',
-    ]);
+test('a context the test closed itself is left alone', async () => {
+    const { calls, context } = fakeContext([], ['context']);
+    await releaseRoutesInFlight(context);
+    assert.deepEqual(calls, ['context ignoreErrors']);
 });

@@ -221,18 +221,9 @@ export class PortalChannelsListComponent implements AfterViewInit, OnDestroy {
     private readonly settingsStore = inject(SettingsStore);
 
     constructor(private cdr: ChangeDetectorRef) {
-        const epgSources = inject(EpgSourceSettingsService);
         this.subscriptions.add(
-            epgSources.changed$.subscribe(() => {
+            inject(EpgSourceSettingsService).changed$.subscribe(() => {
                 this.repickPreviewsForOffsetChange();
-            })
-        );
-        // A source's programmes are in: the rows still empty ask again, as
-        // Direct's tiles (`live-tile-epg.ts`).
-        this.subscriptions.add(
-            epgSources.imported$.subscribe(() => {
-                this.loadEpgForVisibleChannels(this.channelsToPreview());
-                this.cdr.markForCheck();
             })
         );
         // A changed display offset moves "now" in the provider's clock, so

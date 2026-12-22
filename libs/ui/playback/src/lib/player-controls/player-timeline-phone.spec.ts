@@ -177,11 +177,6 @@ describe('player timeline on a phone', () => {
         for (const end of [TIME_LEFT, LIVE_BADGE]) {
             expect(declarations(upright, end)).toContain('margin-left: auto');
         }
-        // A live channel's programme (5-BARRE-PROGRAMME-F5): its end goes to
-        // the right with LIVE beside it, not halfway.
-        expect(
-            declarations(upright, `${TIME_LEFT} + .player-controls__live-badge`)
-        ).toBe('margin-left: 0;');
     });
 
     it('turned: the 44 px strip on the PC row, « fini à » untouched', () => {

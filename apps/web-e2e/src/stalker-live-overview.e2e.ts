@@ -11,22 +11,14 @@ import {
 
 test.use({ serviceWorkers: 'block' });
 
-/**
- * The page's floating way back against its title, and the page's width, read
- * after a push sideways. The page's halos run 40px past its right edge: while
- * it only hid them, a click retried under the start screen (Playwright brings
- * its target into view) slid the page by those 40px, for good, the title under
- * the button (GitHub's run 32, 22 Dec 2026).
- */
+/** The page's floating way back against its title, and the page's width. */
 function headerGeometry() {
     const button = document.querySelector(
         '.content-container > .sidebar-restore'
     );
     const title = document.querySelector('[data-test-id="live-page-title"]');
-    const content = title?.closest('.live-all-items-content');
-    if (!button || !title || !content)
+    if (!button || !title)
         throw new Error('Overview header controls are missing');
-    content.scrollLeft = 100;
     const b = button.getBoundingClientRect();
     const text = document.createRange();
     text.selectNodeContents(title);
@@ -132,14 +124,14 @@ test.beforeEach(async ({ page }, testInfo) => {
     });
 });
 
-test('@stalker @epg overview: its loading keeps the tiles’ places, its programmes are shared between grid and list, its order and stars are kept, and the category’s column reaches the divider', async ({
+test('@stalker @epg overview loads programmes before category selection and shares them between grid and list', async ({
     page,
-    browserName,
 }, testInfo) => {
-    // Two page.reload() below restart the whole app: 60 s more for each, and
-    // 60 s for the walk, than the budget the beforeEach left (its default 30 s
-    // and the first start's), never less than it.
-    test.setTimeout(test.info().timeout + 180_000);
+    // The page.reload() below restarts the whole app: its start, 30 s for
+    // the programmes, then the rest of the walk — 60 s more than the budget
+    // the beforeEach left (its default 30 s and the first start's), never
+    // less than it.
+    test.setTimeout(test.info().timeout + 60_000);
     // The portal's programmes change on the hour: at ten past, the one read
     // first is still on at every later look (red at 21:00 on 23 Nov 2026).
     const tenPast = new Date();
@@ -149,6 +141,182 @@ test('@stalker @epg overview: its loading keeps the tiles’ places, its program
     page.on('request', (request) => {
         if (request.url().includes('action=get_epg_info')) bulkRequests++;
     });
+    await page.getByRole('link', { name: /live|itv/i }).click();
+    const overview = page.locator('app-stalker-itv-all-items');
+    const { tiles, rows } = channelsOf(overview);
+    const firstTitle = tiles.first().locator('.channel-tile-now-title');
+    await expect(firstTitle).toHaveText(/\S/);
+    expect(bulkRequests).toBe(1);
+    const title = await firstTitle.innerText();
+    const channel = await tiles
+        .first()
+        .locator('[data-test-id="channel-tile-title"]')
+        .innerText();
+
+    // Direct's own head: the portal's channels, and nothing of a guide it
+    // cannot tell of; the bar's search filters the page and a portal has no
+    // category masks, so neither the toolbar's field nor « Categories ».
+    await expect(
+        overview.locator('[data-test-id="live-page-counts"]')
+    ).toHaveText(/^\s*\d+ channels\s*$/);
+    await expect(
+        overview.locator('[data-test-id="live-refresh"]')
+    ).toBeEnabled();
+    await expect(overview.locator('app-live-list-search')).toHaveCount(0);
+    await expect(
+        overview.locator('[data-test-id="live-manage-categories"]')
+    ).toHaveCount(0);
+
+    await page.evaluate(axe.source);
+    await expectNoOverviewViolation(page);
+
+    await overview.locator('[data-test-id="live-view-list"]').click();
+    await expect(rows.first().locator('.channel-row-title')).toHaveText(
+        channel
+    );
+    await expect(rows.first().locator('.channel-row-now')).toHaveText(title);
+    await expect(rows.first()).toHaveCSS('height', '56px');
+    await expectNoOverviewViolation(page);
+    // A reload restarts the app: its start screen (« Preparing your library »),
+    // then the full channel list, then the programmes — over 5 s under load
+    // (3 red in 6 at this wait, 16 Dec 2026 00:50, each page still loading).
+    await page.reload();
+    await waitForStartup(page);
+    await expect(rows.first().locator('.channel-row-now')).toHaveText(title, {
+        timeout: 30_000,
+    });
+    await expect(tiles).toHaveCount(0);
+    await page.screenshot({
+        animations: 'disabled',
+        path: testInfo.outputPath('overview-list.png'),
+    });
+
+    await overview.locator('[data-test-id="live-view-grid"]').click();
+    await expect(firstTitle).toHaveText(title);
+    await page
+        .getByRole('button', { name: 'Hide channels list', exact: true })
+        .click();
+    // One way back, the page's own, clear of the header's title.
+    const restore = page.locator('.content-container > .sidebar-restore');
+    await expect(restore).toHaveCount(1);
+    await expect(restore).toBeVisible();
+
+    for (const width of [1440, 768, 390]) {
+        await page.setViewportSize({ width, height: 960 });
+        await expect
+            .poll(() => page.evaluate(headerGeometry))
+            .toEqual({ overlaps: false, overflows: false });
+    }
+    await page.setViewportSize({ width: 1440, height: 960 });
+    await waitForFoldedColumn(page);
+    const card = tiles.first();
+    await expect(card).toHaveCSS('height', '78px');
+    await expect(card).toHaveCSS('border-top-left-radius', '14px');
+    await page.mouse.move(0, 0);
+    const background = await card.evaluate(
+        (e) => getComputedStyle(e).backgroundColor
+    );
+    await card.hover();
+    await expect(card).not.toHaveCSS('background-color', background);
+    await expect(card).toHaveCSS('box-shadow', 'none');
+    await card.focus();
+    await page.keyboard.press('Tab');
+    const nextCard = tiles.nth(1);
+    await expect(nextCard).toBeFocused();
+    await expect(nextCard).toHaveCSS('outline-width', '2px');
+    await expect(nextCard).toHaveCSS('outline-style', 'solid');
+    await expect(nextCard).toHaveCSS('outline-offset', '3px');
+    await page.screenshot({
+        animations: 'disabled',
+        path: testInfo.outputPath('overview-grid-aurora.png'),
+    });
+});
+
+test('@stalker overview sorts its channels, keeps the order, and stars one without playing it', async ({
+    page,
+}) => {
+    test.setTimeout(test.info().timeout + 60_000);
+    await page.getByRole('link', { name: /live|itv/i }).click();
+    const overview = page.locator('app-stalker-itv-all-items');
+    const { tiles } = channelsOf(overview);
+    await expect(tiles.first()).toBeVisible({ timeout: 20_000 });
+    const names = () =>
+        overview.locator('[data-test-id="channel-tile-title"]').allInnerTexts();
+    const served = await names();
+    const byName = new Intl.Collator(undefined, {
+        numeric: true,
+        sensitivity: 'base',
+    });
+    const sorted = [...served].sort((a, b) => byName.compare(b, a));
+    expect(served).not.toEqual(sorted);
+
+    await overview
+        .locator('[data-test-id="live-sort-select"]')
+        .selectOption('name-desc');
+    await expect.poll(names).toEqual(sorted);
+
+    const star = tiles.first().locator('[data-test-id="grid-card-fav"]');
+    await expect(star).toHaveAttribute('aria-pressed', 'false');
+    await star.click();
+    await expect(star).toHaveAttribute('aria-pressed', 'true');
+    await expect(
+        overview.locator('[data-test-id="live-page-favorites"]')
+    ).toContainText('1');
+    await expect(page.locator('app-web-player-view')).toHaveCount(0);
+
+    // Both are kept: the order on this device, the star in the portal's own.
+    await page.reload();
+    await waitForStartup(page);
+    await expect(tiles.first()).toBeVisible({ timeout: 30_000 });
+    await expect.poll(names).toEqual(sorted);
+    await expect(star).toHaveAttribute('aria-pressed', 'true');
+});
+
+test('@stalker live sidebar header reaches the divider', async ({
+    page,
+    browserName,
+}, testInfo) => {
+    await page.getByRole('link', { name: /live|itv/i }).click();
+    // The live page loads its own chunk first: a category clicked before
+    // it opens is still a movie one, and that click cancels the way to
+    // the live page (red 3 times in 6 under 8 workers, 25 Nov 2026).
+    await expect(page.locator('app-stalker-itv-all-items')).toBeVisible({
+        timeout: 20_000,
+    });
+    await page.locator('.context-panel .category-item').nth(1).click();
+    const sidebar = page.locator('app-stalker-live-stream-layout .sidebar');
+    await expect(sidebar.locator('.channel-name').first()).toBeVisible();
+
+    const selected = page.locator(
+        '.context-panel .category-item[aria-current="true"]'
+    );
+    await selected.focus();
+    await pressTab(page, browserName);
+    await pressTab(page, browserName, 'backward');
+    await expectNavigationFocus(selected);
+
+    for (const width of [1280, 360]) {
+        await page.setViewportSize({ width, height: 800 });
+        const gap = await sidebar.evaluate((el) => {
+            const header = el.querySelector('.sidebar-header');
+            if (!header) throw new Error('Missing sidebar header');
+            return (
+                el.getBoundingClientRect().right -
+                parseFloat(getComputedStyle(el).borderRightWidth) -
+                header.getBoundingClientRect().right
+            );
+        });
+        expect(Math.abs(gap)).toBeLessThanOrEqual(1);
+        await sidebar.screenshot({
+            path: testInfo.outputPath(`live-sidebar-aurora-${width}.png`),
+            animations: 'disabled',
+        });
+    }
+});
+
+test('@stalker loading keeps the tiles’ places, says how far it is, and respects reduced motion', async ({
+    page,
+}) => {
     let release!: () => void;
     const held = new Promise<void>((resolve) => (release = resolve));
     await page.route('**/localhost:3000/stalker**', async (route) => {
@@ -159,226 +327,41 @@ test('@stalker @epg overview: its loading keeps the tiles’ places, its program
             await held;
         await route.fallback();
     });
-
-    await test.step('loading keeps the tiles’ places, says how far it is, and respects reduced motion', async () => {
-        await page.emulateMedia({ reducedMotion: 'reduce' });
-        await page.getByRole('link', { name: /live|itv/i }).click();
-        const overview = page.locator('app-stalker-itv-all-items');
-        const waiting = overview.locator('.grid-skeleton-card').first();
-        await expect(waiting).toBeVisible();
-        await expect(waiting).toHaveCSS('height', '78px');
-        await expect(waiting).toHaveCSS('border-top-left-radius', '14px');
-        await expect
-            .poll(() =>
-                waiting
-                    .locator('.grid-skeleton-thumb')
-                    .evaluate(
-                        (e) => getComputedStyle(e, '::after').animationName
-                    )
-            )
-            .toBe('none');
-        // What it waits for, in words; no toolbar over tiles that are not there.
-        await expect(overview.getByRole('status')).toContainText(
-            'Loading full channel list'
-        );
-        await expect(overview.locator('app-live-showcase-toolbar')).toHaveCount(
-            0
-        );
-        const width = () =>
-            overview
-                .locator('.grid-skeleton-card, mat-card')
-                .first()
-                .evaluate((e) => e.getBoundingClientRect().width);
-        const before = await width();
-        release();
-        const card = overview.locator('mat-card.grid-card--tile').first();
-        await expect(card).toBeVisible();
-        await expect(card).toHaveCSS('height', '78px');
-        expect(Math.abs((await width()) - before)).toBeLessThanOrEqual(2);
-        // The wait's words go; the toolbar's own status, its count, stays.
-        await expect(
-            overview
-                .getByRole('status')
-                .filter({ hasText: 'Loading full channel list' })
-        ).toHaveCount(0);
-        await expect(
-            overview.locator('app-live-showcase-toolbar')
-        ).toBeVisible();
-        await page.emulateMedia({ reducedMotion: null });
-    });
-
-    await test.step('the programmes load before category selection and are shared between grid and list', async () => {
-        const overview = page.locator('app-stalker-itv-all-items');
-        const { tiles, rows } = channelsOf(overview);
-        const firstTitle = tiles.first().locator('.channel-tile-now-title');
-        await expect(firstTitle).toHaveText(/\S/);
-        expect(bulkRequests).toBe(1);
-        const title = await firstTitle.innerText();
-        const channel = await tiles
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await page.getByRole('link', { name: /live|itv/i }).click();
+    const overview = page.locator('app-stalker-itv-all-items');
+    const waiting = overview.locator('.grid-skeleton-card').first();
+    await expect(waiting).toBeVisible();
+    await expect(waiting).toHaveCSS('height', '78px');
+    await expect(waiting).toHaveCSS('border-top-left-radius', '14px');
+    await expect
+        .poll(() =>
+            waiting
+                .locator('.grid-skeleton-thumb')
+                .evaluate((e) => getComputedStyle(e, '::after').animationName)
+        )
+        .toBe('none');
+    // What it waits for, in words; no toolbar over tiles that are not there.
+    await expect(overview.getByRole('status')).toContainText(
+        'Loading full channel list'
+    );
+    await expect(overview.locator('app-live-showcase-toolbar')).toHaveCount(0);
+    const width = () =>
+        overview
+            .locator('.grid-skeleton-card, mat-card')
             .first()
-            .locator('[data-test-id="channel-tile-title"]')
-            .innerText();
-
-        // Direct's own head: the portal's channels, and nothing of a guide it
-        // cannot tell of; the bar's search filters the page and a portal has no
-        // category masks, so neither the toolbar's field nor « Categories ».
-        await expect(
-            overview.locator('[data-test-id="live-page-counts"]')
-        ).toHaveText(/^\s*\d+ channels\s*$/);
-        await expect(
-            overview.locator('[data-test-id="live-refresh"]')
-        ).toBeEnabled();
-        await expect(overview.locator('app-live-list-search')).toHaveCount(0);
-        await expect(
-            overview.locator('[data-test-id="live-manage-categories"]')
-        ).toHaveCount(0);
-
-        await page.evaluate(axe.source);
-        await expectNoOverviewViolation(page);
-
-        await overview.locator('[data-test-id="live-view-list"]').click();
-        await expect(rows.first().locator('.channel-row-title')).toHaveText(
-            channel
-        );
-        await expect(rows.first().locator('.channel-row-now')).toHaveText(
-            title
-        );
-        await expect(rows.first()).toHaveCSS('height', '56px');
-        await expectNoOverviewViolation(page);
-        // A reload restarts the app: its start screen (« Preparing your library »),
-        // then the full channel list, then the programmes — over 5 s under load
-        // (3 red in 6 at this wait, 16 Dec 2026 00:50, each page still loading).
-        await page.reload();
-        await waitForStartup(page);
-        await expect(rows.first().locator('.channel-row-now')).toHaveText(
-            title,
-            {
-                timeout: 30_000,
-            }
-        );
-        await expect(tiles).toHaveCount(0);
-        await page.screenshot({
-            animations: 'disabled',
-            path: testInfo.outputPath('overview-list.png'),
-        });
-
-        await overview.locator('[data-test-id="live-view-grid"]').click();
-        await expect(firstTitle).toHaveText(title);
-        await page
-            .getByRole('button', { name: 'Hide channels list', exact: true })
-            .click();
-        // One way back, the page's own, clear of the header's title.
-        const restore = page.locator('.content-container > .sidebar-restore');
-        await expect(restore).toHaveCount(1);
-        await expect(restore).toBeVisible();
-
-        for (const width of [1440, 768, 390]) {
-            await page.setViewportSize({ width, height: 960 });
-            await expect
-                .poll(() => page.evaluate(headerGeometry))
-                .toEqual({ overlaps: false, overflows: false });
-        }
-        await page.setViewportSize({ width: 1440, height: 960 });
-        await waitForFoldedColumn(page);
-        const card = tiles.first();
-        await expect(card).toHaveCSS('height', '78px');
-        await expect(card).toHaveCSS('border-top-left-radius', '14px');
-        await page.mouse.move(0, 0);
-        const background = await card.evaluate(
-            (e) => getComputedStyle(e).backgroundColor
-        );
-        await card.hover();
-        await expect(card).not.toHaveCSS('background-color', background);
-        await expect(card).toHaveCSS('box-shadow', 'none');
-        await card.focus();
-        await page.keyboard.press('Tab');
-        const nextCard = tiles.nth(1);
-        await expect(nextCard).toBeFocused();
-        await expect(nextCard).toHaveCSS('outline-width', '2px');
-        await expect(nextCard).toHaveCSS('outline-style', 'solid');
-        await expect(nextCard).toHaveCSS('outline-offset', '3px');
-        await page.screenshot({
-            animations: 'disabled',
-            path: testInfo.outputPath('overview-grid-aurora.png'),
-        });
-        // The next parts need the categories back.
-        await restore.click();
-    });
-
-    await test.step('the overview sorts its channels, keeps the order, and stars one without playing it', async () => {
-        const overview = page.locator('app-stalker-itv-all-items');
-        const { tiles } = channelsOf(overview);
-        await expect(tiles.first()).toBeVisible({ timeout: 20_000 });
-        const names = () =>
-            overview
-                .locator('[data-test-id="channel-tile-title"]')
-                .allInnerTexts();
-        const served = await names();
-        const byName = new Intl.Collator(undefined, {
-            numeric: true,
-            sensitivity: 'base',
-        });
-        const sorted = [...served].sort((a, b) => byName.compare(b, a));
-        expect(served).not.toEqual(sorted);
-
-        await overview
-            .locator('[data-test-id="live-sort-select"]')
-            .selectOption('name-desc');
-        await expect.poll(names).toEqual(sorted);
-
-        const star = tiles.first().locator('[data-test-id="grid-card-fav"]');
-        await expect(star).toHaveAttribute('aria-pressed', 'false');
-        await star.click();
-        await expect(star).toHaveAttribute('aria-pressed', 'true');
-        await expect(
-            overview.locator('[data-test-id="live-page-favorites"]')
-        ).toContainText('1');
-        await expect(page.locator('app-web-player-view')).toHaveCount(0);
-
-        // Both are kept: the order on this device, the star in the portal's own.
-        await page.reload();
-        await waitForStartup(page);
-        await expect(tiles.first()).toBeVisible({ timeout: 30_000 });
-        await expect.poll(names).toEqual(sorted);
-        await expect(star).toHaveAttribute('aria-pressed', 'true');
-    });
-
-    await test.step('the live sidebar header reaches the divider', async () => {
-        await page.getByRole('link', { name: /live|itv/i }).click();
-        // The live page loads its own chunk first: a category clicked before
-        // it opens is still a movie one, and that click cancels the way to
-        // the live page (red 3 times in 6 under 8 workers, 25 Nov 2026).
-        await expect(page.locator('app-stalker-itv-all-items')).toBeVisible({
-            timeout: 20_000,
-        });
-        await page.locator('.context-panel .category-item').nth(1).click();
-        const sidebar = page.locator('app-stalker-live-stream-layout .sidebar');
-        await expect(sidebar.locator('.channel-name').first()).toBeVisible();
-
-        const selected = page.locator(
-            '.context-panel .category-item[aria-current="true"]'
-        );
-        await selected.focus();
-        await pressTab(page, browserName);
-        await pressTab(page, browserName, 'backward');
-        await expectNavigationFocus(selected);
-
-        for (const width of [1280, 360]) {
-            await page.setViewportSize({ width, height: 800 });
-            const gap = await sidebar.evaluate((el) => {
-                const header = el.querySelector('.sidebar-header');
-                if (!header) throw new Error('Missing sidebar header');
-                return (
-                    el.getBoundingClientRect().right -
-                    parseFloat(getComputedStyle(el).borderRightWidth) -
-                    header.getBoundingClientRect().right
-                );
-            });
-            expect(Math.abs(gap)).toBeLessThanOrEqual(1);
-            await sidebar.screenshot({
-                path: testInfo.outputPath(`live-sidebar-aurora-${width}.png`),
-                animations: 'disabled',
-            });
-        }
-    });
+            .evaluate((e) => e.getBoundingClientRect().width);
+    const before = await width();
+    release();
+    const card = overview.locator('mat-card.grid-card--tile').first();
+    await expect(card).toBeVisible();
+    await expect(card).toHaveCSS('height', '78px');
+    expect(Math.abs((await width()) - before)).toBeLessThanOrEqual(2);
+    // The wait's words go; the toolbar's own status, its count, stays.
+    await expect(
+        overview
+            .getByRole('status')
+            .filter({ hasText: 'Loading full channel list' })
+    ).toHaveCount(0);
+    await expect(overview.locator('app-live-showcase-toolbar')).toBeVisible();
 });

@@ -26,8 +26,6 @@ export default {
     ? { cacheDirectory: process.env.JEST_CACHE_DIRECTORY }
     : {}),
   displayName: 'web',
-  // See jest.web-esm.workspace.ts: headroom for a slow machine, no more.
-  testTimeout: 15_000,
   setupFilesAfterEnv: ['<rootDir>/src/test-setup.ts'],
   coverageDirectory: '../../coverage/apps/web',
   resolver: nxPreset.resolver,

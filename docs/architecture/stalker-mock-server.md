@@ -658,12 +658,11 @@ command; subtitle and explicitly foreign-owner rows are excluded. Pending
 playback rechecks ownership after the added request.
 
 `apps/electron-backend-e2e/src/stalker-lazy-vod.e2e.ts` is the separate
-correctness regression. Its test of two shows, each playing its own files,
-failed on the unfixed baseline with the expected wrong-show URLs. Another
-test seeds old favorites and recently-viewed snapshots, including an old
-synthesized `cmd`, directly into persistent storage and restarts Electron. It
-verifies that startup preserves those snapshots and opening them loads the
-correct episode file.
+correctness regression. Its first two tests failed on the unfixed baseline
+with the expected wrong-show URLs. Two additional tests seed old favorites
+and recently-viewed snapshots, including an old synthesized `cmd`, directly
+into persistent storage and restart Electron. They verify that startup
+preserves those snapshots and opening them loads the correct episode file.
 No migration or resaving of those entries is needed. Existing progress IDs
 and the legacy compatibility path are unchanged; the fix cannot infer and
 repair progress already recorded against an incorrectly played video.

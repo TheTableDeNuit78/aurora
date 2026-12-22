@@ -228,18 +228,6 @@ h1 {
     }
 }
 
-// A long wait on a phone: the words and the button on lines of their own.
-.startup-steps ~ p {
-    flex-basis: 100%;
-    margin: 4px 0 0;
-    text-align: center;
-    text-wrap: balance;
-}
-// Two lines at the width of the steps: its length never widens the box.
-.startup-steps ~ .startup-why {
-    contain: inline-size;
-}
-
 .startup-failed {
     top: 50%;
     bottom: auto;

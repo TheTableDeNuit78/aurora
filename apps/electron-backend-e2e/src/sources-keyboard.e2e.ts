@@ -234,7 +234,9 @@ test.describe('Electron Sources keyboard', () => {
             await page.keyboard.press('Enter');
 
             await expect(rows).toHaveCount(2);
-            await expect(rows.locator('.source-row__name')).toHaveText(before);
+            expect(
+                await rows.locator('.source-row__name').allTextContents()
+            ).toEqual(before);
             await expect(
                 page.locator('mat-snack-bar-container.app-toast')
             ).toHaveCount(0);

@@ -34,8 +34,6 @@ import { SettingsStore } from '@iptvnator/services';
 import { applyChannelNameStrip } from '@iptvnator/shared/m3u-utils';
 import { SheetPrefetchDirective } from '@iptvnator/ui/components';
 import type { DashboardRemainingLabel } from './dashboard-playback.utils';
-import { dashboardRailFirstCards } from './dashboard-rail-first-cards';
-import { DashboardRailPictures } from './dashboard-rail-pictures';
 import {
     dashboardRailMarks,
     injectDashboardRailSeenIcon,
@@ -172,6 +170,9 @@ export interface DashboardRailActionSelection {
     card: DashboardRailCard;
 }
 
+/** Where a card's failed fallback picture is noted, beside its own. */
+const fallbackImageKey = (cardId: string) => `fallback:${cardId}`;
+
 @Component({
     selector: 'lib-dashboard-rail',
     imports: [
@@ -283,11 +284,7 @@ export class DashboardRailComponent implements AfterViewInit, OnDestroy {
 
     readonly canScrollLeft = signal(false);
     readonly canScrollRight = signal(false);
-    /** The channel rows whose logo broke, by card id. */
     readonly failedImages = signal<Record<string, true>>({});
-    protected readonly pictures = new DashboardRailPictures();
-    /** The cards its window shows, then all of them (5-ACCUEIL-F4). */
-    protected readonly cards = dashboardRailFirstCards(this);
     private readonly viewReady = signal(false);
 
     private resizeObserver?: ResizeObserver;
@@ -326,7 +323,6 @@ export class DashboardRailComponent implements AfterViewInit, OnDestroy {
     }
 
     ngAfterViewInit(): void {
-        this.pictures.watch(this.track().nativeElement);
         this.viewReady.set(true);
         // No reading here: in the first render it forced a layout per rail
         // (4.67 of the Accueil's 29.4 ms, V, 18 Nov 2026). The observer's
@@ -502,6 +498,25 @@ export class DashboardRailComponent implements AfterViewInit, OnDestroy {
     markFailed(id: string): void {
         this.failedImages.update((state) =>
             state[id] ? state : { ...state, [id]: true }
+        );
+    }
+
+    /**
+     * The picture a card draws: its own; once that failed to load, its
+     * fallback (a wide card's poster); else none, and the card's icon shows.
+     */
+    imageFor(card: DashboardRailCard): string | null {
+        const failed = this.failedImages();
+        if (card.imageUrl && !failed[card.id]) return card.imageUrl;
+        if (card.fallbackImageUrl && !failed[fallbackImageKey(card.id)]) {
+            return card.fallbackImageUrl;
+        }
+        return null;
+    }
+
+    markImageFailed(card: DashboardRailCard, url: string): void {
+        this.markFailed(
+            url === card.imageUrl ? card.id : fallbackImageKey(card.id)
         );
     }
 

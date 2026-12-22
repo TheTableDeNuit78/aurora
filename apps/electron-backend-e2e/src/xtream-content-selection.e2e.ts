@@ -6,9 +6,7 @@ import {
     addXtreamPortal,
     closeElectronApp,
     expect,
-    expectRefreshInPlace,
     launchElectronApp,
-    openInApp,
     openSources,
     openSourceEditor,
     saveSourceDialog,
@@ -208,18 +206,8 @@ test('desktop shows scanning for newly enabled Movies and Series and preserves a
         );
         expect(stored?.xtreamContentTypes).toEqual([]);
 
-        // Nothing ticked: one message says so, nothing is asked (C597 B).
-        await expectRefreshInPlace(
-            page,
-            'Selective Xtream',
-            () => refreshSource(page, 'Selective Xtream'),
-            'nothing-selected'
-        );
-        expect(catalogActions(recorder.actions)).toEqual([]);
-        await openInApp(
-            page,
-            `/workspace/xtreams/${savedMovie.playlistId}/vod`
-        );
+        await refreshSource(page, 'Selective Xtream', { confirm: true });
+        await page.waitForURL(/\/workspace\/xtreams\//);
         await expect(
             page.locator(
                 '.workspace-loading-overlay, [data-test-id="aurora-loading-screen"]'

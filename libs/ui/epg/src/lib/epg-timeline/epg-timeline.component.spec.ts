@@ -90,22 +90,6 @@ describe('EpgTimelineComponent', () => {
         expect(component.emptyStateReason()).toBe('none');
     });
 
-    // 3R-BANDE-GUIDE-MOT-TIMELINE-EN-DUR-F4: an M3U channel without a guide
-    // wrote an English word, hard-coded, under its name.
-    it('names the guide in the app’s language when the host names no source', () => {
-        setInputs({ channelName: 'Infos 1' });
-        fixture.detectChanges();
-        const label = () =>
-            fixture.nativeElement
-                .querySelector('.epg-timeline__heading span')
-                .textContent.trim();
-        expect(label()).toBe('EPG.GUIDE.TITLE');
-
-        setInputs({ sourceLabel: 'Stalker' });
-        fixture.detectChanges();
-        expect(label()).toBe('Stalker');
-    });
-
     it('shows the loading state regardless of programmes', () => {
         setInputs({ programs: [programAt(0, 60)], loading: true });
         expect(component.renderState()).toBe('loading');

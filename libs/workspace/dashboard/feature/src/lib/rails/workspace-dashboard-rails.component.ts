@@ -68,7 +68,6 @@ import {
 import { connectDashboardRecentlyAdded } from './dashboard-recently-added-reload';
 import { injectNewTitlesLink } from './dashboard-new-titles-link';
 import { connectDashboardSeenPositions } from './dashboard-rail-seen';
-import { keepDashboardPictures } from './dashboard-pictures-kept';
 import { DashboardRailComponent } from './dashboard-rail.component';
 import { DashboardRailSkeletonComponent } from './dashboard-rail-skeleton.component';
 import type {
@@ -156,14 +155,8 @@ export class WorkspaceDashboardRailsComponent {
     readonly trendingService = inject(DashboardTrendingService);
     readonly recommendationsService = inject(DashboardRecommendationsService);
     private readonly openedSheets = inject(OpenedSheetsService);
-    /**
-     * D798: a film's or a series' account, for its closing country — read
-     * once the home page's own rows are in (3R-DEMARRAGE-PAYS-APRES-ACCUEIL-F1).
-     */
-    private readonly titleCountries = injectDashboardTitleCountries(
-        this.data,
-        this.data.dashboardReady
-    );
+    /** D798: a film's or a series' account, for its closing country. */
+    private readonly titleCountries = injectDashboardTitleCountries(this.data);
     /** D1202: a film's or a series' category, for the language it names. */
     private readonly categoryName = injectDashboardCategoryNames(this.data);
 
@@ -420,10 +413,6 @@ export class WorkspaceDashboardRailsComponent {
         // backdrops that do not change recency ordering.
         void this.data.reloadGlobalRecentItems();
         void this.data.reloadGlobalFavorites();
-
-        // Its pictures stay loaded once he leaves: back here, they draw in
-        // the first frame (3R-ACCUEIL-SERIES-LENTEUR-HORS-VITRINE-F2).
-        keepDashboardPictures();
 
         this.liveEpg.connect(this.enabledLiveCards);
 

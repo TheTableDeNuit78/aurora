@@ -26,28 +26,20 @@ const SET_ASIDE_MESSAGE: Record<
  * failed) and started from a fresh one — said once, with the folder where it
  * is kept. Not awaited: the app goes on behind the box, as the old Aurora's
  * notification let it (`main/index.ts:122-131`).
- *
- * 3R-REPRENDRE-DONNEES-CATALOGUE-F5: his data taken back from a copy is not a
- * fresh base — the box said it was, right after « Reprendre tes données ».
  */
 export function announceDatabaseSetAside(): void {
     const setAside = databaseSetAsideAtOpen();
     if (!setAside) return;
     const strings = nativeStrings();
-    const { restoredFrom } = setAside;
     void dialog
         .showMessageBox({
-            type: restoredFrom ? 'info' : 'warning',
+            type: 'warning',
             title: 'Aurora',
-            message: restoredFrom
-                ? strings.databaseRestoredMessage.replace('{{date}}', () =>
-                      copyDay(restoredFrom)
-                  )
-                : SET_ASIDE_MESSAGE[setAside.reason](strings),
-            detail: (restoredFrom
-                ? strings.databaseRestoredDetail
-                : strings.databaseSetAsideDetail
-            ).replace('{{path}}', () => setAside.folder),
+            message: SET_ASIDE_MESSAGE[setAside.reason](strings),
+            detail: strings.databaseSetAsideDetail.replace(
+                '{{path}}',
+                () => setAside.folder
+            ),
             buttons: [strings.ok],
             defaultId: 0,
             noLink: true,

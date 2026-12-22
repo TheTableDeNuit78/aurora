@@ -253,9 +253,7 @@ describe('ControlsTitleMemory — the memory per title (idea 35)', () => {
             subtitleDelay: 0.3,
         });
         const { state, calls } = player(store);
-        // The picture format waits for nothing: set after the first picture,
-        // it would show in two sizes.
-        expect(calls).toEqual(['aspect 16:9']);
+        expect(calls).toEqual([]);
 
         playing(state);
         expect(calls.sort()).toEqual([

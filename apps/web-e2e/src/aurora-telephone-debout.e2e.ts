@@ -99,3 +99,22 @@ test.describe('@telephone le téléphone tenu debout', () => {
         await expect(page.getByTestId('bottom-tab-movies')).toBeVisible();
     });
 });
+
+test.describe('@telephone jamais le PC', () => {
+    for (const [nom, ecran] of [
+        ['le PC', { viewport: { width: 1280, height: 800 } }],
+        ['une fenêtre basse du PC', { viewport: COUCHE }],
+    ] as const) {
+        test.describe(`${nom}`, () => {
+            test.use(ecran);
+
+            test(`${nom} : pas de voile`, async ({ page }) => {
+                await preparer(page);
+                await expect(page.getByTestId('bar-tab-home')).toBeVisible();
+                // Jamais chargé : son code et sa feuille restent hors du
+                // démarrage du PC (le cliquet des octets).
+                await expect(voile(page)).toHaveCount(0);
+            });
+        });
+    }
+});

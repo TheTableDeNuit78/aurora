@@ -96,7 +96,7 @@ async function openFirstCategory(page: Page): Promise<void> {
 }
 
 test.describe('Aurora: the keyboard media keys drive the player (idea 38)', () => {
-    test('lecture/pause, « précédent » and « suivant » while a channel plays, never taken by the desktop, nothing once it closes', async ({
+    test('lecture/pause, « précédent » and « suivant » while a channel plays, nothing once it closes', async ({
         dataDir,
         request,
     }) => {
@@ -191,34 +191,6 @@ test.describe('Aurora: the keyboard media keys drive the player (idea 38)', () =
                 .poll(() => heldKeys(page))
                 .toEqual(['nexttrack', 'pause', 'play', 'previoustrack']);
             await expect.poll(() => overlayTitle(page)).toBe('FR - FRANCE 2');
-
-            // Part B left with the embedded mpv (C318 c): it drew outside the
-            // page, so the desktop took the keys from the system while it
-            // played. Only the page's media session answers them now: the
-            // desktop never holds them, even while a channel plays and once
-            // the deferred startup events are in (settings answered, above),
-            // and the page has no way left to ask for them.
-            await test.step('the desktop never takes ⏯ ⏭ ⏮ from the system: only the page’s media session answers them', async () => {
-                const asks = await page.evaluate(() =>
-                    Object.keys(
-                        (window as unknown as { electron: object }).electron
-                    ).filter((name) => /MediaKey|EmbeddedMpv/i.test(name))
-                );
-                expect(asks).toEqual([]);
-                const registered = await app.electronApp.evaluate(
-                    ({ globalShortcut }) =>
-                        [
-                            'MediaPlayPause',
-                            'MediaNextTrack',
-                            'MediaPreviousTrack',
-                        ].map((accelerator) =>
-                            globalShortcut.isRegistered(accelerator)
-                        )
-                );
-                expect(registered).toEqual([false, false, false]);
-            });
-
-            // The keys drive the mini.
             await pressKey(page, 'pause');
             await expect.poll(() => isPaused(small)).toBe(true);
             await pressKey(page, 'play');
@@ -230,6 +202,38 @@ test.describe('Aurora: the keyboard media keys drive the player (idea 38)', () =
                 .poll(() => heldKeys(page), { timeout: 15_000 })
                 .toEqual([]);
             await expect.poll(() => overlayTitle(page)).toBeNull();
+        } finally {
+            await closeElectronApp(app);
+        }
+    });
+
+    // Part B left with the embedded mpv (C318 c): it drew outside the page,
+    // so the desktop took the keys from the system while it played. Only the
+    // page's media session answers them now: the desktop never holds them,
+    // even once the deferred startup events are in, and the page has no way
+    // left to ask for them.
+    test('the desktop never takes ⏯ ⏭ ⏮ from the system: only the page’s media session answers them', async ({
+        dataDir,
+    }) => {
+        test.setTimeout(120_000);
+        const app = await launchElectronApp(dataDir);
+        const page = app.mainWindow;
+        const registered = () =>
+            app.electronApp.evaluate(({ globalShortcut }) =>
+                ['MediaPlayPause', 'MediaNextTrack', 'MediaPreviousTrack'].map(
+                    (accelerator) => globalShortcut.isRegistered(accelerator)
+                )
+            );
+        try {
+            // The deferred startup events are in once settings answer.
+            await openSettings(page);
+            const asks = await page.evaluate(() =>
+                Object.keys(
+                    (window as unknown as { electron: object }).electron
+                ).filter((name) => /MediaKey|EmbeddedMpv/i.test(name))
+            );
+            expect(asks).toEqual([]);
+            expect(await registered()).toEqual([false, false, false]);
         } finally {
             await closeElectronApp(app);
         }

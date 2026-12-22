@@ -70,12 +70,6 @@ export function provideXtreamDailyUpdate(): EnvironmentProviders {
                 (runtime) => runtime.startXtreamFirstImport(injector),
                 () => undefined
             );
-            // Hugo, 20 Dec 2026 at 01:25: the sound tracks of the titles of
-            // another language kept for their French, checked in their files.
-            void import('./sound-tracks-reading-runtime').then(
-                (runtime) => runtime.startSoundTracksReading(injector),
-                () => undefined
-            );
         }, delay);
     });
 }

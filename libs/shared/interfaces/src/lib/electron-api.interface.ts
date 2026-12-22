@@ -53,7 +53,6 @@ import {
     VodSourcePin,
 } from './vod-source.interface';
 import { Settings } from './settings.interface';
-import type { SoundTracksOfTitle } from './sound-tracks.util';
 import {
     CastControl,
     CastDeviceInfo,
@@ -879,14 +878,15 @@ export interface ElectronBridgeApi
     ) => () => void;
     /** The settings kept in the base (read back on a new PC); `{}` without any. */
     firebaseBackupReadSettings?: () => Promise<Partial<Settings>>;
-    /** The window's lists (each its key's text), kept for the backup. */
-    firebaseBackupKeepLists?: (
-        lists: import('./aurora-list-keys').AuroraBackupLists
-    ) => Promise<void>;
+    /**
+     * The titles taken off the Home page (its key's text), kept for the
+     * backup.
+     */
+    firebaseBackupKeepLists?: (lists: { homeHidden?: string }) => Promise<void>;
     /** The lists kept in the base (read back on a new PC); `{}` without any. */
-    firebaseBackupReadLists?: () => Promise<
-        import('./aurora-list-keys').AuroraBackupLists
-    >;
+    firebaseBackupReadLists?: () => Promise<{
+        homeHidden?: string;
+    }>;
     hostedServerControl?: (
         command: HostedServerCommand
     ) => Promise<HostedServerStatus>;
@@ -951,11 +951,6 @@ export interface ElectronBridgeApi
      * window restored if it was reduced, shown, and brought to the front.
      */
     focusAppWindow?: () => Promise<void>;
-    /**
-     * 4-24 c — whether a base marked damaged is being checked, and rebuilt
-     * if it must, while every database call waits for it.
-     */
-    databaseCheckRunning?: () => Promise<boolean>;
     /**
      * 4b-1 b — the pin of the mini out of the app: its little window kept
      * over the other windows (`true`) or let go behind them. Resolves with
@@ -1444,24 +1439,6 @@ export interface ElectronBridgeApi
     dbKeepXtreamDetailAnswer?: (
         entry: XtreamDetailAnswerWrite
     ) => Promise<ElectronBridgeResult>;
-    /**
-     * Every title heard in French, all accounts, as the provider names it;
-     * none while « Show French content only » is off
-     */
-    dbGetHeardFrenchTitles?: () => Promise<string[]>;
-    /**
-     * The sound tracks a player lists of the film or episode it plays; `true`
-     * when the titles « Show French content only » shows changed
-     */
-    dbNoteSoundTracks?: (heard: SoundTracksOfTitle) => Promise<boolean>;
-    /**
-     * Reads the sound tracks of a few titles kept for their French, from
-     * their own files; the last address opened, which the provider counts a
-     * few minutes more, or null when none was
-     */
-    readSoundTracks?: () => Promise<string | null>;
-    /** Something plays: the account's place is given back at once */
-    stopReadingSoundTracks?: () => Promise<void>;
     /** C144 a: every card name in French, as [provider's name, TMDB's] */
     dbGetTmdbCardTitles?: (
         language: string
@@ -1531,11 +1508,6 @@ export interface ElectronBridgeApi
         excludePlaylistId?: string | null;
         /** A stream id inside the excluded playlist to keep anyway (a pin). */
         keepContentId?: number | null;
-        /**
-         * The film open in the excluded playlist: the copies « N'afficher que
-         * le français » hides beside it there are its sources too (C614 A).
-         */
-        currentContentId?: number | null;
     }) => Promise<VodSourceCandidateRow[]>;
     /** Per-movie pinned source; keys are passed most-trusted first */
     dbGetVodSourcePin: (matchKeys: string[]) => Promise<VodSourcePin | null>;

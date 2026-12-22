@@ -22,9 +22,6 @@ const CUT_ENTITY = /^&#?[\da-z]{0,32}$/i;
 // eslint-disable-next-line no-control-regex
 const FORBIDDEN = /[\u0000-\u0008\u000b\u000c\u000e-\u001f\ufffe\uffff]/g;
 
-/** What begins with one, blanks aside, is no guide. */
-const FORBIDDEN_FIRST = new RegExp(`^\\s*${FORBIDDEN.source}`);
-
 /** HTML's names for the characters 160 to 255, in order. */
 const LATIN_1_NAMES =
     'nbsp iexcl cent pound curren yen brvbar sect uml copy ordf laquo not shy reg macr ' +
@@ -359,14 +356,13 @@ export class XmltvTextRepair {
      * chunk waits for the next one.
      */
     prepare(chunk: string): string {
-        const sound = this.dropForbidden(chunk);
-        const written = sound.trimEnd();
+        const written = chunk.trimEnd();
         if (written) {
             this.end = (
                 written.length < END_LENGTH ? this.end + written : written
             ).slice(-END_LENGTH);
         }
-        let text = this.held + sound;
+        let text = this.held + chunk;
         this.held = '';
         const last = text.lastIndexOf('&');
         if (last < 0) return text;
@@ -406,19 +402,9 @@ export class XmltvTextRepair {
 
     /** A text or an attribute as it should have been; a sound guide's, as is. */
     clean(text: string): string {
-        return this.toClean ? text.replace(BARE_AMPERSANDS, '&') : text;
-    }
-
-    /**
-     * A character XML forbids never reaches the parser: it would make an error
-     * of each, and refuse a whole guide for the zeros after its end. What is
-     * no guide goes as it is, to be refused at its first character.
-     */
-    private dropForbidden(chunk: string): string {
-        if (!this.end && FORBIDDEN_FIRST.test(chunk)) return chunk;
-        const sound = chunk.replace(FORBIDDEN, '');
-        this.faultCount += chunk.length - sound.length;
-        return sound;
+        return this.toClean
+            ? text.replace(BARE_AMPERSANDS, '&').replace(FORBIDDEN, '')
+            : text;
     }
 
     private markBareAmpersands(text: string): string {

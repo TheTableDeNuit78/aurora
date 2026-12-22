@@ -28,8 +28,8 @@ export interface SerialEpisodePlaybackRequest {
     /**
      * The episode's length measured at an earlier viewing (its saved
      * position's), for the audio relay when neither the element nor its
-     * probe gives one (3R-REPRISE-BANDEAU-ABSENT); without a usable one,
-     * the provider's (`knownDurationOf`). Optional: the TV queue passes none.
+     * probe gives one (3R-REPRISE-BANDEAU-ABSENT). Kept only when finite
+     * and > 0. Optional: the TV queue passes none.
      */
     readonly knownDurationSeconds?: number;
 }
@@ -77,7 +77,7 @@ export function buildSerialEpisodePlayback(
         origin: request.playlist.origin,
         ...(audioCodec ? { audioCodec } : {}),
         ...(videoNalLengthSize ? { videoNalLengthSize } : {}),
-        ...knownDurationOf(request.knownDurationSeconds, info),
+        ...knownDurationOf(request.knownDurationSeconds),
     };
 
     const episodeState = resolveSeriesPlaybackEpisodeState({

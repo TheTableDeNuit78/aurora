@@ -1,7 +1,6 @@
 export * from './lib/catalog-title-match.service';
 export * from './lib/content-language-changes';
 export * from './lib/heard-french-titles.service';
-export * from './lib/heard-french-labels';
 export * from './lib/cross-portal-similar.service';
 export * from './lib/data.service';
 export * from './lib/host-connectivity-reset';
@@ -23,7 +22,6 @@ export * from './lib/playlist-cross-context-lock';
 export * from './lib/playlist-refresh.service';
 export * from './lib/playlists.service';
 export * from './lib/playlist-storage-backend';
-export * from './lib/escape-under-tooltip';
 export * from './lib/network-status.service';
 export * from './lib/next-frame';
 export * from './lib/portal-status.service';

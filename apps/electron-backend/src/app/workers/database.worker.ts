@@ -6,7 +6,6 @@ import {
 import type {
     ElectronBridgeFavoriteReorderUpdate,
     HeardFrenchEntry,
-    SoundTracksOfTitle,
     XtreamFavoriteRemovalRef,
 } from '@iptvnator/shared/interfaces';
 import { migrateAppPlaylists } from '../database/operations/playlist-migration.operations';
@@ -17,7 +16,6 @@ import {
 } from './database.worker-connection';
 import { parentPort, workerData } from 'worker_threads';
 import {
-    heardFrenchTitles,
     reloadHeardFrenchOnNextRead,
     setFrenchContentOnlyFilter,
 } from '../database/content-language-filter';
@@ -104,10 +102,6 @@ import {
     withHeardFrenchTakenBack,
     writeFrenchAudioVerdicts,
 } from '../database/operations/french-audio-candidates.operations';
-import {
-    noteSoundTracks,
-    soundTracksToRead,
-} from '../database/operations/sound-tracks.operations';
 import {
     accountsNeedingSeriesBackdrops,
     fillSeriesBackdrops,
@@ -1106,25 +1100,6 @@ async function executeRequest(
             return clearTmdbMetadata(db).finally(() =>
                 readFrenchNamesAgain(db)
             );
-
-        // The renderer's « FR » labels (Hugo, 20 Dec 2026 at 01:55).
-        case 'DB_GET_HEARD_FRENCH_TITLES':
-            return heardFrenchTitles();
-
-        // The sound tracks the player lists (Hugo, 20 Dec 2026 at 01:25).
-        case 'DB_NOTE_SOUND_TRACKS': {
-            const payload = message.payload as { heard: SoundTracksOfTitle };
-            return noteSoundTracks(db, payload.heard);
-        }
-
-        // Those read in their own files: no renderer channel either.
-        case 'DB_SOUND_TRACKS_TO_READ': {
-            const payload = message.payload as {
-                limit: number;
-                except: string[];
-            };
-            return soundTracksToRead(db, payload.limit, payload.except);
-        }
 
         case 'DB_GET_TMDB_CARD_TITLES': {
             const payload = message.payload as { language: string };

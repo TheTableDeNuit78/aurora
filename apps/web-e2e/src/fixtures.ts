@@ -9,11 +9,10 @@ import {
 } from '@playwright/test';
 import { direLesFichiersPerdus } from './lost-stylesheets';
 import { reprendreLesRefusDuNavigateur } from './refused-navigation';
-import { direLeDemarrageBloque, suivreLesScripts } from './startup-stuck';
 import { attendreApresNavigation } from './startup-wait';
 import { mkdir, writeFile } from 'node:fs/promises';
 import path from 'node:path';
-import { releaseRoutesOnClose } from './routes-in-flight';
+import { releaseRoutesInFlight } from './routes-in-flight';
 import { retryTransportResets } from './transport-retries';
 
 function safeArtifactName(value: string): string {
@@ -57,8 +56,7 @@ function currentTestInfo(): TestInfo | undefined {
  * which is its context's) retry a connection reset where that is safe: see
  * `retryTransportResets`. Every page of `browser`, a test's own contexts
  * included, retries a `goto` the local server refused, and says so: see
- * `reprendreLesRefusDuNavigateur`; every context of `browser` closes without
- * failing on a `route` handler still in flight: see `releaseRoutesOnClose`.
+ * `reprendreLesRefusDuNavigateur`.
  */
 export const test = base.extend<
     {
@@ -71,7 +69,6 @@ export const test = base.extend<
     browser: [
         async ({ browser }, use) => {
             reprendreLesRefusDuNavigateur(browser, currentTestInfo);
-            releaseRoutesOnClose(browser);
             await use(browser);
         },
         { scope: 'worker' },
@@ -80,17 +77,16 @@ export const test = base.extend<
         await context.addInitScript(startInEnglish);
         retryTransportResets(context.request);
         await use(context);
+        await releaseRoutesInFlight(context);
     },
     request: async ({ request }, use) => {
         await use(retryTransportResets(request));
     },
     page: async ({ page }, use, testInfo) => {
         direLesFichiersPerdus(page, testInfo);
-        const scriptsEnRoute = suivreLesScripts(page);
         attendreApresNavigation(page, testInfo);
         if (process.env['IPTVNATOR_E2E_V8_COVERAGE'] !== '1') {
             await use(page);
-            await direLeDemarrageBloque(page, testInfo, scriptsEnRoute);
             return;
         }
 

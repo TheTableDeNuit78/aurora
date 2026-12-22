@@ -11,7 +11,7 @@ export interface ReconciledStalkerSeriesPositions {
 }
 
 export class StalkerSeriesPositionPartialSaveError extends Error {
-    override readonly cause: unknown;
+    readonly cause: unknown;
 
     constructor(cause: unknown) {
         super(

@@ -1,9 +1,9 @@
 import { AsyncPipe, CommonModule } from '@angular/common';
 import {
     Component,
-    DestroyRef,
     ElementRef,
     HostListener,
+    OnDestroy,
     OnInit,
     TemplateRef,
     computed,
@@ -95,9 +95,7 @@ import {
     type FullscreenChannelPanelContext,
     type FullscreenChannelPanelHost,
     PLAYER_CHANNEL_ZAP,
-    PLAYER_LIVE_PROGRAMME,
     type PlayerChannelZapHost,
-    programmeOnClock,
     SidebarComponent,
     WebPlayerViewComponent,
 } from '@iptvnator/ui/playback';
@@ -207,11 +205,6 @@ function isInsideScrollableRegion(
             provide: FULLSCREEN_CHANNEL_PANEL,
             useExisting: forwardRef(() => VideoPlayerComponent),
         },
-        // The programme on air on the live player's bar (`onAir`).
-        {
-            provide: PLAYER_LIVE_PROGRAMME,
-            useExisting: forwardRef(() => VideoPlayerComponent),
-        },
         // The player's « suivant » / « précédent » walk this page's list in
         // Direct (1-l); `zapChannel` declines for a film, which keeps ±15 s.
         {
@@ -226,7 +219,11 @@ function isInsideScrollableRegion(
     styleUrl: './video-player.component.scss',
 })
 export class VideoPlayerComponent
-    implements OnInit, FullscreenChannelPanelHost, PlayerChannelZapHost
+    implements
+        OnInit,
+        OnDestroy,
+        FullscreenChannelPanelHost,
+        PlayerChannelZapHost
 {
     private readonly activatedRoute = inject(ActivatedRoute);
     private readonly hostElement = inject(ElementRef<HTMLElement>);
@@ -244,9 +241,9 @@ export class VideoPlayerComponent
         LiveLayoutSidebarStateService
     );
     private readonly tmdbEnrichment = inject(TmdbEnrichmentService);
-    private readonly headerSlot = inject(
+    private readonly workspaceHeaderContext = inject(
         WorkspaceHeaderContextService
-    ).openActionSlot(inject(DestroyRef));
+    );
     private readonly debugLog = createDevLogger('VideoPlayerComponent');
 
     /** Active selected channel */
@@ -348,10 +345,6 @@ export class VideoPlayerComponent
                 epgProviderClockMs(this.epgNowMs(), this.epgOffsetMinutes())
             ) ??
             null
-    );
-    /** 5-BARRE-PROGRAMME-F5: it, on the live player's bar. */
-    readonly onAir = computed(() =>
-        programmeOnClock(this.guideNowPlayingProgram(), this.epgOffsetMinutes())
     );
     readonly archivePlaybackAvailable = computed(() =>
         isM3uCatchupPlaybackSupported(this.activeChannel())
@@ -683,7 +676,10 @@ export class VideoPlayerComponent
             const enabled = this.supportsEpg;
             untracked(() => {
                 if (enabled) this.registerHeaderShortcut();
-                else this.headerSlot.set(null);
+                else
+                    this.workspaceHeaderContext.clearAction(
+                        M3U_EPG_GUIDE_HEADER_ACTION_ID
+                    );
             });
             if (!this.canOpenGuide()) {
                 untracked(() => this.closeGuide());
@@ -911,6 +907,10 @@ export class VideoPlayerComponent
         }
         this.store.dispatch(createM3uChannelPlaybackRequest(next));
         return true;
+    }
+
+    ngOnDestroy(): void {
+        this.workspaceHeaderContext.clearAction(M3U_EPG_GUIDE_HEADER_ACTION_ID);
     }
 
     onSidebarWidthChange(width: number): void {
@@ -1355,7 +1355,7 @@ export class VideoPlayerComponent
             return;
         }
 
-        this.headerSlot.set({
+        this.workspaceHeaderContext.setAction({
             id: M3U_EPG_GUIDE_HEADER_ACTION_ID,
             icon: 'grid_view',
             tooltipKey: 'TOP_MENU.OPEN_EPG_GUIDE',

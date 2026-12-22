@@ -63,8 +63,6 @@ export const DB_WORKER_OPERATIONS = [
     'DB_SET_TMDB_METADATA',
     'DB_GET_TMDB_CACHE_STATS',
     'DB_CLEAR_TMDB_METADATA',
-    'DB_GET_HEARD_FRENCH_TITLES',
-    'DB_NOTE_SOUND_TRACKS',
     'DB_GET_TMDB_CARD_TITLES',
     'DB_GET_TMDB_CARD_TITLE_CANDIDATES',
     'DB_SET_TMDB_CARD_TITLES',
@@ -90,8 +88,7 @@ export type DbWorkerOperation = (typeof DB_WORKER_OPERATIONS)[number];
 /**
  * Worker operations only the main process asks for, with no renderer channel:
  * the French-sound listening's candidates carry each source's credentials,
- * which never travel to the renderer (C142 a); so do the titles whose sound
- * tracks are read in their files (Hugo, 20 Dec 2026); so do the accounts whose
+ * which never travel to the renderer (C142 a); so do the accounts whose
  * series wait for their list's backdrops, and the list itself (C158 a); so do
  * the provider's lists of a catalog update by difference (R5, C207 b); so does
  * the Firebase read-back that wrote titles heard (3R-ECOUTE-TOUT); so do the
@@ -99,7 +96,6 @@ export type DbWorkerOperation = (typeof DB_WORKER_OPERATIONS)[number];
  */
 export const DB_MAIN_PROCESS_WORKER_OPERATIONS = [
     'DB_FRENCH_AUDIO_CANDIDATES',
-    'DB_SOUND_TRACKS_TO_READ',
     'DB_WRITE_HEARD_FRENCH',
     'DB_RELOAD_HEARD_FRENCH',
     'DB_SERIES_BACKDROP_FILL_ACCOUNTS',

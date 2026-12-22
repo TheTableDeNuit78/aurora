@@ -20,11 +20,9 @@ import {
 import {
     addedItems,
     addedLoading,
-    apart,
     beta,
     channel,
     create,
-    dashboardReady,
     decodeImage,
     drawOrder,
     favoriteFilm,
@@ -303,31 +301,6 @@ describe('DashboardHeroSlidesPresenter', () => {
             });
         }
     );
-
-    // 3R-DEMARRAGE-PAYS-APRES-ACCUEIL-F1: on the home page, the index of the
-    // countries is asked only once the home page's own rows are in (the
-    // database runs one query at a time); the slide is written again as soon
-    // as they are.
-    it('asks for the countries only once the home page’s rows are in', () => {
-        recentItems.set([]);
-        favorites.set([favoriteFilm]);
-        addedItems.set([]);
-        dashboardReady.set(false);
-        const presenter = create();
-
-        expect(presenter.slides()).toHaveLength(1);
-        expect(apart).toHaveBeenCalled();
-        expect(apart.mock.calls.every((call) => call[3] === false)).toBe(true);
-
-        dashboardReady.set(true);
-        presenter.slides();
-        expect(apart).toHaveBeenLastCalledWith(
-            'p2',
-            expect.any(String),
-            'series',
-            true
-        );
-    });
 
     it('resumes an unfinished series and offers a detail-only way in', () => {
         const resume = slideOfKind(create(), 'continue');
@@ -1002,85 +975,11 @@ describe('DashboardHeroSlidesPresenter', () => {
         expect(presenter.slides()).toEqual([]);
     });
 
-    it('shows a slide without waiting for the slower favourites', () => {
-        recentItems.set([]);
-        favorites.set([]);
-        recentLoading.set(true);
+    it('shows a slide without waiting for the slower sources', () => {
         favoritesLoading.set(true);
+        addedLoading.set(true);
 
-        const presenter = create();
-        expect(presenter.slides().map((slide) => slide.kind)).toEqual([
-            'added',
-        ]);
-        expect(presenter.loading()).toBe(false);
-    });
-
-    // 3R-ACCUEIL-VITRINE-FAVORI-AVANT-NOUVEAUTES-F4 (Hugo, 20 Dec 2026 at
-    // 12:34 and 12:50): a favourite stood on the hero at launch, then changed.
-    describe('the newest titles still on their first read', () => {
-        const newest = [film(1), show(2), film(3), show(4), film(5)];
-        const titles = (presenter: ReturnType<typeof create>) =>
-            presenter.slides().map((slide) => slide.title);
-
-        beforeEach(() => {
-            addedItems.set([]);
-            addedLoading.set(true);
-        });
-
-        it('never shows a title of his own that the newest ones replace', () => {
-            const presenter = create();
-            TestBed.tick();
-            expect(presenter.slides()).toEqual([]);
-            expect(presenter.loading()).toBe(true);
-
-            // As the service does: the titles first, then the end of the read.
-            addedItems.set(newest);
-            expect(titles(presenter)).toEqual([
-                'Film 1',
-                'Show 2',
-                'Film 3',
-                'Show 4',
-                'Film 5',
-            ]);
-            addedLoading.set(false);
-            expect(titles(presenter)).toEqual([
-                'Film 1',
-                'Show 2',
-                'Film 3',
-                'Show 4',
-                'Film 5',
-            ]);
-            expect(presenter.loading()).toBe(false);
-        });
-
-        it('keeps the history fallback back too', () => {
-            recentItems.set([watchedMovie]);
-            favorites.set([]);
-            const presenter = create();
-            expect(presenter.slides()).toEqual([]);
-
-            addedLoading.set(false);
-            expect(presenter.slides().map((slide) => slide.kind)).toEqual([
-                'recent',
-            ]);
-        });
-
-        it('shows his own titles once the read ends with nothing new', () => {
-            const presenter = create();
-            addedLoading.set(false);
-            expect(presenter.slides().map((slide) => slide.kind)).toEqual([
-                'continue',
-                'favorite',
-            ]);
-            expect(presenter.loading()).toBe(false);
-        });
-
-        it('asks TMDB for none of his titles meanwhile', () => {
-            tmdbEnabled.set(true);
-            create();
-            TestBed.tick();
-            expect(getExtras).not.toHaveBeenCalled();
-        });
+        expect(create().loading()).toBe(false);
     });
 
     it('keeps the skeleton until playback positions tell finished titles apart', () => {
@@ -1121,43 +1020,6 @@ describe('DashboardHeroSlidesPresenter', () => {
 
         // A later reload of the additions must not insert the skeleton
         // above content that is already placed.
-        addedLoading.set(true);
-        expect(presenter.loading()).toBe(false);
-    });
-
-    it('holds its place as soon as a title waits for its wide image, even once the skeleton has gone', async () => {
-        // The home page opened without an account, then with its first one:
-        // the showcase came half a second after « Nouveautés » and pushed it
-        // down (3R-E2E-SHEET-HOVER-796-INSTABLE-F2).
-        tmdbEnabled.set(true);
-        recentItems.set([]);
-        favorites.set([]);
-        addedItems.set([]);
-        const presenter = create();
-        expect(presenter.loading()).toBe(false);
-
-        let answer!: (extras: DashboardHeroTmdbExtras | null) => void;
-        getExtras.mockImplementation(
-            () => new Promise((resolve) => (answer = resolve))
-        );
-        addedItems.set([{ ...film(1, 'Only'), backdrop_url: undefined }]);
-        TestBed.tick();
-        expect(presenter.slides()).toEqual([]);
-        expect(presenter.loading()).toBe(true);
-
-        answer({
-            backdropUrl: 'https://image.tmdb.org/t/p/w1280/only.jpg',
-            rating: null,
-            genres: [],
-            overview: null,
-            year: null,
-        });
-        await Promise.resolve();
-        expect(presenter.slides()).toHaveLength(1);
-        expect(presenter.loading()).toBe(false);
-
-        // The title gone, a later reload still brings no skeleton back.
-        addedItems.set([]);
         addedLoading.set(true);
         expect(presenter.loading()).toBe(false);
     });

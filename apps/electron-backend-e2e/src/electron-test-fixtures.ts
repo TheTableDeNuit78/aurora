@@ -30,7 +30,6 @@ import {
     prepareElectronApplication,
 } from './electron-process-lifecycle';
 import {
-    openAuroraOnceReady,
     waitForXtreamImportCompleted,
     xtreamPlaylistIdFromUrl,
 } from './xtream-import-wait';
@@ -581,8 +580,7 @@ export async function waitForAppReady(page: Page): Promise<void> {
         throw new Error(
             `Electron app did not render visible app-root within 30000ms. ${reason}. Diagnostics: ${JSON.stringify(
                 diagnostics
-            )}`,
-            { cause: error }
+            )}`
         );
     }
 
@@ -2112,10 +2110,9 @@ export async function refreshSource(
  * applied (« … is up to date. », or « … is up to date: 1 new movie » when
  * the lists brought titles, C322 A — `hasText` matches what both begin
  * with); `not-read`, an empty list or an HTTP failure kept the catalog as it
- * was (« … a list could not be read »); `nothing-selected`, every type is
- * unticked: nothing is read (C597 B).
+ * was (« … a list could not be read »).
  */
-export type RefreshInPlaceEnd = 'updated' | 'not-read' | 'nothing-selected';
+export type RefreshInPlaceEnd = 'updated' | 'not-read';
 
 const REFRESH_IN_PLACE_END: Record<
     RefreshInPlaceEnd,
@@ -2123,7 +2120,6 @@ const REFRESH_IN_PLACE_END: Record<
 > = {
     updated: (title) => `${title} is up to date`,
     'not-read': (title) => `${title}: a list could not be read`,
-    'nothing-selected': (title) => `${title}: no content is selected`,
 };
 
 interface RefreshInPlaceWatch {
@@ -2137,8 +2133,8 @@ interface RefreshInPlaceWatch {
  * no loading screen, nothing emptied. `refresh` is the click (a source's row
  * or poster, or the open section's toolbar); the whole update is
  * watched, so a dialog or a loading screen shown in between — the
- * destructive re-import, kept for a type never imported and a restore
- * waiting for its catalog — fails here, even once it has gone.
+ * destructive re-import, kept for a type unticked or never imported and a
+ * restore waiting for its catalog — fails here, even once it has gone.
  */
 export async function expectRefreshInPlace(
     page: Page,
@@ -2275,17 +2271,8 @@ export async function waitForXtreamImportToFinish(
     );
 
     if (!options?.cached) {
-        // An account already imported never shows the overlay: its page says
-        // the catalog is ready, and waiting for the overlay cost 5 s each time.
-        const catalogReady = page.locator(
-            '.xtream-route-content[data-xtream-catalog-ready="true"]'
-        );
         try {
-            await overlay
-                .or(catalogReady)
-                .filter({ visible: true })
-                .first()
-                .waitFor({ state: 'visible', timeout: 5000 });
+            await overlay.waitFor({ state: 'visible', timeout: 5000 });
         } catch {
             // The overlay may already be gone, or not shown yet: it appears only
             // once the portal has answered, so the import status decides below.
@@ -2296,7 +2283,6 @@ export async function waitForXtreamImportToFinish(
     if (playlistId) {
         await waitForXtreamImportCompleted(page, playlistId);
     }
-    await openAuroraOnceReady(page);
 
     if (options?.cached) {
         await expect(page.locator('.xtream-route-content')).toHaveAttribute(

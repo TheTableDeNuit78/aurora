@@ -19,7 +19,6 @@ import {
     STALKER_METHOD,
 } from './stalker-portals.helpers';
 import { openAddPlaylist, openBarTab } from './workspace-bar.helpers';
-import { keepXtreamAccount } from './kept-account.helpers';
 export {
     STALKER_MOCK_SERVER,
     STALKER_PORTAL_URL,
@@ -104,16 +103,11 @@ export async function interceptPwaProviderRequests(page: Page): Promise<void> {
     });
 }
 
-/** An Xtream account, opened on Movies; by its form only on a server's page. */
 export async function addXtreamPortal(
     page: Page,
     title: string,
     identity: PwaMockIdentity
 ): Promise<void> {
-    const { username, password } = identity;
-    const serverUrl = XTREAM_MOCK_SERVER;
-    if (await keepXtreamAccount(page, { title, serverUrl, username, password }))
-        return;
     await openAddPlaylistDialog(page);
     const dialog = page.locator('mat-dialog-container');
     await dialog.getByRole('radio', { name: /Xtream credentials/i }).click();
@@ -297,13 +291,9 @@ async function barLabel(page: Page, tab: 'M3U' | 'ACCOUNTS'): Promise<string> {
  * field filled before that loses the focus to it, mid-typing (seen on
  * 29 Nov 2026 at 05:19: the EPG address typed into the title). The Electron
  * twin waits the same way (electron-test-fixtures.ts, `openSourceEditor`).
- * Open first: Material starts that transition on the frame after it attaches
- * the dialog; before it, no animation runs yet, and there is none to wait for.
  */
 export async function settleDialog(dialog: Locator): Promise<void> {
     await expect(dialog).toBeVisible();
-    await expect(dialog).toHaveClass(/(^|\s)mdc-dialog--open(\s|$)/);
-    await expect(dialog).not.toHaveClass(/mdc-dialog--opening/);
     await dialog.evaluate(async (element) => {
         await Promise.all(
             element

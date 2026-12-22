@@ -144,7 +144,7 @@ describe('the engine: nothing applied twice at start (3R-FIREBASE-ECOUTE-SANS-DO
         await t.runner.start();
         await settle();
         expect(t.runner.status().state).toBe('ready');
-        expect(t.open()).toBe(9);
+        expect(t.open()).toBe(8);
         // The start's read-back applied them, once.
         expect(t.apply).toHaveBeenCalledTimes(1);
         expect(t.apply.mock.calls[0][0].map((i) => i.key)).toEqual([

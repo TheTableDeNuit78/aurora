@@ -4,8 +4,6 @@
 // mock-up `notes/maquettes-appareils/maquettes/fiche-acteur.html` (Hugo, 7 Dec
 // 2026 at 19:53, #2170: « fait les autres ecrans de telephone »).
 
-@use '../../../../styles/tight-lines';
-
 // ============================================================================
 // A phone held upright — the shell's `TOUCH_PHONE_MEDIA`
 // ============================================================================
@@ -147,11 +145,11 @@
         grid-column: 2;
         grid-row: 4;
         margin: 4px 0 0;
-        @include tight-lines.whole-tails(1.08);
         overflow: hidden;
         overflow-wrap: anywhere;
         font-size: 28px;
         letter-spacing: -0.02em;
+        line-height: 1.08;
         -webkit-line-clamp: 2;
         -webkit-box-orient: vertical;
     }
@@ -397,7 +395,7 @@
         overflow: hidden;
         overflow-wrap: anywhere;
         font-size: 14px;
-        @include tight-lines.whole-tails(1.15);
+        line-height: 1.15;
         -webkit-line-clamp: 3;
         -webkit-box-orient: vertical;
     }

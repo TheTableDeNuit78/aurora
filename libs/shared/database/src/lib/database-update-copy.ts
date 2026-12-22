@@ -54,7 +54,6 @@ export const OWN_TABLES: ReadonlySet<string> = new Set([
     'heard_french_kept',
     'heard_french_link',
     'heard_french_taken',
-    'heard_french_tracks',
     'history_local_records',
     'history_server_clocks',
     'history_server_receipts',
@@ -68,8 +67,6 @@ export const OWN_TABLES: ReadonlySet<string> = new Set([
 
 const OUTBOX = BACKUP_OUTBOX_TABLE;
 const APP_STATE = 'app_state';
-/** « This catalog was imported » (`xtream-import-status:<account>:<type>`). */
-const IMPORT_STATUS = 'xtream-import-status:%';
 
 /** FTS5 keeps its index in shadow tables: rebuilt, never copied. */
 const FTS_SHADOW = /^(content_title_fts|epg_programs_fts)_/;
@@ -347,13 +344,8 @@ function outboxSeq(connection: Database.Database): number {
 
 /**
  * « Reprendre tes données du … »: his tables back into a fresh base, column
- * by column as both know them (the copy may be of an older generation).
- *
- * The catalogue stays out of the copy, so the marks that say it was imported
- * stay out of the base (3R-REPRENDRE-DONNEES-CATALOGUE-F5): with them, Films
- * showed the one film a favourite named, and nothing loaded the others. Without
- * them each account is a new one: its catalogue is prepared at once
- * (`xtream-first-import-runtime.ts`), or imported when the account is opened.
+ * by column as both know them (the copy may be of an older generation). The
+ * catalogue comes back with the next refresh of each source.
  */
 export function restoreFromUpdateCopy(
     connection: Database.Database,
@@ -361,10 +353,8 @@ export function restoreFromUpdateCopy(
 ): void {
     const keys = connection.pragma('foreign_keys', { simple: true }) as number;
     connection.pragma('foreign_keys = OFF');
-    let attached = false;
+    connection.prepare('ATTACH DATABASE ? AS copy').run(copyPath);
     try {
-        connection.prepare('ATTACH DATABASE ? AS copy').run(copyPath);
-        attached = true;
         const columnsOf = (schema: string, table: string) =>
             (
                 connection.pragma(`${schema}.table_info(${quote(table)})`) as {
@@ -387,12 +377,8 @@ export function restoreFromUpdateCopy(
                 .map(quote)
                 .join(', ');
             if (!both) return;
-            const kept =
-                table === APP_STATE
-                    ? ` WHERE key NOT LIKE '${IMPORT_STATUS}'`
-                    : '';
             connection.exec(
-                `INSERT OR REPLACE INTO main.${quote(table)} (${both}) SELECT ${both} FROM copy.${quote(table)}${kept}`
+                `INSERT OR REPLACE INTO main.${quote(table)} (${both}) SELECT ${both} FROM copy.${quote(table)}`
             );
         };
         connection.transaction(() => {
@@ -411,8 +397,7 @@ export function restoreFromUpdateCopy(
             if (tables.includes(OUTBOX)) putBack(OUTBOX);
         })();
     } finally {
-        // A copy that is no base fails to attach: the keys come back on too.
-        if (attached) connection.exec('DETACH DATABASE copy');
+        connection.exec('DETACH DATABASE copy');
         connection.pragma(`foreign_keys = ${keys ? 'ON' : 'OFF'}`);
     }
 }

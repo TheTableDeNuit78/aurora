@@ -264,9 +264,7 @@ Remote playlist TLS certificates are validated by default. The
 renderer can persist a host-scoped invalid-certificate trust decision for a
 playlist or EPG source host. The `IPTVNATOR_ALLOW_INSECURE_TLS=1` escape hatch
 is only for explicitly trusted providers with invalid or self-signed
-certificates when the host-scoped UI path is not available. The sound relay's
-ffmpeg checks certificates too (9.1 does so by itself; the 6.1.1 before it took
-any), and the same variable is its only way out (`audio-relay-args.ts`).
+certificates when the host-scoped UI path is not available.
 
 ## Sensitive Diagnostic Logging
 

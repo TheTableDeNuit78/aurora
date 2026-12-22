@@ -50,26 +50,6 @@ describe('GroupManagementDialogComponent', () => {
         );
     });
 
-    // 3R-M3U-GROUPE-NOM-CHANGE-PAR-TITLECASE-F4 (20 Dec 2026).
-    it('writes each group as the list does', async () => {
-        const fixture = await create({
-            groups: [
-                { key: "Sports d'hiver", count: 3 },
-                { key: 'SPORT FR', count: 2 },
-            ],
-            hiddenGroupTitles: [],
-        });
-
-        expect(
-            Array.from(
-                (fixture.nativeElement as HTMLElement).querySelectorAll(
-                    '.group-name'
-                ),
-                (name) => name.textContent?.trim()
-            )
-        ).toEqual(["Sports d'hiver", 'SPORT FR']);
-    });
-
     // The parental lock left Aurora (Hugo, 17 Nov 2026 at 03:19): no relock
     // closes the editor, and saving returns the hidden groups only.
     it('saves the hidden groups only, with no lock list', async () => {

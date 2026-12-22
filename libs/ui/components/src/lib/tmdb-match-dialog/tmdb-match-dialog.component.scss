@@ -63,20 +63,6 @@
 
     margin: 12px 0;
 
-    // The chosen name turns bold: each button has the width of its bold name
-    // from the start, so none moves when another one is chosen.
-    button {
-        flex-direction: column;
-
-        &::after {
-            content: attr(data-label);
-            height: 0;
-            overflow: hidden;
-            visibility: hidden;
-            font-weight: 600;
-        }
-    }
-
     button:disabled {
         opacity: 0.45;
         cursor: default;

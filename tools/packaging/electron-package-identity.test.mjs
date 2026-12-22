@@ -61,46 +61,6 @@ const electronAfterPackSource = fs.readFileSync(
     join(currentDir, 'electron-after-pack.cjs'),
     'utf8'
 );
-// electron-builder's own collector over an installed package, with « files »
-// merged as the make merges them: the entry nx-electron adds last (its package
-// executor) over the ones of electron-builder.json.
-const collectPackageFiles = async (name, root, files) => {
-    const builderRequire = createRequire(require.resolve('electron-builder'));
-    const { doMergeConfigs } = builderRequire(
-        'app-builder-lib/out/util/config/config'
-    );
-    const { FileMatcher, getNodeModuleFileMatcher } = builderRequire(
-        'app-builder-lib/out/fileMatcher'
-    );
-    const { NodeModuleCopyHelper } = builderRequire(
-        'app-builder-lib/out/util/NodeModuleCopyHelper'
-    );
-    const config = doMergeConfigs([
-        { files: structuredClone(files) },
-        { files: ['!(**/*.+(js|css).map)'] },
-    ]);
-    const packager = {
-        appInfo: { type: 'commonjs' },
-        config,
-        debugLogger: { isEnabled: false },
-        getWorkspaceRoot: async () => currentDir,
-    };
-    const same = (text) => text;
-    const { patterns } = getNodeModuleFileMatcher(
-        currentDir,
-        currentDir,
-        same,
-        electronBuilderConfig.win,
-        packager
-    );
-    const matcher = new FileMatcher(root, currentDir, same, patterns);
-    const kept = await new NodeModuleCopyHelper(
-        matcher,
-        packager
-    ).collectNodeModules({ dir: root, name }, [], join('node_modules', name));
-    return kept.map((file) => file.slice(root.length + 1).replace(/\\/g, '/'));
-};
-
 test('the package identity does not expose the internal Electron backend project name', () => {
     assert.equal(electronBuilderConfig.productName, 'Aurora');
     assert.equal(electronBuilderConfig.extraMetadata?.name, 'iptvnator');
@@ -426,9 +386,51 @@ test('Windows targets only architectures better-sqlite3 ships a module for', () 
 test('the package carries one SQLite engine, the one it loads, and not its C sources', async () => {
     // electron-builder's own collector over the installed better-sqlite3: the
     // seven engines of other systems and the sources were 25.3 MB of the app.
+    const builderRequire = createRequire(require.resolve('electron-builder'));
+    const { doMergeConfigs } = builderRequire(
+        'app-builder-lib/out/util/config/config'
+    );
+    const { FileMatcher, getNodeModuleFileMatcher } = builderRequire(
+        'app-builder-lib/out/fileMatcher'
+    );
+    const { NodeModuleCopyHelper } = builderRequire(
+        'app-builder-lib/out/util/NodeModuleCopyHelper'
+    );
     const sqliteRoot = dirname(require.resolve('better-sqlite3/package.json'));
-    const collect = (files) =>
-        collectPackageFiles('better-sqlite3', sqliteRoot, files);
+    const collect = async (files) => {
+        // As the make merges them: the entry nx-electron adds last (its
+        // package executor) over the ones of electron-builder.json.
+        const config = doMergeConfigs([
+            { files: structuredClone(files) },
+            { files: ['!(**/*.+(js|css).map)'] },
+        ]);
+        const packager = {
+            appInfo: { type: 'commonjs' },
+            config,
+            debugLogger: { isEnabled: false },
+            getWorkspaceRoot: async () => currentDir,
+        };
+        const same = (text) => text;
+        const { patterns } = getNodeModuleFileMatcher(
+            currentDir,
+            currentDir,
+            same,
+            electronBuilderConfig.win,
+            packager
+        );
+        const matcher = new FileMatcher(sqliteRoot, currentDir, same, patterns);
+        const kept = await new NodeModuleCopyHelper(
+            matcher,
+            packager
+        ).collectNodeModules(
+            { dir: sqliteRoot, name: 'better-sqlite3' },
+            [],
+            join('node_modules', 'better-sqlite3')
+        );
+        return kept.map((file) =>
+            file.slice(sqliteRoot.length + 1).replace(/\\/g, '/')
+        );
+    };
 
     const kept = await collect(electronBuilderConfig.files);
     assert.deepEqual(
@@ -447,216 +449,6 @@ test('the package carries one SQLite engine, the one it loads, and not its C sou
     const all = await collect(['!**/*.map']);
     assert.ok(all.includes('prebuilds/linux-x64.node'));
     assert.ok(all.includes('deps/sqlite3/sqlite3.c'));
-});
-
-// What Aurora's Node side asks for by name (webpack's externals of the main
-// process, its preload and its workers), and `ms`, declared for `debug`
-// (issue #1103). Every other dependency of package.json is compiled into the
-// screens or into a worker.
-const LOADED_BY_NODE = [
-    '@noble/hashes',
-    'axios',
-    'better-sqlite3',
-    'drizzle-orm',
-    'electron-conf',
-    'ffmpeg-static',
-    'iptv-playlist-parser',
-    'ms',
-    'proxy-from-env',
-];
-
-/** The folder of a package, found as Node finds it from another one. */
-function installedRoot(name, fromDir) {
-    for (let dir = fromDir; ; dir = dirname(dir)) {
-        const root = join(dir, 'node_modules', name);
-        if (fs.existsSync(join(root, 'package.json'))) {
-            return fs.realpathSync(root);
-        }
-        if (dirname(dir) === dir) {
-            return null;
-        }
-    }
-}
-
-test('the package leaves out what only the screens use, and keeps all Node loads', async () => {
-    // Measured in win-unpacked, 22 Dec 2026: 72 packages of 126 that nothing
-    // loads, 77.6 MB and 10,493 files (Shaka, hls.js, Angular, date-fns…),
-    // already compiled into web/ and hosted-pwa/.
-    const workspace = join(currentDir, '..', '..');
-    const direct = Object.keys(packageMetadata.dependencies);
-    for (const name of LOADED_BY_NODE) {
-        assert.ok(direct.includes(name), `${name} must stay a dependency`);
-    }
-    const shipped = async (name, root) =>
-        (await collectPackageFiles(name, root, electronBuilderConfig.files))
-            .length > 0;
-
-    // A new dependency has to say its side: in LOADED_BY_NODE, or left out by
-    // « files » in electron-builder.json.
-    const wrong = [];
-    for (const name of direct) {
-        const root = installedRoot(name, workspace);
-        assert.ok(root, `${name} is not installed`);
-        if ((await shipped(name, root)) !== LOADED_BY_NODE.includes(name)) {
-            wrong.push(name);
-        }
-    }
-    assert.deepEqual(wrong, []);
-
-    // No filter takes a package one of them needs, however deep.
-    const seen = new Set();
-    const queue = LOADED_BY_NODE.map((name) => [name, workspace]);
-    while (queue.length > 0) {
-        const [name, fromDir] = queue.pop();
-        const root = installedRoot(name, fromDir);
-        if (!root || seen.has(root)) {
-            continue;
-        }
-        seen.add(root);
-        assert.ok(await shipped(name, root), `${name} (from ${fromDir})`);
-        const manifest = JSON.parse(
-            fs.readFileSync(join(root, 'package.json'), 'utf8')
-        );
-        for (const dependency of Object.keys(manifest.dependencies ?? {})) {
-            queue.push([dependency, root]);
-        }
-    }
-    assert.ok(seen.size > LOADED_BY_NODE.length);
-});
-
-test("the package carries Aurora's languages of Electron, and only them", () => {
-    // Electron comes with 55 of them (47 MB); Aurora speaks two.
-    const spoken = fs
-        .readdirSync(join(currentDir, '..', '..', 'apps/web/src/assets/i18n'))
-        .map((file) => file.replace(/\.json$/, ''))
-        .sort();
-    const kept = electronBuilderConfig.electronLanguages;
-    assert.deepEqual(kept.map((name) => name.split('-')[0]).sort(), spoken);
-    // A name Electron does not have would leave the app without it.
-    const locales = join(dirname(require('electron')), 'locales');
-    for (const name of kept) {
-        assert.ok(fs.existsSync(join(locales, `${name}.pak`)), name);
-    }
-});
-
-test('the workers ship without their source maps, where Aurora looks for them', () => {
-    const builderRequire = createRequire(require.resolve('electron-builder'));
-    const { getFileMatchers } = builderRequire(
-        'app-builder-lib/out/fileMatcher'
-    );
-    const resources = join(currentDir, 'resources');
-    const workspace = join(currentDir, '..', '..');
-    const matchers = getFileMatchers(
-        electronBuilderConfig,
-        'extraResources',
-        resources,
-        {
-            macroExpander: (text) => text,
-            customBuildOptions: electronBuilderConfig.win,
-            globalOutDir: join(workspace, 'dist', 'executables'),
-            defaultSrc: workspace,
-        }
-    );
-    const workers = join('dist', 'apps', 'electron-backend', 'workers');
-    const matcher = matchers.find(
-        ({ from }) => from === join(workspace, workers)
-    );
-    assert.ok(matcher);
-    assert.equal(matcher.to, join(resources, workers));
-    const ships = (file) =>
-        matcher.createFilter()(join(matcher.from, file), {
-            isDirectory: () => false,
-        });
-    assert.equal(ships('database.worker.js'), true);
-    assert.equal(ships('database.worker.js.map'), false);
-});
-
-test("the exe takes the phone's screens from the desktop's build", async () => {
-    // The second Angular build was 48 s of the 117 s of an exe (21 Dec 2026).
-    const targets = electronProjectConfig.targets;
-    for (const target of [targets.make, targets.package]) {
-        assert.ok(target.dependsOn.includes('web:hosted-from-build'));
-        assert.ok(!target.dependsOn.includes('web:build-hosted'));
-    }
-    // The copy is right as long as both compile the same thing: only the base
-    // may differ, and the two options `pwa` writes at the builder's defaults.
-    const web = JSON.parse(
-        fs.readFileSync(
-            join(currentDir, '..', '..', 'apps', 'web', 'project.json'),
-            'utf8'
-        )
-    ).targets;
-    assert.deepEqual(web['hosted-from-build'].dependsOn, ['build']);
-    assert.equal(web.build.defaultConfiguration, 'production');
-    const { baseHref: desktopBase, ...desktop } =
-        web.build.configurations.production;
-    const {
-        baseHref: phoneBase,
-        extractLicenses,
-        sourceMap,
-        ...phone
-    } = web.build.configurations.pwa;
-    assert.deepEqual(phone, desktop);
-    assert.deepEqual(
-        [desktopBase, phoneBase, extractLicenses, sourceMap],
-        ['./', '/', true, false]
-    );
-
-    const { buildHostedPwaFromWeb } = await import('./hosted-pwa-from-web.mjs');
-    const dir = fs.mkdtempSync(join(os.tmpdir(), 'aurora-hosted-pwa-'));
-    const webDir = join(dir, 'web');
-    const hostedDir = join(dir, 'hosted-pwa');
-    const page = (base) => `<head><base href="${base}"/></head>`;
-    const write = (file, text) => {
-        fs.mkdirSync(dirname(file), { recursive: true });
-        fs.writeFileSync(file, text);
-    };
-    try {
-        write(join(webDir, 'index.html'), page('./'));
-        write(join(webDir, 'main-AbCd_1-2.js'), 'main');
-        write(join(webDir, 'assets', 'i18n', 'fr.json'), '{}');
-        write(join(webDir, '3rdpartylicenses.txt'), 'licenses');
-        write(join(hostedDir, 'browser', 'main-OLD.js'), 'yesterday');
-        buildHostedPwaFromWeb(webDir, hostedDir);
-        const read = (...file) =>
-            fs.readFileSync(join(hostedDir, ...file), 'utf8');
-        assert.deepEqual(fs.readdirSync(hostedDir).sort(), [
-            '3rdpartylicenses.txt',
-            'browser',
-        ]);
-        assert.deepEqual(fs.readdirSync(join(hostedDir, 'browser')).sort(), [
-            'assets',
-            'index.html',
-            'main-AbCd_1-2.js',
-        ]);
-        assert.equal(read('browser', 'index.html'), page('/'));
-        assert.equal(read('browser', 'main-AbCd_1-2.js'), 'main');
-        assert.equal(read('browser', 'assets', 'i18n', 'fr.json'), '{}');
-        // The desktop's own page keeps its base.
-        assert.equal(
-            fs.readFileSync(join(webDir, 'index.html'), 'utf8'),
-            page('./')
-        );
-
-        // Another build in that folder: refused, and nothing is touched.
-        write(join(webDir, 'index.html'), page('/'));
-        assert.throws(
-            () => buildHostedPwaFromWeb(webDir, hostedDir),
-            /is not the desktop build/
-        );
-        write(join(webDir, 'index.html'), page('./'));
-        fs.renameSync(
-            join(webDir, 'main-AbCd_1-2.js'),
-            join(webDir, 'main.js')
-        );
-        assert.throws(
-            () => buildHostedPwaFromWeb(webDir, hostedDir),
-            /not a production build/
-        );
-        assert.equal(read('browser', 'index.html'), page('/'));
-    } finally {
-        fs.rmSync(dir, { recursive: true, force: true });
-    }
 });
 
 test('playlist file associations are registered with the operating system', () => {
@@ -965,15 +757,6 @@ test('a package carries no embedded MPV native folder', async () => {
             );
             fs.mkdirSync(engines, { recursive: true });
             fs.writeFileSync(join(engines, 'win32-x64.node'), 'engine');
-            // And the ffmpeg of the sound relay.
-            const ffmpeg = join(
-                resourceDir,
-                'app.asar.unpacked',
-                'node_modules',
-                'ffmpeg-static'
-            );
-            fs.mkdirSync(ffmpeg, { recursive: true });
-            fs.writeFileSync(join(ffmpeg, 'ffmpeg.exe'), 'ffmpeg');
 
             await afterPack({
                 electronPlatformName: platform,

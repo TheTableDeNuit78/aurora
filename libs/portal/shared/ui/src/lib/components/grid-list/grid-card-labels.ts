@@ -2,7 +2,6 @@ import type { PortalSeriesBadge } from '@iptvnator/portal/shared/util';
 import {
     cardTitleTranslation,
     categoryLanguageShown,
-    isLabelledHeardFrench,
     isNewTitle,
     type TitleCountries,
     titleDisplay,
@@ -223,9 +222,8 @@ export interface GridCardLabelItem extends GridCardLabelSource {
  * object (the translated « untitled » after a language switch), the account's
  * countries that changed (its list read, another language), another name
  * for its category (the page's `categoryNames`), a sheet just opened
- * (`isOpened`, idée 22), a French name TMDB just gave (C144 a,
- * `cardTitleTranslation`: a signal, so the card follows it), or « FR » for a
- * title just heard in French (`isLabelledHeardFrench`, a signal too).
+ * (`isOpened`, idée 22), or a French name TMDB just gave (C144 a,
+ * `cardTitleTranslation`: a signal, so the card follows it).
  */
 export function createGridCardLabelReader<T extends GridCardLabelItem>(
     countries: () => TitleCountries | null,
@@ -240,7 +238,6 @@ export function createGridCardLabelReader<T extends GridCardLabelItem>(
             readonly categoryName: string | null;
             readonly opened: boolean;
             readonly french: string | null;
-            readonly heard: boolean;
             readonly labels: GridCardLabels;
         }
     >();
@@ -253,15 +250,13 @@ export function createGridCardLabelReader<T extends GridCardLabelItem>(
                 : (categoryNames()?.get(String(category)) ?? null);
         const opened = isOpened(item);
         const french = cardTitleTranslation(title);
-        const heard = isLabelledHeardFrench(title);
         const cached = cache.get(item);
         if (
             cached?.title === title &&
             cached.countries === shown &&
             cached.categoryName === categoryName &&
             cached.opened === opened &&
-            cached.french === french &&
-            cached.heard === heard
+            cached.french === french
         )
             return cached.labels;
         const labels = gridCardLabels(
@@ -278,7 +273,6 @@ export function createGridCardLabelReader<T extends GridCardLabelItem>(
             categoryName,
             opened,
             french,
-            heard,
             labels,
         });
         return labels;

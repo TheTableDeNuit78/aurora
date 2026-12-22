@@ -1,3 +1,4 @@
+import { TitleCasePipe } from '@angular/common';
 import {
     ChangeDetectionStrategy,
     Component,
@@ -45,6 +46,7 @@ interface GroupWithSelection extends GroupManagementDialogGroup {
         MatButtonModule,
         MatCheckboxModule,
         MatIconModule,
+        TitleCasePipe,
         TranslatePipe,
     ],
     templateUrl: './group-management-dialog.component.html',

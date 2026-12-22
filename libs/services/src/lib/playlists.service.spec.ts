@@ -1063,10 +1063,6 @@ describe('PlaylistsService', () => {
             ),
         };
         testWindow.electron = undefined;
-        // The Stalker migration ran at start-up, as in the app: on this
-        // one-row cursor (no continue) it would throw, and RxJS rethrows that
-        // in a timer that lands in whichever test runs then.
-        localStorage.setItem(STALKER_PLAYLIST_METADATA_MIGRATION_FLAG, '1');
         const service = createService(dbService);
 
         await expect(
@@ -1111,8 +1107,6 @@ describe('PlaylistsService', () => {
             ),
         };
         testWindow.electron = undefined;
-        // The Stalker migration ran at start-up (see the test above).
-        localStorage.setItem(STALKER_PLAYLIST_METADATA_MIGRATION_FLAG, '1');
         const service = createService(dbService);
 
         const result = await firstValueFrom(
@@ -1156,8 +1150,6 @@ describe('PlaylistsService', () => {
             ),
         };
         testWindow.electron = undefined;
-        // The Stalker migration ran at start-up (see the guarded tests above).
-        localStorage.setItem(STALKER_PLAYLIST_METADATA_MIGRATION_FLAG, '1');
         const service = createService(dbService);
 
         const result = await firstValueFrom(

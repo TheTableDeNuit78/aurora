@@ -414,53 +414,6 @@ describe('WebVideoControlsAdapter (commands & edge branches)', () => {
         });
     });
 
-    describe('the picture format (3R-FORMAT-IMAGE-LECTEUR-F1)', () => {
-        const shown = (video: HTMLVideoElement) =>
-            video.dataset['pictureFormat'];
-
-        it('starts whole, draws the format chosen, and says it', () => {
-            const video = createVideo();
-            adapter.attach(video);
-            expect(adapter.capabilities().aspectRatio).toBe(true);
-            expect(adapter.state().aspectRatio).toBe('no');
-            expect(shown(video)).toBeUndefined();
-
-            adapter.commands.setAspectRatio('cover');
-            expect(adapter.state().aspectRatio).toBe('cover');
-            expect(shown(video)).toBe('cover');
-
-            // One it does not know: the picture stays as it is.
-            adapter.commands.setAspectRatio('21:9');
-            expect(adapter.state().aspectRatio).toBe('cover');
-            expect(shown(video)).toBe('cover');
-        });
-
-        it('keeps it when the source starts again, drops it with the player', () => {
-            const video = createVideo();
-            adapter.attach(video);
-            adapter.commands.setAspectRatio('fill');
-            video.dispatchEvent(new Event('emptied'));
-            video.dispatchEvent(new Event('loadedmetadata'));
-            expect(shown(video)).toBe('fill');
-
-            adapter.detach();
-            expect(shown(video)).toBeUndefined();
-            adapter.attach(video);
-            expect(adapter.state().aspectRatio).toBe('no');
-        });
-
-        it('says the shape of the picture once the element knows it', () => {
-            const video = createVideo();
-            adapter.attach(video);
-            expect('pictureRatio' in adapter.state()).toBe(false);
-
-            Object.defineProperty(video, 'videoWidth', { value: 1440 });
-            Object.defineProperty(video, 'videoHeight', { value: 1080 });
-            video.dispatchEvent(new Event('resize'));
-            expect(adapter.state().pictureRatio).toBeCloseTo(4 / 3);
-        });
-    });
-
     it('normalizes a zero duration to null', () => {
         adapter.attach(createVideo({ duration: 0 }), { isLive: () => false });
         expect(adapter.state().durationSeconds).toBeNull();

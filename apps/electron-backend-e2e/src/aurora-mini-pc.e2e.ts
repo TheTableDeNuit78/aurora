@@ -10,7 +10,6 @@ import {
     goToDashboard,
     launchElectronApp,
     addXtreamPortal,
-    openOldAddress,
     resetMockServers,
     test,
     waitForXtreamWorkspaceReady,
@@ -21,7 +20,6 @@ import {
     fetchXtreamVodFixture,
 } from './portal-mock-fixtures';
 import {
-    fulfillRange,
     routePlayableStreams,
     startAndConfirmPlayback,
 } from './playable-stream-fixture';
@@ -30,7 +28,6 @@ import {
     expectPageHidden,
     showRealWindowState,
 } from './real-window-state.fixture';
-import { makeFilmWithSound } from './sound-film.fixture';
 import {
     configureLiveFormat,
     expectLiveFormatPlaying,
@@ -254,24 +251,14 @@ async function pull(
     await page.mouse.up();
 }
 
-/**
- * The film to the mini of frame 1: played in its page, left by the bar.
- * `film`: another one than the silent clip of `routePlayableStreams`.
- */
+/** The film to the mini of frame 1: played in its page, left by the bar. */
 async function filmInTheMini(
     page: Page,
-    request: APIRequestContext,
-    film?: Buffer
+    request: APIRequestContext
 ): Promise<void> {
     const vod = await fetchXtreamVodFixture(request, credentials);
     await page.setViewportSize({ width: 1600, height: 900 });
     await routePlayableStreams(page);
-    if (film) {
-        await page.route(
-            (url) => url.pathname.startsWith('/movie/'),
-            (route) => fulfillRange(route, film, 'video/webm')
-        );
-    }
     await addXtreamPortal(page);
     await waitForXtreamWorkspaceReady(page);
     await playFirstFilm(page, vod.categoryName);
@@ -564,7 +551,7 @@ test.describe("The PC's mini-player (4b-1)", () => {
         }
     });
 
-    test('a channel of Direct left while it plays: its programme on air, the channel, the « Direct » pill; played again, left, then Direct again: its guide on the programme on air, the bar with its guide button', async ({
+    test('a channel of Direct left while it plays: its programme on air, the channel, the « Direct » pill', async ({
         dataDir,
         request,
     }) => {
@@ -648,77 +635,12 @@ test.describe("The PC's mini-player (4b-1)", () => {
             await miniPart(page, 'mini-close').click();
             await expect(page.locator('video')).toHaveCount(0);
             await expect(page).toHaveURL(/\/workspace\/dashboard$/);
-
-            // 3R-DIRECT-RETOUR-BANDE-GUIDE-VIDE-F4 and
-            // 3R-DIRECT-RETOUR-BOUTON-GUIDE-PARTI-F4 (Hugo, 20 Dec 2026): the
-            // page kept aside came back with its guide strip at the far left,
-            // empty, and without the bar's guide button. Its own test before,
-            // from the same portal and channel: here the channel is played
-            // again, one launch less (the hunt for tests, 22 Dec 2026).
-            await page.getByTestId('bar-tab-live').click();
-            const otherCategoryId = await page
-                .locator('app-workspace-context-panel .category-item:visible')
-                .filter({ hasText: LIVE_OTHER_CATEGORY })
-                .first()
-                .getAttribute('data-category-id');
-            await clickCategoryByNameExact(page, fixture.categoryName);
-            await expect(row).toBeVisible({ timeout: 20_000 });
-            await row.click();
-            await expectLiveFormatPlaying(page, 'html5');
-            await markVideo(page, '.video-player video');
-
-            const onAir = page.locator(
-                'app-live-stream-layout app-epg-timeline .epg-timeline__block.is-now'
-            );
-            const guideButton = page.getByTestId('xtream-epg-guide');
-            await expect(onAir).toBeInViewport({ ratio: 0.5 });
-            await expect(guideButton).toBeEnabled();
-
-            // Back by the bar's own tab, then by « Agrandir ».
-            for (const back of [
-                () => page.getByTestId('bar-tab-live').click(),
-                () => miniPart(page, 'mini-expand').click(),
-            ]) {
-                await goToDashboard(page);
-                await expect(mini).toBeVisible();
-                await expect(guideButton).toHaveCount(0);
-                await back();
-                await expect(mini).toHaveCount(0);
-                await expectSameVideoPlaying(page);
-                await expect(guideButton).toBeEnabled();
-                await expect(onAir).toBeInViewport({ ratio: 0.5 });
-            }
-            // Another page of Direct opened meanwhile, its own guide button
-            // on the bar: leaving it never takes the button of the page
-            // kept aside (the exe did, 15:09: the tab opened a second page).
-            const address = new URL(page.url()).pathname;
-            const direct = address.slice(
-                address.indexOf('/workspace'),
-                address.lastIndexOf('/live') + '/live'.length
-            );
-            await goToDashboard(page);
-            await expect(mini).toBeVisible();
-            await openOldAddress(page, `${direct}/${otherCategoryId}`);
-            await expect(guideButton).toBeVisible();
-            await expect(mini).toBeVisible();
-            await miniPart(page, 'mini-expand').click();
-            await expect(mini).toHaveCount(0);
-            await expectSameVideoPlaying(page);
-            await expect(guideButton).toBeEnabled();
-            await expect(onAir).toBeInViewport({ ratio: 0.5 });
-            await page.screenshot({
-                path: test.info().outputPath('direct-retour-1600.png'),
-            });
-
-            // The button opens the guide, as before the page was left.
-            await guideButton.click();
-            await expect(page.locator('app-epg-guide')).toBeVisible();
         } finally {
             await closeElectronApp(app);
         }
     });
 
-    test('Aurora reduced: the mini goes out of the app, over the other windows, and plays on; reduced again, ✕ in the little window stops the film, no mini left', async ({
+    test('Aurora reduced: the mini goes out of the app, over the other windows, and plays on', async ({
         dataDir,
         request,
     }) => {
@@ -844,69 +766,33 @@ test.describe("The PC's mini-player (4b-1)", () => {
             await gone;
             await expect(miniPart(page, 'mini-desktop')).toBeVisible();
             await expectSameVideoPlaying(page);
+        } finally {
+            await closeElectronApp(app);
+        }
+    });
 
-            // Reduced again, then ✕ in the little window: the film stops, no
-            // mini left. Its own test before, from the same film in the mini:
-            // one launch less (the hunt for tests, 22 Dec 2026).
-            const again = await reduceAurora(app);
-            const closed = again.waitForEvent('close');
-            await floatPart(again, 'mini-float-close').click();
-            await closed;
+    test('Aurora reduced, then ✕ in the little window: the film stops, no mini left', async ({
+        dataDir,
+        request,
+    }) => {
+        test.setTimeout(240_000);
+        await resetMockServers(request, ['xtream']);
+        const app = await launchElectronApp(dataDir);
+
+        try {
+            const page = app.mainWindow;
+            await filmInTheMini(page, request);
+            const float = await reduceAurora(app);
+
+            const gone = float.waitForEvent('close');
+            await floatPart(float, 'mini-float-close').click();
+            await gone;
             await expect(page.locator('app-portal-inline-player')).toHaveCount(
                 0,
                 { timeout: 10_000 }
             );
             await expect(page.locator('video')).toHaveCount(0);
             await expect(miniPart(page, 'mini-desktop')).toHaveCount(0);
-        } finally {
-            await closeElectronApp(app);
-        }
-    });
-
-    // Chromium, its page hidden, stops a film nobody has heard, and after
-    // 10 s drops the picture of one that has a sound — unless it was drawn
-    // in the last 5 s (`WebMediaPlayerImpl::ShouldPausePlaybackWhenHidden`,
-    // `DisableVideoTrackIfNeeded`). The little window draws it: at once, and
-    // again while it is paused (`MINI_FLOAT_REDRAW_MS`).
-    test('Aurora reduced, a muted film paused past the tenth second in the little window: its picture goes on with its sound', async ({
-        dataDir,
-        request,
-    }) => {
-        test.setTimeout(240_000);
-        await resetMockServers(request, ['xtream']);
-        const film = makeFilmWithSound();
-        const app = await launchElectronApp(dataDir);
-
-        try {
-            const page = app.mainWindow;
-            // Never heard: the volume kept from the last time is 0.
-            await page.evaluate(() => localStorage.setItem('volume', '0'));
-            await filmInTheMini(page, request, film);
-            const video = () =>
-                page.evaluate(() => {
-                    const own = document.querySelector<HTMLVideoElement>(
-                        'video[data-e2e-mini="same"]'
-                    );
-                    return { paused: own?.paused, muted: own?.muted };
-                });
-            await expect.poll(video).toEqual({ paused: false, muted: true });
-            const shown = await twoSecondsPlayed(page);
-            expect(shown.frames).toBeGreaterThan(0);
-
-            const float = await reduceAurora(app);
-            await expect.poll(video).toEqual({ paused: false, muted: true });
-
-            // Paused across Chromium's tenth second, then played.
-            const toggle = floatPart(float, 'mini-float-toggle');
-            await toggle.click();
-            await expect.poll(async () => (await video()).paused).toBe(true);
-            // eslint-disable-next-line playwright/no-wait-for-timeout -- nothing on the page tells when Chromium has looked: its 10 s, and 2 more
-            await page.waitForTimeout(12_000);
-            await toggle.click();
-            await expect.poll(async () => (await video()).paused).toBe(false);
-            const again = await twoSecondsPlayed(page);
-            expect(again.rate).toBeGreaterThan(shown.rate / 2);
-            await expectSameVideoPlaying(page);
         } finally {
             await closeElectronApp(app);
         }

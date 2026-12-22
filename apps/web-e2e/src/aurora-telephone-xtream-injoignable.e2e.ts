@@ -1,4 +1,4 @@
-import type { Page, Route } from '@playwright/test';
+import type { Page } from '@playwright/test';
 import { expect, test } from './fixtures';
 import { configureMockProviderBackend } from './provider-target-route';
 import {
@@ -48,13 +48,14 @@ const TECHNIQUE = [
 ];
 
 /**
- * Chaque bandeau ouvert, relevé neuf à chaque chargement de la page (un
- * bandeau neuf chasse le précédent : un relevé ponctuel en raterait).
+ * Chaque bandeau ouvert, relevé dès maintenant et après chaque chargement de
+ * la page (un bandeau neuf chasse le précédent : un relevé ponctuel en
+ * raterait).
  */
 async function releverLesBandeaux(
     page: Page
 ): Promise<() => Promise<string[]>> {
-    await page.addInitScript(() => {
+    const relever = () => {
         const vus = new Map<Element, string>();
         (window as unknown as { bandeaux: Map<Element, string> }).bandeaux =
             vus;
@@ -68,7 +69,9 @@ async function releverLesBandeaux(
             subtree: true,
             characterData: true,
         });
-    });
+    };
+    await page.addInitScript(relever);
+    await page.evaluate(relever);
     return () =>
         page.evaluate(() => [
             ...(
@@ -108,16 +111,12 @@ async function unSeulBandeauEnMotsSimples(
         for (const technique of TECHNIQUE) expect(vu).not.toContain(technique);
 }
 
-/** Le compte ajouté et le français, une fois par essai ; rend l'adresse de Films. */
-async function ajouterLeCompte(page: Page): Promise<string> {
+/** Films ouvert en français, la 1re carte visible. */
+async function ouvrirFilms(page: Page) {
     await addXtreamPortal(page, COMPTE);
     await page.evaluate((cle) => localStorage.setItem(cle, 'fr'), LANGUE);
-    return `${page.url().replace(/\/vod.*$/, '')}/vod`;
-}
-
-/** Films (son adresse) chargé, une séance neuve ; sa 1re carte visible. */
-async function ouvrirFilms(page: Page, films: string) {
-    await page.goto(films);
+    const base = page.url().replace(/\/vod.*$/, '');
+    await page.goto(`${base}/vod`);
     await expect(page.locator('html')).toHaveAttribute('lang', /^fr/);
     const carte = page.locator('app-grid-list mat-card').first();
     await expect(carte).toBeVisible({ timeout: 20_000 });
@@ -147,118 +146,109 @@ test.describe('@telephone un fournisseur Xtream qui ne répond plus', () => {
         isMobile: true,
     });
 
-    test('le fournisseur ne répond pas, un film touché : un seul bandeau, en mots simples, pour les trois corps du PC', async ({
-        page,
-    }) => {
-        test.setTimeout(150_000);
-        const films = await ajouterLeCompte(page);
-        const bandeaux = await releverLesBandeaux(page);
+    // Les corps que le PC écrit quand le fournisseur tombe, en 200 à une
+    // requête (web-backend-app.ts, route /xtream).
+    for (const [cas, corps] of [
+        [
+            'le fournisseur ne laisse entrer aucune connexion',
+            {
+                message: 'Bad Gateway (ECONNREFUSED)',
+                status: 502,
+                code: 'ECONNREFUSED',
+            },
+        ],
+        [
+            'le PC ne trouve pas le nom du fournisseur',
+            { message: 'Provider URL host could not be resolved', status: 400 },
+        ],
+        [
+            'le fournisseur ne répond pas à temps',
+            {
+                message: 'Bad Gateway (ECONNABORTED)',
+                status: 502,
+                code: 'ECONNABORTED',
+            },
+        ],
+        [
+            'la garde du PC a sauté le fournisseur',
+            {
+                message: `Portal ${MOCK_SERVER} is not responding; skipped after repeated connection failures`,
+                status: 503,
+            },
+        ],
+    ] as const) {
+        test(`${cas}, un film touché : un seul bandeau, en mots simples`, async ({
+            page,
+        }) => {
+            const carte = await ouvrirFilms(page);
+            const bandeaux = await releverLesBandeaux(page);
 
-        // Les corps que le PC écrit quand le fournisseur tombe, en 200 à une
-        // requête (web-backend-app.ts, route /xtream). Un nom introuvable suit
-        // le chemin d'ECONNREFUSED (host-unreachable.util.spec.ts).
-        for (const [cas, corps] of [
-            [
-                'le fournisseur ne laisse entrer aucune connexion',
-                {
-                    message: 'Bad Gateway (ECONNREFUSED)',
-                    status: 502,
-                    code: 'ECONNREFUSED',
-                },
-            ],
-            [
-                'le fournisseur ne répond pas à temps',
-                {
-                    message: 'Bad Gateway (ECONNABORTED)',
-                    status: 502,
-                    code: 'ECONNABORTED',
-                },
-            ],
-            [
-                'la garde du PC a sauté le fournisseur',
-                {
-                    message: `Portal ${MOCK_SERVER} is not responding; skipped after repeated connection failures`,
-                    status: 503,
-                },
-            ],
-        ] as const) {
-            await test.step(`${cas}, un film touché : un seul bandeau, en mots simples`, async () => {
-                const carte = await ouvrirFilms(page, films);
-
-                const tomber = (route: Route) => route.fulfill({ json: corps });
-                await page.route('**/localhost:3000/xtream**', tomber);
-                await carte.click();
-                await page.waitForURL(/\/vod\/[^/]+\/[^/]+/, {
-                    timeout: 15_000,
-                });
-
-                await unSeulBandeauEnMotsSimples(page, bandeaux);
-                await page.unroute('**/localhost:3000/xtream**', tomber);
-            });
-        }
-    });
-
-    test("le fournisseur répond par une erreur, puis le PC refuse d'enregistrer son adresse : un seul bandeau à chaque fois, en mots simples", async ({
-        page,
-    }) => {
-        test.setTimeout(120_000);
-        const films = await ajouterLeCompte(page);
-        const bandeaux = await releverLesBandeaux(page);
-
-        // 3R-TEL-XTREAM-ERREUR-FOURNISSEUR-MUETTE-F5 (la 5, 11 déc. 2026) : le
-        // fournisseur a RÉPONDU, par une erreur (503) ; le PC le dit dans les
-        // mots du PC de bureau (provider-error.ts, xtreamProviderErrorBody).
-        // Avant, aucun bandeau au téléphone, là où le PC le dit.
-        await test.step('le fournisseur répond par une erreur, un film touché : un seul bandeau, en mots simples', async () => {
-            const carte = await ouvrirFilms(page, films);
-
-            const repondreUneErreur = (route: Route) =>
-                route.fulfill({
-                    json: {
-                        message:
-                            'Provider answered this request with an error (503)',
-                        status: 503,
-                    },
-                });
-            await page.route('**/localhost:3000/xtream**', repondreUneErreur);
+            await page.route('**/localhost:3000/xtream**', (route) =>
+                route.fulfill({ json: corps })
+            );
             await carte.click();
             await page.waitForURL(/\/vod\/[^/]+\/[^/]+/, { timeout: 15_000 });
-
-            const capture = 'bandeau-xtream-erreur-503.png';
-            try {
-                await unSeulBandeauEnMotsSimples(
-                    page,
-                    bandeaux,
-                    'Ton fournisseur n’a pas pu répondre à cette demande',
-                    capture
-                );
-            } catch (erreur) {
-                // L'écran sans le bandeau attendu (l'« avant » de l'ancien code).
-                await page.screenshot({
-                    path: test.info().outputPath(capture),
-                });
-                throw erreur;
-            }
-            await page.unroute('**/localhost:3000/xtream**', repondreUneErreur);
-        });
-
-        await test.step("le PC refuse d'enregistrer l'adresse dont il ne trouve pas le nom : un seul bandeau, en mots simples", async () => {
-            const carte = await ouvrirFilms(page, films);
-            await carte.click();
-            await page.waitForURL(/\/vod\/[^/]+\/[^/]+/, { timeout: 15_000 });
-            const fiche = page.url();
-
-            // La fiche rechargée : le téléphone enregistre de nouveau l'adresse
-            // du fournisseur, et le PC la refuse (son nom introuvable).
-            await refuserLEnregistrement(page, {
-                message: 'Provider URL host could not be resolved',
-                status: 400,
-            });
-            await page.goto(fiche);
-            await expect(page.locator('html')).toHaveAttribute('lang', /^fr/);
 
             await unSeulBandeauEnMotsSimples(page, bandeaux);
         });
+    }
+
+    // 3R-TEL-XTREAM-ERREUR-FOURNISSEUR-MUETTE-F5 (la 5, 11 déc. 2026) : le
+    // fournisseur a RÉPONDU, par une erreur (503) ; le PC le dit dans les
+    // mots du PC de bureau (provider-error.ts, xtreamProviderErrorBody).
+    // Avant, aucun bandeau au téléphone, là où le PC le dit.
+    test('le fournisseur répond par une erreur, un film touché : un seul bandeau, en mots simples', async ({
+        page,
+    }) => {
+        const carte = await ouvrirFilms(page);
+        const bandeaux = await releverLesBandeaux(page);
+
+        await page.route('**/localhost:3000/xtream**', (route) =>
+            route.fulfill({
+                json: {
+                    message:
+                        'Provider answered this request with an error (503)',
+                    status: 503,
+                },
+            })
+        );
+        await carte.click();
+        await page.waitForURL(/\/vod\/[^/]+\/[^/]+/, { timeout: 15_000 });
+
+        const capture = 'bandeau-xtream-erreur-503.png';
+        try {
+            await unSeulBandeauEnMotsSimples(
+                page,
+                bandeaux,
+                'Ton fournisseur n’a pas pu répondre à cette demande',
+                capture
+            );
+        } catch (erreur) {
+            // L'écran sans le bandeau attendu (l'« avant » de l'ancien code).
+            await page.screenshot({ path: test.info().outputPath(capture) });
+            throw erreur;
+        }
+    });
+
+    test("le PC refuse d'enregistrer l'adresse dont il ne trouve pas le nom : un seul bandeau, en mots simples", async ({
+        page,
+    }) => {
+        const carte = await ouvrirFilms(page);
+        await carte.click();
+        await page.waitForURL(/\/vod\/[^/]+\/[^/]+/, { timeout: 15_000 });
+        const fiche = page.url();
+
+        // La fiche rechargée : le téléphone enregistre de nouveau l'adresse
+        // du fournisseur, et le PC la refuse (son nom introuvable).
+        await refuserLEnregistrement(page, {
+            message: 'Provider URL host could not be resolved',
+            status: 400,
+        });
+        const bandeaux = await releverLesBandeaux(page);
+        await page.goto(fiche);
+        await expect(page.locator('html')).toHaveAttribute('lang', /^fr/);
+
+        await unSeulBandeauEnMotsSimples(page, bandeaux);
     });
 });
 

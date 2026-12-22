@@ -64,6 +64,7 @@ const LEFT_WITH_IT = [
     'EMBEDDED_MPV.PLAYER.LOADING_STREAM',
     'EMBEDDED_MPV.PLAYER.TRACK_DEFAULT',
     'EMBEDDED_MPV.PLAYER.AUDIO_TRACK_FALLBACK',
+    'EMBEDDED_MPV.PLAYER.ASPECT_TOOLTIP',
     'EMBEDDED_MPV.PLAYER.NOT_AVAILABLE',
 ];
 
@@ -74,10 +75,7 @@ describe('the embedded MPV texts (3R-LECTEURS-MPV-CLES-I18N)', () => {
     const en = read('en');
 
     it('keeps none of the texts only the embedded MPV read', () => {
-        // 23 since 3R-FORMAT-IMAGE-LECTEUR-F1: ASPECT_TOOLTIP came back, read
-        // by the HTML5 player's picture format button (it is in the list of
-        // the texts these controls read, below).
-        expect(LEFT_WITH_IT).toHaveLength(23);
+        expect(LEFT_WITH_IT).toHaveLength(24);
         for (const texts of [fr, en]) {
             expect(
                 LEFT_WITH_IT.filter((key) => at(texts, key) !== undefined)
@@ -101,7 +99,6 @@ describe('the embedded MPV texts (3R-LECTEURS-MPV-CLES-I18N)', () => {
                 'EMBEDDED_MPV.PLAYER.PAUSE',
                 'EMBEDDED_MPV.PLAYER.VOLUME',
                 'EMBEDDED_MPV.PLAYER.QUALITY_AUTO',
-                'EMBEDDED_MPV.PLAYER.ASPECT_TOOLTIP',
             ]) {
                 expect(typeof at(texts, key)).toBe('string');
             }
@@ -109,17 +106,6 @@ describe('the embedded MPV texts (3R-LECTEURS-MPV-CLES-I18N)', () => {
         const names = (texts: Texts) =>
             Object.keys(at(texts, 'EMBEDDED_MPV.PLAYER') as Texts).sort();
         expect(names(fr)).toEqual(names(en));
-    });
-
-    // 3R-RECOMMENCER-PAS-A-ZERO-F1 (Hugo, 22 Dec 2026 at 09:31: « Et me dit
-    // recommencer à X heures alors que il doit recommencer à 0 »): the player
-    // writes « <RESUMED_AT> 1:23:45 <RESTART_FROM_START> » in one line; each
-    // part names its own second, or the button reads as going to the first.
-    it('says in the resume bandeau where the film resumes and that starting over is 0:00', () => {
-        expect(at(fr, 'EMBEDDED_MPV.PLAYER.RESUMED_AT')).toBe('Tu reprends à');
-        expect(at(fr, 'EMBEDDED_MPV.PLAYER.RESTART_FROM_START')).toBe(
-            'Recommencer à 0:00'
-        );
     });
 
     it('names MPV or VLC in no stream-format help (3R-LECTEURS-TEXTES-MPV-RESTANTS-F4)', () => {

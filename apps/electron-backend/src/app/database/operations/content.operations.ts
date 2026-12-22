@@ -5,8 +5,6 @@ import {
     selectContentNamedInFrench,
 } from './tmdb-card-titles.operations';
 import { setAppState } from './playlist.operations';
-import { hasCatalogTitles } from './titles-of-his';
-import { isHistoryJournaled } from './xtream-history-recovery';
 import { enabledXtreamCatalogCondition } from './xtream-content-selection';
 import {
     frenchContentCondition,
@@ -219,10 +217,7 @@ export async function hasContent(
             )
         );
 
-    // Titles kept for him alone are not a saved catalog to fall back on.
-    return (
-        result[0].count > 0 && (await hasCatalogTitles(db, playlistId, type))
-    );
+    return result[0].count > 0;
 }
 
 /** What one playlist holds, by type (T19d, the « Catalogue » box of Comptes). */
@@ -533,12 +528,7 @@ export async function saveContent(
             )
         );
 
-    // Titles kept for him alone are not an import: the rest is written
-    // around them, their ids — and his history with them — unchanged.
-    if (
-        (existingContent[0]?.count ?? 0) > 0 &&
-        (await hasCatalogTitles(db, playlistId, type))
-    ) {
+    if ((existingContent[0]?.count ?? 0) > 0) {
         return { success: true, count: existingContent[0].count };
     }
 
@@ -646,24 +636,18 @@ export async function clearXtreamImportCache(
         db,
         inArray(schema.categories.id, categoryIds)
     );
-    // Journaled, his history comes back with the next catalog: this one goes
-    // whole. After a changed address, a title left here would be the former
-    // provider's, under a number the new one gives to another.
-    const keepWatched = !isHistoryJournaled(db, playlistId, type);
-    const deleteRows = () =>
-        deleteXtreamCacheRows(db, contentRowCounts, categoryIds, keepWatched);
 
     return capturePhase
         ? capturePhase.captureAsync(
               XTREAM_DATABASE_PERFORMANCE_PHASE.SQLITE_XTREAM_CACHE_CLEAR_WRITE_TRANSACTIONS,
-              deleteRows,
+              () => deleteXtreamCacheRows(db, contentRowCounts, categoryIds),
               () => ({
                   itemCount:
                       sumCategoryRowCounts(contentRowCounts) +
                       categoryIds.length,
               })
           )
-        : deleteRows();
+        : deleteXtreamCacheRows(db, contentRowCounts, categoryIds);
 }
 
 export async function searchContent(

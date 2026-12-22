@@ -80,7 +80,6 @@ describe('XtreamCatalogFacadeService', () => {
         ),
         loadAllPositions: jest.fn().mockResolvedValue(undefined),
         setCategorySearchTerm: jest.fn(),
-        categorySearchTerm: signal('dune'),
         setSelectedItem: jest.fn((item: Record<string, unknown> | null) => {
             selectedItem.set(item);
         }),
@@ -231,10 +230,6 @@ describe('XtreamCatalogFacadeService', () => {
         expect(xtreamStore.setCategorySearchTerm).toHaveBeenCalledWith(
             'matrix'
         );
-    });
-
-    it('tells the page the term its list is filtered by', () => {
-        expect(service.searchQuery()).toBe('dune');
     });
 
     it('exposes store-driven windowed content, hasMore, and category counts', () => {

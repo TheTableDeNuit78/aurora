@@ -103,34 +103,23 @@ export function withSelection() {
             ): XtreamSelectionItem[] =>
                 withoutSections(contentType, shown.streams(contentType));
 
-            /** Titles of one type, in the order its screen asks for. */
-            const inOrder = (
-                content: XtreamSelectionItem[],
-                contentType: ContentType
-            ): XtreamSelectionItem[] => {
-                // Direct: its own sort (C64 A), no longer the newest first.
-                if (contentType === 'live') {
-                    return sortLiveByMode(content, store.liveSortMode());
-                }
-                const sortMode = store.contentSortMode();
-                if (readsShownNames(sortMode)) cardNames.version();
-                return sortByMode(content, sortMode, contentType);
-            };
-
             // Memoized sorted content - only recalculates when visible content/type changes
             const sortedContent = computed(() => {
                 const categoryType = store.selectedContentType();
-                const sorted = inOrder(
-                    getVisibleContentForType(categoryType),
-                    categoryType
-                );
-                // Direct: the platforms' channels last (C84 A).
-                return categoryType === 'live'
-                    ? (sinkStreamingPlatformChannels(
-                          sorted,
-                          categoriesOfType(parent, 'live')
-                      ) as XtreamSelectionItem[])
-                    : sorted;
+                const sortMode = store.contentSortMode();
+                const content = getVisibleContentForType(categoryType);
+
+                if (categoryType === 'vod' || categoryType === 'series') {
+                    if (readsShownNames(sortMode)) cardNames.version();
+                    return sortByMode(content, sortMode, categoryType);
+                }
+
+                // Direct: its own sort (C64 A), no longer the newest first;
+                // the platforms' channels last (C84 A).
+                return sinkStreamingPlatformChannels(
+                    sortLiveByMode(content, store.liveSortMode()),
+                    categoriesOfType(parent, 'live')
+                ) as XtreamSelectionItem[];
             });
 
             // ---------------------------------------------------------------------------
@@ -179,67 +168,55 @@ export function withSelection() {
             // 3R-FILTRES-PLI-LENTEUR-F5: the list the search runs through,
             // apart from the term — the same array from one letter to the
             // next, so the search folds its titles once, not at each letter
-            // (a category was filtered anew at each one). Sorted here, once,
-            // before the search: what a search keeps of a sorted list is
-            // sorted already, while sorting after it cost each letter up to
-            // 107,000 films (3R-FILTRE-LISTE-ATTEND-FIN-DE-FRAPPE-F4).
+            // (a category was filtered anew at each one). Films and Séries
+            // sort after the search, Direct before it, as they always did.
             const searchedContent = computed(() => {
                 const categoryId = store.selectedCategoryId();
                 const categoryType = store.selectedContentType();
                 if (!categoryId) {
                     return sortedContent();
                 }
-                return inOrder(
-                    getVisibleContentForType(categoryType).filter(
-                        (item) => Number(item.category_id) === categoryId
-                    ),
+                const inCategory = getVisibleContentForType(
                     categoryType
-                );
+                ).filter((item) => Number(item.category_id) === categoryId);
+                return categoryType === 'vod' || categoryType === 'series'
+                    ? inCategory
+                    : sortLiveByMode(inCategory, store.liveSortMode());
             });
-            // 3R-LISTE-CHERCHE-TITRE-MONTRE-F1: a film answers to the name
-            // its card shows too, and the search folds a list once: a new
-            // array at each tick, folded again with the names learnt since.
-            const asSearched = (sorted: XtreamSelectionItem[]) => {
-                if (store.selectedContentType() === 'live') return sorted;
-                cardNames.version();
-                return [...sorted];
-            };
-            const searchedWholeType = computed(() =>
-                asSearched(sortedContent())
-            );
-            const searchedRows = computed(() =>
-                store.selectedCategoryId()
-                    ? asSearched(searchedContent())
-                    : searchedWholeType()
-            );
             // The list « elsewhere » searches (`foundElsewhere`), read only
             // once the page is idle: opening a category does not sort the
             // whole type for it.
             const wholeTypeOnceIdle = (): XtreamSelectionItem[] =>
-                searchedWholeType();
+                sortedContent();
 
             const filteredAndSortedContent = computed(() => {
                 const categoryId = store.selectedCategoryId();
                 const categoryType = store.selectedContentType();
+                const sortMode = store.contentSortMode();
                 const searchTerm = store.categorySearchTerm();
-                const searched = searchedRows();
+                const searched = searchedContent();
                 if (!searchTerm.trim()) {
                     // Its titles folded while the page is idle: the first
                     // letter typed does not pay for them.
-                    prepareSearchOf(searched, categoryType);
+                    prepareSearchOf(searched);
                     if (
                         categoryId &&
                         (categoryType === 'vod' || categoryType === 'series')
                     ) {
                         // And the whole type's, which « elsewhere » looks
                         // through when the category finds nothing.
-                        prepareSearchOf(wholeTypeOnceIdle, categoryType);
+                        prepareSearchOf(wholeTypeOnceIdle);
                     }
-                    // The sorted list itself: no tick moves a grid by date.
-                    return searchedContent();
                 }
 
-                return filterBySearchTerm(searched, searchTerm, categoryType);
+                if (categoryType === 'vod' || categoryType === 'series') {
+                    const filtered = filterBySearchTerm(searched, searchTerm);
+                    if (!categoryId && !searchTerm) return filtered;
+                    if (readsShownNames(sortMode)) cardNames.version();
+                    return sortByMode(filtered, sortMode, categoryType);
+                }
+
+                return filterBySearchTerm(searched, searchTerm);
             });
 
             // « Masquer les vus » (C109 1) and « Masquer ce titre » (C73 B),
@@ -258,7 +235,7 @@ export function withSelection() {
             // through the whole type, as « Tout » would show it.
             const searchElsewhere = computed(() =>
                 selectedTypeContentReady() && !watchFilteredContent().length
-                    ? foundElsewhere(store, searchedWholeType, () =>
+                    ? foundElsewhere(store, sortedContent, () =>
                           categoriesOfType(parent, store.selectedContentType())
                       )
                     : null

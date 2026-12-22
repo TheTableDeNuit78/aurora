@@ -187,7 +187,8 @@ export function startXtreamDailyUpdate(injector: EnvironmentInjector): void {
         followPlayback(injector).then((follower) =>
             follower.whenQuiet(XTREAM_TOAST_RETURN_SETTLE_MS)
         );
-    const whenPlaying = () => whenSomethingPlays(injector);
+    const whenPlaying = () =>
+        followPlayback(injector).then((follower) => follower.whenReading());
     const memory = new XtreamPassMemory();
     let running = false;
     let stopped = false;
@@ -470,11 +471,6 @@ export async function runXtreamDailyUpdate(
  */
 export function whenNothingPlays(injector: Injector): Promise<void> {
     return followPlayback(injector).then((follower) => follower.whenQuiet());
-}
-
-/** Resolves once something plays — at once if something does. */
-export function whenSomethingPlays(injector: Injector): Promise<void> {
-    return followPlayback(injector).then((follower) => follower.whenReading());
 }
 
 /** The app injector's follower of what plays: one, made at the start. */

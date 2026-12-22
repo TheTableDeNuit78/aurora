@@ -33,21 +33,12 @@ export class MockGridListComponent {
     restoreScrollPosition(top: number): void {
         this.host.scrollTo({ top });
     }
-    /** The cards the page asked to show whole, focus back on them. */
-    readonly revealedCards: HTMLElement[] = [];
-    revealCard(card: HTMLElement): void {
-        this.revealedCards.push(card);
-    }
     /** How many size changes asked to keep the title at the top (C123 2). */
     keptTopTitles = 0;
     /** The title at the top the grid reports (4-12-RETOUR-REGLAGES-F4). */
-    reportedTopTitle: {
-        key: string;
-        layout: string;
-        fromLine: number;
-    } | null = null;
-    /** Whether its card is drawn: the title comes back, not the px. */
-    titleDrawn = false;
+    reportedTopTitle: { key: string; layout: string } | null = null;
+    /** Whether the layout changed since: the title comes back, not the px. */
+    layoutChanged = false;
     /** The titles the page asked to bring back. */
     readonly restoredTopTitles: object[] = [];
     readonly topTitle = {
@@ -58,7 +49,7 @@ export class MockGridListComponent {
         anchor: () => this.reportedTopTitle,
         restore: (anchor: object): boolean => {
             this.restoredTopTitles.push(anchor);
-            return this.titleDrawn;
+            return this.layoutChanged;
         },
     };
     readonly isLoading = input<boolean>();

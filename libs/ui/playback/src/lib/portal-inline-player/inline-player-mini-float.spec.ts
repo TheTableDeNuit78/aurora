@@ -1,7 +1,6 @@
 import { MINI_FLOAT_FRAME_NAME } from '@iptvnator/shared/interfaces';
 import {
     MINI_FLOAT_FEATURES,
-    MINI_FLOAT_REDRAW_MS,
     MiniFloat,
     MiniFloatActions,
     MiniFloatView,
@@ -252,34 +251,6 @@ describe('MiniFloat (4b-1 b, mini.html frame 2)', () => {
         child.frame();
         expect([canvas.width, canvas.height]).toEqual([796, 440]);
         expect(context.drawImage).toHaveBeenCalledTimes(3);
-    });
-
-    it('draws a paused film again every 2 s: Chromium drops the picture of one left undrawn for 5 s', () => {
-        let now = 1_000;
-        const clock = jest.spyOn(performance, 'now').mockImplementation(() => {
-            return now;
-        });
-        try {
-            video.paused = true;
-            start();
-            expect(context.drawImage).toHaveBeenCalledTimes(1);
-
-            now += MINI_FLOAT_REDRAW_MS - 1;
-            child.frame();
-            expect(context.drawImage).toHaveBeenCalledTimes(1);
-            now += 1;
-            child.frame();
-            expect(context.drawImage).toHaveBeenCalledTimes(2);
-            child.frame();
-            expect(context.drawImage).toHaveBeenCalledTimes(2);
-            now += MINI_FLOAT_REDRAW_MS;
-            child.frame();
-            expect(context.drawImage).toHaveBeenCalledTimes(3);
-            // Well under Chromium's 5 s, a late frame included.
-            expect(MINI_FLOAT_REDRAW_MS).toBeLessThanOrEqual(2_500);
-        } finally {
-            clock.mockRestore();
-        }
     });
 
     it('draws nothing before the video has a picture', () => {

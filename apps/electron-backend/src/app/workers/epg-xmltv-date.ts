@@ -83,26 +83,3 @@ export function parseXmltvDate(dateStr: string): string {
         )
     ).toISOString();
 }
-
-/** A guide of two weeks, to the minute, has 20 000: beyond, few come back. */
-const MOST_DATES = 50_000;
-
-/**
- * The dates of one guide, each read once: the same ones come back on every
- * channel, 18 000 of them for 489 000 programmes.
- */
-export class XmltvDates {
-    private readonly read = new Map<string, string>();
-
-    parse(dateStr: string): string {
-        const known = this.read.get(dateStr);
-        if (known !== undefined) return known;
-        if (this.read.size >= MOST_DATES) this.read.clear();
-        // A copy: what the parser gives is a piece of the chunk it read, and
-        // would keep the whole of it in memory.
-        const own = Buffer.from(dateStr).toString();
-        const date = parseXmltvDate(own);
-        this.read.set(own, date);
-        return date;
-    }
-}

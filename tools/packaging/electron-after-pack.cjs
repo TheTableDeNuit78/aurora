@@ -22,17 +22,6 @@ const SQLITE_DIR = path.join(
 );
 const SQLITE_ENGINE = 'win32-x64.node';
 
-// The sound relay's ffmpeg (audio-relay-binary.ts looks for it there). Only
-// the install step of ffmpeg-static lays it: after an install without scripts
-// the folder is there and the program is not, and Aurora says nothing — it
-// plays the films in AC-3 or DTS without a sound (3R-FFMPEG-6-1-1-AUTRE-SOURCE-F5).
-const FFMPEG = path.join(
-    'app.asar.unpacked',
-    'node_modules',
-    'ffmpeg-static',
-    'ffmpeg.exe'
-);
-
 // Electron's security checklist (« Use Electron Fuses ») against Aurora's
 // Windows package, which flipped none (3R-ELECTRON-FUSES-SENDSYNC-F5, 12 Dec
 // 2026): the shipped Aurora.exe ran as plain Node under ELECTRON_RUN_AS_NODE,
@@ -73,7 +62,7 @@ async function flipWindowsFuses(params) {
 // packaging rule that came back: fail the build rather than ship it.
 function assertNoEmbeddedMpvNativeFolder(resourceDir) {
     const nativeDir = path.join(resourceDir, EMBEDDED_MPV_NATIVE_DIR);
-    let present;
+    let present = false;
     try {
         fs.lstatSync(nativeDir);
         present = true;
@@ -109,52 +98,9 @@ function assertOnlyTheWindowsSqliteEngine(resourceDir) {
     }
 }
 
-function assertSoundRelayFfmpeg(resourceDir) {
-    const ffmpeg = path.join(resourceDir, FFMPEG);
-    if (!fs.existsSync(ffmpeg)) {
-        throw new Error(
-            `The package must carry the ffmpeg of the sound relay, ${ffmpeg}: run node node_modules/ffmpeg-static/install.js.`
-        );
-    }
-}
-
-// electron-builder.json leaves out the packages only the screens use: they are
-// already inside web/ and hosted-pwa/ (72 packages of 126, 77.6 MB, measured in
-// win-unpacked, 22 Dec 2026). Without one the main process loads, Aurora stops
-// at launch: no package then.
-async function assertNodePackages(resourceDir) {
-    const asarPath = path.join(resourceDir, 'app.asar');
-    // electron-builder refuses a package without its archive itself, right
-    // after this hook (sanityCheckPackage).
-    if (!fs.existsSync(asarPath)) {
-        return;
-    }
-    const { inspectPackagedDependencyClosure, inspectRequiredPackages } =
-        await import('./asar-dependency-closure.mjs');
-    const { extractFile, listPackage } = require('@electron/asar');
-    const io = { extractFile, listPackage };
-    const { bundleCount, missing } = inspectRequiredPackages(asarPath, io);
-    if (bundleCount === 0) {
-        throw new Error(
-            `No main-process bundle found in ${asarPath}: its packages cannot be checked.`
-        );
-    }
-    missing.push(...inspectPackagedDependencyClosure(asarPath, io).missing);
-    if (missing.length > 0) {
-        const details = missing
-            .map((entry) => `${entry.dependency} (${entry.requiredBy})`)
-            .join(', ');
-        throw new Error(
-            `The package misses what Aurora loads: ${details}. Look at « files » in electron-builder.json.`
-        );
-    }
-}
-
 async function afterPackHook(params) {
     assertNoEmbeddedMpvNativeFolder(getResourceDir(params));
     assertOnlyTheWindowsSqliteEngine(getResourceDir(params));
-    assertSoundRelayFfmpeg(getResourceDir(params));
-    await assertNodePackages(getResourceDir(params));
     await flipWindowsFuses(params);
 }
 

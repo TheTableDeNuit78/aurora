@@ -27,11 +27,7 @@
         flex-direction: column;
         height: 100%;
         min-height: 0;
-        // `clip`, not `hidden`: a box that hides its overflow still scrolls when
-        // something in it is brought into view, and the halos below run 40px past
-        // its right edge. The page slid by those 40px and stayed there, its title
-        // under the way back to the hidden panels.
-        overflow: clip;
+        overflow: hidden;
         width: 100%;
     }
 
@@ -175,13 +171,6 @@
                 position: static;
                 padding: 4px 0 0;
                 margin-bottom: 16px;
-
-                // The way back floats over its leading edge there too: the
-                // page's 56px, the gutter's 16 taken off.
-                &.category-content-header--rail-folded,
-                &.live-page-header--restore {
-                    padding-inline-start: 40px;
-                }
             }
 
             > app-live-showcase-toolbar.live-showcase-toolbar {

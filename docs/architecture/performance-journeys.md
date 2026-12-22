@@ -1273,18 +1273,13 @@ the mock request ledger.
 
 **What typing does.** The header search box
 (`app-workspace-shell-header .search-field input[type="search"]`) applies
-its term at each letter on the account's search
-(`/workspace/xtreams/<id>/search`, on the PC, whose database answers), and
-writes it to the URL as `q` once the typing has paused for
-`SEARCH_INPUT_DEBOUNCE_MS` (300 ms, `WorkspaceShellSearchSyncService`).
-`SearchResultsComponent` runs `executeSearch` as soon as the applied term
-reaches the store, from three letters on, which calls the `dbSearchContent`
-bridge method once (`XtreamStore.searchContent`). A newer term supersedes a
-query still in flight: its result is dropped by the store's request version.
-On the PC only one query runs at a time: of the terms typed meanwhile, the
-store asks for the last one only.
-The last answer stays on screen until the next one lands, and the spinner
-shows past 400 ms (`search-held-answer.ts`).
+its term after `SEARCH_INPUT_DEBOUNCE_MS` (300 ms,
+`WorkspaceShellSearchSyncService`) and writes it to the URL as `q`. On the
+account's search (`/workspace/xtreams/<id>/search`) `SearchResultsComponent`
+runs `executeSearch` as soon as the applied term reaches the store, with no
+debounce of its own, which calls the `dbSearchContent` bridge method once
+(`XtreamStore.searchContent`). A newer term supersedes a query still in
+flight: its result is dropped by the store's request version.
 
 **Start.** After J1 has ended, the test makes the Xtream portal the active
 account on « Comptes » (`chooseAccount`), opens its search by its address
@@ -1295,7 +1290,7 @@ been quiet for 1 s: no DOM mutation, no new or pending bridge call, and an
 unchanged `main.sqlStatements` total (30 s timeout, which fails the
 iteration). J1's capture is detached. The test then types the query with one
 `keyboard.type` call per character on a fixed schedule, 100 ms apart from
-the first key (well below the 300 ms pause, as steady typing would be),
+the first key (well below the 300 ms debounce, as steady typing would be),
 and samples the main process just before each key. The probe's
 capture-phase `keydown` listener on `window` stamps every key in the search
 box before the app sees it; the first one starts the journey and sends
@@ -1303,37 +1298,34 @@ box before the app sees it; the first one starts the journey and sends
 rejects an iteration whose DOM mutations, bridge calls or SQL statements
 moved between the quiet snapshot and the first key.
 
-**End.** "No DOM mutation for 200 ms after the last keystroke" alone could
-end on an earlier letter's results, still shown while a slow final query
-runs. So the journey also needs the results of the final term to be shown (the
-path ends with `/search`, the URL `q` is the query, no `.loading-state` is
-rendered and an `app-content-card` in the results container is visible).
-The sixth key opens a 200 ms quiet window, and every mutation batch after it
-restarts that window. The key opens it itself because it may find the titles
-already shown (« syste » and « system » do on the generated catalog): nothing
-in the DOM moves then. The results are usually drawn before `q` is written,
-which moves nothing either: a window that elapses before that condition holds
-is asked again every 20 ms until it has held for a whole window. That is at
-least 500 ms after the last key (`q` is written at 300 ms), past the 400 ms
-during which the app holds an earlier answer (`SEARCH_HOLD_MS`). The journey
-has then settled: the settled moment is the last mutation batch, or the last
-key when none followed it, the counters stop at the confirmation, and the probe sends
+**End.** "No DOM mutation for 200 ms after the last keystroke" alone would
+end inside the 300 ms of debounce, before any query ran: nothing in the DOM
+changes while the term waits. So after the sixth key the probe waits for
+the results of the final term to be shown (the path ends with `/search`,
+the URL `q` is the query, no `.loading-state` is
+rendered and an `app-content-card` in the results container is visible). The
+mutation batch that first meets that condition opens a 200 ms quiet window,
+and every later batch restarts it. When the window elapses the journey has
+settled: the settled moment is the last mutation batch, the counters stop at
+the confirmation, and the probe sends
 `cancelSourceProbe('__iptvnator-journey-search-end__')`. Without a settle
 within 15 s of the last key the probe marks the iteration invalid
 (`settle-timeout`).
 
 The DOM alone cannot tell the final term's results from an earlier term's
-that are still shown while the final query runs, so the main process
+that are still shown while the final term debounces, so the main process
 also checks. A listener on the renderer-API trace channel stamps every
 `dbSearchContent` event on arrival, with the term (its second argument) and
 the result length that the preload's summaries carry. The record requires that the last query started
 between the start and end sentinels is for the final term and completed
 before the end sentinel (`final-query-not-run`, `final-query-incomplete`).
+The final query's start shows the loading state, which keeps the quiet
+window closed until its results replace the old ones.
 `evidence.finalQuery` keeps its term, result length and duration. The
 record also rejects an iteration in which two keydowns were more than
 250 ms apart (`typing-cadence`; the gaps are `evidence.keyIntervalsMs`).
-At that point a late key on a busy machine could let the shell write an
-intermediate term to the URL, which steady typing does not.
+At that point a late key on a busy machine could let the 300 ms debounce
+apply an intermediate term, which steady typing does not.
 
 A settle that times out fails the iteration with what the probe and the
 main process saw: the URL `q`, the input's value, the results view, the
@@ -1358,11 +1350,11 @@ until the settle). `domMutations` and `cdTicks` are split at the renderer's
 keydown stamps. `ipcCalls`, `queryCalls` (`dbSearchContent` calls) and
 `sqlStatements` are differences of the main-process samples taken just
 before each key, so their boundaries sit a few milliseconds before the
-renderer's. The first two keys show zeros (a term under three letters
-searches nothing), and each key from the third on at most one
-`dbSearchContent` call and its statement, even when a later key supersedes
-the result: a key typed while a query runs waits for it, and gives its place to
-the next key.
+renderer's. A search with working debounce shows zeros for the first five
+keys and one query after the last; a search that queried on every key from
+the second character on would show a `dbSearchContent` call and its
+statements in each of those entries, even when a later key superseded the
+result.
 
 No counter is listed under `unavailable`. J4 measures the account's search
 on the local catalog of its Xtream fixture; a Stalker portal has a search
@@ -1375,10 +1367,10 @@ of its own, which J4 does not open.
 | `firstKeystrokeToFirstResultMs.p50/.p90` | First mutation batch with a visible result card (for any term) minus the first keydown.                                                  |
 | `lastKeystrokeToSettledMs.p50/.p90`      | Settled moment (the last mutation batch before the 200 ms quiet window) minus the last keydown. The quiet window itself is not included. |
 
-Both are taken in the renderer. Since the search follows each letter
-([Each letter](#each-letter)), neither includes a wait of the shell's any more;
-before, both included 300 ms, and until the single debounce below 650 ms
-(350 ms in the shell, then 300 ms in the results component).
+Both are taken in the renderer. Both include the 300 ms the term waits in
+the shell; the first also includes the 500 ms of typing. Until the single
+debounce below, the wait was 650 ms (350 ms in the shell, then 300 ms in the
+results component).
 
 ### First measurement
 
@@ -1473,34 +1465,6 @@ the Xtream workspace can use `waitForXtreamCatalog(page, { cached: true })`.
 That path checks SQLite, waits for the renderer's catalog initialization
 to finish, and waits for any overlay to clear. Two J4 counters are enforced
 since #1899 (see [Enforced journey counters](#enforced-journey-counters)).
-
-### Each letter
-
-Since 22 Dec 2026 (5-RECHERCHE-FILTRES-F3) the account's search on the PC no
-longer waits for the typing to pause. The debounce protected a search that
-asked a server or emptied the page; this one reads the app's own database,
-through the title index, for 200 candidates at most. Three things changed
-together, since the first alone would blink at every letter:
-
-- the shell gives the store each letter's term at once
-  (`followsEachLetter()` in `WorkspaceShellSearchSyncService`); only the
-  URL still waits for `SEARCH_INPUT_DEBOUNCE_MS`. The page reads `q` once, as
-  it opens: a `q` written a letter late never brings the older term back;
-- the last answer stays on screen while the next one is read
-  (`search-held-answer.ts`), « Aucun résultat » included, with the term it
-  answers. The spinner shows when there is nothing to hold, or past
-  `SEARCH_HOLD_MS` (400 ms);
-- the store sends the database one query at a time, and of the terms typed
-  meanwhile asks for the last only (`with-search.feature.ts`): the database
-  answers in line and drops nothing, so letters faster than its answers would
-  leave the last term behind all the others.
-
-Stalker's search and the web build ask a server: they keep the pause.
-
-The query alone, on a copy of a real library of 153,344 titles (Windows,
-22 Dec 2026; 78 terms of three letters and more, seven runs each): the
-median of a term is 54 ms, 71 ms for one term in ten, 79 ms at most; the
-slowest single run, the first of all, took 137 ms.
 
 ## `renderer.initialBytes`
 
@@ -1843,11 +1807,9 @@ and the flag once the fifth call's race is gone and `master` runs agree.
 The two J4 entries, `search/renderer.ipcCallsPerSearch` 1 and
 `search/renderer.sqlStatementsPerSearch` 2 (#1899, `evidenceRun`
 38165392046), were identical in all 816 J4 iterations of the 136 CI journey
-jobs since #1816 and in all 18 iterations of three runs of #1899. They guarded
-the debounce until 22 Dec 2026; since the search follows
-[each letter](#each-letter) they guard one query per letter, from the third
-on: a second query for the same term, or a category list read again at each
-letter, raises them. Like the entries in the table they carry the
+jobs since #1816 and in all 18 iterations of three runs of #1899. They guard
+the debounce: a search that queried per keystroke, or ran a second query for
+the same term, raises them. Like the entries in the table they carry the
 guard-only note: #1899 halved the J4 wall clock without moving either.
 
 Being deterministic is not the same as being validated. Principle 3 of the

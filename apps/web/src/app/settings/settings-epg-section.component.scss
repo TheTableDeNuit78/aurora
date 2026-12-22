@@ -94,7 +94,7 @@ app-settings-epg-section {
     grid-template-columns: minmax(0, 1fr) minmax(124px, auto) auto;
     align-items: start;
     gap: 0 14px;
-    padding: 12px 14px 4px 20px;
+    padding: 12px 14px 12px 20px;
 
     & + & {
         border-top: 1px solid var(--settings-item-border);
@@ -102,12 +102,6 @@ app-settings-epg-section {
 
     .mat-mdc-form-field {
         width: 100%;
-    }
-
-    // The room of the line that says an address is wrong, kept beforehand:
-    // nothing under it moves when it comes or goes.
-    .mat-mdc-form-field-subscript-wrapper {
-        min-height: 26px;
     }
 }
 
@@ -169,7 +163,7 @@ app-settings-epg-section {
     // The address takes the line, its state and its buttons the next one.
     .epg-source-row {
         grid-template-columns: minmax(0, 1fr) auto;
-        padding: 12px 14px 4px;
+        padding: 12px 14px 8px;
 
         .mat-mdc-form-field {
             grid-column: 1 / -1;

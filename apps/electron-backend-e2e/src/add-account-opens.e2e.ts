@@ -37,11 +37,11 @@ async function accountIds(page: Page): Promise<string[]> {
 }
 
 test.describe('An account just added', () => {
-    test('is open when each of the four add helpers returns, and leaves alone the tab clicked right after its add @electron @m3u @xtream @stalker', async ({
+    test('is open when each of the four add helpers returns @electron @m3u @xtream @stalker', async ({
         dataDir,
         request,
     }) => {
-        test.setTimeout(180_000);
+        test.setTimeout(120_000);
         await resetMockServers(request, ['xtream', 'stalker']);
         const list = await createMutableTextServer(
             buildM3uContent([
@@ -65,16 +65,14 @@ test.describe('An account just added', () => {
                     () =>
                         importM3uPlaylistFromNativeDialog(app, m3uFixturePath),
                 ],
+                ['xtreams', () => addXtreamPortal(page)],
                 ['stalker', () => addStalkerPortal(page)],
                 [
                     'playlists',
                     () => importM3uPlaylistFromUrl(page, list.resourceUrl),
                 ],
-                // Last: the account open for what follows.
-                ['xtreams', () => addXtreamPortal(page)],
             ];
 
-            let first = '';
             for (const [route, add] of adds) {
                 const before = await accountIds(page);
                 await add();
@@ -84,12 +82,30 @@ test.describe('An account just added', () => {
                 );
                 expect(added).toHaveLength(1);
                 expect(openedAt).toContain(`/workspace/${route}/${added[0]}`);
-                first = added[0];
             }
+        } finally {
+            await closeElectronApp(app);
+            await list.close();
+        }
+    });
 
-            // A second Xtream account, the first one open: the tab clicked
-            // right after its add stays.
+    test('leaves alone the tab clicked right after its add @electron @xtream @stalker', async ({
+        dataDir,
+        request,
+    }) => {
+        test.setTimeout(120_000);
+        await resetMockServers(request, ['xtream', 'stalker']);
+        const app = await launchElectronWithChannelHolds(dataDir, [
+            accountWrite,
+        ]);
+        const page = app.mainWindow;
+
+        try {
+            await addXtreamPortal(page, { name: 'First account' });
             await waitForXtreamWorkspaceReady(page);
+            const [first] = await accountIds(page);
+
+            await delayIpcChannel(app, accountWrite, writeDelayMs);
             await addXtreamPortal(page, { name: 'Second account' });
             await openWorkspaceSection(page, 'Live TV');
             // The late opening, if any, has come by then.
@@ -97,13 +113,12 @@ test.describe('An account just added', () => {
             await expect(page).toHaveURL(/\/workspace\/xtreams\/[^/]+\/live/);
             expect(page.url()).not.toContain(first);
 
-            await addStalkerPortal(page, { name: 'Second portal' });
+            await addStalkerPortal(page);
             await openSources(page);
             await page.waitForTimeout(writeDelayMs * 2);
             await expect(page).toHaveURL(/\/workspace\/sources(?:\?.*)?$/);
         } finally {
             await closeElectronApp(app);
-            await list.close();
         }
     });
 });

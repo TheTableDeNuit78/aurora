@@ -129,39 +129,17 @@ test.beforeEach(async ({ page }, testInfo) => {
     ).toBeVisible();
 });
 
-test('@stalker @mobile in a category, the column slides as it folds', async ({
+test('@stalker @mobile the folded column slides as it folds, never as the window crosses the phone width', async ({
     page,
 }) => {
     const column = page.locator(`${COLUMN} > .context-panel`);
-    await page.locator(`${COLUMN} .category-item`).first().click();
-    const hide = page.getByRole('button', {
-        name: 'Hide categories',
-        exact: true,
-    });
-    await expect(hide).toBeVisible();
-    await settled(page, `${COLUMN} > .context-panel`);
 
-    // IPTVnator's fold (e36c95386), the column's place and width its own
-    // before and after: it slides, and the listener hears it.
+    // The fold itself slides (IPTVnator's, e36c95386): the listener hears it.
     await listen(page);
-    await hide.click();
-    await expect.poll(() => heard(page)).toContain('column:width');
-    await expect(column).toHaveClass(/context-panel--collapsed/);
-    await settled(page, `${COLUMN} > .context-panel`);
-    await expect(column).toHaveCSS('width', '0px');
-});
-
-test('@stalker @mobile the folded column never slides as the window crosses the phone width', async ({
-    page,
-}) => {
-    const column = page.locator(`${COLUMN} > .context-panel`);
-
-    // On Direct's own page the fold takes the column off the page's layout,
-    // its place and its width with it: it goes at once, as beside an Xtream
-    // account's (the fold that slides is a category's, above).
     await page
         .getByRole('button', { name: 'Hide channels list', exact: true })
         .click();
+    await expect.poll(() => heard(page)).toContain('column:width');
     await expect(column).toHaveClass(/context-panel--collapsed/);
     await settled(page, `${COLUMN} > .context-panel`);
     await expect(column).toHaveCSS('width', '0px');

@@ -178,7 +178,7 @@ export class ContextFrenchHiddenNoticeComponent {
         hidden: boolean
     ): Promise<boolean> {
         this.saving.set(true);
-        let saved: boolean;
+        let saved = false;
         try {
             saved =
                 (await this.dbService.updateCategoryVisibility(

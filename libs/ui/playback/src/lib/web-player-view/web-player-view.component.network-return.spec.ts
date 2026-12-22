@@ -107,10 +107,7 @@ describe('WebPlayerViewComponent: the network that comes back (idea 37)', () => 
         fixture.componentRef.setInput('playbackSessionKey', 'content-a');
     });
 
-    afterEach(() => {
-        fixture.destroy();
-        jest.restoreAllMocks();
-    });
+    afterEach(() => fixture.destroy());
 
     it('restarts a network failure no server answered, once', async () => {
         await render();
@@ -166,51 +163,6 @@ describe('WebPlayerViewComponent: the network that comes back (idea 37)', () => 
         expect(reloads()).toBe(0);
     });
 
-    // Hugo, 20 Dec 2026 at 16:19 (case 380): a film started without a
-    // network fails as a format nobody reads, and the network coming back
-    // left it there, though its panel says the playback starts again.
-    it('restarts a film started without a network, whatever its failure is called', async () => {
-        setPlayback(false);
-        await render();
-        const device = deviceOffline();
-        player().playbackIssue.emit(formatIssue());
-        fixture.detectChanges();
-
-        device.back();
-        await networkReturns();
-        expect(reloads()).toBe(1);
-        expect(component.visiblePlaybackDiagnostic()).toBeNull();
-    });
-
-    it('leaves a format nobody reads, with a network, to its panel', async () => {
-        setPlayback(false);
-        await render();
-        player().playbackIssue.emit(formatIssue());
-        fixture.detectChanges();
-
-        await networkReturns();
-        expect(reloads()).toBe(0);
-    });
-
-    it.each([
-        [
-            'a picture nobody decodes',
-            { code: PlaybackDiagnosticCode.MediaDecodeError },
-        ],
-        ['a file of the disk', { sourceUrl: 'file:///D:/film.mkv' }],
-        ['an answer of the server', { httpStatus: 404 }],
-    ])('leaves %s to its panel, even without a network', async (_, change) => {
-        setPlayback(false);
-        await render();
-        const device = deviceOffline();
-        player().playbackIssue.emit({ ...formatIssue(), ...change });
-        fixture.detectChanges();
-
-        device.back();
-        await networkReturns();
-        expect(reloads()).toBe(0);
-    });
-
     it('leaves playback that goes on alone', async () => {
         await render();
 
@@ -256,27 +208,6 @@ describe('WebPlayerViewComponent: the network that comes back (idea 37)', () => 
     async function networkReturns(): Promise<void> {
         window.dispatchEvent(new Event('online'));
         await render();
-    }
-
-    /** The device without a network, then with it again. */
-    function deviceOffline(): { back: () => void } {
-        const onLine = jest
-            .spyOn(window.navigator, 'onLine', 'get')
-            .mockReturnValue(false);
-        window.dispatchEvent(new Event('offline'));
-        return { back: () => void onLine.mockReturnValue(true) };
-    }
-
-    /** A film's <video> that could not open its address. */
-    function formatIssue(): PlaybackDiagnostic {
-        return {
-            ...networkIssue(),
-            code: PlaybackDiagnosticCode.UnsupportedContainer,
-            source: PlaybackDiagnosticSource.Native,
-            sourceUrl: 'https://example.com/movie/u/p/42.mp4',
-            container: 'mp4',
-            mimeType: 'video/mp4',
-        };
     }
 
     function setPlayback(isLive: boolean): void {

@@ -4,7 +4,6 @@ describe('CatalogTopTitleMemory (4-12-RETOUR-REGLAGES-F4)', () => {
     const title = (key: string, scrollTop: number) => ({
         key,
         layout: '4x190',
-        fromLine: -42,
         scrollTop,
     });
 

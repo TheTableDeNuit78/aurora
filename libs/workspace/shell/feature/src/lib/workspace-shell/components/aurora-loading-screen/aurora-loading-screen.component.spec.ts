@@ -1,5 +1,3 @@
-import { readFileSync } from 'node:fs';
-import { resolve } from 'node:path';
 import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
@@ -37,18 +35,6 @@ class MockXtreamStore {
     readonly vodCategories = signal<AuroraLoadingCategory[]>([]);
     readonly serialCategories = signal<AuroraLoadingCategory[]>([]);
 }
-
-// 3R-CHARGEMENT-MOT-LENT-COLLE-BOUTON-F4 (20 Dec 2026): in a window 681 px
-// high, « Ton fournisseur prend son temps… » touched « Continuer sans attendre ».
-it('keeps a gap between the sentence of a slow provider and the button', () => {
-    const sheet = readFileSync(
-        resolve(__dirname, 'aurora-loading-screen.component.scss'),
-        'utf8'
-    );
-    const slow = /\.aurora-loading__slow \{([^}]*)\}/.exec(sheet)?.[1] ?? '';
-
-    expect(slow).toMatch(/\n\s*margin: 16px 0;/);
-});
 
 describe('AuroraLoadingScreenComponent', () => {
     let service: MockXtreamImportService;

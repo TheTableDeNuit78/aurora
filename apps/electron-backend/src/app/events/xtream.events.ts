@@ -398,9 +398,7 @@ async function requestXtream(
         if (axios.isAxiosError(error)) {
             if (payload.probe) {
                 if (typeof error.response?.status === 'number')
-                    // eslint-disable-next-line preserve-caught-error -- the request in it carries the account password, and Electron logs a rejected handler whole
                     throw new Error(`HTTP Error ${error.response.status}`);
-                // eslint-disable-next-line preserve-caught-error -- the request in it carries the account password, and Electron logs a rejected handler whole
                 throw new Error(
                     error.message || 'Xtream network request failed'
                 );

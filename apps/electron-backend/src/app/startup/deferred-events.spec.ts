@@ -110,10 +110,6 @@ jest.mock('../services/french-audio-listening.instance', () => ({
     startFrenchAudioListening: jest.fn(),
     stopFrenchAudioListening: jest.fn(),
 }));
-jest.mock('../services/sound-tracks-reading.instance', () => ({
-    registerSoundTracksReading: jest.fn(),
-    stopSoundTracksReading: jest.fn(),
-}));
 jest.mock('../services/series-backdrop-fill.instance', () => ({
     startSeriesBackdropFill: jest.fn(),
     stopSeriesBackdropFill: jest.fn(),
@@ -366,15 +362,7 @@ describe('deferred startup without automatic updates', () => {
 
         listening.stopFrenchAudioListening.mockClear();
         databaseWorkerClient.shutdown.mockClear();
-        const sounds = require('../services/sound-tracks-reading.instance');
-        expect(sounds.stopSoundTracksReading).not.toHaveBeenCalled();
         deferred.shutdownDeferredServices();
-        // A film's file still open is closed before the worker too.
-        expect(
-            sounds.stopSoundTracksReading.mock.invocationCallOrder[0]
-        ).toBeLessThan(
-            databaseWorkerClient.shutdown.mock.invocationCallOrder[0]
-        );
         expect(listening.stopFrenchAudioListening).toHaveBeenCalledTimes(1);
         expect(
             listening.stopFrenchAudioListening.mock.invocationCallOrder[0]

@@ -1,35 +1,28 @@
 import type Database from 'better-sqlite3';
 import { and, eq, inArray } from 'drizzle-orm';
 import {
-    noteSoundTracksState,
     readHeardFrench,
     refreshTakenBackHeardFrench,
     writeHeardFrench,
-    writeHeardFrenchCopies,
 } from '@iptvnator/shared/database';
 import * as schema from '@iptvnator/shared/database/schema';
 import {
     HEARD_FRENCH_PREFIX,
     heardAsFrench,
-    heardFrenchCopies,
     heardFrenchKey,
     isAfricaOrMaghrebCategory,
     isForeignLanguageCategory,
     isForeignLanguageTitle,
     nameSaysFrenchAudio,
     needsListening,
-    readBeforeSpokenLanguages,
     titleTwinKey,
     type HeardFrenchEntry,
-    type TmdbIdOfTitle,
 } from '@iptvnator/shared/interfaces';
 import type { AppDatabase } from '../database.types';
 import {
     isLanguageException,
-    noteHeardFrenchCopies,
     noteHeardFrenchWrite,
 } from '../content-language-filter';
-import { tmdbNumbersOfTitles } from './tmdb-numbers-of-titles.operations';
 import { enabledXtreamCatalogCondition } from './xtream-content-selection';
 
 /**
@@ -42,19 +35,16 @@ import { enabledXtreamCatalogCondition } from './xtream-content-selection';
  *    category where one sheet said French;
  * 4. then every other hidden title, the newest first (C290 b, Hugo, 3 Dec
  *    2026 at 01:09: « on lit tout films et serie »), its copies in other
- *    languages too: one may be the French dub;
- * 5. last, some of the films read before their spoken languages were kept
- *    (`readBeforeSpokenLanguages`), the newest first.
+ *    languages too: one may be the French dub.
  * A title whose French twin is shown already is never read; a title already
  * read is read again only once renamed (3R-ECOUTE-NEUFS-RENOMMES, Hugo, 5 Dec
- * 2026 at 13:10: « quand c'est lu, c'est lu. À part si le titre a changé »),
- * but for step 5, once.
+ * 2026 at 13:10: « quand c'est lu, c'est lu. À part si le titre a changé »).
  */
 export interface FrenchAudioCandidate {
     readonly type: 'movie' | 'series';
     readonly xtreamId: number;
     readonly title: string;
-    readonly step: 1 | 2 | 3 | 4 | 5;
+    readonly step: 1 | 2 | 3 | 4;
 }
 
 export interface FrenchAudioAccount {
@@ -66,23 +56,10 @@ export interface FrenchAudioAccount {
     readonly userAgent: string | null;
     readonly heard: Record<string, HeardFrenchEntry>;
     readonly candidates: FrenchAudioCandidate[];
-    /**
-     * The French copies of its titles heard are not the ones of the last
-     * pass: the catalog leaves other titles out, the screens are told.
-     */
-    readonly copiesChanged: boolean;
 }
 
 /** Five titles of a category where no sheet said French yet. */
 export const FRENCH_AUDIO_SAMPLE_SIZE = 5;
-/**
- * Sheets of step 5 in one pass: about 17 minutes at the 107 a minute measured
- * on Hugo's provider, so that a film just added never waits for the 59,811
- * read before (copy of his profile, 20 Dec 2026).
- */
-export const SPOKEN_LANGUAGES_PER_PASS = 1_800;
-/** The `app_state` row of `spokenLanguagesSince`. */
-const SPOKEN_LANGUAGES_SINCE_KEY = 'aurora:spoken-languages-since';
 
 interface CatalogRow {
     xtreamId: number;
@@ -108,8 +85,6 @@ export async function getFrenchAudioCandidates(
         .where(eq(schema.playlists.type, 'xtream'));
 
     const sqlite = sqliteOf(db);
-    const tmdbIdOf = await tmdbNumbersOfTitles(sqlite);
-    const spokenSince = spokenLanguagesSince(sqlite);
     const result: FrenchAudioAccount[] = [];
     for (const account of accounts) {
         if (!account.serverUrl || !account.username || !account.password)
@@ -140,12 +115,7 @@ export async function getFrenchAudioCandidates(
                     enabledXtreamCatalogCondition()
                 )
             )) as CatalogRow[];
-        const candidates = chooseCandidates(
-            account.id,
-            rows,
-            heard,
-            spokenSince
-        );
+        const candidates = chooseCandidates(account.id, rows, heard);
         result.push({
             playlistId: account.id,
             serverUrl: account.serverUrl,
@@ -154,54 +124,9 @@ export async function getFrenchAudioCandidates(
             userAgent: account.userAgent?.trim() || null,
             heard: candidatesHeard(heard, candidates),
             candidates,
-            copiesChanged: refreshHeardFrenchCopies(
-                sqlite,
-                account.id,
-                rows,
-                heard,
-                tmdbIdOf
-            ),
         });
     }
     return result;
-}
-
-/**
- * When this base's listening began to keep the languages spoken: its first
- * pass writes it, and it never moves. A date in the code would lose the films
- * read between it and the day this version is installed.
- */
-function spokenLanguagesSince(sqlite: Database.Database): number {
-    sqlite
-        .prepare(
-            "INSERT INTO app_state (key, value, updated_at) VALUES (?, ?, datetime('now')) ON CONFLICT(key) DO NOTHING"
-        )
-        .run(SPOKEN_LANGUAGES_SINCE_KEY, String(Date.now()));
-    const row = sqlite
-        .prepare('SELECT value FROM app_state WHERE key = ?')
-        .get(SPOKEN_LANGUAGES_SINCE_KEY) as { value: string };
-    return Number(row.value) || 0;
-}
-
-/**
- * The titles heard that have their French copy (Hugo, 20 Dec 2026 at 01:25):
- * the choice reads every title already, so their row is made again with it.
- */
-function refreshHeardFrenchCopies(
-    sqlite: Database.Database,
-    playlistId: string,
-    rows: readonly CatalogRow[],
-    heard: Readonly<Record<string, HeardFrenchEntry>>,
-    tmdbIdOf: TmdbIdOfTitle
-): boolean {
-    const value = writeHeardFrenchCopies(
-        sqlite,
-        playlistId,
-        heardFrenchCopies(rows, heard, tmdbIdOf)
-    );
-    if (value === null) return false;
-    noteHeardFrenchCopies(playlistId, value);
-    return true;
 }
 
 /**
@@ -224,7 +149,7 @@ export function candidatesHeard(
 }
 
 /** drizzle-orm keeps the better-sqlite3 connection as `$client`, which its type does not show. */
-export function sqliteOf(db: AppDatabase): Database.Database {
+function sqliteOf(db: AppDatabase): Database.Database {
     const client = (db as unknown as { $client?: unknown }).$client;
     if (
         typeof client !== 'object' ||
@@ -245,23 +170,7 @@ export function writeFrenchAudioVerdicts(
     playlistId: string,
     entries: readonly (readonly [string, HeardFrenchEntry])[]
 ): boolean {
-    const sqlite = sqliteOf(db);
-    for (const [key, { likely, n, t }] of entries) {
-        if (!likely) continue;
-        const [type, id] = key.split(':');
-        noteSoundTracksState(
-            sqlite,
-            {
-                playlistId,
-                type: type as 'movie' | 'series',
-                xtreamId: Number(id),
-                name: n,
-            },
-            'likely',
-            t
-        );
-    }
-    const shown = writeHeardFrench(sqlite, playlistId, entries);
+    const shown = writeHeardFrench(sqliteOf(db), playlistId, entries);
     if (shown === null) return false;
     noteHeardFrenchWrite(`${HEARD_FRENCH_PREFIX}${playlistId}`, shown);
     return true;
@@ -297,8 +206,7 @@ export async function withHeardFrenchTakenBack<T>(
 export function chooseCandidates(
     playlistId: string,
     rows: readonly CatalogRow[],
-    heard: Readonly<Record<string, HeardFrenchEntry>>,
-    spokenSince = 0
+    heard: Readonly<Record<string, HeardFrenchEntry>>
 ): FrenchAudioCandidate[] {
     const shownTwins = new Set<string>();
     const hidden: (CatalogRow & { twin: string; key: string })[] = [];
@@ -331,28 +239,20 @@ export function chooseCandidates(
             heardTwins.set(row.twin, row.key);
     }
 
-    const steps: FrenchAudioCandidate[][] = [[], [], [], [], []];
+    const steps: FrenchAudioCandidate[][] = [[], [], [], []];
     const taken = new Set<string>();
     const byCategory = new Map<string, typeof hidden>();
     const frenchCategories = new Set<string>();
     const categoryOf = (row: CatalogRow) =>
         `${row.categoryType}:${row.categoryXtreamId}`;
-    const take = (
-        row: (typeof hidden)[number],
-        step: FrenchAudioCandidate['step']
-    ) => {
+    const take = (row: (typeof hidden)[number], step: 1 | 2 | 3 | 4) => {
         if (row.twin && shownTwins.has(row.twin)) return;
         const heardTwin = row.twin ? heardTwins.get(row.twin) : undefined;
         if (heardTwin && heardTwin !== row.key) return;
-        // Steps 1-3 read one copy of a title; the last ones read them all.
-        if (step < 4 && row.twin && taken.has(row.twin)) return;
+        // Steps 1-3 read one copy of a title; the last one reads them all.
+        if (step !== 4 && row.twin && taken.has(row.twin)) return;
         if (row.twin) taken.add(row.twin);
-        const entry = heard[row.key];
-        const toRead =
-            step === 5
-                ? readBeforeSpokenLanguages(entry, row.title, spokenSince)
-                : needsListening(entry, row.title);
-        if (!toRead) return;
+        if (!needsListening(heard[row.key], row.title)) return;
         steps[step - 1].push({
             type: row.type as 'movie' | 'series',
             xtreamId: row.xtreamId,
@@ -400,9 +300,5 @@ export function chooseCandidates(
     const left = hidden.filter((row) => !chosen.has(row.key));
     left.sort((a, b) => b.xtreamId - a.xtreamId);
     for (const row of left) take(row, 4);
-    for (const row of left) {
-        if (steps[4].length === SPOKEN_LANGUAGES_PER_PASS) break;
-        if (row.type === 'movie') take(row, 5);
-    }
     return steps.flat();
 }

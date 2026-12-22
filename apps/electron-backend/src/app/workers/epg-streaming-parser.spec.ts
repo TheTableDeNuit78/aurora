@@ -1,4 +1,3 @@
-import { SaxesParser } from 'saxes';
 import {
     StreamingEpgParser,
     type ParsedChannel,
@@ -45,19 +44,6 @@ describe('StreamingEpgParser', () => {
             ['channel-101'],
         ]);
         expect(programmeChannelsByBatch).toEqual([['channel-101']]);
-    });
-
-    // 3R-GUIDE-VITESSE-LECTURE-MESURE-F4
-    it('works out once an hour that ends a programme and starts the next', () => {
-        const workedOut = jest.spyOn(Date.prototype, 'toISOString');
-        const { programs } = read([guide('One')]);
-
-        expect(workedOut).toHaveBeenCalledTimes(3);
-        workedOut.mockRestore();
-        expect(programs.map(({ start, stop }) => [start, stop])).toEqual([
-            ['2026-12-19T19:00:00.000Z', '2026-12-19T20:00:00.000Z'],
-            ['2026-12-19T20:00:00.000Z', '2026-12-19T21:00:00.000Z'],
-        ]);
     });
 });
 
@@ -302,7 +288,6 @@ describe('StreamingEpgParser, what a guide must still be', () => {
     it.each([
         ['an answer in JSON', '{"error":"not found"}'],
         ['a file of zeros', '\u0000\u0000\u0000'],
-        ['zeros after a blank line', `\n${String.fromCharCode(0)}`],
     ])('refuses %s at its first character', (_what, text) => {
         const parser = new StreamingEpgParser(
             () => undefined,
@@ -311,52 +296,6 @@ describe('StreamingEpgParser, what a guide must still be', () => {
         );
 
         expect(() => parser.write(text)).toThrow('root node');
-    });
-});
-
-// 3R-GUIDE-FAUTES-EN-RAFALE-MESURE-F4
-describe('StreamingEpgParser, the characters XML forbids', () => {
-    const ZERO = String.fromCharCode(0);
-    const ZEROS = ZERO.repeat(70);
-    const SOUND = guide('Tom &amp; Jerry');
-
-    afterEach(() => jest.restoreAllMocks());
-
-    it.each([
-        ['after its end', [SOUND + ZEROS]],
-        ['after its end, in chunks of their own', [SOUND, ZEROS, `${ZEROS}\n`]],
-        ['before its end', [SOUND.replace('</tv>', `${ZEROS}</tv>`)]],
-        ['in a tag', [SOUND.replace('<title', `<ti${ZERO}tle`)]],
-        ['in its last tag', [SOUND.replace('</tv>', `</t${ZERO}v>`)]],
-        ['in an entity', [SOUND.replace('&amp;', `&a${ZERO}mp;`)]],
-    ])('reads a guide with zeros %s as a sound one', (_where, chunks) => {
-        const { channels, programs, faults } = read(chunks);
-        const sound = read([SOUND]);
-
-        expect(programs).toEqual(sound.programs);
-        expect(channels).toEqual(sound.channels);
-        expect(faults).toBe(chunks.join('').split(ZERO).length - 1);
-        expect(read([...chunks.join('')]).programs).toEqual(sound.programs);
-    });
-
-    it('still refuses a guide cut on its way, then zeros', () => {
-        const cut = SOUND.slice(0, -'</tv>'.length);
-
-        expect(() => read([cut + ZEROS])).toThrow('unclosed tag: tv');
-        expect(() => read([cut, ZEROS])).toThrow('unclosed tag: tv');
-    });
-
-    // It makes an error of each: a second for 200 000 of them.
-    it('keeps them from the parser', () => {
-        const fail = jest.spyOn(SaxesParser.prototype, 'fail');
-        const title = `O${String.fromCharCode(1).repeat(1000)}ne`;
-        const { titles, faults } = read([guide(title)]);
-
-        expect(titles).toEqual(['One', 'Next']);
-        expect(faults).toBe(1000);
-        expect(fail).not.toHaveBeenCalled();
-        read([guide('a &unknown; b')]);
-        expect(fail).toHaveBeenCalledTimes(1);
     });
 });
 

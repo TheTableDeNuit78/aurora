@@ -94,7 +94,7 @@ function toastLook(toast: Locator) {
 }
 
 test.describe('Aurora: « Masquer ce titre » on the Films cards', () => {
-    test('hides a card from its menu, undoes it from the toast, shows it again from the chip, then from Settings › General', async ({
+    test('hides a card from its menu, undoes it from the toast, and shows it again from the chip', async ({
         dataDir,
         request,
     }) => {
@@ -216,73 +216,91 @@ test.describe('Aurora: « Masquer ce titre » on the Films cards', () => {
             await chip.click();
             await expect(cards).toHaveCount(4);
             await expect(chip).toHaveCount(0);
+        } finally {
+            await closeElectronApp(app);
+        }
+    });
 
-            // C73 B 3/3: the toast says where the list is; Réglages ▸ Général lists
-            // the title with its screen, and « Réafficher » brings it back.
-            await test.step('the list in Settings › General', async () => {
-                const name = (await cards.first().getAttribute('title')) ?? '';
-
-                await cards.first().click({ button: 'right' });
-                await page.getByTestId('catalog-card-hide').click();
-                await expect(cards).toHaveCount(3);
-                await expect(
-                    page
-                        .locator('mat-snack-bar-container.app-toast')
-                        .locator('.hidden-toast__body > span')
-                ).toHaveText([
-                    'Hidden',
-                    name,
-                    'Settings ▸ General to see the list again.',
-                ]);
-
-                await openSettings(page);
-                await openSettingsSection(page, 'general');
-                const group = page.getByTestId('hidden-titles-setting');
-                await group.scrollIntoViewIfNeeded();
-                await expect(
-                    group.getByTestId('hidden-titles-count')
-                ).toHaveText('1 hidden title(s)');
-                const row = group.getByTestId('hidden-title-row');
-                await expect(row).toHaveCount(1);
-                await expect(row.locator('.hidden-titles__family')).toHaveText(
-                    'Movies'
-                );
-                await expect(row.locator('.hidden-titles__name')).toHaveText(
-                    name
-                );
-                // The row stands out from its card (the old one did, a step
-                // above), and its name is the size of the settings' text.
-                expect(
-                    await row.evaluate((li) => {
-                        const card = li.closest(
-                            '.settings-card'
-                        ) as HTMLElement;
-                        const title = li.querySelector(
-                            '.hidden-titles__name'
-                        ) as HTMLElement;
-                        return [
-                            getComputedStyle(li).backgroundColor ===
-                                getComputedStyle(card).backgroundColor,
-                            getComputedStyle(title).fontSize,
-                        ];
-                    })
-                ).toEqual([false, '13px']);
-                await page.screenshot({
-                    path: test.info().outputPath('reglages-titres-masques.png'),
-                });
-
-                await row.getByTestId('hidden-title-show').click();
-                await expect(row).toHaveCount(0);
-                await expect(
-                    group.getByTestId('hidden-titles-empty')
-                ).toHaveText('No title is hidden.');
-
-                await page.getByTestId('bar-tab-movies').click();
-                await expect(cards).toHaveCount(4, { timeout: 30_000 });
-                await expect(
-                    page.getByTestId('catalog-hidden-titles')
-                ).toHaveCount(0);
+    // C73 B 3/3: the toast says where the list is; Réglages ▸ Général lists
+    // the title with its screen, and « Réafficher » brings it back.
+    test('lists the hidden title in Settings › General, and shows it again from there', async ({
+        dataDir,
+        request,
+    }) => {
+        test.setTimeout(300_000);
+        await resetMockServers(request, ['xtream']);
+        const app = await launchElectronApp(dataDir);
+        const page = app.mainWindow;
+        const cards = page.locator(
+            'app-grid-list.category-content-grid--showcase mat-card'
+        );
+        try {
+            await page.setViewportSize({ width: 1600, height: 900 });
+            await addXtreamPortal(page, {
+                username: 'casse',
+                password: 'casse',
             });
+            await waitForXtreamWorkspaceReady(page);
+            await page.getByTestId('bar-tab-movies').click();
+            await expect(cards).toHaveCount(4, { timeout: 30_000 });
+            const name = (await cards.first().getAttribute('title')) ?? '';
+
+            await cards.first().click({ button: 'right' });
+            await page.getByTestId('catalog-card-hide').click();
+            await expect(cards).toHaveCount(3);
+            await expect(
+                page
+                    .locator('mat-snack-bar-container.app-toast')
+                    .locator('.hidden-toast__body > span')
+            ).toHaveText([
+                'Hidden',
+                name,
+                'Settings ▸ General to see the list again.',
+            ]);
+
+            await openSettings(page);
+            await openSettingsSection(page, 'general');
+            const group = page.getByTestId('hidden-titles-setting');
+            await group.scrollIntoViewIfNeeded();
+            await expect(group.getByTestId('hidden-titles-count')).toHaveText(
+                '1 hidden title(s)'
+            );
+            const row = group.getByTestId('hidden-title-row');
+            await expect(row).toHaveCount(1);
+            await expect(row.locator('.hidden-titles__family')).toHaveText(
+                'Movies'
+            );
+            await expect(row.locator('.hidden-titles__name')).toHaveText(name);
+            // The row stands out from its card (the old one did, a step
+            // above), and its name is the size of the settings' text.
+            expect(
+                await row.evaluate((li) => {
+                    const card = li.closest('.settings-card') as HTMLElement;
+                    const title = li.querySelector(
+                        '.hidden-titles__name'
+                    ) as HTMLElement;
+                    return [
+                        getComputedStyle(li).backgroundColor ===
+                            getComputedStyle(card).backgroundColor,
+                        getComputedStyle(title).fontSize,
+                    ];
+                })
+            ).toEqual([false, '13px']);
+            await page.screenshot({
+                path: test.info().outputPath('reglages-titres-masques.png'),
+            });
+
+            await row.getByTestId('hidden-title-show').click();
+            await expect(row).toHaveCount(0);
+            await expect(group.getByTestId('hidden-titles-empty')).toHaveText(
+                'No title is hidden.'
+            );
+
+            await page.getByTestId('bar-tab-movies').click();
+            await expect(cards).toHaveCount(4, { timeout: 30_000 });
+            await expect(page.getByTestId('catalog-hidden-titles')).toHaveCount(
+                0
+            );
         } finally {
             await closeElectronApp(app);
         }

@@ -69,27 +69,6 @@ async function jouer(page: Page, rang: number): Promise<void> {
         );
 }
 
-/**
- * ‹ touché ; la barre du haut se cache 2,5 s après le dernier geste : un
- * toucher sur l'image (loin du bouton lecture) la ramène d'abord.
- */
-async function reduire(page: Page): Promise<void> {
-    await expect(async () => {
-        const classes =
-            (await page
-                .locator('.live-player-phone__top')
-                .getAttribute('class')) ?? '';
-        if (classes.includes('live-player-phone__top--hidden')) {
-            const b = await boite(lecteur(page).locator('video'));
-            await page.touchscreen.tap(
-                b.x + b.width / 2,
-                b.y + b.height * 0.15
-            );
-        }
-        await retour(page).click({ timeout: 1_500 });
-    }).toPass({ timeout: 15_000 });
-}
-
 /** Les boutons du mini : montrés d'un toucher s'ils ne le sont pas. */
 async function boutonDuMini(page: Page, testId: string): Promise<Locator> {
     const bouton = page.locator(`[data-testid="${testId}"]`);
@@ -98,23 +77,6 @@ async function boutonDuMini(page: Page, testId: string): Promise<Locator> {
     }
     await expect(bouton).toBeVisible();
     return bouton;
-}
-
-/**
- * Le mini montre ces boutons et aucun autre, lus d'un seul coup. Ils se
- * cachent seuls après 3 s (`MINI_CONTROLS_HIDE_MS`) : un `toHaveCount(0)`
- * attend plus longtemps, et passe même sur un bouton de trop.
- */
-async function lesBoutonsDuMini(page: Page, attendus: string[]) {
-    await expect(async () => {
-        await boutonDuMini(page, 'mini-expand');
-        const montres = await page
-            .locator('app-inline-player-mini button')
-            .evaluateAll((boutons) =>
-                boutons.map((bouton) => bouton.getAttribute('data-testid'))
-            );
-        expect(montres).toEqual(attendus);
-    }).toPass({ timeout: 10_000 });
 }
 
 /**
@@ -132,33 +94,6 @@ async function ligneDansLeMini(page: Page, ligne: Locator, largeur: number) {
     expect(l.height).toBeLessThan(30);
     const p = await boite(page.locator('[data-testid="mini-live"]'));
     expect(l.y + l.height).toBeLessThanOrEqual(p.y);
-}
-
-/**
- * L'émission en cours (5-BARRE-PROGRAMME-F5), debout : sa barre sur toute la
- * ligne ; dessous, son début à gauche, sa fin puis « Direct » à droite.
- */
-async function lEmissionEnCours(page: Page) {
-    const ligne = lecteur(page).locator('app-player-timeline');
-    const heure = (bout: string) =>
-        ligne.getByTestId(`player-controls-programme-${bout}`);
-    await expect(heure('start')).toHaveText(/^\s*\d{2}:\d{2}\s*$/);
-    await expect(heure('stop')).toHaveText(/^\s*\d{2}:\d{2}\s*$/);
-    const l = await boite(ligne);
-    const barre = await boite(ligne.getByTestId('player-controls-programme'));
-    const debut = await boite(heure('start'));
-    const fin = await boite(heure('stop'));
-    const direct = await boite(ligne.locator('.player-controls__live-badge'));
-    expect(Math.abs(barre.width - l.width)).toBeLessThan(1);
-    for (const dessous of [debut, fin, direct]) {
-        expect(dessous.y).toBeGreaterThanOrEqual(barre.y + barre.height - 0.5);
-    }
-    expect(Math.abs(debut.x - l.x)).toBeLessThan(1);
-    expect(Math.abs(direct.x + direct.width - (l.x + l.width))).toBeLessThan(1);
-    expect(fin.x).toBeGreaterThan(debut.x + debut.width);
-    const entre = direct.x - (fin.x + fin.width);
-    expect(entre).toBeGreaterThan(0);
-    expect(entre).toBeLessThan(20);
 }
 
 /** Le lecteur couvre tout l'écran, barres comprises. */
@@ -204,15 +139,10 @@ test.describe('@telephone le lecteur du Direct au téléphone', () => {
     test.describe('tenu debout', () => {
         test.use({ viewport: DEBOUT, hasTouch: true, isMobile: true });
 
-        test('une chaîne joue sur tout l’écran : ‹ puis son nom dessous, ni la colonne des chaînes ni le guide ; ‹ : la même vidéo en petit sur les chaînes ; en grand, puis ✕ ; le retour d’Android la met en petit ; une autre chaîne touchée joue en grand ; couché, ‹ et le nom sur une seule ligne', async ({
+        test('une chaîne joue sur tout l’écran : ‹ puis son nom dessous, ni la colonne des chaînes ni le guide', async ({
             page,
-        }, testInfo) => {
-            test.setTimeout(90_000);
-            // La chaîne joue : tombée, le mini n'aurait pas de pause (le
-            // test « une chaîne tombée » plus bas).
-            await chainesQuiJouent(page);
+        }) => {
             await leDirect(page);
-            const avant = await tuiles(page).count();
             await jouer(page, 0);
             await toutLEcran(page, DEBOUT);
             await expect(retour(page)).toBeVisible();
@@ -224,10 +154,6 @@ test.describe('@telephone le lecteur du Direct au téléphone', () => {
             expect(b.width).toBe(44);
             expect(b.height).toBe(44);
             expect(n.y).toBeGreaterThanOrEqual(b.y + b.height);
-            await page.screenshot({
-                path: testInfo.outputPath('direct-emission-en-cours.png'),
-            });
-            await lEmissionEnCours(page);
             // La page du PC n'est plus là : ni la colonne, ni le guide.
             await expect(
                 page.locator('app-live-stream-layout .sidebar')
@@ -237,11 +163,18 @@ test.describe('@telephone le lecteur du Direct au téléphone', () => {
             ).toHaveCount(0);
             // Les chaînes restent vivantes dessous, pour le mini.
             await expect(tuiles(page).first()).toBeAttached();
-            const premier = await nom.innerText();
+        });
 
-            // ‹ : la même vidéo en petit sur les chaînes, « Direct », sans
-            // −10 s ni +10 s ; en grand, puis ✕.
-            await reduire(page);
+        test('‹ : la même vidéo en petit sur les chaînes, « Direct », sans −10 s ni +10 s ; en grand, puis ✕', async ({
+            page,
+        }) => {
+            // La chaîne joue : tombée, le mini n'aurait pas de pause (le
+            // test « une chaîne tombée » plus bas).
+            await chainesQuiJouent(page);
+            await leDirect(page);
+            const avant = await tuiles(page).count();
+            await jouer(page, 0);
+            await retour(page).click();
 
             await expect(mini(page)).toBeVisible();
             // Les chaînes là où on les a laissées : « Tout », pas la
@@ -268,11 +201,15 @@ test.describe('@telephone le lecteur du Direct au téléphone', () => {
             await expect(
                 page.locator('app-live-stream-layout .sidebar')
             ).toHaveCount(0);
-            await lesBoutonsDuMini(page, [
-                'mini-expand',
-                'mini-close',
-                'mini-toggle',
-            ]);
+            for (const id of ['mini-close', 'mini-expand', 'mini-toggle']) {
+                await boutonDuMini(page, id);
+            }
+            await expect(
+                page.locator('[data-testid="mini-back-10"]')
+            ).toHaveCount(0);
+            await expect(
+                page.locator('[data-testid="mini-forward-10"]')
+            ).toHaveCount(0);
 
             await (await boutonDuMini(page, 'mini-expand')).click();
             await toutLEcran(page, DEBOUT);
@@ -280,7 +217,7 @@ test.describe('@telephone le lecteur du Direct au téléphone', () => {
                 page.locator('video[data-marque="chaine-0"]')
             ).toHaveCount(1);
 
-            await reduire(page);
+            await retour(page).click();
             await expect(mini(page)).toBeVisible();
             await (await boutonDuMini(page, 'mini-close')).click();
             await expect(lecteur(page)).toHaveCount(0);
@@ -289,8 +226,12 @@ test.describe('@telephone le lecteur du Direct au téléphone', () => {
             await expect(
                 page.locator('app-live-stream-layout .sidebar')
             ).toHaveCount(0);
+        });
 
-            // Le retour d'Android met la chaîne en petit, jamais ne l'arrête.
+        test('le retour d’Android met la chaîne en petit, jamais ne l’arrête', async ({
+            page,
+        }) => {
+            await leDirect(page);
             await jouer(page, 0);
             await toutLEcran(page, DEBOUT);
             await page.goBack();
@@ -298,8 +239,19 @@ test.describe('@telephone le lecteur du Direct au téléphone', () => {
             await expect(
                 page.locator('video[data-marque="chaine-0"]')
             ).toHaveCount(1);
+        });
 
-            // Une autre chaîne touchée sous le mini joue en grand.
+        test('une autre chaîne touchée sous le mini joue en grand', async ({
+            page,
+        }) => {
+            await leDirect(page);
+            await jouer(page, 0);
+            const premier = await page
+                .locator('.live-player-phone__title')
+                .innerText();
+            await retour(page).click();
+            await expect(mini(page)).toBeVisible();
+
             // Une chaîne d'une autre catégorie : la liste est restée sur
             // « Tout » (sa catégorie, Newsroom, n'en a que deux).
             await tuiles(page).nth(2).click();
@@ -308,23 +260,6 @@ test.describe('@telephone le lecteur du Direct au téléphone', () => {
             await expect(
                 page.locator('.live-player-phone__title')
             ).not.toHaveText(premier);
-
-            // Couché : tout l'écran, ‹ et le nom sur une seule ligne. Couchées,
-            // les chaînes disent « Tourne ton téléphone » : la chaîne s'est
-            // touchée debout, puis le téléphone se couche avec elle.
-            await page.setViewportSize(COUCHE);
-            await toutLEcran(page, COUCHE);
-            await expect(page.locator('app-phone-turn-back')).toBeHidden();
-            const bCouche = await boite(retour(page));
-            const nCouche = await boite(nom);
-            expect(nCouche.x).toBeGreaterThan(bCouche.x + bCouche.width);
-            expect(
-                Math.abs(
-                    nCouche.y +
-                        nCouche.height / 2 -
-                        (bCouche.y + bCouche.height / 2)
-                )
-            ).toBeLessThan(4);
         });
 
         test('une chaîne tombée : le mini le dit en une ligne, sans pause, jusqu’au plus petit ; en grand, la carte entière', async ({
@@ -356,8 +291,16 @@ test.describe('@telephone le lecteur du Direct au téléphone', () => {
 
             // Ses boutons : « en grand », ✕ et la poignée ; ni pause ; la
             // ligne reste par-dessus le voile.
-            await lesBoutonsDuMini(page, ['mini-expand', 'mini-close']);
-            await boutonDuMini(page, 'mini-resize');
+            await boutonDuMini(page, 'mini-expand');
+            await expect(
+                page.locator('[data-testid="mini-close"]')
+            ).toBeVisible();
+            await expect(
+                page.locator('[data-testid="mini-resize"]')
+            ).toBeVisible();
+            await expect(
+                page.locator('[data-testid="mini-toggle"]')
+            ).toHaveCount(0);
             await expect(ligne).toBeVisible();
 
             await (await boutonDuMini(page, 'mini-expand')).click();
@@ -380,29 +323,41 @@ test.describe('@telephone le lecteur du Direct au téléphone', () => {
         });
     });
 
+    test.describe('couché', () => {
+        // Couchées, les chaînes disent « Tourne ton téléphone » : la chaîne
+        // se touche debout, puis le téléphone se couche avec elle.
+        test.use({ viewport: DEBOUT, hasTouch: true, isMobile: true });
+
+        test('tout l’écran, ‹ et le nom sur une seule ligne', async ({
+            page,
+        }) => {
+            await leDirect(page);
+            await jouer(page, 0);
+            await page.setViewportSize(COUCHE);
+            await toutLEcran(page, COUCHE);
+            await expect(page.locator('app-phone-turn-back')).toBeHidden();
+            const b = await boite(retour(page));
+            const n = await boite(page.locator('.live-player-phone__title'));
+            expect(n.x).toBeGreaterThan(b.x + b.width);
+            expect(
+                Math.abs(n.y + n.height / 2 - (b.y + b.height / 2))
+            ).toBeLessThan(4);
+        });
+    });
+
     test.describe('le PC', () => {
         test.use({ viewport: PC });
 
-        test('rien ne change : la colonne des chaînes et le lecteur, sans ‹ ni cadenas', async ({
+        test('rien ne change : la colonne des chaînes et le lecteur, sans ‹', async ({
             page,
         }) => {
-            // La chaîne joue : tombée, sa carte ôterait aussi le cadenas.
-            await chainesQuiJouent(page);
             await leDirect(page);
             await jouer(page, 0);
             await expect(
                 page.locator('app-live-stream-layout .sidebar')
             ).toBeVisible();
-            await expect(lecteur(page)).not.toHaveClass(
-                /live-player-phone|player-shell--locked/
-            );
+            await expect(lecteur(page)).not.toHaveClass(/live-player-phone/);
             await expect(retour(page)).toHaveCount(0);
-            await expect(
-                page.getByRole('button', { name: 'Verrouiller l’écran' })
-            ).toHaveCount(0);
-            await expect(
-                page.locator('[data-testid="live-player-lock-layer"]')
-            ).toHaveCount(0);
             await expect(mini(page)).toHaveCount(0);
             const b = await boite(lecteur(page));
             expect(b.width).toBeLessThan(PC.width);

@@ -35,7 +35,7 @@ import {
 
 // ---------------------------------------------------------------------------
 // A skeleton must hold the place of what it precedes: the same header
-// heights, the same place for the groups and the same rail heights, so content
+// heights, the same first-row position and the same rail heights, so content
 // arrives without moving anything. Each loading state is kept on screen by
 // holding the IPC channel that answers it, measured, then released and
 // compared with what replaced it. The M3U skeleton swaps the whole channel
@@ -52,7 +52,20 @@ const recentlyAddedChannel = 'DB_GET_GLOBAL_RECENTLY_ADDED';
 const maxDashboardShiftScore = 0.01;
 
 const loadingState = 'app-channel-list-loading-state';
+const firstSkeletonRow = `${loadingState} app-channel-list-item-skeleton`;
+const firstChannelRow = 'app-channel-list-item';
 const tilesPage = 'app-m3u-live-tiles';
+
+// No layout shift once the skeleton gave way, the shifts named when one
+// happened (3R-E2E-TROIS-INSTABLES-A-6-F4: at 6 workers, 13 Dec 2026, the
+// score alone said 0.0885 and nothing of the node that moved).
+async function expectNoLayoutShift(page: Page, view: string): Promise<void> {
+    const report = await readLayoutShifts(page);
+    expect(
+        report.score,
+        `${view}: layout shifts ${JSON.stringify(report.shifts)}`
+    ).toBe(0);
+}
 
 // From the Sources page: the Home page has no « Recently used sources » rail
 // any more (Hugo, 17 Nov 2026 at 21:13).
@@ -64,20 +77,12 @@ async function openM3uFromSources(page: Page): Promise<void> {
 }
 
 test.describe('Skeleton geometry', () => {
-    test('M3U skeletons put the headers and the groups where the loaded page has them; dashboard rail skeletons have the height of the rails that replace them', async ({
+    test('M3U skeletons put the headers, and the first row of a group, where the channels land', async ({
         dataDir,
-        request,
     }) => {
-        test.setTimeout(200_000);
-        await resetMockServers(request, ['xtream']);
-        const live = await fetchXtreamLiveFixture(request, {
-            password: defaultXtreamPassword,
-            username: defaultXtreamUsername,
-        });
+        test.setTimeout(120_000);
         const app = await launchElectronWithChannelHolds(dataDir, [
             playlistChannel,
-            favoritesChannel,
-            recentlyAddedChannel,
         ]);
         const page = app.mainWindow;
 
@@ -181,8 +186,29 @@ test.describe('Skeleton geometry', () => {
                 groupsSkeleton.header.height,
                 groupsEvidence
             );
+        } finally {
+            await closeElectronApp(app);
+        }
+    });
 
-            // The dashboard: an account, its rails held one after the other.
+    test('dashboard rail skeletons have the height of the rails that replace them', async ({
+        dataDir,
+        request,
+    }) => {
+        test.setTimeout(120_000);
+        await resetMockServers(request, ['xtream']);
+        const live = await fetchXtreamLiveFixture(request, {
+            password: defaultXtreamPassword,
+            username: defaultXtreamUsername,
+        });
+        const app = await launchElectronWithChannelHolds(dataDir, [
+            favoritesChannel,
+            recentlyAddedChannel,
+        ]);
+        const page = app.mainWindow;
+
+        try {
+            await page.setViewportSize(viewport);
             await addXtreamPortal(page);
             await waitForXtreamWorkspaceReady(page);
             await openWorkspaceSection(page, 'Live TV');

@@ -1,4 +1,4 @@
-import { DestroyRef, signal } from '@angular/core';
+import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { MatDialog } from '@angular/material/dialog';
 import { NavigationEnd, Router } from '@angular/router';
@@ -697,7 +697,7 @@ describe('WorkspaceShellFacade', () => {
         const headerContext = TestBed.inject(WorkspaceHeaderContextService);
         const open = signal(false);
         const id = 'xtream-epg-guide';
-        headerContext.openActionSlot(TestBed.inject(DestroyRef)).set({
+        headerContext.setAction({
             id,
             icon: 'grid_view',
             tooltipKey: 'TOP_MENU.OPEN_EPG_GUIDE',

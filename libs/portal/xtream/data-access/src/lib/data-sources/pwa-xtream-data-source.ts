@@ -66,10 +66,7 @@ import {
 } from './pwa-collection-identity';
 import { PwaCollectionStorage } from './pwa-collection-storage';
 import { PwaCollectionCatalog } from './pwa-collection-catalog';
-import {
-    leftOutCacheKey,
-    type XtreamCachedContentItem,
-} from './pwa-cached-content';
+import type { XtreamCachedContentItem } from './pwa-cached-content';
 import type {
     PwaCatalogAnswer,
     PwaCatalogStore,
@@ -1065,23 +1062,15 @@ export class PwaXtreamDataSource implements IXtreamDataSource {
         preferred?: Record<string, CollectionIdentity>
     ): Map<CollectionKey, XtreamContentItem> {
         if (!ids.length) return new Map();
-        const cached: XtreamContentItem[] = [];
-        for (const type of XTREAM_CONTENT_TYPES) {
-            for (const key of [
-                `${playlistId}-${type}-content`,
-                // Out of the lists beside its French copy: not gone.
-                leftOutCacheKey(playlistId, type),
-            ]) {
-                const rows = this.contentCache.get(key);
-                if (!rows) continue;
-                cached.push(
-                    ...this.collectionCatalog.select(
-                        rows as XtreamContentItem[],
-                        ids
-                    )
-                );
-            }
-        }
+        const cached = ([] as XtreamContentItem[]).concat(
+            ...XTREAM_CONTENT_TYPES.map((type) =>
+                this.collectionCatalog.select(
+                    (this.contentCache.get(`${playlistId}-${type}-content`) ??
+                        []) as XtreamContentItem[],
+                    ids
+                )
+            )
+        );
         return findCollectionItems(
             ids,
             cached,
@@ -1533,9 +1522,6 @@ export class PwaXtreamDataSource implements IXtreamDataSource {
             lists.categories
         );
         this.contentCache.set(`${playlistId}-${type}-content`, lists.items);
-        const leftOutKey = leftOutCacheKey(playlistId, type);
-        if (lists.leftOut) this.contentCache.set(leftOutKey, lists.leftOut);
-        else this.contentCache.delete(leftOutKey);
     }
 
     /**

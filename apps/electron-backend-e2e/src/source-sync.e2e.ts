@@ -185,17 +185,10 @@ test('shares source changes between two devices of the server @critical @web @m3
         // The active account's name is no longer in a header, nor under the
         // bar's "More" since the switcher left it (9cf203824): the renamed
         // title is the one the app now holds for the active account
-        // (3R-E2E-SYNCHRO-8-ROUGES-30NOV-F5)…
+        // (3R-E2E-SYNCHRO-8-ROUGES-30NOV-F5).
         await expect
             .poll(() => activeAccountTitle(other), { timeout: 25000 })
             .toBe('Renamed on NAS');
-        // …and the one it shows where it lists the sources: the row, under
-        // its new name. Read in the database alone, the step passed even
-        // when the name was never shown (the relecture R01, 21 Dec 2026).
-        await openSources(other);
-        await expect(sourceRowByTitle(other, 'Renamed on NAS')).toBeVisible({
-            timeout: 25000,
-        });
         const deleted = await fetch(
             `${server.apiUrl}/v1/sources/${entry.source.id}`,
             {
@@ -204,14 +197,9 @@ test('shares source changes between two devices of the server @critical @web @m3
             }
         );
         expect(deleted.status).toBe(200);
-        // Its row, seen above, leaves the list, which still shows the other
-        // source: the step cannot pass on a screen with no list at all.
-        await expect(sourceRowByTitle(other, 'Renamed on NAS')).toHaveCount(0, {
-            timeout: 25000,
-        });
         await expect(
-            sourceRowByTitle(other, 'Second shared upload')
-        ).toBeVisible();
+            other.getByText('Renamed on NAS', { exact: true })
+        ).toHaveCount(0, { timeout: 25000 });
         // The device that added it loses it too, and keeps the other one.
         for (const name of ['NAS shared upload', 'Renamed on NAS'])
             await expect(first.getByText(name, { exact: true })).toHaveCount(

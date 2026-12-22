@@ -166,10 +166,62 @@ async function expectRailExpanded(page: Page): Promise<void> {
 }
 
 test.describe('Live channel rail collapse (#1458)', () => {
-    test('a collapsed rail stays discoverable and restorable: hidden-list state, header toggle, restart, and a fresh import; clearing the playlist history keeps every channel, also after the restart', async ({
+    test('clearing the playlist history keeps every channel in SQLite and in the All channels view, also after restart', async ({
         dataDir,
     }) => {
-        test.setTimeout(120_000);
+        const sourceTitle = 'rail-history';
+        const filePath = writeTemporaryM3uFile(
+            dataDir,
+            `${sourceTitle}.m3u`,
+            CHANNELS
+        );
+        const app: LaunchedElectronApp = await launchElectronApp(dataDir);
+        await routePlayableStreams(app.mainWindow);
+
+        try {
+            await importM3uPlaylistFromNativeDialog(app, filePath);
+            await waitForM3uCatalog(app.mainWindow);
+            const playlistId = playlistIdFromUrl(app.mainWindow);
+            expect(await storedItemCount(app.mainWindow, playlistId)).toBe(3);
+
+            // History records a channel only once it has really played.
+            await startAndConfirmPlayback(app.mainWindow, () =>
+                channelItemByTitle(app.mainWindow, 'Channel Alpha')
+                    .first()
+                    .click()
+            );
+
+            await openPlaylistRecent(app.mainWindow);
+            await expect(
+                channelItemByTitle(app.mainWindow, 'Channel Alpha').first()
+            ).toBeVisible({ timeout: 20000 });
+
+            await clearRecentItems(app.mainWindow, 'Live TV');
+            await expect(
+                channelItemByTitle(app.mainWindow, 'Channel Alpha')
+            ).toHaveCount(0);
+
+            await reopenPlaylist(app.mainWindow, sourceTitle);
+            await expect(m3uChannels(app.mainWindow)).toHaveCount(3);
+            await expectTilesWithoutRail(app.mainWindow);
+            expect(await storedItemCount(app.mainWindow, playlistId)).toBe(3);
+
+            const restarted = await restartElectronApp(app, dataDir);
+            app.electronApp = restarted.electronApp;
+            app.mainWindow = restarted.mainWindow;
+
+            await reopenPlaylist(app.mainWindow, sourceTitle);
+            await expect(m3uChannels(app.mainWindow)).toHaveCount(3);
+            await expectTilesWithoutRail(app.mainWindow);
+            expect(await storedItemCount(app.mainWindow, playlistId)).toBe(3);
+        } finally {
+            await closeElectronApp(app);
+        }
+    });
+
+    test('a collapsed rail stays discoverable and restorable: hidden-list state, header toggle, restart, and a fresh import', async ({
+        dataDir,
+    }) => {
         const firstTitle = 'rail-collapse-a';
         const secondTitle = 'rail-collapse-b';
         const firstPath = writeTemporaryM3uFile(
@@ -229,38 +281,12 @@ test.describe('Live channel rail collapse (#1458)', () => {
             await headerToggle(app.mainWindow).click();
             await expectRailCollapsed(app.mainWindow);
 
-            // The history cleared: every channel stays, in SQLite and in
-            // « All channels », also after the restart below (it was its own
-            // test, from the same start).
-            await routePlayableStreams(app.mainWindow);
-            await reopenPlaylist(app.mainWindow, firstTitle);
-            const playlistId = playlistIdFromUrl(app.mainWindow);
-            expect(await storedItemCount(app.mainWindow, playlistId)).toBe(3);
-            // History records a channel only once it has really played.
-            await startAndConfirmPlayback(app.mainWindow, () =>
-                channelItemByTitle(app.mainWindow, 'Channel Alpha')
-                    .first()
-                    .click()
-            );
-            await openPlaylistRecent(app.mainWindow);
-            await expect(
-                channelItemByTitle(app.mainWindow, 'Channel Alpha').first()
-            ).toBeVisible({ timeout: 20000 });
-            await clearRecentItems(app.mainWindow, 'Live TV');
-            await expect(
-                channelItemByTitle(app.mainWindow, 'Channel Alpha')
-            ).toHaveCount(0);
-            await reopenPlaylist(app.mainWindow, firstTitle);
-            await expect(m3uChannels(app.mainWindow)).toHaveCount(3);
-            await expectTilesWithoutRail(app.mainWindow);
-            expect(await storedItemCount(app.mainWindow, playlistId)).toBe(3);
-
             const restarted = await restartElectronApp(app, dataDir);
             app.electronApp = restarted.electronApp;
             app.mainWindow = restarted.mainWindow;
 
             await reopenPlaylist(app.mainWindow, firstTitle);
-            await expect(m3uChannels(app.mainWindow)).toHaveCount(3);
+            const playlistId = playlistIdFromUrl(app.mainWindow);
             expect(await storedItemCount(app.mainWindow, playlistId)).toBe(3);
             await expectTilesWithoutRail(app.mainWindow);
             await openWorkspaceSection(app.mainWindow, 'Groups');
@@ -429,25 +455,15 @@ test.describe('Live channel rail collapse (#1458)', () => {
             await expect(hideCategories).toBeVisible();
             await expect(showCategories).toHaveCount(0);
 
-            // The channel list hidden from the bar comes back from its handle,
-            // and the categories column goes and comes with it.
-            const column = page.locator(
-                'app-workspace-shell-context-sidebar > .context-panel'
-            );
-            const columnWidth = async () =>
-                Math.round((await column.boundingBox())?.width ?? -1);
-            await expect.poll(columnWidth).toBe(260);
+            // The channel list hidden from the bar comes back from its handle.
             await headerToggle(page).click();
             await expect(headerToggle(page)).toHaveAttribute(
                 'aria-pressed',
                 'false'
             );
-            // Its 1px transparent border stays.
-            await expect.poll(columnWidth).toBeLessThanOrEqual(1);
             const restore = page.locator('.sidebar-restore');
             await expectWayBackClear(page, restore);
             await restore.click();
-            await expect.poll(columnWidth).toBe(260);
             await expect(headerToggle(page)).toHaveAttribute(
                 'aria-pressed',
                 'true'

@@ -69,12 +69,10 @@ export class TmdbCardPostersService {
         title: string | null | undefined,
         type: 'movie' | 'series'
     ): string | undefined {
-        // Read first: a card drawn before the pass lends its source follows
-        // it (`install` renews `known`).
-        const known = this.known();
         const source = this.source;
         if (!source || !title || !source.enabled()) return undefined;
         const key = keyOf(type, title);
+        const known = this.known();
         if (known.has(key)) {
             const path = known.get(key);
             return path ? `${TMDB_CARD_POSTER_BASE}${path}` : undefined;

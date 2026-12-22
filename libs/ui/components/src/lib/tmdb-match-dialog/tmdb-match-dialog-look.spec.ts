@@ -54,21 +54,6 @@ describe('TmdbMatchDialogComponent — its look', () => {
         );
     });
 
-    // 3R-BONNE-FICHE-CHOIX-3PX-F4 (20 Dec 2026): the chosen name turns bold,
-    // and the two others moved by 3 px.
-    it('keeps each choice as wide as its bold name', () => {
-        const room = rule('.match-modes button::after');
-        expect(room).toContain('content: attr(data-label);');
-        expect(room).toContain('visibility: hidden;');
-        expect(room).toContain('height: 0;');
-        expect(rule('.match-modes button.is-on')).toContain(
-            /font-weight: \d+;/.exec(room)?.[0] ?? 'no weight'
-        );
-        expect(rule('.match-modes button')).toContain(
-            'flex-direction: column;'
-        );
-    });
-
     it('puts each title in the old frame, its poster 46 px wide', () => {
         const row = rule('.match-result');
         expect(row).toContain('padding: 9px 12px;');

@@ -1,5 +1,3 @@
-import { readFileSync } from 'node:fs';
-import { resolve } from 'node:path';
 import { Component, input, output, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
@@ -164,26 +162,6 @@ describe('PortalInlinePlayerComponent', () => {
                 delete (window as { matchMedia?: unknown }).matchMedia;
             }
         }
-    });
-
-    // jsdom knows neither :active nor hit testing: the click itself is
-    // inline-player-layout.e2e.ts's; this keeps its rule.
-    it('a button held down keeps the faded bar until its release (3R-LECTEUR-CLIC-FERMER-PERDU-F5)', () => {
-        const sheet = readFileSync(
-            resolve(
-                process.cwd(),
-                'libs/ui/playback/src/lib/portal-inline-player/portal-inline-player.component.scss'
-            ),
-            'utf8'
-        );
-        const [, states, rule] =
-            /\.player-shell__header--idle:has\(([^{]*)\)\s*\{([^}]*)\}/.exec(
-                sheet
-            ) ?? [];
-
-        expect(states?.split(/,\s*/)).toEqual([':focus-visible', ':active']);
-        expect(rule).toContain('opacity: 1;');
-        expect(rule).toContain('pointer-events: auto;');
     });
 
     it('keeps a film’s title alone', () => {

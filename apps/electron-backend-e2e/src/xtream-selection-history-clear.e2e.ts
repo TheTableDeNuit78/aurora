@@ -1,4 +1,3 @@
-import { randomUUID } from 'node:crypto';
 import {
     addXtreamPortal,
     closeElectronApp,
@@ -11,8 +10,7 @@ import {
     xtreamMockServer,
     waitForSourceRowIdle,
 } from './electron-test-fixtures';
-import { crashElectronApp } from './support/crash-electron-app';
-import { waitForLocalStorageOnDisk } from './support/local-storage-on-disk';
+import { terminateElectronProcess } from './electron-process-termination';
 import { recordCatalogRequests } from './xtream-selection.e2e-support';
 
 for (const scope of ['source', 'global'] as const)
@@ -98,8 +96,8 @@ for (const scope of ['source', 'global'] as const)
                     id
                 )
             ).toBeNull();
-            // Persist the settled archive first, then stop as soon as the clear
-            // the app flushed is on disk, before its UI reply is delivered.
+            // Persist the settled archive first, then stop immediately after
+            // the user's native clear commits, before its UI reply is delivered.
             await app.electronApp.evaluate(
                 ({ BrowserWindow, ipcMain }, scope) => {
                     BrowserWindow.getAllWindows()[0].webContents.session.flushStorageData();
@@ -121,23 +119,12 @@ for (const scope of ['source', 'global'] as const)
                         throw new Error('Missing history clear handler');
                     ipcMain.removeHandler(channel);
                     ipcMain.handle(channel, async (event, ...args) => {
-                        const session = event.sender.session;
-                        const flush = session.flushStorageData;
-                        let flushAsked = false;
-                        session.flushStorageData = () => {
-                            flushAsked = true;
-                            flush.call(session);
-                        };
-                        try {
-                            await original(event, ...args);
-                        } finally {
-                            session.flushStorageData = flush;
-                        }
+                        await original(event, ...args);
                         (
                             globalThis as typeof globalThis & {
-                                historyClear?: { flushAsked: boolean };
+                                historyClearCommitted?: boolean;
                             }
-                        ).historyClear = { flushAsked };
+                        ).historyClearCommitted = true;
                         return new Promise(() => undefined);
                     });
                 },
@@ -146,18 +133,13 @@ for (const scope of ['source', 'global'] as const)
             // DatabaseService's source/global clear updates dormant history
             // before invoking this bridge (covered by its service units).
             // Exercise that native durability boundary without an active journal.
-            const revision = randomUUID();
             await page.evaluate(
-                ({ id, scope, revision }) => {
+                ({ id, scope }) => {
                     const key = `xtream-catalog-restore-${id}`;
                     const state = JSON.parse(localStorage.getItem(key)!);
                     localStorage.setItem(
                         key,
-                        JSON.stringify({
-                            ...state,
-                            revision,
-                            recentlyViewed: [],
-                        })
+                        JSON.stringify({ ...state, recentlyViewed: [] })
                     );
                     const clear =
                         scope === 'source'
@@ -165,21 +147,20 @@ for (const scope of ['source', 'global'] as const)
                             : window.electron.dbClearRecentlyViewed();
                     void clear.catch(() => undefined);
                 },
-                { id, scope, revision }
+                { id, scope }
             );
-            // Committed, and the app itself asked for the archive to be written.
             await expect
                 .poll(() =>
                     app.electronApp.evaluate(
                         () =>
                             (
                                 globalThis as typeof globalThis & {
-                                    historyClear?: { flushAsked: boolean };
+                                    historyClearCommitted?: boolean;
                                 }
-                            ).historyClear
+                            ).historyClearCommitted
                     )
                 )
-                .toEqual({ flushAsked: true });
+                .toBe(true);
             const current = await page.evaluate(
                 (id) =>
                     JSON.parse(
@@ -188,8 +169,13 @@ for (const scope of ['source', 'global'] as const)
                 id
             );
             expect(current.recentlyViewed).toEqual([]);
-            await waitForLocalStorageOnDisk(dataDir, revision);
-            await crashElectronApp(app, dataDir);
+            const child = app.electronApp.process();
+            const exited = new Promise<void>((resolve) =>
+                child.once('exit', () => resolve())
+            );
+            terminateElectronProcess(child, 'SIGKILL');
+            await exited;
+            await closeElectronApp(app);
             app = await launchElectronApp(dataDir);
             page = app.mainWindow;
             const dormant = await page.evaluate(

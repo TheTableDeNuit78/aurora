@@ -280,7 +280,7 @@ function verifyNoEmbeddedMpvNativeFolder(resourceDir, errors) {
         'electron-backend',
         'native'
     );
-    let present;
+    let present = false;
     try {
         fs.lstatSync(nativeDir);
         present = true;

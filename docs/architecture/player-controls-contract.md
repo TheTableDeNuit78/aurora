@@ -365,8 +365,8 @@ the player (`.player-controls-host`) — past the bar's ends when needed, as
 the bar is narrower than the player. A `ResizeObserver` on the bar and the
 player re-places it when only the size changes (a paused player whose
 slider the keyboard holds, in a narrowed window). `xtream-catchup-timeline-label.e2e.ts`
-tabs to the bar with a 120-character programme title, in English at 1280px
-and in French at 800px.
+tabs to the bar with a 120-character programme title at 1280 and 800px, in
+both themes and in de and ru.
 
 **Catch-up producer.** Archive playback of a live channel passes the EPG
 programmes overlapping its archive window.
@@ -411,7 +411,7 @@ whatever the bar's segments are called. On a phone (a touch screen that cannot
 hover, `touch-phone.ts`, in portrait as in landscape) the card is a one-line "Next episode · 30 s" pill with its close button,
 without still or title, in the same corner; it never collapses. In the fiches'
 player it stands above the phone's taller dock and the time its bar shows above
-a finger, as « Tu reprends à … » does (`_phone-above-dock.scss`). The countdown shows
+a finger, as « Reprise à … » does (`_phone-above-dock.scss`). The countdown shows
 whole seconds. It appears only when series autoplay is enabled and the next episode is in the current season.
 A still that fails to load falls back to the label tile. A click emits
 `nextEpisodeRequested` directly — not through the

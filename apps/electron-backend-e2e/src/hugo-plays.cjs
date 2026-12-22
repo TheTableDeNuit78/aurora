@@ -26,7 +26,7 @@ const READS = 4;
 
 /** A game guarded by mode-jeu less than GARDE_MS ago; unreadable or older: no. */
 function guarded(file) {
-    let g;
+    let g = null;
     try {
         g = JSON.parse(fs.readFileSync(file, 'utf8'));
     } catch {
@@ -57,7 +57,7 @@ function hugoPlays(modeJeu) {
     let free = 0;
     let read = 0;
     while (read < READS) {
-        let out;
+        let out = '';
         try {
             out = execFileSync(process.execPath, [modeJeu, ...args], {
                 encoding: 'utf8',

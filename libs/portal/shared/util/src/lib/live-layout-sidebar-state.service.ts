@@ -51,7 +51,6 @@ export class LiveLayoutSidebarStateService {
         LiveSidebarSurface,
         Signal<boolean>
     >;
-    private readonly channelsAlone: Record<LiveSidebarSurface, Signal<boolean>>;
     /**
      * The level to come back to when leaving `collapsed`, per surface.
      * Session-only on purpose: a restart restores the stored level itself.
@@ -83,16 +82,6 @@ export class LiveLayoutSidebarStateService {
             const restored = this.states[surface]();
             return restored === 'collapsed' ? 'expanded' : restored;
         });
-        this.channelsAlone = bySurface((surface) =>
-            computed(() => {
-                const state = this.states[surface]();
-                const shown =
-                    state === 'collapsed'
-                        ? this.restoreTargets[surface]
-                        : state;
-                return shown === 'categories-hidden';
-            })
-        );
     }
 
     stateOf(surface: LiveSidebarSurface): Signal<LiveSidebarState> {
@@ -110,15 +99,6 @@ export class LiveLayoutSidebarStateService {
      */
     areCategoriesHiddenFor(surface: LiveSidebarSurface): Signal<boolean> {
         return this.categoriesHidden[surface];
-    }
-
-    /**
-     * The categories rail is folded wherever the channels rail shows: at the
-     * level shown or, at `collapsed`, at the one `expand()` comes back to.
-     * Stable per-surface signal.
-     */
-    channelsShowAloneFor(surface: LiveSidebarSurface): Signal<boolean> {
-        return this.channelsAlone[surface];
     }
 
     /**

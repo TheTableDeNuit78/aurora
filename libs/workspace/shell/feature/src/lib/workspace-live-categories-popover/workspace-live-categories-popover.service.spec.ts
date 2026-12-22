@@ -177,19 +177,6 @@ describe('WorkspaceLiveCategoriesPopoverService', () => {
         expect(drawer.open).not.toHaveBeenCalled();
     });
 
-    it("draws the footer's way back as the kit's ghost text button (3R-ECRAN-DIRECT-FENETRE-CATEGORIES-F1)", () => {
-        open();
-
-        const action = pane()?.querySelector(
-            '[data-test-id="live-categories-popover-show-panel"]'
-        );
-        // A Material text button, which `controls.ghost-button` dresses,
-        // not IPTVnator's bare button in the accent colour.
-        expect(action?.classList.contains('mat-mdc-button')).toBe(true);
-        expect(action?.classList.contains('popover-footer__action')).toBe(true);
-        expect(action?.textContent).toContain('LAYOUT.SHOW_CATEGORIES_PANEL');
-    });
-
     it('opens the phone context drawer as well, since the rail is that drawer there', () => {
         phoneViewport = true;
         open();

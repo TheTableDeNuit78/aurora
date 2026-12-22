@@ -152,11 +152,8 @@ const savedFilmSeconds = (page: Page, playlistId: string) =>
         playlistId
     );
 
-/** Black Harbor left at 1:00, its sheet open; `filmUrl`: its server by then. */
-async function openBlackHarbor(
-    page: Page,
-    filmUrl: () => string
-): Promise<string> {
+/** Black Harbor left at 1:00, its sheet open, « Continue » pressed. */
+async function resumeBlackHarbor(page: Page, filmUrl: string): Promise<string> {
     await routePlayableStreams(page);
     // The fake Xtream's films → our server (the last route set goes first).
     await page.route(
@@ -164,7 +161,7 @@ async function openBlackHarbor(
             url.origin === new URL(xtreamMockServer).origin &&
             /^\/movie\//.test(url.pathname),
         (route) =>
-            route.fulfill({ status: 302, headers: { location: filmUrl() } })
+            route.fulfill({ status: 302, headers: { location: filmUrl } })
     );
     await page.setViewportSize({ width: 1600, height: 900 });
     await addXtreamPortal(page, {
@@ -196,14 +193,10 @@ async function openBlackHarbor(
     const card = page.locator('.category-content-layout mat-card').first();
     await expect(card).toBeVisible({ timeout: 20_000 });
     await card.click();
-    return playlistId;
-}
-
-/** « Continue » pressed on its sheet. */
-async function resumeBlackHarbor(page: Page): Promise<void> {
     const primary = page.locator('[data-testid="vod-primary-action"]');
     await expect(primary).toContainText('Continue', { timeout: 20_000 });
     await startAndConfirmPlayback(page, () => primary.click(), 1);
+    return playlistId;
 }
 
 test.describe('Aurora: a film its server serves without Range', () => {
@@ -213,20 +206,17 @@ test.describe('Aurora: a film its server serves without Range', () => {
         film = makeFilm();
     });
 
-    test('it says why it starts from its start, a jump leaves it where it is, and its place is kept; served in pieces, it still resumes and jumps', async ({
+    test('it says why it starts from its start, a jump leaves it where it is, and its place is kept', async ({
         dataDir,
         request,
     }) => {
-        test.setTimeout(300_000);
-        const stream = await serveFilm(film, false);
-        const pieces = await serveFilm(film, true);
-        let url = stream.url;
+        test.setTimeout(240_000);
+        const { server, url } = await serveFilm(film, false);
         await resetMockServers(request, ['xtream']);
         const app = await launchElectronApp(dataDir);
         const page = app.mainWindow;
         try {
-            const playlistId = await openBlackHarbor(page, () => url);
-            await resumeBlackHarbor(page);
+            const playlistId = await resumeBlackHarbor(page, url);
             // Chromium cannot reach 1:00: the film starts at its beginning.
             expect(await currentTime(page)).toBeLessThan(RESUME_SECONDS - 5);
             await expect
@@ -303,10 +293,23 @@ test.describe('Aurora: a film its server serves without Range', () => {
                     timeout: 10_000,
                 })
                 .toBe(RESUME_SECONDS);
+        } finally {
+            await closeElectronApp(app);
+            server.close();
+        }
+    });
 
-            // The same film, from a server that serves it in pieces.
-            url = pieces.url;
-            await resumeBlackHarbor(page);
+    test('served in pieces, it still resumes and jumps', async ({
+        dataDir,
+        request,
+    }) => {
+        test.setTimeout(240_000);
+        const { server, url } = await serveFilm(film, true);
+        await resetMockServers(request, ['xtream']);
+        const app = await launchElectronApp(dataDir);
+        const page = app.mainWindow;
+        try {
+            await resumeBlackHarbor(page, url);
             expect(await currentTime(page)).toBeGreaterThanOrEqual(
                 RESUME_SECONDS
             );
@@ -318,15 +321,14 @@ test.describe('Aurora: a film its server serves without Range', () => {
                 0
             );
             await video(page).hover();
-            const resumed = await currentTime(page);
+            const before = await currentTime(page);
             await page.keyboard.press('ArrowRight');
             await expect
                 .poll(() => currentTime(page), { timeout: 5_000 })
-                .toBeGreaterThanOrEqual(resumed + 4);
+                .toBeGreaterThanOrEqual(before + 4);
         } finally {
             await closeElectronApp(app);
-            stream.server.close();
-            pieces.server.close();
+            server.close();
         }
     });
 });

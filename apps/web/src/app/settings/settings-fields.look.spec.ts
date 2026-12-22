@@ -65,10 +65,9 @@ function rule(css: string, selector: string): Record<string, string> {
 }
 const px = (value: string): number => Number.parseFloat(value);
 
-const FIELD =
-    '.settings-container .mat-mdc-form-field.mat-form-field-appearance-outline:has(input.mat-mdc-input-element)';
-
 describe("a typed field of the settings is the page's search", () => {
+    const FIELD =
+        '.settings-container .mat-mdc-form-field.mat-form-field-appearance-outline:has(input.mat-mdc-input-element)';
     const field = rule(fields, FIELD);
     const frame = rule(fields, `${FIELD} .mat-mdc-text-field-wrapper`);
     const mine = rule(search, '.settings-search');
@@ -147,24 +146,6 @@ describe('a guide source tells its state as a server tells its own', () => {
         expect(rule(state, '.status--stale::before')['background']).toBe(
             inks['--slow']
         );
-    });
-
-    // 3R-EPG-LIEN-FAUX-POUSSE-DESSOUS-F4 (20 Dec 2026): the red line pushed
-    // all that follows by 26 px.
-    it('keeps the room of the line that says an address is wrong', () => {
-        const room = rule(
-            sources,
-            '.epg-source-row .mat-mdc-form-field-subscript-wrapper'
-        )['min-height'];
-        const text = rule(
-            fields,
-            `${FIELD} .mat-mdc-form-field-subscript-wrapper`
-        );
-        const error = rule(fields, `${FIELD} .mat-mdc-form-field-error`);
-        const line = px(text['font-size']) * Number(text['line-height']);
-
-        expect(line).toBeGreaterThan(0);
-        expect(px(room)).toBeGreaterThanOrEqual(line + px(error['margin-top']));
     });
 
     it("stands level with the address's box, whatever is under it", () => {

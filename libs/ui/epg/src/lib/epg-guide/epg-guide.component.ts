@@ -232,7 +232,6 @@ export class EpgGuideComponent implements OnDestroy {
     });
 
     constructor() {
-        this.keyboard.watchTooltips(this.destroyRef, (e) => this.onKeydown(e));
         effect(() => {
             const axis = this.view.axis();
             const offset = this.offsetMinutes();

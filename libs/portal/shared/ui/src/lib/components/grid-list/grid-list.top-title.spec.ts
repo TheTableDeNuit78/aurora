@@ -214,16 +214,8 @@ describe('GridListComponent keeps the title at the top (C123 2)', () => {
         expect(cards()[20].getBoundingClientRect().top).toBe(LINE);
         expect(host.scrollTop).toBe(rowOnLine(2));
 
-        // Off to Settings again: the page notes card 20 still, not card 14
-        // (the row's first) — two sizes chosen there would bring row 3 to
-        // the top at 4 a row.
-        expect(fixture.componentInstance.topTitle.anchor()).toEqual({
-            key: '1020',
-            layout: anchor?.layout.replace('4x', '7x'),
-            fromLine: 0,
-        });
-
-        // The next size keeps card 20 as well.
+        // The next size keeps card 20, not card 14 (the row's first),
+        // which would bring row 3 to the top at 4 a row.
         await resize(4);
         expect(cards()[20].getBoundingClientRect().top).toBe(LINE);
         expect(host.scrollTop).toBe(rowOnLine(5));

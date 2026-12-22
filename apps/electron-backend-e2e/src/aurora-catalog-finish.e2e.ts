@@ -225,38 +225,9 @@ test.describe('Films and Series: the last of the old pages', () => {
 
             // A title of the first category, looked for in the second: the
             // page says where it is (the old `VideAilleurs`, D635).
-            // Each category is judged once the grid shows its own list — the
-            // button chosen and the first cards changed, as IPTVnator's
-            // `movies-category` probe waits (xtream-ui-action-probe.ts): read
-            // right after the click, « here » was once still the first card of
-            // « Tout » (21 Dec. 2026: « 1 movie in “Fantasy” », not “Action”).
-            const firstCards = () =>
-                cards.evaluateAll((own) =>
-                    own
-                        .slice(0, 6)
-                        .map((card) => card.getAttribute('title') ?? '')
-                        .join('|')
-                );
-            const showsItsList = async (index: number, before: string) => {
-                await expect(categories.nth(index)).toHaveAttribute(
-                    'aria-current',
-                    'true'
-                );
-                await expect
-                    .poll(firstCards, { timeout: 20_000 })
-                    .not.toBe(before);
-                await expect(grid.locator('.grid-skeleton-card')).toHaveCount(
-                    0
-                );
-                await expect(cards.first()).toBeVisible();
-            };
             await fillCatalogListSearch(page, '');
-            await expect(state).toBeHidden({ timeout: 20_000 });
-            await expect(cards.first()).toBeVisible({ timeout: 20_000 });
-            await expect(grid.locator('.grid-skeleton-card')).toHaveCount(0);
-            const all = await firstCards();
             await categories.nth(0).click();
-            await showsItsList(0, all);
+            await expect(cards.first()).toBeVisible({ timeout: 20_000 });
             const here = (await cards.first().getAttribute('title')) ?? '';
             expect(here.length).toBeGreaterThan(3);
             const home = (
@@ -269,9 +240,8 @@ test.describe('Films and Series: the last of the old pages', () => {
             )
                 .split('\n')[0]
                 .trim();
-            const first = await firstCards();
             await categories.nth(1).click();
-            await showsItsList(1, first);
+            await expect(cards.first()).toBeVisible({ timeout: 20_000 });
             await fillCatalogListSearch(page, here);
             const elsewhere = grid.getByTestId('catalog-empty-genre');
             await expect(elsewhere).toBeVisible({ timeout: 20_000 });

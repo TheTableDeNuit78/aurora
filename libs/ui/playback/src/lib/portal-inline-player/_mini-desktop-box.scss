@@ -41,13 +41,8 @@ $row: 56px;
     transform: scale(1.03);
 }
 
-// The picture: the box less its row; the mini's surface takes the mouse. A
-// subtitle line stays over the title and its line, 68 px up from the
-// picture's foot (`.mini-desk__what`): written over it, neither could be read
-// (Hugo, 20 Dec 2026 at 16:19).
+// The picture: the box less its row; the mini's surface takes the mouse.
 @mixin picture {
-    --player-captions-floor: 74px;
-
     position: absolute;
     inset: 0 0 $row 0;
     width: auto;

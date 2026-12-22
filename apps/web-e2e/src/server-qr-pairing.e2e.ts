@@ -36,13 +36,8 @@ test.describe('phone joins the PC by its QR @self-hosted', () => {
                     return route.continue();
                 }
             );
-            // Every way of writing the code (« #C= », a last bar…):
-            // qr-pairing.spec.ts.
             await page.goto(`/#c=${encodeURIComponent(code)}`);
             await expect.poll(() => new URL(page.url()).hash).toBe('');
-            await expect
-                .poll(() => new URL(page.url()).pathname, { timeout: 20_000 })
-                .toMatch(/^\/workspace\/(?!settings)/);
             await expect
                 .poll(
                     () =>
@@ -197,6 +192,33 @@ test.describe('phone joins the PC by its QR @self-hosted', () => {
                     page.locator('[data-test-id="source-server-token"]')
                 ).toHaveCount(0);
                 expect(sent).toContain(`Bearer ${CODE}`);
+            } finally {
+                await page.context().close();
+            }
+        });
+
+        test('a new tab on « /#C=746918/ » joins too', async ({
+            browser,
+            request,
+        }) => {
+            const { instanceId } = await (
+                await request.get(`${AURORA_STORAGE_BACKEND_URL}/v1/instance`)
+            ).json();
+            const page = await newAuroraServerPage(browser);
+            try {
+                await onlyThePcCode(page);
+                await page.goto(`/#C=${CODE}/`);
+                await expect
+                    .poll(() => new URL(page.url()).pathname, {
+                        timeout: 20_000,
+                    })
+                    .toMatch(/^\/workspace\/(?!settings)/);
+                await expect
+                    .poll(() => keptToken(page, instanceId), {
+                        timeout: 20_000,
+                    })
+                    .toBe(CODE);
+                expect(new URL(page.url()).hash).toBe('');
             } finally {
                 await page.context().close();
             }

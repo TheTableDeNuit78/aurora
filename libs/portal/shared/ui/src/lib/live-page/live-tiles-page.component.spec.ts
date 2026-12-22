@@ -9,7 +9,6 @@ import {
     CatalogShowcaseLayoutService,
     type PortalChannelSortMode,
 } from '@iptvnator/portal/shared/util';
-import { PHONE_UPRIGHT_MEDIA } from '@iptvnator/ui/components';
 import {
     GridListComponent,
     type GridListItem,
@@ -277,35 +276,6 @@ describe('LiveTilesPageComponent', () => {
         expect(toolbar()).toBeDefined();
     });
 
-    // A list hidden while a channel played keeps its state: on a phone, the
-    // categories are a page the shell draws from the showcase
-    // (3R-TEL-RETOUR-COUVRE-DIRECT-F5).
-    it('keeps the phone’s categories page with every panel hidden, the way back beside the title', () => {
-        // jsdom has none: put back by leaving again.
-        globalThis.matchMedia = ((media: string) => ({
-            matches: media === PHONE_UPRIGHT_MEDIA,
-            addEventListener: jest.fn(),
-            removeEventListener: jest.fn(),
-        })) as unknown as typeof globalThis.matchMedia;
-        try {
-            fixture.destroy();
-            fixture = TestBed.createComponent(HostComponent);
-            host = fixture.componentInstance;
-            host.hidden.set(true);
-            fixture.detectChanges();
-
-            expect(page().phone()).toBe(true);
-            expect(TestBed.inject(CatalogShowcaseLayoutService).active()).toBe(
-                true
-            );
-            expect(
-                element('app-grid-list > .live-page-header')?.classList
-            ).toContain('live-page-header--restore');
-        } finally {
-            Reflect.deleteProperty(globalThis, 'matchMedia');
-        }
-    });
-
     it('takes the whole page without a categories column, and leaves no room for its way back', () => {
         host.columnless.set(true);
         fixture.detectChanges();
@@ -375,31 +345,6 @@ describe('The tiles’ page: its sheets', () => {
             expect(clear).toHaveLength(1);
         }
     );
-
-    // The phone's own padding of the header outweighs the page's: it lays the
-    // title 16px from the edge, under the handle (3R-TEL-RETOUR-COUVRE-DIRECT-F5).
-    it.each([
-        'category-content-header--rail-folded',
-        'live-page-header--restore',
-    ])('starts it clear of the way back on a phone too (%s)', (state) => {
-        const header =
-            'app-grid-list.live-all-items-grid > .category-content-header.live-page-header';
-        const phone = rulesOf(`${HERE}-phone.scss`);
-        const at = (selector: string, declaration: string) =>
-            phone.findIndex(
-                (rule) =>
-                    rule
-                        .slice(0, rule.indexOf('{'))
-                        .split(',')
-                        .some((one) => one.trim() === selector) &&
-                    rule.includes(declaration)
-            );
-        const plain = at(header, 'padding: 4px 0 0');
-        expect(plain).toBeGreaterThanOrEqual(0);
-        expect(
-            at(`${header}.${state}`, 'padding-inline-start: 40px')
-        ).toBeGreaterThan(plain);
-    });
 
     it('lays the phone’s rules last', () => {
         const source = readFileSync(

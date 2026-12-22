@@ -139,40 +139,6 @@ describe('EPG worker UTF-8 input', () => {
         });
     });
 
-    // The main process stops the thread on its answer: a file still closing
-    // then stayed open in the app, and could not be deleted.
-    it.each([
-        ['EPG_COMPLETE', xml],
-        ['EPG_ERROR', xml.replace('</tv>', '<!broken ></tv>')],
-    ])('answers %s only once its source is closed', async (answer, text) => {
-        const closed = jest.fn();
-        openEpgSourceStream.mockResolvedValue(
-            new Readable({
-                read() {
-                    this.push(Buffer.from(text));
-                    this.push(null);
-                },
-                destroy(error, callback) {
-                    setTimeout(() => {
-                        closed();
-                        callback(error);
-                    }, 20);
-                },
-            })
-        );
-
-        await handleMessage({ type: 'FETCH_EPG', url: sourceUrl });
-
-        const answered = postMessage.mock.calls.findIndex(
-            ([message]) => message.type === answer
-        );
-        expect(answered).toBeGreaterThanOrEqual(0);
-        expect(closed).toHaveBeenCalledTimes(1);
-        expect(closed.mock.invocationCallOrder[0]).toBeLessThan(
-            postMessage.mock.invocationCallOrder[answered]
-        );
-    });
-
     it('reports a stream failure while a UTF-8 character is incomplete', async () => {
         openEpgSourceStream.mockResolvedValue(
             Readable.from(

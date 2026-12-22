@@ -244,7 +244,7 @@ export const SettingsStore = signalStore(
                     epgUrl: previousEpgUrls,
                     epgEnabled: previousEpgEnabled,
                 });
-                let baseEpgUrlsChanged: boolean;
+                let baseEpgUrlsChanged = false;
                 // Once no language save is running, the store's language is the base's
                 // (the one the app opened in while nothing was read from or written to
                 // the base): the screen switches only after a save, while TMDB, the age

@@ -35,9 +35,6 @@ export interface NativeStrings {
     /** 4-24 d: `{{date}}` is the day the copy was taken. */
     databaseTooRecentRestore: string;
     databaseTooRecentSetAsideMessage: string;
-    /** Once taken back: the same day, and the newer base's folder. */
-    databaseRestoredMessage: string;
-    databaseRestoredDetail: string;
     /**
      * 4-24 c: a damaged base rebuilt at startup (`{{path}}`: the folder of
      * the damaged one; `{{what}}`: his tables a damaged page cut).
@@ -79,9 +76,6 @@ export const ENGLISH_NATIVE_STRINGS: NativeStrings = {
     databaseTooRecentRestore: 'Take back your data of {{date}}',
     databaseTooRecentSetAsideMessage:
         'Your data from the newer version of Aurora is kept aside',
-    databaseRestoredMessage: 'Your data of {{date}} is back',
-    databaseRestoredDetail:
-        "Your sources, your favourites and your history came back. Your sources' catalogue and guide load again: give them a moment.\n\nThe data of the newer version is kept as it was, with its companion files, in:\n{{path}}",
     databaseRebuiltMessage: 'Your database was damaged: Aurora rebuilt it',
     databaseRebuiltDetail:
         "Everything of yours was read back. Anything missing from your sources' catalogue or guide comes back with their next update. The damaged database is kept as it was, in:\n{{path}}",

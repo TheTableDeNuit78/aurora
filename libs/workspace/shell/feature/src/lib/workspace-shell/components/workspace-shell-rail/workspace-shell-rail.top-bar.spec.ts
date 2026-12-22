@@ -751,15 +751,10 @@ describe('WorkspaceShellRailComponent — over the showcase, as the old bar', ()
                 ([, outline]) => outline
             )
         ).toEqual([
-            '2px solid var(--bar-focus)',
             '3px solid var(--bar-focus)',
             '2px solid var(--bar-focus)',
             '2px solid var(--bar-focus)',
         ]);
-        // "Aurora" too: it alone kept the app's lighter ring on the bar.
-        expect(block('\n.bar-brand')).toMatch(
-            /&:focus-visible \{\s*outline: 2px solid var\(--bar-focus\);\s*outline-offset: 2px;/
-        );
         expect(block('.app-rail')).toMatch(
             /--bar-focus: var\(--app-iris-focus-ring, var\(--app-focus-ring, #7c5cff\)\);/
         );

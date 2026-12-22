@@ -55,9 +55,6 @@ const pushes: RecentPush[] = [];
 afterEach(() => {
     for (const push of pushes.splice(0)) push.stop();
     jest.restoreAllMocks();
-    // The mocked modules keep their calls: the next test counted them, in
-    // whatever order they run.
-    jest.clearAllMocks();
     jest.useRealTimers();
 });
 
@@ -442,15 +439,11 @@ describe('hostedRecentPush', () => {
         const warn = jest
             .spyOn(console, 'warn')
             .mockImplementation(() => undefined);
-        let session: typeof SESSION | null = SESSION;
-        const push = hostedRecentPush(() => session);
+        const push = hostedRecentPush(() => SESSION);
         pushes.push(push);
         await push.run();
         expect(warn).toHaveBeenCalledWith(
             '[hosted-recent] the database gave no rows'
         );
-        // It hears the catalog's signals for good: without its server, it
-        // reads nothing when another test sends them.
-        session = null;
     });
 });

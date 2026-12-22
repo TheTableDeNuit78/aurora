@@ -105,7 +105,7 @@ export class ControlsTimeline {
 }
 
 /** Where the host's last segment ends, in seconds; 0 without one. */
-export function segmentsEnd(
+function segmentsEnd(
     segments: readonly PlayerTimelineSegment[] | null | undefined
 ): number {
     let end = 0;

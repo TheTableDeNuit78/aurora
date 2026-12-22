@@ -9,9 +9,7 @@ import {
  * 4-12-RETOUR-REGLAGES-F4: the grid of `grid-top-title.spec.ts` — the host
  * 100px from the window's top, the line 130px under it, the cards `offset`
  * px below the host's content top, a row every `pitch` px — with each card's
- * key and width, and the grid's resolved columns. With a `guess`, a row
- * counts for it until its cards are laid out, as on a page just made
- * (`grid-rows-above.ts`).
+ * key and width, and the grid's resolved columns.
  */
 describe('the title at the top, kept across a new layout (4-12-RETOUR-REGLAGES-F4)', () => {
     const HOST_TOP = 100;
@@ -22,9 +20,7 @@ describe('the title at the top, kept across a new layout (4-12-RETOUR-REGLAGES-F
         offset: number;
         pitch: number;
         width: number;
-        guess: number | null;
     };
-    let drawn: Set<HTMLElement>;
     let styles: {
         overflowY: string;
         scrollPaddingTop: string;
@@ -33,36 +29,14 @@ describe('the title at the top, kept across a new layout (4-12-RETOUR-REGLAGES-F
 
     const rect = (top: number, height: number, width: number) =>
         ({ top, height, width, bottom: top + height }) as DOMRect;
+    const cardTop = (index: number) =>
+        HOST_TOP +
+        layout.offset +
+        Math.floor(index / layout.columns) * layout.pitch -
+        host.scrollTop;
     const cards = () => [
         ...grid.querySelectorAll<HTMLElement>(':scope > mat-card'),
     ];
-    // One card not laid out holds its whole row at the guess.
-    const rowPitch = (row: number) => {
-        const start = row * layout.columns;
-        const guessed = cards()
-            .slice(start, start + layout.columns)
-            .some(
-                (card) =>
-                    !drawn.has(card) &&
-                    card.style.contentVisibility !== 'visible'
-            );
-        return guessed ? (layout.guess ?? layout.pitch) : layout.pitch;
-    };
-    const cardTop = (index: number) => {
-        let top = HOST_TOP + layout.offset - host.scrollTop;
-        const row = Math.floor(index / layout.columns);
-        for (let above = 0; above < row; above++) top += rowPitch(above);
-        return top;
-    };
-    // What the browser does at the next frame: the cards within a screen and
-    // a half of the host get their real height, and keep it.
-    const browserDraws = () => {
-        const near = cards().filter((_, index) => {
-            const top = cardTop(index) - HOST_TOP;
-            return top > -1.5 * 640 && top < 2.5 * 640;
-        });
-        for (const card of near) drawn.add(card);
-    };
     const setColumns = (columns: number, width: number) => {
         layout.columns = columns;
         layout.width = width;
@@ -93,20 +67,12 @@ describe('the title at the top, kept across a new layout (4-12-RETOUR-REGLAGES-F
             scrollPaddingTop: '130px',
             gridTemplateColumns: '',
         };
-        layout = {
-            columns: 4,
-            offset: 400,
-            pitch: 296,
-            width: 190,
-            guess: null,
-        };
-        drawn = new Set();
+        layout = { columns: 4, offset: 400, pitch: 296, width: 190 };
         setColumns(4, 190);
         jest.spyOn(window, 'getComputedStyle').mockImplementation(
             () => styles as unknown as CSSStyleDeclaration
         );
         Object.defineProperty(host, 'scrollTop', { value: 0, writable: true });
-        Object.defineProperty(host, 'clientHeight', { value: 640 });
         host.getBoundingClientRect = () => rect(HOST_TOP, 640, 1200);
     });
 
@@ -133,7 +99,6 @@ describe('the title at the top, kept across a new layout (4-12-RETOUR-REGLAGES-F
         expect(gridTopTitleAnchor(host, grid)).toEqual({
             key: 'film:"12"',
             layout: '4x190',
-            fromLine: -42,
         });
     });
 
@@ -166,48 +131,14 @@ describe('the title at the top, kept across a new layout (4-12-RETOUR-REGLAGES-F
         expect(cardTop(16)).toBe(230);
     });
 
-    it('brings that title back to its very place in the same layout', () => {
-        addCards(40);
-        host.scrollTop = 1200; // 42px of its row above the line
-        const anchor = gridTopTitleAnchor(host, grid) as GridTopTitleAnchor;
-        host.scrollTop = 0;
-        expect(restoreGridTopTitle(host, grid, anchor)).toBe(cards()[12]);
-        expect(cardTop(12)).toBe(230 - 42);
-        expect(host.scrollTop).toBe(1200);
-    });
-
-    // 3R-TAILLE-REGLAGES-RETOUR-UNE-RANGEE-TROP-BAS-F5: on the new page every
-    // row off screen counts for a guessed 316px. The title placed with them
-    // was then pushed by the rows above taking their real height: a row down
-    // with large covers, half a row up with small ones.
-    it.each([
-        { covers: 'large', columns: 3, width: 254, pitch: 403, place: 230 },
-        { covers: 'small', columns: 7, width: 112, pitch: 240, place: 230 },
-        { covers: 'the same', columns: 4, width: 190, pitch: 296, place: 188 },
-    ])(
-        'holds the title in place once the rows above are drawn ($covers covers)',
-        ({ columns, width, pitch, place }) => {
-            addCards(200);
-            host.scrollTop = 400 + 25 * 296 - 130 + 42; // row 25: cards 100-103
-            const anchor = gridTopTitleAnchor(host, grid) as GridTopTitleAnchor;
-            expect(anchor).toMatchObject({ key: '1100', fromLine: -42 });
-
-            setColumns(columns, width);
-            layout.pitch = pitch;
-            layout.guess = 316;
-            host.scrollTop = 0;
-            expect(restoreGridTopTitle(host, grid, anchor)).toBe(cards()[100]);
-            expect(cardTop(100)).toBe(place);
-            browserDraws();
-            expect(cardTop(100)).toBe(place);
-        }
-    );
-
-    it('leaves the px to the caller without a line or a card', () => {
+    it('leaves the px to the caller in the same layout, without a line or a card', () => {
         addCards(40);
         host.scrollTop = 1200;
         const anchor = gridTopTitleAnchor(host, grid) as GridTopTitleAnchor;
         host.scrollTop = 900;
+        expect(restoreGridTopTitle(host, grid, anchor)).toBeNull();
+        expect(host.scrollTop).toBe(900);
+
         setColumns(7, 112);
         expect(
             restoreGridTopTitle(host, grid, { ...anchor, key: 'gone' })

@@ -1169,55 +1169,6 @@ describe('EpgGuideComponent', () => {
             expect(closed).toHaveBeenCalledTimes(1);
         });
 
-        // 3R-ECHAP-BULLE-FICHE-GUIDE-F4: a shown tooltip (« Maintenant », the
-        // title of a short programme) takes Escape on <body> (Material).
-        it('closes the sheet, then the guide, one Escape each although a tooltip shows', async () => {
-            await settle(fixture);
-            const sheet = TestBed.inject(EpgGuideSheetService);
-            sheet.attach();
-            const closed = jest.fn();
-            component.close.subscribe(closed);
-            component.openDetails(component.rows()[2], laterCard('c'));
-            const pressEscape = (from: Element = document.body): void => {
-                from.dispatchEvent(
-                    new KeyboardEvent('keydown', {
-                        key: 'Escape',
-                        keyCode: 27,
-                        bubbles: true,
-                        cancelable: true,
-                    })
-                );
-            };
-            const hover = async (): Promise<void> => {
-                for (const button of fixture.nativeElement.querySelectorAll(
-                    'app-epg-guide-toolbar .mat-mdc-tooltip-trigger'
-                )) {
-                    button.dispatchEvent(new MouseEvent('mouseenter'));
-                }
-                await new Promise((resolve) => setTimeout(resolve, 20));
-                expect(
-                    document.querySelector('.mat-mdc-tooltip-show')
-                ).not.toBeNull();
-            };
-
-            // Typed in the strip beside the image, the key is the strip's.
-            await hover();
-            const strip = document.createElement('app-epg-guide-now-playing');
-            document.body.append(strip);
-            pressEscape(strip);
-            strip.remove();
-            expect(sheet.entry()).not.toBeNull();
-
-            await new Promise((resolve) => setTimeout(resolve, 20));
-            await hover();
-            pressEscape();
-            expect(sheet.entry()).toBeNull();
-            expect(closed).not.toHaveBeenCalled();
-
-            pressEscape();
-            expect(closed).toHaveBeenCalledTimes(1);
-        });
-
         it('puts the playing programme back when a click tunes a channel, and when the guide goes', async () => {
             await settle(fixture);
             const sheet = TestBed.inject(EpgGuideSheetService);

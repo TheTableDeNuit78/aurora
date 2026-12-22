@@ -9,13 +9,6 @@ type WorkerIpcContractCase = {
 
 export const playlistId = 'playlist-1';
 export const operationId = 'operation-1';
-const soundTracks = {
-    playlistId,
-    type: 'movie',
-    xtreamId: 42,
-    tracks: [{ language: 'fre', title: 'VFF' }],
-    complete: false,
-};
 const playlist = { id: playlistId, name: 'Playlist', type: 'xtream' };
 const playlists = [playlist];
 const playlistUpdates = { name: 'Updated playlist' };
@@ -494,16 +487,6 @@ export const workerIpcContractCases: WorkerIpcContractCase[] = [
         payload: {
             entry: { playlistId, kind: 'vod', itemId: '7', answer: '{}' },
         },
-    },
-    {
-        operation: 'DB_GET_HEARD_FRENCH_TITLES',
-        args: [],
-        payload: {},
-    },
-    {
-        operation: 'DB_NOTE_SOUND_TRACKS',
-        args: [soundTracks],
-        payload: { heard: soundTracks },
     },
     {
         operation: 'DB_GET_TMDB_CARD_TITLES',

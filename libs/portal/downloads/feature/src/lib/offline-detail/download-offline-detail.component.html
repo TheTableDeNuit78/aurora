@@ -2,7 +2,6 @@
     <app-portal-detail-shell
         [contentKey]="heroKey()"
         [title]="title()"
-        [titleHint]="heading().providerTitle"
         [description]="description()"
         [posterUrl]="posterUrl()"
         [backdropUrl]="backdropUrl()"
@@ -14,25 +13,6 @@
                 <mat-icon aria-hidden="true" svgIcon="download_done" />
                 {{ 'DOWNLOADS.OFFLINE_DETAIL.AVAILABLE' | translate }}
             </app-meta-chip>
-            @if (movieFileSize(); as size) {
-                <app-meta-chip data-test-id="offline-file-size">{{
-                    'DOWNLOADS.OFFLINE_DETAIL.FILE_SIZE_NAMED'
-                        | translate: { size }
-                }}</app-meta-chip>
-            }
-            @if (heading().language; as language) {
-                <app-meta-chip
-                    variant="language"
-                    data-test-id="detail-language"
-                    [attr.title]="
-                        (offlineDetail.kind === 'movie'
-                            ? 'PORTALS.DETAIL.LANGUAGE_HINT_MOVIE'
-                            : 'PORTALS.DETAIL.LANGUAGE_HINT_SERIES'
-                        ) | translate
-                    "
-                    >{{ language }}</app-meta-chip
-                >
-            }
             @if (metadata()?.year; as year) {
                 @if (positiveFinite(year)) {
                     <app-meta-chip>{{ year }}</app-meta-chip>
@@ -51,10 +31,10 @@
                     </app-meta-chip>
                 }
             }
-            @if (statusKey(); as key) {
-                <app-meta-chip variant="status">{{
-                    key | translate
-                }}</app-meta-chip>
+            @if (metadata()?.status; as status) {
+                @if (status.trim()) {
+                    <app-meta-chip variant="status">{{ status }}</app-meta-chip>
+                }
             }
         </ng-template>
 
@@ -64,6 +44,16 @@
                 [directors]="creatorNames()"
                 (moreRequested)="scrollToCast()"
             />
+            @if (movieFileSize(); as size) {
+                <div class="details__meta-item">
+                    <span class="value">
+                        {{
+                            'DOWNLOADS.OFFLINE_DETAIL.FILE_SIZE'
+                                | translate: { size }
+                        }}
+                    </span>
+                </div>
+            }
         </ng-template>
 
         <ng-template appDetailActions>

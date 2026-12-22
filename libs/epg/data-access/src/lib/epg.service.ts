@@ -75,6 +75,7 @@ export class EpgService {
                 this.sourceSettings.guard(),
                 this.epgPreferences.guard()
             ),
+        offsetMinutes: () => this.epgOffsetMinutes(),
         clockMs: () => this.epgClockMs(),
         globalSourceUrls: (excluding) => this.getGlobalEpgSourceUrls(excluding),
     };

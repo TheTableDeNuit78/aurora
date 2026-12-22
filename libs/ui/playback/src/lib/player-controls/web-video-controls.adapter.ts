@@ -1,14 +1,10 @@
 import { Injectable, type Signal, computed, signal } from '@angular/core';
 import {
     createEmptyControlsState,
+    DEFAULT_ASPECT_PRESETS,
     DEFAULT_PLAYER_CAPABILITIES,
     DEFAULT_SPEED_PRESETS,
 } from './player-controls-defaults';
-import {
-    applyPictureFormat,
-    pictureRatioOf,
-    supportedPictureFormats,
-} from './picture-format';
 import type {
     PlayerController,
     PlayerControlsCapabilities,
@@ -111,9 +107,6 @@ export class WebVideoControlsAdapter implements PlayerController {
     private opts: WebVideoControlsOptions = {};
     private detachFn: (() => void) | null = null;
     private bindingGeneration = 0;
-    /** One of `pictureFormats`; a new player starts with the whole picture. */
-    private pictureFormat = 'no';
-    private readonly pictureFormats = supportedPictureFormats();
 
     /** Bumped whenever DOM or engine-specific state must be re-read. */
     private readonly tick = signal(0);
@@ -171,7 +164,7 @@ export class WebVideoControlsAdapter implements PlayerController {
                 (this.opts.canAdjustSubtitleDelay?.() ?? true),
             subtitleStyle: typeof this.opts.setSubtitleStyle === 'function',
             qualityLevels: hasQualityLevels,
-            aspectRatio: true,
+            aspectRatio: false,
             pictureInPicture: pictureInPicture.supported,
             seriesNavigation: !isLive && this.seriesNavigation() !== null,
         };
@@ -203,7 +196,6 @@ export class WebVideoControlsAdapter implements PlayerController {
         const qualityLevels = this.opts.getQualityLevels?.() ?? [];
         const filmSubtitleLines = this.opts.getFilmSubtitleLines?.() ?? [];
         const pictureInPicture = this.pictureInPicture.snapshot();
-        const pictureRatio = pictureRatioOf(video);
         // A timeline seeks by restarting its source, not in the element.
         const canSeek =
             !isLive &&
@@ -246,9 +238,8 @@ export class WebVideoControlsAdapter implements PlayerController {
             qualityAutoEnabled: this.opts.isAutoQualityEnabled?.() ?? true,
             playbackSpeed: video?.playbackRate ?? 1,
             speedPresets: DEFAULT_SPEED_PRESETS,
-            aspectRatio: this.pictureFormat,
-            aspectPresets: this.pictureFormats,
-            ...(pictureRatio ? { pictureRatio } : {}),
+            aspectRatio: 'no',
+            aspectPresets: DEFAULT_ASPECT_PRESETS,
             pictureInPictureActive: pictureInPicture.active,
             canPictureInPicture: pictureInPicture.canToggle,
             canPreviousEpisode:
@@ -335,17 +326,7 @@ export class WebVideoControlsAdapter implements PlayerController {
                 this.refresh()
             ),
         setPlaybackSpeed: (speed) => applyVideoSpeed(this.video, speed),
-        setAspectRatio: (value) => {
-            if (
-                !this.video ||
-                !this.pictureFormats.some((format) => format.value === value)
-            ) {
-                return;
-            }
-            this.pictureFormat = value;
-            applyPictureFormat(this.video, value);
-            this.refresh();
-        },
+        setAspectRatio: () => undefined,
         togglePictureInPicture: () => this.pictureInPicture.toggle(),
         goToLive: (behindSeconds) => {
             if (this.video && readVideoIsLive(this.video, this.opts)) {
@@ -363,7 +344,6 @@ export class WebVideoControlsAdapter implements PlayerController {
 
         const onEvent = () => {
             if (this.video === video && this.bindingGeneration === generation) {
-                applyPictureFormat(video, this.pictureFormat);
                 this.refresh();
             }
         };
@@ -394,10 +374,6 @@ export class WebVideoControlsAdapter implements PlayerController {
         this.bindingGeneration += 1;
         this.detachFn?.();
         this.detachFn = null;
-        this.pictureFormat = 'no';
-        if (previousVideo) {
-            applyPictureFormat(previousVideo, 'no');
-        }
         this.video = null;
         this.opts = {};
         this.pictureInPicture.release(previousVideo);

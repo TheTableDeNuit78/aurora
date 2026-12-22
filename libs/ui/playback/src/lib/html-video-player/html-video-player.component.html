@@ -5,15 +5,13 @@
          « Envoyer à la télé ». Chrome's own controls keep theirs. The
          attribute, which `disableRemotePlayback` reflects: a property
          binding would fail where the DOM lacks it (jsdom, old engines). -->
-    <div class="html-video-player-picture">
-        <video
-            #videoPlayer
-            id="video-player"
-            autoplay
-            [controls]="!sharedControls"
-            [attr.disableremoteplayback]="sharedControls ? '' : null"
-        ></video>
-    </div>
+    <video
+        #videoPlayer
+        id="video-player"
+        autoplay
+        [controls]="!sharedControls"
+        [attr.disableremoteplayback]="sharedControls ? '' : null"
+    ></video>
 
     @if (sharedControls) {
         <app-player-controls

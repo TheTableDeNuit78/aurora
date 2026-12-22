@@ -194,12 +194,6 @@
         -webkit-background-clip: text;
         -webkit-text-fill-color: transparent;
     }
-
-    // The bar's own ring, as on its tabs and rounds beside it.
-    &:focus-visible {
-        outline: 2px solid var(--bar-focus);
-        outline-offset: 2px;
-    }
 }
 
 // The screens' frame: what does not fit is hidden in place and listed under

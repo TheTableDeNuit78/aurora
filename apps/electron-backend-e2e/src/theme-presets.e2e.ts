@@ -57,17 +57,33 @@ function savedSettings(page: Page, theme?: string, preset?: string) {
     );
 }
 
-// The hunt for duplicate tests (3O-CHASSE-QUASI-DOUBLONS-F1, Hugo #189, 21 Dec
-// 2026): « offers no theme to pick, and stays Aurora whatever the OS says »
-// left — the same Angular page is checked by web-e2e theme-presets.e2e.ts
-// (its three rows, no picker, no vignette, Aurora in light and dark) and by
-// settings.component.form.spec.ts; Electron's only theme code, the title
-// bar's `nativeTheme`, is window-controls.e2e.ts's. Of the four old themes
-// opened after a restart, one stays: nothing reads the saved value
-// (early-theme.ts), web-e2e opens four from their first frame and
-// early-theme.spec.ts every preset; this one proves the real process restart.
 test.describe('Electron theme: Aurora alone', () => {
-    for (const [theme, preset] of [['SYSTEM_THEME', 'light']] as const) {
+    test('@theme @settings @electron offers no theme to pick, and stays Aurora whatever the OS says', async ({
+        dataDir,
+    }) => {
+        const app = await launchElectronApp(dataDir);
+        const page = app.mainWindow;
+        try {
+            await openSettings(page);
+            await openSettingsSection(page, 'appearance');
+            await expect(page.getByTestId('select-cover-size')).toBeVisible();
+            await expect(page.getByTestId('select-theme')).toHaveCount(0);
+            await expect(page.locator('[data-theme-preview]')).toHaveCount(0);
+            for (const colorScheme of ['light', 'dark'] as const) {
+                await page.emulateMedia({ colorScheme });
+                await expectAurora(page);
+            }
+        } finally {
+            await closeElectronApp(app);
+        }
+    });
+
+    for (const [theme, preset] of [
+        ['LIGHT_THEME', 'light'],
+        ['NIGHT_OWL_THEME', 'night-owl'],
+        ['BLACK_OLED_THEME', 'black-oled'],
+        ['SYSTEM_THEME', 'light'],
+    ] as const) {
         test(`@theme @settings @persistence @electron opens a profile saved in ${theme} in Aurora across a process restart`, async ({
             dataDir,
         }) => {
@@ -107,7 +123,7 @@ test.describe('Electron theme: Aurora alone', () => {
         });
     }
 
-    test('@theme @settings @accessibility @electron keeps one tab stop on Appearance, the cover size, whose French names fit a narrow desktop pane', async ({
+    test('@theme @settings @accessibility @electron keeps one tab stop on Appearance, the cover size', async ({
         dataDir,
     }) => {
         const app = await launchElectronApp(dataDir);
@@ -146,64 +162,6 @@ test.describe('Electron theme: Aurora alone', () => {
                 'aria-checked',
                 'true'
             );
-
-            // Aurora ships English and French only (Hugo, 16 nov. 2026).
-            await openSettingsSection(page, 'general');
-            await page.getByTestId('select-language').click();
-            await page
-                .getByRole('option', { name: 'Français', exact: true })
-                .click();
-            await openSettingsSection(page, 'appearance');
-            await expect(group.getByRole('radio')).toHaveCount(4);
-            // The theme screens this test measured left with the theme row
-            // (C99 A): the four French names, left to right or right to left,
-            // stay whole in a 700px desktop window and the phone layout
-            // (under 640px).
-            for (const width of [700, 560]) {
-                await app.electronApp.evaluate(
-                    ({ BrowserWindow }, contentWidth) => {
-                        const window = BrowserWindow.getAllWindows()[0];
-                        window.setMinimumSize(500, 500);
-                        window.setContentSize(contentWidth, 1000);
-                    },
-                    width
-                );
-                await expect
-                    .poll(() => page.evaluate(() => window.innerWidth))
-                    .toBe(width);
-                for (const direction of ['ltr', 'rtl'] as const) {
-                    await group.evaluate((el, dir) => {
-                        el.setAttribute('dir', dir);
-                    }, direction);
-                    await expect
-                        .poll(() =>
-                            group.evaluate((el) => {
-                                const box = el.getBoundingClientRect();
-                                const notches = [
-                                    ...el.querySelectorAll<HTMLElement>(
-                                        '[role="radio"]'
-                                    ),
-                                ];
-                                return (
-                                    notches.length === 4 &&
-                                    box.left >= 0 &&
-                                    box.right <= window.innerWidth &&
-                                    notches.every((notch) => {
-                                        const name =
-                                            notch.getBoundingClientRect();
-                                        return (
-                                            name.left >= box.left - 0.5 &&
-                                            name.right <= box.right + 0.5 &&
-                                            notch.scrollWidth <=
-                                                notch.clientWidth + 1
-                                        );
-                                    })
-                                );
-                            })
-                        )
-                        .toBe(true);
-                }
-            }
         } finally {
             await closeElectronApp(app);
         }
@@ -244,4 +202,72 @@ test.describe('Electron theme: Aurora alone', () => {
             await closeElectronApp(app);
         }
     });
+});
+
+test('@theme @settings @electron cover-size names fit a narrow desktop settings pane', async ({
+    dataDir,
+}) => {
+    const app = await launchElectronApp(dataDir);
+    try {
+        const page = app.mainWindow;
+        await openSettings(page);
+        await page.getByTestId('select-language').click();
+        // Aurora ships English and French only (Hugo, 16 nov. 2026).
+        await page
+            .getByRole('option', { name: 'Français', exact: true })
+            .click();
+        await openSettingsSection(page, 'appearance');
+        const slider = page.getByTestId('select-cover-size');
+        await expect(slider.getByRole('radio')).toHaveCount(4);
+        // The theme screens this test measured left with the theme row
+        // (C99 A): the slider's four French names, left to right or right to
+        // left, stay whole in a 700px desktop window and the phone layout
+        // (under 640px).
+        for (const width of [700, 560]) {
+            await app.electronApp.evaluate(
+                ({ BrowserWindow }, contentWidth) => {
+                    const window = BrowserWindow.getAllWindows()[0];
+                    window.setMinimumSize(500, 500);
+                    window.setContentSize(contentWidth, 1000);
+                },
+                width
+            );
+            await expect
+                .poll(() => page.evaluate(() => window.innerWidth))
+                .toBe(width);
+            for (const direction of ['ltr', 'rtl'] as const) {
+                await slider.evaluate((el, dir) => {
+                    el.setAttribute('dir', dir);
+                }, direction);
+                await expect
+                    .poll(() =>
+                        slider.evaluate((el) => {
+                            const box = el.getBoundingClientRect();
+                            const notches = [
+                                ...el.querySelectorAll<HTMLElement>(
+                                    '[role="radio"]'
+                                ),
+                            ];
+                            return (
+                                notches.length === 4 &&
+                                box.left >= 0 &&
+                                box.right <= window.innerWidth &&
+                                notches.every((notch) => {
+                                    const name = notch.getBoundingClientRect();
+                                    return (
+                                        name.left >= box.left - 0.5 &&
+                                        name.right <= box.right + 0.5 &&
+                                        notch.scrollWidth <=
+                                            notch.clientWidth + 1
+                                    );
+                                })
+                            );
+                        })
+                    )
+                    .toBe(true);
+            }
+        }
+    } finally {
+        await closeElectronApp(app);
+    }
 });

@@ -29,8 +29,6 @@ export interface DatabaseSetAside {
     reason: DatabaseSetAsideReason;
     /** The dated folder holding the base, its `-wal` and `-shm`. */
     folder: string;
-    /** 4-24 d: his data came back from the copy taken then. */
-    restoredFrom?: Date;
 }
 
 /** The folder's name before its date: French, as the app speaks it. */

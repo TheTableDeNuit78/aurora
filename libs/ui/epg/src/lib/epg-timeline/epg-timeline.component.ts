@@ -92,8 +92,7 @@ export class EpgTimelineComponent {
     readonly programs = input<EpgProgram[]>([]);
     readonly channelName = input('');
     readonly channelLogo = input('');
-    /** What feeds the guide; without it, « Guide des programmes ». */
-    readonly sourceLabel = input('');
+    readonly sourceLabel = input('Timeline');
     readonly archivePlaybackAvailable = input(false);
     /** Source/channel identity captured by programme details, independent of playback. */
     readonly archiveDownloadAvailable = input(false);
@@ -315,13 +314,6 @@ export class EpgTimelineComponent {
             const scroller = this.ribbon()?.nativeElement;
             const programs = this.programs();
             untracked(() => this.scroll.maybeAutoFocus(scroller, programs));
-        });
-
-        effect((onCleanup) => {
-            const scroller = this.ribbon()?.nativeElement;
-            if (scroller) {
-                onCleanup(this.scroll.observeReturn(scroller));
-            }
         });
     }
 

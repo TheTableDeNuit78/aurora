@@ -179,12 +179,12 @@ export class EpgCurrentProgramsLookup {
         const resultMap = new Map<string, EpgProgram | null>();
         const channelsToFetch: string[] = [];
         const now = Date.now();
-        const start = this.ctx.cache.startLookup();
+        const offsetMinutes = this.ctx.offsetMinutes();
 
         // Check cache for each channel
         channelIds.forEach((channelId) => {
             const cached = this.ctx.cache.getFresh(channelId, now);
-            if (cached && cached.offsetMinutes === start.offsetMinutes) {
+            if (cached && cached.offsetMinutes === offsetMinutes) {
                 resultMap.set(channelId, cached.program);
             } else {
                 channelsToFetch.push(channelId);
@@ -215,7 +215,7 @@ export class EpgCurrentProgramsLookup {
                         this.ctx.cache.set(
                             channelId,
                             program,
-                            start,
+                            offsetMinutes,
                             cacheTimestamp
                         );
                     });

@@ -19,10 +19,7 @@ import {
     waitForSourceRowIdle,
     type LaunchedElectronApp,
 } from './electron-test-fixtures';
-import {
-    leaveMoviesUnfinished,
-    recordCatalogRequests,
-} from './xtream-selection.e2e-support';
+import { recordCatalogRequests } from './xtream-selection.e2e-support';
 
 async function setReplayFault(
     app: LaunchedElectronApp,
@@ -187,8 +184,7 @@ test('ordinary refresh retry retains recovery ownership before later history rem
         await setReplayFault(app, dataDir, id, true);
         recorder.actions.length = 0;
         releaseContent = recorder.hold('get_vod_streams');
-        await leaveMoviesUnfinished(page, id);
-        await refreshSource(page, title);
+        await refreshSource(page, title, { confirm: true });
         await expect
             .poll(() => recorder.actions.includes('get_vod_streams'))
             .toBe(true);
@@ -320,8 +316,7 @@ test('ordinary refresh retry retains recovery ownership before later history rem
         await openSources(page);
         await waitForSourceRowIdle(page, title);
         recorder.actions.length = 0;
-        await leaveMoviesUnfinished(page, id);
-        await refreshSource(page, title);
+        await refreshSource(page, title, { confirm: true });
         await expect
             .poll(() => recorder.actions.includes('get_vod_streams'))
             .toBe(true);

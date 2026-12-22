@@ -1,10 +1,6 @@
 import { Injectable, inject, signal } from '@angular/core';
 import { XtreamStore } from '@iptvnator/portal/xtream/data-access';
-import { NetworkStatusService, StreamProbeService } from '@iptvnator/services';
-import {
-    missesConnection,
-    PlayingStreamsService,
-} from '@iptvnator/ui/playback';
+import { PlayingStreamsService } from '@iptvnator/ui/playback';
 import {
     injectLiveRefusalCheck,
     REFUSED_STREAM_HTTP_STATUS,
@@ -73,8 +69,6 @@ export function injectLiveSessionFailures() {
     const starts = inject(LiveSessionStarts);
     const store = inject(XtreamStore);
     const streams = inject(PlayingStreamsService);
-    const network = inject(NetworkStatusService);
-    const probes = inject(StreamProbeService);
     // C179 (Hugo, 29 Nov 2026 at 02:27): the address refused while somebody
     // else is on the account, for the player's message; null once one plays.
     const accountInUse = signal<string | null>(null);
@@ -91,9 +85,6 @@ export function injectLiveSessionFailures() {
         failed: (channelId: number): boolean => lastOf(channelId) === false,
         /** Its picture came less than 30 min ago. */
         works: (channelId: number): boolean => lastOf(channelId) === true,
-        /** The player says « Pas de connexion Internet » of this address. */
-        noConnection: (streamUrl: string): boolean =>
-            missesConnection(streamUrl, network.offlineSince(), probes),
         /** The address refused while somebody else is on the account (C179). */
         accountInUse: accountInUse.asReadonly(),
         /**

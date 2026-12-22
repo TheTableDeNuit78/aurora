@@ -278,22 +278,4 @@ describe('a base of a newer Aurora, asked about (4-24 b)', () => {
         );
         expect(box.detail).toContain(`\n${FOLDER}\n`);
     });
-
-    it('his data taken back: the box says the day, never a fresh base (3R-REPRENDRE-DONNEES-CATALOGUE-F5)', () => {
-        mockSetAside.mockReturnValue({
-            reason: 'too-recent',
-            folder: FOLDER,
-            restoredFrom: new Date(2026, 11, 16, 2, 22, 0),
-        });
-        mockDialog.mockReturnValue(new Promise(() => undefined));
-        announceDatabaseSetAside();
-        expect(mockDialog).toHaveBeenCalledTimes(1);
-        const box = mockDialog.mock.calls[0][0];
-        expect(box.type).toBe('info');
-        expect(box.message).toBe('Your data of 16 décembre 2026 is back');
-        expect(box.detail).toContain('catalogue and guide load again');
-        expect(box.detail).toContain(`\n${FOLDER}`);
-        expect(box.detail).not.toContain('fresh database');
-        expect(box.detail).not.toContain('{{');
-    });
 });

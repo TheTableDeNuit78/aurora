@@ -488,30 +488,6 @@ describe('GroupsViewComponent', () => {
         ).toEqual(['World Update']);
     });
 
-    // 3R-M3U-GROUPE-NOM-CHANGE-PAR-TITLECASE-F4 (20 Dec 2026): « Sports
-    // d'hiver » read « Sports D'hiver », and « SPORT FR » « Sport Fr ».
-    it("writes a group's name as the list does, in the rail and at its head", () => {
-        setInputs({
-            activeChannelUrl: undefined,
-            groupedChannels: {
-                'SPORT FR': [sportsCenter],
-                "Sports d'hiver": [matchNight],
-            },
-        });
-        component.selectGroup("Sports d'hiver");
-        fixture.detectChanges();
-        const page = fixture.nativeElement as HTMLElement;
-
-        expect(
-            Array.from(page.querySelectorAll('.nav-item-label'), (label) =>
-                label.textContent?.trim()
-            )
-        ).toEqual(['SPORT FR', "Sports d'hiver"]);
-        expect(page.querySelector('.category-title')?.textContent?.trim()).toBe(
-            "Sports d'hiver"
-        );
-    });
-
     it('filters hidden groups from the rail and selected pane', () => {
         setInputs({
             activeChannelUrl: worldUpdate.url,

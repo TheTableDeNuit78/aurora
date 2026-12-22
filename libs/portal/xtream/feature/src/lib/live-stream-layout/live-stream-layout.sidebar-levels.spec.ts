@@ -34,7 +34,6 @@ import {
 } from '@iptvnator/portal/xtream/data-access';
 import { RuntimeCapabilitiesService, SettingsStore } from '@iptvnator/services';
 import type { EpgItem } from '@iptvnator/shared/interfaces';
-import { PHONE_UPRIGHT_MEDIA } from '@iptvnator/ui/components';
 import { EpgListViewComponent, EpgTimelineComponent } from '@iptvnator/ui/epg';
 import { WebPlayerViewComponent } from '@iptvnator/ui/playback';
 import { PortalChannelsListComponent } from '../portal-channels-list/portal-channels-list.component';
@@ -306,7 +305,7 @@ describe('LiveStreamLayoutComponent sidebar levels', () => {
         playChannel();
         fixture.detectChanges();
 
-        const header = query('.sidebar .sidebar-header');
+        const header = query('.sidebar > .sidebar-header');
         expect(header?.nextElementSibling?.tagName.toLowerCase()).toBe(
             'app-live-list-search'
         );
@@ -378,55 +377,6 @@ describe('LiveStreamLayoutComponent sidebar levels', () => {
         expect(layout.active()).toBe(true);
         fixture.detectChanges();
         expect(layout.active()).toBe(true);
-    });
-
-    // The shell never folds the column of a showcase: hidden with the list
-    // (the bar's button, Ctrl+B), it stayed beside the tiles
-    // (3R-DIRECT-XTREAM-LISTE-MASQUEE-COLONNE-RESTE-F4, 20 Dec 2026).
-    it('gives the column up with every panel hidden, and takes it back', () => {
-        selectedCategoryId.set(null);
-        const layout = TestBed.inject(CatalogShowcaseLayoutService);
-        fixture.detectChanges();
-        expect(layout.active()).toBe(true);
-
-        service.collapse('portal');
-        fixture.detectChanges();
-        expect(layout.active()).toBe(false);
-        expect(query('.live-all-items-content--showcase')).toBeNull();
-        expect(
-            query('.live-all-items-content > app-live-showcase-toolbar')
-        ).not.toBeNull();
-
-        service.expand('portal');
-        fixture.detectChanges();
-        expect(layout.active()).toBe(true);
-    });
-
-    // A phone folds no column: its categories are a page, the showcase's own
-    // (`.category-page`), and a list hidden on a Stalker portal stays hidden.
-    it('keeps the phone’s categories page with every panel hidden', () => {
-        // jsdom has none: put back by leaving again.
-        globalThis.matchMedia = ((media: string) => ({
-            matches: media === PHONE_UPRIGHT_MEDIA,
-            addEventListener: jest.fn(),
-            removeEventListener: jest.fn(),
-        })) as unknown as typeof globalThis.matchMedia;
-        try {
-            fixture.destroy();
-            selectedCategoryId.set(null);
-            service.collapse('portal');
-            fixture = TestBed.createComponent(LiveStreamLayoutComponent);
-            fixture.detectChanges();
-
-            expect(fixture.componentInstance.phone()).toBe(true);
-            expect(TestBed.inject(CatalogShowcaseLayoutService).active()).toBe(
-                true
-            );
-            // The head scrolls inside the grid there; its way back does not.
-            expect(query('.sidebar-restore')).not.toBeNull();
-        } finally {
-            Reflect.deleteProperty(globalThis, 'matchMedia');
-        }
     });
 
     it('keeps the plain category heading while the rail is expanded', () => {

@@ -303,13 +303,4 @@ export interface TmdbEnrichmentQuery {
     providerSheet?: unknown;
     /** C204 c: the poster the provider's list shows, the last tie-breaker. */
     providerPoster?: string | null;
-    /** The item as its list names it: its label tells the title's language. */
-    matchIdentity?: { title?: string | null };
-    /**
-     * 5-FICHES-F4: told a show's number before its page is asked, so what
-     * needs only that number is asked beside the page: the one its card
-     * already has, then the one the search (or the user) matched — most often
-     * the same. Never a provider's own number, which may be another title's.
-     */
-    onShowMatched?: (tmdbId: number) => void;
 }

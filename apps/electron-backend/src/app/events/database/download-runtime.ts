@@ -57,11 +57,6 @@ export function enqueueDownload(task: DownloadTask): void {
     void processQueue();
 }
 
-/** One runs or waits its turn: the account's place is the downloads'. */
-export function hasDownloadsUnderWay(): boolean {
-    return activeDownload !== null || choosingNext || downloadQueue.length > 0;
-}
-
 export async function pauseDownload(downloadId: number): Promise<boolean> {
     if (activeDownload?.id === downloadId) {
         return requestDownloadPause(activeDownload);
@@ -220,7 +215,7 @@ export function yieldActiveDownloadTo(downloadId: number): {
  * instead of the first arrived. Without a readable order, the first arrived.
  */
 async function takeNextQueued(): Promise<DownloadTask | undefined> {
-    let order: number[];
+    let order: number[] = [];
     try {
         order = await readQueueOrder(
             await getDatabase(),

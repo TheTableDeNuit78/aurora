@@ -25,6 +25,7 @@ const COMPTE = { username: 'marketing', password: 'marketing' };
 const LANGUE = 'iptvnator:preferred-language';
 const DEBOUT = { width: 390, height: 844 };
 const COUCHE = { width: 844, height: 390 };
+const PC = { width: 1280, height: 800 };
 
 const lecteur = (page: Page) =>
     page.locator(
@@ -138,10 +139,9 @@ test.describe('@telephone le cadenas du lecteur du Direct au téléphone', () =>
     test.describe('tenu debout', () => {
         test.use({ viewport: DEBOUT, hasTouch: true, isMobile: true });
 
-        test('dans le coin, sur la ligne de ‹ ; verrouillé : ni commandes ni ‹, la chaîne continue, un toucher montre le rond ; le rond déverrouille ; plein écran : le cadenas et sa couche y sont ; couché : une seule ligne ; « retour » verrouillé montre le rond, déverrouillé il met la chaîne en petit', async ({
+        test('dans le coin, sur la ligne de ‹ ; verrouillé : ni commandes ni ‹, la chaîne continue, un toucher montre le rond ; le rond déverrouille', async ({
             page,
         }) => {
-            test.setTimeout(90_000);
             await leDirect(page);
             await jouer(page);
 
@@ -213,93 +213,13 @@ test.describe('@telephone le cadenas du lecteur du Direct au téléphone', () =>
                 /player-controls__bar--visible/
             );
             expect(await enPause(page)).toBe(false);
+        });
 
-            // Plein écran : le cadenas y est ; verrouillé, la couche aussi ;
-            // le rond déverrouille.
-            await toucherEnHaut(
-                page,
-                dock(page).getByRole('button', {
-                    name: 'Passer en plein écran',
-                    exact: true,
-                })
-            );
-            await expect
-                .poll(() => page.evaluate(() => !!document.fullscreenElement))
-                .toBe(true);
-            const dansLePleinEcran = (testId: string) =>
-                page.evaluate(
-                    (id) =>
-                        !!document.fullscreenElement?.querySelector(
-                            `[data-testid="${id}"]`
-                        ),
-                    testId
-                );
-            // L'app y pose le cadenas à « fullscreenchange », qui part après
-            // que `fullscreenElement` a changé : on l'attend.
-            await expect
-                .poll(() => dansLePleinEcran('live-player-lock'))
-                .toBe(true);
-            await expect(cadenas(page)).toHaveCount(1);
-
-            await toucherEnHaut(page, cadenas(page));
-            await expect(lecteur(page)).toHaveClass(/player-shell--locked/);
-            await expect
-                .poll(() => dansLePleinEcran('live-player-lock-layer'))
-                .toBe(true);
-            await expect(couche(page)).toHaveCount(1);
-            await expect(
-                lecteur(page).locator('button').filter({ visible: true })
-            ).toHaveCount(0);
-
-            await toucherLaVue(page);
-            await expect(rond(page)).toBeVisible();
-            expect(await dansLePleinEcran('live-player-unlock')).toBe(true);
-            expect(await enPause(page)).toBe(false);
-
-            await rond(page).tap();
-            await expect(lecteur(page)).not.toHaveClass(/player-shell--locked/);
-            expect(
-                await page.evaluate(() => !!document.fullscreenElement)
-            ).toBe(true);
-            await page.evaluate(() => document.exitFullscreen());
-            await expect
-                .poll(() => page.evaluate(() => !!document.fullscreenElement))
-                .toBe(false);
-
-            // Couché, une seule ligne : ‹ · le nom · le cadenas, à côté du
-            // coin des commandes. Couchées, les chaînes disent « Tourne ton
-            // téléphone » : la chaîne s'est touchée debout, puis le téléphone
-            // se couche avec elle.
-            await page.setViewportSize(COUCHE);
-            await expect(cadenas(page)).toHaveCount(1);
-            const cCouche = await boite(cadenas(page));
-            const rCouche = await boite(retour(page));
-            const nCouche = await boite(
-                page.locator('.live-player-phone__title')
-            );
-            expect(nCouche.x).toBeGreaterThan(rCouche.x + rCouche.width);
-            expect(cCouche.x).toBeGreaterThanOrEqual(nCouche.x + nCouche.width);
-            expect(
-                Math.abs(
-                    cCouche.y +
-                        cCouche.height / 2 -
-                        (rCouche.y + rCouche.height / 2)
-                )
-            ).toBeLessThan(4);
-            await seulDansSonCoin(page);
-
-            await toucherEnHaut(page, cadenas(page));
-            await expect(lecteur(page)).toHaveClass(/player-shell--locked/);
-            await expect(
-                lecteur(page).locator('button').filter({ visible: true })
-            ).toHaveCount(0);
-            await toucherLaVue(page);
-            await rond(page).tap();
-            await expect(lecteur(page)).not.toHaveClass(/player-shell--locked/);
-            await page.setViewportSize(DEBOUT);
-
-            // Verrouillé, « retour » ne ferme rien et montre le rond ;
-            // déverrouillé, « retour » met la chaîne en petit.
+        test('verrouillé, « retour » ne ferme rien et montre le rond ; déverrouillé, « retour » met la chaîne en petit', async ({
+            page,
+        }) => {
+            await leDirect(page);
+            await jouer(page);
             await toucherEnHaut(page, cadenas(page));
             await expect(lecteur(page)).toHaveClass(/player-shell--locked/);
             const adresse = page.url();
@@ -320,6 +240,96 @@ test.describe('@telephone le cadenas du lecteur du Direct au téléphone', () =>
             await expect(mini(page)).toBeVisible();
             await expect(couche(page)).toHaveCount(0);
             await expect(cadenas(page)).toHaveCount(0);
+        });
+
+        test('plein écran : le cadenas y est ; verrouillé, la couche aussi ; le rond déverrouille', async ({
+            page,
+        }) => {
+            await leDirect(page);
+            await jouer(page);
+            await toucherEnHaut(
+                page,
+                dock(page).getByRole('button', {
+                    name: 'Passer en plein écran',
+                    exact: true,
+                })
+            );
+            await expect
+                .poll(() => page.evaluate(() => !!document.fullscreenElement))
+                .toBe(true);
+            const dansLePleinEcran = (testId: string) =>
+                page.evaluate(
+                    (id) =>
+                        !!document.fullscreenElement?.querySelector(
+                            `[data-testid="${id}"]`
+                        ),
+                    testId
+                );
+            expect(await dansLePleinEcran('live-player-lock')).toBe(true);
+            await expect(cadenas(page)).toHaveCount(1);
+
+            await toucherEnHaut(page, cadenas(page));
+            await expect(lecteur(page)).toHaveClass(/player-shell--locked/);
+            expect(await dansLePleinEcran('live-player-lock-layer')).toBe(true);
+            await expect(couche(page)).toHaveCount(1);
+            await expect(
+                lecteur(page).locator('button').filter({ visible: true })
+            ).toHaveCount(0);
+
+            await toucherLaVue(page);
+            await expect(rond(page)).toBeVisible();
+            expect(await dansLePleinEcran('live-player-unlock')).toBe(true);
+            expect(await enPause(page)).toBe(false);
+
+            await rond(page).tap();
+            await expect(lecteur(page)).not.toHaveClass(/player-shell--locked/);
+            expect(
+                await page.evaluate(() => !!document.fullscreenElement)
+            ).toBe(true);
+        });
+    });
+
+    test.describe('couché', () => {
+        // Couchées, les chaînes disent « Tourne ton téléphone » : la chaîne
+        // se touche debout, puis le téléphone se couche avec elle.
+        test.use({ viewport: DEBOUT, hasTouch: true, isMobile: true });
+
+        test('une seule ligne : ‹ · le nom · le cadenas, à côté du coin des commandes', async ({
+            page,
+        }) => {
+            await leDirect(page);
+            await jouer(page);
+            await page.setViewportSize(COUCHE);
+            await expect(cadenas(page)).toHaveCount(1);
+            const c = await boite(cadenas(page));
+            const r = await boite(retour(page));
+            const n = await boite(page.locator('.live-player-phone__title'));
+            expect(n.x).toBeGreaterThan(r.x + r.width);
+            expect(c.x).toBeGreaterThanOrEqual(n.x + n.width);
+            expect(
+                Math.abs(c.y + c.height / 2 - (r.y + r.height / 2))
+            ).toBeLessThan(4);
+            await seulDansSonCoin(page);
+
+            await toucherEnHaut(page, cadenas(page));
+            await expect(lecteur(page)).toHaveClass(/player-shell--locked/);
+            await expect(
+                lecteur(page).locator('button').filter({ visible: true })
+            ).toHaveCount(0);
+        });
+    });
+
+    test.describe('le PC', () => {
+        test.use({ viewport: PC });
+
+        test('aucun cadenas, rien ne change', async ({ page }) => {
+            await leDirect(page);
+            await tuiles(page).first().click();
+            await expect(lecteur(page)).toBeVisible({ timeout: 15_000 });
+            await expect(lecteur(page)).not.toHaveClass(/live-player-phone/);
+            await expect(cadenas(page)).toHaveCount(0);
+            await expect(couche(page)).toHaveCount(0);
+            await expect(lecteur(page)).not.toHaveClass(/player-shell--locked/);
         });
     });
 });

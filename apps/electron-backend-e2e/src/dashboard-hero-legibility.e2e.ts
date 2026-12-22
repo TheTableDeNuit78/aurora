@@ -11,7 +11,6 @@ import {
     defaultXtreamUsername,
     expect,
     goToDashboard,
-    LaunchedElectronApp,
     launchElectronApp,
     openWorkspaceSection,
     resetMockServers,
@@ -24,10 +23,6 @@ import {
     fetchXtreamVodFixture,
     getXtreamTitle,
 } from './portal-mock-fixtures';
-import {
-    expectRendererReloadedOnRoute,
-    reloadFromMainProcess,
-} from './renderer-reload.support';
 import { measureBackdropTextContrast } from './theme-contrast';
 import {
     addCurrentDetailToFavorites,
@@ -129,7 +124,6 @@ async function slideKinds(page: Page): Promise<SlideKind[]> {
  * kind alone is a defect, and so is one kind alone four times in a row.
  */
 async function drawFilmsAndSeries(
-    app: LaunchedElectronApp,
     page: Page,
     results: string[]
 ): Promise<void> {
@@ -147,10 +141,7 @@ async function drawFilmsAndSeries(
                 throw error;
             }
         }
-        // Not page.reload(): the packaged renderer is a routed file:// page, so
-        // it ends in ERR_FILE_NOT_FOUND (the passage of 20 Dec 2026, 09:26).
-        await reloadFromMainProcess(app);
-        await expectRendererReloadedOnRoute(page, /\/workspace\/dashboard/);
+        await page.reload();
         await goToDashboard(page);
         await expect(page.getByTestId('dashboard-hero')).toBeVisible({
             timeout: 20_000,
@@ -530,7 +521,7 @@ test.describe('Dashboard hero legibility', () => {
             // showcase keeps the posters (whole, beside the text) and the
             // generated stage rather than vanish. The favourite channel never
             // features.
-            await drawFilmsAndSeries(app, page, results);
+            await drawFilmsAndSeries(page, results);
 
             // One stable page heading; the rotating slide title is an h2.
             await expect(page.locator('h1')).toHaveCount(1);

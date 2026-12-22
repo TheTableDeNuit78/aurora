@@ -43,17 +43,6 @@ describe('database worker French-only content', () => {
             dataDirectory = null;
         }
         jest.restoreAllMocks();
-        // resetModules() empties the module cache, not the doMock factories:
-        // without these, a test after startWorker() imports its fake
-        // connection (getWorkerSqlite missing) once jest shuffles the order.
-        for (const mocked of [
-            'worker_threads',
-            './database.worker-connection',
-            '../database/operations/phone-catalog.operations',
-            '../database/operations/content.operations',
-        ]) {
-            jest.dontMock(mocked);
-        }
         jest.resetModules();
     });
 

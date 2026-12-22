@@ -17,7 +17,6 @@ import {
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 import { MatTooltipModule } from '@angular/material/tooltip';
-import { onEscapeUnderTooltip } from '@iptvnator/services';
 import { TranslatePipe } from '@ngx-translate/core';
 import { ControlsFullscreen } from '../player-controls/controls-fullscreen';
 import { FullscreenChannelPanelState } from './fullscreen-channel-panel-state';
@@ -153,16 +152,10 @@ export class FullscreenChannelPanelComponent implements OnDestroy {
 
     private readonly onDocumentKeydown = (event: KeyboardEvent) =>
         this.handleKeydown(event);
-    private stopEscapeUnderTooltip: (() => void) | null = null;
 
     constructor() {
         if (typeof document !== 'undefined') {
             document.addEventListener('keydown', this.onDocumentKeydown);
-            // The close button's own tooltip names Escape, and took it.
-            this.stopEscapeUnderTooltip = onEscapeUnderTooltip((event) => {
-                this.handleKeydown(event);
-                return event.defaultPrevented;
-            });
         }
         effect(() => {
             this.stage();
@@ -214,7 +207,6 @@ export class FullscreenChannelPanelComponent implements OnDestroy {
         if (typeof document !== 'undefined') {
             document.removeEventListener('keydown', this.onDocumentKeydown);
         }
-        this.stopEscapeUnderTooltip?.();
         this.fullscreen.dispose();
         this.state.dispose();
     }

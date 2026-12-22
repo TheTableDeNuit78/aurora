@@ -519,43 +519,6 @@ describe('HtmlVideoElementSession', () => {
         expect(timeUpdates).toHaveLength(2);
     });
 
-    // 3R-RECOMMENCER-PAS-A-ZERO-F1: « Recommencer » pressed while the
-    // provider refuses the connection brings no `timeupdate`; the resume
-    // point stayed the last place known, where « Réessayer » went back.
-    it('tells a jump of the film as it is asked, never the resume’s own seek', () => {
-        const video = document.createElement('video');
-        const timeUpdates: unknown[] = [];
-        const session = createSession(video, {
-            getStartTime: () => 5025,
-            emitTimeUpdate: (value) => timeUpdates.push(value),
-        });
-        const setDuration = (value: number) =>
-            Object.defineProperty(video, 'duration', {
-                configurable: true,
-                value,
-            });
-        setDuration(5400);
-        session.attach();
-
-        // The resume point's seek, before the film plays.
-        video.dispatchEvent(new Event('loadedmetadata'));
-        video.dispatchEvent(new Event('seeking'));
-        expect(timeUpdates).toEqual([]);
-
-        video.dispatchEvent(new Event('playing'));
-        video.currentTime = 0;
-        video.dispatchEvent(new Event('seeking'));
-        expect(timeUpdates).toEqual([
-            { currentTime: 0, duration: 5400, playing: false },
-        ]);
-
-        // A live channel has no length: no place to tell.
-        setDuration(Number.POSITIVE_INFINITY);
-        video.dispatchEvent(new Event('seeking'));
-        expect(timeUpdates).toHaveLength(1);
-        session.destroy();
-    });
-
     it('swallows autoplay rejections', async () => {
         const video = document.createElement('video');
         jest.spyOn(video, 'play').mockRejectedValue(

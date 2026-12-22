@@ -10,7 +10,6 @@ import {
     frenchContentConditionOf,
     heardFrenchXtreamIds,
     isFrenchContentOnlyFilterActive,
-    leftOutXtreamIds,
     movedToAlsoInFrenchCondition,
     setFrenchContentOnlyFilter,
     sqlIdList,
@@ -115,8 +114,7 @@ export async function getPhoneCatalogCategories(
 /**
  * Every row of the type, in `getContent`'s order and shape, each marked: kept
  * or hidden by « French only », or kept under « Aussi en français » — its own
- * `category_id` stays, the phone moves it there with its box ticked. One left
- * out beside its French copy says so: its favorites still find it.
+ * `category_id` stays, the phone moves it there with its box ticked.
  */
 export async function getPhoneCatalogContent(
     db: AppDatabase,
@@ -125,19 +123,14 @@ export async function getPhoneCatalogContent(
 ) {
     const fr = asIfFrenchOnly((): SQL<PcCatalogFrench> => {
         const kept = frenchContentConditionOf(playlistId, type);
-        if (!kept || type === 'live') return mark(kept);
-        const heard = sqlIdList(heardFrenchXtreamIds(playlistId, type));
-        const leftOut = sqlIdList(leftOutXtreamIds(playlistId, type));
-        if (!heard && !leftOut) return mark(kept);
+        const heard =
+            type === 'live'
+                ? ''
+                : sqlIdList(heardFrenchXtreamIds(playlistId, type));
+        if (!kept || !heard) return mark(kept);
         // As `contentFieldsWithAlsoInFrench`: a heard title of a category
         // hidden for its language, neither shown by hand nor hidden by Hugo.
-        const also = heard
-            ? sql`WHEN ${schema.content.xtreamId} IN (${sql.raw(heard)}) AND ${schema.categories.hidden} = 0 AND ${movedToAlsoInFrenchCondition()} THEN ${PC_CATALOG_FRENCH.alsoInFrench}`
-            : sql``;
-        const beside = leftOut
-            ? sql`WHEN NOT (${kept}) AND ${schema.content.xtreamId} IN (${sql.raw(leftOut)}) THEN ${PC_CATALOG_FRENCH.leftOut}`
-            : sql``;
-        return sql<PcCatalogFrench>`CASE ${beside} WHEN NOT (${kept}) THEN ${PC_CATALOG_FRENCH.hidden} ${also} ELSE ${PC_CATALOG_FRENCH.kept} END`;
+        return sql<PcCatalogFrench>`CASE WHEN NOT (${kept}) THEN ${PC_CATALOG_FRENCH.hidden} WHEN ${schema.content.xtreamId} IN (${sql.raw(heard)}) AND ${schema.categories.hidden} = 0 AND ${movedToAlsoInFrenchCondition()} THEN ${PC_CATALOG_FRENCH.alsoInFrench} ELSE ${PC_CATALOG_FRENCH.kept} END`;
     });
     const query = db
         .select({ ...selectContentFields(), fr })

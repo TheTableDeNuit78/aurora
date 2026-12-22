@@ -15,8 +15,7 @@ interface TmdbKeyWorker {
  * The PC page's TMDB key, for its server to lend its phone: in this
  * process's memory only — never in `store`, never on the disk, never in a
  * log. The server takes it once ready, then at each change; with no key,
- * nothing is sent (the server starts without one). This process asks TMDB
- * with it too (`tmdb-original-language.ts`).
+ * nothing is sent (the server starts without one).
  */
 export function createHostedTmdbKey() {
     let key: string | null = null;
@@ -29,11 +28,6 @@ export function createHostedTmdbKey() {
             key = next;
             worker?.postMessage({ tmdbKey: key });
         },
-        /**
-         * For this process's own questions to TMDB (the French-sound
-         * listening): null without a key or with TMDB off.
-         */
-        get: (): string | null => key,
         /** The server is ready: it takes the key at once. */
         attach(process: TmdbKeyWorker): void {
             worker = process;

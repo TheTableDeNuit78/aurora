@@ -2,7 +2,6 @@ import assert from 'node:assert/strict';
 import * as fs from 'node:fs';
 import { basename, dirname, join } from 'node:path';
 import Database from 'better-sqlite3';
-import { sql } from 'drizzle-orm';
 import { ensureActivitySchema } from '../activity-sync/activity-schema';
 import {
     closeDatabase,
@@ -10,7 +9,6 @@ import {
     getDatabasePath,
     initDatabase,
 } from '../connection';
-import { setAsideFolderName } from '../database-file-guard';
 import { ensureFavoriteSchema } from '../favorites-sync/favorites-schema';
 import { ensureHistorySchema } from '../history-sync/history-sqlite';
 import {
@@ -20,7 +18,6 @@ import {
     listUpdateCopies,
     OWN_TABLES,
     restoreFromUpdateCopy,
-    UPDATE_COPY_PREFIX,
 } from '../database-update-copy';
 import {
     SCHEMA_GENERATION,
@@ -68,10 +65,6 @@ async function generationZeroBase(
         );
         sqlite.exec(
             "INSERT INTO recently_viewed (content_id, playlist_id, viewed_at) VALUES (1, 'p1', '2026-12-01 10:00:00')"
-        );
-        // Both catalogs imported, and a mark of his own.
-        sqlite.exec(
-            "INSERT INTO app_state (key, value) VALUES ('xtream-import-status:p1:movie', 'completed'), ('xtream-import-status:p1:series', 'completed'), ('his-own-mark', '42')"
         );
     }
     sqlite.pragma('user_version = 0');
@@ -192,10 +185,6 @@ async function updateCopyFails() {
     return { made, copies: copiesIn(folder) };
 }
 
-const IMPORT_MARKS =
-    "SELECT key AS x FROM app_state WHERE key LIKE 'xtream-import-status:%'";
-const HIS_MARK = "SELECT value AS x FROM app_state WHERE key = 'his-own-mark'";
-
 /**
  * « Reprendre tes données du … »: his rows back into a fresh base; the
  * triggers' marks taken back, the copy's own mark as it was.
@@ -229,9 +218,6 @@ async function restore() {
         playlists: values(path, 'SELECT id AS x FROM playlists'),
         recent: values(path, 'SELECT content_id AS x FROM recently_viewed'),
         content: values(path, 'SELECT id AS x FROM content'),
-        importMarksInTheCopy: values(copy, IMPORT_MARKS).length,
-        importMarks: values(path, IMPORT_MARKS),
-        hisMark: values(path, HIS_MARK),
         outboxAsInTheCopy:
             JSON.stringify(
                 values(
@@ -248,7 +234,7 @@ async function restore() {
  * before its update (here, of generation 0) → the question offers it, «
  * Reprendre » sets the newer base aside and takes the copy back.
  */
-async function askedRestore(unreadableCopy = false) {
+async function askedRestore() {
     const path = getDatabasePath();
     const folder = dirname(path);
     await generationZeroBase(path);
@@ -265,27 +251,15 @@ async function askedRestore(unreadableCopy = false) {
                 ? basename(error.restorableCopy.path) === copy
                 : null
         );
-        if (unreadableCopy)
-            fs.writeFileSync(join(folder, copy), 'no base at all'.repeat(400));
         return 'restore-copy';
     });
-    const db = await initDatabase();
+    await initDatabase();
     const setAside = databaseSetAsideAtOpen();
-    const keys = db.get<{ foreign_keys: number }>(
-        sql.raw('PRAGMA foreign_keys')
-    );
     closeDatabase();
     setTooRecentDatabaseHandler(null);
     return {
         offered,
         reason: setAside?.reason ?? null,
-        // The moment in the copy's name: the box says its day.
-        restoredFromTheCopy: setAside?.restoredFrom
-            ? setAsideFolderName(UPDATE_COPY_PREFIX, setAside.restoredFrom) +
-                  '.db' ===
-              copy
-            : null,
-        foreignKeys: keys.foreign_keys,
         playlists: values(path, 'SELECT id AS x FROM playlists'),
         recent: values(path, 'SELECT content_id AS x FROM recently_viewed'),
         baseGeneration: generation(path),
@@ -359,8 +333,7 @@ const SCENARIOS: Record<string, () => Promise<unknown>> = {
     'update-copy-empty': updateCopyEmpty,
     'update-copy-fails': updateCopyFails,
     restore,
-    'asked-restore': () => askedRestore(),
-    'asked-restore-unreadable': () => askedRestore(true),
+    'asked-restore': askedRestore,
     'newer-copy-not-offered': newerCopyNotOffered,
     classified,
 };

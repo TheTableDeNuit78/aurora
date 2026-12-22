@@ -131,8 +131,7 @@ describe('EscapePastTooltipsDispatcher', () => {
         await wait(10);
 
         expect(event.defaultPrevented).toBe(true);
-        // The page never hears it: what must close there anyway (the player's
-        // panels, the guide) asks for it with `onEscapeUnderTooltip`.
+        // The page under it (a sheet, the guide) does not close too.
         expect(pageKeys).not.toHaveBeenCalled();
         expect(tooltip._isTooltipVisible()).toBe(false);
     });

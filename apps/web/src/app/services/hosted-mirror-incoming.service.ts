@@ -70,7 +70,7 @@ export class HostedMirrorIncomingService {
         answer: (requestId: string, ids: string[]) => Promise<void>,
         incoming: HostedMirrorIncoming
     ): Promise<void> {
-        let written: string[];
+        let written: string[] = [];
         try {
             const apply = await this.loadApply();
             written = await apply(this.injector, incoming.sources);

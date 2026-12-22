@@ -125,22 +125,21 @@ async function jouerLeRelais(page: Page, clip: Buffer): Promise<RelaisJoue> {
 }
 
 /**
- * Les films de la 1re catégorie du compte : leur fiche les donne en .mp4 (le
- * chemin natif, que le relais surveille), leur fichier est le petit film avec
- * du son. Rend l'adresse de chaque fiche.
+ * Le 1er film du compte : sa fiche le donne en .mp4 (le chemin natif, que
+ * le relais surveille), son fichier est le petit film avec du son.
  */
-async function lesFilms(
+async function premierFilm(
     page: Page,
     request: APIRequestContext,
     clip: Buffer
-): Promise<string[]> {
+): Promise<string> {
     const credentials = new URLSearchParams(ACCOUNT);
     const [category] = (await (
         await request.get(
             `${MOCK_SERVER}/player_api.php?${credentials}&action=get_vod_categories`
         )
     ).json()) as Array<{ category_id: string }>;
-    const films = (await (
+    const [film] = (await (
         await request.get(
             `${MOCK_SERVER}/player_api.php?${credentials}&action=get_vod_streams&category_id=${category.category_id}`
         )
@@ -162,30 +161,7 @@ async function lesFilms(
             url.origin === MOCK_SERVER && url.pathname.startsWith('/movie/'),
         (route) => fulfillBytes(route, clip)
     );
-    return films.map(
-        (film) =>
-            `/workspace/xtreams/${PORTAL.id}/vod/${category.category_id}/${film.stream_id}`
-    );
-}
-
-/**
- * La fiche ouverte debout (couché, l'app demande de redresser le téléphone :
- * 3R-TEL-VERTICAL-F5), l'app relancée, puis « Lire » : ce que le relais a
- * reçu avant est oublié.
- */
-async function lireLaFiche(
-    page: Page,
-    joue: RelaisJoue,
-    fiche: string
-): Promise<void> {
-    await page.setViewportSize(DEBOUT);
-    await page.goto(fiche);
-    joue.ouvertures.length = 0;
-    joue.lectures.length = 0;
-    joue.fermetures.length = 0;
-    const lire = page.locator('[data-testid="vod-primary-action"]');
-    await expect(lire).toBeVisible({ timeout: 20_000 });
-    await lire.tap();
+    return `/workspace/xtreams/${PORTAL.id}/vod/${category.category_id}/${film.stream_id}`;
 }
 
 const video = (page: Page) => page.locator('app-portal-inline-player video');
@@ -271,26 +247,30 @@ test.describe('@telephone les sous-titres du film au téléphone, par le PC @sel
         'One shared server database; touch emulation targets Chromium'
     );
 
-    test("⚙ → « Film subtitles », debout puis couché : le relais du PC les lit, une ligne s'affiche ; 3R-TEL-SOUS-TITRES-EMBLEE-F5 : ⚙ les nomme d'emblée, « French » touché, un seul relais ; 3R-TEL-LANGUES-SOUS-TITRES-DIRECT-F5 : rien à toucher pendant la lecture ; 3R-NOMS-PISTES-REDITE-F5 : les titres du fournisseur, sans redite ni format", async ({
-        browser,
-        request,
-    }) => {
-        test.setTimeout(180_000);
-        const clip = makeSoundClip();
-        await seedPortal(request);
-        const page = await newPhone(browser, DEBOUT);
-        try {
-            const joue = await jouerLeRelais(page, clip);
-            // Un autre film par partie : le téléphone retient, par titre, les
-            // sous-titres choisis et la seconde atteinte.
-            const fiches = await lesFilms(page, request, clip);
-            expect(fiches.length).toBeGreaterThanOrEqual(4);
-            await page.goto(`/#c=${CODE}`);
-            await expect.poll(() => new URL(page.url()).hash).toBe('');
-
-            // Seul le film qui joue se couche.
-            for (const [rang, ecran] of [DEBOUT, COUCHE].entries()) {
-                await lireLaFiche(page, joue, fiches[rang]);
+    for (const [nom, ecran] of [
+        ['debout', DEBOUT],
+        ['couché', COUCHE],
+    ] as const) {
+        test(`${nom} : ⚙ → « Film subtitles » ; le relais du PC les lit, une ligne s'affiche`, async ({
+            browser,
+            request,
+        }) => {
+            test.setTimeout(120_000);
+            const clip = makeSoundClip();
+            await seedPortal(request);
+            // La fiche se lit debout (couché, l'app demande de redresser le
+            // téléphone : 3R-TEL-VERTICAL-F5) ; seul le film qui joue se
+            // couche.
+            const page = await newPhone(browser, DEBOUT);
+            try {
+                const joue = await jouerLeRelais(page, clip);
+                const fiche = await premierFilm(page, request, clip);
+                await page.goto(`/#c=${CODE}`);
+                await expect.poll(() => new URL(page.url()).hash).toBe('');
+                await page.goto(fiche);
+                const lire = page.locator('[data-testid="vod-primary-action"]');
+                await expect(lire).toBeVisible({ timeout: 20_000 });
+                await lire.tap();
                 await page.setViewportSize(ecran);
 
                 // Le film tel quel, qui joue, avec son son : aucun relais.
@@ -378,162 +358,20 @@ test.describe('@telephone les sous-titres du film au téléphone, par le PC @sel
                         (v: HTMLVideoElement) => v.paused
                     )
                 ).toBe(false);
+            } finally {
+                await page.context().close();
+                await request.delete(
+                    `${AURORA_STORAGE_BACKEND_URL}/v1/playlists/${PORTAL.id}`
+                );
             }
+        });
+    }
 
-            // 3R-TEL-SOUS-TITRES-EMBLEE-F5 : ⚙ nomme les sous-titres du film
-            // d'emblée ; « French » touché, un seul relais, le français affiché.
-            // La lecture des pistes du PC nomme aussi les sous-titres du film
-            // (`audio-relay.events.ts`, `listAudioRelayTracks`).
-            const demandes: Array<Record<string, unknown>> = [];
-            let leLu: () => void = () => undefined;
-            const lu = new Promise<void>((resolve) => (leLu = resolve));
-            await page.route(`${RELAY}/tracks`, async (route) => {
-                demandes.push(route.request().postDataJSON());
-                await lu;
-                await route.fulfill({
-                    json: { audioTracks: SONS, subtitleTracks: PISTES },
-                });
-            });
-            await lireLaFiche(page, joue, fiches[2]);
-            await expect
-                .poll(
-                    () =>
-                        video(page).evaluate(
-                            (v: HTMLVideoElement) =>
-                                !v.paused && v.currentTime > 1
-                        ),
-                    { timeout: 20_000 }
-                )
-                .toBe(true);
-            expect(joue.ouvertures).toEqual([]);
-
-            // 3R-TEL-LANGUES-SOUS-TITRES-DIRECT-F5 (Hugo, 22 déc. 2026 à
-            // 09:27 : « au lieu de qui propose directement des sous-titres ou
-            // des audios ») : tant que le PC lit, ⚙ le dit, rien à toucher.
-            const menu = await menuSousTitres(page);
-            const ligne = page.getByTestId('player-controls-film-subtitles');
-            await expect(ligne).toHaveText("Looking for the film's subtitles…");
-            await expect(ligne).toBeDisabled();
-            leLu();
-
-            // Lus : les langues et les sous-titres du film arrivent seuls,
-            // « Off » coché ; plus de ligne « Film subtitles ».
-            const lignes = menu.getByTestId(
-                'player-controls-film-subtitle-lines'
-            );
-            await expect(lignes).toBeVisible({ timeout: 20_000 });
-            await expect(
-                page.getByTestId('player-settings-audio').getByRole('radio')
-            ).toHaveText(['VFF', 'English']);
-            await expect(lignes.getByRole('radio')).toHaveText([
-                'Off',
-                'French',
-                'English',
-            ]);
-            await expect(
-                lignes.getByRole('radio').filter({ hasText: 'Off' })
-            ).toHaveAttribute('aria-checked', 'true');
-            await expect(ligne).toHaveCount(0);
-            expect(demandes).toHaveLength(1);
-            expect(joue.ouvertures).toEqual([]);
-
-            // « French » : le film passe au relais, une fois, et le français
-            // s'affiche dès que le relais liste ses sous-titres.
-            await lignes.getByRole('radio').filter({ hasText: 'French' }).tap();
-            await expect
-                .poll(() => joue.ouvertures.length, { timeout: 20_000 })
-                .toBe(1);
-            await expect
-                .poll(() => video(page).evaluate(lignesFrancaises), {
-                    timeout: 20_000,
-                })
-                .toEqual(['Bonjour']);
-            expect(joue.lectures[0]).toBe('0');
-
-            // Le menu montre maintenant les pistes du relais, le français
-            // coché ; ni 2e relais ni 2e lecture des pistes.
-            const apres = await menuSousTitres(page);
-            await expect(
-                apres.getByRole('radio').filter({ hasText: 'French' }).first()
-            ).toHaveAttribute('aria-checked', 'true');
-            await expect(
-                apres.getByTestId('player-controls-film-subtitle-lines')
-            ).toHaveCount(0);
-            expect(joue.ouvertures).toHaveLength(1);
-            expect(demandes).toHaveLength(1);
-            expect(
-                await video(page).evaluate((v: HTMLVideoElement) => v.paused)
-            ).toBe(false);
-
-            // 3R-NOMS-PISTES-REDITE-F5 : les titres du fournisseur, sans redite
-            // ni format — « VFF », « English », « French · SDH ».
-            // Les titres de « Un Noël à couper le souffle (2026) », tels que
-            // le fournisseur les écrit (avant : « VFF · AAC LC 2.0 @ 128
-            // kb/s », « English · English - AAC LC 2.0 @ 128 kb/s »,
-            // « French · French SDH - SubRip »).
-            await page.route(`${RELAY}/tracks`, (route) =>
-                route.fulfill({
-                    json: {
-                        audioTracks: [
-                            {
-                                index: 0,
-                                language: 'fre',
-                                title: 'French - AAC LC 2.0 @ 128 kb/s',
-                            },
-                            {
-                                index: 1,
-                                language: 'eng',
-                                title: 'English - AAC LC 2.0 @ 128 kb/s',
-                            },
-                        ],
-                        subtitleTracks: [
-                            {
-                                index: 0,
-                                language: 'fre',
-                                title: 'French SDH - SubRip',
-                            },
-                        ],
-                    },
-                })
-            );
-            await lireLaFiche(page, joue, fiches[3]);
-            await expect
-                .poll(
-                    () =>
-                        video(page).evaluate(
-                            (v: HTMLVideoElement) =>
-                                !v.paused && v.currentTime > 1
-                        ),
-                    { timeout: 20_000 }
-                )
-                .toBe(true);
-
-            const sons = await menuLangue(page);
-            await expect(sons.getByRole('radio')).toHaveText([
-                'VFF',
-                'English',
-            ]);
-            const sousTitresDuFilm = (await menuSousTitres(page)).getByTestId(
-                'player-controls-film-subtitle-lines'
-            );
-            await expect(sousTitresDuFilm.getByRole('radio')).toHaveText([
-                'Off',
-                'French · SDH',
-            ]);
-            expect(joue.ouvertures).toEqual([]);
-        } finally {
-            await page.context().close();
-            await request.delete(
-                `${AURORA_STORAGE_BACKEND_URL}/v1/playlists/${PORTAL.id}`
-            );
-        }
-    });
-
-    test('C416 A : ⚙ → Audio tracks → English ; le film repart du relais du PC, à la seconde atteinte, avec ce son ; C423 B : la langue retenue repart dès la 1re image, la page rechargée (la mémoire de la séance perdue)', async ({
+    test('C416 A : ⚙ → Audio tracks → English ; le film repart du relais du PC, à la seconde atteinte, avec ce son', async ({
         browser,
         request,
     }) => {
-        test.setTimeout(150_000);
+        test.setTimeout(120_000);
         const clip = makeSoundClip();
         await seedPortal(request);
         const page = await newPhone(browser, DEBOUT);
@@ -544,7 +382,7 @@ test.describe('@telephone les sous-titres du film au téléphone, par le PC @sel
                 demandes.push(route.request().postDataJSON());
                 await route.fulfill({ json: { audioTracks: SONS } });
             });
-            const [fiche] = await lesFilms(page, request, clip);
+            const fiche = await premierFilm(page, request, clip);
             await page.goto(`/#c=${CODE}`);
             await expect.poll(() => new URL(page.url()).hash).toBe('');
             await page.goto(fiche);
@@ -631,8 +469,24 @@ test.describe('@telephone les sous-titres du film au téléphone, par le PC @sel
             ).toHaveAttribute('aria-checked', 'true');
             expect(demandes).toHaveLength(1);
             expect(joue.ouvertures).toHaveLength(1);
+        } finally {
+            await page.context().close();
+            await request.delete(
+                `${AURORA_STORAGE_BACKEND_URL}/v1/playlists/${PORTAL.id}`
+            );
+        }
+    });
 
-            // C423 B : la langue retenue repart dès la 1re image.
+    test('C423 B : la langue retenue repart dès la 1re image, la page rechargée (la mémoire de la séance perdue)', async ({
+        browser,
+        request,
+    }) => {
+        test.setTimeout(150_000);
+        const clip = makeSoundClip();
+        await seedPortal(request);
+        const page = await newPhone(browser, DEBOUT);
+        try {
+            const joue = await jouerLeRelais(page, clip);
             // L'ouverture du relais donne les langues du film, comme le PC
             // (`audio-relay.events.ts`, `choiceOfSounds`).
             await page.route(RELAY, async (route) => {
@@ -647,6 +501,11 @@ test.describe('@telephone les sous-titres du film au téléphone, par le PC @sel
                     },
                 });
             });
+            const demandes: Array<Record<string, unknown>> = [];
+            await page.route(`${RELAY}/tracks`, async (route) => {
+                demandes.push(route.request().postDataJSON());
+                await route.fulfill({ json: { audioTracks: SONS } });
+            });
             const flux: string[] = [];
             const fournisseur: string[] = [];
             page.on('request', (sent) => {
@@ -659,6 +518,31 @@ test.describe('@telephone les sous-titres du film au téléphone, par le PC @sel
                 )
                     fournisseur.push(url.pathname);
             });
+            const fiche = await premierFilm(page, request, clip);
+            await page.goto(`/#c=${CODE}`);
+            await expect.poll(() => new URL(page.url()).hash).toBe('');
+            await page.goto(fiche);
+            const lire = page.locator('[data-testid="vod-primary-action"]');
+            await expect(lire).toBeVisible({ timeout: 20_000 });
+            await lire.tap();
+
+            // 1re fois, rien de retenu : le film tel quel, puis ⚙ → English.
+            await expect
+                .poll(
+                    () =>
+                        video(page).evaluate(
+                            (v: HTMLVideoElement) =>
+                                !v.paused && v.currentTime > 1
+                        ),
+                    { timeout: 20_000 }
+                )
+                .toBe(true);
+            expect(joue.ouvertures).toEqual([]);
+            const menu = await menuLangue(page);
+            await menu.getByRole('radio').filter({ hasText: 'English' }).tap();
+            await expect
+                .poll(() => flux[flux.length - 1] ?? '', { timeout: 20_000 })
+                .toMatch(/&audio=1$/);
 
             // Le téléphone rechargé : la mémoire de la séance est perdue, seule
             // la mémoire par titre (sur le téléphone) reste.
@@ -689,14 +573,186 @@ test.describe('@telephone les sous-titres du film au téléphone, par le PC @sel
                     { timeout: 20_000 }
                 )
                 .toBe(true);
-            const retenue = await menuLangue(page);
+            const apres = await menuLangue(page);
             await expect(
-                retenue.getByRole('radio').filter({ hasText: 'English' })
+                apres.getByRole('radio').filter({ hasText: 'English' })
             ).toHaveAttribute('aria-checked', 'true');
             expect(demandes).toEqual([]);
             expect(flux.every((search) => search.endsWith('&audio=1'))).toBe(
                 true
             );
+        } finally {
+            await page.context().close();
+            await request.delete(
+                `${AURORA_STORAGE_BACKEND_URL}/v1/playlists/${PORTAL.id}`
+            );
+        }
+    });
+
+    test("3R-TEL-SOUS-TITRES-EMBLEE-F5 : ⚙ nomme les sous-titres du film d'emblée ; « French » touché, un seul relais, le français affiché", async ({
+        browser,
+        request,
+    }) => {
+        test.setTimeout(120_000);
+        const clip = makeSoundClip();
+        await seedPortal(request);
+        const page = await newPhone(browser, DEBOUT);
+        try {
+            const joue = await jouerLeRelais(page, clip);
+            // La lecture des pistes du PC nomme aussi les sous-titres du film
+            // (`audio-relay.events.ts`, `listAudioRelayTracks`).
+            const demandes: Array<Record<string, unknown>> = [];
+            await page.route(`${RELAY}/tracks`, async (route) => {
+                demandes.push(route.request().postDataJSON());
+                await route.fulfill({
+                    json: { audioTracks: SONS, subtitleTracks: PISTES },
+                });
+            });
+            const fiche = await premierFilm(page, request, clip);
+            await page.goto(`/#c=${CODE}`);
+            await expect.poll(() => new URL(page.url()).hash).toBe('');
+            await page.goto(fiche);
+            const lire = page.locator('[data-testid="vod-primary-action"]');
+            await expect(lire).toBeVisible({ timeout: 20_000 });
+            await lire.tap();
+            await expect
+                .poll(
+                    () =>
+                        video(page).evaluate(
+                            (v: HTMLVideoElement) =>
+                                !v.paused && v.currentTime > 1
+                        ),
+                    { timeout: 20_000 }
+                )
+                .toBe(true);
+            expect(joue.ouvertures).toEqual([]);
+
+            // ⚙ : les sous-titres du film, nommés tout de suite, « Off »
+            // coché ; plus de ligne « Film subtitles » à toucher d'abord.
+            const menu = await menuSousTitres(page);
+            const lignes = menu.getByTestId(
+                'player-controls-film-subtitle-lines'
+            );
+            await expect(lignes).toBeVisible({ timeout: 20_000 });
+            await expect(lignes.getByRole('radio')).toHaveText([
+                'Off',
+                'French',
+                'English',
+            ]);
+            await expect(
+                lignes.getByRole('radio').filter({ hasText: 'Off' })
+            ).toHaveAttribute('aria-checked', 'true');
+            await expect(
+                page.getByTestId('player-controls-film-subtitles')
+            ).toHaveCount(0);
+            expect(demandes).toHaveLength(1);
+            expect(joue.ouvertures).toEqual([]);
+
+            // « French » : le film passe au relais, une fois, et le français
+            // s'affiche dès que le relais liste ses sous-titres.
+            await lignes.getByRole('radio').filter({ hasText: 'French' }).tap();
+            await expect
+                .poll(() => joue.ouvertures.length, { timeout: 20_000 })
+                .toBe(1);
+            await expect
+                .poll(() => video(page).evaluate(lignesFrancaises), {
+                    timeout: 20_000,
+                })
+                .toEqual(['Bonjour']);
+            expect(joue.lectures[0]).toBe('0');
+
+            // Le menu montre maintenant les pistes du relais, le français
+            // coché ; ni 2e relais ni 2e lecture des pistes.
+            const apres = await menuSousTitres(page);
+            await expect(
+                apres.getByRole('radio').filter({ hasText: 'French' }).first()
+            ).toHaveAttribute('aria-checked', 'true');
+            await expect(
+                apres.getByTestId('player-controls-film-subtitle-lines')
+            ).toHaveCount(0);
+            expect(joue.ouvertures).toHaveLength(1);
+            expect(demandes).toHaveLength(1);
+            expect(
+                await video(page).evaluate((v: HTMLVideoElement) => v.paused)
+            ).toBe(false);
+        } finally {
+            await page.context().close();
+            await request.delete(
+                `${AURORA_STORAGE_BACKEND_URL}/v1/playlists/${PORTAL.id}`
+            );
+        }
+    });
+
+    test('3R-NOMS-PISTES-REDITE-F5 : les titres du fournisseur, sans redite ni format — « VFF », « English », « French · SDH »', async ({
+        browser,
+        request,
+    }) => {
+        test.setTimeout(120_000);
+        const clip = makeSoundClip();
+        await seedPortal(request);
+        const page = await newPhone(browser, DEBOUT);
+        try {
+            const joue = await jouerLeRelais(page, clip);
+            // Les titres de « Un Noël à couper le souffle (2026) », tels que
+            // le fournisseur les écrit (avant : « VFF · AAC LC 2.0 @ 128
+            // kb/s », « English · English - AAC LC 2.0 @ 128 kb/s »,
+            // « French · French SDH - SubRip »).
+            await page.route(`${RELAY}/tracks`, (route) =>
+                route.fulfill({
+                    json: {
+                        audioTracks: [
+                            {
+                                index: 0,
+                                language: 'fre',
+                                title: 'French - AAC LC 2.0 @ 128 kb/s',
+                            },
+                            {
+                                index: 1,
+                                language: 'eng',
+                                title: 'English - AAC LC 2.0 @ 128 kb/s',
+                            },
+                        ],
+                        subtitleTracks: [
+                            {
+                                index: 0,
+                                language: 'fre',
+                                title: 'French SDH - SubRip',
+                            },
+                        ],
+                    },
+                })
+            );
+            const fiche = await premierFilm(page, request, clip);
+            await page.goto(`/#c=${CODE}`);
+            await expect.poll(() => new URL(page.url()).hash).toBe('');
+            await page.goto(fiche);
+            const lire = page.locator('[data-testid="vod-primary-action"]');
+            await expect(lire).toBeVisible({ timeout: 20_000 });
+            await lire.tap();
+            await expect
+                .poll(
+                    () =>
+                        video(page).evaluate(
+                            (v: HTMLVideoElement) =>
+                                !v.paused && v.currentTime > 1
+                        ),
+                    { timeout: 20_000 }
+                )
+                .toBe(true);
+
+            const sons = await menuLangue(page);
+            await expect(sons.getByRole('radio')).toHaveText([
+                'VFF',
+                'English',
+            ]);
+            const sousTitresDuFilm = (await menuSousTitres(page)).getByTestId(
+                'player-controls-film-subtitle-lines'
+            );
+            await expect(sousTitresDuFilm.getByRole('radio')).toHaveText([
+                'Off',
+                'French · SDH',
+            ]);
+            expect(joue.ouvertures).toEqual([]);
         } finally {
             await page.context().close();
             await request.delete(

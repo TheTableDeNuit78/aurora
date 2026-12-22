@@ -31,12 +31,6 @@ const SQLITE_DIR = path.join(
     'node_modules',
     'better-sqlite3'
 );
-const FFMPEG_DIR = path.join(
-    'resources',
-    'app.asar.unpacked',
-    'node_modules',
-    'ffmpeg-static'
-);
 
 // Only the sentinel and the fuse wire of the real binary: a 2 kB stand-in
 // instead of a 230 MB copy, with the very bytes flipFuses reads and writes.
@@ -68,11 +62,6 @@ async function createWindowsPackage() {
     const engines = path.join(appOutDir, SQLITE_DIR, 'prebuilds');
     await fs.mkdir(engines, { recursive: true });
     await fs.writeFile(path.join(engines, 'win32-x64.node'), 'engine');
-    await fs.mkdir(path.join(appOutDir, FFMPEG_DIR), { recursive: true });
-    await fs.writeFile(
-        path.join(appOutDir, FFMPEG_DIR, 'ffmpeg.exe'),
-        'ffmpeg'
-    );
     const exePath = path.join(appOutDir, 'Aurora.exe');
     const padding = Buffer.alloc(1024, 0x5a);
     const exe = Buffer.concat([padding, await realElectronFuseWire(), padding]);
@@ -231,79 +220,6 @@ test('afterPack refuses a package whose SQLite engine is not the one of Windows,
     await assert.rejects(
         pack(add('src', 'better_sqlite3.cpp')),
         /C sources of SQLite \(src\)/
-    );
-});
-
-// 3R-FFMPEG-6-1-1-AUTRE-SOURCE-F5: an install without scripts leaves the
-// folder of ffmpeg-static without its program, and Aurora stays silent on it.
-test('afterPack refuses a package without the ffmpeg of the sound relay', async () => {
-    const { appOutDir } = await createWindowsPackage();
-    try {
-        await fs.rm(path.join(appOutDir, FFMPEG_DIR, 'ffmpeg.exe'));
-        await fs.writeFile(path.join(appOutDir, FFMPEG_DIR, 'install.js'), '');
-        await assert.rejects(
-            afterPack({
-                electronPlatformName: 'win32',
-                appOutDir,
-                arch: 1,
-                targets: [],
-                packager: windowsPackager(),
-            }),
-            /must carry the ffmpeg of the sound relay, .*ffmpeg-static[\\/]ffmpeg\.exe/
-        );
-    } finally {
-        await fs.rm(appOutDir, { recursive: true, force: true });
-    }
-});
-
-// The packages only the screens use stay out of the package (« files » in
-// electron-builder.json): one left out too many stops Aurora at launch.
-test('afterPack refuses a package without a module its main process loads', async () => {
-    const { createPackage } = await import('@electron/asar');
-    const pack = async (files) => {
-        const { appOutDir } = await createWindowsPackage();
-        const app = path.join(appOutDir, 'app');
-        try {
-            for (const [file, text] of Object.entries(files)) {
-                const at = path.join(app, file);
-                await fs.mkdir(path.dirname(at), { recursive: true });
-                await fs.writeFile(at, text);
-            }
-            await createPackage(
-                app,
-                path.join(appOutDir, 'resources', 'app.asar')
-            );
-            await afterPack({
-                electronPlatformName: 'win32',
-                appOutDir,
-                arch: 1,
-                targets: [],
-                packager: windowsPackager(),
-            });
-        } finally {
-            await fs.rm(appOutDir, { recursive: true, force: true });
-        }
-    };
-    const main = { 'electron-backend/main.app.js': 'require("axios")' };
-    const axios = {
-        'node_modules/axios/package.json':
-            '{"dependencies":{"follow-redirects":"1"}}',
-    };
-    const redirects = { 'node_modules/follow-redirects/package.json': '{}' };
-
-    await pack({ ...main, ...axios, ...redirects });
-    await assert.rejects(
-        pack({ ...main, ...redirects }),
-        /misses what Aurora loads: axios \(\/electron-backend\/main\.app\.js\)/
-    );
-    await assert.rejects(
-        pack({ ...main, ...axios }),
-        /misses what Aurora loads: follow-redirects \(\/node_modules\/axios\)/
-    );
-    // An archive laid out another way must not pass unread.
-    await assert.rejects(
-        pack({ ...axios, ...redirects }),
-        /No main-process bundle found/
     );
 });
 

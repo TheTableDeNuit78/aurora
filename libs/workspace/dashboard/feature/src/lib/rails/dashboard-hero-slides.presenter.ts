@@ -4,6 +4,7 @@ import {
     effect,
     inject,
     Injectable,
+    linkedSignal,
     signal,
     untracked,
 } from '@angular/core';
@@ -32,13 +33,11 @@ import {
 } from './dashboard-hero.utils';
 import {
     dashboardHeroItemKey,
-    HERO_NO_OWN_TITLES,
     pickDashboardHeroSources,
     type DashboardHeroSource,
     type DashboardHeroSourceInput,
 } from './dashboard-hero-slides.utils';
 import { dashboardHeroFirstPlaces } from './dashboard-hero-places';
-import { dashboardHeroSkeleton } from './dashboard-hero-skeleton';
 import {
     DASHBOARD_HERO_DECODE_FIRST,
     DASHBOARD_HERO_IMAGE_DECODER,
@@ -94,15 +93,9 @@ export class DashboardHeroSlidesPresenter {
     private readonly data = inject(DashboardDataService);
     /**
      * D798: a title's account, for its closing country — the keys the home
-     * page's cards read, so Films' showcase reads nothing more. On the home
-     * page, read once its own rows are in, as its cards do
-     * (3R-DEMARRAGE-PAYS-APRES-ACCUEIL-F1); Films' and Series' showcase
-     * (`ownSources`) never waits for the home page's rows.
+     * page's cards read, so Films' showcase reads nothing more.
      */
-    private readonly titleCountries = injectDashboardTitleCountries(
-        this.data,
-        () => !!this.ownSources || this.data.dashboardReady()
-    );
+    private readonly titleCountries = injectDashboardTitleCountries(this.data);
     private readonly heroDraw = inject(DashboardHeroDraw);
     private readonly heroTmdb = inject(DashboardHeroTmdbService);
     private readonly translate = inject(TranslateService);
@@ -130,22 +123,29 @@ export class DashboardHeroSlidesPresenter {
     private readonly requestedTmdbKeys = new Set<string>();
 
     /**
-     * Every source that can feature a title counts, not only the history: the
-     * Xtream recently-added query waits for the favorites, so dropping the
-     * skeleton when the history resolved empty removed the hero and inserted
-     * it again moments later, moving every rail below twice.
+     * Nothing to feature yet and a source that can feature a title is still
+     * on its first load. Every such source counts, not only the history:
+     * the Xtream recently-added query waits for the favorites, so dropping
+     * the skeleton when the history resolved empty removed the hero and
+     * inserted it again moments later, moving every rail below twice. A
+     * title still waiting for TMDB to say whether it has a wide image counts
+     * too: the showcase appears with its first real backdrop, never with a
+     * poster swapped a moment later. Once the skeleton has gone it does not
+     * come back: a later reload must not shift the page either.
      */
-    readonly loading = dashboardHeroSkeleton({
-        empty: () => this.slides().length === 0,
-        sourcesLoading: () =>
-            this.ownSources
+    readonly loading = linkedSignal<boolean, boolean>({
+        source: () =>
+            this.slides().length === 0 &&
+            ((this.ownSources
                 ? this.ownSources.loading()
                 : this.data.globalRecentLoading() ||
                   !this.data.continueWatchingSettled() ||
                   this.data.globalFavoritesLoading() ||
-                  this.data.xtreamRecentlyAddedLoading(),
-        titleWaiting: () => this.sources().length > 0,
-    });
+                  this.data.xtreamRecentlyAddedLoading()) ||
+                this.sources().length > 0),
+        computation: (loading, previous) =>
+            previous?.value === false ? false : loading,
+    }).asReadonly();
 
     /**
      * C77 A (Hugo, 19 Nov 2026 at 14:29): a title hidden from Films or
@@ -161,40 +161,30 @@ export class DashboardHeroSlidesPresenter {
         !isCatalogUnavailable(item) &&
         !isHiddenDashboardTitle(item, this.hiddenKeys());
 
-    /**
-     * The user's own titles only fill the places the newest ones leave, so
-     * they wait for the newest to be read. Read first at launch, one of them
-     * stood on the hero for a moment, then gave way; and alone there, its
-     * wide image was asked for at once: failing, it left the title out for
-     * the whole launch. The first read always ends — at once without an
-     * Xtream account, with nothing when it fails — and never comes back.
-     */
-    private readonly heroInput = computed<DashboardHeroSourceInput>(() => {
+    private readonly heroInput = computed<DashboardHeroSourceInput>(() => ({
+        continueItems: this.data
+            .continueWatchingItems()
+            .filter(this.featurable),
+        favorites: this.data
+            .globalFavoriteItems()
+            .filter((item) => this.featurable(item) && isFilmOrSeries(item)),
         // The old Aurora's showcase: the newest films and series, drawn
         // for the launch (the 20 newest of each, as « Nouveautés » and
         // « Nouvelles séries » read them).
-        const recentlyAdded = this.heroDraw.order([
+        recentlyAdded: this.heroDraw.order([
             ...this.data.xtreamRecentlyAddedMovies(),
             ...this.data.xtreamRecentlyAddedSeries(),
-        ]);
-        if (this.data.xtreamRecentlyAddedLoading()) {
-            return { ...HERO_NO_OWN_TITLES, recentlyAdded };
-        }
-        const own = (item: PortalActivityItem) =>
-            this.featurable(item) && isFilmOrSeries(item);
-        return {
-            continueItems: this.data
-                .continueWatchingItems()
-                .filter(this.featurable),
-            favorites: this.data.globalFavoriteItems().filter(own),
-            recentlyAdded,
-            // Until the resume candidates are known the newest row may be one
-            // of them; featuring it as the fallback would swap the slide.
-            mostRecent: this.data.continueWatchingSettled()
-                ? (this.data.globalRecentItems().find(own) ?? null)
-                : null,
-        };
-    });
+        ]),
+        // Until the resume candidates are known the newest row may be one
+        // of them; featuring it as the fallback would swap the slide.
+        mostRecent: this.data.continueWatchingSettled()
+            ? (this.data
+                  .globalRecentItems()
+                  .find(
+                      (item) => this.featurable(item) && isFilmOrSeries(item)
+                  ) ?? null)
+            : null,
+    }));
 
     /**
      * Never a poster standing upright in the showcase (Hugo, 17 Nov 2026 at

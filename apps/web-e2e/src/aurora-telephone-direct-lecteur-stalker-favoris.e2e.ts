@@ -91,6 +91,7 @@ async function enPetitPuisFerme(page: Page, hote: string) {
     await expect(lecteur(page, hote)).toHaveClass(/live-player-phone--mini/);
     await expect(page.locator('video')).toHaveCount(1);
     await expect(page.locator('[data-testid="mini-live"]')).toBeVisible();
+    await expect(page.locator('[data-testid="mini-back-10"]')).toHaveCount(0);
     const m = await boite(mini(page));
     expect(m.width).toBeLessThan(DEBOUT.width);
     expect(m.x + m.width).toBeLessThanOrEqual(DEBOUT.width);
@@ -142,10 +143,9 @@ test.describe('@telephone @stalker le lecteur du Direct de Stalker', () => {
     test.describe('tenu debout', () => {
         test.use({ viewport: DEBOUT, hasTouch: true, isMobile: true });
 
-        test('la grille : tout l’écran ; ‹ en petit sur la grille ; ✕ la laisse seule ; une catégorie : de même, sur sa liste, qui prend la page, sans le guide', async ({
+        test('la grille : tout l’écran ; ‹ en petit sur la grille ; ✕ la laisse seule', async ({
             page,
         }) => {
-            test.setTimeout(60_000);
             await jouer(page, STALKER, grille(page).first());
             await toutLEcran(page, STALKER);
             // La grille reste vivante dessous, pour le mini.
@@ -154,9 +154,11 @@ test.describe('@telephone @stalker le lecteur du Direct de Stalker', () => {
             await expect(grille(page).nth(1)).toBeVisible();
             await fermer(page, STALKER);
             await expect(grille(page).first()).toBeVisible();
+        });
 
-            // Une catégorie : tout l'écran ; ‹ en petit sur sa liste, qui
-            // prend la page, sans le guide.
+        test('une catégorie : tout l’écran ; ‹ en petit sur sa liste, qui prend la page, sans le guide', async ({
+            page,
+        }) => {
             await toucherUneCategorie(page);
             const chaines = page.locator(
                 `${STALKER} .sidebar [data-test-id="channel-item"]`

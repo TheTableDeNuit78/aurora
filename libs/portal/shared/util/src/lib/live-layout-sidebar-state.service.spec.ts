@@ -82,11 +82,9 @@ describe('LiveLayoutSidebarStateService', () => {
         expect(service.areCategoriesHiddenFor('portal')()).toBe(true);
         expect(service.isCollapsedFor('portal')()).toBe(false);
         expect(service.areCategoriesHiddenFor('m3u')()).toBe(false);
-        expect(service.channelsShowAloneFor('portal')()).toBe(true);
-        expect(service.channelsShowAloneFor('m3u')()).toBe(false);
-        expect(localStorage.getItem(liveSidebarStateStorageKey('portal'))).toBe(
-            'categories-hidden'
-        );
+        expect(
+            localStorage.getItem(liveSidebarStateStorageKey('portal'))
+        ).toBe('categories-hidden');
 
         service.showCategories('portal');
 
@@ -95,19 +93,12 @@ describe('LiveLayoutSidebarStateService', () => {
 
     it('collapse folds both rails and expand returns to the level it was entered from', () => {
         const service = createService();
-        service.collapse('portal');
-
-        // What the channels rail comes back with, not what is hidden with it.
-        expect(service.areCategoriesHiddenFor('portal')()).toBe(true);
-        expect(service.channelsShowAloneFor('portal')()).toBe(false);
-
         service.hideCategories('portal');
 
         service.collapse('portal');
 
         expect(service.isCollapsedFor('portal')()).toBe(true);
         expect(service.areCategoriesHiddenFor('portal')()).toBe(true);
-        expect(service.channelsShowAloneFor('portal')()).toBe(true);
 
         service.collapse('portal');
         service.expand('portal');

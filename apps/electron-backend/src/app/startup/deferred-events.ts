@@ -78,10 +78,6 @@ import {
     stopFrenchAudioListening,
 } from '../services/french-audio-listening.instance';
 import {
-    registerSoundTracksReading,
-    stopSoundTracksReading,
-} from '../services/sound-tracks-reading.instance';
-import {
     startSeriesBackdropFill,
     stopSeriesBackdropFill,
 } from '../services/series-backdrop-fill.instance';
@@ -112,9 +108,6 @@ export function bootstrapDeferredEvents(): void {
     XtreamEvents.bootstrapXtreamEvents();
     registerStreamProbeHandlers();
     registerAudioRelayEvents();
-    // The titles kept for their French sound, checked in their own files;
-    // the page says when (nothing plays).
-    registerSoundTracksReading();
     // The TV (C228 d): nothing reaches it without a click — the PC's, or
     // the phone's, which the PC's server hands to the same service (C249 b).
     registerCastEvents();
@@ -193,7 +186,6 @@ export function shutdownDeferredServices(): void {
     shutdownCast();
     // Before the worker goes: no sheet answer lands on a closed database.
     stopFrenchAudioListening();
-    stopSoundTracksReading();
     // Nor a series list.
     stopSeriesBackdropFill();
     // Nor the backup: its last send is over (beforeQuitDeferredServices), but

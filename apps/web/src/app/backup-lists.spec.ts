@@ -1,16 +1,8 @@
 import { EnvironmentInjector } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import {
-    onTmdbTitleChoice,
-    TmdbMatchService,
-} from '@iptvnator/services/tmdb-match';
-import {
-    AURORA_HIDDEN_TITLES_STORAGE_KEY,
     AURORA_HOME_HIDDEN_EVENT,
     AURORA_HOME_HIDDEN_STORAGE_KEY,
-    AURORA_LISTS_TAKEN_EVENT,
-    AURORA_SHEET_CHOICE_KEY_PREFIX,
-    AURORA_WAITED_SEARCHES_STORAGE_KEY,
 } from '@iptvnator/shared/interfaces';
 import { auroraHomeHiddenMark } from '@iptvnator/shared/interfaces/aurora-sync';
 import {
@@ -209,135 +201,6 @@ describe('provideBackupLists (3R-FIREBASE-TOUT-PETIT)', () => {
         expect(keep.mock.calls[0][0]).toEqual(kept);
         await round(3);
         expect(keep).toHaveBeenCalledTimes(1);
-    });
-
-    // 3R-SAUVEGARDE-TITRES-CACHES-RECHERCHES-F1: both were in no backup.
-    it('hands the hidden titles and the waited searches too; a new PC takes them and says so, one with its own keeps it', async () => {
-        const HIDDEN = AURORA_HIDDEN_TITLES_STORAGE_KEY;
-        const WAITED = AURORA_WAITED_SEARCHES_STORAGE_KEY;
-        const taken = jest.fn();
-        window.addEventListener(AURORA_LISTS_TAKEN_EVENT, taken);
-        try {
-            // This PC hides titles, and waits for nothing yet.
-            localStorage.setItem(HIDDEN, '["mine"]');
-            read.mockResolvedValue({
-                hiddenTitles: '["theirs"]',
-                waitedSearches: '["dune"]',
-            });
-            start();
-            await settle();
-            expect(keep.mock.calls[0][0]).toEqual({
-                hiddenTitles: '["mine"]',
-            });
-            expect(localStorage.getItem(HIDDEN)).toBe('["mine"]');
-            expect(localStorage.getItem(WAITED)).toBe('["dune"]');
-            expect(taken).toHaveBeenCalledTimes(1);
-            expect(homeEvents).not.toHaveBeenCalled();
-            await round();
-            expect(keep.mock.calls[1][0]).toEqual({
-                hiddenTitles: '["mine"]',
-                waitedSearches: '["dune"]',
-            });
-            // Read back again: nothing more to take, nothing said.
-            restored?.();
-            await settle();
-            expect(taken).toHaveBeenCalledTimes(1);
-            // Emptied by hand: it leaves empty, and stays so.
-            localStorage.setItem(WAITED, '[]');
-            await round();
-            expect(keep.mock.calls[2][0].waitedSearches).toBe('[]');
-            restored?.();
-            await settle();
-            expect(localStorage.getItem(WAITED)).toBe('[]');
-        } finally {
-            window.removeEventListener(AURORA_LISTS_TAKEN_EVENT, taken);
-        }
-    });
-
-    // 3R-SAUVEGARDE-FICHES-CHOISIES-F1: they were in no backup either.
-    it('a new PC takes the sheets chosen by hand and its cards hear them; the last one given up is handed as none, and never comes back', async () => {
-        const film = {
-            provider: 'xtream' as const,
-            playlistId: 'a',
-            mediaType: 'movie' as const,
-            itemId: '7',
-            title: 'FR - The Odyssey (2026)',
-        };
-        const picked = {
-            mode: 'manual' as const,
-            tmdbId: 1033462,
-            title: "L'Odyssée",
-        };
-        const matches = new TmdbMatchService();
-        await matches.save(film, picked);
-        const theirs = JSON.stringify([
-            [localStorage.key(0), JSON.stringify(picked)],
-        ]);
-        localStorage.clear();
-        const heard = jest.fn();
-        const leave = onTmdbTitleChoice(heard);
-        try {
-            read.mockResolvedValue({ sheetChoices: theirs });
-            start();
-            await settle();
-            expect(matches.read(film)).toEqual(picked);
-            expect(heard).toHaveBeenCalledTimes(1);
-            expect(heard.mock.calls[0][0].choice).toEqual(picked);
-            // « Automatique » before any hand-over, then a read-back that
-            // still holds the choice.
-            await matches.save(film, null);
-            heard.mockClear();
-            restored?.();
-            await settle();
-            expect(matches.read(film)).toBeNull();
-            expect(heard).not.toHaveBeenCalled();
-            await round();
-            await matches.save(film, picked);
-            await round();
-            expect(keep.mock.calls).toEqual([
-                [{ sheetChoices: '[]' }],
-                [{ sheetChoices: theirs }],
-            ]);
-        } finally {
-            leave();
-        }
-    });
-
-    it('a PC with its own chosen sheets keeps them alone, even once given up; a storage that stops listing its keys empties nothing in the base', async () => {
-        const MINE = `${AURORA_SHEET_CHOICE_KEY_PREFIX}mine`;
-        const THEIRS = `${AURORA_SHEET_CHOICE_KEY_PREFIX}theirs`;
-        const provider = '{"mode":"provider"}';
-        localStorage.setItem(HOME, '["a"]');
-        localStorage.setItem(MINE, provider);
-        read.mockResolvedValue({
-            sheetChoices: JSON.stringify([[THEIRS, provider]]),
-        });
-        start();
-        await settle();
-        expect(keep.mock.calls[0][0]).toEqual({
-            homeHidden: '["a"]',
-            sheetChoices: JSON.stringify([[MINE, provider]]),
-        });
-        expect(localStorage.getItem(THEIRS)).toBeNull();
-        // « Automatique » here: theirs does not come in its place.
-        localStorage.removeItem(MINE);
-        restored?.();
-        await settle();
-        expect(localStorage.getItem(THEIRS)).toBeNull();
-        const refused = jest
-            .spyOn(Storage.prototype, 'key')
-            .mockImplementation(() => {
-                throw new Error('denied');
-            });
-        try {
-            localStorage.setItem(HOME, '["a","b"]');
-            await round();
-            expect(keep.mock.calls[1][0]).toEqual({
-                homeHidden: '["a","b"]',
-            });
-        } finally {
-            refused.mockRestore();
-        }
     });
 
     it('never replaces a list written on this PC since the launch', async () => {

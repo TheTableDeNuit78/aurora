@@ -6,8 +6,6 @@ import { withSelection } from './with-selection.feature';
 
 /** How many times the films' titles were read, all films together. */
 let titleReads = 0;
-/** The same for their dates, which the sort by date reads. */
-let dateReads = 0;
 
 /** A film whose title counts its reads. */
 const film = (xtream_id: number, category_id: string, title: string) => {
@@ -15,14 +13,8 @@ const film = (xtream_id: number, category_id: string, title: string) => {
         xtream_id,
         category_id,
         rating: '7',
+        added: String(xtream_id),
     };
-    Object.defineProperty(row, 'added', {
-        enumerable: true,
-        get: () => {
-            dateReads += 1;
-            return String(xtream_id);
-        },
-    });
     Object.defineProperty(row, 'title', {
         enumerable: true,
         get: () => {
@@ -139,26 +131,6 @@ describe('the category search folds the titles once', () => {
                 .requestIdleCallback;
         }
     });
-
-    // 3R-FILTRE-LISTE-ATTEND-FIN-DE-FRAPPE-F4: the list is sorted before the
-    // search, once; each letter sorted again all it kept (nearly the 107,000
-    // films for a first letter).
-    it.each([1, null])(
-        'sorts nothing again at a letter, in its order still (category %p)',
-        (category) => {
-            store.setSelectedCategory(category);
-            const all = type('').found;
-            const onceSorted = dateReads;
-            expect(onceSorted).toBeGreaterThan(0);
-
-            const kept = type('a').found;
-            expect(kept.length).toBeGreaterThan(1);
-            expect(kept).toEqual(all.filter((title) => kept.includes(title)));
-            type('al');
-            type('alp');
-            expect(dateReads).toBe(onceSorted);
-        }
-    );
 
     it('still finds a title typed without its accents or apostrophe', () => {
         expect(type('amelie').found).toEqual(['Amélie']);

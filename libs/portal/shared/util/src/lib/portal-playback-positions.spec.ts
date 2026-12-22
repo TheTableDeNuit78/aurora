@@ -3,7 +3,6 @@ import {
     isPortalPlaybackInProgress,
     isPortalPlaybackWatched,
     PORTAL_WATCHED_PROGRESS_PERCENT,
-    portalStartSeconds,
     stampPlaybackPositionNow,
 } from './portal-playback-positions';
 
@@ -35,17 +34,6 @@ describe('portal playback positions', () => {
         expect(isPortalPlaybackInProgress(row(5400))).toBe(false);
         // A few seconds in is not worth resuming.
         expect(isPortalPlaybackInProgress(row(5))).toBe(false);
-    });
-
-    // 3R-RECOMMENCER-PAS-A-ZERO-F1.
-    it('starts a title again where it was left, and at 0 once watched', () => {
-        expect(portalStartSeconds(row(5340))).toBe(5340);
-        expect(portalStartSeconds(row(5400))).toBe(0);
-        // Marked watched on another device, left in the middle here.
-        expect(portalStartSeconds({ ...row(1200), watched: true })).toBe(0);
-        // A length nobody read: its place is all there is.
-        expect(portalStartSeconds(row(5400, 0))).toBe(5400);
-        expect(portalStartSeconds(null)).toBeUndefined();
     });
 
     it('dates a row a page writes itself, and leaves a dated row alone', () => {

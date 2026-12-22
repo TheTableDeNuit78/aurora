@@ -1,7 +1,7 @@
 @if (xtreamImport.showAuroraLoadingScreen()) {
-    <!-- Aurora's loading screen: its own chunk, fetched when it is first
-         shown, so it costs the startup nothing (proposal N2). -->
-    @defer (on immediate) {
+    <!-- Aurora's loading screen: its own chunk, fetched while the app idles,
+         so it costs the startup nothing (proposal N2). -->
+    @defer (on immediate; prefetch on idle) {
         <app-aurora-loading-screen />
     } @placeholder {
         <!-- Covers the app while the chunk loads: no flash of what is under. -->

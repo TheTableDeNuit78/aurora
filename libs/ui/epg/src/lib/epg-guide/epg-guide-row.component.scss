@@ -1,6 +1,5 @@
 @use '../epg-theme' as *;
 @use '../../../../styles/focus-ring';
-@use '../../../../styles/tight-lines';
 
 // Idée 2 « La frise sous l'image » (`notes/maquettes-validees/guide-tv.html`,
 // `.i2-ligne`, `.i2-p`, `.vide`): rows on the guide's panel, 5 % lines, the
@@ -115,7 +114,7 @@ $faint: var(--app-faint-color, #{$text-tertiary});
     small {
         font-size: 11.5px;
         font-weight: 600;
-        @include tight-lines.whole-tails(1.1);
+        line-height: 1.1;
         color: var(--app-selection-color);
         white-space: nowrap;
         overflow: hidden;

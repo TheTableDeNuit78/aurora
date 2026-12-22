@@ -435,15 +435,13 @@ export class PlaylistEffects {
                     (channel) => channel.id === activeChannel?.id
                 );
                 if (action.direction === 'next') {
-                    adjacentChannel =
-                        index === channels.length - 1
-                            ? activeChannel
-                            : channels[index + 1];
+                    if (index === channels.length - 1)
+                        adjacentChannel = activeChannel;
+                    adjacentChannel = channels[index + 1];
                 } else if (action.direction === 'previous') {
-                    adjacentChannel =
-                        index === -1 || index === 0
-                            ? activeChannel
-                            : channels[index - 1];
+                    if (index === -1 || index === 0)
+                        adjacentChannel = activeChannel;
+                    adjacentChannel = channels[index - 1];
                 }
                 return ChannelActions.setActiveChannelSuccess({
                     channel: adjacentChannel!,

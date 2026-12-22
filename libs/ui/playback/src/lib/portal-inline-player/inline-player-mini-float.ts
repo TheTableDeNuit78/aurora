@@ -78,16 +78,6 @@ export interface MiniFloatSource {
 
 export const MINI_FLOAT_FEATURES = `popup,width=${MINI_FLOAT_WIDTH},height=${MINI_FLOAT_HEIGHT}`;
 
-/**
- * An image that does not change (paused, or waiting for the network) is
- * drawn again this often. Ten seconds after its page is hidden, Chromium
- * drops the picture of a film nobody has drawn for 5 s, and gives it back
- * only when the page is shown (`WebMediaPlayerImpl::DisableVideoTrackIfNeeded`,
- * `IsVideoBeingCaptured`): played again from the little window, the film had
- * its sound alone, over a still image, until Aurora came back.
- */
-export const MINI_FLOAT_REDRAW_MS = 2_000;
-
 export class MiniFloat {
     private done = false;
     private pinned = true;
@@ -101,15 +91,13 @@ export class MiniFloat {
     private pixels = '';
     private frameVideo: HTMLVideoElement | null = null;
     private frameTime = NaN;
-    /** When it was last drawn (`performance.now`). */
-    private drawnAt = 0;
 
     /**
      * The little window opened and drawn; null when there is none (refused,
      * or out of Electron).
      */
     static open(source: MiniFloatSource): MiniFloat | null {
-        let child: Window | null;
+        let child: Window | null = null;
         try {
             child = source.opener.open(
                 'about:blank',
@@ -285,9 +273,8 @@ export class MiniFloat {
     }
 
     /**
-     * Aurora's picture into the canvas, at the screen's pixels: when the
-     * video moved on (or the canvas changed); the same one again only every
-     * `MINI_FLOAT_REDRAW_MS`, for Chromium to keep the film's picture.
+     * Aurora's picture into the canvas, at the screen's pixels: only when
+     * the video moved on (or the canvas changed), never twice the same.
      */
     private drawPicture(video: HTMLVideoElement | null): void {
         const canvas = this.parts.canvas;
@@ -305,7 +292,6 @@ export class MiniFloat {
             canvas.width = width;
             canvas.height = height;
         }
-        const now = performance.now();
         if (
             !video ||
             video.readyState < 2 ||
@@ -313,8 +299,7 @@ export class MiniFloat {
             !video.videoHeight ||
             (!resized &&
                 video === this.frameVideo &&
-                video.currentTime === this.frameTime &&
-                now - this.drawnAt < MINI_FLOAT_REDRAW_MS)
+                video.currentTime === this.frameTime)
         ) {
             return;
         }
@@ -324,7 +309,6 @@ export class MiniFloat {
         }
         this.frameVideo = video;
         this.frameTime = video.currentTime;
-        this.drawnAt = now;
         const place = miniFloatContain(
             video.videoWidth,
             video.videoHeight,

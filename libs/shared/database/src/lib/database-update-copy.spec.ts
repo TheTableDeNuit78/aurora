@@ -52,10 +52,6 @@ describe('the copy before an update (4-24 d)', () => {
             playlists: ['p1'],
             recent: [1],
             content: [1],
-            // The catalogue did not come back: no mark says it did.
-            importMarksInTheCopy: 2,
-            importMarks: [],
-            hisMark: ['42'],
             outboxAsInTheCopy: true,
             pendingMarks: true,
         });
@@ -65,30 +61,11 @@ describe('the copy before an update (4-24 d)', () => {
         expect(run('asked-restore').seen).toEqual({
             offered: [true],
             reason: 'too-recent',
-            restoredFromTheCopy: true,
-            foreignKeys: 1,
             playlists: ['p1'],
             recent: [1],
             baseGeneration: SCHEMA_GENERATION,
             newerKept: ['only-in-the-wal'],
         });
-    }, 35_000);
-
-    it('a copy that cannot be read: a fresh base, its keys on, never said to be his data', () => {
-        const { seen, logged } = run('asked-restore-unreadable');
-        expect(seen).toEqual({
-            offered: [true],
-            reason: 'too-recent',
-            restoredFromTheCopy: null,
-            foreignKeys: 1,
-            playlists: [],
-            recent: [],
-            baseGeneration: SCHEMA_GENERATION,
-            newerKept: ['only-in-the-wal'],
-        });
-        expect(logged).toContain(
-            '[DB] The copy could not be taken back; a fresh base:'
-        );
     }, 35_000);
 
     it('never offers a copy of a generation this version does not know', () => {
