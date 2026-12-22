@@ -25,7 +25,7 @@ import fr.aurora.telephone.server.TvShellServer;
 
 import java.util.List;
 
-/** The shell's settings: layout width, external player, data reset, diagnostics. D-pad friendly. */
+/** The shell's settings: external player, data reset, diagnostics. */
 public class SettingsActivity extends Activity {
 
     /** Set when the web app data was wiped, so the main screen reloads. */
@@ -38,17 +38,6 @@ public class SettingsActivity extends Activity {
         super.onCreate(savedInstanceState);
         prefs = new Prefs(this);
         setContentView(R.layout.activity_settings);
-
-        // Layout width
-        RadioGroup widthGroup = findViewById(R.id.width_group);
-        int width = prefs.layoutWidth();
-        ((RadioButton) findViewById(width == 960 ? R.id.width_960 : width == 1600 ? R.id.width_1600 : R.id.width_1280)).setChecked(true);
-        widthGroup.setOnCheckedChangeListener(new RadioGroup.OnCheckedChangeListener() {
-            @Override
-            public void onCheckedChanged(RadioGroup group, int checkedId) {
-                prefs.setLayoutWidth(checkedId == R.id.width_960 ? 960 : checkedId == R.id.width_1600 ? 1600 : 1280);
-            }
-        });
 
         // External player on playback error
         CheckBox prompt = findViewById(R.id.prompt_external);
@@ -173,6 +162,6 @@ public class SettingsActivity extends Activity {
         String port = server == null ? "-" : String.valueOf(server.port());
         if (server != null && ShellApp.onFallbackPort()) port += " (temporary, saved data on " + prefs.serverPort() + ")";
         return getString(R.string.diagnostics, chrome, webViewPackage, Build.MODEL, Build.VERSION.RELEASE,
-            port, MainActivity.screenInfo(this) + ", layout " + prefs.layoutWidth()) + "\n" + ua;
+            port, MainActivity.screenInfo(this)) + "\n" + ua;
     }
 }

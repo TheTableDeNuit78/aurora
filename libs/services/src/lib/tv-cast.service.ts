@@ -16,7 +16,6 @@ import type {
 } from '@iptvnator/shared/interfaces';
 import { LazySnackBar } from './lazy-snack-bar/lazy-snack-bar';
 import { sourceConnection } from './source-sync/source-connection';
-import { TvBarGate } from './tv-bar-gate';
 import {
     createRemoteTvTransport,
     TV_PC_AWAY,
@@ -105,7 +104,6 @@ export class TvCastService {
     // Read when a word is said, never before: the services that follow the
     // TV (the players' list) are built where no translation is provided.
     private readonly injector = inject(Injector);
-    private readonly barGate = inject(TvBarGate);
 
     /**
      * This page can reach a TV: the desktop app, or the phone joined to the
@@ -137,7 +135,6 @@ export class TvCastService {
         if (!bridge) return;
         const off = bridge.onCastStatus((status) => {
             this.status.set(status);
-            if (this.active()) this.barGate.ask();
             if (status?.state === 'error' && status.error) {
                 this.say(`CAST.STATUS_ERROR.${status.error}`, {
                     name: status.deviceName,
@@ -148,9 +145,7 @@ export class TvCastService {
         void bridge
             .castState()
             .then((status) => {
-                if (!status || this.status()) return;
-                this.status.set(status);
-                if (this.active()) this.barGate.ask();
+                if (status && !this.status()) this.status.set(status);
             })
             .catch(() => undefined);
         inject(DestroyRef).onDestroy(() => off());
@@ -169,9 +164,6 @@ export class TvCastService {
         const bridge = this.bridge;
         if (!bridge || queue.length === 0 || this.busy()) return false;
         this.busy.set(true);
-        // The bar's code comes while the TVs are looked for: its list is there
-        // as soon as they answer.
-        this.barGate.ask();
         try {
             const devices = await bridge.castDiscover();
             if (devices.length === 0) {

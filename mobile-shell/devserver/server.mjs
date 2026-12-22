@@ -3,8 +3,8 @@
  * Reference implementation of the embedded backend, in plain Node (no deps).
  *
  * It mirrors what the Android app does natively (TvShellServer.java):
- *   - serves the built IPTVnator PWA from a directory, injecting the TV layer
- *     (tvshell/tv.js) into index.html and pointing the PWA at /api
+ *   - serves the built page from a directory, adding the app's side of it
+ *     (tvshell/phone.js) to index.html and pointing it at /api
  *   - implements the web-backend contract the PWA expects:
  *       GET  /api/health
  *       GET  /api/config.js
@@ -14,7 +14,7 @@
  *       GET  /api/xtream?targetId=&...params
  *       GET  /api/stalker?targetId=&macAddress=&token=&serialNumber=&...params
  *
- * Usage: node server.mjs --www <dir> [--port 43330] [--tv <tv.js>] [--open-external]
+ * Usage: node server.mjs --www <dir> [--port 43330] [--phone <phone.js>] [--open-external]
  */
 import { createRequire } from 'node:module';
 import { createServer } from 'node:http';
@@ -34,7 +34,7 @@ const opt = (name, def) => {
 };
 const WWW = resolve(opt('--www', join(__dirname, '..', 'www')));
 const PORT = Number(opt('--port', '43330'));
-const TV_JS = resolve(opt('--tv', join(__dirname, '..', 'android', 'app', 'src', 'main', 'assets', 'tvshell', 'tv.js')));
+const PHONE_JS = resolve(opt('--phone', join(__dirname, '..', 'android', 'app', 'src', 'main', 'assets', 'tvshell', 'phone.js')));
 const PROVIDER_ORIGINS = [
     `http://127.0.0.1:${process.env.MOCK_PORT || '43331'}`,
     ...(process.env.TVSHELL_PROVIDER_ORIGINS ?? '').split(',').map((origin) => origin.trim()).filter(Boolean),
@@ -308,9 +308,9 @@ export function serveStatic(res, url, www = WWW) {
     } catch {
         return res.writeHead(400).end();
     }
-    if (pathname === '/tvshell/tv.js') {
+    if (pathname === '/tvshell/phone.js') {
         res.writeHead(200, { 'Content-Type': MIME['.js'], 'Cache-Control': 'no-store' });
-        return res.end(readFileSync(TV_JS));
+        return res.end(readFileSync(PHONE_JS));
     }
     if (pathname === '/assets/app-config.js') {
         res.writeHead(200, { 'Content-Type': MIME['.js'], 'Cache-Control': 'no-store' });
@@ -335,7 +335,7 @@ export function serveStatic(res, url, www = WWW) {
     const ext = extname(file).toLowerCase();
     if (file.endsWith('index.html')) {
         let html = readFileSync(actual, 'utf8');
-        html = injectTvLayer(html);
+        html = injectPhoneLayer(html);
         res.writeHead(200, { 'Content-Type': MIME['.html'], 'Cache-Control': 'no-store' });
         return res.end(html);
     }
@@ -344,17 +344,12 @@ export function serveStatic(res, url, www = WWW) {
 }
 
 /**
- * Same transformation as TvShellServer.java: load the TV layer before the
- * Angular bundle (defer keeps document order), widen the layout viewport so
- * the desktop layout is used on a TV, and neutralise the base href.
+ * Same transformation as ShellSite.java: load the app's side of the page before
+ * the Angular bundle (defer keeps document order) and neutralise the base href.
  */
-export function injectTvLayer(html, layoutWidth = 1280) {
+export function injectPhoneLayer(html) {
     html = html.replace(/<base href="[^"]*"\s*\/?>/, '<base href="/">');
-    html = html.replace(
-        /<meta name="viewport"[^>]*>/,
-        `<meta name="viewport" content="width=${layoutWidth}">`
-    );
-    html = html.replace('<script src="assets/app-config.js"', '<script src="tvshell/tv.js" defer></script>\n        <script src="assets/app-config.js"');
+    html = html.replace('<script src="assets/app-config.js"', '<script src="tvshell/phone.js" defer></script>\n        <script src="assets/app-config.js"');
     return html;
 }
 

@@ -1,10 +1,11 @@
 package fr.aurora.telephone.ui;
 
 import android.annotation.SuppressLint;
-import android.app.Activity;
 import android.app.AlertDialog;
-import android.content.DialogInterface;
 import android.content.Intent;
+import android.content.pm.ApplicationInfo;
+import android.content.pm.PackageInfo;
+import android.content.res.Configuration;
 import android.graphics.Color;
 import android.net.Uri;
 import android.os.Build;
@@ -14,13 +15,12 @@ import android.os.Looper;
 import android.os.SystemClock;
 import android.util.DisplayMetrics;
 import android.util.Log;
-import android.view.KeyEvent;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.WindowManager;
-import android.view.inputmethod.InputMethodManager;
 import android.webkit.ConsoleMessage;
 import android.webkit.RenderProcessGoneDetail;
+import android.webkit.ValueCallback;
 import android.webkit.WebChromeClient;
 import android.webkit.WebResourceError;
 import android.webkit.WebResourceRequest;
@@ -28,13 +28,12 @@ import android.webkit.WebResourceResponse;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
-import android.webkit.ValueCallback;
-import android.widget.Button;
 import android.widget.FrameLayout;
 import android.widget.TextView;
 import android.widget.Toast;
 import android.window.SplashScreenView;
 
+import androidx.activity.ComponentActivity;
 import androidx.webkit.WebMessageCompat;
 import androidx.webkit.WebViewCompat;
 import androidx.webkit.WebViewFeature;
@@ -43,366 +42,449 @@ import fr.aurora.telephone.Prefs;
 import fr.aurora.telephone.R;
 import fr.aurora.telephone.ShellApp;
 import fr.aurora.telephone.backend.DiagnosticRedactor;
+import fr.aurora.telephone.backend.Json;
 import fr.aurora.telephone.server.TvShellServer;
 
+import java.util.Arrays;
 import java.util.Collections;
+import java.util.List;
 
 /**
- * Full-screen WebView showing the bundled IPTVnator PWA from the embedded
- * server. Remote-control keys that the page cannot see as plain key events
- * (Back, Menu, media keys) are forwarded to the TV layer (tv.js).
+ * The one screen of the app: Aurora's page, served by the app's own server, in a WebView. It makes the
+ * page, watches it open, puts it to sleep and wakes it; everything else is a {@link PhonePart}.
  */
-public class MainActivity extends Activity {
+public class MainActivity extends ComponentActivity {
 
-    private static final long LONG_PRESS_MS = 650;
-    /**
-     * How long the web app may take to report readiness before the error panel explains the
-     * situation; doubled once while the page is still being fetched (a cold start on a slow stick
-     * right after an update parses the whole bundle again).
-     */
+    /** How long the page may take to say it is ready; doubled once while it is still being read. */
     private static final long READY_TIMEOUT_MS = 30_000;
-    /** A main-frame load error from the loopback server is retried once, after the server is restarted. */
+    /** A page the server did not answer is asked for once more, after the server is restarted. */
     private static final long LOAD_RETRY_DELAY_MS = 1_200;
-    /** Renderer deaths are counted across Activity recreations; a burst means the page itself is the problem. */
+    /** A hidden page that never says « quiet » is put to sleep all the same. */
+    private static final long QUIET_LIMIT_MS = 20_000;
+    /** The page is made after the first image; this long at most, should Android never report one. */
+    private static final long FIRST_IMAGE_LIMIT_MS = 1_000;
+    /** Renderer deaths are counted across activities: a burst means the page itself is the problem. */
     private static final long RENDERER_DEATH_WINDOW_MS = 60_000;
     private static final int RENDERER_DEATH_LIMIT = 3;
-    private static final String STATE_URL = "url";
     private static int rendererDeaths;
     private static long lastRendererDeathAt;
 
-    private WebView webView;
-    private String bridgeOrigin;
+    private final Reopen reopen = new Reopen(this);
+    private final List<PhonePart> parts = Arrays.asList(new PhoneScreen(this), new PhoneBack(this),
+        new MediaButtons(this), new SmallWindow(this), reopen, new AppUpdate(this), new SettingsCopy(this),
+        new CrashScreen(this), new CalmMode(this));
     private final WebFileChooser fileChooser = new WebFileChooser(this);
+    private final Handler handler = new Handler(Looper.getMainLooper());
+
+    private Prefs prefs;
     private FrameLayout root;
+    /** The page's own frame: PhoneScreen keeps it clear of the camera; a full-screen video goes over it. */
+    private FrameLayout pageFrame;
     private View splash;
     private View errorPanel;
     private TextView errorText;
+    private WebView webView;
+    /** The address the page and its bridge belong to, for as long as the page lives. */
+    private String pageOrigin;
+    private TvShellServer server;
     private View customView;
     private WebChromeClient.CustomViewCallback customViewCallback;
-    private Prefs prefs;
-    private TvShellServer server;
-    private long menuDownAt;
-    private boolean menuLongPressFired;
+    private AlertDialog externalDialog;
     private String lastOfferedUrl;
     private long lastOfferedAt;
-    private AlertDialog externalDialog;
-    private boolean resumed;
+    private String lastConsoleError;
+
+    private boolean drawn;
+    private boolean engineReady;
+    private int loadTurn;
+    private boolean visible;
+    private int leaving;
+    private boolean asleep;
     private boolean pageReady;
     private boolean pageFinished;
     private boolean watchdogExtended;
     private boolean loadRetried;
     private boolean webViewUnavailable;
-    private int loadedLayoutWidth;
-    private int loadedScreenWidth;
-    private String restoreUrl;
-    /** The route at the last pause, for the relaunch after the system reclaimed the hidden renderer. */
-    private String lastRoute;
-    private long backDownAt;
-    private boolean backLongPressFired;
-    private String lastConsoleError;
-    private final Handler handler = new Handler(Looper.getMainLooper());
-    /** Fires when the page never reported itself ready: a too-old WebView fails to parse the bundle silently. */
+
+    /** Fires when the page never said it was ready: a too old engine fails to read the bundle in silence. */
     private final Runnable readyWatchdog = new Runnable() {
         @Override
         public void run() {
-            if (pageReady || errorPanel.getVisibility() == View.VISIBLE) return;
+            if (pageReady || errorShown()) return;
             if (!pageFinished && !watchdogExtended) {
-                // Still fetching and parsing: slow, not broken. One more period before giving up.
+                // Still being read: slow, not broken. One more period before giving up.
                 watchdogExtended = true;
-                Log.i(ShellApp.TAG, "page still loading after " + READY_TIMEOUT_MS + " ms, waiting once more");
                 handler.postDelayed(this, READY_TIMEOUT_MS);
                 return;
             }
             showLoadTimeout();
         }
     };
-    /** The one retry of a main-frame load the loopback server did not answer. */
-    private final Runnable loadRetry = new Runnable() {
-        @Override
-        public void run() {
-            if (!isFinishing() && !isDestroyed() && !pageReady) load();
-        }
+    private final Runnable loadRetry = () -> {
+        if (!isFinishing() && !isDestroyed() && !pageReady) load();
     };
+    private final Runnable sleep = this::sleep;
 
-    @SuppressLint("SetJavaScriptEnabled")
     @Override
-    protected void onCreate(Bundle savedInstanceState) {
-        super.onCreate(savedInstanceState);
+    protected void onCreate(Bundle saved) {
+        super.onCreate(saved);
         // R.id.splash is the same picture: Android's own way out would only make the logo blink.
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-            getSplashScreen().setOnExitAnimationListener(SplashScreenView::remove);
-        }
+        getSplashScreen().setOnExitAnimationListener(SplashScreenView::remove);
         prefs = new Prefs(this);
-        if (savedInstanceState != null) restoreUrl = savedInstanceState.getString(STATE_URL);
         setContentView(R.layout.activity_main);
         root = findViewById(R.id.root);
+        pageFrame = findViewById(R.id.page);
         splash = findViewById(R.id.splash);
         errorPanel = findViewById(R.id.error_panel);
         errorText = findViewById(R.id.error_text);
-        Button retry = findViewById(R.id.error_retry);
-        Button settings = findViewById(R.id.error_settings);
-        retry.setOnClickListener(new View.OnClickListener() {
-            @Override
-            public void onClick(View v) {
-                load();
-            }
+        findViewById(R.id.error_retry).setOnClickListener(v -> load());
+        findViewById(R.id.error_settings).setOnClickListener(v -> openSettings());
+        for (PhonePart part : parts) part.onCreate(saved);
+
+        // The page is made once the waiting picture is on the screen and its engine has started beside
+        // it: making it blocks the screen, and the engine's start would block it longer still.
+        root.getViewTreeObserver().registerFrameCommitCallback(() -> handler.post(this::onFirstImage));
+        handler.postDelayed(this::onFirstImage, FIRST_IMAGE_LIMIT_MS);
+        ShellApp.whenPageEngine(() -> {
+            engineReady = true;
+            show();
         });
-        settings.setOnClickListener(new View.OnClickListener() {
-            @Override
-            public void onClick(View v) {
-                openSettings();
-            }
-        });
-
-        // The WebView is created in code, not inflated: when the system WebView is missing, disabled
-        // or being updated (Amazon WebView updates in the background), its constructor throws an
-        // AndroidRuntimeException, which from the inflater would kill the app before any message.
-        try {
-            webView = new WebView(this);
-            WebView.setWebContentsDebuggingEnabled(prefs.webDebug() || isDebugBuild());
-        } catch (RuntimeException e) {
-            Log.e(ShellApp.TAG, "WebView unavailable", e);
-            webView = null;
-            webViewUnavailable = true;
-            server = ShellApp.currentServer();
-            loadedLayoutWidth = prefs.layoutWidth();
-            showError(getString(R.string.webview_unavailable) + "\n" + e);
-            return;
-        }
-        root.addView(webView, 0, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
-        WebSettings s = webView.getSettings();
-        s.setJavaScriptEnabled(true);
-        s.setDomStorageEnabled(true);
-        s.setDatabaseEnabled(true);
-        s.setMediaPlaybackRequiresUserGesture(false);
-        s.setUseWideViewPort(true);
-        s.setLoadWithOverviewMode(true);
-        s.setSupportZoom(false);
-        s.setBuiltInZoomControls(false);
-        s.setDisplayZoomControls(false);
-        s.setTextZoom(100);
-        s.setAllowFileAccess(false);
-        s.setAllowContentAccess(false);
-        s.setCacheMode(WebSettings.LOAD_DEFAULT);
-        s.setJavaScriptCanOpenWindowsAutomatically(false);
-        webView.setBackgroundColor(Color.BLACK);
-        webView.setFocusable(true);
-        webView.setFocusableInTouchMode(true);
-        webView.setWebViewClient(new WebViewClient() {
-            @Override
-            public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
-                if (!request.isForMainFrame()) return false;
-                Uri uri = request.getUrl();
-                if (server != null && uri.toString().startsWith(server.baseUrl())) return false;
-                // Outside links (YouTube trailers, provider sites): hand http(s) to the system, the
-                // same allowlist as the Electron shell. Any other scheme stays inside the shell.
-                String scheme = uri.getScheme();
-                if (!"http".equalsIgnoreCase(scheme) && !"https".equalsIgnoreCase(scheme)) {
-                    Log.w(ShellApp.TAG, "blocked navigation to scheme " + scheme);
-                    return true;
-                }
-                try {
-                    startActivity(new Intent(Intent.ACTION_VIEW, uri));
-                } catch (RuntimeException e) {
-                    toast(getString(R.string.cannot_open_link));
-                }
-                return true;
-            }
-
-            @Override
-            public void onReceivedError(WebView view, WebResourceRequest request, WebResourceError error) {
-                if (!request.isForMainFrame()) return;
-                int code = error.getErrorCode();
-                boolean serverUnreachable = code == ERROR_CONNECT || code == ERROR_HOST_LOOKUP || code == ERROR_TIMEOUT
-                    || code == ERROR_IO || code == ERROR_FAILED_SSL_HANDSHAKE;
-                if (serverUnreachable && !loadRetried) {
-                    // The embedded server was not answering (its thread died while the app sat in the
-                    // background, or the process was restored before it listened): load() restarts it.
-                    loadRetried = true;
-                    Log.w(ShellApp.TAG, "main frame load failed (" + code + "), restarting the server and retrying once");
-                    handler.removeCallbacks(loadRetry);
-                    handler.postDelayed(loadRetry, LOAD_RETRY_DELAY_MS);
-                    return;
-                }
-                showError(getString(R.string.load_error, String.valueOf(error.getDescription()), String.valueOf(code)));
-            }
-
-            /** The server answered the page itself with an error (the bundle missing from the APK, out of memory). */
-            @Override
-            public void onReceivedHttpError(WebView view, WebResourceRequest request, WebResourceResponse errorResponse) {
-                if (!request.isForMainFrame()) return;
-                showError(getString(R.string.load_error, String.valueOf(errorResponse.getReasonPhrase()), String.valueOf(errorResponse.getStatusCode())));
-            }
-
-            @Override
-            public void onPageFinished(WebView view, String url) {
-                boolean first = !pageFinished;
-                pageFinished = true;
-                if (!resumed) js("window.__tvShell && typeof window.__tvShell.setForeground === 'function' && window.__tvShell.setForeground(false)");
-                if (first && !pageReady && errorPanel.getVisibility() != View.VISIBLE) {
-                    // The bundle has run: Angular's bootstrap (IndexedDB, playlists) gets a period of its own.
-                    armWatchdog();
-                }
-                // Never take the focus away from the error panel (an error page commits after onReceivedError).
-                if (errorPanel.getVisibility() != View.VISIBLE) view.requestFocus(View.FOCUS_DOWN);
-            }
-
-            /** The sandboxed renderer died (OOM abort or system kill). Unhandled, Chromium crashes or kills the app. */
-            @Override
-            public boolean onRenderProcessGone(WebView view, RenderProcessGoneDetail detail) {
-                fileChooser.cancel();
-                boolean crashed = Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && detail.didCrash();
-                long now = SystemClock.uptimeMillis();
-                if (crashed || resumed) {
-                    // The system reclaiming the hidden renderer while another app (VLC, the launcher) is in
-                    // front is routine on a 1 GB device, not a sign that the page is broken: not counted.
-                    rendererDeaths = now - lastRendererDeathAt < RENDERER_DEATH_WINDOW_MS ? rendererDeaths + 1 : 1;
-                    lastRendererDeathAt = now;
-                }
-                Log.w(ShellApp.TAG, "web renderer gone (crashed=" + crashed + ", resumed=" + resumed + ", count=" + rendererDeaths + ")");
-                if (resumed) lastRoute = null; // a death in front reloads the start view
-                handler.removeCallbacks(readyWatchdog);
-                handler.removeCallbacks(loadRetry);
-                root.removeView(view);
-                view.destroy();
-                webView = null; // every remaining use is null-guarded
-                if (resumed) {
-                    toast(getString(R.string.renderer_restarted));
-                    recreate(); // new Activity + WebView; ShellApp keeps the server
-                }
-                return true;
-            }
-        });
-        webView.setWebChromeClient(new WebChromeClient() {
-            @Override
-            public boolean onShowFileChooser(WebView view, ValueCallback<Uri[]> callback, FileChooserParams params) {
-                return fileChooser.show(callback, params);
-            }
-
-            @Override
-            public boolean onConsoleMessage(ConsoleMessage message) {
-                if (message.messageLevel() == ConsoleMessage.MessageLevel.ERROR) {
-                    lastConsoleError = DiagnosticRedactor.redact(message.message() + " (" + message.sourceId() + ":" + message.lineNumber() + ")");
-                    Log.w(ShellApp.TAG, "[console] " + lastConsoleError);
-                    // A bundle this engine cannot parse: show the diagnostics now rather than after the timeout.
-                    if (!pageReady && message.message().startsWith("Uncaught SyntaxError")) {
-                        handler.removeCallbacks(readyWatchdog);
-                        showLoadTimeout();
-                    }
-                }
-                // Handled here: do not delegate the original, unsanitized message to WebView.
-                return true;
-            }
-
-            @Override
-            public void onShowCustomView(View view, CustomViewCallback callback) {
-                if (customView != null) {
-                    callback.onCustomViewHidden();
-                    return;
-                }
-                customView = view;
-                customViewCallback = callback;
-                root.addView(view, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
-                webView.setVisibility(View.GONE);
-                view.setFocusable(true);
-                view.requestFocus();
-            }
-
-            @Override
-            public void onHideCustomView() {
-                if (customView == null) return;
-                root.removeView(customView);
-                customView = null;
-                webView.setVisibility(View.VISIBLE);
-                webView.requestFocus(View.FOCUS_DOWN);
-                if (customViewCallback != null) customViewCallback.onCustomViewHidden();
-                customViewCallback = null;
-            }
-        });
-
-        if (rendererDeaths >= RENDERER_DEATH_LIMIT && SystemClock.uptimeMillis() - lastRendererDeathAt < RENDERER_DEATH_WINDOW_MS) {
+        if (rendererDeaths >= RENDERER_DEATH_LIMIT
+            && SystemClock.uptimeMillis() - lastRendererDeathAt < RENDERER_DEATH_WINDOW_MS) {
             rendererDeaths = 0;
             server = ShellApp.currentServer(); // so the diagnostics show the port
-            loadedLayoutWidth = prefs.layoutWidth(); // and the layout; also keeps onResume() from reloading over the panel
             showError(getString(R.string.renderer_gone_loop));
         } else {
             load();
         }
     }
 
-    private boolean isDebugBuild() {
-        return (getApplicationInfo().flags & android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE) != 0;
-    }
-
-    private void load() {
-        if (webView == null) {
+    // ------------------------------------------------------------- opening
+    /** Opens the page, or opens it again: the waiting picture until it says it is ready. */
+    void load() {
+        if (webViewUnavailable) {
             recreate();
             return;
         }
-        errorPanel.setVisibility(View.GONE);
-        splash.setVisibility(View.VISIBLE);
+        final int turn = ++loadTurn;
+        server = null;
         pageReady = false;
         pageFinished = false;
         watchdogExtended = false;
         lastConsoleError = null;
-        handler.removeCallbacks(readyWatchdog);
+        errorPanel.setVisibility(View.GONE);
+        splash.setVisibility(View.VISIBLE);
         handler.removeCallbacks(loadRetry);
-        setKeepScreenOn(true); // through the splash; the page then reports its playback state
-        loadedLayoutWidth = prefs.layoutWidth();
-        loadedScreenWidth = screenCssWidth(this);
-        server = ((ShellApp) getApplication()).ensureServer();
-        if (server == null) {
-            showError(getString(R.string.server_error));
-            return;
-        }
-        if (!WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_LISTENER)) {
-            showError(getString(R.string.webview_bridge_unavailable));
-            return;
-        }
-        bindBridge();
-        if (ShellApp.onFallbackPort()) toast(getString(R.string.port_fallback, prefs.serverPort(), server.port()));
-        server.setLayoutWidth(loadedLayoutWidth);
-        server.setScreenWidth(loadedScreenWidth);
-        // After a process restart the route the user was on (the SPA fallback serves it); else the root.
-        String url = restoreUrl != null && restoreUrl.startsWith(server.baseUrl()) ? restoreUrl : server.baseUrl();
-        restoreUrl = null;
-        webView.setVisibility(View.VISIBLE);
-        webView.loadUrl(url);
-        webView.requestFocus(View.FOCUS_DOWN);
+        setKeepScreenOn(true); // until the page is ready; it then says when something plays
         armWatchdog();
+        ((ShellApp) getApplication()).withServer(found -> {
+            if (turn != loadTurn || isDestroyed()) return;
+            server = found;
+            if (found == null) showError(getString(R.string.server_error));
+            else show();
+        });
     }
 
-    private void bindBridge() {
+    private void onFirstImage() {
+        if (drawn) return;
+        drawn = true;
+        show();
+    }
+
+    /** The last of three to come opens the page: the first image, the engine, the server. */
+    private void show() {
+        if (server == null || !drawn || !engineReady || isDestroyed() || errorShown()) return;
         String origin = "http://127.0.0.1:" + server.port();
-        if (origin.equals(bridgeOrigin)) return;
-        if (bridgeOrigin != null) WebViewCompat.removeWebMessageListener(webView, "TvShell");
-        TvShellBridge bridge = new TvShellBridge(this);
-        WebViewCompat.addWebMessageListener(webView, "TvShell", Collections.singleton(origin),
+        if (webView != null && !origin.equals(pageOrigin)) {
+            // Another port is another address: a new page, never the bridge moved from one to the other
+            // (taken away and put back on an open page, it closes the whole app: APK-MOBILE.md, 3.6).
+            recreate();
+            return;
+        }
+        if (webView == null && !makePage(origin)) return;
+        if (ShellApp.onFallbackPort()) toast(getString(R.string.port_fallback, prefs.serverPort(), server.port()));
+        webView.setVisibility(View.VISIBLE);
+        webView.loadUrl(reopen.address(server.baseUrl()));
+        webView.requestFocus(View.FOCUS_DOWN);
+    }
+
+    /** False when it could not be made; the reason is on the screen. */
+    @SuppressLint("SetJavaScriptEnabled")
+    private boolean makePage(final String origin) {
+        // Made in code, not in the layout: with Android's WebView missing, off or being updated its
+        // constructor throws, which from a layout would close the app before any message.
+        final WebView page;
+        try {
+            page = new WebView(this);
+            WebView.setWebContentsDebuggingEnabled(prefs.webDebug() || isDebugBuild());
+        } catch (RuntimeException e) {
+            Log.e(ShellApp.TAG, "WebView unavailable", e);
+            webViewUnavailable = true;
+            showError(getString(R.string.webview_unavailable) + "\n" + e);
+            return false;
+        }
+        if (!WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_LISTENER)) {
+            page.destroy();
+            showError(getString(R.string.webview_bridge_unavailable));
+            return false;
+        }
+        WebSettings s = page.getSettings();
+        s.setJavaScriptEnabled(true);
+        s.setDomStorageEnabled(true);
+        s.setMediaPlaybackRequiresUserGesture(false);
+        s.setUseWideViewPort(true); // the page's own <meta name="viewport"> counts
+        s.setSupportZoom(false);
+        s.setTextZoom(100);
+        s.setAllowFileAccess(false);
+        s.setAllowContentAccess(false);
+        s.setJavaScriptCanOpenWindowsAutomatically(false);
+        page.setBackgroundColor(Color.BLACK);
+        page.setFocusable(true);
+        page.setFocusableInTouchMode(true);
+        page.setWebViewClient(new PageClient());
+        page.setWebChromeClient(new PageChrome());
+        // The one bridge of this page: set before anything is loaded, never taken away.
+        final TvShellBridge bridge = new TvShellBridge(this);
+        WebViewCompat.addWebMessageListener(page, "TvShell", Collections.singleton(origin),
             (view, message, sourceOrigin, isMainFrame, replyProxy) -> {
-                if (view == webView && server != null && isMainFrame && origin.equals(bridgeOrigin)
-                    && origin.equals(sourceOrigin.toString()) && message.getType() == WebMessageCompat.TYPE_STRING) {
+                if (view == webView && isMainFrame && origin.equals(sourceOrigin.toString())
+                    && message.getType() == WebMessageCompat.TYPE_STRING) {
                     bridge.receive(message.getData());
                 }
             });
-        bridgeOrigin = origin;
+        // Paused timers are paused for every page of the app, the next one included.
+        page.resumeTimers();
+        asleep = false;
+        webView = page;
+        pageOrigin = origin;
+        pageFrame.addView(page, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        for (PhonePart part : parts) part.onPage(page);
+        return true;
     }
 
-    /** (Re)starts the ready watchdog for a full period; while paused onResume() does it. */
+    /** (Re)starts the watchdog for a full period; hidden, the opening does not count: onStart() does it. */
     private void armWatchdog() {
         handler.removeCallbacks(readyWatchdog);
-        if (!resumed) return; // startup time in the background does not count
-        handler.postDelayed(readyWatchdog, READY_TIMEOUT_MS);
+        if (visible) handler.postDelayed(readyWatchdog, READY_TIMEOUT_MS);
     }
 
-    /** The screen stays on only while the page plays something (and during the start-up splash). */
-    void setKeepScreenOn(boolean on) {
+    void onWebAppReady() {
+        pageReady = true;
+        loadRetried = false;
+        setKeepScreenOn(false);
+        handler.removeCallbacks(readyWatchdog);
+        handler.removeCallbacks(loadRetry);
+        splash.setVisibility(View.GONE);
+        errorPanel.setVisibility(View.GONE);
+        if (webView != null) webView.requestFocus(View.FOCUS_DOWN);
+        reportFullyDrawn(); // Android prepares the next openings from it
+        for (PhonePart part : parts) part.onPageReady();
+    }
+
+    // ------------------------------------------------------- hidden, and back
+    @Override
+    protected void onStart() {
+        super.onStart();
+        visible = true;
+        if (webView != null) {
+            handler.removeCallbacks(sleep);
+            if (asleep) webView.resumeTimers();
+            asleep = false;
+            webView.onResume();
+            tell("back");
+        }
+        if (!pageReady && !errorShown()) armWatchdog();
+        for (PhonePart part : parts) part.onStart();
+        if (SettingsActivity.dataCleared) {
+            SettingsActivity.dataCleared = false;
+            if (webView != null) webView.clearCache(true);
+            load();
+        } else if (server != null && ShellApp.onFallbackPort()) {
+            // The saved port may be free again: back to the address that holds the user's data.
+            ((ShellApp) getApplication()).withServer(found -> {
+                if (found != null && found != server && !isDestroyed()) load();
+            });
+        }
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        // Its renderer died while the app was hidden.
+        if (webView == null && pageOrigin != null && !webViewUnavailable) recreate();
+    }
+
+    /**
+     * The app cannot be seen any more. Not onPause(): the small window and the other half of a split
+     * screen pause the app too, and the film goes on there.
+     */
+    @Override
+    protected void onStop() {
+        visible = false;
+        handler.removeCallbacks(readyWatchdog);
+        if (webView != null) {
+            reopen.leaving(pageReady ? webView.getUrl() : null);
+            leaving++;
+            tell("leave", leaving);
+            webView.onPause(); // the page is told it is hidden; its timers still run
+            handler.postDelayed(sleep, QUIET_LIMIT_MS);
+        }
+        for (PhonePart part : parts) part.onStop();
+        super.onStop();
+    }
+
+    /** The page answers « leave »: everything is cut, everything is written. */
+    void onQuiet(int turn) {
+        if (!visible && turn == leaving) sleep();
+    }
+
+    /** onPause() does not stop a page's code: its timers would go on for as long as the app lives. */
+    private void sleep() {
+        handler.removeCallbacks(sleep);
+        if (visible || asleep || webView == null) return;
+        webView.pauseTimers();
+        asleep = true;
+    }
+
+    @Override
+    protected void onSaveInstanceState(Bundle out) {
+        super.onSaveInstanceState(out);
+        for (PhonePart part : parts) part.onSave(out);
+    }
+
+    @Override
+    protected void onDestroy() {
+        for (PhonePart part : parts) part.onDestroy();
+        fileChooser.cancel();
+        handler.removeCallbacksAndMessages(null);
+        if (webView != null) {
+            if (asleep) webView.resumeTimers();
+            webView.loadUrl("about:blank");
+            pageFrame.removeView(webView); // destroy() must not run on an attached WebView
+            webView.destroy();
+            webView = null;
+        }
+        super.onDestroy();
+    }
+
+    // --------------------------------------------- Android's events, passed on
+    /** The manifest keeps the activity, and its page, through every one of these changes. */
+    @Override
+    public void onConfigurationChanged(Configuration configuration) {
+        super.onConfigurationChanged(configuration);
+        for (PhonePart part : parts) part.onConfigurationChanged(configuration);
+    }
+
+    @Override
+    public void onPictureInPictureModeChanged(boolean on, Configuration configuration) {
+        super.onPictureInPictureModeChanged(on, configuration);
+        for (PhonePart part : parts) part.onSmallWindow(on);
+    }
+
+    @Override
+    public void onUserLeaveHint() {
+        super.onUserLeaveHint();
+        for (PhonePart part : parts) part.onUserLeaveHint();
+    }
+
+    @Override
+    public void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        setIntent(intent);
+        for (PhonePart part : parts) part.onNewIntent(intent);
+    }
+
+    @Override
+    public void onActivityResult(int requestCode, int resultCode, Intent data) {
+        if (!fileChooser.onActivityResult(requestCode, resultCode, data)) {
+            super.onActivityResult(requestCode, resultCode, data);
+        }
+    }
+
+    // ------------------------------------------------- the page and its orders
+    /** The page hears it as `aurora:app`, detail { order, args } (phone.js). */
+    void tell(String order, Object... args) {
+        js("window.AuroraPhone && AuroraPhone.receive(" + Json.write(order) + "," + Json.write(Arrays.asList(args)) + ")");
+    }
+
+    /** An order of the page (TvShellBridge) that is not the activity's own. */
+    void onOrder(String order, List<?> args) {
+        for (PhonePart part : parts) {
+            if (part.onOrder(order, args)) return;
+        }
+        Log.w(ShellApp.TAG, "order nobody knows: " + order);
+    }
+
+    void onPlaying(boolean playing) {
+        setKeepScreenOn(playing);
+        for (PhonePart part : parts) part.onPlaying(playing);
+    }
+
+    void js(String script) {
+        if (webView != null) webView.evaluateJavascript(script, null);
+    }
+
+    /** The page on the screen, or null: not made yet, or its renderer died. */
+    WebView page() {
+        return webView;
+    }
+
+    boolean pageReady() {
+        return pageReady && webView != null && !errorShown();
+    }
+
+    boolean fullscreen() {
+        return customView != null;
+    }
+
+    private void setKeepScreenOn(boolean on) {
         if (on) getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         else getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
     }
 
-    /** The page never reported itself ready (or cannot be parsed): the error panel with the diagnostics. */
+    void openSettings() {
+        startActivity(new Intent(this, SettingsActivity.class));
+    }
+
+    void toast(String message) {
+        if (message == null || message.isEmpty()) return; // Toast.show() throws on an empty text
+        // The application's context: a toast may outlive this activity.
+        Toast.makeText(getApplicationContext(), message, Toast.LENGTH_SHORT).show();
+    }
+
+    void openExternal(String url, String title) {
+        if (url == null || url.trim().isEmpty()) toast(getString(R.string.no_stream_to_open));
+        else ExternalPlayer.open(this, url.trim(), title, prefs.externalPlayerPackage());
+    }
+
+    /**
+     * Our player cannot read this video: another one is offered, unless the user said not to. One
+     * window at a time, and not again within a few seconds for the same address (a burst of errors).
+     */
+    void offerExternal(String url, String title) {
+        if (url.isEmpty() || webView == null || isFinishing() || !prefs.promptExternalOnError()) return;
+        if (externalDialog != null && externalDialog.isShowing()) return;
+        long now = SystemClock.uptimeMillis();
+        if (url.equals(lastOfferedUrl) && now - lastOfferedAt < 5_000) return;
+        lastOfferedUrl = url;
+        lastOfferedAt = now;
+        externalDialog = new AlertDialog.Builder(this)
+            .setTitle(R.string.external_prompt_title_error)
+            // Never the address in place of a missing title: it carries the account's password.
+            .setMessage(getString(R.string.external_prompt_message, title).trim())
+            .setPositiveButton(R.string.external_prompt_open, (dialog, which) -> openExternal(url, title))
+            .setNegativeButton(R.string.external_prompt_cancel, null)
+            .setOnDismissListener(dialog -> externalDialog = null)
+            .show();
+    }
+
+    // -------------------------------------------------------------- failures
+    boolean errorShown() {
+        return errorPanel.getVisibility() == View.VISIBLE;
+    }
+
     private void showLoadTimeout() {
-        if (pageReady || errorPanel.getVisibility() == View.VISIBLE) return;
+        if (pageReady || errorShown()) return;
         String message = getString(R.string.load_timeout);
         if (lastConsoleError != null) message += "\n" + lastConsoleError;
         showError(message);
@@ -413,19 +495,13 @@ public class MainActivity extends Activity {
         splash.setVisibility(View.GONE);
         errorText.setText(message + "\n\n" + diagnostics());
         errorPanel.setVisibility(View.VISIBLE);
-        errorPanel.findViewById(R.id.error_retry).requestFocus();
     }
 
-    /** Screen width in CSS px at scale 1 (Android dp): 960 on a 1080p Fire TV. */
-    static int screenCssWidth(android.content.Context context) {
-        DisplayMetrics dm = context.getResources().getDisplayMetrics();
-        return dm.density > 0 ? Math.round(dm.widthPixels / dm.density) : 0;
-    }
-
-    /** "1920×1080 px, density 2.0 → 960 px CSS" for the diagnostics. */
+    /** "1080×2340 px, density 2.8125 → 384 px CSS". */
     static String screenInfo(android.content.Context context) {
         DisplayMetrics dm = context.getResources().getDisplayMetrics();
-        return dm.widthPixels + "\u00d7" + dm.heightPixels + " px, density " + dm.density + " \u2192 " + screenCssWidth(context) + " px CSS";
+        int css = dm.density > 0 ? Math.round(dm.widthPixels / dm.density) : 0;
+        return dm.widthPixels + "\u00d7" + dm.heightPixels + " px, density " + dm.density + " \u2192 " + css + " px CSS";
     }
 
     String diagnostics() {
@@ -438,324 +514,149 @@ public class MainActivity extends Activity {
                 int end = ua.indexOf(' ', at);
                 chrome = ua.substring(at + 7, end > 0 ? end : ua.length());
             }
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                android.content.pm.PackageInfo info = WebView.getCurrentWebViewPackage();
-                if (info != null) webViewPackage = info.packageName + " " + info.versionName;
-            }
+            PackageInfo info = WebView.getCurrentWebViewPackage();
+            if (info != null) webViewPackage = info.packageName + " " + info.versionName;
         } catch (RuntimeException e) {
-            // The system WebView is missing, disabled or being updated: the rest still helps.
+            // Android's WebView is missing, off or being updated: the rest still helps.
             webViewPackage = "unavailable (" + e.getClass().getSimpleName() + ")";
         }
         String port = server == null ? "-" : String.valueOf(server.port());
         if (server != null && ShellApp.onFallbackPort()) port += " (temporary, saved data on " + prefs.serverPort() + ")";
-        return getString(R.string.diagnostics, chrome, webViewPackage, Build.MODEL, Build.VERSION.RELEASE,
-            port, screenInfo(this) + ", layout " + loadedLayoutWidth);
+        return getString(R.string.diagnostics, chrome, webViewPackage, Build.MODEL, Build.VERSION.RELEASE, port, screenInfo(this));
     }
 
-    // ------------------------------------------------------------- keys
-    @Override
-    public boolean dispatchKeyEvent(KeyEvent event) {
-        int code = event.getKeyCode();
-        int action = event.getAction();
-        if (customView == null && errorPanel.getVisibility() == View.VISIBLE) {
-            // The WebView underneath stays focusable: keys must land on the panel's buttons.
-            View focus = getCurrentFocus();
-            if (focus == null || focus == webView) errorPanel.findViewById(R.id.error_retry).requestFocus();
-            return super.dispatchKeyEvent(event);
-        }
-        switch (code) {
-            case KeyEvent.KEYCODE_BACK:
-                // A held Back opens the shell settings: remotes without a Menu key (Google TV, HDMI-CEC).
-                if (action == KeyEvent.ACTION_DOWN) {
-                    if (event.getRepeatCount() == 0) {
-                        backDownAt = SystemClock.uptimeMillis();
-                        backLongPressFired = false;
-                    } else if (!backLongPressFired && SystemClock.uptimeMillis() - backDownAt >= LONG_PRESS_MS) {
-                        backLongPressFired = true;
-                        openSettings();
-                    }
-                } else if (action == KeyEvent.ACTION_UP) {
-                    if (!backLongPressFired && !event.isCanceled()) handleBack();
-                    backLongPressFired = false;
-                }
+    private boolean isDebugBuild() {
+        return (getApplicationInfo().flags & ApplicationInfo.FLAG_DEBUGGABLE) != 0;
+    }
+
+    private final class PageClient extends WebViewClient {
+        @Override
+        public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
+            if (!request.isForMainFrame()) return false;
+            Uri uri = request.getUrl();
+            if (pageOrigin != null && uri.toString().startsWith(pageOrigin + "/")) return false;
+            // A link out goes to the phone's browser, http(s) only; any other scheme goes nowhere.
+            String scheme = uri.getScheme();
+            if (!"http".equalsIgnoreCase(scheme) && !"https".equalsIgnoreCase(scheme)) {
+                Log.w(ShellApp.TAG, "blocked navigation to scheme " + scheme);
                 return true;
-            case KeyEvent.KEYCODE_MENU:
-            case KeyEvent.KEYCODE_TV_MEDIA_CONTEXT_MENU: // HDMI-CEC remotes
-            case KeyEvent.KEYCODE_BUTTON_Y: // game controllers
-                if (action == KeyEvent.ACTION_DOWN) {
-                    if (event.getRepeatCount() == 0) {
-                        menuDownAt = SystemClock.uptimeMillis();
-                        menuLongPressFired = false;
-                    } else if (!menuLongPressFired && SystemClock.uptimeMillis() - menuDownAt >= LONG_PRESS_MS) {
-                        menuLongPressFired = true;
-                        openSettings();
-                    }
-                } else if (action == KeyEvent.ACTION_UP) {
-                    if (!menuLongPressFired) js("window.__tvShell && window.__tvShell.menu()");
-                    menuLongPressFired = false;
-                }
-                return true;
-            case KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE:
-            case KeyEvent.KEYCODE_HEADSETHOOK:
-                if (action == KeyEvent.ACTION_DOWN && event.getRepeatCount() == 0) media("playpause");
-                return true;
-            case KeyEvent.KEYCODE_MEDIA_PLAY:
-                if (action == KeyEvent.ACTION_DOWN && event.getRepeatCount() == 0) media("play");
-                return true;
-            case KeyEvent.KEYCODE_MEDIA_PAUSE:
-                if (action == KeyEvent.ACTION_DOWN && event.getRepeatCount() == 0) media("pause");
-                return true;
-            case KeyEvent.KEYCODE_MEDIA_STOP:
-                if (action == KeyEvent.ACTION_DOWN && event.getRepeatCount() == 0) media("stop");
-                return true;
-            case KeyEvent.KEYCODE_MEDIA_REWIND:
-                if (action == KeyEvent.ACTION_DOWN) media("rewind");
-                return true;
-            case KeyEvent.KEYCODE_MEDIA_FAST_FORWARD:
-                if (action == KeyEvent.ACTION_DOWN) media("fastforward");
-                return true;
-            case KeyEvent.KEYCODE_DPAD_CENTER:
-            case KeyEvent.KEYCODE_ENTER:
-            case KeyEvent.KEYCODE_NUMPAD_ENTER:
-                // A held OK is one activation. The WebView turns every Android key repeat into a fresh
-                // Enter keydown + keypress with KeyboardEvent.repeat === false, so the page cannot filter
-                // repeats itself; drop them here like the media keys above. D-pad repeats stay (hold to scroll).
-                if (action == KeyEvent.ACTION_DOWN && event.getRepeatCount() > 0) return true;
-                if (customView != null) return forwardToPage(event, "Enter");
-                return super.dispatchKeyEvent(event);
-            case KeyEvent.KEYCODE_DPAD_UP:
-                if (customView != null) return forwardToPage(event, "ArrowUp");
-                return super.dispatchKeyEvent(event);
-            case KeyEvent.KEYCODE_DPAD_DOWN:
-                if (customView != null) return forwardToPage(event, "ArrowDown");
-                return super.dispatchKeyEvent(event);
-            case KeyEvent.KEYCODE_DPAD_LEFT:
-                if (customView != null) return forwardToPage(event, "ArrowLeft");
-                return super.dispatchKeyEvent(event);
-            case KeyEvent.KEYCODE_DPAD_RIGHT:
-                if (customView != null) return forwardToPage(event, "ArrowRight");
-                return super.dispatchKeyEvent(event);
-            default:
-                return super.dispatchKeyEvent(event);
+            }
+            try {
+                startActivity(new Intent(Intent.ACTION_VIEW, uri));
+            } catch (RuntimeException e) {
+                toast(getString(R.string.cannot_open_link));
+            }
+            return true;
+        }
+
+        @Override
+        public void onReceivedError(WebView view, WebResourceRequest request, WebResourceError error) {
+            if (!request.isForMainFrame()) return;
+            int code = error.getErrorCode();
+            boolean unreachable = code == ERROR_CONNECT || code == ERROR_HOST_LOOKUP || code == ERROR_TIMEOUT
+                || code == ERROR_IO || code == ERROR_FAILED_SSL_HANDSHAKE;
+            if (unreachable && !loadRetried) {
+                // The app's server did not answer (its thread died while the app was hidden): load()
+                // starts it again.
+                loadRetried = true;
+                Log.w(ShellApp.TAG, "page not answered (" + code + "), once more");
+                handler.removeCallbacks(loadRetry);
+                handler.postDelayed(loadRetry, LOAD_RETRY_DELAY_MS);
+                return;
+            }
+            showError(getString(R.string.load_error, String.valueOf(error.getDescription()), String.valueOf(code)));
+        }
+
+        /** The server answered the page itself with an error (no page in the app, out of memory). */
+        @Override
+        public void onReceivedHttpError(WebView view, WebResourceRequest request, WebResourceResponse response) {
+            if (!request.isForMainFrame()) return;
+            showError(getString(R.string.load_error, String.valueOf(response.getReasonPhrase()), String.valueOf(response.getStatusCode())));
+        }
+
+        @Override
+        public void onPageFinished(WebView view, String url) {
+            boolean first = !pageFinished;
+            pageFinished = true;
+            // Hidden while it was opening: phone.js was not there yet to hear it.
+            if (!visible) tell("leave", leaving);
+            // The bundle has run: Angular's own start gets a period of its own.
+            if (first && !pageReady && !errorShown()) armWatchdog();
+        }
+
+        /** The page's process died (memory, or a crash). Not handled, it would take the app with it. */
+        @Override
+        public boolean onRenderProcessGone(WebView view, RenderProcessGoneDetail detail) {
+            fileChooser.cancel();
+            boolean crashed = detail.didCrash();
+            long now = SystemClock.uptimeMillis();
+            if (crashed || visible) {
+                // Android taking a hidden page's memory back is routine, not counted.
+                rendererDeaths = now - lastRendererDeathAt < RENDERER_DEATH_WINDOW_MS ? rendererDeaths + 1 : 1;
+                lastRendererDeathAt = now;
+            }
+            Log.w(ShellApp.TAG, "page process gone (crashed=" + crashed + ", visible=" + visible + ", count=" + rendererDeaths + ")");
+            handler.removeCallbacks(readyWatchdog);
+            handler.removeCallbacks(loadRetry);
+            handler.removeCallbacks(sleep);
+            for (PhonePart part : parts) part.onRendererGone(crashed, visible);
+            pageFrame.removeView(view);
+            view.destroy();
+            webView = null; // onResume() makes another, in a new activity
+            if (visible) {
+                toast(getString(R.string.renderer_restarted));
+                recreate();
+            }
+            return true;
         }
     }
 
-    private void handleBack() {
-        if (customView != null) {
-            // Leaving fullscreen video is handled by the page (document.exitFullscreen).
-            js("window.__tvShell ? window.__tvShell.back() : (document.fullscreenElement && document.exitFullscreen(), true)");
-            return;
+    private final class PageChrome extends WebChromeClient {
+        @Override
+        public boolean onShowFileChooser(WebView view, ValueCallback<Uri[]> callback, FileChooserParams params) {
+            return fileChooser.show(callback, params);
         }
-        if (!pageReady || webView == null || webView.getVisibility() != View.VISIBLE) {
-            finishAffinity();
-            return;
+
+        /** Always handled here: the message as it is, addresses included, never reaches Android's log. */
+        @Override
+        public boolean onConsoleMessage(ConsoleMessage message) {
+            if (message.messageLevel() != ConsoleMessage.MessageLevel.ERROR) return true;
+            lastConsoleError = DiagnosticRedactor.redact(message.message() + " (" + message.sourceId() + ":" + message.lineNumber() + ")");
+            Log.w(ShellApp.TAG, "[console] " + lastConsoleError);
+            // A bundle this engine cannot read: said now rather than after the timeout.
+            if (!pageReady && message.message().startsWith("Uncaught SyntaxError")) {
+                handler.removeCallbacks(readyWatchdog);
+                showLoadTimeout();
+            }
+            return true;
         }
-        js("window.__tvShell ? window.__tvShell.back() : (history.length > 1 ? (history.back(), true) : false)");
-    }
 
-    /**
-     * In fullscreen the WebView is hidden and Chromium's fullscreen view holds focus, so D-pad and
-     * OK may not reach the page. Let the page route those keys to its controls and keep native
-     * delivery for keys it declines, such as input inside a trailer frame or text caret movement.
-     * The key names are constants from the switch above. Ctrl, Alt and Meta combinations stay on
-     * the native path: the replay carries no modifier flags, so the page guards that skip modified
-     * arrows would see a plain arrow and seek or move focus instead of moving the caret.
-     */
-    private boolean forwardToPage(KeyEvent event, String key) {
-        if (event.isCtrlPressed() || event.isAltPressed() || event.isMetaPressed()) {
-            return super.dispatchKeyEvent(event);
+        @Override
+        public void onShowCustomView(View view, CustomViewCallback callback) {
+            if (customView != null) {
+                callback.onCustomViewHidden();
+                return;
+            }
+            customView = view;
+            customViewCallback = callback;
+            root.addView(view, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+            webView.setVisibility(View.GONE);
+            view.requestFocus();
+            for (PhonePart part : parts) part.onFullscreen(true);
         }
-        int action = event.getAction();
-        if (webView == null || (action != KeyEvent.ACTION_DOWN && action != KeyEvent.ACTION_UP)) {
-            return super.dispatchKeyEvent(event);
+
+        @Override
+        public void onHideCustomView() {
+            if (customView == null) return;
+            root.removeView(customView);
+            customView = null;
+            if (webView != null) {
+                webView.setVisibility(View.VISIBLE);
+                webView.requestFocus(View.FOCUS_DOWN);
+            }
+            if (customViewCallback != null) customViewCallback.onCustomViewHidden();
+            customViewCallback = null;
+            for (PhonePart part : parts) part.onFullscreen(false);
         }
-        View fullscreenView = customView;
-        KeyEvent nativeKey = new KeyEvent(event);
-        String type = action == KeyEvent.ACTION_DOWN ? "keydown" : "keyup";
-        webView.evaluateJavascript(
-            "window.__tvShell && window.__tvShell.key && window.__tvShell.key('" + type + "','" + key + "')",
-            handled -> {
-                if (!"true".equals(handled) && customView == fullscreenView) {
-                    fullscreenView.dispatchKeyEvent(nativeKey);
-                }
-            });
-        return true;
-    }
-
-    private void media(String action) {
-        js("window.__tvShell && window.__tvShell.media('" + action + "')");
-    }
-
-    private void js(String script) {
-        if (webView == null) return;
-        webView.evaluateJavascript(script, null);
-    }
-
-    // --------------------------------------------------------- callbacks
-    void onWebAppReady() {
-        pageReady = true;
-        loadRetried = false;
-        setKeepScreenOn(false); // from here the page says when something plays
-        handler.removeCallbacks(readyWatchdog);
-        handler.removeCallbacks(loadRetry);
-        splash.setVisibility(View.GONE);
-        errorPanel.setVisibility(View.GONE);
-        if (webView != null) webView.requestFocus(View.FOCUS_DOWN);
-    }
-
-    void openExternal(String url, String title) {
-        if (url == null || url.trim().isEmpty()) {
-            toast(getString(R.string.no_stream_to_open));
-            return;
-        }
-        ExternalPlayer.open(this, url.trim(), title, prefs.externalPlayerPackage());
-    }
-
-    /**
-     * Ask before leaving the app for a stream, unless the user said not to. One dialog at a time; the
-     * same URL is not offered again within a few seconds (a copy followed by the error of the same
-     * stream, or the player's error burst), but a later attempt on the channel asks again.
-     */
-    void offerExternal(final String url, final String title, boolean becauseOfError) {
-        if (url == null || url.isEmpty() || webView == null || isFinishing()) return;
-        if (becauseOfError && !prefs.promptExternalOnError()) return;
-        if (externalDialog != null && externalDialog.isShowing()) return;
-        long now = SystemClock.uptimeMillis();
-        if (becauseOfError && url.equals(lastOfferedUrl) && now - lastOfferedAt < 5_000) return;
-        lastOfferedUrl = url;
-        lastOfferedAt = now;
-        externalDialog = new AlertDialog.Builder(this)
-            .setTitle(becauseOfError ? R.string.external_prompt_title_error : R.string.external_prompt_title)
-            .setMessage(getString(R.string.external_prompt_message, title == null || title.isEmpty() ? url : title))
-            .setPositiveButton(R.string.external_prompt_open, new DialogInterface.OnClickListener() {
-                @Override
-                public void onClick(DialogInterface dialog, int which) {
-                    openExternal(url, title);
-                }
-            })
-            .setNegativeButton(R.string.external_prompt_cancel, null)
-            .setOnDismissListener(new DialogInterface.OnDismissListener() {
-                @Override
-                public void onDismiss(DialogInterface dialog) {
-                    externalDialog = null;
-                    if (webView != null) webView.requestFocus(View.FOCUS_DOWN);
-                }
-            })
-            .show();
-    }
-
-    void showExitHint() {
-        toast(getString(R.string.press_back_again));
-    }
-
-    void toast(String message) {
-        if (message == null || message.isEmpty()) return; // Toast.show() throws on an empty text (API 30+)
-        // The application context: a toast may outlive this Activity (renderer restart, exit).
-        Toast.makeText(getApplicationContext(), message, Toast.LENGTH_SHORT).show();
-    }
-
-    void showKeyboard() {
-        if (webView == null || isFinishing()) return;
-        // requestFocus(FOCUS_DOWN) on a WebView that already has focus moves the page focus to its
-        // first element, away from the field that asked for the keyboard.
-        View inputView = customView != null ? customView : webView;
-        if (!inputView.hasFocus()) inputView.requestFocus();
-        InputMethodManager imm = (InputMethodManager) getSystemService(INPUT_METHOD_SERVICE);
-        if (imm == null) return;
-        // The field may have become editable after the WebView last described it to the keyboard
-        // (tv.js holds a D-pad-focused field read-only): describe it again before showing.
-        imm.restartInput(inputView);
-        imm.showSoftInput(inputView, InputMethodManager.SHOW_IMPLICIT);
-    }
-
-    void openSettings() {
-        startActivity(new Intent(this, SettingsActivity.class));
-    }
-
-    // ---------------------------------------------------------- lifecycle
-    @Override
-    protected void onResume() {
-        super.onResume();
-        resumed = true;
-        hideSystemUi();
-        if (webView == null) {
-            if (!webViewUnavailable) recreate(); // the renderer died while we were in the background
-            return;
-        }
-        webView.onResume();
-        js("window.__tvShell && typeof window.__tvShell.setForeground === 'function' && window.__tvShell.setForeground(true)");
-        if (errorPanel.getVisibility() != View.VISIBLE) webView.requestFocus(View.FOCUS_DOWN);
-        // Give a foreground startup a fresh ready budget.
-        if (!pageReady && errorPanel.getVisibility() != View.VISIBLE) armWatchdog();
-        if (SettingsActivity.dataCleared) {
-            SettingsActivity.dataCleared = false;
-            if (webView != null) webView.clearCache(true);
-            load();
-        } else if (server != null && prefs.layoutWidth() != loadedLayoutWidth) {
-            load();
-        } else if (server != null && ShellApp.onFallbackPort() && ((ShellApp) getApplication()).ensureServer() != server) {
-            load(); // the saved port is free again: back to the origin that holds the user's data
-        }
-    }
-
-    @Override
-    protected void onPause() {
-        resumed = false;
-        handler.removeCallbacks(readyWatchdog); // startup time in the background does not count
-        if (webView != null) {
-            lastRoute = pageReady ? webView.getUrl() : null;
-            // Keep media events runnable: pauseTimers would also freeze the late-play guard.
-            js("(function(){if(window.__tvShell && typeof window.__tvShell.setForeground === 'function'){window.__tvShell.setForeground(false);}else{document.querySelectorAll('video,audio').forEach(function(media){media.pause();});}})()");
-            webView.onPause();
-        }
-        super.onPause();
-    }
-
-    @Override
-    protected void onSaveInstanceState(Bundle outState) {
-        super.onSaveInstanceState(outState);
-        // The route the user was on, for a restart after the system killed the process in the background,
-        // or for the relaunch after it reclaimed the hidden renderer (webView is null by then).
-        String url = webView != null ? (pageReady ? webView.getUrl() : null) : lastRoute;
-        if (url != null) outState.putString(STATE_URL, url);
-    }
-
-    /** Display changes the manifest keeps the Activity through: the pinned page scale must follow. */
-    @Override
-    public void onConfigurationChanged(android.content.res.Configuration newConfig) {
-        super.onConfigurationChanged(newConfig);
-        hideSystemUi();
-        if (webView != null && server != null && errorPanel.getVisibility() != View.VISIBLE && screenCssWidth(this) != loadedScreenWidth) {
-            restoreUrl = webView.getUrl(); // the same page with the new scale (load() checks the origin)
-            load();
-        }
-    }
-
-    @Override
-    protected void onActivityResult(int requestCode, int resultCode, Intent data) {
-        if (!fileChooser.onActivityResult(requestCode, resultCode, data)) {
-            super.onActivityResult(requestCode, resultCode, data);
-        }
-    }
-
-    @Override
-    protected void onDestroy() {
-        fileChooser.cancel();
-        handler.removeCallbacks(readyWatchdog);
-        handler.removeCallbacks(loadRetry);
-        if (webView != null) {
-            webView.loadUrl("about:blank");
-            root.removeView(webView); // destroy() must not run on an attached WebView
-            webView.destroy();
-            webView = null;
-        }
-        super.onDestroy();
-    }
-
-    private void hideSystemUi() {
-        View decor = getWindow().getDecorView();
-        decor.setSystemUiVisibility(View.SYSTEM_UI_FLAG_LAYOUT_STABLE | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION
-            | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION | View.SYSTEM_UI_FLAG_FULLSCREEN
-            | View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY);
     }
 }

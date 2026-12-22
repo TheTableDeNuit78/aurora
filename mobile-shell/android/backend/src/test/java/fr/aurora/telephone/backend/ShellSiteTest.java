@@ -21,14 +21,14 @@ public class ShellSiteTest {
         files.put("www/chunk-ABCDEFGH.js", "console.log(1)".getBytes(UTF8));
         files.put("www/assets/i18n/fr.json", "{}".getBytes(UTF8));
         files.put("www/media/font-ABC.woff2", new byte[] {1, 2, 3});
-        files.put("tvshell/tv.js", "/* tv */".getBytes(UTF8));
+        files.put("tvshell/phone.js", "/* phone */".getBytes(UTF8));
         files.put("tvshell/THIRD-PARTY-NOTICES.txt", "notices".getBytes(UTF8));
         return new ShellSite(new ShellSite.AssetSource() {
             @Override
             public byte[] read(String relativePath) {
                 return files.get(relativePath);
             }
-        }, "/api", 1280);
+        }, "/api");
     }
 
     public void testIndexIsTransformedAndUsedAsSpaFallback() throws IOException {
@@ -36,27 +36,15 @@ public class ShellSiteTest {
         String html = new String(index.body, UTF8);
         assertEquals("status", 200, Integer.valueOf(index.status));
         assertTrue("base href", html.contains("<base href=\"/\">"));
-        assertTrue("viewport", html.contains("<meta name=\"viewport\" content=\"width=1280\">"));
-        int tv = html.indexOf("tvshell/tv.js");
+        assertTrue("the page's own viewport, a phone's", html.contains("<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\"/>"));
+        int phone = html.indexOf("tvshell/phone.js");
         int cfg = html.indexOf("assets/app-config.js");
         int main = html.indexOf("main-X.js");
-        assertTrue("tv.js before config and bundle", tv > 0 && tv < cfg && cfg < main);
+        assertTrue("phone.js before config and bundle", phone > 0 && phone < cfg && cfg < main);
         assertEquals("no-store", "no-store", index.cacheControl);
         ShellSite.Resource route = site().serve("/workspace/playlists/abc/all?x=1");
         assertEquals("spa fallback", html, new String(route.body, UTF8));
         assertEquals("html mime", "text/html; charset=utf-8", route.contentType);
-    }
-
-    public void testViewportPinsTheScaleWhenTheScreenWidthIsKnown() throws IOException {
-        assertEquals("unknown screen", "width=1280", ShellSite.viewport(1280, 0));
-        assertEquals("1080p TV, normal", "width=1280, initial-scale=0.75, minimum-scale=0.75, maximum-scale=0.75", ShellSite.viewport(1280, 960));
-        assertEquals("1080p TV, large", "width=960, initial-scale=1, minimum-scale=1, maximum-scale=1", ShellSite.viewport(960, 960));
-        assertEquals("1080p TV, dense", "width=1600, initial-scale=0.6, minimum-scale=0.6, maximum-scale=0.6", ShellSite.viewport(1600, 960));
-        assertEquals("720p TV at tvdpi", "width=1280, initial-scale=0.6664, minimum-scale=0.6664, maximum-scale=0.6664", ShellSite.viewport(1280, 853));
-        ShellSite s = site();
-        s.setScreenWidth(960);
-        String html = new String(s.serve("/").body, UTF8);
-        assertTrue("scaled viewport served", html.contains("<meta name=\"viewport\" content=\"width=1280, initial-scale=0.75, minimum-scale=0.75, maximum-scale=0.75\">"));
     }
 
     public void testThirdPartyNoticesAreServed() throws IOException {
@@ -79,11 +67,9 @@ public class ShellSiteTest {
         assertEquals("media immutable", "public, max-age=31536000, immutable", font.cacheControl);
         ShellSite.Resource config = s.serve("/assets/app-config.js");
         assertEquals("config", "window.__IPTVNATOR_CONFIG__ = {\"BACKEND_URL\":\"/api\"};\n", new String(config.body, UTF8));
-        ShellSite.Resource tv = s.serve("/tvshell/tv.js");
-        assertEquals("tv layer", "/* tv */", new String(tv.body, UTF8));
+        ShellSite.Resource phone = s.serve("/tvshell/phone.js");
+        assertEquals("the app's side of the page", "/* phone */", new String(phone.body, UTF8));
         assertEquals("sw blocked", 404, Integer.valueOf(s.serve("/ngsw-worker.js").status));
         assertEquals("traversal blocked", 403, Integer.valueOf(s.serve("/../secret").status));
-        s.setLayoutWidth(960);
-        assertTrue("layout width setting", new String(s.serve("/").body, UTF8).contains("width=960"));
     }
 }

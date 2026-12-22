@@ -8,10 +8,13 @@ les morceaux communs ; `tv-shell/` ne change pas.
 
 ## Ce qui n'est pas comme dans `tv-shell/`
 
-- **L'identifiant** : `fr.aurora.telephone`. Il part chez chaque site avec chaque affiche (`X-Requested-With`) : il
-  ne dit pas ce qu'est l'app. Le changer ferait une autre app, vide.
-- **L'identité de la page** est celle du téléphone, sans rien d'ajouté.
-- **Le manifeste** est celui d'un téléphone : ni lanceur de télé, ni bannière, ni permission de le tenir éveillé.
+- **L'identifiant** : `aurora.app`. Il part chez chaque site avec chaque affiche (`X-Requested-With`) : il ne dit pas
+  ce qu'est l'app. Le changer ferait une autre app, vide. Le code garde son nom à lui, `fr.aurora.telephone` : une
+  commande `adb` nomme donc les deux, `aurora.app/fr.aurora.telephone.ui.MainActivity`.
+- **L'identité de la page** est celle du téléphone, sans rien d'ajouté ; sa largeur aussi : plus de largeur forcée, de
+  `tv.js` ni de touches de télécommande.
+- **Le manifeste** est celui d'un téléphone : ni lanceur de télé, ni bannière, ni permission de le tenir éveillé (celle
+  que le lecteur de Google apporte est retirée), et jamais celle d'installer des apps : Google bloquerait la nôtre.
 - **Les données** : rien ne sort par une sauvegarde, ni vers Google ni par la copie vers un autre téléphone
   (`res/xml/`) ; à la désinstallation, Android demande s'il faut les garder.
 
@@ -19,9 +22,39 @@ les morceaux communs ; `tv-shell/` ne change pas.
   vue d'attente de l'app le montrent tous les trois, sans texte ni rond, sur la couleur de la page (`aurora_page`).
 - **Les textes** disent « tu », les mêmes clés en français et en anglais (`tests/phone-resources.test.mjs`).
 
+## Une classe par sujet
+
+`MainActivity` fait la page, surveille son ouverture, l'endort et la réveille ; le reste est à une classe par sujet, toutes
+des `PhonePart`, appelées à chaque moment de la vie de l'app (la liste : `PhonePart.java`). Changer un sujet, c'est changer
+SA classe, sans toucher `MainActivity` ni `TvShellBridge` :
+
+- `PhoneScreen` : l'écran, debout ou couché, et ce qu'Android montre autour ; `PhoneBack` : Retour ;
+- `MediaButtons` (et son `MediaButtonsService`) : les boutons d'un casque et de l'écran verrouillé ; `SmallWindow` : la petite
+  fenêtre par-dessus les autres apps ;
+- `Reopen` : où la page se rouvre ; `SettingsCopy` : la copie des réglages hors de la page ; `CrashScreen` : pourquoi l'app
+  s'est fermée ;
+- `AppUpdate` : une version plus neuve ; `CalmMode` : la page calmée quand le téléphone chauffe ou se vide.
+
+**L'app et la page se parlent dans les deux sens** (`assets/tvshell/phone.js`) :
+
+- la page dit `AuroraPhone.tell('nom', …)` ; un nom que `TvShellBridge` ne connaît pas va à `onOrder` de chaque classe ;
+- l'app dit `app.tell("nom", …)` ; la page l'entend dans l'évènement `aurora:app` de `window` (`detail: { order, args }`).
+
+**Cachée, la page s'arrête pour de vrai** : à `onStop()` (une autre app, l'écran éteint), l'app dit « leave » ; la page coupe ses
+vidéos aussitôt, attend ce qu'on lui a confié (évènement `aurora:leave`, `detail.waitUntil(promesse)` : écrire, envoyer), puis
+répond « quiet », et ses minuteries s'arrêtent. Sans réponse en 20 secondes, elles s'arrêtent quand même. L'écran partagé et la
+petite fenêtre n'arrêtent rien : la page y est encore visible.
+
+**Le premier dessin n'attend rien** : le moteur de la page et le petit serveur démarrent à côté (`ShellApp`) ; la page est faite
+quand les trois sont là. Un autre port est une autre adresse : une page neuve, jamais l'ancienne déplacée.
+
+Un second processus (`android:process`) relancerait `ShellApp`, donc un second serveur, sur un autre port, sans les données.
+
 ## Les dossiers
 
 - `android/app` : la page, l'écran, les réglages ; `android/backend` : le serveur, en Java pur, essayé sans Android.
+- `android/decodertest` : l'écran d'essai du lecteur de Google (Media3) : ce que le téléphone sait lire, puis un film ou une
+  chaîne, et qui décode l'image et le son ; `android/decoders` : le décodeur des sons qu'un téléphone n'a pas.
 - `devserver` : le même serveur en Node et un faux fournisseur ; `tests` : les essais ; `tools`, `scripts` : ce qui
   fabrique les listes d'essai, et copie la page dans l'app.
 
@@ -46,5 +79,6 @@ seule puce (`arm64-v8a`).
   porte un service qui n'est pas dans `tools/apk-rights.json`, si elle dit ou montre « IPTVnator », s'il manque une
   licence. `ANDROID_HOME` donné ; ses essais : `node --test mobile-shell/tools/*.test.mjs`.
 - `node --test mobile-shell/tests/*.test.mjs` : le manifeste, le serveur en Node et le faux fournisseur.
-- `node mobile-shell/tests/android-bridge.mjs emulator-5554` (et les trois autres `android-*.mjs`) : sur un téléphone
-  simulé, l'app déjà posée, `ANDROID_HOME` donné.
+- `node mobile-shell/tests/android-bridge.mjs emulator-5554` (et les autres `android-*.mjs`) : sur un téléphone
+  simulé, l'app déjà posée, `ANDROID_HOME` donné. `android-decodertest.mjs` fabrique ses films avec `ffmpeg-static` et
+  demande un téléphone qui donne les droits « root » (une image `google_apis`).

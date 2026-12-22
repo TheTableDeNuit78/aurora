@@ -36,7 +36,7 @@ const MANIFEST = `N: android=http://schemas.android.com/apk/res/android (line=2)
   E: manifest (line=2)
     A: http://schemas.android.com/apk/res/android:versionCode(0x0101021b)=7
     A: http://schemas.android.com/apk/res/android:versionName(0x0101021c)="0.1.0" (Raw: "0.1.0")
-    A: package="fr.aurora.telephone" (Raw: "fr.aurora.telephone")
+    A: package="aurora.app" (Raw: "aurora.app")
       E: uses-permission (line=11)
         A: http://schemas.android.com/apk/res/android:name(0x01010003)="android.permission.INTERNET" (Raw: "android.permission.INTERNET")
       E: uses-permission (line=12)
@@ -80,19 +80,17 @@ const picture = await sharp({
     .png()
     .toBuffer();
 
-/** An app as it should be, with our own notices and our own remote layer. */
+/** An app as it should be, with our own notices. */
 const FILES = {
-    'AndroidManifest.xml': 'fr.aurora.telephone',
+    'AndroidManifest.xml': 'aurora.app',
     'classes.dex': 'window.__IPTVNATOR_CONFIG__ = Object.assign({}',
     'resources.arsc': Buffer.from('Aurora', 'utf16le'),
     'res/a1.png': picture,
     ...Object.fromEntries(
-        ['THIRD-PARTY-NOTICES.txt', 'APACHE-2.0.txt', 'tv.js']
-            .filter((name) => existsSync(new URL(`tvshell/${name}`, ASSETS)))
-            .map((name) => [
-                `assets/tvshell/${name}`,
-                readFileSync(new URL(`tvshell/${name}`, ASSETS)),
-            ])
+        ['THIRD-PARTY-NOTICES.txt', 'APACHE-2.0.txt'].map((name) => [
+            `assets/tvshell/${name}`,
+            readFileSync(new URL(`tvshell/${name}`, ASSETS)),
+        ])
     ),
     'assets/www/3rdpartylicenses.txt': 'IPTVnator web, MIT',
     'assets/www/main.js':
@@ -200,13 +198,13 @@ test('refuses a second door, said or implied', async () => {
                 'exported(0x01010010)=true'
             ),
         },
-        /^\.ui\.SettingsActivity est ouvert/
+        /^fr\.aurora\.telephone\.ui\.SettingsActivity est ouvert/
     );
     await refusedFor(
         {
             manifest: `${MANIFEST}${component('activity', 'fr.aurora.telephone.Other')}              E: intent-filter (line=61)\n`,
         },
-        /^\.Other est ouvert/
+        /^fr\.aurora\.telephone\.Other est ouvert/
     );
 });
 
@@ -230,7 +228,7 @@ test('refuses what would let the accounts out, or erase them unasked', async () 
 
 test('refuses an identifier that tells each site what the app is', async () => {
     await refusedFor(
-        { manifest: MANIFEST.replaceAll('fr.aurora.telephone', 'fr.iptv.app') },
+        { manifest: MANIFEST.replaceAll('"aurora.app"', '"fr.iptv.app"') },
         /fr\.iptv\.app/
     );
 });
@@ -258,12 +256,7 @@ test('refuses an app without a licence it owes', async () => {
         return { files: { [path]: notices.replaceAll(text, '') } };
     };
     await refusedFor(without('2019-2026 4gray'), /licence d’IPTVnator/);
-    await refusedFor(without('FocusFinder'), /FocusFinder/);
     await refusedFor(without('(org.nanohttpd:nanohttpd)'), /nanohttpd/);
-    await refusedFor(
-        { files: { 'assets/tvshell/tv.js': null } },
-        /FocusFinder/
-    );
     await refusedFor(
         { files: { 'assets/tvshell/APACHE-2.0.txt': null } },
         /APACHE-2\.0\.txt manque/
@@ -350,12 +343,12 @@ test(
             const apk = join(folder, 'app.apk');
             writeFileSync(
                 manifest,
-                `<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="fr.aurora.telephone">
+                `<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="aurora.app">
                     <uses-permission android:name="android.permission.INTERNET" />
                     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
                     <application android:allowBackup="false" android:hasFragileUserData="true">
-                        <activity android:name=".ui.MainActivity" android:exported="true" />
-                        <service android:name=".Extra" android:exported="false" />
+                        <activity android:name="fr.aurora.telephone.ui.MainActivity" android:exported="true" />
+                        <service android:name="fr.aurora.telephone.Extra" android:exported="false" />
                     </application>
                 </manifest>`
             );
@@ -381,7 +374,7 @@ test(
                 .filter((line) => line.startsWith('REFUS'));
             const said = refusals.join('\n');
             assert.match(said, /REQUEST_INSTALL_PACKAGES/);
-            assert.match(said, /service \.Extra/);
+            assert.match(said, /service fr\.aurora\.telephone\.Extra/);
             assert.match(said, /dataExtractionRules/);
             // Read for what they are: neither refused.
             assert.doesNotMatch(

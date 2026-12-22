@@ -1,13 +1,18 @@
 {
     "permissions": {
         "android.permission.INTERNET": "Lire la source et les vidéos, et servir la page dans le téléphone (127.0.0.1).",
-        "android.permission.ACCESS_NETWORK_STATE": "Savoir si le téléphone a une connexion, pour le dire à la place d'une erreur."
+        "android.permission.ACCESS_NETWORK_STATE": "Savoir si le téléphone a une connexion, pour le dire à la place d'une erreur.",
+        "android.permission.FOREGROUND_SERVICE": "Les boutons d'un casque et de l'écran verrouillé.",
+        "android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK": "Les boutons d'un casque et de l'écran verrouillé."
     },
-    "services": {},
+    "services": {
+        "fr.aurora.telephone.ui.MediaButtonsService": "Les boutons d'un casque et de l'écran verrouillé, pendant une lecture."
+    },
     "receivers": {},
     "providers": {},
     "exported": {
-        ".ui.MainActivity": "L'écran que l'icône ouvre."
+        "fr.aurora.telephone.ui.MainActivity": "L'écran que l'icône ouvre.",
+        "androidx.media3.session.BluetoothValidationActivity": "Réservé au Bluetooth d'Android (BLUETOOTH_PRIVILEGED) : la voiture et le casque reconnaissent nos boutons."
     },
     "maxBytes": null
 }

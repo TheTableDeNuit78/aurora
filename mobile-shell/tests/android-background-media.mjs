@@ -15,10 +15,10 @@ const adb = (...args) => execFileSync(join(process.env.ANDROID_HOME, 'platform-t
 let device;
 adb('reverse', 'tcp:43331', 'tcp:43331');
 try {
-    adb('shell', 'am', 'start', '-n', 'fr.aurora.telephone/.ui.MainActivity');
+    adb('shell', 'am', 'start', '-n', 'aurora.app/fr.aurora.telephone.ui.MainActivity');
     device = (await _android.devices({ omitDriverInstall: true })).find((value) => value.serial() === serial);
     assert.ok(device, 'Emulator was not found.');
-    const page = await (await device.webView({ pkg: 'fr.aurora.telephone' })).page();
+    const page = await (await device.webView({ pkg: 'aurora.app' })).page();
     await page.waitForLoadState('domcontentloaded');
     const trailerUrl = 'https://www.youtube-nocookie.com/embed/synthetic-trailer';
     await page.route(trailerUrl, (route) => route.fulfill({
@@ -54,7 +54,14 @@ try {
         header.setUint16(32, 2, true); header.setUint16(34, 16, true); text(36, 'data'); header.setUint32(40, 160000, true);
         document.querySelector('audio').src = URL.createObjectURL(new Blob([pcm], { type: 'audio/wav' }));
         window.TvShell.postMessage('["onReady"]');
+        // What the page still has to write when it is left: it stays awake until then.
+        window.addEventListener('aurora:leave', (event) => {
+            event.detail.waitUntil(new Promise((resolve) => { window.syntheticWritten = resolve; }));
+        });
+        window.syntheticTicks = 0;
+        setInterval(() => { window.syntheticTicks++; }, 100);
     });
+    const ticks = () => page.evaluate(() => window.syntheticTicks);
     const states = () => page.evaluate(() => Array.from(document.querySelectorAll('video,audio')).map((media) => media.paused));
     const start = () => page.evaluate(() => Promise.all(Array.from(document.querySelectorAll('video,audio')).map((media) => media.play())));
     async function waitPaused() {
@@ -76,10 +83,20 @@ try {
     await page.evaluate(() => document.querySelectorAll('video,audio').forEach((media) => { media.play().catch(() => undefined); }));
     await waitPaused();
     console.log('PASS late background playback is stopped');
-    adb('shell', 'am', 'start', '-n', 'fr.aurora.telephone/.ui.MainActivity');
+    // Hidden, everything written: the page's code stops for good, one minute and not a tick.
+    await page.evaluate(() => window.syntheticWritten());
+    await delay(2000);
+    const asleep = await ticks();
+    await delay(60000);
+    assert.equal(await ticks(), asleep, 'A hidden page must not run.');
+    console.log('PASS the hidden page sleeps once it has written everything');
+    adb('shell', 'am', 'start', '-n', 'aurora.app/fr.aurora.telephone.ui.MainActivity');
     await delay(300);
     assert.deepEqual(await states(), [true, true]);
     assert.equal(await trailer.count(), 0);
+    await delay(1000);
+    assert.ok(await ticks() > asleep, 'The page must run again when it is back.');
+    console.log('PASS the page wakes up when the app is back');
     await start();
     assert.deepEqual(await states(), [false, false]);
     console.log('PASS foreground permits explicit playback without autoplay on return');

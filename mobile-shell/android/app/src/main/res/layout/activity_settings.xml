@@ -22,36 +22,6 @@
 
         <TextView
             style="@style/SettingsSection"
-            android:text="@string/setting_width" />
-
-        <TextView
-            style="@style/SettingsHint"
-            android:text="@string/setting_width_hint" />
-
-        <RadioGroup
-            android:id="@+id/width_group"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:orientation="vertical">
-
-            <RadioButton
-                android:id="@+id/width_960"
-                style="@style/SettingsRadio"
-                android:text="@string/width_960" />
-
-            <RadioButton
-                android:id="@+id/width_1280"
-                style="@style/SettingsRadio"
-                android:text="@string/width_1280" />
-
-            <RadioButton
-                android:id="@+id/width_1600"
-                style="@style/SettingsRadio"
-                android:text="@string/width_1600" />
-        </RadioGroup>
-
-        <TextView
-            style="@style/SettingsSection"
             android:text="@string/setting_external" />
 
         <CheckBox

@@ -10,8 +10,20 @@ dependencyResolutionManagement {
     repositories {
         google()
         mavenCentral()
+        // Our sound decoder, kept in decoders/ (its README says why). Its group is read there and
+        // nowhere else: a package of the same name put online could never take its place.
+        exclusiveContent {
+            forRepository {
+                maven {
+                    url = uri("${rootDir}/decoders")
+                    metadataSources { artifact() }
+                }
+            }
+            filter { includeGroup 'io.github.vertualstars' }
+        }
     }
 }
 rootProject.name = "aurora-telephone"
 include(":backend")
+include(":decodertest")
 include(":app")

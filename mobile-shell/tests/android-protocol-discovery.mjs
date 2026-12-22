@@ -20,7 +20,7 @@ let forwarded;
 let reversed;
 try {
     await once(mock, 'listening');
-    adb('shell', 'am', 'start', '-W', '-n', 'fr.aurora.telephone/.ui.MainActivity');
+    adb('shell', 'am', 'start', '-W', '-n', 'aurora.app/fr.aurora.telephone.ui.MainActivity');
     forwarded = adb('forward', 'tcp:0', 'tcp:43330');
     reversed = adb('reverse', 'tcp:0', `tcp:${mock.address().port}`);
     const api = `http://127.0.0.1:${forwarded}/api`;

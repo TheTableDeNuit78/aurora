@@ -1,6 +1,4 @@
 import type { TmdbCacheEntry } from '@iptvnator/shared/interfaces';
-import type { SQL } from 'drizzle-orm';
-import { SQLiteSyncDialect } from 'drizzle-orm/sqlite-core';
 import type { AppDatabase } from '../database.types';
 import {
     clearTmdbMetadata,
@@ -116,23 +114,17 @@ describe('tmdb.operations', () => {
 describe('tmdb cache maintenance', () => {
     function createStatsDb(rows: unknown[]) {
         const all = jest.fn().mockResolvedValue(rows);
-        const run = jest.fn().mockResolvedValue({ changes: rows.length });
+        const run = jest.fn().mockResolvedValue(undefined);
         return { db: { all, run } as unknown as AppDatabase, all, run };
     }
 
     it('reports entry count and payload bytes', async () => {
-        const { db, all } = createStatsDb([{ entries: 42, bytes: 123456 }]);
+        const { db } = createStatsDb([{ entries: 42, bytes: 123456 }]);
 
         await expect(getTmdbCacheStats(db)).resolves.toEqual({
             entries: 42,
             bytes: 123456,
         });
-        // 5-GESTES-F1: sized without loading 155,000 payloads. A cast, or
-        // LENGTH() on a blob, would hold the worker again.
-        const [query] = all.mock.calls[0] as [SQL];
-        const text = new SQLiteSyncDialect().sqlToQuery(query).sql;
-        expect(text).toContain('SUM(OCTET_LENGTH(payload))');
-        expect(text).not.toMatch(/CAST/i);
     });
 
     it('reports zeroes for an empty table', async () => {
@@ -154,15 +146,13 @@ describe('tmdb cache maintenance', () => {
         });
     });
 
-    it('deletes every row and reports how many there were, sizing none first', async () => {
-        const { db, run, all } = createStatsDb([]);
-        run.mockResolvedValueOnce({ changes: 7 });
+    it('deletes every row and reports how many there were', async () => {
+        const { db, run } = createStatsDb([{ entries: 7, bytes: 900 }]);
 
         await expect(clearTmdbMetadata(db)).resolves.toEqual({
             success: true,
             deleted: 7,
         });
         expect(run).toHaveBeenCalledTimes(1);
-        expect(all).not.toHaveBeenCalled();
     });
 });

@@ -3,18 +3,16 @@ package fr.aurora.telephone.backend;
 import java.io.IOException;
 import java.nio.charset.Charset;
 import java.util.HashMap;
-import java.util.Locale;
 import java.util.Map;
 import java.util.regex.Pattern;
 
 /**
- * Serves the bundled IPTVnator PWA (the {@code www/} directory of the build)
- * with the three adjustments the shell needs:
+ * Serves Aurora's bundled page (the {@code www/} directory of the build)
+ * with the three adjustments the app needs:
  * <ul>
- *   <li>{@code index.html} loads {@code tvshell/tv.js} before the Angular
- *       bundle (same origin, so the app's CSP allows it), gets a fixed layout
- *       viewport width so the desktop layout is used on the TV, and a base
- *       href of {@code /};</li>
+ *   <li>{@code index.html} loads {@code tvshell/phone.js} before the Angular
+ *       bundle (same origin, so the page's CSP allows it), and gets a base
+ *       href of {@code /}; its own viewport stays, a phone's;</li>
  *   <li>{@code assets/app-config.js} points the PWA at the embedded backend;</li>
  *   <li>the Angular service worker is not served (the bundle ships inside the
  *       APK; caching would only make updates stale).</li>
@@ -75,22 +73,10 @@ public class ShellSite {
 
     private final AssetSource assets;
     private final String backendUrl;
-    private volatile int layoutWidth;
-    /** Screen width in CSS px at scale 1 (Android dp); 0 when unknown, then the WebView picks the scale. */
-    private volatile int screenWidth;
 
-    public ShellSite(AssetSource assets, String backendUrl, int layoutWidth) {
+    public ShellSite(AssetSource assets, String backendUrl) {
         this.assets = assets;
         this.backendUrl = backendUrl;
-        this.layoutWidth = layoutWidth;
-    }
-
-    public void setLayoutWidth(int layoutWidth) {
-        this.layoutWidth = layoutWidth;
-    }
-
-    public void setScreenWidth(int screenWidth) {
-        this.screenWidth = screenWidth;
     }
 
     public static String mimeFor(String path) {
@@ -111,9 +97,9 @@ public class ShellSite {
         if (hash >= 0) path = path.substring(0, hash);
         if (path.contains("..")) return text(403, "forbidden");
 
-        if (path.equals("/tvshell/tv.js")) {
-            byte[] js = assets.read("tvshell/tv.js");
-            if (js == null) return text(404, "tv.js missing");
+        if (path.equals("/tvshell/phone.js")) {
+            byte[] js = assets.read("tvshell/phone.js");
+            if (js == null) return text(404, "phone.js missing");
             return new Resource(200, MIME.get("js"), js, "no-store");
         }
         if (path.equals("/tvshell/THIRD-PARTY-NOTICES.txt")) {
@@ -135,7 +121,7 @@ public class ShellSite {
             // SPA fallback: every unknown route is the app itself.
             byte[] index = assets.read("www/index.html");
             if (index == null) return text(503, "Aurora web app is missing from the APK (www/index.html)");
-            return new Resource(200, MIME.get("html"), injectTvLayer(new String(index, UTF8), layoutWidth, screenWidth).getBytes(UTF8), "no-store");
+            return new Resource(200, MIME.get("html"), injectPhoneLayer(new String(index, UTF8)).getBytes(UTF8), "no-store");
         }
         String cache = HASHED_FILE.matcher(path).matches() ? "public, max-age=31536000, immutable" : "no-store";
         return new Resource(200, mimeFor(relative), data, cache);
@@ -145,33 +131,15 @@ public class ShellSite {
         return new Resource(status, "text/plain; charset=utf-8", message.getBytes(UTF8), "no-store");
     }
 
-    /** Same transformation as devserver/server.mjs injectTvLayer() (which never knows the screen width). */
-    public static String injectTvLayer(String html, int layoutWidth) {
-        return injectTvLayer(html, layoutWidth, 0);
-    }
-
-    /**
-     * Viewport for a layout of {@code layoutWidth} CSS px on a screen of {@code screenWidth} CSS px:
-     * the scale is pinned explicitly (960 px screen, 1280 px layout: 0.75) because the WebView's
-     * own "overview mode" fit is not reliable on every device. Unknown screen: width only.
-     */
-    public static String viewport(int layoutWidth, int screenWidth) {
-        if (screenWidth <= 0 || layoutWidth <= 0) return "width=" + layoutWidth;
-        String scale = String.format(Locale.ROOT, "%.4f", screenWidth / (double) layoutWidth);
-        if (scale.indexOf('.') >= 0) scale = scale.replaceAll("0+$", "").replaceAll("\\.$", "");
-        return "width=" + layoutWidth + ", initial-scale=" + scale + ", minimum-scale=" + scale + ", maximum-scale=" + scale;
-    }
-
-    public static String injectTvLayer(String html, int layoutWidth, int screenWidth) {
+    /** Same transformation as devserver/server.mjs injectPhoneLayer(). */
+    static String injectPhoneLayer(String html) {
         html = html.replaceFirst("<base href=\"[^\"]*\"\\s*/?>", "<base href=\"/\">");
-        html = html.replaceFirst("<meta name=\"viewport\"[^>]*>",
-            "<meta name=\"viewport\" content=\"" + viewport(layoutWidth, screenWidth) + "\">");
         String marker = "<script src=\"assets/app-config.js\"";
         int at = html.indexOf(marker);
         if (at >= 0) {
-            html = html.substring(0, at) + "<script src=\"tvshell/tv.js\" defer></script>\n        " + html.substring(at);
+            html = html.substring(0, at) + "<script src=\"tvshell/phone.js\" defer></script>\n        " + html.substring(at);
         } else {
-            html = html.replaceFirst("</head>", "<script src=\"tvshell/tv.js\" defer></script></head>");
+            html = html.replaceFirst("</head>", "<script src=\"tvshell/phone.js\" defer></script></head>");
         }
         return html;
     }

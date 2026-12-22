@@ -4,7 +4,6 @@ import android.content.Context;
 import android.content.res.AssetManager;
 import android.util.Log;
 
-import fr.aurora.telephone.Prefs;
 import fr.aurora.telephone.ShellApp;
 import fr.aurora.telephone.backend.DiagnosticRedactor;
 import fr.aurora.telephone.backend.ShellSite;
@@ -28,7 +27,7 @@ import fi.iki.elonen.NanoHTTPD;
  *   <li>{@code /api/*} → the embedded web backend ({@link WebBackend});</li>
  *   <li>everything else → the bundled PWA ({@link ShellSite}) from the APK assets.</li>
  * </ul>
- * Bound to 127.0.0.1 only. The port is fixed per device (see {@link Prefs})
+ * Bound to 127.0.0.1 only. The port is fixed per device (see {@link fr.aurora.telephone.Prefs})
  * because the web app's storage (IndexedDB, localStorage) belongs to the origin.
  */
 public final class TvShellServer extends NanoHTTPD {
@@ -41,7 +40,7 @@ public final class TvShellServer extends NanoHTTPD {
     private static final long MAX_API_BODY_BYTES = 16 * 1024;
     private static final Charset UTF8 = Charset.forName("UTF-8");
 
-    public TvShellServer(Context context, Prefs prefs, int port) {
+    public TvShellServer(Context context, int port) {
         super("127.0.0.1", port);
         this.port = port;
         this.assets = context.getApplicationContext().getAssets();
@@ -50,7 +49,7 @@ public final class TvShellServer extends NanoHTTPD {
             public byte[] read(String relativePath) throws IOException {
                 return readAsset(relativePath);
             }
-        }, "/api", prefs.layoutWidth());
+        }, "/api");
         this.backend = new WebBackend(new AndroidHttpFetcher(), "/api");
         setAsyncRunner(new DefaultAsyncRunner() {
             @Override
@@ -94,15 +93,6 @@ public final class TvShellServer extends NanoHTTPD {
 
     public int port() {
         return port;
-    }
-
-    public void setLayoutWidth(int width) {
-        site.setLayoutWidth(width);
-    }
-
-    /** Screen width in CSS px (Android dp), so index.html can pin the page scale. */
-    public void setScreenWidth(int cssWidth) {
-        site.setScreenWidth(cssWidth);
     }
 
     private byte[] readAsset(String relativePath) throws IOException {

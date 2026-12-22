@@ -60,37 +60,20 @@ OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISE
 OF THE POSSIBILITY OF SUCH DAMAGE.
 
 
-3. Android Open Source Project - FocusFinder (Apache License 2.0)
------------------------------------------------------------------
+3. AndroidX - Apache License 2.0
+--------------------------------
 
-The directional focus search in tvshell/tv.js is a JavaScript port of
-frameworks/base/core/java/android/view/FocusFinder.java.
+- Activity 1.13.1 (androidx.activity:activity)
+- Media3 Session 1.11.0 (androidx.media3:media3-session)
+- WebKit 1.18.0 (androidx.webkit:webkit)
 
-Copyright (C) 2007 The Android Open Source Project
-
-Licensed under the Apache License, Version 2.0 (the "License"); you may not
-use this file except in compliance with the License. You may obtain a copy of
-the License at
-
-    http://www.apache.org/licenses/LICENSE-2.0
-
-Unless required by applicable law or agreed to in writing, software
-distributed under the License is distributed on an "AS IS" BASIS, WITHOUT
-WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied. See the
-License for the specific language governing permissions and limitations under
-the License. The port is a modified translation of the original Java.
+They and their AndroidX dependencies are from the Android Open Source Project,
+the Kotlin standard library and coroutines they use from JetBrains s.r.o. and the
+Kotlin contributors, Guava from Google, the JSpecify annotations from the JSpecify
+authors. The license text ships alongside this notice in APACHE-2.0.txt.
 
 
-4. AndroidX WebKit 1.13.0 (androidx.webkit:webkit) - Apache License 2.0
------------------------------------------------------------------------
-
-AndroidX WebKit and its AndroidX dependencies are from the Android Open Source
-Project, the Kotlin standard library they use from JetBrains s.r.o. and the
-Kotlin contributors, the JSpecify annotations from the JSpecify authors. The
-license text ships alongside this notice in APACHE-2.0.txt.
-
-
-5. The web page
+4. The web page
 ---------------
 
 The bundled web page ships its own dependency licenses at /3rdpartylicenses.txt.

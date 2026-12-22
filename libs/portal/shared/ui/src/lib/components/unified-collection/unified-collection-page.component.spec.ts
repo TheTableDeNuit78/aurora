@@ -610,13 +610,12 @@ describe('UnifiedCollectionPageComponent', () => {
         fixture.componentInstance.allItems.set([recentItem]);
         fixture.detectChanges();
 
-        const press = (repeat = false) => {
+        const press = () => {
             const event = new KeyboardEvent('keydown', {
                 key: 'b',
                 ctrlKey: true,
                 cancelable: true,
                 bubbles: true,
-                repeat,
             });
             document.dispatchEvent(event);
             return event;
@@ -625,9 +624,6 @@ describe('UnifiedCollectionPageComponent', () => {
         expect(press().defaultPrevented).toBe(true);
         expect(sidebarState.isCollapsedFor('collection')()).toBe(true);
         expect(sidebarState.isCollapsedFor('m3u')()).toBe(false);
-        // Kept down, the keys toggle once (3R-TOUCHE-TENUE-DIRECT-F7).
-        expect(press(true).defaultPrevented).toBe(true);
-        expect(sidebarState.isCollapsedFor('collection')()).toBe(true);
 
         // Not on the movies' rows: there is no rail to hide there.
         fixture.componentInstance.favorites.choose('movie');

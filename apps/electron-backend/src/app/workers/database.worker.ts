@@ -34,7 +34,6 @@ import type {
     DbWorkerRequestMessage,
 } from './database-worker.types';
 import {
-    DB_LONG_READ_OPERATIONS,
     DB_OPERATION_NAMES,
     DB_OPERATION_PHASES,
 } from './database-worker.types';
@@ -65,13 +64,10 @@ import {
     searchContent,
 } from '../database/operations/content.operations';
 import {
-    getPhoneCatalogText,
+    getPhoneCatalogCategories,
+    getPhoneCatalogContent,
     getPhoneRecentlyAdded,
 } from '../database/operations/phone-catalog.operations';
-import {
-    handedOver,
-    type PhoneCatalogText,
-} from '../database/operations/phone-catalog-text';
 import { setContentMetadataIfMissing } from '../database/operations/content-metadata.operations';
 import { titlesToldApartByCountryInPlaylist } from '../database/operations/title-countries.operations';
 import {
@@ -292,11 +288,9 @@ function serializeError(error: unknown) {
     };
 }
 
-/** `memory`: handed over with the message, not copied. */
-function postMessage(message: DbWorkerMessage, memory?: ArrayBuffer[]): void {
+function postMessage(message: DbWorkerMessage): void {
     flushWorkerSqlStatementCount();
-    if (memory) parentPort?.postMessage(message, memory);
-    else parentPort?.postMessage(message);
+    parentPort?.postMessage(message);
 }
 
 function postEvent(requestId: string, event: DbOperationEvent): void {
@@ -493,19 +487,11 @@ async function executeRequest(
     performanceCapture: WorkerPerformanceCapture | null = null
 ) {
     const db = await getWorkerDatabase();
-    // A worker of its own goes once it answered: neither a search nor a list
-    // is asked of it, and a deletion it began would be cut short.
-    if (
-        !(DB_LONG_READ_OPERATIONS as readonly string[]).includes(
-            message.operation
-        )
-    ) {
-        // C144 a: the searches' French names, read once before any search needs them.
-        readFrenchNamesOnce(db);
-        // 3B-SUPPR-COMPTE-BLOQUE: the « Imported Playlist » rows IPTVnator's
-        // position save made, hidden before any list is read, then deleted.
-        placeholderPlaylists.scanOnce(db, getWorkerSqlite);
-    }
+    // C144 a: the searches' French names, read once before any search needs them.
+    readFrenchNamesOnce(db);
+    // 3B-SUPPR-COMPTE-BLOQUE: the « Imported Playlist » rows IPTVnator's
+    // position save made, hidden before any list is read, then deleted.
+    placeholderPlaylists.scanOnce(db, getWorkerSqlite);
 
     switch (message.operation) {
         case 'DB_HAS_CATEGORIES': {
@@ -520,7 +506,16 @@ async function executeRequest(
             const payload = message.payload as {
                 playlistId: string;
                 type: 'live' | 'movies' | 'series';
+                /** The phone's catalog: every row, each marked `fr`. */
+                languageMarks?: boolean;
             };
+            if (payload.languageMarks === true) {
+                return getPhoneCatalogCategories(
+                    db,
+                    payload.playlistId,
+                    payload.type
+                );
+            }
             const capturePhase =
                 createWorkerPerformancePhaseAdapter(performanceCapture);
             return getCategories(
@@ -597,7 +592,16 @@ async function executeRequest(
             const payload = message.payload as {
                 playlistId: string;
                 type: 'live' | 'movie' | 'series';
+                /** The phone's catalog: every row, each marked `fr`. */
+                languageMarks?: boolean;
             };
+            if (payload.languageMarks === true) {
+                return getPhoneCatalogContent(
+                    db,
+                    payload.playlistId,
+                    payload.type
+                );
+            }
             const capturePhase =
                 createWorkerPerformancePhaseAdapter(performanceCapture);
             return getContent(
@@ -1016,16 +1020,6 @@ async function executeRequest(
                 payload.playlistId,
                 payload.entries
             );
-        }
-
-        // The phone's catalog, asked to a worker of its own
-        // (`hosted-catalog-push.ts`): every row, each marked `fr`, as text.
-        case 'DB_PHONE_CATALOG': {
-            const payload = message.payload as {
-                playlistId: string;
-                type: 'live' | 'movie' | 'series';
-            };
-            return getPhoneCatalogText(db, payload.playlistId, payload.type);
         }
 
         // A Firebase read-back wrote titles heard: read again (3R-ECOUTE-TOUT).
@@ -1500,7 +1494,6 @@ async function executeRequest(
                     episodeNumber?: number;
                     positionSeconds: number;
                     durationSeconds?: number;
-                    audioCodec?: string | null;
                     playlistType?:
                         | 'xtream'
                         | 'stalker'
@@ -1592,7 +1585,6 @@ async function executeRequest(
                     episodeNumber?: number;
                     positionSeconds: number;
                     durationSeconds?: number;
-                    audioCodec?: string | null;
                     playlistType?:
                         | 'xtream'
                         | 'stalker'
@@ -1710,21 +1702,16 @@ parentPort.on('message', async (message: DbWorkerIncomingMessage) => {
     })();
 
     if (execution.success) {
-        postMessage(
-            {
-                type: 'response',
-                requestId: message.requestId,
-                success: true,
-                result: execution.result,
-                performance: stampWorkerPerformanceResponsePostedEpoch(
-                    performanceCapture,
-                    execution.performance
-                ),
-            },
-            message.operation === 'DB_PHONE_CATALOG'
-                ? handedOver(execution.result as PhoneCatalogText)
-                : undefined
-        );
+        postMessage({
+            type: 'response',
+            requestId: message.requestId,
+            success: true,
+            result: execution.result,
+            performance: stampWorkerPerformanceResponsePostedEpoch(
+                performanceCapture,
+                execution.performance
+            ),
+        });
     } else {
         console.error(
             loggerLabel,

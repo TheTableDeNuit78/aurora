@@ -4,7 +4,6 @@
 // — 3R-TEL-LECTEUR-VERROU, 3R-TEL-CADENAS-PLEIN-ECRAN-F5) and Direct's
 // (`live-player-phone.scss`, 3R-TEL-LECTEUR-DIRECT-CADENAS-F5). One copy of
 // each rule: the fiches' compiled sheets are the same as before the move.
-@use '../player-controls/phone-notch' as notch;
 
 // The round's fade, named `$name` (a sheet's own keyframes): at the level of
 // a sheet's rules, never inside one.
@@ -46,6 +45,7 @@
         touch-action: none;
         user-select: none;
         -webkit-user-select: none;
+        -webkit-tap-highlight-color: transparent;
         -webkit-touch-callout: none;
     }
 
@@ -64,7 +64,7 @@
         text-align: center;
         white-space: nowrap;
         pointer-events: none;
-        animation: #{$fade-in} 150ms ease-out -16ms both;
+        animation: #{$fade-in} 150ms ease-out both;
     }
 
     .player-shell__lock-round {
@@ -83,6 +83,7 @@
         cursor: pointer;
         pointer-events: auto;
         touch-action: manipulation;
+        -webkit-tap-highlight-color: transparent;
     }
 
     .player-shell__lock-round:active {
@@ -193,7 +194,7 @@
             right: 0;
             display: flex;
             align-items: center;
-            transition: opacity 200ms ease-out -16ms;
+            transition: opacity 200ms ease-out;
         }
 
         .player-shell__fullscreen-top .player-shell__phone-corner {
@@ -219,7 +220,7 @@
 
     @media #{$phone-turned} {
         .player-shell__fullscreen-top {
-            padding: notch.clear(top, 16px) notch.clear(right, 20px) 0 20px;
+            padding: 16px 20px 0;
         }
     }
 }

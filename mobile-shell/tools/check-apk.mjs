@@ -29,7 +29,6 @@ const NEVER = {
 const NOTICES = 'assets/tvshell/THIRD-PARTY-NOTICES.txt';
 const APACHE = 'assets/tvshell/APACHE-2.0.txt';
 const WEB_NOTICES = 'assets/www/3rdpartylicenses.txt';
-const REMOTE_LAYER = 'assets/tvshell/tv.js';
 
 /** Every file of the app, by its path. An APK is a zip. */
 export function readZip(buffer) {
@@ -102,10 +101,8 @@ export function readManifest(text) {
 function judgeManifest(manifest, rights) {
     const refusals = [];
     const id = manifest.attributes.package;
-    const short = (name = '?') =>
-        name.startsWith(`${id}.`) ? name.slice(id.length) : name;
     const named = (nodes) =>
-        nodes.map(({ attributes }) => short(attributes.name));
+        nodes.map(({ attributes }) => attributes.name ?? '?');
     const application = manifest.children.find(
         ({ tag }) => tag === 'application'
     ) ?? { attributes: {}, children: [] };
@@ -143,9 +140,9 @@ function judgeManifest(manifest, rights) {
             attributes.exported === 'true' ||
             (attributes.exported === undefined &&
                 children.some(({ tag }) => tag === 'intent-filter'));
-        if (open && !rights.exported[short(attributes.name)]) {
+        if (open && !rights.exported[attributes.name]) {
             refusals.push(
-                `${short(attributes.name)} est ouvert aux autres apps du téléphone`
+                `${attributes.name} est ouvert aux autres apps du téléphone`
             );
         }
     }
@@ -241,9 +238,6 @@ function judgeNotices(files, licence, gradle) {
         if (!notices.includes(`${version} (${library})`)) {
             refusals.push(`la notice ne dit pas « ${version} (${library}) »`);
         }
-    }
-    if (files.has(REMOTE_LAYER) !== notices.includes('FocusFinder')) {
-        refusals.push('la notice de FocusFinder va avec tv.js, jamais sans');
     }
     for (const path of [APACHE, WEB_NOTICES]) {
         if (!files.get(path)?.length) refusals.push(`${path} manque`);

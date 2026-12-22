@@ -7,8 +7,15 @@ import fr.aurora.telephone.backend.Json;
 
 import java.util.List;
 
-/** Dispatches messages from the trusted main frame on the UI thread. */
+/**
+ * Reads the page's orders ({@code AuroraPhone.tell(order, …)}, phone.js), on the UI thread. Only the
+ * app's own page, in its main frame, gets here (MainActivity.makePage). The activity carries out the few
+ * below; any other goes to the parts ({@link PhonePart#onOrder}), so a new order changes nothing here.
+ */
 final class TvShellBridge {
+    /** Room for a copy of the page's settings, not for a page gone wrong. */
+    private static final int MAX_LENGTH = 4 * 1024 * 1024;
+
     private final MainActivity activity;
 
     TvShellBridge(MainActivity activity) {
@@ -16,7 +23,7 @@ final class TvShellBridge {
     }
 
     void receive(String message) {
-        if (message == null || message.length() > 64 * 1024) return;
+        if (message == null || message.length() > MAX_LENGTH) return;
         Object parsed;
         try {
             parsed = Json.parse(message);
@@ -24,48 +31,36 @@ final class TvShellBridge {
             return;
         }
         if (!(parsed instanceof List<?>)) return;
-        List<?> args = (List<?>) parsed;
-        String command = stringAt(args, 0);
-        if (command == null) return;
-        switch (command) {
+        List<?> said = (List<?>) parsed;
+        if (said.isEmpty() || !(said.get(0) instanceof String)) return;
+        String order = (String) said.get(0);
+        List<?> args = said.subList(1, said.size());
+        Object first = args.isEmpty() ? null : args.get(0);
+        switch (order) {
             case "onReady":
                 Log.i(ShellApp.TAG, "web app ready");
                 activity.onWebAppReady();
                 break;
-            case "openExternal":
-            case "onUrlCopied":
-            case "onPlaybackError":
-                String url = stringAt(args, 1);
-                String title = stringAt(args, 2);
-                if (url == null || title == null) return;
-                if (command.equals("openExternal")) activity.openExternal(url, title);
-                else activity.offerExternal(url, title, command.equals("onPlaybackError"));
+            case "quiet":
+                if (first instanceof Number) activity.onQuiet(((Number) first).intValue());
                 break;
             case "setKeepScreenOn":
-                if (args.size() > 1 && args.get(1) instanceof Boolean) {
-                    activity.setKeepScreenOn((Boolean) args.get(1));
-                }
+                if (first instanceof Boolean) activity.onPlaying((Boolean) first);
                 break;
-            case "exitApp":
-                activity.finishAffinity();
-                break;
-            case "showExitHint":
-                activity.showExitHint();
+            case "openExternal":
+            case "onPlaybackError":
+                if (args.size() < 2 || !(first instanceof String) || !(args.get(1) instanceof String)) return;
+                if (order.equals("openExternal")) activity.openExternal((String) first, (String) args.get(1));
+                else activity.offerExternal((String) first, (String) args.get(1));
                 break;
             case "toast":
-                String text = stringAt(args, 1);
-                if (text != null) activity.toast(text);
-                break;
-            case "showKeyboard":
-                activity.showKeyboard();
+                if (first instanceof String) activity.toast((String) first);
                 break;
             case "openSettings":
                 activity.openSettings();
                 break;
+            default:
+                activity.onOrder(order, args);
         }
-    }
-
-    private static String stringAt(List<?> args, int index) {
-        return index < args.size() && args.get(index) instanceof String ? (String) args.get(index) : null;
     }
 }

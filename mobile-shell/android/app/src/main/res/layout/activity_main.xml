@@ -5,8 +5,12 @@
     android:layout_height="match_parent"
     android:background="@color/aurora_page">
 
-    <!-- The WebView is created in code and inserted first (MainActivity.onCreate): inflating one
-         while the system WebView is being updated would throw before the error panel can show. -->
+    <!-- The page: its WebView is created in code (MainActivity.makePage), since inflating one while the
+         system WebView is being updated would throw before the error panel can show. -->
+    <FrameLayout
+        android:id="@+id/page"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent" />
 
     <!-- Covers the page until it reports its first render. The very picture of Android's start screen
          (theme), which hands over to it: same colour, same logo, 288 dp as Android draws it. Hence no

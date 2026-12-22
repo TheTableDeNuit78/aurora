@@ -137,7 +137,6 @@ export * from './lib/aurora-catalog';
 export * from './lib/aurora-recent';
 export * from './lib/shared-app-settings';
 export * from './lib/aurora-tv';
-export * from './lib/phone-app';
 
 export { sourceIdentity } from './lib/playlist-source-identity.util';
 

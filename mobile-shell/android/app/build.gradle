@@ -17,7 +17,9 @@ android {
     buildToolsVersion '36.0.0'
 
     defaultConfig {
-        applicationId 'fr.aurora.telephone'
+        // What the phone and each site see (Hugo, 22 Dec 2026). Never changed again: it would be another
+        // app, empty. The code keeps a name of its own, the namespace above.
+        applicationId 'aurora.app'
         // Android 14, the version the phone it is made for came out with (Galaxy A55, now on 17): one way of
         // doing each thing, and an up-to-date web engine. An older phone is refused by Android itself.
         minSdk 34
@@ -101,7 +103,11 @@ tasks.matching { it.name == 'preReleaseBuild' }.configureEach { dependsOn 'requi
 
 dependencies {
     implementation project(':backend')
-    implementation 'androidx.webkit:webkit:1.13.0'
+    implementation project(':decodertest')
+    implementation 'androidx.activity:activity:1.13.1'
+    // Never another version of Media3: :decodertest's own decoder is built for this one alone.
+    implementation 'androidx.media3:media3-session:1.11.0'
+    implementation 'androidx.webkit:webkit:1.18.0'
     // Last published NanoHTTPD. Known advisories do not apply: CVE-2020-13697 is in
     // RouterNanoHTTPD (nanolets, not used); CVE-2022-21230 concerns temp files in a shared
     // java.io.tmpdir, which on Android is the app-private cache dir. Request bodies are

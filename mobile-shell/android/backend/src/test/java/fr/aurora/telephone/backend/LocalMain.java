@@ -22,7 +22,7 @@ import com.sun.net.httpserver.HttpServer;
  * Playwright tests can exercise the exact code the APK ships (minus NanoHTTPD
  * and Android). Not part of the app.
  *
- *   java -cp ... fr.aurora.telephone.backend.LocalMain --www dist/apps/web --tv tv.js [--port 43332]
+ *   java -cp ... fr.aurora.telephone.backend.LocalMain --www dist/apps/web --phone phone.js [--port 43332]
  */
 public final class LocalMain {
 
@@ -33,24 +33,24 @@ public final class LocalMain {
 
     public static void main(String[] args) throws IOException {
         String www = null;
-        String tv = null;
+        String phone = null;
         int port = 43332;
         for (int i = 0; i + 1 < args.length; i += 2) {
             if (args[i].equals("--www")) www = args[i + 1];
-            else if (args[i].equals("--tv")) tv = args[i + 1];
+            else if (args[i].equals("--phone")) phone = args[i + 1];
             else if (args[i].equals("--port")) port = Integer.parseInt(args[i + 1]);
         }
-        if (www == null || tv == null) {
-            System.err.println("usage: LocalMain --www <dir> --tv <tv.js> [--port 43332]");
+        if (www == null || phone == null) {
+            System.err.println("usage: LocalMain --www <dir> --phone <phone.js> [--port 43332]");
             System.exit(2);
         }
         final File wwwDir = new File(www);
-        final File tvFile = new File(tv);
+        final File phoneFile = new File(phone);
         ShellSite site = new ShellSite(new ShellSite.AssetSource() {
             @Override
             public byte[] read(String relativePath) throws IOException {
                 File file;
-                if (relativePath.equals("tvshell/tv.js")) file = tvFile;
+                if (relativePath.equals("tvshell/phone.js")) file = phoneFile;
                 else if (relativePath.startsWith("www/")) file = new File(wwwDir, relativePath.substring(4));
                 else return null;
                 if (!file.isFile()) return null;
@@ -65,7 +65,7 @@ public final class LocalMain {
                     in.close();
                 }
             }
-        }, "/api", 1280);
+        }, "/api");
         final WebBackend backend = new WebBackend(new HttpFetcher(), "/api");
         final ShellSite finalSite = site;
 

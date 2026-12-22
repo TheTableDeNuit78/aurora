@@ -6,7 +6,9 @@ import { fileURLToPath } from 'node:url';
 
 const ANDROID = fileURLToPath(new URL('../android/', import.meta.url));
 const MAIN = `${ANDROID}app/src/main/`;
-const APP_ID = 'fr.aurora.telephone';
+/** What the phone calls the app; the code keeps a name of its own. */
+const APP_ID = 'aurora.app';
+const CODE = 'fr.aurora.telephone';
 const read = (path) =>
     readFileSync(path, 'utf8').replace(/<!--[\s\S]*?-->/g, '');
 const manifest = read(`${MAIN}AndroidManifest.xml`);
@@ -43,29 +45,111 @@ test('declares a phone app, not a TV app', () => {
         manifest,
         /hardware\.touchscreen"\s+android:required="false"/
     );
+    assert.match(
+        manifest,
+        /hardware\.touchscreen"\s+android:required="true"/
+    );
     assert.match(manifest, /android\.intent\.category\.LAUNCHER/);
 });
 
-test('asks for the network alone', () => {
-    const asked = [
-        ...manifest.matchAll(/<uses-permission\s+android:name="([^"]+)"/g),
+test('asks for the network and its media buttons, and stays able to sleep', () => {
+    const rights = [...manifest.matchAll(/<uses-permission\s[^>]*>/g)].map(
+        ([tag]) => ({
+            name: /android:name="([^"]+)"/.exec(tag)[1],
+            removed: tag.includes('tools:node="remove"'),
+        })
+    );
+    const names = (removed) =>
+        rights
+            .filter((right) => right.removed === removed)
+            .map(({ name }) => name.replace('android.permission.', ''))
+            .sort();
+    assert.deepEqual(names(false), [
+        'ACCESS_NETWORK_STATE',
+        'FOREGROUND_SERVICE',
+        'FOREGROUND_SERVICE_MEDIA_PLAYBACK',
+        'INTERNET',
+    ]);
+    // Media3's player brings it along.
+    assert.deepEqual(names(true), ['WAKE_LOCK']);
+});
+
+/** The one tag of this name: `<service … android:name=".ui.X" … >`. */
+const declared = (tag, name) => {
+    const found = [
+        ...manifest.matchAll(new RegExp(`<${tag}\\s[^>]*>`, 'g')),
+    ].filter(([text]) => text.includes(`android:name="${name}"`));
+    assert.equal(found.length, 1, `${tag} ${name}`);
+    return found[0][0];
+};
+
+test('opens to other apps by its icon alone', () => {
+    const open = [
+        ...manifest.matchAll(/<[\w-]+\s[^>]*android:exported="true"/g),
     ];
-    assert.deepEqual(
-        asked.map((match) => match[1]).sort(),
-        [
-            'android.permission.ACCESS_NETWORK_STATE',
-            'android.permission.INTERNET',
-        ]
+    assert.equal(open.length, 1);
+    assert.match(declared('activity', '.ui.MainActivity'), /exported="true"/);
+
+    const service = declared('service', '.ui.MediaButtonsService');
+    assert.match(service, /android:foregroundServiceType="mediaPlayback"/);
+    const space = declared('activity-alias', '.ui.ManageSpace');
+    assert.match(space, /android:targetActivity="\.ui\.MainActivity"/);
+    assert.match(manifest, /android:manageSpaceActivity="\.ui\.ManageSpace"/);
+});
+
+test('stands upright, floats, and no change of the phone makes the page again', () => {
+    const main = declared('activity', '.ui.MainActivity');
+    assert.match(main, /android:screenOrientation="portrait"/);
+    assert.match(main, /android:supportsPictureInPicture="true"/);
+    assert.doesNotMatch(main, /adjustPan/);
+    const kept = /android:configChanges="([^"]+)"/.exec(main)[1].split('|');
+    for (const change of [
+        'orientation',
+        'screenSize',
+        'smallestScreenSize',
+        'screenLayout',
+        'density',
+        'uiMode',
+        'fontScale',
+        'fontWeightAdjustment',
+        'colorMode',
+        'layoutDirection',
+        'locale',
+        'keyboard',
+        'keyboardHidden',
+        'navigation',
+        'touchscreen',
+    ]) {
+        assert.ok(kept.includes(change), change);
+    }
+});
+
+test('plain http stays allowed, by the setting that lasts', () => {
+    assert.doesNotMatch(manifest, /usesCleartextTraffic/);
+    assert.match(
+        manifest,
+        /android:networkSecurityConfig="@xml\/network_security_config"/
+    );
+    assert.match(
+        read(`${MAIN}res/xml/network_security_config.xml`),
+        /<base-config cleartextTrafficPermitted="true" \/>/
+    );
+});
+
+test('Android sends Google no figures about the page', () => {
+    assert.match(
+        declared('meta-data', 'android.webkit.WebView.MetricsOptOut'),
+        /android:value="true"/
     );
 });
 
 test('one identifier, the same everywhere, and nothing says what the app is', () => {
     const gradle = read(`${ANDROID}app/build.gradle`);
-    assert.ok(gradle.includes(`namespace '${APP_ID}'`));
+    assert.ok(gradle.includes(`namespace '${CODE}'`));
     assert.ok(gradle.includes(`applicationId '${APP_ID}'`));
     assert.doesNotMatch(APP_ID, /iptv/i);
 
-    const folder = `/java/${APP_ID.replaceAll('.', '/')}`;
+    const folder = `/java/${CODE.replaceAll('.', '/')}`;
     const sources = files(ANDROID).filter((file) => file.endsWith('.java'));
     assert.ok(sources.length > 30, `${sources.length} Java files`);
     for (const file of sources) {
@@ -134,17 +218,44 @@ test('made for Android 16, one chip, without the code nothing calls', () => {
     assert.match(gradle, /^\s*shrinkResources true\s*$/m);
 });
 
-test('Back reaches the page as long as it comes as a key', () => {
-    // An app made for Android 16 gets no Back key without this attribute.
-    const activity = files(MAIN).find((file) =>
-        file.endsWith('/MainActivity.java')
-    );
-    assert.equal(
-        /android:enableOnBackInvokedCallback="false"/.test(manifest),
-        /KEYCODE_BACK/.test(readFileSync(activity, 'utf8'))
-    );
+test('nothing of the TV is left: its width, its remote, its keys', () => {
+    for (const file of ['res/drawable/banner.png', 'assets/tvshell/tv.js']) {
+        assert.ok(!existsSync(`${MAIN}${file}`), file);
+    }
+    const left =
+        /layoutWidth|setting_width|setScreenWidth|\btv\.js|__tvShell|FocusFinder|KEYCODE_(DPAD|BACK|MENU)|enableOnBackInvokedCallback/i;
+    const sources = [
+        ...files(ANDROID).filter(
+            (file) =>
+                /\/src\/.*\.(java|xml|js|txt)$/.test(file) &&
+                !file.includes('/assets/www/')
+        ),
+        fileURLToPath(new URL('../devserver/server.mjs', import.meta.url)),
+    ];
+    assert.ok(sources.length > 40, `${sources.length} files`);
+    for (const file of sources) {
+        assert.doesNotMatch(readFileSync(file, 'utf8'), left, file);
+    }
 });
 
-test('the TV banner is gone', () => {
-    assert.ok(!existsSync(`${MAIN}res/drawable/banner.png`));
+test('MainActivity calls every part', () => {
+    const sources = files(`${MAIN}java`).map((file) => read(file));
+    const parts = sources.flatMap(
+        (source) => /class (\w+) extends PhonePart/.exec(source)?.[1] ?? []
+    );
+    assert.ok(parts.length > 8, parts.join(', '));
+    const activity = sources.find((source) =>
+        source.includes('class MainActivity ')
+    );
+    const list = /List<PhonePart> parts = ([\s\S]*?);/.exec(activity)[1];
+    for (const part of parts) {
+        const field = new RegExp(`(\\w+) = new ${part}\\(this\\);`).exec(
+            activity
+        )?.[1];
+        assert.match(
+            list,
+            new RegExp(`new ${part}\\(this\\)|\\b${field}\\b`),
+            part
+        );
+    }
 });

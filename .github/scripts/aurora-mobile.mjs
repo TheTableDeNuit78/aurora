@@ -182,12 +182,23 @@ async function telephone(serie) {
         numero: () => Number(/versionCode=(\d+)/.exec(adb('shell', 'dumpsys', 'package', id))?.[1]),
         /** Les mots écrits à l'écran, avec leur place. */
         mots() {
-            adb('shell', 'uiautomator', 'dump', '/data/local/tmp/ui.xml');
+            adb('shell', 'rm -f /data/local/tmp/ui.xml; uiautomator dump /data/local/tmp/ui.xml');
             const vus = [...adb('shell', 'cat', '/data/local/tmp/ui.xml').matchAll(/<node [^>]*>/g)].map(([n]) => ({
                 mot: / text="([^"]+)"/.exec(n)?.[1] ?? / content-desc="([^"]+)"/.exec(n)?.[1],
                 place: /bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"/.exec(n)?.slice(1).map(Number),
             }));
             return vus.filter((v) => v.mot && v.place);
+        },
+        /** Attend un mot à l'écran et le touche ; faux s'il n'est pas venu. */
+        async toucher(mot, limite = 12000) {
+            for (const fin = Date.now() + limite; Date.now() < fin; await attendre(300)) {
+                // Android met parfois ses boutons en capitales
+                const place = this.mots().find((m) => m.mot.toLowerCase() === mot.toLowerCase())?.place;
+                if (!place) continue;
+                adb('shell', 'input', 'tap', String((place[0] + place[2]) / 2), String((place[1] + place[3]) / 2));
+                return true;
+            }
+            return false;
         },
         /** La page de l'app, une fois montrée. */
         async avecLaPage(corps) {
@@ -236,7 +247,9 @@ const vrai = (c, m) => {
 
 // 9 annotations justes : le téléphone, la pose, l'ouverture, le réglage, les quatre essais du modèle, l'écran d'erreur
 async function essayer(serie) {
-    const { adb, id, codes, lancer, fermer, poser, numero, mots, avecLaPage, photo, essai } = await telephone(serie);
+    const tel = await telephone(serie);
+    const { adb, id, codes, lancer, fermer, poser, numero, avecLaPage, photo, essai } = tel;
+    const mots = () => tel.mots();
     dire(
         'notice',
         'Mobile le téléphone simulé',
@@ -259,8 +272,12 @@ async function essayer(serie) {
     const [large, haut] = (/(\d+)x(\d+)/.exec(adb('shell', 'wm', 'size')) ?? [0, 1080, 2400]).slice(1).map(Number);
     adb('shell', 'input', 'keyevent', 'HOME');
     await attendre(1500);
-    adb('shell', 'input', 'swipe', `${large / 2}`, `${Math.round(haut * 0.8)}`, `${large / 2}`, `${Math.round(haut * 0.15)}`, '150');
+    adb('shell', 'am', 'start', '-a', 'android.intent.action.ALL_APPS');
     await attendre(2000);
+    if (!mots().some((m) => m.mot === 'Aurora')) {
+        adb('shell', 'input', 'swipe', `${large / 2}`, `${Math.round(haut * 0.93)}`, `${large / 2}`, `${Math.round(haut * 0.15)}`, '400');
+        await attendre(2000);
+    }
     await photo('icône', mots().find((m) => m.mot === 'Aurora')?.place);
     adb('shell', 'input', 'keyevent', 'HOME');
     await attendre(1000);
@@ -273,6 +290,10 @@ async function essayer(serie) {
         return r.split('\n').filter((l) => /Time|State/.test(l)).join(' ; ');
     });
     await photo('ouverture');
+    if (await tel.toucher('Got it', 5000)) {
+        await attendre(1500);
+        await photo('la page');
+    }
     // l'écran de départ : l'app fermée, relancée sans attendre, vue aussitôt
     fermer();
     await attendre(1000);
@@ -299,9 +320,12 @@ async function essayer(serie) {
         adb('shell', `cat /data/local/tmp/tvshell.xml > ${prefs}`);
         vrai(/webDebug/.test(adb('shell', 'cat', prefs)), 'le réglage ne s’est pas écrit');
         lancer('-W');
-        return avecLaPage(async (page) =>
-            JSON.stringify(await page.evaluate(() => ({ adresse: location.href, titre: document.title, largeur: innerWidth, hauteur: innerHeight, points: devicePixelRatio, langue: navigator.language, identite: navigator.userAgent, texte: document.body.innerText.slice(0, 400) })), null, 1)
-        );
+        return avecLaPage(async (page) => {
+            const vue = await page.evaluate(() => ({ adresse: location.href, titre: document.title, largeur: innerWidth, hauteur: innerHeight, points: devicePixelRatio, langue: navigator.language, identite: navigator.userAgent, texte: document.body.innerText.slice(0, 400) }));
+            const dit = JSON.stringify(vue, null, 1);
+            vrai(vue.largeur >= 320 && vue.largeur <= 480, `la page n’a pas la largeur d’un téléphone : ${dit}`);
+            return dit;
+        });
     });
 
     // 3. les quatre essais du modèle, tels qu'écrits dans le dossier de l'app
@@ -312,28 +336,39 @@ async function essayer(serie) {
         fermer();
         await attendre(500);
         const avantLui = tombes;
-        await etape(f, `timeout 240 node ${APP}/tests/${f} ${serie}`, { vitale: false, dit: lignes(/^PASS/) });
+        await etape(f, `timeout 240 node ${APP}/tests/${f} ${serie}`, { vitale: false, env: { SHOTS: path.resolve(VUES) }, dit: lignes(/^PASS/) });
         if (tombes > avantLui) await photo(f.replace(/\.mjs$/, ''));
     }
 
-    // 4. l'écran d'erreur : le moteur de la page coupé, l'app n'a plus rien pour s'afficher ; puis remis
+    // 4. l'écran d'erreur, pour de vrai : les cinq ports de l'app pris par d'autres ; puis rendus, et « Réessayer » ouvre la page.
+    // Couper le moteur de la page ne sert à rien : Android le rallume seul (vu le 22 déc. 2026, la page derrière le panneau).
     await essai('écran d’erreur', async () => {
-        const moteur = /Current WebView package \(name, version\): \(([\w.]+),/.exec(adb('shell', 'dumpsys', 'webviewupdate'))?.[1];
-        vrai(moteur, 'le moteur de la page ne se lit pas');
+        const textes = readFileSync(path.join(APP, 'android/app/src/main/res/values/strings.xml'), 'utf8');
+        const texte = (nom) => {
+            const m = new RegExp(`name="${nom}">([^<]*)<`).exec(textes)?.[1];
+            vrai(m, `le texte ${nom} n’est plus dans strings.xml`);
+            return m.replace(/\\u([0-9a-fA-F]{4})/g, (_, h) => String.fromCharCode(parseInt(h, 16))).replace(/\\(.)/g, '$1');
+        };
+        const voulus = ['load_error_title', 'server_error'].map(texte);
         fermer();
-        const coupe = adb('shell', 'pm', 'disable-user', '--user', '0', moteur);
+        adb('reverse', '--remove-all');
+        const pris = [43330, 43331, 43332, 43333, 43334].map((p) => adb('reverse', `tcp:${p}`, 'tcp:9'));
         try {
-            await attendre(1500);
             lancer('-W');
-            await attendre(4000);
+            let vus = [];
+            for (const fin = Date.now() + 25000; Date.now() < fin; await attendre(500)) {
+                vus = mots().map((m) => m.mot);
+                if (voulus.every((v) => vus.some((x) => x.includes(v)))) break;
+            }
             await photo('écran d’erreur');
-            const vus = mots().map((m) => m.mot);
-            vrai(vus.length, `aucun mot à l’écran ; ${coupe}`);
-            return vus.join(' | ').slice(0, 900);
+            vrai(voulus.every((v) => vus.some((x) => x.includes(v))), `attendu : ${voulus.join(' | ')}\nlu : ${vus.join(' | ').slice(0, 900)}\nports : ${pris.join(' ')}`);
+            adb('reverse', '--remove-all');
+            vrai(await tel.toucher(texte('retry')), 'le bouton « Réessayer » ne se trouve pas');
+            const adresse = await avecLaPage((page) => page.evaluate(() => location.origin));
+            return `${vus.join(' | ').slice(0, 900)}\nles ports rendus, « Réessayer » : la page s’ouvre sur ${adresse}`;
         } finally {
-            adb('shell', 'pm', 'enable', moteur);
+            adb('reverse', '--remove-all');
             fermer();
-            await attendre(3000);
         }
     });
     return tombes ? 1 : 0;

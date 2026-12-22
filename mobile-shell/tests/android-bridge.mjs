@@ -14,9 +14,9 @@ const activity = () => adb('shell', 'dumpsys', 'activity', 'activities').split('
 const device = (await _android.devices({ omitDriverInstall: true })).find((value) => value.serial() === serial);
 assert.ok(device, 'Emulator was not found.');
 try {
-    adb('shell', 'am', 'start', '-n', 'fr.aurora.telephone/.ui.MainActivity');
-    const page = await (await device.webView({ pkg: 'fr.aurora.telephone' })).page();
-    await page.waitForFunction(() => window.__tvShell && !document.getElementById('initial-splash'));
+    adb('shell', 'am', 'start', '-n', 'aurora.app/fr.aurora.telephone.ui.MainActivity');
+    const page = await (await device.webView({ pkg: 'aurora.app' })).page();
+    await page.waitForFunction(() => window.AuroraPhone && !document.getElementById('initial-splash'));
     await page.evaluate(() => {
         const opaque = document.createElement('iframe');
         opaque.id = 'synthetic-cross-origin';

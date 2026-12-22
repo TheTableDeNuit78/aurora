@@ -35,10 +35,7 @@ import {
 } from '@iptvnator/services/xtream-daily-refresh';
 import type { PlaylistMetaUpdate } from '@iptvnator/shared/interfaces';
 import { WaitedSearchesService } from '@iptvnator/portal/shared/data-access';
-import {
-    XTREAM_DATA_SOURCE,
-    XtreamHiddenTitlesService,
-} from '@iptvnator/portal/xtream/data-access';
+import { XTREAM_DATA_SOURCE } from '@iptvnator/portal/xtream/data-access';
 import { filter, firstValueFrom, type Observable } from 'rxjs';
 import { followUse } from './xtream-daily-update-in-use';
 import {
@@ -316,7 +313,6 @@ export async function runXtreamDailyUpdate(
     // Idea 15: the searches he waits for, run again after each update.
     const waited = inject(WaitedSearchesService);
     const source = inject(XTREAM_DATA_SOURCE, { optional: true });
-    const hiddenTitles = inject(XtreamHiddenTitlesService);
     const quiet = options.whenNothingPlays;
     const memory = options.memory;
     const period = options.period ?? XTREAM_DAILY_UPDATE_MS;
@@ -384,8 +380,7 @@ export async function runXtreamDailyUpdate(
                 waited,
                 source,
                 playlist._id,
-                result.outcome,
-                hiddenTitles
+                result.outcome
             ).catch(() => undefined);
             if (result.updateDate === undefined) memory?.failed(playlist._id);
             else memory?.forget(playlist._id);
