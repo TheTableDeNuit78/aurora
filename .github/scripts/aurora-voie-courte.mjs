@@ -44,7 +44,7 @@ export function grouper(liste, reglage) {
 
 export function verifier(d) {
     const bon = (x) => SORTES[x.sorte] && /^apps\/(web|electron-backend)-e2e\/src\/[\w./-]+\.e2e\.ts$/.test(x.e2e);
-    if (!d || !Array.isArray(d.verts) || !Array.isArray(d.fausses) || !d.verts.length) throw new Error('demande vide ou illisible');
+    if (!d || !Array.isArray(d.verts) || !Array.isArray(d.fausses) || (!d.verts.length && !d.petits)) throw new Error('demande vide ou illisible');
     const faux = [...d.verts, ...d.fausses].find((x) => !bon(x));
     if (faux) throw new Error(`essai refusé : ${JSON.stringify(faux).slice(0, 200)}`);
     const id = d.fausses.find((x) => !/^[\w-]+$/.test(x.id));
@@ -219,12 +219,12 @@ export function jugerFausse(item, r, une = false) {
 }
 
 // ——— ce qui tourne sur la machine
-const propre = (t) => t.replace(/%/g, '%25').replace(/\r/g, '%0D').replace(/\n/g, '%0A');
+export const propre = (t) => t.replace(/%/g, '%25').replace(/\r/g, '%0D').replace(/\n/g, '%0A');
 function annoter(genre, titre, texte) {
     if (!texte) return;
     console.log(`::${genre} title=${propre(titre).replace(/:/g, '%3A').replace(/,/g, '%2C')}::${propre(texte.slice(0, 30_000))}`);
 }
-const git = (args, entree) => {
+export const git = (args, entree) => {
     const r = spawnSync('git', args, { input: entree, maxBuffer: 1 << 28 });
     if (r.status !== 0) throw new Error(`git ${args.slice(0, 3).join(' ')} : ${String(r.stderr).trim().slice(0, 300)}`);
     return r.stdout;
@@ -232,7 +232,7 @@ const git = (args, entree) => {
 const TMP = () => (TMP.d ??= mkdtempSync(path.join(process.env.RUNNER_TEMP || tmpdir(), 'voie-')));
 let rang = 0;
 /** Lance un programme, sa sortie dans un fichier puis dans le journal, repliée. */
-function lancer(titre, programme, args, options = {}) {
+export function lancer(titre, programme, args, options = {}) {
     const f = path.join(TMP(), `sortie-${++rang}.txt`);
     const fd = openSync(f, 'w');
     const t0 = Date.now();
@@ -310,7 +310,7 @@ function jouer(sorte, e2es, { rejeu = false, ligne, fois, workers } = {}) {
     }
 }
 /** Pose un défaut : par l'index, en LF, tiré du commit (l'extraction de Windows met le .patch et les fichiers en CRLF). */
-function poser(id) {
+export function poser(id) {
     git(['apply', '--cached', '-'], git(['show', `HEAD:${DOSSIER}/${id}.patch`]));
     const fichiers = String(git(['diff', '--cached', '--name-only', '-z'])).split('\0').filter(Boolean);
     if (!fichiers.length) throw new Error('le défaut ne change aucun fichier');
@@ -319,7 +319,7 @@ function poser(id) {
     return fichiers;
 }
 
-function conclure(titre, jugements) {
+export function conclure(titre, jugements) {
     const de = (e) => jugements.filter((j) => j.etat === e).map((j) => j.dit).join('\n');
     annoter('notice', `${titre} : ${jugements.filter((j) => j.etat === 'vert').length} juste(s) sur ${jugements.length}`, de('vert'));
     annoter('error', `${titre} : ROUGE`, de('rouge'));

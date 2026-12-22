@@ -13,6 +13,7 @@ import {
     XtreamVodStream,
     XTREAM_REQUEST,
     normalizeXtreamServerUrl,
+    windowEpgItemsAtProviderClock,
 } from '@iptvnator/shared/interfaces';
 import { XtreamAccountInfo } from '../account-info/account-info.interface';
 import { XtreamServerMirrorsService } from './xtream-server-mirrors.service';
@@ -293,6 +294,11 @@ export class XtreamApiService {
     /**
      * Get short EPG for a stream
      * Returns decoded EPG items (title and description are base64 decoded)
+     *
+     * Some panels keep serving a short EPG cut hours ago: every programme in
+     * it is over, and asking again returns the same one (12 guides out of 76,
+     * measured on 20 Dec 2026), while their full schedule is right. Such an
+     * answer is replaced by the same window of the full schedule.
      */
     async getShortEpg(
         credentials: XtreamCredentials,
@@ -310,9 +316,26 @@ export class XtreamApiService {
             options
         );
 
-        return (
+        const items = (
             await loadEpgNormalizer(options?.signal)
         ).normalizeShortEpgItems(response, credentials.serverTimezone);
+        if (
+            !items.length ||
+            windowEpgItemsAtProviderClock(items, 0, 1).length
+        ) {
+            return items;
+        }
+
+        const schedule = await this.getFullEpg(
+            credentials,
+            streamId,
+            options
+        ).catch(() => {
+            options?.signal?.throwIfAborted();
+            return [];
+        });
+        const current = windowEpgItemsAtProviderClock(schedule, 0, limit);
+        return current.length ? current : items;
     }
 
     /**

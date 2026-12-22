@@ -20,6 +20,8 @@ export class SidebarComponent {
     readonly channelsLoading = input(false);
     readonly activeView = input<string>('all');
     readonly sidebarWidth = input<number | null>(null);
+    /** Groups view only: the groups without their channels, shown as tiles. */
+    readonly railOnly = input(false);
     readonly sidebarWidthRequested = output<number>();
     readonly sidebarWidthRequestEnded = output<number>();
     readonly sidebarToggleRequested = output<void>();

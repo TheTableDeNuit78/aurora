@@ -1,0 +1,27 @@
+// The phone's screen lock (3R-TEL-LECTEUR-VERROU; Hugo, 8 Dec 2026 at
+// 03:31-03:32: « verrouiller les commandes du téléphone […] si je clique ou
+// si je balaye sur le lecteur »; the mock-up
+// `notes/maquettes-appareils/maquettes/lecteur.html:103-111`, `:397-409`).
+// The lock lives in `inline-player-lock.ts`; these rules only in the phone's
+// two queries, as `portal-inline-player-phone.scss`, loaded after it. Its
+// looks are shared with Direct's player (`_player-lock.scss`,
+// 3R-TEL-LECTEUR-DIRECT-CADENAS-F5).
+@use './player-lock' as lock;
+
+$phone-upright: '(hover: none) and (pointer: coarse) and (max-width: 699px)';
+$phone-turned: '(hover: none) and (pointer: coarse) and (max-height: 499px)';
+
+@media #{$phone-upright}, #{$phone-turned} {
+    @include lock.lock-fade(player-shell-lock-in);
+    @include lock.lock-looks(player-shell-lock-in);
+
+    // Locked: no control shows, whatever the controls decide on their own
+    // (a pause, the end, the next episode's card); hidden, not removed, so
+    // they keep their size and their state for the unlock.
+    .player-shell--locked ::ng-deep app-player-controls,
+    .player-shell--locked ::ng-deep app-series-playback-navigation-controls,
+    .player-shell--locked .player-shell__rail {
+        visibility: hidden;
+        pointer-events: none;
+    }
+}

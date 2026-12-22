@@ -93,6 +93,16 @@ export function isXtreamMainCaptureSettled(
 
 const INVALID = 'xtream-main-settlement-invalid';
 
+/**
+ * Operation names and counts only, sorted: what the main process ran, for a
+ * refusal to name when the benchmark's expectation drifts from the app.
+ */
+export function describeXtreamMainCaptureOutcomes(
+    status: XtreamMainCaptureStatus
+): string {
+    return describeOutcomes(status);
+}
+
 function describeOutcomes(status: XtreamMainCaptureStatus): string {
     try {
         return [

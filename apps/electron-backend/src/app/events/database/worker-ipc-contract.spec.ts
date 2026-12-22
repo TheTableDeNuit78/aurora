@@ -46,10 +46,6 @@ jest.mock('../../services/database-worker-client', () => ({
     },
 }));
 
-jest.mock('../../services/source-server-config', () => ({
-    readSourceServerConfig: () => ({ instanceId: 'activity-test-instance' }),
-}));
-
 jest.mock('../../database/connection', () => ({
     getDatabase: (...args: unknown[]) => mockGetDatabase(...args),
 }));
@@ -104,6 +100,102 @@ describe('database worker IPC contract', () => {
         expect(
             event.sender.session.flushStorageData.mock.invocationCallOrder[0]
         ).toBeLessThan(mockWorkerRequest.mock.invocationCallOrder[0]);
+    });
+
+    it('3R-ECOUTE-COMPTE-SUPPRIME: an account deleted, or all of them, tells the listening, once the worker is done', async () => {
+        const { onAccountsRemoved } =
+            await import('../../services/catalog-imported-signal');
+        const heard = jest.fn();
+        const leave = onAccountsRemoved(heard);
+        try {
+            await getHandler('DB_DELETE_PLAYLIST')(
+                createIpcEvent(),
+                playlistId,
+                operationId
+            );
+            expect(heard).toHaveBeenCalledTimes(1);
+            expect(heard.mock.invocationCallOrder[0]).toBeGreaterThan(
+                mockWorkerRequest.mock.invocationCallOrder[0]
+            );
+            await getHandler('DB_DELETE_ALL_PLAYLISTS')(
+                createIpcEvent(),
+                operationId
+            );
+            expect(heard).toHaveBeenCalledTimes(2);
+            // A worker that fails deleted nothing: nothing is told.
+            mockWorkerRequest.mockRejectedValueOnce(new Error('locked'));
+            await expect(
+                getHandler('DB_DELETE_PLAYLIST')(
+                    createIpcEvent(),
+                    playlistId,
+                    operationId
+                )
+            ).rejects.toThrow('locked');
+            expect(heard).toHaveBeenCalledTimes(2);
+        } finally {
+            leave();
+        }
+    });
+
+    it("3R-TEL-CATALOGUE: a catalog deleted tells the phone's copy, once the worker is done", async () => {
+        // The same module instance as the handlers' (reset before each test).
+        const { onCatalogChanged } =
+            await import('../../services/catalog-imported-signal');
+        const heard = jest.fn();
+        const leave = onCatalogChanged(heard);
+        try {
+            await getHandler('DB_DELETE_XTREAM_CONTENT')(
+                createIpcEvent(),
+                playlistId,
+                operationId
+            );
+            expect(heard).toHaveBeenCalledTimes(1);
+            expect(heard.mock.invocationCallOrder[0]).toBeGreaterThan(
+                mockWorkerRequest.mock.invocationCallOrder[0]
+            );
+        } finally {
+            leave();
+        }
+    });
+
+    it("3R-TEL-CATEGORIES-GERER-F5: a category hidden or shown on the PC tells the phone's copy at once, once the worker is done", async () => {
+        const { onCatalogChanged } =
+            await import('../../services/catalog-imported-signal');
+        const heard = jest.fn();
+        const leave = onCatalogChanged(heard);
+        try {
+            mockWorkerRequest.mockResolvedValueOnce({ success: true });
+            await expect(
+                getHandler('DB_UPDATE_CATEGORY_VISIBILITY')(
+                    createIpcEvent(),
+                    [11, 12],
+                    true,
+                    true
+                )
+            ).resolves.toEqual({ success: true });
+            expect(getLastWorkerRequestCall()).toEqual([
+                'DB_UPDATE_CATEGORY_VISIBILITY',
+                { categoryIds: [11, 12], hidden: true, explicit: true },
+            ]);
+            expect(heard).toHaveBeenCalledTimes(1);
+            expect(heard.mock.invocationCallOrder[0]).toBeGreaterThan(
+                mockWorkerRequest.mock.invocationCallOrder[
+                    mockWorkerRequest.mock.invocationCallOrder.length - 1
+                ]
+            );
+            // A worker that fails wrote nothing: nothing is told.
+            mockWorkerRequest.mockRejectedValueOnce(new Error('locked'));
+            await expect(
+                getHandler('DB_UPDATE_CATEGORY_VISIBILITY')(
+                    createIpcEvent(),
+                    [11],
+                    false
+                )
+            ).rejects.toThrow('locked');
+            expect(heard).toHaveBeenCalledTimes(1);
+        } finally {
+            leave();
+        }
     });
 
     it.each(['', '{"version":1}'])(

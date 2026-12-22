@@ -107,7 +107,7 @@ export function activitySyncFixture() {
             saved.length = 0;
         }),
     } as unknown as IXtreamDataSource;
-    const adapter = new ActivityPositionAdapter(client, undefined, localOnly);
+    const adapter = new ActivityPositionAdapter(client, localOnly);
     const position: PlaybackPositionData = {
         playlistId: context.sourceId,
         contentType: 'vod',

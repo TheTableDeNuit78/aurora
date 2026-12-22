@@ -59,19 +59,11 @@ export function scenarioCapture(
         );
         builder.add(PHASE.STORE_DELETE_ROW, 'delete-store', 1);
         const paint = builder.cursor + 2;
-        builder.add(
-            PHASE.SQLITE_PLAYLIST_DELETE_COLLECT_IDS,
-            'delete-request-2',
-            0
-        );
-        builder.add(
-            PHASE.SQLITE_PLAYLIST_DELETE_WRITE_TRANSACTIONS,
-            'delete-request-2',
-            1
-        );
+        // One worker invocation (IPTVnator #1593): no empty NgRx
+        // persistence follow-up — the real smoke s30 of 30 Nov 2026.
         return builder.capture(
             scenarioId,
-            ipcInventory({ dbDeletePlaylist: 2 }),
+            ipcInventory({ dbDeletePlaylist: 1 }),
             paint
         );
     }
@@ -82,22 +74,31 @@ export function scenarioCapture(
         // before « … is up to date. » paints: request n of the worker
         // fixture runs from 1 000 + 20 n to 1 000 + 20 n + 15
         // (xtream-worker-request-evidence.fixtures.ts).
-        const requestCount = expectedXtreamWorkerRequestInventory(
-            scenarioId
-        ).reduce((total, { count }) => total + count, 0);
+        const inventory = expectedXtreamWorkerRequestInventory(scenarioId);
+        const requestCount = inventory.reduce(
+            (total, { count }) => total + count,
+            0
+        );
+        if (scenarioId === XTREAM_SCENARIO_ID.BACKGROUND_UI) {
+            addAuroraSearch(builder, inventory);
+        }
         builder.advanceTo(1_000 + requestCount * 20 + 16);
-        return builder.capture(scenarioId, ipcInventory({}));
+        return builder.capture(
+            scenarioId,
+            ipcInventory(
+                scenarioId === XTREAM_SCENARIO_ID.BACKGROUND_UI
+                    ? { dbSearchContent: 1 }
+                    : {}
+            )
+        );
     }
 
     addPlaylistUpsert(builder);
     builder.addProvider('provider-account', SEMANTIC.ACCOUNT);
     builder.addProvider('provider-account-route', SEMANTIC.ACCOUNT);
     // Aurora's import reads the account a third time (real smoke s27 of
-    // 30 Nov 2026), before any category; a cancelled import does not.
-    const fullImport = scenarioId !== XTREAM_SCENARIO_ID.CANCEL_IMPORT;
-    if (fullImport) {
-        builder.addProvider('provider-account-aurora', SEMANTIC.ACCOUNT);
-    }
+    // 30 Nov 2026), before any category; a cancelled import too (s36).
+    builder.addProvider('provider-account-aurora', SEMANTIC.ACCOUNT);
     addCategories(builder);
     if (scenarioId === XTREAM_SCENARIO_ID.CANCEL_IMPORT) {
         builder.add(PHASE.STORE_PUBLISH_CATEGORIES, 'store-categories', 100);
@@ -162,7 +163,7 @@ export function scenarioCapture(
                 dbSaveContent: -1,
                 dbUpsertAppPlaylist: 1,
                 xtreamCancelSession: 1,
-                xtreamRequest: 6,
+                xtreamRequest: 7,
             })
         );
     }
@@ -225,6 +226,33 @@ function addPlaylistRead(builder: InventoryBuilder, id: string): void {
     const requestId = `playlist-get-${id}`;
     builder.add(PHASE.SQLITE_GENERIC_READ, requestId, 1);
     builder.add(PHASE.DESERIALIZE_PLAYLIST, requestId, 1);
+}
+
+/**
+ * Aurora's search, a background gesture (R5-e2e-banc-fond, real smoke s48 of
+ * 30 Nov 2026): the worker's query then rank, in the slot of its own
+ * DB_SEARCH_CONTENT request (request n runs from 1 000 + 20 n), then the
+ * store's results.
+ */
+function addAuroraSearch(
+    builder: InventoryBuilder,
+    inventory: ReturnType<typeof expectedXtreamWorkerRequestInventory>
+): void {
+    let ordinal = 0;
+    for (const { count, operation } of inventory) {
+        ordinal += count;
+        if (operation === 'DB_SEARCH_CONTENT') break;
+    }
+    const slot = 1_000 + ordinal * 20;
+    builder.addAt(PHASE.SQLITE_SEARCH_QUERY, 'search-request', slot + 2, 1, 1);
+    builder.addAt(
+        PHASE.NORMALIZE_SEARCH_RANK,
+        'search-request',
+        slot + 4,
+        1,
+        1
+    );
+    builder.addAt(PHASE.STORE_SEARCH_RESULTS, 'search-store', slot + 6, 1, 1);
 }
 
 function addPlaylistUpsert(builder: InventoryBuilder): void {

@@ -1,4 +1,4 @@
-import type { Locator, Page } from '@playwright/test';
+import type { Locator } from '@playwright/test';
 import {
     addCurrentDetailToFavorites,
     goBackFromDetail,
@@ -17,15 +17,15 @@ import {
     test,
     waitForXtreamWorkspaceReady,
 } from './electron-test-fixtures';
-import { applyTheme, expectTextContrast } from './theme-contrast';
+import { expectTextContrast } from './theme-contrast';
 
 // ---------------------------------------------------------------------------
 // Every single choice shown side by side is the kit's segmented control: the
 // favorites content and scope toggles, the season tabs and the episode
 // list/grid switch (the playlist switcher's type filter left with the
 // switcher, R3). In a header row it is 32px
-// tall (26px segments in a 2px-padded, 1px-bordered track). Unchosen labels must stay legible in both
-// themes: the muted colour read about 2.9:1 on the track. A control never
+// tall (26px segments in a 2px-padded, 1px-bordered track). Unchosen labels must stay legible in
+// Aurora: the muted colour read about 2.9:1 on the track. A control never
 // grows past its container: squeezed, its segments wrap inside the track
 // rather than being clipped (four translated season names in the fullscreen
 // episode panel).
@@ -58,14 +58,10 @@ async function segmentsOutside(control: Locator): Promise<string[]> {
     });
 }
 
-async function expectUnchosenLegible(page: Page, unchosen: Locator[]) {
-    for (const theme of ['light', 'dark'] as const) {
-        await applyTheme(page, theme);
-        for (const segment of unchosen) {
-            await expectTextContrast(segment);
-        }
+async function expectUnchosenLegible(unchosen: Locator[]) {
+    for (const segment of unchosen) {
+        await expectTextContrast(segment);
     }
-    await applyTheme(page, 'light');
 }
 
 test.describe('Electron segmented controls', () => {
@@ -132,7 +128,7 @@ test.describe('Electron segmented controls', () => {
                 height: 32,
                 radius: '10px',
             });
-            await expectUnchosenLegible(page, [
+            await expectUnchosenLegible([
                 tabs.nth(1),
                 viewSwitch.locator(
                     '.mat-button-toggle:not(.mat-button-toggle-checked)'
@@ -207,7 +203,7 @@ test.describe('Electron segmented controls', () => {
             // Each unchosen pill (three of them), not only the first.
             const unchosenPills = pills.locator('.fav-pill:not(.fav-pill--on)');
             await expect(unchosenPills).toHaveCount(3);
-            await expectUnchosenLegible(page, [
+            await expectUnchosenLegible([
                 ...(await unchosenPills.all()),
                 scopeToggle.locator(unchosen),
             ]);

@@ -2,7 +2,7 @@ import {
     channelNameWithoutFrames,
     epgDisplayTimeMs,
 } from '@iptvnator/shared/interfaces';
-import { channelInitials } from '@iptvnator/ui/components';
+import { channelInitials } from '@iptvnator/shared/m3u-utils';
 import {
     BEFORE_TYPING,
     type SearchTextKey,

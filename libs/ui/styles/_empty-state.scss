@@ -1,0 +1,148 @@
+// The old app's small states (`notes/ecrans-ancien/communs.md` § C): `Empty`
+// (`.state.muted`, C4) and `ErrorState` (`.state.error`, C2) — a 22px icon
+// over 14px of dim text, in the middle of at least 220px — and the `.btn` of
+// their actions (§ 0 ter). One look for every empty or failed pane (C531,
+// RELEVE.md § E n° 3): the live layouts (`app-portal-empty-state`), the grids
+// and the lists (`app-playlist-error-view`), the categories
+// (`app-workspace-context-error-view`). Each component keeps its own classes
+// and includes these. The keyboard ring is the app's own (`styles.scss`).
+
+// `.state` (`styles.css:527-541`): a column centred both ways.
+@mixin state {
+    display: flex;
+    box-sizing: border-box;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 12px;
+    min-height: 220px;
+    padding: 24px;
+    color: var(--app-muted-color, var(--mat-sys-on-surface-variant));
+    font-size: 14px;
+    line-height: 1.5;
+    text-align: center;
+}
+
+// `.state.error` (`styles.css:542-544`): everything in the danger's ink.
+@mixin error {
+    color: var(--app-danger-text, var(--mat-sys-error));
+}
+
+// The 22px icon.
+@mixin icon {
+    flex: none;
+    width: 22px;
+    height: 22px;
+    font-size: 22px;
+    line-height: 22px;
+}
+
+// `.state p`: the words, at most 380px wide.
+@mixin text {
+    margin: 0;
+    max-width: 380px;
+    color: inherit;
+    font-size: 14px;
+    font-weight: 400;
+    letter-spacing: normal;
+    line-height: 1.5;
+    overflow-wrap: anywhere;
+}
+
+// `.small`: the sentence under them, 12px, in the state's ink.
+@mixin detail {
+    margin: 0;
+    max-width: 380px;
+    color: inherit;
+    font-size: 12px;
+    line-height: 1.5;
+    overflow-wrap: anywhere;
+}
+
+// The buttons under the words, side by side, wrapping on a narrow pane.
+@mixin actions {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 8px;
+}
+
+// `.btn`: the raised ground, its 1px line, 9px round, 14px words; under the
+// mouse the hover ground and the strong line; pressed, 1px lower.
+@mixin button {
+    display: inline-flex;
+    flex-shrink: 0;
+    align-items: center;
+    gap: 6px;
+    padding: 8px 13px;
+    border: 1px solid var(--app-separator, #24242e);
+    border-radius: 9px;
+    background: var(--app-widget-bg, #1a1a22);
+    color: var(--app-heading-color, var(--mat-sys-on-surface));
+    font: inherit;
+    font-size: 14px;
+    line-height: 1.5;
+    white-space: nowrap;
+    cursor: pointer;
+    app-region: no-drag;
+    transition:
+        background 130ms,
+        border-color 130ms,
+        transform 130ms;
+
+    mat-icon {
+        flex: none;
+        width: 14px;
+        height: 14px;
+        font-size: 14px;
+        line-height: 14px;
+    }
+
+    &:hover:not(:disabled) {
+        border-color: var(--app-line-strong, #3a3a47);
+        background: var(--app-card-hover-bg, #24242e);
+    }
+
+    &:active:not(:disabled) {
+        transform: translateY(1px);
+    }
+
+    &:disabled {
+        cursor: default;
+        opacity: 0.45;
+    }
+}
+
+// `.btn.primary` (`styles.css:1732-1747`), on top of `button`: the accent's
+// gradient at 160 % from its left, no line, white, its glow; under the mouse
+// the gradient slides and the glow grows.
+@mixin button-primary {
+    border-color: transparent;
+    background: var(--app-toolbar-on-bg, var(--app-cta-bg, #6a5cff));
+    background-size: 160% 160%;
+    background-position: 0% 50%;
+    box-shadow: var(--app-toolbar-on-shadow, none);
+    color: var(--app-cta-fg, #fff);
+    transition:
+        background-position 220ms,
+        box-shadow 130ms,
+        transform 130ms;
+
+    &:hover:not(:disabled) {
+        border-color: transparent;
+        background: var(--app-toolbar-on-bg, var(--app-cta-bg, #6a5cff));
+        background-size: 160% 160%;
+        background-position: 100% 50%;
+        box-shadow: var(--app-toolbar-on-hover-shadow, none);
+    }
+}
+
+// `.btn.danger`: the danger's words; under the mouse its soft red and line.
+@mixin button-danger {
+    color: var(--app-danger-text, var(--mat-sys-error));
+
+    &:hover:not(:disabled) {
+        border-color: var(--app-danger-text, var(--mat-sys-error));
+        background: var(--app-danger-surface, transparent);
+    }
+}

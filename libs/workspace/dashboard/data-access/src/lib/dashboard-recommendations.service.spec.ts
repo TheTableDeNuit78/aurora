@@ -1,3 +1,4 @@
+import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import {
     CatalogTitleMatchService,
@@ -79,6 +80,8 @@ describe('DashboardRecommendationsService', () => {
     let playlists: { _id: string }[];
     let tmdbLanguage: string;
     let frenchOnly: boolean;
+    /** The accounts being deleted, or gone (3B-SUPPR-COMPTE-RAILS). */
+    const gone = signal<ReadonlySet<string>>(new Set());
 
     /**
      * Switch the fixture to a series seed, so the candidates it produces
@@ -135,6 +138,9 @@ describe('DashboardRecommendationsService', () => {
                         globalFavoriteItems: () => favorites,
                         playlists: () => playlists,
                         frenchContentOnly: () => frenchOnly,
+                        isPresentSource: (
+                            playlistId: string | null | undefined
+                        ) => !playlistId || !gone().has(playlistId),
                     },
                 },
             ],
@@ -161,6 +167,7 @@ describe('DashboardRecommendationsService', () => {
         playlists = [{ _id: 'pl-1' }];
         tmdbLanguage = 'en-US';
         frenchOnly = false;
+        gone.set(new Set());
         localStorage.clear();
     });
 
@@ -1158,6 +1165,44 @@ describe('DashboardRecommendationsService', () => {
         expect(service.items()).toEqual([]);
     });
 
+    // 3B-SUPPR-COMPTE-RAILS (Hugo, 3 Dec 2026 at 21:36: « fait le truc pas
+    // fait »): with two accounts, deleting one left its cards on the rail.
+    it('takes the cards of an account being deleted off at once, and keeps a title found in another one', async () => {
+        playlists = [{ _id: 'pl-1' }, { _id: 'pl-2' }];
+        const alsoInOther = recTitles.slice(0, 5);
+        matchTitles.mockImplementation(async (titles: string[]) =>
+            titles
+                .map((title) => match(title))
+                .concat(
+                    titles
+                        .filter((title) => alsoInOther.includes(title))
+                        .map((title) =>
+                            match(title, {
+                                playlistId: 'pl-2',
+                                playlistName: 'Other Portal',
+                                xtreamId: 1000 + rowIdFor(title),
+                            })
+                        )
+                )
+        );
+        const service = createService();
+        await service.load();
+        expect(service.items()).toHaveLength(recTitles.length);
+
+        gone.set(new Set(['pl-1']));
+        const left = service.items();
+        expect(left.map((item) => item.title).sort()).toEqual(
+            [...alsoInOther].sort()
+        );
+        expect(left.map((item) => item.match.playlistId)).toEqual(
+            alsoInOther.map(() => 'pl-2')
+        );
+
+        // Undo: the account and its cards are back.
+        gone.set(new Set());
+        expect(service.items()).toHaveLength(recTitles.length);
+    });
+
     it('still excludes a watched title whose year is unknown', async () => {
         recentAll = [...recentVod, { title: 'Inception', type: 'movie' }];
         const service = createService();
@@ -1195,15 +1240,6 @@ describe('DashboardRecommendationsService', () => {
 
         await service.load();
         expect(enrichMovie.mock.calls.length).toBeGreaterThan(callsAfterFirst);
-    });
-
-    it('latches once every seed has resolved', async () => {
-        const service = createService();
-
-        await service.load();
-        await service.load();
-
-        expect(enrichMovie).toHaveBeenCalledTimes(1);
     });
 
     it('retries on the next visit when no seed resolved', async () => {

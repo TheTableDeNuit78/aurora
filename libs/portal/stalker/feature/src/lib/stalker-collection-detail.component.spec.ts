@@ -12,9 +12,7 @@ import { Router } from '@angular/router';
 import { TranslateService } from '@ngx-translate/core';
 import { ContentHeroComponent } from '@iptvnator/ui/components';
 import {
-    PORTAL_EXTERNAL_PLAYBACK,
     PORTAL_PLAYBACK_POSITIONS,
-    PORTAL_PLAYER,
     UnifiedCollectionItem,
 } from '@iptvnator/portal/shared/util';
 import {
@@ -63,6 +61,8 @@ class StubStalkerInlineDetailComponent {
     readonly isFavorite = input(false);
     readonly playbackPosition = input<number | null>(null);
     readonly inlinePlayback = input<ResolvedPortalPlayback | null>(null);
+    // The sheet's former MPV/VLC surface, kept as a tripwire: the host must
+    // neither feed it nor listen to it (3R-LECTEURS-P18F-2-3).
     readonly externalPlayback = input<unknown>(null);
     readonly isWatched = input(false);
     readonly watchedToggleBusy = input(false);
@@ -108,13 +108,7 @@ describe('StalkerCollectionDetailComponent', () => {
         refreshEmbeddedSeriesSelection: jest.Mock;
         addToFavorites: jest.Mock;
         removeFromFavorites: jest.Mock;
-        createLinkToPlayVod: jest.Mock;
         resolveVodPlayback: jest.Mock;
-    };
-    let portalPlayer: {
-        isEmbeddedPlayer: jest.Mock;
-        openResolvedPlayback: jest.Mock;
-        openExternalPlayback: jest.Mock;
     };
     let playbackPositions: {
         savePlaybackPosition: jest.Mock;
@@ -166,13 +160,7 @@ describe('StalkerCollectionDetailComponent', () => {
             refreshEmbeddedSeriesSelection: jest.fn(async () => false),
             addToFavorites: jest.fn(),
             removeFromFavorites: jest.fn(),
-            createLinkToPlayVod: jest.fn(),
             resolveVodPlayback: jest.fn(),
-        };
-        portalPlayer = {
-            isEmbeddedPlayer: jest.fn(() => true),
-            openResolvedPlayback: jest.fn(),
-            openExternalPlayback: jest.fn(),
         };
         playbackPositions = {
             savePlaybackPosition: jest.fn(),
@@ -208,21 +196,8 @@ describe('StalkerCollectionDetailComponent', () => {
                     },
                 },
                 {
-                    provide: PORTAL_PLAYER,
-                    useValue: portalPlayer,
-                },
-                {
                     provide: PORTAL_PLAYBACK_POSITIONS,
                     useValue: playbackPositions,
-                },
-                {
-                    provide: PORTAL_EXTERNAL_PLAYBACK,
-                    useValue: {
-                        activeSession: signal(null),
-                        visibleSession: signal(null),
-                        dismissActiveSession: jest.fn(),
-                        closeSession: jest.fn(),
-                    },
                 },
                 {
                     provide: MatSnackBar,
@@ -573,8 +548,6 @@ describe('StalkerCollectionDetailComponent', () => {
             'Collection Movie',
             'movie.jpg'
         );
-        expect(stalkerStore.createLinkToPlayVod).not.toHaveBeenCalled();
-        expect(portalPlayer.openResolvedPlayback).not.toHaveBeenCalled();
         expect(fixture.componentInstance.inlinePlayback()).toEqual(playback);
         const detail = fixture.debugElement.query(
             By.directive(StubStalkerInlineDetailComponent)
@@ -755,7 +728,9 @@ describe('StalkerCollectionDetailComponent', () => {
         );
     });
 
-    it('routes the menu launch and reset through the collection actions', async () => {
+    // 3R-LECTEURS-P18F-2-3: the movie plays in the app only — an MPV/VLC
+    // request from the sheet starts nothing; the reset still goes through.
+    it('launches nothing for an MPV/VLC request and routes the reset through the collection actions', async () => {
         const sourceItem = createSourceItem();
         fixture.componentRef.setInput(
             'item',
@@ -781,11 +756,13 @@ describe('StalkerCollectionDetailComponent', () => {
             player: 'vlc',
             positionSeconds: null,
         });
+        detail.inlineExternalFallbackRequested.emit({
+            playback: { streamUrl: 'http://cdn/1701.mp4', title: 'Movie' },
+            player: 'mpv',
+            trackLaunch: jest.fn(),
+        });
         await settleDetail(fixture);
-        expect(portalPlayer.openExternalPlayback).toHaveBeenCalledWith(
-            expect.objectContaining({ streamUrl: 'http://cdn/1701.mp4' }),
-            'vlc'
-        );
+        expect(stalkerStore.resolveVodPlayback).not.toHaveBeenCalled();
 
         detail.resetProgressRequested.emit(item);
         await settleDetail(fixture);

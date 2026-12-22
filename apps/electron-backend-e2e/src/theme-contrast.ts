@@ -1,16 +1,6 @@
 import { expect, Locator, Page } from '@playwright/test';
 import sharp = require('sharp');
 
-/** Exercise the same live CSS boundary as SettingsService without navigating
- * away from (and therefore destroying) the player being measured. */
-export async function applyTheme(page: Page, theme: 'light' | 'dark') {
-    await page.evaluate((theme) => {
-        document.body.dataset['appTheme'] = theme;
-        document.body.classList.toggle('dark-theme', theme === 'dark');
-        document.body.classList.toggle('light-theme', theme === 'light');
-    }, theme);
-}
-
 /** Contrast for app panels with solid/alpha CSS background colors. Gradients,
  * video and Material state layers use the raster check below instead. */
 export async function expectTextContrast(
@@ -89,10 +79,9 @@ export async function expectTextContrast(
         .toBeGreaterThanOrEqual(minimum);
 }
 
-export async function expectThemeSurface(
-    locator: Locator,
-    theme: 'light' | 'dark'
-) {
+/** Aurora, the only theme, is dark: an IPTVnator light surface left behind
+ * would show here. */
+export async function expectDarkSurface(locator: Locator) {
     const brightness = await locator.evaluate((element) => {
         const color = getComputedStyle(element).backgroundColor;
         const channels =
@@ -102,8 +91,7 @@ export async function expectThemeSurface(
                 .map(Number) ?? [];
         return channels.reduce((sum, value) => sum + value, 0) / 3;
     });
-    if (theme === 'light') expect(brightness).toBeGreaterThan(220);
-    else expect(brightness).toBeLessThan(70);
+    expect(brightness).toBeLessThan(70);
 }
 
 /** Put a worst-case white video frame below the real shared controls. Rasterize
@@ -213,6 +201,33 @@ export async function measureBackdropTextContrast(
     text: Locator
 ): Promise<number> {
     await expect(text).toBeVisible();
+    // A text past the edge of a short window (the restore hint under the
+    // welcome form at 1008×681, the view a switched-off screen left, 14 Dec
+    // 2026) is measured where a reader sees it: scrolled in first. `nearest`
+    // leaves a text already in view where it is; `instant` beats a smooth
+    // `scroll-behavior`, which would still be moving at the capture.
+    const scrolled = await text.evaluate((element) => {
+        const before = element.getBoundingClientRect();
+        element.scrollIntoView({
+            block: 'nearest',
+            inline: 'nearest',
+            behavior: 'instant',
+        });
+        const after = element.getBoundingClientRect();
+        return before.top !== after.top || before.left !== after.left;
+    });
+    if (scrolled) {
+        // Two frames, so what scrolled in with it (a sticky bar, a lazy
+        // image behind the text) is painted before the capture.
+        await page.evaluate(
+            () =>
+                new Promise<void>((resolve) =>
+                    requestAnimationFrame(() =>
+                        requestAnimationFrame(() => resolve())
+                    )
+                )
+        );
+    }
     const probe = await text.evaluate((element) => {
         const canvas = document.createElement('canvas');
         canvas.width = canvas.height = 1;
@@ -230,38 +245,99 @@ export async function measureBackdropTextContrast(
         }
         const range = document.createRange();
         range.selectNodeContents(element);
-        // The line boxes, cut to the element's own box: a line-clamped or
-        // ellipsized text has line boxes past it that never show, and those
-        // would measure whatever sits there (the next row's pills).
-        const lines = range.getBoundingClientRect();
         const own = element.getBoundingClientRect();
-        const left = Math.max(lines.left, own.left);
-        const top = Math.max(lines.top, own.top);
-        const right = Math.min(lines.right, own.right);
-        const bottom = Math.min(lines.bottom, own.bottom);
-        const style = (element as HTMLElement).style;
-        const previous = style.getPropertyValue('color');
-        style.setProperty('color', 'transparent', 'important');
-        (element as HTMLElement).dataset['contrastPrevious'] = previous;
-        return {
-            color: [r, g, b, alpha],
-            // Whole pixels inside the line boxes, clear of glyph edges that
-            // spill past them.
-            clip: {
+        // Each line box apart, cut to the element's own box and to the
+        // window: a line-clamped or ellipsized text has line boxes past it
+        // that never show (they would measure the next row's pills), and the
+        // box around a text that wraps covers the words before it on its
+        // first line, which may share its colour (the welcome's restore
+        // hint, after « Tu réinstalles Aurora ? », measured 1).
+        const clips: Array<{
+            x: number;
+            y: number;
+            width: number;
+            height: number;
+        }> = [];
+        for (const line of Array.from(range.getClientRects())) {
+            const left = Math.max(line.left, own.left, 0);
+            const top = Math.max(line.top, own.top, 0);
+            const right = Math.min(line.right, own.right, window.innerWidth);
+            const bottom = Math.min(
+                line.bottom,
+                own.bottom,
+                window.innerHeight
+            );
+            // Whole pixels inside the line box, clear of glyph edges that
+            // spill past it.
+            const width = Math.floor(right - left) - 1;
+            const height = Math.floor(bottom - top) - 1;
+            if (width < 1 || height < 1) continue;
+            clips.push({
+                x: Math.ceil(left),
+                y: Math.ceil(top),
+                width,
+                height,
+            });
+        }
+        if (clips.length === 0) {
+            // No whole line in the window: all the lines at once, as before.
+            const lines = range.getBoundingClientRect();
+            const left = Math.max(lines.left, own.left);
+            const top = Math.max(lines.top, own.top);
+            const right = Math.min(lines.right, own.right);
+            const bottom = Math.min(lines.bottom, own.bottom);
+            const clip = {
                 x: Math.ceil(left),
                 y: Math.ceil(top),
                 width: Math.max(1, Math.floor(right - left) - 1),
                 height: Math.max(1, Math.floor(bottom - top) - 1),
-            },
-        };
+            };
+            // Playwright trims a clip to the page and fails on an empty one
+            // with « Clipped area is either empty or outside the resulting
+            // image », which names neither the text nor the window: a box
+            // wholly past the window is said here, before anything is hidden.
+            if (
+                clip.x >= window.innerWidth ||
+                clip.y >= window.innerHeight ||
+                clip.x + clip.width <= 0 ||
+                clip.y + clip.height <= 0
+            ) {
+                return {
+                    outside:
+                        `its box at ${Math.round(own.left)},${Math.round(own.top)}, ` +
+                        `${Math.round(own.width)}×${Math.round(own.height)}; ` +
+                        `the window ${window.innerWidth}×${window.innerHeight}`,
+                };
+            }
+            clips.push(clip);
+        }
+        // The element and what it holds: a part in another colour (the grey
+        // end of « Contenu français seulement — … ») would stay painted and
+        // count as the backdrop of its own line; it is measured on its own.
+        const hidden = [
+            element,
+            ...Array.from(element.querySelectorAll('*')),
+        ] as HTMLElement[];
+        for (const node of hidden) {
+            const style = node.style;
+            // No fade: with `transition: color 0.2s` (a link), the capture
+            // caught the text still painted and measured it against itself
+            // (1.09).
+            node.dataset['contrastPreviousTransition'] =
+                style.getPropertyValue('transition');
+            node.dataset['contrastPrevious'] = style.getPropertyValue('color');
+            node.dataset['contrastHidden'] = '';
+            style.setProperty('transition', 'none', 'important');
+            style.setProperty('color', 'transparent', 'important');
+        }
+        return { color: [r, g, b, alpha], clips };
     });
+    if ('outside' in probe) {
+        throw new Error(
+            `measureBackdropTextContrast: no line of the text is in the window, even scrolled into view (${probe.outside}) — nothing to measure`
+        );
+    }
     try {
-        const { data, info } = await sharp(
-            await page.screenshot({ clip: probe.clip })
-        )
-            .removeAlpha()
-            .raw()
-            .toBuffer({ resolveWithObject: true });
         const [fr, fg, fb, fa] = probe.color;
         const luminance = (r: number, g: number, b: number) =>
             [r, g, b]
@@ -277,29 +353,47 @@ export async function measureBackdropTextContrast(
                     0
                 );
         let worst = Infinity;
-        for (let i = 0; i < data.length; i += info.channels) {
-            const [br, bg, bb] = [data[i], data[i + 1], data[i + 2]];
-            const front = luminance(
-                fr * fa + br * (1 - fa),
-                fg * fa + bg * (1 - fa),
-                fb * fa + bb * (1 - fa)
-            );
-            const back = luminance(br, bg, bb);
-            worst = Math.min(
-                worst,
-                (Math.max(front, back) + 0.05) / (Math.min(front, back) + 0.05)
-            );
+        for (const clip of probe.clips) {
+            const { data, info } = await sharp(await page.screenshot({ clip }))
+                .removeAlpha()
+                .raw()
+                .toBuffer({ resolveWithObject: true });
+            for (let i = 0; i < data.length; i += info.channels) {
+                const [br, bg, bb] = [data[i], data[i + 1], data[i + 2]];
+                const front = luminance(
+                    fr * fa + br * (1 - fa),
+                    fg * fa + bg * (1 - fa),
+                    fb * fa + bb * (1 - fa)
+                );
+                const back = luminance(br, bg, bb);
+                worst = Math.min(
+                    worst,
+                    (Math.max(front, back) + 0.05) /
+                        (Math.min(front, back) + 0.05)
+                );
+            }
         }
         return worst;
     } finally {
         await text.evaluate((element) => {
-            const style = (element as HTMLElement).style;
-            const previous = (element as HTMLElement).dataset[
-                'contrastPrevious'
-            ];
-            style.removeProperty('color');
-            if (previous) style.setProperty('color', previous);
-            delete (element as HTMLElement).dataset['contrastPrevious'];
+            const hidden = [
+                element,
+                ...Array.from(
+                    element.querySelectorAll('[data-contrast-hidden]')
+                ),
+            ] as HTMLElement[];
+            for (const node of hidden) {
+                const style = node.style;
+                const previous = node.dataset['contrastPrevious'];
+                style.removeProperty('color');
+                if (previous) style.setProperty('color', previous);
+                const transition = node.dataset['contrastPreviousTransition'];
+                style.removeProperty('transition');
+                if (transition) style.setProperty('transition', transition);
+                delete node.dataset['contrastPrevious'];
+                delete node.dataset['contrastPreviousTransition'];
+                delete node.dataset['contrastHidden'];
+            }
         });
     }
 }

@@ -184,8 +184,8 @@ async function expectBackInHeader(
             page.getByTestId('context-drawer-toggle'),
             label
         ).toHaveCount(0);
-        // The account switcher moved to the bar's "More" panel: Back leads
-        // the header row, before its search.
+        // No account switcher in the header (it left the app with C215 a):
+        // Back leads the header row, before its search.
         if (width <= phoneWidth) {
             const [backBox, searchBox] = await Promise.all([
                 back.boundingBox(),
@@ -289,8 +289,7 @@ async function expectSheetWithoutPlayer(
     await expect(headerBack(page)).toBeVisible();
 }
 
-const backChord =
-    process.platform === 'darwin' ? 'Meta+BracketLeft' : 'Alt+ArrowLeft';
+const backChord = 'Alt+ArrowLeft';
 
 /** Where a mouse Back press lands: the middle of the workspace. */
 async function backPoint(page: Page): Promise<{ x: number; y: number }> {
@@ -329,176 +328,141 @@ async function expectHeaderBackReturnsToList(page: Page): Promise<void> {
 }
 
 test.describe('Portal detail header Back', () => {
-    test('@xtream @electron keeps Back in the header and the detail columns at full width', async ({
+    // One launch: the session's first page and the settings, reloaded, before
+    // any account; then one account's list, sheets and player. The last step
+    // puts the app in French.
+    test('@xtream @electron @settings Back stays in the header, steps back one level at a time, and falls back to history or the parent route', async ({
         dataDir,
         request,
     }) => {
+        test.setTimeout(180_000);
         await resetMockServers(request, ['xtream']);
-        const app = await launchElectronApp(dataDir);
-
-        try {
-            const page = app.mainWindow;
-            await addXtreamPortal(page);
-            await waitForXtreamWorkspaceReady(page);
-            await expectNoHistoryBackOnBarScreen(page);
-
-            const detailUrl = await openFirstSeries(page);
-            await expectBackInHeader(page, 'browse');
-            await expectHeadingOnOneLine(page);
-
-            await page.setViewportSize({ width: widths[0], height: 800 });
-            await startFirstEpisode(page);
-            await expectBackInHeader(page, 'watch');
-            await expectWidestHeadingOnOneLine(page, detailUrl);
-        } finally {
-            await closeElectronApp(app);
-        }
-    });
-
-    test('@xtream @electron returns to the list from the header in browse and watch', async ({
-        dataDir,
-        request,
-    }) => {
-        await resetMockServers(request, ['xtream']);
-        const app = await launchElectronApp(dataDir);
-
-        try {
-            const page = app.mainWindow;
-            await addXtreamPortal(page);
-            await waitForXtreamWorkspaceReady(page);
-
-            await openFirstSeries(page);
-            await expectHeaderBackReturnsToList(page);
-
-            await clickFirstGridListCard(page);
-            await page.waitForURL(detailUrlPattern);
-            const detailUrl = page.url();
-            await startFirstEpisode(page);
-            // One level at a time (Hugo, 28 Nov 2026, S2-3b): playback → the
-            // sheet → the list.
-            await headerBack(page).click();
-            await expectSheetWithoutPlayer(page, detailUrl);
-            await expectHeaderBackReturnsToList(page);
-        } finally {
-            await closeElectronApp(app);
-        }
-    });
-
-    test('@xtream @electron mouse Back and the Back chord close playback before leaving the sheet', async ({
-        dataDir,
-        request,
-    }) => {
-        await resetMockServers(request, ['xtream']);
-        const app = await launchElectronApp(dataDir);
-
-        try {
-            const page = app.mainWindow;
-            const cdp = await app.electronApp.context().newCDPSession(page);
-            await addXtreamPortal(page);
-            await waitForXtreamWorkspaceReady(page);
-
-            const detailUrl = await openFirstSeries(page);
-            await startFirstEpisode(page);
-            await pressMouseBack(cdp, await backPoint(page));
-            await expectSheetWithoutPlayer(page, detailUrl);
-            await pressMouseBack(cdp, await backPoint(page));
-            await expect(page).not.toHaveURL(detailUrlPattern);
-            await expect(page.locator('app-portal-detail-shell')).toHaveCount(
-                0
-            );
-            await expectNoHistoryBackOnBarScreen(page);
-
-            await clickFirstGridListCard(page);
-            await page.waitForURL(detailUrlPattern);
-            const reopenedUrl = page.url();
-            await startFirstEpisode(page);
-            await page.keyboard.press(backChord);
-            await expectSheetWithoutPlayer(page, reopenedUrl);
-        } finally {
-            await closeElectronApp(app);
-        }
-    });
-
-    test('@xtream @electron falls back to history where no page offers Back', async ({
-        dataDir,
-        request,
-    }) => {
-        await resetMockServers(request, ['xtream']);
-        const app = await launchElectronApp(dataDir);
-
-        try {
-            const page = app.mainWindow;
-            await page.waitForURL(/\/workspace\//);
-            // The first page of the session has nowhere to go back to: the
-            // slot is empty, not a disabled arrow.
-            await expect(headerBack(page)).toHaveCount(0);
-
-            await addXtreamPortal(page);
-            await waitForXtreamWorkspaceReady(page);
-            const listUrl = page.url();
-            // The list is one of the bar's screens: no history Back there.
-            await expectNoHistoryBackOnBarScreen(page);
-
-            // On a phone the list's drawer toggle keeps the slot: it is the
-            // only way into the categories.
-            await page.setViewportSize({ width: 375, height: 800 });
-            await expect(
-                page.getByTestId('context-drawer-toggle')
-            ).toBeVisible();
-            await expect(headerBack(page)).toBeHidden();
-
-            // The account's search, off the bar's screens and without a Back
-            // of its own (settings has one), gets the history fallback, which
-            // returns to the list. The bar's field opens it with Enter (R3:
-            // the global search left « ⋯ », Hugo, 29 Nov 2026 at 20:15).
-            await page.setViewportSize({ width: widths[0], height: 800 });
-            // Nothing typed: the list keeps its address, unfiltered.
-            await fillWorkspaceSearch(page, '', { submit: true });
-            await expect(page).toHaveURL(/\/workspace\/xtreams\/[^/]+\/search/);
-            const searchUrl = page.url();
-            await expectHistoryBack(page);
-            await headerBack(page).click();
-            await expect(page).toHaveURL(listUrl);
-            await expectNoHistoryBackOnBarScreen(page);
-
-            // Forward history is not offered; browser Forward still works and
-            // brings the fallback back.
-            await page.goForward();
-            await expect(page).toHaveURL(searchUrl);
-            await expectHistoryBack(page);
-        } finally {
-            await closeElectronApp(app);
-        }
-    });
-
-    test('@electron @settings settings Back after a reload leads to the dashboard', async ({
-        dataDir,
-    }) => {
         const app = await launchElectronApp(dataDir);
 
         try {
             const page = app.mainWindow;
             await page.waitForURL(/\/workspace\/dashboard$/);
-            await openSettings(page);
-
-            // The reloaded document re-boots on the settings route; the
-            // dashboard entry before it belongs to the old document.
-            await reloadFromMainProcess(app);
-            await expectRendererReloadedOnRoute(
-                page,
-                /\/workspace\/settings\/general$/
-            );
-            await expect(page.getByTestId('settings-container')).toBeVisible();
-
-            // A section page leads back to the settings' summary (mock-up
-            // reglages.html), which then leaves.
-            await headerBack(page).click();
-            await expect(page).toHaveURL(/\/workspace\/settings\/overview$/);
-            await headerBack(page).click();
-            await expect(page).toHaveURL(/\/workspace\/dashboard$/);
-            // The dashboard replaced the settings entry: nothing in this
-            // document precedes it, so the header offers no Back.
+            // The first page of the session has nowhere to go back to: the
+            // slot is empty, not a disabled arrow.
             await expect(headerBack(page)).toHaveCount(0);
+
+            await test.step('settings Back after a reload leads to the dashboard', async () => {
+                await openSettings(page);
+
+                // The reloaded document re-boots on the settings route; the
+                // dashboard entry before it belongs to the old document.
+                await reloadFromMainProcess(app);
+                await expectRendererReloadedOnRoute(
+                    page,
+                    /\/workspace\/settings\/general$/
+                );
+                await expect(
+                    page.getByTestId('settings-container')
+                ).toBeVisible();
+
+                // A section page leads back to the settings' summary (mock-up
+                // reglages.html), which then leaves.
+                await headerBack(page).click();
+                await expect(page).toHaveURL(
+                    /\/workspace\/settings\/overview$/
+                );
+                await headerBack(page).click();
+                await expect(page).toHaveURL(/\/workspace\/dashboard$/);
+                // The dashboard replaced the settings entry: nothing in this
+                // document precedes it, so the header offers no Back.
+                await expect(headerBack(page)).toHaveCount(0);
+            });
+
+            await addXtreamPortal(page);
+            await waitForXtreamWorkspaceReady(page);
+
+            await test.step('falls back to history where no page offers Back', async () => {
+                const listUrl = page.url();
+                // The list is one of the bar's screens: no history Back there.
+                await expectNoHistoryBackOnBarScreen(page);
+
+                // On a phone the list's drawer toggle keeps the slot: it is the
+                // only way into the categories.
+                await page.setViewportSize({ width: 375, height: 800 });
+                await expect(
+                    page.getByTestId('context-drawer-toggle')
+                ).toBeVisible();
+                await expect(headerBack(page)).toBeHidden();
+
+                // The account's search, off the bar's screens and without a Back
+                // of its own (settings has one), gets the history fallback, which
+                // returns to the list. The bar's field opens it with Enter (R3:
+                // the global search left « ⋯ », Hugo, 29 Nov 2026 at 20:15).
+                await page.setViewportSize({ width: widths[0], height: 800 });
+                // Nothing typed: the list keeps its address, unfiltered.
+                await fillWorkspaceSearch(page, '', { submit: true });
+                await expect(page).toHaveURL(
+                    /\/workspace\/xtreams\/[^/]+\/search/
+                );
+                const searchUrl = page.url();
+                await expectHistoryBack(page);
+                await headerBack(page).click();
+                await expect(page).toHaveURL(listUrl);
+                await expectNoHistoryBackOnBarScreen(page);
+
+                // Forward history is not offered; browser Forward still works and
+                // brings the fallback back.
+                await page.goForward();
+                await expect(page).toHaveURL(searchUrl);
+                await expectHistoryBack(page);
+
+                // Back on the list, for the steps below.
+                await headerBack(page).click();
+                await expect(page).toHaveURL(listUrl);
+            });
+
+            await test.step('returns to the list from the header in browse and watch', async () => {
+                await openFirstSeries(page);
+                await expectHeaderBackReturnsToList(page);
+
+                await clickFirstGridListCard(page);
+                await page.waitForURL(detailUrlPattern);
+                const detailUrl = page.url();
+                await startFirstEpisode(page);
+                // One level at a time (Hugo, 28 Nov 2026, S2-3b): playback → the
+                // sheet → the list.
+                await headerBack(page).click();
+                await expectSheetWithoutPlayer(page, detailUrl);
+                await expectHeaderBackReturnsToList(page);
+            });
+
+            await test.step('mouse Back and the Back chord close playback before leaving the sheet', async () => {
+                const cdp = await app.electronApp.context().newCDPSession(page);
+                const detailUrl = await openFirstSeries(page);
+                await startFirstEpisode(page);
+                await pressMouseBack(cdp, await backPoint(page));
+                await expectSheetWithoutPlayer(page, detailUrl);
+                await pressMouseBack(cdp, await backPoint(page));
+                await expect(page).not.toHaveURL(detailUrlPattern);
+                await expect(
+                    page.locator('app-portal-detail-shell')
+                ).toHaveCount(0);
+                await expectNoHistoryBackOnBarScreen(page);
+
+                await clickFirstGridListCard(page);
+                await page.waitForURL(detailUrlPattern);
+                const reopenedUrl = page.url();
+                await startFirstEpisode(page);
+                await page.keyboard.press(backChord);
+                await expectSheetWithoutPlayer(page, reopenedUrl);
+                await expectHeaderBackReturnsToList(page);
+            });
+
+            await test.step('keeps Back in the header and the detail columns at full width', async () => {
+                const detailUrl = await openFirstSeries(page);
+                await expectBackInHeader(page, 'browse');
+                await expectHeadingOnOneLine(page);
+
+                await page.setViewportSize({ width: widths[0], height: 800 });
+                await startFirstEpisode(page);
+                await expectBackInHeader(page, 'watch');
+                await expectWidestHeadingOnOneLine(page, detailUrl);
+            });
         } finally {
             await closeElectronApp(app);
         }

@@ -79,13 +79,31 @@ describe('Xtream catalog database verification', () => {
                 ),
             /invalid Xtream database catalog state/
         );
+        // The delete clears the import statuses with the playlist row
+        // (IPTVnator #1934 trigger, real smoke s31): one left behind is an
+        // orphan, refused.
+        const cleared = { live: null, movie: null, series: null };
         assert.doesNotThrow(() =>
             assertXtreamCatalogDatabaseSnapshot(
-                emptySnapshot(),
+                emptySnapshot({ statuses: cleared }),
                 manifest(),
                 XTREAM_SCENARIO_ID.DELETE_LARGE
             )
         );
+        for (const statuses of [
+            { ...cleared, movie: 'completed' },
+            { live: 'completed', movie: 'completed', series: 'completed' },
+        ]) {
+            assert.throws(
+                () =>
+                    assertXtreamCatalogDatabaseSnapshot(
+                        emptySnapshot({ statuses }),
+                        manifest(),
+                        XTREAM_SCENARIO_ID.DELETE_LARGE
+                    ),
+                /invalid Xtream database catalog state/
+            );
+        }
     });
 
     it('rejects partial, foreign, mis-associated, and non-terminal database state', () => {

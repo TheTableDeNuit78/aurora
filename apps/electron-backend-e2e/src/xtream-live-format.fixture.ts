@@ -1,8 +1,27 @@
 import { expect, type Page } from '@playwright/test';
+import {
+    openSettings,
+    openSettingsSection,
+    xtreamMockServer,
+} from './electron-test-fixtures';
 import { openAddPlaylist } from './workspace-bar.helpers';
 
-export const liveFormatMock = `http://localhost:${process.env['XTREAM_MOCK_PORT'] ?? '3211'}`;
-export type LiveFormatPlayer = 'html5' | 'videojs' | 'artplayer';
+/**
+ * Settings → Playback, where the player was chosen: HTML5 is the only one
+ * left (3R-LECTEURS-HTML5-SEUL-F5, Hugo, 3 Dec 2026 at 14:18), nothing to
+ * pick nor to save; its shared controls row shows once the page is up.
+ */
+export async function choosePlayer(page: Page): Promise<void> {
+    await openSettings(page);
+    await openSettingsSection(page, 'playback');
+    await expect(
+        page.getByTestId('web-player-shared-controls-setting')
+    ).toBeVisible();
+}
+
+// The Xtream mock of this worker (e2e-mock-ports.ts), not always the base one.
+export const liveFormatMock = xtreamMockServer;
+export type LiveFormatPlayer = 'html5';
 
 export async function configureLiveFormat(
     page: Page,
@@ -11,20 +30,11 @@ export async function configureLiveFormat(
 ) {
     await page.getByRole('link', { name: 'Open settings' }).click();
     await page.locator('[data-test-id="settings-section-playback"]').click();
-    await page.locator('[data-test-id="select-video-player"]').click();
-    await page
-        .getByRole('option', {
-            name: {
-                html5: 'HTML5 video player',
-                videojs: 'Video.js player',
-                artplayer: 'ArtPlayer',
-            }[player],
-            exact: true,
-        })
-        .click();
     await page.locator('[data-test-id="select-stream-format"]').click();
     await page.getByRole('option', { name: format, exact: true }).click();
-    if (player !== 'videojs' || format !== 'auto') {
+    // C316 b: auto is the default; choosing it saves nothing. HTML5 is the
+    // only player (3R-LECTEURS-HTML5-SEUL-F5): no choice left to click.
+    if (format !== 'auto') {
         const save = page.getByRole('button', { name: 'Save changes' });
         await expect(save).toBeVisible();
         await save.click();
@@ -84,9 +94,7 @@ export async function expectLiveFormatPlaying(
     player: LiveFormatPlayer
 ) {
     await expect(
-        page.locator(
-            `app-${player === 'html5' ? 'html-video' : player === 'videojs' ? 'vjs' : 'art'}-player`
-        )
+        page.locator(`app-${player === 'html5' ? 'html-video' : player}-player`)
     ).toBeVisible();
     const video = page.locator('app-web-player-view video').first();
     await expect

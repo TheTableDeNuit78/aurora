@@ -33,18 +33,12 @@ describe('WorkspaceShellSearchService Enter on a Stalker portal (C217 a)', () =>
                 {
                     provide: XtreamStore,
                     useValue: {
-                        getSelectedCategory: () => null,
-                        selectedCategoryId: () => null,
                         setSearchTerm: jest.fn(),
                     },
                 },
                 {
                     provide: StalkerStore,
                     useValue: {
-                        getSelectedCategoryLabel: signal({
-                            name: '',
-                            labelKey: null,
-                        }),
                         itvFullListActive: signal(false),
                     },
                 },

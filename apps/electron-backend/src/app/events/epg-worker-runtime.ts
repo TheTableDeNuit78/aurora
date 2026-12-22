@@ -3,11 +3,22 @@ import { app } from 'electron';
 import * as path from 'path';
 import { pathToFileURL } from 'url';
 import { Worker } from 'worker_threads';
+import { getDatabase, isDatabaseOpen } from '../database/connection';
 import { resolveWorkerRuntimeBootstrap } from '../workers/worker-runtime-paths';
 
 interface ClearWorkerMessage {
     type: 'CLEAR_EPG' | 'CLEAR_EPG_SOURCE';
     sourceUrl?: string;
+}
+
+interface ClearWorkerOptions {
+    timeoutLabel: string;
+    exitLabel: string;
+    readyMessage: ClearWorkerMessage;
+    completeWorkerLabel: string;
+    failedWorkerLabel: string;
+    erroredWorkerLabel: string;
+    onComplete: (worker: Worker) => Promise<void>;
 }
 
 /** Worker bootstrap, shutdown and one-shot cache-clear protocol. */
@@ -48,15 +59,34 @@ export class EpgWorkerRuntime {
         private readonly fetchTimeoutMs: number
     ) {}
 
-    runClearWorker(options: {
-        timeoutLabel: string;
-        exitLabel: string;
-        readyMessage: ClearWorkerMessage;
-        completeWorkerLabel: string;
-        failedWorkerLabel: string;
-        erroredWorkerLabel: string;
-        onComplete: (worker: Worker) => Promise<void>;
-    }): Promise<void> {
+    /**
+     * 4-24 a2: no guide worker opens the base before the app did. The app's
+     * open may set an unreadable base aside — a worker holding the file
+     * would stop the move, and its WAL pragma writes into the file. Nothing
+     * to wait for once the base is open (the start stays immediate); else
+     * the open, which rejects with its error when the base will not open.
+     */
+    waitForDatabase(): Promise<unknown> | undefined {
+        return isDatabaseOpen() ? undefined : getDatabase();
+    }
+
+    runClearWorker(options: ClearWorkerOptions): Promise<void> {
+        const opening = this.waitForDatabase();
+        if (!opening) return this.startClearWorker(options);
+        return opening.then(
+            () => this.startClearWorker(options),
+            (error: unknown) => {
+                epgLogger.error(
+                    this.loggerLabel,
+                    'The database did not open for clear:',
+                    error
+                );
+                throw error;
+            }
+        );
+    }
+
+    private startClearWorker(options: ClearWorkerOptions): Promise<void> {
         return new Promise((resolve, reject) => {
             let worker: Worker;
             try {

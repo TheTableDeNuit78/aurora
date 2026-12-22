@@ -1,5 +1,8 @@
 <!-- Hero (browse state) — collapses when playback is active -->
 <div class="shell__hero" [class.shell__hero--collapsed]="isWatch()">
+    <!-- 3R-FICHE-DEFILE: the top of the hero's clear zone, watched to tell
+         the bar whether only the image is still under it. -->
+    <div #barMark class="shell__bar-mark" aria-hidden="true"></div>
     <div class="shell__hero-inner">
         <app-content-hero
             [title]="title()"

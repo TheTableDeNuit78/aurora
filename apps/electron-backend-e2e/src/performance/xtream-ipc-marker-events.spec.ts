@@ -165,6 +165,10 @@ describe('Xtream preload marker capture', () => {
         const accepted = capture.stop();
         assert.deepEqual(accepted.invalidReasons, []);
         assert.equal(accepted.timeline[0]?.epochMs, 103.7);
+        // The worker requests are judged later on this same clock
+        // (xtream-worker-request-identity.ts): the capture hands it on.
+        assert.deepEqual(accepted.rendererClock, clock);
+        assert.equal(Object.isFrozen(accepted.rendererClock), true);
 
         const beyond = createXtreamIpcMarkerCapture(options);
         beyond.start(42, 90, clock);
@@ -183,6 +187,11 @@ describe('Xtream preload marker capture', () => {
             unmeasured.acceptPreload(42, 100, marker({ sourceEpochMs: 101.5 })),
             false
         );
+        // An unmeasured clock is handed on as no lead: the strict 1 ms.
+        assert.deepEqual(unmeasured.stop().rendererClock, {
+            leadMs: 0,
+            uncertaintyMs: 0,
+        });
     });
 
     it('rejects delayed preload markers from a completed capture generation', () => {

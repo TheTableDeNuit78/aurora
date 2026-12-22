@@ -22,7 +22,9 @@ function createExclusiveFile(filePath: string): void {
 }
 
 function createExistsError(filePath: string): NodeJS.ErrnoException {
-    const error = new Error(`File already exists: ${filePath}`) as NodeJS.ErrnoException;
+    const error = new Error(
+        `File already exists: ${filePath}`
+    ) as NodeJS.ErrnoException;
     error.code = 'EEXIST';
     return error;
 }
@@ -52,33 +54,6 @@ export function findAvailableFinalPath(
             !pathExists(getPartialDownloadPath(candidate))
         ) {
             return { filename, path: candidate };
-        }
-    }
-}
-
-export function reserveAvailableDownloadFile(
-    directory: string,
-    requestedFilename: string,
-    reserveFile: (filePath: string) => void = createExclusiveFile
-): ReservedDownloadFile {
-    const extension = extname(requestedFilename);
-    const stem = extension
-        ? requestedFilename.slice(0, -extension.length)
-        : requestedFilename;
-    let candidate = requestedFilename;
-    let suffix = 1;
-
-    for (;;) {
-        const filePath = join(directory, candidate);
-        try {
-            reserveFile(filePath);
-            return { filename: candidate, path: filePath };
-        } catch (error) {
-            if ((error as NodeJS.ErrnoException).code !== 'EEXIST') {
-                throw error;
-            }
-            candidate = `${stem} (${suffix})${extension}`;
-            suffix += 1;
         }
     }
 }
@@ -113,24 +88,6 @@ export function reserveAvailablePartialDownloadFile(
             suffix += 1;
         }
     }
-}
-
-export interface DownloadSavePathItem {
-    getSavePath(): string;
-}
-
-export function removePartialDownload(
-    downloadItem: DownloadSavePathItem | undefined,
-    pathExists: (filePath: string) => boolean = existsSync,
-    removeFile: (filePath: string) => void = unlinkSync
-): boolean {
-    const savePath = downloadItem?.getSavePath();
-    if (!savePath || !pathExists(savePath)) {
-        return false;
-    }
-
-    removeFile(savePath);
-    return true;
 }
 
 export function removePartialDownloadFile(

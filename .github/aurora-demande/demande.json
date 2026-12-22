@@ -1,0 +1,47 @@
+{
+ "source": "3c9e75810bda4e6d49adba183572be083195f3bf",
+ "lots": [
+  "f7",
+  "f7-icone.cjs"
+ ],
+ "base": "5bc32b4af4c2cb4ad318bc0690dedf7ac9113a7c",
+ "copie": "f7",
+ "verts": [],
+ "fausses": [],
+ "petits": {
+  "verts": [
+   "libs/playlist/m3u/feature-player/src/lib/video-player/video-player-sidebar.spec.ts",
+   "libs/portal/shared/ui/src/lib/components/unified-collection/unified-collection-page-phone.spec.ts"
+  ],
+  "fausses": [
+   {
+    "id": "icone-tri-1",
+    "specs": [
+     "libs/portal/shared/ui/src/lib/components/unified-collection/unified-collection-page-phone.spec.ts"
+    ],
+    "tombe": "draws the field, the pills and the sort as the mock-ups",
+    "dit": "l'icône du tri remise sur la ligne d'écriture"
+   },
+   {
+    "id": "icone-tri-2",
+    "specs": [
+     "libs/playlist/m3u/feature-player/src/lib/video-player/video-player-sidebar.spec.ts"
+    ],
+    "tombe": "keeps the chevron in the middle of its button",
+    "dit": "le chevron de la liste remis sur la ligne d’écriture"
+   }
+  ],
+  "formes": [
+   "libs/playlist/m3u/feature-player/src/lib/video-player/video-player-sidebar.spec.ts",
+   "libs/playlist/m3u/feature-player/src/lib/video-player/video-player.component.scss",
+   "libs/portal/shared/ui/src/lib/components/unified-collection/unified-collection-page-phone.scss",
+   "libs/portal/shared/ui/src/lib/components/unified-collection/unified-collection-page-phone.spec.ts",
+   "libs/portal/xtream/feature/src/lib/new-titles/new-titles-first-cards.ts",
+   "libs/portal/xtream/feature/src/lib/new-titles/xtream-new-titles-page.component.html",
+   "libs/portal/xtream/feature/src/lib/new-titles/xtream-new-titles-page.component.spec.ts",
+   "libs/portal/xtream/feature/src/lib/new-titles/xtream-new-titles-page.component.ts",
+   "libs/ui/components/src/lib/channel-list-container/epg-mapping-dialog/epg-mapping-dialog.component.spec.ts",
+   "libs/ui/components/src/lib/channel-list-container/epg-mapping-dialog/epg-mapping-dialog.component.ts"
+  ]
+ }
+}

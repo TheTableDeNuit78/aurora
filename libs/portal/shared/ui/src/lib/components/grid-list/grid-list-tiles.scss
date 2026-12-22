@@ -73,9 +73,9 @@ $ease: cubic-bezier(0.2, 0.7, 0.3, 1);
         }
     }
 
-    // A channel that answers without a byte (C103 A): the old round « ⚠ »
+    // A favourite channel gone from the catalogue: the old round « ⚠ »
     // on the tile's corner, its logo faded (`styles.css:3380-3395`).
-    .channel-tile-muted {
+    .channel-tile-unavailable {
         position: absolute;
         top: 10px;
         left: 10px;
@@ -96,7 +96,7 @@ $ease: cubic-bezier(0.2, 0.7, 0.3, 1);
         }
     }
 
-    mat-card.grid-card--tile.grid-card--muted .channel-tile-logo {
+    mat-card.grid-card--tile.grid-card--unavailable .channel-tile-logo {
         opacity: 0.55;
     }
 
@@ -295,10 +295,6 @@ $ease: cubic-bezier(0.2, 0.7, 0.3, 1);
         margin: 0;
         padding: 0;
     }
-
-    .grid-skeleton-epg {
-        display: none;
-    }
 }
 
 // « 4K » after the name of a channel whose category says it (Hugo, 27 Nov
@@ -310,13 +306,33 @@ $ease: cubic-bezier(0.2, 0.7, 0.3, 1);
     flex: none;
     padding: 2px 5px;
     border-radius: 4px;
-    background: linear-gradient(120deg, #6a5cff, #ff6cab);
+    background: linear-gradient(120deg, #6a5cff, #cd3d80);
     color: #fff;
     font-size: 9.5px;
-    font-weight: 800;
+    font-weight: 700;
     letter-spacing: 0.04em;
     line-height: 1;
     white-space: nowrap;
+}
+
+// 3R-SONDE-ATTENTE-VISIBLE: the channel whose start waits on « Compte plein »
+// (the provider's answer, or our own probe giving its place back): a spinner
+// in its logo's cell, centred over the logo, on a dark round so it reads over
+// any logo. It shows after 300 ms only, so a quick answer never flashes it
+// (under reduced motion the delay stays: a delay is not a motion).
+:host .grid-card-starting {
+    grid-area: 1 / 1;
+    border-radius: 50%;
+    background: rgba(0, 0, 0, 0.55);
+    box-shadow: 0 0 0 4px rgba(0, 0, 0, 0.55);
+    opacity: 0;
+    animation: grid-card-starting-in 150ms ease-out 300ms forwards;
+}
+
+@keyframes grid-card-starting-in {
+    to {
+        opacity: 1;
+    }
 }
 
 @keyframes channel-tile-pulse {

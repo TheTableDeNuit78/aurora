@@ -11,7 +11,12 @@ import {
 import { SourcesViewStateService } from '@iptvnator/playlist/shared/util';
 import { RuntimeCapabilitiesService } from '@iptvnator/services';
 import {
+    BAR_SCREEN_DEFAULT_ORDER,
+    type BarScreenKey,
+} from '@iptvnator/shared/interfaces';
+import {
     parseWorkspaceShellRoute,
+    readStartupBar,
     WorkspacePortalContext,
 } from '@iptvnator/workspace/shell/util';
 import { WorkspaceBarService } from './workspace-bar.service';
@@ -42,6 +47,9 @@ describe('WorkspaceBarService', () => {
     const secondary = signal<PortalRailLink[]>([]);
     const shortcut = signal<WorkspaceHeaderAction | null>(null);
     const back = signal<WorkspaceBackTarget | null>(null);
+    const noAccount = signal(false);
+    const barOrder = signal<BarScreenKey[]>([...BAR_SCREEN_DEFAULT_ORDER]);
+    const restoresLastView = signal(false);
     const runtime = { supportsDownloads: true, isElectron: false };
     let sourcesView: SourcesViewStateService;
 
@@ -67,6 +75,9 @@ describe('WorkspaceBarService', () => {
         secondary.set([]);
         shortcut.set(null);
         back.set(null);
+        noAccount.set(false);
+        barOrder.set([...BAR_SCREEN_DEFAULT_ORDER]);
+        restoresLastView.set(false);
         runtime.supportsDownloads = true;
         runtime.isElectron = false;
 
@@ -84,6 +95,9 @@ describe('WorkspaceBarService', () => {
                         ),
                         railContext: context,
                         showDashboard: signal(true),
+                        noAccount,
+                        barOrder,
+                        restoresLastView,
                         primaryContextLinks: primary,
                         secondaryContextLinks: secondary,
                     },
@@ -117,9 +131,102 @@ describe('WorkspaceBarService', () => {
             'favorites',
             'downloads',
             'history',
+            'accounts',
             'm3u',
+        ]);
+        // « Playlists M3U » is listed under « ⋯ » only (3B-COMPTES-VISIBLE).
+        expect(
+            service
+                .tabs()
+                .filter((tab) => tab.moreOnly === true)
+                .map((tab) => tab.key)
+        ).toEqual(['m3u']);
+    });
+
+    // 4-20 (idea 4; Hugo, 9 Dec 2026 at 20:29: « Numéro 4. Je le veux. »):
+    // the bar follows the order saved in Settings ▸ Appearance at once;
+    // « Comptes » ends it, « Playlists M3U » stays under « ⋯ ».
+    it('follows the order saved in Settings, « Comptes » last', () => {
+        barOrder.set([
+            'live',
+            'history',
+            'home',
+            'movies',
+            'series',
+            'favorites',
+            'downloads',
+        ]);
+        expect(service.tabs().map((tab) => tab.key)).toEqual([
+            'live',
+            'history',
+            'home',
+            'movies',
+            'series',
+            'favorites',
+            'downloads',
+            'accounts',
+            'm3u',
+        ]);
+        // Without an account, the same screens keep the same places.
+        context.set(null);
+        noAccount.set(true);
+        expect(service.tabs().map((tab) => tab.key)).toEqual([
+            'live',
+            'home',
+            'movies',
+            'series',
+            'downloads',
+        ]);
+    });
+
+    // C588 B (Hugo, 19 Dec 2026, « 57B , 58B »): the next start draws these
+    // tabs before any setting is read, so they have to be the last ones seen.
+    it('keeps its tabs for the next start, without the ones of « ⋯ »', () => {
+        TestBed.tick();
+        expect(readStartupBar().tabs).toEqual([
+            'home',
+            'movies',
+            'series',
+            'live',
+            'favorites',
+            'downloads',
+            'history',
             'accounts',
         ]);
+
+        barOrder.set([
+            'live',
+            'history',
+            'home',
+            'movies',
+            'series',
+            'favorites',
+            'downloads',
+        ]);
+        TestBed.tick();
+        expect(readStartupBar().tabs).toEqual([
+            'live',
+            'history',
+            'home',
+            'movies',
+            'series',
+            'favorites',
+            'downloads',
+            'accounts',
+        ]);
+    });
+
+    it('keeps whether the next start restores the last view', () => {
+        localStorage.setItem(
+            'workspace-last-restorable-route-v1',
+            '/workspace/downloads'
+        );
+        TestBed.tick();
+        expect(readStartupBar().opensHome).toBe(true);
+
+        restoresLastView.set(true);
+        TestBed.tick();
+        expect(readStartupBar().opensHome).toBe(false);
     });
 
     it.each([
@@ -169,6 +276,31 @@ describe('WorkspaceBarService', () => {
         );
     });
 
+    // 3B-BIENVENUE-MAQUETTE: with no account, the greyed tabs lead nowhere;
+    // Downloads still opens.
+    it('opens no greyed tab while there is no account, Downloads still', () => {
+        context.set(null);
+        noAccount.set(true);
+        expect(service.tabs().map((tab) => tab.key)).toEqual([
+            'home',
+            'movies',
+            'series',
+            'live',
+            'downloads',
+        ]);
+        service.open('home');
+        service.open('movies');
+        service.open('live');
+        service.open('accounts');
+        service.open('m3u');
+        expect(navigate).not.toHaveBeenCalled();
+        service.open('downloads');
+        expect(navigate).toHaveBeenCalledTimes(1);
+        expect(navigate).toHaveBeenCalledWith(['/workspace/downloads'], {
+            queryParams: undefined,
+        });
+    });
+
     it('takes the guide away with the live tab, and leaves a closed one', () => {
         url.set('/workspace/xtreams/p1/live');
         const open = guideAction(true);
@@ -201,16 +333,10 @@ describe('WorkspaceBarService', () => {
 
     it('sets the Sources type for "Playlists M3U", and clears it for "Comptes"', () => {
         service.open('m3u');
-        expect(sourcesView.filter().type).toBe('m3u');
+        expect(sourcesView.type()).toBe('m3u');
         service.open('accounts');
-        expect(sourcesView.filter().type).toBe('all');
+        expect(sourcesView.type()).toBe('all');
         expect(navigate).toHaveBeenCalledTimes(2);
-    });
-
-    it('keeps another Sources type for "Comptes"', () => {
-        sourcesView.setType('stalker');
-        service.open('accounts');
-        expect(sourcesView.filter().type).toBe('stalker');
     });
 
     it('hides the history Back on the bar screens, never a page Back', () => {
@@ -245,7 +371,12 @@ describe('WorkspaceBarService', () => {
 
     it('lists under "More" the account pages without a tab', () => {
         primary.set([
-            { icon: 'tv', tooltip: 'All channels', path: ['all'], section: 'all' },
+            {
+                icon: 'tv',
+                tooltip: 'All channels',
+                path: ['all'],
+                section: 'all',
+            },
             {
                 icon: 'folder',
                 tooltip: 'Groups',
@@ -265,7 +396,12 @@ describe('WorkspaceBarService', () => {
         (isElectron) => {
             runtime.isElectron = isElectron;
             primary.set([
-                { icon: 'movie', tooltip: 'Movies', path: ['vod'], section: 'vod' },
+                {
+                    icon: 'movie',
+                    tooltip: 'Movies',
+                    path: ['vod'],
+                    section: 'vod',
+                },
             ]);
             expect(
                 service

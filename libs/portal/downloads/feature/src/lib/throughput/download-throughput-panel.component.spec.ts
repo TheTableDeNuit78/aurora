@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { Component, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
@@ -27,7 +29,7 @@ const FRENCH = {
             RUNNING_ONE: '1 transfert en cours',
             RUNNING_MANY: '{{count}} transferts en cours',
             QUEUED_ONLY: '0 transfert en cours',
-            NONE: 'aucun transfert',
+            NONE: 'rien ne passe',
             SLOW: 'Débit actuel bien en dessous de votre record ({{percent}} %)',
             CHART_LABEL: 'Débit des trois dernières minutes',
             IDLE: 'Aucun transfert',
@@ -160,14 +162,50 @@ describe('DownloadThroughputPanelComponent', () => {
             '70 Mb/s · 3 transferts en cours'
         );
 
-        // The old Aurora: « — » for the rate, « aucun transfert ·
-        // 0 transfert en cours » while the queue only waits.
+        // The old Aurora: « — » for the rate while the queue only waits;
+        // nothing comes in, none runs.
         host = render({ ...RUNNING, activeCount: 0, rate: 0 });
         expect(text(host, 'downloads-throughput-rate')).toBe('—');
         expect(text(host, 'downloads-throughput-detail')).toBe(
-            'aucun transfert · 0 transfert en cours'
+            'rien ne passe · 0 transfert en cours'
         );
     });
+
+    // 3R-TELECHARGEMENTS-AUCUN-TRANSFERT-EN-COURS-F1: a transfer that runs
+    // while nothing comes in (it opens, or it stalls) read « aucun transfert
+    // · 1 transfert en cours » — the old Aurora's words
+    // (`DownloadsPage.tsx:171`), saying no and yes at once. The real fr.json
+    // and en.json, so their words are the ones checked.
+    it.each([
+        ['fr', 'rien ne passe · 1 transfert en cours', 'aucun transfert'],
+        ['en', 'nothing coming in · 1 transfer running', 'no transfer'],
+    ])(
+        'says nothing comes in, not « no transfer », while one runs (%s)',
+        (lang, detail, contradiction) => {
+            const translate = TestBed.inject(TranslateService);
+            translate.setTranslation(
+                lang,
+                JSON.parse(
+                    readFileSync(
+                        join(
+                            __dirname,
+                            '../../../../../../../apps/web/src/assets/i18n',
+                            `${lang}.json`
+                        ),
+                        'utf8'
+                    )
+                )
+            );
+            translate.use(lang);
+            const host = render({ ...RUNNING, rate: 0 });
+
+            expect(text(host, 'downloads-throughput-rate')).toBe('—');
+            expect(text(host, 'downloads-throughput-detail')).toBe(detail);
+            expect(text(host, 'downloads-throughput-detail')).not.toContain(
+                contradiction
+            );
+        }
+    );
 
     it('folds to one line at rest, without a curve', () => {
         const host = render({

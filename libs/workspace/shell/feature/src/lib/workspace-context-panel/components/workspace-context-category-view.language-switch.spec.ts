@@ -25,25 +25,30 @@ const PLAYLIST = {
 } as PlaylistMeta;
 
 /** The real category loader, minus the selection features it reads. */
-const CategoryStore = signalStore(
-    { protectedState: false },
-    withState({
-        currentPlaylist: undefined as PlaylistMeta | undefined,
-        selectedContentType: 'itv' as ContentType,
-        selectedCategoryId: undefined as string | null | undefined,
-        searchPhrase: '',
-        page: 0,
-    }),
-    withMethods((store) => ({
-        load(playlist: PlaylistMeta, contentType: ContentType) {
-            patchState(store, {
-                currentPlaylist: playlist,
-                selectedContentType: contentType,
-            });
-        },
-    })),
-    withStalkerContent()
-);
+const createCategoryStore = () =>
+    signalStore(
+        { protectedState: false },
+        withState({
+            currentPlaylist: undefined as PlaylistMeta | undefined,
+            selectedContentType: 'itv' as ContentType,
+            selectedCategoryId: undefined as string | null | undefined,
+            searchPhrase: '',
+            page: 0,
+        }),
+        withMethods((store) => ({
+            load(playlist: PlaylistMeta, contentType: ContentType) {
+                patchState(store, {
+                    currentPlaylist: playlist,
+                    selectedContentType: contentType,
+                });
+            },
+        })),
+        withStalkerContent()
+    );
+let CategoryStore: ReturnType<typeof createCategoryStore>;
+beforeEach(() => {
+    CategoryStore = createCategoryStore();
+});
 
 @Component({
     imports: [WorkspaceContextCategoryViewComponent],

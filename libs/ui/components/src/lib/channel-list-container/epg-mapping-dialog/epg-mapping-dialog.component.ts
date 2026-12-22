@@ -15,16 +15,14 @@ import {
     MatDialogRef,
 } from '@angular/material/dialog';
 import { MatFormFieldModule } from '@angular/material/form-field';
-import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
-import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import {
     EpgRuntimeBridgeService,
     EpgService,
 } from '@iptvnator/epg/data-access';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
-import { catchError, debounceTime, defer, of, Subject, switchMap } from 'rxjs';
+import { catchError, defer, of, Subject, switchMap } from 'rxjs';
 import { provideFormFieldDefaults } from '../../form-field-defaults/form-field-defaults';
 import { DialogShellComponent } from '../../dialog-shell/dialog-shell.component';
 import {
@@ -61,9 +59,7 @@ const SEARCH_MIN_CHARS = 2;
         MatButtonModule,
         MatDialogModule,
         MatFormFieldModule,
-        MatIconModule,
         MatInputModule,
-        MatProgressSpinnerModule,
         TranslatePipe,
     ],
 })
@@ -104,9 +100,10 @@ export class EpgMappingDialogComponent {
         // Fetch the current mapping (if any) on open — callers don't know it.
         this.loadCurrentMapping();
 
+        // At each letter: the database answers in 3 ms at most, and the
+        // answer of a letter typed over is dropped.
         this.search$
             .pipe(
-                debounceTime(300),
                 switchMap((term) => {
                     this.searchFailed.set(false);
                     if (term.trim().length < SEARCH_MIN_CHARS) {

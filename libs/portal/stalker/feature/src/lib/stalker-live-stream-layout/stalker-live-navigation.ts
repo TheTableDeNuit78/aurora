@@ -9,7 +9,6 @@ import { Router } from '@angular/router';
 import { LiveChannelPlaybackQueue } from '@iptvnator/portal/shared/data-access';
 import {
     getAdjacentChannelItem,
-    getChannelItemByNumber,
     LiveLayoutSidebarStateService,
 } from '@iptvnator/portal/shared/util';
 import {
@@ -23,7 +22,7 @@ interface LiveNavigationOptions {
     store: InstanceType<typeof StalkerStore>;
     router: Router | null;
     sidebar: LiveLayoutSidebarStateService;
-    rows: (panelTerm?: Signal<string>) => StalkerItvChannel[];
+    rows: (panelTerm?: Signal<string>) => readonly StalkerItvChannel[];
     play: (item: StalkerItvChannel) => void;
     revealRow: (id: string) => boolean;
     loading: () => boolean;
@@ -216,19 +215,9 @@ export class StalkerLiveNavigation {
         };
     }
 
-    adjacent(direction: 'up' | 'down'): void {
-        const next = getAdjacentChannelItem(
-            this.channels(),
-            this.activeItem()?.id,
-            direction,
-            (item) => item.id
-        );
-        if (next) this.options.play(next);
-    }
-
     /**
      * ⏮/⏭ of the player (1-l): the channel before or after the playing one,
-     * in the same playback order as PageUp/PageDown. False when there is no
+     * in the captured playback order. False when there is no
      * other channel to go to, so the key keeps its fallback.
      */
     zap(direction: 'up' | 'down'): boolean {
@@ -242,12 +231,6 @@ export class StalkerLiveNavigation {
         if (!next || this.id(next) === this.id(active)) return false;
         this.options.play(next);
         return true;
-    }
-
-    selectNumber(number?: number): void {
-        if (!number) return;
-        const channel = getChannelItemByNumber(this.channels(), number);
-        if (channel) this.options.play(channel);
     }
 
     async reveal(): Promise<void> {
@@ -305,7 +288,9 @@ export class StalkerLiveNavigation {
     }
 
     /** A known playing row keeps return bounded on provider-paginated search. */
-    withRevealedItem(rows: StalkerItvChannel[]): StalkerItvChannel[] {
+    withRevealedItem(
+        rows: readonly StalkerItvChannel[]
+    ): readonly StalkerItvChannel[] {
         const revealed = this.revealed();
         if (
             !revealed ||

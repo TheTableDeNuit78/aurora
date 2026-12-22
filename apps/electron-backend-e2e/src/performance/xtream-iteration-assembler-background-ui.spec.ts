@@ -11,10 +11,39 @@ import {
 
 describe('Xtream raw iteration assembler background UI evidence', () => {
     // R5 (C216 a): « Préparer » updates the imported account in place — the
-    // main process syncs films, live and series in turn, nothing is deleted
-    // first; the actions run while it syncs and end before « … is up to
-    // date. » (the store terminal).
-    it('binds samples to the update in place, from the first sync to « up to date »', () => {
+    // main process downloads films, live and series, then syncs them in
+    // turn, nothing is deleted first. R5-e2e-banc-fond: the mock holds the
+    // last list until Aurora's actions are done, so they all end before the
+    // first catalog write.
+    it('binds samples to the held update, before its first catalog write', () => {
+        const input = createXtreamAssemblerFixture(
+            XTREAM_SCENARIO_ID.BACKGROUND_UI
+        );
+        const syncs = input.mainCapture.requests.filter(
+            ({ operation }) => operation === 'DB_SYNC_XTREAM_CATALOG'
+        );
+        const background = input.terminal.backgroundProbe;
+        assert.equal(syncs.length, 3);
+        assert.ok(background);
+        assert.deepEqual(
+            uiResult(background).samples.map(({ kind }) => kind),
+            ['movies', 'movies-category', 'dashboard', 'global-search']
+        );
+        assert.ok(
+            background.completedEpochMs <= Number(syncs[0]?.workStartedEpochMs)
+        );
+        assert.equal(
+            input.mainCapture.requests.some(
+                ({ operation: candidate }) =>
+                    candidate === 'DB_DELETE_XTREAM_CONTENT'
+            ),
+            false
+        );
+
+        assert.doesNotThrow(() => assembleXtreamRawIteration(input));
+    });
+
+    it('refuses actions that run into the catalog writes', () => {
         const input = createXtreamAssemblerFixture(
             XTREAM_SCENARIO_ID.BACKGROUND_UI
         );
@@ -26,20 +55,12 @@ describe('Xtream raw iteration assembler background UI evidence', () => {
         const storeTerminalEpochMs =
             input.rendererCapture.probe.storeTerminalEpochMs;
         const firstSyncStart = syncs[0]?.workStartedEpochMs;
-        assert.equal(syncs.length, 3);
         assert.ok(firstSyncStart);
         assert.ok(background);
         assert.ok(operation);
         assert.ok(storeTerminalEpochMs);
-        assert.equal(
-            input.mainCapture.requests.some(
-                ({ operation: candidate }) =>
-                    candidate === 'DB_DELETE_XTREAM_CONTENT'
-            ),
-            false
-        );
-        // The last actions may end after the last sync, while the account
-        // poster is still busy, but never after « up to date ».
+        // Held no longer: the actions run while the main process writes,
+        // which the hold exists to keep out of the measure.
         const step = (storeTerminalEpochMs - firstSyncStart) / 12;
         assert.ok(step > 0);
         const samples = uiResult(background).samples.map((sample, index) => {
@@ -53,32 +74,31 @@ describe('Xtream raw iteration assembler background UI evidence', () => {
             };
         });
         const summary = summarizeXtreamUiActionSamples(samples);
-        assert.ok(
-            Number(samples.at(-1)?.endEpochMs) >
-                Number(syncs.at(-1)?.workEndedEpochMs)
-        );
 
-        assert.doesNotThrow(() =>
-            assembleXtreamRawIteration({
-                ...input,
-                terminal: {
-                    ...input.terminal,
-                    backgroundProbe: {
-                        ...background,
-                        completedEpochMs: samples.at(-1)?.endEpochMs ?? 0,
-                        result: {
-                            ...summary,
-                            dashboardPaintVisibility: 'visible-without-overlay',
-                            samples,
+        assert.throws(
+            () =>
+                assembleXtreamRawIteration({
+                    ...input,
+                    terminal: {
+                        ...input.terminal,
+                        backgroundProbe: {
+                            ...background,
+                            completedEpochMs: samples.at(-1)?.endEpochMs ?? 0,
+                            result: {
+                                ...summary,
+                                dashboardPaintVisibility:
+                                    'visible-without-overlay',
+                                samples,
+                            },
+                            startedEpochMs: firstSyncStart,
                         },
-                        startedEpochMs: firstSyncStart,
+                        operation: {
+                            ...operation,
+                            terminalEpochMs: storeTerminalEpochMs,
+                        },
                     },
-                    operation: {
-                        ...operation,
-                        terminalEpochMs: storeTerminalEpochMs,
-                    },
-                },
-            })
+                }),
+            /xtream-iteration-assembly-invalid/
         );
     });
 

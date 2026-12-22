@@ -53,4 +53,20 @@ describe('ControlsMenuSelection', () => {
 
         expect(commands.addExternalSubtitleFile).toHaveBeenCalledTimes(1);
     });
+
+    // 3R-TEL-SOUS-TITRES-EMBLEE-F5: a line the PC named before the relay.
+    it('chooses a line of the film subtitles by its index', () => {
+        const chooseFilmSubtitle = jest.fn();
+        commands.chooseFilmSubtitle = chooseFilmSubtitle;
+
+        selection.filmSubtitle(2);
+
+        expect(revealSticky).toHaveBeenCalledTimes(1);
+        expect(chooseFilmSubtitle).toHaveBeenCalledWith(2);
+    });
+
+    it('a player that cannot choose a film line: the panel stays, nothing breaks', () => {
+        expect(() => selection.filmSubtitle(2)).not.toThrow();
+        expect(revealSticky).toHaveBeenCalledTimes(1);
+    });
 });

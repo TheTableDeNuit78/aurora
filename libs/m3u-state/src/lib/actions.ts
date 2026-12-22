@@ -22,7 +22,14 @@ export const PlaylistActions = createActionGroup({
             authoritative?: boolean;
         }>(),
         'Load Playlists Failure': emptyProps(),
-        'Add Playlist': props<{ playlist: Playlist }>(),
+        'Add Playlist': props<{
+            playlist: Playlist;
+            /**
+             * Set by the welcome only (C353 a): once written, the add opens
+             * the Accueil instead of the playlist.
+             */
+            landing?: 'dashboard';
+        }>(),
         'Add Many Playlists': props<{ playlists: Playlist[] }>(),
         'Playlist Removal Committed': props<{ playlistId: string }>(),
         'Update Playlist Meta': props<{
@@ -59,6 +66,8 @@ export const PlaylistActions = createActionGroup({
         'Handle Adding Playlist By Url': props<{
             isTemporary: boolean;
             playlist: Playlist;
+            /** As on 'Add Playlist': the welcome's list opens the Accueil. */
+            landing?: 'dashboard';
         }>(),
     },
 });
@@ -68,6 +77,8 @@ export const ChannelActions = createActionGroup({
     events: {
         'Set Channels Loading': props<{ loading: boolean }>(),
         'Set Channels': props<{ channels: Channel[] }>(),
+        /** Those of another playlist, dropped before this one's are read. */
+        'Clear Channels': emptyProps(),
         'Set Active Channel': props<{
             channel: Channel;
             startPlayback?: boolean;
@@ -91,7 +102,6 @@ export const EpgActions = createActionGroup({
         'Set Current Epg Program': props<{ program: EpgProgram }>(),
         'Reset Active Epg Program': emptyProps(),
         'Return To Live Playback': emptyProps(),
-        'Set Epg Available Flag': props<{ value: boolean }>(),
     },
 });
 

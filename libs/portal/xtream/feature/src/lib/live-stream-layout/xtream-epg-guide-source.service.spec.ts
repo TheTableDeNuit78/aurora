@@ -11,7 +11,6 @@ import {
     XtreamApiService,
     type TypedXtreamCollectionRef,
     FavoriteItem,
-    type MutedTitleList,
     XtreamFullEpgService,
     XtreamPlaylistData,
     XtreamStore,
@@ -104,8 +103,6 @@ describe('XtreamEpgGuideSourceService', () => {
     const showLiveSectionTitles = signal(false);
     const epgOffsetMinutes = signal(0);
     const liveStreams = signal<XtreamLiveChannelItem[]>([]);
-    const mutedLive = signal<MutedTitleList | null>(null);
-    const hideMutedLive = signal(false);
     const runtime = {
         supportsXtreamSqliteDataSource: true,
         supportsProviderCatchUp: true,
@@ -142,8 +139,6 @@ describe('XtreamEpgGuideSourceService', () => {
         showLiveSectionTitles.set(false);
         runtime.supportsXtreamSqliteDataSource = true;
         liveStreams.set([one, two, hidden]);
-        mutedLive.set(null);
-        hideMutedLive.set(false);
         favorites = [
             {
                 content_id: one.id,
@@ -172,8 +167,6 @@ describe('XtreamEpgGuideSourceService', () => {
                         selectedCategoryId: signal<number | null>(null),
                         getCategoriesBySelectedType: visibleCategories,
                         liveStreams,
-                        mutedLive,
-                        hideMutedLive,
                     },
                 },
                 {
@@ -236,7 +229,7 @@ describe('XtreamEpgGuideSourceService', () => {
             category: null,
         };
         const play = jest.fn();
-        service.bind(jest.fn(), undefined, undefined, play);
+        service.bind(jest.fn(), undefined, play);
         const catchUp = service.catchUp!;
         expect(catchUp.canWatch(channel, programme)).toBe(true);
         expect(catchUp.canWatch(noArchive, programme)).toBe(false);
@@ -293,7 +286,7 @@ describe('XtreamEpgGuideSourceService', () => {
             });
             const [programme] = result.get(channel.id)!;
             const play = jest.fn();
-            service.bind(jest.fn(), undefined, undefined, play);
+            service.bind(jest.fn(), undefined, play);
             epgOffsetMinutes.set(offset);
             expect(service.catchUp?.canWatch(channel, programme)).toBe(
                 canWatch
@@ -692,64 +685,6 @@ describe('XtreamEpgGuideSourceService', () => {
         service.setScope('all');
         service.activate('101');
         expect(play).toHaveBeenCalledWith(one, [one, two]);
-    });
-
-    // C108 A (Hugo, 23 Nov 2026 at 19:00: « C108A »): with Direct's switch
-    // « Masquer ceux qui ne répondent pas » on, the guide leaves out the
-    // channels whose provider answered without a byte, as Direct's tiles do —
-    // before the twins are grouped, so a twin that answers stands in for a
-    // muted one — and numbers its rows as those tiles.
-    it("leaves out the muted channels when Direct's switch is on, and numbers the rows as its tiles", async () => {
-        const twin = {
-            id: 15,
-            xtream_id: 105,
-            category_id: 8,
-            title: 'SYNTHETIC  CHANNEL A',
-        };
-        const three = {
-            id: 17,
-            xtream_id: 107,
-            category_id: 8,
-            title: 'Synthetic Channel C',
-        };
-        liveStreams.set([one, two, twin, three]);
-        const play = jest.fn();
-        service.bind(play);
-        const rows = () =>
-            service.channels().map(({ id, number }) => `${number}:${id}`);
-        expect(rows()).toEqual(['1:101', '2:102', '3:107']);
-
-        // Muted, the switch off: everything stays, as Direct's tiles.
-        mutedLive.set({ playlistId: playlist.id, ids: new Set([101, 102]) });
-        expect(rows()).toEqual(['1:101', '2:102', '3:107']);
-
-        // The switch on: the twin that answers takes the muted copy's row.
-        hideMutedLive.set(true);
-        expect(rows()).toEqual(['1:105', '2:107']);
-        service.setScope('7');
-        expect(rows()).toEqual([]);
-        service.setScope('8');
-        expect(rows()).toEqual(['1:105', '2:107']);
-        service.setScope('all');
-        service.activate('107');
-        expect(play).toHaveBeenCalledWith(three, [twin, three]);
-
-        // A programme search never reads a channel that is left out.
-        load.mockClear();
-        await service.searchPrograms('programme');
-        expect(load.mock.calls.map((call) => call[1]).sort()).toEqual([
-            105, 107,
-        ]);
-
-        // The favorites stay as they are, as the Favorites screen keeps them.
-        await settleFavorites();
-        service.setScope('favorites');
-        expect(rows()).toEqual(['1:102']);
-
-        // Another account's list never filters the one shown.
-        service.setScope('all');
-        mutedLive.set({ playlistId: 'another-portal', ids: new Set([101]) });
-        expect(rows()).toEqual(['1:101', '2:102', '3:107']);
     });
 
     // Seen in the exe on 20 Nov 2026 at 00:28 (`notes/ecrans-1322/

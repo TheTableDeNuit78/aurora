@@ -359,6 +359,9 @@ export function iteration(
             diagnosticArtifactsValid: diagnostic ? true : null,
             lateDatabaseRequestCount: 0,
             playlistWorkerCount: 0,
+            // No measured lead: the strict 1 ms bound of before.
+            rendererClockLeadMs: 0,
+            rendererClockUncertaintyMs: 0,
             rendererTargetCount: 1,
         },
     };

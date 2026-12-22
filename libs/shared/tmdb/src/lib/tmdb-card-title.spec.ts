@@ -20,7 +20,11 @@ function fakeApi(answers: Record<string, TmdbSearchResult[]>) {
     };
     return {
         asked,
-        api: { searchMovie: jest.fn(answer), searchTv: jest.fn(answer) },
+        api: {
+            searchMovie: jest.fn(answer),
+            searchTv: jest.fn(answer),
+            getPosterFiles: jest.fn(async (): Promise<string[]> => []),
+        },
     };
 }
 
@@ -245,6 +249,7 @@ describe('resolveCardTitle', () => {
                 throw new Error('TMDB request failed: 429');
             }),
             searchTv: jest.fn(),
+            getPosterFiles: jest.fn(),
         };
         await expect(
             resolveCardTitle(api, 'key', 'fr-FR', 'movie', 'FR - Wonka (2023)')
@@ -524,7 +529,8 @@ describe('resolveCardTitle — S2-17-garde', () => {
 // none) — TMDB answers each language with its own posters. Synthetic films
 // and posters: the English answer below is made up, not TMDB's.
 function fakeApiByLanguage(
-    answers: Record<string, Record<string, TmdbSearchResult[]>>
+    answers: Record<string, Record<string, TmdbSearchResult[]>>,
+    posters: Record<number, string[] | TmdbApiError> = {}
 ) {
     const asked: string[] = [];
     const answer = async (
@@ -535,9 +541,25 @@ function fakeApiByLanguage(
         asked.push(`${query}|${year}|${language}`);
         return answers[language]?.[query] ?? [];
     };
+    const getPosterFiles = jest.fn(
+        async (
+            mediaType: 'movie' | 'tv',
+            tmdbId: number,
+            apiKey: string
+        ): Promise<string[]> => {
+            asked.push(`images ${mediaType} ${tmdbId} ${apiKey}`);
+            const files = posters[tmdbId] ?? [];
+            if (files instanceof TmdbApiError) throw files;
+            return files;
+        }
+    );
     return {
         asked,
-        api: { searchMovie: jest.fn(answer), searchTv: jest.fn(answer) },
+        api: {
+            searchMovie: jest.fn(answer),
+            searchTv: jest.fn(answer),
+            getPosterFiles,
+        },
     };
 }
 
@@ -657,10 +679,16 @@ describe('resolveCardTitle — S2-17-affiche-en', () => {
                 TMDB_POSTER('/someone-else.jpg')
             )
         ).resolves.toStrictEqual({ tmdbId: null, title: null });
-        expect(asked).toHaveLength(2);
+        // 3B-TITRES-TMDB: then every poster of each, once — none keeps it.
+        expect(asked).toEqual([
+            'Synthetic Twin|null|fr-FR',
+            'Synthetic Twin|null|en-US',
+            'images movie 4343 key',
+            'images movie 4344 key',
+        ]);
     });
 
-    it('asks English only for a tie a poster could part', async () => {
+    it('asks English for posters only for a tie a poster could part', async () => {
         // One confident match, a miss, a tie without a TMDB poster at the
         // provider, and a tie the French poster parts: never in English.
         const { api, asked } = fakeApiByLanguage({
@@ -691,6 +719,221 @@ describe('resolveCardTitle — S2-17-affiche-en', () => {
         await expect(
             ask('FR - Synthetic Twin (2025)', TMDB_POSTER('/fr-4343.jpg'))
         ).resolves.toMatchObject({ tmdbId: 4343, title: 'Le Premier Jumeau' });
-        expect(asked.filter((line) => line.endsWith('|en-US'))).toEqual([]);
+        // 3B-TITRES-TMDB: in English only the title no French candidate
+        // spells, never a poster search; no poster of any namesake.
+        expect(asked.filter((line) => line.endsWith('|en-US'))).toEqual([
+            'Nobody Here|null|en-US',
+        ]);
+        expect(asked.filter((line) => line.startsWith('images'))).toEqual([]);
+    });
+});
+
+// 3B-TITRES-TMDB (« les titres encore mal trouvés sur TMDB (Silo, Tracker,
+// Verity… ; S2-17 a à d) » — the 5, 29 Nov 2026 at 05:25; measured on the
+// 1 988 names Hugo's pass missed, 3 Dec 2026: 268 parted by every poster,
+// 871 found in English). Synthetic films and posters, not TMDB's.
+describe('resolveCardTitle — 3B-TITRES-TMDB, every poster', () => {
+    const SILO_FR: TmdbSearchResult[] = [
+        {
+            id: 125988,
+            name: 'Silo',
+            original_name: 'Silo',
+            first_air_date: '2023-05-04',
+            poster_path: '/fr-silo.jpg',
+        },
+        {
+            id: 256215,
+            name: 'Silo',
+            original_name: 'Silo',
+            first_air_date: '2017-01-01',
+            poster_path: null,
+        },
+    ];
+    const SILO_EN = SILO_FR.map((show) => ({
+        ...show,
+        poster_path: `/en-${show.id}.jpg`,
+    }));
+    const ask = (
+        posters: Record<number, string[] | TmdbApiError>,
+        fr: TmdbSearchResult[] = SILO_FR
+    ) => {
+        const fake = fakeApiByLanguage(
+            { 'fr-FR': { Silo: fr }, 'en-US': { Silo: SILO_EN } },
+            posters
+        );
+        return {
+            ...fake,
+            verdict: resolveCardTitle(
+                fake.api,
+                'key',
+                'fr-FR',
+                'tv',
+                'FR - Silo',
+                TMDB_POSTER('/third.jpg')
+            ),
+        };
+    };
+
+    it('parts namesakes by any poster TMDB keeps, when neither the French nor the English one is the provider one', async () => {
+        const { verdict, asked } = ask({
+            125988: ['/fr-silo.jpg', '/en-125988.jpg', '/third.jpg'],
+            256215: ['/en-256215.jpg'],
+        });
+        await expect(verdict).resolves.toEqual({
+            tmdbId: 125988,
+            title: null,
+            poster: '/fr-silo.jpg',
+        });
+        expect(asked).toEqual([
+            'Silo|null|fr-FR',
+            'Silo|null|en-US',
+            'images tv 125988 key',
+            'images tv 256215 key',
+        ]);
+    });
+
+    it('takes none when two namesakes keep the file, or none does', async () => {
+        await expect(
+            ask({ 125988: ['/third.jpg'], 256215: ['/third.jpg'] }).verdict
+        ).resolves.toStrictEqual({ tmdbId: null, title: null });
+        await expect(
+            ask({ 125988: ['/fr-silo.jpg'], 256215: [] }).verdict
+        ).resolves.toStrictEqual({ tmdbId: null, title: null });
+    });
+
+    it('reads a namesake TMDB no longer knows as keeping none; another error goes up', async () => {
+        await expect(
+            ask({ 125988: ['/third.jpg'], 256215: new TmdbApiError(404) })
+                .verdict
+        ).resolves.toMatchObject({ tmdbId: 125988 });
+        await expect(
+            ask({ 125988: ['/third.jpg'], 256215: new TmdbApiError(429) })
+                .verdict
+        ).rejects.toMatchObject({ status: 429 });
+    });
+
+    it('never asks the posters of a tie wider than 8', async () => {
+        const wide = Array.from({ length: 9 }, (_, index) => ({
+            ...SILO_FR[0],
+            id: 900 + index,
+        }));
+        const { verdict, asked } = ask({ 900: ['/third.jpg'] }, wide);
+        await expect(verdict).resolves.toStrictEqual({
+            tmdbId: null,
+            title: null,
+        });
+        expect(asked.filter((line) => line.startsWith('images'))).toEqual([]);
+    });
+
+    it('waits for the poster: none without a TMDB file at the provider', async () => {
+        const { api, asked } = fakeApiByLanguage(
+            { 'fr-FR': { Silo: SILO_FR } },
+            { 125988: ['/third.jpg'] }
+        );
+        await expect(
+            resolveCardTitle(
+                api,
+                'key',
+                'fr-FR',
+                'tv',
+                'FR - Silo',
+                'https://provider.example/silo.jpg'
+            )
+        ).resolves.toStrictEqual({ tmdbId: null, title: null });
+        expect(asked).toEqual(['Silo|null|fr-FR']);
+    });
+});
+
+describe('resolveCardTitle — 3B-TITRES-TMDB, in English', () => {
+    const OSLO_FR: TmdbSearchResult = {
+        id: 1272586,
+        title: "La Bataille d'Oslo",
+        original_title: 'Blücher',
+        release_date: '2025-03-14',
+        poster_path: '/fr-oslo.jpg',
+    };
+    const OSLO_EN: TmdbSearchResult = {
+        ...OSLO_FR,
+        title: 'Battle of Oslo',
+        poster_path: '/en-oslo.jpg',
+    };
+
+    it('finds a name no French candidate spells in English, its French name and poster worn', async () => {
+        const { api, asked } = fakeApiByLanguage({
+            'fr-FR': { 'Battle of Oslo': [OSLO_FR] },
+            'en-US': { 'Battle of Oslo': [OSLO_EN] },
+        });
+        await expect(
+            resolveCardTitle(
+                api,
+                'key',
+                'fr-FR',
+                'movie',
+                'FR - Battle of Oslo (2025)'
+            )
+        ).resolves.toEqual({
+            tmdbId: 1272586,
+            title: "La Bataille d'Oslo",
+            poster: '/fr-oslo.jpg',
+            // C320 b: its original title, searched by, never worn.
+            original: 'Blücher',
+        });
+        expect(asked).toEqual([
+            'Battle of Oslo|null|fr-FR',
+            'Battle of Oslo|null|en-US',
+        ]);
+    });
+
+    it('keeps the English answer to the same sure match: the year still parts', async () => {
+        const { api } = fakeApiByLanguage({
+            'fr-FR': { 'Battle of Oslo': [OSLO_FR] },
+            'en-US': { 'Battle of Oslo': [OSLO_EN] },
+        });
+        await expect(
+            resolveCardTitle(
+                api,
+                'key',
+                'fr-FR',
+                'movie',
+                'FR - Battle of Oslo (2019)'
+            )
+        ).resolves.toStrictEqual({ tmdbId: null, title: null });
+    });
+
+    it('never asks English when a French candidate spells the name, of another year', async () => {
+        const { api, asked } = fakeApiByLanguage({
+            'fr-FR': {
+                'Battle of Oslo': [
+                    { ...OSLO_FR, title: 'Battle of Oslo', id: 5 },
+                ],
+            },
+            'en-US': { 'Battle of Oslo': [OSLO_EN] },
+        });
+        await expect(
+            resolveCardTitle(
+                api,
+                'key',
+                'fr-FR',
+                'movie',
+                'FR - Battle of Oslo (2019)'
+            )
+        ).resolves.toStrictEqual({ tmdbId: null, title: null });
+        expect(asked).toEqual(['Battle of Oslo|null|fr-FR']);
+    });
+
+    it('takes none the French answer lacks: never an English name on a French card', async () => {
+        const { api } = fakeApiByLanguage({
+            'fr-FR': { 'Battle of Oslo': [] },
+            'en-US': { 'Battle of Oslo': [OSLO_EN] },
+        });
+        await expect(
+            resolveCardTitle(
+                api,
+                'key',
+                'fr-FR',
+                'movie',
+                'FR - Battle of Oslo (2025)'
+            )
+        ).resolves.toStrictEqual({ tmdbId: null, title: null });
     });
 });

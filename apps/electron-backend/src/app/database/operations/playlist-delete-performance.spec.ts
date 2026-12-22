@@ -3,6 +3,14 @@ import { XTREAM_DATABASE_PERFORMANCE_PHASE } from '@iptvnator/shared/interfaces'
 import type { AppDatabase } from '../database.types';
 import { createRecordingOperationPhaseCapture } from './performance-phase-capture.test-helpers';
 import { deletePlaylist } from './playlist.operations';
+import { beginHistoryRecovery } from './xtream-history-recovery';
+
+// C184: the delete keeps the history in its native journal before the
+// content goes; this harness's database has no select/insert for it.
+jest.mock('./xtream-history-recovery', () => ({
+    ...jest.requireActual('./xtream-history-recovery'),
+    beginHistoryRecovery: jest.fn(),
+}));
 
 function createSelectStep(
     rows: readonly unknown[],
@@ -112,6 +120,10 @@ function createDeleteHarness() {
 }
 
 describe('playlist delete performance phases', () => {
+    beforeEach(() => {
+        jest.mocked(beginHistoryRecovery).mockReset();
+    });
+
     it('counts collected dependent IDs and includes the final playlist row in writes', async () => {
         const harness = createDeleteHarness();
         const recording = createRecordingOperationPhaseCapture((event) => {
@@ -123,6 +135,9 @@ describe('playlist delete performance phases', () => {
         const onProgress = jest.fn((progress: { phase: string }) => {
             harness.timeline.push(`progress:${progress.phase}`);
         });
+        jest.mocked(beginHistoryRecovery).mockImplementation(() => {
+            harness.timeline.push('keep:history');
+        });
 
         await expect(
             deletePlaylist(
@@ -133,20 +148,26 @@ describe('playlist delete performance phases', () => {
             )
         ).resolves.toEqual({ success: true });
 
-        // Favorites, recently viewed, one row-budgeted content group and the
-        // categories commit once each; the empty playback-position stage is
+        // The history goes to its journal first (C184), then one
+        // row-budgeted content group, the categories, favorites and recently
+        // viewed commit once each; the empty playback-position stage is
         // skipped.
         expect(harness.transaction).toHaveBeenCalledTimes(4);
-        // Four committed stages plus the final playlist row each keep both
-        // the pre-write and post-progress cooperative checkpoints.
-        expect(checkpoint).toHaveBeenCalledTimes(10);
+        // The history capture's pre-write checkpoint, then four committed
+        // stages plus the final playlist row, each with both the pre-write
+        // and post-progress cooperative checkpoints.
+        expect(checkpoint).toHaveBeenCalledTimes(11);
         expect(onProgress.mock.calls.map(([value]) => value.phase)).toEqual([
-            'deleting-favorites',
-            'deleting-recently-viewed',
             'deleting-content',
             'deleting-categories',
+            'deleting-favorites',
+            'deleting-recently-viewed',
             'deleting-playlist',
         ]);
+        expect(beginHistoryRecovery).toHaveBeenCalledTimes(1);
+        expect(harness.timeline.indexOf('keep:history')).toBeLessThan(
+            harness.timeline.indexOf('transaction')
+        );
         expect(harness.timeline.slice(1, 6)).toEqual([
             'select:favorites',
             'select:recently-viewed',
@@ -214,7 +235,9 @@ describe('playlist delete performance phases', () => {
                 {
                     checkpoint: () => {
                         checkpointCount += 1;
-                        if (checkpointCount === 2) {
+                        // After the history capture and the first committed
+                        // content group.
+                        if (checkpointCount === 3) {
                             throw cancellation;
                         }
                     },
@@ -224,6 +247,7 @@ describe('playlist delete performance phases', () => {
         ).rejects.toBe(cancellation);
 
         expect(harness.transaction).toHaveBeenCalledTimes(1);
+        expect(beginHistoryRecovery).toHaveBeenCalledTimes(1);
         expect(harness.timeline).not.toContain('delete:playlist');
         expect(recording.events.at(-1)).toEqual({
             boundary: 'end',

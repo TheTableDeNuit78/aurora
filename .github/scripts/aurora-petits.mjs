@@ -1,0 +1,289 @@
+// Les petits essais choisis d'une fenêtre, sur les machines de GitHub (5-PETITS-ESSAIS-SUR-GITHUB-F1, 22 déc. 2026).
+//
+//   node .github/scripts/aurora-petits.mjs repartir                  → « petits=[…] » (les groupes, un par machine)
+//   GROUPE='{…}' node .github/scripts/aurora-petits.mjs jouer        joue un groupe
+//
+// La demande vit dans .github/aurora-demande/ (demande.json et un .patch par défaut), écrite par demande-petits.cjs :
+//   { source, petits: { verts: [spec], fausses: [{ id, specs, tombe, dit }], formes: [fichier] } }
+//   verts   : chaque fichier d'essais, sans défaut : vert, avec au moins un essai joué ;
+//   fausses : le défaut <id>.patch posé, ses essais joués : celui dont le titre entier porte « tombe » doit tomber ;
+//   formes  : prettier, eslint et les types de ces fichiers.
+// Codes : 0 tout juste ; 1 un rouge ; 2 une panne (pas joué, pas lancé). Une chose pas jouée n'est jamais dite verte.
+import { spawn } from 'node:child_process';
+import { existsSync, mkdtempSync, readFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+import { pathToFileURL } from 'node:url';
+import { DOSSIER, conclure, direMessage, git, lancer, poser, propre } from './aurora-voie-courte.mjs';
+
+export const WEB_ESM = 'jest.web-esm.workspace.ts';
+const NODE = 'node --test';
+// combien par machine, combien de machines au plus : une machine coûte ~3 min avant son 1er essai
+const TAILLES = { verts: [40, 3], fausses: [9, 6] };
+const base = (f) => f.split(/[\\/]/).pop();
+
+/** Le fichier de ce nom le plus proche au-dessus de f, ou null. */
+function proche(f, noms, existe) {
+    for (let d = path.posix.dirname(f); d !== '.' && d !== '/'; d = path.posix.dirname(d))
+        for (const n of noms) if (existe(`${d}/${n}`)) return `${d}/${n}`;
+    return null;
+}
+
+/** La config de jest d'un fichier d'essais, la même que sur le PC (avant-commit.sh, projet_jest_v). */
+export function configDe(spec, existe = existsSync, lire = (f) => readFileSync(f, 'utf8')) {
+    if (/\.test\.[cm]js$/.test(spec)) return NODE;
+    const projet = proche(spec, ['project.json'], existe);
+    if (projet && lire(projet).includes('run-web-esm-lib-tests')) return WEB_ESM;
+    return proche(spec, ['jest.config.ts', 'jest.config.cts'], existe) ?? WEB_ESM;
+}
+const enModules = (conf) => conf === WEB_ESM || conf === 'apps/web/jest.config.ts';
+
+export function verifier(d, existe = existsSync) {
+    const p = d?.petits;
+    if (!p || !Array.isArray(p.verts) || !Array.isArray(p.fausses) || !Array.isArray(p.formes)) throw new Error('demande illisible');
+    if (!p.verts.length && !p.fausses.length) throw new Error('demande vide');
+    const bon = (f) => /^(apps|libs|tools)\/[^\s"'`$;&|<>]+\.(spec\.ts|test\.[cm]js)$/.test(f) && !f.includes('..');
+    for (const f of [...p.verts, ...p.fausses.flatMap((x) => x.specs)]) {
+        if (!bon(f)) throw new Error(`essai refusé : ${JSON.stringify(f).slice(0, 200)}`);
+        if (!existe(f)) throw new Error(`essai absent du code envoyé : ${f}`);
+    }
+    for (const x of p.fausses) {
+        if (!/^[\w.-]+$/.test(x.id) || !x.specs.length) throw new Error(`défaut refusé : ${JSON.stringify(x).slice(0, 200)}`);
+        // un défaut ne prouve rien si ses essais ne sont pas verts sans lui
+        const sans = x.specs.find((s) => !p.verts.includes(s));
+        if (sans) throw new Error(`${x.id} : ${sans} n'est pas demandé sans le défaut`);
+    }
+    return p;
+}
+
+/** Les groupes, un par machine ; les essais d'une même config ensemble : jest y garde ce qu'il a déjà traduit. */
+export function repartir(p, conf = configDe, texte = (f) => readFileSync(f, 'utf8')) {
+    const groupes = [];
+    const couper = (sorte, nom, liste, cle, specs) => {
+        const rangs = liste.map((_, i) => i).sort((a, b) => cle(liste[a]).localeCompare(cle(liste[b])) || a - b);
+        const [par, max] = TAILLES[sorte];
+        const n = Math.min(max, Math.ceil(rangs.length / par));
+        for (let k = 0; k < n; k++) {
+            const siens = rangs.slice(Math.floor((k * rangs.length) / n), Math.floor(((k + 1) * rangs.length) / n));
+            // 4 suites de libs/services ouvrent deux vraies pages Chromium
+            const navigateur = siens.some((i) => specs(liste[i]).some((s) => s.startsWith('libs/services/') && /chromium/i.test(texte(s))));
+            groupes.push({ nom: `${nom} ${k + 1}/${n}`, sorte, rangs: siens, navigateur });
+        }
+    };
+    couper('verts', 'Verts', p.verts, (s) => `${conf(s)} ${s}`, (s) => [s]);
+    couper('fausses', 'Fausses', p.fausses, (x) => `${conf(x.specs[0])} ${x.specs[0]}`, (x) => x.specs);
+    if (p.formes.length) groupes.push({ nom: 'Formes 1/1', sorte: 'formes', rangs: [], navigateur: false });
+    return groupes;
+}
+
+/** Le résultat de jest, par fichier d'essais : { spec → { verts, sautes, tombes: [{ nom, message }], erreur } }. */
+export function lire(json, racine) {
+    const r = new Map();
+    for (const t of json?.testResults ?? []) {
+        const f = path.relative(racine, t.name).split(path.sep).join('/');
+        const de = (e) => t.assertionResults.filter((a) => a.status === e);
+        const tombes = de('failed').map((a) => ({ nom: a.fullName, message: direMessage(a.failureMessages?.[0] ?? '') }));
+        // une suite tombée sans un essai tombé : elle ne s'est pas lancée, ou a cassé hors de ses essais
+        r.set(f, { verts: de('passed').length, sautes: t.assertionResults.length - de('passed').length - tombes.length, tombes, erreur: t.status === 'failed' && !tombes.length ? direMessage(t.message) || 'tombée sans mot' : null });
+    }
+    return r;
+}
+
+export function jugerVert(spec, r, fin = '') {
+    const x = r?.get(spec);
+    if (!x) return { etat: 'panne', dit: `${spec} : PAS JOUÉ${fin && ` — ${fin}`}` };
+    if (x.erreur) return { etat: 'rouge', dit: `${spec} : LA SUITE NE SE LANCE PAS — ${x.erreur}` };
+    const compte = `${x.verts} vert(s)${x.sautes ? `, ${x.sautes} sauté(s)` : ''}`;
+    if (x.tombes.length)
+        return { etat: 'rouge', dit: `${spec} : ${x.tombes.length} TOMBÉ(S), ${compte}${x.tombes.slice(0, 8).map((t) => `\n    ${t.nom} — ${t.message}`).join('')}${x.tombes.length > 8 ? `\n    … et ${x.tombes.length - 8} de plus` : ''}` };
+    if (!x.verts) return { etat: 'panne', dit: `${spec} : AUCUN ESSAI JOUÉ (${compte})` };
+    return { etat: 'vert', dit: `${spec} : ${compte}` };
+}
+
+export function jugerFausse(x, r, fin = '') {
+    const vus = x.specs.map((s) => [s, r?.get(s)]);
+    const manque = vus.find(([, v]) => !v);
+    if (manque) return { etat: 'panne', dit: `${x.id} : PAS JOUÉ, ${base(manque[0])}${fin && ` — ${fin}`}` };
+    const casse = vus.find(([, v]) => v.erreur);
+    if (casse) return { etat: 'rouge', dit: `${x.id} : LE DÉFAUT EMPÊCHE LA SUITE DE SE LANCER, il ne prouve rien — ${base(casse[0])} : ${casse[1].erreur}` };
+    const tombes = vus.flatMap(([, v]) => v.tombes);
+    const joues = vus.reduce((n, [, v]) => n + v.verts + v.tombes.length, 0);
+    if (!joues) return { etat: 'panne', dit: `${x.id} : AUCUN ESSAI JOUÉ` };
+    const noms = tombes.slice(0, 6).map((t) => t.nom).join(' ; ') + (tombes.length > 6 ? ` ; et ${tombes.length - 6} de plus` : '');
+    if (!tombes.length) return { etat: 'rouge', dit: `${x.id} : LE DÉFAUT PASSE, rien ne tombe (${joues} joué(s)${x.tombe ? ` ; attendu « ${x.tombe} »` : ''})` };
+    if (x.tombe && !tombes.some((t) => t.nom.includes(x.tombe))) return { etat: 'rouge', dit: `${x.id} : TOMBE AILLEURS — ${noms} ; attendu « ${x.tombe} »` };
+    return { etat: 'vert', dit: `${x.id} : vu — ${noms}${x.tombe ? '' : ' (aucun titre attendu : à lire)'}` };
+}
+
+// ——— ce qui tourne sur la machine
+const RACINE = process.cwd();
+const TMP = () => (TMP.d ??= mkdtempSync(path.join(process.env.RUNNER_TEMP || tmpdir(), 'petits-')));
+let rang = 0;
+const queue = (t) => t.split('\n').filter((l) => l.trim()).slice(-6).join(' | ').slice(0, 700);
+
+/** Joue ces fichiers d'essais, config par config ; rend { r, fin } (fin : la fin de la sortie d'un jest sans résultat). */
+function jouer(specs) {
+    const parConf = new Map();
+    for (const s of specs) parConf.set(configDe(s), [...(parConf.get(configDe(s)) ?? []), s]);
+    const r = new Map();
+    let fin = '';
+    // le dossier temporaire sur le disque du code, comme sur un PC à un seul disque (downloads.events.spec.ts:468)
+    const env = { ...process.env, TEMP: process.env.RUNNER_TEMP || tmpdir(), TMP: process.env.RUNNER_TEMP || tmpdir() };
+    delete env.GROUPE;
+    for (const [conf, siens] of parConf) {
+        if (conf === NODE) {
+            for (const s of siens) {
+                const l = lancer(s, process.execPath, ['--test', '--test-reporter=tap', s], { env, timeout: 10 * 60_000 });
+                const n = (mot) => Number(new RegExp(`^# ${mot} (\\d+)`, 'm').exec(l.texte)?.[1] ?? 0);
+                const tombes = [...l.texte.matchAll(/^ *not ok \d+ - (.*)$/gm)].map((m) => ({ nom: m[1], message: '' }));
+                r.set(s, { verts: n('pass'), sautes: n('skipped'), tombes, erreur: l.code !== 0 && !tombes.length ? queue(l.texte) : null });
+            }
+            continue;
+        }
+        const json = path.join(TMP(), `r-${++rang}.json`);
+        const l = lancer(
+            `${conf} : ${siens.map(base).join(', ')}`.slice(0, 300),
+            process.execPath,
+            ['node_modules/jest/bin/jest.js', '-c', conf, '--ci', '--forceExit', '--json', `--outputFile=${json}`, '--runTestsByPath', ...siens],
+            { env: enModules(conf) ? { ...env, NODE_OPTIONS: '--experimental-vm-modules' } : env, timeout: 15 * 60_000 }
+        );
+        if (existsSync(json)) for (const [f, x] of lire(JSON.parse(readFileSync(json, 'utf8')), RACINE)) r.set(f, x);
+        else fin = `jest sans résultat (code ${l.code}) ${queue(l.texte)}`;
+    }
+    return { r, fin };
+}
+
+const outil = (titre, args) => lancer(titre, process.execPath, args, { timeout: 10 * 60_000 });
+const PRETTIER = ['node_modules/prettier/bin/prettier.cjs', '--list-different', '--end-of-line', 'auto'];
+const enPosix = (f) => f.trim().split(path.sep).join('/');
+
+function formePrettier(fichiers, base) {
+    // --list-different : un fichier par ligne ; code 2 : prettier n'a pas pu juger
+    const mal = (l) => { const r = outil('prettier', [...PRETTIER, '--ignore-unknown', ...l]); return { ...r, mal: r.texte.split('\n').map(enPosix).filter((f) => l.includes(f)) }; };
+    const la = mal(fichiers);
+    if (la.code !== 0 && la.code !== 1) return { etat: 'panne', dit: `prettier : n'a pas pu juger (code ${la.code}) ${queue(la.texte)}` };
+    if (la.code === 1 && !la.mal.length) return { etat: 'panne', dit: `prettier : rouge sans un fichier nommé — ${queue(la.texte)}` };
+    let avant = [];
+    if (la.mal.length && base) {
+        // un fichier déjà mal rangé avant le travail de la fenêtre n'est pas à elle : le fichier d'avant, jugé pareil
+        try {
+            poser('base');
+            const present = la.mal.filter((f) => existsSync(f));
+            avant = present.length ? mal(present).mal : [];
+        } finally {
+            git(['reset', '-q', '--hard', 'HEAD']);
+        }
+    }
+    const neufs = la.mal.filter((f) => !avant.includes(f));
+    const deja = avant.length ? ` ; déjà mal rangé(s) avant : ${avant.join(', ')}` : '';
+    return neufs.length ? { etat: 'rouge', dit: `prettier : ${neufs.length} fichier(s) à ranger — ${neufs.join(', ')}${deja}` } : { etat: 'vert', dit: `prettier : ${fichiers.length} fichier(s) justes${deja}` };
+}
+
+function formeEslint(fichiers) {
+    const l = fichiers.filter((f) => /\.(ts|html|[cm]?js)$/.test(f));
+    if (!l.length) return { etat: 'vert', dit: 'eslint : aucun fichier à lire' };
+    // les frontières entre projets se jugent sur le graphe de nx : sans lui, eslint les saute en le disant
+    const g = lancer('le graphe des projets', `pnpm exec nx graph --file="${path.join(TMP(), 'graphe.json')}"`, [], { shell: true });
+    if (g.code !== 0) return { etat: 'panne', dit: `eslint : pas de graphe des projets (code ${g.code}) ${queue(g.texte)}` };
+    const r = outil('eslint', ['node_modules/eslint/bin/eslint.js', '--no-warn-ignored', '--quiet', ...l]);
+    if (/No cached ProjectGraph/.test(r.texte)) return { etat: 'panne', dit: "eslint : le graphe des projets n'a pas servi, les frontières n'ont pas été jugées" };
+    if (r.code === 0) return { etat: 'vert', dit: `eslint : ${l.length} fichier(s) justes` };
+    let f = '';
+    const erreurs = [];
+    for (const x of r.texte.split('\n')) {
+        if (/^\S.*\.(ts|html|[cm]?js)\s*$/.test(x)) f = base(x.trim());
+        else if (/^\s+\d+:\d+\s+error/.test(x)) erreurs.push(`${f}:${x.trim().replace(/\s+/g, ' ')}`);
+    }
+    if (!erreurs.length) return { etat: 'panne', dit: `eslint : n'a pas pu juger (code ${r.code}) ${queue(r.texte)}` };
+    return { etat: 'rouge', dit: `eslint : ${erreurs.length} erreur(s)${erreurs.slice(0, 20).map((e) => `\n    ${e}`).join('')}` };
+}
+
+/** Les programmes de types d'un fichier : celui de ses essais, et celui de la lib ou de l'app s'il n'est pas un essai. */
+export function typesDe(fichiers, existe = existsSync) {
+    const r = new Set();
+    for (const f of fichiers) {
+        if (!/\.ts$/.test(f)) continue;
+        if (f.startsWith('apps/web-e2e/')) { r.add('apps/web-e2e/tsconfig.json'); continue; }
+        // sans tsconfig.spec.json au-dessus de lui, un essai est vérifié par celui de l'app web
+        r.add(proche(f, ['tsconfig.spec.json'], existe) ?? 'apps/web/tsconfig.spec.json');
+        if (/\.(spec|e2e)\.ts$/.test(f)) continue;
+        const code = proche(f, ['tsconfig.lib.json', 'tsconfig.app.json'], existe);
+        if (code) r.add(code);
+    }
+    return [...r].sort();
+}
+async function formeTypes(fichiers) {
+    const confs = typesDe(fichiers);
+    if (!confs.length) return { etat: 'vert', dit: 'types : aucun fichier .ts' };
+    const file = [...confs];
+    const rates = [];
+    const un = (conf) => new Promise((fini) => {
+        let texte = '';
+        const p = spawn(process.execPath, ['node_modules/typescript/bin/tsc', '-p', conf, '--noEmit', '--pretty', 'false']);
+        for (const s of [p.stdout, p.stderr]) s.on('data', (d) => (texte += d));
+        p.on('close', (code) => {
+            console.log(`tsc ${conf} : code ${code}\n${texte}`);
+            if (code !== 0) rates.push({ conf, code, erreurs: texte.split('\n').filter((l) => /error TS\d+/.test(l)).map((l) => l.trim().slice(0, 300)), texte });
+            fini();
+        });
+    });
+    await Promise.all([0, 1, 2].map(async () => { while (file.length) await un(file.shift()); }));
+    if (!rates.length) return { etat: 'vert', dit: `types : ${confs.length} programme(s) justes — ${confs.join(', ')}` };
+    const muet = rates.find((x) => !x.erreurs.length);
+    if (muet) return { etat: 'panne', dit: `types : ${muet.conf} n'a pas pu juger (code ${muet.code}) ${queue(muet.texte)}` };
+    return { etat: 'rouge', dit: `types : ${rates.map((x) => `${x.conf}, ${x.erreurs.length} erreur(s)`).join(' ; ')}${[...new Set(rates.flatMap((x) => x.erreurs))].slice(0, 20).map((e) => `\n    ${e}`).join('')}` };
+}
+
+async function main(quoi) {
+    const d = JSON.parse(readFileSync(`${DOSSIER}/demande.json`, 'utf8'));
+    // une demande d'e2e n'a pas de petits essais : aucune machine pour eux
+    if (quoi === 'repartir' && !d.petits) {
+        console.log('petits=[]');
+        return 0;
+    }
+    const p = verifier(d);
+    if (quoi === 'repartir') {
+        console.log(`petits=${JSON.stringify(repartir(p))}`);
+        return 0;
+    }
+    const g = JSON.parse(process.env.GROUPE || 'null');
+    const liste = g?.sorte === 'formes' ? p.formes : g?.rangs?.map((i) => p[g.sorte]?.[i]);
+    if (!liste?.length || liste.some((x) => !x)) throw new Error(`groupe illisible : ${process.env.GROUPE}`);
+    const t0 = Date.now();
+    let j = [];
+    if (g.sorte === 'verts') {
+        const { r, fin } = jouer(liste);
+        j = liste.map((s) => jugerVert(s, r, fin));
+    } else if (g.sorte === 'formes') {
+        j = [formePrettier(liste, existsSync(`${DOSSIER}/base.patch`)), formeEslint(liste.filter((f) => existsSync(f))), await formeTypes(liste.filter((f) => existsSync(f)))];
+    } else
+        for (const x of liste) {
+            const t = Date.now();
+            let juge;
+            try {
+                console.log(`défaut ${x.id} posé : ${poser(x.id).join(', ')}`);
+                const { r, fin } = jouer(x.specs);
+                juge = jugerFausse(x, r, fin);
+            } catch (e) {
+                juge = { etat: 'panne', dit: `${x.id} : ${e.message}` };
+            } finally {
+                git(['reset', '-q', '--hard', 'HEAD']);
+            }
+            juge.dit += ` [${Math.round((Date.now() - t) / 1000)} s]`;
+            j.push(juge);
+        }
+    for (const x of j) console.log(`${x.etat} : ${x.dit}`);
+    const s = Math.round((Date.now() - t0) / 1000);
+    return conclure(`Petits ${g.nom} (${Math.floor(s / 60)} min ${String(s % 60).padStart(2, '0')} s)`, j);
+}
+
+if (process.argv[1] && existsSync(process.argv[1]) && import.meta.url === pathToFileURL(process.argv[1]).href) {
+    let code = 2;
+    try {
+        if (!['repartir', 'jouer'].includes(process.argv[2])) throw new Error('usage : repartir | jouer');
+        code = await main(process.argv[2]);
+    } catch (e) {
+        console.error(`::error title=Petits essais::${propre(e.message)}`);
+    }
+    process.exit(code);
+}

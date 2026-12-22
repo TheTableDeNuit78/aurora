@@ -1,22 +1,14 @@
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { MatDialog } from '@angular/material/dialog';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { Router } from '@angular/router';
-import { Store } from '@ngrx/store';
 import { TranslateService } from '@ngx-translate/core';
 import { Subject } from 'rxjs';
-import { PlaylistRefreshActionService } from '@iptvnator/playlist/shared/ui';
-import {
-    PlaylistDeleteActionService,
-    RuntimeCapabilitiesService,
-    SettingsStore,
-} from '@iptvnator/services';
+import { RuntimeCapabilitiesService, SettingsStore } from '@iptvnator/services';
 import { DialogService } from '@iptvnator/ui/components';
 import { WORKSPACE_SHELL_ACTIONS } from '@iptvnator/workspace/shell/util';
 import {
     DashboardDataService,
-    DashboardSourceExpiryService,
     DashboardTrendingService,
     DashboardRecommendationsService,
     type DashboardFavoriteItem,
@@ -65,13 +57,9 @@ describe('dashboard rail lengths', () => {
         TestBed.configureTestingModule({
             providers: [
                 ...[
-                    MatDialog,
                     MatSnackBar,
                     Router,
-                    Store,
                     DialogService,
-                    PlaylistDeleteActionService,
-                    PlaylistRefreshActionService,
                     WORKSPACE_SHELL_ACTIONS,
                     RuntimeCapabilitiesService,
                     SettingsStore,
@@ -116,10 +104,6 @@ describe('dashboard rail lengths', () => {
                 {
                     provide: DashboardLiveEpgPresenter,
                     useValue: { connect: jest.fn() },
-                },
-                {
-                    provide: DashboardSourceExpiryService,
-                    useValue: { facts: signal(new Map()) },
                 },
             ],
         });

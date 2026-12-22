@@ -11,43 +11,48 @@ const film = (
     rating = '7'
 ) => ({ xtream_id, category_id, title, rating, added: String(xtream_id) });
 
-const TestStore = signalStore(
-    { protectedState: false },
-    withState({
-        vodStreams: [
-            film(1, '1', 'Alpha'),
-            film(2, '2', 'Dune (2021)'),
-            film(3, '2', 'Dune 4K (2021)', '3'),
-            film(4, '3', 'Dune : deuxième partie (2024)'),
-            film(5, '4', 'Dune caché'),
-        ],
-        vodCategories: [
-            { id: 1, category_id: '1', name: 'Action' },
-            { id: 2, category_id: '2', name: 'Drames' },
-            { id: 3, category_id: '3', name: 'Aventure' },
-            { id: 4, category_id: '4', name: 'Cachée', hidden: true },
-        ],
-        serialStreams: [
-            { series_id: 9, category_id: '8', title: 'Lost', added: '1' },
-        ],
-        serialCategories: [{ id: 8, category_id: '8', name: 'Séries' }],
-        contentLoadStateByType: {
-            live: 'idle',
-            vod: 'ready',
-            series: 'ready',
-        },
-    }),
-    withState<
-        PlaybackPositionsState & { currentPlaylist: { id: string } | null }
-    >({
-        currentPlaylist: { id: 'a' },
-        playbackPositions: new Map(),
-        seriesPositions: new Map(),
-        positionsPlaylistId: 'a',
-        positionsLoadState: 'ready',
-    }),
-    withSelection()
-);
+const createTestStore = () =>
+    signalStore(
+        { protectedState: false },
+        withState({
+            vodStreams: [
+                film(1, '1', 'Alpha'),
+                film(2, '2', 'Dune (2021)'),
+                film(3, '2', 'Dune 4K (2021)', '3'),
+                film(4, '3', 'Dune : deuxième partie (2024)'),
+                film(5, '4', 'Dune caché'),
+            ],
+            vodCategories: [
+                { id: 1, category_id: '1', name: 'Action' },
+                { id: 2, category_id: '2', name: 'Drames' },
+                { id: 3, category_id: '3', name: 'Aventure' },
+                { id: 4, category_id: '4', name: 'Cachée', hidden: true },
+            ],
+            serialStreams: [
+                { series_id: 9, category_id: '8', title: 'Lost', added: '1' },
+            ],
+            serialCategories: [{ id: 8, category_id: '8', name: 'Séries' }],
+            contentLoadStateByType: {
+                live: 'idle',
+                vod: 'ready',
+                series: 'ready',
+            },
+        }),
+        withState<
+            PlaybackPositionsState & { currentPlaylist: { id: string } | null }
+        >({
+            currentPlaylist: { id: 'a' },
+            playbackPositions: new Map(),
+            seriesPositions: new Map(),
+            positionsPlaylistId: 'a',
+            positionsLoadState: 'ready',
+        }),
+        withSelection()
+    );
+let TestStore: ReturnType<typeof createTestStore>;
+beforeEach(() => {
+    TestStore = createTestStore();
+});
 
 // The old D635: an empty search in a category says where the words are.
 describe('searchElsewhere', () => {

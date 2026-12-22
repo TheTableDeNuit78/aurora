@@ -1,4 +1,5 @@
 import {
+    auroraLoadingHeadServer,
     auroraLoadingPercent,
     auroraLoadingServerLabel,
     buildAuroraLoadingJournal,
@@ -141,14 +142,53 @@ describe('auroraLoadingServerLabel', () => {
     });
 });
 
+describe('auroraLoadingHeadServer (3R-CHARGEMENT-SERVEUR-DEUX-FOIS)', () => {
+    it('drops the server the name already says, its case and port aside', () => {
+        expect(
+            auroraLoadingHeadServer('provider.example', 'provider.example')
+        ).toBeNull();
+        expect(
+            auroraLoadingHeadServer(' Provider.Example ', 'provider.example')
+        ).toBeNull();
+        expect(
+            auroraLoadingHeadServer('provider.example', 'provider.example:8080')
+        ).toBeNull();
+        expect(
+            auroraLoadingHeadServer(
+                'provider.example:8080',
+                'provider.example:8080'
+            )
+        ).toBeNull();
+    });
+
+    it('keeps the server beside a name of its own, or with no name', () => {
+        expect(
+            auroraLoadingHeadServer('Mon abonnement', 'provider.example:8080')
+        ).toBe('provider.example:8080');
+        expect(
+            auroraLoadingHeadServer('provider.example', 'other.example')
+        ).toBe('other.example');
+        expect(auroraLoadingHeadServer(null, 'provider.example')).toBe(
+            'provider.example'
+        );
+        expect(auroraLoadingHeadServer('  ', 'provider.example')).toBe(
+            'provider.example'
+        );
+        expect(auroraLoadingHeadServer('Mon abonnement', null)).toBeNull();
+    });
+});
+
 describe('Aurora loading screen journal', () => {
-    const steps = buildAuroraLoadingSteps({
-        ...base,
-        loadStates: { live: 'ready', vod: 'loading', series: 'loading' },
-        activeType: 'vod',
-        current: 250,
-        total: 1000,
-        received: { live: 120 },
+    let steps: ReturnType<typeof buildAuroraLoadingSteps>;
+    beforeEach(() => {
+        steps = buildAuroraLoadingSteps({
+            ...base,
+            loadStates: { live: 'ready', vod: 'loading', series: 'loading' },
+            activeType: 'vod',
+            current: 250,
+            total: 1000,
+            received: { live: 120 },
+        });
     });
 
     it('has a line per step started, the latest on top, none for a waiting one', () => {

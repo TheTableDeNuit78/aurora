@@ -1,0 +1,537 @@
+import {
+    Component,
+    CUSTOM_ELEMENTS_SCHEMA,
+    input,
+    output,
+} from '@angular/core';
+import { TestBed } from '@angular/core/testing';
+import { Router } from '@angular/router';
+import { provideMockStore } from '@ngrx/store/testing';
+import { provideTranslateService, TranslatePipe } from '@ngx-translate/core';
+import { selectAllPlaylistsMeta } from '@iptvnator/m3u-state';
+import { WorkspaceBackNavigationService } from '@iptvnator/portal/shared/data-access';
+import type { GridListItem } from '@iptvnator/portal/shared/ui';
+import type { WorkspaceBackTarget } from '@iptvnator/portal/shared/util';
+import {
+    DatabaseService,
+    XTREAM_NEW_TITLES_LIST_KEY,
+    XtreamNewTitlesLanguage,
+    type XtreamNewTitlesList,
+} from '@iptvnator/services';
+import type { PlaylistMeta } from '@iptvnator/shared/interfaces';
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+import { XTREAM_CATALOG_SORT_STATE } from '../xtream-catalog-facade.service';
+import { NEW_TITLES_SIZES, newTitlesOnScreen } from './new-titles-first-cards';
+import { XtreamNewTitlesPageComponent } from './xtream-new-titles-page.component';
+
+/** Films' grid, as the page hands it its titles. */
+@Component({ selector: 'app-grid-list', template: '' })
+class GridStub {
+    readonly items = input<readonly GridListItem[]>([]);
+    readonly type = input<string>('');
+    readonly auroraCards = input(false);
+    readonly categoryNames = input<ReadonlyMap<string, string> | null>(null);
+    readonly itemClicked = output<GridListItem>();
+}
+
+function row(xtreamId: number, categoryId: number) {
+    return {
+        id: xtreamId * 10,
+        category_id: categoryId,
+        title: `Titre ${xtreamId}`,
+        rating: '',
+        poster_url: `http://img.example/${xtreamId}.jpg`,
+        xtream_id: xtreamId,
+    };
+}
+
+const ACCOUNT = {
+    _id: 'acc',
+    title: 'Mon compte',
+    serverUrl: 'http://panel.example',
+    username: 'u',
+    password: 'p',
+} as PlaylistMeta;
+
+describe('XtreamNewTitlesPageComponent (3R-NOUVEAUTES-ECRAN)', () => {
+    let navigate: jest.Mock;
+    let back: jest.Mock;
+    let register: jest.Mock;
+    let registered: WorkspaceBackTarget[];
+    let getContentByXtreamId: jest.Mock;
+    /** The language rule per account (C372); null: every title. */
+    let rule: jest.Mock;
+
+    beforeEach(() => {
+        rule = jest.fn().mockResolvedValue(null);
+    });
+
+    async function render(
+        list: XtreamNewTitlesList | null,
+        rows: Record<number, ReturnType<typeof row>> = {},
+        playlists: PlaylistMeta[] = [ACCOUNT]
+    ) {
+        localStorage.clear();
+        if (list)
+            localStorage.setItem(
+                XTREAM_NEW_TITLES_LIST_KEY,
+                JSON.stringify(list)
+            );
+        navigate = jest.fn().mockResolvedValue(true);
+        back = jest.fn();
+        registered = [];
+        register = jest.fn((target: WorkspaceBackTarget) => {
+            registered.push(target);
+            return () => undefined;
+        });
+        getContentByXtreamId = jest.fn(
+            async (xtreamId: number) => rows[xtreamId] ?? null
+        );
+        TestBed.configureTestingModule({
+            providers: [
+                provideTranslateService(),
+                provideMockStore({
+                    selectors: [
+                        { selector: selectAllPlaylistsMeta, value: playlists },
+                    ],
+                }),
+                {
+                    provide: DatabaseService,
+                    useValue: {
+                        getContentByXtreamId,
+                        getXtreamCategories: jest
+                            .fn()
+                            .mockResolvedValue([
+                                { id: 40, name: 'FR | Films' },
+                            ]),
+                    },
+                },
+                { provide: Router, useValue: { navigate } },
+                {
+                    provide: WorkspaceBackNavigationService,
+                    useValue: { back, register },
+                },
+                // « Français seul » off unless a test says otherwise (C372).
+                { provide: XtreamNewTitlesLanguage, useValue: { rule } },
+            ],
+        });
+        TestBed.overrideComponent(XtreamNewTitlesPageComponent, {
+            set: {
+                imports: [GridStub, TranslatePipe],
+                schemas: [CUSTOM_ELEMENTS_SCHEMA],
+            },
+        });
+        const fixture = TestBed.createComponent(XtreamNewTitlesPageComponent);
+        fixture.detectChanges();
+        await fixture.whenStable();
+        await new Promise((resolve) => setTimeout(resolve, 0));
+        fixture.detectChanges();
+        const element = fixture.nativeElement as HTMLElement;
+        const find = (id: string) =>
+            element.querySelector<HTMLElement>(`[data-test-id="${id}"]`);
+        const grids = () =>
+            Array.from(element.querySelectorAll('app-grid-list')).map(
+                (node) =>
+                    fixture.debugElement.query(
+                        (debug) => debug.nativeElement === node
+                    ).componentInstance as GridStub
+            );
+        return { fixture, find, grids };
+    }
+
+    afterEach(() => {
+        TestBed.resetTestingModule();
+        localStorage.clear();
+    });
+
+    it('shows the films then the series of the list, in its order, with the chips when there are both', async () => {
+        const { find, grids } = await render(
+            {
+                at: Date.now(),
+                accounts: [{ playlistId: 'acc', movies: [3, 1], series: [21] }],
+            },
+            { 3: row(3, 40), 1: row(1, 40), 21: row(21, 50) }
+        );
+
+        expect(find('new-titles-chips')).not.toBeNull();
+        expect(find('new-titles-chip-all')?.textContent).toContain('3');
+        expect(find('new-titles-empty')).toBeNull();
+        const [movies, series] = grids();
+        expect(movies.items().map((item) => item['xtream_id'])).toEqual([3, 1]);
+        expect(movies.type()).toBe('vod');
+        expect(movies.auroraCards()).toBe(true);
+        expect(movies.categoryNames()?.get('40')).toBe('FR | Films');
+        expect(series.items().map((item) => item['xtream_id'])).toEqual([21]);
+        expect(series.type()).toBe('series');
+        // The subtitle names the account.
+        expect(find('new-titles-subtitle')?.textContent).toContain(
+            'WORKSPACE.NEW_TITLES.SUBTITLE'
+        );
+    });
+
+    it('« Français seul » on: shows only what its account’s rule keeps — a list all foreign shows the empty page (C372)', async () => {
+        rule.mockResolvedValue(
+            (_type: string, item: { xtream_id: number }) => item.xtream_id !== 1
+        );
+        const list = {
+            at: Date.now(),
+            accounts: [{ playlistId: 'acc', movies: [3, 1], series: [21] }],
+        };
+        const rows = { 3: row(3, 40), 1: row(1, 40), 21: row(21, 50) };
+        const { find, grids } = await render(list, rows);
+
+        expect(rule).toHaveBeenCalledWith(
+            'acc',
+            expect.objectContaining({ playlistId: 'acc' })
+        );
+        const [movies, series] = grids();
+        expect(movies.items().map((item) => item['xtream_id'])).toEqual([3]);
+        expect(series.items().map((item) => item['xtream_id'])).toEqual([21]);
+        expect(find('new-titles-chip-all')?.textContent).toContain('2');
+        TestBed.resetTestingModule();
+
+        rule.mockResolvedValue(() => false);
+        const none = await render(list, rows);
+        expect(none.find('new-titles-empty')).not.toBeNull();
+        expect(none.grids()).toEqual([]);
+    });
+
+    it('a chip shows its kind only; films alone have no chips', async () => {
+        const page = await render(
+            {
+                at: Date.now(),
+                accounts: [{ playlistId: 'acc', movies: [3], series: [21] }],
+            },
+            { 3: row(3, 40), 21: row(21, 50) }
+        );
+        page.find('new-titles-chip-series')?.click();
+        page.fixture.detectChanges();
+        expect(page.find('new-titles-movies')).toBeNull();
+        expect(page.grids().map((grid) => grid.type())).toEqual(['series']);
+        page.find('new-titles-chip-movies')?.click();
+        page.fixture.detectChanges();
+        expect(page.grids().map((grid) => grid.type())).toEqual(['vod']);
+        TestBed.resetTestingModule();
+
+        const alone = await render(
+            {
+                at: Date.now(),
+                accounts: [{ playlistId: 'acc', movies: [3], series: [] }],
+            },
+            { 3: row(3, 40) }
+        );
+        expect(alone.find('new-titles-chips')).toBeNull();
+        expect(alone.grids().map((grid) => grid.type())).toEqual(['vod']);
+        expect(alone.find('new-titles-series')).toBeNull();
+    });
+
+    it("a poster opens its sheet as the dashboard's « Nouveaux films » opens it: its account, kind, category and id", async () => {
+        const { grids } = await render(
+            {
+                at: Date.now(),
+                accounts: [{ playlistId: 'acc', movies: [3], series: [21] }],
+            },
+            { 3: row(3, 40), 21: row(21, 50) }
+        );
+        const [movies, series] = grids();
+        movies.itemClicked.emit(movies.items()[0]);
+        series.itemClicked.emit(series.items()[0]);
+
+        expect(navigate.mock.calls).toEqual([
+            [
+                ['/workspace', 'xtreams', 'acc', 'vod', '40', '3'],
+                { state: undefined },
+            ],
+            [
+                ['/workspace', 'xtreams', 'acc', 'series', '50', '21'],
+                { state: undefined },
+            ],
+        ]);
+    });
+
+    it('« Tous les films » opens Films sorted by « Ajouts récents » for this visit, never writing the saved order', async () => {
+        localStorage.setItem('xtream-category-sort-mode', 'name-asc');
+        const { find } = await render(
+            {
+                at: Date.now(),
+                accounts: [{ playlistId: 'acc', movies: [3], series: [] }],
+            },
+            { 3: row(3, 40) }
+        );
+        localStorage.setItem('xtream-category-sort-mode', 'name-asc');
+        find('new-titles-all-movies')?.click();
+
+        expect(navigate).toHaveBeenCalledWith(
+            ['/workspace', 'xtreams', 'acc', 'vod'],
+            { state: { [XTREAM_CATALOG_SORT_STATE]: 'date-desc' } }
+        );
+        expect(localStorage.getItem('xtream-category-sort-mode')).toBe(
+            'name-asc'
+        );
+    });
+
+    it('without a list, or with every title gone since: the empty page, its two ways in, and Back', async () => {
+        const none = await render(null);
+        expect(getContentByXtreamId).not.toHaveBeenCalled();
+        expect(none.find('new-titles-empty')).not.toBeNull();
+        expect(none.find('new-titles-subtitle')).toBeNull();
+        expect(none.grids()).toEqual([]);
+        none.find('new-titles-empty-series')?.click();
+        expect(navigate).toHaveBeenCalledWith(
+            ['/workspace', 'xtreams', 'acc', 'series'],
+            { state: { [XTREAM_CATALOG_SORT_STATE]: 'date-desc' } }
+        );
+        // Back is the header's pill, never a button of the page's own.
+        expect(
+            Array.from(none.fixture.nativeElement.querySelectorAll('button'))
+                .map((node) => (node as HTMLElement).textContent ?? '')
+                .filter((text) => /BACK/.test(text))
+        ).toEqual([]);
+        expect(register).toHaveBeenCalledTimes(1);
+        registered[0].run();
+        expect(back).toHaveBeenCalledTimes(1);
+        expect(back.mock.calls[0][0]()).toBe('/workspace/dashboard');
+        TestBed.resetTestingModule();
+
+        const gone = await render({
+            at: Date.now(),
+            accounts: [{ playlistId: 'acc', movies: [8], series: [] }],
+        });
+        expect(gone.find('new-titles-empty')).not.toBeNull();
+        expect(gone.grids()).toEqual([]);
+        TestBed.resetTestingModule();
+
+        // No Xtream account at all: no way in to offer.
+        const noAccount = await render(null, {}, []);
+        expect(noAccount.find('new-titles-empty')).not.toBeNull();
+        expect(noAccount.find('new-titles-empty-movies')).toBeNull();
+    });
+
+    // 5-NOUVEAUTES-F7 — the lock of the cause: the page built every card,
+    // up to 600, before its first image.
+    describe('the cards it builds first (5-NOUVEAUTES-F7)', () => {
+        /** A page 1,000 px wide, 700 high: three rows of four posters. */
+        const SHOWN = 12;
+        const height = window.innerHeight;
+        const idles = window as unknown as {
+            requestIdleCallback?: unknown;
+            cancelIdleCallback?: unknown;
+        };
+        let frames: FrameRequestCallback[];
+
+        beforeEach(() => {
+            frames = [];
+            jest.spyOn(window, 'requestAnimationFrame').mockImplementation(
+                (callback) => frames.push(callback)
+            );
+            jest.spyOn(
+                HTMLElement.prototype,
+                'clientWidth',
+                'get'
+            ).mockReturnValue(1000);
+            setHeight(700);
+        });
+
+        afterEach(() => {
+            jest.restoreAllMocks();
+            setHeight(height);
+            delete idles.requestIdleCallback;
+            delete idles.cancelIdleCallback;
+            document.documentElement.classList.remove('tv-shell');
+        });
+
+        function setHeight(value: number): void {
+            Object.defineProperty(window, 'innerHeight', {
+                configurable: true,
+                writable: true,
+                value,
+            });
+        }
+
+        /** `films` films, then `shows` series. */
+        async function open(films: number, shows: number) {
+            const ids = (from: number, count: number) =>
+                Array.from({ length: count }, (_, index) => from + index);
+            const movies = ids(1, films);
+            const series = ids(1001, shows);
+            const page = await render(
+                {
+                    at: Date.now(),
+                    accounts: [{ playlistId: 'acc', movies, series }],
+                },
+                Object.fromEntries(
+                    [...movies, ...series].map((id) => [id, row(id, 40)])
+                )
+            );
+            /** How many cards each grid holds, always its first titles. */
+            const built = () =>
+                page.grids().map((grid) => {
+                    const from = grid.type() === 'series' ? 1001 : 1;
+                    const shown = grid.items().map((item) => item['xtream_id']);
+                    expect(shown).toEqual(ids(from, shown.length));
+                    return [grid.type(), shown.length];
+                });
+            const press = (chip: string) => {
+                page.find(`new-titles-chip-${chip}`)?.click();
+                page.fixture.detectChanges();
+            };
+            return { ...page, built, press };
+        }
+        type Page = Awaited<ReturnType<typeof open>>;
+
+        /** The frame's callbacks, which run before the image is drawn. */
+        function runFrame({ fixture }: Page): void {
+            frames.splice(0).forEach((frame) => frame(0));
+            fixture.detectChanges();
+        }
+        async function drawImage(page: Page): Promise<void> {
+            runFrame(page);
+            await new Promise((done) => setTimeout(done, 0));
+            page.fixture.detectChanges();
+        }
+
+        it('those its window shows, films first, then the others a few at a time, each lot after an image', async () => {
+            const page = await open(20, 10);
+            expect(page.built()).toEqual([['vod', SHOWN]]);
+            // No title over nothing; the chips count every title.
+            expect(page.find('new-titles-series')).toBeNull();
+            for (const [chip, count] of [
+                ['all', '30'],
+                ['movies', '20'],
+                ['series', '10'],
+            ])
+                expect(
+                    page.find(`new-titles-chip-${chip}`)?.textContent
+                ).toContain(count);
+
+            runFrame(page);
+            expect(page.built()).toEqual([['vod', SHOWN]]);
+            await drawImage(page);
+            expect(page.built()).toEqual([['vod', 20]]);
+            await drawImage(page);
+            expect(page.built()).toEqual([
+                ['vod', 20],
+                ['series', 8],
+            ]);
+            expect(page.find('new-titles-series')).not.toBeNull();
+            await drawImage(page);
+            await drawImage(page);
+            expect(page.built()).toEqual([
+                ['vod', 20],
+                ['series', 10],
+            ]);
+        });
+
+        it('a few films leave their room to the series, at once', async () => {
+            const page = await open(2, 20);
+            expect(page.built()).toEqual([
+                ['vod', 2],
+                ['series', SHOWN - 2],
+            ]);
+        });
+
+        it('a chip keeps the cards it leaves on the page, and starts those it brings back from the window’s', async () => {
+            const page = await open(20, 10);
+            page.press('series');
+            expect(page.built()).toEqual([['series', 10]]);
+            page.press('all');
+            expect(page.built()).toEqual([
+                ['vod', SHOWN],
+                ['series', 10],
+            ]);
+            await drawImage(page);
+            expect(page.built()).toEqual([
+                ['vod', 20],
+                ['series', 10],
+            ]);
+            page.press('movies');
+            expect(page.built()).toEqual([['vod', 20]]);
+        });
+
+        it('waits for an idle moment, and leaves nothing behind when it goes', async () => {
+            const idle = jest.fn().mockReturnValue(7);
+            const cancel = jest.fn();
+            idles.requestIdleCallback = idle;
+            idles.cancelIdleCallback = cancel;
+            const page = await open(20, 0);
+            await drawImage(page);
+            expect(page.built()).toEqual([['vod', SHOWN]]);
+            expect(idle).toHaveBeenCalledTimes(1);
+            idle.mock.calls[0][0]();
+            page.fixture.detectChanges();
+            expect(page.built()).toEqual([['vod', 20]]);
+            TestBed.resetTestingModule();
+
+            idle.mockClear();
+            cancel.mockClear();
+            const gone = await open(20, 0);
+            await drawImage(gone);
+            expect(idle).toHaveBeenCalledTimes(1);
+            expect(cancel).not.toHaveBeenCalled();
+            gone.fixture.destroy();
+            expect(cancel).toHaveBeenCalledWith(7);
+        });
+
+        it('all of them at once on the TV, whose grid keeps its own rows', async () => {
+            document.documentElement.classList.add('tv-shell');
+            const page = await open(20, 10);
+            expect(page.built()).toEqual([
+                ['vod', 20],
+                ['series', 10],
+            ]);
+        });
+
+        it.each([
+            // The PC: full screen and the first window, then very small
+            // posters, and large ones.
+            [1920, 945, 172, 27],
+            [1280, 656, 172, 12],
+            [1920, 945, 112, 70],
+            [1920, 945, 220, 21],
+            // A phone wears its own size, whatever the setting.
+            [390, 700, 220, 8],
+            // The size not read; a page not laid out yet.
+            [1920, 945, NaN, 27],
+            [0, 945, 172, Infinity],
+        ])(
+            'a page %i px wide, %i high, with %i px posters shows %d cards at the most',
+            (width, room, cover, shown) => {
+                expect(newTitlesOnScreen(width, room, cover)).toBe(shown);
+            }
+        );
+
+        it('knows the sizes the sheets give the page and its cards', () => {
+            const sheet = (path: string) =>
+                readFileSync(resolve(__dirname, path), 'utf8').replace(
+                    /\s+/g,
+                    ' '
+                );
+            const grid =
+                '../../../../../shared/ui/src/lib/components/grid-list';
+            const page = sheet('xtream-new-titles-page.component.scss');
+            const pc = sheet(`${grid}/grid-list-aurora.scss`);
+            const phone = sheet(`${grid}/grid-list-phone.scss`);
+            const sizes = NEW_TITLES_SIZES;
+
+            expect(page).toContain('.new-titles { padding: 20px 40px 40px;');
+            expect(page).toContain('h1 { margin: 0; font-size: 28px;');
+            expect(page).toContain('margin: 24px 0 13px;');
+            expect(page).toContain('h3 { margin: 0; font-size: 18px;');
+            expect([sizes.sides, sizes.above]).toEqual([80, 103]);
+
+            expect(pc).toContain(
+                `minmax(var(--cover-rail-width, ${sizes.cover}px), 1fr) );`
+            );
+            expect(pc).toContain(`gap: ${sizes.gap}px; }`);
+            expect(pc).toContain(
+                '.title { margin-top: 6px; padding: 0; text-align: start; font-size: 13px; line-height: 1.35;'
+            );
+            expect(sizes.name).toBe(6 + Math.floor(13 * 1.35));
+
+            expect(phone).toContain(
+                `minmax(${sizes.phoneCover}px, 1fr)); gap: 14px ${sizes.phoneGap}px;`
+            );
+        });
+    });
+});

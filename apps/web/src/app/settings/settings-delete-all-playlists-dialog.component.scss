@@ -1,89 +1,48 @@
+// The old Aurora's confirmation (notes/ecrans-ancien/historique.md:119-134):
+// grey sentences, then what leaves, with no tile, capital or coloured band.
 :host {
     display: block;
 }
 
-.settings-delete-dialog {
-    display: flex;
-    flex-direction: column;
-    gap: 18px;
-}
-
-.settings-delete-dialog__lead,
-.settings-delete-dialog__hint {
+.settings-delete-dialog__text {
     margin: 0;
-    line-height: 1.55;
     text-wrap: pretty;
 }
 
-.settings-delete-dialog__section {
-    display: flex;
-    flex-direction: column;
-    gap: 10px;
-}
-
-.settings-delete-dialog__section-title {
-    margin: 0;
-    font-size: 0.8rem;
-    font-weight: 700;
-    letter-spacing: 0.04em;
-    text-transform: uppercase;
-    color: var(--mat-sys-on-surface-variant);
+.settings-delete-dialog__title {
+    margin: 14px 0 6px;
+    color: var(--app-on-surface);
+    font-size: 13px;
+    font-weight: 600;
+    line-height: 1.5;
 }
 
 .settings-delete-dialog__summary {
     display: grid;
-    gap: 8px;
+    gap: 6px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
 }
 
 .settings-delete-dialog__summary-item {
     display: flex;
-    align-items: center;
     justify-content: space-between;
     gap: 12px;
-    padding: 10px 12px;
-    border: 1px solid
-        color-mix(in srgb, var(--mat-sys-outline) 46%, transparent);
-    border-radius: 14px;
-    background: color-mix(
-        in srgb,
-        var(--mat-sys-surface-container) 84%,
-        transparent
-    );
+    padding: 9px 12px;
+    border: 1px solid var(--app-separator);
+    border-radius: 9px;
+    color: var(--app-on-surface);
 
     strong {
-        font-size: 1rem;
+        font-weight: 600;
         font-variant-numeric: tabular-nums;
     }
 }
 
-.settings-delete-dialog__summary-label {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    min-width: 0;
-}
-
-.settings-delete-dialog__summary-label mat-icon {
-    width: 18px;
-    height: 18px;
-    font-size: 18px;
-    color: var(--mat-sys-primary);
-}
-
 .settings-delete-dialog__list {
-    margin: 0;
-    padding-left: 20px;
     display: grid;
-    gap: 8px;
-}
-
-.settings-delete-dialog__hint {
-    padding: 12px 14px;
-    border-radius: 14px;
-    background: color-mix(
-        in srgb,
-        var(--app-selection-surface) 32%,
-        transparent
-    );
-    color: var(--mat-sys-on-surface-variant);
+    gap: 2px;
+    margin: 0 0 14px;
+    padding-inline-start: 18px;
 }

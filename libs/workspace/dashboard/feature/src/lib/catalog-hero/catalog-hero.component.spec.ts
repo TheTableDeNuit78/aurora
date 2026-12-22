@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { SettingsStore } from '@iptvnator/services';
+import { RuntimeCapabilitiesService, SettingsStore } from '@iptvnator/services';
 import type { CoverSize } from '@iptvnator/shared/interfaces';
 import { DashboardDataService } from '@iptvnator/workspace/dashboard/data-access';
 import { DASHBOARD_HERO_DECODE_FIRST } from '../rails/dashboard-hero-image-decoder';
@@ -18,13 +18,19 @@ describe('CatalogHeroComponent', () => {
     );
     const host = /:host \{([\s\S]*?)\n\}/.exec(styles)?.[1] ?? '';
 
-    // The card size it reads; a test that follows it gives its own.
+    // The card size it reads; a test that follows it gives its own. The
+    // desktop app's showcase, which reads the catalogue database (the phone's
+    // reads the account's store, tested in catalog-hero-sources.spec.ts).
     beforeEach(() => {
         TestBed.configureTestingModule({
             providers: [
                 {
                     provide: SettingsStore,
                     useValue: { coverSize: signal<CoverSize>('medium') },
+                },
+                {
+                    provide: RuntimeCapabilitiesService,
+                    useValue: { supportsPortalActivityStorage: true },
                 },
             ],
         });

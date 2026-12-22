@@ -59,7 +59,16 @@ describe('Xtream terminal settlement ordering', () => {
                 scenarioId: XTREAM_SCENARIO_ID.INITIAL_IMPORT_LARGE,
                 terminal: Promise.resolve(),
             }),
-            /xtream-main-not-settled-after-terminal/
+            (error: unknown) =>
+                error instanceof Error &&
+                error.message.startsWith(
+                    'xtream-main-not-settled-after-terminal | seen '
+                ) &&
+                // The refusal names what the main ran, the active one too.
+                error.message.includes(`${first.operation}:active`) &&
+                error.message.includes(
+                    `${first.operation}:${first.outcome}=${first.count}`
+                )
         );
         assert.equal(readCount, 1);
     });
@@ -83,6 +92,100 @@ describe('Xtream terminal settlement ordering', () => {
         });
         assert.equal(readCount, 3);
         assert.deepEqual(clock.sleeps, [25, 25]);
+    });
+
+    it('waits, bounded, for the category column’s total after the update under Aurora’s gestures, and only for it', async () => {
+        const background = XTREAM_SCENARIO_ID.BACKGROUND_UI;
+        const total = 'DB_GET_ALL_CATEGORIES';
+        const settled = settledStatus(background);
+        // s46 (30 Nov 2026): four totals read, the fifth still running.
+        const s46: XtreamMainCaptureStatus = {
+            ...settled,
+            activeOperations: [
+                {
+                    operation: total,
+                    operationId: null,
+                    playlistId: 'playlist-1',
+                    progress: null,
+                    requestId: 'request-1',
+                },
+            ],
+            operationOutcomes: [
+                ...settled.operationOutcomes.filter(
+                    ({ operation }) => operation !== total
+                ),
+                { count: 4, operation: total, outcome: 'success' },
+                { count: 1, operation: total, outcome: 'pending' },
+            ],
+        };
+        const reads = [s46, s46, settled];
+        const clock = fakeClock();
+        let readCount = 0;
+        await assertXtreamSettlementAfterTerminal({
+            captureGeneration: 2,
+            clock,
+            readStatus: async () => reads[readCount++] ?? settled,
+            scenarioId: background,
+            terminal: Promise.resolve(),
+        });
+        assert.equal(readCount, 3);
+        assert.deepEqual(clock.sleeps, [25, 25]);
+
+        // No poster recount there: one still running is unexpected.
+        await assert.rejects(
+            assertXtreamSettlementAfterTerminal({
+                captureGeneration: 2,
+                clock: fakeClock(),
+                readStatus: async () =>
+                    withRecount(settled, 'running', 'DB_COUNT_CONTENT_BY_TYPE'),
+                scenarioId: background,
+                terminal: Promise.resolve(),
+            }),
+            /xtream-main-settlement-invalid: unexpected DB_COUNT_CONTENT_BY_TYPE/
+        );
+    });
+
+    it('waits, bounded, for the detail answers read after a cancelled import, and only for it', async () => {
+        const cancel = XTREAM_SCENARIO_ID.CANCEL_IMPORT;
+        const detail = 'DB_GET_XTREAM_DETAIL_ANSWERS';
+        // s32 and s34 (30 Nov 2026): asked after the cache clears.
+        const reads = [
+            withRecount(settledStatus(cancel), 'not-asked', detail),
+            withRecount(settledStatus(cancel), 'running', detail),
+            settledStatus(cancel),
+        ];
+        const clock = fakeClock();
+        let readCount = 0;
+        await assertXtreamSettlementAfterTerminal({
+            captureGeneration: 2,
+            clock,
+            readStatus: async () => reads[readCount++] ?? settledStatus(cancel),
+            scenarioId: cancel,
+            terminal: Promise.resolve(),
+        });
+        assert.equal(readCount, 3);
+        assert.deepEqual(clock.sleeps, [25, 25]);
+
+        // The cleanup itself is no follow-up: a clear still running fails.
+        let failedReads = 0;
+        await assert.rejects(
+            assertXtreamSettlementAfterTerminal({
+                captureGeneration: 2,
+                clock: fakeClock(),
+                readStatus: async () => {
+                    failedReads += 1;
+                    return withRecount(
+                        settledStatus(cancel),
+                        'running',
+                        'DB_CLEAR_XTREAM_IMPORT_CACHE'
+                    );
+                },
+                scenarioId: cancel,
+                terminal: Promise.resolve(),
+            }),
+            /xtream-main-not-settled-after-terminal/
+        );
+        assert.equal(failedReads, 1);
     });
 
     it('fails at once when anything but the recount is still running after an update', async () => {
@@ -224,10 +327,11 @@ describe('Xtream terminal settlement ordering', () => {
 
 function withRecount(
     status: XtreamMainCaptureStatus,
-    recount: 'not-asked' | 'running'
+    recount: 'not-asked' | 'running',
+    followUp = 'DB_COUNT_CONTENT_BY_TYPE'
 ): XtreamMainCaptureStatus {
     const others = status.operationOutcomes.filter(
-        ({ operation }) => operation !== 'DB_COUNT_CONTENT_BY_TYPE'
+        ({ operation }) => operation !== followUp
     );
     if (recount === 'not-asked') {
         return { ...status, operationOutcomes: others };
@@ -236,7 +340,7 @@ function withRecount(
         ...status,
         activeOperations: [
             {
-                operation: 'DB_COUNT_CONTENT_BY_TYPE',
+                operation: followUp,
                 operationId: null,
                 playlistId: 'playlist-1',
                 progress: null,
@@ -247,7 +351,7 @@ function withRecount(
             ...others,
             {
                 count: 1,
-                operation: 'DB_COUNT_CONTENT_BY_TYPE',
+                operation: followUp,
                 outcome: 'pending',
             },
         ],

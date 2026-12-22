@@ -20,9 +20,10 @@ describe('identifiable per-item favorite conflicts', () => {
         });
         const translate = TestBed.inject(TranslateService);
         translate.setTranslation('en', {
+            SOURCE_SYNC: {
+                BOTH_SIDES: 'Local: {{local}} · Server: {{server}}',
+            },
             FAVORITES_SYNC: {
-                LOCAL_MEMBERSHIP: 'Local',
-                SERVER_MEMBERSHIP: 'Server',
                 MEMBER_PRESENT: 'Favorite',
                 MEMBER_ABSENT: 'Not a favorite',
             },

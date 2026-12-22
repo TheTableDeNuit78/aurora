@@ -31,8 +31,8 @@ describe('normalizeTimelineSegments', () => {
     it('sorts, fills the gaps and shares the duration', () => {
         const segments = normalizeTimelineSegments(
             [
-                { startSeconds: 300, endSeconds: 450, title: 'Chapter 2' },
-                { startSeconds: 60, endSeconds: 300, title: 'Chapter 1' },
+                { startSeconds: 300, endSeconds: 450, title: 'The news' },
+                { startSeconds: 60, endSeconds: 300, title: 'The film' },
             ],
             600
         );
@@ -47,13 +47,13 @@ describe('normalizeTimelineSegments', () => {
             expect.objectContaining({
                 startSeconds: 60,
                 endSeconds: 300,
-                title: 'Chapter 1',
+                title: 'The film',
                 share: 0.4,
             }),
             expect.objectContaining({
                 startSeconds: 300,
                 endSeconds: 450,
-                title: 'Chapter 2',
+                title: 'The news',
                 share: 0.25,
             }),
             expect.objectContaining({
@@ -149,13 +149,16 @@ describe('segmentFillPercent', () => {
 });
 
 describe('findTimelineSegment', () => {
-    const segments = normalizeTimelineSegments(
-        [
-            { startSeconds: 0, endSeconds: 100, title: 'First' },
-            { startSeconds: 100, endSeconds: 200, title: 'Second' },
-        ],
-        200
-    );
+    let segments: ReturnType<typeof normalizeTimelineSegments>;
+    beforeEach(() => {
+        segments = normalizeTimelineSegments(
+            [
+                { startSeconds: 0, endSeconds: 100, title: 'First' },
+                { startSeconds: 100, endSeconds: 200, title: 'Second' },
+            ],
+            200
+        );
+    });
 
     it('returns the segment containing the time, the last one at the end', () => {
         expect(findTimelineSegment(segments, 0)?.title).toBe('First');

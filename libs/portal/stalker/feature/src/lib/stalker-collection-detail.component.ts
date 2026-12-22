@@ -16,9 +16,7 @@ import { TranslateService } from '@ngx-translate/core';
 import { PortalDetailShellComponent } from '@iptvnator/ui/components';
 import {
     createLogger,
-    PORTAL_EXTERNAL_PLAYBACK,
     PORTAL_PLAYBACK_POSITIONS,
-    PORTAL_PLAYER,
     SeriesResumeTarget,
     UnifiedCollectionItem,
 } from '@iptvnator/portal/shared/util';
@@ -33,7 +31,6 @@ import {
     StalkerCollectionMetadataService,
     mergeStalkerDisplayInfo,
 } from '@iptvnator/portal/stalker/data-access';
-import type { PlaybackFallbackRequest } from '@iptvnator/ui/playback';
 import {
     PlaybackPositionRuntimeBridgeService,
     PlaylistsService,
@@ -70,7 +67,6 @@ import {
                 [isFavorite]="isSelectedVodFavorite()"
                 [playbackPosition]="selectedVodPlaybackPosition()"
                 [inlinePlayback]="inlinePlayback()"
-                [externalPlayback]="externalPlayback.activeSession()"
                 [isWatched]="playback.watchedToggle.isWatched()"
                 [watchedToggleBusy]="playback.watchedToggle.busy()"
                 [watchedToggleReady]="playback.positionLoaded()"
@@ -83,12 +79,6 @@ import {
                 (inlineTimeUpdated)="handleInlineTimeUpdate($event)"
                 (inlinePlaybackClosed)="closeInlinePlayer()"
                 (streamUrlCopied)="showCopyNotification()"
-                (inlineExternalFallbackRequested)="
-                    handleExternalFallbackRequest($event)
-                "
-                (externalPlayRequested)="
-                    playback.vodDetailActions.openExternal($event)
-                "
                 (resetProgressRequested)="
                     playback.vodDetailActions.resetProgress($event)
                 "
@@ -132,9 +122,7 @@ export class StalkerCollectionDetailComponent {
     private readonly playlistsService = inject(PlaylistsService);
     private readonly stalkerStore = inject(StalkerStore);
     private readonly metadata = inject(StalkerCollectionMetadataService);
-    readonly externalPlayback = inject(PORTAL_EXTERNAL_PLAYBACK);
     private readonly playbackPositions = inject(PORTAL_PLAYBACK_POSITIONS);
-    private readonly portalPlayer = inject(PORTAL_PLAYER);
     private readonly snackBar = inject(MatSnackBar);
     private readonly translateService = inject(TranslateService);
     private readonly logger = createLogger('StalkerCollectionDetail');
@@ -152,8 +140,6 @@ export class StalkerCollectionDetailComponent {
         item: () => this.item(),
         stalkerStore: this.stalkerStore,
         playbackPositions: this.playbackPositions,
-        portalPlayer: this.portalPlayer,
-        externalPlayback: this.externalPlayback,
         snackBar: this.snackBar,
         translateService: this.translateService,
         logger: this.logger,
@@ -286,10 +272,6 @@ export class StalkerCollectionDetailComponent {
 
     showCopyNotification(): void {
         this.playback.showCopyNotification();
-    }
-
-    handleExternalFallbackRequest(request: PlaybackFallbackRequest): void {
-        this.playback.handleExternalFallbackRequest(request);
     }
 
     private async prepareDetail(

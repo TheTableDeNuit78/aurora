@@ -336,11 +336,7 @@ export class UnifiedRecentDataService {
 
             return {
                 ...item,
-                contentId:
-                    this.runtime.supportsXtreamSqliteDataSource &&
-                    !this.hasPortalActivityStorage
-                        ? item.contentId
-                        : (contentId ?? item.contentId),
+                contentId: contentId ?? item.contentId,
                 viewedAt,
             };
         }
@@ -411,9 +407,7 @@ export class UnifiedRecentDataService {
     }
 
     private get hasPortalActivityStorage(): boolean {
-        return (
-            this.runtime.supportsPortalActivityStorage && !this.history.active()
-        );
+        return this.runtime.supportsPortalActivityStorage;
     }
 
     private async getXtreamGlobalRecent(): Promise<UnifiedCollectionItem[]> {
@@ -546,11 +540,6 @@ export class UnifiedRecentDataService {
                 item.xtream_id
             ),
             name: item.title,
-            catalogDisabled:
-                this.runtime.supportsXtreamSqliteDataSource &&
-                !normalizeXtreamContentTypes(meta?.xtreamContentTypes).includes(
-                    contentType
-                ),
             catalogStatus: item.catalog_status,
             xtreamIdentity: {
                 tmdbId: item.tmdb_id ?? undefined,

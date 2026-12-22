@@ -46,8 +46,11 @@ export const XTREAM_PHASE_NA_REASON = {
     NOT_INVOKED: 'not-invoked-by-scenario',
     SCHEMA_INDEXES_PRE_EXIST:
         'schema-indexes-pre-exist; operation-creates-none',
-    SOURCES_SEARCH_HAS_NO_XTREAM_MARKER:
-        'sources-search-does-not-publish-xtream-search-results',
+    // Aurora's search publishes the Xtream marker (with-search.feature.ts):
+    // its time is its global-search gesture's, never the update's
+    // (R5-e2e-banc-fond). IPTVnator's Sources search published none.
+    SEARCH_TIMED_BY_ITS_GESTURE:
+        'aurora-search-timed-by-its-global-search-gesture',
 } as const;
 
 export interface XtreamAttributionPhaseEvent {
@@ -88,7 +91,7 @@ export interface XtreamPhaseAttribution {
     readonly angularRenderingMs: number;
     readonly backgroundSearchMarkerMs: null;
     readonly backgroundSearchMarkerReason:
-        | typeof XTREAM_PHASE_NA_REASON.SOURCES_SEARCH_HAS_NO_XTREAM_MARKER
+        | typeof XTREAM_PHASE_NA_REASON.SEARCH_TIMED_BY_ITS_GESTURE
         | null;
     readonly dataAcquisitionMs: number;
     readonly deserializationMs: number;
@@ -130,7 +133,7 @@ export function attributeXtreamPhases(
         const expected = expectedXtreamPhases(input.scenarioId);
         assertInventory(spans, expected, input.scenarioId);
         if (xtreamUpdatesInPlace(input.scenarioId)) {
-            assertNoBackgroundSearchMarker(input);
+            assertBackgroundSearchMarker(input);
             return attributeUpdateInPlace(input, measuredStoreToPaintMs);
         }
         assertMainPhases(spans);
@@ -138,7 +141,7 @@ export function attributeXtreamPhases(
         const store = spans.filter(({ phase }) => phase.startsWith('store.'));
         const storeEnd = Math.max(...store.map(({ endEpochMs }) => endEpochMs));
         if (input.uiPaintEpochMs < storeEnd) invalid();
-        assertNoBackgroundSearchMarker(input);
+        assertBackgroundSearchMarker(input);
         const network = select(spans, PHASE.NETWORK_TOTAL);
         const json = select(spans, PHASE.JSON_TRANSFORM);
         const jsonById = new Map(
@@ -181,13 +184,14 @@ export function attributeXtreamPhases(
             backgroundSearchMarkerMs: null,
             backgroundSearchMarkerReason:
                 input.scenarioId === 'xtream-background-ui'
-                    ? XTREAM_PHASE_NA_REASON.SOURCES_SEARCH_HAS_NO_XTREAM_MARKER
+                    ? XTREAM_PHASE_NA_REASON.SEARCH_TIMED_BY_ITS_GESTURE
                     : null,
         };
     } catch (error) {
         if (
             error instanceof Error &&
-            error.message === 'unexpected background search marker'
+            (error.message === 'unexpected background search marker' ||
+                error.message === 'missing background search marker')
         ) {
             throw error;
         }
@@ -197,13 +201,19 @@ export function attributeXtreamPhases(
     }
 }
 
-function assertNoBackgroundSearchMarker(
+/**
+ * The Xtream search marker belongs to Aurora's search, a background gesture
+ * (R5-e2e-banc-fond): required there, refused anywhere else. IPTVnator's
+ * Sources search never published it, so IPTVnator refused it everywhere.
+ */
+function assertBackgroundSearchMarker(
     input: XtreamPhaseAttributionInput
 ): void {
-    if (
-        input.scenarioId === 'xtream-background-ui' &&
-        input.backgroundSearchMarkerObserved
-    ) {
+    const background = input.scenarioId === 'xtream-background-ui';
+    if (background && !input.backgroundSearchMarkerObserved) {
+        throw new Error('missing background search marker');
+    }
+    if (!background && input.backgroundSearchMarkerObserved) {
         throw new Error('unexpected background search marker');
     }
 }
@@ -212,12 +222,16 @@ function assertNoBackgroundSearchMarker(
  * The update in place marks no phase (`xtreamUpdatesInPlace`): its total and
  * the probe's store-to-paint are measured; every other bucket sums the marked
  * spans of its phase — there are none, so 0, never an estimate. Nothing is
- * restored: the update deletes nothing.
+ * restored: the update deletes nothing. Under the background update, Aurora's
+ * search marks its own phases and calls one IPC: both are checked (their
+ * inventory, above and here) and timed by the search gesture, never added to
+ * the update's buckets (R5-e2e-banc-fond).
  */
 function attributeUpdateInPlace(
     input: XtreamPhaseAttributionInput,
     storeToPaintMs: number | undefined
 ): XtreamPhaseAttribution {
+    assertIpcInventory(input);
     const totalMs = input.terminalEpochMs - input.operationStartEpochMs;
     if (
         storeToPaintMs === undefined ||
@@ -235,7 +249,7 @@ function attributeUpdateInPlace(
         normalizationMs: 0,
         serializationMs: 0,
         deserializationMs: 0,
-        structuredCloneProxyMs: assertIpcInventory(input),
+        structuredCloneProxyMs: 0,
         sqliteReadMs: 0,
         sqliteWriteMs: 0,
         storeUpdateMs: 0,
@@ -251,7 +265,7 @@ function attributeUpdateInPlace(
         backgroundSearchMarkerMs: null,
         backgroundSearchMarkerReason:
             input.scenarioId === 'xtream-background-ui'
-                ? XTREAM_PHASE_NA_REASON.SOURCES_SEARCH_HAS_NO_XTREAM_MARKER
+                ? XTREAM_PHASE_NA_REASON.SEARCH_TIMED_BY_ITS_GESTURE
                 : null,
     };
 }

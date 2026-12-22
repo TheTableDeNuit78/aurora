@@ -65,6 +65,29 @@ describe('attachHtmlVideoLegacyShortcuts', () => {
         duration = NaN;
         expect(dispatchKey('ArrowRight')).toBe(false);
         expect(video.currentTime).toBe(100);
+
+        // Nor a film of no length: nothing to seek in.
+        duration = 0;
+        expect(dispatchKey('ArrowRight')).toBe(false);
+        expect(video.currentTime).toBe(100);
+    });
+
+    // 3R-SAUT-SANS-RANGE-RETOUR-A-0-F4: a server without Range gives the film
+    // one seekable range, [0, 0] — Chromium put a +10 s at 0:24 back on 0:00.
+    it('does not seek a film its server lets jump nowhere', () => {
+        Object.defineProperty(video, 'seekable', {
+            configurable: true,
+            value: { length: 1, start: () => 0, end: () => 0 },
+        });
+        expect(dispatchKey('ArrowRight')).toBe(false);
+        expect(video.currentTime).toBe(100);
+
+        Object.defineProperty(video, 'seekable', {
+            configurable: true,
+            value: { length: 1, start: () => 0, end: () => 600 },
+        });
+        expect(dispatchKey('ArrowRight')).toBe(true);
+        expect(video.currentTime).toBe(105);
     });
 
     it('adjusts volume in five percent steps and syncs muted state', () => {

@@ -9,7 +9,6 @@ import { join } from 'path';
  * application menu reads its translations from.
  */
 export interface AppIconContext {
-    platform: NodeJS.Platform;
     packaged: boolean;
     appPath: string;
     cwd: string;
@@ -19,16 +18,14 @@ export interface AppIconContext {
 
 export function currentAppIconContext(): AppIconContext {
     return {
-        platform: process.platform,
         packaged: app.isPackaged,
         appPath: app.getAppPath(),
         cwd: process.cwd(),
     };
 }
 
-function iconFileName(platform: NodeJS.Platform): string {
-    return platform === 'win32' ? 'favicon.ico' : 'icon.png';
-}
+/** Windows' multi-size icon (16 to 256 px). */
+const WINDOW_ICON_FILE = 'favicon.ico';
 
 /**
  * Unpackaged, the working directory is not the workspace root everywhere:
@@ -49,10 +46,10 @@ export function appIconDirectory(context: AppIconContext): string {
         join(context.appPath, '..', 'web', 'assets', 'icons'),
         join(context.cwd, 'apps/web/src/assets/icons'),
     ];
-    const file = iconFileName(context.platform);
     return (
-        candidates.find((directory) => exists(join(directory, file))) ??
-        candidates[candidates.length - 1]
+        candidates.find((directory) =>
+            exists(join(directory, WINDOW_ICON_FILE))
+        ) ?? candidates[candidates.length - 1]
     );
 }
 
@@ -68,16 +65,12 @@ export function appTranslationDirectory(
 }
 
 /**
- * The main window's icon. Windows gets the multi-size .ico (16 to 256 px),
- * so the taskbar, Alt+Tab and the title bar each pick a sharp size instead
- * of the Electron binary's icon in development; Linux gets the 256 px PNG.
- * macOS draws the bundle's .icns and ignores a window icon.
+ * The main window's icon: the multi-size .ico, so the taskbar, Alt+Tab and
+ * the title bar each pick a sharp size instead of the Electron binary's icon
+ * in development.
  */
 export function windowIconPath(
     context: AppIconContext = currentAppIconContext()
-): string | undefined {
-    if (context.platform === 'darwin') {
-        return undefined;
-    }
-    return join(appIconDirectory(context), iconFileName(context.platform));
+): string {
+    return join(appIconDirectory(context), WINDOW_ICON_FILE);
 }

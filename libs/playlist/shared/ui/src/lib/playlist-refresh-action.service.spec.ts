@@ -776,6 +776,29 @@ describe('PlaylistRefreshActionService', () => {
         expect(service.refreshPreparation()).toBeNull();
     });
 
+    it('starts the update behind a covered window, which draws no frame', async () => {
+        jest.spyOn(window, 'requestAnimationFrame').mockReturnValue(0);
+        let confirmPromise: Promise<void> | undefined;
+        databaseService.deleteXtreamPlaylistContent.mockResolvedValue({
+            success: true,
+            favorites: [],
+            recentlyViewed: [],
+            hiddenCategories: [],
+        });
+        dialogService.openConfirmDialog.mockImplementation(
+            ({ onConfirm }: { onConfirm?: () => Promise<void> }) => {
+                confirmPromise = onConfirm?.();
+            }
+        );
+
+        await startReimport(createPlaylistMeta());
+        await confirmPromise;
+
+        expect(
+            databaseService.deleteXtreamPlaylistContent
+        ).toHaveBeenCalledTimes(1);
+    });
+
     it('updates refresh-preparation phase and progress from worker events', async () => {
         const item = createPlaylistMeta();
         const refresh = createDeferred<{

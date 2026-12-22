@@ -25,15 +25,22 @@ describe('Xtream scenario driver source wiring', () => {
     it('uses exact resilient UI selectors and deterministic terminal gates', () => {
         const ui = source('xtream-scenario-ui.ts');
 
-        // The add-a-source entry is the palette's « Add new source » since
-        // R3 (29 Nov 2026) took "+" out of the bar's "More" panel: the shared
-        // helper holds the command's exact label.
+        // The add-a-source dialog opens by the app's own doors since the
+        // command palette, its door since R3 (29 Nov 2026), left the app
+        // (3R-PALETTE-CTRL-K-SUPPRIMER-F1): the shared helper holds them.
         assert.ok(ui.includes('await openAddPlaylist(page)'));
         const bar = readFileSync(
             resolve(process.cwd(), 'src', 'workspace-bar.helpers.ts'),
             'utf8'
         );
-        assert.match(bar, /runPaletteCommand\(\s*page,\s*\/\^\\s\*\(Add new source\|/);
+        assert.ok(bar.includes(`'[data-test-id="welcome-kind-m3u"]'`));
+        assert.ok(bar.includes(`'[data-test-id="welcome-m3u-file"]'`));
+        assert.doesNotMatch(bar, /welcome-stalker/);
+        assert.ok(bar.includes(`'[data-test-id="m3u-add-card"] button'`));
+        assert.doesNotMatch(
+            bar,
+            /runPaletteCommand|app-workspace-command-palette|\+K`/
+        );
         assert.doesNotMatch(bar, /name: 'Add playlist'/);
         for (const selector of [
             '\'mat-button-toggle[value="xtream"]\'',
@@ -179,6 +186,19 @@ describe('Xtream scenario driver source wiring', () => {
         assert.match(startup, /classifyXtreamStartupFailure/);
         assert.match(startup, /disposeXtreamAppResource/);
         assert.match(startup, /closeElectronAppAndConfirmExit/);
+        // A main PID is freed for Windows' reuse only after its exit is confirmed.
+        const confirmedExit = startup.indexOf(
+            'await closeElectronAppAndConfirmExit(resource.app)'
+        );
+        const freedPid = startup.indexOf('electronPids.recordExit(mainPid)');
+        assert.ok(confirmedExit >= 0);
+        assert.ok(freedPid > confirmedExit);
+        assert.equal(startup.match(/\.recordExit\(/gu)?.length, 1);
+        assert.match(
+            startup,
+            /launchedMainPids\.set\(app, launch\.electronPid\)/
+        );
+        assert.match(iteration, /context\.electronPids\s*\)/);
         assert.match(
             startup,
             /failure instanceof ElectronApplicationDisposalError/

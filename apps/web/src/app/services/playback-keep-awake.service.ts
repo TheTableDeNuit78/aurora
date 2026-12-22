@@ -17,8 +17,8 @@ type WakeLockNavigator = Navigator & {
 const RELEASE_EVENTS = ['pause', 'ended', 'emptied', 'error'] as const;
 
 /**
- * Keeps the display awake while any built-in web player (HTML5/hls.js,
- * Video.js, ArtPlayer) is playing video (issue #1095).
+ * Keeps the display awake while the built-in web player (HTML5 with
+ * hls.js) is playing video (issue #1095).
  *
  * Detection is a document-level capture listener for `playing`: media events
  * don't bubble, but capture still sees them from every `<video>` in the page,
@@ -34,8 +34,8 @@ const RELEASE_EVENTS = ['pause', 'ended', 'emptied', 'error'] as const;
  * In Electron the lock is a main-process `powerSaveBlocker` behind
  * `window.electron.setPlaybackKeepAwake` (Chromium's own video wake lock is
  * unreliable on Linux — DE-dependent D-Bus inhibitors, see the issue). In the
- * PWA it is the standard Screen Wake Lock API. Embedded MPV and external
- * MPV/VLC render no `<video>` here and manage display sleep themselves.
+ * PWA it is the standard Screen Wake Lock API. Since MPV and VLC left the
+ * app (P18f), no video plays here outside a `<video>` element.
  *
  * Visibility gates the lock in both modes: a minimized window streaming
  * audio in the background should not pin the display on. The exception is a
@@ -71,11 +71,6 @@ export class PlaybackKeepAwakeService {
     private readonly onPictureInPictureChange = () => {
         this.sync();
     };
-
-    /** Whether any tracked `<video>` is currently playing. */
-    hasPlayingVideo(): boolean {
-        return this.playingVideos.size > 0;
-    }
 
     start(): void {
         if (this.started) {

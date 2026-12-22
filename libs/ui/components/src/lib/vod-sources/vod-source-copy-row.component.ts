@@ -5,7 +5,6 @@ import {
     input,
     output,
 } from '@angular/core';
-import { MatIcon } from '@angular/material/icon';
 import { MatTooltip } from '@angular/material/tooltip';
 import { TranslatePipe } from '@ngx-translate/core';
 import { VodSourceDescriptor } from '@iptvnator/shared/interfaces';
@@ -17,7 +16,7 @@ import { buildVodSourceCopyTags } from './vod-source-tags';
  * One copy inside an expanded "N copies in this playlist" group.
  *
  * Deliberately NOT the full source row: the parent row already names the
- * playlist, so repeating its monogram and label here would drown the only
+ * playlist, so repeating its label here would drown the only
  * thing that distinguishes copies — the provider's own stream title. The
  * title is the primary text, a parsed language prefix becomes a chip before
  * it, and the tag row carries only what DIFFERS from the parent's copy.
@@ -27,7 +26,7 @@ import { buildVodSourceCopyTags } from './vod-source-tags';
     templateUrl: './vod-source-copy-row.component.html',
     styleUrls: ['./vod-source-copy-row.component.scss'],
     changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [MatIcon, MatTooltip, TranslatePipe, VodSourceTagListComponent],
+    imports: [MatTooltip, TranslatePipe, VodSourceTagListComponent],
 })
 export class VodSourceCopyRowComponent {
     readonly source = input.required<VodSourceDescriptor>();

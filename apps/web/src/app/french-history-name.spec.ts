@@ -4,9 +4,10 @@ import { join, resolve } from 'node:path';
 /*
  * The history page has one French name, « Historique » — the bar's and the
  * page's (WORKSPACE.SHELL.BAR.HISTORY, as the old app named it). The header
- * search, the rail's tooltip, the command palette, the shortcuts and the
- * card menu still called it « Récemment consultés » (crossed defect, found
- * by the 26 Nov 2026 clean-up in SUIVI-f4.md, never fixed). English names it
+ * search, the rail's tooltip, the command palette (gone since, with its
+ * labels: 3R-PALETTE-CTRL-K-SUPPRIMER-F1), the shortcuts and the card menu
+ * still called it « Récemment consultés » (crossed defect, found by the
+ * 26 Nov 2026 clean-up in SUIVI-f4.md, never fixed). English names it
  * « Recently viewed » everywhere already.
  */
 // The web tests run as ES modules (no __dirname): from the workspace root, as
@@ -37,18 +38,12 @@ describe('the history page is « Historique » in French', () => {
     const en = JSON.parse(readFileSync(join(directory, 'en.json'), 'utf8'));
 
     /** The keys that name the history page itself. */
-    const pageNames = [
-        'PORTALS.RECENTLY_VIEWED',
-        'WORKSPACE.SHELL.RAIL_GLOBAL_RECENT',
-        'WORKSPACE.SHELL.RAIL_RECENT',
-    ];
-    /** The commands and the menu entry that lead to it. */
-    const leadsToIt = [
-        'PORTALS.REMOVE_FROM_RECENT',
-        'WORKSPACE.SHELL.COMMANDS.OPEN_GLOBAL_RECENT_LABEL',
-        'WORKSPACE.SHELL.COMMANDS.OPEN_GLOBAL_RECENT_DESCRIPTION',
-        'WORKSPACE.SHORTCUTS.ITEMS.OPEN_RECENTLY_VIEWED',
-    ];
+    const pageNames = ['WORKSPACE.SHELL.RAIL_RECENT'];
+    /**
+     * The menu entry that leads to it (the Ctrl/Cmd+R shortcut left:
+     * 3R-ENLEVER-CTRL-R-F4).
+     */
+    const leadsToIt = ['PORTALS.REMOVE_FROM_RECENT'];
 
     it('names the page as the bar does', () => {
         const name = textAt(fr, 'WORKSPACE.SHELL.BAR.HISTORY');

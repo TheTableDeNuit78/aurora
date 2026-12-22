@@ -10,7 +10,6 @@ import {
     PlaylistStorageBackend,
     RuntimeCapabilitiesService,
     SettingsStore,
-    XtreamConnectionTestService,
 } from '@iptvnator/services';
 import type { Playlist } from '@iptvnator/shared/interfaces';
 import { EMPTY, Subject, of, throwError } from 'rxjs';
@@ -75,15 +74,6 @@ describe('shared source editor', () => {
                 {
                     provide: PlaylistStorageBackend,
                     useValue: { kind: () => 'server' },
-                },
-                {
-                    provide: XtreamConnectionTestService,
-                    useValue: {
-                        test: jest.fn(async () => ({
-                            status: 'active',
-                            usedHttpFallback: false,
-                        })),
-                    },
                 },
                 { provide: Store, useValue: { dispatch } },
                 {
@@ -178,7 +168,9 @@ describe('shared source editor', () => {
         expect(component.isHydratingStalkerPlaylist()).toBe(false);
         expect(component.playlist.sourceSyncRevision).toBe('"opened"');
     });
-    it('tests the current hydrated form when a shared Xtream summary is edited', async () => {
+    // 3R-ENLEVER-TESTER-HTTPS-HTTP-F4: the hydrated form used to get a fresh
+    // connection test for « Tester HTTPS et HTTP ». It holds the form only.
+    it('edits the hydrated form of a shared Xtream summary, and holds no connection test', async () => {
         const complete = {
             ...opened,
             serverUrl: 'https://panel.test',
@@ -193,18 +185,13 @@ describe('shared source editor', () => {
         ).componentInstance;
         await Promise.resolve();
         await Promise.resolve();
-        hydrated.playlistDetails.get('username')!.setValue('edited-user');
-        await hydrated.connectionTest.test();
-        expect(
-            TestBed.inject(XtreamConnectionTestService).test
-        ).toHaveBeenCalledWith(
-            expect.objectContaining({
-                username: 'edited-user',
-                password: 'full-secret',
-            }),
-            expect.any(Function),
-            false
+        expect(hydrated.playlistDetails.get('username')!.value).toBe(
+            'full-user'
         );
+        expect(hydrated.playlistDetails.get('password')!.value).toBe(
+            'full-secret'
+        );
+        expect('connectionTest' in hydrated).toBe(false);
     });
     it('awaits a shared edit using the revision captured when its dialog opened', async () => {
         component.epg.inputs.at(0).setValue('https://epg.test/new.xml');
@@ -485,7 +472,6 @@ describe('shared source editor', () => {
             component.playlistDetails.patchValue(accepted);
             component.playlistDetails.markAsDirty();
             const form = component.playlistDetails;
-            const connectionTest = component.connectionTest;
             const failure = new Error('Synthetic connection changed');
             failure.name = 'XtreamCatalogConnectionChangedError';
             const persist = jest.fn().mockResolvedValue(accepted);
@@ -506,7 +492,6 @@ describe('shared source editor', () => {
             expect(persist).toHaveBeenCalledTimes(1);
             expect(component.playlist).toEqual(current);
             expect(component.playlistDetails).toBe(form);
-            expect(component.connectionTest).toBe(connectionTest);
             expect(form.value).toEqual(
                 expect.objectContaining({
                     serverUrl: current.serverUrl,

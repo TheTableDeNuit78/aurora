@@ -234,6 +234,17 @@ describe('SerialDetailsSeasonWatchService', () => {
             duration: 5000,
         });
     });
+
+    it('says one episode whose mark could not be written', () => {
+        service.notifyEpisodeFailed();
+
+        expect(snackBarOpen).toHaveBeenCalledTimes(1);
+        expect(snackBarOpen).toHaveBeenCalledWith(
+            'XTREAM.MOVIE_WATCH_UPDATE_FAILED',
+            undefined,
+            { duration: 5000 }
+        );
+    });
 });
 
 // Hugo, 20 Nov 2026 at 04:11: « Même dire j'ai regardé combien de films,

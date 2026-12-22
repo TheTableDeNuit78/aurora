@@ -9,7 +9,7 @@ import {
     test,
     xtreamMockServer,
 } from './electron-test-fixtures';
-import { applyTheme, expectTextContrast } from './theme-contrast';
+import { expectTextContrast } from './theme-contrast';
 
 test('Xtream editor validates locally and preserves normalized credentials in Electron', async ({
     dataDir,
@@ -30,27 +30,25 @@ test('Xtream editor validates locally and preserves normalized credentials in El
         const focused = dialog.locator(
             'mat-form-field:has(input[formControlName="title"]) mat-label'
         );
-        for (const theme of ['light', 'dark'] as const) {
-            await applyTheme(page, theme);
-            await agent.fill('');
-            await title.focus();
-            await expectTextContrast(resting);
-            await expectTextContrast(focused);
-            await page.screenshot({
-                path: testInfo.outputPath(`xtream-labels-${theme}.png`),
-            });
-        }
+        await agent.fill('');
+        await title.focus();
+        await expectTextContrast(resting);
+        await expectTextContrast(focused);
+        await page.screenshot({
+            path: testInfo.outputPath('xtream-labels-aurora.png'),
+        });
         await dialog.locator('[formControlName="serverUrl"]').fill('not-a-url');
         await dialog.locator('[formControlName="username"]').fill(' ');
         await dialog.locator('[formControlName="password"]').fill(' ');
         await title.focus();
         await expect(dialog.locator('mat-error')).toHaveCount(3);
         await expect(dialog.locator('button[type="submit"]')).toBeDisabled();
+        // 3R-ENLEVER-TESTER-HTTPS-HTTP-F4: the editor has no connection test.
         await expect(
             dialog.locator(
-                'button[aria-describedby="xtream-edit-http-test-notice"]'
+                '#xtream-edit-http-test-notice, [aria-describedby*="http-test"]'
             )
-        ).toBeDisabled();
+        ).toHaveCount(0);
         await page.setViewportSize({ width: 390, height: 500 });
         await dialog.locator('mat-error').last().scrollIntoViewIfNeeded();
         await page.screenshot({

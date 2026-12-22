@@ -28,6 +28,22 @@ export async function waitForNativeXtreamSource(page: Page, title: string) {
     return id;
 }
 
+/**
+ * Films as an import cut short leaves them: « Refresh » then parks their user
+ * data, empties them and imports them again, asking nothing (C220 b). The
+ * re-import those tests need no longer comes from an unticked type (C597 B).
+ */
+export async function leaveMoviesUnfinished(page: Page, playlistId: string) {
+    await page.evaluate(
+        (id) =>
+            window.electron.dbSetAppState(
+                `xtream-import-status:${id}:movie`,
+                'idle'
+            ),
+        playlistId
+    );
+}
+
 /** Observe real main-process API requests without recording credentials. */
 export async function recordCatalogRequests() {
     const actions: string[] = [];

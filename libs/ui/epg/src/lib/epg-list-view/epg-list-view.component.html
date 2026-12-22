@@ -20,7 +20,9 @@
             <span class="cc"><mat-icon svgIcon="keyboard_arrow_down" /></span>
             <span class="gt">
                 <b>{{ channelName() }}</b>
-                <span class="src">{{ sourceLabel() }}</span>
+                <span class="src">{{
+                    sourceLabel() || ('EPG.GUIDE.TITLE' | translate)
+                }}</span>
             </span>
         </button>
 
@@ -203,15 +205,16 @@
                             </span>
                         </button>
                     }
-                    <div
-                        #list
-                        class="g-list app-scrollbar"
-                        (scroll)="onListScroll()"
-                    >
+                    <div #list class="g-list" (scroll)="onListScroll()">
                         @for (row of rows(); track row.key) {
                             <app-epg-list-view-row
                                 [row]="row"
                                 [selected]="row.key === selectedKey()"
+                                [watched]="
+                                    activeProgram()
+                                        ? row.isActive
+                                        : row.when === 'now'
+                                "
                                 [currentLocale]="currentLocale()"
                                 [nowMs]="nowMs()"
                                 (activate)="onRowActivate(row)"

@@ -76,7 +76,8 @@
             !found &&
             hasSeasons() &&
             !showSeasonEmptyState() &&
-            metaState() !== 'bare'
+            metaState() !== 'bare' &&
+            !phone()
         ) {
             <div class="view-toggle" section-header-end>
                 <mat-button-toggle-group
@@ -106,9 +107,11 @@
     <!-- The old `.serieActions` under the seasons: the host's buttons
          (play, trailer, download, more). Nothing projected, no row. -->
     <!-- Hidden while a search lists every season: its download and its
-         « play » act on the selected season, which no longer shows. -->
+         « play » act on the selected season, which no longer shows. The
+         PC's mini-player stands clear of each button. -->
     <div
         class="season-actions"
+        appMiniPlayerKeepClear="parts"
         data-test-id="season-actions"
         [hidden]="!!found"
     >
@@ -200,17 +203,17 @@
                         [bare]="metaState() === 'bare'"
                         [position]="getEpisodePosition(episode)"
                         [showStill]="hasUsableStill(episode)"
-                        [launching]="isEpisodeLaunching(episode)"
-                        [playing]="
-                            isEpisodeActiveExternal(episode) ||
-                            isEpisodePlayingInline(episode)
-                        "
+                        [launching]="isEpisodeStarting(episode)"
+                        [playing]="isEpisodePlayingInline(episode)"
                         [current]="
                             currentEpisodeId() === getEpisodeContentId(episode)
                         "
+                        [canCast]="castAvailable()"
+                        [phone]="phone()"
                         (played)="selectEpisode(episode)"
                         (restartRequested)="restartEpisode(episode)"
-                        (watchedToggled)="toggleWatched($event, episode)"
+                        (castRequested)="episodeCastRequested.emit(episode)"
+                        (watchedToggled)="toggleWatched(episode)"
                         (infoRequested)="openEpisodeInfo($event, episode)"
                     />
                 }

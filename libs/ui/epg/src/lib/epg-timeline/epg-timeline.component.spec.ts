@@ -3,9 +3,10 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { MatDialog } from '@angular/material/dialog';
 import { EpgProgram } from '@iptvnator/shared/interfaces';
 import { TranslateService } from '@ngx-translate/core';
-import { BehaviorSubject, of } from 'rxjs';
+import { BehaviorSubject, NEVER, of } from 'rxjs';
 import { EpgTimelineComponent } from './epg-timeline.component';
 import { TimelineBlock } from './epg-timeline.utils';
+import { TIMELINE_ZOOM_MAX, TIMELINE_ZOOM_MIN } from './epg-timeline.utils';
 
 function programAt(
     startOffsetMin: number,
@@ -31,6 +32,18 @@ function localDateKey(iso: string): string {
     return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 }
 
+// jsdom has no Element.scrollTo. The ribbon centres today's programme one
+// frame after rendering (EpgTimelineScrollController.scrollToOffset), which
+// can land after a test has ended: a missing scrollTo would throw from that
+// frame, outside any test. Kept for the whole file, never removed after a
+// test (as in epg-timeline-window.controller.spec.ts).
+beforeAll(() => {
+    if (typeof HTMLElement.prototype.scrollTo !== 'function') {
+        HTMLElement.prototype.scrollTo = (() =>
+            undefined) as HTMLElement['scrollTo'];
+    }
+});
+
 describe('EpgTimelineComponent', () => {
     let fixture: ComponentFixture<EpgTimelineComponent>;
     let component: EpgTimelineComponent;
@@ -50,9 +63,9 @@ describe('EpgTimelineComponent', () => {
                     useValue: {
                         currentLang: 'en',
                         defaultLang: 'en',
-                        onLangChange: new BehaviorSubject(null),
-                        onTranslationChange: new BehaviorSubject(null),
-                        onDefaultLangChange: new BehaviorSubject(null),
+                        onLangChange: NEVER,
+                        onTranslationChange: NEVER,
+                        onDefaultLangChange: NEVER,
                         get: (key: string) => of(key),
                     },
                 },
@@ -77,6 +90,22 @@ describe('EpgTimelineComponent', () => {
         expect(component.emptyStateReason()).toBe('none');
     });
 
+    // 3R-BANDE-GUIDE-MOT-TIMELINE-EN-DUR-F4: an M3U channel without a guide
+    // wrote an English word, hard-coded, under its name.
+    it('names the guide in the app’s language when the host names no source', () => {
+        setInputs({ channelName: 'Infos 1' });
+        fixture.detectChanges();
+        const label = () =>
+            fixture.nativeElement
+                .querySelector('.epg-timeline__heading span')
+                .textContent.trim();
+        expect(label()).toBe('EPG.GUIDE.TITLE');
+
+        setInputs({ sourceLabel: 'Stalker' });
+        fixture.detectChanges();
+        expect(label()).toBe('Stalker');
+    });
+
     it('shows the loading state regardless of programmes', () => {
         setInputs({ programs: [programAt(0, 60)], loading: true });
         expect(component.renderState()).toBe('loading');
@@ -93,12 +122,6 @@ describe('EpgTimelineComponent', () => {
         expect(component.renderState()).toBe('provider-no-epg');
     });
 
-    it('reports empty-day when programmes exist but not for the viewed day', () => {
-        // A programme three days from now: today has nothing.
-        setInputs({ programs: [programAt(3 * 1440, 60)] });
-        expect(component.renderState()).toBe('empty-day');
-    });
-
     it('honours a controlled non-today selectedDate instead of resetting to today', () => {
         // Data three days out (today empty). Without honouring the controlled
         // input the panel would show empty-day for today; with it, the ribbon
@@ -111,7 +134,7 @@ describe('EpgTimelineComponent', () => {
         expect(component.renderState()).toBe('ribbon');
     });
 
-    it('follows a programmatic selectedDate change from the host', () => {
+    it('reports empty-day for a day without programmes, and follows a programmatic selectedDate change from the host', () => {
         const future = programAt(3 * 1440, 60);
         setInputs({ programs: [future] });
         expect(component.renderState()).toBe('empty-day'); // viewing today
@@ -305,10 +328,10 @@ describe('EpgTimelineComponent', () => {
         setInputs({ programs: [programAt(-60, 120, 'Wide')] });
         const before = component.renderItems().length;
 
-        component.onZoom(99);
-        expect(component.scale()).toBe(component.zoomMax);
-        component.onZoom(0);
-        expect(component.scale()).toBe(component.zoomMin);
+        component['zoom'].zoomTo(99);
+        expect(component.scale()).toBe(TIMELINE_ZOOM_MAX);
+        component['zoom'].zoomTo(0);
+        expect(component.scale()).toBe(TIMELINE_ZOOM_MIN);
         // render items still produced after zooming
         expect(component.renderItems().length).toBe(before);
     });
@@ -332,7 +355,7 @@ describe('EpgTimelineComponent', () => {
 
     it('snaps a wheel-tuned scale to the next preset band when cycling', () => {
         setInputs({ programs: [programAt(-60, 120, 'Wide')] });
-        component.onZoom(2.6); // still "hours" band, but off-preset
+        component['zoom'].zoomTo(2.6); // still "hours" band, but off-preset
         expect(component.zoomLevel()).toBe('hours');
         component.cycleZoom();
         expect(component.zoomLevel()).toBe('detail');
@@ -355,7 +378,7 @@ describe('EpgTimelineComponent', () => {
         const zoomOut = wheel({ deltaY: 300, metaKey: true });
         component.onRibbonWheel(zoomOut);
         expect(component.scale()).toBeLessThan(before);
-        expect(component.scale()).toBeGreaterThanOrEqual(component.zoomMin);
+        expect(component.scale()).toBeGreaterThanOrEqual(TIMELINE_ZOOM_MIN);
     });
 
     it('leaves a plain wheel to native scrolling', () => {
@@ -435,9 +458,9 @@ describe('EpgTimelineComponent toolbar action slot', () => {
                     useValue: {
                         currentLang: 'en',
                         defaultLang: 'en',
-                        onLangChange: new BehaviorSubject(null),
-                        onTranslationChange: new BehaviorSubject(null),
-                        onDefaultLangChange: new BehaviorSubject(null),
+                        onLangChange: NEVER,
+                        onTranslationChange: NEVER,
+                        onDefaultLangChange: NEVER,
                         get: (key: string) => of(key),
                     },
                 },

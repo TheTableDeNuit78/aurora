@@ -53,7 +53,10 @@ import {
     deriveXtreamMeasuredPlaylistId,
     xtreamScenarioRequiresSeed,
 } from './xtream-benchmark-runtime';
-import { createXtreamIterationProcessEvidence } from './xtream-process-evidence';
+import {
+    createXtreamIterationProcessEvidence,
+    type XtreamElectronPidLedger,
+} from './xtream-process-evidence';
 import {
     startXtreamRendererCapture,
     type RunningXtreamRendererCapture,
@@ -65,6 +68,10 @@ import {
     type XtreamScenarioTriggerEvidence,
 } from './xtream-scenario-driver';
 import { runXtreamBackgroundUiActions } from './xtream-ui-action-probe';
+import {
+    armXtreamBackgroundHold,
+    runXtreamBackgroundProbeUnderHold,
+} from './xtream-background-hold';
 
 export interface XtreamBenchmarkIterationContext {
     readonly configuration: XtreamBenchmarkConfiguration;
@@ -72,7 +79,7 @@ export interface XtreamBenchmarkIterationContext {
     readonly definition: XtreamIterationDefinition;
     readonly expectedFixture: XtreamPerformanceManifest;
     readonly scenarioDirectory: string;
-    readonly seenElectronPids: Set<number>;
+    readonly electronPids: XtreamElectronPidLedger;
 }
 export async function runXtreamBenchmarkIteration(
     context: XtreamBenchmarkIterationContext
@@ -107,7 +114,7 @@ export async function runXtreamBenchmarkIteration(
         assertXtreamManifestIdentity(context.expectedFixture, fixture);
         const started = await launchXtreamBenchmarkApp({
             configuration,
-            seenElectronPids: context.seenElectronPids,
+            electronPids: context.electronPids,
         });
         app = started.app;
         dataDirectory = started.dataDirectory;
@@ -152,6 +159,10 @@ export async function runXtreamBenchmarkIteration(
             await control.state(),
             fixture
         );
+        const backgroundHold =
+            definition.scenarioId === XTREAM_SCENARIO_ID.BACKGROUND_UI
+                ? await armXtreamBackgroundHold(control)
+                : null;
         let captureGeneration: number;
         failureStage = 'measured-capture-start';
         if (seeded) {
@@ -212,12 +223,12 @@ export async function runXtreamBenchmarkIteration(
         await renderer.beginOperation();
         failureStage = 'operation-trigger';
         trigger = await prepared.trigger();
-        if (definition.scenarioId === XTREAM_SCENARIO_ID.BACKGROUND_UI) {
+        if (backgroundHold) {
             failureStage = 'background-ui';
-            await prepared.runBackgroundProbe(({ page }) =>
-                runXtreamBackgroundUiActions(page, {
-                    searchTerm: 'Performance',
-                })
+            await runXtreamBackgroundProbeUnderHold(
+                prepared,
+                backgroundHold,
+                (page) => runXtreamBackgroundUiActions(page)
             );
         }
         failureStage = 'terminal-settlement';
@@ -384,7 +395,8 @@ export async function runXtreamBenchmarkIteration(
                 () =>
                     disposeXtreamBenchmarkApp(
                         launchedApp,
-                        launchedDataDirectory
+                        launchedDataDirectory,
+                        context.electronPids
                     ),
                 propagatedFailure
             );

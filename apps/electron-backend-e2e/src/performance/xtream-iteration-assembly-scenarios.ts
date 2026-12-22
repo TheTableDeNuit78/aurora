@@ -64,11 +64,20 @@ function assertEnvelope(input: {
 }): void {
     const start = input.phaseCapture.operationStartEpochMs;
     const terminal = input.phaseCapture.terminalEpochMs;
+    // The operation starts on the renderer's clock, the trigger is read on the
+    // driver's whole-millisecond clock just after it. The renderer runs ahead
+    // of the main process's clock by the lead the capture measured (0.41 ms in
+    // window 5's smoke n1 on 30 Nov 2026: start ...526, trigger ...525), so
+    // the trigger may only fall into the millisecond of the start once that
+    // lead is taken off; a renderer that runs behind never widens the bound.
+    const rendererLeadMs =
+        Math.max(0, input.main.rendererClock.leadMs) +
+        input.main.rendererClock.uncertaintyMs;
     if (
         input.trigger.scenarioId !== input.scenarioId ||
         input.terminal.scenarioId !== input.scenarioId ||
         input.renderer.probe.scenarioId !== input.scenarioId ||
-        input.trigger.triggerEpochMs < Math.floor(start) ||
+        input.trigger.triggerEpochMs < Math.floor(start - rendererLeadMs) ||
         input.trigger.triggerEpochMs > input.terminal.terminalEpochMs ||
         input.main.captureStartedEpochMs >
             input.main.measurementStartedEpochMs ||
@@ -114,15 +123,19 @@ function backgroundMetrics(
     }
     // R5 (C216 a): the update in place — the main process syncs each ticked
     // type in turn, for one playlist, with no operation ID
-    // (xtream-catalog-update.ts). The actions start before its last write ends
-    // and nothing empties the catalog meanwhile.
+    // (xtream-catalog-update.ts). The mock holds its last list until the
+    // actions are done (R5-e2e-banc-fond): they all end before its first
+    // write, and nothing empties the catalog meanwhile.
     const requests = input.main.requests.filter(
         ({ operation: candidate }) => candidate === 'DB_SYNC_XTREAM_CATALOG'
     );
     const request = requests.at(-1);
+    const firstWrite = requests[0]?.workStartedEpochMs ?? null;
     if (
         requests.length === 0 ||
         !request ||
+        firstWrite === null ||
+        background.completedEpochMs > firstWrite ||
         request.playlistId === null ||
         requests.some(
             ({ playlistId, workEndedEpochMs, workStartedEpochMs }) =>

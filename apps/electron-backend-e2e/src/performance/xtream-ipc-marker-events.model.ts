@@ -64,6 +64,14 @@ export interface XtreamIpcTimelineRecord {
 export interface XtreamIpcMarkerCaptureSnapshot {
     readonly invalidReasons: readonly string[];
     readonly quarantinedKeyCount: number;
+    /**
+     * The clock this capture judged its markers with (start()): the renderer
+     * source of a database request is checked against the worker's receipt
+     * later, on the same bound (xtream-worker-request-identity.ts). The worker
+     * shares the main clock: over 118 real runs (30 Nov 2026) the main never
+     * saw a worker response before the worker posted it.
+     */
+    readonly rendererClock: XtreamRendererClockLead;
     readonly timeline: readonly XtreamIpcTimelineRecord[];
 }
 

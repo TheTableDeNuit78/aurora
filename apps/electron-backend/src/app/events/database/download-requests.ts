@@ -20,12 +20,18 @@ import { getDownloadFileAvailabilityWithTimeoutAsync } from './download-file-ava
 import { removePartialDownloadFileAsync } from './download-partial-cleanup';
 import { resolveExistingDownloadIdentity } from './download-request-identity';
 import {
+    decodeDownloadSubtitles,
+    encodeDownloadSubtitles,
+    normalizeDownloadSubtitles,
+} from './download-subtitles-record';
+import {
     assertDownloadMetadataArtworkDiffersFromStream,
     assertDownloadMetadataMatchesContentType,
     decodeDownloadMetadataSnapshot,
     encodeDownloadMetadataSnapshot,
 } from './download-metadata-snapshot';
 import { enqueueDownload, hasRuntimeDownload } from './download-runtime';
+import { NEXT_QUEUE_POSITION } from './download-queue-order';
 
 export async function startDownloadRequest(
     data: StartDownloadRequest,
@@ -45,6 +51,10 @@ export async function startDownloadRequest(
     ) {
         throw new Error('Invalid download metadata snapshot');
     }
+    // 4-14: the subtitles sent apart, asked for with the film — checked again
+    // here (http(s), each once, 16 at most); a bad one is dropped, never
+    // thrown: it must not stop the film.
+    const requestedSubtitles = normalizeDownloadSubtitles(data.subtitles);
     console.log('[Downloads] Enqueue download:', data.title);
     const db = await getDatabase();
 
@@ -190,8 +200,15 @@ export async function startDownloadRequest(
                 ...(encodedMetadataSnapshot === undefined
                     ? {}
                     : { metadataSnapshot: encodedMetadataSnapshot }),
+                queuePosition: NEXT_QUEUE_POSITION,
                 requestHeaders: serializeHeaders(headers),
                 resumeValidator: null,
+                // Asked for again; those written before stay listed, so that
+                // « Supprimer du disque » still takes them with the film.
+                subtitles: encodeDownloadSubtitles({
+                    requested: requestedSubtitles,
+                    written: decodeDownloadSubtitles(item.subtitles).written,
+                }),
                 status: 'queued',
                 totalBytes: null,
                 updatedAt: sql`CURRENT_TIMESTAMP`,
@@ -240,9 +257,14 @@ export async function startDownloadRequest(
         metadataSnapshot: encodedMetadataSnapshot,
         playlistId: data.playlistId,
         posterUrl: data.posterUrl,
+        queuePosition: NEXT_QUEUE_POSITION,
         requestHeaders: serializeHeaders(headers),
         seasonNumber: data.seasonNumber,
         seriesXtreamId: data.seriesXtreamId,
+        subtitles: encodeDownloadSubtitles({
+            requested: requestedSubtitles,
+            written: [],
+        }),
         status: 'queued',
         title: data.title,
         url: data.url,

@@ -4,9 +4,7 @@ import {
     type SeriesResumeTarget,
 } from '@iptvnator/portal/shared/util';
 import type {
-    ExternalPlayerSession,
     PlaybackPositionData,
-    ResolvedPortalPlayback,
     XtreamSerieEpisode,
 } from '@iptvnator/shared/interfaces';
 import type { XtreamSerieDetailsView } from './serial-details-playback.service';
@@ -128,6 +126,24 @@ export class SerialDetailsPlaybackPositionState {
         this.positions.set(updated);
     }
 
+    /**
+     * A position the main process reports (the TV), kept only when it is
+     * an episode of the series the page shows, on its playlist.
+     */
+    updateIfShown(
+        data: PlaybackPositionData,
+        shown: { readonly playlistId: string; readonly seriesXtreamId: number }
+    ): void {
+        if (
+            data.contentType !== 'episode' ||
+            data.playlistId !== shown.playlistId ||
+            data.seriesXtreamId !== shown.seriesXtreamId
+        ) {
+            return;
+        }
+        this.update(data);
+    }
+
     updateMany(positions: PlaybackPositionData[]): void {
         if (positions.length === 0) {
             return;
@@ -157,47 +173,6 @@ export class SerialDetailsPlaybackPositionState {
             updated.delete(contentXtreamId);
         }
         this.positions.set(updated);
-    }
-
-    async recordExternalLaunch(
-        playback: ResolvedPortalPlayback,
-        launch: Promise<ExternalPlayerSession | void>,
-        save: (
-            playlistId: string,
-            position: PlaybackPositionData
-        ) => Promise<void>,
-        /** The page still shows the series; checked again after the save. */
-        stillShown: () => boolean = () => true
-    ): Promise<void> {
-        const session = await launch;
-        if (!session) {
-            return;
-        }
-
-        const contentInfo = playback.contentInfo;
-        if (!contentInfo || contentInfo.contentType !== 'episode') {
-            return;
-        }
-
-        const existing = this.positions().get(contentInfo.contentXtreamId);
-        const requestedPosition =
-            playback.startTime ?? existing?.positionSeconds ?? 0;
-        const positionSeconds = Number.isFinite(requestedPosition)
-            ? Math.max(0, Math.floor(requestedPosition))
-            : 0;
-        const position: PlaybackPositionData = {
-            ...contentInfo,
-            playlistId: contentInfo.playlistId,
-            positionSeconds,
-            durationSeconds: existing?.durationSeconds || undefined,
-            updatedAt: new Date().toISOString(),
-        };
-
-        await save(contentInfo.playlistId, position);
-        if (!stillShown()) {
-            return;
-        }
-        this.update(position);
     }
 
     private createKey(playlistId: string, seriesXtreamId: number): string {

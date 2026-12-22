@@ -29,8 +29,7 @@ export function resolvePlaybackSourceKind(
         case PlaybackDiagnosticSource.Shaka:
             return PlaybackSourceKind.Dash;
         case PlaybackDiagnosticSource.Source:
-        case PlaybackDiagnosticSource.Vhs:
-            return resolveSourceOrVhsKind(diagnostic);
+            return resolveSourceMetadataKind(diagnostic);
         case PlaybackDiagnosticSource.Native:
             return PlaybackSourceKind.Native;
         default:
@@ -38,21 +37,17 @@ export function resolvePlaybackSourceKind(
     }
 }
 
+/** The engine the HTML5 player, the one inline target (C318 c), plays with. */
 export function getInlinePlaybackEngineFamily(
-    sourceKind: PlaybackSourceKind,
-    target: InlinePlaybackPlayer
+    sourceKind: PlaybackSourceKind
 ): PlaybackEngineFamily | null {
     switch (sourceKind) {
         case PlaybackSourceKind.Hls:
-            return target === InlinePlaybackPlayer.VideoJs
-                ? PlaybackEngineFamily.Vhs
-                : PlaybackEngineFamily.HlsJs;
+            return PlaybackEngineFamily.HlsJs;
         case PlaybackSourceKind.MpegTs:
             return PlaybackEngineFamily.MpegTsJs;
         case PlaybackSourceKind.Dash:
-            return target === InlinePlaybackPlayer.VideoJs
-                ? null
-                : PlaybackEngineFamily.Shaka;
+            return PlaybackEngineFamily.Shaka;
         case PlaybackSourceKind.Native:
             return PlaybackEngineFamily.NativeMedia;
         case PlaybackSourceKind.Unknown:
@@ -61,44 +56,25 @@ export function getInlinePlaybackEngineFamily(
     }
 }
 
+/**
+ * The one target the app plays with: the HTML5 player (3R-LECTEURS-HTML5-SEUL-F5
+ * — no MPV or VLC is listed any more, not even as unavailable).
+ */
 export function createPlaybackTargetCapabilities(options: {
     readonly sourceKind: PlaybackSourceKind;
-    readonly managedExternalPlayersAvailable: boolean;
 }): readonly PlaybackTargetCapability[] {
-    const inlineTargets = [
-        InlinePlaybackPlayer.VideoJs,
-        InlinePlaybackPlayer.Html5,
-        InlinePlaybackPlayer.ArtPlayer,
-    ] as const;
-    const inlineCapabilities = inlineTargets.map((target) => {
-        const engineFamily = getInlinePlaybackEngineFamily(
-            options.sourceKind,
-            target
-        );
-        return {
-            kind: 'inline' as const,
-            target,
+    const engineFamily = getInlinePlaybackEngineFamily(options.sourceKind);
+    return [
+        {
+            kind: 'inline',
+            target: InlinePlaybackPlayer.Html5,
             available: engineFamily !== null,
             engineFamily,
-        };
-    });
-
-    return [
-        ...inlineCapabilities,
-        {
-            kind: 'external',
-            target: 'mpv',
-            available: options.managedExternalPlayersAvailable,
-        },
-        {
-            kind: 'external',
-            target: 'vlc',
-            available: options.managedExternalPlayersAvailable,
         },
     ];
 }
 
-function resolveSourceOrVhsKind(
+function resolveSourceMetadataKind(
     diagnostic: PlaybackDiagnostic
 ): PlaybackSourceKind {
     const containerKind = resolveContainerKind(diagnostic.container);

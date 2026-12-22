@@ -4,6 +4,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { extractStylesheetLoads } from './check-stylesheet-inputs.mjs';
+import { applyWeightExceptions } from './font-weight-exceptions.mjs';
 import {
     blocksOf,
     calleeOf,
@@ -2536,9 +2537,18 @@ if (isMain) {
         sources.push({ file, source });
     }
     const { declarations, findings } = findWorkspaceWeights(sources);
+    // Aurora (C444 a): the weights judged and kept, counted per file.
+    const exceptions = JSON.parse(
+        await readFile(
+            new URL('./font-weight-exceptions.json', import.meta.url),
+            'utf8'
+        )
+    );
+    const { kept, stale } = applyWeightExceptions(findings, exceptions);
     const diagnostics = [
         ...validateScanCoverage(files),
-        ...findings.map(describeFinding),
+        ...kept.map(describeFinding),
+        ...stale,
     ];
 
     if (diagnostics.length > 0) {

@@ -23,7 +23,6 @@ import {
     withContent,
     withEpg,
     withHiddenTitles,
-    withMutedTitles,
     withPlaybackPositions,
     withPlayer,
     withPortal,
@@ -32,8 +31,8 @@ import {
     tmdbEpisodeMetadataPending,
     tmdbSeasonMetadataKey,
     tmdbShowMetadataKey,
+    withRetiredHideWatchedKeys,
     withTmdbEpisodeMetadata,
-    withWatchedTitles,
 } from './features';
 
 import {
@@ -42,8 +41,10 @@ import {
     xtreamDetailsAnswerKey,
     xtreamSerieEpisodesDiffer,
 } from './xtream-details-request-guard';
+import { askSeriesInfo, askVodInfo } from './xtream-detail-ask';
 import { stripXtreamSerieInfoPlaceholders } from './xtream-detail-metadata';
 import { XtreamKeptSheets } from './xtream-kept-sheets';
+import { releaseWhenRemoved } from './xtream-removal-reset';
 import { vodInfoForEnrichment } from './xtream-tmdb-kept-merges';
 
 /** Facade composing the Xtream feature stores and cross-feature workflows. */
@@ -54,9 +55,9 @@ export const XtreamStore = signalStore(
     withPortal(),
     withContent(),
     withPlaybackPositions(),
-    withMutedTitles(),
     withHiddenTitles(),
-    withWatchedTitles(),
+    // « Masquer les vus » left (29 Nov); its saved choices go at start (C348 a).
+    withRetiredHideWatchedKeys(),
     withSelection(),
     withSearch(),
     withEpg(),
@@ -87,8 +88,11 @@ export const XtreamStore = signalStore(
                 logger.warn(message, error),
             fail: (error: unknown) => {
                 logger.error(failure, error);
+                // The status and code too (3R-FICHE-HORS-LIGNE-F5): the sheet
+                // says why it did not come — no answer, the provider silent.
                 store.setDetailsError(
-                    error instanceof Error ? error.message : 'Unknown error'
+                    error instanceof Error ? error.message : 'Unknown error',
+                    error
                 );
             },
         });
@@ -179,12 +183,15 @@ export const XtreamStore = signalStore(
              * Accepts object format for backward compatibility with rxMethod callers.
              * `refresh` (C139 a, « Réessayer »): the sheet stays as it is
              * while the provider is asked again. Settles once its answer is
-             * handled.
+             * handled. `quiet` (3R-FICHE-HORS-LIGNE-F5): the sheet's own
+             * retry, by itself — its failure has no toast, the sheet's line
+             * says why.
              */
             fetchVodDetailsWithMetadata(params: {
                 vodId: string;
                 categoryId: number;
                 refresh?: boolean;
+                quiet?: boolean;
             }): Promise<void> {
                 const playlist = store.currentPlaylist();
                 if (!playlist) return Promise.resolve();
@@ -222,6 +229,9 @@ export const XtreamStore = signalStore(
                         });
                     if (!isCurrentRequest()) return;
                     store.setSelectedCategory(params.categoryId);
+                    // A retry keeps the failure on screen until an answer
+                    // (3R-FICHE-HORS-LIGNE-F5): the answer clears it.
+                    store.setDetailsError(null);
                     const tmdb = kept.tmdbSheet(
                         'vod',
                         playlist.id,
@@ -272,7 +282,10 @@ export const XtreamStore = signalStore(
                     );
                 };
 
-                store.setDetailsError(null);
+                // A retry (`refresh`) keeps the failure and its cause on
+                // screen while it asks: no flicker to the wait, the reason
+                // changes only with the answer (3R-FICHE-HORS-LIGNE-F5).
+                if (!params.refresh) store.setDetailsError(null);
                 return requestXtreamDetails<XtreamVodDetails>(kept.answers, {
                     ...requestHooks(
                         isCurrentRequest,
@@ -285,7 +298,7 @@ export const XtreamStore = signalStore(
                         params.vodId
                     ),
                     request: () =>
-                        xtreamApiService.getVodInfo(credentials, params.vodId),
+                        askVodInfo(xtreamApiService, credentials, params),
                     // Read when the sheet is asked: kept sheets read back since
                     // the click bring the film sheet's code with them.
                     get drawNow() {
@@ -309,14 +322,20 @@ export const XtreamStore = signalStore(
 
             /**
              * Fetch series details with metadata
-             * Accepts object format for backward compatibility with rxMethod callers
+             * Accepts object format for backward compatibility with rxMethod callers.
+             * `refresh` (« Réessayer », 3R-FICHE-HORS-LIGNE-F5): the sheet
+             * stays as it is while the provider is asked again. Settles
+             * once its answer is handled. `quiet`: the sheet's own retry,
+             * without a toast, as for a film.
              */
             fetchSerialDetailsWithMetadata(params: {
                 serialId: string;
                 categoryId: number;
-            }): void {
+                refresh?: boolean;
+                quiet?: boolean;
+            }): Promise<void> {
                 const playlist = store.currentPlaylist();
-                if (!playlist) return;
+                if (!playlist) return Promise.resolve();
                 const isCurrentRequest = detailsRequestGuard.begin(playlist.id);
                 const credentials = {
                     serverUrl: playlist.serverUrl,
@@ -329,6 +348,9 @@ export const XtreamStore = signalStore(
                     serialDetails: XtreamSerieDetails
                 ): void => {
                     store.setSelectedCategory(params.categoryId);
+                    // A retry keeps the failure on screen until an answer
+                    // (3R-FICHE-HORS-LIGNE-F5): the answer clears it.
+                    store.setDetailsError(null);
                     const info = stripXtreamSerieInfoPlaceholders(
                         serialDetails?.info
                     );
@@ -364,22 +386,22 @@ export const XtreamStore = signalStore(
                     );
                 };
 
-                store.setDetailsError(null);
-                requestXtreamDetails<XtreamSerieDetails>(kept.answers, {
+                // A retry (`refresh`) keeps the failure and its cause on
+                // screen while it asks (3R-FICHE-HORS-LIGNE-F5).
+                if (!params.refresh) store.setDetailsError(null);
+                return requestXtreamDetails<XtreamSerieDetails>(kept.answers, {
                     ...requestHooks(
                         isCurrentRequest,
                         'Error fetching series details'
                     ),
+                    refresh: params.refresh,
                     key: xtreamDetailsAnswerKey(
                         'series',
                         playlist.id,
                         params.serialId
                     ),
                     request: () =>
-                        xtreamApiService.getSeriesInfo(
-                            credentials,
-                            params.serialId
-                        ),
+                        askSeriesInfo(xtreamApiService, credentials, params),
                     drawNow: showSeriesDetails,
                     // C145 d1: the head stays; an episode out since is
                     // listed at once, never one opening later.
@@ -464,9 +486,8 @@ export const XtreamStore = signalStore(
             const openCatalogs = inject(XTREAM_OPEN_CATALOGS);
             openCatalogs.add(store);
             inject(DestroyRef).onDestroy(() => openCatalogs.delete(store));
+            // 3B-REPRISE-APRES-SUPPR: a deleted account leaves the store.
+            releaseWhenRemoved(store);
         },
     }))
 );
-
-// Type alias for the store
-export type XtreamStoreType = InstanceType<typeof XtreamStore>;

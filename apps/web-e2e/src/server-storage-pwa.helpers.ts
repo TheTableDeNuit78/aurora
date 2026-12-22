@@ -7,26 +7,62 @@ import {
     updateSourceDialog,
     saveSourceDialog,
 } from './sources-pwa.helpers';
+import { m3uChannels } from './m3u-channels.helpers';
+import { openBarTab } from './workspace-bar.helpers';
 
 /** The storage-enabled backend from playwright.config.ts. */
 export const STORAGE_BACKEND_URL = `http://localhost:${
     process.env['STORAGE_BACKEND_PORT'] ?? '3334'
 }`;
 
-/** A fresh browser profile (a "device") whose runtime config points at it. */
-export async function newServerPage(browser: Browser): Promise<Page> {
+/**
+ * A fresh browser profile (a "device") whose runtime config points at it,
+ * or at `backendUrl` (Aurora's phone specs: aurora-storage-backend.helpers).
+ */
+export async function newServerPage(
+    browser: Browser,
+    backendUrl = STORAGE_BACKEND_URL
+): Promise<Page> {
     // Runtime configuration and instance replacement are routed by Playwright.
-    // Real Service Worker coverage lives in pwa-styles.e2e.ts.
     const context = await browser.newContext({ serviceWorkers: 'block' });
     await context.addInitScript(startInEnglish);
     const page = await context.newPage();
     await page.route('**/assets/app-config.js', (route) =>
         route.fulfill({
             contentType: 'application/javascript',
-            body: `window.__IPTVNATOR_CONFIG__ = { BACKEND_URL: ${JSON.stringify(STORAGE_BACKEND_URL)} };\n`,
+            body: `window.__IPTVNATOR_CONFIG__ = { BACKEND_URL: ${JSON.stringify(backendUrl)} };\n`,
         })
     );
     return page;
+}
+
+/** Every source gone from the server, with its activity. */
+export async function emptyServer(request: APIRequestContext): Promise<void> {
+    const response = await request.delete(
+        `${STORAGE_BACKEND_URL}/v1/playlists`
+    );
+    expect(response.ok()).toBe(true);
+}
+
+/**
+ * A device whose tabs have no Web Locks, as over plain HTTP on the home
+ * network; the runtime config answers every tab opened from its context.
+ */
+export async function newServerPageWithoutLocks(
+    browser: Browser
+): Promise<Page> {
+    const first = await newServerPage(browser);
+    const context = first.context();
+    await context.addInitScript(() =>
+        Object.defineProperty(navigator, 'locks', { value: undefined })
+    );
+    await context.route('**/assets/app-config.js', (route) =>
+        route.fulfill({
+            contentType: 'application/javascript',
+            body: `window.__IPTVNATOR_CONFIG__ = { BACKEND_URL: ${JSON.stringify(STORAGE_BACKEND_URL)} };`,
+        })
+    );
+    return first;
 }
 
 /** A legacy top-level parsed upload, written before the app boots. */
@@ -106,10 +142,9 @@ export async function seedBrowserPlaylist(
 
 /** Editor regression: the writing client must replace its own parsed cache. */
 export async function verifyEditedSourceChannels(
-    browser: Browser,
+    page: Page,
     request: APIRequestContext
 ): Promise<void> {
-    const page = await newServerPage(browser);
     const id = 'edited-url';
     const title = 'Editable shared URL';
     const provider = `http://localhost:${process.env['XTREAM_MOCK_PORT'] ?? '3211'}`;
@@ -127,49 +162,38 @@ export async function verifyEditedSourceChannels(
             },
         })
     );
-    try {
-        expect(
-            (
-                await request.put(`${STORAGE_BACKEND_URL}/v1/playlists/${id}`, {
-                    data: {
-                        _id: id,
-                        title,
-                        url: `${provider}/playlist.m3u`,
-                        userAgent: 'original-agent',
-                    },
-                })
-            ).ok()
-        ).toBe(true);
-        await openSources(page);
-        await expect(sourceRowByTitle(page, title)).toBeVisible();
-        const editor = await openSourceEditor(page, title);
-        channel = 'Replacement channel';
-        await updateSourceDialog(editor, { userAgent: 'replacement-agent' });
-        await saveSourceDialog(editor);
-        await sourceRowByTitle(page, title).click();
-        await expect(
-            page.locator('app-channel-list-item').filter({ hasText: channel })
-        ).toBeVisible();
-        await expect(
-            page
-                .locator('app-channel-list-item')
-                .filter({ hasText: 'Original channel' })
-        ).toHaveCount(0);
-        await page.reload();
-        await expect(
-            page.locator('app-channel-list-item').filter({ hasText: channel })
-        ).toBeVisible();
-    } finally {
-        await page.context().close();
-    }
+    expect(
+        (
+            await request.put(`${STORAGE_BACKEND_URL}/v1/playlists/${id}`, {
+                data: {
+                    _id: id,
+                    title,
+                    url: `${provider}/playlist.m3u`,
+                    userAgent: 'original-agent',
+                },
+            })
+        ).ok()
+    ).toBe(true);
+    await openSources(page);
+    await expect(sourceRowByTitle(page, title)).toBeVisible();
+    const editor = await openSourceEditor(page, title);
+    channel = 'Replacement channel';
+    await updateSourceDialog(editor, { userAgent: 'replacement-agent' });
+    await saveSourceDialog(editor);
+    await sourceRowByTitle(page, title).click();
+    await expect(m3uChannels(page).filter({ hasText: channel })).toBeVisible();
+    await expect(
+        m3uChannels(page).filter({ hasText: 'Original channel' })
+    ).toHaveCount(0);
+    await page.reload();
+    await expect(m3uChannels(page).filter({ hasText: channel })).toBeVisible();
 }
 
 /** Hydration and folded form fields must retain the NAS-owned identity. */
 export async function verifySharedStalkerIdentityEditing(
-    browser: Browser,
+    page: Page,
     request: APIRequestContext
 ): Promise<void> {
-    const page = await newServerPage(browser);
     const source = {
         id: 'shared-stalker-identity',
         title: 'Shared Stalker identity',
@@ -184,115 +208,102 @@ export async function verifySharedStalkerIdentityEditing(
         username: 'sync-user',
         password: 'sync-password',
     };
-    try {
-        expect(
-            (
-                await request.put(
-                    `${STORAGE_BACKEND_URL}/v1/sources/${source.id}`,
-                    {
-                        headers: { 'If-None-Match': '*' },
-                        data: source,
-                    }
-                )
-            ).ok()
-        ).toBe(true);
-        await openSources(page);
-        const editor = await openSourceEditor(page, source.title);
-        const disclosure = editor.locator('details');
-        await expect(disclosure).toHaveAttribute('open', '');
-        await expect(
-            editor.locator('[formcontrolname="stalkerSerialNumber"]')
-        ).toHaveValue(source.stalkerSerialNumber);
-        await disclosure.locator('summary').click();
-        await expect(
-            editor.locator('[formcontrolname="password"]')
-        ).toBeHidden();
-        await updateSourceDialog(editor, { title: 'Renamed shared identity' });
-        await saveSourceDialog(editor);
-        const stored = await request.get(
-            `${STORAGE_BACKEND_URL}/v1/sources/${source.id}`
-        );
-        expect(stored.ok()).toBe(true);
-        expect(await stored.json()).toMatchObject({
-            ...source,
-            title: 'Renamed shared identity',
-        });
-    } finally {
-        await page.context().close();
-    }
+    expect(
+        (
+            await request.put(
+                `${STORAGE_BACKEND_URL}/v1/sources/${source.id}`,
+                {
+                    headers: { 'If-None-Match': '*' },
+                    data: source,
+                }
+            )
+        ).ok()
+    ).toBe(true);
+    await openSources(page);
+    const editor = await openSourceEditor(page, source.title);
+    const disclosure = editor.locator('details');
+    await expect(disclosure).toHaveAttribute('open', '');
+    await expect(
+        editor.locator('[formcontrolname="stalkerSerialNumber"]')
+    ).toHaveValue(source.stalkerSerialNumber);
+    await disclosure.locator('summary').click();
+    await expect(editor.locator('[formcontrolname="password"]')).toBeHidden();
+    await updateSourceDialog(editor, { title: 'Renamed shared identity' });
+    await saveSourceDialog(editor);
+    const stored = await request.get(
+        `${STORAGE_BACKEND_URL}/v1/sources/${source.id}`
+    );
+    expect(stored.ok()).toBe(true);
+    expect(await stored.json()).toMatchObject({
+        ...source,
+        title: 'Renamed shared identity',
+    });
+}
+
+const LEGACY_UPLOAD = 'legacy-shared-upload';
+
+/** An upload created on another device, before this browser's first boot. */
+export async function seedLegacySharedUpload(
+    request: APIRequestContext
+): Promise<void> {
+    const id = LEGACY_UPLOAD;
+    expect(
+        (
+            await request.put(`${STORAGE_BACKEND_URL}/v1/sources/${id}`, {
+                headers: { 'If-None-Match': '*' },
+                data: {
+                    id,
+                    title: 'Legacy shared upload',
+                    kind: 'm3u-text',
+                    rawM3u: '#EXTM3U\n#EXTINF:-1,First\nhttps://media.test/same\n#EXTINF:-1,Second\nhttps://media.test/same',
+                },
+            })
+        ).ok()
+    ).toBe(true);
 }
 
 /** An established browser may adopt an upload first created on another device. */
 export async function verifyLegacyUploadedChannelIdentity(
-    browser: Browser,
-    request: APIRequestContext
+    page: Page,
+    instanceId: string
 ): Promise<void> {
-    const page = await newServerPage(browser);
-    const id = 'legacy-shared-upload';
-    try {
-        expect(
-            (
-                await request.put(`${STORAGE_BACKEND_URL}/v1/sources/${id}`, {
-                    headers: { 'If-None-Match': '*' },
-                    data: {
-                        id,
-                        title: 'Legacy shared upload',
-                        kind: 'm3u-text',
-                        rawM3u: '#EXTM3U\n#EXTINF:-1,First\nhttps://media.test/same\n#EXTINF:-1,Second\nhttps://media.test/same',
-                    },
-                })
-            ).ok()
-        ).toBe(true);
-        const { instanceId } = await (
-            await request.get(`${STORAGE_BACKEND_URL}/v1/instance`)
-        ).json();
-        await page.addInitScript(
-            (owner) =>
-                localStorage.setItem('iptvnator-server:cache-owner', owner),
-            instanceId
-        );
-        await openSources(page);
-        await expect(
-            sourceRowByTitle(page, 'Legacy shared upload')
-        ).toBeVisible();
-        const channels = await page.evaluate(
-            ({ instanceId, id }) =>
-                new Promise<{ id?: string; name: string }[]>(
-                    (resolve, reject) => {
-                        const opening = indexedDB.open(
-                            `iptvnator-server:${instanceId}`
-                        );
-                        opening.onerror = () => reject(opening.error);
-                        opening.onsuccess = () => {
-                            const db = opening.result;
-                            const reading = db
-                                .transaction('playlists', 'readonly')
-                                .objectStore('playlists')
-                                .get(id);
-                            reading.onerror = () => {
-                                db.close();
-                                reject(reading.error);
-                            };
-                            reading.onsuccess = () => {
-                                db.close();
-                                resolve(reading.result.playlist.items);
-                            };
-                        };
-                    }
-                ),
-            { instanceId, id }
-        );
-        expect(channels.map((channel) => channel.name)).toEqual([
-            'First',
-            'Second',
-        ]);
-        expect(
-            channels.every(
-                (channel) => typeof channel.id === 'string' && channel.id
-            )
-        ).toBe(true);
-        expect(new Set(channels.map((channel) => channel.id)).size).toBe(2);
-    } finally {
-        await page.context().close();
-    }
+    await openSources(page);
+    // With an account, « Sources » is its poster: the uploads have their tab.
+    await openBarTab(page, 'M3U playlists');
+    await expect(sourceRowByTitle(page, 'Legacy shared upload')).toBeVisible();
+    const channels = await page.evaluate(
+        ({ instanceId, id }) =>
+            new Promise<{ id?: string; name: string }[]>((resolve, reject) => {
+                const opening = indexedDB.open(
+                    `iptvnator-server:${instanceId}`
+                );
+                opening.onerror = () => reject(opening.error);
+                opening.onsuccess = () => {
+                    const db = opening.result;
+                    const reading = db
+                        .transaction('playlists', 'readonly')
+                        .objectStore('playlists')
+                        .get(id);
+                    reading.onerror = () => {
+                        db.close();
+                        reject(reading.error);
+                    };
+                    reading.onsuccess = () => {
+                        db.close();
+                        resolve(reading.result.playlist.items);
+                    };
+                };
+            }),
+        { instanceId, id: LEGACY_UPLOAD }
+    );
+    expect(channels.map((channel) => channel.name)).toEqual([
+        'First',
+        'Second',
+    ]);
+    expect(
+        channels.every(
+            (channel) => typeof channel.id === 'string' && channel.id
+        )
+    ).toBe(true);
+    expect(new Set(channels.map((channel) => channel.id)).size).toBe(2);
 }

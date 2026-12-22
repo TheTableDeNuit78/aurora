@@ -8,10 +8,17 @@
     min-height: 100%;
 }
 
+// « Playlists M3U » as the old Aurora drew it (T18, `notes/ecrans-ancien/
+// playlists.md` §2): `.page` with the gutter `clamp(24px, 4.2vw, 100px)`, 20 px
+// above and 24 below, no width limit; the `PageHeader` 20 px over the cards,
+// its title 28 px, 600, -0.02em, 1.25.
+//
 // The header stays and the list scrolls, as on every list page: Sort and
 // Clean up stay in reach in a long library, and a row reached by keyboard
 // never scrolls under the header.
 .sources-page {
+    --m3u-gutter: clamp(24px, 4.2vw, 100px);
+
     display: flex;
     flex-direction: column;
     height: 100%;
@@ -25,33 +32,21 @@
     flex-wrap: wrap;
     align-items: center;
     gap: 12px;
-    padding: 24px 32px 14px;
-}
-
-.sources-header__title {
-    display: flex;
-    align-items: baseline;
-    gap: 10px;
-    flex: 1;
-    min-width: 0;
+    padding: 20px var(--m3u-gutter) 20px;
 }
 
 .sources-title {
+    flex: 1;
+    min-width: 0;
     margin: 0;
     font-size: 28px;
-    font-weight: 700;
-    letter-spacing: -0.4px;
-    line-height: 1.2;
-    color: var(--app-heading-color);
+    font-weight: 600;
+    letter-spacing: -0.02em;
+    line-height: 1.25;
+    color: var(--app-m3u-ink, var(--app-heading-color));
     // A long translated title wraps rather than cuts off (content headings
     // never ellipsize).
     overflow-wrap: anywhere;
-}
-
-.sources-count {
-    font-size: 13px;
-    font-variant-numeric: tabular-nums;
-    color: var(--app-muted-color);
 }
 
 .sources-header__actions {
@@ -87,11 +82,18 @@
     flex-direction: column;
     min-height: 0;
     overflow-y: auto;
-    padding: 0 20px 32px;
+    padding: 0 var(--m3u-gutter) 24px;
 }
 
-.sources-page--empty .sources-content {
+// #2162: with no account, the welcome gets the page's whole height, so it
+// sits in the middle of the window (it centres itself in what it gets).
+// Not on the M3U screen, whose empty page keeps its own layout.
+.sources-page--empty:not(.sources-page--m3u) .sources-content {
     padding: 0;
+}
+
+.sources-page--empty:not(.sources-page--m3u) app-recent-playlists {
+    flex: 1 0 auto;
 }
 
 // C114: the old page's scrollbar (16px, a #75757f thumb; D566), as every
@@ -102,46 +104,19 @@
     @include scrollbar.page;
 }
 
-// Outside the poster, the two wrappers leave the page laid out as before.
-.sources-main,
-.sources-list {
-    display: contents;
-}
-
 // T19 « Comptes »: the page scrolls as one, on the mock-up's ground; the
 // poster takes its own height (S2-5: stretched to the first screen, it left
 // a big hole above its boxes), and nothing follows it (S2-6, C167 b).
+// Hugo, 1 Dec 2026 at 14:13 (« Compte c'est pareil », a black block): the
+// page's own ground first — none in Aurora, where the window's #0e0e12 and
+// its halos run under every page (C263 a) — then the one it had.
 .sources-page--poster {
     overflow-y: auto;
-    background: var(--app-hero-page, transparent);
+    background: var(--app-page-bg, var(--app-hero-page, transparent));
     @include scrollbar.page;
 
     .sources-poster {
         flex: none;
-    }
-}
-
-// « Playlists M3U » as the old Aurora drew it (T18, `notes/ecrans-ancien/
-// playlists.md` §2): `.page` with the gutter `clamp(24px, 4.2vw, 100px)`, 20 px
-// above and 24 below, no width limit; the `PageHeader` 20 px over the cards,
-// its title 28 px, 600, -0.02em, 1.25.
-.sources-page--m3u {
-    --m3u-gutter: clamp(24px, 4.2vw, 100px);
-
-    .sources-header {
-        padding: 20px var(--m3u-gutter) 20px;
-    }
-
-    .sources-title {
-        font-weight: 600;
-        letter-spacing: -0.02em;
-        line-height: 1.25;
-        color: var(--app-m3u-ink, var(--app-heading-color));
-    }
-
-    .sources-content,
-    &.sources-page--empty .sources-content {
-        padding: 0 var(--m3u-gutter) 24px;
     }
 }
 
@@ -236,16 +211,8 @@
 }
 
 @media (max-width: 640px) {
-    .sources-header {
-        padding: 16px 16px 10px;
-    }
-
     .sources-title {
         font-size: 22px;
-    }
-
-    .sources-content {
-        padding: 0 8px 24px;
     }
 }
 

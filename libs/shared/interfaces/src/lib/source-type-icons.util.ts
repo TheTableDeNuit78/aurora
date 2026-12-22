@@ -1,16 +1,12 @@
 import type { PlaylistMeta } from './playlist-meta.type';
 
 /**
- * One Material icon ligature per source type, used everywhere a source is
- * shown: the add dialog, provider auto-detection, the Sources list and its
- * filters, the playlist switcher, dashboard cards, the command palette and
- * the reset summaries. A provider must look the same on every screen, and no
- * icon may stand for two providers.
+ * One Material icon name per source type: the add dialog, provider
+ * auto-detection, the backup and the reset summaries. A provider must look
+ * the same on every screen, and no icon may stand for two providers.
  *
- * `m3u` is the provider family (filters and summaries that count every M3U
- * source); the other M3U keys name how a single playlist was added. Stored
- * playlists cannot tell a local file from pasted text, so both render as
- * `m3u-local`; only the add dialog and auto-detection show `m3u-text`.
+ * `m3u` is the provider family (summaries that count every M3U source); the
+ * other M3U keys name how a playlist is added.
  */
 export const SOURCE_TYPE_ICONS = {
     m3u: 'playlist_play',
@@ -21,41 +17,12 @@ export const SOURCE_TYPE_ICONS = {
     stalker: 'cast',
 } as const;
 
-export type SourceTypeIconKey = keyof typeof SOURCE_TYPE_ICONS;
-
-export type PlaylistSourceIconKey = Extract<
-    SourceTypeIconKey,
-    'm3u-url' | 'm3u-local' | 'xtream' | 'stalker'
->;
-
-export function resolvePlaylistSourceIconKey(
-    playlist: Pick<PlaylistMeta, 'macAddress' | 'serverUrl' | 'url'>
-): PlaylistSourceIconKey {
-    if (playlist.macAddress) {
-        return 'stalker';
-    }
-    if (playlist.serverUrl) {
-        return 'xtream';
-    }
-    if (playlist.url) {
-        return 'm3u-url';
-    }
-    return 'm3u-local';
-}
-
-export function getPlaylistSourceIcon(
-    playlist: Pick<PlaylistMeta, 'macAddress' | 'serverUrl' | 'url'>
-): string {
-    return SOURCE_TYPE_ICONS[resolvePlaylistSourceIconKey(playlist)];
-}
-
 /** The provider family a stored playlist belongs to. */
 export type PlaylistSourceKind = 'm3u' | 'xtream' | 'stalker';
 
 /**
- * The provider family by the same precedence as the icon, so every type
- * filter, count and label agrees with the icon on the row: a playlist
- * counted as Xtream is also listed and drawn as Xtream.
+ * The provider family, by the same precedence everywhere: a playlist counted
+ * as Xtream is also listed as Xtream.
  */
 export function resolvePlaylistSourceKind(
     playlist: Pick<PlaylistMeta, 'macAddress' | 'serverUrl'>

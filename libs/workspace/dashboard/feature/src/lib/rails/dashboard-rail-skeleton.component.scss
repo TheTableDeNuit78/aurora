@@ -137,3 +137,42 @@
     @include geometry.channel-progress-row-box;
     display: none;
 }
+
+// ── A phone held upright: the rail's phone boxes (`dashboard-rail-phone.scss`)
+@media #{geometry.$phone-media} {
+    :host {
+        @include geometry.phone-host-tokens;
+    }
+
+    .rail-skeleton {
+        gap: geometry.$phone-stack-gap;
+    }
+
+    .rail-skeleton__track {
+        @include geometry.phone-track-box;
+
+        &[data-layout='channel'] {
+            @include geometry.phone-channel-track-tokens;
+        }
+    }
+
+    .rail-skeleton__card--channel {
+        padding: 0;
+        gap: 5px;
+        background: none;
+        border-radius: 0;
+    }
+
+    .rail-skeleton__channel-row {
+        flex-direction: column;
+        align-items: stretch;
+        gap: 5px;
+    }
+
+    .rail-skeleton__channel-logo {
+        width: 100%;
+        height: auto;
+        aspect-ratio: 16 / 10;
+        border-radius: var(--rail-radius);
+    }
+}

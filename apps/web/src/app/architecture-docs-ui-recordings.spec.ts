@@ -15,8 +15,8 @@ const candidates = [
 const directory =
     candidates.find((candidate) => existsSync(candidate)) ?? candidates[0];
 
-/** Covered by the engine's essay. */
-const ENGINE_DOCS = new Set(['download-manager.md', 'embedded-mpv-native.md']);
+/** Covered by the engine's essay (the embedded MPV doc left: C318 c). */
+const ENGINE_DOCS = new Set(['download-manager.md']);
 /** A dated audit: its head says its recording rows are history (C125). */
 const DATED_AUDIT = 'idle-work-audit-2026-09.md';
 

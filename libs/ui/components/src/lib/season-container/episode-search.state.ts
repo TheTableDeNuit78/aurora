@@ -12,8 +12,6 @@ export interface EpisodeSearchSources {
     readonly selectedSeason: Signal<string | undefined>;
 }
 
-export type EpisodeSearchState = ReturnType<typeof createEpisodeSearchState>;
-
 /**
  * Idea 23 (CHOISIES.md:108): the sheet's episode search, kept out of
  * `SeasonContainerComponent` (at the max-lines cap) as its auto-select

@@ -46,6 +46,7 @@ class MockXtreamStore {
         series: true,
     });
     readonly searchResults = signal<XtreamContentItem[]>([]);
+    readonly searchResultsTerm = signal<string | null>(null);
     readonly isSearching = signal(false);
     readonly searchError = signal(false);
     readonly isLoadingContent = signal(false);
@@ -53,10 +54,10 @@ class MockXtreamStore {
     readonly isImporting = signal(false);
 
     setSearchTerm = jest.fn((term: string) => this.searchTerm.set(term));
-    setSearchFilters = jest.fn();
     updateSearchFilter = jest.fn();
     resetSearchResults = jest.fn();
     clearSearchResults = jest.fn();
+    forgetSearchAnswer = jest.fn();
     searchContent = jest.fn();
     setSelectedContentType = jest.fn();
 }
@@ -384,6 +385,61 @@ describe('SearchResultsComponent — C200 account groups', () => {
             ]);
         }
     );
+
+    // Hugo, 3 Dec 2026 at 15:08 (« je l'a vois pas sur mon tel »): the row's
+    // category goes with the question, so a title the PC ranged under
+    // « Aussi en français » stays in its group on the phone too.
+    it('asks with the row category, so « Aussi en français » keeps a foreign title in the group', async () => {
+        const row = (xtreamId: number, name: string, categoryId: string) =>
+            ({
+                uid: `xtream::p1::${xtreamId}`,
+                name,
+                contentType: 'movie',
+                sourceType: 'xtream',
+                playlistId: 'p1',
+                playlistName: 'Compte 1',
+                xtreamId,
+                categoryId,
+            }) as UnifiedCollectionItem;
+        const has = jest.fn(
+            (
+                _playlistId: string,
+                _type: string,
+                _xtreamId: number,
+                _title: string,
+                categoryId?: unknown
+            ) => categoryId === '2000000001'
+        );
+        const component = setUp(
+            { q: 'dune', depuis: 'global-recent' },
+            [
+                row(9, 'AR - Dune (2021)', '2000000001'),
+                row(10, 'AR - Dune 2 (2024)', '5'),
+            ],
+            [
+                {
+                    provide: SettingsStore,
+                    useValue: {
+                        showFrenchContentOnly: signal(true),
+                        showLiveSectionTitles: signal(false),
+                    },
+                },
+                { provide: HeardFrenchTitles, useValue: { has } },
+            ]
+        );
+        await settle();
+
+        expect(shape(component)[0].ids).toEqual([
+            'global-recent:xtream::p1::9',
+        ]);
+        expect(has).toHaveBeenCalledWith(
+            'p1',
+            'movie',
+            9,
+            'AR - Dune (2021)',
+            '2000000001'
+        );
+    });
 
     it('from Comptes, lists the matching accounts first, opened as the Comptes page does', () => {
         const component = setUp({ q: 'dune', depuis: 'sources' });

@@ -13,7 +13,8 @@ import {
 import {
     PLAYER_PREFERRED_LANGUAGES,
     type PlayerPreferredLanguages,
-    findPreferredTrack,
+    findPreferredAudioTrack,
+    findPreferredSubtitleTrack,
 } from './preferred-language';
 import type {
     PlayerController,
@@ -22,6 +23,7 @@ import type {
     PlayerControlsState,
     PlayerTrack,
 } from './player-controls.model';
+import { trackByLabel } from './track-by-label';
 
 /** What the player view gives its controls: the title that plays. */
 export interface PlayerTitleSource {
@@ -173,7 +175,9 @@ export interface ControlsTitleMemoryOptions {
  * come back the next time it plays, on this device (400 titles).
  *
  * Idea 36: a title that remembers no audio track, or no subtitles, starts
- * with the track in the language of the settings, when it has one.
+ * with the track in the language of the settings, when it has one. For the
+ * subtitles, the sound decides (3R-ST-PREFERE-FORCEE): the full track over a
+ * sound in another language, only a forced one over a sound in theirs.
  *
  * The controls' menus run their commands through {@link controller}, which
  * writes each choice down; when a title starts, each remembered choice is
@@ -187,6 +191,11 @@ export class ControlsTitleMemory {
     private readonly keys: Signal<{ title: string; file: string } | null>;
     private applied = new Set<ChoiceField>();
     private appliedFor: string | null = null;
+    /**
+     * The sound asked for this title, before the engine says it plays it:
+     * the preferred subtitles are read against it (full or forced track).
+     */
+    private askedSound: PlayerTrack | undefined;
     /** Read once when a title starts: the engine's snapshots come often. */
     private memory: TitleMemory = NO_MEMORY;
     private wrapped: {
@@ -221,6 +230,7 @@ export class ControlsTitleMemory {
                 // A new title: each of its choices may be applied once.
                 this.appliedFor = keys?.file ?? null;
                 this.applied = new Set();
+                this.askedSound = undefined;
                 this.memory = keys
                     ? untracked(() => this.readMemory(keys))
                     : NO_MEMORY;
@@ -250,7 +260,9 @@ export class ControlsTitleMemory {
         const raw = source.commands;
         const overrides: Partial<PlayerControlsCommands> = {
             setAudioTrack: (id) => {
-                this.remember('audio', labelOf(source.state().audioTracks, id));
+                const tracks = source.state().audioTracks;
+                this.askedSound = tracks.find((track) => track.id === id);
+                this.remember('audio', labelOf(tracks, id));
                 raw.setAudioTrack(id);
             },
             setSubtitleTrack: (id) => {
@@ -259,6 +271,15 @@ export class ControlsTitleMemory {
                     id < 0 ? '' : labelOf(source.state().subtitleTracks, id)
                 );
                 raw.setSubtitleTrack(id);
+            },
+            // 3R-TEL-SOUS-TITRES-EMBLEE-F5: a line of the film's subtitles,
+            // chosen before its relay, is remembered like any subtitle.
+            chooseFilmSubtitle: (index) => {
+                this.remember(
+                    'subtitles',
+                    labelOf(source.state().filmSubtitleLines ?? [], index)
+                );
+                raw.chooseFilmSubtitle?.(index);
             },
             setPlaybackSpeed: (speed) => {
                 this.remember('speed', speed);
@@ -294,7 +315,6 @@ export class ControlsTitleMemory {
             capabilities: source.capabilities,
             state: source.state,
             commands,
-            streamStats: source.streamStats,
         };
     }
 
@@ -356,9 +376,13 @@ export class ControlsTitleMemory {
                 return false;
             }
             const track =
-                byLabel(state.audioTracks, title?.audio) ??
-                findPreferredTrack(state.audioTracks, this.preferred.audio());
+                trackByLabel(state.audioTracks, title?.audio) ??
+                findPreferredAudioTrack(
+                    state.audioTracks,
+                    this.preferred.audio()
+                );
             if (track && !track.selected) {
+                this.askedSound = track;
                 commands.setAudioTrack(track.id);
             }
             return true;
@@ -373,11 +397,19 @@ export class ControlsTitleMemory {
                 }
                 return true;
             }
+            const kept = trackByLabel(state.subtitleTracks, title?.subtitles);
+            // The sound decides between the full and the forced track: no
+            // sound listed while nothing plays yet, it may still come.
+            if (!kept && state.audioTracks.length === 0 && !running) {
+                return false;
+            }
             const track =
-                byLabel(state.subtitleTracks, title?.subtitles) ??
-                findPreferredTrack(
+                kept ??
+                findPreferredSubtitleTrack(
                     state.subtitleTracks,
-                    this.preferred.subtitles()
+                    this.preferred.subtitles(),
+                    this.askedSound ??
+                        state.audioTracks.find((sound) => sound.selected)
                 );
             if (track && !track.selected) {
                 commands.setSubtitleTrack(track.id);
@@ -397,7 +429,8 @@ export class ControlsTitleMemory {
             return true;
         });
         this.once('aspect', title?.aspect, () => {
-            if (!capabilities.aspectRatio || !running) {
+            // Before the first picture, so it never shows in two sizes.
+            if (!capabilities.aspectRatio) {
                 return false;
             }
             const aspect = title?.aspect;
@@ -439,13 +472,4 @@ export class ControlsTitleMemory {
 
 function labelOf(tracks: PlayerTrack[], id: number): string | undefined {
     return tracks.find((track) => track.id === id)?.label;
-}
-
-function byLabel(
-    tracks: PlayerTrack[],
-    label: string | undefined
-): PlayerTrack | undefined {
-    return label === undefined
-        ? undefined
-        : tracks.find((track) => track.label === label);
 }

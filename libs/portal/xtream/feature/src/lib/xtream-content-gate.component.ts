@@ -4,7 +4,6 @@ import {
     computed,
     inject,
 } from '@angular/core';
-import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 import { RouterOutlet } from '@angular/router';
 import { TranslatePipe } from '@ngx-translate/core';
@@ -16,7 +15,6 @@ import { XtreamCachedOfflineNoticeComponent } from './xtream-cached-offline-noti
     selector: 'app-xtream-content-gate',
     standalone: true,
     imports: [
-        MatButtonModule,
         MatIconModule,
         PlaylistErrorViewComponent,
         RouterOutlet,
@@ -35,19 +33,16 @@ import { XtreamCachedOfflineNoticeComponent } from './xtream-cached-offline-noti
                 <app-playlist-error-view
                     [title]="titleKey() | translate"
                     [description]="descriptionKey() | translate"
-                />
-
-                <div class="xtream-content-gate__actions">
+                >
                     <button
-                        mat-flat-button
-                        color="primary"
                         type="button"
+                        class="xtream-content-gate__retry"
                         (click)="retryContentInitialization()"
                     >
                         <mat-icon svgIcon="refresh" />
                         {{ 'DOWNLOADS.RETRY' | translate }}
                     </button>
-                </div>
+                </app-playlist-error-view>
             </div>
         } @else {
             <app-xtream-cached-offline-notice />
@@ -74,11 +69,35 @@ export class XtreamContentGateComponent {
             this.xtreamStore.isContentInitialized() &&
             !this.xtreamStore.activeImportSessionId()
     );
-    readonly effectiveBlockReason = computed(() =>
-        this.xtreamStore.isContentBlocked()
-            ? (this.contentInitBlockReason() ?? 'error')
-            : null
+    /**
+     * 3R-HORS-LIGNE-PENDANT-LE-CHARGEMENT-F1 (fenêtre 1, 14 Dec 2026): the
+     * first load reads the channels, then the films, then the series; when the
+     * network dropped between two, the failure of the later type set the
+     * generic 'error' for the whole account and hid the films already shown
+     * (« Une erreur s'est produite » over Films). A generic error now blocks
+     * only a section whose own type did not load. The provider's verdicts
+     * (expired, inactive, unavailable, too large) and a cancelled import still
+     * block every section, and so does a parked restore.
+     */
+    private readonly selectedTypeReady = computed(
+        () =>
+            this.xtreamStore.contentLoadStateByType()[
+                this.xtreamStore.selectedContentType()
+            ] === 'ready'
     );
+    readonly effectiveBlockReason = computed(() => {
+        if (!this.xtreamStore.isContentBlocked()) return null;
+        const reason = this.contentInitBlockReason() ?? 'error';
+        return reason === 'error' &&
+            !this.xtreamStore.isPendingRestoreBlocked() &&
+            this.selectedTypeReady()
+            ? null
+            : reason;
+    });
+
+    // The network back, a failed load asks again by itself: the store listens
+    // (`withContent`, 3R-HORS-LIGNE-RETOUR-AUTRE-PAGE-F1), from every page —
+    // here it heard it only while this error view showed.
     /**
      * S2-preparer-erreur-retour (fenêtre 1, 29 Nov 2026 at 07:39): after
      * « Préparer », the route parks the user data restore
@@ -96,9 +115,7 @@ export class XtreamContentGateComponent {
         const reason = this.contentInitBlockReason();
         if (reason !== null && reason !== 'error') return false;
         const states = Object.values(this.xtreamStore.contentLoadStateByType());
-        return (
-            states.includes('loading') && !states.includes('error')
-        );
+        return states.includes('loading') && !states.includes('error');
     });
     private readonly errorViewKey = computed(() => {
         switch (this.effectiveBlockReason()) {

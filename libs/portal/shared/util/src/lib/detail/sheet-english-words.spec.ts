@@ -124,3 +124,132 @@ describe('sheetRoleName', () => {
         );
     });
 });
+
+// 3B-ROLES-C192B (Hugo 29 Nov 2026 at 07:59, choice C192 b): « translate
+// only safe words, alone or after a comma ». The real roles are TMDB's, seen
+// in the exe by window 5 (« Le Château de ma mère », Koh-Lanta) and on
+// « Vice-versa 2 »; a character's name or a first name never moves.
+describe('sheetRoleName: safe words (C192 b)', () => {
+    it.each([
+        ['François, father of Lili', 'François, père de Lili'],
+        ['Dominique, gardener', 'Dominique, jardinier'],
+        ['Mom', 'Maman'],
+        ['Dad', 'Papa'],
+        ['Mom (voice)', 'Maman (voix)'],
+        ['Dad (voice)', 'Papa (voix)'],
+        ['Self - Host', 'Dans son propre rôle - Présentation'],
+    ])('words the real role « %s » « %s » in French', (english, french) => {
+        expect(sheetRoleName(english, 'fr')).toBe(french);
+    });
+
+    it('keeps a real role whose words are not all listed', () => {
+        // « Count » and « Colonel » are no listed title, as « Uncle » is.
+        expect(sheetRoleName('Count Colonel', 'fr')).toBe('Count Colonel');
+        // « Drunkard » alone is listed, the pair is not: never half-worded.
+        expect(sheetRoleName('Drunkard guard', 'fr')).toBe('Drunkard guard');
+        expect(sheetRoleName('Bouzigue, hunting whip', 'fr')).toBe(
+            'Bouzigue, hunting whip'
+        );
+    });
+
+    it.each([
+        'Joy',
+        'Sadness',
+        'Anger',
+        'Fear',
+        'Disgust',
+        'Anxiety',
+        'Envy',
+        'Ennui',
+        'Embarrassment',
+        'Hope',
+        'Grace',
+        'Faith',
+        'Will',
+        'Mark',
+    ])('keeps « %s », a character or a first name', (name) => {
+        expect(sheetRoleName(name, 'fr')).toBe(name);
+        expect(sheetRoleName(`${name} (voice)`, 'fr')).toBe(`${name} (voix)`);
+        expect(sheetRoleName(`Riley, ${name}`, 'fr')).toBe(`Riley, ${name}`);
+    });
+
+    it('words « Mom » and « Dad » only as the whole role', () => {
+        expect(sheetRoleName("Mom's friend", 'fr')).toBe("Mom's friend");
+        expect(sheetRoleName('Riley, Mom', 'fr')).toBe('Riley, Mom');
+        expect(sheetRoleName('Dad of Riley', 'fr')).toBe('Dad of Riley');
+        expect(sheetRoleName('mom', 'fr')).toBe('maman');
+    });
+
+    it('words « family word of Name », and only before a name', () => {
+        expect(sheetRoleName('Father of Lili', 'fr')).toBe('Père de Lili');
+        expect(sheetRoleName('mother of Joy', 'fr')).toBe('mère de Joy');
+        expect(sheetRoleName('son of Antoine', 'fr')).toBe("fils d'Antoine");
+        expect(sheetRoleName('aunt of Émile', 'fr')).toBe("tante d'Émile");
+        expect(sheetRoleName('sister of Yves', 'fr')).toBe("sœur d'Yves");
+        expect(sheetRoleName('daughter of Yolande', 'fr')).toBe(
+            'fille de Yolande'
+        );
+        expect(sheetRoleName('brother of Lili des Bellons', 'fr')).toBe(
+            'frère de Lili des Bellons'
+        );
+        // No name after « of », or no family word before it: as written.
+        expect(sheetRoleName('father of the bride', 'fr')).toBe(
+            'father of the bride'
+        );
+        expect(sheetRoleName('Son of God', 'fr')).toBe('Son of God');
+        expect(sheetRoleName('Mary, mother of God', 'fr')).toBe(
+            'Mary, mother of God'
+        );
+        expect(sheetRoleName('Secretary of State', 'fr')).toBe(
+            'Secretary of State'
+        );
+    });
+
+    it.each([
+        ['Gardener', 'Jardinier'],
+        ['gardener', 'jardinier'],
+        ['Father', 'Père'],
+        ['Sister', 'Sœur'],
+        ['Wife', 'Épouse'],
+        ['Waitress', 'Serveuse'],
+        ['Old Man', 'Vieil homme'],
+        ['police officer', 'policier'],
+        ['Soldier #2', 'Soldat #2'],
+        ['Guard 1', 'Garde 1'],
+        ['Policeman #3 (uncredited)', 'Policier #3 (non crédité)'],
+        ['Uncle Jules, gardener', 'Oncle Jules, jardinier'],
+        ['Marie,  doctor', 'Marie,  médecin'],
+    ])('words « %s » « %s », first letter kept', (english, french) => {
+        expect(sheetRoleName(english, 'fr')).toBe(french);
+    });
+
+    it('keeps a word it does not list, and the empty role', () => {
+        expect(sheetRoleName('Dominique, falconer', 'fr')).toBe(
+            'Dominique, falconer'
+        );
+        // Before the first comma is the name: never worded.
+        expect(sheetRoleName('Gardener, Lili', 'fr')).toBe('Gardener, Lili');
+        expect(sheetRoleName('Doctor, Lili', 'fr')).toBe('Doctor, Lili');
+        // Left out: its French needs the gender, which TMDB does not give.
+        expect(sheetRoleName('Nurse', 'fr')).toBe('Nurse');
+        expect(sheetRoleName('', 'fr')).toBe('');
+        expect(sheetRoleName('   ', 'fr')).toBe('');
+        expect(sheetRoleName('François, father of Lili', 'en')).toBe(
+            'François, father of Lili'
+        );
+        expect(sheetRoleName('Mom', 'en')).toBe('Mom');
+    });
+
+    it("keeps « constructor » and « __proto__ », Object's own keys", () => {
+        expect(sheetRoleName('Constructor', 'fr')).toBe('Constructor');
+        expect(sheetRoleName('__proto__', 'fr')).toBe('__proto__');
+        expect(sheetRoleName('Mara (constructor)', 'fr')).toBe(
+            'Mara (constructor)'
+        );
+        expect(sheetGenreName('constructor', 'fr')).toBe('constructor');
+        expect(sheetGenreNames('Drama, __proto__', 'fr')).toEqual([
+            'Drame',
+            '__proto__',
+        ]);
+    });
+});

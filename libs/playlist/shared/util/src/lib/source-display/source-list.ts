@@ -1,41 +1,24 @@
 import {
     foldSearchText,
     PlaylistMeta,
-    PlaylistSourceKind,
     resolvePlaylistSourceKind,
     SourceStatusBucket,
 } from '@iptvnator/shared/interfaces';
 import { sourceDisplayName, sourceHost } from './source-display';
 
-export type SourcesTypeFilter = 'all' | PlaylistSourceKind;
-export type SourcesStatusFilter = 'all' | SourceStatusBucket;
-
-export interface SourcesFilter {
-    type: SourcesTypeFilter;
-    status: SourcesStatusFilter;
-}
+/** « Playlists M3U », or every source (« Comptes » without an account). */
+export type SourcesTypeFilter = 'all' | 'm3u';
 
 /** A source's status bucket; null for local files and unchecked sources. */
 export type SourceBucketOf = (
     playlist: PlaylistMeta
 ) => SourceStatusBucket | null;
 
-export type SourceTypeCounts = Record<SourcesTypeFilter, number>;
-export type SourceStatusCounts = Record<SourcesStatusFilter, number>;
-
 export function matchesSourceType(
     playlist: PlaylistMeta,
     type: SourcesTypeFilter
 ): boolean {
     return type === 'all' || resolvePlaylistSourceKind(playlist) === type;
-}
-
-export function matchesSourceStatus(
-    playlist: PlaylistMeta,
-    status: SourcesStatusFilter,
-    bucketOf: SourceBucketOf
-): boolean {
-    return status === 'all' || bucketOf(playlist) === status;
 }
 
 /**
@@ -63,51 +46,14 @@ export function matchesSourceQuery(
 
 export function filterSources(
     playlists: readonly PlaylistMeta[],
-    filter: SourcesFilter,
-    query: string,
-    bucketOf: SourceBucketOf
+    type: SourcesTypeFilter,
+    query: string
 ): PlaylistMeta[] {
     return playlists.filter(
         (playlist) =>
-            matchesSourceType(playlist, filter.type) &&
-            matchesSourceStatus(playlist, filter.status, bucketOf) &&
+            matchesSourceType(playlist, type) &&
             matchesSourceQuery(playlist, query)
     );
-}
-
-/** Type counts within the current status choice, as the side list shows. */
-export function countSourcesByType(
-    playlists: readonly PlaylistMeta[],
-    status: SourcesStatusFilter,
-    bucketOf: SourceBucketOf
-): SourceTypeCounts {
-    const counts: SourceTypeCounts = { all: 0, m3u: 0, xtream: 0, stalker: 0 };
-    for (const playlist of playlists) {
-        if (matchesSourceStatus(playlist, status, bucketOf)) {
-            counts.all += 1;
-            counts[resolvePlaylistSourceKind(playlist)] += 1;
-        }
-    }
-    return counts;
-}
-
-/** Status counts within the current type choice. */
-export function countSourcesByStatus(
-    playlists: readonly PlaylistMeta[],
-    type: SourcesTypeFilter,
-    bucketOf: SourceBucketOf
-): SourceStatusCounts {
-    const counts: SourceStatusCounts = { all: 0, ok: 0, bad: 0 };
-    for (const playlist of playlists) {
-        if (matchesSourceType(playlist, type)) {
-            counts.all += 1;
-            const bucket = bucketOf(playlist);
-            if (bucket) {
-                counts[bucket] += 1;
-            }
-        }
-    }
-    return counts;
 }
 
 /** Moves sources that do not respond to the top, keeping the order. */

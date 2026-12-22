@@ -18,73 +18,28 @@ describe('AppMaintenanceService', () => {
         window.electron = original;
     });
 
-    it('keeps settings available in a browser or partial bridge', async () => {
+    it('keeps settings available in a browser', async () => {
         window.electron = undefined!;
-        const service = TestBed.inject(AppMaintenanceService);
-        expect(service.canCheckForUpdates).toBe(false);
-        await service.openSettings();
-        await service.checkForUpdates();
+        await TestBed.inject(AppMaintenanceService).openSettings();
         expect(navigate).toHaveBeenCalledTimes(1);
         expect(navigate).toHaveBeenCalledWith('/workspace/settings');
     });
 
-    it('does not offer updates through an incomplete bridge', () => {
-        window.electron = {
-            checkForAppUpdate: jest.fn(),
-        } as unknown as typeof original;
-        expect(TestBed.inject(AppMaintenanceService).canCheckForUpdates).toBe(
-            false
-        );
-    });
-
-    it('routes a manual check to About so all updater outcomes are visible', async () => {
-        const check = jest.fn().mockResolvedValue({ status: 'not-available' });
-        window.electron = {
-            checkForAppUpdate: check,
-            getAppUpdateStatus: jest.fn().mockResolvedValue({ status: 'idle' }),
-        } as unknown as typeof original;
-        await TestBed.inject(AppMaintenanceService).checkForUpdates();
-        expect(navigate).toHaveBeenCalledWith('/workspace/settings/about');
-        expect(check).toHaveBeenCalledTimes(1);
-    });
-
-    it('checks again when About is already open', async () => {
-        Object.defineProperty(TestBed.inject(Router), 'url', {
-            value: '/workspace/settings/about',
-        });
-        navigate.mockResolvedValue(false);
-        const check = jest.fn().mockResolvedValue({});
-        window.electron = {
-            checkForAppUpdate: check,
-            getAppUpdateStatus: jest.fn().mockResolvedValue({ status: 'idle' }),
-        } as unknown as typeof original;
-        await TestBed.inject(AppMaintenanceService).checkForUpdates();
-        expect(check).toHaveBeenCalledTimes(1);
-        expect(navigate).not.toHaveBeenCalled();
-    });
-
-    it.each(['downloading', 'downloaded'])(
-        'keeps an update that is %s intact',
-        async (status) => {
-            const check = jest.fn();
-            window.electron = {
-                checkForAppUpdate: check,
-                getAppUpdateStatus: jest.fn().mockResolvedValue({ status }),
-            } as unknown as typeof original;
-            await TestBed.inject(AppMaintenanceService).checkForUpdates();
-            expect(navigate).toHaveBeenCalledWith('/workspace/settings/about');
-            expect(check).not.toHaveBeenCalled();
-        }
-    );
-
-    it('respects a cancelled navigation and does not check behind an unsaved form', async () => {
-        navigate.mockResolvedValue(false);
+    // IPTVnator's « Check for updates » went with its updater (C531 A): even a
+    // bridge that still offered one is never asked, and About is not opened.
+    it('offers no update check, even through an old bridge', async () => {
         const check = jest.fn();
+        const status = jest.fn();
         window.electron = {
             checkForAppUpdate: check,
-            getAppUpdateStatus: jest.fn().mockResolvedValue({ status: 'idle' }),
+            getAppUpdateStatus: status,
         } as unknown as typeof original;
-        await TestBed.inject(AppMaintenanceService).checkForUpdates();
+        const service = TestBed.inject(AppMaintenanceService);
+        expect('checkForUpdates' in service).toBe(false);
+        expect('canCheckForUpdates' in service).toBe(false);
+        await service.openSettings();
+        expect(navigate.mock.calls).toEqual([['/workspace/settings']]);
         expect(check).not.toHaveBeenCalled();
+        expect(status).not.toHaveBeenCalled();
     });
 });

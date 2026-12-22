@@ -1,0 +1,182 @@
+// An episode's row on a phone held upright, in a sheet of its own loaded after
+// `episode-item.component.scss` (`styleUrls`): the PC's sheet is past its
+// 12.5 kB budget already, and the later rules win where both apply (the
+// narrow container's rows included).
+
+// ============================================================================
+// A phone held upright — the shell's `TOUCH_PHONE_MEDIA`
+// ============================================================================
+// Hugo, 7 Dec 2026 at 19:53, #2170 (« fait les autres ecrans de telephone »):
+// as the mock-up, a row is the still (128 × 72, radius 10) with « E01 » on
+// it, beside it the title and « 23 oct. · 30 min », a round « ⋯ » at the
+// end; the plot under them across the width, two lines. No card, no line:
+// the rows stand 20 px apart (season-container). « À suivre » sits on the
+// still, the progress under it. The row still plays on a touch anywhere;
+// « Marquer comme vu » is in « ⋯ » (C393 b). A season without stills keeps
+// its bare rows (`--bare`), as in a narrow pane.
+@media (hover: none) and (pointer: coarse) and (max-width: 699px) {
+    :host(.episode-list-item:not(.episode-item--bare)),
+    :host(.episode-list-item:not(.episode-item--bare):hover),
+    :host(.episode-list-item:not(.episode-item--bare):focus-within),
+    :host(.episode-list-item.episode-item--current:not(.episode-item--bare)),
+    :host(
+        .episode-list-item.episode-item--current:not(.episode-item--bare):hover
+    ) {
+        padding: 0;
+        border-bottom: 0;
+        border-radius: 0;
+        background: none;
+        box-shadow: none;
+    }
+
+    :host(.episode-list-item:not(.episode-item--bare)) {
+        grid-template-columns: 140px auto minmax(0, 1fr) auto;
+        grid-template-areas:
+            'thumb title title actions'
+            'thumb date time actions'
+            'desc desc desc desc'
+            'state state state state';
+        column-gap: 0;
+        row-gap: 0;
+        align-items: center;
+
+        // The row's parts become its grid's own cells.
+        .episode-item__main,
+        .episode-item__text,
+        .episode-item__title-row {
+            display: contents;
+        }
+
+        .episode-item__thumb {
+            grid-area: thumb;
+            width: 128px;
+            height: 72px;
+            aspect-ratio: auto;
+            border-radius: 10px;
+        }
+
+        // « E01 » on the still, white, as the mock-up; its own « 04 » (no
+        // image) gives way to it. Touches go through to the row.
+        .episode-item__number {
+            position: relative;
+            z-index: 1;
+            grid-area: thumb;
+            justify-self: start;
+            width: 128px;
+            color: #fff;
+            font-size: 15px;
+            font-weight: 700;
+            text-shadow: 0 1px 6px rgba(0, 0, 0, 0.7);
+            pointer-events: none;
+        }
+
+        .episode-item__still-number,
+        .episode-item__play,
+        .episode-item__play-button {
+            display: none;
+        }
+
+        .episode-item__next {
+            position: relative;
+            z-index: 1;
+            grid-area: thumb;
+            align-self: start;
+            justify-self: start;
+            margin: 6px;
+            padding: 1px 6px;
+            border: 1px solid rgba(183, 148, 255, 0.45);
+            border-radius: 6px;
+            background: rgba(20, 14, 34, 0.85);
+            color: #c9b3ff;
+            font-size: 10px;
+            pointer-events: none;
+        }
+
+        // 650 in the mocks' text ink, the mock-up's `.episode-titre` (the
+        // typeface is variable up to 700: a weight of its own;
+        // 3R-TEL-FICHE-SERIE-F5).
+        .episode-item__title {
+            grid-area: title;
+            align-self: end;
+            color: #f1f1f5;
+            font-size: 15px;
+            font-weight: 650;
+            line-height: 20px;
+        }
+
+        .episode-item__date,
+        .episode-item__time {
+            align-self: start;
+            margin-top: 3px;
+            color: #a3a3b3;
+            font-size: 13px;
+            line-height: 18px;
+            text-align: left;
+            white-space: nowrap;
+        }
+
+        .episode-item__date {
+            grid-area: date;
+        }
+
+        .episode-item__time {
+            grid-area: time;
+        }
+
+        // « 23 oct. · 30 min »: the dot only between the two.
+        .episode-item__main:has(.episode-item__date)
+            ~ .episode-item__time:not(:empty) {
+            &::before {
+                content: '·';
+                margin: 0 5px;
+            }
+        }
+
+        .episode-item__description {
+            display: -webkit-box;
+            grid-area: desc;
+            margin-top: 8px;
+            color: #a3a3b3;
+            font-size: 13px;
+            line-height: 1.45;
+            white-space: normal;
+            -webkit-box-orient: vertical;
+            -webkit-line-clamp: 2;
+            line-clamp: 2;
+        }
+
+        .episode-item__state {
+            grid-area: state;
+            text-align: left;
+
+            &:empty {
+                display: none;
+            }
+        }
+
+        // The buttons as rounds, 40 px, 4 px apart, as the mock-up's
+        // `.episode-boutons`: « ⋯ » (and ⬇ where downloads exist), their line
+        // without a surface (3R-TEL-FICHE-SERIE-F5).
+        .episode-item__actions {
+            grid-area: actions;
+            gap: 4px;
+            margin-left: 8px;
+        }
+
+        .episode-item__action {
+            width: 40px;
+            height: 40px;
+            padding: 0;
+            border: 1px solid #2a2a36;
+            border-radius: 50%;
+            background: none;
+
+            mat-icon {
+                width: 18px;
+                height: 18px;
+                font-size: 18px;
+                line-height: 18px;
+            }
+        }
+    }
+}

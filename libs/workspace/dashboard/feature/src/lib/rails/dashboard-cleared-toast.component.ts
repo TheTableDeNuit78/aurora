@@ -23,7 +23,7 @@ export interface DashboardClearedToastData extends SourceRemovalToastData {
  * cross closes it, and what it held is removed then.
  */
 @Component({
-    selector: 'app-dashboard-cleared-toast',
+    selector: 'lib-dashboard-cleared-toast',
     imports: [MatIcon, MatSnackBarLabel],
     template: `
         <mat-icon

@@ -10,10 +10,8 @@ import {
 import { MatIconModule } from '@angular/material/icon';
 import { TranslatePipe } from '@ngx-translate/core';
 import { PlaylistFileImportService } from '@iptvnator/playlist/shared/util';
+import { injectByteSizeText } from '@iptvnator/services';
 import { DragDropFileUploadDirective } from './drag-drop-file-upload.directive';
-
-const MB = 1024 * 1024;
-const KB = 1024;
 
 @Component({
     imports: [DragDropFileUploadDirective, MatIconModule, TranslatePipe],
@@ -33,6 +31,8 @@ export class FileUploadComponent {
     readonly selectedFile = signal<File | null>(null);
     readonly isDragging = signal(false);
     readonly isImporting = signal(false);
+    /** « 1,4 Mo » in French, « 1.4 MB » in English. */
+    protected readonly formatSize = injectByteSizeText();
 
     async openPicker(input: HTMLInputElement): Promise<void> {
         if (this.importService.canImportFromNativeDialog()) {
@@ -93,12 +93,6 @@ export class FileUploadComponent {
 
         this.selectedFile.set(null);
         this.fileRejected.emit(file.name);
-    }
-
-    formatSize(bytes: number): string {
-        if (bytes < KB) return `${bytes} B`;
-        if (bytes < MB) return `${(bytes / KB).toFixed(1)} KB`;
-        return `${(bytes / MB).toFixed(1)} MB`;
     }
 
     private setFile(file: File | undefined): void {

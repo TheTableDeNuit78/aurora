@@ -114,15 +114,11 @@ describe('createCatalogShowcaseToolbar', () => {
         expect(create().count().params).toEqual({ count: '106174' });
     });
 
-    it("keeps IPTVnator's text for a load, an error and the hide-watched count", () => {
+    it("keeps IPTVnator's text for a load and an error", () => {
         const toolbar = create();
         for (const text of [
             { key: 'WORKSPACE.SHELL.XTREAM_IMPORT_LOADING', params: {} },
             { key: 'PORTALS.CATALOG_LOAD_ERROR.TITLE', params: {} },
-            {
-                key: 'WORKSPACE.REFINE_HIDE_WATCHED_COUNT',
-                params: { shown: 12, count: 40 },
-            },
         ]) {
             subtitle.set(text);
             expect(toolbar.count()).toBe(text);
@@ -197,5 +193,25 @@ describe('createCatalogShowcaseToolbar', () => {
         expect(layout.manageCategories()).toBe(second);
         giveBackSecond();
         expect(layout.manageCategories()).toBeNull();
+    });
+
+    // T-CATEGORIES-PASTILLES: the column's categories as pills, lent by the
+    // workspace on a phone held upright only.
+    it('shows the categories the workspace lends, and none once taken back', () => {
+        const toolbar = create();
+        expect(toolbar.categories()).toBeNull();
+
+        const lent = {
+            items: signal([{ id: '1', label: 'News' }]),
+            chosenId: signal<string | null>(null),
+            count: signal(1),
+            choose: jest.fn(),
+            openList: jest.fn(),
+        };
+        const giveBack = layout.lendCategories(lent);
+        expect(toolbar.categories()).toBe(lent);
+
+        giveBack();
+        expect(toolbar.categories()).toBeNull();
     });
 });

@@ -39,6 +39,14 @@ describe('Xtream catalog update by difference against initialized SQLite', () =>
             'deleted',
             'an account deleted while its update runs leaves nothing, and only the foreign key stops the update',
         ],
+        [
+            'prepares',
+            'an update of 1 000 changed films prepares one statement per set of columns, never one per film',
+        ],
+        [
+            'importPrepares',
+            "an import and a first import prepare one INSERT for their full chunks, never one per chunk, and write the builder's rows",
+        ],
     ])(
         '%s: %s',
         (scenario) => {

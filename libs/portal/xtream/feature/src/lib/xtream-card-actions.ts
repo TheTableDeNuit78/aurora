@@ -2,13 +2,11 @@ import { computed, inject, type Signal, signal } from '@angular/core';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { TranslateService } from '@ngx-translate/core';
 import {
-    PORTAL_EXTERNAL_PLAYBACK,
     PORTAL_PLAYBACK_POSITIONS,
     type PortalCatalogCardActions,
     VOD_WATCHED_FEEDBACK_KEYS,
     createLogger,
     createVodWatchedToggle,
-    isLiveExternalPlayerSession,
     isPortalPlaybackWatched,
 } from '@iptvnator/portal/shared/util';
 import {
@@ -48,9 +46,6 @@ export function createXtreamCardActions(
 ): PortalCatalogCardActions {
     const store = inject(XtreamStore);
     const playbackPositions = inject(PORTAL_PLAYBACK_POSITIONS);
-    const externalPlayback = inject(PORTAL_EXTERNAL_PLAYBACK, {
-        optional: true,
-    });
     const api = inject(XtreamApiService);
     const urls = inject(XtreamUrlService);
     const downloads = inject(DownloadsService);
@@ -74,18 +69,6 @@ export function createXtreamCardActions(
             store.positionsPlaylistId() === playlistId
         );
     });
-    // An external player on this film writes its place on every tick: a
-    // mark made now would silently flip back (the film page waits too).
-    const playedOutside = (id: number) => {
-        const session = externalPlayback?.activeSession() ?? null;
-        const info = session?.contentInfo;
-        return (
-            isLiveExternalPlayerSession(session) &&
-            info?.contentType === 'vod' &&
-            info.playlistId === store.currentPlaylist()?.id &&
-            info.contentXtreamId === id
-        );
-    };
 
     // One shared toggle, pointed at the card asked for before each write.
     const target = signal<{ id: number; name: string } | null>(null);
@@ -97,10 +80,6 @@ export function createXtreamCardActions(
         }),
         // The cards read the store's rows, which `onPersisted` reloads.
         applyPosition: () => undefined,
-        playingNow: computed(() => {
-            const card = target();
-            return !!card && playedOutside(card.id);
-        }),
         positionReady: positionsRead,
         notify: (feedback) => {
             const name = target()?.name ?? '';
@@ -161,11 +140,7 @@ export function createXtreamCardActions(
         canToggleWatched: (item) => {
             const id = vodIdOf(item);
             return (
-                supported() &&
-                id !== null &&
-                positionsRead() &&
-                !watched.busy() &&
-                !playedOutside(id)
+                supported() && id !== null && positionsRead() && !watched.busy()
             );
         },
         toggleWatched: async (item) => {

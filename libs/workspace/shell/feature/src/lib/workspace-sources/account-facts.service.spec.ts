@@ -80,8 +80,12 @@ describe('AccountFactsService (T19 Comptes)', () => {
         );
         const account = xtream('salon', { userAgent: '  VLC  ' });
         expect(service.factsOf(account)).toBe(CHECKING_FACTS);
+        expect(service.readAt(account)).toBeNull();
         await service.read([account, M3U], { nowMs: NOW });
         expect(getAccountInfo).toHaveBeenCalledTimes(1);
+        // 4-19: when it was read, for this address and these credentials.
+        expect(service.readAt(account)).toBe(NOW);
+        expect(service.readAt({ ...account, password: 'new' })).toBeNull();
         // A read the screen makes on its own is silent: a server that does
         // not answer is said on the card, never in a toast — that toast
         // chased « Success! The playlist was successfully updated. » away

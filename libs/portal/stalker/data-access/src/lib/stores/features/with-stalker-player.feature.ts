@@ -3,11 +3,9 @@ import { sourceConnection } from '@iptvnator/services/source-sync/connection';
 import { stalkerSessionFingerprint } from '@iptvnator/shared/interfaces/stalker-session';
 import { StalkerFavoritePlaybackResolver } from '../../stalker-favorite-playback.service';
 import { inject, Injector } from '@angular/core';
-import { MatSnackBar } from '@angular/material/snack-bar';
 import { signalStoreFeature, withMethods } from '@ngrx/signals';
 import { Store } from '@ngrx/store';
-import { TranslateService } from '@ngx-translate/core';
-import { PORTAL_PLAYER, createLogger } from '@iptvnator/portal/shared/util';
+import { createLogger } from '@iptvnator/portal/shared/util';
 import { DataService, PlaylistsService } from '@iptvnator/services';
 import { PlaybackHistoryGate } from '@iptvnator/playback/data-access';
 import {
@@ -35,7 +33,6 @@ import {
 import {
     buildStalkerRecentlyViewedPayload,
     dispatchStalkerPlaylistMetaUpdate,
-    fetchStalkerExpireDate,
     fetchStalkerMovieFileId,
     fetchStalkerPlaybackLink,
     shouldResolveMovieFileId,
@@ -60,11 +57,8 @@ export function withStalkerPlayer() {
                 store,
                 dataService = inject(DataService),
                 playlistService = inject(PlaylistsService),
-                playerService = inject(PORTAL_PLAYER),
                 stalkerSession = inject(StalkerSessionService),
                 portalRepair = inject(StalkerPortalRepairService),
-                snackBar = inject(MatSnackBar),
-                translate = inject(TranslateService),
                 ngrxStore = inject(Store),
                 historyGate = inject(PlaybackHistoryGate)
             ) => {
@@ -361,22 +355,6 @@ export function withStalkerPlayer() {
                             linkFlags,
                         });
                     },
-                    async getExpireDate() {
-                        const playlist = storeState.currentPlaylist();
-                        if (!playlist) {
-                            return 'Unknown';
-                        }
-
-                        try {
-                            return await fetchStalkerExpireDate(
-                                requestDeps,
-                                playlist
-                            );
-                        } catch (error) {
-                            logger.error('Failed to fetch expire date', error);
-                            return 'Error fetching data';
-                        }
-                    },
                     async fetchMovieFileId(
                         movieId: string
                     ): Promise<string | null> {
@@ -412,45 +390,6 @@ export function withStalkerPlayer() {
                         item: StalkerPlayableItem
                     ): Promise<ResolvedPortalPlayback> {
                         return resolveItvPlaybackInternal(item);
-                    },
-                    async createLinkToPlayVod(
-                        cmd?: string,
-                        title?: string,
-                        thumbnail?: string,
-                        episodeNum?: number,
-                        episodeId?: number,
-                        startTime?: number
-                    ) {
-                        try {
-                            const playback = await resolveVodPlaybackInternal(
-                                cmd,
-                                title,
-                                thumbnail,
-                                episodeNum,
-                                episodeId,
-                                startTime
-                            );
-
-                            void playerService.openResolvedPlayback(
-                                playback,
-                                true
-                            );
-                        } catch (error) {
-                            logger.error('Failed to get playback URL', error);
-                            const errorMessage =
-                                error instanceof Error &&
-                                error.message === 'nothing_to_play'
-                                    ? translate.instant(
-                                          'PORTALS.CONTENT_NOT_AVAILABLE'
-                                      )
-                                    : translate.instant(
-                                          'PORTALS.PLAYBACK_ERROR'
-                                      );
-
-                            snackBar.open(errorMessage, undefined, {
-                                duration: 3000,
-                            });
-                        }
                     },
                 };
             }

@@ -28,6 +28,16 @@ export class ControlsMenuSelection {
         this.apply((c) => c.addExternalSubtitleFile());
     }
 
+    /** Reads the subtitles inside the film (C301 step 2). */
+    filmSubtitles(): void {
+        this.apply((c) => c.loadFilmSubtitles?.());
+    }
+
+    /** 3R-TEL-SOUS-TITRES-EMBLEE-F5: a line the PC named before the relay. */
+    filmSubtitle(index: number): void {
+        this.apply((c) => c.chooseFilmSubtitle?.(index));
+    }
+
     qualityLevel(levelId: number): void {
         this.apply((c) => c.setQualityLevel(levelId));
     }

@@ -63,7 +63,9 @@ async function openLocalEpgSource(filePath: string): Promise<Readable> {
     } catch (error) {
         const code = (error as NodeJS.ErrnoException).code;
         if (code === 'ENOENT' || code === 'ENOTDIR') {
-            throw new Error(`EPG file not found: ${filePath}`);
+            throw new Error(`EPG file not found: ${filePath}`, {
+                cause: error,
+            });
         }
         throw error;
     }
@@ -72,15 +74,23 @@ async function openLocalEpgSource(filePath: string): Promise<Readable> {
     }
 
     epgLogger.log(loggerLabel, 'Reading local EPG file');
-    const output = new PassThrough();
-    pipeline(
-        createReadStream(filePath),
-        createOptionalEpgGunzip(),
-        output,
-        (error) => {
-            if (error) output.destroy(error);
-        }
-    );
+    const source = createReadStream(filePath);
+    const output = new PassThrough({
+        // Closed only once the file is. The worker answers after that, and the
+        // main process stops its thread on the answer: a file close still
+        // queued then is dropped, and the app holds the file until it quits.
+        destroy(error, callback) {
+            if (source.closed) {
+                callback(error);
+                return;
+            }
+            source.once('close', () => callback(error));
+            source.destroy();
+        },
+    });
+    pipeline(source, createOptionalEpgGunzip(), output, (error) => {
+        if (error) output.destroy(error);
+    });
     return output;
 }
 

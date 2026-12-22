@@ -51,12 +51,15 @@ jobs:
         outputs:
             verts: ${{ steps.partage.outputs.verts }}
             fausses: ${{ steps.partage.outputs.fausses }}
+            petits: ${{ steps.partage.outputs.petits }}
         steps:
             - uses: actions/checkout@v7
 
             - name: Partager les essais et les défauts entre les machines
               id: partage
-              run: node .github/scripts/aurora-voie-courte.mjs repartir >> "$GITHUB_OUTPUT"
+              run: |
+                  node .github/scripts/aurora-voie-courte.mjs repartir >> "$GITHUB_OUTPUT"
+                  node .github/scripts/aurora-petits.mjs repartir >> "$GITHUB_OUTPUT"
 
     voie-verts:
         name: Voie courte, essais ${{ matrix.groupe.nom }}
@@ -187,6 +190,42 @@ jobs:
 
             - name: Chaque défaut posé, son essai doit tomber
               run: node .github/scripts/aurora-voie-courte.mjs fausses
+
+    # LES PETITS ESSAIS (5-PETITS-ESSAIS-SUR-GITHUB-F1, 22 déc. 2026) : une demande « petits » d'une fenêtre, avec son code pas encore commité —
+    # ses fichiers d'essais jest sans défaut, chaque défaut posé (l'essai nommé doit tomber), prettier, eslint et les types.
+    voie-petits:
+        name: Voie courte, petits ${{ matrix.groupe.nom }}
+        needs: demande
+        if: ${{ needs.demande.outputs.petits != '[]' }}
+        runs-on: windows-latest
+        timeout-minutes: 45
+        strategy:
+            fail-fast: false
+            matrix:
+                groupe: ${{ fromJSON(needs.demande.outputs.petits) }}
+        env:
+            GROUPE: ${{ toJSON(matrix.groupe) }}
+        steps:
+            - uses: actions/checkout@v7
+
+            - name: Install pnpm
+              uses: pnpm/action-setup@v6.1.0
+
+            - name: Setup Node.js
+              uses: actions/setup-node@v7
+              with:
+                  node-version-file: '.nvmrc'
+                  cache: 'pnpm'
+
+            - name: Install Dependencies
+              run: pnpm install --frozen-lockfile
+
+            - name: Install Chromium
+              if: ${{ matrix.groupe.navigateur }}
+              run: pnpm exec playwright install chromium
+
+            - name: Jouer les petits essais
+              run: node .github/scripts/aurora-petits.mjs jouer
 
     # LE PARTAGE DES E2E (3O-GITHUB-TRANCHES-PAR-TEMPS-F2, 22 déc. 2026) : « --shard » coupe au nombre d'essais, et au run n° 3 une
     # machine Electron finissait en 10 min 33, une autre en 15 min 59. Ici chaque fichier pèse son temps du run d'avant (gardé dans le

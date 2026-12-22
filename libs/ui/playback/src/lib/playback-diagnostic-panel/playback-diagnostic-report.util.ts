@@ -4,11 +4,96 @@ import {
     PlaybackDiagnosticCode,
     PlaybackDiagnosticSource,
     PlaybackDrmSystem,
+    PlaybackPhase,
     PlaybackRuntimeSupport,
     SHAKA_ERROR_CODE,
     type PlaybackDiagnostic,
 } from '@iptvnator/playback/util';
 import { getDiagnosticEvidence } from './playback-diagnostic-summary.util';
+import {
+    BROWSER_SUPPORT_PROBES,
+    type BrowserMediaSupport,
+    type BrowserTypeSupport,
+} from './playback-diagnostic-browser-support.util';
+
+/**
+ * 3R-DIAG-SANS-CAUSE-F5 (Hugo, 10 Dec 2026 at 02:07: his copied diagnostic
+ * could not tell the provider from the app): what the page knows of the
+ * provider's server for this failure. `probe`: the host's probe cannot ask
+ * here (`unavailable`: the phone), heard nothing from this address lately
+ * (`none`), found no way in (`unreachable`), or got an answer (`answered`,
+ * with its status and whether the body was empty).
+ */
+export interface DiagnosticProviderFacts {
+    readonly probe: 'unavailable' | 'none' | 'unreachable' | 'answered';
+    readonly httpStatus?: number;
+    readonly emptyBody?: boolean;
+    /** The provider sends nothing for this title (C425 B). */
+    readonly silent?: boolean;
+    /** Somebody else on the account (C179). */
+    readonly accountInUse?: boolean;
+    /**
+     * 4-27: the device said it was offline, and nothing answered since —
+     * the cause the panel tells first.
+     */
+    readonly deviceOffline?: boolean;
+}
+
+/** The containers a report names, once each (an extension or a MIME subtype). */
+const CONTAINERS = [
+    'mpd',
+    'dash',
+    'hls',
+    'm3u8',
+    'm3u',
+    'mp4',
+    'm4v',
+    'm4s',
+    'webm',
+    'matroska',
+    'mpegts',
+    'mpeg-ts',
+    'ts',
+    'm2ts',
+    'mpeg',
+    'mpg',
+    'vob',
+    'avi',
+    'divx',
+    'asf',
+    'wmv',
+    'rm',
+    'rmvb',
+    'mov',
+    'flv',
+    'ogg',
+    'ogv',
+    'oga',
+    'flac',
+    'mp3',
+    'aac',
+] as const;
+const CONTAINER_NAMES: ReadonlyMap<unknown, string> = new Map([
+    ['mkv', 'matroska'],
+    ['x-matroska', 'matroska'],
+    ['quicktime', 'mov'],
+    ['x-msvideo', 'avi'],
+    ['mp2t', 'mpegts'],
+    ['vnd.apple.mpegurl', 'm3u8'],
+    ['x-mpegurl', 'm3u8'],
+    ['dash+xml', 'mpd'],
+]);
+/** A week: no film or recording is longer. */
+const MAX_SECONDS = 7 * 24 * 3600;
+/**
+ * Chromium's own name for what failed (« PIPELINE_ERROR_READ » in
+ * « PipelineStatus::PIPELINE_ERROR_READ: FFmpegDemuxer: data source error »,
+ * « MEDIA_ELEMENT_ERROR » in « MEDIA_ELEMENT_ERROR: Format error »): at the
+ * message's head only, capitals and underscores alone — never the rest,
+ * which may hold an address (a password in capitals included).
+ */
+const NATIVE_ERROR_KIND =
+    /^(?:[A-Za-z]{1,32}::)?([A-Z][A-Z0-9]*(?:_[A-Z0-9]+)+)(?::|$)/;
 
 function allowed<T extends string>(
     value: unknown,
@@ -24,6 +109,47 @@ function integer(value: unknown, min: number, max: number): number | undefined {
         ? value
         : undefined;
 }
+/** NaN and ±Infinity fall outside the bounds: no `Number.isFinite` needed. */
+function seconds(value: unknown): number | undefined {
+    return typeof value === 'number' && value >= 0 && value <= MAX_SECONDS
+        ? Math.floor(value)
+        : undefined;
+}
+function onlyTrue(value: unknown): true | undefined {
+    return value === true ? true : undefined;
+}
+function nativeErrorKind(message: unknown): string | undefined {
+    if (typeof message !== 'string') return undefined;
+    const kind = NATIVE_ERROR_KIND.exec(message)?.[1];
+    return kind && kind.length <= 64 ? kind : undefined;
+}
+function booleanOnly(value: unknown): boolean | undefined {
+    return typeof value === 'boolean' ? value : undefined;
+}
+/**
+ * 3R-DIAG-NATIF-CANPLAYTYPE-F4: the browser's answers for the fixed probe
+ * types, each value from its closed set; nothing when nothing was asked.
+ */
+function browserSupportReport(
+    support: BrowserMediaSupport | undefined
+): Record<string, BrowserTypeSupport> | undefined {
+    if (!support) return undefined;
+    const report: Record<string, BrowserTypeSupport> = {};
+    for (const probe of BROWSER_SUPPORT_PROBES) {
+        const answer = support[probe.id];
+        if (!answer) continue;
+        const kept: BrowserTypeSupport = {
+            file: allowed(answer.file, ['probably', 'maybe', 'no']),
+            mediaSource: booleanOnly(answer.mediaSource),
+            decodingFile: booleanOnly(answer.decodingFile),
+            decodingMediaSource: booleanOnly(answer.decodingMediaSource),
+        };
+        if (Object.values(kept).some((value) => value !== undefined)) {
+            report[probe.id] = kept;
+        }
+    }
+    return Object.keys(report).length > 0 ? report : undefined;
+}
 function operatingSystem(agent: string): string {
     if (/Android/i.test(agent)) return 'Android';
     if (/iPhone|iPad|iPod/i.test(agent)) return 'iOS';
@@ -38,9 +164,13 @@ function operatingSystem(agent: string): string {
 export function createDiagnosticReport(
     issue: PlaybackDiagnostic,
     appVersion: string,
-    userAgent: string
+    userAgent: string,
+    provider?: DiagnosticProviderFacts,
+    browserSupport?: BrowserMediaSupport
 ): string {
     const evidence = getDiagnosticEvidence(issue);
+    const moment = issue.moment;
+    const answered = provider?.probe === 'answered';
     const codecs = collectPlaybackCodecs([
         ...issue.videoCodecs.slice(0, 16).map((videoCodec) => ({ videoCodec })),
         ...issue.audioCodecs.slice(0, 16).map((audioCodec) => ({ audioCodec })),
@@ -71,7 +201,6 @@ export function createDiagnosticReport(
             ),
             stage: allowed(evidence?.stage, [
                 'manifest',
-                'playlist',
                 'level',
                 'segment',
                 'key',
@@ -85,33 +214,48 @@ export function createDiagnosticReport(
                 (code) => code === shakaCode
             ),
             nativeErrorCode: integer(issue.nativeErrorCode, 0, 99999),
+            nativeErrorKind: nativeErrorKind(issue.nativeErrorMessage),
+            // 3R-DIAG-SANS-CAUSE-F5: what the player was doing, and where.
+            phase: allowed(moment?.phase, Object.values(PlaybackPhase)),
+            positionSeconds: seconds(moment?.positionSeconds),
+            durationSeconds: seconds(moment?.durationSeconds),
+            positionBuffered:
+                typeof moment?.positionBuffered === 'boolean'
+                    ? moment.positionBuffered
+                    : undefined,
+            sourceReadBefore: onlyTrue(issue.sourceReadBefore),
+            // 3R-SAUT-BLOQUE-SANS-MESSAGE-F4: no error came — stuck this long.
+            stalledSeconds: integer(issue.stalledSeconds, 1, 3600),
             httpStatus: integer(
                 evidence?.httpStatus ?? issue.httpStatus,
                 100,
                 599
             ),
-            container: allowed(issue.container, [
-                'mpd',
-                'dash',
-                'hls',
-                'm3u8',
-                'mp4',
-                'webm',
-                'matroska',
-                'mpegts',
-                'mpeg-ts',
-                'ts',
-                'avi',
-                'mov',
-                'flv',
-                'ogg',
-                'mp3',
-                'aac',
-            ]),
+            container: allowed(
+                CONTAINER_NAMES.get(issue.container) ?? issue.container,
+                CONTAINERS
+            ),
             ...codecs,
             drmSystems: Object.values(PlaybackDrmSystem).filter((system) =>
                 issue.drmSystems?.includes(system)
             ),
+            providerProbe: allowed(provider?.probe, [
+                'unavailable',
+                'none',
+                'unreachable',
+                'answered',
+            ]),
+            providerHttpStatus: answered
+                ? integer(provider.httpStatus, 100, 599)
+                : undefined,
+            providerEmptyBody:
+                answered && typeof provider.emptyBody === 'boolean'
+                    ? provider.emptyBody
+                    : undefined,
+            providerSilent: onlyTrue(provider?.silent),
+            accountInUse: onlyTrue(provider?.accountInUse),
+            deviceOffline: onlyTrue(provider?.deviceOffline),
+            browserSupport: browserSupportReport(browserSupport),
         },
         null,
         2

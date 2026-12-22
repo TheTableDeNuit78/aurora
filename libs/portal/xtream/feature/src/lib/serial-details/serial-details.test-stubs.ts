@@ -25,9 +25,9 @@ export class StubSeasonContainerComponent {
     readonly playbackPositions = input<unknown>(null);
     readonly downloadAdapter = input<SeasonEpisodeDownloadAdapter | null>(null);
     readonly downloadsEnabled = input(true);
-    readonly openingEpisodeId = input<number | null>(null);
-    readonly activeEpisodeId = input<number | null>(null);
     readonly playingEpisodeId = input<number | null>(null);
+    /** 3R-EPISODE-ROND-DEMARRAGE-F4: the row that spins while it starts. */
+    readonly startingEpisodeId = input<number | null>(null);
     readonly seasonDescriptions = input<unknown>(null);
     readonly seriesDescription = input<unknown>(null);
     readonly seasonPosters = input<unknown>(null);
@@ -35,8 +35,10 @@ export class StubSeasonContainerComponent {
     readonly metadataLoading = input(false);
     readonly selectedSeason = signal<string | undefined>(undefined);
     readonly seasonWatchBatchRunning = input(false);
+    readonly castAvailable = input(false);
     readonly episodeClicked = output<unknown>();
     readonly episodeRestartRequested = output<unknown>();
+    readonly episodeCastRequested = output<unknown>();
     readonly playbackToggleRequested = output<unknown>();
     readonly seasonPlaybackToggleRequested = output<unknown>();
 }
@@ -52,6 +54,7 @@ export class StubPortalInlinePlayerComponent {
     readonly playback = input<unknown>(null);
     readonly episodeMetadata = input<unknown>(null);
     readonly seriesTitle = input<string | null>(null);
+    readonly seriesProviderName = input<string | null>(null);
     readonly seriesNavigation = input<unknown>(null);
     readonly upNextEpisodes = input<unknown>(null);
     readonly seriesEpisodes = input<unknown>(null);
@@ -59,14 +62,21 @@ export class StubPortalInlinePlayerComponent {
     readonly episodePlaybackPositions = input<unknown>(null);
     readonly seasonLoadStates = input<unknown>(null);
     readonly timeUpdate = output<unknown>();
+    /** 3R-EPISODE-ROND-DEMARRAGE-F4: its first picture, and a failure. */
+    readonly playbackStarted = output<unknown>();
+    readonly playbackFailed = output<unknown>();
     readonly closed = output<void>();
     readonly streamUrlCopied = output<void>();
-    readonly externalFallbackRequested = output<unknown>();
     readonly playbackEnded = output<void>();
     readonly previousEpisodeRequested = output<void>();
     readonly nextEpisodeRequested = output<void>();
     readonly upNextEpisodeSelected = output<unknown>();
     readonly episodePanelSeasonSelected = output<string>();
+    // « Sur la télé » in the player (Hugo, 1 Dec. 2026 at 14:09).
+    readonly castAvailable = input(false);
+    readonly castBusy = input(false);
+    readonly providerSilent = input(false);
+    readonly castRequested = output<void>();
 }
 
 @Component({

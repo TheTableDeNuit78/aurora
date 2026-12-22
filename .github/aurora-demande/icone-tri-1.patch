@@ -1,0 +1,13 @@
+diff --git a/libs/portal/shared/ui/src/lib/components/unified-collection/unified-collection-page-phone.scss b/libs/portal/shared/ui/src/lib/components/unified-collection/unified-collection-page-phone.scss
+index 17823c9b..ddc17247 100644
+--- a/libs/portal/shared/ui/src/lib/components/unified-collection/unified-collection-page-phone.scss
++++ b/libs/portal/shared/ui/src/lib/components/unified-collection/unified-collection-page-phone.scss
+@@ -51,7 +51,7 @@
+     // its icon 20px in the middle. Without its padding, Material's icon
+     // button sets the icon on the text line, 3px too high: hence the flex.
+     .favorites-sort-button {
+-        display: inline-flex;
++        display: inline-block;
+         align-items: center;
+         justify-content: center;
+         width: 50px;

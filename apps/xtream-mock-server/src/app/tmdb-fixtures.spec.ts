@@ -9,10 +9,13 @@ jest.mock('@faker-js/faker', () => ({ faker: {} }));
 
 describe('fictional TMDB fixture', () => {
     let server: Awaited<ReturnType<typeof startLoopbackServer>>;
-    const catalog = buildMarketingPortalFixture();
-    const movie = catalog.vodStreams[0];
+    // Built in each test (C441 A): built at load, Stryker ties the generator to none.
+    let movie: ReturnType<
+        typeof buildMarketingPortalFixture
+    >['vodStreams'][number];
 
     beforeEach(async () => {
+        movie = buildMarketingPortalFixture().vodStreams[0];
         server = await startLoopbackServer(
             createXtreamMockApp({ host: '127.0.0.1', port: 0 })
         );

@@ -1,0 +1,45 @@
+<app-dialog-shell
+    icon="sync"
+    [heading]="'WORKSPACE.SHELL.XTREAM_IMPORT_TITLE' | translate"
+    [showClose]="false"
+>
+    <div
+        class="workspace-loading-overlay"
+        role="status"
+        aria-live="polite"
+        aria-atomic="true"
+    >
+        <p
+            class="workspace-loading-overlay__badge"
+            [class.workspace-loading-overlay__badge--remote]="view().remote"
+        >
+            {{ view().source }}
+        </p>
+        <p class="workspace-loading-overlay__phase">{{ view().phase }}</p>
+        <div
+            class="workspace-loading-overlay__bar"
+            [class.workspace-loading-overlay__bar--unknown]="
+                view().percent === null
+            "
+            role="progressbar"
+            aria-valuemin="0"
+            aria-valuemax="100"
+            [attr.aria-valuenow]="view().percent"
+            [attr.aria-label]="
+                'WORKSPACE.SHELL.AURORA_LOADING.PROGRESS_LABEL' | translate
+            "
+        >
+            <i
+                [style.transform]="
+                    view().percent === null
+                        ? null
+                        : 'scaleX(' + (view().percent ?? 0) / 100 + ')'
+                "
+            ></i>
+        </div>
+        <p class="workspace-loading-overlay__progress-copy">
+            {{ view().progress }}
+        </p>
+        <p class="workspace-loading-overlay__detail">{{ view().detail }}</p>
+    </div>
+</app-dialog-shell>

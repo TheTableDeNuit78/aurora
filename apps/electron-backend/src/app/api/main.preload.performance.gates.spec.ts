@@ -3,7 +3,6 @@ import {
     PRELOAD_PERFORMANCE_MARKER_CHANNEL,
     PRELOAD_PERFORMANCE_METHOD,
     type Settings,
-    Theme,
 } from '@iptvnator/shared/interfaces';
 import { redactSensitiveData } from '@iptvnator/shared/logging';
 import { DEBUG_TRACE_EVENT_CHANNEL } from '../services/debug-trace';
@@ -80,9 +79,9 @@ describe('main preload performance marker gates', () => {
 
         expect(
             harness
-                .getSentPayloads<
-                    Record<string, unknown>
-                >(DEBUG_TRACE_EVENT_CHANNEL)
+                .getSentPayloads<Record<string, unknown>>(
+                    DEBUG_TRACE_EVENT_CHANNEL
+                )
                 .map(({ method, phase }) => ({ method, phase }))
         ).toEqual([
             {
@@ -107,9 +106,9 @@ describe('main preload performance marker gates', () => {
 
         expect(
             harness
-                .getSentPayloads<
-                    Record<string, unknown>
-                >(DEBUG_TRACE_EVENT_CHANNEL)
+                .getSentPayloads<Record<string, unknown>>(
+                    DEBUG_TRACE_EVENT_CHANNEL
+                )
                 .map(({ method, phase }) => ({ method, phase }))
         ).toEqual([
             {
@@ -153,7 +152,7 @@ describe('main preload performance marker gates', () => {
     it('preserves the full legacy trace payload for non-target success', async () => {
         const settings = {
             password: 'sentinel-argument-secret',
-            theme: Theme.DarkTheme,
+            coverSize: 'small',
         } as Partial<Settings>;
         const result = {
             password: 'sentinel-result-secret',
@@ -180,7 +179,7 @@ describe('main preload performance marker gates', () => {
                     items: [
                         {
                             password: 'sentinel-argument-secret',
-                            theme: Theme.DarkTheme,
+                            coverSize: 'small',
                         },
                     ],
                     length: 1,
@@ -213,7 +212,7 @@ describe('main preload performance marker gates', () => {
         harness.ipcRenderer.invoke.mockRejectedValueOnce(rejection);
 
         await expect(
-            harness.getApi().updateSettings({ theme: Theme.LightTheme })
+            harness.getApi().updateSettings({ coverSize: 'large' })
         ).rejects.toBe(rejection);
 
         const traces = harness.getSentPayloads<Record<string, unknown>>(
@@ -222,7 +221,7 @@ describe('main preload performance marker gates', () => {
         expect(traces).toEqual([
             {
                 args: {
-                    items: [{ theme: Theme.LightTheme }],
+                    items: [{ coverSize: 'large' }],
                     length: 1,
                     type: 'array',
                 },

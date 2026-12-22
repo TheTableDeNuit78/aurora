@@ -122,12 +122,21 @@ describe('loadStalkerSearchPage', () => {
         ).rejects.toThrow('Stalker search authorization failed');
     });
 
+    // C441 A: each row builds its response inside the test (Stryker ties to a
+    // test only the code run between its start and its end); the first column
+    // keeps the name the row printed before (%j of the value).
     it.each([
-        createPortalRequestFailureEnvelope({ kind: 'cancelled' }),
-        { status: 503 },
-        { js: { error: 'Fixture failure' } },
-    ])('rejects the structured failure %j', async (response) => {
-        sendIpcEvent.mockResolvedValue(response);
+        [
+            '{"portalRequestFailure":{"kind":"cancelled"}}',
+            () => createPortalRequestFailureEnvelope({ kind: 'cancelled' }),
+        ],
+        ['{"status":503}', () => ({ status: 503 })],
+        [
+            '{"js":{"error":"Fixture failure"}}',
+            () => ({ js: { error: 'Fixture failure' } }),
+        ],
+    ])('rejects the structured failure %s', async (_printed, buildResponse) => {
+        sendIpcEvent.mockResolvedValue(buildResponse());
 
         await expect(
             loadStalkerSearchPage(deps, playlist, 'vod', term, 1)

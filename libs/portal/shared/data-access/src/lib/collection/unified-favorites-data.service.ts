@@ -113,7 +113,7 @@ export class UnifiedFavoritesDataService {
         const contentId =
             item.contentId ?? (await this.resolveXtreamContentId(item));
         if (contentId == null) return false;
-        if (await this.xtreamFavoritesBridge(item.playlistId)) {
+        if (this.electronActivityBridge) {
             return this.dbService.isFavorite(contentId, item.playlistId);
         }
         return this.xtreamDataSource.isFavorite(
@@ -142,9 +142,7 @@ export class UnifiedFavoritesDataService {
                 break;
             }
             case 'xtream': {
-                const electron = await this.xtreamFavoritesBridge(
-                    item.playlistId
-                );
+                const electron = this.electronActivityBridge;
                 if (electron) {
                     const target =
                         item.favoriteId != null
@@ -209,7 +207,7 @@ export class UnifiedFavoritesDataService {
             throw new Error('Favorite could not be saved');
         }
 
-        const electron = await this.xtreamFavoritesBridge(item.playlistId);
+        const electron = this.electronActivityBridge;
         if (!electron) {
             await this.xtreamDataSource.addFavorite(
                 {
@@ -375,19 +373,10 @@ export class UnifiedFavoritesDataService {
             return;
         }
 
-        const updates = this.buildXtreamPositionUpdates(items);
-        const nativeSources = new Set<string>();
-        let electron: Window['electron'] | undefined;
-        for (const id of new Set(updates.map((update) => update.playlist_id))) {
-            const bridge = await this.xtreamFavoritesBridge(id);
-            if (bridge) {
-                nativeSources.add(id);
-                electron = bridge;
-            }
-        }
-        const xtreamUpdates = updates.filter((update) =>
-            nativeSources.has(update.playlist_id)
-        );
+        const electron = this.electronActivityBridge;
+        const xtreamUpdates = electron
+            ? this.buildXtreamPositionUpdates(items)
+            : [];
 
         if (
             options?.scope === 'playlist' &&
@@ -618,22 +607,13 @@ export class UnifiedFavoritesDataService {
     ): Promise<UnifiedCollectionItem[]> {
         try {
             const meta = await this.getPlaylistMeta(playlistId);
-            if (!(await this.xtreamFavoritesBridge(playlistId))) {
+            if (!this.electronActivityBridge) {
                 const rows =
                     await this.xtreamDataSource.getFavorites(playlistId);
                 return this.applyOrder(
-                    rows.map((row) => ({
-                        ...this.mapXtreamContentItem(
-                            row,
-                            playlistId,
-                            meta?.title
-                        ),
-                        catalogDisabled:
-                            this.runtime.supportsXtreamSqliteDataSource &&
-                            !normalizeXtreamContentTypes(
-                                meta?.xtreamContentTypes
-                            ).includes(xtreamContentType(row.type)),
-                    })),
+                    rows.map((row) =>
+                        this.mapXtreamContentItem(row, playlistId, meta?.title)
+                    ),
                     await this.getSavedOrder()
                 );
             }
@@ -659,7 +639,7 @@ export class UnifiedFavoritesDataService {
             return null;
         }
 
-        if (!(await this.xtreamFavoritesBridge(item.playlistId))) {
+        if (!this.electronActivityBridge) {
             const content = await this.xtreamDataSource.getContentByXtreamId(
                 item.xtreamId,
                 item.playlistId,
@@ -1005,19 +985,7 @@ export class UnifiedFavoritesDataService {
     }
 
     private get electronActivityBridge(): Window['electron'] | undefined {
-        return !this.favoriteSync.active() &&
-            this.runtime.supportsPortalActivityStorage
-            ? window.electron
-            : undefined;
-    }
-
-    private async xtreamFavoritesBridge(
-        playlistId: string
-    ): Promise<Window['electron'] | undefined> {
-        return this.runtime.supportsPortalActivityStorage &&
-            !(await this.xtreamDataSource.supportsPortableFavorites?.(
-                playlistId
-            ))
+        return this.runtime.supportsPortalActivityStorage
             ? window.electron
             : undefined;
     }

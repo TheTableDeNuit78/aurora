@@ -47,8 +47,20 @@ import {
 } from '../web-video-support/web-video-native-source.util';
 import { WebVideoSourceTracks } from '../web-video-support/web-video-source-tracks';
 import { attachHtmlVideoLegacyShortcuts } from './html-video-legacy-shortcuts';
-import { HtmlVideoAudioRelay } from './html-video-audio-relay';
+import {
+    hostedAudioRelayBridge,
+    StreamProbeService,
+} from '@iptvnator/services';
+import {
+    HtmlVideoAudioRelay,
+    readAudioRelayBridge,
+} from './html-video-audio-relay';
+import { PLAYER_TITLE_SOURCE } from '../player-controls/controls-title-memory';
+import { PLAYER_PREFERRED_LANGUAGES } from '../player-controls/preferred-language';
+import { isTouchPhone } from '../player-controls/touch-phone';
+import { titleWantedSound } from './html-video-wanted-sound';
 import { HtmlVideoElementSession } from './html-video-element-session';
+import { noPictureNotice } from './html-video-no-picture';
 import { HtmlVideoMpegTs } from './html-video-mpegts';
 import {
     emitFatalHlsPlaybackError,
@@ -58,6 +70,8 @@ import {
     HtmlVideoPlayerControlsBridge,
     type HtmlVideoControlsSource,
 } from './html-video-player-controls.bridge';
+import { htmlVideoRelayControls } from './html-video-player-relay-controls';
+import { filmForRelay, relaySourceReach } from './html-video-relay-source';
 import type { PlayerTimeUpdate } from '../playback-history/player-time-update';
 
 const debugHtmlPlayer = createDevLogger('HtmlVideoPlayer');
@@ -88,6 +102,16 @@ export class HtmlVideoPlayerComponent implements OnInit, OnChanges, OnDestroy {
     readonly showCaptions = input(false);
     readonly mediaTitle = input<PlayerMediaTitle | null>(null);
     readonly upNext = input<PlayerUpNextItem | null>(null);
+    /** The film's sound as its provider announces it (C329 a). */
+    readonly audioCodec = input<string | null>(null);
+    /** 3R-DBZ-NAL-3-OCTETS: the picture's NAL length size, as announced. */
+    readonly videoNalLengthSize = input<number | null>(null);
+    /**
+     * The film's length measured at a viewing before (the saved position's):
+     * the sound relay's last resort when neither the element nor the relay's
+     * probe gives one (3R-REPRISE-BANDEAU-ABSENT).
+     */
+    readonly knownDurationSeconds = input<number | null>(null);
     /** Catch-up programmes drawn as track segments; null draws one. */
     readonly timelineSegments = input<readonly PlayerTimelineSegment[] | null>(
         null
@@ -105,6 +129,15 @@ export class HtmlVideoPlayerComponent implements OnInit, OnChanges, OnDestroy {
 
     readonly sharedControls = inject(WEB_PLAYER_SHARED_CONTROLS);
     readonly controlsAdapter = inject(WebVideoControlsAdapter);
+    /** C423 B: the title that plays, and the settings' languages. */
+    private readonly titleSource = inject(PLAYER_TITLE_SOURCE, {
+        optional: true,
+    });
+    private readonly preferredLanguages = inject(PLAYER_PREFERRED_LANGUAGES, {
+        optional: true,
+    });
+    /** 3R-SAUT-BLOQUE-RELAIS-F4: is the film's server there, its relay failed. */
+    private readonly probes = inject(StreamProbeService);
     private readonly seriesNavigationSignal =
         signal<SeriesPlaybackNavigation | null>(null);
 
@@ -123,7 +156,7 @@ export class HtmlVideoPlayerComponent implements OnInit, OnChanges, OnDestroy {
         video: () => this.videoPlayer.nativeElement,
         isLive: () => this.isLive(),
         play: () => this.handlePlayOperation(),
-        emitPlaybackIssue: (issue) => this.playbackIssue.emit(issue),
+        emitPlaybackIssue: (issue) => this.emitPlaybackIssue(issue),
         onReconnecting: () => this.playbackReconnecting.emit(),
     });
     /** Shaka session for DASH (.mpd) streams, created on first use */
@@ -152,16 +185,12 @@ export class HtmlVideoPlayerComponent implements OnInit, OnChanges, OnDestroy {
                 adapter: this.controlsAdapter,
                 isLive: () => this.isLive(),
                 showCaptions: () => this.showCaptions(),
-                timeline: () => {
-                    const relay = this.getAudioRelay();
-                    const timeline = relay.timeline();
-                    return timeline
-                        ? {
-                              ...timeline,
-                              seek: (seconds: number) => relay.seek(seconds),
-                          }
-                        : null;
-                },
+                // The relay's timeline, film subtitles and sounds (C416 A).
+                ...htmlVideoRelayControls(
+                    () => this.getAudioRelay(),
+                    () => this.audioRelay,
+                    () => this.videoSession?.announceJump()
+                ),
             });
             this.controlsBridge.attach();
         } else {
@@ -214,12 +243,10 @@ export class HtmlVideoPlayerComponent implements OnInit, OnChanges, OnDestroy {
             );
         }
         if (changes['volume']?.currentValue !== undefined) {
-            debugHtmlPlayer(
-                'Setting HTML5 player volume to:',
-                changes['volume'].currentValue
-            );
-            this.videoPlayer.nativeElement.volume =
-                changes['volume'].currentValue;
+            // A phone's volume is its own keys' (`ControlsVolume`).
+            const volume = isTouchPhone() ? 1 : changes['volume'].currentValue;
+            debugHtmlPlayer('Setting HTML5 player volume to:', volume);
+            this.videoPlayer.nativeElement.volume = volume;
         }
     }
 
@@ -228,6 +255,7 @@ export class HtmlVideoPlayerComponent implements OnInit, OnChanges, OnDestroy {
      * @param channel given channel object
      */
     playChannel(channel: Channel): void {
+        this.videoSession?.newPlayback();
         this.getAudioRelay().reset();
         this.clearControlsSource();
         this.mpegTs.stop();
@@ -307,23 +335,20 @@ export class HtmlVideoPlayerComponent implements OnInit, OnChanges, OnDestroy {
             } else {
                 debugHtmlPlayer('Using native video player');
                 const mimeType = resolveNativeSourceMimeType(channel.url);
+                const relay = this.getAudioRelay();
+                if (!this.isLive()) {
+                    // Films and episodes only: a live channel is not a file
+                    // ffmpeg can start at a second.
+                    relay.watch(filmForRelay(url, mimeType, channel, this));
+                }
+                this.bindControlsSource({ kind: 'native' });
+                // C329 a: a sound announced as dropped goes to the relay first.
+                if (relay.openBeforeLoad()) return;
                 setNativeVideoSource(
                     this.videoPlayer.nativeElement,
                     url,
                     mimeType
                 );
-                if (!this.isLive()) {
-                    // Films and episodes only: a live channel is not a file
-                    // ffmpeg can start at a second.
-                    this.getAudioRelay().watch({
-                        url,
-                        mimeType,
-                        userAgent: channel.http?.['user-agent'],
-                        referer: channel.http?.referrer,
-                        origin: channel.http?.origin,
-                    });
-                }
-                this.bindControlsSource({ kind: 'native' });
                 this.videoPlayer.nativeElement.load();
                 this.handlePlayOperation();
             }
@@ -353,7 +378,7 @@ export class HtmlVideoPlayerComponent implements OnInit, OnChanges, OnDestroy {
     private getShakaSession(): ShakaVideoSession {
         this.shakaSession ??= new ShakaVideoSession({
             player: InlinePlaybackPlayer.Html5,
-            emitPlaybackIssue: (issue) => this.playbackIssue.emit(issue),
+            emitPlaybackIssue: (issue) => this.emitPlaybackIssue(issue),
             showCaptions: () => this.showCaptions(),
         });
         return this.shakaSession;
@@ -371,7 +396,7 @@ export class HtmlVideoPlayerComponent implements OnInit, OnChanges, OnDestroy {
         data: ManifestParsedData
     ): void {
         emitUnsupportedHlsManifestCodecs(url, data, (issue) =>
-            this.playbackIssue.emit(issue)
+            this.emitPlaybackIssue(issue)
         );
     }
 
@@ -382,9 +407,19 @@ export class HtmlVideoPlayerComponent implements OnInit, OnChanges, OnDestroy {
         emitFatalHlsPlaybackError(
             url,
             data,
-            (issue) => this.playbackIssue.emit(issue),
+            (issue) => this.emitPlaybackIssue(issue),
             this.hls?.levels ?? []
         );
+    }
+
+    /**
+     * 3R-DIAG-SANS-CAUSE-F5 (Hugo, 10 Dec 2026 at 02:07: his copied
+     * diagnostic said neither the jump, nor where): each failure, whatever
+     * engine found it, leaves with what the player was doing and where.
+     */
+    private emitPlaybackIssue(issue: PlaybackDiagnostic | null): void {
+        const moment = issue ? this.videoSession?.moment() : undefined;
+        this.playbackIssue.emit(issue && moment ? { ...issue, moment } : issue);
     }
 
     /**
@@ -416,11 +451,14 @@ export class HtmlVideoPlayerComponent implements OnInit, OnChanges, OnDestroy {
             video: this.videoPlayer.nativeElement,
             getChannelUrl: () => this.channel?.url,
             getStartTime: () => this.startTime,
-            emitPlaybackIssue: (issue) => this.playbackIssue.emit(issue),
+            emitPlaybackIssue: (issue) => this.emitPlaybackIssue(issue),
             emitTimeUpdate: (value) => this.timeUpdate.emit(value),
             emitPlaybackEnded: () => this.playbackEnded.emit(),
             emitPlaybackStarted: () => this.playbackStarted.emit(),
             timeline: () => this.audioRelay?.timeline() ?? null,
+            restartCutStream: () =>
+                this.audioRelay?.restartCutStream() ?? false,
+            sourceAnsweredEmpty: () => this.mpegTs.answeredEmpty,
         });
         return this.videoSession;
     }
@@ -431,7 +469,22 @@ export class HtmlVideoPlayerComponent implements OnInit, OnChanges, OnDestroy {
             getStartTime: () => this.startTime,
             onChange: () => this.controlsAdapter.refresh(),
             play: () => this.handlePlayOperation(),
+            // C329 a: on the phone, the PC's relay through its server.
+            bridge: () => readAudioRelayBridge() ?? hostedAudioRelayBridge(),
             warn: (...args) => debugHtmlPlayer(...args),
+            // 3R-ST-FILM-PREFERENCE: a film's own subtitle shows by itself.
+            showCaptions: () => this.showCaptions(),
+            // C367 C: a picture that never decodes, and no converting relay
+            // (no ffmpeg, or it failed): today's « could not decode » notice.
+            onPictureFailed: () =>
+                this.emitPlaybackIssue(noPictureNotice(this.channel?.url)),
+            // C423 B: on the phone, the film starts in its wanted language.
+            wantedSound: () =>
+                titleWantedSound(this.titleSource, this.preferredLanguages),
+            // 3R-SAUT-BLOQUE-RELAIS-F4: « Ton fournisseur ne répond pas ».
+            ...relaySourceReach(this.probes, (issue) =>
+                this.emitPlaybackIssue(issue)
+            ),
         });
         return this.audioRelay;
     }

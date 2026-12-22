@@ -9,6 +9,7 @@ import {
     test,
     waitForXtreamWorkspaceReady,
 } from './electron-test-fixtures';
+import { closeDesktopMini } from './playable-stream-fixture';
 import { readVisibleSidebarCategories } from './sidebar-categories.e2e-support';
 import {
     configureLiveFormat,
@@ -69,6 +70,10 @@ const overlayTitle = (page: Page) =>
 const isPaused = (video: Locator) =>
     video.evaluate((element: HTMLVideoElement) => element.paused);
 
+/** The stream the player reads: another one for each channel. */
+const streamOf = (video: Locator) =>
+    video.evaluate((element: HTMLVideoElement) => element.currentSrc);
+
 /** The title the inline player is given, as the guide's heading writes it. */
 const playingTitle = (page: Page) =>
     page.locator('.epg-timeline__heading b').first();
@@ -91,7 +96,7 @@ async function openFirstCategory(page: Page): Promise<void> {
 }
 
 test.describe('Aurora: the keyboard media keys drive the player (idea 38)', () => {
-    test('lecture/pause, « précédent » and « suivant » while a channel plays, nothing once it closes', async ({
+    test('lecture/pause, « précédent » and « suivant » while a channel plays, never taken by the desktop, nothing once it closes', async ({
         dataDir,
         request,
     }) => {
@@ -157,81 +162,74 @@ test.describe('Aurora: the keyboard media keys drive the player (idea 38)', () =
                     timeout: 30_000,
                 });
                 // Windows' media overlay follows.
-                const overlay = expect.poll(() => overlayTitle(page));
-                await (typeof title === 'string'
-                    ? overlay.toBe(title)
-                    : overlay.toMatch(title));
+                await expect
+                    .poll(() => overlayTitle(page))
+                    .toEqual(
+                        typeof title === 'string'
+                            ? title
+                            : expect.stringMatching(title)
+                    );
             };
             await zapTo('nexttrack', /DISNEY\+ 5/u);
             await zapTo('nexttrack', 'FR - TF1 FHD');
             await zapTo('previoustrack', /DISNEY\+ 5/u);
+            const before = await streamOf(video);
             await zapTo('previoustrack', 'FR - FRANCE 2');
 
-            // The player closed, the keys go back to the system.
+            // Its page left while it plays, the channel goes on in the PC's
+            // mini (4b-1), and the keys with it. Its own picture first: a
+            // channel left before it has one goes with its page instead
+            // (`MiniPlayerService.leavePage`).
+            await expect.poll(() => streamOf(video)).not.toBe(before);
+            await expectLiveFormatPlaying(page, 'html5');
             await openSettings(page);
+            await expect(
+                page.locator('[data-testid="mini-desktop"]')
+            ).toBeVisible();
+            const small = page.locator('.mini-parking video');
+            await expect
+                .poll(() => heldKeys(page))
+                .toEqual(['nexttrack', 'pause', 'play', 'previoustrack']);
+            await expect.poll(() => overlayTitle(page)).toBe('FR - FRANCE 2');
+
+            // Part B left with the embedded mpv (C318 c): it drew outside the
+            // page, so the desktop took the keys from the system while it
+            // played. Only the page's media session answers them now: the
+            // desktop never holds them, even while a channel plays and once
+            // the deferred startup events are in (settings answered, above),
+            // and the page has no way left to ask for them.
+            await test.step('the desktop never takes ⏯ ⏭ ⏮ from the system: only the page’s media session answers them', async () => {
+                const asks = await page.evaluate(() =>
+                    Object.keys(
+                        (window as unknown as { electron: object }).electron
+                    ).filter((name) => /MediaKey|EmbeddedMpv/i.test(name))
+                );
+                expect(asks).toEqual([]);
+                const registered = await app.electronApp.evaluate(
+                    ({ globalShortcut }) =>
+                        [
+                            'MediaPlayPause',
+                            'MediaNextTrack',
+                            'MediaPreviousTrack',
+                        ].map((accelerator) =>
+                            globalShortcut.isRegistered(accelerator)
+                        )
+                );
+                expect(registered).toEqual([false, false, false]);
+            });
+
+            // The keys drive the mini.
+            await pressKey(page, 'pause');
+            await expect.poll(() => isPaused(small)).toBe(true);
+            await pressKey(page, 'play');
+            await expect.poll(() => isPaused(small)).toBe(false);
+
+            // The player closed, the keys go back to the system.
+            await closeDesktopMini(page);
             await expect
                 .poll(() => heldKeys(page), { timeout: 15_000 })
                 .toEqual([]);
-            expect(await overlayTitle(page)).toBeNull();
-        } finally {
-            await closeElectronApp(app);
-        }
-    });
-
-    // Part B: the embedded mpv draws outside the page, so no media session
-    // of ours gets the keys; the desktop takes them from the system while the
-    // page asks (the player asks while an mpv session is open). The machine's
-    // real keys are held for a moment only.
-    test('the desktop takes ⏯ ⏭ ⏮ only while the page asks, and gives them back when it lets go or reloads', async ({
-        dataDir,
-    }) => {
-        test.setTimeout(120_000);
-        const app = await launchElectronApp(dataDir);
-        const page = app.mainWindow;
-        const registered = () =>
-            app.electronApp.evaluate(({ globalShortcut }) =>
-                ['MediaPlayPause', 'MediaNextTrack', 'MediaPreviousTrack'].map(
-                    (accelerator) => globalShortcut.isRegistered(accelerator)
-                )
-            );
-        const hold = (held: boolean) =>
-            page.evaluate(
-                (value) =>
-                    (
-                        window as unknown as {
-                            electron: {
-                                holdMediaKeys(held: boolean): Promise<void>;
-                            };
-                        }
-                    ).electron
-                        .holdMediaKeys(value)
-                        .then(
-                            () => 'ok',
-                            (error: unknown) => String(error)
-                        ),
-                held
-            );
-        try {
-            expect(await registered()).toEqual([false, false, false]);
-
-            // The handler comes with the deferred startup events.
-            await expect.poll(() => hold(true), { timeout: 30_000 }).toBe('ok');
-            expect(await registered()).toEqual([true, true, true]);
-            expect(await hold(false)).toBe('ok');
-            expect(await registered()).toEqual([false, false, false]);
-
-            // A reload drops the page that held them: nothing would answer.
-            // The app's routes are no files: it reloads from its index page.
-            expect(await hold(true)).toBe('ok');
-            expect(await registered()).toEqual([true, true, true]);
-            await page.goto(
-                await page.evaluate(
-                    () => new URL('index.html', document.baseURI).href
-                )
-            );
-            await expect
-                .poll(registered, { timeout: 15_000 })
-                .toEqual([false, false, false]);
+            await expect.poll(() => overlayTitle(page)).toBeNull();
         } finally {
             await closeElectronApp(app);
         }

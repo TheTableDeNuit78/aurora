@@ -25,7 +25,8 @@ describe('Catalog return focus', () => {
         card.remove();
         const replacement = card.cloneNode() as HTMLButtonElement;
         host.append(replacement);
-        createCatalogReturnFocus(host).restore();
+        // The card it focused, for the grid to show it whole (226-F2).
+        expect(createCatalogReturnFocus(host).restore()).toBe(replacement);
         expect(document.activeElement).toBe(replacement);
         expect(window.history.state).toEqual({ navigationId: 7 });
         expect(focus.pending()).toBe(false);
@@ -37,7 +38,7 @@ describe('Catalog return focus', () => {
         const input = document.createElement('input');
         main.append(input);
         input.focus();
-        focus.restore();
+        expect(focus.restore()).toBeNull();
         expect(document.activeElement).toBe(input);
     });
 
@@ -72,7 +73,8 @@ describe('Catalog return focus', () => {
         card.focus();
         focus.capture();
         card.remove();
-        focus.restore();
+        // Main is no card: nothing for the grid to show.
+        expect(focus.restore()).toBeNull();
         expect(document.activeElement).toBe(main);
     });
 
@@ -81,7 +83,7 @@ describe('Catalog return focus', () => {
         focus.capture();
         card.blur();
         host.setAttribute('inert', '');
-        focus.restore();
+        expect(focus.restore()).toBeNull();
         expect(document.activeElement).toBe(document.body);
     });
 

@@ -1,0 +1,242 @@
+// A section open on a phone held upright: the phone's mock-up
+// (notes/maquettes-appareils/maquettes/reglages.html:114-177; the measures of
+// appareils.css:186 `.section-titre`, :439-449 `.liste`, `.ligne`,
+// `.interrupteur`), in the app's colours, as the summary draws its lines
+// (settings-overview-cards.component.scss). A group's title is small and
+// grey, its settings one box of lines a hairline apart: the sentence on the
+// left; its switch, or its choice and a chevron, at the right end. The app's
+// sentences are longer than the mock-up's: they wrap instead of being cut
+// (C473 A). A setting whose control needs the width (a field, a list, a
+// button) keeps it under its sentence, inside the same box. The PC, even in a
+// narrow window, keeps its cards (settings-rows.scss).
+@media (hover: none) and (pointer: coarse) and (max-width: 699px) {
+    // The groups follow one another: each title brings its own 24px.
+    .settings-group--page {
+        gap: 0;
+    }
+
+    .settings-group--page .settings-section__header {
+        min-height: 0;
+        margin: 0;
+        padding: 24px 0 8px;
+
+        h3 {
+            font-size: 14px;
+            font-weight: 650;
+            line-height: 1.35;
+            color: var(--settings-tile-meta);
+        }
+    }
+
+    // A box without a title of its own stands 16px under the one before.
+    .settings-group--page
+        > .settings-section:not(:has(> .settings-section__header)) {
+        padding-top: 16px;
+    }
+
+    // A section's first box sits 24px under its line, as on the summary: the
+    // page column's 18px gap gives the rest.
+    .settings-group--page > .settings-section:first-of-type {
+        padding-top: 6px;
+
+        > .settings-section__header {
+            padding-top: 0;
+        }
+    }
+
+    // One box: its grid of one column, no gap, each line its own height
+    // (the cards' rule, settings-cards-height.spec.ts). Every line has its
+    // sentence, so none is under the mock-up's 54px (`.ligne`).
+    .settings-group--page .settings-card:has(> .setting-item) {
+        grid-template-columns: minmax(0, 1fr);
+        gap: 0;
+        overflow: hidden;
+        border: 1px solid var(--settings-item-border);
+        border-radius: 22px;
+        background: var(--settings-tile-bg);
+    }
+
+    .settings-group--page .settings-card:has(> .setting-item) > .setting-item {
+        box-sizing: border-box;
+        justify-content: center;
+        gap: 10px;
+        padding: 10px 14px;
+        border: 0;
+        border-top: 1px solid var(--settings-item-border);
+        border-radius: 0;
+        background: transparent;
+
+        &:first-child {
+            border-top: 0;
+        }
+    }
+
+    // Found from the search: the line flashes, then is the box's again.
+    .settings-group--page .setting-item--revealed {
+        animation-name: settings-phone-reveal-fade;
+    }
+
+    // A switch: one line, the switch at its right end.
+    .setting-item:has(> .setting-item__toggle) {
+        flex-direction: row;
+        align-items: center;
+        gap: 12px;
+
+        > .setting-item__meta {
+            flex: 1 1 auto;
+        }
+    }
+
+    // Its title at 15px, its sentence at 13 under it, 2px apart
+    // (`.ligne-corps`).
+    .settings-group--page .setting-item__meta {
+        :is(h3, h4) {
+            gap: 0;
+            font-size: 15px;
+            line-height: 1.35;
+        }
+
+        p {
+            margin: 2px 0 0;
+            font-size: 13px;
+            line-height: 1.35;
+            color: var(--settings-tile-meta);
+        }
+
+        // « changé »: the mock-up's dot before the title (`.change`); the
+        // word stays for screen readers.
+        .setting-change {
+            order: -1;
+            flex: none;
+            width: 7px;
+            height: 7px;
+            margin-right: 7px;
+            padding: 0;
+            overflow: hidden;
+            border-radius: 50%;
+            background: var(--settings-changed-fg);
+            color: transparent;
+            font-size: 0;
+        }
+    }
+
+    // The phone mock-up's switch: 46 × 28, its knob 22 (appareils.css:446-449);
+    // the rest is the app's one switch (libs/ui/styles/_switch.scss).
+    .setting-item__toggle {
+        --app-switch-height: 28px;
+        --app-switch-knob: 22px;
+    }
+
+    // A choice: its title, and at its right end its value and a chevron, no
+    // box (`.ligne-fin`); its sentence under both, the line's whole width — a
+    // long value (« Première vue disponible ») would leave it a narrow column
+    // (C473 A). The whole line opens it.
+    .setting-item:has(
+        > .setting-item__control > .mat-mdc-form-field .mat-mdc-select
+    ) {
+        position: relative;
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) auto;
+        align-items: center;
+        gap: 0 12px;
+
+        > .setting-item__meta {
+            display: contents;
+
+            > :is(h3, h4) {
+                grid-column: 1;
+                grid-row: 1;
+            }
+
+            > p {
+                grid-column: 1 / -1;
+                grid-row: 2;
+            }
+        }
+
+        > .setting-item__control {
+            grid-column: 2;
+            grid-row: 1;
+            max-width: 50vw;
+        }
+    }
+
+    .setting-item__control > .mat-mdc-form-field:has(.mat-mdc-select) {
+        width: auto;
+        min-width: 0;
+
+        .mat-mdc-text-field-wrapper {
+            padding: 0;
+            background: none;
+        }
+
+        // The line's title names it (`aria-labelledby` reads it hidden).
+        .mdc-notched-outline,
+        .mat-mdc-floating-label {
+            display: none;
+        }
+
+        .mat-mdc-form-field-infix {
+            width: auto;
+            min-height: 0;
+            padding: 0;
+        }
+
+        // The trigger's area covers the line: these boxes let it reach it.
+        .mat-mdc-text-field-wrapper,
+        .mat-mdc-form-field-flex,
+        .mat-mdc-form-field-infix,
+        .mat-mdc-select,
+        .mat-mdc-select-trigger {
+            position: static;
+        }
+
+        .mat-mdc-select-trigger::after {
+            content: '';
+            position: absolute;
+            inset: 0;
+        }
+
+        .mat-mdc-select-value {
+            max-width: 100%;
+            font-size: 14px;
+            text-align: right;
+            color: var(--settings-tile-meta);
+        }
+
+        // The mock-up's chevron (16px, appareils.css:14) for Material's arrow.
+        .mat-mdc-select-arrow-wrapper {
+            height: auto;
+            margin-left: 6px;
+        }
+
+        .mat-mdc-select-arrow {
+            width: 16px;
+            height: 16px;
+            border: 0;
+            background: currentColor;
+            color: var(--settings-tile-meta);
+            mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M9 5l7 7-7 7'/%3E%3C/svg%3E")
+                center / 16px 16px no-repeat;
+
+            svg {
+                display: none;
+            }
+        }
+    }
+
+    @keyframes settings-phone-reveal-fade {
+        0%,
+        60% {
+            background-color: color-mix(
+                in srgb,
+                var(--app-selection-color) 10%,
+                transparent
+            );
+        }
+
+        100% {
+            background-color: transparent;
+        }
+    }
+}

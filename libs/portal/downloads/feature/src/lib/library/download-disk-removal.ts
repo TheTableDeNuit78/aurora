@@ -1,10 +1,9 @@
-import type { DownloadItem } from '@iptvnator/services';
+import { formatByteAmount, type DownloadItem } from '@iptvnator/services';
 import type {
     ElectronDownloadFileDeletionResult,
     ElectronDownloadFileKeptReason,
 } from '@iptvnator/shared/interfaces';
 import type { TranslateService } from '@ngx-translate/core';
-import { formatByteAmount } from '../throughput/throughput-format';
 
 /**
  * « Retirer du disque » (C66 3 B, Hugo, 18 Nov 2026 at 12:55): what the

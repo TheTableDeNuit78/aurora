@@ -1,0 +1,137 @@
+<section class="new-titles" data-test-id="new-titles-page">
+    <!-- Back is the header's pill (registerWorkspaceBack), as on every page. -->
+    <header class="new-titles__head">
+        <h1>{{ keys + '.TITLE' | translate }}</h1>
+        @if (subtitle()) {
+            <p class="new-titles__sub" data-test-id="new-titles-subtitle">
+                {{ subtitle() }}
+            </p>
+        }
+    </header>
+
+    @if (both()) {
+        <div
+            class="new-titles__chips"
+            role="tablist"
+            data-test-id="new-titles-chips"
+        >
+            <button
+                type="button"
+                role="tab"
+                class="new-titles__chip"
+                [class.is-on]="kind() === 'all'"
+                [attr.aria-selected]="kind() === 'all'"
+                data-test-id="new-titles-chip-all"
+                (click)="kind.set('all')"
+            >
+                {{ keys + '.ALL' | translate }}
+                <b>{{ movies().length + series().length }}</b>
+            </button>
+            <button
+                type="button"
+                role="tab"
+                class="new-titles__chip"
+                [class.is-on]="kind() === 'movies'"
+                [attr.aria-selected]="kind() === 'movies'"
+                data-test-id="new-titles-chip-movies"
+                (click)="kind.set('movies')"
+            >
+                {{ keys + '.MOVIES' | translate }} <b>{{ movies().length }}</b>
+            </button>
+            <button
+                type="button"
+                role="tab"
+                class="new-titles__chip"
+                [class.is-on]="kind() === 'series'"
+                [attr.aria-selected]="kind() === 'series'"
+                data-test-id="new-titles-chip-series"
+                (click)="kind.set('series')"
+            >
+                {{ keys + '.SERIES' | translate }} <b>{{ series().length }}</b>
+            </button>
+        </div>
+    }
+
+    @if (built.movies().length > 0) {
+        <div class="new-titles__row" data-test-id="new-titles-movies">
+            <h3>{{ moviesTitle() }}</h3>
+            <button
+                type="button"
+                class="new-titles__all"
+                data-test-id="new-titles-all-movies"
+                (click)="browse('vod')"
+            >
+                {{ keys + '.ALL_MOVIES' | translate }}
+                <mat-icon svgIcon="chevron_right" />
+            </button>
+        </div>
+        <app-grid-list
+            class="new-titles__grid"
+            [items]="built.movies()"
+            [type]="'vod'"
+            [auroraCards]="true"
+            [categoryNames]="categoryNames()"
+            (itemClicked)="open($event)"
+        />
+    }
+
+    @if (built.series().length > 0) {
+        <div class="new-titles__row" data-test-id="new-titles-series">
+            <h3>{{ seriesTitle() }}</h3>
+            <button
+                type="button"
+                class="new-titles__all"
+                data-test-id="new-titles-all-series"
+                (click)="browse('series')"
+            >
+                {{ keys + '.ALL_SERIES' | translate }}
+                <mat-icon svgIcon="chevron_right" />
+            </button>
+        </div>
+        <app-grid-list
+            class="new-titles__grid"
+            [items]="built.series()"
+            [type]="'series'"
+            [auroraCards]="true"
+            [categoryNames]="categoryNames()"
+            (itemClicked)="open($event)"
+        />
+    }
+
+    @if (empty()) {
+        <div class="new-titles__empty" data-test-id="new-titles-empty">
+            <span class="new-titles__halo" aria-hidden="true">
+                <svg viewBox="0 0 24 24">
+                    <rect x="4" y="10" width="16" height="10" rx="2"></rect>
+                    <path d="M4 10l15-4 .8 3M8 9l2-4.5M13 7.7l2-4.4"></path>
+                </svg>
+            </span>
+            <h2>{{ keys + '.EMPTY_TITLE' | translate }}</h2>
+            <p>{{ keys + '.EMPTY_TEXT' | translate }}</p>
+            @if (canBrowse()) {
+                <div class="new-titles__gestures">
+                    <button
+                        type="button"
+                        class="new-titles__gesture"
+                        data-test-id="new-titles-empty-movies"
+                        (click)="browse('vod')"
+                    >
+                        <i class="is-movies"></i>
+                        <b>{{ keys + '.ALL_MOVIES' | translate }}</b>
+                        <span>{{ keys + '.SORTED_MOVIES' | translate }}</span>
+                    </button>
+                    <button
+                        type="button"
+                        class="new-titles__gesture"
+                        data-test-id="new-titles-empty-series"
+                        (click)="browse('series')"
+                    >
+                        <i class="is-series"></i>
+                        <b>{{ keys + '.ALL_SERIES' | translate }}</b>
+                        <span>{{ keys + '.SORTED_SERIES' | translate }}</span>
+                    </button>
+                </div>
+            }
+        </div>
+    }
+</section>

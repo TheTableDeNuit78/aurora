@@ -65,7 +65,7 @@ describe('max-lines config', () => {
             assert.equal(
                 (
                     await ruleFor(
-                        'libs/shared/interfaces/src/lib/theme.enum.ts'
+                        'libs/shared/interfaces/src/lib/stream-format.enum.ts'
                     )
                 )[1].max,
                 MAX_LINES_PROD
@@ -73,7 +73,7 @@ describe('max-lines config', () => {
             assert.equal(
                 (
                     await ruleFor(
-                        'libs/shared/interfaces/src/lib/theme-presets.spec.ts'
+                        'libs/shared/interfaces/src/lib/title-normalization.util.spec.ts'
                     )
                 )[1].max,
                 MAX_LINES_TEST

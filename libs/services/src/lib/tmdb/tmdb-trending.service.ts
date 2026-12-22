@@ -89,6 +89,8 @@ export class TmdbTrendingService {
         return results
             .map((result) => {
                 const title = result.title ?? result.name ?? '';
+                const original =
+                    result.original_title ?? result.original_name ?? '';
                 const rating =
                     (result.vote_count ?? 0) > 0 && result.vote_average
                         ? result.vote_average.toFixed(1)
@@ -97,6 +99,9 @@ export class TmdbTrendingService {
                     tmdbId: result.id,
                     mediaType,
                     title,
+                    ...(original !== '' && original !== title
+                        ? { originalTitle: original }
+                        : {}),
                     year: extractYear(
                         result.release_date ?? result.first_air_date
                     ),

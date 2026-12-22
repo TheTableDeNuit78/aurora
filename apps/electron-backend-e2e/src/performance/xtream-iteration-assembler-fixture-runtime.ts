@@ -195,27 +195,27 @@ export function createBackgroundEvidence(
     requests: readonly WorkerRequestPerformanceMetrics[]
 ): XtreamBackgroundProbeEvidence<XtreamUiActionProbeResult> | null {
     if (raw.scenarioId !== XTREAM_SCENARIO_ID.BACKGROUND_UI) return null;
-    // R5: the actions run while the main process syncs the catalog in place.
+    // R5-e2e-banc-fond: the mock holds the update's last list until Aurora's
+    // actions are done, so they all end before its first catalog write.
     const syncs = requests.filter(
         ({ operation }) => operation === 'DB_SYNC_XTREAM_CATALOG'
     );
-    const start = requireFixtureValue(syncs[0]?.workStartedEpochMs);
+    const firstWrite = requireFixtureValue(syncs[0]?.workStartedEpochMs);
     const syncEnd = requireFixtureValue(syncs.at(-1)?.workEndedEpochMs);
-    const step = (syncEnd - start) / 12;
+    const step = (syncEnd - firstWrite) / 12;
     const categories = [
-        'action',
-        'navigation',
         'navigation',
         'action',
+        'navigation',
         'search',
     ] as const;
     const kinds = [
-        'type-filter',
+        'movies',
+        'movies-category',
         'dashboard',
-        'sources',
-        'name-a-z',
         'global-search',
     ] as const;
+    const start = firstWrite - step * (kinds.length * 2 + 1);
     const samples: XtreamUiActionSample[] = kinds.map((kind, index) => ({
         activeAfter: true,
         activeBefore: true,

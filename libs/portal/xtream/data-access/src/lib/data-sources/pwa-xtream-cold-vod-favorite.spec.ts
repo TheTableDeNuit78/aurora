@@ -140,6 +140,132 @@ describe('PWA cold VOD favorite actions', () => {
         });
     });
 
+    // 3R-E2E-XTREAM-FAVORITES-RESTORE-INSTABLE-F4 (xtream-favorites-restore
+    // .e2e.ts:540): the star pressed once the detail showed, before the
+    // detail's backfill had written its identity into Recent, failed with
+    // FAVORITE_SAVE_FAILED while the catalog could not load. The save carries
+    // that same detail: either order gives the same favorite.
+    const detail = {
+        tmdbId: 100,
+        releaseYear: 2024,
+        originalTitle: 'Dune',
+        backdropUrl: 'http://demo.example/dune.jpg',
+    };
+    const savedWithDetail = {
+        xtream_id: 42,
+        type: 'movie',
+        title: 'Duna',
+        tmdb_id: 100,
+        release_year: 2024,
+        original_title: 'Dune',
+        backdrop_url: 'http://demo.example/dune.jpg',
+    };
+    const backfill = () =>
+        source.setContentMetadataIfMissing(
+            { id: 42, type: 'movie' },
+            'p1',
+            detail
+        );
+    const savedSnapshot = () =>
+        JSON.parse(localStorage.getItem('xtream-collection-items') ?? '{}').p1[
+            'movie:42'
+        ];
+
+    it.each(['before', 'after'] as const)(
+        'saves a cold Recent favorite with the detail identity, the Recent backfill %s the press',
+        async (when) => {
+            api.getStreams.mockRejectedValue(new Error('offline'));
+            localStorage.setItem(
+                'xtream-recent-items',
+                JSON.stringify({
+                    p1: [
+                        {
+                            id: 'movie:42',
+                            viewedAt: '2026-10-01T12:00:00.000Z',
+                            collectionItem: {
+                                id: 42,
+                                xtream_id: 42,
+                                type: 'movie',
+                                title: 'Duna',
+                            },
+                        },
+                    ],
+                })
+            );
+            const ref = { id: 42, type: 'movie' as const, identity: detail };
+            if (when === 'before') await backfill();
+            await source.addFavorite(ref, 'p1');
+            if (when === 'after') await backfill();
+            expect(await source.isFavorite(ref, 'p1')).toBe(true);
+            expect(savedSnapshot()).toMatchObject(savedWithDetail);
+            expect(
+                JSON.parse(localStorage.getItem('xtream-recent-items') ?? '{}')
+                    .p1[0]
+            ).toMatchObject({
+                viewedAt: '2026-10-01T12:00:00.000Z',
+                collectionItem: { tmdb_id: 100, release_year: 2024 },
+            });
+        }
+    );
+
+    it.each(['before', 'after'] as const)(
+        'saves a removed cold favorite again with the detail identity, the backfill %s the press',
+        async (when) => {
+            api.getStreams.mockRejectedValue(new Error('offline'));
+            localStorage.setItem(
+                'xtream-favorites',
+                JSON.stringify({ p1: ['movie:42'] })
+            );
+            localStorage.setItem(
+                'xtream-collection-items',
+                JSON.stringify({
+                    p1: {
+                        'movie:42': {
+                            id: 42,
+                            xtream_id: 42,
+                            type: 'movie',
+                            title: 'Duna',
+                        },
+                    },
+                })
+            );
+            const ref = { id: 42, type: 'movie' as const, identity: detail };
+            if (when === 'before') await backfill();
+            await source.removeFavorite(ref, 'p1');
+            expect(await source.isFavorite(ref, 'p1')).toBe(false);
+            await source.addFavorite(ref, 'p1');
+            if (when === 'after') await backfill();
+            expect(await source.isFavorite(ref, 'p1')).toBe(true);
+            expect(savedSnapshot()).toMatchObject(savedWithDetail);
+        }
+    );
+
+    it('never completes a cold Recent snapshot the detail contradicts', async () => {
+        api.getStreams.mockRejectedValue(new Error('offline'));
+        localStorage.setItem(
+            'xtream-recent-items',
+            JSON.stringify({
+                p1: [
+                    {
+                        id: 'movie:42',
+                        viewedAt: '2026-10-01T12:00:00.000Z',
+                        collectionItem: {
+                            id: 42,
+                            xtream_id: 42,
+                            type: 'movie',
+                            title: 'Duna',
+                            tmdb_id: 200,
+                        },
+                    },
+                ],
+            })
+        );
+        const ref = { id: 42, type: 'movie' as const, identity: detail };
+        await expect(source.addFavorite(ref, 'p1')).rejects.toThrow();
+        expect(await source.isFavorite(ref, 'p1')).toBe(false);
+        expect(await source.getFavorites('p1')).toEqual([]);
+    });
+
     it.each([
         { items: [] },
         {

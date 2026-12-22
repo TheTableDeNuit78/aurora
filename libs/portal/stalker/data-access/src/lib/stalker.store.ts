@@ -5,7 +5,6 @@ import {
     withStalkerFavorites,
     withStalkerPlayer,
     withStalkerPortal,
-    withStalkerRecent,
     withStalkerSelection,
     withStalkerSeries,
     withStalkerSnapshotRefresh,
@@ -24,7 +23,5 @@ export const StalkerStore = signalStore(
     withStalkerSeries(),
     withStalkerPlayer(),
     withStalkerFavorites(),
-    withStalkerRecent(),
     withStalkerEpg()
 );
-

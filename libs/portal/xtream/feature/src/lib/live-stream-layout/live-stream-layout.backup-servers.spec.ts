@@ -144,7 +144,7 @@ describe('Direct plays a channel again on the address of the account that answer
 
     // C96-2 B, again since H26-5-1b (ef43e7134): a .ts or HLS channel cut by
     // its provider starts again on the same address by the player's own
-    // recovery, so no failure comes; xtream-backup-servers.e2e.ts:164 saw it.
+    // recovery, so no failure comes; xtream-backup-servers.e2e.ts saw it.
     describe('while the player’s own recovery takes over', () => {
         it('listens to the inline player and starts the channel on the backup that answers', async () => {
             streamFailover.moveOn.mockResolvedValue(true);
@@ -172,7 +172,7 @@ describe('Direct plays a channel again on the address of the account that answer
             );
         });
 
-        it('asks one check at a time, and again at the next try once the address still answered', async () => {
+        it('asks one check at a time and opens no stream of its own, and again at the next try once the address still answered', async () => {
             let answer: (moved: boolean) => void = () => undefined;
             streamFailover.moveOn.mockReturnValueOnce(
                 new Promise<boolean>((resolve) => (answer = resolve))
@@ -195,17 +195,6 @@ describe('Direct plays a channel again on the address of the account that answer
             expect(xtreamStore.constructStreamUrl).toHaveBeenLastCalledWith(
                 sampleChannel
             );
-        });
-
-        it('opens no stream of its own: the muted-channel probe stays out', async () => {
-            const { component } = playing();
-            const stalled = jest.spyOn(component['liveMuted'], 'stalled');
-
-            component.onInlinePlaybackReconnecting();
-            await settle();
-
-            expect(stalled).not.toHaveBeenCalled();
-            expect(xtreamStore.constructStreamUrl).not.toHaveBeenCalled();
         });
 
         it('never starts the old channel again once another one is chosen', async () => {

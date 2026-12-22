@@ -26,7 +26,8 @@ import { InfiniteScrollDirective } from '../../directives/infinite-scroll.direct
         TranslatePipe,
     ],
     templateUrl: './search-layout.component.html',
-    styleUrl: './search-layout.component.scss',
+    // The phone held upright's sheet, after the PC's, which stays as it is.
+    styleUrls: ['./search-layout.component.scss', './search-layout-phone.scss'],
     changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class SearchLayoutComponent {

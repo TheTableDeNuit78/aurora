@@ -1,0 +1,337 @@
+// The showcase on a phone held upright (the phone's mock-up, `.hero-defile`):
+// cards the finger slides, snapped, 86 % of the width each, the neighbours
+// showing on both sides; under them, one bar per title. Fixed colours, as
+// the PC's showcase: light text over the artwork in every theme.
+
+@use '../../../../../../ui/styles/focus-ring';
+@use '../../../../../../ui/styles/showcase-phone-geometry' as geometry;
+@use '../../../../../../ui/styles/tight-lines';
+
+:host {
+    display: block;
+}
+
+.hero-phone__track {
+    @include geometry.track;
+    // The cards' offsets are read against it (`offsetLeft`).
+    position: relative;
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    scroll-snap-type: x mandatory;
+    scroll-padding: 0 16px;
+    scrollbar-width: none;
+
+    &::-webkit-scrollbar {
+        display: none;
+    }
+}
+
+.hero-phone__card {
+    @include geometry.card;
+    position: relative;
+    isolation: isolate;
+    display: flex;
+    align-items: flex-end;
+    overflow: hidden;
+    scroll-snap-align: center;
+    color: #eeeef2;
+    // No image, or one that failed: the PC showcase's own ground (`.hero`).
+    background: linear-gradient(
+        105deg,
+        color-mix(in srgb, #7c5cff 14%, #15151c) 0%,
+        #15151c 58%,
+        #0e0e12 100%
+    );
+
+    // The veil at its foot, under the text.
+    &::after {
+        content: '';
+        position: absolute;
+        inset: 0;
+        z-index: -1;
+        background: linear-gradient(
+            180deg,
+            rgba(11, 11, 17, 0) 35%,
+            rgba(11, 11, 17, 0.92) 100%
+        );
+        pointer-events: none;
+    }
+
+    // A channel: the PC's tinted glow, its logo whole above the text.
+    &--live {
+        background:
+            radial-gradient(
+                55% 120% at 78% 30%,
+                hsl(var(--hero-hue, 220) 60% 45% / 0.45),
+                transparent 70%
+            ),
+            radial-gradient(
+                40% 90% at 100% 100%,
+                color-mix(
+                    in srgb,
+                    var(--app-live-color, #ff5d67) 28%,
+                    transparent
+                ),
+                transparent 70%
+            ),
+            #0e0e12;
+
+        .hero-phone__image {
+            top: 10%;
+            left: 18%;
+            width: 64%;
+            height: 40%;
+            object-fit: contain;
+        }
+    }
+}
+
+.hero-phone__image {
+    position: absolute;
+    inset: 0;
+    z-index: -2;
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+}
+
+// The whole card, under its text and buttons.
+.hero-phone__open {
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+
+    &:focus-visible {
+        @include focus-ring.focus-ring-declarations($offset: -3px);
+    }
+}
+
+// The text lets a touch through to the card; only its buttons keep theirs.
+.hero-phone__body {
+    position: relative;
+    z-index: 1;
+    width: 100%;
+    box-sizing: border-box;
+    display: grid;
+    gap: 10px;
+    padding: 20px;
+    pointer-events: none;
+}
+
+.hero-phone__pill {
+    justify-self: start;
+    max-width: 100%;
+    box-sizing: border-box;
+    margin: 0;
+    padding: 4px 10px;
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    border-radius: 999px;
+    background: rgba(0, 0, 0, 0.45);
+    font-size: 13px;
+    line-height: 1.3;
+    color: #a3a3b3;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.hero-phone__sep {
+    margin: 0 6px;
+    opacity: 0.6;
+}
+
+.hero-phone__title {
+    margin: 0;
+    @include tight-lines.whole-tails(1.15);
+    font-size: 30px;
+    font-weight: 700;
+    letter-spacing: -0.025em;
+    color: #eeeef2;
+    overflow: hidden;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow-wrap: anywhere;
+}
+
+.hero-phone__summary {
+    margin: 0;
+    font-size: 14px;
+    line-height: 1.4;
+    color: #a3a3b3;
+    overflow: hidden;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+}
+
+.hero-phone__actions {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-top: 2px;
+}
+
+.hero-phone__primary,
+.hero-phone__star {
+    pointer-events: auto;
+    cursor: pointer;
+
+    &:focus-visible {
+        @include focus-ring.focus-ring-declarations;
+    }
+
+    mat-icon {
+        flex: none;
+        width: 20px;
+        height: 20px;
+        font-size: 20px;
+        line-height: 20px;
+    }
+}
+
+.hero-phone__primary {
+    flex: 1;
+    min-width: 0;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    box-sizing: border-box;
+    height: 48px;
+    padding: 0 18px;
+    border-radius: 14px;
+    background: linear-gradient(135deg, #f7b0dc 0%, #ec92d2 55%, #d39cf7 100%);
+    color: #1c0f1c;
+    font-size: 15px;
+    font-weight: 700;
+    text-decoration: none;
+
+    > span {
+        min-width: 0;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+}
+
+.hero-phone__star {
+    flex: none;
+    display: grid;
+    place-items: center;
+    box-sizing: border-box;
+    width: 48px;
+    height: 48px;
+    padding: 0;
+    border: 1px solid #2a2a36;
+    border-radius: 50%;
+    background: #1f1f2a;
+    color: #eeeef2;
+
+    // The PC's star, gold once the title is a favorite.
+    &--active {
+        color: #ffcf4a;
+    }
+}
+
+// ── The bars ───────────────────────────────────────────────────────────────
+.hero-phone__points {
+    @include geometry.points;
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.hero-phone__round {
+    position: absolute;
+    top: 0;
+    left: 16px;
+    display: grid;
+    place-items: center;
+    width: 30px;
+    height: 30px;
+    padding: 0;
+    border: 0;
+    border-radius: 50%;
+    background: rgba(238, 238, 242, 0.13);
+    color: #eeeef2;
+    cursor: pointer;
+
+    mat-icon {
+        width: 14px;
+        height: 14px;
+        font-size: 14px;
+        line-height: 14px;
+    }
+
+    &:focus-visible {
+        @include focus-ring.focus-ring-declarations($offset: 1px);
+    }
+}
+
+.hero-phone__dots {
+    display: flex;
+    align-items: center;
+    height: 100%;
+}
+
+// The whole height of the row answers the finger; the bar is drawn inside,
+// 6 px from the next one.
+.hero-phone__point {
+    display: grid;
+    place-items: center;
+    height: 100%;
+    padding: 0 3px;
+    border: 0;
+    background: none;
+    cursor: pointer;
+
+    &:focus-visible {
+        outline: none;
+
+        .hero-phone__bar {
+            @include focus-ring.focus-ring-declarations($offset: 2px);
+        }
+    }
+}
+
+.hero-phone__bar {
+    display: block;
+    width: 14px;
+    height: 4px;
+    border-radius: 2px;
+    overflow: hidden;
+    background: rgba(255, 255, 255, 0.22);
+
+    .is-active & {
+        width: 34px;
+    }
+}
+
+// The shown title's time, scaled from its start on the compositor (as the
+// PC's fill). Not turning (one title, reduced motion): it stands full.
+.hero-phone__fill {
+    display: block;
+    height: 100%;
+    background: #f1f1f5;
+    transform-origin: left center;
+
+    &--running {
+        animation: hero-phone-fill var(--hero-rotation-ms, 6000ms) linear both;
+    }
+
+    &--paused {
+        animation-play-state: paused;
+    }
+}
+
+@keyframes hero-phone-fill {
+    from {
+        transform: scaleX(0);
+    }
+    to {
+        transform: scaleX(1);
+    }
+}

@@ -1,38 +1,15 @@
-import type { AppUpdateChannel } from './app-update-channel.util';
 import { Language } from './language.enum';
 import { StreamFormat } from './stream-format.enum';
-import { Theme } from './theme.enum';
 import { TmdbSettings } from './tmdb.interface';
 
 /**
  * Contains all types of supported video players
  */
 export enum VideoPlayer {
-    VideoJs = 'videojs',
     Html5Player = 'html5',
-    EmbeddedMpv = 'embedded-mpv',
-    MPV = 'mpv',
-    VLC = 'vlc',
-    ArtPlayer = 'artplayer',
-}
-
-/**
- * Whether a failed stream on this player reaches the app at all.
- *
- * Only the built-in web players raise a playback diagnostic: Embedded MPV has
- * its diagnostics suppressed, and MPV/VLC play outside the app entirely. On
- * those, anything keyed off a playback failure — VOD auto-failover above all —
- * can never fire, so offering the control there promises a feature that does
- * nothing.
- */
-export function reportsPlaybackFailures(
-    player: VideoPlayer | null | undefined
-): boolean {
-    return (
-        player === VideoPlayer.VideoJs ||
-        player === VideoPlayer.Html5Player ||
-        player === VideoPlayer.ArtPlayer
-    );
+    // C318 c (Hugo, 3 Dec 2026 at 14:18): every other player left (ArtPlayer,
+    // Video.js, MPV, VLC); a device that saved one plays in the HTML5 player
+    // (`isRemovedPlayer`, settings store).
 }
 
 export enum StartupBehavior {
@@ -68,6 +45,86 @@ export function normalizeStartupWindowMode(value: unknown): StartupWindowMode {
         : 'normal';
 }
 
+/**
+ * « Nouveautés » (3R-NOUVEAUTES-REGLAGE, C369 1 d; Hugo, 7 Dec 2026 at
+ * 02:20: « 1 heure, 6 heures, 12 heures ou 24 heures »): how often the new
+ * films and series are looked for while he uses the app. Left alone, never
+ * more often than every 6 h (`periodFor`, the update's runtime).
+ */
+export type XtreamUpdatePeriod = '1h' | '6h' | '12h' | '24h';
+
+export const XTREAM_UPDATE_PERIODS: readonly XtreamUpdatePeriod[] = [
+    '1h',
+    '6h',
+    '12h',
+    '24h',
+];
+
+/** Anything else — missing, an older or hand-edited value — is the hour. */
+export function normalizeXtreamUpdatePeriod(
+    value: unknown
+): XtreamUpdatePeriod {
+    return XTREAM_UPDATE_PERIODS.includes(value as XtreamUpdatePeriod)
+        ? (value as XtreamUpdatePeriod)
+        : '1h';
+}
+
+/**
+ * Idea 4 (4-20; Hugo, 9 Dec 2026 at 20:29: « Numéro 4. Je le veux. »): the
+ * screens of the top bar he can put in his own order, in Settings ▸
+ * Appearance. « Comptes » is not one of them: it ends the bar, always (Hugo,
+ * 3 Dec 2026 at 11:47), and « Playlists M3U » lives under « ⋯ ».
+ */
+export type BarScreenKey =
+    | 'home'
+    | 'movies'
+    | 'series'
+    | 'live'
+    | 'favorites'
+    | 'downloads'
+    | 'history';
+
+/** The order of origin: the old Aurora's bar (`notes/ecrans-ancien/barre.md`). */
+export const BAR_SCREEN_DEFAULT_ORDER: readonly BarScreenKey[] = [
+    'home',
+    'movies',
+    'series',
+    'live',
+    'favorites',
+    'downloads',
+    'history',
+];
+
+/**
+ * Any saved value as the seven screens, each once: unknown names and
+ * repeats dropped; a missing screen (an older or hand-edited value, a screen
+ * added later) back right after the one it follows in the order of origin,
+ * wherever that one stands — at the start if none of those is there.
+ */
+export function normalizeBarOrder(value: unknown): BarScreenKey[] {
+    const order: BarScreenKey[] = [];
+    if (Array.isArray(value)) {
+        for (const key of value) {
+            if (
+                BAR_SCREEN_DEFAULT_ORDER.includes(key as BarScreenKey) &&
+                !order.includes(key as BarScreenKey)
+            ) {
+                order.push(key as BarScreenKey);
+            }
+        }
+    }
+    BAR_SCREEN_DEFAULT_ORDER.forEach((key, index) => {
+        if (order.includes(key)) return;
+        let after = -1;
+        for (let previous = index - 1; previous >= 0; previous--) {
+            after = order.indexOf(BAR_SCREEN_DEFAULT_ORDER[previous]);
+            if (after !== -1) break;
+        }
+        order.splice(after + 1, 0, key);
+    });
+    return order;
+}
+
 /** `xsmall`: the old Aurora's « très petites » (C61 2 B). */
 export type CoverSize = 'xsmall' | 'small' | 'medium' | 'large';
 
@@ -80,7 +137,6 @@ export interface DashboardRailsSettings {
     liveFavorites: boolean;
     recentlyWatchedLive: boolean;
     favoriteMoviesAndSeries: boolean;
-    recentSources: boolean;
     xtreamRecentlyAdded: boolean;
     /** TMDB "Trending this week" rail (needs the TMDB opt-in; Electron) */
     tmdbTrending: boolean;
@@ -97,7 +153,6 @@ export const DEFAULT_DASHBOARD_RAILS_SETTINGS: DashboardRailsSettings = {
     liveFavorites: true,
     recentlyWatchedLive: true,
     favoriteMoviesAndSeries: true,
-    recentSources: true,
     xtreamRecentlyAdded: true,
     tmdbTrending: true,
     tmdbRecommendations: true,
@@ -134,17 +189,11 @@ export function normalizeDashboardRailsSettings(
 export interface Settings {
     player: VideoPlayer;
     /**
-     * Use IPTVnator's shared controls in HTML5, Video.js, and ArtPlayer.
+     * Use the app's shared controls in the HTML5 player.
      * Default ON: a missing value means the user never chose, and gets the
      * shared controls; only an explicit false keeps the legacy vendor chrome.
      */
     webPlayerSharedControls?: boolean;
-    /**
-     * Fill the empty space around the inline VOD/series player with a blurred,
-     * dimmed copy of the poster (YouTube "Ambient mode" style) instead of plain
-     * black bars. Off by default; only affects the built-in web players.
-     */
-    playerAmbientMode?: boolean;
     /**
      * Play a title's trailer, muted, behind the movie or series details a
      * few seconds after the page opens. Off by default.
@@ -152,13 +201,6 @@ export interface Settings {
     detailTrailerBackdrop?: boolean;
     /** Automatically play the next Xtream or Stalker episode inline. Default on. */
     seriesAutoplay?: boolean;
-    /**
-     * Skip a series' intro by itself once it is known for the season —
-     * marked by the user, or named by the file's chapters — with « Watch
-     * intro again » offered for a few seconds (idea 16). Default on, like
-     * the old app (`passerGenerique ?? true`).
-     */
-    autoSkipIntro?: boolean;
     /**
      * Dock the inline series player to the left and show an "Up Next"
      * episode rail in the leftover stage column on wide windows. On by
@@ -176,7 +218,7 @@ export interface Settings {
      * mouse on the left edge, tapping that edge on touch, or pressing `C` —
      * so a channel can be switched without leaving fullscreen. On by
      * default; missing values mean enabled. Applies to the shared player
-     * controls (HTML5, Video.js, ArtPlayer, Embedded MPV frame-copy).
+     * controls of the HTML5 player.
      */
     fullscreenChannelPanel?: boolean;
     /**
@@ -214,7 +256,6 @@ export interface Settings {
     epgEnabled?: boolean;
     epgUrl: string[];
     streamFormat: StreamFormat;
-    openStreamOnDoubleClick: boolean;
     language: Language;
     showCaptions: boolean;
     showDashboard: boolean;
@@ -225,70 +266,35 @@ export interface Settings {
      * value means `'normal'`. F11 leaves or re-enters fullscreen.
      */
     startupWindowMode?: StartupWindowMode;
-    /**
-     * Desktop update channel: `stable` (tagged releases) or `nightly`
-     * (prereleases published from every master merge). Electron only;
-     * a missing value means `stable`. Mirrored into the main-process config
-     * on Save so the startup update check already uses it. Forward-only:
-     * switching back to stable keeps the installed nightly until a newer
-     * stable release exists.
-     */
-    updateChannel?: AppUpdateChannel;
-    /** Show the desktop footer bar for external playback status */
-    showExternalPlaybackBar?: boolean;
     /** Strip country/group prefixes like "US | " or "UK - " from channel names */
     stripCountryPrefix?: boolean;
-    theme: Theme;
-    mpvPlayerPath: string;
-    /**
-     * Extra MPV CLI arguments entered one argument per line. Applied only when
-     * starting a new external MPV process.
-     */
-    mpvPlayerArguments: string;
-    mpvReuseInstance: boolean;
-    vlcPlayerPath: string;
-    /**
-     * Extra VLC CLI arguments entered one argument per line. Applied only when
-     * starting a new external VLC process.
-     */
-    vlcPlayerArguments: string;
-    vlcReuseInstance: boolean;
-    remoteControl: boolean;
-    remoteControlPort: number;
+    // The MPV/VLC paths, arguments and reuse switches left with the players
+    // outside the app (3R-LECTEURS-P18F-2-3): a value saved before stays on
+    // the PC, read by nothing, and the store's snapshot never carries it.
+    // The remote control's switch and port too (3R-TELECOMMANDE-SUPPRIMER-F5),
+    // and IPTVnator's update channel (3R-CODE-MORT-MAJ-DEBRANCHEES-F1). The
+    // theme (Aurora alone, C99 A) and the fill behind the player (C181 a)
+    // too: the store drops a value saved before (`RETIRED_SETTINGS`).
     /** Custom download folder path (uses system Downloads folder if not set) */
     downloadFolder?: string;
-    /**
-     * Embedded MPV frame-copy engine (experimental, macOS Apple Silicon and Linux).
-     * Applied on the next app start — the engine relaxes the window sandbox
-     * for its preload frame pump, which is fixed at window creation.
-     */
-    embeddedMpvFrameCopy?: boolean;
-    /**
-     * Extra libmpv options for the embedded engine, one `key=value` per line
-     * (no leading `--`), applied on every engine after the built-in options
-     * and the network defaults, so a line here overrides them. Keys the
-     * embed depends on (`EMBEDDED_MPV_FORBIDDEN_OPTION_KEYS`) are refused by
-     * the form and skipped at session creation. Mirrored into the
-     * main-process config like `embeddedMpvFrameCopy`; a change applies to
-     * the next embedded session.
-     */
-    embeddedMpvExtraOptions?: string;
-    /**
-     * Reload a dropped embedded MPV stream automatically (mpv error, or EOF
-     * on a live stream) with capped backoff. Default on; only a stream that
-     * already played is retried, so a dead URL stays on the manual Retry.
-     * Captured per session, so a change applies to the next session.
-     */
-    embeddedMpvAutoReconnect?: boolean;
     /** Desktop Xtream/Stalker request cooldown. Default on; applies on Save. */
     portalConnectivityGuard?: boolean;
     /**
      * Hide the categories and titles of another language from the catalog
      * lists, the dashboard, the search and the recently added rails (Hugo,
-     * 17 Nov 2026: « Français seul, coché d'office »). Default on; only an
-     * explicit `false` shows everything. Favorites and history stay whole.
+     * 17 Nov 2026: « Français seul, coché d'office »), and since C56 B from
+     * the favorites and the history too, hidden, never deleted. Default on;
+     * only an explicit `false` shows everything. Shared by both PCs, the
+     * latest change wins (C426 B, `SHARED_APP_SETTINGS`).
      */
     showFrenchContentOnly?: boolean;
+    /**
+     * « Nouveautés »: how often the new films and series are looked for
+     * while Hugo uses the app (C369 1 d). Default and any unknown value:
+     * `'1h'` (`normalizeXtreamUpdatePeriod`); read at each pass, so a new
+     * choice applies without a restart.
+     */
+    xtreamUpdatePeriod?: XtreamUpdatePeriod;
     /**
      * Show Direct's section titles, the « ##### SPORT ##### » rows a provider
      * files among its channels with nothing to play (idea 7, C104 B; Hugo,
@@ -296,6 +302,14 @@ export interface Settings {
      * database.
      */
     showLiveSectionTitles?: boolean;
+    /**
+     * « Portails Stalker » (C546 D; Hugo, 14 Dec 2026 at 13:28 and 13:35:
+     * « juste le désactiver […] dans un paramètre », « Je valide pour
+     * Stalker »): Stalker shows where an account is added. Default off:
+     * hidden while no Stalker account exists (`stalkerPortalsShown`); its
+     * code stays, and an account already there always shows.
+     */
+    showStalkerPortals?: boolean;
     /** Cover/poster sizing preset applied across grids and rails */
     coverSize?: CoverSize;
     /**
@@ -307,6 +321,12 @@ export interface Settings {
      * carry meta rows the overlay cannot hold.
      */
     showCoverTitles?: boolean;
+    /**
+     * The order of the top bar's screens (idea 4), chosen in Settings ▸
+     * Appearance. Always the seven of `BAR_SCREEN_DEFAULT_ORDER` once read
+     * (`normalizeBarOrder`); absent, the order of origin.
+     */
+    barOrder?: BarScreenKey[];
     /** Live EPG panel layout: horizontal timeline (default) or vertical list */
     epgViewMode?: EpgViewMode;
     /**
@@ -347,30 +367,4 @@ export interface Settings {
     tmdb?: TmdbSettings;
     /** ISO country for age classifications; auto follows the UI language. */
     ageRatingCountry?: string;
-    /**
-     * The player keys chosen in « Tes touches » (mock-up raccourcis.html,
-     * idea 6, validated by Hugo on 17 Nov 2026): only the slots that differ
-     * from IPTVnator's own keys. Empty or missing, every player keeps its
-     * keys (Space/K, F, ← →, ↑ ↓, M). Read through
-     * `effectivePlayerKeys` (`@iptvnator/portal/shared/util`), which drops
-     * unknown slots and empty keys.
-     */
-    playerKeyBindings?: PlayerKeyBindings;
 }
-
-/**
- * One player key. An action with two keys has two slots: Space and K both
- * play or pause, ← steps back and → forward, ↑ and ↓ move the volume.
- */
-export type PlayerKeySlot =
-    | 'play-pause'
-    | 'play-pause-alt'
-    | 'toggle-fullscreen'
-    | 'seek-back'
-    | 'seek-forward'
-    | 'volume-up'
-    | 'volume-down'
-    | 'mute-audio';
-
-/** A key per changed slot, as `KeyboardEvent.key` names it (one letter in capitals, `Space`, `ArrowLeft`…). */
-export type PlayerKeyBindings = Partial<Record<PlayerKeySlot, string>>;

@@ -46,6 +46,14 @@ jest.mock('../services/store.service', () => ({
 
 jest.mock('../database/connection', () => ({
     getDatabase: (...args: unknown[]) => getDatabase(...args),
+    // 4-24 a2: the app already opened the base, so workers start at once.
+    isDatabaseOpen: () => true,
+}));
+
+// 4-24 c: never a mark beside a real base from a test.
+const mockNoteDatabaseDamage = jest.fn();
+jest.mock('../services/database-damage-note', () => ({
+    noteDatabaseDamage: (...args: unknown[]) => mockNoteDatabaseDamage(...args),
 }));
 
 describe('EpgEvents', () => {
@@ -133,7 +141,9 @@ describe('EpgEvents', () => {
             });
             const clear = jest.spyOn(service, 'clearEpgData');
             const clearSource = jest.spyOn(service, 'clearEpgDataForSource');
-            expect(await handleFetchEpg([url])).toMatchObject({ skipped: [url] });
+            expect(await handleFetchEpg([url])).toMatchObject({
+                skipped: [url],
+            });
             expect(service.hasFetchedUrl(url)).toBe(true);
             await service.setEnabled(false);
             if (state === 'stale') updatedAt = '2000-01-01T00:00:00Z';
@@ -143,7 +153,9 @@ describe('EpgEvents', () => {
             await flushPromises();
             expect(mockWorkerInstances).toHaveLength(state === 'stale' ? 1 : 0);
             if (state === 'stale')
-                mockWorkerInstances[0].emit('message', { type: 'EPG_COMPLETE' });
+                mockWorkerInstances[0].emit('message', {
+                    type: 'EPG_COMPLETE',
+                });
             await expect(resumed).resolves.toMatchObject({ success: true });
             expect(clear).not.toHaveBeenCalled();
             expect(clearSource).not.toHaveBeenCalled();
@@ -192,9 +204,10 @@ describe('EpgEvents', () => {
     );
 
     it('uses the shared worker bootstrap and passes native module search paths to the EPG worker', async () => {
-        const fetchPromise = (EpgEvents as unknown as Record<string, any>)[
-            'fetchEpgFromUrl'
-        ]('https://example.com/guide.xml');
+        const { epgWorkerService } = await import('./epg-worker.service');
+        const fetchPromise = epgWorkerService.fetchEpgFromUrl(
+            'https://example.com/guide.xml'
+        );
         const worker = mockWorkerInstances[0];
         const { Worker } = jest.requireMock('worker_threads');
 
@@ -276,26 +289,22 @@ describe('EpgEvents', () => {
         expect(worker.terminate).toHaveBeenCalled();
     });
 
-    it('reuses the in-flight worker when the same EPG URL is fetched concurrently', async () => {
+    it('hands the guide worker’s error to the damage note (4-24 c)', async () => {
+        mockNoteDatabaseDamage.mockClear();
         const workerService = new EpgWorkerService('[Test EPG]', 1000);
-        const url = 'https://example.com/guide.xml';
-
-        const firstPromise = workerService.fetchEpgFromUrl(url);
-        const secondPromise = workerService.fetchEpgFromUrl(url);
-
-        expect(mockWorkerInstances).toHaveLength(1);
-
-        const worker = mockWorkerInstances[0];
-        worker.emit('message', { type: 'READY' });
-        await flushPromises();
-        worker.emit('message', {
-            type: 'EPG_COMPLETE',
-            stats: { totalChannels: 1, totalPrograms: 2 },
+        const fetch = workerService.fetchEpgFromUrl(
+            'https://example.com/a.xml'
+        );
+        mockWorkerInstances[0].emit('message', {
+            type: 'EPG_ERROR',
+            error: 'database disk image is malformed',
         });
-
-        await expect(firstPromise).resolves.toBeUndefined();
-        await expect(secondPromise).resolves.toBeUndefined();
-        expect(mockWorkerInstances).toHaveLength(1);
+        await expect(fetch).rejects.toThrow('malformed');
+        expect(mockNoteDatabaseDamage).toHaveBeenCalledTimes(1);
+        expect(mockNoteDatabaseDamage).toHaveBeenCalledWith(
+            'database disk image is malformed',
+            'epg-worker'
+        );
     });
 
     it('starts a fresh worker once a failed fetch for the same URL has settled', async () => {

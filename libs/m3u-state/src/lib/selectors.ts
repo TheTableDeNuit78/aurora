@@ -1,16 +1,10 @@
 import { createFeatureSelector, createSelector } from '@ngrx/store';
-import { Playlist } from '@iptvnator/shared/interfaces';
 import * as fromPlaylistMetaState from './playlists.state';
 import * as fromPlaylistState from './reducers';
 import { PlaylistState } from './state';
 
 export const selectPlaylistState =
     createFeatureSelector<PlaylistState>('playlistState');
-
-export const selectIsEpgAvailable = createSelector(
-    selectPlaylistState,
-    fromPlaylistState.selectIsEpgAvailableReducer
-);
 
 export const selectActive = createSelector(
     selectPlaylistState,
@@ -63,9 +57,6 @@ export const selectAllPlaylistsMeta = createSelector(
     fromPlaylistMetaState.getAllPlaylistsMeta
 );
 
-export const selectPlaylistEntity = (id: string) =>
-    createSelector(selectPlaylistEntities, (entities) => entities[id]);
-
 export const selectActivePlaylistId = createSelector(
     selectPlaylistsMetaState,
     (state) => state.selectedId
@@ -87,19 +78,6 @@ export const selectActivePlaylist = createSelector(
         return entities[activePlaylistId] ?? null;
     }
 );
-
-export const selectPlaylistTitle = createSelector(
-    selectActivePlaylist,
-    (playlist) => playlist?.title || playlist?.filename || 'Untitled playlist'
-);
-
-export const selectPlaylistById = (id: string) =>
-    createSelector(selectPlaylistEntities, (entities) => {
-        if (entities) {
-            return entities[id] as Playlist;
-        }
-        return null;
-    });
 
 export const selectFavorites = createSelector(
     selectActivePlaylist,

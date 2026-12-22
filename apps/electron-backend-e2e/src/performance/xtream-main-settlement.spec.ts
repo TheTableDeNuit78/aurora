@@ -12,9 +12,9 @@ describe('Xtream main capture settlement', () => {
     for (const [scenarioId, expectedCount] of [
         [XTREAM_SCENARIO_ID.INITIAL_IMPORT_LARGE, 45],
         [XTREAM_SCENARIO_ID.REFRESH_LARGE, 11],
-        [XTREAM_SCENARIO_ID.DELETE_LARGE, 2],
-        [XTREAM_SCENARIO_ID.CANCEL_IMPORT, 24],
-        [XTREAM_SCENARIO_ID.BACKGROUND_UI, 14],
+        [XTREAM_SCENARIO_ID.DELETE_LARGE, 1],
+        [XTREAM_SCENARIO_ID.CANCEL_IMPORT, 35],
+        [XTREAM_SCENARIO_ID.BACKGROUND_UI, 28],
     ] as const) {
         it(`accepts the exact terminal inventory for ${scenarioId}`, () => {
             const status = settledStatus(scenarioId);
@@ -229,7 +229,7 @@ describe('Xtream main capture settlement', () => {
                     },
                     XTREAM_SCENARIO_ID.DELETE_LARGE
                 ),
-            /^Error: xtream-main-settlement-invalid: unexpected DB_SYNC_XTREAM_CATALOG \| seen DB_DELETE_PLAYLIST:success=2,DB_SYNC_XTREAM_CATALOG:success=3$/
+            /^Error: xtream-main-settlement-invalid: unexpected DB_SYNC_XTREAM_CATALOG \| seen DB_DELETE_PLAYLIST:success=1,DB_SYNC_XTREAM_CATALOG:success=3$/
         );
         assert.throws(
             () =>
@@ -237,7 +237,7 @@ describe('Xtream main capture settlement', () => {
                     { ...status, lateEventCount: 1, databaseWorkerCount: 2 },
                     XTREAM_SCENARIO_ID.DELETE_LARGE
                 ),
-            /^Error: xtream-main-settlement-invalid: boundary lateEventCount,databaseWorkerCount \| seen DB_DELETE_PLAYLIST:success=2$/
+            /^Error: xtream-main-settlement-invalid: boundary lateEventCount,databaseWorkerCount \| seen DB_DELETE_PLAYLIST:success=1$/
         );
     });
 });
@@ -292,12 +292,19 @@ function expectedOutcomes(
             ['DB_UPDATE_PLAYLIST', 1],
             ['DB_COUNT_CONTENT_BY_TYPE', 1],
         ],
-        [XTREAM_SCENARIO_ID.DELETE_LARGE]: [['DB_DELETE_PLAYLIST', 2]],
+        // One worker invocation per delete (IPTVnator #1593) — the real
+        // smoke s30 of 30 Nov 2026.
+        [XTREAM_SCENARIO_ID.DELETE_LARGE]: [['DB_DELETE_PLAYLIST', 1]],
+        // Aurora's cancelled import — the real smoke s32 of 30 Nov 2026.
         [XTREAM_SCENARIO_ID.CANCEL_IMPORT]: [
             ['DB_UPSERT_APP_PLAYLIST', 1],
             ['DB_GET_PLAYLIST', 1],
             ['DB_GET_ALL_PLAYBACK_POSITIONS', 1],
-            ['DB_GET_APP_STATE', 4],
+            ['DB_GET_APP_STATE', 10],
+            ['DB_COUNT_CONTENT_BY_TYPE', 1],
+            ['DB_GET_GLOBAL_RECENTLY_ADDED', 2],
+            ['DB_GET_XTREAM_DETAIL_ANSWERS', 1],
+            ['DB_SET_PLAYLIST_SERVER_TIMEZONE', 1],
             ['DB_GET_CATEGORIES', 6],
             ['DB_SAVE_CATEGORIES', 3],
             ['DB_GET_CONTENT', 1],
@@ -305,14 +312,19 @@ function expectedOutcomes(
             ['DB_SET_APP_STATE', 3],
             ['DB_CLEAR_XTREAM_IMPORT_CACHE', 3],
         ],
+        // The update under Aurora's gestures — the real smoke s46 of 30 Nov
+        // 2026 (R5-e2e-banc-fond).
         [XTREAM_SCENARIO_ID.BACKGROUND_UI]: [
             ['DB_GET_APP_STATE', 6],
             ['DB_SYNC_XTREAM_CATALOG', 3],
             ['DB_UPDATE_PLAYLIST', 1],
-            ['DB_COUNT_CONTENT_BY_TYPE', 1],
-            ['DB_GET_RECENTLY_VIEWED', 1],
-            ['DB_GET_ALL_GLOBAL_FAVORITES', 1],
-            ['DB_GET_GLOBAL_RECENTLY_ADDED', 1],
+            ['DB_GET_ALL_CATEGORIES', 5],
+            ['DB_GET_ALL_GLOBAL_FAVORITES', 2],
+            ['DB_GET_ALL_PLAYBACK_POSITIONS', 2],
+            ['DB_GET_FAVORITES', 2],
+            ['DB_GET_GLOBAL_RECENTLY_ADDED', 4],
+            ['DB_GET_RECENTLY_VIEWED', 2],
+            ['DB_SEARCH_CONTENT', 1],
         ],
     } as const;
     return inventory[scenarioId]

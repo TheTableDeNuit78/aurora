@@ -47,7 +47,10 @@ describe('LivePanelsController', () => {
     afterEach(() => {
         showButton.remove();
         restoreButton.remove();
-        TestBed.inject(LiveLayoutSidebarStateService).setState('portal', 'expanded');
+        TestBed.inject(LiveLayoutSidebarStateService).setState(
+            'portal',
+            'expanded'
+        );
         localStorage.removeItem(liveSidebarStateStorageKey('portal'));
     });
 
@@ -57,6 +60,11 @@ describe('LivePanelsController', () => {
         expect(controller.canOpenCategoriesPopover()).toBe(false);
         expect(controller.isCategoriesRailFolded()).toBe(false);
 
+        // Player only: the header slides away with the title it comes back
+        // with (3R-DIRECT-CATEGORIES-ECRASEES-REPLI-F5).
+        state.collapse('portal');
+        expect(controller.canOpenCategoriesPopover()).toBe(false);
+
         state.hideCategories('portal');
         expect(controller.canOpenCategoriesPopover()).toBe(true);
         expect(controller.isCategoriesRailFolded()).toBe(true);
@@ -64,6 +72,7 @@ describe('LivePanelsController', () => {
 
         // Player only: the floating restore handle replaces the header.
         state.collapse('portal');
+        expect(controller.canOpenCategoriesPopover()).toBe(true);
         expect(controller.isCategoriesRailFolded()).toBe(false);
         expect(controller.effectiveLevel()).toBe('collapsed');
     });
@@ -75,9 +84,9 @@ describe('LivePanelsController', () => {
         expect(controller.canOpenCategoriesPopover()).toBe(false);
         controller.openCategoriesPopover(showButton);
         controller.showCategories();
-        expect(TestBed.inject(LiveLayoutSidebarStateService).stateOf('portal')()).toBe(
-            'expanded'
-        );
+        expect(
+            TestBed.inject(LiveLayoutSidebarStateService).stateOf('portal')()
+        ).toBe('expanded');
     });
 
     it('routes the actions through the shared state and the popover', () => {

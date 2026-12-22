@@ -5,8 +5,6 @@ const mockHandlers = new Map<
     (event: unknown, ...args: unknown[]) => unknown
 >();
 const mockFromWebContents = jest.fn();
-const mockReadPersistedZoomLevel = jest.fn();
-const mockMarkZoomLevelApplied = jest.fn();
 
 const mockStoreSet = jest.fn();
 const mockApplyNativeThemeMode = jest.fn();
@@ -20,12 +18,6 @@ jest.mock('../services/native-title-bar', () => ({
     applyNativeThemeMode: (mode: unknown) => mockApplyNativeThemeMode(mode),
     normalizeNativeThemeMode: (mode: unknown) =>
         mode === 'light' || mode === 'system' ? mode : 'dark',
-}));
-
-jest.mock('../services/window-zoom-level', () => ({
-    readPersistedZoomLevel: () => mockReadPersistedZoomLevel(),
-    markZoomLevelApplied: (contents: unknown) =>
-        mockMarkZoomLevelApplied(contents),
 }));
 
 jest.mock('electron', () => ({
@@ -107,6 +99,15 @@ function createFakeWindow(
 
 const fakeEvent = { sender: {} };
 
+/** The handler of `channel` (4b-1 b's essays), or the essay falls. */
+function handlerOf(channel: string) {
+    const handler = mockHandlers.get(channel);
+    if (!handler) {
+        throw new Error(`no handler for ${channel}`);
+    }
+    return handler;
+}
+
 describe('WindowEvents', () => {
     beforeAll(async () => {
         await import('./window.events');
@@ -116,17 +117,84 @@ describe('WindowEvents', () => {
         mockFromWebContents.mockReset();
     });
 
-    it('registers handlers for all window control channels', () => {
+    // Windows draws the window's buttons (C50 A) and the PC app is built for
+    // it alone (C571 A): no channel minimizes, maximizes or closes the window.
+    it('answers the window channels the app uses, and no other', () => {
         expect([...mockHandlers.keys()].sort()).toEqual([
-            'WINDOW:CLOSE',
-            'WINDOW:GET_STATE',
-            'WINDOW:GET_ZOOM_LEVEL',
-            'WINDOW:MINIMIZE',
+            'WINDOW:FOCUS_APP',
+            'WINDOW:MINI_FLOAT_ON_TOP',
             'WINDOW:SET_NATIVE_THEME',
             'WINDOW:TOGGLE_FULLSCREEN',
-            'WINDOW:TOGGLE_MAXIMIZE',
-            'WINDOW:ZOOM_LEVEL_APPLIED',
         ]);
+    });
+
+    // 4b-1 b — « Ouvrir Aurora » of the mini out of the app.
+    it('brings a reduced sender window back to the front', () => {
+        const win = {
+            ...createFakeWindow(),
+            isMinimized: jest.fn(() => true),
+            isVisible: jest.fn(() => true),
+            restore: jest.fn(),
+            show: jest.fn(),
+            focus: jest.fn(),
+        };
+        mockFromWebContents.mockReturnValue(win);
+
+        const focusApp = handlerOf('WINDOW:FOCUS_APP');
+        focusApp(fakeEvent);
+
+        expect(win.restore).toHaveBeenCalledTimes(1);
+        expect(win.show).not.toHaveBeenCalled();
+        expect(win.focus).toHaveBeenCalledTimes(1);
+
+        // A window already gone: nothing.
+        mockFromWebContents.mockReturnValue(null);
+        expect(() => focusApp(fakeEvent)).not.toThrow();
+    });
+
+    // 4b-1 b — the pin of the mini out of the app: the sender's own little
+    // window only, never another's.
+    it('pins and unpins the sender’s little window, and only it', async () => {
+        const { attachMiniFloat } =
+            await import('../services/mini-float-window');
+        const handlers = new Map<string, (...args: unknown[]) => void>();
+        const sender = {
+            on: (event: string, listener: (...args: unknown[]) => void) =>
+                handlers.set(event, listener),
+        };
+        attachMiniFloat({
+            webContents: sender,
+            on: jest.fn(),
+        } as never);
+        let onTop = true;
+        const float = {
+            isDestroyed: () => false,
+            showInactive: jest.fn(),
+            setAlwaysOnTop: jest.fn((flag: boolean) => {
+                onTop = flag;
+            }),
+            isAlwaysOnTop: () => onTop,
+            getBounds: () => ({ x: 0, y: 0, width: 400, height: 316 }),
+            close: jest.fn(),
+            on: jest.fn(),
+        };
+        const created = handlers.get('did-create-window');
+        expect(created).toBeDefined();
+        created?.(float, { frameName: 'aurora-mini-float' });
+
+        const pin = handlerOf('WINDOW:MINI_FLOAT_ON_TOP');
+        expect(pin({ sender }, false)).toBe(false);
+        expect(pin({ sender }, true)).toBe(true);
+        // Anything but true lets it go behind.
+        expect(pin({ sender }, 'yes')).toBe(false);
+        expect(float.setAlwaysOnTop.mock.calls).toEqual([
+            [false],
+            [true],
+            [false],
+        ]);
+        // Another window has no little window: nothing moves.
+        expect(pin({ sender: {} }, true)).toBe(false);
+        expect(float.setAlwaysOnTop).toHaveBeenCalledTimes(3);
     });
 
     // Hugo's choice C50 A (17 Nov 2026 at 17:40): Windows' own title bar
@@ -152,37 +220,6 @@ describe('WindowEvents', () => {
         mockApplyNativeThemeMode.mockReturnValue(false);
         mockHandlers.get('WINDOW:SET_NATIVE_THEME')!(fakeEvent, 'light');
         expect(mockStoreSet).not.toHaveBeenCalled();
-    });
-
-    it('minimizes the sender window', () => {
-        const win = createFakeWindow();
-        mockFromWebContents.mockReturnValue(win);
-
-        mockHandlers.get('WINDOW:MINIMIZE')!(fakeEvent);
-
-        expect(win.minimize).toHaveBeenCalledTimes(1);
-    });
-
-    it('maximizes an unmaximized window and returns the new state', () => {
-        const win = createFakeWindow({ maximized: false });
-        mockFromWebContents.mockReturnValue(win);
-
-        const result = mockHandlers.get('WINDOW:TOGGLE_MAXIMIZE')!(fakeEvent);
-
-        expect(win.maximize).toHaveBeenCalledTimes(1);
-        expect(win.unmaximize).not.toHaveBeenCalled();
-        expect(result).toEqual({ isMaximized: true, isFullScreen: false });
-    });
-
-    it('unmaximizes a maximized window and returns the new state', () => {
-        const win = createFakeWindow({ maximized: true });
-        mockFromWebContents.mockReturnValue(win);
-
-        const result = mockHandlers.get('WINDOW:TOGGLE_MAXIMIZE')!(fakeEvent);
-
-        expect(win.unmaximize).toHaveBeenCalledTimes(1);
-        expect(win.maximize).not.toHaveBeenCalled();
-        expect(result).toEqual({ isMaximized: false, isFullScreen: false });
     });
 
     it('enters fullscreen from a windowed state and reports the requested state', () => {
@@ -250,7 +287,7 @@ describe('WindowEvents', () => {
         expect(win.setFullScreen).toHaveBeenLastCalledWith(false);
     });
 
-    it('settles against the state the event conveys, not a stale getter', () => {
+    it('settles against the state the event conveys, not a stale getter, so a press before the getter updates is the exit', () => {
         const win = createFakeWindow({ asyncFullScreen: true });
         mockFromWebContents.mockReturnValue(win);
         const toggle = mockHandlers.get('WINDOW:TOGGLE_FULLSCREEN')!;
@@ -262,25 +299,9 @@ describe('WindowEvents', () => {
         // place to misdirect the next press.
         expect(win.isFullScreen()).toBe(false);
         win.emit('enter-full-screen');
-
-        toggle(fakeEvent);
-        expect(win.setFullScreen.mock.calls).toEqual([[true], [false]]);
-    });
-
-    it('decides a press that lands between the event and the getter update from the tracked state', () => {
-        const win = createFakeWindow({ asyncFullScreen: true });
-        mockFromWebContents.mockReturnValue(win);
-        const toggle = mockHandlers.get('WINDOW:TOGGLE_FULLSCREEN')!;
-
-        toggle(fakeEvent);
-        // The enter event landed and settled the pending target …
-        win.emit('enter-full-screen');
-        // … but the getter has not caught up yet (Windows).
         expect(win.isFullScreen()).toBe(false);
 
         toggle(fakeEvent);
-
-        // Decided against the event-fed state: this press is the exit.
         expect(win.setFullScreen.mock.calls).toEqual([[true], [false]]);
     });
 
@@ -450,41 +471,12 @@ describe('WindowEvents', () => {
         expect(win.setFullScreen).toHaveBeenLastCalledWith(false);
     });
 
-    it('closes the sender window', () => {
-        const win = createFakeWindow();
-        mockFromWebContents.mockReturnValue(win);
-
-        mockHandlers.get('WINDOW:CLOSE')!(fakeEvent);
-
-        expect(win.close).toHaveBeenCalledTimes(1);
-    });
-
-    it('returns the current window state', () => {
-        const win = createFakeWindow({ maximized: true, fullScreen: true });
-        mockFromWebContents.mockReturnValue(win);
-
-        const result = mockHandlers.get('WINDOW:GET_STATE')!(fakeEvent);
-
-        expect(result).toEqual({ isMaximized: true, isFullScreen: true });
-    });
-
     it('is a safe no-op when the sender has no window', () => {
         mockFromWebContents.mockReturnValue(null);
 
-        expect(() =>
-            mockHandlers.get('WINDOW:MINIMIZE')!(fakeEvent)
-        ).not.toThrow();
-        expect(mockHandlers.get('WINDOW:TOGGLE_MAXIMIZE')!(fakeEvent)).toEqual({
-            isMaximized: false,
-            isFullScreen: false,
-        });
         expect(
             mockHandlers.get('WINDOW:TOGGLE_FULLSCREEN')!(fakeEvent)
         ).toEqual({
-            isMaximized: false,
-            isFullScreen: false,
-        });
-        expect(mockHandlers.get('WINDOW:GET_STATE')!(fakeEvent)).toEqual({
             isMaximized: false,
             isFullScreen: false,
         });
@@ -495,48 +487,8 @@ describe('WindowEvents', () => {
         win.isDestroyed.mockReturnValue(true);
         mockFromWebContents.mockReturnValue(win);
 
-        mockHandlers.get('WINDOW:MINIMIZE')!(fakeEvent);
+        mockHandlers.get('WINDOW:TOGGLE_FULLSCREEN')!(fakeEvent);
 
-        expect(win.minimize).not.toHaveBeenCalled();
-    });
-});
-
-describe('zoom level IPC', () => {
-    beforeEach(() => {
-        mockReadPersistedZoomLevel.mockReset();
-        mockMarkZoomLevelApplied.mockReset();
-    });
-
-    it('answers the preload synchronously without taking ownership yet', () => {
-        mockReadPersistedZoomLevel.mockReturnValue(1.5);
-        const event: { sender: unknown; returnValue?: unknown } = {
-            sender: {},
-        };
-
-        mockHandlers.get('WINDOW:GET_ZOOM_LEVEL')?.(event);
-
-        expect(event.returnValue).toBe(1.5);
-        // Ownership waits for the applied acknowledgement: until then the
-        // sender's getZoomLevel() is still Chromium's per-URL default.
-        expect(mockMarkZoomLevelApplied).not.toHaveBeenCalled();
-    });
-
-    it('answers null when nothing usable is stored', () => {
-        mockReadPersistedZoomLevel.mockReturnValue(null);
-        const event: { sender: unknown; returnValue?: unknown } = {
-            sender: {},
-        };
-
-        mockHandlers.get('WINDOW:GET_ZOOM_LEVEL')?.(event);
-
-        expect(event.returnValue).toBeNull();
-    });
-
-    it('marks the sender as owning the level once the preload applied it', () => {
-        const sender = { id: 7 };
-
-        mockHandlers.get('WINDOW:ZOOM_LEVEL_APPLIED')?.({ sender });
-
-        expect(mockMarkZoomLevelApplied).toHaveBeenCalledWith(sender);
+        expect(win.setFullScreen).not.toHaveBeenCalled();
     });
 });

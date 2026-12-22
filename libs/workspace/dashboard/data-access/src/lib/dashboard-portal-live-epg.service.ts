@@ -79,15 +79,6 @@ export class DashboardPortalLiveEpgService implements OnDestroy {
     readonly programs = this.programsState.asReadonly();
     /** Keys queued or in flight — the cards that may show a placeholder. */
     readonly pending = this.pendingState.asReadonly();
-    /**
-     * False where portals are never asked (no portal transport), so no card
-     * there ever gets an answer to wait for.
-     */
-    get answersPortals(): boolean {
-        return (
-            this.epgPreferences.enabled() && this.runtime.supportsProviderEpg
-        );
-    }
 
     /**
      * Replace the wanted set. Keys without a fresh answer are queued; keys no

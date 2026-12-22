@@ -25,24 +25,29 @@ const SNAPSHOT: StalkerVodSource = {
     info: { name: 'Embedded Series' },
 };
 
-const TestSnapshotRefreshStore = signalStore(
-    withState<{
-        currentPlaylist: PlaylistMeta | undefined;
-        selectedItem: StalkerVodSource | null | undefined;
-    }>({
-        currentPlaylist: PLAYLIST,
-        selectedItem: SNAPSHOT,
-    }),
-    withMethods((store) => ({
-        setCurrentPlaylist(playlist: PlaylistMeta | undefined) {
-            patchState(store, { currentPlaylist: playlist });
-        },
-        setSelectedItem(selectedItem: StalkerVodSource | null | undefined) {
-            patchState(store, { selectedItem });
-        },
-    })),
-    withStalkerSnapshotRefresh()
-);
+const createTestSnapshotRefreshStore = () =>
+    signalStore(
+        withState<{
+            currentPlaylist: PlaylistMeta | undefined;
+            selectedItem: StalkerVodSource | null | undefined;
+        }>({
+            currentPlaylist: PLAYLIST,
+            selectedItem: SNAPSHOT,
+        }),
+        withMethods((store) => ({
+            setCurrentPlaylist(playlist: PlaylistMeta | undefined) {
+                patchState(store, { currentPlaylist: playlist });
+            },
+            setSelectedItem(selectedItem: StalkerVodSource | null | undefined) {
+                patchState(store, { selectedItem });
+            },
+        })),
+        withStalkerSnapshotRefresh()
+    );
+let TestSnapshotRefreshStore: ReturnType<typeof createTestSnapshotRefreshStore>;
+beforeEach(() => {
+    TestSnapshotRefreshStore = createTestSnapshotRefreshStore();
+});
 
 describe('withStalkerSnapshotRefresh', () => {
     let store: InstanceType<typeof TestSnapshotRefreshStore>;

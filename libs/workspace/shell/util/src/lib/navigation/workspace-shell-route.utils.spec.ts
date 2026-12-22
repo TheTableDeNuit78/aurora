@@ -18,7 +18,7 @@ describe('workspace-shell-route.utils', () => {
             expect.objectContaining({
                 kind: 'sources',
                 context: null,
-                contextPanel: 'sources',
+                contextPanel: 'none',
                 searchMode: 'local-filter',
                 usesQuerySearch: true,
             })
@@ -183,7 +183,7 @@ describe('workspace-shell-route.utils', () => {
             expect.objectContaining({
                 kind: 'portal',
                 section: 'downloads',
-                contextPanel: 'collection',
+                contextPanel: 'none',
                 searchMode: 'local-filter',
                 usesQuerySearch: true,
             })
@@ -196,7 +196,7 @@ describe('workspace-shell-route.utils', () => {
             expect.objectContaining({
                 kind: 'portal',
                 section: 'downloads',
-                contextPanel: 'collection',
+                contextPanel: 'none',
                 searchMode: 'local-filter',
                 usesQuerySearch: true,
             })
@@ -207,7 +207,7 @@ describe('workspace-shell-route.utils', () => {
             expect.objectContaining({
                 kind: 'portal',
                 section: 'downloads',
-                contextPanel: 'collection',
+                contextPanel: 'none',
                 searchMode: 'local-filter',
                 usesQuerySearch: true,
             })
@@ -220,11 +220,23 @@ describe('workspace-shell-route.utils', () => {
             expect.objectContaining({
                 kind: 'portal',
                 section: 'downloads',
-                contextPanel: 'collection',
+                contextPanel: 'none',
                 searchMode: 'local-filter',
                 usesQuerySearch: true,
             })
         );
+    });
+
+    // C225 a (Hugo, 30 Nov 2026 at 15:24: « C225A. »): the loupe opens a
+    // downloaded series in its account's Downloads; that page has no side
+    // column, as the bar's — one Downloads page, whatever the way in.
+    it.each([
+        '/workspace/downloads',
+        '/workspace/xtreams/pl-1/downloads',
+        '/workspace/xtreams/pl-1/downloads?serie=42',
+        '/workspace/stalker/pl-1/downloads?view=disk',
+    ])('gives %s no side column (C225 a)', (url) => {
+        expect(parseWorkspaceShellRoute(url).contextPanel).toBe('none');
     });
 
     it('ignores fragments when identifying download manager routes', () => {
@@ -246,7 +258,7 @@ describe('workspace-shell-route.utils', () => {
             expect.objectContaining({
                 kind: 'portal',
                 section: 'downloads',
-                contextPanel: 'collection',
+                contextPanel: 'none',
                 searchMode: 'local-filter',
                 usesQuerySearch: true,
             })
@@ -259,7 +271,7 @@ describe('workspace-shell-route.utils', () => {
             expect.objectContaining({
                 kind: 'portal',
                 section: 'downloads',
-                contextPanel: 'collection',
+                contextPanel: 'none',
                 searchMode: 'local-filter',
                 usesQuerySearch: true,
             })
@@ -315,7 +327,7 @@ describe('workspace-shell-route.utils', () => {
         ).toEqual(
             expect.objectContaining({
                 section: 'downloads',
-                contextPanel: 'collection',
+                contextPanel: 'none',
                 searchMode: 'local-filter',
                 usesQuerySearch: true,
             })

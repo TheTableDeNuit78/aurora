@@ -37,6 +37,7 @@ import { ChannelListItemComponent } from '../channel-list-item/channel-list-item
     selector: 'app-favorites-view',
     templateUrl: './favorites-view.component.html',
     styleUrls: ['./favorites-view.component.scss'],
+    host: { class: 'channel-scroll-frame' },
     changeDetection: ChangeDetectionStrategy.OnPush,
     imports: [
         ChannelContextMenuComponent,
@@ -75,7 +76,6 @@ export class FavoritesViewComponent {
 
     /** Whether to show EPG data */
     readonly shouldShowEpg = input.required<boolean>();
-    readonly openOnDoubleClick = input(false);
 
     /** Currently active channel URL */
     readonly activeChannelUrl = input<string | undefined>();
@@ -148,12 +148,6 @@ export class FavoritesViewComponent {
 
     onChannelClick(channel: Channel): void {
         this.channelSelected.emit(channel);
-    }
-
-    onChannelActivate(channel: Channel): void {
-        if (this.openOnDoubleClick()) {
-            this.channelPlaybackRequested.emit(channel);
-        }
     }
 
     onFavoriteToggle(channel: Channel, event: MouseEvent): void {

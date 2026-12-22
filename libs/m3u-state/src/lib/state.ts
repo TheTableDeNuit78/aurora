@@ -8,7 +8,6 @@ export interface PlaylistState {
     activePlaybackUrl: string | null;
     activeEpgProgram: EpgProgram | undefined;
     currentEpgProgram: EpgProgram | undefined;
-    epgAvailable: boolean;
     channelsLoading: boolean;
     channels: Channel[]; // TODO: use entity store
     playlists: PlaylistMetaState;
@@ -19,7 +18,6 @@ export const initialState: PlaylistState = {
     activePlaybackUrl: null,
     activeEpgProgram: undefined,
     currentEpgProgram: undefined,
-    epgAvailable: false,
     channelsLoading: false,
     channels: [],
     playlists: initialPlaylistMetaState,

@@ -8,30 +8,21 @@
 // `require('electron')` downloads and extracts it on first use. Unit specs
 // that execute SQLite code under `ELECTRON_RUN_AS_NODE` resolve it that way,
 // and Tier A projects and Jest workers run in parallel: one process can exec
-// the binary while another is still extracting it (ETXTBSY on Linux, clobbered
-// framework symlinks on macOS). Running this first leaves nothing to download.
+// the binary while another is still extracting it. Running this first leaves
+// nothing to download.
 //
 // Usage: node tools/testing/electron/ensure-electron-binary.mjs
 
 import { execFileSync } from 'node:child_process';
 import { createRequire } from 'node:module';
 import process from 'node:process';
-import { cacheElectronRelease } from './cache-electron-release.mjs';
 
 const require = createRequire(import.meta.url);
 const { version } = require('electron/package.json');
 
 let electronPath;
 try {
-    try {
-        electronPath = require('electron');
-    } catch (error) {
-        if (process.env.GITHUB_ACTIONS !== 'true' || !process.env.GH_TOKEN) {
-            throw error;
-        }
-        await cacheElectronRelease(process.platform, process.arch);
-        electronPath = require('electron');
-    }
+    electronPath = require('electron');
 } catch (error) {
     console.error(
         `Electron ${version} binary download failed: ${error.message}`
@@ -46,8 +37,8 @@ try {
         ['-e', 'process.stdout.write(process.versions.electron)'],
         {
             encoding: 'utf8',
-            // The child's stderr (e.g. a dyld or loader error) goes straight
-            // to the log instead of being repeated in the message below.
+            // The child's stderr (e.g. a loader error) goes straight to the
+            // log instead of being repeated in the message below.
             stdio: ['ignore', 'pipe', 'inherit'],
             env: { ...process.env, ELECTRON_RUN_AS_NODE: '1' },
             timeout: 60_000,

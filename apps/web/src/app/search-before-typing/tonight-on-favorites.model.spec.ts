@@ -1,4 +1,4 @@
-import { channelInitials } from '@iptvnator/ui/components';
+import { channelInitials } from '@iptvnator/shared/m3u-utils';
 import {
     buildTonightRows,
     programmeStartMs,

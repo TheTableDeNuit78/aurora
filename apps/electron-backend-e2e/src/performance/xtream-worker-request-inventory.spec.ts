@@ -8,14 +8,14 @@ import {
 
 describe('Xtream database-worker request inventory', () => {
     it('defines the exact operation, outcome, and phase multiset for every scenario', () => {
-        // Aurora's import and R5's update in place, from the real smokes of
-        // 30 Nov 2026 (s24, s27).
+        // Aurora's import, R5's update in place and the single delete, from
+        // the real smokes of 30 Nov 2026 (s24, s27, s30).
         const expectedTotals = new Map([
             [XTREAM_SCENARIO_ID.INITIAL_IMPORT_LARGE, 45],
             [XTREAM_SCENARIO_ID.REFRESH_LARGE, 11],
-            [XTREAM_SCENARIO_ID.DELETE_LARGE, 2],
-            [XTREAM_SCENARIO_ID.CANCEL_IMPORT, 24],
-            [XTREAM_SCENARIO_ID.BACKGROUND_UI, 14],
+            [XTREAM_SCENARIO_ID.DELETE_LARGE, 1],
+            [XTREAM_SCENARIO_ID.CANCEL_IMPORT, 35],
+            [XTREAM_SCENARIO_ID.BACKGROUND_UI, 28],
         ]);
 
         for (const scenarioId of Object.values(XTREAM_SCENARIO_ID)) {
@@ -50,8 +50,12 @@ describe('Xtream database-worker request inventory', () => {
             assert.equal(counts.get('DB_SYNC_XTREAM_CATALOG'), 3);
             assert.equal(counts.get('DB_UPDATE_PLAYLIST'), 1);
             assert.equal(counts.get('DB_GET_APP_STATE'), 6);
-            // The account poster counts the catalogue again afterwards.
-            assert.equal(counts.get('DB_COUNT_CONTENT_BY_TYPE'), 1);
+            // The account poster counts the catalogue again afterwards —
+            // unless Aurora's gestures took the window off the accounts page.
+            assert.equal(
+                counts.get('DB_COUNT_CONTENT_BY_TYPE'),
+                scenarioId === XTREAM_SCENARIO_ID.REFRESH_LARGE ? 1 : undefined
+            );
             for (const gone of [
                 'DB_DELETE_XTREAM_CONTENT',
                 'DB_GET_PLAYLIST',
@@ -62,12 +66,35 @@ describe('Xtream database-worker request inventory', () => {
             ]) {
                 assert.equal(counts.has(gone), false, gone);
             }
-            // The worker marks no phase for the update.
-            assert.ok(inventory.every(({ phases }) => phases.length === 0));
+            // The worker marks no phase for the update; under the background
+            // update, Aurora's search marks its query and rank, once
+            // (R5-e2e-banc-fond, real smoke s48).
+            const search = scenarioId === XTREAM_SCENARIO_ID.BACKGROUND_UI;
+            assert.deepEqual(
+                inventory
+                    .filter(({ phases }) => phases.length > 0)
+                    .map(({ count, operation, phases }) => ({
+                        count,
+                        operation,
+                        phases: [...phases],
+                    })),
+                search
+                    ? [
+                          {
+                              count: 1,
+                              operation: 'DB_SEARCH_CONTENT',
+                              phases: [
+                                  'sqlite.search.query',
+                                  'normalize.search-rank',
+                              ],
+                          },
+                      ]
+                    : []
+            );
         }
     });
 
-    it('attributes the import route hydration and Aurora’s own reads, never to a cancelled import', () => {
+    it('attributes Aurora’s reads to a cancelled import only as far as the import got', () => {
         const operations = (scenarioId: (typeof XTREAM_SCENARIO_ID)[keyof typeof XTREAM_SCENARIO_ID]) =>
             new Map(
                 expectedXtreamWorkerRequestInventory(scenarioId).map(
@@ -90,13 +117,25 @@ describe('Xtream database-worker request inventory', () => {
         assert.equal(imported.get('DB_SET_PLAYLIST_SERVER_TIMEZONE'), 1);
         assert.equal(imported.get('DB_GET_APP_STATE'), 12);
 
+        // A cancelled import (real smoke s32 of 30 Nov 2026) has the reads
+        // Aurora starts with any import, never those of a completed one.
         const cancelled = operations(XTREAM_SCENARIO_ID.CANCEL_IMPORT);
-        for (const auroraRead of [
-            'DB_GET_GLOBAL_RECENTLY_ADDED',
+        assert.equal(cancelled.get('DB_GET_APP_STATE'), 10);
+        assert.equal(cancelled.get('DB_GET_GLOBAL_RECENTLY_ADDED'), 2);
+        for (const startRead of [
             'DB_SET_PLAYLIST_SERVER_TIMEZONE',
             'DB_COUNT_CONTENT_BY_TYPE',
+            'DB_GET_XTREAM_DETAIL_ANSWERS',
         ]) {
-            assert.equal(cancelled.has(auroraRead), false, auroraRead);
+            assert.equal(cancelled.get(startRead), 1, startRead);
+        }
+        for (const completedRead of [
+            'DB_GET_ALL_CATEGORIES',
+            'DB_GET_FAVORITES',
+            'DB_TITLES_TOLD_APART_BY_COUNTRY',
+        ]) {
+            assert.equal(imported.get(completedRead), 1, completedRead);
+            assert.equal(cancelled.has(completedRead), false, completedRead);
         }
     });
 });

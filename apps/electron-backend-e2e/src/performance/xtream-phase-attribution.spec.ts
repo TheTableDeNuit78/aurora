@@ -49,9 +49,30 @@ describe('Xtream phase attribution', () => {
             }
             if (updatesInPlace) {
                 // R5: nothing marked, nothing estimated — the total and the
-                // probe's store-to-paint only.
-                assert.equal(input.events.length, 0);
-                assert.equal(input.ipcSpans.length, 0);
+                // probe's store-to-paint only. Under the background update,
+                // only Aurora's search marks its phases and calls its IPC,
+                // and neither counts in the update (R5-e2e-banc-fond).
+                const search = scenarioId === XTREAM_SCENARIO_ID.BACKGROUND_UI;
+                assert.deepEqual(
+                    [...new Set(input.events.map(({ phase }) => phase))].sort(),
+                    search
+                        ? [
+                              PHASE.NORMALIZE_SEARCH_RANK,
+                              PHASE.SQLITE_SEARCH_QUERY,
+                              PHASE.STORE_SEARCH_RESULTS,
+                          ]
+                        : []
+                );
+                assert.deepEqual(
+                    input.ipcSpans.map(({ method }) => method),
+                    search ? ['dbSearchContent', 'dbSearchContent'] : []
+                );
+                assert.equal(
+                    result.backgroundSearchMarkerReason,
+                    search
+                        ? 'aurora-search-timed-by-its-global-search-gesture'
+                        : null
+                );
                 for (const key of [
                     'dataAcquisitionMs',
                     'jsonParsingMs',
@@ -287,33 +308,61 @@ describe('Xtream phase attribution', () => {
         assert.ok(result.totalMs > result.angularRenderingMs);
     });
 
-    it('fails closed on unexpected Sources search instrumentation', () => {
+    it('requires Aurora’s one search under the background update, and refuses it anywhere else (R5-e2e-banc-fond)', () => {
         const background = scenarioCapture(XTREAM_SCENARIO_ID.BACKGROUND_UI);
+        const refresh = scenarioCapture(XTREAM_SCENARIO_ID.REFRESH_LARGE);
+        const attribute = (input: typeof background) =>
+            attributeXtreamPhases(
+                input,
+                XTREAM_FIXTURE_UPDATE_STORE_TO_PAINT_MS
+            );
 
+        assert.equal(background.backgroundSearchMarkerObserved, true);
+        assert.equal(refresh.backgroundSearchMarkerObserved, false);
+        // The marker without its store phase, or none at all: refused.
         assert.throws(
             () =>
-                attributeXtreamPhases({
+                attribute({
                     ...background,
+                    backgroundSearchMarkerObserved: false,
+                }),
+            /missing background search marker/
+        );
+        assert.throws(
+            () =>
+                attribute({
+                    ...refresh,
                     backgroundSearchMarkerObserved: true,
                 }),
             /unexpected background search marker/
         );
+        // A second search, a search without its IPC, or one on the refresh:
+        // drifts, never attributed.
+        const secondSearch = [
+            ...background.events,
+            ...pair(PHASE.SQLITE_SEARCH_QUERY, 'second-search', 900, 1, 1),
+        ];
+        assert.throws(
+            () => attribute({ ...background, events: secondSearch }),
+            /phase inventory: seen .*sqlite\.search\.query=2/
+        );
+        assert.throws(
+            () => attribute({ ...background, ipcSpans: [] }),
+            /invalid Xtream phase capture/
+        );
         assert.throws(
             () =>
-                attributeXtreamPhases({
-                    ...background,
-                    events: [
-                        ...background.events,
-                        ...pair(
-                            PHASE.SQLITE_SEARCH_QUERY,
-                            'unexpected-search',
-                            900,
-                            1,
-                            1
-                        ),
-                    ],
+                attribute({
+                    ...refresh,
+                    events: pair(
+                        PHASE.SQLITE_SEARCH_QUERY,
+                        'refresh-search',
+                        900,
+                        1,
+                        1
+                    ),
                 }),
-            /invalid Xtream phase capture/
+            /phase inventory: seen sqlite\.search\.query=1/
         );
     });
 });

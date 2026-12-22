@@ -12,16 +12,23 @@ import { getDatabase, initDatabase } from '@iptvnator/shared/database';
 import { getReadOnlyDatabase } from '@iptvnator/shared/database';
 
 // Schema and types
-import { content, categories, playlists, type Content } from '@iptvnator/shared/database';
+import {
+    content,
+    categories,
+    playlists,
+    type Content,
+} from '@iptvnator/shared/database';
 ```
 
 ## Exports
 
 ### Schema (`schema.ts`)
+
 - **Tables**: `playlists`, `categories`, `content`, `recentlyViewed`, `favorites`
 - **Types**: `Playlist`, `Category`, `Content`, `RecentlyViewed`, `Favorite` (and `New*` variants)
 
 ### Connection (`connection.ts`)
+
 - `getDatabase(options?)` - Full read-write access
 - `getReadOnlyDatabase()` - Read-only access for agent queries
 - `initDatabase(options?)` - Initialize with custom options
@@ -29,6 +36,7 @@ import { content, categories, playlists, type Content } from '@iptvnator/shared/
 - `getDatabasePath()` - Get database file path
 
 ### Connection observer (`connection-observer.ts`)
+
 - `setDatabaseConnectionObserver(observer | null)` - Called by `initDatabase` with each connection it opens, before any statement runs on it. The Electron main process registers one only with `IPTVNATOR_PERF_CAPTURE=1`, to count main-thread SQL statements. The module has no runtime dependencies and is also importable as `@iptvnator/shared/database/connection-observer`.
 
 ## Activity-sync storage
@@ -42,9 +50,7 @@ leases live inside those JSON records and are checked during compare-and-swap;
 legacy records without leases remain valid. No schema migration is required.
 Server state and receipts also commit together, including durable reset barriers. The owning
 runtime must verify the selected instance/source incarnation and provide the
-connection. Electron read/list/pending/compare-and-swap operations run in the
-database worker through the fixed `DB_ACTIVITY_LOCAL` IPC. NAS routes use a
-separate server store and persisted source incarnations. See the
+connection. NAS routes use a separate server store and persisted source incarnations. See the
 [self-hosted activity contract](../../../docs/architecture/pwa-self-hosted.md#viewing-activity-synchronization).
 
 ## Favorites-sync storage
@@ -53,8 +59,7 @@ separate server store and persisted source incarnations. See the
 projection/outbox tables and server state/receipt tables. Constructors preserve
 all historical favorites, catalogs, playlists, history and activity tables.
 Membership changes and local sync intent commit together; server removals retain
-a persistent revision. Electron uses the worker-only `DB_FAVORITES_LOCAL` CAS
-bridge. The owning runtime verifies instance, consent and source incarnation.
+a persistent revision. The owning runtime verifies instance, consent and source incarnation.
 See [the favorites contract](../../../docs/architecture/pwa-self-hosted.md#favorites-synchronization).
 
 ## History-sync storage
@@ -62,7 +67,7 @@ See [the favorites contract](../../../docs/architecture/pwa-self-hosted.md#favor
 `@iptvnator/shared/database/history-sync` owns additive source-scoped local/server
 history tables and durable operation receipts. It does not migrate, delete or
 upload legacy recently-viewed rows. Local projection/outbox updates share a
-transaction; native renderer writes use `DB_HISTORY_LOCAL` compare-and-swap.
+transaction.
 Server touches, removals and clears persist with their receipt decision.
 Server acceptance time uses a persisted per-instance clock in the same transaction
 as state and receipts. Its first write seeds from pre-clock source states; normal
@@ -189,9 +194,7 @@ schema through the ALTER list, so it reproduces an upgraded profile's order). Sn
 `src/lib/testing/fixtures/` and are independent of the current schema, so moving
 the index ahead of its column migration makes the 0.19 case fail again.
 
-Run this coverage with `pnpm nx test database --runInBand`. The Electron UI and
-worker upgrade flow is also covered by
-`pnpm nx run electron-backend-e2e:e2e-ci--src/legacy-playlist-migration.e2e.ts`.
+Run this coverage with `pnpm nx test database --runInBand`.
 For an orphaned 0.24 favorites table, initial startup and restart through the
 real Electron UI and worker are covered by
 `pnpm nx run electron-backend-e2e:e2e-ci--src/favorites-legacy.e2e.ts`.

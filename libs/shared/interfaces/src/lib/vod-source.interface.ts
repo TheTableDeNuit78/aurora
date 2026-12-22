@@ -80,6 +80,18 @@ export interface StreamProbeOptions {
  */
 export interface AudioRelayOpenPayload extends StreamProbeHeaders {
     url: string;
+    /**
+     * C367 C: the player saw the film arrive without a single frame decoded
+     * (an H.264 Baseline picture Chromium's D3D11 decoder never gives back):
+     * the relay converts the picture to H.264 Main too. Absent: copied.
+     */
+    convertVideo?: boolean;
+    /**
+     * 3R-DBZ-NAL-3-OCTETS: the provider's scan announces an H.264 picture
+     * with 3-byte NAL lengths, which Chromium never decodes: the relay
+     * copies it re-wrapped with 4-byte ones. Absent: copied as it is.
+     */
+    rewrapVideo?: boolean;
 }
 
 export type AudioRelayOpenResult =
@@ -88,6 +100,23 @@ export type AudioRelayOpenResult =
           token: string;
           /** Loopback URL; `?start=<seconds>` starts the relay there. */
           url: string;
+          /**
+           * The film's length as the relay's listing read it, in seconds,
+           * when it read one: a relay opened before the file ever loaded
+           * (C329 a, the sound the provider announces) has no other.
+           */
+          durationSeconds?: number;
+          /**
+           * C416 A: the film's sound tracks as the listing read them, when it
+           * read more than one — the phone's browser lists none of its own.
+           */
+          audioTracks?: AudioRelayAudioTrack[];
+          /**
+           * 3R-TEL-SOUS-TITRES-EMBLEE-F5: its text subtitle tracks, when the
+           * listing read the film — a relay closed before its stream (C423 B)
+           * leaves ⚙ nothing to ask again.
+           */
+          subtitleTracks?: AudioRelaySubtitleTrack[];
       }
     | {
           ok: false;
@@ -100,6 +129,67 @@ export type AudioRelayOpenResult =
               'invalid-url' | 'unavailable' | 'no-audio' | 'unsupported-video';
       };
 
+/**
+ * A text subtitle track inside a relayed film (C291 b, Hugo, 3 Dec 2026 at
+ * 01:10: « pareil pour les sous titres »). Chromium shows none of a file's
+ * own subtitles; the relay's ffmpeg writes them out as WebVTT on the same
+ * connection as the picture. Picture subtitles (DVD, PGS) are left out: ffmpeg
+ * cannot turn them into text.
+ */
+export interface AudioRelaySubtitleTrack {
+    /** Its place among the film's subtitle tracks (`-map 0:s:<index>`). */
+    index: number;
+    /** The language as the file names it (`fre`, `eng`), or '' when none. */
+    language: string;
+    /** The track's own title (`SDH`, `Forced`), or '' when none. */
+    title: string;
+}
+
+/**
+ * A sound track inside a film the PC's relay reads (C416 A — Hugo, 8 Dec 2026
+ * at 22:42: « je peux toujours pas change l'audio de langue sur telephone? »).
+ * The phone's browser lists none of a file's tracks: it asks the PC, whose
+ * relay then gives it this one track only.
+ */
+export interface AudioRelayAudioTrack {
+    /** Its place among the film's sound tracks (`-map 0:a:<index>`). */
+    index: number;
+    /** The language as the file names it (`fre`, `eng`), or '' when none. */
+    language: string;
+    /** The track's own title (`VFF`, `Commentaires`), or '' when none. */
+    title: string;
+}
+
+/** What the PC's listing read of a film, without opening a relay (C416 A). */
+export interface AudioRelayFilmTracks {
+    /** Every sound track, in the file's order; empty when it read none. */
+    audioTracks: AudioRelayAudioTrack[];
+    /**
+     * 3R-TEL-SOUS-TITRES-EMBLEE-F5: its text subtitle tracks, by the same
+     * reading — the phone's ⚙ lists them before any relay. Absent: unread.
+     */
+    subtitleTracks?: AudioRelaySubtitleTrack[];
+}
+
+/** One subtitle line, on the FILM's clock: seconds from the film's start. */
+export interface AudioRelaySubtitleCue {
+    /** The `index` of its {@link AudioRelaySubtitleTrack}. */
+    track: number;
+    startSeconds: number;
+    endSeconds: number;
+    text: string;
+}
+
+/** What the relay read of the film's subtitles since `after`. */
+export interface AudioRelaySubtitlesUpdate {
+    /** Null while they are not known yet (the track listing has not run). */
+    tracks: AudioRelaySubtitleTrack[] | null;
+    /** The lines received since `after`, in the order they came. */
+    cues: AudioRelaySubtitleCue[];
+    /** To pass back as `after` on the next read. */
+    next: number;
+}
+
 export interface VodSourceProbeResult {
     status: VodSourceProbeStatus;
     /** HTTP status when one was actually received; 0 when none was. */
@@ -110,6 +200,11 @@ export interface VodSourceProbeResult {
     probedAt?: string;
     /** A 2xx ranged GET whose body ended before a byte (C72 A, « muet »). */
     emptyBody?: boolean;
+    /**
+     * With « unknown » only: the server let no connection in
+     * (3R-PC-REPRENDRE-CONTENEUR-F5) — the provider is down, not the title.
+     */
+    unreachable?: true;
 }
 
 /**

@@ -223,13 +223,6 @@ function sqliteTimestampAt(offsetSeconds: number): string {
 
 export type LargeLibraryPlaylistKind = 'm3u' | 'stalker' | 'xtream';
 
-export interface LargeLibraryPlaylistRow {
-    readonly id: string;
-    readonly kind: LargeLibraryPlaylistKind;
-    /** The row's columns, as `buildPlaylistRow` of the app would project them. */
-    readonly document: Record<string, unknown>;
-}
-
 export function xtreamPlaylistId(portal: number): string {
     return `large-xtream-${String(portal).padStart(3, '0')}`;
 }

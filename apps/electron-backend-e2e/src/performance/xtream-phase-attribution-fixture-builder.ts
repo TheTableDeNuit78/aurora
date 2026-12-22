@@ -94,7 +94,10 @@ export function createXtreamFixtureInventoryBuilder(): XtreamFixtureInventoryBui
         },
         capture(scenarioId, ipcSpans, paint = cursor + 2) {
             return {
-                backgroundSearchMarkerObserved: false,
+                // As the capture derives it (xtream-iteration-assembly-phases).
+                backgroundSearchMarkerObserved: events.some(
+                    ({ phase }) => phase === PHASE.STORE_SEARCH_RESULTS
+                ),
                 events,
                 ipcSpans,
                 operationStartEpochMs: 100,

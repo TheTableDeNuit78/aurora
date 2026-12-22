@@ -443,6 +443,18 @@ export class HostConnectivityGuard {
     }
 
     /**
+     * {@link reset} for every endpoint on record at once: the device's own
+     * network came back, so what was recorded while it was down said nothing
+     * about the hosts — and requests still in flight from then are discarded
+     * too (3R-PC-BANDEAU-HORS-LIGNE-F5).
+     */
+    resetAll(): void {
+        for (const endpoint of [...this.states.keys()]) {
+            this.reset(endpoint);
+        }
+    }
+
+    /**
      * A token for a request that must NOT be policed or counted, but whose
      * success still clears the record.
      *

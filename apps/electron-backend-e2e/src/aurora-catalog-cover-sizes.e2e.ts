@@ -7,6 +7,7 @@ import {
     openSettings,
     openSettingsSection,
     resetMockServers,
+    saveSettings,
     test,
     waitForXtreamWorkspaceReady,
 } from './electron-test-fixtures';
@@ -32,8 +33,234 @@ const railWidth = (page: Page) =>
             .trim()
     );
 
+/**
+ * C123 2: the title at the top — the first card whose bottom passes under
+ * the bar and the header (the grid's `scroll-padding-top` and the cards'
+ * `scroll-margin-top`, where focus scrolling stops a card) —; the kept
+ * card: in that card's row (fewer columns move it along its row), its top
+ * on that line (±2px, and its px from it), wholly in sight under the
+ * sticky header; and whether that line is the header's real bottom (a fixed
+ * 72px left the top row's first pixels under a header grown a row).
+ */
+const titleAtTop = (grid: Locator, kept: string | undefined) =>
+    grid.evaluate((host, keptKey) => {
+        const cards = [
+            ...host.querySelectorAll<HTMLElement>(
+                ':scope > .grid-list__grid > mat-card'
+            ),
+        ];
+        // The bar (the grid's padding), then the header (each card's margin,
+        // 4-FILMS-TAB-EN-TETE-SAUTE-F4).
+        const margin = cards[0]
+            ? Number.parseFloat(getComputedStyle(cards[0]).scrollMarginTop) || 0
+            : 0;
+        const line =
+            host.getBoundingClientRect().top +
+            host.clientTop +
+            (Number.parseFloat(getComputedStyle(host).scrollPaddingTop) || 0) +
+            margin;
+        const first = cards.find(
+            (candidate) => candidate.getBoundingClientRect().bottom > line + 1
+        );
+        const card = cards.find(
+            (candidate) => candidate.dataset['catalogFocusKey'] === keptKey
+        );
+        const header = host
+            .querySelector('.catalog-showcase-header')
+            ?.getBoundingClientRect();
+        const top = card?.getBoundingClientRect().top ?? Number.NaN;
+        const firstTop = first?.getBoundingClientRect().top ?? Number.NaN;
+        return {
+            key: first?.dataset['catalogFocusKey'] ?? null,
+            inTopRow: Math.abs(top - firstTop) < 8,
+            onLine: Math.abs(top - line) <= 2,
+            fromLine: top - line,
+            inSight: !header || top >= header.bottom - 1,
+            lineUnderHeader: !header || Math.abs(line - header.bottom) <= 1,
+        };
+    }, kept);
+
+const frames = (page: Page) =>
+    page.evaluate(
+        () =>
+            new Promise<void>((done) =>
+                requestAnimationFrame(() => requestAnimationFrame(() => done()))
+            )
+    );
+
+const coverSizeOnPage = (page: Page) =>
+    page.evaluate(() => document.documentElement.dataset['coverSize']);
+
+/**
+ * 150 cards in Films: 50 first, 50 more near the end, so the smallest covers
+ * still scroll far enough to bring the title back, and a 4th row stands under
+ * the header with the page still scrolling past it.
+ */
+async function load150Cards(grid: Locator): Promise<void> {
+    await expect(grid.locator('mat-card').first()).toBeVisible({
+        timeout: 30_000,
+    });
+    await expect
+        .poll(
+            async () => {
+                await grid.evaluate((host) =>
+                    host.scrollTo({ top: host.scrollHeight })
+                );
+                return grid.locator('mat-card').count();
+            },
+            { timeout: 30_000 }
+        )
+        .toBeGreaterThanOrEqual(150);
+}
+
+/**
+ * The first card of that row, 40px of it hidden under the header, its
+ * title still the one at the top: its key and the row's columns. Reached as
+ * a hand does, near it first: the rows above are drawn there, their guessed
+ * height gone, before the place is read. With `untilScrollEnd`, once that
+ * scroll has ended — where the page notes the title at its top
+ * (4-12-RETOUR-REGLAGES-F4) —, or 5s without it.
+ */
+const halfHideRow = (grid: Locator, row: number, untilScrollEnd = false) =>
+    grid.evaluate(
+        async (host, { rowsAbove, waitForEnd }) => {
+            const cards = [
+                ...host.querySelectorAll<HTMLElement>(
+                    ':scope > .grid-list__grid > mat-card'
+                ),
+            ];
+            // The bar (the grid's padding), then the header (each card's
+            // margin, 4-FILMS-TAB-EN-TETE-SAUTE-F4).
+            const line =
+                host.getBoundingClientRect().top +
+                host.clientTop +
+                (Number.parseFloat(getComputedStyle(host).scrollPaddingTop) ||
+                    0) +
+                (Number.parseFloat(
+                    getComputedStyle(cards[0]).scrollMarginTop
+                ) || 0);
+            const firstTop = cards[0].getBoundingClientRect().top;
+            const columns = cards.filter(
+                (card) =>
+                    Math.abs(card.getBoundingClientRect().top - firstTop) < 1
+            ).length;
+            const card = cards[rowsAbove * columns];
+            // `above` px of the card over the line; whether the scroll ended.
+            const scrollTo = (above: number, within: number) =>
+                new Promise<boolean>((done) => {
+                    host.addEventListener('scrollend', () => done(true), {
+                        once: true,
+                    });
+                    setTimeout(() => done(false), within);
+                    host.scrollTop +=
+                        card.getBoundingClientRect().top - line + above;
+                });
+            await scrollTo(-200, 1_000);
+            await new Promise((done) =>
+                requestAnimationFrame(() => requestAnimationFrame(done))
+            );
+            const ended = scrollTo(40, 5_000);
+            return {
+                key: card.dataset['catalogFocusKey'],
+                columns,
+                scrollEnded: waitForEnd && (await ended),
+            };
+        },
+        { rowsAbove: row - 1, waitForEnd: untilScrollEnd }
+    );
+
+/**
+ * A click where the button is drawn, as a hand does. Playwright's click()
+ * first scrolls its target into view, and a button of the sticky header lay
+ * under the grid's scroll-padding: that scroll moved the grid 421px before
+ * the click ever came (4-12, 12 Dec 2026), never what the mouse does. The
+ * padding is the bar's alone since (4-FILMS-TAB-EN-TETE-SAUTE-F4), the hand's
+ * click stays the honest one.
+ */
+async function clickWhereDrawn(page: Page, target: Locator) {
+    const { x, y, width, height } = await box(target);
+    const point = { x: x + width / 2, y: y + height / 2 };
+    expect(
+        await target.evaluate(
+            (element, at) =>
+                element.contains(document.elementFromPoint(at.x, at.y)),
+            point
+        )
+    ).toBe(true);
+    await page.mouse.click(point.x, point.y);
+}
+
+// ---------------------------------------------------------------------------
+// 4-FILMS-TAB-EN-TETE-SAUTE-F4 (seen on 12 Dec 2026 while proving C123 2):
+// Films' sticky header lives inside the scrolling grid, under the bar. The
+// grid padded both out of focus scrolling (`scroll-padding-top`), so the
+// header's own buttons counted as hidden: Tab from one cover size to the next
+// scrolled the grid 421px, and a card focused under the header stopped 9.8px
+// behind it. Now the grid pads the bar alone and each card keeps the header's
+// height as its own `scroll-margin-top`: the page gives it
+// (`--grid-list-card-scroll-margin`, `category-showcase.scss`), the grid's own
+// stylesheet applies it (`grid-list.component.scss`) — a page's encapsulated
+// selector never reaches the grid's cards.
+// ---------------------------------------------------------------------------
+
+const CARDS = ':scope > .grid-list__grid > mat-card';
+
+/** The grid's scroll offset and the sticky header's bottom, in px. */
+const place = (grid: Locator) =>
+    grid.evaluate((host) => {
+        const header = host.querySelector<HTMLElement>(
+            '.catalog-showcase-header'
+        );
+        return {
+            scrollTop: host.scrollTop,
+            headerBottom: header ? header.getBoundingClientRect().bottom : null,
+        };
+    });
+
+/**
+ * Ten drawn frames, not a guessed time: a focus scroll lands before the next
+ * one, a smooth one moves from it — either way, ten frames on it shows.
+ */
+const tenFrames = (page: Page) =>
+    page.evaluate(
+        () =>
+            new Promise<void>((done) => {
+                let left = 10;
+                const next = () => {
+                    left -= 1;
+                    if (left > 0) requestAnimationFrame(next);
+                    else done();
+                };
+                requestAnimationFrame(next);
+            })
+    );
+
+/**
+ * The first card of the 4th row 40px under the header's bottom. Twice: from
+ * the top of the page the header is not stuck yet, the first pass sticks it.
+ */
+const halfHideFourthRow = (grid: Locator) =>
+    grid.evaluate((host, selector) => {
+        const cards = [...host.querySelectorAll<HTMLElement>(selector)];
+        const firstTop = cards[0].getBoundingClientRect().top;
+        const columns = cards.filter(
+            (card) => Math.abs(card.getBoundingClientRect().top - firstTop) < 1
+        ).length;
+        const card = cards[3 * columns];
+        for (let pass = 0; pass < 2; pass++) {
+            const header = host.querySelector<HTMLElement>(
+                '.catalog-showcase-header'
+            );
+            const line = header
+                ? header.getBoundingClientRect().bottom
+                : host.getBoundingClientRect().top;
+            host.scrollTop += card.getBoundingClientRect().top - line + 40;
+        }
+        return host.scrollTop;
+    }, CARDS);
+
 test.describe('The cover sizes of Films and Series (C61 2 B)', () => {
-    test('sizes the Films covers from the toolbar, Settings showing the same size', async ({
+    test('sizes the Films covers from the toolbar and from Settings, the title at the top kept (C123 2), Tab never scrolling', async ({
         dataDir,
         request,
     }) => {
@@ -125,6 +352,235 @@ test.describe('The cover sizes of Films and Series (C61 2 B)', () => {
             await expect(page.getByTestId('cover-size-xsmall')).toContainText(
                 'Extra small'
             );
+
+            // C123 2 (Hugo, 24 Nov 2026: « deux oui »): a new size keeps the same
+            // title at the top — the first card under the bar and the header, even
+            // half hidden there —, its row brought back under them, as the old
+            // Aurora's grid did (D1207). At the top of the page nothing moves.
+            await test.step('a size chosen on the page keeps the same title at the top (C123 2)', async () => {
+                await page.getByTestId('bar-tab-movies').click();
+                await expect(page).toHaveURL(/\/vod/);
+                await medium.click();
+                await expect(medium).toHaveAttribute('aria-pressed', 'true');
+                await load150Cards(grid);
+                // Medium covers: the first card of the 4th row, 40px of it
+                // hidden under the header, its title still the one at the top.
+                const anchor = await halfHideRow(grid, 4);
+                expect(anchor.columns).toBeGreaterThan(2);
+                await frames(page);
+                expect(await titleAtTop(grid, anchor.key)).toMatchObject({
+                    key: anchor.key,
+                    onLine: false,
+                    lineUnderHeader: true,
+                });
+
+                // Bigger, then the smallest: the same title in the top row (not
+                // always its first: the columns change), that row back under the
+                // header, still there two frames later.
+                const kept = {
+                    inTopRow: true,
+                    onLine: true,
+                    inSight: true,
+                    lineUnderHeader: true,
+                };
+                for (const size of ['large', 'xsmall'] as const) {
+                    await clickWhereDrawn(
+                        page,
+                        page.getByTestId(`catalog-size-${size}`)
+                    );
+                    await expect.poll(() => coverSizeOnPage(page)).toBe(size);
+                    // The pictures, before the verdict: the large one is the
+                    // case's (C123 2).
+                    await frames(page);
+                    await page.screenshot({
+                        path: test.info().outputPath(`taille-${size}.png`),
+                    });
+                    await expect
+                        .poll(() => titleAtTop(grid, anchor.key))
+                        .toMatchObject(kept);
+                    await frames(page);
+                    expect(await titleAtTop(grid, anchor.key)).toMatchObject(
+                        kept
+                    );
+                }
+
+                // At the top of the page, nothing moves.
+                await grid.evaluate((host) =>
+                    host.scrollTo({ top: 0, behavior: 'instant' })
+                );
+                await frames(page);
+                await clickWhereDrawn(
+                    page,
+                    page.getByTestId('catalog-size-medium')
+                );
+                await expect.poll(() => coverSizeOnPage(page)).toBe('medium');
+                await frames(page);
+                expect(await grid.evaluate((host) => host.scrollTop)).toBe(0);
+            });
+
+            // 4-12-RETOUR-REGLAGES-F4 (C123 2, its rest): the size changed in
+            // Settings, the way back to Films brings the same title to the top; the
+            // same size, the same spot. Deep in the list, the 12th row
+            // (3R-TAILLE-REGLAGES-RETOUR-UNE-RANGEE-TROP-BAS-F5): the rows near the
+            // top are drawn as the page opens, those further down count for a guess
+            // until then, and pushed the title a row down with large covers.
+            await test.step('a size chosen in Settings keeps it too, on the way back (C123 2)', async () => {
+                await load150Cards(grid);
+                await expect(medium).toHaveAttribute('aria-pressed', 'true');
+                const anchor = await halfHideRow(grid, 12, true);
+                expect(anchor.columns).toBeGreaterThan(2);
+                // The page notes the title at its top once a scroll has ended.
+                expect(anchor.scrollEnded, 'the scroll ended').toBe(true);
+                // The title's place, not the px of the scroll: the rows far above,
+                // drawn or not, change the px and never what is on screen.
+                const before = (await titleAtTop(grid, anchor.key)).fromLine;
+                expect(Math.abs(before + 40)).toBeLessThanOrEqual(2);
+
+                // The same size: the title at the very place it was.
+                await openSettings(page);
+                await page.getByTestId('bar-tab-movies').click();
+                await expect(page).toHaveURL(/\/vod/);
+                await expect
+                    .poll(
+                        async () =>
+                            Math.abs(
+                                (await titleAtTop(grid, anchor.key)).fromLine -
+                                    before
+                            ),
+                        { message: 'the same size: the same spot' }
+                    )
+                    .toBeLessThanOrEqual(2);
+                expect(await titleAtTop(grid, anchor.key)).toMatchObject({
+                    key: anchor.key,
+                    onLine: false,
+                    lineUnderHeader: true,
+                });
+                await frames(page);
+                await frames(page);
+
+                // Large covers chosen and saved in Settings, then back, then
+                // small ones: that title in the top row (not always its first:
+                // the columns change), the row under the header, and still there
+                // once the rows above are drawn.
+                const kept = {
+                    inTopRow: true,
+                    onLine: true,
+                    inSight: true,
+                    lineUnderHeader: true,
+                };
+                for (const size of ['large', 'small'] as const) {
+                    await openSettings(page);
+                    await openSettingsSection(page, 'appearance');
+                    await page.getByTestId(`cover-size-${size}`).click();
+                    await saveSettings(page);
+                    await page.getByTestId('bar-tab-movies').click();
+                    await expect(page).toHaveURL(/\/vod/);
+                    await expect.poll(() => coverSizeOnPage(page)).toBe(size);
+                    // The case's picture, before the verdict.
+                    await frames(page);
+                    await frames(page);
+                    await page.screenshot({
+                        path: test
+                            .info()
+                            .outputPath(`retour-reglages-${size}.png`),
+                    });
+                    await expect
+                        .poll(() => titleAtTop(grid, anchor.key), {
+                            message: `${size} covers from Settings: the same title at the top`,
+                        })
+                        .toMatchObject(kept);
+                    await frames(page);
+                    await frames(page);
+                    expect(await titleAtTop(grid, anchor.key)).toMatchObject(
+                        kept
+                    );
+                }
+            });
+
+            // 4-FILMS-TAB-EN-TETE-SAUTE-F4, the keyboard last: it leaves a card
+            // focused.
+            await load150Cards(grid);
+            await grid.evaluate((host) => host.scrollTo({ top: 0 }));
+            // Medium covers, chosen at the top of the page.
+            await page.getByTestId('catalog-size-medium').click();
+            await expect
+                .poll(() =>
+                    page.evaluate(
+                        () => document.documentElement.dataset['coverSize']
+                    )
+                )
+                .toBe('medium');
+
+            await test.step('Tab from medium to large: the grid stays put', async () => {
+                await page.getByTestId('catalog-size-medium').focus();
+                const before = await halfHideFourthRow(grid);
+                await page.keyboard.press('Tab');
+                await expect(
+                    page.getByTestId('catalog-size-large')
+                ).toBeFocused();
+                // The old padding scrolled 421px here, to the header's place
+                // in the page.
+                await tenFrames(page);
+                // The case's picture, before the verdict: the jump shows on
+                // the old code too.
+                await page.screenshot({
+                    path: test.info().outputPath('apres-tab.png'),
+                });
+                expect(
+                    Math.abs((await place(grid)).scrollTop - before)
+                ).toBeLessThanOrEqual(1);
+            });
+
+            await test.step('a card cut by the header, focused, stops right under it', async () => {
+                await halfHideFourthRow(grid);
+                const result = await grid.evaluate((host, selector) => {
+                    const header = host.querySelector<HTMLElement>(
+                        '.catalog-showcase-header'
+                    );
+                    const line = header
+                        ? header.getBoundingClientRect().bottom
+                        : host.getBoundingClientRect().top;
+                    const card = [
+                        ...host.querySelectorAll<HTMLElement>(selector),
+                    ].find(
+                        (candidate) =>
+                            candidate.getBoundingClientRect().top < line &&
+                            candidate.getBoundingClientRect().bottom > line
+                    );
+                    if (!card) return null;
+                    card.focus();
+                    return {
+                        focused: document.activeElement === card,
+                        top: card.getBoundingClientRect().top,
+                        headerBottom: header
+                            ? header.getBoundingClientRect().bottom
+                            : null,
+                    };
+                }, CARDS);
+                expect(result).not.toBeNull();
+                const { focused, top, headerBottom } = result as NonNullable<
+                    typeof result
+                >;
+                expect(focused).toBe(true);
+                expect(headerBottom).not.toBeNull();
+                // Never behind the header (it was 9.8px under it), and not
+                // pushed further than its own margin asks.
+                expect(top).toBeGreaterThanOrEqual(
+                    (headerBottom as number) - 1
+                );
+                expect(top).toBeLessThanOrEqual((headerBottom as number) + 2);
+            });
+
+            await test.step('at the top of the page, Tab scrolls nothing either', async () => {
+                await grid.evaluate((host) => host.scrollTo({ top: 0 }));
+                await page.getByTestId('catalog-size-medium').focus();
+                await page.keyboard.press('Tab');
+                await expect(
+                    page.getByTestId('catalog-size-large')
+                ).toBeFocused();
+                await tenFrames(page);
+                expect((await place(grid)).scrollTop).toBe(0);
+            });
         } finally {
             await closeElectronApp(app);
         }

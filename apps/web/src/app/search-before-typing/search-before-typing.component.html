@@ -30,7 +30,7 @@
                             class="recente__horloge"
                             aria-hidden="true"
                             svgIcon="schedule"
-                        />{{ term }}
+                        /><span class="recente__mot">{{ term }}</span>
                     </button>
                     <button
                         type="button"
@@ -40,6 +40,75 @@
                             keys + '.RECENT_REMOVE' | translate: { term }
                         "
                         (click)="recent.remove(term)"
+                    >
+                        <mat-icon aria-hidden="true" svgIcon="close" />
+                    </button>
+                </li>
+            }
+        </ul>
+    </section>
+}
+
+<!-- Idea 15 « Tu attends »: the searches he asked to be told about. -->
+@if (waitedLines().length > 0) {
+    <section
+        class="bloc bloc--attendus"
+        data-test-id="search-waited"
+        aria-labelledby="search-waited-title"
+    >
+        <div class="rang">
+            <span class="point point--attendus" aria-hidden="true"></span>
+            <h3 id="search-waited-title">
+                {{ waitKeys + '.TITLE' | translate }}
+            </h3>
+        </div>
+        <ul class="attendus">
+            @for (search of waitedLines(); track search.term) {
+                <li
+                    class="attendu"
+                    data-test-id="search-waited-row"
+                    [class.attendu--arrive]="!!search.arrived"
+                >
+                    <button
+                        type="button"
+                        class="attendu__terme"
+                        data-test-id="search-waited-open"
+                        (click)="openWaited(search)"
+                    >
+                        @if (search.arrived; as arrival) {
+                            <span
+                                class="attendu__badge"
+                                data-test-id="search-waited-arrived"
+                                >{{
+                                    waitKeys + '.ARRIVED_BADGE' | translate
+                                }}</span>&ngsp;<span class="attendu__mot">{{
+                                arrival.title
+                            }}</span>
+                        } @else {
+                            <mat-icon
+                                class="recente__horloge"
+                                aria-hidden="true"
+                                svgIcon="schedule"
+                            /><span class="attendu__mot">{{
+                                waitKeys + '.TERM'
+                                    | translate: { term: search.term }
+                            }}</span
+                            >&ngsp;<span class="petit attendu__depuis">{{
+                                waitKeys + '.SINCE'
+                                    | translate: { day: waitedSince(search) }
+                            }}</span>
+                        }
+                    </button>
+                    <button
+                        type="button"
+                        class="recente__x"
+                        data-test-id="search-waited-remove"
+                        [attr.aria-label]="
+                            waitKeys + '.STOP_LABEL'
+                                | translate: { term: search.term }
+                        "
+                        [attr.title]="waitKeys + '.STOP' | translate"
+                        (click)="waited.stop(search.playlistId, search.term)"
                     >
                         <mat-icon aria-hidden="true" svgIcon="close" />
                     </button>
