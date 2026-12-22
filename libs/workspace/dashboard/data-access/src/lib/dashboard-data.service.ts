@@ -83,7 +83,9 @@ import {
     toTimestamp,
 } from './dashboard-mappers';
 import {
+    ClickedStars,
     COLLECTION_VIEW_STATE_KEY,
+    noteCollectionWrite,
     PORTAL_PLAYBACK_POSITIONS,
     WorkspaceNavigationTarget,
 } from '@iptvnator/portal/shared/util';
@@ -734,7 +736,9 @@ export class DashboardDataService {
                 if (shared) this.homeHiddenMarks.set(shared);
             });
         });
-        const refreshFavorites = () => void this.reloadGlobalFavorites();
+        const refreshFavorites = () => {
+            this.favoritesReload = this.reloadGlobalFavorites();
+        };
         window.addEventListener(
             'iptvnator-favorites-changed',
             refreshFavorites
@@ -1345,14 +1349,17 @@ export class DashboardDataService {
         );
     }
 
+    /** Throws when the database refuses: the page says so, the card stays. */
     private async removeXtreamRecentEntry(
         item: GlobalRecentItem
     ): Promise<void> {
         if (this.hasPortalActivityStorage) {
-            await this.dbService.removeRecentItem(
+            const saved = await this.dbService.removeRecentItem(
                 item.id as number,
                 item.playlist_id
             );
+            if (!saved) throw new Error('The history could not be saved');
+            noteCollectionWrite('recent');
         } else {
             await this.xtreamDataSource.removeRecentItem(
                 {
@@ -1417,9 +1424,15 @@ export class DashboardDataService {
      * — the showcase's and each poster's (4-7) — reads its state here at
      * once, rather than walking the whole list for every card.
      */
-    readonly xtreamFavoriteKeys = computed<ReadonlySet<string>>(
-        () => new Set(this.xtreamGlobalFavorites().map(xtreamFavoriteKey))
+    readonly xtreamFavoriteKeys = computed<ReadonlySet<string>>(() =>
+        this.clickedStars.over(
+            new Set(this.xtreamGlobalFavorites().map(xtreamFavoriteKey))
+        )
     );
+    private readonly clickedStars = new ClickedStars();
+    /** The star being written; the next click waits for it. */
+    private starWriting: Promise<void> = Promise.resolve();
+    private favoritesReload: Promise<void> = Promise.resolve();
 
     /**
      * Whether an Xtream film or series is among the saved favorites, read
@@ -1439,6 +1452,9 @@ export class DashboardDataService {
      * the same data source call. Every open view hears of the change; this
      * one reloads its favorites on it. Resolves with the new status, or the
      * shown one when nothing could be written, with the detail page's toast.
+     * The star itself turns at the click and stays so until the favorites are
+     * read again (5-GESTES-F1); a double click gives on then off, never the
+     * same write twice.
      */
     async toggleXtreamFavorite(item: PortalActivityItem): Promise<boolean> {
         const shown = this.isXtreamFavorite(item);
@@ -1454,7 +1470,12 @@ export class DashboardDataService {
             return shown;
         }
         const type = item.type;
+        const over = this.clickedStars.click(xtreamFavoriteKey(item), !shown);
+        const previous = this.starWriting;
+        let release: () => void = () => undefined;
+        this.starWriting = new Promise((resolve) => (release = resolve));
         try {
+            await previous;
             const sqlite = this.runtime.supportsXtreamSqliteDataSource;
             const content = await this.xtreamDataSource.getContentByXtreamId(
                 xtreamId,
@@ -1480,8 +1501,10 @@ export class DashboardDataService {
                 );
             }
             window.dispatchEvent(new Event('iptvnator-favorites-changed'));
+            void this.favoritesReload.finally(over);
             return !saved;
         } catch (err) {
+            over();
             console.warn('[DashboardData] Failed to toggle a favorite', err);
             void this.snackBar.open(
                 this.translate.instant('PORTALS.FAVORITE_SAVE_FAILED'),
@@ -1489,6 +1512,8 @@ export class DashboardDataService {
                 { duration: 6000 }
             );
             return shown;
+        } finally {
+            release();
         }
     }
 

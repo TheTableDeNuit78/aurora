@@ -178,8 +178,11 @@
                         </h4>
                         <p>
                             {{
-                                'SETTINGS.FULLSCREEN_CHANNEL_PANEL_DESCRIPTION'
-                                    | translate
+                                phone()
+                                    ? ('SETTINGS.FULLSCREEN_CHANNEL_PANEL_DESCRIPTION_PHONE'
+                                      | translate)
+                                    : ('SETTINGS.FULLSCREEN_CHANNEL_PANEL_DESCRIPTION'
+                                      | translate)
                             }}
                         </p>
                     </div>

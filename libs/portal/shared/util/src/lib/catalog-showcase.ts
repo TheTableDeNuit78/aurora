@@ -43,8 +43,8 @@ export type CatalogShowcaseInputs = {
     readonly playlistId: string;
     readonly contentType: 'vod' | 'series';
     /**
-     * Changes when the page's catalogue may have changed (the cards it has
-     * loaded): the showcase reads its titles again while it lacks some.
+     * Changes with the page's catalogue (`catalogTitles` of its facade), not
+     * with a sort or a page more: the showcase reads its titles again.
      */
     readonly revision: number;
     /**

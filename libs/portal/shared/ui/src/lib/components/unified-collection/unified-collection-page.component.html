@@ -1,10 +1,18 @@
 <ng-content select="ng-template[unifiedCollectionDetail]"></ng-content>
 
-@if (detailContext(); as detailContext) {
-    <ng-container
-        [ngTemplateOutlet]="detailTemplate()?.templateRef ?? null"
-        [ngTemplateOutletContext]="detailContext"
-    />
+<!-- The open title, and the one kept off the page while its player goes on
+     small (unified-collection-sheet-aside.ts). -->
+@for (sheet of detailSheets(); track sheet.key) {
+    <div class="collection-sheet" [appCollectionSheetAside]="sheet.aside">
+        <ng-container
+            [ngTemplateOutlet]="detailTemplate()?.templateRef ?? null"
+            [ngTemplateOutletContext]="sheet.context"
+        />
+    </div>
+}
+
+@if (detailContext()) {
+    <!-- The open title stands in place of all that follows. -->
 } @else if (isDetailPending()) {
     <app-portal-detail-shell [isLoading]="true" [backAvailable]="false" />
 } @else if (isLoading() && isFirstLoad()) {
@@ -392,7 +400,7 @@
                             [mode]="mode()"
                             [searchTerm]="workspaceSearchTerm()"
                             [autoOpenItem]="pendingAutoOpenLiveItem()"
-                            [favoriteUids]="favoriteUidSet()"
+                            [favoriteUids]="shownHearts()"
                             [sortMode]="favoritesSort.mode()"
                             [isSidebarCollapsed]="isSidebarCollapsed()"
                             [reloading]="showReloadIndicator()"
@@ -658,7 +666,7 @@
                 type="text"
                 [placeholder]="'WORKSPACE.HISTORY.FILTER' | translate"
                 [attr.aria-label]="'WORKSPACE.HISTORY.FILTER' | translate"
-                [value]="workspaceSearchTerm()"
+                [value]="listSearch?.query() ?? workspaceSearchTerm()"
                 (input)="favorites.filter($any($event.target).value)"
             />
         </div>

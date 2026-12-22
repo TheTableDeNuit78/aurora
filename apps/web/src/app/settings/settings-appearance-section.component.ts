@@ -30,7 +30,7 @@ import {
     RadioGroupDirective,
     RadioOptionDirective,
 } from '@iptvnator/ui/components/radio-group';
-import { touchPhone } from '@iptvnator/workspace/shell/util';
+import { fingerPhone, touchPhone } from '@iptvnator/workspace/shell/util';
 import { CoverSizeOption } from './settings.models';
 import { markSectionForCheckOnFormEvents } from './settings-section-form-render';
 import { SettingChangedDirective } from './setting-changed.directive';
@@ -97,6 +97,12 @@ export class SettingsAppearanceSectionComponent {
      * bar keeps the mock-up's four screens: no order to choose there.
      */
     readonly phone = touchPhone();
+    /**
+     * That phone without a stylus nor a mouse: the titles always stay under
+     * the covers there (`CoverTitlesService`), so their switch would change
+     * nothing (Hugo, 7 Dec 2026 at 21:36, #2188; choice C395 c).
+     */
+    readonly fingerPhone = fingerPhone();
 
     constructor() {
         markSectionForCheckOnFormEvents(this.form);

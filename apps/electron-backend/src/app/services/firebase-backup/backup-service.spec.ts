@@ -229,6 +229,8 @@ describe('FirebaseBackupService', () => {
         expect(service.status()).toMatchObject({
             configured: true,
             state: 'ready',
+            // What the page reloads its open catalogs on.
+            lastReadBackAt: expect.any(Number),
         });
     });
 

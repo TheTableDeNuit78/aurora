@@ -60,6 +60,11 @@ describe('XtreamCatalogFacadeService', () => {
     const positionsPlaylistId = signal<string | null>(null);
     const currentPlaylist = signal<XtreamPlaylistData | null>(PLAYLIST_ONE);
     const mergeDuplicatesState = signal({ vod: false, series: false });
+    const visibleTitles = {
+        live: [{ xtream_id: 3 }],
+        vod: [{ xtream_id: 1 }],
+        series: [{ xtream_id: 7 }],
+    };
 
     const xtreamStore = {
         selectedContentType: contentType,
@@ -67,6 +72,8 @@ describe('XtreamCatalogFacadeService', () => {
         selectedCategoryId,
         getPaginatedContent: paginatedContent,
         selectItemsFromSelectedCategory: selectedCategoryItems,
+        getVisibleContentByType: () => (type: keyof typeof visibleTitles) =>
+            visibleTitles[type],
         selectedItem,
         hasMoreContent,
         isPaginatedContentLoading,
@@ -261,6 +268,14 @@ describe('XtreamCatalogFacadeService', () => {
         ]);
         expect(service.hasMore()).toBe(true);
         expect(service.categoryItemCount()).toBe(3);
+    });
+
+    // 5-FILMS-F3: the very array the store keeps, by which the showcase knows
+    // that the catalogue changed.
+    it("hands the page the account's titles of the screen shown", () => {
+        expect(service.catalogTitles()).toBe(visibleTitles.vod);
+        contentType.set('series');
+        expect(service.catalogTitles()).toBe(visibleTitles.series);
     });
 
     it('delegates loadMore and the scroll-position handoff to the store', () => {

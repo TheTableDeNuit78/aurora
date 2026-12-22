@@ -22,8 +22,6 @@ type Bridge =
           >
       >
     | undefined;
-/** The main process's answer when the app asks its state. */
-type Answer = () => Promise<FirebaseBackupStatus>;
 const host = window as unknown as { electron?: Bridge };
 /** Lets the reloads' promise chains run. */
 const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
@@ -45,8 +43,11 @@ function status(
     };
 }
 
-/** The end of a read-back that worked: it sets the last success. */
-const worked = (at = 1_000) => status('ready', null, at);
+/** The end of a read-back that worked: the engine dates it. */
+const worked = (at = 1_000): FirebaseBackupStatus => ({
+    ...status('ready', null, at),
+    lastReadBackAt: at,
+});
 
 function openCatalog(): jest.Mocked<XtreamOpenCatalog> {
     return {
@@ -66,36 +67,6 @@ function held(): { promise: Promise<void>; release: () => void } {
         release = () => resolve();
     });
     return { promise, release };
-}
-
-/**
- * Follows a promise and each promise chained on it: `unheld()` counts those
- * that rejected with nothing chained after them, what Node reports as an
- * unhandled rejection (jest's sandbox keeps the test's
- * `process.on('unhandledRejection')` from ever hearing it).
- */
-function followed<T>(start: Promise<T>): {
-    promise: Promise<T>;
-    unheld: () => number;
-} {
-    const ends = new Set<Promise<unknown>>();
-    const rejected = new Set<Promise<unknown>>();
-    const follow = <U>(promise: Promise<U>): Promise<U> => {
-        const then = promise.then.bind(promise);
-        ends.add(promise);
-        then(undefined, () => {
-            rejected.add(promise);
-        });
-        promise.then = ((ok?: unknown, ko?: unknown) => {
-            ends.delete(promise);
-            return follow(then(ok as never, ko as never));
-        }) as unknown as Promise<U>['then'];
-        return promise;
-    };
-    return {
-        promise: follow(start),
-        unheld: () => [...ends].filter((end) => rejected.has(end)).length,
-    };
 }
 
 describe('provideFirebaseRestoreReload (3R-FIREBASE-CATEGORIES-RELUES)', () => {
@@ -121,14 +92,8 @@ describe('provideFirebaseRestoreReload (3R-FIREBASE-CATEGORIES-RELUES)', () => {
     }
 
     /** The desktop app, its bridge listening; the main process at rest. */
-    const start = (
-        catalogs: XtreamOpenCatalog[],
-        answer: Answer = () => Promise.resolve(status('ready'))
-    ) =>
-        startWith(
-            { onFirebaseBackupStatus: listen, firebaseBackupStatus: answer },
-            catalogs
-        );
+    const start = (catalogs: XtreamOpenCatalog[]) =>
+        startWith({ onFirebaseBackupStatus: listen }, catalogs);
 
     /** The main process publishes these states, in order; it fails when the app never listened. */
     async function publish(...states: FirebaseBackupStatus[]): Promise<void> {
@@ -230,7 +195,7 @@ describe('provideFirebaseRestoreReload (3R-FIREBASE-CATEGORIES-RELUES)', () => {
         const catalog = openCatalog();
         start([catalog]);
 
-        await publish(status('sending'), worked());
+        await publish(status('sending'), status('ready', null, 1_000));
 
         expect(catalog.reloadCategories).not.toHaveBeenCalled();
         expect(catalog.reloadCachedContent).not.toHaveBeenCalled();
@@ -333,116 +298,35 @@ describe('provideFirebaseRestoreReload (3R-FIREBASE-CATEGORIES-RELUES)', () => {
         expect(listen).toHaveBeenCalledTimes(1);
     });
 
-    it('reloads once a read-back begun before the listening is over (a window reloaded during one)', async () => {
+    // 5-LANCEMENT-COMPTEURS-REMONTES-F2: the engine dates each read-back, the
+    // page asks nothing at the launch.
+    it('reloads once a read-back begun before the listening is over (a window reloaded during one), its state never asked', async () => {
         const catalog = openCatalog();
-        const { reloadCategories } = catalog;
-        start([catalog], () => Promise.resolve(status('restoring')));
-        await settle();
-
-        await publish(worked());
-
-        expect(reloadCategories).toHaveBeenCalledTimes(1);
-    });
-
-    it('reloads nothing when the state asked at the listening is not a read-back', async () => {
-        const catalog = openCatalog();
-        const { reloadCategories } = catalog;
-        start([catalog], () => Promise.resolve(status('ready', null, 500)));
-        await settle();
-
-        await publish(worked());
-
-        expect(reloadCategories).not.toHaveBeenCalled();
-    });
-
-    it('lets a state pushed before the answer win, so the next end still reloads', async () => {
-        const catalog = openCatalog();
-        const { reloadCategories } = catalog;
-        let answer: (current: FirebaseBackupStatus) => void = () => undefined;
-        start(
-            [catalog],
-            () =>
-                new Promise((resolve) => {
-                    answer = resolve;
-                })
+        const ask = jest.fn<Promise<FirebaseBackupStatus>, []>(() =>
+            Promise.resolve(status('restoring'))
+        );
+        startWith(
+            { onFirebaseBackupStatus: listen, firebaseBackupStatus: ask },
+            [catalog]
         );
 
-        await publish(status('restoring'));
-        answer(status('ready'));
-        await settle();
-        await publish(worked());
+        await publish(worked(Date.now()));
 
-        expect(reloadCategories).toHaveBeenCalledTimes(1);
+        expect(catalog.reloadCategories).toHaveBeenCalledTimes(1);
+        expect(ask).not.toHaveBeenCalled();
     });
 
-    it('lets a state pushed before the answer win the other way too: a late « restoring » answer reloads nothing', async () => {
+    it('reloads nothing for a read-back over before the page (a window reloaded later): its sends say its old date', async () => {
         const catalog = openCatalog();
-        const { reloadCategories } = catalog;
-        let answer: (current: FirebaseBackupStatus) => void = () => undefined;
-        start(
-            [catalog],
-            () =>
-                new Promise((resolve) => {
-                    answer = resolve;
-                })
+        start([catalog]);
+        const before = Date.now() - 60_000;
+
+        await publish(
+            { ...worked(before), state: 'sending' },
+            { ...worked(before), lastSuccessAt: Date.now() }
         );
 
-        await publish(status('ready', null, 1_000));
-        answer(status('restoring', null, 1_000));
-        await settle();
-        await publish(worked(2_000));
-
-        expect(reloadCategories).not.toHaveBeenCalled();
-    });
-
-    it('still listens when the state request fails, its failure held', async () => {
-        const catalog = openCatalog();
-        const asked = followed<FirebaseBackupStatus>(
-            Promise.reject(new Error('no answer'))
-        );
-        start([catalog], () => asked.promise);
-        await settle();
-
-        await publish(status('restoring'), worked());
-
-        expect(catalog.reloadCategories).toHaveBeenCalledTimes(1);
-        expect(asked.unheld()).toBe(0);
-    });
-
-    it('still listens when the main answers nothing (another version), without an unhandled rejection', async () => {
-        const catalog = openCatalog();
-        // A main of another version: no status at all.
-        const asked = followed(
-            Promise.resolve(undefined as unknown as FirebaseBackupStatus)
-        );
-        start([catalog], () => asked.promise);
-        await settle();
-
-        await publish(status('restoring'), worked());
-
-        expect(catalog.reloadCategories).toHaveBeenCalledTimes(1);
-        expect(asked.unheld()).toBe(0);
-    });
-
-    it('starts and still listens when the bridge throws at once when asked its state', async () => {
-        const catalog = openCatalog();
-        const broken: Answer = () => {
-            throw new Error('preload broke');
-        };
-
-        expect(() => start([catalog], broken)).not.toThrow();
-        await publish(status('restoring'), worked());
-
-        expect(catalog.reloadCategories).toHaveBeenCalledTimes(1);
-    });
-
-    it('still listens when the bridge cannot ask the state (an older preload)', async () => {
-        const catalog = openCatalog();
-        startWith({ onFirebaseBackupStatus: listen }, [catalog]);
-
-        await publish(status('restoring'), worked());
-
-        expect(catalog.reloadCategories).toHaveBeenCalledTimes(1);
+        expect(catalog.reloadCategories).not.toHaveBeenCalled();
     });
 
     it('fails a publish when the app never listened, so each « nothing » test proves the listening', async () => {

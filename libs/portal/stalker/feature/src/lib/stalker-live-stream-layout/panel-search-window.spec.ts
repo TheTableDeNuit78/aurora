@@ -17,13 +17,13 @@ function rows(count: number, name: string): Row[] {
 }
 
 describe('PanelSearchWindow', () => {
-    const search = (searched: readonly Row[], term: string) =>
-        searched.filter((row) => row.name.toLowerCase().includes(term));
+    const matches = (row: Row, term: string) =>
+        row.name.toLowerCase().includes(term);
     let window: PanelSearchWindow<Row>;
     let source: Row[];
 
     beforeEach(() => {
-        window = new PanelSearchWindow<Row>(100, search);
+        window = new PanelSearchWindow<Row>(100, matches);
         source = [...rows(250, 'Sports TV'), ...rows(20, 'Radio')];
     });
 
@@ -53,7 +53,7 @@ describe('PanelSearchWindow', () => {
     });
 
     it('memoizes the match list per term and source', () => {
-        const spy = jest.fn(search);
+        const spy = jest.fn(matches);
         window = new PanelSearchWindow<Row>(100, spy);
 
         window.rows('tv', source);

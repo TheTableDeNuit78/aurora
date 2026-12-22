@@ -141,9 +141,13 @@ export async function removeXtreamRecent(
         contentType?: 'live' | 'movie' | 'series';
     }
 ) {
-    await dataSource.removeRecentItem(
-        contentType ? { id: itemId, type: contentType } : itemId,
-        playlistId
-    );
+    try {
+        await dataSource.removeRecentItem(
+            contentType ? { id: itemId, type: contentType } : itemId,
+            playlistId
+        );
+    } catch {
+        // Refused: the list read again still has the row.
+    }
     return loadXtreamRecent(dataSource, playlistId);
 }

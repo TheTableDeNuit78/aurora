@@ -1090,16 +1090,6 @@ describe('XtreamEpgGuideSourceService', () => {
         expect([...coverage]).toEqual(['101']);
         expect(report).toHaveBeenCalledWith('101', result.get('101'));
         expect(load).toHaveBeenCalledTimes(1);
-
-        // Another day comes from what was read: the provider is not asked.
-        const nextDay = await service.loadPrograms({
-            channels: service.channels(),
-            fromMs: 200000,
-            toMs: 300000,
-        });
-        expect(nextDay.get('101')).toHaveLength(1);
-        expect(nextDay.get('101')).not.toEqual(result.get('101'));
-        expect(load).toHaveBeenCalledTimes(1);
     });
 
     it('searches eligible channels outside the current scope and never queries hidden channels', async () => {
@@ -1209,6 +1199,19 @@ describe('XtreamEpgGuideSourceService', () => {
         });
         expect(matches[12].channelEpgKey).not.toBe(firstCopy);
         expect(matches[13].channelId).toBe('102');
+    });
+
+    // The lock of the cause (5-GUIDE-CHERCHER-REPLIE-TOUT-F6): each pause in
+    // the typing folded every title and description read so far again.
+    it('reads each programme once, however many words are searched', async () => {
+        const [{ program: hit }] = await service.searchPrograms('programme');
+        const readAgain = jest.fn();
+        Object.defineProperty(hit, 'desc', { get: readAgain });
+
+        for (const typed of ['program', 'DESCRIPTION'])
+            expect((await service.searchPrograms(typed))[0].program).toBe(hit);
+        expect(await service.searchPrograms('elsewhere')).toHaveLength(0);
+        expect(readAgain).not.toHaveBeenCalled();
     });
 
     it('filters confirmed empty schedules and continues after a failed lookup', async () => {

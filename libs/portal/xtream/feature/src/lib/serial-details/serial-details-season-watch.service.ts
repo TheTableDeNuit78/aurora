@@ -126,6 +126,11 @@ export class SerialDetailsSeasonWatchService {
         );
     }
 
+    /** One episode's mark that could not be written: a film's sentence. */
+    notifyEpisodeFailed(): void {
+        this.notify('XTREAM.MOVIE_WATCH_UPDATE_FAILED');
+    }
+
     private notify(key: string, params?: object): void {
         this.snackBar.open(this.translate.instant(key, params), undefined, {
             duration: 5000,

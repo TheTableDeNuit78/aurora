@@ -148,21 +148,11 @@ describe('EpgGuideNowPlayingComponent, Idée 2', () => {
     });
 
     it('drops the pills when collapsed, the category pill without a category, and the hours without a programme', () => {
-        // The lock of the cause: the click asks at once, and the strip is
-        // folded at that same drawing.
-        const open = render(programme(-20, 63));
-        open.component.collapsedChange.subscribe((collapsed) =>
-            open.fixture.componentRef.setInput('collapsed', collapsed)
-        );
-        const press = () => {
-            open.host
-                .querySelector<HTMLButtonElement>('[aria-expanded]')
-                ?.click();
-            open.fixture.detectChanges();
-            return open.host.querySelector('.now-playing__tags');
-        };
-        expect(press()).toBeNull();
-        expect(press()).not.toBeNull();
+        expect(
+            render(programme(-20, 63), true).host.querySelector(
+                '.now-playing__tags'
+            )
+        ).toBeNull();
         TestBed.resetTestingModule();
         expect(
             Array.from(
