@@ -360,14 +360,7 @@ export class AccountPosterComponent {
         if (!counts) return { value: '…', detail: '' };
         if (counts === 'unknown') return { value: '—', detail: '' };
         if (counts.movies + counts.series + counts.live === 0) {
-            return {
-                value: '—',
-                // It names the button only where the page draws it: without
-                // Préparer, the count is the PC's, and so is the re-import.
-                detail: this.t(
-                    this.canPrepare() ? 'CATALOGUE_EMPTY' : 'CATALOGUE_EMPTY_PC'
-                ),
-            };
+            return { value: '—', detail: this.t('CATALOGUE_EMPTY') };
         }
         const plural = (count: number, base: string) =>
             this.t(count === 1 ? `${base}_ONE` : `${base}_OTHER`, {

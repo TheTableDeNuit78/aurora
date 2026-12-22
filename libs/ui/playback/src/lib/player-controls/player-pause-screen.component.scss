@@ -1,55 +1,13 @@
-@use 'sass:list';
-@use '../../../../styles/tight-lines';
-@use 'phone-above-dock';
-
-// The lines a step keeps — the title's, the episode's, the summary's — and
-// the height they take with the margins between them: a step gives way to the
-// next one as soon as the player lacks that height, so no line is ever cut and
-// none runs over the time bar.
-$large-steps: (5 2 5), (3 2 5), (2 1 5);
-$small-steps:
-    (2 2 5), (2 1 5), (2 1 4), (2 1 3), (2 1 2), (1 1 3), (1 1 2), (1 1 1),
-    (1 1 0);
-
-@function large-height($step) {
-    @return 42px + 44px * list.nth($step, 1) + 22px * list.nth($step, 2) +
-        21px * list.nth($step, 3);
-}
-
-@function small-height($step) {
-    @return 29px + 29px * list.nth($step, 1) + 18px * list.nth($step, 2) +
-        19px * list.nth($step, 3);
-}
-
-@mixin lines($step) {
-    .player-pause-screen__text {
-        --title-lines: #{list.nth($step, 1)};
-        --episode-lines: #{list.nth($step, 2)};
-        --summary-lines: #{list.nth($step, 3)};
-    }
-
-    @if list.nth($step, 3) == 0 {
-        .player-pause-screen__overview {
-            display: none;
-        }
-    }
-}
-
 // « Tu regardes » (idea 24), adapted from the old player's `.phPauseFiche`:
 // the veil darker on the left, where the text reads; under the title, the
-// dock and their scrims (z-index 1 to 3), over the picture. Its padding is
-// the room of the player's title and of its dock; what is left between them
-// is `player-pause`, which the text is sized against.
+// dock and their scrims (z-index 1 to 3), over the picture.
 :host {
     position: absolute;
     inset: 0;
     z-index: 0;
     display: flex;
-    flex-direction: column;
-    align-items: flex-start;
-    justify-content: center;
-    padding: 64px 48px 136px;
-    container: player-pause / size;
+    align-items: center;
+    padding: 0 48px;
     pointer-events: none;
     background: linear-gradient(
         90deg,
@@ -60,27 +18,9 @@ $small-steps:
     animation: player-pause-screen-in 600ms ease both;
 }
 
-// The dock is taller than the title: this keeps the text in the middle of the
-// player, and gives its room back to a text that needs it.
-:host::before {
-    flex: 0 1 72px;
-    content: '';
-}
-
 .player-pause-screen__text {
-    flex: none;
     max-width: 460px;
-    font-size: 16px;
-    line-height: 1.25;
     animation: player-pause-screen-rise 600ms ease both;
-}
-
-.player-pause-screen__title,
-.player-pause-screen__line,
-.player-pause-screen__overview {
-    display: -webkit-box;
-    overflow: hidden;
-    -webkit-box-orient: vertical;
 }
 
 .player-pause-screen__kicker {
@@ -93,9 +33,8 @@ $small-steps:
     color: #ffffff;
     font-size: 40px;
     font-weight: 700;
+    line-height: 1.1;
     letter-spacing: -0.01em;
-    -webkit-line-clamp: var(--title-lines);
-    @include tight-lines.whole-tails(1.1, $below: 4px);
 }
 
 .player-pause-screen__line {
@@ -103,40 +42,37 @@ $small-steps:
     color: #dddddd;
     font-size: 17px;
     font-weight: 600;
-    -webkit-line-clamp: var(--episode-lines);
 }
 
 .player-pause-screen__overview {
+    display: -webkit-box;
     margin: 0;
+    overflow: hidden;
     color: #c9c9d4;
     font-size: 14px;
     line-height: 1.5;
-    -webkit-line-clamp: var(--summary-lines);
+    -webkit-line-clamp: 5;
+    -webkit-box-orient: vertical;
 }
 
-@include lines(list.nth($large-steps, 1));
-
-@for $i from 2 through list.length($large-steps) {
-    @container player-pause (height < #{large-height(list.nth($large-steps, $i - 1))}) {
-        @include lines(list.nth($large-steps, $i));
+// A player under the compact width (an inline player on a detail page) keeps
+// the screen, smaller; a tiny one leaves it out, as the old mini-player did.
+@container player-controls (max-width: 719px) {
+    :host {
+        padding: 0 24px;
     }
-}
 
-@mixin small {
     .player-pause-screen__text {
-        max-width: min(540px, 62cqw);
+        max-width: 340px;
     }
 
     .player-pause-screen__kicker {
-        display: block;
         font-size: 11px;
-        line-height: 1.5;
     }
 
     .player-pause-screen__title {
         margin: 4px 0 2px;
         font-size: 26px;
-        @include tight-lines.whole-tails(1.1, $below: 2px);
     }
 
     .player-pause-screen__line {
@@ -146,58 +82,10 @@ $small-steps:
 
     .player-pause-screen__overview {
         font-size: 12.5px;
-    }
-
-    @include lines(list.nth($small-steps, 1));
-}
-
-// Smaller in a player under the compact width (an inline player on a detail
-// page) and in one too low for the large text (a phone lying down).
-@container player-controls (max-width: 719px) {
-    :host {
-        padding: 64px 24px 92px;
-    }
-
-    :host::before {
-        flex-basis: 28px;
-    }
-
-    @include small;
-}
-
-@container player-pause (height < #{large-height(list.nth($large-steps, -1))}) {
-    @include small;
-}
-
-@for $i from 2 through list.length($small-steps) {
-    @container player-pause (height < #{small-height(list.nth($small-steps, $i - 1))}) {
-        @include lines(list.nth($small-steps, $i));
+        -webkit-line-clamp: 3;
     }
 }
 
-// Not even the title and the episode: the veil alone.
-@container player-pause (height < #{small-height(list.nth($small-steps, -1))}) {
-    .player-pause-screen__text {
-        display: none;
-    }
-}
-
-// The fiches' player on a phone. Upright, play is in the middle of the
-// screen, 64px round: the text stays above it, under the title's row.
-@media (hover: none) and (pointer: coarse) and (max-width: 699px) {
-    :host-context(.player-shell--phone) {
-        padding-top: 110px;
-        padding-bottom: calc(50cqh + 46px);
-    }
-}
-
-// Turned: above the time bar and the time it shows over a finger.
-@include phone-above-dock.turned using ($place) {
-    padding-top: 64px;
-    padding-bottom: $place;
-}
-
-// A tiny player leaves the screen out, as the old mini-player did.
 @container player-controls (max-width: 479px) {
     :host {
         display: none;

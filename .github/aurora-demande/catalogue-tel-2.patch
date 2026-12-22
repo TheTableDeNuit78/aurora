@@ -1,0 +1,13 @@
+diff --git a/apps/electron-backend/src/app/workers/database.worker.ts b/apps/electron-backend/src/app/workers/database.worker.ts
+index da427d3..152d255 100644
+--- a/apps/electron-backend/src/app/workers/database.worker.ts
++++ b/apps/electron-backend/src/app/workers/database.worker.ts
+@@ -1719,7 +1719,7 @@ parentPort.on('message', async (message: DbWorkerIncomingMessage) => {
+                     execution.performance
+                 ),
+             },
+-            message.operation === 'DB_PHONE_CATALOG'
++            message.operation === 'DB_RELOAD_HEARD_FRENCH'
+                 ? handedOver(execution.result as PhoneCatalogText)
+                 : undefined
+         );

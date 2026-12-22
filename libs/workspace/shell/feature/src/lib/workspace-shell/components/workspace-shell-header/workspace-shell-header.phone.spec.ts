@@ -376,40 +376,6 @@ describe('the magnifier on a phone held upright', () => {
         expect(host.querySelector('.search-loupe')).toBeNull();
     });
 
-    // 3R-TEL-DIRECT-BOUTON-GUIDE-F6 (Hugo, 8 Dec 2026 at 02:31: « Je veux
-    // toujours pas de guide sur le téléphone »): the live page's guide button,
-    // an account's as a playlist's, is the PC's.
-    it.each(['xtream-epg-guide', 'm3u-epg-guide'])(
-        'draws no guide button (%s) on the phone, and gives it back off it',
-        async (id) => {
-            onDevice(true);
-            const action = {
-                id,
-                icon: 'grid_view',
-                tooltipKey: 'TOP_MENU.OPEN_EPG_GUIDE',
-                ariaLabelKey: 'TOP_MENU.OPEN_EPG_GUIDE',
-                run: jest.fn(),
-            };
-            const host = await render({ headerShortcut: action });
-            const button = () => host.querySelector('.header-shortcut');
-            expect(button()).toBeNull();
-
-            // Any other page's button stays on the phone.
-            fixture.componentRef.setInput('headerShortcut', {
-                ...action,
-                id: 'another-action',
-            });
-            fixture.detectChanges();
-            expect(button()).not.toBeNull();
-
-            fixture.componentRef.setInput('headerShortcut', action);
-            phoneQuery.matches = false;
-            phoneQuery.dispatchEvent(new Event('change'));
-            fixture.detectChanges();
-            expect(button()?.getAttribute('data-test-id')).toBe(id);
-        }
-    );
-
     // Its ⚡ opened the command palette, gone from the app
     // (3R-PALETTE-CTRL-K-SUPPRIMER-F1): the field holds its input alone.
     it("opens the field on the search page's bar, with no button inside", async () => {

@@ -221,12 +221,11 @@ describe('a section on a phone held upright (3R-TEL-REGLAGES-F5)', () => {
     });
 
     // reglages.html:116, :126, :140, :167: a line under the head, for these
-    // only — « Connexion au PC » its phone's own, and « Apparence », which
-    // has no titles switch there.
+    // only — « Connexion au PC » its phone's own.
     it('gives a line under its head to the sections that have a subtitle', () => {
         expect(SETTINGS_SECTION_SUBTITLES).toEqual({
             general: 'SETTINGS.GENERAL_SUBTITLE',
-            appearance: 'SETTINGS.APPEARANCE_PHONE_SUBTITLE',
+            appearance: 'SETTINGS.APPEARANCE_SUBTITLE',
             playback: 'SETTINGS.PLAYBACK_SUBTITLE',
             epg: 'SETTINGS.EPG_SUBTITLE',
             dashboard: 'SETTINGS.DASHBOARD_SUBTITLE',

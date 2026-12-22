@@ -576,57 +576,6 @@ describe('enrichSerialSelectionWithTmdb', () => {
         expect(updated.info.plot).toBe('TMDB tv overview');
     });
 
-    // 5-FICHES-F4: two answers waited for at once, not one after the other.
-    it.each([
-        {
-            what: 'its first season',
-            name: 'Synthetic Series Alpha',
-            episodes: { 10: [{}], 2: [{}] },
-            season: 2,
-        },
-        {
-            what: 'the season its title names',
-            name: 'Synthetic Series Alpha (3 season)',
-            episodes: { 1: [{ season: 1 }] },
-            season: 3,
-        },
-    ])(
-        'asks $what as soon as the show is matched, its page not here yet',
-        async ({ name, episodes, season }) => {
-            const store = createStore({
-                ...serialItem,
-                info: { ...serialItem.info, name },
-                episodes,
-            });
-            const askSeasonAhead = jest.fn();
-            let matched: ((tmdbId: number) => void) | undefined;
-            let page!: (details: null) => void;
-            const enrichment = createEnrichment({
-                askSeasonAhead,
-                enrichTv: jest.fn((query: TmdbSelectionQuery) => {
-                    matched = query.onShowMatched;
-                    return new Promise((resolve) => (page = resolve));
-                }),
-            } as unknown as Partial<TmdbEnrichmentService>);
-            let current = true;
-            const done = enrichSerialSelectionWithTmdb(
-                store,
-                enrichment,
-                '7',
-                () => current
-            );
-            expect(askSeasonAhead).not.toHaveBeenCalled();
-            matched?.(70523);
-            expect(askSeasonAhead.mock.calls).toEqual([[70523, season]]);
-            // Left meanwhile: nothing more is asked for it.
-            current = false;
-            matched?.(70523);
-            expect(askSeasonAhead).toHaveBeenCalledTimes(1);
-            page(null);
-            await done;
-        }
-    );
-
     it('skips series items without provider info', async () => {
         const store = createStore({ series_id: '7', info: [] });
         const enrichment = createEnrichment();

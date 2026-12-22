@@ -89,7 +89,6 @@ export class FirebaseBackupRunner {
 
     private state: BackupRunnerState = 'off';
     private lastSuccessAt: number | null = null;
-    private lastReadBackAt?: number;
     private lastError: BackupRunnerStatus['lastError'] = null;
 
     /** 3R-FIREBASE-RELIRE-COMPTE-NEUF: the accounts read back; one added, read. */
@@ -165,7 +164,6 @@ export class FirebaseBackupRunner {
         return {
             state,
             lastSuccessAt: this.lastSuccessAt,
-            lastReadBackAt: this.lastReadBackAt,
             lastError: offline ? 'offline' : this.lastError,
         };
     }
@@ -280,7 +278,7 @@ export class FirebaseBackupRunner {
             this.verify(read.places, skipped);
             this.rereads.tookAll(read.accounts);
             // One status only: « ready » (startSchedule), never a 2nd « restoring ».
-            this.lastSuccessAt = this.lastReadBackAt = this.now();
+            this.lastSuccessAt = this.now();
             this.lastError = null;
             this.offline = false;
             this.startSchedule();

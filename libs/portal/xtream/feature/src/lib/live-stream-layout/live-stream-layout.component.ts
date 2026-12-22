@@ -1661,7 +1661,7 @@ export class LiveStreamLayoutComponent
             !this.hostElement.nativeElement.closest('[inert]')
         ) {
             event.preventDefault();
-            if (!event.repeat) this.livePanels.toggleSidebar();
+            this.livePanels.toggleSidebar();
         }
     }
 

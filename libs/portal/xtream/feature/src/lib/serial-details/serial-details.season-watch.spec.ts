@@ -13,8 +13,8 @@ describe('SerialDetailsComponent watched toggles', () => {
     const stubs = createSerialDetailsStubs();
     const {
         currentPlaylist,
-        savePlaybackPositionOrThrow,
-        clearPlaybackPositionOrThrow,
+        savePlaybackPosition,
+        clearPlaybackPosition,
         savePlaybackPositionsBatch,
         clearPlaybackPositionsBatch,
         loadAllPositions,
@@ -53,7 +53,7 @@ describe('SerialDetailsComponent watched toggles', () => {
                 durationSeconds: 1000,
             },
         } as never);
-        expect(savePlaybackPositionOrThrow).toHaveBeenCalledWith(
+        expect(savePlaybackPosition).toHaveBeenCalledWith(
             'xtream-1',
             expect.objectContaining({ contentXtreamId: 1001 })
         );
@@ -62,7 +62,7 @@ describe('SerialDetailsComponent watched toggles', () => {
             contentXtreamId: 1001,
             nextPosition: null,
         } as never);
-        expect(clearPlaybackPositionOrThrow).toHaveBeenCalledWith(
+        expect(clearPlaybackPosition).toHaveBeenCalledWith(
             'xtream-1',
             1001,
             'episode'
@@ -114,7 +114,7 @@ describe('SerialDetailsComponent watched toggles', () => {
             expect.objectContaining({ contentXtreamId: 1001 }),
             expect.objectContaining({ contentXtreamId: 1002 }),
         ]);
-        expect(savePlaybackPositionOrThrow).not.toHaveBeenCalled();
+        expect(savePlaybackPosition).not.toHaveBeenCalled();
         expect(playbackService.episodePlaybackPositions().get(1001)).toEqual(
             expect.objectContaining({ positionSeconds: 1200 })
         );
@@ -155,7 +155,7 @@ describe('SerialDetailsComponent watched toggles', () => {
             { contentXtreamId: 1001, contentType: 'episode' },
             { contentXtreamId: 1002, contentType: 'episode' },
         ]);
-        expect(clearPlaybackPositionOrThrow).not.toHaveBeenCalled();
+        expect(clearPlaybackPosition).not.toHaveBeenCalled();
         expect(playbackService.episodePlaybackPositions().has(1001)).toBe(
             false
         );

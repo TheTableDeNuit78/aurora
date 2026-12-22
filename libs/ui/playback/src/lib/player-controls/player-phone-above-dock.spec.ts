@@ -83,18 +83,17 @@ function applies(block: string, phone: Phone): boolean {
 }
 
 /**
- * The value a phone ends up with: the last one declared for the weightiest of
- * `selectors`, which go from the lightest to the weightiest.
+ * The px value a phone ends up with: the last one declared for the weightiest
+ * of `selectors`, which go from the lightest to the weightiest.
  */
-function declared(
+function px(
     sheets: Rule[][],
     selectors: string[][],
     property: string,
-    phone: Phone,
-    value: string
-): string | undefined {
+    phone: Phone
+): number {
     for (const same of [...selectors].reverse()) {
-        const last = sheets
+        const value = sheets
             .flat()
             .filter(
                 (rule) =>
@@ -103,29 +102,15 @@ function declared(
             )
             .flatMap((rule) => [
                 ...`; ${rule.body}`.matchAll(
-                    new RegExp(`; ?${property}: ${value}`, 'g')
+                    new RegExp(`; ?${property}: (\\d+)px`, 'g')
                 ),
             ])
             .pop()?.[1];
-        if (last !== undefined) {
-            return last;
+        if (value !== undefined) {
+            return Number(value);
         }
     }
-    return undefined;
-}
-
-/** The same, in px. */
-function px(
-    sheets: Rule[][],
-    selectors: string[][],
-    property: string,
-    phone: Phone
-): number {
-    const value = declared(sheets, selectors, property, phone, '(\\d+)px');
-    if (value === undefined) {
-        throw new Error(`no ${property} for ${selectors.flat().join(', ')}`);
-    }
-    return Number(value);
+    throw new Error(`no ${property} for ${selectors.flat().join(', ')}`);
 }
 
 const DOCK = [
@@ -137,56 +122,6 @@ const TIMELINE = [
     sheet('player-timeline-phone.scss'),
 ];
 
-const PAUSE = sheet('player-pause-screen.component.scss');
-
-/** The pause screen's text in the height left free: its lines, their px. */
-function pauseText(height: number, compact: boolean) {
-    const last = (part: string, property: string) =>
-        PAUSE.filter(
-            (rule) =>
-                rule.selectors.includes(`.player-pause-screen__${part}`) &&
-                rule.around.every((block) =>
-                    block.startsWith('@container player-pause')
-                        ? height < Number(/< (\d+)px/.exec(block)?.[1])
-                        : compact &&
-                          block ===
-                              '@container player-controls (max-width: 719px)'
-                )
-        )
-            .flatMap((rule) => [
-                ...`; ${rule.body}`.matchAll(
-                    new RegExp(`; ?${property}: ([^;]+)`, 'g')
-                ),
-            ])
-            .pop()?.[1] ?? '';
-    const line = (part: string) =>
-        parseFloat(last(part, 'font-size')) *
-        Number(last(part, 'line-height') || last('text', 'line-height'));
-    // `margin: <top> 0 <bottom>`.
-    const margins = (part: string) => {
-        const [top, , bottom] = last(part, 'margin').split(' ').map(parseFloat);
-        return top + bottom;
-    };
-    const lines = ['title', 'episode', 'summary'].map((name) =>
-        Number(last('text', `--${name}-lines`))
-    );
-    return {
-        lines,
-        hidden: last('text', 'display') === 'none',
-        clamps: ['title', 'line', 'overview'].map((part) =>
-            last(part, '-webkit-line-clamp')
-        ),
-        takes:
-            // In the text's own line, unless it has its own.
-            line(last('kicker', 'display') === 'block' ? 'kicker' : 'text') +
-            margins('title') +
-            lines[0] * line('title') +
-            lines[1] * line('line') +
-            margins('line') +
-            lines[2] * line('overview'),
-    };
-}
-
 /** Where the time shown above a finger ends, from the player's bottom. */
 function timeAboveTheBar(phone: Phone): number {
     const dock = (part: string, property: string) =>
@@ -194,31 +129,16 @@ function timeAboveTheBar(phone: Phone): number {
     const line = (part: string, property: string) =>
         px(TIMELINE, [[part], [`${PHONE} ${part}`]], property, phone);
     const upright = phone.queries.length === 1 && phone.compact;
-    const button = px(
-        DOCK,
-        [[`${PHONE} .player-controls__bar button[mat-icon-button]`]],
-        'height',
-        phone
-    );
-    // Turned, the buttons on the right share the row with the transport: free
-    // to wrap, they take a second line there (at 667px, beside an episode's).
-    const actions = '.player-controls__actions';
-    const wraps =
-        declared(
-            DOCK,
-            [[actions], [`${PHONE} ${actions}`]],
-            'flex-wrap',
-            phone,
-            '([a-z]+)'
-        ) === 'wrap';
     // Upright, the transport is in the middle of the screen: the row is as
     // tall as its buttons, and the times have a row under the bar.
     const row = upright
-        ? button
-        : Math.max(
-              dock('.player-controls__play', 'height'),
-              wraps ? 2 * button + dock(actions, 'gap') : 0
-          );
+        ? px(
+              DOCK,
+              [[`${PHONE} .player-controls__bar button[mat-icon-button]`]],
+              'height',
+              phone
+          )
+        : dock('.player-controls__play', 'height');
     const times = upright
         ? line('.player-controls__time', 'font-size') * LINE
         : 0;
@@ -272,47 +192,6 @@ describe('what floats above the dock of the fiches’ player on a phone', () => 
             expect(place).toBeLessThanOrEqual(floor + 8);
         }
     );
-
-    // 3R-TEL-PAUSE-RESUME-SUR-LA-DUREE-F1 (Hugo, 22 Dec 2026): paused on a
-    // phone lying down, the summary ran over the time bar.
-    it.each(PHONES.filter((phone) => phone.queries.includes(TURNED)))(
-        'the pause screen’s text, $name: stops above the time, and stays close',
-        (phone) => {
-            const place = px(
-                [PAUSE],
-                [[':host'], [PHONE]],
-                'padding-bottom',
-                phone
-            );
-            const floor = timeAboveTheBar(phone);
-            expect(place).toBeGreaterThanOrEqual(floor);
-            expect(place).toBeLessThanOrEqual(floor + 8);
-        }
-    );
-
-    it('the pause screen’s text: whole lines, in any height left free', () => {
-        const over: string[] = [];
-        for (const compact of [false, true]) {
-            for (let height = 0; height <= 700; height++) {
-                const { takes, hidden, lines } = pauseText(height, compact);
-                // Without the room of the title and the episode, no text.
-                if (hidden ? height >= 80 : !(takes <= height)) {
-                    over.push(`${height}px: ${lines} take ${takes}px`);
-                }
-            }
-        }
-        expect(over).toEqual([]);
-        expect(pauseText(700, false)).toMatchObject({
-            lines: [5, 2, 5],
-            clamps: [
-                'var(--title-lines)',
-                'var(--episode-lines)',
-                'var(--summary-lines)',
-            ],
-        });
-        // A phone of 915 × 412 lying down.
-        expect(pauseText(412 - 64 - 166, false).lines).toEqual([2, 1, 4]);
-    });
 
     it('leaves the PC’s places and the other players’ of the phone', () => {
         for (const [file, name] of FLOATING) {

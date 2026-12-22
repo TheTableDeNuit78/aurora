@@ -1,72 +1,103 @@
 {
- "source": "33330686f37813f0788580b9a451ddea991415f9",
+ "source": "36ea46d095ecda60e645e9b64b72615df059c2d8",
  "lots": [
-  "f7",
-  "fenetres-1re-image.cjs"
+  "f5",
+  "catalogue-tel.json",
+  "guide-moteur.json"
  ],
- "base": "af4dc94bd644f71d61fdabb29a3cc971391ec7da",
- "copie": "f7",
+ "base": "9ba833366296bdbf12672e002d7319baf3bb056d",
+ "copie": "f5",
  "verts": [],
  "fausses": [],
  "petits": {
   "verts": [
-   "apps/web/src/app/services/workspace-shell-actions.service.spec.ts",
-   "apps/web/src/m3-theme.spec.ts",
-   "apps/web/src/styles.dialog-shell.spec.ts",
-   "libs/ui/components/src/lib/dialog-shell/dialog-size.spec.ts"
+   "apps/electron-backend/src/app/database/heard-french-left-out.sqlite.spec.ts",
+   "apps/electron-backend/src/app/database/operations/phone-catalog-french-box.spec.ts",
+   "apps/electron-backend/src/app/database/phone-catalog.sqlite.spec.ts",
+   "apps/electron-backend/src/app/events/epg-guide-query.service.spec.ts",
+   "apps/electron-backend/src/app/events/epg-query.service.sqlite.spec.ts",
+   "apps/electron-backend/src/app/services/database-damage-check.spec.ts",
+   "apps/electron-backend/src/app/services/hosted-catalog-push.spec.ts",
+   "apps/electron-backend/src/app/workers/database-worker-french-content-only.spec.ts"
   ],
   "fausses": [
    {
-    "id": "fenetres-1re-image-1",
+    "id": "catalogue-tel-1",
     "specs": [
-     "apps/web/src/styles.dialog-shell.spec.ts"
+     "apps/electron-backend/src/app/database/operations/phone-catalog-french-box.spec.ts"
     ],
-    "tombe": "hides a closed dialog and its veil from the next image on",
-    "dit": "le voile fermé peint encore une image"
+    "tombe": "hands the text of a catalog over to the other thread",
+    "dit": "le texte copié au lieu d’être donné"
    },
    {
-    "id": "fenetres-1re-image-2",
+    "id": "catalogue-tel-2",
     "specs": [
-     "apps/web/src/styles.dialog-shell.spec.ts"
+     "apps/electron-backend/src/app/workers/database-worker-french-content-only.spec.ts"
     ],
-    "tombe": "hides a closed dialog and its veil from the next image on",
-    "dit": "la boîte fermée garde les 75 ms de Material"
+    "tombe": "answers the phone its catalog as text, its memory handed over",
+    "dit": "la réponse du processus copiée"
    },
    {
-    "id": "fenetres-1re-image-3",
+    "id": "catalogue-tel-3",
     "specs": [
-     "apps/web/src/styles.dialog-shell.spec.ts"
+     "apps/electron-backend/src/app/services/hosted-catalog-push.spec.ts"
     ],
-    "tombe": "keeps one veil to the eye under a dialog that follows another",
-    "dit": "le 1er voile lâche avant la 2e fenêtre"
+    "tombe": "has a worker of its own read the catalog, as text",
+    "dit": "le catalogue redemandé au processus de l’app"
    },
    {
-    "id": "fenetres-1re-image-4",
+    "id": "catalogue-tel-4",
     "specs": [
-     "apps/web/src/styles.dialog-shell.spec.ts"
+     "apps/electron-backend/src/app/database/phone-catalog.sqlite.spec.ts"
     ],
-    "tombe": "keeps one veil to the eye under a dialog that follows another",
-    "dit": "le 2e voile peint son départ : la page nue"
+    "tombe": "gives the phone every row, marked by",
+    "dit": "les catégories des films demandées sous le mauvais nom"
    },
    {
-    "id": "fenetres-1re-image-5",
+    "id": "catalogue-tel-5",
     "specs": [
-     "apps/web/src/app/services/workspace-shell-actions.service.spec.ts"
+     "apps/electron-backend/src/app/database/operations/phone-catalog-french-box.spec.ts"
     ],
-    "tombe": "as ours closes",
-    "dit": "la 1re fenêtre sans son voile tenu"
+    "tombe": "hands the text of a catalog over to the other thread",
+    "dit": "la virgule perdue entre deux morceaux"
+   },
+   {
+    "id": "catalogue-tel-6",
+    "specs": [
+     "apps/electron-backend/src/app/workers/database-worker-french-content-only.spec.ts"
+    ],
+    "tombe": "prepares no search and deletes no source for a question asked",
+    "dit": "le processus à part prépare les recherches avant le catalogue"
+   },
+   {
+    "id": "catalogue-tel-sonde",
+    "specs": [
+     "apps/electron-backend/src/app/database/operations/phone-catalog-french-box.spec.ts"
+    ],
+    "tombe": "engine probe",
+    "dit": "une sonde, pas un défaut : les temps sont dans le titre tombé"
+   },
+   {
+    "id": "guide-moteur-sonde",
+    "specs": [
+     "apps/electron-backend/src/app/events/epg-query.service.sqlite.spec.ts"
+    ],
+    "tombe": "guide probe",
+    "dit": "une sonde, pas un défaut : les temps sont dans le titre tombé"
    }
   ],
   "formes": [
-   "apps/electron-backend-e2e/src/aurora-add-account.e2e.ts",
-   "apps/electron-backend-e2e/src/material-motion.e2e.ts",
-   "apps/web/src/app/services/workspace-shell-actions.service.spec.ts",
-   "apps/web/src/app/services/workspace-shell-actions.service.ts",
-   "apps/web/src/m3-theme.scss",
-   "apps/web/src/styles.dialog-shell.spec.ts",
-   "apps/web/src/styles.scss",
-   "libs/ui/components/src/lib/dialog-shell/dialog-size.spec.ts",
-   "libs/ui/components/src/lib/dialog-shell/dialog-size.ts"
+   "apps/electron-backend/src/app/database/operations/phone-catalog-french-box.spec.ts",
+   "apps/electron-backend/src/app/database/operations/phone-catalog-text.ts",
+   "apps/electron-backend/src/app/database/operations/phone-catalog.operations.ts",
+   "apps/electron-backend/src/app/database/phone-catalog.sqlite.spec.ts",
+   "apps/electron-backend/src/app/services/database-damage-check.ts",
+   "apps/electron-backend/src/app/services/database-worker-of-its-own.ts",
+   "apps/electron-backend/src/app/services/hosted-catalog-push.spec.ts",
+   "apps/electron-backend/src/app/services/hosted-catalog-push.ts",
+   "apps/electron-backend/src/app/workers/database-worker-french-content-only.spec.ts",
+   "apps/electron-backend/src/app/workers/database-worker.types.ts",
+   "apps/electron-backend/src/app/workers/database.worker.ts"
   ]
  }
 }

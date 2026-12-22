@@ -35,7 +35,6 @@ import {
     PortalCatalogSortMode,
     withDownloadOnArrival,
 } from '@iptvnator/portal/shared/util';
-import { phoneUpright } from '@iptvnator/ui/components';
 import {
     CATALOG_SORT_OPTIONS,
     type CatalogSortOption,
@@ -48,7 +47,6 @@ import { CATALOG_PAGE_PARTS } from './catalog-page-parts';
 import { createCatalogWatchFilter } from './catalog-watch-filter';
 import { createCatalogPositionsLoad } from './catalog-positions-load';
 import { createCatalogItemSubtitle } from './catalog-item-subtitle';
-import { createCatalogItemsWithProgress } from './catalog-items-with-progress';
 import { createCatalogPageEntrance } from './catalog-page-entrance';
 import { createCatalogReturnFocus } from './catalog-return-focus';
 import { createCatalogTopTitleReturn } from './catalog-top-title-return';
@@ -175,9 +173,11 @@ export class CategoryContentViewComponent implements OnInit, OnDestroy {
         this.selectedItem() ? this.detailComponent : null
     );
     readonly detailComponentInputs = this.stalkerHandoff.detailInputs;
-    readonly contentWithProgress = createCatalogItemsWithProgress(
-        this.paginatedContent,
-        (item: CategoryContentItem) => this.catalog.getItemProgress(item)
+    readonly contentWithProgress = computed(() =>
+        (this.paginatedContent() ?? []).map((item: CategoryContentItem) => ({
+            ...item,
+            ...this.catalog.getItemProgress(item),
+        }))
     );
     /** Aurora's featured title above the grid ("Films — B"). */
     private readonly featuredTitle =
@@ -202,11 +202,6 @@ export class CategoryContentViewComponent implements OnInit, OnDestroy {
     }
     /** The film rows of the card menu (C75 A), where the facade has them. */
     protected readonly cardActions = this.catalog.createCardActions?.() ?? null;
-    /**
-     * A phone held upright: a long press shows « VU »'s hint and opens the
-     * card's menu at once, so the hint names no right click there.
-     */
-    readonly phone = phoneUpright();
     /** Its toolbar, the old one's controls (T7a F4). */
     readonly toolbar = createCatalogShowcaseToolbar({
         subtitle: this.categoryItemSubtitle,
