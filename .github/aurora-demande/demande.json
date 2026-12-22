@@ -1,0 +1,74 @@
+{
+ "source": "2d99080671be832ebdc8054730bf6d7da0104986",
+ "lots": [
+  "f3",
+  "lot-recherche.json"
+ ],
+ "base": "f47ab42e3bef52cf4e76652f7c3ce09e990c039f",
+ "copie": "f3",
+ "verts": [],
+ "fausses": [],
+ "petits": {
+  "verts": [
+   "apps/electron-backend/src/app/database/content-search-accents.sqlite.spec.ts",
+   "apps/electron-backend/src/app/database/heard-french-left-out.sqlite.spec.ts",
+   "apps/electron-backend/src/app/database/operations/content-search-performance.spec.ts"
+  ],
+  "fausses": [
+   {
+    "id": "recherche-sans-index",
+    "specs": [
+     "apps/electron-backend/src/app/database/content-search-accents.sqlite.spec.ts"
+    ],
+    "tombe": "keeps the titles written as typed",
+    "dit": ""
+   },
+   {
+    "id": "recherche-mot-compose",
+    "specs": [
+     "apps/electron-backend/src/app/database/content-search-accents.sqlite.spec.ts"
+    ],
+    "tombe": "keeps the titles written as typed",
+    "dit": ""
+   },
+   {
+    "id": "recherche-sans-borne",
+    "specs": [
+     "apps/electron-backend/src/app/database/content-search-accents.sqlite.spec.ts"
+    ],
+    "tombe": "keeps the titles written as typed",
+    "dit": ""
+   },
+   {
+    "id": "recherche-un-mot-perdu",
+    "specs": [
+     "apps/electron-backend/src/app/database/content-search-accents.sqlite.spec.ts"
+    ],
+    "tombe": "keeps the titles written as typed",
+    "dit": ""
+   },
+   {
+    "id": "recherche-ordre",
+    "specs": [
+     "apps/electron-backend/src/app/database/content-search-accents.sqlite.spec.ts"
+    ],
+    "tombe": "keeps the titles written as typed",
+    "dit": ""
+   },
+   {
+    "id": "recherche-index-pas-entier",
+    "specs": [
+     "apps/electron-backend/src/app/database/content-search-accents.sqlite.spec.ts"
+    ],
+    "tombe": "keeps the titles written as typed",
+    "dit": ""
+   }
+  ],
+  "formes": [
+   "apps/electron-backend/src/app/database/content-search-accents.sqlite.spec.ts",
+   "apps/electron-backend/src/app/database/heard-french-left-out.sqlite.spec.ts",
+   "apps/electron-backend/src/app/database/operations/content-search-performance.spec.ts",
+   "apps/electron-backend/src/app/database/operations/content.operations.ts"
+  ]
+ }
+}

@@ -147,7 +147,14 @@ it('keeps the titles written as typed ahead of those found without their accents
         }
         hooks.upgradeContentTitleFtsTokenizer(sqlite);
         filter.registerContentLanguageFunctions(sqlite);
-        const db = drizzle(sqlite, { schema });
+        // Every query the search sends to the titles is counted.
+        let reads = 0;
+        let ordered = 0;
+        const logQuery = (query) => {
+            if (query.includes('from "content"')) reads += 1;
+            if (query.includes('order by')) ordered += 1;
+        };
+        const db = drizzle(sqlite, { schema, logger: { logQuery } });
         db.insert(schema.playlists).values([{ id: 'synthetic-x', name: 'Synthetic Source', type: 'xtream' }]).run();
         db.insert(schema.categories).values([
             { id: 1, playlistId: 'synthetic-x', xtreamId: 101, name: 'VOD | Films', type: 'movies' },
@@ -160,6 +167,8 @@ it('keeps the titles written as typed ahead of those found without their accents
             { id: 1000, categoryId: 1, xtreamId: 1000, title: 'The Noel Diary', type: 'movie', added: '1700001000' },
             { id: 1001, categoryId: 1, xtreamId: 1001, title: 'Joyeux Noel', type: 'movie', added: '1700001001' },
             { id: 1002, categoryId: 1, xtreamId: 1002, title: 'Noelle', type: 'movie', added: '1700001002' },
+            { id: 90, categoryId: 1, xtreamId: 90, title: 'Mon Diàry', type: 'movie', added: '1700000090' },
+            { id: 1003, categoryId: 1, xtreamId: 1003, title: 'Best of A&E Stories', type: 'movie', added: '1700001003' },
         ]).run();
         const search = async (term) =>
             (await content.searchContent(db, 'synthetic-x', term, ['movie'])).map((row) => row.title ?? row.name);
@@ -167,27 +176,43 @@ it('keeps the titles written as typed ahead of those found without their accents
         filter.setFrenchContentOnlyFilter(true);
         const on = await search('noel');
         filter.setFrenchContentOnlyFilter(false);
-        console.log(JSON.stringify({ off, on }));
+        const counted = async (term) => {
+            reads = ordered = 0;
+            const titles = await search(term);
+            return { titles, reads, ordered };
+        };
+        const precise = await counted('diary');
+        const many = await counted('noel');
+        const joined = await search('a&e stories');
+        // A word of more titles than the index pass reads (2 500).
+        sqlite.exec("WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 2501) INSERT INTO content (id, category_id, xtream_id, title, type, added) SELECT 5000 + i, 1, 5000 + i, 'Crowded ' || i, 'movie', '1700005000' FROM n");
+        const crowded = await counted('crowded');
+        const nothing = await counted('crowded diary');
+        // The index as an open that could not rebuild it leaves it: the plain table, empty.
+        sqlite.exec("DROP TABLE content_title_fts; CREATE VIRTUAL TABLE content_title_fts USING fts5(title, content='content', content_rowid='id', tokenize='trigram')");
+        const unbuilt = await search('diary');
+        console.log(JSON.stringify({ off, on, precise, many, joined, crowded, nothing, unbuilt }));
         sqlite.close();
     `;
-    const { off, on } = JSON.parse(
-        execFileSync(
-            createRequire(__filename)('electron'),
-            ['--import', 'tsx', '--eval', script],
-            {
-                cwd: process.cwd(),
-                encoding: 'utf8',
-                env: {
-                    ...process.env,
-                    ELECTRON_RUN_AS_NODE: '1',
-                    TSX_TSCONFIG_PATH: resolve(
-                        process.cwd(),
-                        'tsconfig.base.json'
-                    ),
-                },
-            }
-        )
-    );
+    const { off, on, precise, many, joined, crowded, nothing, unbuilt } =
+        JSON.parse(
+            execFileSync(
+                createRequire(__filename)('electron'),
+                ['--import', 'tsx', '--eval', script],
+                {
+                    cwd: process.cwd(),
+                    encoding: 'utf8',
+                    env: {
+                        ...process.env,
+                        ELECTRON_RUN_AS_NODE: '1',
+                        TSX_TSCONFIG_PATH: resolve(
+                            process.cwd(),
+                            'tsconfig.base.json'
+                        ),
+                    },
+                }
+            )
+        );
     const asTyped = ['Joyeux Noel', 'Noelle', 'The Noel Diary'];
     const accentedOnly = (titles: string[]) =>
         titles.every((title) => /^Joyeux Noël \d+$/.test(title));
@@ -205,6 +230,26 @@ it('keeps the titles written as typed ahead of those found without their accents
     // Typed with its accent, its LIKE reaches both spellings, as before.
     expect(off.accented).toHaveLength(50);
     expect(new Set(off.accented).size).toBe(50);
+    // 5-RECHERCHE-FILTRES-F3 (22 Dec 2026): one query, through the index,
+    // instead of a read of every title and then the index — with the title
+    // written as typed still first, though it is stored last.
+    expect(precise).toEqual({
+        titles: ['The Noel Diary', 'Mon Diàry'],
+        reads: 1,
+        ordered: 1,
+    });
+    // Even when the index gives more titles than one answer holds.
+    expect(many).toEqual({ titles: off.noel, reads: 1, ordered: 1 });
+    // A joined word (« a&e »): the index does not hold all the typed pass
+    // finds, so that pass still runs.
+    expect(joined).toEqual(['Best of A&E Stories']);
+    // Too many titles to read them all: the typed pass, which stops at its
+    // places. No title in the index: none is read.
+    expect(crowded).toMatchObject({ reads: 1, ordered: 0 });
+    expect(crowded.titles).toHaveLength(50);
+    expect(nothing).toEqual({ titles: [], reads: 0, ordered: 0 });
+    // An index that is not whole is not trusted: every title is read.
+    expect(unbuilt).toEqual(['The Noel Diary']);
 });
 
 // 3R-RECHERCHE-PC-OE-I-SANS-POINT-F5 (window 5, 12 Dec 2026; Hugo, 9 Dec:

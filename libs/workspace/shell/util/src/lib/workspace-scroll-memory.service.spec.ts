@@ -172,12 +172,37 @@ describe('WorkspaceScrollMemoryService', () => {
         frames(1);
         expect(track.scrollLeft).toBe(450);
 
-        // The rail's own first scroll, two frames after it rendered.
+        // A scroll of the rail's own, while the page still fills up.
         frames(1);
         track.scrollLeft = 0;
         frames(1);
         expect(track.scrollLeft).toBe(450);
         expect(container.scrollTop).toBe(1200);
+    });
+
+    // A rail whose cards changed went to its start, shown there for a frame
+    // before the next one put it back: it asks first.
+    it('holds a rail at its place while the Back lasts, a second more each time its cards change', () => {
+        const memory = TestBed.inject(WorkspaceScrollMemoryService);
+        leaveHomeForDetail();
+        expect(memory.holdsRail('recently-added')).toBe(false);
+
+        page.content = 3000;
+        navigate(home, 1);
+        const track = addRow();
+        frames(1);
+        expect(memory.holdsRail('continue-watching')).toBe(false);
+        expect(memory.holdsRail(null)).toBe(false);
+
+        jest.advanceTimersByTime(WORKSPACE_SCROLL_HOLD_MS - 100);
+        expect(memory.holdsRail('recently-added')).toBe(true);
+        jest.advanceTimersByTime(WORKSPACE_SCROLL_HOLD_MS - 100);
+        track.scrollLeft = 0;
+        frames(1);
+        expect(track.scrollLeft).toBe(450);
+
+        window.dispatchEvent(new Event('wheel'));
+        expect(memory.holdsRail('recently-added')).toBe(false);
     });
 
     it('opens home at the top on a new visit, wherever another page left the scroller', () => {

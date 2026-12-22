@@ -58,6 +58,11 @@ it('hides the header contribution and closes the guide when EPG is disabled', ()
     TestBed.flushEffects();
     expect(header.action()).toBe(originalAction);
     expect(guide.isOpen()).toBe(true);
+    // The lock of the cause: the strip folds at the click, waiting for nothing.
+    guide.setCollapsed(true);
+    expect(guide.collapsed()).toBe(true);
+    guide.setCollapsed(false);
+    expect(guide.collapsed()).toBe(false);
     enabled.set(false);
     TestBed.flushEffects();
     expect(header.action()).toBeNull();

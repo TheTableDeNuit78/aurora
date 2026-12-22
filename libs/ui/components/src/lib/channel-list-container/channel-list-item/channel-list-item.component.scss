@@ -299,7 +299,7 @@
         color: inherit;
         opacity: 0.76;
         transition:
-            opacity 0.15s ease,
+            opacity 0.15s cubic-bezier(0.2, 0.7, 0.3, 1) -16ms,
             background-color 0.15s ease,
             transform 0.15s ease;
 

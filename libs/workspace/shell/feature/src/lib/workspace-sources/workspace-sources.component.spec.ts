@@ -865,7 +865,7 @@ describe('WorkspaceSourcesComponent', () => {
         });
 
         // T19d: the « Catalogue » box, counted in the app's database.
-        it('counts the open account’s catalogue, again once a Préparer lets it go', async () => {
+        it('counts the open account’s catalogue, again once a Préparer lets it go, and shows the last count at once on the next visit', async () => {
             const activity = TestBed.inject(SourceActivityService);
             const release = activity.begin(['playlist-2']);
             fixture.detectChanges();
@@ -895,11 +895,24 @@ describe('WorkspaceSourcesComponent', () => {
             await fixture.whenStable();
             fixture.detectChanges();
             expect(countContent).toHaveBeenCalledTimes(2);
-            expect(poster()?.catalogue()).toEqual({
-                movies: 6,
-                series: 2,
-                live: 4,
-            });
+            const last = { movies: 6, series: 2, live: 4 };
+            expect(poster()?.catalogue()).toEqual(last);
+
+            // Comptes opened again: no « … », it counts behind.
+            let answer: (counts: unknown) => void = () => undefined;
+            countContent.mockReturnValue(
+                new Promise((resolve) => (answer = resolve))
+            );
+            fixture.destroy();
+            fixture = TestBed.createComponent(WorkspaceSourcesComponent);
+            fixture.detectChanges();
+            await fixture.whenStable();
+            expect(countContent).toHaveBeenCalledTimes(3);
+            expect(poster()?.catalogue()).toEqual(last);
+            answer({ live: 4, movie: 7, series: 2 });
+            await fixture.whenStable();
+            fixture.detectChanges();
+            expect(poster()?.catalogue()).toEqual({ ...last, movies: 7 });
         });
 
         it('says « — » where nothing is stored to count, and drops an answer for an account left', async () => {
@@ -945,11 +958,18 @@ describe('WorkspaceSourcesComponent', () => {
 
             // The web has no database: « — » too.
             countContent.mockResolvedValue(null);
-            poster()?.choose.emit(PLAYLISTS[1]);
+            for (const account of [BUREAU, PLAYLISTS[1]]) {
+                poster()?.choose.emit(account);
+                fixture.detectChanges();
+                await fixture.whenStable();
+                fixture.detectChanges();
+                expect(poster()?.catalogue()).toBe('unknown');
+            }
+            // Not counted any more: Bureau's first figures are forgotten.
+            countContent.mockReturnValue(new Promise(() => undefined));
+            poster()?.choose.emit(BUREAU);
             fixture.detectChanges();
-            await fixture.whenStable();
-            fixture.detectChanges();
-            expect(poster()?.catalogue()).toBe('unknown');
+            expect(poster()?.catalogue()).toBeNull();
         });
 
         describe('on the phone served by the PC (T-TEL-COMPTES-CATALOGUE)', () => {

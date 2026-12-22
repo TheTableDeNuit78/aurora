@@ -219,9 +219,10 @@ all, and none inside the hero.
    A rail first builds the cards the window can show, and the others right
    after the page's first image (`dashboard-rail-first-cards.ts`): an
    `aria-hidden` spacer keeps their width and the meta line keeps the rail's
-   height meanwhile, so nothing moves. A rail left scrolled sideways builds
-   all its cards at once when it comes back. The card widths that file counts
-   with are the sheets' own; its spec reads the sheets.
+   height meanwhile, so nothing moves. "Continue watching" on a PC builds all
+   its cards at once: its titles take one line or two, with no room kept. So
+   does a rail left scrolled sideways, when it comes back. The card widths
+   that file counts with are the sheets' own; its spec reads the sheets.
 3. Chevron buttons fade in on hover (desktop only via `@media (hover: none)`).
    Edge fades follow the chevrons' visibility. The track bleeds
    `--rail-bleed` past the viewport on every side so card focus rings and
@@ -256,7 +257,11 @@ all, and none inside the hero.
        `continueWatchingSettled()`. A movie stays until its position reaches
        `PORTAL_WATCHED_PROGRESS_PERCENT` (`isPortalPlaybackWatched`). The
        threshold is 90%, the Plex/Jellyfin/Emby/Kodi default, so stopping
-       during the end credits finishes a title, as does "Mark watched". That
+       during the end credits finishes a title, as does "Mark watched". The
+       row changes at the click, before the write
+       (`withDashboardPlaybackPosition` lays the watched row over the ones
+       read): a movie leaves, a series goes on with its next episode, and a
+       refused write gives the card back with a message. That
        command clears inherited player session metadata and carries explicit
        `mark-watched` intent through the shared playback-position boundary, so
        consented activity reaches the server. Shared-activity invalidation

@@ -829,21 +829,17 @@ export class PortalChannelsListComponent implements AfterViewInit, OnDestroy {
         }
 
         const channelKey = buildXtreamEpgMappingKey(playlistId, xtreamId);
-        void this.openEpgMappingDialog(
-            channelKey,
-            channel,
-            xtreamId,
-            playlistId
-        );
+        this.openEpgMappingDialog(channelKey, channel, xtreamId, playlistId);
     }
 
-    private async openEpgMappingDialog(
+    private openEpgMappingDialog(
         channelKey: string,
         channel: XtreamChannelListItem,
         streamId: number,
         playlistId: string
-    ): Promise<void> {
-        const mappingBefore = await this.readEpgMapping(channelKey);
+    ): void {
+        // Awaited once the window is closed: it opens at the click.
+        const mappingBefore = this.readEpgMapping(channelKey);
 
         EpgMappingDialogComponent.open(this.dialog, {
             channelKey,
@@ -853,7 +849,7 @@ export class PortalChannelsListComponent implements AfterViewInit, OnDestroy {
             .afterClosed()
             .subscribe(async () => {
                 const mappingAfter = await this.readEpgMapping(channelKey);
-                if (mappingAfter === mappingBefore) {
+                if (mappingAfter === (await mappingBefore)) {
                     return;
                 }
                 // The mapping changed (saved or removed) — drop the cached
