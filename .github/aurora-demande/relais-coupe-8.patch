@@ -1,0 +1,12 @@
+diff --git a/apps/electron-backend/src/app/services/audio-relay/audio-relay.server.ts b/apps/electron-backend/src/app/services/audio-relay/audio-relay.server.ts
+index 002e8d1..196f9a5 100644
+--- a/apps/electron-backend/src/app/services/audio-relay/audio-relay.server.ts
++++ b/apps/electron-backend/src/app/services/audio-relay/audio-relay.server.ts
+@@ -236,7 +236,6 @@ export class AudioRelayServer {
+             ...this.runner,
+             reach: deps.reach,
+             keepConverted: deps.keepConverted,
+-            endsWhenCut: deps.endsWhenCut,
+         };
+         this.hls = new AudioRelayHls(this.runner);
+     }

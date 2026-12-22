@@ -11,8 +11,6 @@
 // rules outweigh the compact dock's (`@container player-controls
 // (max-width: 719px)`, which a phone held upright also matches).
 
-@use './phone-notch' as notch;
-
 $phone-upright: '(hover: none) and (pointer: coarse) and (max-width: 699px)';
 $phone-turned: '(hover: none) and (pointer: coarse) and (max-height: 499px)';
 
@@ -129,22 +127,8 @@ $phone-turned: '(hover: none) and (pointer: coarse) and (max-height: 499px)';
 // phone matching both queries keeps the PC's row.
 @media #{$phone-turned} {
     :host-context(.player-shell--phone) .player-controls__corner {
-        top: notch.clear(top, 16px);
-        right: notch.clear(right, 20px);
-    }
-
-    // The dock's own edges (`player-controls.component.scss`), wide then
-    // compact, out of the notch too: the time bar can be touched to its ends.
-    :host-context(.player-shell--phone) .player-controls__bar {
-        right: notch.clear(right, 32px);
-        left: notch.clear(left, 32px);
-    }
-
-    @container player-controls (max-width: 719px) {
-        :host-context(.player-shell--phone) .player-controls__bar {
-            right: notch.clear(right, 14px);
-            left: notch.clear(left, 14px);
-        }
+        top: 16px;
+        right: 20px;
     }
 
     :host-context(.player-shell--phone) .player-controls__row {

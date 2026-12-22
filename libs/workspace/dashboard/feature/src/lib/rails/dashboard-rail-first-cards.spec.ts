@@ -3,7 +3,6 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { TranslateModule } from '@ngx-translate/core';
 import { SettingsStore } from '@iptvnator/services';
-import { PosterTwins } from '@iptvnator/ui/components';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import {
@@ -164,17 +163,6 @@ describe('the cards a row builds first (5-ACCUEIL-F4)', () => {
 
         setWidth(390);
         expect(cards(row(FILMS, 'resume', true))).toHaveLength(2);
-    });
-
-    // 3.23: a phone asks TMDB for the size its cards draw.
-    it('asks for its pictures at the width of a poster, « Reprendre » at its own', () => {
-        const asked = jest.spyOn(TestBed.inject(PosterTwins), 'cardAddresses');
-        const imageUrl = 'http://img.test/a.jpg';
-        row([film(1, { imageUrl })]);
-        expect(asked).toHaveBeenCalledWith(imageUrl, undefined);
-        asked.mockClear();
-        row([film(1, { imageUrl })], 'resume', true);
-        expect(asked).toHaveBeenCalledWith(imageUrl, 252);
     });
 
     it('builds a row left scrolled sideways whole when it comes back, and no other', () => {

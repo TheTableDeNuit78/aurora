@@ -10,9 +10,6 @@
 //     tick, when it wins its setTimeout/requestAnimationFrame race), its layout and its paint. Without animations, Live's
 //     "contenu" has two modes (~33 or ~50 ms) set by that race alone; "apresImage" is the frame the eye waits for.
 //     "contenu" and "complet" are read exactly as before: the ceilings measured on them stay comparable.
-//   - "pending" (window 4, 22 Dec 2026, 5-SONDE-FICHE-TETE-OU-ENTIERE-F4; the "fiche" tours only): which sheet "contenu" saw — true, the
-//     head alone, its detail still asked (the grey chip of content-hero.component.html); false, the whole sheet at once, its detail
-//     kept by the app from an earlier opening. The whole one draws more: its ms are not the head's (check-speed-locks.mjs, « fiche »).
 // "Visible" means no ancestor hidden or under 5 % opacity, so a fade that starts from 0 counts until it shows.
 // Over 15 s: null.
 // Then three sheets opened as Hugo opens them (window 4, 27 Nov 2026, H26 4-2 and 4-9): the pointer 1 s on a card never opened
@@ -209,11 +206,6 @@ function etapeDansLaPage({ ecran, cible }) {
                     r.apresImage = Math.round(performance.now() - t0);
                 };
                 canal.port2.postMessage(0);
-                // La fiche de cette image : la tête seule (sa pastille grise), ou entière. Une image plus tard, elle a pu changer.
-                if (ecran === 'fiche')
-                    r.pending = !!document.querySelector(
-                        '[data-test-id="hero-pending-chip"]'
-                    );
             }
             if (e.ici && e.complet && r.contenu !== null && r.complet === null)
                 r.complet = Math.round(t);

@@ -1,0 +1,13 @@
+diff --git a/libs/ui/playback/src/lib/web-player-view/web-player-view.component.ts b/libs/ui/playback/src/lib/web-player-view/web-player-view.component.ts
+index 2f26583..8b12a88 100644
+--- a/libs/ui/playback/src/lib/web-player-view/web-player-view.component.ts
++++ b/libs/ui/playback/src/lib/web-player-view/web-player-view.component.ts
+@@ -390,8 +390,6 @@ export class WebPlayerViewComponent implements OnDestroy {
+     handleActivityEnded(ownership: PlaybackApplicationOwnership): void {
+         if (!this.ownsApplication(ownership)) return;
+         if (!ownership.isLive) this.activity.finish();
+-        // Started again on a file with nothing left: it is over, not opening.
+-        this.cutRestart.cancel();
+         this.recovery.recordEnd(ownership.token);
+         this.playbackEnded.emit();
+     }

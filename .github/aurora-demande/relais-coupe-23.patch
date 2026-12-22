@@ -1,0 +1,12 @@
+diff --git a/libs/ui/playback/src/lib/html-video-player/html-video-relay-source.ts b/libs/ui/playback/src/lib/html-video-player/html-video-relay-source.ts
+index 932211c..0f26f53 100644
+--- a/libs/ui/playback/src/lib/html-video-player/html-video-relay-source.ts
++++ b/libs/ui/playback/src/lib/html-video-player/html-video-relay-source.ts
+@@ -95,6 +95,6 @@ export function relaySourceReach(
+         },
+         // What a <source> that failed tells: its failure alone.
+         onSourceUnreachable: (url) => say(4, url),
+-        onCut: (url) => say(2, url),
++        onCut: (url) => say(4, url),
+     };
+ }

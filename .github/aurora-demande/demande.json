@@ -1,12 +1,335 @@
 {
- "source": "080e237655cbbe43cc532e1599798e63fc7af22e",
- "lots": [],
- "verts": [
-  {
-   "e2e": "apps/web-e2e/src/aurora-telephone-films-rangees.e2e.ts",
-   "sorte": "web",
-   "telephone": false
-  }
+ "source": "8204c016784c272c859a807c40209d415b833fc7",
+ "lots": [
+  "f5",
+  "relais-coupe.json"
  ],
- "fausses": []
+ "base": "10be8959fd6e9c1063fee4fe1a8692076b9667c5",
+ "copie": "f5",
+ "verts": [],
+ "fausses": [],
+ "petits": {
+  "verts": [
+   "apps/electron-backend/src/app/events/audio-relay.events.spec.ts",
+   "apps/electron-backend/src/app/events/cast.events.spec.ts",
+   "apps/electron-backend/src/app/services/audio-relay/audio-relay-args.spec.ts",
+   "apps/electron-backend/src/app/services/audio-relay/audio-relay-binary.spec.ts",
+   "apps/electron-backend/src/app/services/audio-relay/audio-relay-certificate.spec.ts",
+   "apps/electron-backend/src/app/services/audio-relay/audio-relay-fragments.spec.ts",
+   "apps/electron-backend/src/app/services/audio-relay/audio-relay-hls-boxes.spec.ts",
+   "apps/electron-backend/src/app/services/audio-relay/audio-relay-hls.spec.ts",
+   "apps/electron-backend/src/app/services/audio-relay/audio-relay-kept.spec.ts",
+   "apps/electron-backend/src/app/services/audio-relay/audio-relay-probe.spec.ts",
+   "apps/electron-backend/src/app/services/audio-relay/audio-relay-reach.spec.ts",
+   "apps/electron-backend/src/app/services/audio-relay/audio-relay-subtitles.spec.ts",
+   "apps/electron-backend/src/app/services/audio-relay/audio-relay-track-listing.spec.ts",
+   "apps/electron-backend/src/app/services/audio-relay/audio-relay-ts.spec.ts",
+   "apps/electron-backend/src/app/services/audio-relay/audio-relay-video-convert.spec.ts",
+   "apps/electron-backend/src/app/services/audio-relay/audio-relay-video-rewrap.spec.ts",
+   "apps/electron-backend/src/app/services/audio-relay/audio-relay.server.reach.spec.ts",
+   "apps/electron-backend/src/app/services/audio-relay/audio-relay.server.spec.ts",
+   "apps/electron-backend/src/app/services/audio-relay/hosted-audio-relay.probe.spec.ts",
+   "apps/electron-backend/src/app/services/audio-relay/hosted-audio-relay.spec.ts",
+   "apps/electron-backend/src/app/services/cast/cast-channel.spec.ts",
+   "apps/electron-backend/src/app/services/cast/cast-discovery.spec.ts",
+   "apps/electron-backend/src/app/services/cast/cast-load.spec.ts",
+   "apps/electron-backend/src/app/services/cast/cast-protocol.spec.ts",
+   "apps/electron-backend/src/app/services/cast/cast-session.spec.ts",
+   "apps/electron-backend/src/app/services/cast/cast.service.dlna.spec.ts",
+   "apps/electron-backend/src/app/services/cast/cast.service.spec.ts",
+   "apps/electron-backend/src/app/services/cast/dlna-control.spec.ts",
+   "apps/electron-backend/src/app/services/cast/dlna-discovery.spec.ts",
+   "apps/electron-backend/src/app/services/cast/dlna-session.spec.ts",
+   "apps/electron-backend/src/app/services/cast/tv-address.spec.ts",
+   "libs/shared/interfaces/src/lib/account-stream.util.spec.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-audio-relay-cut.spec.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-audio-relay-element.spec.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-audio-relay-jumps.spec.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-audio-relay-lines.spec.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-audio-relay-sound.spec.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-audio-relay-tracks.spec.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-audio-relay.known-length.spec.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-audio-relay.reach.spec.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-audio-relay.spec.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-element-session.spec.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-element-session.stall.spec.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-legacy-shortcuts.spec.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-no-picture-rewrap.spec.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-no-picture.spec.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-player-controls.bridge.spec.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-player-controls.hls-captions.spec.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-player-controls.hls.spec.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-player-controls.native-captions.spec.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-player-controls.native.spec.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-player-diagnostics.spec.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-player-relay-controls.spec.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-player.component.captions.spec.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-player.component.dash.spec.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-player.component.hls-recovery.spec.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-player.component.mpegts-recovery.spec.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-player.component.shared-controls.sources.spec.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-player.component.shared-controls.spec.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-player.component.spec.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-player.remote-playback.spec.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-read-sources.spec.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-relay-source.spec.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-wanted-sound.spec.ts",
+   "libs/ui/playback/src/lib/web-player-view/electron-stream-headers.service.spec.ts",
+   "libs/ui/playback/src/lib/web-player-view/playback-recovery-session.spec.ts",
+   "libs/ui/playback/src/lib/web-player-view/playing-streams.service.spec.ts",
+   "libs/ui/playback/src/lib/web-player-view/stopped-streams-storage.spec.ts",
+   "libs/ui/playback/src/lib/web-player-view/web-player-activity-forwarding.spec.ts",
+   "libs/ui/playback/src/lib/web-player-view/web-player-activity.spec.ts",
+   "libs/ui/playback/src/lib/web-player-view/web-player-live-auto-format.spec.ts",
+   "libs/ui/playback/src/lib/web-player-view/web-player-playback-state.spec.ts",
+   "libs/ui/playback/src/lib/web-player-view/web-player-recovery-policy.spec.ts",
+   "libs/ui/playback/src/lib/web-player-view/web-player-sounds-heard.spec.ts",
+   "libs/ui/playback/src/lib/web-player-view/web-player-view.component.cut-restart.spec.ts",
+   "libs/ui/playback/src/lib/web-player-view/web-player-view.component.external-recovery.spec.ts",
+   "libs/ui/playback/src/lib/web-player-view/web-player-view.component.history.spec.ts",
+   "libs/ui/playback/src/lib/web-player-view/web-player-view.component.live-format.spec.ts",
+   "libs/ui/playback/src/lib/web-player-view/web-player-view.component.network-return.spec.ts",
+   "libs/ui/playback/src/lib/web-player-view/web-player-view.component.recovery.spec.ts",
+   "libs/ui/playback/src/lib/web-player-view/web-player-view.component.resume-offer.spec.ts",
+   "libs/ui/playback/src/lib/web-player-view/web-player-view.component.shared-controls.spec.ts",
+   "libs/ui/playback/src/lib/web-player-view/web-player-view.component.spec.ts",
+   "libs/ui/playback/src/lib/web-player-view/web-player-view.component.title-source.spec.ts"
+  ],
+  "fausses": [
+   {
+    "id": "relais-coupe-1",
+    "specs": [
+     "libs/ui/playback/src/lib/html-video-player/html-video-player.component.shared-controls.spec.ts"
+    ],
+    "tombe": "hands the host fullscreen target to the shared controls",
+    "dit": "le lecteur quitte le plein écran pendant « Reconnexion… »"
+   },
+   {
+    "id": "relais-coupe-2",
+    "specs": [
+     "libs/ui/playback/src/lib/html-video-player/html-video-player.component.shared-controls.spec.ts"
+    ],
+    "tombe": "hands the host fullscreen target to the shared controls",
+    "dit": "la panne qui suit garde le plein écran"
+   },
+   {
+    "id": "relais-coupe-3",
+    "specs": [
+     "libs/ui/playback/src/lib/html-video-player/html-video-player.component.shared-controls.spec.ts"
+    ],
+    "tombe": "hands the host fullscreen target to the shared controls",
+    "dit": "le plein écran quitté à chaque changement"
+   },
+   {
+    "id": "relais-coupe-4",
+    "specs": [
+     "libs/ui/playback/src/lib/web-player-view/web-player-view.component.cut-restart.spec.ts"
+    ],
+    "tombe": "starts again at the same second once the account has a place",
+    "dit": "la vue ne dit pas « Reconnexion… » au lecteur"
+   },
+   {
+    "id": "relais-coupe-5",
+    "specs": [
+     "apps/electron-backend/src/app/services/audio-relay/audio-relay.server.spec.ts"
+    ],
+    "tombe": "connects again by itself or not",
+    "dit": "ffmpeg se rebranche seul sur un compte"
+   },
+   {
+    "id": "relais-coupe-6",
+    "specs": [
+     "apps/electron-backend/src/app/services/audio-relay/audio-relay.server.spec.ts"
+    ],
+    "tombe": "connects again by itself or not",
+    "dit": "un fichier de personne ne se rebranche plus"
+   },
+   {
+    "id": "relais-coupe-7",
+    "specs": [
+     "apps/electron-backend/src/app/services/audio-relay/audio-relay.server.spec.ts"
+    ],
+    "tombe": "connects again by itself or not",
+    "dit": "la télé ne se rebranche plus"
+   },
+   {
+    "id": "relais-coupe-8",
+    "specs": [
+     "apps/electron-backend/src/app/services/audio-relay/audio-relay.server.spec.ts"
+    ],
+    "tombe": "connects again by itself or not",
+    "dit": "le serveur oublie le réglage du lecteur"
+   },
+   {
+    "id": "relais-coupe-9",
+    "specs": [
+     "apps/electron-backend/src/app/events/audio-relay.events.spec.ts"
+    ],
+    "tombe": "never takes a cut film's place back by itself",
+    "dit": "le relais du lecteur sans le réglage"
+   },
+   {
+    "id": "relais-coupe-10",
+    "specs": [
+     "apps/electron-backend/src/app/services/audio-relay/audio-relay-args.spec.ts"
+    ],
+    "tombe": "resumes a dropped connection",
+    "dit": "la commande de ffmpeg garde ses reprises"
+   },
+   {
+    "id": "relais-coupe-11",
+    "specs": [
+     "libs/shared/interfaces/src/lib/account-stream.util.spec.ts"
+    ],
+    "tombe": "a place is taken by",
+    "dit": "le direct n’est plus une place"
+   },
+   {
+    "id": "relais-coupe-12",
+    "specs": [
+     "libs/shared/interfaces/src/lib/account-stream.util.spec.ts"
+    ],
+    "tombe": "nobody loses a place for",
+    "dit": "une adresse dans une question compte pour un compte"
+   },
+   {
+    "id": "relais-coupe-13",
+    "specs": [
+     "libs/shared/interfaces/src/lib/account-stream.util.spec.ts"
+    ],
+    "tombe": "nobody loses a place for",
+    "dit": "un fichier du disque compte pour un compte"
+   },
+   {
+    "id": "relais-coupe-14",
+    "specs": [
+     "libs/ui/playback/src/lib/html-video-player/html-video-audio-relay-cut.spec.ts"
+    ],
+    "tombe": "tells the cut and restarts the same relay once it has a place",
+    "dit": "le relais repart aussitôt, sans rien dire"
+   },
+   {
+    "id": "relais-coupe-15",
+    "specs": [
+     "libs/ui/playback/src/lib/html-video-player/html-video-audio-relay-cut.spec.ts"
+    ],
+    "tombe": "account restarts at once, as before",
+    "dit": "un fichier de personne attend un compte"
+   },
+   {
+    "id": "relais-coupe-16",
+    "specs": [
+     "libs/ui/playback/src/lib/html-video-player/html-video-audio-relay-cut.spec.ts"
+    ],
+    "tombe": "a cut told is forgotten once restarted",
+    "dit": "une coupure reste en mémoire une fois reparti"
+   },
+   {
+    "id": "relais-coupe-17",
+    "specs": [
+     "libs/ui/playback/src/lib/html-video-player/html-video-audio-relay-cut.spec.ts"
+    ],
+    "tombe": "then a jump or another film: nothing of it restarts",
+    "dit": "une coupure ramène le film après un saut"
+   },
+   {
+    "id": "relais-coupe-18",
+    "specs": [
+     "libs/ui/playback/src/lib/html-video-player/html-video-audio-relay-cut.spec.ts"
+    ],
+    "tombe": "tells the cut and restarts the same relay once it has a place",
+    "dit": "l’adresse du film n’arrive pas à la coupure"
+   },
+   {
+    "id": "relais-coupe-19",
+    "specs": [
+     "libs/ui/playback/src/lib/html-video-player/html-video-audio-relay-cut.spec.ts"
+    ],
+    "tombe": "tells the cut and restarts the same relay once it has a place",
+    "dit": "un instant laissé par load() passe pour l’image revenue"
+   },
+   {
+    "id": "relais-coupe-20",
+    "specs": [
+     "libs/ui/playback/src/lib/html-video-player/html-video-audio-relay-cut.spec.ts"
+    ],
+    "tombe": "tells the cut and restarts the same relay once it has a place",
+    "dit": "l’image revenue n’est jamais dite"
+   },
+   {
+    "id": "relais-coupe-21",
+    "specs": [
+     "libs/ui/playback/src/lib/html-video-player/html-video-audio-relay-cut.spec.ts"
+    ],
+    "tombe": "tells the cut and restarts the same relay once it has a place",
+    "dit": "un film coupé passe pour mis en pause par lui"
+   },
+   {
+    "id": "relais-coupe-22",
+    "specs": [
+     "libs/ui/playback/src/lib/html-video-player/html-video-player.component.spec.ts"
+    ],
+    "tombe": "a cut on an account is told to the view",
+    "dit": "le lecteur ne sait pas reprendre sa coupure"
+   },
+   {
+    "id": "relais-coupe-23",
+    "specs": [
+     "libs/ui/playback/src/lib/html-video-player/html-video-relay-source.spec.ts"
+    ],
+    "tombe": "says it as a failure of the film it read",
+    "dit": "la coupure dite comme une source refusée"
+   },
+   {
+    "id": "relais-coupe-24",
+    "specs": [
+     "libs/ui/playback/src/lib/web-player-view/web-player-view.component.cut-restart.spec.ts"
+    ],
+    "tombe": "a film cut in the relay goes on in the same player",
+    "dit": "un lecteur neuf à chaque reprise"
+   },
+   {
+    "id": "relais-coupe-25",
+    "specs": [
+     "libs/ui/playback/src/lib/web-player-view/web-player-view.component.cut-restart.spec.ts"
+    ],
+    "tombe": "a film cut in the relay goes on in the same player",
+    "dit": "le panneau de la panne reste sur le film reparti"
+   },
+   {
+    "id": "relais-coupe-26",
+    "specs": [
+     "libs/ui/playback/src/lib/web-player-view/web-player-view.component.cut-restart.spec.ts"
+    ],
+    "tombe": "started again on a file with nothing left",
+    "dit": "un film fini passe pour une panne 20 s plus tard"
+   }
+  ],
+  "formes": [
+   "apps/electron-backend/src/app/events/audio-relay.events.spec.ts",
+   "apps/electron-backend/src/app/events/audio-relay.events.ts",
+   "apps/electron-backend/src/app/services/audio-relay/audio-relay-args.spec.ts",
+   "apps/electron-backend/src/app/services/audio-relay/audio-relay-args.ts",
+   "apps/electron-backend/src/app/services/audio-relay/audio-relay-element.ts",
+   "apps/electron-backend/src/app/services/audio-relay/audio-relay.server.spec.ts",
+   "apps/electron-backend/src/app/services/audio-relay/audio-relay.server.ts",
+   "libs/shared/interfaces/src/index.ts",
+   "libs/shared/interfaces/src/lib/account-stream.util.spec.ts",
+   "libs/shared/interfaces/src/lib/account-stream.util.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-audio-relay-cut.spec.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-audio-relay-cut.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-audio-relay.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-audio-relay.types.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-element-session.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-player.component.shared-controls.spec.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-player.component.spec.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-player.component.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-relay-source.spec.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-relay-source.ts",
+   "libs/ui/playback/src/lib/web-player-view/web-player-view.component.cut-restart.spec.ts",
+   "libs/ui/playback/src/lib/web-player-view/web-player-view.component.html",
+   "libs/ui/playback/src/lib/web-player-view/web-player-view.component.ts",
+   "libs/ui/playback/src/lib/web-player-view/web-player-view.spec-stubs.ts"
+  ]
+ }
 }

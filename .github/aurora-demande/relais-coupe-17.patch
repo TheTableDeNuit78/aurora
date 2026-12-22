@@ -1,0 +1,13 @@
+diff --git a/libs/ui/playback/src/lib/html-video-player/html-video-audio-relay-cut.ts b/libs/ui/playback/src/lib/html-video-player/html-video-audio-relay-cut.ts
+index 4f2afff..e34ce98 100644
+--- a/libs/ui/playback/src/lib/html-video-player/html-video-audio-relay-cut.ts
++++ b/libs/ui/playback/src/lib/html-video-player/html-video-audio-relay-cut.ts
+@@ -89,7 +89,7 @@ export class RelayCutStream {
+     resume(relay: RelayCutTarget): boolean {
+         const { told } = this;
+         this.told = null;
+-        if (!told || relay.timeline()?.offsetSeconds !== told.offsetSeconds)
++        if (!told || !relay.timeline())
+             return false;
+         this.startAgain(relay, told.second);
+         return true;

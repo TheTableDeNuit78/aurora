@@ -121,6 +121,8 @@ describe('WebPlayerViewComponent: a film cut while it plays (C647 B)', () => {
         cut();
         expect(shown()).toEqual({ round: true, panel: false });
         expect(component.playbackInteractionEnabled()).toBe(false);
+        // The player knows why, and keeps the full screen.
+        expect(player().reconnecting()).toBe(true);
         expect(component.reloadToken()).toBe(0);
 
         await after(1_000);
@@ -150,6 +152,45 @@ describe('WebPlayerViewComponent: a film cut while it plays (C647 B)', () => {
         expect(failures).toEqual([]);
     });
 
+    // 3R-RELAIS-COUPE-RELANCE-SANS-COMPTE-F1: the PC converts its sound; the
+    // relay restarts in the same player, what he chose there with it.
+    it('a film cut in the relay goes on in the same player, once the account has a place', async () => {
+        const restartCut = jest.fn(() => true);
+        const same = player();
+        same.restartCut = restartCut;
+        plays(2918);
+        cut();
+        await after(999);
+        expect(restartCut).not.toHaveBeenCalled();
+        place = 'full';
+        await after(1);
+        expect(shown()).toEqual({ round: false, panel: true });
+        expect(restartCut).not.toHaveBeenCalled();
+
+        // The place is free again: the panel goes, the film comes.
+        place = 'free';
+        await after(10_000);
+        expect(restartCut).toHaveBeenCalledTimes(1);
+        expect(shown()).toEqual({ round: true, panel: false });
+        expect(player()).toBe(same);
+        expect(component.reloadToken()).toBe(0);
+
+        plays(2918);
+        expect(shown()).toEqual({ round: false, panel: false });
+        expect(ends()).toEqual([['full', 'full', 1]]);
+    });
+
+    it('started again on a file with nothing left, the film is over', async () => {
+        plays(8000);
+        cut();
+        await after(1_000);
+        expect(shown()).toEqual({ round: true, panel: false });
+        player().playbackEnded.emit();
+        await after(20_000);
+        expect(shown()).toEqual({ round: false, panel: false });
+        expect(failures).toEqual([]);
+    });
+
     it('tries three times, then shows the failure it had', async () => {
         plays(60);
         for (const [tries, wait] of [1_000, 2_000, 3_000].entries()) {
@@ -161,6 +202,7 @@ describe('WebPlayerViewComponent: a film cut while it plays (C647 B)', () => {
         }
         cut();
         expect(shown()).toEqual({ round: false, panel: true });
+        expect(player().reconnecting()).toBe(false);
         expect(failures).toEqual([PlaybackDiagnosticCode.NetworkError]);
         // One cut, whatever its tries; the copied diagnostic says the same.
         expect(ends()).toEqual([['failed', 'free', 3]]);

@@ -1,0 +1,12 @@
+diff --git a/libs/ui/playback/src/lib/web-player-view/web-player-view.component.html b/libs/ui/playback/src/lib/web-player-view/web-player-view.component.html
+index 01196ff..7084679 100644
+--- a/libs/ui/playback/src/lib/web-player-view/web-player-view.component.html
++++ b/libs/ui/playback/src/lib/web-player-view/web-player-view.component.html
+@@ -20,7 +20,6 @@
+                     [showCaptions]="showCaptions()"
+                     [isLive]="resolvedIsLive()"
+                     [interactionEnabled]="playbackInteractionEnabled()"
+-                    [reconnecting]="reconnecting()"
+                     [startTime]="effectiveStartTime()"
+                     [seriesNavigation]="seriesNavigation()"
+                     (timeUpdate)="handleTimeUpdate($event, application)"
