@@ -181,16 +181,23 @@ export async function rewriteSeriesEpisodesToMp4(
                 info?: Record<string, unknown>;
                 episodes?: Record<
                     string,
-                    Array<{ container_extension: string }>
+                    Array<{
+                        container_extension: string;
+                        info?: Record<string, unknown>;
+                    }>
                 >;
             };
         };
+        // The caller's own texts of the series, in place of the mock's; its
+        // summary for each episode too: the player shows an episode's first.
         for (const episodes of Object.values(body.payload.episodes ?? {})) {
             for (const episode of episodes) {
                 episode.container_extension = 'mp4';
+                if (info.plot) {
+                    episode.info = { ...episode.info, plot: info.plot };
+                }
             }
         }
-        // The caller's own texts of the series, in place of the mock's.
         Object.assign(body.payload.info ?? {}, info);
         await route.fulfill({ response, json: body });
     });
