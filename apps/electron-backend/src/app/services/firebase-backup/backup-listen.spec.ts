@@ -223,8 +223,11 @@ describe('BackupListen (3R-FIREBASE-ECOUTE-DIRECT)', () => {
             'users/u1/categories',
             'users/u1/pins',
             'users/u1/epg-links',
+            // 3R-FIREBASE-M3U-FAVORI-RENVOIE-LISTE-F4: an M3U list's
+            // favourites, heard live as when they rode on its account.
+            'users/u1/account-lists',
         ]);
-        expect(t.listen.openStreams).toBe(8);
+        expect(t.listen.openStreams).toBe(9);
     });
 
     it('the « déjà vus » are never listened to: never in the addresses, never applied', async () => {
@@ -261,7 +264,7 @@ describe('BackupListen (3R-FIREBASE-ECOUTE-DIRECT)', () => {
         t.listen.stop();
 
         const all = await start({ client: real });
-        expect(urlsEcoutees).toHaveLength(10);
+        expect(urlsEcoutees).toHaveLength(11);
         expect(urlsEcoutees.join(' ')).not.toMatch(/heard|seen|watched/);
         expect(all.apply).not.toHaveBeenCalled();
     });
@@ -352,7 +355,7 @@ describe('BackupListen (3R-FIREBASE-ECOUTE-DIRECT)', () => {
         const t = await start();
         await t.send('favorites', 'keep-alive', null);
         expect(t.apply).not.toHaveBeenCalled();
-        expect(t.opened).toHaveLength(8);
+        expect(t.opened).toHaveLength(9);
         expect(t.planned.filter((p) => p.ms !== BACKUP_LISTEN_IDLE_MS)).toEqual(
             []
         );
@@ -418,7 +421,7 @@ describe('BackupListen (3R-FIREBASE-ECOUTE-DIRECT)', () => {
         await settle();
 
         expect(t.client.refresh).toHaveBeenCalledTimes(1);
-        expect(t.listen.openStreams).toBe(8);
+        expect(t.listen.openStreams).toBe(9);
         expect(
             t.opened.filter((s) => !s.closed).every((s) => s.token === 'tok-1+')
         ).toBe(true);
@@ -460,12 +463,12 @@ describe('BackupListen (3R-FIREBASE-ECOUTE-DIRECT)', () => {
         t.listen.pause();
         expect(t.opened.filter((s) => !s.closed)).toHaveLength(0);
         await t.advance(600_000);
-        expect(t.opened).toHaveLength(8);
+        expect(t.opened).toHaveLength(9);
 
         t.listen.start();
         await settle();
-        expect(t.listen.openStreams).toBe(8);
-        expect(t.opened).toHaveLength(16);
+        expect(t.listen.openStreams).toBe(9);
+        expect(t.opened).toHaveLength(18);
         // What another PC sent meanwhile: in the reopened stream's first put.
         await t.send('favorites', 'put', {
             path: '/',
@@ -485,10 +488,10 @@ describe('BackupListen (3R-FIREBASE-ECOUTE-DIRECT)', () => {
     it('a stream silent for 90 s (no keep-alive): closed, then reopened', async () => {
         const t = await start();
         await t.advance(BACKUP_LISTEN_IDLE_MS);
-        // All 8 went silent: each closed, each reopened after its first wait.
+        // All 9 went silent: each closed, each reopened after its first wait.
         await t.advance(1_000);
-        expect(t.listen.openStreams).toBe(8);
-        expect(t.opened).toHaveLength(16);
+        expect(t.listen.openStreams).toBe(9);
+        expect(t.opened).toHaveLength(18);
     });
 
     it('stop(): all closed, nothing reopens, even 10 min later', async () => {
@@ -500,10 +503,10 @@ describe('BackupListen (3R-FIREBASE-ECOUTE-DIRECT)', () => {
 
         await t.advance(600_000);
         expect(t.opened.filter((s) => !s.closed)).toHaveLength(0);
-        expect(t.opened).toHaveLength(8);
+        expect(t.opened).toHaveLength(9);
         expect(t.planned).toEqual([]);
         t.listen.start();
-        expect(t.opened).toHaveLength(8);
+        expect(t.opened).toHaveLength(9);
     });
 
     it('an account of another PC sealed with another key: ignored and said in the log', async () => {
@@ -811,7 +814,11 @@ describe('what a send waits for and compares (3R-FIREBASE-ENVOI-SANS-ECRASER)', 
         'categories',
         'pins',
         'epg-links',
+        'account-lists',
     ];
+    /** The last stream opened, and the ones before it. */
+    const LAST = BRANCHES[BRANCHES.length - 1];
+    const BEFORE_LAST = BRANCHES.slice(0, -1);
     /** A stream's first event on an empty branch. */
     const EMPTY = { path: '/', data: null };
     /** Where a send of this PC writes favorite `id` (the sender's own path). */
@@ -863,11 +870,10 @@ describe('what a send waits for and compares (3R-FIREBASE-ENVOI-SANS-ECRASER)', 
         t.listen.start();
         await settle();
         const first = watch(t.listen.caughtUp());
-        for (const branch of BRANCHES.slice(0, 7))
-            await t.send(branch, 'put', EMPTY);
-        await t.send('epg-links', 'keep-alive', null);
+        for (const branch of BEFORE_LAST) await t.send(branch, 'put', EMPTY);
+        await t.send(LAST, 'keep-alive', null);
         expect(first.done).toBe(false);
-        await t.send('epg-links', 'put', EMPTY);
+        await t.send(LAST, 'put', EMPTY);
         expect(first.done).toBe(true);
         const again = watch(t.listen.caughtUp());
         await settle();
@@ -892,22 +898,21 @@ describe('what a send waits for and compares (3R-FIREBASE-ENVOI-SANS-ECRASER)', 
         t.listen.start();
         await settle();
         const waiting = watch(t.listen.caughtUp());
-        for (const branch of BRANCHES.slice(0, 7))
-            await t.send(branch, 'put', EMPTY);
+        for (const branch of BEFORE_LAST) await t.send(branch, 'put', EMPTY);
         expect(waiting.done).toBe(false);
         // The last one cannot open (a proxy, Firebase refusing the stream).
-        await t.end('epg-links', null);
+        await t.end(LAST, null);
         expect(waiting.done).toBe(true);
         const meanwhile = watch(t.listen.caughtUp());
         await settle();
         expect(meanwhile.done).toBe(true);
         // Its retry opens: held again until its own first event.
         await t.advance(1_000);
-        expect(t.live('epg-links')).toHaveLength(1);
+        expect(t.live(LAST)).toHaveLength(1);
         const retried = watch(t.listen.caughtUp());
         await settle();
         expect(retried.done).toBe(false);
-        await t.end('epg-links', null);
+        await t.end(LAST, null);
         expect(retried.done).toBe(true);
     });
 
@@ -1137,7 +1142,7 @@ describe('the newest put back over an older one that landed after it (3R-FIREBAS
         expect(t.logs.join('\n')).toContain(
             '1 newer place(s) of favorites could not be put back'
         );
-        expect(t.listen.openStreams).toBe(8);
+        expect(t.listen.openStreams).toBe(9);
 
         // Heard older again (a reopening's first put): tried again.
         await t.send('favorites', 'put', {

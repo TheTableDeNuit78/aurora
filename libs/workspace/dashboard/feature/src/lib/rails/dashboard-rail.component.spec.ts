@@ -2,11 +2,12 @@ import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { TranslateModule } from '@ngx-translate/core';
-import { SettingsStore } from '@iptvnator/services';
+import { SettingsStore, TmdbCardPostersService } from '@iptvnator/services';
 import {
     titlesToldApartByCountry,
     type TitleCountries,
 } from '@iptvnator/shared/interfaces';
+import { PosterTwins } from '@iptvnator/ui/components';
 import { WORKSPACE_SCROLL_KEY_ATTRIBUTE } from '@iptvnator/workspace/shell/util';
 import {
     DashboardRailCard,
@@ -545,6 +546,72 @@ describe('DashboardRailComponent', () => {
                     .querySelector('.rail__art-fallback mat-icon')
                     ?.getAttribute('data-mat-icon-name')
             ).toBe('movie');
+        });
+
+        // Hugo, 20 Dec 2026 at 16:19: a favourite whose site is dead showed
+        // an icon here while Films drew its poster from TMDB.
+        it('draws a poster its site no longer serves from TMDB, then the icon', async () => {
+            const file = 'umOllMBRB1zMFMJFRnTlQorApSM.jpg';
+            const own = (id: string) => `http://dead.test/${id}/${file}`;
+            const element = await renderCards([
+                card({
+                    id: 'girl',
+                    title: 'AR - An Easy Girl (2019)',
+                    contentType: 'movie',
+                    imageUrl: own('girl'),
+                }),
+                card({
+                    id: 'tf1',
+                    title: 'TF1',
+                    contentType: 'live',
+                    imageUrl: own('tf1'),
+                }),
+            ]);
+            const fixture = renderedFixture;
+            if (!fixture) throw new Error('the rail was not rendered');
+            TestBed.inject(TmdbCardPostersService).install({
+                enabled: () => true,
+                lookUp: async (titles, heard) =>
+                    heard(titles.map((title) => [title, '/named.jpg'])),
+            });
+            const picture = (place: number) =>
+                element
+                    .querySelectorAll('.rail__art')
+                    [place].querySelector('img');
+            const breakPicture = async (place: number) => {
+                picture(place)?.dispatchEvent(new Event('error'));
+                fixture.detectChanges();
+                // The titles asked of TMDB once this render is over.
+                await Promise.resolve();
+                await Promise.resolve();
+                fixture.detectChanges();
+                return picture(place)?.getAttribute('src');
+            };
+
+            expect(picture(0)?.getAttribute('src')).toBe(own('girl'));
+            expect(await breakPicture(0)).toBe(
+                `https://image.tmdb.org/t/p/w500/${file}`
+            );
+            expect(await breakPicture(0)).toBe(
+                'https://image.tmdb.org/t/p/w500/named.jpg'
+            );
+            expect(await breakPicture(0)).toBeUndefined();
+            // A channel's logo keeps its one address.
+            expect(await breakPicture(1)).toBeUndefined();
+        });
+
+        it('tells a site is alive at its first picture drawn', async () => {
+            const url = 'http://alive.test/umOllMBRB1zMFMJFRnTlQorApSM.jpg';
+            const element = await renderCards([
+                card({ id: 'a', contentType: 'movie', imageUrl: url }),
+            ]);
+            const drew = jest.spyOn(TestBed.inject(PosterTwins), 'drew');
+
+            element
+                .querySelector('.rail__art img')
+                ?.dispatchEvent(new Event('load'));
+
+            expect(drew).toHaveBeenCalledWith(url);
         });
 
         // "Tout voir ›" next to the title, without the count IPTVnator added.

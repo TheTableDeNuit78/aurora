@@ -16,6 +16,7 @@
  */
 
 import fs from 'node:fs';
+import { isBuiltin } from 'node:module';
 import path from 'node:path';
 import { TextDecoder } from 'node:util';
 
@@ -136,7 +137,8 @@ export function listAsarPackageEntries(
         throw new Error(
             `ASAR header JSON is invalid: ${
                 error instanceof Error ? error.message : String(error)
-            }`
+            }`,
+            { cause: error }
         );
     }
     if (!isRecord(parsedHeader) || !isRecord(parsedHeader.files)) {
@@ -202,12 +204,10 @@ export function listAsarPackageEntries(
                 entries: ownRecordEntries(node.files),
                 parentPath: entryPath,
             });
-        } else if (
-            !(
-                (Number.isSafeInteger(node.size) && node.size >= 0) ||
-                (typeof node.link === 'string' && node.link.length > 0)
-            )
-        ) {
+        } else if (!(
+            (Number.isSafeInteger(node.size) && node.size >= 0) ||
+            (typeof node.link === 'string' && node.link.length > 0)
+        )) {
             throw new Error('ASAR header contains an invalid file node.');
         }
     }
@@ -376,6 +376,61 @@ export function findMissingPackagedDependencies(packageDirs, readManifest) {
 }
 
 /**
+ * The bundles Node runs from the archive: the main process, its preloads and
+ * the server it hosts. The screens (`web/`, `hosted-pwa/`) run in a page and
+ * cannot read node_modules.
+ */
+const NODE_BUNDLE = /^\/(?:electron-backend|hosted-backend)\/[^/]+\.c?js$/;
+
+/** Names the packages a bundle still asks Node for (webpack's externals). */
+export function collectRequiredPackages(source) {
+    const names = new Set();
+    for (const [, , request] of source.matchAll(
+        /\brequire\(\s*(["'`])([^"'`()]+)\1\s*\)/g
+    )) {
+        const [first, second] = request.split('/');
+        if (
+            /^[./]/.test(request) ||
+            first === 'electron' ||
+            isBuiltin(request)
+        ) {
+            continue;
+        }
+        names.add(first.startsWith('@') ? `${first}/${second}` : first);
+    }
+    return names;
+}
+
+/**
+ * The other half of the closure: every package the shipped bundles load is in
+ * the archive. electron-builder.json leaves out the packages only the screens
+ * use; one left out too many stops Aurora at launch (« Cannot find module »).
+ */
+export function inspectRequiredPackages(
+    asarPath,
+    { listPackage, extractFile, pathSep = path.sep }
+) {
+    const entries = listPackage(asarPath).map((entry) =>
+        pathSep === '\\' ? entry.replaceAll('\\', '/') : entry
+    );
+    const packageDirs = collectAsarPackageDirs(entries);
+    const bundles = entries.filter((entry) => NODE_BUNDLE.test(entry));
+    const missing = [];
+    for (const bundle of bundles) {
+        const source = extractFile(
+            asarPath,
+            bundle.slice(1).replaceAll('/', pathSep)
+        ).toString('utf8');
+        for (const dependency of collectRequiredPackages(source)) {
+            if (!resolvePackagedDependency('', dependency, packageDirs)) {
+                missing.push({ dependency, requiredBy: bundle });
+            }
+        }
+    }
+    return { missing, bundleCount: bundles.length };
+}
+
+/**
  * Inspects a real `app.asar` for missing runtime dependencies. `listPackage` and
  * `extractFile` are injected (normally from `@electron/asar`).
  *
@@ -417,7 +472,7 @@ export function inspectPackagedDependencyClosure(
                 PACKAGE_MANIFEST
         );
 
-        let manifest = null;
+        let manifest;
 
         try {
             manifest = JSON.parse(

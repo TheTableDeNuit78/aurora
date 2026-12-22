@@ -1,10 +1,16 @@
 import { Provider, signal, Type } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { MatSnackBar } from '@angular/material/snack-bar';
-import { ActivatedRoute, convertToParamMap, Router } from '@angular/router';
+import {
+    ActivatedRoute,
+    convertToParamMap,
+    Event as RouterEvent,
+    Navigation,
+    Router,
+} from '@angular/router';
 import { Store } from '@ngrx/store';
 import { TranslateModule } from '@ngx-translate/core';
-import { BehaviorSubject } from 'rxjs';
+import { BehaviorSubject, Subject } from 'rxjs';
 import { DialogService } from '@iptvnator/ui/components';
 import {
     CollectionScope,
@@ -91,10 +97,25 @@ export function unifiedCollectionPageBed(
     };
     const snackBar = { open: jest.fn() };
     const startUrl = '/workspace/global-favorites';
+    const routerEvents = new Subject<RouterEvent>();
+    const currentNavigation = signal<Navigation | null>(null);
     const router = {
         navigate: jest.fn().mockResolvedValue(true),
+        navigateByUrl: jest.fn().mockResolvedValue(true),
         url: startUrl,
+        events: routerEvents.asObservable(),
+        currentNavigation: currentNavigation.asReadonly(),
     };
+
+    /** The router tells its event, the navigation it is about still current. */
+    function routerSays(
+        event: RouterEvent,
+        navigation: Partial<Navigation>
+    ): void {
+        currentNavigation.set({ extras: {}, ...navigation } as Navigation);
+        routerEvents.next(event);
+        currentNavigation.set(null);
+    }
 
     function setRouteParams(params: Record<string, unknown>): void {
         const nextParamMap = convertToParamMap(toParamMapRecord(params));
@@ -240,6 +261,7 @@ export function unifiedCollectionPageBed(
         dialogService,
         snackBar,
         router,
+        routerSays,
         setRouteParams,
         setRouteQueryParams,
         setUp,

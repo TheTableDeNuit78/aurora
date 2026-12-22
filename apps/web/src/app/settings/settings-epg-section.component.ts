@@ -108,9 +108,9 @@ export class SettingsEpgSectionComponent {
                 (Number.isFinite(current) ? current : 0) + delta
             )
         );
-        control.setValue(next);
         control.markAsDirty();
         this.form().markAsDirty();
+        control.setValue(next);
     }
 }
 

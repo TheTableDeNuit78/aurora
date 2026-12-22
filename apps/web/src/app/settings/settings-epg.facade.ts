@@ -44,10 +44,10 @@ export class SettingsEpgFacade {
         if (!filePath) {
             return;
         }
-        control.setValue(filePath);
         control.markAsDirty();
         control.markAsTouched();
         this.formFacade.form.markAsDirty();
+        control.setValue(filePath);
     }
 
     /**

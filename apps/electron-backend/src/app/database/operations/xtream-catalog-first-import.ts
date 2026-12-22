@@ -15,6 +15,8 @@ import {
     type OperationControl,
 } from './operation-control';
 import {
+    contentChunkWriter,
+    INSERT_ROWS_PER_STATEMENT,
     normalizeXtreamContentValues,
     type XtreamContentValue,
 } from './xtream-content-operation-steps';
@@ -22,9 +24,6 @@ import { isNotTitleOfHis, placeKeptCategories } from './titles-of-his';
 import { forgetXtreamDetailAnswers } from './xtream-detail-answers.operations';
 
 type FirstImportType = 'live' | 'movie' | 'series';
-
-/** As `writeXtreamContentValues`: each statement far below SQLite's limit. */
-const ROWS_PER_STATEMENT = 100;
 
 /**
  * No import ever ran (no status), or its catalog was emptied before a new one
@@ -85,6 +84,8 @@ export async function importXtreamCatalogFirst(
         eq(schema.categories.type, dbType)
     );
     await checkpointOperation(control);
+    // As `writeXtreamContentValues`: the full chunks share one statement.
+    const writeChunk = contentChunkWriter(db);
 
     const counts = db.transaction((tx): XtreamFirstImportCounts | null => {
         const status =
@@ -142,20 +143,12 @@ export async function importXtreamCatalogFirst(
             const key = `${value.categoryId}:${value.xtreamId}`;
             if (!unique.has(key)) unique.set(key, value);
         }
+        // Each statement far below SQLite's limit, as an import writes them.
         for (const chunk of chunkValues(
             [...unique.values()],
-            ROWS_PER_STATEMENT
+            INSERT_ROWS_PER_STATEMENT
         ))
-            tx.insert(schema.content)
-                .values(chunk)
-                .onConflictDoNothing({
-                    target: [
-                        schema.content.categoryId,
-                        schema.content.type,
-                        schema.content.xtreamId,
-                    ],
-                })
-                .run();
+            writeChunk(tx, chunk);
 
         // Done with the rows it says done (as the route's `completed`).
         const updatedAt = new Date().toISOString();

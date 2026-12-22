@@ -1,5 +1,6 @@
 import type {
     AudioRelayAudioTrack,
+    AudioRelayFilmTracks,
     AudioRelayOpenPayload,
     AudioRelaySubtitleTrack,
 } from '@iptvnator/shared/interfaces';
@@ -160,6 +161,14 @@ export class RelayFilmAudio {
         this.subtitleWanted = index;
     }
 
+    /**
+     * 3R-TEL-LANGUES-SOUS-TITRES-DIRECT-F5: ⚙'s read is on its way — the
+     * panel says so, with no line to touch before the film's own ones.
+     */
+    reading(): boolean {
+        return this.asking;
+    }
+
     /** The `-map 0:a:N` the relay plays; 0: the film's first. */
     get choice(): number {
         return this.chosen;
@@ -192,6 +201,7 @@ export class RelayFilmAudio {
      * ⚙ opened: the PC reads the film's tracks once — not at each start, so
      * no connection to the provider until then; a relayed film got them with
      * its opening. A failure leaves them unread: the next ⚙ asks again.
+     * The panel is told of the read's start and of its end, failed or not.
      */
     list(): void {
         const host = this.host;
@@ -203,21 +213,19 @@ export class RelayFilmAudio {
         if (typeof ask !== 'function') return;
         this.asking = true;
         const generation = this.generation;
-        ask.call(bridge, film).then(
-            (answer) => {
-                if (generation !== this.generation) return;
-                this.asking = false;
-                if (!answer) return;
+        const ended = (answer: AudioRelayFilmTracks | null) => {
+            if (generation !== this.generation) return;
+            this.asking = false;
+            if (answer) {
                 this.answered = true;
                 this.listed = answer.audioTracks;
                 // 3R-TEL-SOUS-TITRES-EMBLEE-F5: ⚙ names them at once.
                 this.subtitles = answer.subtitleTracks ?? this.subtitles;
-                host.onChange();
-            },
-            () => {
-                if (generation === this.generation) this.asking = false;
             }
-        );
+            host.onChange();
+        };
+        ask.call(bridge, film).then(ended, () => ended(null));
+        host.onChange();
     }
 
     /**

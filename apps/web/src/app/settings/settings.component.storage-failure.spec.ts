@@ -86,6 +86,15 @@ describe('SettingsComponent storage failures', () => {
         // retry path on screen.
         expect(component.settingsForm.dirty).toBe(true);
         expect(window.electron.updateSettings).not.toHaveBeenCalled();
+
+        // The store kept the values of that save: put back by hand, the form
+        // still has to be saved.
+        const captions = component.settingsForm.controls.showCaptions;
+        const saved = captions.value;
+        captions.setValue(!saved);
+        captions.setValue(saved);
+        expect(component.form.changedPaths()).toEqual([]);
+        expect(component.settingsForm.dirty).toBe(true);
     });
 
     it('marks the form pristine only after the settings write succeeded', async () => {

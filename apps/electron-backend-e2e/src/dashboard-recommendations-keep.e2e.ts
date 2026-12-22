@@ -201,7 +201,9 @@ test('@dashboard @persistence @electron emptying « Reprendre » keeps « Parce 
         await expect(toast).toHaveCount(0);
         await expect(resumeCards).toHaveCount(2, { timeout: 20_000 });
         // Their place, their progress.
-        expect(await resumeCards.allInnerTexts()).toEqual(resumeBefore);
+        await expect(resumeCards).toHaveText(resumeBefore, {
+            useInnerText: true,
+        });
         await page.waitForTimeout(3_000);
         await expect(recommendedCards).toHaveCount(shownBefore);
 

@@ -216,6 +216,44 @@ describe('HtmlVideoAudioRelay jumps (3R-ST-SAUT-LECTEUR-FERME)', () => {
         relay.destroy();
     });
 
+    // Hugo, 20 Dec 2026 at 16:19: a paused film whose sound goes through
+    // Aurora started again by itself on an arrow key.
+    it('a film jumped while paused never starts by itself: one jump, a burst, a new try', async () => {
+        const { video, relay, play } = await relayFilm();
+        // Chromium's `autoplay`: load() allows it, pause() takes it back.
+        let startsAlone = false;
+        const load = video.load.bind(video);
+        video.load = () => {
+            load();
+            startsAlone = true;
+        };
+        video.pause = () => {
+            startsAlone = false;
+        };
+        Object.defineProperty(video, 'paused', {
+            configurable: true,
+            writable: true,
+            value: true,
+        });
+        play.mockClear();
+
+        expect(relay.seek(72)).toBe(true);
+        expect(startsAlone).toBe(false);
+
+        relay.seek(82);
+        relay.seek(92);
+        jest.advanceTimersByTime(SETTLE);
+        expect(sourceOf(video)).toBe(`${RELAY}?start=92`);
+        expect(startsAlone).toBe(false);
+
+        refuse(video);
+        jest.advanceTimersByTime(RETRY[0]);
+        expect(sourceOf(video)).toBe(`${RELAY}?start=92`);
+        expect(startsAlone).toBe(false);
+        expect(play).not.toHaveBeenCalled();
+        relay.destroy();
+    });
+
     it('a jump refused before the keys rest is tried again once, not twice', async () => {
         const { video, bridge, relay, asked } = await relayFilm();
 
@@ -236,64 +274,78 @@ describe('HtmlVideoAudioRelay jumps (3R-ST-SAUT-LECTEUR-FERME)', () => {
         relay.destroy();
     });
 
-    it('after its last try, the jump gives the film back as it was, at the second asked', async () => {
-        const { video, bridge, relay, warn, asked } = await relayFilm();
+    // 3R-RECOMMENCER-PAS-A-ZERO-F1: 0 is a second asked too. The session, heard
+    // first, writes the resume point: « Recommencer » went back there.
+    it.each([
+        [72, 0],
+        [0, 5025],
+    ])(
+        'after its last try, the jump gives the film back as it was, at the second asked: %i, resumed at %i',
+        async (wanted, resumedAt) => {
+            const { video, bridge, relay, warn, asked } = await relayFilm();
+            video.addEventListener('loadedmetadata', () => {
+                if (resumedAt > 0) video.currentTime = resumedAt;
+            });
 
-        expect(relay.seek(72)).toBe(true);
-        jest.advanceTimersByTime(SETTLE);
-        const first = video.querySelector('source');
-        refuse(video);
-        jest.advanceTimersByTime(RETRY[0]);
-        const second = video.querySelector('source');
-        expect(second).not.toBe(first);
-        refuse(video);
-        jest.advanceTimersByTime(RETRY[1] - 1);
-        expect(asked.filter(isJumpSource)).toHaveLength(2);
-        jest.advanceTimersByTime(1);
-        expect(asked.filter(isJumpSource)).toHaveLength(3);
-        expect(video.querySelector('source')).not.toBe(second);
-        refuse(video);
+            expect(relay.seek(wanted)).toBe(true);
+            jest.advanceTimersByTime(SETTLE);
+            const first = video.querySelector('source');
+            refuse(video);
+            jest.advanceTimersByTime(RETRY[0]);
+            const second = video.querySelector('source');
+            expect(second).not.toBe(first);
+            refuse(video);
+            jest.advanceTimersByTime(RETRY[1] - 1);
+            expect(asked.filter(isJumpSource)).toHaveLength(2);
+            jest.advanceTimersByTime(1);
+            expect(asked.filter(isJumpSource)).toHaveLength(3);
+            expect(video.querySelector('source')).not.toBe(second);
+            refuse(video);
 
-        expect(asked.filter(isJumpSource)).toEqual([
-            `${RELAY}?start=72`,
-            `${RELAY}?start=72`,
-            `${RELAY}?start=72`,
-        ]);
-        expect(bridge.closeAudioRelay).toHaveBeenCalledWith('abc');
-        expect(sourceOf(video)).toBe(FILM);
-        expect(relay.timeline()).toBeNull();
-        expect(
-            warn.mock.calls.filter(
-                ([message]) =>
-                    message === 'Audio relay: a jump was refused; trying again'
-            )
-        ).toHaveLength(2);
-        expect(warn).toHaveBeenCalledWith(
-            'Audio relay failed; playing the source as is'
-        );
-        expect(bridge.closeAudioRelay).toHaveBeenCalledTimes(1);
-        video.dispatchEvent(new Event('loadedmetadata'));
-        await flush();
-        expect(video.currentTime).toBe(72);
-        jest.advanceTimersByTime(10_000);
-        expect(asked.filter(isJumpSource)).toHaveLength(3);
-        expect(bridge.openAudioRelay).toHaveBeenCalledTimes(1);
-        expect(bridge.closeAudioRelay).toHaveBeenCalledTimes(1);
-        expect(
-            warn.mock.calls.filter(
-                ([message]) =>
-                    message === 'Audio relay failed; playing the source as is'
-            )
-        ).toHaveLength(1);
-        expect(
-            warn.mock.calls.filter(
-                ([message]) =>
-                    message === 'Audio relay: a jump was refused; trying again'
-            )
-        ).toHaveLength(2);
-        expect(warn).toHaveBeenCalledTimes(3); // the two tries, then the failure: nothing else.
-        relay.destroy();
-    });
+            expect(asked.filter(isJumpSource)).toEqual([
+                `${RELAY}?start=${wanted}`,
+                `${RELAY}?start=${wanted}`,
+                `${RELAY}?start=${wanted}`,
+            ]);
+            expect(bridge.closeAudioRelay).toHaveBeenCalledWith('abc');
+            expect(sourceOf(video)).toBe(FILM);
+            expect(relay.timeline()).toBeNull();
+            expect(
+                warn.mock.calls.filter(
+                    ([message]) =>
+                        message ===
+                        'Audio relay: a jump was refused; trying again'
+                )
+            ).toHaveLength(2);
+            expect(warn).toHaveBeenCalledWith(
+                'Audio relay failed; playing the source as is'
+            );
+            expect(bridge.closeAudioRelay).toHaveBeenCalledTimes(1);
+            video.dispatchEvent(new Event('loadedmetadata'));
+            await flush();
+            expect(video.currentTime).toBe(wanted);
+            jest.advanceTimersByTime(10_000);
+            expect(asked.filter(isJumpSource)).toHaveLength(3);
+            expect(bridge.openAudioRelay).toHaveBeenCalledTimes(1);
+            expect(bridge.closeAudioRelay).toHaveBeenCalledTimes(1);
+            expect(
+                warn.mock.calls.filter(
+                    ([message]) =>
+                        message ===
+                        'Audio relay failed; playing the source as is'
+                )
+            ).toHaveLength(1);
+            expect(
+                warn.mock.calls.filter(
+                    ([message]) =>
+                        message ===
+                        'Audio relay: a jump was refused; trying again'
+                )
+            ).toHaveLength(2);
+            expect(warn).toHaveBeenCalledTimes(3); // the two tries, then the failure: nothing else.
+            relay.destroy();
+        }
+    );
 
     it('waits 400 ms for the keys to rest, then 1 s and 2 s before each new try', () => {
         expect(SETTLE).toBe(400);

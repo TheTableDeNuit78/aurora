@@ -28,6 +28,10 @@ import {
     fetchXtreamLiveFixture,
     getXtreamTitle,
 } from './portal-mock-fixtures';
+import {
+    expectRendererReloadedOnRoute,
+    reloadFromRenderer,
+} from './renderer-reload.support';
 import { choosePlayer } from './xtream-live-format.fixture';
 
 // Fictional metadata and local artwork keep the attached focus report synthetic.
@@ -486,84 +490,12 @@ async function openLiveEpgList(page: Page, request: APIRequestContext) {
 }
 
 test.describe('Keyboard focus ring', () => {
-    test('@electron @stalker seeking keeps the detail shell ring off after a click', async ({
+    test('@electron @theme @stalker every Tab stop shows one visible ring in Aurora, a click none, and seeking keeps the detail shell ring off after a click', async ({
         dataDir,
         request,
     }) => {
-        await resetMockServers(request, ['stalker']);
-        const series = await fetchStalkerCategoryFixture(request, 'series');
-        const app = await launchElectronApp(dataDir);
-        const page = app.mainWindow;
-        try {
-            await routePlayableStreams(page);
-            // HTML5 is the default (C316 b): saved only if it was not already.
-            await choosePlayer(page);
-            // Escape on a settings page is Back to their summary, then out.
-            await page.keyboard.press('Escape');
-            await page.waitForURL(/\/workspace\/settings\/overview$/);
-            await page.keyboard.press('Escape');
-            await page.waitForURL(
-                (url) => !url.href.includes('/workspace/settings')
-            );
-            await addStalkerPortal(page);
-            await waitForStalkerCatalog(page);
-            await openWorkspaceSection(page, 'Series');
-            await clickCategoryById(page, series.categoryId);
-            await clickFirstGridListCard(page);
-
-            const shell = page.locator('app-portal-detail-shell');
-            const episode = shell
-                .locator('.episode-card, .episode-list-item')
-                .first();
-            await startAndConfirmPlayback(page, () => episode.click(), 0.25);
-            const video = shell.locator('app-html-video-player video');
-            await expect(video).toBeVisible();
-            // Back to the start: the clip lasts 6 s and the arrow skips 5, so a
-            // pause after its 2nd second left too little room to skip.
-            await video.evaluate((element: HTMLVideoElement) => {
-                element.pause();
-                element.currentTime = 0;
-            });
-            const time = () =>
-                video.evaluate(
-                    (element: HTMLVideoElement) => element.currentTime
-                );
-            await expect.poll(time).toBe(0);
-            // C263 a: the sheet runs under the top bar (its 90 px band,
-            // SHEET_BAR_BAND), which takes a click there; below it, left of
-            // the Back pill and above the player, the sheet's own surface.
-            const clickShell = () =>
-                shell.click({ position: { x: 8, y: 90 + 60 } });
-
-            await clickShell();
-            await expect(shell).toBeFocused();
-            const beforeSeek = await time();
-            await page.keyboard.press('ArrowRight');
-            await expect.poll(time).toBeGreaterThan(beforeSeek + 4);
-            await expect(shell).toHaveCSS('outline-style', 'none');
-
-            await page.keyboard.press('Tab');
-            await expect(shell).not.toBeFocused();
-            await page.keyboard.press('Shift+Tab');
-            await expect(shell).toBeFocused();
-            await expect(shell).toHaveCSS('outline-style', 'solid');
-
-            await clickShell();
-            await expect(shell).toBeFocused();
-            await expect(shell).toHaveCSS('outline-style', 'none');
-            await page.keyboard.press('ArrowLeft');
-            await expect.poll(time).toBeLessThan(beforeSeek + 1);
-            await expect(shell).toHaveCSS('outline-style', 'none');
-        } finally {
-            await closeElectronApp(app);
-        }
-    });
-
-    test('@electron @theme every Tab stop shows one visible ring in Aurora, a click none', async ({
-        dataDir,
-        request,
-    }) => {
-        await resetMockServers(request, ['xtream']);
+        test.setTimeout(120_000);
+        await resetMockServers(request, ['xtream', 'stalker']);
         const app = await launchElectronApp(dataDir);
         const page = app.mainWindow;
         const report: Record<string, Stop[]> = {};
@@ -695,6 +627,77 @@ test.describe('Keyboard focus ring', () => {
                 .first();
             await expectNoRingAfterClick(page, toggle, 'settings switch');
             await toggle.click();
+            await expect(page.getByTestId('save-settings')).toBeHidden();
+
+            // A Stalker series playing, on a page loaded anew: the channel
+            // left on air above goes on small, and would hear the arrows too.
+            await reloadFromRenderer(app);
+            await expectRendererReloadedOnRoute(
+                page,
+                /\/workspace\/settings\//
+            );
+            // Out of Settings: entered from themselves, Escape would lead
+            // back to them.
+            await openSources(page);
+            const series = await fetchStalkerCategoryFixture(request, 'series');
+            await routePlayableStreams(page);
+            // HTML5 is the default (C316 b): saved only if it was not already.
+            await choosePlayer(page);
+            // Escape on a settings page is Back to their summary, then out.
+            await page.keyboard.press('Escape');
+            await page.waitForURL(/\/workspace\/settings\/overview$/);
+            await page.keyboard.press('Escape');
+            await page.waitForURL(
+                (url) => !url.href.includes('/workspace/settings')
+            );
+            await addStalkerPortal(page);
+            await waitForStalkerCatalog(page);
+            await openWorkspaceSection(page, 'Series');
+            await clickCategoryById(page, series.categoryId);
+            await clickFirstGridListCard(page);
+
+            const episode = shell
+                .locator('.episode-card, .episode-list-item')
+                .first();
+            await startAndConfirmPlayback(page, () => episode.click(), 0.25);
+            const video = shell.locator('app-html-video-player video');
+            await expect(video).toBeVisible();
+            // Back to the start: the clip lasts 6 s and the arrow skips 5, so a
+            // pause after its 2nd second left too little room to skip.
+            await video.evaluate((element: HTMLVideoElement) => {
+                element.pause();
+                element.currentTime = 0;
+            });
+            const time = () =>
+                video.evaluate(
+                    (element: HTMLVideoElement) => element.currentTime
+                );
+            await expect.poll(time).toBe(0);
+            // C263 a: the sheet runs under the top bar (its 90 px band,
+            // SHEET_BAR_BAND), which takes a click there; below it, left of
+            // the Back pill and above the player, the sheet's own surface.
+            const clickShell = () =>
+                shell.click({ position: { x: 8, y: 90 + 60 } });
+
+            await clickShell();
+            await expect(shell).toBeFocused();
+            const beforeSeek = await time();
+            await page.keyboard.press('ArrowRight');
+            await expect.poll(time).toBeGreaterThan(beforeSeek + 4);
+            await expect(shell).toHaveCSS('outline-style', 'none');
+
+            await page.keyboard.press('Tab');
+            await expect(shell).not.toBeFocused();
+            await page.keyboard.press('Shift+Tab');
+            await expect(shell).toBeFocused();
+            await expect(shell).toHaveCSS('outline-style', 'solid');
+
+            await clickShell();
+            await expect(shell).toBeFocused();
+            await expect(shell).toHaveCSS('outline-style', 'none');
+            await page.keyboard.press('ArrowLeft');
+            await expect.poll(time).toBeLessThan(beforeSeek + 1);
+            await expect(shell).toHaveCSS('outline-style', 'none');
         } finally {
             // Every stop and the rings it drew, for a failure on CI.
             await test.info().attach('focus-stops.json', {

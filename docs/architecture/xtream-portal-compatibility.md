@@ -396,9 +396,11 @@ identity reads deliberately do not. Disabling a type retains its cached rows so
 Favorites/history remain playable, with a disabled-type indication. Portable
 favorites preserve that indication in global and playlist collections on SQLite
 clients; PWA clients retain their all-catalog behavior. Disabling a type does not
-delete playback positions or offline files. Saved metadata includes the selection
-in startup projections without parsing large M3U payloads, and backups preserve
-it, including an explicit empty array.
+delete playback positions or offline files. « Refresh » updates the enabled types
+in place and leaves the rows of a disabled one as they are, without asking; with
+nothing enabled it only says there is nothing to update. Saved metadata includes
+the selection in startup projections without parsing large M3U payloads, and
+backups preserve it, including an explicit empty array.
 
 `XtreamSelectedCatalogRefreshService` refreshes newly enabled types on Save,
 fetching their category/content arrays before deleting their old cache. The editor

@@ -1227,7 +1227,9 @@ export class PlaylistsService {
                 undefined,
                 { duration: 2000 }
             );
-            throw new Error(`Parsing failed, not a valid playlist: ${error}`);
+            throw new Error(`Parsing failed, not a valid playlist: ${error}`, {
+                cause: error,
+            });
         }
     }
 

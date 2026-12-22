@@ -1,3 +1,4 @@
+import { signal, Signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { convertToParamMap, ParamMap } from '@angular/router';
 import { ReplaySubject } from 'rxjs';
@@ -17,12 +18,40 @@ export function registerShowcaseTopCases({
     render,
     query,
     queryParamMap$,
+    catalog,
 }: {
     getFixture(): ComponentFixture<CategoryContentViewComponent>;
     render(): Promise<void>;
     query(selector: string): HTMLElement | null;
     queryParamMap$: ReplaySubject<ParamMap> | ReplaySubject<unknown>;
+    catalog: { searchQuery: Signal<string> | undefined };
 }) {
+    // 3R-FILTRE-LISTE-ATTEND-FIN-DE-FRAPPE-F4: the list follows each letter,
+    // the address only once the typing pauses. Read from the address, the
+    // showcase stayed over the filtered list, then the page jumped by 366px.
+    it('takes the showcase away with the first letter, before the address has it', async () => {
+        const term = signal('');
+        catalog.searchQuery = term;
+        try {
+            queryParamMap$.next(convertToParamMap({}));
+            await render();
+            expect(query('.test-showcase')).not.toBeNull();
+
+            term.set('f');
+            await render();
+            expect(query('.test-showcase')).toBeNull();
+            expect(query('.catalog-page-title-mark')).not.toBeNull();
+
+            // Cleared: back at once, though the address still holds the term.
+            queryParamMap$.next(convertToParamMap({ q: 'f' }));
+            term.set('');
+            await render();
+            expect(query('.test-showcase')).not.toBeNull();
+        } finally {
+            catalog.searchQuery = undefined;
+        }
+    });
+
     it('watches the top of the title while no showcase heads the page (C276 a)', async () => {
         const layout = TestBed.inject(CatalogShowcaseLayoutService);
         const watchTop = jest

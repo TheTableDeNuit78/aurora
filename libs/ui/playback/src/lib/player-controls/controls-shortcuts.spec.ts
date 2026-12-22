@@ -14,6 +14,8 @@ describe('ControlsShortcuts', () => {
         seekBy: jest.Mock;
         adjustVolume: jest.Mock;
         toggleMute: jest.Mock;
+        canChangePictureFormat: jest.Mock<boolean, []>;
+        nextPictureFormat: jest.Mock;
     };
 
     beforeEach(() => {
@@ -30,6 +32,8 @@ describe('ControlsShortcuts', () => {
             seekBy: jest.fn(),
             adjustVolume: jest.fn(),
             toggleMute: jest.fn(),
+            canChangePictureFormat: jest.fn(() => true),
+            nextPictureFormat: jest.fn(),
         };
         shortcuts.attach(handlers);
     });
@@ -38,7 +42,7 @@ describe('ControlsShortcuts', () => {
         shortcuts.detach();
     });
 
-    it('forwards playback, seek, volume, and fullscreen shortcuts', () => {
+    it('forwards playback, seek, volume, fullscreen, and picture format shortcuts', () => {
         expect(dispatchKey(' ')).toBe(true);
         expect(dispatchKey('ArrowLeft')).toBe(true);
         expect(dispatchKey('ArrowRight')).toBe(true);
@@ -46,6 +50,7 @@ describe('ControlsShortcuts', () => {
         expect(dispatchKey('ArrowDown')).toBe(true);
         expect(dispatchKey('f')).toBe(true);
         expect(dispatchKey('M')).toBe(true);
+        expect(dispatchKey('z')).toBe(true);
 
         expect(handlers.togglePaused).toHaveBeenCalledTimes(1);
         expect(handlers.seekBy).toHaveBeenCalledWith(-5);
@@ -54,6 +59,7 @@ describe('ControlsShortcuts', () => {
         expect(handlers.adjustVolume).toHaveBeenCalledWith(-0.05);
         expect(handlers.toggleFullscreen).toHaveBeenCalledTimes(1);
         expect(handlers.toggleMute).toHaveBeenCalledTimes(1);
+        expect(handlers.nextPictureFormat).toHaveBeenCalledTimes(1);
     });
 
     it('ignores every shortcut while the host sits inside an inert region', () => {
@@ -129,7 +135,10 @@ describe('ControlsShortcuts', () => {
         handlers.canSeek.mockReturnValue(false);
         handlers.canAdjustVolume.mockReturnValue(false);
         handlers.canToggleFullscreen.mockReturnValue(false);
+        handlers.canChangePictureFormat.mockReturnValue(false);
 
+        expect(dispatchKey('z')).toBe(false);
+        expect(handlers.nextPictureFormat).not.toHaveBeenCalled();
         expect(dispatchKey('ArrowLeft')).toBe(false);
         expect(dispatchKey('ArrowRight')).toBe(false);
         expect(dispatchKey('ArrowUp')).toBe(false);

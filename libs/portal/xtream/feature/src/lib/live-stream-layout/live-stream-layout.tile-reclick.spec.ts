@@ -1,6 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
-import { EpgSourceSettingsService } from '@iptvnator/services';
+import { EpgSourceSettingsService, SettingsStore } from '@iptvnator/services';
 import type { EpgProgram } from '@iptvnator/shared/interfaces';
 import { LiveStreamLayoutComponent } from './live-stream-layout.component';
 import { setupLiveStreamLayoutNativeFixture } from './live-stream-layout-native.test-fixture';
@@ -218,6 +218,31 @@ describe('Direct: a click on the tile already playing (3R-LIVE-RECLIC)', () => {
         expect(xtreamStore.loadEpg).toHaveBeenCalledWith(undefined);
         expect(component.activePlayback()).toBe(playback);
         expect(xtreamStore.constructStreamUrl).not.toHaveBeenCalled();
+    });
+
+    // 3R-GUIDE-SOURCE-AJOUTEE-CHAINE-QUI-JOUE-F4: the change comes at the
+    // save, the programmes at the import's end.
+    it('reads the playing channel’s guide again at an import’s end while it is empty, the stream left alone', () => {
+        const { component, playback } = playing();
+        const sources = TestBed.inject(EpgSourceSettingsService);
+        xtreamStore.epgItems.set([]);
+        xtreamStore.loadEpg.mockClear();
+
+        sources.imported$.next('https://example.com/guide.xml');
+        expect(xtreamStore.loadEpg).toHaveBeenCalledTimes(1);
+        expect(component.activePlayback()).toBe(playback);
+        expect(xtreamStore.constructStreamUrl).not.toHaveBeenCalled();
+
+        // A guide shown stays, unless the uploaded one goes first.
+        xtreamStore.epgItems.set([{ id: '1' } as never]);
+        sources.imported$.next('https://example.com/guide.xml');
+        expect(xtreamStore.loadEpg).toHaveBeenCalledTimes(1);
+
+        Object.assign(TestBed.inject(SettingsStore), {
+            preferUploadedEpgOverXtream: () => true,
+        });
+        sources.imported$.next('https://example.com/guide.xml');
+        expect(xtreamStore.loadEpg).toHaveBeenCalledTimes(2);
     });
 
     it('reads no guide on a change of its sources with nothing playing', () => {

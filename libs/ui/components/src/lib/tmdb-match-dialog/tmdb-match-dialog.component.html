@@ -33,6 +33,7 @@
             <button
                 type="button"
                 [class.is-on]="mode() === value"
+                [attr.data-label]="modeLabels[value] | translate"
                 [attr.aria-pressed]="mode() === value"
                 [disabled]="saving()"
                 (click)="setMode(value)"

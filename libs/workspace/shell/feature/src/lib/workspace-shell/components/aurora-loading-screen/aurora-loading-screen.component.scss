@@ -199,7 +199,9 @@ button {
 
 .aurora-loading__slow {
     max-width: 46ch;
-    margin: 16px 0 0;
+    // Under it too: in a low window the column has no room left, and the
+    // sentence touched the button.
+    margin: 16px 0;
     font-size: 13px;
     color: var(--al-dim);
 }

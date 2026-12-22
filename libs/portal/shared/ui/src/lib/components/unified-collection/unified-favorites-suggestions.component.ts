@@ -111,7 +111,7 @@ export class UnifiedFavoritesSuggestionsComponent {
         playlistId: string | undefined,
         portalType: string | undefined
     ): Promise<void> {
-        let items: readonly UnifiedCollectionItem[] = [];
+        let items: readonly UnifiedCollectionItem[];
         try {
             items = await this.recent.getRecentItems(
                 scope,

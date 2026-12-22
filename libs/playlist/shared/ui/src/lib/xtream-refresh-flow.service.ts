@@ -19,7 +19,6 @@ import {
     PlaylistMeta,
     getXtreamContentRoute,
     normalizeXtreamContentTypes,
-    XTREAM_CONTENT_TYPES,
     type XtreamContentType,
 } from '@iptvnator/shared/interfaces';
 import {
@@ -203,12 +202,16 @@ export class XtreamRefreshFlowService {
      * ran is then imported on its own (C220 b, Hugo, 30 Nov 2026 at 00:41):
      * only what it left behind is emptied, its user data parked first, the
      * finished catalogs kept, and nothing asked. A source with no fully
-     * imported catalog and nothing to import that way, a type unticked
-     * since its import that still holds its catalog, a restore waiting for
+     * imported catalog and nothing to import that way, a restore waiting for
      * its catalog, or an older main process gets the re-import instead,
      * which is made for those and asks first. A backup's history or hidden
      * categories waiting for the provider's items no longer do (C219 b): the
      * update in place applies them itself.
+     *
+     * A type unticked since its import is left alone, hidden, its history and
+     * favorites whole (C597 B, Hugo, 20 Dec 2026: « 597B. »): it used to ask
+     * for the re-import, which never emptied it, so every « Actualiser »
+     * asked again. With nothing ticked, one message says so.
      *
      * A list too short for its catalog is refused, and the refusal offers
      * « Appliquer quand même » (C221 c, Hugo, 30 Nov 2026: « Fais-le c. »):
@@ -228,6 +231,10 @@ export class XtreamRefreshFlowService {
         ) {
             return;
         }
+        if (!normalizeXtreamContentTypes(item.xtreamContentTypes).length) {
+            this.say('NOTHING_SELECTED', item, 6000);
+            return;
+        }
         const run: XtreamRefreshRun = {
             playlistId: item._id,
             operationId:
@@ -242,11 +249,6 @@ export class XtreamRefreshFlowService {
         let importUnfinished = false;
         let announce = true;
         try {
-            // The stronger case wins: an unticked catalog needs the re-import.
-            if (await this.holdsUnselectedCatalog(item)) {
-                reimport = true;
-                return;
-            }
             unfinished = await this.unfinishedTypes(item);
             importUnfinished = unfinished.length > 0;
             await resetHostConnectivityGuard(this.dataService, item.serverUrl);
@@ -309,24 +311,6 @@ export class XtreamRefreshFlowService {
                     announce,
                 });
         }
-    }
-
-    /**
-     * A type unticked since its import still holds its catalog. The update in
-     * place reads only the ticked types, so it would leave that catalog there;
-     * the re-import, made for a changed selection, removes it and keeps its
-     * history, favorites and positions (IPTVnator's refresh), and asks first.
-     * Its titles counted as they are: `hasXtreamContent` leaves out those kept
-     * for him alone, and a stopped deletion can leave just these.
-     */
-    private async holdsUnselectedCatalog(item: PlaylistMeta): Promise<boolean> {
-        const selected = normalizeXtreamContentTypes(item.xtreamContentTypes);
-        const unselected = XTREAM_CONTENT_TYPES.filter(
-            (type) => !selected.includes(type)
-        );
-        if (!unselected.length) return false;
-        const held = await this.databaseService.countContent(item._id);
-        return unselected.some((type) => !!held?.[type]);
     }
 
     /**

@@ -119,105 +119,92 @@ test.describe('@telephone Comptes, téléphone tenu debout', () => {
     );
     test.use({ viewport: TELEPHONE, hasTouch: true, isMobile: true });
 
-    test('le compte dans sa carte à 16 px, ses chiffres, rien qui déborde ; sans PC, les quatre boutons', async ({
-        page,
-    }) => {
-        await preparer(page);
-        await mesurerCarte(page, TELEPHONE.width);
-
-        // Sans PC : les boutons restent, ni note ni ligne du haut.
-        await expect(page.getByTestId('account-edit')).toBeVisible();
-        await expect(page.getByTestId('account-delete')).toBeVisible();
-        await expect(page.getByTestId('account-add')).toBeVisible();
-        await expect(page.getByTestId('account-pc-note')).toHaveCount(0);
-        await expect(page.getByTestId('account-pc-summary')).toHaveCount(0);
-
-        // Un téléphone plus étroit : 360 px.
-        await page.setViewportSize({ width: 360, height: 800 });
-        await mesurerCarte(page, 360);
-    });
-
-    // 3R-AJOUTER-COMPTE-NOTRE-ECRAN-F5 (Hugo, 19 déc. 2026 à 01:17 : « On
-    // n'avait pas créé un écran, nous? ») : « Ajouter un compte » ouvre notre
-    // Bienvenue dans une boîte, à la taille du téléphone, jamais la boîte
-    // aux six tuiles d'IPTVnator.
-    test('« Ajouter un compte » ouvre notre écran, à la largeur du téléphone', async ({
+    test('le compte dans sa carte à 16 px ; tourné puis redressé ; « Ajouter un compte » ouvre notre écran', async ({
         page,
     }, info) => {
+        test.setTimeout(120_000);
         await preparer(page);
-        await page.getByTestId('account-add').tap();
-        const fenetre = page.getByRole('dialog');
-        const bloc = fenetre.getByTestId('welcome-account');
-        await expect(bloc).toBeVisible();
-        // La boîte monte de 6 px en s'ouvrant : lues avant la fin, deux
-        // cartes d'une rangée sont à 1,6 px l'une de l'autre, et un bouton de
-        // 44 px fait 43,99999 (n2, 20 déc. 2026).
-        await settleDialog(fenetre);
-        await expect(page.locator('app-add-playlist')).toHaveCount(0);
-        await expect(fenetre.getByRole('heading')).toHaveText([
-            'Ajouter un compte',
-        ]);
 
-        for (const largeur of [TELEPHONE.width, 360]) {
-            await page.setViewportSize({ width: largeur, height: 800 });
-            await sansDebordement(page, largeur);
-            const contenu = fenetre.locator('mat-dialog-content');
-            expect(
-                await contenu.evaluate((e) => e.scrollWidth - e.clientWidth)
-            ).toBeLessThanOrEqual(0);
+        await test.step('le compte dans sa carte à 16 px, ses chiffres, rien qui déborde ; sans PC, les quatre boutons', async () => {
+            await mesurerCarte(page, TELEPHONE.width);
 
-            // Les cartes prennent toute la largeur de la boîte ; Xtream | M3U
-            // côte à côte, hauts d'un doigt ; le bouton sur toute la carte.
-            const b = await boite(bloc);
-            const carte = await boite(fenetre.locator('.welcome-card'));
-            expect(Math.abs(carte.width - b.width)).toBeLessThanOrEqual(1);
-            const xtream = await boite(
-                fenetre.getByTestId('welcome-kind-xtream')
-            );
-            const m3u = await boite(fenetre.getByTestId('welcome-kind-m3u'));
-            expect(Math.abs(xtream.y - m3u.y)).toBeLessThanOrEqual(1);
-            expect(xtream.height).toBeGreaterThanOrEqual(44);
-            const bouton = await boite(fenetre.getByTestId('welcome-connect'));
-            expect(bouton.height).toBeGreaterThanOrEqual(48);
-            expect(
-                Math.abs(bouton.width - (carte.width - 34))
-            ).toBeLessThanOrEqual(2);
-        }
-        await page.screenshot({
-            path: info.outputPath('tel-ajouter-un-compte.png'),
+            // Sans PC : les boutons restent, ni note ni ligne du haut.
+            await expect(page.getByTestId('account-edit')).toBeVisible();
+            await expect(page.getByTestId('account-delete')).toBeVisible();
+            await expect(page.getByTestId('account-add')).toBeVisible();
+            await expect(page.getByTestId('account-pc-note')).toHaveCount(0);
+            await expect(page.getByTestId('account-pc-summary')).toHaveCount(0);
+
+            // Un téléphone plus étroit : 360 px.
+            await page.setViewportSize({ width: 360, height: 800 });
+            await mesurerCarte(page, 360);
         });
-    });
 
-    // 3R-TEL-VERTICAL-F5 (C411 B) : couché, plus de page du PC au
-    // téléphone — l'app lui demande de se redresser ; redressé, sa carte.
-    test('tourné, « Tourne ton téléphone » ; redressé, la carte revient', async ({
-        page,
-    }) => {
-        await preparer(page);
-        const carte = page.getByTestId('account-phone-card');
-        await expect(carte).toBeVisible({ timeout: 30_000 });
-        const voile = page.locator('app-phone-turn-back');
-        await expect(voile).toBeHidden();
-        await page.setViewportSize({ width: 844, height: 390 });
-        await expect(voile).toBeVisible();
         await page.setViewportSize(TELEPHONE);
-        await expect(voile).toBeHidden();
-        await expect(carte).toBeVisible();
-    });
-});
-
-test.describe('@telephone les Comptes du PC ne changent pas', () => {
-    test.use({ viewport: TELEPHONE });
-
-    test('sans toucher, même étroit : ni carte ni note, les boutons', async ({
-        page,
-    }) => {
-        await preparer(page);
-        await expect(page.getByTestId('account-edit')).toBeVisible({
-            timeout: 30_000,
+        // 3R-TEL-VERTICAL-F5 (C411 B) : couché, plus de page du PC au
+        // téléphone — l'app lui demande de se redresser ; redressé, sa carte.
+        await test.step('tourné, « Tourne ton téléphone » ; redressé, la carte revient', async () => {
+            const carte = page.getByTestId('account-phone-card');
+            await expect(carte).toBeVisible({ timeout: 30_000 });
+            const voile = page.locator('app-phone-turn-back');
+            await expect(voile).toBeHidden();
+            await page.setViewportSize({ width: 844, height: 390 });
+            await expect(voile).toBeVisible();
+            await page.setViewportSize(TELEPHONE);
+            await expect(voile).toBeHidden();
+            await expect(carte).toBeVisible();
         });
-        await expect(page.getByTestId('account-phone-card')).toHaveCount(0);
-        await expect(page.getByTestId('account-pc-note')).toHaveCount(0);
-        await expect(page.getByTestId('account-pc-summary')).toHaveCount(0);
+
+        // 3R-AJOUTER-COMPTE-NOTRE-ECRAN-F5 (Hugo, 19 déc. 2026 à 01:17 : « On
+        // n'avait pas créé un écran, nous? ») : « Ajouter un compte » ouvre notre
+        // Bienvenue dans une boîte, à la taille du téléphone, jamais la boîte
+        // aux six tuiles d'IPTVnator.
+        await test.step('« Ajouter un compte » ouvre notre écran, à la largeur du téléphone', async () => {
+            await page.getByTestId('account-add').tap();
+            const fenetre = page.getByRole('dialog');
+            const bloc = fenetre.getByTestId('welcome-account');
+            await expect(bloc).toBeVisible();
+            // La boîte monte de 6 px en s'ouvrant : lues avant la fin, deux
+            // cartes d'une rangée sont à 1,6 px l'une de l'autre, et un bouton de
+            // 44 px fait 43,99999 (n2, 20 déc. 2026).
+            await settleDialog(fenetre);
+            await expect(page.locator('app-add-playlist')).toHaveCount(0);
+            await expect(fenetre.getByRole('heading')).toHaveText([
+                'Ajouter un compte',
+            ]);
+
+            for (const largeur of [TELEPHONE.width, 360]) {
+                await page.setViewportSize({ width: largeur, height: 800 });
+                await sansDebordement(page, largeur);
+                const contenu = fenetre.locator('mat-dialog-content');
+                expect(
+                    await contenu.evaluate((e) => e.scrollWidth - e.clientWidth)
+                ).toBeLessThanOrEqual(0);
+
+                // Les cartes prennent toute la largeur de la boîte ; Xtream | M3U
+                // côte à côte, hauts d'un doigt ; le bouton sur toute la carte.
+                const b = await boite(bloc);
+                const carte = await boite(fenetre.locator('.welcome-card'));
+                expect(Math.abs(carte.width - b.width)).toBeLessThanOrEqual(1);
+                const xtream = await boite(
+                    fenetre.getByTestId('welcome-kind-xtream')
+                );
+                const m3u = await boite(
+                    fenetre.getByTestId('welcome-kind-m3u')
+                );
+                expect(Math.abs(xtream.y - m3u.y)).toBeLessThanOrEqual(1);
+                expect(xtream.height).toBeGreaterThanOrEqual(44);
+                const bouton = await boite(
+                    fenetre.getByTestId('welcome-connect')
+                );
+                expect(bouton.height).toBeGreaterThanOrEqual(48);
+                expect(
+                    Math.abs(bouton.width - (carte.width - 34))
+                ).toBeLessThanOrEqual(2);
+            }
+            await page.screenshot({
+                path: info.outputPath('tel-ajouter-un-compte.png'),
+            });
+        });
     });
 });

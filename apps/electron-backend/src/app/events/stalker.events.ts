@@ -281,6 +281,7 @@ ipcMain.handle(
                 // renderer's toast turns it into its plain sentence. Timeouts
                 // keep their wording (source health and discovery read it),
                 // and so do discovery's own probes.
+                // eslint-disable-next-line preserve-caught-error -- the request in it carries the account password, and Electron logs a rejected handler whole
                 throw new Error(
                     countsTowardsGuard &&
                         !STALKER_TIMEOUT_CODES.has(error.code) &&

@@ -531,67 +531,6 @@ function frenchStartOf(element: HTMLVideoElement, text: string): number | null {
     return cue ? cue.startTime : null;
 }
 
-test("@electron @xtream the subtitle delay moves the film's own lines, exactly (C291 b)", async ({
-    dataDir,
-    request,
-}) => {
-    test.setTimeout(180_000);
-    await resetMockServers(request, ['xtream']);
-    const portal = await createFilmPortal(film);
-    let app: Awaited<ReturnType<typeof launchElectronApp>> | undefined;
-    try {
-        app = await launchElectronApp(dataDir, {
-            args: ['--autoplay-policy=no-user-gesture-required'],
-        });
-        const page = app.mainWindow;
-        const video = await playRelayedFilm(page, portal.origin);
-        await page.setViewportSize({ width: 1264, height: 681 });
-
-        const choices = await subtitleChoices(page, video);
-        await choices.filter({ hasText: 'French' }).first().click();
-        await expect
-            .poll(() => video.evaluate(readFrench).then(lineFitsTheFilm), {
-                timeout: 20_000,
-            })
-            .toBe(true);
-
-        // A film track shows: the panel offers its delay.
-        const delay = page.getByTestId('player-controls-subtitle-delay');
-        await expect(delay).toBeVisible();
-        // A line already placed, 2 s or more into the relay (never at 0).
-        await expect
-            .poll(() => video.evaluate(frenchLineFrom, 2), { timeout: 20_000 })
-            .not.toBeNull();
-        // Placed lines stay placed: the same line read once more.
-        const line = await video.evaluate(frenchLineFrom, 2);
-        if (!line) throw new Error('No line placed on « French »');
-        const { text, start } = line;
-        const startOf = () => video.evaluate(frenchStartOf, text);
-
-        // « + » once: the same line half a second later, exactly.
-        await delay
-            .getByRole('button', { name: 'Show subtitles later' })
-            .click();
-        await expect.poll(startOf, { timeout: 10_000 }).toBe(start + 0.5);
-
-        // Back to 0: exactly where it was.
-        await delay
-            .getByRole('button', { name: 'Reset subtitle delay' })
-            .click();
-        await expect.poll(startOf, { timeout: 10_000 }).toBe(start);
-
-        // No subtitle shown: no delay offered.
-        await choices.filter({ hasText: 'Off' }).first().click();
-        await expect(delay).toHaveCount(0);
-    } finally {
-        try {
-            if (app) await closeElectronApp(app);
-        } finally {
-            await portal.close();
-        }
-    }
-});
-
 /** The film with its sound said to be in `language` (ISO 639-2). */
 function withSoundLanguage(base: TestFilm, language: string): TestFilm {
     const ffmpeg = require('ffmpeg-static') as string;
@@ -749,7 +688,7 @@ function fileFitsTheFilm(line: ShownLine | null): boolean {
     return n - 0.35 <= line.filmSeconds && line.filmSeconds <= n + 1.85;
 }
 
-test('@electron @xtream a subtitle file loaded on a relayed film follows its jumps (3R-SOUS-TITRES-FICHIER-FILM-RELAYE-DECALES-F5)', async ({
+test('@electron @xtream a subtitle file loaded on a relayed film follows its jumps (3R-SOUS-TITRES-FICHIER-FILM-RELAYE-DECALES-F5); the subtitle delay moves the film’s own lines, exactly (C291 b)', async ({
     dataDir,
     request,
 }) => {
@@ -816,6 +755,45 @@ test('@electron @xtream a subtitle file loaded on a relayed film follows its jum
                 )}`
             );
         }
+
+        // The film's own French line, and its delay (C291 b; it was its own
+        // test, from the same start).
+        const choices = await subtitleChoices(page, video);
+        await choices.filter({ hasText: 'French' }).first().click();
+        await expect
+            .poll(() => video.evaluate(readFrench).then(lineFitsTheFilm), {
+                timeout: 20_000,
+            })
+            .toBe(true);
+
+        // A film track shows: the panel offers its delay.
+        const delay = page.getByTestId('player-controls-subtitle-delay');
+        await expect(delay).toBeVisible();
+        // A line already placed, 2 s or more into the relay (never at 0).
+        await expect
+            .poll(() => video.evaluate(frenchLineFrom, 2), { timeout: 20_000 })
+            .not.toBeNull();
+        // Placed lines stay placed: the same line read once more.
+        const line = await video.evaluate(frenchLineFrom, 2);
+        if (!line) throw new Error('No line placed on « French »');
+        const { text, start } = line;
+        const startOf = () => video.evaluate(frenchStartOf, text);
+
+        // « + » once: the same line half a second later, exactly.
+        await delay
+            .getByRole('button', { name: 'Show subtitles later' })
+            .click();
+        await expect.poll(startOf, { timeout: 10_000 }).toBe(start + 0.5);
+
+        // Back to 0: exactly where it was.
+        await delay
+            .getByRole('button', { name: 'Reset subtitle delay' })
+            .click();
+        await expect.poll(startOf, { timeout: 10_000 }).toBe(start);
+
+        // No subtitle shown: no delay offered.
+        await choices.filter({ hasText: 'Off' }).first().click();
+        await expect(delay).toHaveCount(0);
     } finally {
         try {
             if (app) await closeElectronApp(app);

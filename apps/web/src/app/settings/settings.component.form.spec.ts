@@ -671,7 +671,7 @@ describe('SettingsComponent form', () => {
                 new Set(['appearance', 'dashboard', 'playback'])
             );
 
-            // Reverting by hand leaves the form dirty but counts nothing.
+            // Put back by hand, nothing is left to save: the bar goes.
             component.settingsForm.get('coverSize')?.setValue('medium');
             component.settingsForm
                 .get('dashboardRails.hero')
@@ -680,10 +680,29 @@ describe('SettingsComponent form', () => {
             fixture.detectChanges();
 
             expect(component.changeCount()).toBe(0);
+            expect(settingsCtx.dirtySections().size).toBe(0);
+            expect(component.settingsForm.pristine).toBe(true);
+            expect(unsavedBar()).toBeNull();
+        });
+
+        // 3R-REGLAGES-REMIS-COMME-AVANT-BARRE-RESTE-F4 (20 Dec 2026): a
+        // switch turned off then on again left « Tu as des modifications non
+        // enregistrées », and the question on leaving.
+        it('goes with a source added then removed, not with a removed address', () => {
+            component.form.addEpgSource();
+            component.form.removeEpgSource(0);
+            fixture.detectChanges();
+            expect(unsavedBar()).toBeNull();
+
+            // Its guide may be in the library already: the save cleans it.
+            component.form.addEpgSource();
+            component.form.epgUrl.at(0).setValue('https://epg.test/a.xml');
+            component.form.removeEpgSource(0);
+            fixture.detectChanges();
+            expect(component.changeCount()).toBe(0);
             expect(component.unsavedMessageKey()).toBe(
                 'SETTINGS.UNSAVED_CHANGES'
             );
-            expect(settingsCtx.dirtySections().size).toBe(0);
             expect(unsavedBar()).not.toBeNull();
         });
 

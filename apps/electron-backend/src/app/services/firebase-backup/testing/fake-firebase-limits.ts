@@ -100,3 +100,39 @@ export function lengthRefusal(
     if (!writes.some(tooLong)) return null;
     return patch ? INVALID_KEY_NAMES : INVALID_DATA;
 }
+
+/**
+ * 3R-FIREBASE-M3U-TROP-GROSSE-F4: the longest string written, in UTF-8 bytes.
+ * Firebase's limits page: « Maximum size of a string: 10 MB, UTF-8 encoded »;
+ * Google's emulator, 21 Dec. 2026 (`sonde-taille.mjs`): a PATCH writes a
+ * string of 10 485 760 bytes and refuses one more with `INVALID_KEY_NAMES`'s
+ * words, and writes three strings of 4 000 000 bytes in one PATCH — the bound
+ * is per string, not per request.
+ */
+const MAX_STRING_BYTES = 10 * 1024 * 1024;
+
+/** The longest string inside a value, in UTF-8 bytes. */
+function longestString(value: Stored | null): number {
+    if (typeof value === 'string') return Buffer.byteLength(value, 'utf8');
+    if (value === null || typeof value !== 'object') return 0;
+    let longest = 0;
+    for (const key of Object.keys(value))
+        longest = Math.max(longest, longestString(value[key]));
+    return longest;
+}
+
+/**
+ * The answer to a write holding a string past 10 MiB; `null` when none. Only
+ * a PATCH's answer was measured: any other write gets `INVALID_DATA`, the
+ * fake's answer to a body Firebase does not take.
+ */
+export function sizeRefusal(
+    method: string,
+    writes: readonly Write[]
+): Reply | null {
+    if (method === 'DELETE') return null;
+    const tooBig = ([, value]: Write): boolean =>
+        longestString(value) > MAX_STRING_BYTES;
+    if (!writes.some(tooBig)) return null;
+    return method === 'PATCH' ? INVALID_KEY_NAMES : INVALID_DATA;
+}

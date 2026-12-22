@@ -79,6 +79,15 @@ jest.mock('../services/firebase-backup/backup-connection-file', () => ({
 }));
 
 describe('firebase-backup.events: the kinds an apply wrote, to every window (3R-FIREBASE-PAGE-PREVENUE)', () => {
+    // The service is made once for the module (`backupService`), and the
+    // mocks keep their calls from one test to the next: under jest's
+    // shuffled order (--randomize, the night pass) the second test ran
+    // first and left one more `base()` and `send` behind. Each test starts
+    // from no call.
+    beforeEach(() => {
+        jest.clearAllMocks();
+    });
+
     it('gives the base a callback that sends them sorted on FIREBASE_BACKUP_APPLIED to each open window', async () => {
         startFirebaseBackup();
         expect(mockGiven).toHaveLength(1);

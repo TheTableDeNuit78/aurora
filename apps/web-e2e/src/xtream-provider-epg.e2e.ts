@@ -1,3 +1,4 @@
+import type { Page } from '@playwright/test';
 import { expect, test } from './fixtures';
 import {
     playXtreamLiveChannel,
@@ -16,6 +17,110 @@ import {
  * the guide: "Timezone News" in "EPG Focus" airs "Global Headlines" now.
  */
 const EPG_PORTAL = { name: 'EPG Portal', username: 'epg', password: 'epg' };
+
+/**
+ * After the provider's own programmes: four of 5 minutes, which the « day »
+ * zoom groups, then one of 22: at « detail » its card has 47px for its two
+ * hours, less than they ever take (50 to 80px).
+ */
+async function addShortProgrammes(page: Page): Promise<void> {
+    await page.route('**/localhost:3000/xtream**', async (route) => {
+        const original = new URL(route.request().url());
+        if (original.searchParams.get('action') !== 'get_simple_data_table')
+            return route.fallback();
+        const url = new URL(`${MOCK_SERVER}/xtream`);
+        original.searchParams.forEach((value, key) => {
+            if (key !== 'targetId') url.searchParams.set(key, value);
+        });
+        const response = await route.fetch({ url: url.toString() });
+        const body = await response.json();
+        let start = Math.floor(Date.now() / 1000) + 80 * 60;
+        for (const [index, minutes] of [5, 5, 5, 5, 22].entries()) {
+            const stop = start + minutes * 60;
+            body.payload.epg_listings.push({
+                id: `short-${index}`,
+                title: Buffer.from(`Short ${index}`).toString('base64'),
+                description: '',
+                start_timestamp: String(start),
+                stop_timestamp: String(stop),
+            });
+            start = stop;
+        }
+        await route.fulfill({ response, json: body });
+    });
+}
+
+/**
+ * What the cards of the guide under the player show wrong, at each height of
+ * their panel (180 to 264px, and below it down to the ribbon's floor, where the
+ * schedule-only notice takes it): a line of text cut through, or no title.
+ */
+function wrongCards(page: Page): Promise<string[]> {
+    return page
+        .locator('app-live-stream-layout .epg--inline')
+        .evaluate((panel: HTMLElement) => {
+            const wrong: string[] = [];
+            panel.style.transition = 'none';
+            const shownLines = (card: Element, height: number): number => {
+                let titles = 0;
+                const texts = document.createTreeWalker(
+                    card,
+                    NodeFilter.SHOW_TEXT
+                );
+                while (texts.nextNode()) {
+                    const holder = texts.currentNode.parentElement;
+                    if (!holder) continue;
+                    const range = document.createRange();
+                    range.selectNodeContents(texts.currentNode);
+                    for (const line of Array.from(range.getClientRects())) {
+                        let { top, bottom } = line;
+                        for (
+                            let box: Element | null = holder;
+                            box && box !== card.parentElement;
+                            box = box.parentElement
+                        ) {
+                            if (getComputedStyle(box).overflowY === 'visible')
+                                continue;
+                            const clip = box.getBoundingClientRect();
+                            top = Math.max(top, clip.top);
+                            bottom = Math.min(bottom, clip.bottom);
+                        }
+                        // Under 2px, a font's own margin around its letters.
+                        if (bottom - top < 2) continue;
+                        if (line.height - (bottom - top) > 2)
+                            wrong.push(`${height}px: ${holder.className} cut`);
+                        // Both hours, or the start alone: never « 13:00 – 13:4 ».
+                        const hours = holder.closest(
+                            '.epg-timeline__block-time'
+                        );
+                        if (
+                            hours &&
+                            line.right > hours.getBoundingClientRect().right + 1
+                        )
+                            wrong.push(`${height}px: hours cut on the right`);
+                        if (
+                            holder.matches(
+                                '.epg-timeline__block-title, .epg-timeline__group-count'
+                            )
+                        )
+                            titles++;
+                    }
+                }
+                return titles;
+            };
+            for (let height = 140; height <= 264; height++) {
+                panel.style.setProperty('--epg-inline-height', `${height}px`);
+                for (const card of Array.from(
+                    panel.querySelectorAll(
+                        '.epg-timeline__block:is([data-tier="wide"], [data-tier="med"]), .epg-timeline__group'
+                    )
+                ))
+                    if (!shownLines(card, height))
+                        wrong.push(`${height}px: ${card.className} untitled`);
+            }
+            return wrong;
+        });
+}
 
 test.beforeEach(async ({ page, request }) => {
     await request.post(`${MOCK_SERVER}/reset?username=epg&password=epg`);
@@ -401,9 +506,10 @@ test('@xtream @epg PWA keeps CJK narrow titles upright without rotating other sc
     );
 });
 
-test('@xtream @epg PWA shows the provider guide in the channel list and beside the player', async ({
+test('@xtream @epg @collections PWA shows the provider guide in the channel list and beside the player, starts a favorite while it is pending, and names the keys under it in the app language', async ({
     page,
 }) => {
+    test.setTimeout(120_000);
     const proxiedActions: string[] = [];
     page.on('request', (request) => {
         const url = new URL(request.url());
@@ -414,154 +520,182 @@ test('@xtream @epg PWA shows the provider guide in the channel list and beside t
     });
 
     await addXtreamPortal(page, EPG_PORTAL);
-    await page.getByRole('link', { name: 'Live TV', exact: true }).click();
-    await page
-        .locator('.context-panel .category-item')
-        .filter({ hasText: 'EPG Focus' })
-        .click();
+    const portalUrl = page.url();
 
-    // C63 A: the category shows tiles until a channel plays; the list comes
-    // with it, its rows with the provider's short guide.
-    const channel = await playXtreamLiveChannel(page, 'Timezone News');
-    await expect(page.locator('app-web-player-view')).toBeVisible({
-        timeout: 20_000,
-    });
-    await expect(channel.locator('.epg-title')).toHaveText('Global Headlines', {
-        timeout: 20_000,
-    });
-    // The playing row may take its programme from the player's guide; the
-    // list asks the provider for its other rows 300 ms after it shows.
-    await expect
-        .poll(() => proxiedActions, { timeout: 10_000 })
-        .toContain('get_short_epg');
-    await expect(
-        page
-            .locator(
-                'app-live-stream-layout app-epg-timeline .epg-timeline__block'
-            )
-            .filter({ hasText: 'Global Headlines' })
-            .first()
-    ).toBeVisible({ timeout: 20_000 });
-    expect(proxiedActions).toContain('get_simple_data_table');
-});
-
-test('@xtream @epg @collections PWA starts favorite playback while the provider guide is pending', async ({
-    page,
-}) => {
-    await addXtreamPortal(page, EPG_PORTAL);
-    await page.getByRole('link', { name: 'Live TV', exact: true }).click();
-    await page
-        .locator('.context-panel .category-item')
-        .filter({ hasText: 'EPG Focus' })
-        .click();
-    // C63 A: before any playback the category shows tiles; the star is the
-    // tile's, top right. (`getByTestId` reads `data-testid` here: this config
-    // has no `testIdAttribute`.)
-    const tile = xtreamLiveTile(page, 'Timezone News');
-    const star = tile.locator('[data-test-id="grid-card-fav"]');
-    await tile.hover();
-    await expect(star).toHaveAttribute('aria-pressed', 'false');
-    await star.click();
-    await expect(star).toHaveAttribute('aria-pressed', 'true');
-    await page.goto('/workspace/global-favorites');
-    // The row and its guide live on « Chaînes » (« Tout » shows tiles).
-    await page.locator('.fav-pill[data-pill="live"]').click();
-    const row = page
-        .locator('app-global-favorites-list [data-test-id="channel-item"]')
-        .filter({ hasText: 'Timezone News' });
-    await expect(row).toBeVisible();
-
-    let releaseGuide!: () => void;
-    const pendingGuide = new Promise<void>((resolve) => {
-        releaseGuide = resolve;
-    });
-    let guideStarted!: () => void;
-    const guideRequest = new Promise<void>((resolve) => {
-        guideStarted = resolve;
-    });
-    await page.route('**/localhost:3000/xtream**', async (route) => {
-        const action = new URL(route.request().url()).searchParams.get(
-            'action'
-        );
-        if (
-            action === 'get_simple_data_table' ||
-            action === 'get_simple_date_table'
-        ) {
-            guideStarted();
-            await pendingGuide;
-        }
-        await route.fallback();
-    });
-    try {
-        await row.click();
-        await guideRequest;
-        // The previous implementation waited up to 10 seconds for this request.
-        await expect(
-            page.locator('app-unified-live-tab app-web-player-view')
-        ).toBeVisible({ timeout: 3000 });
-        releaseGuide();
-        await expect(
-            page
-                .locator(
-                    'app-unified-live-tab app-epg-timeline .epg-timeline__block'
-                )
-                .filter({ hasText: 'Global Headlines' })
-                .first()
-        ).toBeVisible();
-    } finally {
-        releaseGuide();
-    }
-});
-
-// 3R-GUIDE-TOUCHES-FR (8 Dec 2026): the keys under the guide carry their
-// names in the app's language (« Entrée », « Échap » in French, not « Enter »,
-// « Esc »). Aurora, the app's only theme, keeps that strip
-// hidden (`--app-guide-keys-display`, apps/web/src/_theme-palettes.scss: its
-// maquette has none), so the test also holds it hidden: a size measured on a
-// hidden strip would prove nothing.
-test('@xtream @epg the keys under the guide are named in the app language and stay hidden in Aurora', async ({
-    page,
-}) => {
-    await page.route('**/live/**', (route) => route.abort());
-    await addXtreamPortal(page, EPG_PORTAL);
-    await page.getByRole('link', { name: 'Live TV', exact: true }).click();
-    const guide = page.locator('app-epg-guide');
-    const keysUnderGuide = async (named: readonly string[]) => {
+    await test.step('the provider guide in the channel list and beside the player', async () => {
+        await addShortProgrammes(page);
+        await page.getByRole('link', { name: 'Live TV', exact: true }).click();
         await page
             .locator('.context-panel .category-item')
             .filter({ hasText: 'EPG Focus' })
             .click();
-        await playXtreamLiveChannel(page, 'Timezone News');
-        await page.locator('[data-test-id="xtream-epg-guide"]').click();
-        await expect(guide).toBeFocused();
-        const bar = guide.locator('.epg-guide__keys');
-        const [enter, pageUp, pageDown, escape] = named;
-        await expect(bar.locator('kbd')).toHaveText([
-            '↑',
-            '↓',
-            '←',
-            '→',
-            enter,
-            'I',
-            'N',
-            pageUp,
-            pageDown,
-            escape,
-        ]);
-        await expect(page.locator('body')).toHaveAttribute(
-            'data-app-theme',
-            'aurora'
-        );
-        await expect(bar).toBeHidden();
-        await page.keyboard.press('Escape');
-        await expect(guide).toHaveCount(0);
-    };
 
-    await keysUnderGuide(['Enter', 'Page Up', 'Page Down', 'Esc']);
-    await page.evaluate(() =>
-        localStorage.setItem('iptvnator:preferred-language', 'fr')
-    );
-    await page.reload();
-    await expect(page.locator('html')).toHaveAttribute('lang', /^fr/);
-    await keysUnderGuide(['Entrée', 'Page préc.', 'Page suiv.', 'Échap']);
+        // C63 A: the category shows tiles until a channel plays; the list comes
+        // with it, its rows with the provider's short guide.
+        const channel = await playXtreamLiveChannel(page, 'Timezone News');
+        await expect(page.locator('app-web-player-view')).toBeVisible({
+            timeout: 20_000,
+        });
+        await expect(channel.locator('.epg-title')).toHaveText(
+            'Global Headlines',
+            {
+                timeout: 20_000,
+            }
+        );
+        // The playing row may take its programme from the player's guide; the
+        // list asks the provider for its other rows 300 ms after it shows.
+        await expect
+            .poll(() => proxiedActions, { timeout: 10_000 })
+            .toContain('get_short_epg');
+        const timeline = page.locator(
+            'app-live-stream-layout app-epg-timeline'
+        );
+        const onNow = timeline
+            .locator('.epg-timeline__block')
+            .filter({ hasText: 'Global Headlines' })
+            .first();
+        await expect(onNow).toBeVisible({ timeout: 20_000 });
+        expect(proxiedActions).toContain('get_simple_data_table');
+
+        // Its texts seldom all fit: whole lines or nothing, the title first
+        // (22 Dec 2026: the title of what was on now was cut through).
+        await timeline.locator('.epg-timeline__zoom').click();
+        await timeline.locator('.epg-timeline__jump').click();
+        await expect(onNow).toHaveAttribute('data-tier', 'med');
+        await expect(
+            timeline.getByRole('button', { name: 'Short 4', exact: true })
+        ).toHaveAttribute('data-tier', 'med');
+        await expect(
+            timeline
+                .locator('[data-tier="wide"] .epg-timeline__block-desc')
+                .first()
+        ).toBeAttached();
+        await expect
+            .poll(() => wrongCards(page), { message: 'The cards of the guide' })
+            .toEqual([]);
+        await timeline.locator('.epg-timeline__zoom').click();
+        await expect(timeline.locator('.epg-timeline__group')).toBeAttached();
+        await expect
+            .poll(() => wrongCards(page), {
+                message: 'The group of short ones',
+            })
+            .toEqual([]);
+    });
+
+    await test.step('a favorite starts playing while the provider guide is pending', async () => {
+        await page.goto(portalUrl);
+        await page.getByRole('link', { name: 'Live TV', exact: true }).click();
+        await page
+            .locator('.context-panel .category-item')
+            .filter({ hasText: 'EPG Focus' })
+            .click();
+        // C63 A: before any playback the category shows tiles; the star is the
+        // tile's, top right. (`getByTestId` reads `data-testid` here: this config
+        // has no `testIdAttribute`.)
+        const tile = xtreamLiveTile(page, 'Timezone News');
+        const star = tile.locator('[data-test-id="grid-card-fav"]');
+        await tile.hover();
+        await expect(star).toHaveAttribute('aria-pressed', 'false');
+        await star.click();
+        await expect(star).toHaveAttribute('aria-pressed', 'true');
+        await page.goto('/workspace/global-favorites');
+        // The row and its guide live on « Chaînes » (« Tout » shows tiles).
+        await page.locator('.fav-pill[data-pill="live"]').click();
+        const row = page
+            .locator('app-global-favorites-list [data-test-id="channel-item"]')
+            .filter({ hasText: 'Timezone News' });
+        await expect(row).toBeVisible();
+
+        let releaseGuide!: () => void;
+        const pendingGuide = new Promise<void>((resolve) => {
+            releaseGuide = resolve;
+        });
+        let guideStarted!: () => void;
+        const guideRequest = new Promise<void>((resolve) => {
+            guideStarted = resolve;
+        });
+        await page.route('**/localhost:3000/xtream**', async (route) => {
+            const action = new URL(route.request().url()).searchParams.get(
+                'action'
+            );
+            if (
+                action === 'get_simple_data_table' ||
+                action === 'get_simple_date_table'
+            ) {
+                guideStarted();
+                await pendingGuide;
+            }
+            await route.fallback();
+        });
+        try {
+            await row.click();
+            await guideRequest;
+            // The previous implementation waited up to 10 seconds for this request.
+            await expect(
+                page.locator('app-unified-live-tab app-web-player-view')
+            ).toBeVisible({ timeout: 3000 });
+            releaseGuide();
+            await expect(
+                page
+                    .locator(
+                        'app-unified-live-tab app-epg-timeline .epg-timeline__block'
+                    )
+                    .filter({ hasText: 'Global Headlines' })
+                    .first()
+            ).toBeVisible();
+        } finally {
+            releaseGuide();
+        }
+    });
+
+    // 3R-GUIDE-TOUCHES-FR (8 Dec 2026): the keys under the guide carry their
+    // names in the app's language (« Entrée », « Échap » in French, not « Enter »,
+    // « Esc »). Aurora, the app's only theme, keeps that strip
+    // hidden (`--app-guide-keys-display`, apps/web/src/_theme-palettes.scss: its
+    // maquette has none), so the test also holds it hidden: a size measured on a
+    // hidden strip would prove nothing.
+    await test.step('the keys under the guide are named in the app language and stay hidden in Aurora', async () => {
+        await page.route('**/live/**', (route) => route.abort());
+        await page.goto(portalUrl);
+        await page.getByRole('link', { name: 'Live TV', exact: true }).click();
+        const guide = page.locator('app-epg-guide');
+        const keysUnderGuide = async (named: readonly string[]) => {
+            await page
+                .locator('.context-panel .category-item')
+                .filter({ hasText: 'EPG Focus' })
+                .click();
+            await playXtreamLiveChannel(page, 'Timezone News');
+            await page.locator('[data-test-id="xtream-epg-guide"]').click();
+            await expect(guide).toBeFocused();
+            const bar = guide.locator('.epg-guide__keys');
+            const [enter, pageUp, pageDown, escape] = named;
+            await expect(bar.locator('kbd')).toHaveText([
+                '↑',
+                '↓',
+                '←',
+                '→',
+                enter,
+                'I',
+                'N',
+                pageUp,
+                pageDown,
+                escape,
+            ]);
+            await expect(page.locator('body')).toHaveAttribute(
+                'data-app-theme',
+                'aurora'
+            );
+            await expect(bar).toBeHidden();
+            await page.keyboard.press('Escape');
+            await expect(guide).toHaveCount(0);
+        };
+
+        await keysUnderGuide(['Enter', 'Page Up', 'Page Down', 'Esc']);
+        await page.evaluate(() =>
+            localStorage.setItem('iptvnator:preferred-language', 'fr')
+        );
+        await page.reload();
+        await expect(page.locator('html')).toHaveAttribute('lang', /^fr/);
+        await keysUnderGuide(['Entrée', 'Page préc.', 'Page suiv.', 'Échap']);
+    });
 });

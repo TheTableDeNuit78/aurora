@@ -40,6 +40,7 @@ export interface RecentViewItem {
     selector: 'app-recent-view',
     templateUrl: './recent-view.component.html',
     styleUrls: ['./recent-view.component.scss'],
+    host: { class: 'channel-scroll-frame' },
     changeDetection: ChangeDetectionStrategy.OnPush,
     imports: [
         ChannelContextMenuComponent,

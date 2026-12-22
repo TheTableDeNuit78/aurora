@@ -2,7 +2,10 @@ import type { Page } from '@playwright/test';
 import { expect, test } from './fixtures';
 import { configureMockProviderBackend } from './provider-target-route';
 import axe from 'axe-core';
-import { expectNavigationFocus } from './navigation-focus.fixture';
+import {
+    expectNavigationFocus,
+    expectWholeRing,
+} from './navigation-focus.fixture';
 import { rasterTextContrast } from './ui-consistency.fixture';
 import {
     expectActiveSource,
@@ -38,13 +41,6 @@ import {
     selectCollectionType,
 } from './xtream-collection-helpers';
 import { xtreamLiveChannel } from './xtream-live-channel.helpers';
-import {
-    decodeXtreamText,
-    EPG_PASSWORD,
-    EPG_USERNAME,
-    formatXtreamDateTime,
-    getEpgFixtureStream,
-} from './xtream-epg-fixture.helpers';
 
 /**
  * Xtream Codes E2E Tests
@@ -129,330 +125,10 @@ test.beforeEach(async ({ page, request }) => {
 // Tests
 // ---------------------------------------------------------------------------
 
-test('@xtream health check — mock server is running', async ({ request }) => {
-    const response = await request.get(`${MOCK_SERVER}/health`);
-    expect(response.ok()).toBeTruthy();
-    const body = await response.json();
-    expect(body.status).toBe('ok');
-    expect(body.server).toBe('xtream-mock-server');
-});
-
-test('@xtream get_account_info — active account returns correct fields', async ({
-    request,
-}) => {
-    const response = await request.get(
-        `${MOCK_SERVER}/player_api.php?username=${DEFAULT_USERNAME}&password=${DEFAULT_PASSWORD}`
-    );
-    expect(response.ok()).toBeTruthy();
-    const body = await response.json();
-
-    expect(body.user_info.username).toBe(DEFAULT_USERNAME);
-    expect(body.user_info.status).toBe('Active');
-    expect(body.server_info.url).toBeDefined();
-    expect(Array.isArray(body.user_info.allowed_output_formats)).toBeTruthy();
-});
-
-test('@xtream get_account_info — expired account returns Expired status', async ({
-    request,
-}) => {
-    const response = await request.get(
-        `${MOCK_SERVER}/player_api.php?username=expired&password=expired`
-    );
-    expect(response.ok()).toBeTruthy();
-    const body = await response.json();
-    // Expired scenario: still returns 'Active' but exp_date is in the past
-    // The app's portal-status.service.ts detects expiry via exp_date, not status string
-    expect(body.user_info.status).toBe('Active');
-    const expDate = new Date(parseInt(body.user_info.exp_date) * 1000);
-    expect(expDate.getFullYear()).toBe(2020);
-});
-
-test('@xtream get_live_categories — returns expected category count', async ({
-    request,
-}) => {
-    const response = await request.get(
-        `${MOCK_SERVER}/player_api.php?username=${DEFAULT_USERNAME}&password=${DEFAULT_PASSWORD}&action=get_live_categories`
-    );
-    expect(response.ok()).toBeTruthy();
-    const categories = await response.json();
-    expect(Array.isArray(categories)).toBeTruthy();
-    // Default scenario: 8 live categories
-    expect(categories.length).toBe(8);
-    expect(categories[0]).toHaveProperty('category_id');
-    expect(categories[0]).toHaveProperty('category_name');
-});
-
-test('@xtream get_live_streams — streams have required fields', async ({
-    request,
-}) => {
-    const response = await request.get(
-        `${MOCK_SERVER}/player_api.php?username=${DEFAULT_USERNAME}&password=${DEFAULT_PASSWORD}&action=get_live_streams`
-    );
-    expect(response.ok()).toBeTruthy();
-    const streams = await response.json();
-    expect(Array.isArray(streams)).toBeTruthy();
-    expect(streams.length).toBeGreaterThan(0);
-
-    const first = streams[0];
-    expect(first.stream_type).toBe('live');
-    expect(first.stream_id).toBeGreaterThan(0);
-    expect(first.epg_channel_id).toMatch(/channel-\d+\.mock/);
-});
-
-test('@xtream get_vod_streams — streams have rating and container_extension', async ({
-    request,
-}) => {
-    const response = await request.get(
-        `${MOCK_SERVER}/player_api.php?username=${DEFAULT_USERNAME}&password=${DEFAULT_PASSWORD}&action=get_vod_streams`
-    );
-    expect(response.ok()).toBeTruthy();
-    const streams = await response.json();
-    expect(Array.isArray(streams)).toBeTruthy();
-
-    const first = streams[0];
-    expect(first.stream_type).toBe('movie');
-    expect(typeof first.rating).toBe('number');
-    expect(['mkv', 'mp4', 'avi']).toContain(first.container_extension);
-});
-
-test('@xtream get_series — series list has correct structure', async ({
-    request,
-}) => {
-    const response = await request.get(
-        `${MOCK_SERVER}/player_api.php?username=${DEFAULT_USERNAME}&password=${DEFAULT_PASSWORD}&action=get_series`
-    );
-    expect(response.ok()).toBeTruthy();
-    const series = await response.json();
-    expect(Array.isArray(series)).toBeTruthy();
-    expect(series.length).toBeGreaterThan(0);
-
-    const first = series[0];
-    expect(first.series_id).toBeGreaterThan(0);
-    expect(typeof first.name).toBe('string');
-    expect(typeof first.cover).toBe('string');
-    expect(Array.isArray(first.backdrop_path)).toBeTruthy();
-});
-
-test('@xtream get_series_info — seasons and episodes present', async ({
-    request,
-}) => {
-    // Get a series ID first
-    const listResponse = await request.get(
-        `${MOCK_SERVER}/player_api.php?username=${DEFAULT_USERNAME}&password=${DEFAULT_PASSWORD}&action=get_series`
-    );
-    const series = await listResponse.json();
-    const firstSeriesId = series[0].series_id;
-
-    const response = await request.get(
-        `${MOCK_SERVER}/player_api.php?username=${DEFAULT_USERNAME}&password=${DEFAULT_PASSWORD}&action=get_series_info&series_id=${firstSeriesId}`
-    );
-    expect(response.ok()).toBeTruthy();
-    const info = await response.json();
-
-    expect(Array.isArray(info.seasons)).toBeTruthy();
-    // Default scenario: 3 seasons per series
-    expect(info.seasons.length).toBe(3);
-    expect(info.seasons[0].name).toBe('Season 1');
-
-    // Episodes are keyed by season number string
-    expect(info.episodes['1']).toBeDefined();
-    expect(Array.isArray(info.episodes['1'])).toBeTruthy();
-    // Default scenario: 8 episodes per season
-    expect(info.episodes['1'].length).toBe(8);
-    expect(info.episodes['1'][0].episode_num).toBe(1);
-});
-
-test('@xtream get_vod_info — returns full movie details', async ({
-    request,
-}) => {
-    // Get a VOD stream ID first
-    const listResponse = await request.get(
-        `${MOCK_SERVER}/player_api.php?username=${DEFAULT_USERNAME}&password=${DEFAULT_PASSWORD}&action=get_vod_streams`
-    );
-    const streams = await listResponse.json();
-    const firstVodId = streams[0].stream_id;
-
-    const response = await request.get(
-        `${MOCK_SERVER}/player_api.php?username=${DEFAULT_USERNAME}&password=${DEFAULT_PASSWORD}&action=get_vod_info&vod_id=${firstVodId}`
-    );
-    expect(response.ok()).toBeTruthy();
-    const details = await response.json();
-
-    expect(details.info).toBeDefined();
-    expect(details.movie_data).toBeDefined();
-    expect(details.info.duration_secs).toBeGreaterThan(0);
-    expect(details.movie_data.stream_id).toBe(firstVodId);
-});
-
-test('@xtream get_short_epg — returns base64-encoded listings', async ({
-    request,
-}) => {
-    // Get a live stream ID first
-    const listResponse = await request.get(
-        `${MOCK_SERVER}/player_api.php?username=${DEFAULT_USERNAME}&password=${DEFAULT_PASSWORD}&action=get_live_streams`
-    );
-    const streams = await listResponse.json();
-    const streamId = streams[0].stream_id;
-
-    const response = await request.get(
-        `${MOCK_SERVER}/player_api.php?username=${DEFAULT_USERNAME}&password=${DEFAULT_PASSWORD}&action=get_short_epg&stream_id=${streamId}`
-    );
-    expect(response.ok()).toBeTruthy();
-    const body = await response.json();
-
-    expect(Array.isArray(body.epg_listings)).toBeTruthy();
-    expect(body.epg_listings.length).toBeGreaterThan(0);
-
-    const listing = body.epg_listings[0];
-    // Verify base64 encoding — decode and check it's valid text
-    const decodedTitle = Buffer.from(listing.title, 'base64').toString('utf-8');
-    expect(decodedTitle.length).toBeGreaterThan(0);
-    expect(listing.start_timestamp).toBeDefined();
-    expect(listing.stop_timestamp).toBeDefined();
-});
-
-test('@xtream epg fixture — short epg starts at the current program, respects limit, and exposes timestamp-vs-string mismatches', async ({
-    request,
-}) => {
-    const stream = await getEpgFixtureStream(request);
-
-    const response = await request.get(
-        `${MOCK_SERVER}/player_api.php?username=${EPG_USERNAME}&password=${EPG_PASSWORD}&action=get_short_epg&stream_id=${stream.stream_id}&limit=2`
-    );
-    expect(response.ok()).toBeTruthy();
-    const body = await response.json();
-
-    expect(body.epg_listings).toHaveLength(2);
-
-    const [currentListing, nextListing] = body.epg_listings;
-    expect(decodeXtreamText(currentListing.title)).toBe('Global Headlines');
-    expect(decodeXtreamText(nextListing.title)).toBe('Market Wrap');
-
-    const now = Math.floor(Date.now() / 1000);
-    expect(
-        Number.parseInt(currentListing.start_timestamp, 10)
-    ).toBeLessThanOrEqual(now);
-    expect(
-        Number.parseInt(currentListing.stop_timestamp, 10)
-    ).toBeGreaterThanOrEqual(now);
-    expect(currentListing.start).not.toBe(
-        formatXtreamDateTime(
-            Number.parseInt(currentListing.start_timestamp, 10)
-        )
-    );
-    expect(currentListing.end).not.toBe(
-        formatXtreamDateTime(Number.parseInt(currentListing.stop_timestamp, 10))
-    );
-});
-
-test('@xtream epg fixture — full epg and legacy alias return the same ordered schedule with a midnight boundary program', async ({
-    request,
-}) => {
-    const stream = await getEpgFixtureStream(request);
-
-    const fullResponse = await request.get(
-        `${MOCK_SERVER}/player_api.php?username=${EPG_USERNAME}&password=${EPG_PASSWORD}&action=get_simple_data_table&stream_id=${stream.stream_id}`
-    );
-    const aliasResponse = await request.get(
-        `${MOCK_SERVER}/player_api.php?username=${EPG_USERNAME}&password=${EPG_PASSWORD}&action=get_simple_date_table&stream_id=${stream.stream_id}`
-    );
-
-    expect(fullResponse.ok()).toBeTruthy();
-    expect(aliasResponse.ok()).toBeTruthy();
-
-    const fullBody = await fullResponse.json();
-    const aliasBody = await aliasResponse.json();
-
-    expect(aliasBody).toEqual(fullBody);
-
-    const titles = fullBody.epg_listings.map((listing: XtreamRawEpgListing) =>
-        decodeXtreamText(listing.title)
-    );
-    expect(titles).toEqual([
-        'Earlier Bulletin',
-        'Global Headlines',
-        'Market Wrap',
-        'Overnight Update',
-        'Late Edition',
-        'After Midnight',
-    ]);
-
-    const boundaryListing = fullBody.epg_listings.find(
-        (listing: XtreamRawEpgListing) =>
-            decodeXtreamText(listing.title) === 'Late Edition'
-    );
-    if (!boundaryListing) {
-        throw new Error(
-            'Expected the full EPG fixture to include Late Edition.'
-        );
-    }
-
-    const boundaryStart = new Date(
-        Number.parseInt(boundaryListing.start_timestamp, 10) * 1000
-    );
-    const boundaryStop = new Date(
-        Number.parseInt(boundaryListing.stop_timestamp, 10) * 1000
-    );
-
-    expect(boundaryStart.getUTCDate()).not.toBe(boundaryStop.getUTCDate());
-});
-
-test('@xtream reset — data regenerates identically after reset', async ({
-    request,
-}) => {
-    const url = `${MOCK_SERVER}/player_api.php?username=${DEFAULT_USERNAME}&password=${DEFAULT_PASSWORD}&action=get_live_categories`;
-
-    const before = await (await request.get(url)).json();
-    await request.post(`${MOCK_SERVER}/reset?username=user1&password=pass1`);
-    const after = await (await request.get(url)).json();
-
-    // Data is deterministic: same after reset
-    expect(after).toEqual(before);
-});
-
-test('@xtream proxy endpoint — returns payload wrapper', async ({
-    request,
-}) => {
-    const response = await request.get(
-        `${MOCK_SERVER}/xtream?url=${MOCK_SERVER}&username=${DEFAULT_USERNAME}&password=${DEFAULT_PASSWORD}&action=get_vod_categories`
-    );
-    expect(response.ok()).toBeTruthy();
-    const body = await response.json();
-
-    expect(body.action).toBe('get_vod_categories');
-    expect(Array.isArray(body.payload)).toBeTruthy();
-    expect(body.payload.length).toBeGreaterThan(0);
-});
-
-test('@xtream category filter — get_live_streams filtered by category_id', async ({
-    request,
-}) => {
-    // Get categories to find a real ID
-    const catResponse = await request.get(
-        `${MOCK_SERVER}/player_api.php?username=${DEFAULT_USERNAME}&password=${DEFAULT_PASSWORD}&action=get_live_categories`
-    );
-    const categories = await catResponse.json();
-    const categoryId = categories[0].category_id;
-
-    // Fetch streams filtered by that category
-    const streamResponse = await request.get(
-        `${MOCK_SERVER}/player_api.php?username=${DEFAULT_USERNAME}&password=${DEFAULT_PASSWORD}&action=get_live_streams&category_id=${categoryId}`
-    );
-    const streams = await streamResponse.json();
-    expect(Array.isArray(streams)).toBeTruthy();
-    expect(streams.length).toBeGreaterThan(0);
-
-    // All returned streams should belong to this category
-    for (const s of streams) {
-        expect(String(s.category_id)).toBe(String(categoryId));
-    }
-});
-
-test('@xtream add portal and see it in the playlist list', async ({ page }) => {
-    await addXtreamPortal(page, { name: 'My Xtream Test Portal' });
-
-    await expectActiveSource(page, { name: 'My Xtream Test Portal' });
-});
+// The mock portal's own player_api contract (accounts, categories, streams,
+// series and VOD details, the EPG fixture, reset, the minimal scenario) is
+// checked in jest: apps/xtream-mock-server/src/app/player-api-contract.spec.ts;
+// its health answer and the /xtream proxy wrapper in server.spec.ts.
 
 test('@xtream @collections PWA favorites keep colliding movie, series and live IDs independent after reload and removal', async ({
     page,
@@ -556,10 +232,11 @@ test('@xtream @collections PWA recent items require confirmed playback and retai
     await expectCollisionCollection(page, collisionItems.slice(1));
 });
 
-test('@xtream playlist details edit is retained in the PWA browser context', async ({
+test('@xtream an added portal is the active account, and its edited details are retained in the PWA browser context', async ({
     page,
 }) => {
     await addXtreamPortal(page, { name: 'Editable PWA Xtream Portal' });
+    await expectActiveSource(page, { name: 'Editable PWA Xtream Portal' });
 
     let dialog = await openPlaylistDetailsDialog(
         page,
@@ -609,23 +286,6 @@ test('@xtream playlist details edit is retained in the PWA browser context', asy
     await expect(
         dialog.locator('input[formcontrolname="password"]')
     ).toHaveValue('minimal');
-});
-
-test('@xtream minimal scenario — reduced item count', async ({ request }) => {
-    const response = await request.get(
-        `${MOCK_SERVER}/player_api.php?username=minimal&password=minimal&action=get_live_categories`
-    );
-    const categories = await response.json();
-    // Minimal scenario: 2 categories
-    expect(categories.length).toBe(2);
-
-    const streams = await (
-        await request.get(
-            `${MOCK_SERVER}/player_api.php?username=minimal&password=minimal&action=get_live_streams`
-        )
-    ).json();
-    // 2 categories × 5 items = 10
-    expect(streams.length).toBe(10);
 });
 
 // ---------------------------------------------------------------------------
@@ -691,10 +351,21 @@ test('@xtream the live player mounts once — never replaced after the settings 
 // persists positions to localStorage, so the state must survive a reload.
 // ---------------------------------------------------------------------------
 
-test('@xtream season watched toggle — marks a season, survives reload, and clears again', async ({
+test('@xtream series page — the season header, and the season and series watched toggles that survive a reload and clear again', async ({
     page,
     request,
 }) => {
+    test.setTimeout(90_000);
+    // Answered locally from the start: a slow or blocked CDN cannot fold the
+    // season header (the app hides a cover whose image failed).
+    const TRANSPARENT_PNG = Buffer.from(
+        'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==',
+        'base64'
+    );
+    await page.route('**/picsum.photos/**', (route) =>
+        route.fulfill({ contentType: 'image/png', body: TRANSPARENT_PNG })
+    );
+
     // Resolve a concrete series (category + name) from the mock so the card
     // click below targets a known item of the default scenario.
     const categories = (await (
@@ -728,273 +399,192 @@ test('@xtream season watched toggle — marks a season, survives reload, and cle
     await expect(seriesCard).toBeVisible({ timeout: 10_000 });
     await seriesCard.click();
 
-    // Serial details: default scenario has 3 seasons × 8 episodes and no
-    // playback positions yet, so season 1 is auto-selected fully unwatched.
-    // The season toggle is a row of the hero's "…" menu.
-    let seasonToggle = await seasonWatchedButton(page);
-    await expect(seasonToggle).toHaveAccessibleDescription(
-        'Mark season as watched (8)'
-    );
-    await closeSeriesMenu(page);
+    await test.step('the season toggle marks a season, survives a reload, and clears it again', async () => {
+        // Serial details: default scenario has 3 seasons × 8 episodes and no
+        // playback positions yet, so season 1 is auto-selected fully unwatched.
+        // The season toggle is a row of the hero's "…" menu.
+        let seasonToggle = await seasonWatchedButton(page);
+        await expect(seasonToggle).toHaveAccessibleDescription(
+            'Mark season as watched (8)'
+        );
+        await closeSeriesMenu(page);
 
-    const episodeCards = page.locator('.episode-item');
-    await expect(episodeCards).toHaveCount(8, { timeout: 10_000 });
-    const watchedCards = page.locator('.episode-item--watched');
-    await expect(watchedCards).toHaveCount(0);
+        const episodeCards = page.locator('.episode-item');
+        await expect(episodeCards).toHaveCount(8, { timeout: 10_000 });
+        const watchedCards = page.locator('.episode-item--watched');
+        await expect(watchedCards).toHaveCount(0);
 
-    seasonToggle = await seasonWatchedButton(page);
-    await seasonToggle.click();
+        seasonToggle = await seasonWatchedButton(page);
+        await seasonToggle.click();
 
-    // Full-progress rows land for all 8 episodes: the row flips, every
-    // episode card gets the watched state, and the per-episode toggles show
-    // the filled check.
-    await expect(watchedCards).toHaveCount(8, { timeout: 15_000 });
-    seasonToggle = await seasonWatchedButton(page);
-    await expect(seasonToggle).toHaveAccessibleDescription(
-        'Mark season as unwatched'
-    );
-    await closeSeriesMenu(page);
-    await expect(
-        page.locator(
-            '[data-testid="episode-watched-toggle"].episode-item__watched-toggle--watched'
-        )
-    ).toHaveCount(8);
+        // Full-progress rows land for all 8 episodes: the row flips, every
+        // episode card gets the watched state, and the per-episode toggles show
+        // the filled check.
+        await expect(watchedCards).toHaveCount(8, { timeout: 15_000 });
+        seasonToggle = await seasonWatchedButton(page);
+        await expect(seasonToggle).toHaveAccessibleDescription(
+            'Mark season as unwatched'
+        );
+        await closeSeriesMenu(page);
+        await expect(
+            page.locator(
+                '[data-testid="episode-watched-toggle"].episode-item__watched-toggle--watched'
+            )
+        ).toHaveCount(8);
 
-    // The selected season's tab shows the completed check; the untouched
-    // seasons stay unmarked.
-    const seasonTabs = page.locator('.season-tabs__pill');
-    await expect(seasonTabs).toHaveCount(3);
-    await expect(
-        seasonTabs.first().locator('.season-tabs__done')
-    ).toBeVisible();
-    await expect(seasonTabs.nth(1).locator('.season-tabs__done')).toHaveCount(
-        0
-    );
+        // The selected season's tab shows the completed check; the untouched
+        // seasons stay unmarked.
+        const seasonTabs = page.locator('.season-tabs__pill');
+        await expect(seasonTabs).toHaveCount(3);
+        await expect(
+            seasonTabs.first().locator('.season-tabs__done')
+        ).toBeVisible();
+        await expect(
+            seasonTabs.nth(1).locator('.season-tabs__done')
+        ).toHaveCount(0);
 
-    // PWA persistence: positions live in localStorage, so a reload of the
-    // detail route must come back fully watched. With season 1 completed the
-    // fresh mount auto-selects the earliest season with unwatched episodes
-    // (issue #1441), so season 2 opens while season 1's tab keeps the check.
-    await page.reload();
-    seasonToggle = await seasonWatchedButton(page);
-    await expect(seasonToggle).toHaveAccessibleDescription(
-        'Mark season as watched (8)'
-    );
-    await closeSeriesMenu(page);
-    await expect(watchedCards).toHaveCount(0, { timeout: 10_000 });
-    await expect(
-        seasonTabs.first().locator('.season-tabs__done')
-    ).toBeVisible();
+        // PWA persistence: positions live in localStorage, so a reload of the
+        // detail route must come back fully watched. With season 1 completed the
+        // fresh mount auto-selects the earliest season with unwatched episodes
+        // (issue #1441), so season 2 opens while season 1's tab keeps the check.
+        await page.reload();
+        seasonToggle = await seasonWatchedButton(page);
+        await expect(seasonToggle).toHaveAccessibleDescription(
+            'Mark season as watched (8)'
+        );
+        await closeSeriesMenu(page);
+        await expect(watchedCards).toHaveCount(0, { timeout: 10_000 });
+        await expect(
+            seasonTabs.first().locator('.season-tabs__done')
+        ).toBeVisible();
 
-    // Season 1 itself still holds the 8 persisted rows. The row lives in
-    // the overlay, so it is reacquired after every close.
-    await seasonTabs.first().click();
-    await expect(watchedCards).toHaveCount(8, { timeout: 10_000 });
-    seasonToggle = await seasonWatchedButton(page);
-    await expect(seasonToggle).toHaveAccessibleDescription(
-        'Mark season as unwatched',
-        {
+        // Season 1 itself still holds the 8 persisted rows. The row lives in
+        // the overlay, so it is reacquired after every close.
+        await seasonTabs.first().click();
+        await expect(watchedCards).toHaveCount(8, { timeout: 10_000 });
+        seasonToggle = await seasonWatchedButton(page);
+        await expect(seasonToggle).toHaveAccessibleDescription(
+            'Mark season as unwatched',
+            {
+                timeout: 15_000,
+            }
+        );
+
+        // Second click clears every episode's position again.
+        await seasonToggle.click();
+        await expect(watchedCards).toHaveCount(0, { timeout: 15_000 });
+        seasonToggle = await seasonWatchedButton(page);
+        await expect(seasonToggle).toHaveAccessibleDescription(
+            'Mark season as watched (8)',
+            {
+                timeout: 15_000,
+            }
+        );
+        await closeSeriesMenu(page);
+        await expect(page.locator('.season-tabs__done')).toHaveCount(0);
+    });
+
+    await test.step('the season header: chips, no season cover, the synopsis on the stills', async () => {
+        // The default scenario's get_series_info carries a distinct seasons[].cover
+        // per season, which differs from the show cover, so with TMDB enrichment off
+        // the serial details page shows that cover next to the tabs and swaps it on
+        // The mock seeds season art (`season-<id>-<n>`) and a synopsis per
+        // season. Three seasons → chips; the art is never shown in the header
+        // or beside the synopsis.
+        const description = page.getByTestId('season-description');
+        await expect(description).toBeVisible({ timeout: 15_000 });
+        await expect(page.locator('.season-tabs__pill')).toHaveCount(3);
+        await expect(page.getByTestId('season-dropdown')).toHaveCount(0);
+        await expect(page.locator('[data-testid="season-cover"]')).toHaveCount(
+            0
+        );
+        await expect(
+            page.locator('app-season-container img[src*="/season-"]')
+        ).toHaveCount(0);
+
+        // Its text starts on the episodes' stills, 24px above the list — once
+        // the list is at rest: season 1, clicked in the step before, still
+        // fades in from 8px lower (260 ms, season-fade.state.ts).
+        const list = page.locator('app-season-container .content-container');
+        await expect
+            .poll(() => list.evaluate((el) => el.getAnimations().length))
+            .toBe(0);
+        const geometry = await description.evaluate((element) => {
+            const style = getComputedStyle(element);
+            const list = element.parentElement?.querySelector('.episodes-list');
+            const still = list?.querySelector('.episode-item__thumb');
+            return {
+                textLeft:
+                    element.getBoundingClientRect().left +
+                    parseFloat(style.paddingLeft),
+                stillLeft: still ? still.getBoundingClientRect().left : null,
+                gapToList: list
+                    ? list.getBoundingClientRect().top -
+                      element.getBoundingClientRect().bottom
+                    : null,
+            };
+        });
+        expect(geometry.stillLeft).not.toBeNull();
+        expect(geometry.textLeft).toBeCloseTo(geometry.stillLeft as number, 0);
+        expect(geometry.gapToList).toBeCloseTo(24, 0);
+
+        await page.locator('.season-tabs__pill').nth(1).click();
+        await expect(description).toBeVisible();
+        await expect(
+            page.locator('app-season-container img[src*="/season-"]')
+        ).toHaveCount(0);
+    });
+
+    await test.step('the series toggle marks every season, survives a reload, and clears them again', async () => {
+        // Series-level watched toggle: the season header's ⋮ menu marks EVERY season
+        // in one action (default scenario: 3 seasons × 8 episodes = 24), flips to
+        // unwatch-all once the whole series is watched, and survives a reload.
+        // The series row sits in the hero's "…" menu (data-test-id with a dash —
+        // getByTestId only matches data-testid in this suite; the row renders
+        // into the CDK overlay).
+        const seasonTabs = page.locator('.season-tabs__pill');
+        await expect(seasonTabs).toHaveCount(3);
+
+        let seriesToggle = await seriesMenuRow(page, 'toggle-series-watched');
+        await expect(seriesToggle).toContainText('Mark series as watched (24)');
+        await seriesToggle.click();
+
+        // One batch marks all 24 episodes: every season tab gets the completed
+        // check and the visible season's episodes flip to watched.
+        await expect(page.locator('.season-tabs__done')).toHaveCount(3, {
             timeout: 15_000,
-        }
-    );
+        });
+        await expect(page.locator('.episode-item--watched')).toHaveCount(8);
 
-    // Second click clears every episode's position again.
-    await seasonToggle.click();
-    await expect(watchedCards).toHaveCount(0, { timeout: 15_000 });
-    seasonToggle = await seasonWatchedButton(page);
-    await expect(seasonToggle).toHaveAccessibleDescription(
-        'Mark season as watched (8)',
-        {
+        // The action now offers unwatch-all.
+        seriesToggle = await seriesMenuRow(page, 'toggle-series-watched');
+        await expect(seriesToggle).toContainText('Mark series as unwatched');
+        await closeSeriesMenu(page);
+
+        // PWA persistence: positions live in localStorage, so a reload must come
+        // back fully watched across all seasons.
+        await page.reload();
+        await expect(
+            page.locator('[data-testid="series-more-menu"]')
+        ).toBeVisible({
+            timeout: 20_000,
+        });
+        await expect(page.locator('.season-tabs__done')).toHaveCount(3, {
+            timeout: 10_000,
+        });
+
+        // Unwatch-all clears every season again.
+        seriesToggle = await seriesMenuRow(page, 'toggle-series-watched');
+        await expect(seriesToggle).toContainText('Mark series as unwatched');
+        await seriesToggle.click();
+        await expect(page.locator('.season-tabs__done')).toHaveCount(0, {
             timeout: 15_000,
-        }
-    );
-    await closeSeriesMenu(page);
-    await expect(page.locator('.season-tabs__done')).toHaveCount(0);
+        });
+        await expect(page.locator('.episode-item--watched')).toHaveCount(0);
+        seriesToggle = await seriesMenuRow(page, 'toggle-series-watched');
+        await expect(seriesToggle).toContainText('Mark series as watched (24)');
+    });
 });
-
-// ---------------------------------------------------------------------------
-// Season cover beside the season tabs (provider tier)
-//
-// The default scenario's get_series_info carries a distinct seasons[].cover
-// per season, which differs from the show cover, so with TMDB enrichment off
-// the serial details page shows that cover next to the tabs and swaps it on
-// a tab click. Image requests are answered locally so a slow or blocked CDN
-// cannot fold the column (the app hides a cover whose image failed).
-// ---------------------------------------------------------------------------
-
-test('@xtream season header — chips, no season cover, synopsis on the stills', async ({
-    page,
-    request,
-}) => {
-    const TRANSPARENT_PNG = Buffer.from(
-        'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==',
-        'base64'
-    );
-    await page.route('**/picsum.photos/**', (route) =>
-        route.fulfill({ contentType: 'image/png', body: TRANSPARENT_PNG })
-    );
-
-    const categories = (await (
-        await request.get(
-            `${MOCK_SERVER}/player_api.php?username=${DEFAULT_USERNAME}&password=${DEFAULT_PASSWORD}&action=get_series_categories`
-        )
-    ).json()) as Array<{ category_id: string; category_name: string }>;
-    const category = categories[0];
-    const seriesItems = (await (
-        await request.get(
-            `${MOCK_SERVER}/player_api.php?username=${DEFAULT_USERNAME}&password=${DEFAULT_PASSWORD}&action=get_series&category_id=${category.category_id}`
-        )
-    ).json()) as Array<{ name: string; series_id: number }>;
-    const targetSeries = seriesItems[0];
-
-    await addXtreamPortal(page);
-    await page.goto(page.url().replace(/\/vod.*$/, '/series'));
-
-    const categoryItem = page
-        .locator('.context-panel .category-item')
-        .filter({ hasText: category.category_name })
-        .first();
-    await expect(categoryItem).toBeVisible({ timeout: 10_000 });
-    await categoryItem.click();
-
-    const seriesCard = page
-        .locator('app-grid-list mat-card')
-        .filter({ hasText: targetSeries.name })
-        .first();
-    await expect(seriesCard).toBeVisible({ timeout: 10_000 });
-    await seriesCard.click();
-
-    // The mock seeds season art (`season-<id>-<n>`) and a synopsis per
-    // season. Three seasons → chips; the art is never shown in the header
-    // or beside the synopsis.
-    const description = page.getByTestId('season-description');
-    await expect(description).toBeVisible({ timeout: 15_000 });
-    await expect(page.locator('.season-tabs__pill')).toHaveCount(3);
-    await expect(page.getByTestId('season-dropdown')).toHaveCount(0);
-    await expect(page.locator('[data-testid="season-cover"]')).toHaveCount(0);
-    await expect(
-        page.locator('app-season-container img[src*="/season-"]')
-    ).toHaveCount(0);
-
-    // Its text starts on the episodes' stills, 24px above the list.
-    const geometry = await description.evaluate((element) => {
-        const style = getComputedStyle(element);
-        const list = element.parentElement?.querySelector('.episodes-list');
-        const still = list?.querySelector('.episode-item__thumb');
-        return {
-            textLeft:
-                element.getBoundingClientRect().left +
-                parseFloat(style.paddingLeft),
-            stillLeft: still ? still.getBoundingClientRect().left : null,
-            gapToList: list
-                ? list.getBoundingClientRect().top -
-                  element.getBoundingClientRect().bottom
-                : null,
-        };
-    });
-    expect(geometry.stillLeft).not.toBeNull();
-    expect(geometry.textLeft).toBeCloseTo(geometry.stillLeft as number, 0);
-    expect(geometry.gapToList).toBeCloseTo(24, 0);
-
-    await page.locator('.season-tabs__pill').nth(1).click();
-    await expect(description).toBeVisible();
-    await expect(
-        page.locator('app-season-container img[src*="/season-"]')
-    ).toHaveCount(0);
-});
-
-// ---------------------------------------------------------------------------
-// Series-level watched toggle: the season header's ⋮ menu marks EVERY season
-// in one action (default scenario: 3 seasons × 8 episodes = 24), flips to
-// unwatch-all once the whole series is watched, and survives a reload.
-// ---------------------------------------------------------------------------
-
-test('@xtream series watched toggle — marks every season from the header menu, survives reload, and clears again', async ({
-    page,
-    request,
-}) => {
-    const categories = (await (
-        await request.get(
-            `${MOCK_SERVER}/player_api.php?username=${DEFAULT_USERNAME}&password=${DEFAULT_PASSWORD}&action=get_series_categories`
-        )
-    ).json()) as Array<{ category_id: string; category_name: string }>;
-    const category = categories[0];
-
-    const seriesItems = (await (
-        await request.get(
-            `${MOCK_SERVER}/player_api.php?username=${DEFAULT_USERNAME}&password=${DEFAULT_PASSWORD}&action=get_series&category_id=${category.category_id}`
-        )
-    ).json()) as Array<{ name: string; series_id: number }>;
-    const targetSeries = seriesItems[0];
-
-    await addXtreamPortal(page);
-    await page.goto(page.url().replace(/\/vod.*$/, '/series'));
-
-    const categoryItem = page
-        .locator('.context-panel .category-item')
-        .filter({ hasText: category.category_name })
-        .first();
-    await expect(categoryItem).toBeVisible({ timeout: 10_000 });
-    await categoryItem.click();
-
-    const seriesCard = page
-        .locator('app-grid-list mat-card')
-        .filter({ hasText: targetSeries.name })
-        .first();
-    await expect(seriesCard).toBeVisible({ timeout: 10_000 });
-    await seriesCard.click();
-
-    // The series row sits in the hero's "…" menu (data-test-id with a dash —
-    // getByTestId only matches data-testid in this suite; the row renders
-    // into the CDK overlay).
-    const seasonTabs = page.locator('.season-tabs__pill');
-    await expect(seasonTabs).toHaveCount(3);
-
-    let seriesToggle = await seriesMenuRow(page, 'toggle-series-watched');
-    await expect(seriesToggle).toContainText('Mark series as watched (24)');
-    await seriesToggle.click();
-
-    // One batch marks all 24 episodes: every season tab gets the completed
-    // check and the visible season's episodes flip to watched.
-    await expect(page.locator('.season-tabs__done')).toHaveCount(3, {
-        timeout: 15_000,
-    });
-    await expect(page.locator('.episode-item--watched')).toHaveCount(8);
-
-    // The action now offers unwatch-all.
-    seriesToggle = await seriesMenuRow(page, 'toggle-series-watched');
-    await expect(seriesToggle).toContainText('Mark series as unwatched');
-    await closeSeriesMenu(page);
-
-    // PWA persistence: positions live in localStorage, so a reload must come
-    // back fully watched across all seasons.
-    await page.reload();
-    await expect(page.locator('[data-testid="series-more-menu"]')).toBeVisible({
-        timeout: 20_000,
-    });
-    await expect(page.locator('.season-tabs__done')).toHaveCount(3, {
-        timeout: 10_000,
-    });
-
-    // Unwatch-all clears every season again.
-    seriesToggle = await seriesMenuRow(page, 'toggle-series-watched');
-    await expect(seriesToggle).toContainText('Mark series as unwatched');
-    await seriesToggle.click();
-    await expect(page.locator('.season-tabs__done')).toHaveCount(0, {
-        timeout: 15_000,
-    });
-    await expect(page.locator('.episode-item--watched')).toHaveCount(0);
-    seriesToggle = await seriesMenuRow(page, 'toggle-series-watched');
-    await expect(seriesToggle).toContainText('Mark series as watched (24)');
-});
-
-type XtreamRawEpgListing = {
-    end: string;
-    start: string;
-    start_timestamp: string;
-    stop_timestamp: string;
-    title: string;
-};
 
 test('@xtream posters-only wall — hides VOD titles behind a hover caption after Save', async ({
     page,
@@ -1220,6 +810,19 @@ test('@xtream navigation: channel focus and separate scrollbar', async ({
         );
     });
     expect(Math.abs(headerGap)).toBeLessThanOrEqual(1);
+    // Taller than its column, the list had its last channel cut under it.
+    const listBox = () =>
+        viewport.evaluate((el) => {
+            const list = el.getBoundingClientRect();
+            const column = el.closest('.sidebar')!.getBoundingClientRect();
+            return { height: list.height, cut: list.bottom - column.bottom };
+        });
+    await expect
+        .poll(
+            async () => (await listBox()).cut,
+            'The list ends with its column'
+        )
+        .toBeLessThanOrEqual(0);
     // axe judges a hovered row too, once its tint has settled: its count
     // read at 3.86:1 there, the grey of a row at rest (20 Dec 2026).
     const hovered = page.locator('.context-panel .category-item').nth(1);
@@ -1249,6 +852,7 @@ test('@xtream navigation: channel focus and separate scrollbar', async ({
     await expect(viewport).toBeFocused();
 
     const row = viewport.locator('.channel-name').first();
+    const firstName = await row.innerText();
     await row.click();
     await expect(viewport).toBeFocused();
     await page.keyboard.press('PageDown');
@@ -1262,8 +866,12 @@ test('@xtream navigation: channel focus and separate scrollbar', async ({
         .poll(() => viewport.evaluate((el) => el.scrollTop))
         .toBeGreaterThan(position);
     await waitForScrollIdle(viewport);
+    await expectWholeRing(viewport);
     await page.keyboard.press('Home');
     await expect.poll(() => viewport.evaluate((el) => el.scrollTop)).toBe(0);
+    // The scroll is back before its rows: until the next frame the list still
+    // holds the ones below, and the focus given to one leaves with it.
+    await expect(row).toHaveText(firstName);
     await firstAction.focus();
     await page.keyboard.press('Space');
     await expect(page.locator('app-web-player-view')).toBeVisible();
@@ -1297,6 +905,15 @@ test('@xtream navigation: channel focus and separate scrollbar', async ({
         body: JSON.stringify({ contrast }),
         contentType: 'application/json',
     });
+    // Narrow, the column takes its height from the list: it keeps its rows.
+    await page.setViewportSize({ width: 600, height: 900 });
+    await expect
+        .poll(async () => (await listBox()).cut, 'The narrow list ends too')
+        .toBeLessThanOrEqual(0);
+    expect(
+        (await listBox()).height,
+        'The narrow list keeps its rows'
+    ).toBeGreaterThan(100);
     await page.setViewportSize({ width: 1600, height: 1000 });
     await page.screenshot({
         path: testInfo.outputPath('live-panels.png'),
@@ -1310,7 +927,10 @@ test('@xtream navigation: channel focus and separate scrollbar', async ({
 });
 
 for (const section of ['Movies', 'Series']) {
-    test(`@xtream navigation: detail scroll ${section}`, async ({ page }) => {
+    test(`@xtream navigation: detail scroll and header Back ${section}`, async ({
+        page,
+    }, testInfo) => {
+        test.setTimeout(60_000);
         await page.setViewportSize({ width: 1200, height: 540 });
         await addXtreamPortal(page);
         await page.getByRole('link', { name: section, exact: true }).click();
@@ -1333,17 +953,12 @@ for (const section of ['Movies', 'Series']) {
         await expect
             .poll(() => shell.evaluate((el) => el.scrollTop))
             .toBeGreaterThan(0);
-    });
 
-    test(`@xtream header detail Back ${section}`, async ({
-        page,
-    }, testInfo) => {
-        await page.setViewportSize({ width: 1200, height: 540 });
-        await addXtreamPortal(page);
-        await page.getByRole('link', { name: section, exact: true }).click();
-        await page.locator('app-grid-list mat-card').first().click();
-        const shell = page.locator('app-portal-detail-shell');
-        await expect(shell.getByRole('heading', { level: 1 })).toBeVisible();
+        // Back at the top, where the header is read before the way down.
+        await waitForScrollIdle(shell);
+        await page.keyboard.press('Home');
+        await expect.poll(() => shell.evaluate((el) => el.scrollTop)).toBe(0);
+        await waitForScrollIdle(shell);
         await shell.focus();
         // Back is the header's leading control, not a page overlay.
         const back = page.locator(

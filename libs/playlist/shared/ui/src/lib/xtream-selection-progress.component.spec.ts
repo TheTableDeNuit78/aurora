@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
@@ -24,6 +26,39 @@ const translations = (movie: string, progress: string) => ({
             XTREAM_IMPORT_PROGRESS: progress,
         },
     },
+});
+
+// 3R-MODIFIER-ATTENTE-BOITE-GRANDIT-F4 (20 Dec 2026): the last step's sentence,
+// 78 letters, took two lines and the box grew by 23 px. « Récupération… »,
+// 57 letters, is the longest one measured on one line.
+describe('the sentences of the wait', () => {
+    it.each(['fr', 'en'])(
+        'each hold on one line of the box (%s)',
+        (language) => {
+            const { SHELL } = JSON.parse(
+                readFileSync(
+                    resolve(
+                        __dirname,
+                        `../../../../../../apps/web/src/assets/i18n/${language}.json`
+                    ),
+                    'utf8'
+                )
+            ).WORKSPACE as { SHELL: Record<string, string> };
+            const longest = 57;
+
+            for (const step of [
+                'LOADING',
+                'PREPARING',
+                'SAVING',
+                'RESTORING_FAVORITES',
+                'RESTORING_RECENT',
+            ]) {
+                const sentence = SHELL[`XTREAM_IMPORT_${step}`];
+                expect(sentence.length).toBeGreaterThan(0);
+                expect(sentence.length).toBeLessThanOrEqual(longest);
+            }
+        }
+    );
 });
 
 describe('catalog selection progress', () => {

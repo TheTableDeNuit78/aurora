@@ -25,6 +25,11 @@ import { releaseTagYear } from './title-normalization.util';
  * out first sees that one of its copies is there and shown: the copy gone, or
  * its category hidden by Hugo, the heard title is back at once. Favorites,
  * history and « Reprendre » never ask: they keep the title he chose.
+ *
+ * Two titles heard that are one film, without a French copy — « AR - … » and
+ * « NF - The Masked Scammer (2022) » —, were listed twice, both labelled
+ * « FR »: 25 films of his base (3R-DEUX-COPIES-ETRANGERES-EN-FRANCAIS-F4).
+ * Each also names the heard ones that go before it.
  */
 export const HEARD_FRENCH_COPIES_PREFIX = 'aurora:heard-french-copies:';
 
@@ -34,6 +39,11 @@ export interface HeardFrenchCopies {
     readonly n: string;
     /** Each copy: its xtream id and its name. */
     readonly c: readonly (readonly [number, string])[];
+    /**
+     * The other titles heard that are the same one and go before it: while
+     * one is listed, and still heard in French, this one is not. Absent: none.
+     */
+    readonly h?: readonly (readonly [number, string])[];
 }
 
 /** What the rule reads of a catalog row. */
@@ -84,19 +94,63 @@ function samenessOf(
     ];
 }
 
+interface HeardTitle {
+    readonly key: string;
+    readonly xtreamId: number;
+    readonly title: string;
+    readonly year: number | null;
+    readonly yearsApart: number;
+    /** Its sound was read, not only told by its name. */
+    readonly sure: boolean;
+}
+
+/**
+ * Are two titles heard the same one, under a name or a number they share?
+ * Stricter than beside a French copy: a name without a year never joins one
+ * with a year — « NL - Heat » would tie the films of 1986 and 1995.
+ */
+function sameHeardTitle(a: HeardTitle, b: HeardTitle): boolean {
+    if (a.year === null || b.year === null)
+        return a.yearsApart > 0 || a.year === b.year;
+    return Math.abs(a.year - b.year) <= a.yearsApart;
+}
+
+/**
+ * The titles heard that are one film, told to each but the first: the one
+ * whose French sound was read, then the provider's oldest. The first stays.
+ */
+function heardTwins(
+    sameOnes: Iterable<readonly HeardTitle[]>
+): Map<string, Map<number, string>> {
+    const before = new Map<string, Map<number, string>>();
+    for (const titles of sameOnes) {
+        if (titles.length < 2) continue;
+        const ranked = [...titles].sort(
+            (a, b) => Number(b.sure) - Number(a.sure) || a.xtreamId - b.xtreamId
+        );
+        ranked.forEach((title, rank) => {
+            for (const first of ranked.slice(0, rank)) {
+                if (!sameHeardTitle(first, title)) continue;
+                const told = before.get(title.key) ?? new Map();
+                told.set(first.xtreamId, first.title);
+                before.set(title.key, told);
+            }
+        });
+    }
+    return before;
+}
+
 /**
  * Each title heard in French that has French copies in the same account: the
- * same kind, and the same name or TMDB's number (`samenessOf`).
+ * same kind, and the same name or TMDB's number (`samenessOf`); and the
+ * other titles heard that go before it (`heardTwins`).
  */
 export function heardFrenchCopies(
     rows: readonly HeardFrenchCopyRow[],
     heard: Readonly<Record<string, HeardFrenchEntry>>,
     tmdbIdOf: TmdbIdOfTitle = () => undefined
 ): Record<string, HeardFrenchCopies> {
-    const wanted = new Map<
-        string,
-        { key: string; year: number | null; yearsApart: number }[]
-    >();
+    const wanted = new Map<string, HeardTitle[]>();
     /** Each heard title's name, and its copies by their xtream id. */
     const found = new Map<string, { n: string; c: Map<number, string> }>();
     for (const row of rows) {
@@ -113,7 +167,14 @@ export function heardFrenchCopies(
             tmdbIdOf
         )) {
             const same = wanted.get(name) ?? [];
-            same.push({ key, year, yearsApart });
+            same.push({
+                key,
+                xtreamId: row.xtreamId,
+                title: row.title,
+                year,
+                yearsApart,
+                sure: entry.v === 'french',
+            });
             wanted.set(name, same);
         }
     }
@@ -153,9 +214,13 @@ export function heardFrenchCopies(
         }
     }
 
+    const twins = heardTwins(wanted.values());
     const copies: Record<string, HeardFrenchCopies> = {};
-    for (const [key, { n, c }] of found)
-        if (c.size > 0) copies[key] = { n, c: [...c] };
+    for (const [key, { n, c }] of found) {
+        const h = twins.get(key);
+        if (c.size > 0 || h)
+            copies[key] = { n, c: [...c], ...(h ? { h: [...h] } : {}) };
+    }
     return copies;
 }
 
@@ -175,17 +240,26 @@ export function parseHeardFrenchCopies(
     for (const [key, entry] of Object.entries(
         value as Record<string, unknown>
     )) {
-        const { n, c } = (entry ?? {}) as { n?: unknown; c?: unknown };
+        const { n, c, h } = (entry ?? {}) as Record<string, unknown>;
         if (!/^(?:movie|series):\d+$/.test(key) || typeof n !== 'string')
             continue;
         if (!Array.isArray(c)) continue;
-        const kept = (c as unknown[]).filter(
-            (copy): copy is [number, string] =>
-                Array.isArray(copy) &&
-                Number.isSafeInteger(copy[0]) &&
-                typeof copy[1] === 'string'
-        );
-        if (kept.length > 0) copies[key] = { n, c: kept };
+        const kept = namedIds(c);
+        const twins = Array.isArray(h) ? namedIds(h) : [];
+        if (kept.length > 0 || twins.length > 0)
+            copies[key] = {
+                n,
+                c: kept,
+                ...(twins.length > 0 ? { h: twins } : {}),
+            };
     }
     return copies;
 }
+
+const namedIds = (values: readonly unknown[]): [number, string][] =>
+    values.filter(
+        (value): value is [number, string] =>
+            Array.isArray(value) &&
+            Number.isSafeInteger(value[0]) &&
+            typeof value[1] === 'string'
+    );

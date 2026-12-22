@@ -283,13 +283,14 @@ describe('the backup outbox (3R-FIREBASE)', () => {
         // 12 for the first four kinds, 3 for the settings, 8 for the hidden
         // categories, the pinned sources and the EPG links (3R-FIREBASE-TOUT-PETIT),
         // 3 for the titles the listening read (3R-ECOUTE-TOUT), 3 for the link
-        // of each account deleted to its provider (C347 b).
+        // of each account deleted to its provider (C347 b), 3 for the lists of
+        // an M3U or Stalker account (3R-FIREBASE-M3U-FAVORI-RENVOIE-LISTE-F4).
         expect(out).toEqual({
             table: true,
-            triggers: 29,
+            triggers: 32,
             old: null,
             fresh: ['favorite', 'p1|movie|102', 'put'],
-            again: 29,
+            again: 32,
             left: ['favorite p1|movie|102'],
         });
     });
@@ -304,7 +305,7 @@ describe('the backup outbox (3R-FIREBASE)', () => {
             hooks.runMigrations(sqlite);
             const laid = names();
             const first = version();
-            // The next starts: before, 29 triggers dropped and made again, +58.
+            // The next starts: before, every trigger dropped and made again (29 then: +58).
             hooks.runMigrations(sqlite);
             outbox.ensureBackupOutbox(sqlite);
             out.again = version() - first;
@@ -322,12 +323,12 @@ describe('the backup outbox (3R-FIREBASE)', () => {
             out.deleted = marks(sqlite).map((m) => m[0] + ' ' + m[1] + ' ' + m[2]);
         `);
         // Mended: the missing one made, the old one dropped — two changes, the
-        // 28 others left alone.
+        // 31 others left alone.
         expect(out).toEqual({
             again: 0,
             mended: 2,
             same: true,
-            count: 29,
+            count: 32,
             deleted: ['account p1 delete'],
         });
     });

@@ -12,7 +12,9 @@
  *   when it is sent, and a mark changed meanwhile (a bigger `seq`) stays,
  *   to leave with its newer value (`clearBackupMark` compares the `seq`).
  * - Never an account in clear at Google: its value is sealed
- *   (`backup-crypto.ts`) at its place, and its id — which may be an address
+ *   (`backup-crypto.ts`) at its place — a big one deflated, and in parts
+ *   under Firebase's 10 MiB a string (3R-FIREBASE-M3U-TROP-GROSSE-F4): an
+ *   M3U list never stops the send —, and its id — which may be an address
  *   holding a provider user name and password — is hashed in every path and
  *   travels sealed inside the account.
  * - Each place holds `{ v, at, by }`: the value, when it changed (the base's
@@ -35,7 +37,7 @@
 import { createHash } from 'node:crypto';
 import { backupKindModule } from '@iptvnator/shared/database';
 import type { BackupCoreKind, BackupMark } from '@iptvnator/shared/database';
-import { seal } from './backup-crypto';
+import { sealAsync } from './backup-crypto';
 import type { BackupKeyVerdict } from './backup-key';
 import {
     FirebaseBackupError,
@@ -440,8 +442,10 @@ async function placeValue(
     if (item === null) return null;
     if (!isSealedKind(mark.kind)) return { v: item, ...stamp };
     // The id last: the mark's key is the account's id (a sealed module's own
-    // key), whatever the row says.
-    return { v: seal({ ...item, id: mark.key }, deps.key, path), ...stamp };
+    // key), whatever the row says. A big M3U list deflates off the main
+    // thread (3R-FIREBASE-M3U-TROP-GROSSE-F4).
+    const v = await sealAsync({ ...item, id: mark.key }, deps.key, path);
+    return { v, ...stamp };
 }
 
 /** In order, at most `maxPaths` and about `maxBytes` each. */

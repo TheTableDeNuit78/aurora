@@ -22,7 +22,7 @@ import type Database from 'better-sqlite3';
  * never newer. The tests follow SCHEMA_GENERATION (a newer base is
  * SCHEMA_GENERATION + 1): a raise is this constant and its line, nothing else.
  */
-export const SCHEMA_GENERATION = 3;
+export const SCHEMA_GENERATION = 6;
 
 /**
  * The schema of each generation, as `schemaFingerprint`
@@ -36,6 +36,14 @@ export const SCHEMA_FINGERPRINTS: Readonly<Record<number, string>> = {
     2: 'feecff4fa1d86375a842f639f47b3b73796da4f3513759040bb6b5e0a3104031',
     // 4-14 and 4-22: the downloads' subtitles and their place in the queue.
     3: 'ee8cba2c393f3a41ca2402292ce0836076c19a3b67df8edca25698ee0f221a3f',
+    // 3R-AUSSI-EN-FRANCAIS-VRAIES-PISTES-F4: the titles whose own sound
+    // tracks were read (heard_french_tracks).
+    4: 'dae711d821c5e78efe3929baa4aa61160442112101e2cc3a75294334a02e16b8',
+    // 3R-FIREBASE-M3U-FAVORI-RENVOIE-LISTE-F4: the backup's triggers of an
+    // account's lists, and the account marked only on a real change.
+    5: '79ca6d6a989e45111d7980446707fa3535ac3c7d6763a22b96f9de354e92d54f',
+    // 5-LANCEMENT-F4: the cards' names have an index of their own.
+    6: 'b2e7145adce8144a44c5e514074e6e8ca4891c6c8dfa723e1106d177aeaf9848',
 };
 
 /** 4-24 d: a copy taken before an update that this version can take back. */

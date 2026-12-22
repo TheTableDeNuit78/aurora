@@ -520,10 +520,8 @@
                         (click)="selection().aspect(preset.value)"
                     >
                         {{
-                            preset.value === 'no'
-                                ? ('EMBEDDED_MPV.PLAYER.ASPECT_DEFAULT'
-                                  | translate)
-                                : preset.label
+                            aspectLabelKey(preset.value) ?? preset.label
+                                | translate
                         }}
                     </button>
                 }

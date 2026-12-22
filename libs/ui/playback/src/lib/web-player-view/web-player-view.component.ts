@@ -21,7 +21,11 @@ import {
     type PlaybackDiagnostic,
     type PlaybackDiagnosticCode,
 } from '@iptvnator/playback/util';
-import { RuntimeCapabilitiesService, SettingsStore } from '@iptvnator/services';
+import {
+    NetworkStatusService,
+    RuntimeCapabilitiesService,
+    SettingsStore,
+} from '@iptvnator/services';
 import { PlaybackHistoryGate } from '@iptvnator/playback/data-access';
 import {
     VideoPlayer,
@@ -199,6 +203,7 @@ export class WebPlayerViewComponent implements OnDestroy {
     readonly playbackExternallyTransferable = computed(() =>
         isPlaybackExternallyTransferable(this.resolvedPlayback())
     );
+    private readonly network = inject(NetworkStatusService);
     private readonly recovery = new WebPlayerRecoveryController({
         recoverySession: this.recoverySession,
         applicationHandoff: this.applicationHandoff,
@@ -212,6 +217,7 @@ export class WebPlayerViewComponent implements OnDestroy {
         resolvedIsLive: this.resolvedIsLive,
         alternativeSourceCount: () => this.alternativeSources().length,
         tryAutoLiveFormat: (issue) => this.liveAutoFormat.tryFallback(issue),
+        offline: () => !this.network.check(),
         emitPlaybackFailed: (code) => {
             this.noteAnswer();
             this.playbackFailed.emit(code);

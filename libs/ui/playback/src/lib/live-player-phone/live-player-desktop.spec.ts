@@ -11,6 +11,8 @@ import {
     MINI_PARKING_CLASS,
     MiniPlayerService,
 } from '../portal-inline-player/mini-player.service';
+import type { PlayerTimelineSegment } from '../player-controls/player-controls.model';
+import { PLAYER_LIVE_PROGRAMME } from '../player-controls/player-live-programme';
 import { LivePlayerProgramme, liveMiniView } from './live-player-desktop';
 import { LivePlayerPhoneChromeComponent } from './live-player-phone-chrome.component';
 import { LivePlayerPhoneDirective } from './live-player-phone.directive';
@@ -209,6 +211,53 @@ describe('liveMiniView (4b-1, the PC mini of a channel)', () => {
             expect(view.time).toBeNull();
         }
     });
+
+    // 3R-MINI-PC-REPLAY-SANS-TEMPS-F4: a provider's catch-up tells no length,
+    // and its title says the programme already named above.
+    it('spans an archive that tells no length up to its programme’s end, as the big player', () => {
+        const base = {
+            channel: ` TF1 - ${MATCH.title} `,
+            programme: MATCH,
+            archive: true,
+            nowMs: at(600),
+            offsetMinutes: 0,
+            archiveEndSeconds: 3600,
+        };
+        for (const [reading, length] of [
+            [{ current: 900, duration: Infinity }, 3600],
+            // What is loaded so far is not the programme.
+            [{ current: 900, duration: 930 }, 3600],
+            [{ current: 900, duration: 4200 }, 4200],
+            // Cut short, it ends as an end.
+            [{ current: 900, duration: 900, ended: true }, 900],
+            [{ current: 900, duration: Infinity, ended: true }, 900],
+        ] as const) {
+            expect(liveMiniView({ ...base, reading })).toEqual({
+                title: MATCH.title,
+                line: 'TF1',
+                live: false,
+                showProgress: true,
+                progress: 900 / length,
+                time: { current: 900, duration: length },
+            });
+        }
+        expect(liveMiniView({ ...base, reading: null }).showProgress).toBe(
+            false
+        );
+    });
+
+    it('keeps a live channel whose own name ends like its programme', () => {
+        expect(
+            liveMiniView({
+                channel: 'Canal - Foot',
+                programme: { ...MATCH, title: 'Foot' },
+                archive: false,
+                nowMs: at(10),
+                offsetMinutes: 0,
+                reading: null,
+            }).line
+        ).toBe('Canal - Foot');
+    });
 });
 
 describe('Direct’s PC mini: its sheet (4b-1)', () => {
@@ -294,7 +343,9 @@ function setDesktop(): void {
                 [appLivePlayerPhone]="stream()"
                 [livePlayerTitle]="title()"
                 [livePlayerProgramme]="programme()"
+                [livePlayerEpgOffset]="offset()"
                 [livePlayerArchive]="archive()"
+                [livePlayerSegments]="segments()"
                 (livePlayerClosed)="closed()"
             >
                 <div class="picture"><video></video></div>
@@ -307,7 +358,9 @@ class LiveDesktopHostComponent {
     readonly stream = signal('http://fournisseur/live/1.ts');
     readonly title = signal('FR · Arène Sport 1');
     readonly programme = signal<LivePlayerProgramme | null>(MATCH);
+    readonly offset = signal(0);
     readonly archive = signal(false);
+    readonly segments = signal<readonly PlayerTimelineSegment[] | null>(null);
     readonly closed = jest.fn();
 }
 
@@ -408,6 +461,34 @@ describe('Direct’s channel on a PC: in its page, then the mini (4b-1)', () => 
         expect(service.page).toBe('/');
     });
 
+    // 5-BARRE-PROGRAMME-F5: read by the player's own bar, which sits inside.
+    it('tells the player inside it the programme on air: the guide’s offset applied, none for an archive or without a guide', () => {
+        mount();
+        const picture = fixture.debugElement.query(
+            (node) => node.nativeElement.className === 'picture'
+        );
+        const { onAir } = picture.injector.get(PLAYER_LIVE_PROGRAMME);
+        expect(onAir()).toEqual({
+            title: MATCH.title,
+            startMs: START,
+            stopMs: STOP,
+        });
+        host.offset.set(60);
+        fixture.detectChanges();
+        expect(onAir()).toEqual({
+            title: MATCH.title,
+            startMs: START + 3_600_000,
+            stopMs: STOP + 3_600_000,
+        });
+        host.archive.set(true);
+        fixture.detectChanges();
+        expect(onAir()).toBeNull();
+        host.archive.set(false);
+        host.programme.set(null);
+        fixture.detectChanges();
+        expect(onAir()).toBeNull();
+    });
+
     it('becomes the mini as Direct is left: the programme, the channel, its bar and time, the « Direct » pill', () => {
         mount();
         leave();
@@ -492,6 +573,36 @@ describe('Direct’s channel on a PC: in its page, then the mini (4b-1)', () => 
         fixture.detectChanges();
         expect(byTestId('mini-live')).toBeNull();
         expect(byTestId('mini-time')?.textContent?.trim()).toBe('0:30 / 2:00');
+    });
+
+    it('times a catch-up that tells no length by its programme', () => {
+        mount();
+        host.archive.set(true);
+        host.segments.set([{ startSeconds: 0, endSeconds: 3600, title: 'X' }]);
+        fixture.detectChanges();
+        leave();
+        const video = player().querySelector('video') as HTMLVideoElement;
+        Object.defineProperty(video, 'currentTime', {
+            configurable: true,
+            value: 90,
+        });
+        Object.defineProperty(video, 'duration', {
+            configurable: true,
+            value: Infinity,
+        });
+        video.dispatchEvent(new Event('timeupdate'));
+        fixture.detectChanges();
+        expect(byTestId('mini-time')?.textContent?.trim()).toBe(
+            '1:30 / 1:00:00'
+        );
+        // Cut short: it ends where it stopped.
+        Object.defineProperty(video, 'ended', {
+            configurable: true,
+            value: true,
+        });
+        video.dispatchEvent(new Event('ended'));
+        fixture.detectChanges();
+        expect(byTestId('mini-time')?.textContent?.trim()).toBe('1:30 / 1:30');
     });
 
     it('stops the channel from its ✕, as Direct’s own back does', () => {

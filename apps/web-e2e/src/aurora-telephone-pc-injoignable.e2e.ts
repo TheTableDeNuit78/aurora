@@ -112,120 +112,119 @@ test.describe('@telephone le PC qui sert l’app ne répond plus', () => {
         isMobile: true,
     });
 
-    test('une fiche ouverte : le bandeau dit que le PC ne répond pas, sans son adresse ni l’anglais d’Angular', async ({
+    test('un film touché, le code de la fiche déjà là ou pas encore : le bandeau dit que le PC ne répond pas', async ({
         page,
     }) => {
+        test.setTimeout(120_000);
         await addXtreamPortal(page, COMPTE);
         await page.evaluate((cle) => localStorage.setItem(cle, 'fr'), LANGUE);
         const base = page.url().replace(/\/vod.*$/, '');
-        await page.goto(`${base}/vod`);
-        await expect(page.locator('html')).toHaveAttribute('lang', /^fr/);
-        const carte = page.locator('app-grid-list mat-card').first();
-        await expect(carte).toBeVisible({ timeout: 20_000 });
+        const eteindre = (route: Route) => route.abort('connectionrefused');
 
-        // Chaque bandeau ouvert, relevé (son texte, un par bandeau) : un
-        // bandeau neuf chasse le précédent (MatSnackBar), un relevé ponctuel
-        // en raterait.
-        await page.evaluate(() => {
-            const vus = new Map<Element, string>();
-            (window as unknown as { bandeaux: Map<Element, string> }).bandeaux =
-                vus;
-            new MutationObserver(() => {
-                for (const b of document.querySelectorAll(
-                    'mat-snack-bar-container'
-                ))
-                    vus.set(b, b.textContent?.trim() || (vus.get(b) ?? ''));
-            }).observe(document.body, {
-                childList: true,
-                subtree: true,
-                characterData: true,
-            });
-        });
-        const bandeaux = () =>
-            page.evaluate(() => [
-                ...(
+        await test.step('une fiche ouverte : le bandeau dit que le PC ne répond pas, sans son adresse ni l’anglais d’Angular', async () => {
+            await page.goto(`${base}/vod`);
+            await expect(page.locator('html')).toHaveAttribute('lang', /^fr/);
+            const carte = page.locator('app-grid-list mat-card').first();
+            await expect(carte).toBeVisible({ timeout: 20_000 });
+
+            // Chaque bandeau ouvert, relevé (son texte, un par bandeau) : un
+            // bandeau neuf chasse le précédent (MatSnackBar), un relevé ponctuel
+            // en raterait.
+            await page.evaluate(() => {
+                const vus = new Map<Element, string>();
+                (
                     window as unknown as { bandeaux: Map<Element, string> }
-                ).bandeaux.values(),
-            ]);
+                ).bandeaux = vus;
+                new MutationObserver(() => {
+                    for (const b of document.querySelectorAll(
+                        'mat-snack-bar-container'
+                    ))
+                        vus.set(b, b.textContent?.trim() || (vus.get(b) ?? ''));
+                }).observe(document.body, {
+                    childList: true,
+                    subtree: true,
+                    characterData: true,
+                });
+            });
+            const bandeaux = () =>
+                page.evaluate(() => [
+                    ...(
+                        window as unknown as { bandeaux: Map<Element, string> }
+                    ).bandeaux.values(),
+                ]);
 
-        // Le PC s'éteint : plus aucune réponse à l'adresse qui sert l'app —
-        // le vrai XHR d'Angular échoue au statut 0, comme sans PC.
-        await page.route('**/localhost:3000/xtream**', (route) =>
-            route.abort('connectionrefused')
-        );
-        await carte.click();
-        await page.waitForURL(/\/vod\/[^/]+\/[^/]+/, { timeout: 15_000 });
+            // Le PC s'éteint : plus aucune réponse à l'adresse qui sert l'app —
+            // le vrai XHR d'Angular échoue au statut 0, comme sans PC.
+            await page.route('**/localhost:3000/xtream**', eteindre);
+            await carte.click();
+            await page.waitForURL(/\/vod\/[^/]+\/[^/]+/, { timeout: 15_000 });
 
-        const bandeau = page
-            .locator('mat-snack-bar-container')
-            .filter({ hasText: 'Ton PC ne répond pas' })
-            .last();
-        await expect(bandeau).toBeVisible({ timeout: 15_000 });
-        await expect(bandeau).toContainText('Réessaie dans un moment.');
-        // Chaque bandeau dure 5 s : tous partis, ceux des autres requêtes
-        // ratées de la fiche ont été vus aussi.
-        await expect(page.locator('mat-snack-bar-container')).toHaveCount(0, {
-            timeout: 30_000,
+            const bandeau = page
+                .locator('mat-snack-bar-container')
+                .filter({ hasText: 'Ton PC ne répond pas' })
+                .last();
+            await expect(bandeau).toBeVisible({ timeout: 15_000 });
+            await expect(bandeau).toContainText('Réessaie dans un moment.');
+            // Chaque bandeau dure 5 s : tous partis, ceux des autres requêtes
+            // ratées de la fiche ont été vus aussi.
+            await expect(page.locator('mat-snack-bar-container')).toHaveCount(
+                0,
+                {
+                    timeout: 30_000,
+                }
+            );
+            const vus = await bandeaux();
+            test.info().annotations.push({
+                type: 'bandeaux',
+                description: vus.join(' | '),
+            });
+            // Un seul pour le clic : deux requêtes de la fiche échouent ensemble,
+            // le 2e bandeau, la même phrase, chassait le 1er (un clignotement).
+            expect(vus).toHaveLength(1);
+            for (const vu of vus)
+                for (const technique of [
+                    'Échec de la requête Xtream',
+                    'Http failure',
+                    'Unknown Error',
+                    'localhost:3000',
+                    '/xtream',
+                ])
+                    expect(vu).not.toContain(technique);
+            await page.screenshot({
+                path: test.info().outputPath('bandeau-fiche-ouverte.png'),
+            });
+            await page.unroute('**/localhost:3000/xtream**', eteindre);
         });
-        const vus = await bandeaux();
-        test.info().annotations.push({
-            type: 'bandeaux',
-            description: vus.join(' | '),
-        });
-        // Un seul pour le clic : deux requêtes de la fiche échouent ensemble,
-        // le 2e bandeau, la même phrase, chassait le 1er (un clignotement).
-        expect(vus).toHaveLength(1);
-        for (const vu of vus)
-            for (const technique of [
-                'Échec de la requête Xtream',
-                'Http failure',
-                'Unknown Error',
-                'localhost:3000',
-                '/xtream',
-            ])
-                expect(vu).not.toContain(technique);
-        await page.screenshot({
-            path: test.info().outputPath('bandeau-pc-injoignable.png'),
-        });
-    });
 
-    // 3R-TEL-PC-INJOIGNABLE-QUESTION-F4 (Hugo, 10 déc. 2026, 15:27 et 15:45 :
-    // « Je n'ai pas vu le bandeau en bas de mon écran ») : Films ouvert, puis
-    // Aurora quittée sur le PC tout de suite, avant que le téléphone ait
-    // préchauffé le code des fiches (1 s, puis au repos : 6 s au plus). Plus
-    // rien ne répond, ni /xtream, ni les modules pas encore chargés (le
-    // téléphone joint le PC en http : aucun service worker ne les garde) : le
-    // film touché ne s'ouvrait pas, sans un mot. Ici, le préchauffage, qui
-    // attend le repos de la page, ne vient jamais : la coupure tombe avant.
-    test('Aurora quittée tout de suite, le code de la fiche pas encore chargé : le bandeau part', async ({
-        page,
-    }) => {
-        await page.addInitScript(() => {
-            (
-                window as unknown as { requestIdleCallback: () => number }
-            ).requestIdleCallback = () => 0;
+        // 3R-TEL-PC-INJOIGNABLE-QUESTION-F4 (Hugo, 10 déc. 2026, 15:27 et 15:45 :
+        // « Je n'ai pas vu le bandeau en bas de mon écran ») : Films ouvert, puis
+        // Aurora quittée sur le PC tout de suite, avant que le téléphone ait
+        // préchauffé le code des fiches (1 s, puis au repos : 6 s au plus). Plus
+        // rien ne répond, ni /xtream, ni les modules pas encore chargés (le
+        // téléphone joint le PC en http : aucun service worker ne les garde) : le
+        // film touché ne s'ouvrait pas, sans un mot. Ici, le préchauffage, qui
+        // attend le repos de la page, ne vient jamais : la coupure tombe avant.
+        await test.step('Aurora quittée tout de suite, le code de la fiche pas encore chargé : le bandeau part', async () => {
+            await page.addInitScript(() => {
+                (
+                    window as unknown as { requestIdleCallback: () => number }
+                ).requestIdleCallback = () => 0;
+            });
+            await page.goto(`${base}/vod`);
+            await expect(page.locator('html')).toHaveAttribute('lang', /^fr/);
+            const carte = page.locator('app-grid-list mat-card').first();
+            await expect(carte).toBeVisible({ timeout: 20_000 });
+            const vus = await releverBandeaux(page);
+
+            // Aurora quittée : le serveur du PC et ses fichiers ne répondent plus.
+            await page.route('**/localhost:3000/**', eteindre);
+            await page.route('**/*.js', eteindre);
+            await carte.tap();
+
+            await unSeulBandeauEnMotsSimples(page, vus);
+            // La fiche, dont le code n'a pas pu venir, ne s'est pas ouverte.
+            await expect(page).toHaveURL(/\/vod$/);
         });
-        await addXtreamPortal(page, COMPTE);
-        await page.evaluate((cle) => localStorage.setItem(cle, 'fr'), LANGUE);
-        const base = page.url().replace(/\/vod.*$/, '');
-        await page.goto(`${base}/vod`);
-        await expect(page.locator('html')).toHaveAttribute('lang', /^fr/);
-        const carte = page.locator('app-grid-list mat-card').first();
-        await expect(carte).toBeVisible({ timeout: 20_000 });
-        const vus = await releverBandeaux(page);
-
-        // Aurora quittée : le serveur du PC et ses fichiers ne répondent plus.
-        await page.route('**/localhost:3000/**', (route) =>
-            route.abort('connectionrefused')
-        );
-        await page.route('**/*.js', (route) =>
-            route.abort('connectionrefused')
-        );
-        await carte.tap();
-
-        await unSeulBandeauEnMotsSimples(page, vus);
-        // La fiche, dont le code n'a pas pu venir, ne s'est pas ouverte.
-        await expect(page).toHaveURL(/\/vod$/);
     });
 });
 
@@ -315,11 +314,40 @@ test.describe('@telephone @self-hosted le chemin de Hugo : Films du catalogue du
 
     // Hugo, 10 déc. 2026, 15:27 et 15:45 : Films ouvert au téléphone, Aurora
     // quittée sur le PC, un film touché — aucun bandeau en bas.
-    test('Films ouvert, le PC quitté, un film touché : le bandeau part', async ({
+    test('Films ouvert, le PC quitté, un film touché : le bandeau part ; l’avis du haut dit le PC, comme lui', async ({
         browser,
     }) => {
-        await filmTouchePcParti(browser, (route) =>
-            route.abort('connectionrefused')
+        await filmTouchePcParti(
+            browser,
+            (route) => route.abort('connectionrefused'),
+            async (page) => {
+                // 3R-TEL-AVIS-HAUT-SERVEUR-MOT-F5 (la 5, 12 déc. 2026 ; Hugo, 10 déc. à
+                // 15:03 : « en haut il me dit sreveur indisponible , les sources
+                // enregistrees restant accessible ») : le PC quitté, l'avis du haut dit le
+                // PC, comme le bandeau du bas, et plus « Serveur indisponible ».
+                await test.step('Films ouvert, le PC quitté : l’avis du haut dit le PC, comme le bandeau', async () => {
+                    // Le téléphone repris en main : la synchro regarde aussitôt
+                    // (`focus`, source-sync.service.ts), sans attendre sa minuterie.
+                    await page.evaluate(() =>
+                        window.dispatchEvent(new Event('focus'))
+                    );
+                    const avis = page.locator(
+                        '[data-test-id="source-sync-status"]'
+                    );
+                    await expect(avis).toContainText(
+                        'Ton PC ne répond pas. Les sources enregistrées restent accessibles.',
+                        { timeout: 20_000 }
+                    );
+                    await expect(avis).not.toContainText(
+                        'Serveur indisponible'
+                    );
+                    await page.screenshot({
+                        path: test
+                            .info()
+                            .outputPath('avis-haut-pc-injoignable.png'),
+                    });
+                });
+            }
         );
     });
 
@@ -415,36 +443,6 @@ test.describe('@telephone @self-hosted le chemin de Hugo : Films du catalogue du
             await context.close();
         }
     });
-
-    // 3R-TEL-AVIS-HAUT-SERVEUR-MOT-F5 (la 5, 12 déc. 2026 ; Hugo, 10 déc. à
-    // 15:03 : « en haut il me dit sreveur indisponible , les sources
-    // enregistrees restant accessible ») : le PC quitté, l'avis du haut dit le
-    // PC, comme le bandeau du bas, et plus « Serveur indisponible ».
-    test('Films ouvert, le PC quitté : l’avis du haut dit le PC, comme le bandeau', async ({
-        browser,
-    }) => {
-        test.setTimeout(120_000);
-        const { context, page } = await telephoneSurFilms(browser);
-        try {
-            await page.route(`${AURORA_STORAGE_BACKEND_URL}/**`, (route) =>
-                route.abort('connectionrefused')
-            );
-            // Le téléphone repris en main : la synchro regarde aussitôt
-            // (`focus`, source-sync.service.ts), sans attendre sa minuterie.
-            await page.evaluate(() => window.dispatchEvent(new Event('focus')));
-            const avis = page.locator('[data-test-id="source-sync-status"]');
-            await expect(avis).toContainText(
-                'Ton PC ne répond pas. Les sources enregistrées restent accessibles.',
-                { timeout: 20_000 }
-            );
-            await expect(avis).not.toContainText('Serveur indisponible');
-            await page.screenshot({
-                path: test.info().outputPath('avis-haut-pc-injoignable.png'),
-            });
-        } finally {
-            await context.close();
-        }
-    });
 });
 
 /**
@@ -521,11 +519,12 @@ async function telephoneSurFilms(
  * Le PC part (`couper` dit ce que deviennent ses requêtes), un film touché →
  * un seul bandeau en mots simples, en moins de 10 s (le guet du proxy : 2 s,
  * puis 5 s au plus pour la demande au PC), et la fiche qui le dit au lieu
- * d'attendre.
+ * d'attendre. `ensuite` : la suite de l'essai, la fiche ouverte et le PC parti.
  */
 async function filmTouchePcParti(
     browser: Browser,
-    couper: (route: Route) => Promise<void> | void
+    couper: (route: Route) => Promise<void> | void,
+    ensuite?: (page: Page) => Promise<void>
 ): Promise<void> {
     test.setTimeout(120_000);
     const { context, page } = await telephoneSurFilms(browser);
@@ -601,6 +600,7 @@ async function filmTouchePcParti(
         await page.screenshot({
             path: test.info().outputPath('fiche-pc-muet.png'),
         });
+        await ensuite?.(page);
     } finally {
         await context.close();
     }

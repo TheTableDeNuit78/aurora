@@ -787,6 +787,18 @@ export class LiveStreamLayoutComponent
         this.epgSources.changed$
             .pipe(takeUntilDestroyed(this.destroyRef))
             .subscribe(() => this.reloadPlayingGuide());
+        // That save comes before the import: a guide still empty is read once
+        // more when a source's programmes are in, and the uploaded guide when
+        // it goes first (3R-GUIDE-SOURCE-AJOUTEE-CHAINE-QUI-JOUE-F4).
+        this.epgSources.imported$
+            .pipe(takeUntilDestroyed(this.destroyRef))
+            .subscribe(() => {
+                if (
+                    this.epgItems().length === 0 ||
+                    this.settingsStore.preferUploadedEpgOverXtream?.()
+                )
+                    this.reloadPlayingGuide();
+            });
 
         // Read pending auto-open state once at mount and again on every
         // NavigationEnd. Arriving from another route (a collection's "open in
@@ -1167,14 +1179,19 @@ export class LiveStreamLayoutComponent
      * channel (« LUX - RTL », « DE - RTL »): offered, never played in its
      * place — but France's on the guide of a French-speaking country's
      * channel are that channel (C330 b): offered after its own country's.
-     * Each under its own name.
+     * Each under its own name. None while the player says there is no
+     * connection: no version would play either (Hugo, 20 Dec 2026 at 16:19).
      */
     readonly liveVersionChoices = computed(() => {
         const item = this.activeGuideItem();
-        if (!item || !this.activePlayback() || this.panelCatchupProgram())
-            return [];
+        const playback = this.activePlayback();
+        if (!item || !playback || this.panelCatchupProgram()) return [];
         const played = this.liveStandIn() ?? item;
-        if (!this.liveStarts.failed(played.xtream_id)) return [];
+        if (
+            !this.liveStarts.failed(played.xtream_id) ||
+            this.liveStarts.noConnection(playback.streamUrl)
+        )
+            return [];
         const { sameCountry, frenchOnGuide, otherCountries } = liveVersionsOf(
             item,
             this.liveVersions()

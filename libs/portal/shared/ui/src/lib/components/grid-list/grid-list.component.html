@@ -149,15 +149,15 @@
                              tile: read as the row's name, in its order. The
                              tag inside the name, as `TitreMedia` in `.chName`. -->
                         @if (tile.number; as number) {
-                            <span class="channel-row-number">{{ number }}</span
-                            >&ngsp;
+                            <span class="channel-row-number">{{
+                                number
+                            }}</span>&ngsp;
                         }
                         <span class="channel-row-name">
                             @if (tile.prefix; as prefix) {
                                 <span class="channel-row-prefix">{{
                                     prefix
-                                }}</span
-                                >&ngsp;
+                                }}</span>&ngsp;
                             }
                             <span class="channel-row-title">{{
                                 tile.name
@@ -320,15 +320,13 @@
                                 <span
                                     class="channel-tile-prefix"
                                     data-test-id="channel-tile-prefix"
-                                    >{{ prefix }}</span
-                                >&ngsp;
+                                    >{{ prefix }}</span>&ngsp;
                             }
                             @if (tile.number; as number) {
                                 <span
                                     class="channel-tile-number"
                                     data-test-id="channel-tile-number"
-                                    >{{ number }}</span
-                                >&ngsp;
+                                    >{{ number }}</span>&ngsp;
                             }
                             <span
                                 class="channel-tile-title"
@@ -792,8 +790,7 @@
                                     badge.labelKey
                                         ? (badge.labelKey | translate)
                                         : badge.text
-                                }}</span
-                            >&ngsp;
+                                }}</span>&ngsp;
                         } @else if (labels.isNew) {
                             <span
                                 class="grid-card-new"
@@ -801,8 +798,7 @@
                                 >{{
                                     'WORKSPACE.DASHBOARD.NEW_TITLE_BADGE'
                                         | translate
-                                }}</span
-                            >&ngsp;
+                                }}</span>&ngsp;
                         }
                         <!-- Each space sits inside its block: one after a
                              block's closing brace is dropped by Angular, which
@@ -819,8 +815,7 @@
                                     <span
                                         class="grid-card-tag"
                                         [class]="qualityClass(tag)"
-                                        >{{ tag }}</span
-                                    >&ngsp;
+                                        >{{ tag }}</span>&ngsp;
                                 }
                             </span>
                         }

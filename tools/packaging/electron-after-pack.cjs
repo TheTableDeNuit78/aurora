@@ -73,7 +73,7 @@ async function flipWindowsFuses(params) {
 // packaging rule that came back: fail the build rather than ship it.
 function assertNoEmbeddedMpvNativeFolder(resourceDir) {
     const nativeDir = path.join(resourceDir, EMBEDDED_MPV_NATIVE_DIR);
-    let present = false;
+    let present;
     try {
         fs.lstatSync(nativeDir);
         present = true;
@@ -118,10 +118,43 @@ function assertSoundRelayFfmpeg(resourceDir) {
     }
 }
 
+// electron-builder.json leaves out the packages only the screens use: they are
+// already inside web/ and hosted-pwa/ (72 packages of 126, 77.6 MB, measured in
+// win-unpacked, 22 Dec 2026). Without one the main process loads, Aurora stops
+// at launch: no package then.
+async function assertNodePackages(resourceDir) {
+    const asarPath = path.join(resourceDir, 'app.asar');
+    // electron-builder refuses a package without its archive itself, right
+    // after this hook (sanityCheckPackage).
+    if (!fs.existsSync(asarPath)) {
+        return;
+    }
+    const { inspectPackagedDependencyClosure, inspectRequiredPackages } =
+        await import('./asar-dependency-closure.mjs');
+    const { extractFile, listPackage } = require('@electron/asar');
+    const io = { extractFile, listPackage };
+    const { bundleCount, missing } = inspectRequiredPackages(asarPath, io);
+    if (bundleCount === 0) {
+        throw new Error(
+            `No main-process bundle found in ${asarPath}: its packages cannot be checked.`
+        );
+    }
+    missing.push(...inspectPackagedDependencyClosure(asarPath, io).missing);
+    if (missing.length > 0) {
+        const details = missing
+            .map((entry) => `${entry.dependency} (${entry.requiredBy})`)
+            .join(', ');
+        throw new Error(
+            `The package misses what Aurora loads: ${details}. Look at « files » in electron-builder.json.`
+        );
+    }
+}
+
 async function afterPackHook(params) {
     assertNoEmbeddedMpvNativeFolder(getResourceDir(params));
     assertOnlyTheWindowsSqliteEngine(getResourceDir(params));
     assertSoundRelayFfmpeg(getResourceDir(params));
+    await assertNodePackages(getResourceDir(params));
     await flipWindowsFuses(params);
 }
 

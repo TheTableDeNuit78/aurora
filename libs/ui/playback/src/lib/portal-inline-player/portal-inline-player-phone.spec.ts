@@ -175,6 +175,27 @@ describe('the fiches’ player on a phone: its sheets', () => {
         ).toEqual([]);
     });
 
+    it('keeps a subtitle over the title of the PC mini, a film’s and a channel’s (3R-MINI-PC-SOUS-TITRE-SUR-LE-TITRE-F4)', () => {
+        for (const sheet of [
+            'portal-inline-player/portal-inline-player-mini-desktop.scss',
+            'live-player-phone/live-player-desktop.scss',
+        ]) {
+            expect(read(resolve(LIB, sheet)).outside).toContain(
+                '--player-captions-floor: 74px'
+            );
+        }
+        expect(
+            squash(
+                read(
+                    resolve(
+                        LIB,
+                        'html-video-player/html-video-player.component.scss'
+                    )
+                ).outside
+            )
+        ).toContain('var(--player-captions-floor, 0px)');
+    });
+
     it('hides the error card in the mini, which says it in one line (3R-TEL-MINI-ERREUR-DEBORDE-F5)', () => {
         const mini = read(
             resolve(LIB, 'portal-inline-player/portal-inline-player-mini.scss')
@@ -544,8 +565,13 @@ describe('the fiches’ player on a phone: ‹', () => {
         listeners = [];
     });
 
-    afterEach(() => {
+    afterEach(async () => {
+        // The player first, then its back lands while the mini player
+        // still listens: its own count of backs (module-wide) ends at 0 —
+        // else a phone player destroyed full leaves 1, and the back gesture
+        // of a later test is taken for ours (3O-LOTS-OUTILS-JEST-C-9-SUITES-F2).
         fixture?.destroy();
+        await historySettled();
         TestBed.resetTestingModule();
         delete (window as unknown as { matchMedia?: unknown }).matchMedia;
     });
@@ -814,10 +840,11 @@ describe('the fiches’ player on a phone: the lock (3R-TEL-LECTEUR-VERROU)', ()
 
     afterEach(async () => {
         jest.useRealTimers();
+        // As above: the back lands before the mini player stops listening.
         fixture?.destroy();
+        await historySettled();
         TestBed.resetTestingModule();
         delete (window as unknown as { matchMedia?: unknown }).matchMedia;
-        await historySettled();
     });
 
     it('puts the lock in the corner, last — right before the controls’ own corner', async () => {
@@ -1056,6 +1083,9 @@ describe('the fiches’ player on a phone: the lock (3R-TEL-LECTEUR-VERROU)', ()
         expect(q('.player-shell')).not.toBeNull();
         expect(locked()).toBe(false);
         expect(layer()).toBeNull();
+        // The closed player's back lands now, the reopened one full again
+        // (its entry back): the next back, at the end, has one to take.
+        await historySettled();
     });
 
     it('falls on the error card, which stays touchable, and offers no lock while it shows', async () => {
@@ -1116,6 +1146,10 @@ describe('the fiches’ player on a phone: the lock (3R-TEL-LECTEUR-VERROU)', ()
         expect(cleared).toHaveBeenCalledWith(timer);
         started.mockRestore();
         cleared.mockRestore();
+        // Its back (the full entry) went on the fake clock: jsdom's two 0 ms
+        // turns, run while the mini player still listens.
+        jest.runOnlyPendingTimers();
+        jest.runOnlyPendingTimers();
     });
 });
 

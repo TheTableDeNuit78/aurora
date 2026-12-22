@@ -3,6 +3,7 @@ import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { NoopAnimationsModule } from '@angular/platform-browser/animations';
 import { ActivatedRoute, convertToParamMap, Router } from '@angular/router';
+import { Store } from '@ngrx/store';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import {
     type DownloadItem,
@@ -41,6 +42,7 @@ const TRANSLATIONS = {
             DOWNLOADED_EPISODES_ONE: '1 downloaded episode',
             DOWNLOADED_EPISODES_OTHER: '{{count}} downloaded episodes',
             FILE_SIZE: '{{size}}',
+            FILE_SIZE_NAMED: 'Size: {{size}}',
             NOT_FOUND_TITLE: 'Download not found',
             NOT_FOUND_BODY: 'This download is no longer in the manager.',
             BACK: 'Back to Downloads',
@@ -56,6 +58,7 @@ const TRANSLATIONS = {
     XTREAM: {
         ACTORS: 'Cast',
         DIRECTOR: 'Creators',
+        SERIES_STATUS_ENDED: 'Over',
     },
     SHOW_LESS: 'Show less',
     SHOW_MORE: 'Show more',
@@ -226,6 +229,12 @@ describe('DownloadOfflineDetailComponent', () => {
                     provide: SettingsStore,
                     useValue: { language: signal('en') },
                 },
+                {
+                    provide: Store,
+                    useValue: {
+                        selectSignal: () => signal([{ _id: 'playlist-a' }]),
+                    },
+                },
             ],
         })
             .overrideComponent(DownloadOfflineDetailComponent, {
@@ -320,7 +329,8 @@ describe('DownloadOfflineDetailComponent', () => {
         expect(text()).toContain('112 min');
         expect(text()).toContain('Drama');
         expect(text()).toContain('8.4');
-        expect(text()).toContain('Released');
+        // A word of TMDB's Aurora has no name for, as on the film's sheet.
+        expect(text()).not.toContain('Released');
         expect(text()).toContain('Ada Actor');
         expect(text()).toContain('Cora Creator');
         // No actor page offline: the shared cast row renders plain entries.
@@ -352,6 +362,46 @@ describe('DownloadOfflineDetailComponent', () => {
         expect(text()).not.toContain('Play from source');
     });
 
+    // 3R-FICHE-TELECHARGEE-TITRE-ET-ETAT-BRUTS-F4 and -TAILLE-FLOTTE-F4 (20 Dec
+    // 2026): the provider's raw name, « ended » in English, and the size alone
+    // at the right of « Réalisation : … ».
+    it("writes the title, its language and a series' state as its own sheet does", async () => {
+        const name = 'FR - Orgueil et Préjugés (2026)';
+        await render([
+            download(17, {
+                contentType: 'episode',
+                seriesXtreamId: 5,
+                seasonNumber: 1,
+                episodeNumber: 1,
+                metadataSnapshot: snapshot('series', name, {
+                    year: 2026,
+                    status: 'ended',
+                }),
+            }),
+        ]);
+        const said = (selector: string) =>
+            (fixture.nativeElement as HTMLElement)
+                .querySelector(selector)
+                ?.textContent?.trim();
+
+        expect(said('h1')).toBe('Orgueil et Préjugés');
+        expect(said('[data-test-id="detail-language"]')).toBe('FR');
+        expect(text()).toContain('Over');
+        expect(text()).not.toContain('ended');
+    });
+
+    it("names a film's size, among its other facts", async () => {
+        await render([download(17, { totalBytes: 2_048 })]);
+        const page = fixture.nativeElement as HTMLElement;
+        const size = page.querySelector('[data-test-id="offline-file-size"]');
+
+        expect(size?.textContent?.trim()).toBe('Size: 2\u00a0KB');
+        expect(size?.parentElement).toBe(
+            page.querySelector('.offline-detail__available')?.parentElement
+        );
+        expect(page.querySelector('.details__meta-item')).toBeNull();
+    });
+
     it('omits sparse facts and does not format non-positive or non-finite file sizes', async () => {
         await render([
             download(17, {
@@ -369,7 +419,7 @@ describe('DownloadOfflineDetailComponent', () => {
         ]);
 
         expect(text()).toContain('Sparse movie');
-        expect(text()).not.toContain('File size');
+        expect(text()).not.toContain('Size:');
         expect(text()).not.toContain('Infinity');
         expect(downloads.formatBytes).not.toHaveBeenCalled();
     });

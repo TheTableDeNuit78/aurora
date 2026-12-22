@@ -17,6 +17,10 @@ import {
 import { deleted } from './xtream-catalog-sync-deletion-scenario';
 import { history } from './xtream-catalog-sync-history-scenario';
 import {
+    importPrepares,
+    prepares,
+} from './xtream-catalog-sync-prepare-scenario';
+import {
     SERIES_BACKDROP_FILL_DONE,
     seriesBackdropFillKey,
 } from '../xtream-series-backdrop-fill';
@@ -392,6 +396,8 @@ const scenarios: Record<string, (db: AppDatabase) => Promise<void>> = {
     answers,
     history,
     deleted,
+    prepares,
+    importPrepares,
 };
 
 async function main() {

@@ -31,7 +31,6 @@ import { MatIconModule } from '@angular/material/icon';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { TranslateModule } from '@ngx-translate/core';
 import {
-    PlaybackDiagnosticCode,
     type PlaybackDiagnostic,
     type PlaybackRecommendation,
 } from '@iptvnator/playback/util';
@@ -56,10 +55,10 @@ import {
     PROVIDER_UNREACHABLE,
 } from './playback-diagnostic-view.util';
 import {
-    answeredSince,
+    missesConnection,
     DOWNLOADS_PAGE,
     PLAYBACK_OFFLINE,
-    readsOverNetwork,
+    TRANSPORT_FAILURES,
 } from './playback-offline.util';
 import {
     getRecommendationIcon,
@@ -70,19 +69,6 @@ import {
 
 /** How many recovery options the error screen shows before it stops helping. */
 const ERROR_SCREEN_ALTERNATIVES = 5;
-
-/**
- * The failures a server that lets no connection in gives (measured in the
- * app's Chromium on 10 Dec 2026: a refused load is a native 4, read as
- * « container »; lecteur-mkv/mesure-chromium) — never a decode, a codec or a
- * DRM error, which had the file's bytes.
- */
-const TRANSPORT_FAILURES: ReadonlySet<string> = new Set([
-    PlaybackDiagnosticCode.NetworkError,
-    PlaybackDiagnosticCode.UnsupportedContainer,
-    PlaybackDiagnosticCode.UnknownPlaybackError,
-    PlaybackDiagnosticCode.BrowserAccessError,
-]);
 
 @Component({
     selector: 'app-playback-diagnostic-panel',
@@ -160,20 +146,15 @@ export class PlaybackDiagnosticPanelComponent {
      * connection. The player still tries; the network back restarts it
      * (idea 37, `whenOnline`).
      */
-    readonly offline = computed(() => {
-        const since = this.network.offlineSince();
-        const url = this.playback().streamUrl;
-        if (
-            since === null ||
-            !readsOverNetwork(url) ||
-            !TRANSPORT_FAILURES.has(this.diagnostic().code)
-        )
-            return false;
-        const answer = this.probes.onDemandAvailable
-            ? this.probes.lastAnswer(url)
-            : null;
-        return !answeredSince(answer, since);
-    });
+    readonly offline = computed(
+        () =>
+            TRANSPORT_FAILURES.has(this.diagnostic().code) &&
+            missesConnection(
+                this.playback().streamUrl,
+                this.network.offlineSince(),
+                this.probes
+            )
+    );
     /**
      * What plays without the internet, offered while it is missing: only
      * where downloads live (the PC), and only when one is on its disk.

@@ -220,7 +220,7 @@ export function yieldActiveDownloadTo(downloadId: number): {
  * instead of the first arrived. Without a readable order, the first arrived.
  */
 async function takeNextQueued(): Promise<DownloadTask | undefined> {
-    let order: number[] = [];
+    let order: number[];
     try {
         order = await readQueueOrder(
             await getDatabase(),

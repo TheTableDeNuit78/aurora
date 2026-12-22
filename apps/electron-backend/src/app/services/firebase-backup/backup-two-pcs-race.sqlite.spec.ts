@@ -214,6 +214,7 @@ describe('two PCs race on one place: the newest is put back (3R-FIREBASE-COURSE-
             expect(secondsOf(racedPlace(fake.snapshot()))).toBeUndefined();
 
             // B writes the same place, newer, and sends it: it lands first.
+            const bWritesFirst = relays.b.writtenPaths.length;
             go('b', 'go-write');
             await waitFor(
                 "B's newer place in Firebase",
@@ -233,6 +234,12 @@ describe('two PCs race on one place: the newest is put back (3R-FIREBASE-COURSE-
                         )
                     ).length;
             expect(touching('a', aWritesBefore)).toBe(0);
+            // Firebase holds a write before its relay notes it: not waited for,
+            // B's own send counts below as a second put-back.
+            await waitFor(
+                "B's own send noted by its relay",
+                () => touching('b', bWritesFirst) >= 1
+            );
             expect(Date.now() - heldAt).toBeLessThan(HOLD_LIMIT_MS);
 
             // A's older send lands last — over B's.

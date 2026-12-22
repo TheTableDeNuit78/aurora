@@ -252,6 +252,27 @@ describe('InlinePlayerMiniDesktopComponent (4b-1, mini.html frame 1)', () => {
         expect(service.box()).toEqual({ x: 28, y: 28, width: 392 });
     });
 
+    it('moves « Direct » beside its grip on the left, back to its place on the right (3R-MINI-PC-POIGNEE-COUVRE-DIRECT-F4)', () => {
+        fixture.componentInstance.live.set(true);
+        fixture.detectChanges();
+        const aside = () =>
+            part('[data-testid="mini-live"]')?.classList.contains(
+                'mini-desk__live--aside'
+            );
+        const gripOnTheLeft = () =>
+            part('[data-testid="mini-resize"]')?.classList.contains(
+                'mini-desk__grip--left'
+            );
+        expect([gripOnTheLeft(), aside()]).toEqual([true, true]);
+
+        pointer(mini(), 'pointerdown', 1000, 600);
+        pointer(mini(), 'pointermove', 300, 200);
+        pointer(mini(), 'pointerup', 300, 200);
+        fixture.detectChanges();
+
+        expect([gripOnTheLeft(), aside()]).toEqual([false, false]);
+    });
+
     it('never starts a drag from its row or another button', () => {
         pointer(
             part('[data-testid="mini-toggle"]') as HTMLElement,

@@ -25,7 +25,8 @@
  * emptied branch disappears), `null` erases, a multi-path PATCH is written
  * whole or not at all, a path is at most 768 bytes counted as Google's
  * emulator counts it — `users/<uid>` and every key below included, never a
- * key alone (`fake-firebase-limits.ts`) —, `{".sv":"timestamp"}` becomes
+ * key alone (`fake-firebase-limits.ts`) —, a string is at most 10 MiB (the
+ * same file), `{".sv":"timestamp"}` becomes
  * the server's time, and an object whose keys all look like array indexes
  * comes back as a JSON array with `null` holes.
  */
@@ -47,6 +48,7 @@ import type {
 import {
     INVALID_DATA,
     lengthRefusal,
+    sizeRefusal,
     type Stored,
     type StoredNode,
     type Write,
@@ -231,7 +233,8 @@ export async function startFakeFirebase(
         } catch {
             return INVALID_DATA;
         }
-        const tooLong = lengthRefusal(method, path, writes);
+        const tooLong =
+            lengthRefusal(method, path, writes) ?? sizeRefusal(method, writes);
         if (tooLong !== null) return tooLong;
         // All or nothing: one refused place and nothing is written.
         if (!writes.every(([target]) => may(target))) return DENIED;

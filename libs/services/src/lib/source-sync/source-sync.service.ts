@@ -379,7 +379,7 @@ export class SourceSyncService {
                     { duration: 7000 }
                 );
             }
-            throw new Error(key ?? 'SOURCE_SYNC.OFFLINE');
+            throw new Error(key ?? 'SOURCE_SYNC.OFFLINE', { cause: error });
         }
     }
 }

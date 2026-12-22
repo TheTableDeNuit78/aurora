@@ -56,7 +56,7 @@ Omit `pnpm nx migrate --run-migrations` when the first command reports that no
 migrations exist. Major Nx updates always use this manual workflow and the
 resulting PR runs the full CI pipeline.
 
-Nx 24.0.4 uses inferred Jest and ESLint tasks instead of the removed
+Nx 24.1.1 uses inferred Jest and ESLint tasks instead of the removed
 `@nx/jest:jest` and `@nx/eslint:lint` executors. The Jest plugin includes only
 the projects migrated from that executor; Angular ESM command targets retain
 their existing runner, environment and workspace-root configuration. Preserve
@@ -75,7 +75,7 @@ this toolchain migration.
 
 ## Angular 22 Toolchain Compatibility
 
-Angular 22 and CLI/build 22.2.5 use Nx 24.0.4 and TypeScript
+Angular 22 and CLI/build 22.2.5 use Nx 24.1.1 and TypeScript
 6.0. Framework and CLI patch numbers may differ; keep framework packages aligned
 in both dependency sections and all official Nx packages on one exact version.
 Use `.nvmrc` for development/CI (Node 24.22.1); supported LTS Node ranges are
@@ -102,7 +102,7 @@ Third-party packages need scoped compatibility bridges in
 
 - `nx-electron@22.0.0` still declares Nx 22 peers. Its existing package-layout
   patch also changes the removed `@nx/js/src/utils/buildable-libs-utils` import
-  to `@nx/js/internal`. Scoped peer allowances select Nx 24.0.4; revalidate them
+  to `@nx/js/internal`. Scoped peer allowances select Nx 24.1.1; revalidate them
   with the executor/package tests and real Electron builds on upgrades.
   A package extension supplies its undeclared runtime
   dependency `webpack-node-externals`. The packaging suite loads every executor
@@ -182,6 +182,23 @@ then leaves the response open without more data. Switching to another channel
 must close that response before the app shuts down and play the new channel
 without an unhandled renderer error. Run it with
 `pnpm nx run electron-backend-e2e:e2e-ci--src/mpegts-stalled-stream.e2e.ts`.
+
+## mpegts.js live clock patch
+
+The same patch file carries a second change. A live MPEG-TS stream may restart
+its clock: a relaunched encoder, a channel that loops a file. The remuxer moved
+the picture on but dropped every audio frame whose time was behind the expected
+one, so the player froze for good. `followClock()` in the TS demuxer
+(`src/demux/ts-demuxer.ts`, and the shipped bundle) lets a track that goes back
+by more than a second go on from where it was, and gives the other track the
+same shift. Recorded files are left alone. The wraparound of the 33-bit clock is
+now told from a restart: it lands within 10 minutes of the last time.
+
+`pnpm run deps:mpegts:test` covers it too
+(`tools/dependencies/mpegts-clock-restart.test.mjs`), and
+`apps/electron-backend-e2e/src/mpegts-clock-restart.e2e.ts` plays a looped clip
+past two restarts in the real Electron app. Retire this half once mpegts.js
+follows a restarted clock itself.
 
 ## Placement Decision
 

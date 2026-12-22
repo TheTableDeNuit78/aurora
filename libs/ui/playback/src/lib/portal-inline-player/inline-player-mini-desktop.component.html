@@ -1,7 +1,11 @@
 <!-- mini.html:126-132: the picture's top, under the mouse. -->
 <div class="mini-desk__picture">
     @if (live()) {
-        <span class="mini-desk__live" data-testid="mini-live">
+        <span
+            class="mini-desk__live"
+            [class.mini-desk__live--aside]="gripSide() === 'left'"
+            data-testid="mini-live"
+        >
             <i class="mini-desk__live-dot" aria-hidden="true"></i>
             {{ 'WORKSPACE.DASHBOARD.TYPE_LIVE' | translate }}
         </span>

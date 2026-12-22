@@ -36,7 +36,13 @@ export const BACKUP_OUTBOX_TABLE = 'backup_outbox';
 export type BackupCoreKind = 'account' | 'favorite' | 'recent' | 'position';
 /** The kinds of `backup-kinds.ts`, one module each (3R-FIREBASE-TOUT-PETIT). */
 export type BackupModuleKind =
-    'setting' | 'category' | 'pin' | 'epg-link' | 'heard-link' | 'heard';
+    | 'setting'
+    | 'category'
+    | 'pin'
+    | 'epg-link'
+    | 'account-lists'
+    | 'heard-link'
+    | 'heard';
 /** What a mark is about. */
 export type BackupKind = BackupCoreKind | BackupModuleKind;
 
@@ -135,6 +141,16 @@ export const BACKUP_ACCOUNT_COLUMNS: readonly string[] = [
     'payload',
 ];
 
+/**
+ * One of them written with another value (3R-FIREBASE-M3U-FAVORI-RENVOIE-
+ * LISTE-F4): the app writes the whole document at each favourite or channel
+ * watched, and an M3U list's `payload` holds every channel — the same text
+ * written again marks nothing. Compared as written: never a JSON parse.
+ */
+const ACCOUNT_CHANGED = BACKUP_ACCOUNT_COLUMNS.map(
+    (column) => `NEW."${column}" IS NOT OLD."${column}"`
+).join(' OR ');
+
 const trigger = (name: string, when: string, body: string) =>
     `CREATE TRIGGER backup_outbox_${name} ${when} BEGIN ${body} END`;
 
@@ -158,7 +174,7 @@ const CORE_STATEMENTS: readonly string[] = [
     ),
     trigger(
         'playlists_au',
-        `AFTER UPDATE OF ${BACKUP_ACCOUNT_COLUMNS.join(', ')} ON playlists`,
+        `AFTER UPDATE OF ${BACKUP_ACCOUNT_COLUMNS.join(', ')} ON playlists WHEN ${ACCOUNT_CHANGED}`,
         mark('account', accountKey('NEW'), 'put')
     ),
     trigger(

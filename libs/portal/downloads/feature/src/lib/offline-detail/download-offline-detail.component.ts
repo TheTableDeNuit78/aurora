@@ -11,6 +11,10 @@ import { MatTooltipModule } from '@angular/material/tooltip';
 import { ActivatedRoute } from '@angular/router';
 import { TranslatePipe } from '@ngx-translate/core';
 import {
+    normalizeSeriesStatus,
+    seriesStatusLabelKey,
+} from '@iptvnator/shared/interfaces';
+import {
     DownloadsService,
     injectByteSizeText,
     SettingsStore,
@@ -57,6 +61,7 @@ import { DownloadOfflineFileCoordinatorService } from './download-offline-file-c
 import { DownloadOfflineProviderCoordinatorService } from './download-offline-provider-coordinator.service';
 import { createDownloadOfflineRouteContext } from './download-offline-route-context';
 import { DownloadOfflineSeasonSelectionService } from './download-offline-season-selection.service';
+import { injectOfflineHeading } from './offline-heading';
 
 @Component({
     selector: 'app-download-offline-detail',
@@ -156,9 +161,18 @@ export class DownloadOfflineDetailComponent {
             ? (resolved.snapshot ?? detail.snapshot)
             : detail.snapshot;
     });
-    readonly title = computed(
-        () => this.metadata()?.title?.trim() || this.currentItem()?.title || ''
+    /** The title and its language, written as on the title's own sheet. */
+    readonly heading = injectOfflineHeading(
+        this.metadata,
+        this.currentItem,
+        computed(() => this.detail()?.kind)
     );
+    readonly title = computed(() => this.heading().title ?? '');
+    /** « Terminée »; a word Aurora does not know is not shown, as there. */
+    readonly statusKey = computed(() => {
+        const status = normalizeSeriesStatus(this.metadata()?.status);
+        return status && seriesStatusLabelKey(status);
+    });
     readonly description = computed(() => this.metadata()?.plot?.trim());
     readonly posterUrl = computed(
         () =>

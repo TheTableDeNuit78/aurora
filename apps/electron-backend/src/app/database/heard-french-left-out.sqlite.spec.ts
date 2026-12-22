@@ -111,6 +111,26 @@ it('lists a title heard in French only while its French copy is not there', () =
         ]).run();
         out.passFrenchName = await pass();
         out.frenchName = await read();
+        // Two titles heard, one film, no French copy: one of them.
+        db.insert(schema.categories).values([{ id: 4, playlistId: 'synthetic-x', xtreamId: 104, name: 'AR | Films', type: 'movies' }]).run();
+        db.insert(schema.content).values([
+            { id: 17, categoryId: 4, xtreamId: 17, title: 'AR - Synthetic Twin (2001)', type: 'movie', added: '1700000017' },
+            { id: 18, categoryId: 2, xtreamId: 18, title: 'NL - Synthetic Twin (2001)', type: 'movie', added: '1700000018' },
+        ]).run();
+        const twins = async () => { const now = await read(); return { films: now.films.filter((title) => title.includes('Twin')), recent: now.recent.filter((title) => title.includes('Twin')), phone: now.phone.filter((title) => title.includes('Twin')) }; };
+        candidates.writeFrenchAudioVerdicts(db, 'synthetic-x', [
+            ['movie:17', heard('AR - Synthetic Twin (2001)')],
+            ['movie:18', heard('NL - Synthetic Twin (2001)')],
+        ]);
+        out.passTwins = await pass();
+        out.twins = await twins();
+        sqlite.exec("UPDATE categories SET hidden = 1 WHERE id = 4");
+        out.firstHidden = await twins();
+        sqlite.exec("UPDATE categories SET hidden = 0 WHERE id = 4");
+        // Its file read whole since: no French in it.
+        candidates.writeFrenchAudioVerdicts(db, 'synthetic-x', [['movie:17', { f: false, v: 'other', n: 'AR - Synthetic Twin (2001)', t: 6 }]]);
+        out.firstNotFrench = await twins();
+        sqlite.exec("DELETE FROM content WHERE id IN (17, 18)");
         filter.setFrenchContentOnlyFilter(false);
         out.labelsOff = filter.heardFrenchTitles();
         out.off = (await content.getContent(db, 'synthetic-x', 'movie')).map((r) => r.title).sort();
@@ -224,6 +244,20 @@ it('lists a title heard in French only while its French copy is not there', () =
     ]);
     expect(out.passFrenchName).toEqual([true]);
     expect(out.frenchName.films).toEqual([frenchName, 'Synthetic Heat']);
+
+    // « AR - … » and « NF - … », the same film heard twice, no French copy
+    // (Hugo, 20 Dec 2026 at 16:19): the first one only, and the other at once
+    // when the first is hidden or not French after all.
+    const arabic = 'AR - Synthetic Twin (2001)';
+    const other = 'NL - Synthetic Twin (2001)';
+    expect(out.passTwins).toEqual([true]);
+    expect(out.twins).toEqual({
+        films: [arabic],
+        recent: [arabic],
+        phone: [`3 ${other}`, `2 ${arabic}`],
+    });
+    expect(out.firstHidden.recent).toEqual([other]);
+    expect(out.firstNotFrench.films).toEqual([other]);
 
     // Unticked: every title, as it was.
     expect(out.off).toEqual([

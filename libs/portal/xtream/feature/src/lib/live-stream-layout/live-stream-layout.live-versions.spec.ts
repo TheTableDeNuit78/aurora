@@ -1,5 +1,6 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
+import { NetworkStatusService } from '@iptvnator/services';
 import { PlayingStreamsService } from '@iptvnator/ui/playback';
 import { LiveStreamLayoutComponent } from './live-stream-layout.component';
 import { setupLiveStreamLayoutNativeFixture } from './live-stream-layout-native.test-fixture';
@@ -218,6 +219,27 @@ describe('Direct plays the version that plays, for a channel that just failed', 
         knownToFail(france2.xtream_id);
         fixture.detectChanges();
 
+        expect(bar(fixture)).toEqual(['BE - FRANCE 2 HD']);
+    });
+
+    it('offers no other version while there is no connection, and again once it is back', () => {
+        const { fixture, component } = open([france2, belgian]);
+        component.playLive(france2, true);
+        knownToFail(france2.xtream_id);
+        fixture.detectChanges();
+        expect(bar(fixture)).toEqual(['BE - FRANCE 2 HD']);
+
+        const online = jest.spyOn(window.navigator, 'onLine', 'get');
+        try {
+            online.mockReturnValue(false);
+            TestBed.inject(NetworkStatusService).check();
+            fixture.detectChanges();
+            expect(bar(fixture)).toEqual([]);
+        } finally {
+            online.mockRestore();
+        }
+        TestBed.inject(NetworkStatusService).check();
+        fixture.detectChanges();
         expect(bar(fixture)).toEqual(['BE - FRANCE 2 HD']);
     });
 

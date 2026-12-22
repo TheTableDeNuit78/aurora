@@ -32,6 +32,12 @@ async function openSettingsSection(page: Page, sectionId: string) {
     await page.waitForURL(new RegExp(`/workspace/settings/${sectionId}$`));
 }
 
+async function boxOf(locator: Locator) {
+    const box = await locator.boundingBox();
+    if (!box) throw new Error('no box: the element is not rendered');
+    return box;
+}
+
 async function saveSettings(page: Page) {
     const saveButton = page.locator('[data-test-id="save-settings"]');
 
@@ -51,7 +57,20 @@ test.describe('Settings', () => {
     // Mock-up reglages.html, ideas 2 and 3 (Hugo, 17 Nov 2026 at 13:22):
     // the settings open on a summary, a page shows every section as pills,
     // and no side panel remains.
-    test('@settings @web Check settings page', async ({ page }) => {
+    test('@settings @search @web Settings open on their summary and lead back, with nothing that left Aurora', async ({
+        page,
+    }) => {
+        test.setTimeout(120_000);
+        // IPTVnator asked api.github.com for its latest release to say « new
+        // version available »; Aurora has no updates (Hugo #434) and shows no
+        // app version (17 Nov 2026 at 03:51), so settings ask GitHub nothing.
+        const releaseRequests: string[] = [];
+        page.on('request', (request) => {
+            if (request.url().includes('api.github.com')) {
+                releaseRequests.push(request.url());
+            }
+        });
+
         await openSettingsOverview(page);
         await expect(
             page.locator('app-workspace-settings-context-panel')
@@ -91,49 +110,152 @@ test.describe('Settings', () => {
         await page.waitForURL(/\/workspace\/settings\/overview$/);
         await settingsBack(page).click();
         await page.waitForURL(/\/workspace\/dashboard$/);
+
+        await test.step('the summary field searches at once, Escape clears it then leaves', async () => {
+            await openSettingsOverview(page);
+            const field = page.locator('[data-test-id="settings-page-search"]');
+            // « le curseur déjà dedans »: typing searches straight away.
+            await expect(field).toBeFocused();
+            await page.keyboard.type('subtitles');
+            await expect(page).toHaveURL(
+                /\/workspace\/settings\/overview\?q=subtitles$/
+            );
+            await expect(
+                page.locator('[data-test-id="settings-search-results"]')
+            ).toBeVisible();
+            await expect(page.locator('.settings-overview__card')).toHaveCount(
+                0
+            );
+
+            await page.keyboard.press('Escape');
+            await expect(field).toHaveValue('');
+            await expect(page).toHaveURL(/\/workspace\/settings\/overview$/);
+            await expect(
+                page.locator('.settings-overview__card')
+            ).not.toHaveCount(0);
+
+            await page.keyboard.press('Escape');
+            await page.waitForURL(/\/workspace\/dashboard$/);
+        });
+
+        await test.step('Escape leaves settings like the header Back', async () => {
+            await openSettings(page);
+
+            // The rail link's tooltip is still up after the click that opened
+            // settings, and a visible tooltip consumes Escape: move on and wait
+            // for it to finish closing first.
+            // A group title, inert: the section's own title is for screen readers
+            // only (its pill names it, T20 R2) and the page title is a link back.
+            await page
+                .locator('#general .settings-section__header h3')
+                .first()
+                .click();
+            await expect(page.locator('.mat-mdc-tooltip')).toHaveCount(0);
+            // From a page, Escape is Back to the summary…
+            await page.keyboard.press('Escape');
+            await page.waitForURL(/\/workspace\/settings\/overview$/);
+
+            // …and from the summary (its empty field holds the cursor) it leaves.
+            await page.keyboard.press('Escape');
+            await page.waitForURL(/\/workspace\/dashboard$/);
+        });
+
+        await test.step('the summary title leads back from a page', async () => {
+            await openSettings(page);
+            await page
+                .locator('[data-test-id="settings-open-overview"]')
+                .click();
+            await page.waitForURL(/\/workspace\/settings\/overview$/);
+            await expect(
+                page.locator('.settings-overview__card')
+            ).not.toHaveCount(0);
+        });
+
+        await test.step('no About, no app version, no parental lock', async () => {
+            await openSettingsSection(page, 'general');
+            // About left Aurora (Hugo, 17 Nov 2026 at 02:56), and the app version
+            // with it (03:51: « La version de l'app, je m'en fous, tu supprimes »).
+            await expect(
+                page.locator('[data-test-id="settings-section-about"]')
+            ).toHaveCount(0);
+            await expect(page.locator('.settings-nav__footer')).toHaveCount(0);
+            await expect(
+                page.locator('[data-test-id="settings-nav-version"]')
+            ).toHaveCount(0);
+            await expect(
+                page.locator('[data-test-id="settings-nav-update-badge"]')
+            ).toHaveCount(0);
+            // Hugo, 17 Nov 2026 at 03:19: the parental lock leaves Aurora entirely.
+            await expect(
+                page.locator('[data-test-id="settings-section-parental"]')
+            ).toHaveCount(0);
+            await expect(
+                page.locator('[data-test-id="header-parental-lock"]')
+            ).toHaveCount(0);
+            // Its old address opens General.
+            await page.goto('/workspace/settings/about');
+            await page.waitForURL(/\/workspace\/settings\/general$/);
+            await expect(
+                page.locator('[data-test-id="app-version"]')
+            ).toHaveCount(0);
+            await page.goto('/workspace/settings/parental');
+            await page.waitForURL(/\/workspace\/settings\/general$/);
+            await expect(
+                page.locator('[data-test-id="select-language"]')
+            ).toBeVisible();
+            await expect(
+                page.locator('[data-test-id="parental-lock-enabled"]')
+            ).toHaveCount(0);
+        });
+
+        await test.step('deep links open one section page, unknown sections redirect', async () => {
+            await page.goto('/workspace/settings/playback');
+
+            // Only the routed section renders — the playback controls are
+            // there, the general ones are not.
+            await expect(
+                page.locator(
+                    '[data-test-id="web-player-shared-controls-setting"]'
+                )
+            ).toBeVisible();
+            await expect(
+                page.locator('[data-test-id="select-language"]')
+            ).toHaveCount(0);
+
+            // A stale or mistyped section URL is rewritten to the default page.
+            await page.goto('/workspace/settings/nonsense');
+            await page.waitForURL(/\/workspace\/settings\/general$/);
+            await expect(
+                page.locator('[data-test-id="select-language"]')
+            ).toBeVisible();
+        });
+
+        expect(releaseRequests).toEqual([]);
+
+        await test.step('settings opening the session lead to the dashboard', async () => {
+            // The only entry of a new tab's history, as in Electron after a
+            // deep link: browser Back has nowhere to go.
+            const firstEntryPage = await page.context().newPage();
+            await firstEntryPage.goto('/workspace/settings/general');
+            // A cold start in a new tab passes the startup splash first.
+            await expect(
+                firstEntryPage.locator('.settings-container')
+            ).toBeVisible({ timeout: 15_000 });
+
+            // A page leads back to the summary, which then leaves.
+            await settingsBack(firstEntryPage).click();
+            await firstEntryPage.waitForURL(/\/workspace\/settings\/overview$/);
+            await settingsBack(firstEntryPage).click();
+            await firstEntryPage.waitForURL(/\/workspace\/dashboard$/);
+            // The dashboard replaced the settings entry: no Back leads to it.
+            await expect(settingsBack(firstEntryPage)).toHaveCount(0);
+        });
     });
 
-    test('@settings @web The summary title leads back from a page', async ({
+    test('@settings @epg @web What is saved counts on the summary and stays after a reload', async ({
         page,
     }) => {
-        await openSettings(page);
-        await page.locator('[data-test-id="settings-open-overview"]').click();
-        await page.waitForURL(/\/workspace\/settings\/overview$/);
-        await expect(page.locator('.settings-overview__card')).not.toHaveCount(
-            0
-        );
-    });
-
-    test('@settings @search @web The summary field searches at once, Escape clears it then leaves', async ({
-        page,
-    }) => {
-        await openSettingsOverview(page);
-        const field = page.locator('[data-test-id="settings-page-search"]');
-        // « le curseur déjà dedans »: typing searches straight away.
-        await expect(field).toBeFocused();
-        await page.keyboard.type('subtitles');
-        await expect(page).toHaveURL(
-            /\/workspace\/settings\/overview\?q=subtitles$/
-        );
-        await expect(
-            page.locator('[data-test-id="settings-search-results"]')
-        ).toBeVisible();
-        await expect(page.locator('.settings-overview__card')).toHaveCount(0);
-
-        await page.keyboard.press('Escape');
-        await expect(field).toHaveValue('');
-        await expect(page).toHaveURL(/\/workspace\/settings\/overview$/);
-        await expect(page.locator('.settings-overview__card')).not.toHaveCount(
-            0
-        );
-
-        await page.keyboard.press('Escape');
-        await page.waitForURL(/\/workspace\/dashboard$/);
-    });
-
-    test('@settings @web The summary counts what differs from the defaults', async ({
-        page,
-    }) => {
+        test.setTimeout(120_000);
         await openSettingsOverview(page);
         const summary = page.locator(
             '[data-test-id="settings-overview-summary"]'
@@ -157,14 +279,132 @@ test.describe('Settings', () => {
 
         await expect(changed).toHaveText('1 changed');
         await expect(summary).toContainText(`· ${before + 1} changed`);
+
+        await test.step('Ctrl+S saves the staged edits', async () => {
+            await openSettingsSection(page, 'appearance');
+            await page.locator('[data-test-id="cover-size-xsmall"]').click();
+            // On Appearance the staged size is a trial (T20 R3): Ctrl+S keeps it.
+            const trial = page.locator('[data-test-id="settings-trial"]');
+            await expect(trial).toBeVisible();
+
+            await page.keyboard.press('Control+s');
+
+            await expect(trial).toBeHidden();
+            await expect(
+                page.locator('[data-test-id="settings-unsaved-bar"]')
+            ).toBeHidden();
+            await page.reload();
+            await openSettings(page);
+            await openSettingsSection(page, 'appearance');
+            await expect(
+                page.locator('[data-test-id="cover-size-xsmall"]')
+            ).toHaveAttribute('aria-checked', 'true');
+        });
+
+        await test.step('« Save and leave » keeps the staged edit', async () => {
+            // The cover size, since Aurora is the only theme (C99 A).
+            await page.locator('[data-test-id="cover-size-large"]').click();
+
+            await page
+                .locator('app-workspace-shell-rail')
+                .getByRole('link', { name: 'Aurora', exact: true })
+                .click();
+            await page
+                .getByRole('dialog')
+                .locator('[data-test-id="unsaved-dialog-save"]')
+                .click();
+            await page.waitForURL(/\/workspace\/dashboard$/);
+
+            await page.reload();
+            await openSettings(page);
+            await openSettingsSection(page, 'appearance');
+            await expect(
+                page.locator('[data-test-id="cover-size-large"]')
+            ).toHaveAttribute('aria-checked', 'true');
+        });
+
+        await test.step('the guide settings, without XMLTV sources, and the switch of the shared player controls', async () => {
+            await openSettingsSection(page, 'epg');
+
+            const offset = page.locator('[data-test-id="epg-offset-minutes"]');
+            await expect(offset).toBeVisible();
+            await expect(
+                page.locator('[data-test-id="select-epg-view-mode"]')
+            ).toBeVisible();
+            // XMLTV needs the desktop app (or server EPG later).
+            await expect(
+                page.locator('[data-setting-id="epg-sources"]')
+            ).toHaveCount(0);
+            await expect(
+                page.locator('[data-test-id="toggle-prefer-uploaded-epg"]')
+            ).toHaveCount(0);
+            await expect(
+                page.locator('[data-setting-id="epg-clear-data"]')
+            ).toHaveCount(0);
+
+            // Staged and saved like every other setting, per browser.
+            await offset.fill('60');
+            await saveSettings(page);
+
+            await openSettingsSection(page, 'playback');
+
+            const setting = page.locator(
+                '[data-test-id="web-player-shared-controls-setting"]'
+            );
+            const checkbox = setting.getByRole('switch');
+
+            await expect(setting).toBeVisible();
+            // Shared controls default ON; the switch is the opt-out.
+            await expect(checkbox).toBeChecked();
+            await setSwitch(checkbox, false);
+            await saveSettings(page);
+            await page.reload();
+            await openSettings(page);
+            await openSettingsSection(page, 'playback');
+
+            await expect(checkbox).not.toBeChecked();
+            await openSettingsSection(page, 'epg');
+            await expect(
+                page.locator('[data-test-id="epg-offset-minutes"]')
+            ).toHaveValue('60', { timeout: 20_000 });
+        });
+
+        await test.step('a save that switches to French confirms in French, and keeps it', async () => {
+            // Choice C81 A (Hugo, 19 Nov 2026): the save that switched the app to
+            // French confirmed in English, the language it was leaving. IPTVnator's
+            // « Change app language » (the choice kept after a reload) is its end:
+            // the same steps, one test (3O-CHASSE-QUASI-DOUBLONS-F1).
+            await openSettings(page);
+            const languageSelect = page.locator(
+                '[data-test-id="select-language"]'
+            );
+            await expect(languageSelect).toContainText('English');
+            await languageSelect.click();
+            await page.locator('mat-option[data-test-id="fr"]').click();
+
+            await saveSettings(page);
+
+            const confirmation = page
+                .locator('.settings-snackbar .mat-mdc-snack-bar-label')
+                .last();
+            await expect(confirmation).toHaveText(
+                'La configuration a été enregistrée avec succès.'
+            );
+            await expect(languageSelect).toContainText('Français');
+
+            await page.reload();
+            await openSettings(page);
+            await expect(languageSelect).toContainText('Français');
+        });
     });
 
     // Mock-up reglages.html, frame 2 (idea 3): a page shows each setting as a
     // card of its own, two by two, a card of switches only three by three,
     // and its own title stays for screen readers (its pill names it).
-    test('@settings @web A page shows its settings as cards', async ({
+    test('@settings @web A page shows its settings as cards, with no player choice', async ({
         page,
     }) => {
+        test.setTimeout(120_000);
         const columns = (selector: string) =>
             page
                 .locator(selector)
@@ -297,6 +537,18 @@ test.describe('Settings', () => {
         expect(alone[0]).toBeCloseTo(alone[1], 0);
         await shot('general');
         await openSettingsSection(page, 'playback');
+        // C316 b, C318 c, 3R-LECTEURS-HTML5-SEUL-F5 (Hugo, 3 Dec 2026 at
+        // 14:18: « garde HTML5 seul, par défaut, et supprime les autres »):
+        // the choice left Settings; the HTML5 shared controls lead the card.
+        await expect(
+            page.locator('[data-test-id="web-player-shared-controls-setting"]')
+        ).toBeVisible();
+        await expect(
+            page.locator('[data-test-id="select-video-player"]')
+        ).toHaveCount(0);
+        await expect(
+            page.locator('[data-setting-id="video-player"]')
+        ).toHaveCount(0);
         await shot('playback');
 
         // A phone takes one card a row.
@@ -308,9 +560,10 @@ test.describe('Settings', () => {
     // Frame 2 of the mock-up: the cover size a slider of four notches, its
     // knob on the chosen one. The theme screens left with the theme row:
     // Aurora is the only theme (C99 A, Hugo, 20 Nov 2026 at 20:49).
-    test('@settings @web Appearance shows a cover-size slider and no theme screens', async ({
+    test('@settings @web Appearance has its cover-size slider, and a look staged there is a trial until kept', async ({
         page,
     }) => {
+        test.setTimeout(120_000);
         await page.setViewportSize({ width: 1280, height: 800 });
         await openSettingsOverview(page);
         await openSettingsSection(page, 'appearance');
@@ -358,653 +611,372 @@ test.describe('Settings', () => {
             animations: 'disabled',
             path: test.info().outputPath('apparence-1280.png'),
         });
-    });
-
-    // Mock-up reglages.html, `.change`: a row whose value is not its default,
-    // saved or not, says so after its title; back to the default, it does not.
-    test('@settings @web A row that differs from its default says changed', async ({
-        page,
-    }) => {
-        await page.setViewportSize({ width: 1280, height: 800 });
-        await openSettingsOverview(page);
-        await openSettingsSection(page, 'appearance');
-
-        const section = page.locator('#appearance');
-        const row = section.locator('[data-setting-id="cover-size"]');
-        const title = row.locator('.setting-item__meta h3');
-        const chips = section.locator('.setting-change');
-        await expect(title).toHaveText('Cover size');
-        await expect(chips).toHaveCount(0);
-
-        await row.locator('[data-test-id="cover-size-large"]').click();
-        const chip = title.locator('.setting-change');
-        await expect(chip).toHaveText('changed');
-        await expect(chips).toHaveCount(1);
-        // Read after the title, with a space between them.
-        await expect(title).toHaveText('Cover size changed');
-        await expect(chip).toHaveCSS('font-size', '11px');
-        await expect(chip).toHaveCSS('font-weight', '600');
-        await expect(chip).toHaveCSS(
-            'background-color',
-            'rgba(149, 123, 255, 0.18)'
-        );
-        await expect(chip).toHaveCSS('color', 'rgb(201, 188, 255)');
-        await expect(chip).toHaveCSS('border-radius', '999px');
-        // On the title's line, 8 px after its text.
-        const chipBox = await chip.boundingBox();
-        const titleBox = await title.boundingBox();
-        expect((chipBox?.y ?? 0) + (chipBox?.height ?? 0) / 2).toBeCloseTo(
-            (titleBox?.y ?? -1) + (titleBox?.height ?? 0) / 2,
-            0
-        );
-        const textEnd = await title.evaluate((heading) => {
-            const range = document.createRange();
-            range.selectNodeContents(heading.firstChild as Node);
-            return range.getBoundingClientRect().right;
-        });
-        expect((chipBox?.x ?? 0) - textEnd).toBeCloseTo(8, 0);
-        await page.screenshot({
-            animations: 'disabled',
-            path: test.info().outputPath('change-1280.png'),
-        });
-
-        // Back to the default: the chip leaves.
-        await row.locator('[data-test-id="cover-size-medium"]').click();
-        await expect(chips).toHaveCount(0);
-        await expect(title).toHaveText('Cover size');
-
-        // A switch named by its row's title says it too.
-        await openSettingsSection(page, 'dashboard');
-        const hero = page.locator('[data-setting-id="dashboard-hero"]');
-        const heroSwitch = hero.getByRole('switch');
-        const heroChip = hero.locator('h4 .setting-change');
-        const heroName = (
-            await hero
-                .locator('h4')
-                .evaluate((heading) => heading.firstChild?.textContent ?? '')
-        ).trim();
-        // The E2E profile may already differ here: one click either way.
-        const wasChanged = (await heroChip.count()) > 0;
-        await heroSwitch.click();
-        await expect(heroChip).toHaveCount(wasChanged ? 0 : 1);
-        if (!wasChanged) {
-            await heroSwitch.click();
-            await expect(heroChip).toHaveCount(0);
-        }
-        await expect(heroSwitch).toHaveAccessibleName(heroName);
-        await heroSwitch.click();
-        await expect(heroChip).toHaveText('changed');
-        await expect(heroSwitch).toHaveAccessibleName(`${heroName} changed`);
-    });
-
-    // T20 R3 (mock-up reglages.html, frame 3, idea 1): a look staged on
-    // Appearance is a trial — the cards in one column, at their right the
-    // Home page drawn with it, then « Trial: X » with Keep (Save) and
-    // Back to Y (Discard). Staged elsewhere, the save bar stays.
-    test('@settings @web A staged look is a trial beside the Appearance cards', async ({
-        page,
-    }) => {
-        await page.setViewportSize({ width: 1280, height: 800 });
-        await openSettings(page);
-        await openSettingsSection(page, 'appearance');
-
-        const trial = page.locator('[data-test-id="settings-trial"]');
-        const bar = page.locator('[data-test-id="settings-unsaved-bar"]');
-        const title = trial.locator('[data-test-id="settings-trial-title"]');
-        const note = trial.locator('[data-test-id="settings-trial-note"]');
-        const keep = trial.locator('[data-test-id="save-settings"]');
-        const back = trial.locator('[data-test-id="discard-settings"]');
-        const preview = trial.locator(
-            '[data-test-id="settings-trial-preview"]'
-        );
-        const covers = preview.locator('.settings-trial__cover');
-        const titles = page
-            .locator('[data-test-id="cover-titles-toggle"]')
-            .getByRole('switch');
-        const css = (locator: Locator, properties: string[]) =>
-            locator.evaluate((element, names) => {
-                const style = getComputedStyle(element);
-                return names.map((name) => style.getPropertyValue(name));
-            }, properties);
-        await expect(trial).toHaveCount(0);
-
-        // A cover size in trial (the theme stays Aurora: the mock-up's
-        // colours).
-        await page.locator('[data-test-id="cover-size-large"]').click();
-        await expect(trial).toBeVisible();
-        await expect(bar).toHaveCount(0);
-        await expect(title).toHaveText('Trial: Large');
-        await expect(note).toHaveText(
-            'The app takes it when you keep the trial.'
-        );
-        await expect(keep).toHaveText('Keep');
-        await expect(back).toHaveText('Back to Medium');
-        await expect(covers).toHaveCount(5);
-
-        // The cards in one column, the trial 424 px wide, 24 px to their right.
-        const box = async (locator: Locator) => {
-            const found = await locator.boundingBox();
-            expect(found).not.toBeNull();
-            return found as NonNullable<typeof found>;
-        };
-        // The cover size, then the titles (no theme row: Aurora alone, C99 A).
-        const coverCard = await box(
-            page.locator('[data-setting-id="cover-size"]')
-        );
-        const titlesCard = await box(
-            page.locator('[data-setting-id="cover-titles"]')
-        );
-        const panel = await box(trial);
-        expect(Math.abs(coverCard.x - titlesCard.x)).toBeLessThan(1);
-        expect(titlesCard.y).toBeGreaterThanOrEqual(
-            coverCard.y + coverCard.height
-        );
-        expect(Math.round(panel.width)).toBe(424);
-        expect(Math.round(panel.x - (coverCard.x + coverCard.width))).toBe(24);
-        expect(Math.round((await box(preview)).height)).toBe(300);
-
-        // The mock-up's `.panneau`, `.pilule` and `.pilule.sombre`.
-        expect(
-            await css(trial.locator('.settings-trial__box'), [
-                'background-color',
-                'border-top-left-radius',
-            ])
-        ).toEqual(['rgb(19, 19, 24)', '16px']);
-        expect(
-            await css(keep, [
-                'background-color',
-                'color',
-                'font-size',
-                'font-weight',
-                'border-top-left-radius',
-            ])
-        ).toEqual([
-            'rgb(244, 244, 246)',
-            'rgb(14, 14, 18)',
-            '15px',
-            '600',
-            '999px',
-        ]);
-        expect(
-            await css(back, ['background-color', 'color', 'border-top-color'])
-        ).toEqual(['rgb(26, 26, 34)', 'rgb(238, 238, 242)', 'rgb(58, 58, 71)']);
-        expect(await css(note, ['color', 'font-size'])).toEqual([
-            'rgb(148, 148, 164)',
-            '13px',
-        ]);
-        await page.screenshot({
-            path: test.info().outputPath('essai-1280.png'),
-        });
-
-        // Back to Medium: no trial, the medium notch chosen again.
-        await back.click();
-        await expect(trial).toHaveCount(0);
-        await expect(
-            page.locator('[data-test-id="cover-size-medium"]')
-        ).toHaveAttribute('aria-checked', 'true');
-
-        // Two things in trial: the titles, then the size; Back names none of
-        // them. Keep saves both. (A theme in trial is gone with the theme
-        // row: Aurora alone, C99 A.)
-        await titles.click();
-        await expect(title).toHaveText('Trial: titles hidden');
-        await expect(note).toHaveText(
-            'The app takes it when you keep the trial.'
-        );
-        await expect(back).toHaveText('Back to titles shown');
-        await expect(covers).toHaveCount(6);
-        await page.locator('[data-test-id="cover-size-large"]').click();
-        await expect(title).toHaveText('Trial: Large · titles hidden');
-        await expect(back).toHaveText('Back');
-        await keep.click();
-        await expect(trial).toHaveCount(0);
-        await expect(bar).toHaveCount(0);
-        await expect(
-            page.locator('[data-test-id="cover-size-large"]')
-        ).toHaveAttribute('aria-checked', 'true');
-        await expect(titles).not.toBeChecked();
-        await expect(page.locator('body')).toHaveAttribute(
-            'data-app-theme',
-            'aurora'
-        );
-
-        // Staged on another page, the save bar stays, even on Appearance.
-        await openSettingsSection(page, 'general');
-        await page
-            .locator('[data-test-id="strip-country-prefix-toggle"]')
-            .getByRole('switch')
-            .click();
-        await openSettingsSection(page, 'appearance');
-        await expect(bar).toBeVisible();
-        await expect(trial).toHaveCount(0);
-    });
-
-    test('@settings @web settings opening the session lead to the dashboard', async ({
-        page,
-    }) => {
-        // The only entry of a new tab's history, as in Electron after a
-        // deep link: browser Back has nowhere to go.
-        const firstEntryPage = await page.context().newPage();
-        await firstEntryPage.goto('/workspace/settings/general');
-        // A cold start in a new tab passes the startup splash first.
-        await expect(firstEntryPage.locator('.settings-container')).toBeVisible(
-            { timeout: 15_000 }
-        );
-
-        // A page leads back to the summary, which then leaves.
-        await settingsBack(firstEntryPage).click();
-        await firstEntryPage.waitForURL(/\/workspace\/settings\/overview$/);
-        await settingsBack(firstEntryPage).click();
-        await firstEntryPage.waitForURL(/\/workspace\/dashboard$/);
-        // The dashboard replaced the settings entry: no Back leads to it.
-        await expect(settingsBack(firstEntryPage)).toHaveCount(0);
-    });
-
-    test('@settings @web The HTML5 player is the only one: no player choice', async ({
-        page,
-    }) => {
-        await openSettings(page);
-        await openSettingsSection(page, 'playback');
-
-        // C316 b, C318 c, 3R-LECTEURS-HTML5-SEUL-F5 (Hugo, 3 Dec 2026 at
-        // 14:18: « garde HTML5 seul, par défaut, et supprime les autres »):
-        // the choice left Settings; the HTML5 shared controls lead the card.
-        await expect(
-            page.locator('[data-test-id="web-player-shared-controls-setting"]')
-        ).toBeVisible();
-        await expect(
-            page.locator('[data-test-id="select-video-player"]')
-        ).toHaveCount(0);
-        await expect(
-            page.locator('[data-setting-id="video-player"]')
-        ).toHaveCount(0);
-    });
-
-    test('@settings @web Opt out of shared web player controls', async ({
-        page,
-    }) => {
-        await openSettings(page);
-        await openSettingsSection(page, 'playback');
-
-        const setting = page.locator(
-            '[data-test-id="web-player-shared-controls-setting"]'
-        );
-        const checkbox = setting.getByRole('switch');
-
-        await expect(setting).toBeVisible();
-        // Shared controls default ON; the switch is the opt-out.
-        await expect(checkbox).toBeChecked();
-        await setSwitch(checkbox, false);
-        await saveSettings(page);
-        await page.reload();
-        await openSettings(page);
-        await openSettingsSection(page, 'playback');
-
-        await expect(checkbox).not.toBeChecked();
-    });
-
-    // C99 A (Hugo, 20 Nov 2026 at 20:49: « c99 A »): Aurora is the app's
-    // only theme. IPTVnator's « Change app theme » became this check.
-    test('@settings @web Appearance offers no theme: the app stays Aurora', async ({
-        page,
-    }) => {
-        await openSettings(page);
-        await openSettingsSection(page, 'appearance');
-        await expect(
-            page.locator('[data-test-id="select-cover-size"]')
-        ).toBeVisible();
-        await expect(page.locator('[data-test-id="select-theme"]')).toHaveCount(
-            0
-        );
-        await expect(page.locator('[data-setting-id="theme"]')).toHaveCount(0);
-        await expect(page.locator('body')).toHaveAttribute(
-            'data-app-theme',
-            'aurora'
-        );
-
-        await page.locator('[data-test-id="cover-size-large"]').click();
-        await saveSettings(page);
-        await page.reload();
-        await expect(page.locator('body')).toHaveAttribute(
-            'data-app-theme',
-            'aurora'
-        );
-    });
-
-    test('@settings @web Deep links open one section page and unknown sections redirect', async ({
-        page,
-    }) => {
-        await page.goto('/workspace/settings/playback');
-
-        // Only the routed section renders — the playback controls are
-        // there, the general ones are not.
-        await expect(
-            page.locator('[data-test-id="web-player-shared-controls-setting"]')
-        ).toBeVisible();
-        await expect(
-            page.locator('[data-test-id="select-language"]')
-        ).toHaveCount(0);
-
-        // A stale or mistyped section URL is rewritten to the default page.
-        await page.goto('/workspace/settings/nonsense');
-        await page.waitForURL(/\/workspace\/settings\/general$/);
-        await expect(
-            page.locator('[data-test-id="select-language"]')
-        ).toBeVisible();
-    });
-
-    test('@settings @web @epg PWA EPG page offers the display settings without XMLTV sources', async ({
-        page,
-    }) => {
-        await openSettings(page);
-        await openSettingsSection(page, 'epg');
-
-        const offset = page.locator('[data-test-id="epg-offset-minutes"]');
-        await expect(offset).toBeVisible();
-        await expect(
-            page.locator('[data-test-id="select-epg-view-mode"]')
-        ).toBeVisible();
-        // XMLTV needs the desktop app (or server EPG later).
-        await expect(
-            page.locator('[data-setting-id="epg-sources"]')
-        ).toHaveCount(0);
-        await expect(
-            page.locator('[data-test-id="toggle-prefer-uploaded-epg"]')
-        ).toHaveCount(0);
-        await expect(
-            page.locator('[data-setting-id="epg-clear-data"]')
-        ).toHaveCount(0);
-
-        // Staged and saved like every other setting, per browser.
-        await offset.fill('60');
-        await saveSettings(page);
-        await page.reload();
-        await expect(
-            page.locator('[data-test-id="epg-offset-minutes"]')
-        ).toHaveValue('60', { timeout: 20_000 });
-    });
-
-    test('@settings @web Unsaved bar survives section switches and discard reverts', async ({
-        page,
-    }) => {
-        await openSettings(page);
-        await openSettingsSection(page, 'appearance');
-
-        const unsavedBar = page.locator(
-            '[data-test-id="settings-unsaved-bar"]'
-        );
-        await expect(unsavedBar).toBeHidden();
-
-        // The cover size, since Aurora is the only theme (C99 A).
-        await page.locator('[data-test-id="cover-size-large"]').click();
-        // On Appearance, a staged look is a trial: its panel stands in for
-        // the bar (T20 R3); the sidebar marks the page.
-        await expect(
-            page.locator('[data-test-id="settings-trial"]')
-        ).toBeVisible();
-        await expect(unsavedBar).toBeHidden();
-        await expect(
-            page.locator('[data-test-id="settings-section-dirty-appearance"]')
-        ).toBeVisible();
-
-        // The staged edit belongs to the page, not the section — another
-        // section page shows the bar, which counts the pending change.
-        await openSettingsSection(page, 'playback');
-        await expect(unsavedBar).toBeVisible();
-        await expect(
-            unsavedBar.locator('[data-test-id="settings-unsaved-message"]')
-        ).toHaveText('1 unsaved change');
-        await expect(
-            page.locator('[data-test-id="settings-section-dirty-appearance"]')
-        ).toBeVisible();
-        await expect(
-            page.locator('[data-test-id="settings-section-dirty-playback"]')
-        ).toHaveCount(0);
-
         await page.locator('[data-test-id="discard-settings"]').click();
-        await expect(unsavedBar).toBeHidden();
-        await expect(
-            page.locator('[data-test-id="settings-section-dirty-appearance"]')
-        ).toHaveCount(0);
 
-        await openSettingsSection(page, 'appearance');
-        // Back to the saved size, Medium.
-        await expect(
-            page.locator('[data-test-id="cover-size-medium"]')
-        ).toHaveAttribute('aria-checked', 'true');
-    });
+        await test.step('a row that differs from its default says changed', async () => {
+            // Mock-up reglages.html, `.change`: a row whose value is not its default,
+            // saved or not, says so after its title; back to the default, it does not.
+            const section = page.locator('#appearance');
+            const row = section.locator('[data-setting-id="cover-size"]');
+            const title = row.locator('.setting-item__meta h3');
+            const chips = section.locator('.setting-change');
+            await expect(title).toHaveText('Cover size');
+            await expect(chips).toHaveCount(0);
 
-    test('@settings @web Ctrl+S saves the staged edits', async ({ page }) => {
-        await openSettings(page);
-        await openSettingsSection(page, 'appearance');
-        await page.locator('[data-test-id="cover-size-large"]').click();
-        // On Appearance the staged size is a trial (T20 R3): Ctrl+S keeps it.
-        const trial = page.locator('[data-test-id="settings-trial"]');
-        await expect(trial).toBeVisible();
+            await row.locator('[data-test-id="cover-size-large"]').click();
+            const chip = title.locator('.setting-change');
+            await expect(chip).toHaveText('changed');
+            await expect(chips).toHaveCount(1);
+            // Read after the title, with a space between them.
+            await expect(title).toHaveText('Cover size changed');
+            await expect(chip).toHaveCSS('font-size', '11px');
+            await expect(chip).toHaveCSS('font-weight', '600');
+            await expect(chip).toHaveCSS(
+                'background-color',
+                'rgba(149, 123, 255, 0.18)'
+            );
+            await expect(chip).toHaveCSS('color', 'rgb(201, 188, 255)');
+            await expect(chip).toHaveCSS('border-radius', '999px');
+            // On the title's line, 8 px after its text.
+            const chipBox = await chip.boundingBox();
+            const titleBox = await title.boundingBox();
+            expect((chipBox?.y ?? 0) + (chipBox?.height ?? 0) / 2).toBeCloseTo(
+                (titleBox?.y ?? -1) + (titleBox?.height ?? 0) / 2,
+                0
+            );
+            const textEnd = await title.evaluate((heading) => {
+                const range = document.createRange();
+                range.selectNodeContents(heading.firstChild as Node);
+                return range.getBoundingClientRect().right;
+            });
+            expect((chipBox?.x ?? 0) - textEnd).toBeCloseTo(8, 0);
+            await page.screenshot({
+                animations: 'disabled',
+                path: test.info().outputPath('change-1280.png'),
+            });
 
-        await page.keyboard.press('Control+s');
+            // Back to the default: the chip leaves.
+            await row.locator('[data-test-id="cover-size-medium"]').click();
+            await expect(chips).toHaveCount(0);
+            await expect(title).toHaveText('Cover size');
 
-        await expect(trial).toBeHidden();
-        await expect(
-            page.locator('[data-test-id="settings-unsaved-bar"]')
-        ).toBeHidden();
-        await page.reload();
-        await openSettings(page);
-        await openSettingsSection(page, 'appearance');
-        await expect(
-            page.locator('[data-test-id="cover-size-large"]')
-        ).toHaveAttribute('aria-checked', 'true');
-    });
-
-    // About left Aurora (Hugo, 17 Nov 2026 at 02:56), and the app version
-    // with it (03:51: « La version de l'app, je m'en fous, tu supprimes »).
-    test('@settings @web No About and no app version in the settings nav', async ({
-        page,
-    }) => {
-        await openSettings(page);
-        await expect(
-            page.locator('[data-test-id="settings-section-about"]')
-        ).toHaveCount(0);
-        await expect(page.locator('.settings-nav__footer')).toHaveCount(0);
-        await expect(
-            page.locator('[data-test-id="settings-nav-version"]')
-        ).toHaveCount(0);
-        await expect(
-            page.locator('[data-test-id="settings-nav-update-badge"]')
-        ).toHaveCount(0);
-        // Its old address opens General.
-        await page.goto('/workspace/settings/about');
-        await page.waitForURL(/\/workspace\/settings\/general$/);
-        await expect(page.locator('[data-test-id="app-version"]')).toHaveCount(
-            0
-        );
-    });
-
-    // IPTVnator asked api.github.com for its latest release to say « new
-    // version available »; Aurora has no updates (Hugo #434) and shows no
-    // app version (17 Nov 2026 at 03:51), so settings ask GitHub nothing.
-    test('@settings @web Settings ask GitHub for no release', async ({
-        page,
-    }) => {
-        const releaseRequests: string[] = [];
-        page.on('request', (request) => {
-            if (request.url().includes('api.github.com')) {
-                releaseRequests.push(request.url());
+            // A switch named by its row's title says it too.
+            await openSettingsSection(page, 'dashboard');
+            const hero = page.locator('[data-setting-id="dashboard-hero"]');
+            const heroSwitch = hero.getByRole('switch');
+            const heroChip = hero.locator('h4 .setting-change');
+            const heroName = (
+                await hero
+                    .locator('h4')
+                    .evaluate(
+                        (heading) => heading.firstChild?.textContent ?? ''
+                    )
+            ).trim();
+            // The E2E profile may already differ here: one click either way.
+            const wasChanged = (await heroChip.count()) > 0;
+            await heroSwitch.click();
+            await expect(heroChip).toHaveCount(wasChanged ? 0 : 1);
+            if (!wasChanged) {
+                await heroSwitch.click();
+                await expect(heroChip).toHaveCount(0);
             }
+            await expect(heroSwitch).toHaveAccessibleName(heroName);
+            await heroSwitch.click();
+            await expect(heroChip).toHaveText('changed');
+            await expect(heroSwitch).toHaveAccessibleName(
+                `${heroName} changed`
+            );
+            // Staged on Dashboard: given back by the bar.
+            await page.locator('[data-test-id="discard-settings"]').click();
         });
-        await openSettings(page);
-        await expect(
-            page.locator('[data-test-id="select-language"]')
-        ).toBeVisible();
-        await expect(
-            page.locator('[data-test-id="settings-nav-version"]')
-        ).toHaveCount(0);
-        expect(releaseRequests).toEqual([]);
+
+        await test.step('the unsaved bar survives section switches, and discard reverts', async () => {
+            await openSettingsSection(page, 'appearance');
+
+            const unsavedBar = page.locator(
+                '[data-test-id="settings-unsaved-bar"]'
+            );
+            await expect(unsavedBar).toBeHidden();
+
+            // The cover size, since Aurora is the only theme (C99 A).
+            await page.locator('[data-test-id="cover-size-large"]').click();
+            // On Appearance, a staged look is a trial: its panel stands in for
+            // the bar (T20 R3); the sidebar marks the page.
+            await expect(
+                page.locator('[data-test-id="settings-trial"]')
+            ).toBeVisible();
+            await expect(unsavedBar).toBeHidden();
+            await expect(
+                page.locator(
+                    '[data-test-id="settings-section-dirty-appearance"]'
+                )
+            ).toBeVisible();
+
+            // The staged edit belongs to the page, not the section — another
+            // section page shows the bar, which counts the pending change.
+            await openSettingsSection(page, 'playback');
+            await expect(unsavedBar).toBeVisible();
+            await expect(
+                unsavedBar.locator('[data-test-id="settings-unsaved-message"]')
+            ).toHaveText('1 unsaved change');
+            await expect(
+                page.locator(
+                    '[data-test-id="settings-section-dirty-appearance"]'
+                )
+            ).toBeVisible();
+            await expect(
+                page.locator('[data-test-id="settings-section-dirty-playback"]')
+            ).toHaveCount(0);
+
+            await page.locator('[data-test-id="discard-settings"]').click();
+            await expect(unsavedBar).toBeHidden();
+            await expect(
+                page.locator(
+                    '[data-test-id="settings-section-dirty-appearance"]'
+                )
+            ).toHaveCount(0);
+
+            await openSettingsSection(page, 'appearance');
+            // Back to the saved size, Medium.
+            await expect(
+                page.locator('[data-test-id="cover-size-medium"]')
+            ).toHaveAttribute('aria-checked', 'true');
+        });
+
+        await test.step('leaving with unsaved edits asks first', async () => {
+            // The cover size, since Aurora is the only theme (C99 A).
+            await page.locator('[data-test-id="cover-size-large"]').click();
+
+            // Trying to leave the settings area surfaces the dialog. Left by the
+            // « Aurora » link: with no account the tabs are greyed, not links
+            // (3B-BIENVENUE-MAQUETTE).
+            await page
+                .locator('app-workspace-shell-rail')
+                .getByRole('link', { name: 'Aurora', exact: true })
+                .click();
+            const dialog = page.getByRole('dialog');
+            await expect(dialog).toBeVisible();
+
+            // Keep editing: navigation is cancelled, the edit survives.
+            await dialog
+                .locator('[data-test-id="unsaved-dialog-stay"]')
+                .click();
+            await expect(dialog).toBeHidden();
+            await expect(page).toHaveURL(/\/workspace\/settings\/appearance$/);
+            // On Appearance the staged size is a trial (T20 R3).
+            await expect(
+                page.locator('[data-test-id="settings-trial"]')
+            ).toBeVisible();
+
+            // Leave without saving: the staged edit is discarded.
+            await page
+                .locator('app-workspace-shell-rail')
+                .getByRole('link', { name: 'Aurora', exact: true })
+                .click();
+            await page
+                .getByRole('dialog')
+                .locator('[data-test-id="unsaved-dialog-discard"]')
+                .click();
+            await page.waitForURL(/\/workspace\/dashboard$/);
+
+            await openSettings(page);
+            await openSettingsSection(page, 'appearance');
+            // The discarded edit left the saved size, Medium.
+            await expect(
+                page.locator('[data-test-id="cover-size-medium"]')
+            ).toHaveAttribute('aria-checked', 'true');
+        });
+
+        await test.step('the staged look beside the cards, given back then kept', async () => {
+            // T20 R3 (mock-up reglages.html, frame 3, idea 1): a look staged on
+            // Appearance is a trial — the cards in one column, at their right the
+            // Home page drawn with it, then « Trial: X » with Keep (Save) and
+            // Back to Y (Discard). Staged elsewhere, the save bar stays.
+            const trial = page.locator('[data-test-id="settings-trial"]');
+            const bar = page.locator('[data-test-id="settings-unsaved-bar"]');
+            const title = trial.locator(
+                '[data-test-id="settings-trial-title"]'
+            );
+            const note = trial.locator('[data-test-id="settings-trial-note"]');
+            const keep = trial.locator('[data-test-id="save-settings"]');
+            const back = trial.locator('[data-test-id="discard-settings"]');
+            const preview = trial.locator(
+                '[data-test-id="settings-trial-preview"]'
+            );
+            const covers = preview.locator('.settings-trial__cover');
+            const titles = page
+                .locator('[data-test-id="cover-titles-toggle"]')
+                .getByRole('switch');
+            const css = (locator: Locator, properties: string[]) =>
+                locator.evaluate((element, names) => {
+                    const style = getComputedStyle(element);
+                    return names.map((name) => style.getPropertyValue(name));
+                }, properties);
+            await expect(trial).toHaveCount(0);
+
+            // A cover size in trial (the theme stays Aurora: the mock-up's
+            // colours).
+            await page.locator('[data-test-id="cover-size-large"]').click();
+            await expect(trial).toBeVisible();
+            await expect(bar).toHaveCount(0);
+            await expect(title).toHaveText('Trial: Large');
+            await expect(note).toHaveText(
+                'The app takes it when you keep the trial.'
+            );
+            await expect(keep).toHaveText('Keep');
+            await expect(back).toHaveText('Back to Medium');
+            await expect(covers).toHaveCount(5);
+
+            // The cards in one column, the trial 424 px wide, 24 px to their right.
+            const box = async (locator: Locator) => {
+                const found = await locator.boundingBox();
+                expect(found).not.toBeNull();
+                return found as NonNullable<typeof found>;
+            };
+            // The cover size, then the titles (no theme row: Aurora alone, C99 A).
+            const coverCard = await box(
+                page.locator('[data-setting-id="cover-size"]')
+            );
+            const titlesCard = await box(
+                page.locator('[data-setting-id="cover-titles"]')
+            );
+            const panel = await box(trial);
+            expect(Math.abs(coverCard.x - titlesCard.x)).toBeLessThan(1);
+            expect(titlesCard.y).toBeGreaterThanOrEqual(
+                coverCard.y + coverCard.height
+            );
+            expect(Math.round(panel.width)).toBe(424);
+            expect(Math.round(panel.x - (coverCard.x + coverCard.width))).toBe(
+                24
+            );
+            expect(Math.round((await box(preview)).height)).toBe(300);
+
+            // The mock-up's `.panneau`, `.pilule` and `.pilule.sombre`.
+            expect(
+                await css(trial.locator('.settings-trial__box'), [
+                    'background-color',
+                    'border-top-left-radius',
+                ])
+            ).toEqual(['rgb(19, 19, 24)', '16px']);
+            expect(
+                await css(keep, [
+                    'background-color',
+                    'color',
+                    'font-size',
+                    'font-weight',
+                    'border-top-left-radius',
+                ])
+            ).toEqual([
+                'rgb(244, 244, 246)',
+                'rgb(14, 14, 18)',
+                '15px',
+                '600',
+                '999px',
+            ]);
+            expect(
+                await css(back, [
+                    'background-color',
+                    'color',
+                    'border-top-color',
+                ])
+            ).toEqual([
+                'rgb(26, 26, 34)',
+                'rgb(238, 238, 242)',
+                'rgb(58, 58, 71)',
+            ]);
+            expect(await css(note, ['color', 'font-size'])).toEqual([
+                'rgb(148, 148, 164)',
+                '13px',
+            ]);
+            await page.screenshot({
+                path: test.info().outputPath('essai-1280.png'),
+            });
+
+            // Back to Medium: no trial, the medium notch chosen again.
+            await back.click();
+            await expect(trial).toHaveCount(0);
+            await expect(
+                page.locator('[data-test-id="cover-size-medium"]')
+            ).toHaveAttribute('aria-checked', 'true');
+
+            // Two things in trial: the titles, then the size; Back names none of
+            // them. Keep saves both. (A theme in trial is gone with the theme
+            // row: Aurora alone, C99 A.)
+            await titles.click();
+            await expect(title).toHaveText('Trial: titles hidden');
+            await expect(note).toHaveText(
+                'The app takes it when you keep the trial.'
+            );
+            await expect(back).toHaveText('Back to titles shown');
+            await expect(covers).toHaveCount(6);
+            await page.locator('[data-test-id="cover-size-large"]').click();
+            await expect(title).toHaveText('Trial: Large · titles hidden');
+            await expect(back).toHaveText('Back');
+            await keep.click();
+            await expect(trial).toHaveCount(0);
+            await expect(bar).toHaveCount(0);
+            await expect(
+                page.locator('[data-test-id="cover-size-large"]')
+            ).toHaveAttribute('aria-checked', 'true');
+            await expect(titles).not.toBeChecked();
+            await expect(page.locator('body')).toHaveAttribute(
+                'data-app-theme',
+                'aurora'
+            );
+
+            // Staged on another page, the save bar stays, even on Appearance.
+            await openSettingsSection(page, 'general');
+            await page
+                .locator('[data-test-id="strip-country-prefix-toggle"]')
+                .getByRole('switch')
+                .click();
+            await openSettingsSection(page, 'appearance');
+            await expect(bar).toBeVisible();
+            await expect(trial).toHaveCount(0);
+        });
     });
 
-    test('@settings @web Esc leaves settings like the header Back', async ({
+    // C99 A (Hugo, 20 Nov 2026 at 20:49): Aurora is the app's only theme.
+    // IPTVnator's « Change app theme » became a check that left with the hunt
+    // for duplicate tests (3O-CHASSE-QUASI-DOUBLONS-F1, Hugo #189, 21 Dec
+    // 2026): theme-presets.e2e.ts proves it — no theme row nor picker, Aurora
+    // in light and dark, and Aurora again after a save and a reload.
+
+    test('@settings @search @web Settings are searched from anywhere, by the page field, and read as a section page', async ({
         page,
     }) => {
-        await openSettings(page);
+        test.setTimeout(120_000);
+        await test.step('the bar’s ⚙ and the page’s field, from Home', async () => {
+            // From another page: the bar's ⚙, then the page's own field — the
+            // command palette, its other door, left the app
+            // (3R-PALETTE-CTRL-K-SUPPRIMER-F1).
+            const gear = page.locator('a[href$="/workspace/settings"]');
+            await expect(gear).toBeVisible();
+            await expect(page).not.toHaveURL(/\/workspace\/settings/);
+            await gear.click();
 
-        // The rail link's tooltip is still up after the click that opened
-        // settings, and a visible tooltip consumes Escape: move on and wait
-        // for it to finish closing first.
-        // A group title, inert: the section's own title is for screen readers
-        // only (its pill names it, T20 R2) and the page title is a link back.
-        await page
-            .locator('#general .settings-section__header h3')
-            .first()
-            .click();
-        await expect(page.locator('.mat-mdc-tooltip')).toHaveCount(0);
-        // From a page, Escape is Back to the summary…
-        await page.keyboard.press('Escape');
-        await page.waitForURL(/\/workspace\/settings\/overview$/);
+            // C181 a: « Ambient background fill » left the page, so its neighbour
+            // in the same card is looked for instead.
+            const search = page.locator(
+                '[data-test-id="settings-page-search"]'
+            );
+            await search.fill('unified controls');
+            await page
+                .locator(
+                    '[data-test-id="settings-search-result-web-player-shared-controls"]'
+                )
+                .click();
 
-        // …and from the summary (its empty field holds the cursor) it leaves.
-        await page.keyboard.press('Escape');
-        await page.waitForURL(/\/workspace\/dashboard$/);
-    });
+            await expect(page).toHaveURL(/\/workspace\/settings\/playback$/);
+            await expect(
+                page.locator('[data-setting-id="web-player-shared-controls"]')
+            ).toBeFocused();
+        });
 
-    test('@settings @web Leaving with unsaved edits asks for confirmation', async ({
-        page,
-    }) => {
-        await openSettings(page);
-        await openSettingsSection(page, 'appearance');
-
-        // The cover size, since Aurora is the only theme (C99 A).
-        await page.locator('[data-test-id="cover-size-large"]').click();
-
-        // Trying to leave the settings area surfaces the dialog. Left by the
-        // « Aurora » link: with no account the tabs are greyed, not links
-        // (3B-BIENVENUE-MAQUETTE).
-        await page
-            .locator('app-workspace-shell-rail')
-            .getByRole('link', { name: 'Aurora', exact: true })
-            .click();
-        const dialog = page.getByRole('dialog');
-        await expect(dialog).toBeVisible();
-
-        // Keep editing: navigation is cancelled, the edit survives.
-        await dialog.locator('[data-test-id="unsaved-dialog-stay"]').click();
-        await expect(dialog).toBeHidden();
-        await expect(page).toHaveURL(/\/workspace\/settings\/appearance$/);
-        // On Appearance the staged size is a trial (T20 R3).
-        await expect(
-            page.locator('[data-test-id="settings-trial"]')
-        ).toBeVisible();
-
-        // Leave without saving: the staged edit is discarded.
-        await page
-            .locator('app-workspace-shell-rail')
-            .getByRole('link', { name: 'Aurora', exact: true })
-            .click();
-        await page
-            .getByRole('dialog')
-            .locator('[data-test-id="unsaved-dialog-discard"]')
-            .click();
-        await page.waitForURL(/\/workspace\/dashboard$/);
-
-        await openSettings(page);
-        await openSettingsSection(page, 'appearance');
-        // The discarded edit left the saved size, Medium.
-        await expect(
-            page.locator('[data-test-id="cover-size-medium"]')
-        ).toHaveAttribute('aria-checked', 'true');
-    });
-
-    test('@settings @web Save-and-leave persists the staged edit', async ({
-        page,
-    }) => {
-        await openSettings(page);
-        await openSettingsSection(page, 'appearance');
-
-        // The cover size, since Aurora is the only theme (C99 A).
-        await page.locator('[data-test-id="cover-size-large"]').click();
-
-        await page
-            .locator('app-workspace-shell-rail')
-            .getByRole('link', { name: 'Aurora', exact: true })
-            .click();
-        await page
-            .getByRole('dialog')
-            .locator('[data-test-id="unsaved-dialog-save"]')
-            .click();
-        await page.waitForURL(/\/workspace\/dashboard$/);
-
-        await page.reload();
-        await openSettings(page);
-        await openSettingsSection(page, 'appearance');
-        await expect(
-            page.locator('[data-test-id="cover-size-large"]')
-        ).toHaveAttribute('aria-checked', 'true');
-    });
-
-    // Hugo, 17 Nov 2026 at 03:19: the parental lock leaves Aurora entirely.
-    test('@settings @web No parental lock: no section, no header button, old link opens Settings', async ({
-        page,
-    }) => {
-        await openSettings(page);
-        await expect(
-            page.locator('[data-test-id="settings-section-parental"]')
-        ).toHaveCount(0);
-        await expect(
-            page.locator('[data-test-id="header-parental-lock"]')
-        ).toHaveCount(0);
-        await page.goto('/workspace/settings/parental');
-        await page.waitForURL(/\/workspace\/settings\/general$/);
-        await expect(
-            page.locator('[data-test-id="select-language"]')
-        ).toBeVisible();
-        await expect(
-            page.locator('[data-test-id="parental-lock-enabled"]')
-        ).toHaveCount(0);
-    });
-
-    test('@settings @web Change app language', async ({ page }) => {
-        await openSettings(page);
-        const languageSelect = page.locator('[data-test-id="select-language"]');
-
-        await expect(languageSelect).toContainText('English');
-        await languageSelect.click();
-        await page.locator('mat-option[data-test-id="fr"]').click();
-
-        await saveSettings(page);
-        await page.reload();
-        await openSettings(page);
-
-        await expect(languageSelect).toContainText('Français');
-    });
-
-    // Choice C81 A (Hugo, 19 Nov 2026): the save that switched the app to
-    // French confirmed in English, the language it was leaving.
-    test('@settings @web A save that switches to French confirms in French', async ({
-        page,
-    }) => {
-        await openSettings(page);
-        const languageSelect = page.locator('[data-test-id="select-language"]');
-        await expect(languageSelect).toContainText('English');
-        await languageSelect.click();
-        await page.locator('mat-option[data-test-id="fr"]').click();
-
-        await saveSettings(page);
-
-        const confirmation = page
-            .locator('.settings-snackbar .mat-mdc-snack-bar-label')
-            .last();
-        await expect(confirmation).toHaveText(
-            'La configuration a été enregistrée avec succès.'
-        );
-        await expect(languageSelect).toContainText('Français');
-    });
-
-    // Defect #20 (seen by window 5 on 20 Nov 2026 at 22:32): typing in the
-    // page's field also opened the bar's, with the same text, and pushed two
-    // tabs out of the bar. On Settings the page owns the search (mock-up
-    // reglages.html: no magnifier in the bar).
-    test('@settings @search @web Search settings from the page field and open a result', async ({
-        page,
-    }) => {
+        // Defect #20 (seen by window 5 on 20 Nov 2026 at 22:32): typing in the
+        // page's field also opened the bar's, with the same text, and pushed two
+        // tabs out of the bar. On Settings the page owns the search (mock-up
+        // reglages.html: no magnifier in the bar).
         await openSettings(page);
         // The fresh browser context has no playlists; settings search must
         // still be offered.
@@ -1057,50 +1029,113 @@ test.describe('Settings', () => {
         await expect(row).not.toHaveClass(/setting-item--revealed/, {
             timeout: 5000,
         });
-    });
 
-    test('@settings @search @web Enter opens the best settings match', async ({
-        page,
-    }) => {
-        await openSettings(page);
-        // The page's own field, which took over the bar's Enter (defect #20).
-        const search = page.locator('[data-test-id="settings-page-search"]');
+        await test.step('Enter opens the best match', async () => {
+            await openSettings(page);
+            // The page's own field, which took over the bar's Enter (defect #20).
+            const search = page.locator(
+                '[data-test-id="settings-page-search"]'
+            );
 
-        await search.fill('stream format');
-        await search.press('Enter');
+            await search.fill('stream format');
+            await search.press('Enter');
 
-        await expect(page).toHaveURL(/\/workspace\/settings\/playback$/);
-        await expect(
-            page.locator('[data-setting-id="stream-format"]')
-        ).toBeFocused();
-        await expect(search).toHaveValue('');
-    });
+            await expect(page).toHaveURL(/\/workspace\/settings\/playback$/);
+            await expect(
+                page.locator('[data-setting-id="stream-format"]')
+            ).toBeFocused();
+            await expect(search).toHaveValue('');
+        });
 
-    test('@settings @search @web the bar’s ⚙ and the page’s field open a setting from anywhere', async ({
-        page,
-    }) => {
-        // From another page: the bar's ⚙, then the page's own field — the
-        // command palette, its other door, left the app
-        // (3R-PALETTE-CTRL-K-SUPPRIMER-F1).
-        const gear = page.locator('a[href$="/workspace/settings"]');
-        await expect(gear).toBeVisible();
-        await expect(page).not.toHaveURL(/\/workspace\/settings/);
-        await gear.click();
+        await test.step('the results read as a section page, grouped by section', async () => {
+            // 3R-ECRAN-REGLAGES-RECHERCHE-RESULTATS-F1 (Hugo #1133, 19 Dec 2026 at
+            // 01:12: « Poir tout les écrans que IPTVnator a soit fait les supprimer,
+            // ou e les refaire ect »): the results are drawn as a section page —
+            // each section's title as a row title, its matches as the page's cards
+            // (reglages.html, frame 2), two by two — no longer IPTVnator's one panel
+            // of lines with a section chip on each.
+            await page.setViewportSize({ width: 1280, height: 800 });
+            await openSettingsOverview(page);
+            const search = page.locator(
+                '[data-test-id="settings-page-search"]'
+            );
+            // « poster » is a keyword of both Appearance rows and of TMDB's.
+            await search.fill('poster');
 
-        // C181 a: « Ambient background fill » left the page, so its neighbour
-        // in the same card is looked for instead.
-        const search = page.locator('[data-test-id="settings-page-search"]');
-        await search.fill('unified controls');
-        await page
-            .locator(
-                '[data-test-id="settings-search-result-web-player-shared-controls"]'
-            )
-            .click();
+            const groups = page.locator(
+                '[data-test-id^="settings-search-group-"]'
+            );
+            await expect(groups.first()).toHaveAttribute(
+                'data-test-id',
+                'settings-search-group-appearance'
+            );
+            const title = groups
+                .first()
+                .locator('.settings-section__header h3');
+            await expect(title).toHaveText('Appearance');
+            await expect(title).toHaveCSS('font-size', '18px');
+            await expect(title).toHaveCSS('font-weight', '600');
+            // The best match, which Enter opens, is the first card.
+            await expect(
+                page.locator('.settings-search-result').first()
+            ).toHaveAttribute(
+                'data-test-id',
+                'settings-search-result-cover-size'
+            );
 
-        await expect(page).toHaveURL(/\/workspace\/settings\/playback$/);
-        await expect(
-            page.locator('[data-setting-id="web-player-shared-controls"]')
-        ).toBeFocused();
+            // A page's card: its corners, its padding, its title.
+            const card = page.locator(
+                '[data-test-id="settings-search-result-cover-size"]'
+            );
+            await expect(card).toHaveCSS('border-top-left-radius', '16px');
+            await expect(card).toHaveCSS('padding-top', '18px');
+            await expect(card).toHaveCSS('padding-left', '20px');
+            const label = card.locator('.settings-search-result__label');
+            await expect(label).toHaveCSS('font-size', '15px');
+            await expect(label).toHaveCSS('font-weight', '600');
+            await expect(
+                page.locator('.settings-search-result__section')
+            ).toHaveCount(0);
+
+            // Two by two: the two Appearance matches share a row.
+            const beside = page.locator(
+                '[data-test-id="settings-search-result-cover-titles"]'
+            );
+            await expect
+                .poll(async () => {
+                    const [left, right] = [
+                        await boxOf(card),
+                        await boxOf(beside),
+                    ];
+                    return (
+                        Math.abs(right.y - left.y) < 1 &&
+                        right.x > left.x + left.width
+                    );
+                })
+                .toBe(true);
+            // Alone in its section, a match takes the whole width.
+            const tmdb = page.locator(
+                '[data-test-id="settings-search-group-tmdb"]'
+            );
+            await expect(tmdb.locator('.settings-search-result')).toHaveCount(
+                1
+            );
+            await expect
+                .poll(async () => {
+                    const [alone, row] = [
+                        await boxOf(tmdb.locator('.settings-search-result')),
+                        await boxOf(
+                            tmdb.locator('.settings-search-results__cards')
+                        ),
+                    ];
+                    return Math.abs(alone.width - row.width) < 1;
+                })
+                .toBe(true);
+            await page.screenshot({
+                animations: 'disabled',
+                path: test.info().outputPath('recherche-cartes.png'),
+            });
+        });
     });
 
     test.afterEach(async ({ page }, testInfo) => {

@@ -879,15 +879,14 @@ export interface ElectronBridgeApi
     ) => () => void;
     /** The settings kept in the base (read back on a new PC); `{}` without any. */
     firebaseBackupReadSettings?: () => Promise<Partial<Settings>>;
-    /**
-     * The titles taken off the Home page (its key's text), kept for the
-     * backup.
-     */
-    firebaseBackupKeepLists?: (lists: { homeHidden?: string }) => Promise<void>;
+    /** The window's lists (each its key's text), kept for the backup. */
+    firebaseBackupKeepLists?: (
+        lists: import('./aurora-list-keys').AuroraBackupLists
+    ) => Promise<void>;
     /** The lists kept in the base (read back on a new PC); `{}` without any. */
-    firebaseBackupReadLists?: () => Promise<{
-        homeHidden?: string;
-    }>;
+    firebaseBackupReadLists?: () => Promise<
+        import('./aurora-list-keys').AuroraBackupLists
+    >;
     hostedServerControl?: (
         command: HostedServerCommand
     ) => Promise<HostedServerStatus>;
@@ -952,6 +951,11 @@ export interface ElectronBridgeApi
      * window restored if it was reduced, shown, and brought to the front.
      */
     focusAppWindow?: () => Promise<void>;
+    /**
+     * 4-24 c — whether a base marked damaged is being checked, and rebuilt
+     * if it must, while every database call waits for it.
+     */
+    databaseCheckRunning?: () => Promise<boolean>;
     /**
      * 4b-1 b — the pin of the mini out of the app: its little window kept
      * over the other windows (`true`) or let go behind them. Resolves with
@@ -1527,6 +1531,11 @@ export interface ElectronBridgeApi
         excludePlaylistId?: string | null;
         /** A stream id inside the excluded playlist to keep anyway (a pin). */
         keepContentId?: number | null;
+        /**
+         * The film open in the excluded playlist: the copies « N'afficher que
+         * le français » hides beside it there are its sources too (C614 A).
+         */
+        currentContentId?: number | null;
     }) => Promise<VodSourceCandidateRow[]>;
     /** Per-movie pinned source; keys are passed most-trusted first */
     dbGetVodSourcePin: (matchKeys: string[]) => Promise<VodSourcePin | null>;

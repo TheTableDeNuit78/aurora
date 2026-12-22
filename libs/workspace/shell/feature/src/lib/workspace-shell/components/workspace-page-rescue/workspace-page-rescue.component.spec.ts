@@ -50,6 +50,20 @@ class FragilePageComponent {
 })
 class ShellBlockHostComponent {}
 
+// 3R-SECOURS-TITRE-ANNEAU-FOCUS-F4 (20 Dec 2026): the keyboard's ring stood
+// around « Cette page a planté », which nothing can press.
+it('draws no ring around the title, and leaves the buttons theirs', () => {
+    const sheet = readFileSync(
+        resolve(__dirname, 'workspace-page-rescue.component.scss'),
+        'utf8'
+    );
+
+    expect(sheet).toMatch(
+        /\.page-rescue__title:focus \{\s*outline: none;\s*\}/
+    );
+    expect(sheet.match(/outline: none/g)).toHaveLength(1);
+});
+
 describe('the shell’s page rescue (4-30)', () => {
     let fixture: ComponentFixture<ShellBlockHostComponent>;
     let router: Router;

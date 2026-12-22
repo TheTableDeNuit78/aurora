@@ -254,6 +254,74 @@ export function registerInfiniteScrollCases({
             expect(scrollTo).toHaveBeenCalledWith({ top: 0 });
         });
 
+        // 3R-FILMS-CATEGORIE-OUVERTE-AU-MILIEU-F5: « Tout » and a category
+        // are routes of their own. The page is left 2400 px down, its offset
+        // saved in the name of the list just picked; the next page gives it
+        // back, on the phone's boxes (the lead 559 px tall).
+        function nextPageAfter(
+            picked: 'nothing' | 'unseen' | 'seen, its frame to come' | 'placed'
+        ): number {
+            const drawn = (page: ComponentFixture<unknown>, start: number) => {
+                const grid = page.nativeElement.querySelector(
+                    'app-grid-list'
+                ) as HTMLElement;
+                let top = start;
+                Object.defineProperties(grid, {
+                    scrollTop: { configurable: true, get: () => top },
+                    scrollTo: {
+                        configurable: true,
+                        value: (to: ScrollToOptions) => (top = to.top ?? top),
+                    },
+                });
+                const lead = document.createElement('div');
+                lead.setAttribute('data-test-id', 'catalog-showcase-lead');
+                lead.getBoundingClientRect = () =>
+                    ({ bottom: 559 - top }) as DOMRect;
+                grid.append(lead);
+                return grid;
+            };
+            catalog.saveScrollPosition.mockClear();
+            catalog.consumeSavedScrollPosition.mockReturnValue(null);
+            contentSortMode.set('date-desc');
+            const left = TestBed.createComponent(CategoryContentViewComponent);
+            left.detectChanges();
+            drawn(left, 2400).dispatchEvent(new Event('scroll'));
+            if (picked !== 'nothing') contentSortMode.set('name-asc');
+            if (picked !== 'unseen') left.detectChanges();
+            if (picked === 'placed') flushAnimationFrames();
+            left.destroy();
+            const [saved] = catalog.saveScrollPosition.mock.lastCall as [
+                number,
+            ];
+            rafCallbacks.length = 0;
+
+            catalog.consumeSavedScrollPosition.mockReturnValue(saved);
+            const next = TestBed.createComponent(CategoryContentViewComponent);
+            next.detectChanges();
+            const grid = drawn(next, 0);
+            flushAnimationFrames();
+            const shownAt = grid.scrollTop;
+            next.destroy();
+            return shownAt;
+        }
+
+        it('starts under the filters a list picked as the page went, never as far down as the old one', () => {
+            createInfiniteFixture().destroy();
+
+            // The route came before the page heard of the pick, or before
+            // the frame that would have placed the list.
+            expect(nextPageAfter('unseen')).toBe(559);
+            expect(nextPageAfter('seen, its frame to come')).toBe(559);
+        });
+
+        it('gives a list back where it was: the same one, or one the page had placed', () => {
+            createInfiniteFixture().destroy();
+
+            expect(nextPageAfter('nothing')).toBe(2400);
+            expect(nextPageAfter('placed')).toBe(559);
+            expect(nextPageAfter('nothing')).toBe(2400);
+        });
+
         // 4-12-RETOUR-REGLAGES-F4: the page noted its title at the top — when
         // a scroll ended, or when a card opened —, then was destroyed
         // (Settings); back on it, that title comes back, or the px when its
@@ -332,6 +400,75 @@ export function registerInfiniteScrollCases({
                 { key: '42', layout: '4x190', fromLine: -42, scrollTop: 500 },
             ]);
             expect(scrollTo).not.toHaveBeenCalled();
+        });
+
+        // 3R-E2E-A11Y-RETOUR-FICHE-HAUTEUR-226-F2: the title at the top is
+        // kept, not the focused card — that one came back cut under the
+        // sticky header; the grid is asked to show it whole, after the scroll,
+        // when its focus ring shows (back by the keyboard). jsdom reads
+        // `:focus-visible` as `:focus`: the way back by the mouse says no.
+        function backFromADetail(savedKey: string, ring = true) {
+            catalog.consumeSavedScrollPosition.mockReturnValue(500);
+            const back = createInfiniteFixture();
+            back.detectChanges();
+            const grid = back.debugElement.query(
+                By.directive(MockGridListComponent)
+            );
+            const mock = grid.componentInstance as MockGridListComponent;
+            const card = document.createElement('button');
+            card.dataset['catalogFocusKey'] = '42';
+            grid.nativeElement.append(card);
+            if (!ring) {
+                const matches = card.matches.bind(card);
+                jest.spyOn(card, 'matches').mockImplementation(
+                    (selector: string) =>
+                        selector !== ':focus-visible' && matches(selector)
+                );
+            }
+            const order: string[] = [];
+            Object.defineProperty(grid.nativeElement, 'scrollTo', {
+                configurable: true,
+                value: () => order.push('scroll'),
+            });
+            jest.spyOn(mock, 'revealCard').mockImplementation((shown) => {
+                order.push('reveal');
+                mock.revealedCards.push(shown);
+            });
+            window.history.replaceState(
+                {
+                    ...window.history.state,
+                    catalogReturnFocus: {
+                        url: window.location.href,
+                        key: savedKey,
+                    },
+                },
+                ''
+            );
+            flushAnimationFrames();
+            return { back, mock, card, order };
+        }
+
+        it('hands the card the focus came back to to the grid, once scrolled back', () => {
+            const { mock, card, order } = backFromADetail('42');
+
+            expect(document.activeElement).toBe(card);
+            expect(mock.revealedCards).toEqual([card]);
+            expect(order).toEqual(['scroll', 'reveal']);
+        });
+
+        it('asks nothing of the grid when the card is gone from the list', () => {
+            const { mock, order } = backFromADetail('41');
+
+            expect(mock.revealedCards).toEqual([]);
+            expect(order).toEqual(['scroll']);
+        });
+
+        it('leaves the title at its place when the card has its focus but no ring (back by the mouse)', () => {
+            const { mock, card, order } = backFromADetail('42', false);
+
+            expect(document.activeElement).toBe(card);
+            expect(mock.revealedCards).toEqual([]);
+            expect(order).toEqual(['scroll']);
         });
     });
 }

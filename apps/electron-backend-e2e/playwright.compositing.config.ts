@@ -31,6 +31,11 @@ export default defineConfig({
             NODE_ENV: 'development',
             PORT: xtreamMockPort,
             TSX_TSCONFIG_PATH: 'tsconfig.base.json',
+            // resetMockServers (electron-test-fixtures.ts) refuses an Xtream
+            // mock that serves no local film, as in playwright.config.ts
+            // (3O-E2E-RELAIS-FLUX-INTERNET-F1); without it the report fell
+            // at its first reset (3O-PERF-COMPOSITING-CASSE-DEPUIS-C63A-F2).
+            XTREAM_MOCK_LOCAL_VOD: '1',
         },
         reuseExistingServer: !process.env['CI'],
         url: `http://127.0.0.1:${xtreamMockPort}/health`,

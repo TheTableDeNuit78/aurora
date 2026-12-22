@@ -1110,7 +1110,7 @@ describe('FirebaseBackupRunner', () => {
             let openGate: () => void = () => undefined;
             let positionRead = false;
             /** The PC's own row, as `applyBackupItems` writes it. */
-            let pc: unknown = null;
+            let pc: unknown;
             apply = jest.fn((items: readonly RemoteBackupItem[]) => {
                 for (const item of items) {
                     if (item.kind !== 'position' || item.key !== KEY) continue;
@@ -1145,7 +1145,6 @@ describe('FirebaseBackupRunner', () => {
             });
             // Firebase has the position at t1 (1001)...
             base.put('position', KEY, position(1111));
-            pc = position(1111);
             engine.changed();
             await waitFor(() => base.marks.size === 0);
             // ...the PC at t2 (1002), its mark waiting.

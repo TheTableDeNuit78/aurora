@@ -80,23 +80,39 @@
                             aria-hidden="true"
                         >
                             @if (cardSrc) {
-                                <img
-                                    [src]="cardSrc"
-                                    alt=""
-                                    loading="lazy"
-                                    decoding="async"
-                                    (load)="onPictureLoaded($event)"
-                                    (error)="onPictureFailed($event)"
-                                />
+                                <!-- One <img> per address, as Films' cards. -->
+                                @for (
+                                    cover of [{ src: cardSrc }];
+                                    track cover.src
+                                ) {
+                                    <img
+                                        [src]="cover.src"
+                                        alt=""
+                                        loading="lazy"
+                                        decoding="async"
+                                        (load)="onPictureLoaded($event)"
+                                        (error)="
+                                            artwork.broke($event, cover.src)
+                                        "
+                                        [appPosterDrawn]="artwork"
+                                    />
+                                }
                             }
                             <span class="hist-fallback">{{
-                                initials(card.item.name)
+                                initials(card.item)
                             }}</span>
                         </span>
                         <span class="hist-resume__text">
-                            <span class="hist-resume__name">{{
-                                card.item.name
-                            }}</span>
+                            <span class="hist-resume__name">
+                                @if (titleLanguage(card.item); as lang) {
+                                    <span
+                                        class="hist-lang"
+                                        data-test-id="history-title-language"
+                                        >{{ lang }}</span
+                                    >
+                                }
+                                <span>{{ name(card.item) }}</span></span
+                            >
                             <span class="hist-resume__when">
                                 @if (card.episode; as ep) {
                                     <span class="hist-resume__episode">{{
@@ -175,17 +191,28 @@
                                     aria-hidden="true"
                                 >
                                     @if (src) {
-                                        <img
-                                            [src]="src"
-                                            alt=""
-                                            loading="lazy"
-                                            decoding="async"
-                                            (load)="onPictureLoaded($event)"
-                                            (error)="onPictureFailed($event)"
-                                        />
+                                        @for (
+                                            cover of [{ src }];
+                                            track cover.src
+                                        ) {
+                                            <img
+                                                [src]="cover.src"
+                                                alt=""
+                                                loading="lazy"
+                                                decoding="async"
+                                                (load)="onPictureLoaded($event)"
+                                                (error)="
+                                                    artwork.broke(
+                                                        $event,
+                                                        cover.src
+                                                    )
+                                                "
+                                                [appPosterDrawn]="artwork"
+                                            />
+                                        }
                                     }
                                     <span class="hist-fallback">{{
-                                        initials(item.name)
+                                        initials(item)
                                     }}</span>
                                     @if (share !== null) {
                                         <!-- A started title: its thin bar
@@ -201,9 +228,16 @@
                                     }
                                 </span>
                                 <span class="hist-info">
-                                    <strong class="hist-title">{{
-                                        item.name
-                                    }}</strong>
+                                    <strong class="hist-title">
+                                        @if (titleLanguage(item); as lang) {
+                                            <span
+                                                class="hist-lang"
+                                                data-test-id="history-title-language"
+                                                >{{ lang }}</span
+                                            >
+                                        }
+                                        <span>{{ name(item) }}</span></strong
+                                    >
                                     <span class="hist-time"
                                         >{{ time(item) }}
                                         @if (left) {
@@ -262,7 +296,7 @@
                                         ('WORKSPACE.DASHBOARD.REMOVE_FROM_HISTORY'
                                             | translate) +
                                         ' — ' +
-                                        item.name
+                                        name(item)
                                     "
                                     (click)="removed.emit(item)"
                                 >

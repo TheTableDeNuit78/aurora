@@ -317,7 +317,7 @@ function extractEpgGuideCodes(url: string): {
     country?: string;
     language?: string;
 } {
-    let path = '';
+    let path: string;
 
     try {
         path = new URL(url).pathname;

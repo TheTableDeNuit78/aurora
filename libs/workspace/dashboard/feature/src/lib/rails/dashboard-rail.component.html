@@ -81,7 +81,7 @@
             (pointerdown)="onTrackPointerDown($event)"
             role="list"
         >
-            @for (card of items(); track card.id) {
+            @for (card of cards.built(); track card.id) {
                 @if (layout() === 'channel') {
                     <div
                         #cardEl
@@ -229,7 +229,7 @@
                                 "
                                 [style.aspect-ratio]="aspectRatio()"
                             >
-                                @if (imageFor(card); as src) {
+                                @if (pictures.of(card); as src) {
                                     @if (card.contentType === 'live') {
                                         <span
                                             class="rail__art-bg"
@@ -244,7 +244,7 @@
                                         [alt]="cardTitle(card)"
                                         loading="lazy"
                                         decoding="async"
-                                        (error)="markImageFailed(card, src)"
+                                        (error)="pictures.broke(src)"
                                     />
                                 } @else {
                                     <div class="rail__art-fallback">
@@ -343,7 +343,7 @@
                                     card.episodeBadge ||
                                     card.remainingLabel ||
                                     card.subtitle ||
-                                    reserveMetaLine()
+                                    cards.metaLine()
                                 ) {
                                     <span class="rail__card-meta-row">
                                         @if (card.episodeBadge) {
@@ -433,6 +433,16 @@
                         }
                     </div>
                 }
+            }
+            @if (cards.room(); as room) {
+                <!-- The room of the cards built after the first image: the
+                     row's scrollbar and its right arrow never move. -->
+                <div
+                    class="rail__rest"
+                    aria-hidden="true"
+                    style="flex: none"
+                    [style.width]="room"
+                ></div>
             }
         </div>
 

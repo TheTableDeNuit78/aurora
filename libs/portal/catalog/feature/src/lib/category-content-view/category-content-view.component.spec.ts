@@ -2,6 +2,7 @@ import {
     Component,
     input,
     signal,
+    type Signal,
     ChangeDetectionStrategy,
 } from '@angular/core';
 import { NgComponentOutlet, NgTemplateOutlet } from '@angular/common';
@@ -36,6 +37,7 @@ import { CategoryContentViewComponent } from './category-content-view.component'
 import { registerFeaturedCases } from './testing/category-featured.cases';
 import { registerPositionsLoadCases } from './testing/category-positions-load.cases';
 import { registerInfiniteScrollCases } from './testing/category-infinite-scroll.cases';
+import { registerDetailLeaveCases } from './testing/category-detail-leave.cases';
 import { registerPageEntranceCases } from './testing/category-page-entrance.cases';
 import { SettingsStore } from '@iptvnator/services';
 import { createFakeCoverSizeSettings } from './testing/category-catalog-pills.cases';
@@ -122,6 +124,7 @@ describe('CategoryContentViewComponent', () => {
         playlist,
         isPaginatedContentLoading,
         initialize: jest.fn(),
+        searchQuery: undefined as Signal<string> | undefined,
         setSearchQuery: jest.fn(),
         clearSelectedItem: jest.fn(),
         loadMore: jest.fn(),
@@ -1057,6 +1060,33 @@ describe('CategoryContentViewComponent', () => {
             expect(catalog.setSearchQuery).not.toHaveBeenCalledWith('dune');
         });
 
+        it('leaves a term landing late in the address to the shell', () => {
+            fixture.detectChanges();
+            catalog.setSearchQuery.mockClear();
+
+            // `am` was being written while `ame` was typed.
+            queryParamMap$.next(convertToParamMap({ q: 'am' }));
+            fixture.detectChanges();
+
+            expect(catalog.setSearchQuery).not.toHaveBeenCalled();
+        });
+
+        it('gives a newly opened category the term of the address', () => {
+            // The store forgot its own as the category opened.
+            catalog.searchQuery = signal('');
+            try {
+                queryParamMap$.next(convertToParamMap({ q: 'matrix' }));
+                paramMap$.next(convertToParamMap({ categoryId: '5' }));
+                fixture.detectChanges();
+
+                expect(catalog.setSearchQuery).toHaveBeenLastCalledWith(
+                    'matrix'
+                );
+            } finally {
+                catalog.searchQuery = undefined;
+            }
+        });
+
         it('has none on Stalker, where the bar still searches the list', () => {
             catalog.provider = 'stalker';
             fixture = TestBed.createComponent(CategoryContentViewComponent);
@@ -1092,6 +1122,11 @@ describe('CategoryContentViewComponent', () => {
         hasMore,
         isAppending,
         queryParamMap$,
+    });
+    registerDetailLeaveCases({
+        getFixture: () => fixture,
+        catalog,
+        isPaginatedContentLoading,
     });
     registerPositionsLoadCases({
         getFixture: () => fixture,

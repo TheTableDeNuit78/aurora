@@ -25,6 +25,12 @@ describe('WorkspaceShellSearchSyncService', () => {
     let searchService: WorkspaceShellSearchService;
     const xtreamCategoryId = signal<number | null>(null);
     const stalkerCategoryId = signal<string | null>(null);
+    /** The PC, whose Recherche reads the app's own database. */
+    const runtime = {
+        isElectron: true,
+        supportsDownloads: true,
+        supportsXtreamSqliteDataSource: true,
+    };
     let trigger: 'imperative' | 'popstate';
     let navigationInfo: unknown;
     const currentNavigation = signal<{ extras: NavigationExtras } | null>(null);
@@ -72,6 +78,7 @@ describe('WorkspaceShellSearchSyncService', () => {
 
     beforeEach(() => {
         jest.useFakeTimers();
+        runtime.supportsXtreamSqliteDataSource = true;
         xtreamCategoryId.set(null);
         stalkerCategoryId.set(null);
         events = new Subject<NavigationEnd>();
@@ -134,10 +141,7 @@ describe('WorkspaceShellSearchSyncService', () => {
                 },
                 {
                     provide: RuntimeCapabilitiesService,
-                    useValue: {
-                        isElectron: true,
-                        supportsDownloads: true,
-                    },
+                    useValue: runtime,
                 },
                 {
                     provide: XtreamStore,
@@ -252,7 +256,11 @@ describe('WorkspaceShellSearchSyncService', () => {
                     `/workspace/${provider}/pl-1/${section}?sort=name${query}`
                 );
                 expect(service.searchQuery()).toBe(pending);
-                expect(service.appliedSearchQuery()).toBe(previous);
+                // An Xtream list follows each letter; a Stalker portal, asked
+                // for each term, waits for the typing to pause.
+                expect(service.appliedSearchQuery()).toBe(
+                    provider === 'xtreams' ? pending.trim() : previous
+                );
                 TestBed.flushEffects();
                 expect(router.navigateByUrl).not.toHaveBeenCalled();
                 jest.advanceTimersByTime(SEARCH_INPUT_DEBOUNCE_MS);
@@ -323,6 +331,78 @@ describe('WorkspaceShellSearchSyncService', () => {
             );
         }
     );
+
+    // 3R-FILTRE-LISTE-ATTEND-FIN-DE-FRAPPE-F4: the filter of a list acted
+    // 300 ms after the last letter only. 5-RECHERCHE-FILTRES-F3: so did the
+    // account's Recherche, on the PC too.
+    it.each(['vod', 'series', 'live', 'search'])(
+        'follows each letter in the %s of an Xtream account, the URL once the typing pauses',
+        (section) => {
+            const url = `/workspace/xtreams/pl-1/${section}`;
+            const store = TestBed.inject(XtreamStore);
+            const setTerm = (
+                section === 'search'
+                    ? store.setSearchTerm
+                    : store.setCategorySearchTerm
+            ) as jest.Mock;
+            navigateTo(url);
+            TestBed.flushEffects();
+            setTerm.mockClear();
+
+            for (const typed of ['a', 'am', 'ame']) {
+                service.onSearchInput(typed);
+                TestBed.flushEffects();
+                expect(setTerm).toHaveBeenLastCalledWith(typed);
+                jest.advanceTimersByTime(SEARCH_INPUT_DEBOUNCE_MS - 1);
+            }
+            expect(setTerm).toHaveBeenCalledTimes(3);
+            expect(router.navigateByUrl).not.toHaveBeenCalled();
+
+            jest.advanceTimersByTime(1);
+            TestBed.flushEffects();
+            expect(router.navigateByUrl).toHaveBeenCalledTimes(1);
+            expect(router.navigateByUrl).toHaveBeenCalledWith(`${url}?q=ame`, {
+                replaceUrl: true,
+            });
+        }
+    );
+
+    it('waits for the typing to pause in the Recherche off the PC, which asks a server', () => {
+        runtime.supportsXtreamSqliteDataSource = false;
+        navigateTo('/workspace/xtreams/pl-1/search');
+        TestBed.flushEffects();
+        const setTerm = TestBed.inject(XtreamStore).setSearchTerm as jest.Mock;
+        setTerm.mockClear();
+
+        for (const typed of ['ame', 'amel']) {
+            service.onSearchInput(typed);
+            TestBed.flushEffects();
+            jest.advanceTimersByTime(SEARCH_INPUT_DEBOUNCE_MS - 1);
+        }
+        expect(setTerm).not.toHaveBeenCalled();
+
+        jest.advanceTimersByTime(1);
+        TestBed.flushEffects();
+        expect(setTerm.mock.calls).toEqual([['amel']]);
+    });
+
+    it('keeps the letters typed while the URL was being given the term before them', () => {
+        navigateTo('/workspace/xtreams/pl-1/vod');
+        service.onSearchInput('am');
+        jest.advanceTimersByTime(SEARCH_INPUT_DEBOUNCE_MS);
+        TestBed.flushEffects();
+        service.onSearchInput('ame');
+        navigateTo('/workspace/xtreams/pl-1/vod?q=am');
+
+        expect(service.searchQuery()).toBe('ame');
+        expect(service.appliedSearchQuery()).toBe('ame');
+
+        // Nor does a param the page writes, the URL still at « am ».
+        service.onSearchInput('amel');
+        navigateTo('/workspace/xtreams/pl-1/vod?sort=name&q=am');
+        expect(service.searchQuery()).toBe('amel');
+        expect(service.appliedSearchQuery()).toBe('amel');
+    });
 
     it('drops a still-debouncing keystroke when a settings result is opened', () => {
         // Typing one more letter and clicking a visible settings result

@@ -14,6 +14,10 @@ import {
     type ResolvedPortalPlayback,
 } from '@iptvnator/shared/interfaces';
 import { getDiagnosticHttpStatus } from '../playback-diagnostic-panel/playback-diagnostic-summary.util';
+import {
+    readsOverNetwork,
+    TRANSPORT_FAILURES,
+} from '../playback-diagnostic-panel/playback-offline.util';
 import type {
     PlaybackBinding,
     PlaybackRecoverySession,
@@ -35,6 +39,8 @@ export interface WebPlayerRecoveryControllerDeps {
     readonly resolvedIsLive: Signal<boolean>;
     readonly alternativeSourceCount: () => number;
     readonly tryAutoLiveFormat?: (issue: PlaybackDiagnostic) => boolean;
+    /** The device says now it has no network. */
+    readonly offline: () => boolean;
     readonly emitPlaybackFailed: (code: PlaybackDiagnosticCode) => void;
 }
 
@@ -59,6 +65,11 @@ export class WebPlayerRecoveryController {
     });
     private readonly diagnosticOwnerToken =
         signal<WebPlayerApplicationToken | null>(null);
+    /**
+     * The failure shown came while the device had no network: the cut is its
+     * cause, whatever its name (3R-FILM-LANCE-HORS-LIGNE-REPART-PAS-F4).
+     */
+    private failedOffline = false;
     private playbackState?: {
         token: WebPlayerApplicationToken;
         ended: boolean;
@@ -111,16 +122,18 @@ export class WebPlayerRecoveryController {
     /**
      * Whether a retry makes sense. After a network cut (idea 37), only for
      * what the cut broke: a network failure no server answered — an HTTP
-     * code means one did (404, a busy server…) — or a live stream that
-     * stopped; never a film that simply ended.
+     * code means one did (404, a busy server…) —, a stream that could not
+     * even start without a network, or a live stream that stopped; never a
+     * film that simply ended.
      */
     canRetry(afterCut = false): boolean {
         const issue = this.visiblePlaybackDiagnostic();
         if (!afterCut) return this.hasEnded() || !!issue;
         if (!issue) return this.deps.resolvedIsLive() && this.hasEnded();
         return (
-            issue.code === PlaybackDiagnosticCode.NetworkError &&
-            getDiagnosticHttpStatus(issue) === undefined
+            getDiagnosticHttpStatus(issue) === undefined &&
+            (issue.code === PlaybackDiagnosticCode.NetworkError ||
+                (this.failedOffline && TRANSPORT_FAILURES.has(issue.code)))
         );
     }
 
@@ -165,6 +178,8 @@ export class WebPlayerRecoveryController {
         if (!recoverySession.recordFailure(binding)) {
             return;
         }
+        this.failedOffline =
+            readsOverNetwork(issue.sourceUrl) && this.deps.offline();
         this.diagnosticOwnerToken.set(this.diagnosticIntentToken());
         this.playbackDiagnostic.set(issue);
         this.deps.emitPlaybackFailed(issue.code);

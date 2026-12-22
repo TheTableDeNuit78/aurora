@@ -3,6 +3,7 @@ import { expect, test } from './fixtures';
 import { configureMockProviderBackend } from './provider-target-route';
 import {
     addStalkerPortal,
+    fillStalkerPortalForm,
     interceptStalkerRequests,
     MOCK_SERVER,
 } from './stalker-portal.fixture';
@@ -111,246 +112,254 @@ test.describe('@telephone un portail Stalker qui ne répond plus', () => {
     // l'adresse.
     const repondre =
         (corps: Record<string, unknown>) =>
-        async (page: Page): Promise<void> => {
-            await page.route('**/localhost:3000/stalker**', (route) =>
-                route.fulfill({ json: corps })
-            );
+        async (page: Page): Promise<() => Promise<void>> => {
+            const chemin = '**/localhost:3000/stalker**';
+            const tombe = (route: Route) => route.fulfill({ json: corps });
+            await page.route(chemin, tombe);
+            return () => page.unroute(chemin, tombe);
         };
-    for (const [cas, tomber] of [
-        [
-            'le portail ne laisse entrer aucune connexion',
-            repondre({
-                message: 'Bad Gateway (ECONNREFUSED)',
-                status: 502,
-                code: 'ECONNREFUSED',
-            }),
-        ],
-        [
-            'la garde du PC a sauté le portail',
-            repondre({
-                message: `Portal ${MOCK_SERVER} is not responding; skipped after repeated connection failures`,
-                status: 502,
-            }),
-        ],
-        ['le PC ne trouve pas le nom du portail', repondre(nomIntrouvable)],
-        [
-            "le PC ne trouve pas le nom du portail à l'enregistrement de son adresse",
-            (page: Page) => refuserLEnregistrement(page, nomIntrouvable),
-        ],
-    ] as const) {
-        test(`${cas} : un seul bandeau, en mots simples, sans code ni adresse`, async ({
-            page,
-        }) => {
-            await addStalkerPortal(page);
-            await passerEnFrancais(page);
-
-            await tomber(page);
-            const bandeaux = await releverLesBandeaux(page);
-            await page.reload();
-            await expect(page.locator('html')).toHaveAttribute('lang', /^fr/);
-
-            const bandeau = page
-                .locator('mat-snack-bar-container')
-                .filter({ hasText: 'Ton fournisseur ne répond pas' })
-                .last();
-            await expect(bandeau).toBeVisible({ timeout: 20_000 });
-            await expect(bandeau).toContainText('Réessaie dans un moment.');
-            // Chaque bandeau dure 5 s : tous partis, ceux des autres requêtes
-            // ratées de l'écran ont été vus aussi.
-            await expect(page.locator('mat-snack-bar-container')).toHaveCount(
-                0,
-                { timeout: 30_000 }
-            );
-            const vus = await bandeaux();
-            test.info().annotations.push({
-                type: 'bandeaux',
-                description: vus.join(' | '),
-            });
-            expect(vus).toHaveLength(1);
-            for (const vu of vus)
-                for (const technique of [
-                    'Échec de la requête Stalker',
-                    'HTTP Error',
-                    'Bad Gateway',
-                    'ECONNREFUSED',
-                    'ENOTFOUND',
-                    'Provider URL',
-                    'Http failure',
-                    'Portal',
-                    'localhost:',
-                    'statut',
-                ])
-                    expect(vu).not.toContain(technique);
-            await page.screenshot({
-                path: test.info().outputPath('bandeau-stalker-injoignable.png'),
-            });
-        });
-    }
-
-    // 3R-TEL-BANDEAU-STALKER-PC-MUET-F4 (le plan de la 4, 10 déc. 2026) : le
-    // PC qui sert le téléphone ne répond plus du tout. Avant : « Échec de la
-    // requête Stalker : Failed to fetch (statut —) » ou, l'adresse pas encore
-    // enregistrée, l'anglais d'Angular avec l'adresse du PC. Comme Xtream
-    // (aurora-telephone-pc-injoignable.e2e.ts) : « Ton PC ne répond pas ».
-    for (const [cas, chemin] of [
-        ['le PC ne répond plus', '**/localhost:3000/stalker**'],
-        [
-            "le PC ne répond plus à l'enregistrement de l'adresse",
-            '**/localhost:3000/provider-targets**',
-        ],
-    ] as const) {
-        test(`${cas} : un seul bandeau, « Ton PC ne répond pas », sans anglais ni adresse`, async ({
-            page,
-        }) => {
-            await addStalkerPortal(page);
-            await passerEnFrancais(page);
-
-            await page.route(chemin, (route) =>
-                route.abort('connectionrefused')
-            );
-            const bandeaux = await releverLesBandeaux(page);
-            await page.reload();
-            await expect(page.locator('html')).toHaveAttribute('lang', /^fr/);
-
-            const bandeau = page
-                .locator('mat-snack-bar-container')
-                .filter({ hasText: 'Ton PC ne répond pas' })
-                .last();
-            await expect(bandeau).toBeVisible({ timeout: 20_000 });
-            await expect(bandeau).toContainText('Réessaie dans un moment.');
-            await expect(page.locator('mat-snack-bar-container')).toHaveCount(
-                0,
-                { timeout: 30_000 }
-            );
-            const vus = await bandeaux();
-            test.info().annotations.push({
-                type: 'bandeaux',
-                description: vus.join(' | '),
-            });
-            expect(vus).toHaveLength(1);
-            for (const technique of [
-                'Échec de la requête Stalker',
-                'Failed to fetch',
-                'Http failure',
-                'Unknown Error',
-                'fournisseur',
-                'localhost:',
-                'statut',
-            ])
-                expect(vus[0]).not.toContain(technique);
-            await page.screenshot({
-                path: test.info().outputPath('bandeau-stalker-pc-muet.png'),
-            });
-        });
-    }
-
-    // 3R-TEL-BANDEAU-STALKER-RESTE-APRES-RETOUR-F5 (la 5, 11 déc. 2026) : le PC
-    // revenu, la réponse Stalker suivante ne fermait pas le bandeau de la
-    // panne — il restait jusqu'à 5 s à côté du contenu revenu, faux. Xtream le
-    // fermait déjà (xtream-fiche-hors-ligne.e2e.ts) ; Stalker aussi, désormais.
-    test('le PC revenu, le bandeau « Ton PC ne répond pas » part avec la réponse suivante', async ({
+    test('le fournisseur ne répond pas, de trois façons : un seul bandeau à chaque fois, en mots simples, sans code ni adresse', async ({
         page,
     }) => {
+        test.setTimeout(150_000);
         await addStalkerPortal(page);
         await passerEnFrancais(page);
+        const bandeaux = await releverLesBandeaux(page);
 
-        const chemin = '**/localhost:3000/stalker**';
-        const couper = (route: Route) => route.abort('connectionrefused');
-        await page.route(chemin, couper);
-        await page.reload();
-        await expect(page.locator('html')).toHaveAttribute('lang', /^fr/);
-        await expect(
-            page
-                .locator('mat-snack-bar-container')
-                .filter({ hasText: 'Ton PC ne répond pas' })
-                .last()
-        ).toBeVisible({ timeout: 20_000 });
-        const vu = Date.now();
+        for (const [cas, tomber] of [
+            [
+                'le portail ne laisse entrer aucune connexion',
+                repondre({
+                    message: 'Bad Gateway (ECONNREFUSED)',
+                    status: 502,
+                    code: 'ECONNREFUSED',
+                }),
+            ],
+            [
+                'la garde du PC a sauté le portail',
+                repondre({
+                    message: `Portal ${MOCK_SERVER} is not responding; skipped after repeated connection failures`,
+                    status: 502,
+                }),
+            ],
+            // À une requête, ce corps suit le chemin d'ECONNREFUSED
+            // (host-unreachable.util.spec.ts).
+            [
+                "le PC ne trouve pas le nom du portail à l'enregistrement de son adresse",
+                (page: Page) => refuserLEnregistrement(page, nomIntrouvable),
+            ],
+        ] as const) {
+            await test.step(`${cas} : un seul bandeau, en mots simples, sans code ni adresse`, async () => {
+                const relever = await tomber(page);
+                await page.reload();
+                await expect(page.locator('html')).toHaveAttribute(
+                    'lang',
+                    /^fr/
+                );
 
-        // Le PC répond de nouveau ; un autre écran demande au portail.
-        await page.unroute(chemin, couper);
-        const repondu = page.waitForResponse(
-            (reponse) => reponse.url().includes('/stalker?') && reponse.ok()
-        );
-        // Un vrai toucher, le bandeau encore là : il se pose au-dessus de la
-        // barre d'onglets (3R-TEL-BANDEAU-COUVRE-ONGLETS-F5, l'essai suivant) ;
-        // avant, il la couvrait, et ce tap() attendait son départ (5 s).
-        await page.getByTestId('bottom-tab-series').tap({ timeout: 1_500 });
-        await repondu;
-        // Pas de faux vert : répondu tard, le bandeau serait parti de lui-même
-        // (5 s), sur l'ancien code aussi.
-        expect(
-            Date.now() - vu,
-            'le portail répond avant la fin du bandeau (5 s)'
-        ).toBeLessThan(2_500);
-        try {
-            await expect(page.locator('mat-snack-bar-container')).toHaveCount(
-                0,
-                { timeout: 1_500 }
-            );
-        } finally {
-            // L'écran du retour, le bandeau parti — ou, sur l'ancien code,
-            // encore là (la capture « avant »).
-            await page.screenshot({
-                path: test.info().outputPath('stalker-pc-revenu.png'),
+                const bandeau = page
+                    .locator('mat-snack-bar-container')
+                    .filter({ hasText: 'Ton fournisseur ne répond pas' })
+                    .last();
+                await expect(bandeau).toBeVisible({ timeout: 20_000 });
+                await expect(bandeau).toContainText('Réessaie dans un moment.');
+                // Chaque bandeau dure 5 s : tous partis, ceux des autres requêtes
+                // ratées de l'écran ont été vus aussi.
+                await expect(
+                    page.locator('mat-snack-bar-container')
+                ).toHaveCount(0, { timeout: 30_000 });
+                const vus = await bandeaux();
+                test.info().annotations.push({
+                    type: 'bandeaux',
+                    description: vus.join(' | '),
+                });
+                expect(vus).toHaveLength(1);
+                for (const vu of vus)
+                    for (const technique of [
+                        'Échec de la requête Stalker',
+                        'HTTP Error',
+                        'Bad Gateway',
+                        'ECONNREFUSED',
+                        'ENOTFOUND',
+                        'Provider URL',
+                        'Http failure',
+                        'Portal',
+                        'localhost:',
+                        'statut',
+                    ])
+                        expect(vu).not.toContain(technique);
+                await page.screenshot({
+                    path: test
+                        .info()
+                        .outputPath('bandeau-stalker-injoignable.png'),
+                });
+                await relever();
             });
         }
     });
 
-    // 3R-TEL-BANDEAU-COUVRE-ONGLETS-F5 (la 5, 11 déc. 2026) : le bandeau,
-    // pleine largeur tout en bas, couvrait la barre d'onglets — un toucher sur
-    // un onglet allait au bandeau jusqu'à son départ (5 s ; le tap() de
-    // l'essai d'avant attendait 5,04 s). Il se pose au-dessus de la barre.
-    test("le bandeau se pose au-dessus de la barre d'onglets : un toucher va à l'onglet", async ({
+    test("le PC ne répond plus : un seul bandeau, au-dessus de la barre d'onglets, parti dès le PC revenu", async ({
         page,
     }) => {
+        test.setTimeout(150_000);
         await addStalkerPortal(page);
         await passerEnFrancais(page);
-        await page.route('**/localhost:3000/stalker**', (route) =>
-            route.abort('connectionrefused')
-        );
-        await page.reload();
-        const bandeau = page
-            .locator('mat-snack-bar-container')
-            .filter({ hasText: 'Ton PC ne répond pas' })
-            .last();
-        await expect(bandeau).toBeVisible({ timeout: 20_000 });
-        const onglet = page.getByTestId('bottom-tab-series');
-        try {
-            const b = await boite(bandeau);
-            const barre = await boite(
-                page.locator('app-workspace-shell-bottom-bar')
-            );
-            expect(
-                b.y + b.height,
-                'le bas du bandeau, au-dessus de la barre'
-            ).toBeLessThanOrEqual(barre.y + 0.5);
-            // Le point d'un toucher au milieu de l'onglet : l'onglet lui-même.
-            const o = await boite(onglet);
-            expect(
-                await page.evaluate(
-                    ([x, y]) =>
-                        document
-                            .elementFromPoint(x, y)
-                            ?.closest('[data-test-id="bottom-tab-series"]') !=
-                        null,
-                    [o.x + o.width / 2, o.y + o.height / 2]
-                ),
-                "un toucher au milieu de l'onglet arrive à l'onglet"
-            ).toBe(true);
-        } finally {
-            // Le bandeau au-dessus des onglets — ou, sur l'ancien code, dessus
-            // (la capture « avant »).
-            await page.screenshot({
-                path: test
-                    .info()
-                    .outputPath('bandeau-au-dessus-des-onglets.png'),
+        const portail = page.url();
+        const bandeaux = await releverLesBandeaux(page);
+        const couper = (route: Route) => route.abort('connectionrefused');
+
+        // 3R-TEL-BANDEAU-STALKER-PC-MUET-F4 (le plan de la 4, 10 déc. 2026) : le
+        // PC qui sert le téléphone ne répond plus du tout. Avant : « Échec de la
+        // requête Stalker : Failed to fetch (statut —) » ou, l'adresse pas encore
+        // enregistrée, l'anglais d'Angular avec l'adresse du PC. Comme Xtream
+        // (aurora-telephone-pc-injoignable.e2e.ts) : « Ton PC ne répond pas ».
+        for (const [cas, chemin] of [
+            ['le PC ne répond plus', '**/localhost:3000/stalker**'],
+            [
+                "le PC ne répond plus à l'enregistrement de l'adresse",
+                '**/localhost:3000/provider-targets**',
+            ],
+        ] as const) {
+            await test.step(`${cas} : un seul bandeau, « Ton PC ne répond pas », sans anglais ni adresse`, async () => {
+                await page.route(chemin, couper);
+                await page.goto(portail);
+                await expect(page.locator('html')).toHaveAttribute(
+                    'lang',
+                    /^fr/
+                );
+
+                const bandeau = page
+                    .locator('mat-snack-bar-container')
+                    .filter({ hasText: 'Ton PC ne répond pas' })
+                    .last();
+                await expect(bandeau).toBeVisible({ timeout: 20_000 });
+                await expect(bandeau).toContainText('Réessaie dans un moment.');
+                await expect(
+                    page.locator('mat-snack-bar-container')
+                ).toHaveCount(0, { timeout: 30_000 });
+                const vus = await bandeaux();
+                test.info().annotations.push({
+                    type: 'bandeaux',
+                    description: vus.join(' | '),
+                });
+                expect(vus).toHaveLength(1);
+                for (const technique of [
+                    'Échec de la requête Stalker',
+                    'Failed to fetch',
+                    'Http failure',
+                    'Unknown Error',
+                    'fournisseur',
+                    'localhost:',
+                    'statut',
+                ])
+                    expect(vus[0]).not.toContain(technique);
+                await page.screenshot({
+                    path: test.info().outputPath('bandeau-stalker-pc-muet.png'),
+                });
+                await page.unroute(chemin, couper);
             });
         }
-        // Un vrai toucher, le bandeau encore là : l'onglet le prend aussitôt.
-        await expect(bandeau).toBeVisible();
-        await onglet.tap({ timeout: 1_500 });
-        await expect(onglet).toHaveClass(/is-active/);
+
+        // 3R-TEL-BANDEAU-STALKER-RESTE-APRES-RETOUR-F5 (la 5, 11 déc. 2026) : le PC
+        // revenu, la réponse Stalker suivante ne fermait pas le bandeau de la
+        // panne — il restait jusqu'à 5 s à côté du contenu revenu, faux. Xtream le
+        // fermait déjà (xtream-fiche-hors-ligne.e2e.ts) ; Stalker aussi, désormais.
+        const chemin = '**/localhost:3000/stalker**';
+        await test.step('le PC revenu, le bandeau « Ton PC ne répond pas » part avec la réponse suivante', async () => {
+            await page.route(chemin, couper);
+            await page.goto(portail);
+            await expect(page.locator('html')).toHaveAttribute('lang', /^fr/);
+            await expect(
+                page
+                    .locator('mat-snack-bar-container')
+                    .filter({ hasText: 'Ton PC ne répond pas' })
+                    .last()
+            ).toBeVisible({ timeout: 20_000 });
+            const vu = Date.now();
+
+            // Le PC répond de nouveau ; un autre écran demande au portail.
+            await page.unroute(chemin, couper);
+            const repondu = page.waitForResponse(
+                (reponse) => reponse.url().includes('/stalker?') && reponse.ok()
+            );
+            // Un vrai toucher, le bandeau encore là : il se pose au-dessus de la
+            // barre d'onglets (3R-TEL-BANDEAU-COUVRE-ONGLETS-F5, l'étape suivante) ;
+            // avant, il la couvrait, et ce tap() attendait son départ (5 s).
+            await page.getByTestId('bottom-tab-series').tap({ timeout: 1_500 });
+            await repondu;
+            // Pas de faux vert : répondu tard, le bandeau serait parti de lui-même
+            // (5 s), sur l'ancien code aussi.
+            expect(
+                Date.now() - vu,
+                'le portail répond avant la fin du bandeau (5 s)'
+            ).toBeLessThan(2_500);
+            try {
+                await expect(
+                    page.locator('mat-snack-bar-container')
+                ).toHaveCount(0, { timeout: 1_500 });
+            } finally {
+                // L'écran du retour, le bandeau parti — ou, sur l'ancien code,
+                // encore là (la capture « avant »).
+                await page.screenshot({
+                    path: test.info().outputPath('stalker-pc-revenu.png'),
+                });
+            }
+        });
+
+        // 3R-TEL-BANDEAU-COUVRE-ONGLETS-F5 (la 5, 11 déc. 2026) : le bandeau,
+        // pleine largeur tout en bas, couvrait la barre d'onglets — un toucher sur
+        // un onglet allait au bandeau jusqu'à son départ (5 s ; le tap() de
+        // l'étape d'avant attendait 5,04 s). Il se pose au-dessus de la barre.
+        await test.step("le bandeau se pose au-dessus de la barre d'onglets : un toucher va à l'onglet", async () => {
+            await page.route(chemin, couper);
+            await page.goto(portail);
+            const bandeau = page
+                .locator('mat-snack-bar-container')
+                .filter({ hasText: 'Ton PC ne répond pas' })
+                .last();
+            await expect(bandeau).toBeVisible({ timeout: 20_000 });
+            // Entré pour de bon : Material le fait grandir de 0,8 à 1, et plus
+            // petit, son bas remonte d'environ 6 px — un bandeau qui mord un
+            // peu sur la barre passait. Sa taille et son opacité vont ensemble.
+            await expect(bandeau).toHaveCSS('opacity', '1');
+            const onglet = page.getByTestId('bottom-tab-series');
+            try {
+                const b = await boite(bandeau);
+                const barre = await boite(
+                    page.locator('app-workspace-shell-bottom-bar')
+                );
+                expect(
+                    b.y + b.height,
+                    'le bas du bandeau, au-dessus de la barre'
+                ).toBeLessThanOrEqual(barre.y + 0.5);
+                // Le point d'un toucher au milieu de l'onglet : l'onglet lui-même.
+                const o = await boite(onglet);
+                expect(
+                    await page.evaluate(
+                        ([x, y]) =>
+                            document
+                                .elementFromPoint(x, y)
+                                ?.closest(
+                                    '[data-test-id="bottom-tab-series"]'
+                                ) != null,
+                        [o.x + o.width / 2, o.y + o.height / 2]
+                    ),
+                    "un toucher au milieu de l'onglet arrive à l'onglet"
+                ).toBe(true);
+            } finally {
+                // Le bandeau au-dessus des onglets — ou, sur l'ancien code, dessus
+                // (la capture « avant »).
+                await page.screenshot({
+                    path: test
+                        .info()
+                        .outputPath('bandeau-au-dessus-des-onglets.png'),
+                });
+            }
+            // Un vrai toucher, le bandeau encore là : l'onglet le prend aussitôt.
+            await expect(bandeau).toBeVisible();
+            await onglet.tap({ timeout: 1_500 });
+            await expect(onglet).toHaveClass(/is-active/);
+        });
     });
 
     // La case de Hugo, qui n'a aucun portail Stalker : il en ajoute un dont le
@@ -367,7 +376,7 @@ test.describe('@telephone un portail Stalker qui ne répond plus', () => {
         await showStalkerPortals(page);
         const bandeaux = await releverLesBandeaux(page);
         await page.reload();
-        await addStalkerPortal(page, { name: 'Portail introuvable' });
+        await fillStalkerPortalForm(page, { name: 'Portail introuvable' });
 
         const simple = 'Your provider is not answering right now';
         await expect(
@@ -407,20 +416,23 @@ test.describe('@telephone un portail Stalker qui ne répond plus', () => {
 
 /**
  * Le PC refuse d'enregistrer l'adresse du portail avec `corps`, en 400, avec
- * les en-têtes d'une autre origine (l'app et lui n'ont pas le même port).
+ * les en-têtes d'une autre origine (l'app et lui n'ont pas le même port) ;
+ * rend de quoi le lever.
  */
 async function refuserLEnregistrement(
     page: Page,
     corps: { message: string; status: number }
-): Promise<void> {
+): Promise<() => Promise<void>> {
     const enTetes = {
         'access-control-allow-headers': 'content-type',
         'access-control-allow-methods': 'POST, OPTIONS',
         'access-control-allow-origin': new URL(page.url()).origin,
     };
-    await page.route('**/localhost:3000/provider-targets**', (route) =>
+    const chemin = '**/localhost:3000/provider-targets**';
+    const refuser = (route: Route) =>
         route.request().method() === 'OPTIONS'
             ? route.fulfill({ body: '', headers: enTetes })
-            : route.fulfill({ json: corps, headers: enTetes, status: 400 })
-    );
+            : route.fulfill({ json: corps, headers: enTetes, status: 400 });
+    await page.route(chemin, refuser);
+    return () => page.unroute(chemin, refuser);
 }

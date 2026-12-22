@@ -199,7 +199,8 @@ test('@electron @aurora frames the language of a similar title like the old shee
             await expect(similar).toHaveCount(1, { timeout: 20_000 });
         } catch (error) {
             throw new Error(
-                `${(error as Error).message}\nTMDB asked for: ${asked.join(' | ') || 'nothing'}`
+                `${(error as Error).message}\nTMDB asked for: ${asked.join(' | ') || 'nothing'}`,
+                { cause: error }
             );
         }
         const tag = similar.locator('.similar-card__language');

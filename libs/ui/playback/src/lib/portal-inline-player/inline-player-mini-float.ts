@@ -109,7 +109,7 @@ export class MiniFloat {
      * or out of Electron).
      */
     static open(source: MiniFloatSource): MiniFloat | null {
-        let child: Window | null = null;
+        let child: Window | null;
         try {
             child = source.opener.open(
                 'about:blank',

@@ -669,14 +669,33 @@ describe('FullscreenChannelPanelComponent', () => {
         expect(isOpen()).toBe(true);
     });
 
-    it('closes on Escape', () => {
+    // 3R-ECHAP-BULLE-LISTE-PLEIN-ECRAN-F4: the close button's tooltip names
+    // Escape, and took the first press for itself (Material, on <body>).
+    it('closes on the first Escape, the tooltip of its close button shown', () => {
         setFullscreen(stage);
         openByHover();
+        query('fullscreen-channel-panel-close')?.dispatchEvent(
+            new MouseEvent('mouseenter')
+        );
+        jest.advanceTimersByTime(20);
+        expect(document.querySelector('.mat-mdc-tooltip-show')).not.toBeNull();
+        const page = jest.fn();
+        document.addEventListener('keydown', page);
 
-        document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+        const escape = new KeyboardEvent('keydown', {
+            key: 'Escape',
+            keyCode: 27,
+            bubbles: true,
+            cancelable: true,
+        });
+        document.body.dispatchEvent(escape);
+        document.removeEventListener('keydown', page);
         fixture.detectChanges();
 
         expect(isOpen()).toBe(false);
+        // Used up: neither fullscreen nor the page behind hears it.
+        expect(escape.defaultPrevented).toBe(true);
+        expect(page).not.toHaveBeenCalled();
     });
 
     it('consumes only the Escape that closes the panel', () => {

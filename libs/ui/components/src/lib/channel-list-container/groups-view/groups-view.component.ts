@@ -1,5 +1,5 @@
 import { ChannelScrollFocusDirective } from '../../channel-scroll-focus/channel-scroll-focus.directive';
-import { KeyValue, TitleCasePipe } from '@angular/common';
+import { KeyValue } from '@angular/common';
 import {
     ChangeDetectionStrategy,
     Component,
@@ -85,7 +85,6 @@ interface FilteredGroupView {
         MenuItemRadioDirective,
         ResizableDirective,
         ScrollingModule,
-        TitleCasePipe,
         TranslatePipe,
     ],
 })
@@ -242,7 +241,7 @@ export class GroupsViewComponent {
 
             this.previousActiveChannelUrl = activeChannelUrl;
 
-            let nextSelection: string | null = null;
+            let nextSelection: string | null;
 
             if (
                 activeChannelChanged &&

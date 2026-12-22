@@ -142,6 +142,23 @@ function quotedPatterns(file) {
     );
 }
 
+test('every project gives a test 15 s, not Jest’s 5', () => {
+    // On GitHub the first test of a heavy screen paid its templates past 5 s
+    // (jest.preset.js says why): one config left at 5 s brings that back.
+    const preset = require('../../jest.preset.js');
+    assert.equal(preset.testTimeout, 15_000);
+    const own = (file) =>
+        /^\s*testTimeout: ([\d_]+),/m
+            .exec(fs.readFileSync(file, 'utf8'))?.[1]
+            .replaceAll('_', '');
+    // Without the preset, each says it for itself.
+    for (const file of ['apps/web/jest.config.ts', 'jest.web-esm.workspace.ts'])
+        assert.equal(own(path.join(repoRoot, file)), '15000', file);
+    // On it, a project's own value would win: none may go lower.
+    for (const config of presetProjectConfigs())
+        assert.ok(Number(own(config) ?? 15_000) >= 15_000, config);
+});
+
 test('Jest gets the environment as it is, never through ts-jest', () => {
     // Compiled by nx's plain ts-jest, the environment left ts-jest's cached
     // compiler without jest-preset-angular's templateUrl inlining, and every

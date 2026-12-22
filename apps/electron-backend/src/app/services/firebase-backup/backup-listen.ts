@@ -4,7 +4,8 @@
  * while the backup is on and online, Aurora listens to Firebase — one event
  * stream per branch (`firebase-stream-client.ts`) — and takes what ANOTHER
  * PC changed: accounts, favorites, history, positions, settings,
- * categories, pins, guide links. Never the « déjà vus » (`heard`, about
+ * categories, pins, guide links, an M3U list's favorites and channels
+ * watched (`account-lists`). Never the « déjà vus » (`heard`, about
  * 10 MB, and their `heard-links`): read at start only, as before.
  *
  * Through the start's own path: the places a `put` or a `patch` brought are

@@ -62,6 +62,7 @@ export function registerShowcaseCases({
         paginatedContent: WritableSignal<unknown[]>;
         selectedCategoryTitle: WritableSignal<string | null>;
     } & Parameters<typeof registerShowcaseToolbarCases>[0]['catalog'] &
+        Parameters<typeof registerShowcaseTopCases>[0]['catalog'] &
         Parameters<typeof registerOldPageFinishCases>[0]['catalog'];
     playlist: WritableSignal<{ id: string } | null>;
     isPaginatedContentLoading: WritableSignal<boolean>;
@@ -77,6 +78,7 @@ export function registerShowcaseCases({
         await getFixture().whenStable();
         getFixture().detectChanges();
     };
+    const page = { getFixture, render, query };
     // The old Films cards (T7a F5): the grid draws them in the showcase only.
     const auroraCards = () =>
         (
@@ -391,27 +393,15 @@ export function registerShowcaseCases({
                 expect(loader).not.toHaveBeenCalled();
             });
 
-            registerShowcaseToolbarCases({
-                getFixture,
-                render,
-                query,
-                catalog,
-            });
+            registerShowcaseToolbarCases({ ...page, catalog });
             // C61 2 B: the grid / list pill, then the four sizes.
-            registerCatalogPillCases({ getFixture, render, query, catalog });
+            registerCatalogPillCases({ ...page, catalog });
             // C276 a: the title's top, watched while no showcase heads it.
-            registerShowcaseTopCases({
-                getFixture,
-                render,
-                query,
-                queryParamMap$,
-            });
+            registerShowcaseTopCases({ ...page, queryParamMap$, catalog });
             // 3R-TEL-FILMS-SAUT-IMPORT-F5: its place while its code loads, and
             // « still loading » told to it.
             registerShowcaseLoadingCases({
-                getFixture,
-                render,
-                query,
+                ...page,
                 isPaginatedContentLoading,
             });
             // C73 B: « Masquer ce titre » and its chip.

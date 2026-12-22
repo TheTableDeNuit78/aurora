@@ -19,12 +19,12 @@ const { app, BrowserWindow } = require('electron');
 const http = require('node:http');
 const fs = require('node:fs');
 const path = require('node:path');
-const Module = require('node:module');
 const { spawn, spawnSync } = require('node:child_process');
+const { loadAppTs } = require('./load-app-ts.cjs');
+const { mainFolder } = require('./main-folder.cjs');
 
 const ROOT = path.resolve(__dirname, '../..');
-const MAIN =
-    process.env.AURORA_MAIN || path.join(path.dirname(ROOT), 'nouvelle-aurora');
+const MAIN = mainFolder(ROOT);
 const FOLDER = path.join(MAIN, '.aurora', 'audio-relay-start');
 const OUT = process.argv[2] || path.join(FOLDER, 'result.json');
 const PASSES = Number(process.argv[3] || 3);
@@ -34,26 +34,12 @@ const LATENCY = 40;
 
 // Every `.ts` it requires is transpiled the same way: since 3R-SOUS-TITRES-FILM (3 Dec 2026), `audio-relay-args.ts` imports
 // `./audio-relay-subtitles`, which plain require() could not find — the lock threw at load, and Electron's error box held the
-// hidden desktop until someone killed it (window 5, 12 Dec 2026 at 05:25: 26 min, the whole queue behind it).
+// hidden desktop until someone killed it (window 5, 12 Dec 2026 at 05:25: 26 min, the whole queue behind it). And the workspace
+// aliases resolve (`@iptvnator/shared/interfaces`, through `secure-https.ts`): load-app-ts.cjs (3R-VERROU-SON-ALIAS-NON-RESOLU-F2).
 function loadAppArgs() {
-    const ts = require(path.join(ROOT, 'node_modules', 'typescript'));
-    Module._extensions['.ts'] = (module, filename) => {
-        const { outputText } = ts.transpileModule(
-            fs.readFileSync(filename, 'utf8'),
-            {
-                compilerOptions: {
-                    module: ts.ModuleKind.CommonJS,
-                    target: ts.ScriptTarget.ES2019,
-                },
-            }
-        );
-        module._compile(outputText, filename);
-    };
-    return require(
-        path.join(
-            ROOT,
-            'apps/electron-backend/src/app/services/audio-relay/audio-relay-args.ts'
-        )
+    return loadAppTs(
+        ROOT,
+        'apps/electron-backend/src/app/services/audio-relay/audio-relay-args.ts'
     );
 }
 

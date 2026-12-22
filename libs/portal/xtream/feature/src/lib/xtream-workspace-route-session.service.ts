@@ -325,13 +325,15 @@ export class XtreamWorkspaceRouteSession {
 
             await this.xtreamStore.fetchXtreamPlaylist();
             // A warm catalog is read from the database while the provider
-            // answers (≈165 ms on Hugo's profile, fenêtre 4, 21 nov. 2026);
-            // the path chosen below takes the reads, nothing publishes here.
+            // answers (≈165 ms on Hugo's profile, fenêtre 4, 21 nov. 2026),
+            // and the open page's own shows as soon as it is read
+            // (5-FILMS-F3); the path chosen below takes the other reads.
             [portalStatus] = await Promise.all([
                 this.xtreamStore.checkPortalStatus(),
                 isImportDrivenSection(section) && cacheScope
                     ? this.xtreamStore
                           .prefetchWarmContent(cacheScope)
+                          .then(() => this.xtreamStore.publishWarmContent())
                           .catch(() => undefined)
                     : undefined,
             ]);
@@ -427,9 +429,15 @@ export class XtreamWorkspaceRouteSession {
         }
 
         if (isImportDrivenSection(section) && canUseCachedContent) {
+            // A page shown before the status is ready but not initialized:
+            // its hydration, which reads nothing again, says so. Only when the
+            // account opens: later, a ready page beside a failed one keeps the
+            // error that asks the other again once the network is back.
             if (
                 cacheScope &&
-                !this.xtreamStore.isCachedContentScopeReady(cacheScope)
+                (!this.xtreamStore.isCachedContentScopeReady(cacheScope) ||
+                    (didBootstrapPlaylist &&
+                        !this.xtreamStore.isContentInitialized()))
             ) {
                 await this.xtreamStore.hydrateCachedContent(cacheScope);
             }

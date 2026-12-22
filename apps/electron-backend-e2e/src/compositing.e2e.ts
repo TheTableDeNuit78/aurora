@@ -116,6 +116,24 @@ test.describe('Compositing budget', () => {
                 page.locator('app-content-hero .hero__backdrop-image')
             ).toBeVisible({ timeout: 20_000 });
             await addCurrentDetailToFavorites(page);
+            // A click Playwright retries scrolls the sheet: each retry forces
+            // `scrollIntoView` (end, then center, then start), and the
+            // sheet's `scroll-padding-top` makes « center » about 95px. Under
+            // load the star's first try can miss (21 Dec 2026: 3 runs of 20
+            // at 5 workers, the sheet 75-95px down). Past its mark
+            // (`.shell__bar-mark`) the sheet rightly gives the bar its veil
+            // back, and the bar never clears: the probe reads the sheet as it
+            // opens, at its top. How far it had gone is noted.
+            const sheet = page.locator('app-portal-detail-shell');
+            const scrolled = await sheet.evaluate((host) => {
+                const top = host.scrollTop;
+                host.scrollTo({ top: 0 });
+                return top;
+            });
+            test.info().annotations.push({
+                description: `${scrolled}px`,
+                type: 'movie detail scrolled before the probe',
+            });
             // A sheet opens a frame before its image is known to be under
             // the bar (`SheetUnderBarService`): the bar and the band where
             // Back hangs (`:host(.back-band)::after`) are born blurred, then

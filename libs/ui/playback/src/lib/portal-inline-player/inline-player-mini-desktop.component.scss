@@ -42,6 +42,12 @@
     pointer-events: none;
 }
 
+// Beside the grip while it is on the left (8 px in, 22 px wide): under it,
+// the violet dot was hidden.
+.mini-desk__live--aside {
+    left: 38px;
+}
+
 .mini-desk__live-dot {
     width: 7px;
     height: 7px;

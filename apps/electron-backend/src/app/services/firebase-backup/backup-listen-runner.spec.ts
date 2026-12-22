@@ -240,7 +240,7 @@ describe('BackupListening (the engine side)', () => {
             apiKey: 'k',
             databaseUrl: 'https://aurora-test.example.app',
         });
-        expect(t.open()).toBe(8);
+        expect(t.open()).toBe(9);
 
         for (const state of [
             'restoring',
@@ -253,7 +253,7 @@ describe('BackupListening (the engine side)', () => {
             expect(t.listening.listening).toBeNull();
             t.listening.state('ready');
             await settle();
-            expect(t.open()).toBe(8);
+            expect(t.open()).toBe(9);
         }
     });
 
@@ -273,7 +273,7 @@ describe('BackupListening (the engine side)', () => {
         t.setOnline(true);
         t.listening.network(true);
         await settle();
-        expect(t.open()).toBe(8);
+        expect(t.open()).toBe(9);
     });
 
     it('a refusal: the engine told, the listening dropped', async () => {
@@ -657,7 +657,7 @@ describe('BackupListening: the holes Stryker showed (3R-STRYKER-ECOUTE-ANCIENS)'
 
         expect(t.listening.listening).toBe(first);
         expect(t.createListenClient).toHaveBeenCalledTimes(1);
-        expect(t.open()).toBe(8);
+        expect(t.open()).toBe(9);
     });
 
     it('the network before any listening: nothing thrown, nothing opened', () => {

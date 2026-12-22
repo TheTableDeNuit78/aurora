@@ -33,8 +33,7 @@
              together for assistive technologies — « PortalXtream… » (axe,
              20 Nov 2026). -->
         <div class="source-row__title">
-            <span class="source-row__name">{{ name() }}</span
-            >&ngsp;
+            <span class="source-row__name">{{ name() }}</span>&ngsp;
             @if (tag(); as tag) {
                 <span
                     class="source-row__tag"
@@ -53,15 +52,15 @@
                     class="source-row__part"
                     [class.source-row__part--url]="part.kind === 'url'"
                     [class.source-row__part--number]="part.kind === 'channels'"
-                    >{{ part.text }}</span
-                >&ngsp;
+                    >{{ part.text }}</span>&ngsp;
             }
         </div>
         &ngsp;
         @if (busy() && busyMessage()) {
             <div class="source-row__busy" role="status">
-                <span class="source-row__busy-message">{{ busyMessage() }}</span
-                >&ngsp;
+                <span class="source-row__busy-message">{{
+                    busyMessage()
+                }}</span>&ngsp;
                 @if (busyProgress() !== null) {
                     <span class="source-row__busy-value"
                         >{{ busyProgress() }}%</span

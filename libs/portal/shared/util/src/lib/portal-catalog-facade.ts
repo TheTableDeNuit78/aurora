@@ -141,6 +141,11 @@ export interface PortalCatalogFacade<
      * item; the view shows its own translated "All items" title then.
      */
     readonly selectedCategoryTitle: Signal<string | null>;
+    /**
+     * Optional: the term the list is filtered by, where the list follows each
+     * letter typed, ahead of the `q` in the address.
+     */
+    readonly searchQuery?: Signal<string>;
     readonly categoryItemCount: Signal<number>;
     readonly contentSortMode: Signal<PortalCatalogSortMode | null>;
     readonly playlist: Signal<PortalCatalogPlaylistMeta | null>;

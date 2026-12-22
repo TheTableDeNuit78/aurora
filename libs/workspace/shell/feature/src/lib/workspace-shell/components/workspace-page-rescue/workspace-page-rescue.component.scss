@@ -45,6 +45,11 @@
     line-height: 1.5;
 }
 
+// The focus lands on it for a screen reader: it is no control, no ring.
+.page-rescue__title:focus {
+    outline: none;
+}
+
 // `p.muted`, then `p.muted.small`.
 .page-rescue__message,
 .page-rescue__hint {

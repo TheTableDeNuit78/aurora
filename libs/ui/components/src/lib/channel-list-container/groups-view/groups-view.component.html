@@ -133,7 +133,7 @@
                             >
                                 <span class="nav-item-label">
                                     @if (group.key) {
-                                        {{ group.key | titlecase }}
+                                        {{ group.key }}
                                     } @else {
                                         {{ 'CHANNELS.UNGROUPED' | translate }}
                                     }
@@ -176,7 +176,7 @@
         </aside>
 
         @if (!railOnly()) {
-            <section class="sidebar groups-content-panel">
+            <section class="sidebar groups-content-panel channel-scroll-frame">
                 @if (selectedGroup(); as group) {
                     @if (showHeader()) {
                         <header class="sidebar-header groups-content-header">
@@ -196,7 +196,7 @@
                             <div class="category-meta category-meta--stacked">
                                 <h2 class="category-title">
                                     @if (group.key) {
-                                        {{ group.key | titlecase }}
+                                        {{ group.key }}
                                     } @else {
                                         {{ 'CHANNELS.UNGROUPED' | translate }}
                                     }

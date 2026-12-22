@@ -11,7 +11,10 @@ import {
  * copies a title has is written by the listening's passes; whether one is
  * there and shown is asked of the base at each filtered read, so a copy the
  * provider takes away, or whose category Hugo hides, gives the heard title
- * back at once, not at the next pass.
+ * back at once, not at the next pass. Two titles heard that are one film,
+ * without a French copy, are listed once too: the first of them
+ * (3R-DEUX-COPIES-ETRANGERES-EN-FRANCAIS-F4), for as long as it is listed and
+ * heard in French itself.
  */
 type HeardType = 'movie' | 'series';
 type Source = Pick<BetterSqlite3.Database, 'prepare'>;
@@ -76,8 +79,8 @@ export class HeardFrenchLeftOut {
                 titles,
                 ids: JSON.stringify([
                     ...new Set(
-                        [...titles.values()].flatMap(({ c }) =>
-                            c.map(([id]) => id)
+                        [...titles.values()].flatMap(({ c, h = [] }) =>
+                            [...c, ...h].map(([id]) => id)
                         )
                     ),
                 ]),
@@ -87,7 +90,9 @@ export class HeardFrenchLeftOut {
 
     /**
      * The titles of `heard` (`heardTitleId` → its title) to leave out now:
-     * one of their copies is there, under the same name, in a category shown.
+     * one of their copies is there, under the same name, in a category shown;
+     * or a title heard that goes before them is. That one left out too, what
+     * replaces it is listed: one of them always stays.
      */
     now(heard: ReadonlyMap<string, string>): ReadonlySet<string> {
         if (heard.size === 0) return NONE;
@@ -100,15 +105,65 @@ export class HeardFrenchLeftOut {
                 // Not readable now: nothing is left out, a title twice at worst.
                 return NONE;
             }
-            for (const [id, { n, c }] of account.titles) {
+            const { playlistId, type } = account;
+            for (const [id, { n, c, h = [] }] of account.titles) {
+                if (heard.get(id) !== n) continue;
                 if (
-                    heard.get(id) === n &&
-                    c.some(([copy, title]) => shown.has(copyKey(copy, title)))
+                    c.some(([copy, title]) =>
+                        shown.has(copyKey(copy, title))
+                    ) ||
+                    h.some(
+                        ([twin, title]) =>
+                            shown.has(copyKey(twin, title)) &&
+                            heard.get(heardTitleId(playlistId, type, twin)) ===
+                                title
+                    )
                 )
                     (left ??= new Set()).add(id);
             }
         }
         return left ?? NONE;
+    }
+
+    /**
+     * The titles of `left` (what `now` gave) that one film of an account
+     * hides — the film named `names` there is one of their copies, or the
+     * heard title that goes before them —, then the ones those hide in turn;
+     * each with the name it was heard under. The film's « Sources » offer
+     * them (C614 A, Hugo, 21 Dec 2026 at 22:11: « vous prenez le meilleurs »).
+     * A copy is known by its id AND its name: a number the provider gave to
+     * another film since hides nothing.
+     */
+    beside(
+        left: ReadonlySet<string>,
+        playlistId: string,
+        type: HeardType,
+        film: { readonly xtreamId: number; readonly names: readonly string[] }
+    ): { xtreamId: number; title: string }[] {
+        const titles = this.accounts
+            .get(playlistId)
+            ?.find((account) => account.type === type)?.titles;
+        if (!titles || left.size === 0) return [];
+        const prefix = `${playlistId}\u0000${type}\u0000`;
+        const hidden = new Map<number, string>();
+        const hiders = film.names.map((name) => copyKey(film.xtreamId, name));
+        for (let at = 0; at < hiders.length; at++) {
+            const hider = hiders[at];
+            for (const [id, { n, c, h = [] }] of titles) {
+                const own = Number(id.slice(prefix.length));
+                if (!left.has(id) || own === film.xtreamId || hidden.has(own))
+                    continue;
+                if (
+                    ![...c, ...h].some(
+                        ([copy, title]) => copyKey(copy, title) === hider
+                    )
+                )
+                    continue;
+                hidden.set(own, n);
+                hiders.push(copyKey(own, n));
+            }
+        }
+        return [...hidden].map(([xtreamId, title]) => ({ xtreamId, title }));
     }
 
     private shownCopies({

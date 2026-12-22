@@ -5,7 +5,7 @@
 Requirements:
 
 - Node.js 24.22.1 (see `.nvmrc`); patched Node 22.23.4 or newer within 22.x is also supported
-- pnpm 10.33.0 (via Corepack)
+- pnpm 10.34.10 (via Corepack)
 
 The repository's `.nvmrc` pins the Node.js version used by CI. With nvm,
 run `nvm install` and `nvm use` from the repository root to use the same version

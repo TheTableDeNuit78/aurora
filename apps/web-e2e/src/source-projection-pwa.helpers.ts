@@ -1,33 +1,20 @@
-import type { APIRequestContext, Browser } from '@playwright/test';
+import type { APIRequestContext, Page } from '@playwright/test';
 import { expect } from './fixtures';
-import {
-    newServerPage,
-    STORAGE_BACKEND_URL,
-} from './server-storage-pwa.helpers';
+import { STORAGE_BACKEND_URL } from './server-storage-pwa.helpers';
 import { cachedSource } from './source-pruning-pwa.helpers';
 import { openSources, sourceRowByTitle } from './sources-pwa.helpers';
 import { openBarTab } from './workspace-bar.helpers';
 
 /** Exercise both commits against the same IndexedDB while one fetch is held. */
 export async function verifyConcurrentSourceProjection(
-    browser: Browser,
+    first: Page,
     request: APIRequestContext,
     change: 'edit' | 'delete'
 ) {
-    const first = await newServerPage(browser);
     const context = first.context();
-    await context.addInitScript(() =>
-        Object.defineProperty(navigator, 'locks', { value: undefined })
-    );
-    await context.route('**/assets/app-config.js', (route) =>
-        route.fulfill({
-            contentType: 'application/javascript',
-            body: `window.__IPTVNATOR_CONFIG__ = { BACKEND_URL: ${JSON.stringify(STORAGE_BACKEND_URL)} };`,
-        })
-    );
     const provider = `http://localhost:${process.env['XTREAM_MOCK_PORT'] ?? '3211'}`;
     const source = {
-        id: 'projection-race',
+        id: `projection-race-${change}`,
         title: 'Original source',
         kind: 'm3u-url',
         url: `${provider}/playlist.m3u?version=initial`,
@@ -182,18 +169,20 @@ export async function verifyConcurrentSourceProjection(
                 })
             ).status()
         ).toBe(304);
+        await second.close();
     } finally {
         release();
-        await context.close();
     }
 }
 
-/** Cached sources and settings remain usable while a provider is slow. */
+/**
+ * Cached sources and settings remain usable while a provider is slow. `page`
+ * has never opened the app: its first library is the one held.
+ */
 export async function verifyCachedSourcesDuringMaterialization(
-    browser: Browser,
+    page: Page,
     request: APIRequestContext
 ) {
-    const page = await newServerPage(browser);
     const id = 'slow-projection';
     const title = 'Slow shared URL';
     const provider = `http://localhost:${process.env['XTREAM_MOCK_PORT'] ?? '3211'}`;
@@ -253,6 +242,5 @@ export async function verifyCachedSourcesDuringMaterialization(
         release();
     } finally {
         release();
-        await page.context().close();
     }
 }

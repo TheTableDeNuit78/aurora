@@ -135,6 +135,76 @@ describe('heardFrenchCopies', () => {
         expect(heardFrenchCopies(rows, {})).toEqual({});
     });
 
+    // « AR - … » and « NF - The Masked Scammer (2022) », both « FR » under
+    // « Aussi en français »: 25 films of his base (Hugo, 20 Dec 2026, 16:19).
+    describe('two titles heard, no French copy', () => {
+        const AR = 'VOD - FILMS [AR]';
+
+        it('tells each the ones before it: the sound read first, then the oldest', () => {
+            expect(
+                heardFrenchCopies(
+                    [
+                        row(9, 'NF - The Masked Scammer (2022)', NL),
+                        row(4, 'AR - The Masked Scammer (2022)', AR),
+                        row(6, 'DE - The Masked Scammer (2022) (MULTI)', NL),
+                        row(7, 'NL - The Masked Scammer (2019)', NL),
+                        row(8, 'NL - The Masked Scammer', NL),
+                        row(4, 'AR - The Masked Scammer (2022)', NL),
+                    ],
+                    {
+                        'movie:9': heard('NF - The Masked Scammer (2022)'),
+                        'movie:4': heard('AR - The Masked Scammer (2022)'),
+                        'movie:6': heard(
+                            'DE - The Masked Scammer (2022) (MULTI)',
+                            'unknown'
+                        ),
+                        'movie:7': heard('NL - The Masked Scammer (2019)'),
+                        'movie:8': heard('NL - The Masked Scammer'),
+                    }
+                )
+            ).toEqual({
+                'movie:9': {
+                    n: 'NF - The Masked Scammer (2022)',
+                    c: [],
+                    h: [[4, 'AR - The Masked Scammer (2022)']],
+                },
+                'movie:6': {
+                    n: 'DE - The Masked Scammer (2022) (MULTI)',
+                    c: [],
+                    h: [
+                        [4, 'AR - The Masked Scammer (2022)'],
+                        [9, 'NF - The Masked Scammer (2022)'],
+                    ],
+                },
+            });
+        });
+
+        it("knows them by TMDB's number under two names, a year apart at most", () => {
+            const rows = [
+                row(1, 'AR - An Easy Girl (2019)', AR),
+                row(2, 'DE - Ein leichtes Mädchen (2020)', NL),
+                row(3, 'NL - Een makkelijk meisje (2012)', NL),
+            ];
+            const all = {
+                'movie:1': heard('AR - An Easy Girl (2019)'),
+                'movie:2': heard('DE - Ein leichtes Mädchen (2020)'),
+                'movie:3': heard('NL - Een makkelijk meisje (2012)'),
+            };
+            const copies = heardFrenchCopies(rows, all, () => 583689);
+            expect(copies).toEqual({
+                'movie:2': {
+                    n: 'DE - Ein leichtes Mädchen (2020)',
+                    c: [],
+                    h: [[1, 'AR - An Easy Girl (2019)']],
+                },
+            });
+            expect(parseHeardFrenchCopies(JSON.stringify(copies))).toEqual(
+                copies
+            );
+            expect(heardFrenchCopies(rows, all)).toEqual({});
+        });
+    });
+
     it('never takes a title for its own copy, moved to a French category since', () => {
         expect(
             heardFrenchCopies([row(1, 'Heat (1995)')], {
