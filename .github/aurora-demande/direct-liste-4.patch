@@ -1,0 +1,13 @@
+diff --git a/libs/portal/xtream/feature/src/lib/portal-channels-list/portal-channels-list.component.ts b/libs/portal/xtream/feature/src/lib/portal-channels-list/portal-channels-list.component.ts
+index 9e7bac71..6f4e630a 100644
+--- a/libs/portal/xtream/feature/src/lib/portal-channels-list/portal-channels-list.component.ts
++++ b/libs/portal/xtream/feature/src/lib/portal-channels-list/portal-channels-list.component.ts
+@@ -313,7 +313,7 @@ export class PortalChannelsListComponent implements AfterViewInit, OnDestroy {
+             // Just born with the channel, the list is not the CDK's yet: a
+             // `scrollToIndex` would go nowhere. Asked to show the channel, it
+             // opens on that very row, where the reveal above lands next.
+-            if (viewport.getRenderedRange().end === 0) {
++            if (viewport.getRenderedRange().end < 0) {
+                 const reveal = untracked(this.revealRequest);
+                 const revealing = !!reveal && reveal.sequence !== appliedReveal;
+                 openChannelListOnPlaying(

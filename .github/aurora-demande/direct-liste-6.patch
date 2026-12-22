@@ -1,0 +1,13 @@
+diff --git a/libs/ui/components/src/lib/channel-list-container/channel-list-opening.ts b/libs/ui/components/src/lib/channel-list-container/channel-list-opening.ts
+index 848aa160..3a3b11e5 100644
+--- a/libs/ui/components/src/lib/channel-list-container/channel-list-opening.ts
++++ b/libs/ui/components/src/lib/channel-list-container/channel-list-opening.ts
+@@ -2,7 +2,7 @@ import { CdkVirtualScrollViewport } from '@angular/cdk/scrolling';
+ import { afterNextRender, Injector, untracked } from '@angular/core';
+ 
+ /** The rows kept above the playing one as the list opens on it. */
+-const ROWS_ABOVE_PLAYING = 3;
++const ROWS_ABOVE_PLAYING = 0;
+ 
+ export interface ChannelListOpening {
+     /** The row of the channel that plays; below 0, the list has it not. */

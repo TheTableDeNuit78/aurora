@@ -1,0 +1,16 @@
+diff --git a/libs/ui/components/src/lib/channel-list-container/channel-list-opening.ts b/libs/ui/components/src/lib/channel-list-container/channel-list-opening.ts
+index 848aa160..574cfd65 100644
+--- a/libs/ui/components/src/lib/channel-list-container/channel-list-opening.ts
++++ b/libs/ui/components/src/lib/channel-list-container/channel-list-opening.ts
+@@ -28,8 +28,8 @@ export function openChannelListOnPlaying(
+     if (first <= 0) return;
+     untracked(() => {
+         viewport.setTotalContentSize(list.rows * list.rowHeight);
+-        afterNextRender(() => viewport.scrollToOffset(first * list.rowHeight), {
+-            injector,
+-        });
++        requestAnimationFrame(() =>
++            viewport.scrollToOffset(first * list.rowHeight)
++        );
+     });
+ }

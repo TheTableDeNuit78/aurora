@@ -1,5 +1,4 @@
 import { TmdbApiClient } from './tmdb-api-client';
-import { TmdbAskedAhead } from './tmdb-asked-ahead';
 import {
     keepTmdbRow,
     TmdbClientCache,
@@ -22,9 +21,10 @@ const PEOPLE_AHEAD_KEPT = 5;
 /** Shared, opt-in person/combined-credits lookup with sanitized failures. */
 export class TmdbPersonClient {
     /** The people asked ahead, each taken once by `getPersonDetails`. */
-    private readonly ahead = new TmdbAskedAhead<TmdbPersonDetails>(
-        PEOPLE_AHEAD_KEPT
-    );
+    private readonly ahead = new Map<
+        string,
+        Promise<TmdbPersonDetails | null>
+    >();
 
     constructor(
         private readonly runtime: TmdbClientRuntime,
@@ -41,9 +41,17 @@ export class TmdbPersonClient {
     askAhead(personId: number): void {
         if (!this.canAsk(personId)) return;
         const language = this.runtime.language();
-        this.ahead.ask(`${personId}|${language}`, () =>
-            this.fetchPerson(personId, language)
-        );
+        const key = `${personId}|${language}`;
+        if (this.ahead.has(key)) return;
+        const asked = this.fetchPerson(personId, language);
+        this.ahead.set(key, asked);
+        void asked.then((person) => {
+            if (!person && this.ahead.get(key) === asked)
+                this.ahead.delete(key);
+        });
+        if (this.ahead.size <= PEOPLE_AHEAD_KEPT) return;
+        const oldest = this.ahead.keys().next().value;
+        if (oldest !== undefined) this.ahead.delete(oldest);
     }
 
     async getPersonDetails(
@@ -51,7 +59,9 @@ export class TmdbPersonClient {
     ): Promise<TmdbPersonDetails | null> {
         if (!this.canAsk(personId)) return null;
         const language = this.runtime.language();
-        const ahead = this.ahead.take(`${personId}|${language}`);
+        const key = `${personId}|${language}`;
+        const ahead = this.ahead.get(key);
+        this.ahead.delete(key);
         // One taken on its way that fails is asked again: the click still
         // has the request of its own it always had.
         return (await ahead) ?? this.fetchPerson(personId, language);

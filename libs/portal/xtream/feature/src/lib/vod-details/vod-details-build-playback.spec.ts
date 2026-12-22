@@ -24,8 +24,7 @@ const playlist = {
 const build = (
     info: unknown,
     position: PlaybackPositionData | null = null,
-    savedLengthSeconds?: number,
-    savedAudioCodec?: string | null
+    savedLengthSeconds?: number
 ) =>
     buildXtreamVodPlayback({
         vodItem: film(info),
@@ -34,7 +33,6 @@ const build = (
         routeVodId: 501,
         position,
         savedLengthSeconds,
-        savedAudioCodec,
     });
 
 describe('buildXtreamVodPlayback (C329 a, the announced sound)', () => {
@@ -64,26 +62,6 @@ describe('buildXtreamVodPlayback (C329 a, the announced sound)', () => {
 
             expect(playback).not.toBeNull();
             expect('audioCodec' in (playback ?? {})).toBe(false);
-        }
-    );
-});
-
-describe('buildXtreamVodPlayback (5-FILM-SON-RETENU-APRES-FERMETURE, the sound read at a viewing before)', () => {
-    const announced = { name: 'Un film', audio: { codec_name: 'aac' } };
-
-    it.each([
-        ['the provider names none: the row’s', [], 'ac3', 'ac3'],
-        ['the provider names one: its own', announced, 'ac3', 'aac'],
-    ])('%s', (_label, info, saved, expected) => {
-        expect(build(info, null, undefined, saved)?.audioCodec).toBe(expected);
-    });
-
-    it.each([undefined, null, ''])(
-        'carries no sound key when the row has none (%p)',
-        (saved) => {
-            expect(build([], null, undefined, saved)).not.toHaveProperty(
-                'audioCodec'
-            );
         }
     );
 });

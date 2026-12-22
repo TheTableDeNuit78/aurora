@@ -1,210 +1,947 @@
-diff --git a/apps/web/src/app/settings/settings-activity-section.component.spec.ts b/apps/web/src/app/settings/settings-activity-section.component.spec.ts
-index 9acee6a5..ec4b4a6a 100644
---- a/apps/web/src/app/settings/settings-activity-section.component.spec.ts
-+++ b/apps/web/src/app/settings/settings-activity-section.component.spec.ts
-@@ -28,22 +28,6 @@ describe('activity consent checkbox', () => {
-         await component.setActivityEnabled(change);
-         expect(change.source.checked).toBe(true);
-     });
--    it('closes the import preview when the copy is switched off, so switching it back on never shows an old one', async () => {
--        const component = new SettingsActivitySectionComponent();
--        const enabled = signal(true);
--        component.runtime.set({
--            enabled,
--            setEnabled: async (value) => {
--                enabled.set(value);
--            },
--        } as ActivitySyncRuntime);
--        component.preview.set([{ sourceId: 'synthetic-source', items: [] }]);
--        await component.setActivityEnabled({
--            checked: false,
--            source: { checked: false },
--        });
--        expect(component.preview()).toBeNull();
--    });
-     it('keeps the checkbox truthful when storage rejects the toggle', async () => {
-         const component = new SettingsActivitySectionComponent();
-         component.runtime.set({
-diff --git a/apps/web/src/app/settings/settings-activity-section.component.ts b/apps/web/src/app/settings/settings-activity-section.component.ts
-index 318e30a8..45ced952 100644
---- a/apps/web/src/app/settings/settings-activity-section.component.ts
-+++ b/apps/web/src/app/settings/settings-activity-section.component.ts
-@@ -78,7 +78,6 @@ export class SettingsActivitySectionComponent {
-             this.failed.set(true);
-         } finally {
-             change.source.checked = activity.enabled();
--            this.preview.set(null);
-         }
-     }
-     async previewImport(): Promise<void> {
-diff --git a/libs/playlist/m3u/feature-player/src/lib/m3u-vod-detail/m3u-vod-detail.component.html b/libs/playlist/m3u/feature-player/src/lib/m3u-vod-detail/m3u-vod-detail.component.html
-index 1ddd5b0e..0055e445 100644
---- a/libs/playlist/m3u/feature-player/src/lib/m3u-vod-detail/m3u-vod-detail.component.html
-+++ b/libs/playlist/m3u/feature-player/src/lib/m3u-vod-detail/m3u-vod-detail.component.html
-@@ -75,7 +75,6 @@
-             [overview]="overview()"
-             [year]="year()"
-             (closed)="closeInlinePlayback()"
--            (streamUrlCopied)="showCopyNotification()"
-         />
-     }
+diff --git a/apps/electron-backend-e2e/src/aurora-home-star.e2e.ts b/apps/electron-backend-e2e/src/aurora-home-star.e2e.ts
+index 7d678c42..c24b66da 100644
+--- a/apps/electron-backend-e2e/src/aurora-home-star.e2e.ts
++++ b/apps/electron-backend-e2e/src/aurora-home-star.e2e.ts
+@@ -76,11 +76,10 @@ test.describe('Aurora home: the old star on the posters, the ⋮ kept', () => {
+             const titles = await cards(FILMS)
+                 .locator('.rail__card-title')
+                 .allTextContents();
+-            const [name, other, third, fourth, newest] = titles
++            const [name, other] = titles
+                 .map((title) => title.trim())
+                 .filter((title) => title !== started);
+-            if (!name || !other || !third || !fourth || !newest)
+-                throw new Error('Five new films are missing');
++            if (!name || !other) throw new Error('Two new films are missing');
+             const target = card(FILMS, name);
+             const art = target.locator('.rail__art');
  
-diff --git a/libs/playlist/m3u/feature-player/src/lib/m3u-vod-detail/m3u-vod-detail.component.spec.ts b/libs/playlist/m3u/feature-player/src/lib/m3u-vod-detail/m3u-vod-detail.component.spec.ts
-index dfa1bee6..f21b0be4 100644
---- a/libs/playlist/m3u/feature-player/src/lib/m3u-vod-detail/m3u-vod-detail.component.spec.ts
-+++ b/libs/playlist/m3u/feature-player/src/lib/m3u-vod-detail/m3u-vod-detail.component.spec.ts
-@@ -1,6 +1,5 @@
- import { Component, input, output } from '@angular/core';
- import { ComponentFixture, TestBed } from '@angular/core/testing';
--import { MatSnackBar } from '@angular/material/snack-bar';
- import { By } from '@angular/platform-browser';
- import { TmdbEnrichmentService } from '@iptvnator/services';
- import { Channel, ResolvedPortalPlayback } from '@iptvnator/shared/interfaces';
-@@ -49,7 +48,6 @@ class StubPortalInlinePlayerComponent {
-     readonly overview = input<string | null>(null);
-     readonly year = input<string | null>(null);
-     readonly closed = output<void>();
--    readonly streamUrlCopied = output<void>();
- }
+@@ -152,73 +151,6 @@ test.describe('Aurora home: the old star on the posters, the ⋮ kept', () => {
+                 'true'
+             );
  
- const channel = (overrides: Partial<Channel> = {}): Channel =>
-@@ -211,18 +209,6 @@ describe('M3uVodDetailComponent', () => {
-         expect(inline?.title).toBe('Dune (2021) 1080p');
-     });
- 
--    it('says the link is copied, as the other sheets do', async () => {
--        const said = jest
--            .spyOn(TestBed.inject(MatSnackBar), 'open')
--            .mockReturnValue(undefined as never);
--        await create({ channel: channel(), playback: playback() });
+-            // 5-ACCUEIL-RANGEE-DEBUT-1RE-IMAGE-F7: a favourite added comes
+-            // first. Its row, left at its end, shows it there from the first
+-            // image: it used to come in out of sight for two images, then the
+-            // row jumped. And the row stays at its start: it snaps to its
+-            // cards, never to the one that was first.
+-            const addFavorite = async (film: string) => {
+-                await card(FILMS, film).hover();
+-                await star(FILMS, film).click();
+-                await expect(card(FAVORITES, film)).toHaveCount(1, {
+-                    timeout: 20_000,
+-                });
+-            };
+-            await addFavorite(third);
+-            await addFavorite(fourth);
+-            const row = page.getByTestId(`${FAVORITES}-track`);
+-            const scrolled = () => row.evaluate((track) => track.scrollLeft);
+-            const setRowWidth = (width: string) =>
+-                page.getByTestId(FAVORITES).evaluate((rail, value) => {
+-                    rail.style.width = value;
+-                }, width);
+-            await setRowWidth('260px');
+-            await row.evaluate((track) => {
+-                track.scrollLeft = track.scrollWidth;
+-            });
+-            await expect.poll(scrolled).toBeGreaterThan(100);
+-            // Where a new card is in each image painted, from its first one.
+-            await row.evaluate((track) => {
+-                const places: number[] = [];
+-                const painted = new IntersectionObserver(
+-                    (entries) =>
+-                        entries.forEach(({ boundingClientRect, rootBounds }) =>
+-                            places.push(
+-                                boundingClientRect.left -
+-                                    (rootBounds?.left ?? Infinity)
+-                            )
+-                        ),
+-                    { root: track }
+-                );
+-                new MutationObserver((records) =>
+-                    records.forEach(({ addedNodes }) =>
+-                        addedNodes.forEach((node) => {
+-                            if (node instanceof Element) painted.observe(node);
+-                        })
+-                    )
+-                ).observe(track, { childList: true });
+-                Object.assign(window, { newCardPlaces: places });
+-            });
+-            const newCardPlaces = () =>
+-                page.evaluate(
+-                    () =>
+-                        (window as unknown as { newCardPlaces: number[] })
+-                            .newCardPlaces
+-                );
+-            // Favourites are dated to the second: this one has its own.
+-            await page.waitForTimeout(1_100);
+-            await addFavorite(newest);
+-            await expect(cards(FAVORITES).first()).toContainText(newest);
+-            await expect
+-                .poll(async () => (await newCardPlaces()).length)
+-                .toBeGreaterThan(0);
+-            expect(Math.min(...(await newCardPlaces()))).toBeGreaterThanOrEqual(
+-                0
+-            );
+-            await page.waitForTimeout(300);
+-            expect(await scrolled()).toBe(0);
+-            await setRowWidth('');
 -
--        inlinePlayerStub()?.streamUrlCopied.emit();
--
--        expect(said).toHaveBeenCalledTimes(1);
--        expect(said.mock.calls[0][0]).toBe('PORTALS.STREAM_URL_COPIED');
--    });
--
-     it("forwards the host's persisted volume to the player", async () => {
-         await create({
-             channel: channel(),
-diff --git a/libs/playlist/m3u/feature-player/src/lib/m3u-vod-detail/m3u-vod-detail.component.ts b/libs/playlist/m3u/feature-player/src/lib/m3u-vod-detail/m3u-vod-detail.component.ts
-index 01040b53..0935d00b 100644
---- a/libs/playlist/m3u/feature-player/src/lib/m3u-vod-detail/m3u-vod-detail.component.ts
-+++ b/libs/playlist/m3u/feature-player/src/lib/m3u-vod-detail/m3u-vod-detail.component.ts
-@@ -12,7 +12,6 @@ import {
-     untracked,
-     ChangeDetectionStrategy,
- } from '@angular/core';
--import { MatSnackBar } from '@angular/material/snack-bar';
- import { TranslatePipe, TranslateService } from '@ngx-translate/core';
- import {
-     tmdbBackdropUrl,
-@@ -75,7 +74,6 @@ import {
- export class M3uVodDetailComponent {
-     private readonly metadata = inject(M3uVodMetadataService);
-     private readonly translate = inject(TranslateService);
--    private readonly snackBar = inject(MatSnackBar);
-     /** Read by the worded labels below, so a language switch re-words them. */
-     private readonly languageTick = injectTranslationTick();
- 
-@@ -228,13 +226,4 @@ export class M3uVodDetailComponent {
-         this.playbackStarted.emit();
-         this.playerDismissed.set(false);
-     }
--
--    /** The player's « copy the link » is answered, as on every other sheet. */
--    showCopyNotification(): void {
--        this.snackBar.open(
--            this.translate.instant('PORTALS.STREAM_URL_COPIED'),
--            undefined,
--            { duration: 2000 }
--        );
--    }
- }
-diff --git a/libs/ui/playback/src/lib/playback-diagnostic-panel/playback-diagnostic-panel.component.html b/libs/ui/playback/src/lib/playback-diagnostic-panel/playback-diagnostic-panel.component.html
-index b15b871d..3d32c8f9 100644
---- a/libs/ui/playback/src/lib/playback-diagnostic-panel/playback-diagnostic-panel.component.html
-+++ b/libs/ui/playback/src/lib/playback-diagnostic-panel/playback-diagnostic-panel.component.html
-@@ -159,9 +159,7 @@
-                 class="web-player-diagnostic__utility-button"
-                 type="button"
-                 [cdkCopyToClipboard]="diagnosticReport()"
--                (cdkCopyToClipboardCopied)="
--                    onCopied($event, 'PLAYBACK_DIAGNOSTICS.REPORT_COPIED')
--                "
-+                (cdkCopyToClipboardCopied)="onReportCopied($event)"
-                 [matTooltip]="'PLAYBACK_DIAGNOSTICS.REPORT_PRIVACY' | translate"
-                 data-test-id="playback-copy-diagnostic"
-             >
-@@ -172,9 +170,6 @@
-                 class="web-player-diagnostic__utility-button"
-                 type="button"
-                 [cdkCopyToClipboard]="playback().streamUrl"
--                (cdkCopyToClipboardCopied)="
--                    onCopied($event, 'PORTALS.STREAM_URL_COPIED')
--                "
-                 [matTooltip]="playback().streamUrl"
-                 data-test-id="playback-copy-url"
-             >
-diff --git a/libs/ui/playback/src/lib/playback-diagnostic-panel/playback-diagnostic-panel.component.spec.ts b/libs/ui/playback/src/lib/playback-diagnostic-panel/playback-diagnostic-panel.component.spec.ts
-index 55a9df5a..dfe37739 100644
---- a/libs/ui/playback/src/lib/playback-diagnostic-panel/playback-diagnostic-panel.component.spec.ts
-+++ b/libs/ui/playback/src/lib/playback-diagnostic-panel/playback-diagnostic-panel.component.spec.ts
-@@ -978,7 +978,7 @@ describe('PlaybackDiagnosticPanelComponent', () => {
-         expect(JSON.parse(copy.text).code).toBe('network-error');
-     });
- 
--    it('always renders Copy URL, whose click is answered too, and Technical details', () => {
-+    it('always renders Copy URL and Technical details utilities', () => {
-         fixture.detectChanges();
- 
-         const copy = fixture.nativeElement.querySelector(
-@@ -993,14 +993,6 @@ describe('PlaybackDiagnosticPanelComponent', () => {
-         expect(copy.textContent).toContain(
-             'PLAYBACK_DIAGNOSTICS.ACTION_COPY_URL'
+             // Continue watching keeps its ⋮ and gets no star.
+             const resume = cards(RESUME).first();
+             await expect(
+diff --git a/apps/electron-backend-e2e/src/aurora-live-lists-scrollbar.e2e.ts b/apps/electron-backend-e2e/src/aurora-live-lists-scrollbar.e2e.ts
+index 3688e75d..9c9e51cf 100644
+--- a/apps/electron-backend-e2e/src/aurora-live-lists-scrollbar.e2e.ts
++++ b/apps/electron-backend-e2e/src/aurora-live-lists-scrollbar.e2e.ts
+@@ -116,7 +116,7 @@ test('@electron @aurora @stalker @m3u @xtream @epg Direct of a Stalker portal, o
          );
--        fixture.debugElement
--            .query(By.css('[data-test-id="playback-copy-url"]'))
--            .injector.get(CdkCopyToClipboard)
--            .copied.emit(true);
--        fixture.detectChanges();
--        expect(fixture.nativeElement.textContent).toContain(
--            'PORTALS.STREAM_URL_COPIED'
--        );
-         expect(details).not.toBeNull();
-         expect(details.textContent).toContain(
-             'PLAYBACK_DIAGNOSTICS.DETAILS_SUMMARY'
-diff --git a/libs/ui/playback/src/lib/playback-diagnostic-panel/playback-diagnostic-panel.component.ts b/libs/ui/playback/src/lib/playback-diagnostic-panel/playback-diagnostic-panel.component.ts
-index 94a5a949..76536b31 100644
---- a/libs/ui/playback/src/lib/playback-diagnostic-panel/playback-diagnostic-panel.component.ts
-+++ b/libs/ui/playback/src/lib/playback-diagnostic-panel/playback-diagnostic-panel.component.ts
-@@ -223,8 +223,7 @@ export class PlaybackDiagnosticPanelComponent {
-     private readonly document = inject(DOCUMENT);
-     private readonly copyResult = signal<{
-         issue: PlaybackDiagnostic;
--        /** What was copied, in its own words; null when it was not. */
--        copied: string | null;
-+        success: boolean;
-     } | null>(null);
-     /**
-      * 3R-DIAG-SANS-CAUSE-F5 (Hugo, 10 Dec 2026 at 02:07: his copied
-@@ -281,14 +280,13 @@ export class PlaybackDiagnosticPanelComponent {
-     readonly copyStatusKey = computed(() => {
-         const result = this.copyResult();
-         if (!result || result.issue !== this.diagnostic()) return '';
--        return result.copied ?? 'PLAYBACK_DIAGNOSTICS.COPY_FAILED';
-+        return result.success
-+            ? 'PLAYBACK_DIAGNOSTICS.REPORT_COPIED'
-+            : 'PLAYBACK_DIAGNOSTICS.COPY_FAILED';
+         measured.push(`tiles: ${tiles.width}px`);
+         expect.soft(tiles.width, `the tiles ${tiles.raw}`).toBe(16);
+-        await m3uChannels(page).nth(20).click();
++        await m3uChannels(page).first().click();
+ 
+         const all = await barOf(
+             page,
+@@ -124,16 +124,6 @@ test('@electron @aurora @stalker @m3u @xtream @epg Direct of a Stalker portal, o
+         );
+         measured.push(`all: ${all.width}px`);
+         expect.soft(all.width, `all channels ${all.raw}`).toBe(16);
+-        // The list opens on that channel, three rows above it.
+-        const rowsAbove = await page
+-            .locator('app-all-channels-view .channel-list-item.active')
+-            .evaluate((row) => {
+-                const list = row.closest('.scroll-viewport');
+-                const box = row.getBoundingClientRect();
+-                const top = list?.getBoundingClientRect().top ?? 0;
+-                return Math.floor((box.top - top) / box.height);
+-            });
+-        expect.soft(rowsAbove, 'the rows above the playing one').toBe(3);
+ 
+         await openWorkspaceSection(page, 'Groups');
+         await page.locator('app-groups-view .group-nav-item').first().click();
+diff --git a/apps/electron-backend-e2e/src/aurora-live-play-view.e2e.ts b/apps/electron-backend-e2e/src/aurora-live-play-view.e2e.ts
+index 12d7af94..56827093 100644
+--- a/apps/electron-backend-e2e/src/aurora-live-play-view.e2e.ts
++++ b/apps/electron-backend-e2e/src/aurora-live-play-view.e2e.ts
+@@ -187,29 +187,11 @@ test.describe('Aurora: Direct’s « Rechercher dans cette liste… » and its p
+                 await expect(sidebar).toHaveCount(0);
+ 
+                 // A tile plays its channel: the same field heads its list, on
+-                // the left, open on the channel wherever it stands, three
+-                // rows above it (5-DIRECT-LISTE-OUVRE-SUR-LA-CHAINE-F7).
+-                const far = (await tiles.nth(20).getAttribute('title')) ?? '';
+-                await tiles
+-                    .and(page.getByTitle(far, { exact: true }))
+-                    .first()
+-                    .click();
++                // the left.
++                await tiles.first().click();
+                 await expect(sidebar).toBeVisible({ timeout: 20_000 });
+                 const rows = sidebar.getByTestId('channel-item');
+                 await expect(rows.first()).toBeVisible({ timeout: 20_000 });
+-                await page.screenshot({
+-                    path: test.info().outputPath('direct-liste-ouverte.png'),
+-                });
+-                const playing = sidebar.locator('.channel-list-item.active');
+-                await expect(playing.locator('.channel-name')).toHaveText(far);
+-                expect(
+-                    await playing.evaluate((row) => {
+-                        const list = row.closest('.scroll-viewport-portals');
+-                        const box = row.getBoundingClientRect();
+-                        const top = list?.getBoundingClientRect().top ?? 0;
+-                        return Math.floor((box.top - top) / box.height);
+-                    })
+-                ).toBe(3);
+                 await expect
+                     .poll(() =>
+                         sidebar.evaluate(
+diff --git a/libs/portal/catalog/feature/src/lib/category-content-view/catalog-list-place.ts b/libs/portal/catalog/feature/src/lib/category-content-view/catalog-list-place.ts
+index e92e3fdd..16bb8749 100644
+--- a/libs/portal/catalog/feature/src/lib/category-content-view/catalog-list-place.ts
++++ b/libs/portal/catalog/feature/src/lib/category-content-view/catalog-list-place.ts
+@@ -1,12 +1,4 @@
+-import {
+-    afterNextRender,
+-    DestroyRef,
+-    ElementRef,
+-    inject,
+-    Injectable,
+-    Injector,
+-    untracked,
+-} from '@angular/core';
++import { DestroyRef, ElementRef, inject, Injectable } from '@angular/core';
+ import type { GridListComponent } from '@iptvnator/portal/shared/ui';
+ import { newListScrollTop, scrollForNewList } from './catalog-new-list-scroll';
+ 
+@@ -16,7 +8,7 @@ const KEPT = 8;
+ /**
+  * 3R-FILMS-CATEGORIE-OUVERTE-AU-MILIEU-F5: a page left right after a pick (on
+  * Stalker, « Tout » and a category are two routes, the page built again
+- * between them) goes before the render that places the new list: its own
++ * between them) goes before the frame that places the new list: its own
+  * offset is saved in the new list's name, and the category opened as far down
+  * as « Tout » had gone. The lists a page left so are kept here, for the page
+  * that shows them to place them.
+@@ -63,7 +55,6 @@ export function createCatalogListPlace(
+     listKey: () => string
+ ): CatalogListPlace {
+     const unplaced = inject(CatalogUnplacedLists);
+-    const injector = inject(Injector);
+     const host: HTMLElement = inject(ElementRef).nativeElement;
+     const gridElement = () => host.querySelector<HTMLElement>('app-grid-list');
+     let shown: string | null = null;
+@@ -94,14 +85,10 @@ export function createCatalogListPlace(
+             } else if (shown !== key) {
+                 // 4-11: under the filters, not on the showcase. The offset is
+                 // kept at once: a grid already there fires no scroll event.
+-                scrollForNewList(
+-                    gridElement(),
+-                    (top) => {
+-                        if (top !== null) lastScrollTop = top;
+-                        placed = key;
+-                    },
+-                    (run) => untracked(() => afterNextRender(run, { injector }))
+-                );
++                scrollForNewList(gridElement(), (top) => {
++                    if (top !== null) lastScrollTop = top;
++                    placed = key;
++                });
+             }
+             shown = key;
+         },
+diff --git a/libs/portal/catalog/feature/src/lib/category-content-view/catalog-new-list-scroll.spec.ts b/libs/portal/catalog/feature/src/lib/category-content-view/catalog-new-list-scroll.spec.ts
+index 20a86b0e..45266b63 100644
+--- a/libs/portal/catalog/feature/src/lib/category-content-view/catalog-new-list-scroll.spec.ts
++++ b/libs/portal/catalog/feature/src/lib/category-content-view/catalog-new-list-scroll.spec.ts
+@@ -108,12 +108,20 @@ describe('a new list under the filters (4-11, C123 1)', () => {
      });
  
--    onCopied(success: boolean, copied: string): void {
--        this.copyResult.set({
--            issue: this.diagnostic(),
--            copied: success ? copied : null,
--        });
-+    onReportCopied(success: boolean): void {
-+        this.copyResult.set({ issue: this.diagnostic(), success });
+     describe('scrollForNewList', () => {
+-        /** What waits for the new list to be drawn. */
+-        let renders: (() => void)[];
+-        const afterRender = (run: () => void) => void renders.push(run);
++        let frames: FrameRequestCallback[];
+ 
+         beforeEach(() => {
+-            renders = [];
++            frames = [];
++            jest.spyOn(window, 'requestAnimationFrame').mockImplementation(
++                (callback) => {
++                    frames.push(callback);
++                    return frames.length;
++                }
++            );
++        });
++
++        afterEach(() => {
++            jest.restoreAllMocks();
+         });
+ 
+         function watched(box: HTMLElement) {
+@@ -127,11 +135,11 @@ describe('a new list under the filters (4-11, C123 1)', () => {
+             const box = grid({ scrollTop: 900 });
+             const { scrollTo, placed } = watched(box);
+ 
+-            scrollForNewList(box, placed, afterRender);
++            scrollForNewList(box, placed);
+ 
+             expect(scrollTo).toHaveBeenCalledWith({ top: 0 });
+             expect(placed).toHaveBeenCalledWith(0);
+-            expect(renders).toHaveLength(0);
++            expect(frames).toHaveLength(0);
+         });
+ 
+         it('measures the lead once the new list is drawn: a search hides the showcase', () => {
+@@ -142,14 +150,14 @@ describe('a new list under the filters (4-11, C123 1)', () => {
+             });
+             const { scrollTo, placed } = watched(box);
+ 
+-            scrollForNewList(box, placed, afterRender);
++            scrollForNewList(box, placed);
+             expect(scrollTo).not.toHaveBeenCalled();
+-            // The page can still go before that render: not placed yet.
++            // The page can still go before that frame: not placed yet.
+             expect(placed).not.toHaveBeenCalled();
+ 
+             // Drawn: the showcase gone (D558), the title alone is 120 px.
+             leadEndsAt(box.querySelector(LEAD) as Element, 120, 2400);
+-            renders.forEach((run) => run());
++            frames.forEach((frame) => frame(0));
+ 
+             expect(scrollTo).toHaveBeenCalledWith({ top: 64 });
+             expect(placed).toHaveBeenCalledWith(64);
+@@ -163,8 +171,8 @@ describe('a new list under the filters (4-11, C123 1)', () => {
+             });
+             const { scrollTo, placed } = watched(box);
+ 
+-            scrollForNewList(box, placed, afterRender);
+-            renders.forEach((run) => run());
++            scrollForNewList(box, placed);
++            frames.forEach((frame) => frame(0));
+ 
+             expect(scrollTo).not.toHaveBeenCalled();
+             expect(placed).toHaveBeenCalledWith(null);
+@@ -172,7 +180,7 @@ describe('a new list under the filters (4-11, C123 1)', () => {
+ 
+         it('says the top without a grid', () => {
+             const placed = jest.fn<void, [number | null]>();
+-            scrollForNewList(null, placed, afterRender);
++            scrollForNewList(null, placed);
+             expect(placed).toHaveBeenCalledWith(0);
+         });
+     });
+diff --git a/libs/portal/catalog/feature/src/lib/category-content-view/catalog-new-list-scroll.ts b/libs/portal/catalog/feature/src/lib/category-content-view/catalog-new-list-scroll.ts
+index be9174d6..780ed6f4 100644
+--- a/libs/portal/catalog/feature/src/lib/category-content-view/catalog-new-list-scroll.ts
++++ b/libs/portal/catalog/feature/src/lib/category-content-view/catalog-new-list-scroll.ts
+@@ -46,22 +46,20 @@ export function newListScrollTop(grid: HTMLElement): number | null {
+ /**
+  * Scrolls `grid` for a new list and tells `placed` the offset it set, or
+  * `null` when the page stays where it is. Without a lead, at once to the top,
+- * as before. With one, once the new list is drawn — a search hides the
+- * showcase (D558), and the lead measured before would be the old, taller one —
+- * but before it is painted: a frame later, it first showed as far down as the
+- * old one had gone (5-FILMS-LISTE-NEUVE-PLACE-1RE-IMAGE-F7).
++ * as before. With one, in the next frame: the new list is drawn by then — a
++ * search hides the showcase (D558), and the lead measured before would be the
++ * old, taller one.
+  */
+ export function scrollForNewList(
+     grid: HTMLElement | null,
+-    placed: (top: number | null) => void,
+-    afterRender: (run: () => void) => void
++    placed: (top: number | null) => void
+ ): void {
+     if (!grid?.querySelector(LEAD)) {
+         placed(0);
+         grid?.scrollTo?.({ top: 0 });
+         return;
+     }
+-    afterRender(() => {
++    requestAnimationFrame(() => {
+         const top = newListScrollTop(grid);
+         placed(top);
+         if (top !== null) grid.scrollTo?.({ top });
+diff --git a/libs/portal/catalog/feature/src/lib/category-content-view/testing/category-infinite-scroll.cases.ts b/libs/portal/catalog/feature/src/lib/category-content-view/testing/category-infinite-scroll.cases.ts
+index 03e8ea76..cbeb2471 100644
+--- a/libs/portal/catalog/feature/src/lib/category-content-view/testing/category-infinite-scroll.cases.ts
++++ b/libs/portal/catalog/feature/src/lib/category-content-view/testing/category-infinite-scroll.cases.ts
+@@ -234,12 +234,10 @@ export function registerInfiniteScrollCases({
+         // 3R-FILMS-CATEGORIE-OUVERTE-AU-MILIEU-F5: « Tout » and a category
+         // are routes of their own. The page is left 2400 px down, its offset
+         // saved in the name of the list just picked; the next page gives it
+-        // back, on the phone's boxes (the lead 559 px tall). No frame runs
+-        // before it is left: a list the page saw is placed as it is drawn.
+-        function nextPageAfter(picked: 'nothing' | 'unseen' | 'seen'): {
+-            leftAt: number;
+-            shownAt: number;
+-        } {
++        // back, on the phone's boxes (the lead 559 px tall).
++        function nextPageAfter(
++            picked: 'nothing' | 'unseen' | 'seen, its frame to come' | 'placed'
++        ): number {
+             const drawn = (page: ComponentFixture<unknown>, start: number) => {
+                 const grid = page.nativeElement.querySelector(
+                     'app-grid-list'
+@@ -267,6 +265,7 @@ export function registerInfiniteScrollCases({
+             drawn(left, 2400).dispatchEvent(new Event('scroll'));
+             if (picked !== 'nothing') contentSortMode.set('name-asc');
+             if (picked !== 'unseen') left.detectChanges();
++            if (picked === 'placed') flushAnimationFrames();
+             left.destroy();
+             const [saved] = catalog.saveScrollPosition.mock.lastCall as [
+                 number,
+@@ -280,29 +279,24 @@ export function registerInfiniteScrollCases({
+             flushAnimationFrames();
+             const shownAt = grid.scrollTop;
+             next.destroy();
+-            return { leftAt: saved, shownAt };
++            return shownAt;
+         }
+ 
+         it('starts under the filters a list picked as the page went, never as far down as the old one', () => {
+             createInfiniteFixture().destroy();
+ 
+-            // The route came before the page heard of the pick.
+-            expect(nextPageAfter('unseen')).toEqual({
+-                leftAt: 2400,
+-                shownAt: 559,
+-            });
++            // The route came before the page heard of the pick, or before
++            // the frame that would have placed the list.
++            expect(nextPageAfter('unseen')).toBe(559);
++            expect(nextPageAfter('seen, its frame to come')).toBe(559);
+         });
+ 
+-        it('gives a list back where it was: the same one, or one placed before any frame ran', () => {
++        it('gives a list back where it was: the same one, or one the page had placed', () => {
+             createInfiniteFixture().destroy();
+-            const same = { leftAt: 2400, shownAt: 2400 };
+ 
+-            expect(nextPageAfter('nothing')).toEqual(same);
+-            expect(nextPageAfter('seen')).toEqual({
+-                leftAt: 559,
+-                shownAt: 559,
+-            });
+-            expect(nextPageAfter('nothing')).toEqual(same);
++            expect(nextPageAfter('nothing')).toBe(2400);
++            expect(nextPageAfter('placed')).toBe(559);
++            expect(nextPageAfter('nothing')).toBe(2400);
+         });
+     });
+ }
+diff --git a/libs/portal/xtream/feature/src/lib/portal-channels-list/portal-channels-list.component.spec.ts b/libs/portal/xtream/feature/src/lib/portal-channels-list/portal-channels-list.component.spec.ts
+index f9a8c11d..3aafdf09 100644
+--- a/libs/portal/xtream/feature/src/lib/portal-channels-list/portal-channels-list.component.spec.ts
++++ b/libs/portal/xtream/feature/src/lib/portal-channels-list/portal-channels-list.component.spec.ts
+@@ -2,10 +2,7 @@ import {
+     EpgPreferencesService,
+     EpgSourceSettingsService,
+ } from '@iptvnator/services';
+-import {
+-    CdkFixedSizeVirtualScroll,
+-    CdkVirtualScrollViewport,
+-} from '@angular/cdk/scrolling';
++import { CdkFixedSizeVirtualScroll } from '@angular/cdk/scrolling';
+ import { signal } from '@angular/core';
+ import { ComponentFixture, TestBed } from '@angular/core/testing';
+ import { By } from '@angular/platform-browser';
+@@ -94,16 +91,6 @@ describe('PortalChannelsListComponent', () => {
+     };
+     let providerEpgAvailable = true;
+ 
+-    // jsdom has no Element.scrollTo, and the list places itself as it is born.
+-    beforeAll(() => {
+-        HTMLElement.prototype.scrollTo = function (
+-            this: HTMLElement,
+-            options: ScrollToOptions
+-        ) {
+-            this.scrollTop = options.top ?? 0;
+-        } as HTMLElement['scrollTo'];
+-    });
+-
+     beforeEach(async () => {
+         providerEpgAvailable = true;
+         Object.defineProperty(window, 'electron', {
+@@ -1216,51 +1203,16 @@ describe('PortalChannelsListComponent', () => {
+         expect(scroll).not.toHaveBeenCalled();
+     });
+ 
+-    /** The list is born, then the CDK takes it a microtask later. */
+-    async function openList(length: number) {
++    it('does not start smooth alignment when a selected row is already visible', () => {
+         selectedTypeContentLoading.set(false);
+         selectedChannels.set(
+-            Array.from({ length }, (_, index) => ({
++            Array.from({ length: 20 }, (_, index) => ({
+                 title: `Channel ${index + 1}`,
+                 xtream_id: index + 1,
+             }))
+         );
+         fixture.detectChanges();
+-        const viewport =
+-            fixture.componentInstance.viewport() as CdkVirtualScrollViewport;
+-        Object.defineProperty(
+-            viewport.elementRef.nativeElement,
+-            'clientHeight',
+-            { configurable: true, value: 520 }
+-        );
+-        const drawn: { start: number; end: number }[] = [];
+-        viewport.renderedRangeStream.subscribe((rows) => drawn.push(rows));
+-        await Promise.resolve();
+-        fixture.detectChanges();
+-        return { viewport, drawn };
+-    }
+-
+-    // The lock of the cause (5-DIRECT-LISTE-OUVRE-SUR-LA-CHAINE-F7): the list
+-    // asked the CDK for the row before the CDK had it, and stayed at its top.
+-    it.each([
+-        ['a few rows above it', null, { start: 35, end: 48 }],
+-        [
+-            'on its very row when asked to show it',
+-            { channelId: 41, sequence: 1 },
+-            { start: 38, end: 51 },
+-        ],
+-    ])(
+-        'born beside the channel that plays, draws its rows there at once, %s',
+-        async (_, revealRequest, rows) => {
+-            selectedItem.set({ xtream_id: 41 });
+-            fixture.componentRef.setInput('revealRequest', revealRequest);
+-            const { drawn } = await openList(60);
+-            expect(drawn).toEqual([rows]);
+-        }
+-    );
+-
+-    it('does not start smooth alignment when a selected row is already visible', async () => {
+-        const { viewport } = await openList(20);
++        const viewport = fixture.componentInstance.viewport()!;
+         jest.spyOn(viewport, 'getViewportSize').mockReturnValue(400);
+         jest.spyOn(viewport, 'measureScrollOffset').mockReturnValue(0);
+         const scroll = jest.spyOn(viewport, 'scrollToIndex');
+@@ -1269,8 +1221,16 @@ describe('PortalChannelsListComponent', () => {
+         expect(scroll).not.toHaveBeenCalled();
+     });
+ 
+-    it('does not realign after an update to the same selected channel', async () => {
+-        const { viewport } = await openList(20);
++    it('does not realign after an update to the same selected channel', () => {
++        selectedTypeContentLoading.set(false);
++        selectedChannels.set(
++            Array.from({ length: 20 }, (_, index) => ({
++                title: `Channel ${index + 1}`,
++                xtream_id: index + 1,
++            }))
++        );
++        fixture.detectChanges();
++        const viewport = fixture.componentInstance.viewport()!;
+         selectedItem.set({ xtream_id: 2 });
+         fixture.detectChanges();
+         const scroll = jest.spyOn(viewport, 'scrollToIndex');
+@@ -1279,8 +1239,19 @@ describe('PortalChannelsListComponent', () => {
+         expect(scroll).not.toHaveBeenCalled();
+     });
+ 
+-    it('scrolls the virtual list to the selected live channel, and not again when the search filter changes', async () => {
+-        const { viewport } = await openList(20);
++    it('scrolls the virtual list to the selected live channel, and not again when the search filter changes', () => {
++        const channels = Array.from({ length: 20 }, (_, index) => ({
++            title: `Channel ${index + 1}`,
++            xtream_id: index + 1,
++        }));
++        selectedTypeContentLoading.set(false);
++        selectedChannels.set(channels);
++        fixture.detectChanges();
++
++        const viewport = fixture.componentInstance.viewport();
++        if (!viewport) {
++            throw new Error('Expected virtual scroll viewport');
++        }
+         const scrollToIndex = jest.spyOn(viewport, 'scrollToIndex');
+ 
+         selectedItem.set({ xtream_id: 16 });
+diff --git a/libs/portal/xtream/feature/src/lib/portal-channels-list/portal-channels-list.component.ts b/libs/portal/xtream/feature/src/lib/portal-channels-list/portal-channels-list.component.ts
+index 9e7bac71..e21066bd 100644
+--- a/libs/portal/xtream/feature/src/lib/portal-channels-list/portal-channels-list.component.ts
++++ b/libs/portal/xtream/feature/src/lib/portal-channels-list/portal-channels-list.component.ts
+@@ -15,7 +15,6 @@ import {
+     computed,
+     effect,
+     inject,
+-    Injector,
+     input,
+     OnDestroy,
+     output,
+@@ -41,7 +40,6 @@ import {
+     ChannelListItemComponent,
+     ChannelListSkeletonComponent,
+     EpgMappingDialogComponent,
+-    openChannelListOnPlaying,
+ } from '@iptvnator/ui/components';
+ import {
+     ClickedStars,
+@@ -293,7 +291,6 @@ export class PortalChannelsListComponent implements AfterViewInit, OnDestroy {
+                 )?.xtream_id
+             )
+         );
+-        const injector = inject(Injector);
+         effect(() => {
+             const selectedId = selectedChannelId();
+             const viewport = this.viewport();
+@@ -310,25 +307,6 @@ export class PortalChannelsListComponent implements AfterViewInit, OnDestroy {
+                 return;
+             }
+ 
+-            // Just born with the channel, the list is not the CDK's yet: a
+-            // `scrollToIndex` would go nowhere. Asked to show the channel, it
+-            // opens on that very row, where the reveal above lands next.
+-            if (viewport.getRenderedRange().end === 0) {
+-                const reveal = untracked(this.revealRequest);
+-                const revealing = !!reveal && reveal.sequence !== appliedReveal;
+-                openChannelListOnPlaying(
+-                    viewport,
+-                    {
+-                        playing: selectedIndex,
+-                        rows: filteredChannels.length,
+-                        rowHeight: this.channelItemSize,
+-                        rowsAbove: revealing ? 0 : undefined,
+-                    },
+-                    injector
+-                );
+-                return;
+-            }
+-
+             const top = viewport.measureScrollOffset();
+             const rowTop = selectedIndex * this.channelItemSize;
+             if (
+diff --git a/libs/ui/components/src/index.ts b/libs/ui/components/src/index.ts
+index c0450774..d120fcbb 100644
+--- a/libs/ui/components/src/index.ts
++++ b/libs/ui/components/src/index.ts
+@@ -9,7 +9,6 @@ export {
+     prepareChannelNameSearch,
+     searchChannelsByName,
+ } from './lib/channel-list-container/channel-name-search';
+-export { openChannelListOnPlaying } from './lib/channel-list-container/channel-list-opening';
+ export { calculateEpgProgress } from './lib/channel-list-container/epg-enrichment.util';
+ export * from './lib/channel-list-container/channel-context-menu/channel-context-menu.component';
+ export * from './lib/channel-list-container/channel-details-dialog/channel-details-dialog.component';
+diff --git a/libs/ui/components/src/lib/channel-list-container/all-channels-view/all-channels-view.component.spec.ts b/libs/ui/components/src/lib/channel-list-container/all-channels-view/all-channels-view.component.spec.ts
+index 855bf419..2ca9da02 100644
+--- a/libs/ui/components/src/lib/channel-list-container/all-channels-view/all-channels-view.component.spec.ts
++++ b/libs/ui/components/src/lib/channel-list-container/all-channels-view/all-channels-view.component.spec.ts
+@@ -1,6 +1,5 @@
+ import { CdkVirtualScrollViewport } from '@angular/cdk/scrolling';
+ import { ComponentFixture, TestBed } from '@angular/core/testing';
+-import { By } from '@angular/platform-browser';
+ import { NoopAnimationsModule } from '@angular/platform-browser/animations';
+ import { MatDialog } from '@angular/material/dialog';
+ import { TranslateModule } from '@ngx-translate/core';
+@@ -341,10 +340,8 @@ describe('AllChannelsViewComponent', () => {
+                 `https://example.com/many-${index}.m3u8`
+             )
+         );
+-        /** Each scroll: where to, and the list's height just then. */
++        /** Each scroll: the row asked for, and the list's height just then. */
+         let scrolls: [number, string][];
+-        /** The rows the list draws, each time they change. */
+-        let drawn: { start: number; end: number }[];
+ 
+         const open = async (activeChannelUrl?: string): Promise<void> => {
+             fixture.destroy();
+@@ -361,43 +358,28 @@ describe('AllChannelsViewComponent', () => {
+                 fixture.componentRef.setInput(name, value);
+             }
+             fixture.autoDetectChanges();
+-            const viewport: CdkVirtualScrollViewport =
+-                fixture.debugElement.query(
+-                    By.directive(CdkVirtualScrollViewport)
+-                ).componentInstance;
+-            viewport.renderedRangeStream.subscribe((rows) => drawn.push(rows));
+             await fixture.whenStable();
+             await new Promise((resolve) => setTimeout(resolve, 50));
+         };
+ 
+         beforeEach(() => {
+             scrolls = [];
+-            drawn = [];
+-            // jsdom has no Element.scrollTo.
+             jest.spyOn(
+                 CdkVirtualScrollViewport.prototype,
+-                'scrollToOffset'
+-            ).mockImplementation(function (
+-                this: CdkVirtualScrollViewport,
+-                offset
+-            ) {
+-                const list = this.elementRef.nativeElement;
+-                const spacer = list.querySelector(
++                'scrollToIndex'
++            ).mockImplementation((index) => {
++                const spacer = fixture.nativeElement.querySelector(
+                     '.cdk-virtual-scroll-spacer'
+                 ) as HTMLElement;
+-                scrolls.push([offset, spacer.style.height]);
+-                list.scrollTop = offset;
++                scrolls.push([index, spacer.style.height]);
+             });
+         });
+ 
+         afterEach(() => jest.restoreAllMocks());
+ 
+-        // The lock of the cause (5-DIRECT-LISTE-OUVRE-SUR-LA-CHAINE-F7): the
+-        // list drew its top, went down, then drew these rows a frame later.
+-        it('draws its rows around it at once, a few above', async () => {
++        it('shows it, a few rows above, once the list has its whole height', async () => {
+             await open(many[40].url);
+-            expect(scrolls).toEqual([[37 * 52, '3120px']]);
+-            expect(drawn).toEqual([{ start: 35, end: 41 }]);
++            expect(scrolls).toEqual([[37, '3120px']]);
+         });
+ 
+         it.each([
+diff --git a/libs/ui/components/src/lib/channel-list-container/all-channels-view/all-channels-view.component.ts b/libs/ui/components/src/lib/channel-list-container/all-channels-view/all-channels-view.component.ts
+index 8fd79f1e..af350f24 100644
+--- a/libs/ui/components/src/lib/channel-list-container/all-channels-view/all-channels-view.component.ts
++++ b/libs/ui/components/src/lib/channel-list-container/all-channels-view/all-channels-view.component.ts
+@@ -9,6 +9,7 @@ import {
+     ChangeDetectionStrategy,
+     Component,
+     computed,
++    DestroyRef,
+     inject,
+     Injector,
+     input,
+@@ -16,6 +17,7 @@ import {
+     signal,
+     viewChild,
+ } from '@angular/core';
++import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+ import { MatButtonModule } from '@angular/material/button';
+ import { MatDialog } from '@angular/material/dialog';
+ import { MatIconModule } from '@angular/material/icon';
+@@ -23,6 +25,7 @@ import { MatMenuModule } from '@angular/material/menu';
+ import { MatTooltipModule } from '@angular/material/tooltip';
+ import { TranslatePipe } from '@ngx-translate/core';
+ import { OnTouchPipe } from '@iptvnator/pipes';
++import { take } from 'rxjs';
+ import { EpgRuntimeBridgeService } from '@iptvnator/epg/data-access';
+ import { EpgPreferencesService, SettingsStore } from '@iptvnator/services';
+ import { resolveChannelEpgLookupKey } from '@iptvnator/m3u-state';
+@@ -32,7 +35,6 @@ import {
+     epgProviderClockMs,
+ } from '@iptvnator/shared/interfaces';
+ import { ChannelContextMenuComponent } from '../channel-context-menu/channel-context-menu.component';
+-import { openChannelListOnPlaying } from '../channel-list-opening';
+ import { AllChannelsSortService } from './all-channels-sort.service';
+ import {
+     PlaylistChannelSortMode,
+@@ -53,6 +55,9 @@ import {
+     MenuItemRadioDirective,
+ } from '../../menu-item-radio/menu-item-radio.directive';
+ 
++/** The rows kept above the playing one as the list opens on it. */
++const ROWS_ABOVE_PLAYING = 3;
++
+ @Component({
+     selector: 'app-all-channels-view',
+     templateUrl: './all-channels-view.component.html',
+@@ -188,19 +193,24 @@ export class AllChannelsViewComponent {
+ 
+     constructor() {
+         this.sort.restore();
++        // The list opens on the channel that plays: chosen among the tiles,
++        // it may stand thousands of rows down.
+         const injector = inject(Injector);
++        const destroyRef = inject(DestroyRef);
+         afterNextRender(() => {
+             const viewport = this.viewport();
+-            if (!viewport) return;
+-            openChannelListOnPlaying(
+-                viewport,
+-                {
+-                    playing: this.playingIndex(),
+-                    rows: this.filteredChannels().length,
+-                    rowHeight: this.itemSize(),
+-                },
+-                injector
+-            );
++            const first = this.playingIndex() - ROWS_ABOVE_PLAYING;
++            if (!viewport || first <= 0) return;
++            // The CDK measures the list a microtask after this render, and its
++            // whole height is drawn by the next one: a scroll asked for
++            // earlier goes nowhere.
++            viewport.renderedRangeStream
++                .pipe(take(1), takeUntilDestroyed(destroyRef))
++                .subscribe(() =>
++                    afterNextRender(() => viewport.scrollToIndex(first), {
++                        injector,
++                    })
++                );
+         });
      }
  
-     readonly visibleAlternatives = computed(() =>
+diff --git a/libs/workspace/dashboard/feature/src/lib/rails/dashboard-rail.component.spec.ts b/libs/workspace/dashboard/feature/src/lib/rails/dashboard-rail.component.spec.ts
+index 155be193..b179566e 100644
+--- a/libs/workspace/dashboard/feature/src/lib/rails/dashboard-rail.component.spec.ts
++++ b/libs/workspace/dashboard/feature/src/lib/rails/dashboard-rail.component.spec.ts
+@@ -18,10 +18,6 @@ import {
+     DashboardRailCard,
+     DashboardRailComponent,
+ } from './dashboard-rail.component';
+-import {
+-    type FakeResizeObserver,
+-    fakeResizeObserver,
+-} from './dashboard-rail.spec-helpers';
+ 
+ describe('DashboardRailComponent', () => {
+     const createComponent = async (stripCountryPrefix: boolean) => {
+@@ -739,20 +735,18 @@ describe('DashboardRailComponent', () => {
+             observed: Element[];
+             disconnect: jest.Mock;
+         }[];
+-        let sizes: FakeResizeObserver;
+-
+-        afterEach(() => {
+-            jest.restoreAllMocks();
+-        });
+ 
+         const installObservers = (available: boolean) => {
+             observers = [];
+-            sizes = fakeResizeObserver();
+             const scope = globalThis as unknown as {
+                 IntersectionObserver?: unknown;
+                 ResizeObserver: unknown;
+             };
+-            scope.ResizeObserver = sizes.ResizeObserver;
++            scope.ResizeObserver = class {
++                observe = jest.fn();
++                unobserve = jest.fn();
++                disconnect = jest.fn();
++            };
+             if (!available) {
+                 delete scope.IntersectionObserver;
+                 return;
+@@ -915,18 +909,23 @@ describe('DashboardRailComponent', () => {
+             ).querySelector<HTMLElement>('.rail__track') as HTMLElement;
+             const scrollTo = jest.fn();
+             track.scrollTo = scrollTo;
+-            // 5-ACCUEIL-RANGEE-DEBUT-1RE-IMAGE-F7: no frame ever runs here.
+-            // Two frames late, the new cards first showed where the old ones
+-            // had been left.
+-            jest.spyOn(window, 'requestAnimationFrame').mockReturnValue(0);
++            // The rail goes to its start two frames after its cards.
++            const settle = async () => {
++                for (let frame = 0; frame < 3; frame++) {
++                    await new Promise((resolve) =>
++                        requestAnimationFrame(resolve)
++                    );
++                }
++            };
+             const rerender = async (items: DashboardRailCard[]) => {
+                 fixture.componentRef.setInput('items', items);
+                 fixture.detectChanges();
+                 await fixture.whenStable();
++                await settle();
+             };
+ 
+             // A new rail is at its start already, or where a Back put it.
+-            sizes.layOut();
++            await settle();
+             expect(scrollTo).not.toHaveBeenCalled();
+             const observedAfterFirstRender = observers[0].observed.length;
+ 
+@@ -935,7 +934,6 @@ describe('DashboardRailComponent', () => {
+                 card({ id: 'a', contentType: 'live', nowPlayingProgress: 11 }),
+                 card({ id: 'b', contentType: 'live', nowPlayingProgress: 21 }),
+             ]);
+-            sizes.layOut();
+             expect(scrollTo).not.toHaveBeenCalled();
+             expect(observers[0].observed).toHaveLength(
+                 observedAfterFirstRender
+@@ -946,9 +944,6 @@ describe('DashboardRailComponent', () => {
+                 card({ id: 'b', contentType: 'live' }),
+                 card({ id: 'a', contentType: 'live' }),
+             ]);
+-            // Before its layout, the track would snap to the old first card.
+-            expect(scrollTo).not.toHaveBeenCalled();
+-            sizes.layOut();
+             expect(scrollTo).toHaveBeenCalledTimes(1);
+             expect(scrollTo).toHaveBeenCalledWith({
+                 left: 0,
+@@ -957,9 +952,6 @@ describe('DashboardRailComponent', () => {
+             expect(observers[0].observed.length).toBeGreaterThan(
+                 observedAfterFirstRender
+             );
+-            // Once: another size later leaves the rail where it is.
+-            sizes.resize();
+-            expect(scrollTo).toHaveBeenCalledTimes(1);
+ 
+             // The film watched moves to the front too, once back on the page:
+             // the rail stays where the Back holds it, its arrows up to date.
+@@ -977,7 +969,6 @@ describe('DashboardRailComponent', () => {
+                 card({ id: 'a', contentType: 'live' }),
+                 card({ id: 'b', contentType: 'live' }),
+             ]);
+-            sizes.layOut();
+             expect(scrollTo).toHaveBeenCalledTimes(1);
+             expect(fixture.componentInstance.canScrollRight()).toBe(true);
+         });
+diff --git a/libs/workspace/dashboard/feature/src/lib/rails/dashboard-rail.component.ts b/libs/workspace/dashboard/feature/src/lib/rails/dashboard-rail.component.ts
+index 56e81270..4904d88a 100644
+--- a/libs/workspace/dashboard/feature/src/lib/rails/dashboard-rail.component.ts
++++ b/libs/workspace/dashboard/feature/src/lib/rails/dashboard-rail.component.ts
+@@ -295,10 +295,10 @@ export class DashboardRailComponent implements AfterViewInit, OnDestroy {
+     private intersectionObserver?: IntersectionObserver;
+     private readonly visibleCardIds = new Set<string>();
+     private lastVisibleSignature: string | null = null;
+-    /** Its cards changed: the next notice of its size takes it to its start. */
+-    private startsOver = false;
++    private resetFrameId: number | null = null;
+     /** Last mouse, pen or touch press inside the track. */
+     private pointerPress: { timeStamp: number; touch: boolean } | null = null;
++    private settleFrameId: number | null = null;
+ 
+     /**
+      * Which cards the rail shows, in order. Hosts rebuild their card objects
+@@ -315,7 +315,7 @@ export class DashboardRailComponent implements AfterViewInit, OnDestroy {
+         effect(() => {
+             this.cardIds();
+             // A new rail is at its start already, or where a Back put it.
+-            if (this.hasShownCards) untracked(() => this.startOver());
++            if (this.hasShownCards) this.scheduleResetToStart();
+             this.hasShownCards = true;
+         });
+         // The rendered card set changed: watch the new elements. Reading the
+@@ -340,13 +340,16 @@ export class DashboardRailComponent implements AfterViewInit, OnDestroy {
+         // (4.67 of the Accueil's 29.4 ms, V, 18 Nov 2026). The observer's
+         // first notice reads the track once the browser has laid it out;
+         // the arrows stay hidden until a hover anyway.
+-        this.resizeObserver = new ResizeObserver(() => this.onTrackLaidOut());
++        this.resizeObserver = new ResizeObserver(() =>
++            this.updateScrollState()
++        );
+         this.resizeObserver.observe(track);
+     }
+ 
+     ngOnDestroy(): void {
+         this.resizeObserver?.disconnect();
+         this.intersectionObserver?.disconnect();
++        this.cancelPendingReset();
+     }
+ 
+     private observeCards(elements: readonly ElementRef<HTMLElement>[]): void {
+@@ -599,31 +602,31 @@ export class DashboardRailComponent implements AfterViewInit, OnDestroy {
+         );
+     }
+ 
+-    /**
+-     * New cards are shown from the rail's start. The observer, asked again,
+-     * answers once they are laid out and before they are painted: two frames
+-     * later, they first showed where the old ones had been left. Scrolled in
+-     * their own render, the track would stop at the card that used to be
+-     * first: until its next layout, Chromium snaps to the cards of the last.
+-     */
+-    private startOver(): void {
+-        const track = this.track().nativeElement;
+-        this.startsOver = true;
+-        // `observe` alone does nothing for an element already observed.
+-        this.resizeObserver?.unobserve(track);
+-        this.resizeObserver?.observe(track);
++    private scheduleResetToStart(): void {
++        this.cancelPendingReset();
++        this.resetFrameId = requestAnimationFrame(() => {
++            this.resetFrameId = null;
++            this.settleFrameId = requestAnimationFrame(() => {
++                this.settleFrameId = null;
++                if (!this.scrollMemory.holdsRail(this.testId())) {
++                    this.track().nativeElement.scrollTo({
++                        left: 0,
++                        behavior: 'auto',
++                    });
++                }
++                this.updateScrollState();
++            });
++        });
+     }
+ 
+-    private onTrackLaidOut(): void {
+-        if (this.startsOver) {
+-            this.startsOver = false;
+-            if (!this.scrollMemory.holdsRail(this.testId())) {
+-                this.track().nativeElement.scrollTo({
+-                    left: 0,
+-                    behavior: 'auto',
+-                });
+-            }
++    private cancelPendingReset(): void {
++        if (this.resetFrameId !== null) {
++            cancelAnimationFrame(this.resetFrameId);
++            this.resetFrameId = null;
++        }
++        if (this.settleFrameId !== null) {
++            cancelAnimationFrame(this.settleFrameId);
++            this.settleFrameId = null;
+         }
+-        this.updateScrollState();
+     }
+ }

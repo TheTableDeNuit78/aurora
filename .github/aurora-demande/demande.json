@@ -1,36 +1,88 @@
 {
- "source": "388e8e84f4073cc5039f1b49714798adac6095ce",
+ "source": "1b7f671fd4692170ea2efdabbad172afa58b6707",
  "lots": [
-  "f8",
-  "activite-apercu.json"
+  "f7",
+  "direct-liste.cjs"
  ],
- "base": "251926818c2966d6130ec29aa1e5a5440bad82fb",
- "copie": "f8",
+ "base": "e4c16c349b10a8df70a0fc116086118e1a28cc0a",
+ "copie": "f7",
  "verts": [],
  "fausses": [],
  "petits": {
   "verts": [
-   "apps/web/src/app/settings/settings-activity-section.component.spec.ts"
+   "libs/portal/xtream/feature/src/lib/portal-channels-list/portal-channels-list-gestures.spec.ts",
+   "libs/portal/xtream/feature/src/lib/portal-channels-list/portal-channels-list-scrollbar.spec.ts",
+   "libs/portal/xtream/feature/src/lib/portal-channels-list/portal-channels-list.component.spec.ts",
+   "libs/ui/components/src/lib/channel-list-container/all-channels-view/all-channels-view.component.spec.ts",
+   "libs/ui/components/src/lib/channel-list-container/channel-list-container.component.spec.ts"
   ],
   "fausses": [
    {
-    "id": "activite-apercu-1",
+    "id": "direct-liste-1",
     "specs": [
-     "apps/web/src/app/settings/settings-activity-section.component.spec.ts"
+     "libs/ui/components/src/lib/channel-list-container/all-channels-view/all-channels-view.component.spec.ts"
     ],
-    "tombe": "closes the import preview when the copy is switched off, so switching it back on never shows an old one",
-    "dit": "l’aperçu reste une fois la copie éteinte"
+    "tombe": "draws its rows around it at once, a few above",
+    "dit": "la cause, en M3U : la liste placée une image plus tard, ses lignes du haut dessinées d’abord"
+   },
+   {
+    "id": "direct-liste-2",
+    "specs": [
+     "libs/ui/components/src/lib/channel-list-container/all-channels-view/all-channels-view.component.spec.ts"
+    ],
+    "tombe": "draws its rows around it at once, a few above",
+    "dit": "la place demandée avant que la liste ait sa hauteur"
+   },
+   {
+    "id": "direct-liste-3",
+    "specs": [
+     "libs/ui/components/src/lib/channel-list-container/all-channels-view/all-channels-view.component.spec.ts"
+    ],
+    "tombe": "stays at its top when",
+    "dit": "une liste où rien ne joue quitte son haut"
+   },
+   {
+    "id": "direct-liste-4",
+    "specs": [
+     "libs/portal/xtream/feature/src/lib/portal-channels-list/portal-channels-list.component.spec.ts"
+    ],
+    "tombe": "born beside the channel that plays, draws its rows there at once",
+    "dit": "la cause, en Xtream : la liste née avec la chaîne reste en haut"
+   },
+   {
+    "id": "direct-liste-5",
+    "specs": [
+     "libs/portal/xtream/feature/src/lib/portal-channels-list/portal-channels-list.component.spec.ts"
+    ],
+    "tombe": "born beside the channel that plays, draws its rows there at once",
+    "dit": "« montre cette chaîne » ouvre trois lignes trop haut, puis bouge"
+   },
+   {
+    "id": "direct-liste-6",
+    "specs": [
+     "libs/portal/xtream/feature/src/lib/portal-channels-list/portal-channels-list.component.spec.ts"
+    ],
+    "tombe": "born beside the channel that plays, draws its rows there at once",
+    "dit": "les trois lignes au-dessus perdues"
    }
   ],
   "formes": [
-   "apps/web/src/app/settings/settings-activity-section.component.spec.ts",
-   "apps/web/src/app/settings/settings-activity-section.component.ts",
-   "libs/playlist/m3u/feature-player/src/lib/m3u-vod-detail/m3u-vod-detail.component.html",
-   "libs/playlist/m3u/feature-player/src/lib/m3u-vod-detail/m3u-vod-detail.component.spec.ts",
-   "libs/playlist/m3u/feature-player/src/lib/m3u-vod-detail/m3u-vod-detail.component.ts",
-   "libs/ui/playback/src/lib/playback-diagnostic-panel/playback-diagnostic-panel.component.html",
-   "libs/ui/playback/src/lib/playback-diagnostic-panel/playback-diagnostic-panel.component.spec.ts",
-   "libs/ui/playback/src/lib/playback-diagnostic-panel/playback-diagnostic-panel.component.ts"
+   "apps/electron-backend-e2e/src/aurora-home-star.e2e.ts",
+   "apps/electron-backend-e2e/src/aurora-live-lists-scrollbar.e2e.ts",
+   "apps/electron-backend-e2e/src/aurora-live-play-view.e2e.ts",
+   "libs/portal/catalog/feature/src/lib/category-content-view/catalog-list-place.ts",
+   "libs/portal/catalog/feature/src/lib/category-content-view/catalog-new-list-scroll.spec.ts",
+   "libs/portal/catalog/feature/src/lib/category-content-view/catalog-new-list-scroll.ts",
+   "libs/portal/catalog/feature/src/lib/category-content-view/testing/category-infinite-scroll.cases.ts",
+   "libs/portal/xtream/feature/src/lib/portal-channels-list/portal-channels-list.component.spec.ts",
+   "libs/portal/xtream/feature/src/lib/portal-channels-list/portal-channels-list.component.ts",
+   "libs/ui/components/src/index.ts",
+   "libs/ui/components/src/lib/channel-list-container/all-channels-view/all-channels-view.component.spec.ts",
+   "libs/ui/components/src/lib/channel-list-container/all-channels-view/all-channels-view.component.ts",
+   "libs/ui/components/src/lib/channel-list-container/channel-list-opening.ts",
+   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-rail.component.spec.ts",
+   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-rail.component.ts",
+   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-rail.spec-helpers.ts"
   ]
  }
 }
