@@ -1,57 +1,120 @@
 {
- "source": "bc895d33874669adde4cbb02d41b1deb349e8bf1",
+ "source": "eb8c7c29e29c46b2e9cafeb8112c78bf8e600ed5",
  "lots": [
-  "f6",
-  "petits.json"
+  "f7",
+  "categories.cjs",
+  "vue-episodes.cjs"
  ],
- "base": "11479bda900c731f553e4c000e3ff8af364967de",
- "copie": "f6",
+ "base": "96cfe2da0d10325c9e065db6c815d47e20b5db08",
+ "copie": "f7",
  "verts": [],
  "fausses": [],
  "petits": {
   "verts": [
-   "libs/portal/shared/ui/src/lib/components/unified-collection/unified-history-days-phone.spec.ts",
-   "libs/portal/shared/ui/src/lib/components/unified-collection/unified-history-days.component.spec.ts",
-   "libs/portal/shared/ui/src/lib/components/unified-collection/unified-history-days.spec.ts"
+   "libs/portal/xtream/feature/src/lib/category-management-dialog/category-management-dialog.component.spec.ts",
+   "libs/portal/xtream/feature/src/lib/new-titles/xtream-new-titles-page.component.spec.ts",
+   "libs/ui/components/src/lib/channel-list-container/groups-view/group-management-dialog/group-management-dialog.component.spec.ts",
+   "libs/ui/components/src/lib/channel-list-container/groups-view/group-management-dialog/group-management-dialog.look.spec.ts",
+   "libs/ui/components/src/lib/season-container/season-container.component.spec.ts"
   ],
   "fausses": [
    {
-    "id": "s1-lignes-muettes",
+    "id": "categories-1",
     "specs": [
-     "libs/portal/shared/ui/src/lib/components/unified-collection/unified-history-days.component.spec.ts"
+     "libs/portal/xtream/feature/src/lib/category-management-dialog/category-management-dialog.component.spec.ts"
     ],
-    "tombe": "at once when pressed; a channel asks nothing",
-    "dit": ""
+    "tombe": "those its list shows",
+    "dit": "la cause : tout dessiné d’un coup"
    },
    {
-    "id": "s2-cartes-muettes",
+    "id": "categories-2",
     "specs": [
-     "libs/portal/shared/ui/src/lib/components/unified-collection/unified-history-days.component.spec.ts"
+     "libs/portal/xtream/feature/src/lib/category-management-dialog/category-management-dialog.component.spec.ts"
     ],
-    "tombe": "at once when pressed; a channel asks nothing",
-    "dit": ""
+    "tombe": "those its list shows",
+    "dit": "le lot avant l’image"
    },
    {
-    "id": "s3-appui-pas-presse",
+    "id": "categories-3",
     "specs": [
-     "libs/portal/shared/ui/src/lib/components/unified-collection/unified-history-days.component.spec.ts"
+     "libs/portal/xtream/feature/src/lib/category-management-dialog/category-management-dialog.component.spec.ts"
     ],
-    "tombe": "at once when pressed; a channel asks nothing",
-    "dit": ""
+    "tombe": "a search finds one",
+    "dit": "une recherche perd les lignes déjà là"
    },
    {
-    "id": "s4-chaine-notee",
+    "id": "categories-4",
     "specs": [
-     "libs/portal/shared/ui/src/lib/components/unified-collection/unified-history-days.component.spec.ts"
+     "libs/portal/xtream/feature/src/lib/category-management-dialog/category-management-dialog.component.spec.ts"
     ],
-    "tombe": "at once when pressed; a channel asks nothing",
-    "dit": ""
+    "tombe": "a search finds one",
+    "dit": "la liste rendue entière redessine tout"
+   },
+   {
+    "id": "categories-5",
+    "specs": [
+     "libs/portal/xtream/feature/src/lib/category-management-dialog/category-management-dialog.component.spec.ts"
+    ],
+    "tombe": "those its list shows",
+    "dit": "l’ascenseur ment"
+   },
+   {
+    "id": "categories-6",
+    "specs": [
+     "libs/portal/xtream/feature/src/lib/category-management-dialog/category-management-dialog.component.spec.ts"
+    ],
+    "tombe": "on the TV",
+    "dit": "la télé touchée"
+   },
+   {
+    "id": "categories-7",
+    "specs": [
+     "libs/portal/xtream/feature/src/lib/category-management-dialog/category-management-dialog.component.spec.ts"
+    ],
+    "tombe": "knows the sizes",
+    "dit": "la hauteur changée dans la feuille seule"
+   },
+   {
+    "id": "categories-8",
+    "specs": [
+     "libs/ui/components/src/lib/channel-list-container/groups-view/group-management-dialog/group-management-dialog.component.spec.ts"
+    ],
+    "tombe": "builds the rows its list shows first",
+    "dit": "les groupes M3U : tout dessiné d’un coup"
+   },
+   {
+    "id": "vue-episodes-1",
+    "specs": [
+     "libs/ui/components/src/lib/season-container/season-container.component.spec.ts"
+    ],
+    "tombe": "turns the episodes within the click",
+    "dit": "la vue change après une attente"
+   },
+   {
+    "id": "vue-episodes-2",
+    "specs": [
+     "libs/ui/components/src/lib/season-container/season-container.component.spec.ts"
+    ],
+    "tombe": "turns the episodes within the click",
+    "dit": "le bouton ne fait plus rien"
    }
   ],
   "formes": [
-   "libs/portal/shared/ui/src/lib/components/unified-collection/unified-history-days.component.html",
-   "libs/portal/shared/ui/src/lib/components/unified-collection/unified-history-days.component.spec.ts",
-   "libs/portal/shared/ui/src/lib/components/unified-collection/unified-history-days.component.ts"
+   "libs/portal/xtream/feature/src/lib/category-management-dialog/category-management-dialog.component.html",
+   "libs/portal/xtream/feature/src/lib/category-management-dialog/category-management-dialog.component.scss",
+   "libs/portal/xtream/feature/src/lib/category-management-dialog/category-management-dialog.component.spec.ts",
+   "libs/portal/xtream/feature/src/lib/category-management-dialog/category-management-dialog.component.ts",
+   "libs/portal/xtream/feature/src/lib/category-management-dialog/category-tag-groups.ts",
+   "libs/portal/xtream/feature/src/lib/new-titles/new-titles-first-cards.ts",
+   "libs/ui/components/src/index.ts",
+   "libs/ui/components/src/lib/channel-list-container/groups-view/group-management-dialog/group-management-dialog.component.html",
+   "libs/ui/components/src/lib/channel-list-container/groups-view/group-management-dialog/group-management-dialog.component.scss",
+   "libs/ui/components/src/lib/channel-list-container/groups-view/group-management-dialog/group-management-dialog.component.spec.ts",
+   "libs/ui/components/src/lib/channel-list-container/groups-view/group-management-dialog/group-management-dialog.component.ts",
+   "libs/ui/components/src/lib/check-list/after-the-image.ts",
+   "libs/ui/components/src/lib/check-list/check-list-first-rows.ts",
+   "libs/ui/components/src/lib/season-container/season-container.component.spec.ts",
+   "libs/ui/styles/_check-list.scss"
   ]
  }
 }

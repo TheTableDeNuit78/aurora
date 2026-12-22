@@ -1,0 +1,13 @@
+diff --git a/libs/ui/components/src/lib/check-list/check-list-first-rows.ts b/libs/ui/components/src/lib/check-list/check-list-first-rows.ts
+index ecbdfb20..67ad73ec 100644
+--- a/libs/ui/components/src/lib/check-list/check-list-first-rows.ts
++++ b/libs/ui/components/src/lib/check-list/check-list-first-rows.ts
+@@ -65,7 +65,7 @@ export function checkListFirstRows(total: Signal<number>): CheckListFirstRows {
+         built,
+         room: computed(() => {
+             const waiting = total() - built();
+-            return waiting > 0 ? `${waiting * row}px` : null;
++            return waiting > 1e9 ? `${waiting * row}px` : null;
+         }),
+     };
+ }

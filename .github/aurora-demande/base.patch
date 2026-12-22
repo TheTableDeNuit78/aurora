@@ -1,189 +1,544 @@
-diff --git a/libs/portal/shared/ui/src/lib/components/unified-collection/unified-history-days.component.html b/libs/portal/shared/ui/src/lib/components/unified-collection/unified-history-days.component.html
-index 6a3f5ad2..5cec7fa2 100644
---- a/libs/portal/shared/ui/src/lib/components/unified-collection/unified-history-days.component.html
-+++ b/libs/portal/shared/ui/src/lib/components/unified-collection/unified-history-days.component.html
-@@ -74,8 +74,6 @@
-                         [attr.title]="card.item.name"
-                         (click)="resume(card)"
-                         (keydown.enter)="onResumeKey($event, card)"
--                        appSheetPrefetch
--                        (sheetPrefetch)="prefetch(card.item, $event.urgent)"
-                     >
-                         <span
-                             class="hist-poster hist-resume__poster"
-@@ -184,11 +182,6 @@
-                                 class="hist-main"
-                                 [disabled]="unavailable"
-                                 (click)="open(item)"
--                                appSheetPrefetch
--                                [sheetPrefetchOff]="
--                                    unavailable || item.contentType === 'live'
--                                "
--                                (sheetPrefetch)="prefetch(item, $event.urgent)"
-                             >
-                                 <span
-                                     class="hist-poster"
-diff --git a/libs/portal/shared/ui/src/lib/components/unified-collection/unified-history-days.component.spec.ts b/libs/portal/shared/ui/src/lib/components/unified-collection/unified-history-days.component.spec.ts
-index fa47c634..045d72e2 100644
---- a/libs/portal/shared/ui/src/lib/components/unified-collection/unified-history-days.component.spec.ts
-+++ b/libs/portal/shared/ui/src/lib/components/unified-collection/unified-history-days.component.spec.ts
-@@ -11,10 +11,8 @@ import {
- } from '@iptvnator/shared/interfaces';
- import {
-     PORTAL_PLAYBACK_POSITIONS,
--    PORTAL_SHEET_PREFETCH,
-     UnifiedCollectionItem,
- } from '@iptvnator/portal/shared/util';
--import { SheetPrefetchWait } from '@iptvnator/ui/components';
- import { ContentCardCategoryNames } from '../content-card/content-card-category-names';
- import {
-     historyEmptyView,
-@@ -500,7 +498,6 @@ describe('UnifiedHistoryDaysComponent — « Reprendre »', () => {
-         async (playlistId: string): Promise<PlaybackPositionData[]> =>
-             positionsByAccount[playlistId] ?? []
-     );
--    const askSheet = jest.fn();
+diff --git a/libs/portal/xtream/feature/src/lib/category-management-dialog/category-management-dialog.component.html b/libs/portal/xtream/feature/src/lib/category-management-dialog/category-management-dialog.component.html
+index 0f5354ac..14cbe1ab 100644
+--- a/libs/portal/xtream/feature/src/lib/category-management-dialog/category-management-dialog.component.html
++++ b/libs/portal/xtream/feature/src/lib/category-management-dialog/category-management-dialog.component.html
+@@ -101,7 +101,7 @@
+             }
  
-     const ALIEN = row('Alien', 'movie', at(50), { xtreamId: 1 });
-     const DARK = row('Dark', 'series', at(40), { xtreamId: 900 });
-@@ -530,12 +527,7 @@ describe('UnifiedHistoryDaysComponent — « Reprendre »', () => {
-                 provide: PORTAL_PLAYBACK_POSITIONS,
-                 useValue: { getAllPlaybackPositions: read },
-             },
--            {
--                provide: PORTAL_SHEET_PREFETCH,
--                useValue: { prefetch: askSheet },
--            },
-         ]);
--        askSheet.mockReset();
-     });
+             <div class="categories-list">
+-                @for (group of drawn(); track group.tag) {
++                @for (group of groups(); track group.tag) {
+                     <div class="category-tag-group">
+                         @if (grouped()) {
+                             <div
+@@ -143,7 +143,7 @@
+                                 }
+                             </div>
+                         }
+-                        @for (category of group.rows; track category.id) {
++                        @for (category of group.items; track category.id) {
+                             <div
+                                 class="category-item"
+                                 [attr.data-category-id]="category.xtream_id"
+@@ -203,9 +203,6 @@
+                         }
+                     </div>
+                 }
+-                @if (firstRows.room(); as room) {
+-                    <div class="rows-to-come" [style.height]="room"></div>
+-                }
+             </div>
+             @if (saveFailureKey(); as key) {
+                 <!-- Above « Save », until the next try: a snack-bar sat on
+diff --git a/libs/portal/xtream/feature/src/lib/category-management-dialog/category-management-dialog.component.scss b/libs/portal/xtream/feature/src/lib/category-management-dialog/category-management-dialog.component.scss
+index 18151d8d..385bdb0b 100644
+--- a/libs/portal/xtream/feature/src/lib/category-management-dialog/category-management-dialog.component.scss
++++ b/libs/portal/xtream/feature/src/lib/category-management-dialog/category-management-dialog.component.scss
+@@ -112,10 +112,6 @@
+     @include check-list.list;
+ }
  
-     /** Lets the positions' read end and the page draw what it brought. */
-@@ -735,56 +727,6 @@ describe('UnifiedHistoryDaysComponent — « Reprendre »', () => {
-         expect(opened).toHaveBeenCalledTimes(2);
-     });
- 
--    // 5-HISTORIQUE-FICHE-DES-LE-SURVOL-F6 (C145 d2): the rows by day asked
--    // nothing before the click, when every other card of the app did.
--    it('asks a row’s or a card’s sheet after 0.15 s of hover, at once when pressed; a channel asks nothing', async () => {
--        const host = await render({ items: [ALIEN, DARK, TF1] });
--        const card = host.querySelector('.hist-resume__card') as HTMLElement;
--        const [alien, dark, tf1] =
--            host.querySelectorAll<HTMLElement>('.hist-main');
--        const press = (element: HTMLElement) =>
--            element.dispatchEvent(
--                Object.assign(new MouseEvent('pointerdown', { button: 0 }), {
--                    isPrimary: true,
--                })
--            );
--        const film = expect.objectContaining({
--            kind: 'vod',
--            id: 1,
--            playlistId: 'p1',
--        });
--        const series = expect.objectContaining({
--            kind: 'series',
--            id: 900,
--            playlistId: 'p1',
--        });
--        jest.useFakeTimers();
--        try {
--            card.dispatchEvent(new Event('pointerenter'));
--            jest.advanceTimersByTime(149);
--            expect(askSheet).not.toHaveBeenCalled();
--            jest.advanceTimersByTime(1);
--            expect(askSheet.mock.calls).toEqual([[film, false]]);
+-.rows-to-come {
+-    @include check-list.rows-to-come;
+-}
 -
--            alien.dispatchEvent(new Event('pointerenter'));
--            jest.advanceTimersByTime(150);
--            press(dark);
--            const wait = TestBed.inject(SheetPrefetchWait);
--            const pressedAt = wait.lastPress();
--            tf1.dispatchEvent(new Event('pointerenter'));
--            jest.advanceTimersByTime(150);
--            press(tf1);
--            expect(askSheet.mock.calls.slice(1)).toEqual([
--                [film, false],
--                [series, true],
+ .category-tag-group + .category-tag-group {
+     margin-top: 6px;
+     padding-top: 6px;
+diff --git a/libs/portal/xtream/feature/src/lib/category-management-dialog/category-management-dialog.component.spec.ts b/libs/portal/xtream/feature/src/lib/category-management-dialog/category-management-dialog.component.spec.ts
+index 3eaedab8..a61cb448 100644
+--- a/libs/portal/xtream/feature/src/lib/category-management-dialog/category-management-dialog.component.spec.ts
++++ b/libs/portal/xtream/feature/src/lib/category-management-dialog/category-management-dialog.component.spec.ts
+@@ -1,5 +1,3 @@
+-import { readFileSync } from 'node:fs';
+-import { resolve } from 'node:path';
+ import { signal } from '@angular/core';
+ import { ComponentFixture, TestBed } from '@angular/core/testing';
+ import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
+@@ -16,7 +14,6 @@ import {
+     XCategoryFromDb,
+ } from '@iptvnator/services';
+ import { XtreamDeferredCatalogRestoreService } from '@iptvnator/services/xtream-catalog-restore';
+-import { CHECK_LIST_SIZES } from '@iptvnator/ui/components';
+ import {
+     CategoryManagementDialogComponent,
+     CategoryManagementDialogData,
+@@ -884,165 +881,4 @@ describe('CategoryManagementDialogComponent', () => {
+             expect(selectedIds()).toEqual([11, 13]);
+         }
+     );
+-
+-    // 5-CATEGORIES-F7 — the lock of the cause: the window built every row, 369
+-    // on Hugo's Live TV, before its first image.
+-    describe('the rows it builds first (5-CATEGORIES-F7)', () => {
+-        /** A window 750 px high: its list shows 420 px of rows. */
+-        const SHOWN = 15;
+-        const height = window.innerHeight;
+-        let frames: FrameRequestCallback[];
+-
+-        beforeEach(() => {
+-            TestBed.resetTestingModule();
+-            frames = [];
+-            jest.spyOn(window, 'requestAnimationFrame').mockImplementation(
+-                (callback) => frames.push(callback)
+-            );
+-            setHeight(750);
+-            // 40 « FR », then 20 « EN ».
+-            dataSource.getAllCategories.mockResolvedValue(
+-                Array.from({ length: 60 }, (_, index) => ({
+-                    id: index + 1,
+-                    xtream_id: index + 1001,
+-                    name: `${index < 40 ? 'FR' : 'EN'} | Titre ${index + 1}`,
+-                    hidden: false,
+-                    playlist_id: 'mock-playlist',
+-                    type: 'live',
+-                }))
+-            );
+-        });
+-
+-        afterEach(() => {
+-            jest.restoreAllMocks();
+-            setHeight(height);
+-            document.documentElement.classList.remove('tv-shell');
+-        });
+-
+-        function setHeight(value: number): void {
+-            Object.defineProperty(window, 'innerHeight', {
+-                configurable: true,
+-                writable: true,
+-                value,
+-            });
+-        }
+-
+-        /** The rows of each group, always its first ones; and the room kept. */
+-        function built(): [string, number][] {
+-            fixture.detectChanges();
+-            const groups: HTMLElement[] = Array.from(
+-                fixture.nativeElement.querySelectorAll('.category-tag-group')
+-            );
+-            return groups.map((group) => {
+-                const names = Array.from(
+-                    group.querySelectorAll('.category-name'),
+-                    (name) => name.textContent
+-                );
+-                const tag = group.querySelector('strong')?.textContent ?? '';
+-                expect(names).toEqual(
+-                    component
+-                        .filteredCategories()
+-                        .map((category) => category.name)
+-                        .filter((name) => name.startsWith(tag))
+-                        .slice(0, names.length)
+-                );
+-                return [tag, names.length];
+-            });
+-        }
+-        const room = () =>
+-            fixture.nativeElement.querySelector('.rows-to-come')?.style.height;
+-
+-        /** The frame's callbacks, which run before the image is drawn. */
+-        function runFrame(): void {
+-            frames.splice(0).forEach((frame) => frame(0));
+-        }
+-        async function drawImage(): Promise<void> {
+-            runFrame();
+-            await new Promise((done) => setTimeout(done, 0));
+-            fixture.detectChanges();
+-        }
+-
+-        it('those its list shows, then the others a few at a time, each lot after an image, under heads that tell the whole group', async () => {
+-            await createDialog(true);
+-            expect(built()).toEqual([['FR', SHOWN]]);
+-            expect(
+-                fixture.nativeElement.querySelector('.category-tag-count')
+-                    .textContent
+-            ).toBe('40/40');
+-            // The scroll bar is already that of the whole list.
+-            expect(room()).toBe(`${(60 - SHOWN) * 29.5}px`);
+-
+-            runFrame();
+-            expect(built()).toEqual([['FR', SHOWN]]);
+-            await drawImage();
+-            expect(built()).toEqual([['FR', SHOWN + 24]]);
+-            // A box checked meanwhile does not start them again.
+-            component.toggleCategory(component.categories()[0]);
+-            expect(built()).toEqual([['FR', SHOWN + 24]]);
+-            await drawImage();
+-            expect(built()).toEqual([
+-                ['FR', 40],
+-                ['EN', 20],
 -            ]);
--            // Nor is a channel pressed noted as a sheet about to open.
--            expect(wait.lastPress()).toBe(pressedAt);
+-            expect(room()).toBeUndefined();
+-            await drawImage();
+-            expect(frames).toEqual([]);
+-        });
+-
+-        it('« None » and the save take the ones not built yet too', async () => {
+-            await createDialog(true);
+-            component.deselectAll();
+-            await component.save();
+-            expect(db.updateCategoryVisibility.mock.calls).toEqual([
+-                [
+-                    Array.from({ length: 60 }, (_, index) => index + 1),
+-                    true,
+-                    true,
+-                ],
+-            ]);
+-        });
+-
+-        it('a search finds one not built yet; the whole list back starts with as many rows as the search showed', async () => {
+-            await createDialog(true);
+-            component.search('Titre 60');
+-            expect(built()).toEqual([['', 1]]);
+-            expect(room()).toBeUndefined();
+-            component.clearSearch();
+-            expect(built()).toEqual([['FR', SHOWN]]);
+-            await drawImage();
+-            await drawImage();
+-            // Shorter, it keeps the rows it has; longer again, those stay: a
+-            // list scrolled down to them shows no hole.
+-            component.search('FR');
+-            expect(built()).toEqual([['FR', 40]]);
+-            component.clearSearch();
+-            expect(built()).toEqual([['FR', 40]]);
+-            expect(room()).toBe(`${20 * 29.5}px`);
+-        });
+-
+-        it('all of them at once on the TV', async () => {
+-            document.documentElement.classList.add('tv-shell');
+-            await createDialog(true);
+-            expect(built()).toEqual([
+-                ['FR', 40],
+-                ['EN', 20],
+-            ]);
+-        });
+-
+-        it('knows the sizes the sheet gives a row and the list', () => {
+-            const sheet = readFileSync(
+-                resolve(
+-                    __dirname,
+-                    '../../../../../../ui/styles/_check-list.scss'
+-                ),
+-                'utf8'
+-            ).replace(/\s+/g, ' ');
+-            const { row, list } = CHECK_LIST_SIZES;
+-            expect(sheet).toContain(`max-height: ${Math.round(list * 100)}vh;`);
+-            expect(sheet).toContain(
+-                'padding: 5px 7px; border-radius: 9px; color: var(--app-muted-color, #9494a4); font-size: 13px; line-height: 1.5;'
+-            );
+-            expect(row).toBe(29.5);
+-        });
+-    });
+ });
+diff --git a/libs/portal/xtream/feature/src/lib/category-management-dialog/category-management-dialog.component.ts b/libs/portal/xtream/feature/src/lib/category-management-dialog/category-management-dialog.component.ts
+index 53f9392e..4aba4293 100644
+--- a/libs/portal/xtream/feature/src/lib/category-management-dialog/category-management-dialog.component.ts
++++ b/libs/portal/xtream/feature/src/lib/category-management-dialog/category-management-dialog.component.ts
+@@ -39,7 +39,6 @@ import {
+     type XtreamCategoryLanguageExceptions,
+ } from '@iptvnator/shared/interfaces/xtream-category-language-exceptions';
+ import {
+-    checkListFirstRows,
+     DialogFooterDirective,
+     DialogShellComponent,
+ } from '@iptvnator/ui/components';
+@@ -51,11 +50,7 @@ import {
+     visibilityChange,
+     type CategoryWithSelection,
+ } from './category-pc-list';
+-import {
+-    firstOfGroups,
+-    groupByTag,
+-    type CategoryTagGroup,
+-} from './category-tag-groups';
++import { groupByTag, type CategoryTagGroup } from './category-tag-groups';
+ 
+ export interface CategoryManagementDialogData {
+     playlistId: string;
+@@ -123,14 +118,6 @@ export class CategoryManagementDialogComponent implements OnInit {
+     readonly grouped = computed(() =>
+         this.groups().some((group) => group.tag !== null)
+     );
+-    /** How many rows are built, whatever their group. */
+-    readonly firstRows = checkListFirstRows(
+-        computed(() => this.filteredCategories().length)
+-    );
+-    /** The rows built now, each under its whole group. */
+-    readonly drawn = computed(() =>
+-        firstOfGroups(this.groups(), this.firstRows.built())
+-    );
+ 
+     readonly selectedCount = computed(
+         () => this.categories().filter((c) => c.selected).length
+@@ -290,8 +277,14 @@ export class CategoryManagementDialogComponent implements OnInit {
+     }
+ 
+     private getDbType(): 'live' | 'movies' | 'series' {
+-        const { contentType } = this.data;
+-        return contentType === 'vod' ? 'movies' : contentType;
++        switch (this.data.contentType) {
++            case 'live':
++                return 'live';
++            case 'vod':
++                return 'movies';
++            case 'series':
++                return 'series';
++        }
+     }
+ 
+     toggleCategory(category: CategoryWithSelection): void {
+diff --git a/libs/portal/xtream/feature/src/lib/category-management-dialog/category-tag-groups.ts b/libs/portal/xtream/feature/src/lib/category-management-dialog/category-tag-groups.ts
+index 131ddca5..e2ac4959 100644
+--- a/libs/portal/xtream/feature/src/lib/category-management-dialog/category-tag-groups.ts
++++ b/libs/portal/xtream/feature/src/lib/category-management-dialog/category-tag-groups.ts
+@@ -45,23 +45,3 @@ export function groupByTag<T extends { name: string }>(
+                 b.items.length - a.items.length
+         );
+ }
+-
+-/** A group as drawn: its head tells the whole of it, `rows` those built. */
+-export interface CategoryGroupRows<T> extends CategoryTagGroup<T> {
+-    readonly rows: readonly T[];
+-}
+-
+-/** The first `count` rows of the list, each under its whole group. */
+-export function firstOfGroups<T>(
+-    groups: readonly CategoryTagGroup<T>[],
+-    count: number
+-): CategoryGroupRows<T>[] {
+-    const drawn: CategoryGroupRows<T>[] = [];
+-    let left = count;
+-    for (const group of groups) {
+-        if (left <= 0) break;
+-        drawn.push({ ...group, rows: group.items.slice(0, left) });
+-        left -= group.items.length;
+-    }
+-    return drawn;
+-}
+diff --git a/libs/portal/xtream/feature/src/lib/new-titles/new-titles-first-cards.ts b/libs/portal/xtream/feature/src/lib/new-titles/new-titles-first-cards.ts
+index e7c616bc..411a946b 100644
+--- a/libs/portal/xtream/feature/src/lib/new-titles/new-titles-first-cards.ts
++++ b/libs/portal/xtream/feature/src/lib/new-titles/new-titles-first-cards.ts
+@@ -7,7 +7,6 @@ import {
+     linkedSignal,
+     type Signal,
+ } from '@angular/core';
+-import { afterTheImage } from '@iptvnator/ui/components';
+ import type { XtreamNewTitleCard } from './xtream-new-titles-load';
+ 
+ type Titles = Signal<readonly XtreamNewTitleCard[]>;
+@@ -93,6 +92,28 @@ function oneLotMore(
+         : { movies, series: Math.min(all.series, series + NEW_TITLES_LOT) };
+ }
+ 
++/**
++ * Runs `run` once the image under way is drawn and the page is idle: a frame's
++ * own callback runs before it is drawn, the task after it once it is.
++ */
++function afterTheImage(view: Window, run: () => void): () => void {
++    let timer = 0;
++    let idle = 0;
++    const frame = view.requestAnimationFrame(() => {
++        timer = view.setTimeout(() => {
++            // Safari has none.
++            if (typeof view.requestIdleCallback === 'function') {
++                idle = view.requestIdleCallback(run, { timeout: 200 });
++            } else run();
++        });
++    });
++    return () => {
++        view.cancelAnimationFrame(frame);
++        view.clearTimeout(timer);
++        if (idle) view.cancelIdleCallback(idle);
++    };
++}
++
+ /**
+  * 5-NOUVEAUTES-F7: the page builds the cards its window shows, then the others
+  * a few at a time, each lot after an image and once the page is idle: a click
+diff --git a/libs/ui/components/src/index.ts b/libs/ui/components/src/index.ts
+index e1e4d8b7..2b63afac 100644
+--- a/libs/ui/components/src/index.ts
++++ b/libs/ui/components/src/index.ts
+@@ -69,8 +69,6 @@ export * from './lib/detail-ui/vod-more-menu.model';
+ export * from './lib/detail-ui/vod-disk-actions.service';
+ export * from './lib/detail-ui/series-hero.state';
+ export * from './lib/detail-ui/hero-trailer-backdrop.component';
+-export * from './lib/check-list/after-the-image';
+-export * from './lib/check-list/check-list-first-rows';
+ export * from './lib/dialog-shell/dialog-shell.component';
+ export * from './lib/dialog-shell/dialog-shell.directives';
+ export * from './lib/dialog-shell/dialog-size';
+diff --git a/libs/ui/components/src/lib/channel-list-container/groups-view/group-management-dialog/group-management-dialog.component.html b/libs/ui/components/src/lib/channel-list-container/groups-view/group-management-dialog/group-management-dialog.component.html
+index 491ffad3..7dd6ea26 100644
+--- a/libs/ui/components/src/lib/channel-list-container/groups-view/group-management-dialog/group-management-dialog.component.html
++++ b/libs/ui/components/src/lib/channel-list-container/groups-view/group-management-dialog/group-management-dialog.component.html
+@@ -73,7 +73,7 @@
+         </p>
+ 
+         <div class="groups-list">
+-            @for (group of drawn(); track group.key) {
++            @for (group of filteredGroups(); track group.key) {
+                 <div class="group-item" (click)="toggleGroup(group)">
+                     <mat-checkbox
+                         [checked]="group.selected"
+@@ -97,9 +97,6 @@
+                     {{ 'CHANNELS.GROUP_MANAGEMENT.NO_RESULTS' | translate }}
+                 </div>
+             }
+-            @if (firstRows.room(); as room) {
+-                <div class="rows-to-come" [style.height]="room"></div>
+-            }
+         </div>
+     </div>
+     <div appDialogFooter>
+diff --git a/libs/ui/components/src/lib/channel-list-container/groups-view/group-management-dialog/group-management-dialog.component.scss b/libs/ui/components/src/lib/channel-list-container/groups-view/group-management-dialog/group-management-dialog.component.scss
+index 2fe16de4..ec902ee8 100644
+--- a/libs/ui/components/src/lib/channel-list-container/groups-view/group-management-dialog/group-management-dialog.component.scss
++++ b/libs/ui/components/src/lib/channel-list-container/groups-view/group-management-dialog/group-management-dialog.component.scss
+@@ -44,10 +44,6 @@
+     @include check-list.list;
+ }
+ 
+-.rows-to-come {
+-    @include check-list.rows-to-come;
+-}
+-
+ .group-item {
+     @include check-list.row;
+ }
+diff --git a/libs/ui/components/src/lib/channel-list-container/groups-view/group-management-dialog/group-management-dialog.component.spec.ts b/libs/ui/components/src/lib/channel-list-container/groups-view/group-management-dialog/group-management-dialog.component.spec.ts
+index ebdfaf01..05d774b1 100644
+--- a/libs/ui/components/src/lib/channel-list-container/groups-view/group-management-dialog/group-management-dialog.component.spec.ts
++++ b/libs/ui/components/src/lib/channel-list-container/groups-view/group-management-dialog/group-management-dialog.component.spec.ts
+@@ -85,54 +85,6 @@ describe('GroupManagementDialogComponent', () => {
+         });
+     });
+ 
+-    // 5-CATEGORIES-F7: the box of the categories has the whole of it
+-    // (`category-management-dialog.component.spec.ts`).
+-    it('builds the rows its list shows first, the others after the image; « Rien » takes them all', async () => {
+-        const height = window.innerHeight;
+-        const setHeight = (value: number) =>
+-            Object.defineProperty(window, 'innerHeight', {
+-                configurable: true,
+-                writable: true,
+-                value,
+-            });
+-        const frames: FrameRequestCallback[] = [];
+-        const frame = jest
+-            .spyOn(window, 'requestAnimationFrame')
+-            .mockImplementation((callback) => frames.push(callback));
+-        setHeight(500);
+-        try {
+-            const keys = Array.from({ length: 30 }, (_, i) => `Groupe ${i}`);
+-            const fixture = await create({
+-                groups: keys.map((key) => ({ key, count: 1 })),
+-                hiddenGroupTitles: [],
+-            });
+-            const box = fixture.nativeElement as HTMLElement;
+-            const built = () =>
+-                Array.from(box.querySelectorAll('.group-name'), (name) =>
+-                    name.textContent?.trim()
+-                );
+-            const room = () =>
+-                box.querySelector<HTMLElement>('.rows-to-come')?.style.height;
+-            expect(built()).toEqual(keys.slice(0, 10));
+-            expect(room()).toBe('590px');
+-
+-            fixture.componentInstance.deselectAll();
+-            fixture.componentInstance.save();
+-            expect(dialogRef.close).toHaveBeenCalledWith({
+-                hiddenGroupTitles: keys,
+-            });
+-
+-            frames.splice(0).forEach((callback) => callback(0));
+-            await new Promise((done) => setTimeout(done, 0));
+-            fixture.detectChanges();
+-            expect(built()).toEqual(keys);
+-            expect(room()).toBeUndefined();
 -        } finally {
--            jest.useRealTimers();
+-            frame.mockRestore();
+-            setHeight(height);
 -        }
 -    });
 -
-     it('draws a thin bar on a started row only', async () => {
-         const host = await render({ items: [ALIEN, DARK, TF1, BLADE] });
-         const rows = host.querySelectorAll('.hist-row');
-diff --git a/libs/portal/shared/ui/src/lib/components/unified-collection/unified-history-days.component.ts b/libs/portal/shared/ui/src/lib/components/unified-collection/unified-history-days.component.ts
-index b76cd635..08446b0c 100644
---- a/libs/portal/shared/ui/src/lib/components/unified-collection/unified-history-days.component.ts
-+++ b/libs/portal/shared/ui/src/lib/components/unified-collection/unified-history-days.component.ts
-@@ -24,16 +24,11 @@ import {
- } from '@iptvnator/shared/interfaces';
- import {
-     PORTAL_PLAYBACK_POSITIONS,
--    PORTAL_SHEET_PREFETCH,
-     PortalPlaybackPositions,
-     RemainingTimeLabel,
-     UnifiedCollectionItem,
- } from '@iptvnator/portal/shared/util';
--import {
--    posterInitials,
--    PosterTwins,
--    SheetPrefetchDirective,
--} from '@iptvnator/ui/components';
-+import { posterInitials, PosterTwins } from '@iptvnator/ui/components';
- import {
-     ContentCardCategoryNames,
-     shownCardName,
-@@ -44,7 +39,6 @@ import {
- } from '../grid-list/grid-poster-artwork';
- import { PosterDrawnDirective } from '../grid-list/poster-drawn.directive';
- import { FavoritesEmptyPill } from './unified-collection-favorites-empty';
--import { prefetchCollectionSheet } from './unified-collection-prefetch';
- import { collectionItemHolds } from './unified-collection-search';
- import { groupHistoryByDay, historyRowTime } from './unified-history-days';
- import {
-@@ -148,13 +142,7 @@ export function historyEmptyView(options: {
-         './unified-history-days-phone.scss',
-     ],
-     changeDetection: ChangeDetectionStrategy.OnPush,
--    imports: [
--        MatIconModule,
--        MatTooltip,
--        PosterDrawnDirective,
--        SheetPrefetchDirective,
--        TranslatePipe,
--    ],
-+    imports: [MatIconModule, MatTooltip, PosterDrawnDirective, TranslatePipe],
- })
- export class UnifiedHistoryDaysComponent {
-     /** The rows of the pill on, every account's or this one's. */
-@@ -178,9 +166,6 @@ export class UnifiedHistoryDaysComponent {
-     private readonly translate = inject(TranslateService);
-     private readonly tmdbPosters = inject(TmdbCardPostersService);
-     private readonly cardNames = inject(ContentCardCategoryNames);
--    private readonly sheetPrefetch = inject(PORTAL_SHEET_PREFETCH, {
--        optional: true,
--    });
-     /** The pictures that broke: the next address is drawn, then initials. */
-     protected readonly artwork = new GridPosterArtwork(inject(PosterTwins));
-     private readonly language = toSignal(
-@@ -363,15 +348,6 @@ export class UnifiedHistoryDaysComponent {
-         }
-     }
+     it('asks for the field first, then the ticks, under no icon', async () => {
+         const fixture = await create({ groups, hiddenGroupTitles: ['News'] });
+         const box = fixture.nativeElement as HTMLElement;
+diff --git a/libs/ui/components/src/lib/channel-list-container/groups-view/group-management-dialog/group-management-dialog.component.ts b/libs/ui/components/src/lib/channel-list-container/groups-view/group-management-dialog/group-management-dialog.component.ts
+index 5c3e520e..43042f41 100644
+--- a/libs/ui/components/src/lib/channel-list-container/groups-view/group-management-dialog/group-management-dialog.component.ts
++++ b/libs/ui/components/src/lib/channel-list-container/groups-view/group-management-dialog/group-management-dialog.component.ts
+@@ -15,7 +15,6 @@ import {
+ import { MatIconModule } from '@angular/material/icon';
+ import { TranslatePipe } from '@ngx-translate/core';
+ import { foldSearchText } from '@iptvnator/shared/interfaces';
+-import { checkListFirstRows } from '../../../check-list/check-list-first-rows';
+ import { DialogShellComponent } from '../../../dialog-shell/dialog-shell.component';
+ import { DialogFooterDirective } from '../../../dialog-shell/dialog-shell.directives';
  
--    /**
--     * C145 d2: a row or a « Reprendre » card rested on (`urgent` once
--     * pressed) asks its sheet ahead, as every other card does; the rows by
--     * day had been left out.
--     */
--    prefetch(item: UnifiedCollectionItem, urgent: boolean): void {
--        prefetchCollectionSheet(this.sheetPrefetch, item, urgent);
--    }
+@@ -80,13 +79,6 @@ export class GroupManagementDialogComponent {
+             foldSearchText(group.key).includes(term)
+         );
+     });
+-    readonly firstRows = checkListFirstRows(
+-        computed(() => this.filteredGroups().length)
+-    );
+-    /** The rows built now. */
+-    readonly drawn = computed(() =>
+-        this.filteredGroups().slice(0, this.firstRows.built())
+-    );
+ 
+     readonly selectedCount = computed(
+         () => this.groups().filter((group) => group.selected).length
+diff --git a/libs/ui/components/src/lib/season-container/season-container.component.spec.ts b/libs/ui/components/src/lib/season-container/season-container.component.spec.ts
+index 8ed2d64b..63bc36df 100644
+--- a/libs/ui/components/src/lib/season-container/season-container.component.spec.ts
++++ b/libs/ui/components/src/lib/season-container/season-container.component.spec.ts
+@@ -711,7 +711,7 @@ describe('SeasonContainerComponent', () => {
+         expect(seasonDownload().eligibleEpisodeCount()).toBe(1);
+     });
+ 
+-    it('gives the grid and list view radios localized accessible names, and turns the episodes within the click', () => {
++    it('gives the grid and list view radios localized accessible names', () => {
+         TestBed.inject(TranslateService).setTranslation(
+             'en',
+             {
+@@ -731,20 +731,6 @@ describe('SeasonContainerComponent', () => {
+         expect(
+             viewModeRadios.map((radio) => radio.getAttribute('aria-label'))
+         ).toEqual(['Grid view', 'List view']);
 -
-     openSection(): void {
-         const path = this.sectionPath();
-         if (path) void this.router.navigate([...path]);
+-        // The episodes are there already: the view waits for nothing.
+-        const [grid, list] = viewModeRadios;
+-        const layouts = () =>
+-            ['.episodes-grid', '.episodes-list'].map(
+-                (layout) => !!fixture.nativeElement.querySelector(layout)
+-            );
+-        expect(layouts()).toEqual([false, true]);
+-        grid.click();
+-        fixture.detectChanges();
+-        expect(layouts()).toEqual([true, false]);
+-        list.click();
+-        fixture.detectChanges();
+-        expect(layouts()).toEqual([false, true]);
+     });
+ 
+     it('disables the season action until authoritative eligible work exists and while work is in flight', async () => {
+diff --git a/libs/ui/styles/_check-list.scss b/libs/ui/styles/_check-list.scss
+index 756a1c45..3643be00 100644
+--- a/libs/ui/styles/_check-list.scss
++++ b/libs/ui/styles/_check-list.scss
+@@ -140,12 +140,6 @@
+     }
+ }
+ 
+-// The room of the rows to come (`checkListFirstRows`). Scrolled down to it,
+-// the list stays there while they take its place.
+-@mixin rows-to-come {
+-    overflow-anchor: none;
+-}
+-
+ // IPTVnator's count of titles, after the name: quieter than it.
+ @mixin count {
+     flex: none;

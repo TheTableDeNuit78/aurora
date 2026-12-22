@@ -27,7 +27,6 @@
                 [userPaused]="userPaused()"
                 [canRotate]="canRotate()"
                 [reducedMotion]="reducedMotion()"
-                [bars]="presenter.thumbnails()"
                 (selected)="show($event)"
                 (pauseToggled)="togglePaused()"
                 (rotationEnded)="onRotationTick()"
@@ -486,20 +485,12 @@
             {{ active.title }}
         </p>
 
-        <!-- A place per title from the first one shown, the pause's too,
-             unseen until there is a second title to turn to: nothing moves
-             when the others' images come in. -->
-        @let row = presenter.thumbnails();
-        @if (!phone() && slides().length + row.waiting.length > 1) {
-            <div
-                class="hero__controls"
-                [class.hero__controls--still]="reducedMotion()"
-            >
-                @if (!reducedMotion()) {
+        @if (!phone() && slides().length > 1) {
+            <div class="hero__controls">
+                @if (canRotate()) {
                     <button
                         type="button"
                         class="hero__pause"
-                        [class.hero__pause--waiting]="!canRotate()"
                         data-test-id="dashboard-hero-pause"
                         [attr.aria-pressed]="userPaused()"
                         [attr.aria-label]="
@@ -534,7 +525,6 @@
                             type="button"
                             class="hero__dot"
                             data-test-id="dashboard-hero-dot"
-                            [style.order]="row.order[$index]"
                             [class.hero__dot--active]="$index === activeIndex()"
                             [attr.aria-current]="
                                 $index === activeIndex() ? 'true' : null
@@ -585,17 +575,6 @@
                                 slide.title
                             }}</span>
                         </button>
-                    }
-                    @for (place of row.waiting; track place) {
-                        <span
-                            class="hero__dot hero__dot--waiting"
-                            aria-hidden="true"
-                            [style.order]="place"
-                        >
-                            <span class="hero__vignette"></span>
-                            <span class="hero__trait"></span>
-                            <span class="hero__nom">&nbsp;</span>
-                        </span>
                     }
                 </div>
             </div>

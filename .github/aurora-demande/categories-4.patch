@@ -1,0 +1,13 @@
+diff --git a/libs/ui/components/src/lib/check-list/check-list-first-rows.ts b/libs/ui/components/src/lib/check-list/check-list-first-rows.ts
+index ecbdfb20..e6c1d852 100644
+--- a/libs/ui/components/src/lib/check-list/check-list-first-rows.ts
++++ b/libs/ui/components/src/lib/check-list/check-list-first-rows.ts
+@@ -52,7 +52,7 @@ export function checkListFirstRows(total: Signal<number>): CheckListFirstRows {
+         source: total,
+         computation: (_, previous) =>
+             previous
+-                ? Math.max(first, Math.min(previous.source, previous.value))
++                ? Math.max(first, previous.value)
+                 : first,
+     });
+     effect((onCleanup) => {

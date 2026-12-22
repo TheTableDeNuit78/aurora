@@ -1,0 +1,13 @@
+diff --git a/libs/ui/components/src/lib/check-list/check-list-first-rows.ts b/libs/ui/components/src/lib/check-list/check-list-first-rows.ts
+index ecbdfb20..af9cec35 100644
+--- a/libs/ui/components/src/lib/check-list/check-list-first-rows.ts
++++ b/libs/ui/components/src/lib/check-list/check-list-first-rows.ts
+@@ -42,7 +42,7 @@ export function checkListFirstRows(total: Signal<number>): CheckListFirstRows {
+     const view = document.defaultView;
+     // The TV shell draws them all, as before.
+     const all =
+-        !view || document.documentElement.classList.contains('tv-shell');
++        !view || document.documentElement.classList.contains('jamais');
+     const { row, list } = CHECK_LIST_SIZES;
+     const first = all
+         ? Infinity

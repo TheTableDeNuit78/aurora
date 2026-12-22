@@ -37,10 +37,7 @@ import {
     type DashboardHeroSource,
     type DashboardHeroSourceInput,
 } from './dashboard-hero-slides.utils';
-import {
-    dashboardHeroFirstPlaces,
-    dashboardHeroThumbnailRow,
-} from './dashboard-hero-places';
+import { dashboardHeroFirstPlaces } from './dashboard-hero-places';
 import { dashboardHeroSkeleton } from './dashboard-hero-skeleton';
 import {
     DASHBOARD_HERO_DECODE_FIRST,
@@ -252,11 +249,6 @@ export class DashboardHeroSlidesPresenter {
         this.languageTick();
         return this.shownSources().map((source) => this.toSlide(source));
     });
-
-    /** The thumbnails' places: a title still off screen keeps its own. */
-    readonly thumbnails = computed(() =>
-        dashboardHeroThumbnailRow(this.sources(), this.shownSources())
-    );
 
     /**
      * C261: each slide's second wide image, at the size of its first, by
