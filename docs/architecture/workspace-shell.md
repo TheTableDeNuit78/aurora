@@ -516,7 +516,11 @@ Search is shell-owned and route-aware:
    selects the header search input of the page open; it no longer navigates.
 4. Enabled for supported Xtream and Stalker content/search views.
 5. Placeholder text and search handling vary by provider and section.
-6. Input changes are debounced before route/store updates are applied.
+6. Input changes are debounced (`SEARCH_INPUT_DEBOUNCE_MS`) before
+   route/store updates are applied — except where the app answers from what it
+   already holds: Films, Séries and Direct of an Xtream account, and its
+   Recherche on the PC (its database). Those follow each letter at once; only
+   the URL waits for the typing to pause.
 7. An account's search page (`/workspace/xtreams/:id/search`,
    `/workspace/stalker/:id/search`) uses the header input as its field
    (C218 a, lent through `CATALOG_LIST_SEARCH`) and writes the term to the
