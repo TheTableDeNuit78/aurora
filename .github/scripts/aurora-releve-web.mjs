@@ -36,6 +36,10 @@ const PORT_STATIQUE = '4300';
 /** Les tranches du relevé ; refuse un partage qui perd ou double un fichier. */
 export function repartir(racine, temps) {
     const fichiers = lister(racine, SUITES.web.dossier);
+    // LE RELEVÉ COURT (la 5, 22 déc. 2026) : les seuls essais rouges du run n° 62
+    const seuls = ["aurora-demarrage-rate.e2e.ts","aurora-page-secours.e2e.ts","aurora-telephone-acteur.e2e.ts","aurora-telephone-direct-cadenas.e2e.ts"];
+    if (seuls.some((s) => !fichiers.some((f) => f.nom === s))) throw new Error('un essai du relevé court est introuvable');
+    if (seuls.length) return [{ n: 1, nom: '1/1', fichiers: seuls.map((f) => `src/${f}`).join(' ') }];
     const { tranches } = partager(fichiers, TRANCHES, temps);
     if (tranches.flatMap((t) => t.fichiers).sort().join('\n') !== fichiers.map((f) => f.nom).join('\n')) throw new Error('le partage perd ou double un fichier');
     return tranches.map((t, i) => ({ n: i + 1, nom: `${i + 1}/${TRANCHES}`, fichiers: t.fichiers.map((f) => `src/${f}`).join(' ') }));
@@ -50,7 +54,7 @@ export function lire(json) {
             for (const t of spec.tests) {
                 const r = t.results.at(-1);
                 const couleur = { passed: 'vert', skipped: 'sauté' }[r?.status] ?? (r ? 'rouge' : 'pas joué');
-                const dit = couleur === 'rouge' ? String(r.error?.message ?? r.status).replace(/\x1b\[[0-9;]*m/g, '').split('\n').filter((l) => l.trim()).slice(0, 10).join(' | ').slice(0, 700) : '';
+                const dit = couleur === 'rouge' ? String(r.error?.message ?? r.status).replace(/\x1b\[[0-9;]*m/g, '').split('\n').filter((l) => l.trim()).slice(0, 10).join(' | ').slice(0, 700) + ` (ligne ${r.error?.location?.line ?? '?'})` : '';
                 essais[`${spec.file.replaceAll('\\', '/')}:${spec.line} ${[...noms, spec.title].join(' › ')}`] = { couleur, ms: r?.duration ?? 0, delai: r?.status === 'timedOut', dit };
             }
         for (const enfant of s.suites ?? []) voir(enfant, noms);
