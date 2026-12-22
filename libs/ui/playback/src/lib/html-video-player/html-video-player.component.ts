@@ -47,11 +47,7 @@ import {
 } from '../web-video-support/web-video-native-source.util';
 import { WebVideoSourceTracks } from '../web-video-support/web-video-source-tracks';
 import { attachHtmlVideoLegacyShortcuts } from './html-video-legacy-shortcuts';
-import { hostedAudioRelayBridge } from '@iptvnator/services';
-import {
-    HtmlVideoAudioRelay,
-    readAudioRelayBridge,
-} from './html-video-audio-relay';
+import { HtmlVideoAudioRelay } from './html-video-audio-relay';
 import { HtmlVideoElementSession } from './html-video-element-session';
 import { HtmlVideoMpegTs } from './html-video-mpegts';
 import {
@@ -92,8 +88,6 @@ export class HtmlVideoPlayerComponent implements OnInit, OnChanges, OnDestroy {
     readonly showCaptions = input(false);
     readonly mediaTitle = input<PlayerMediaTitle | null>(null);
     readonly upNext = input<PlayerUpNextItem | null>(null);
-    /** The film's sound as its provider announces it (C329 a). */
-    readonly audioCodec = input<string | null>(null);
     /** Catch-up programmes drawn as track segments; null draws one. */
     readonly timelineSegments = input<readonly PlayerTimelineSegment[] | null>(
         null
@@ -167,17 +161,6 @@ export class HtmlVideoPlayerComponent implements OnInit, OnChanges, OnDestroy {
                               seek: (seconds: number) => relay.seek(seconds),
                           }
                         : null;
-                },
-                // C301 step 2: a film played as it is, its subtitles asked.
-                // C291 b: they follow the panel's subtitle delay. The relay
-                // is there from ngOnInit on, before any delay is set.
-                filmSubtitles: {
-                    state: () => this.audioRelay?.filmSubtitlesState() ?? null,
-                    load: () => this.getAudioRelay().relayForSubtitles(),
-                    setDelay: (seconds) =>
-                        this.audioRelay?.setFilmSubtitleDelay(seconds),
-                    isShowing: () =>
-                        this.audioRelay?.isFilmSubtitleShowing() === true,
                 },
             });
             this.controlsBridge.attach();
@@ -324,27 +307,23 @@ export class HtmlVideoPlayerComponent implements OnInit, OnChanges, OnDestroy {
             } else {
                 debugHtmlPlayer('Using native video player');
                 const mimeType = resolveNativeSourceMimeType(channel.url);
-                const relay = this.getAudioRelay();
-                if (!this.isLive()) {
-                    // Films and episodes only: a live channel is not a file
-                    // ffmpeg can start at a second.
-                    relay.watch({
-                        url,
-                        mimeType,
-                        userAgent: channel.http?.['user-agent'],
-                        referer: channel.http?.referrer,
-                        origin: channel.http?.origin,
-                        audioCodec: this.audioCodec(),
-                    });
-                }
-                this.bindControlsSource({ kind: 'native' });
-                // C329 a: a sound announced as dropped goes to the relay first.
-                if (relay.openBeforeLoad()) return;
                 setNativeVideoSource(
                     this.videoPlayer.nativeElement,
                     url,
                     mimeType
                 );
+                if (!this.isLive()) {
+                    // Films and episodes only: a live channel is not a file
+                    // ffmpeg can start at a second.
+                    this.getAudioRelay().watch({
+                        url,
+                        mimeType,
+                        userAgent: channel.http?.['user-agent'],
+                        referer: channel.http?.referrer,
+                        origin: channel.http?.origin,
+                    });
+                }
+                this.bindControlsSource({ kind: 'native' });
                 this.videoPlayer.nativeElement.load();
                 this.handlePlayOperation();
             }
@@ -452,11 +431,7 @@ export class HtmlVideoPlayerComponent implements OnInit, OnChanges, OnDestroy {
             getStartTime: () => this.startTime,
             onChange: () => this.controlsAdapter.refresh(),
             play: () => this.handlePlayOperation(),
-            // C329 a: on the phone, the PC's relay through its server.
-            bridge: () => readAudioRelayBridge() ?? hostedAudioRelayBridge(),
             warn: (...args) => debugHtmlPlayer(...args),
-            // 3R-ST-FILM-PREFERENCE: a film's own subtitle shows by itself.
-            showCaptions: () => this.showCaptions(),
         });
         return this.audioRelay;
     }

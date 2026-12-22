@@ -326,26 +326,6 @@ $ease: cubic-bezier(0.2, 0.7, 0.3, 1);
     white-space: nowrap;
 }
 
-// 3R-SONDE-ATTENTE-VISIBLE: the channel whose start waits on « Compte plein »
-// (the provider's answer, or our own probe giving its place back): a spinner
-// in its logo's cell, centred over the logo, on a dark round so it reads over
-// any logo. It shows after 300 ms only, so a quick answer never flashes it
-// (under reduced motion the delay stays: a delay is not a motion).
-:host .grid-card-starting {
-    grid-area: 1 / 1;
-    border-radius: 50%;
-    background: rgba(0, 0, 0, 0.55);
-    box-shadow: 0 0 0 4px rgba(0, 0, 0, 0.55);
-    opacity: 0;
-    animation: grid-card-starting-in 150ms ease-out 300ms forwards;
-}
-
-@keyframes grid-card-starting-in {
-    to {
-        opacity: 1;
-    }
-}
-
 @keyframes channel-tile-pulse {
     50% {
         opacity: 0.35;

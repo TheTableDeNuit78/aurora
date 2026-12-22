@@ -2,7 +2,6 @@ import type Database from 'better-sqlite3';
 import type { BackupKindModule } from './backup-kind';
 import { BACKUP_CATALOG_MODULES } from './backup-kind-catalog';
 import { BACKUP_HEARD_MODULE } from './backup-kind-heard';
-import { BACKUP_HEARD_LINK_MODULE } from './backup-kind-heard-link';
 import { BACKUP_SETTING_MODULE } from './backup-kind-setting';
 
 /**
@@ -15,9 +14,6 @@ export const BACKUP_KIND_MODULES: readonly BackupKindModule[] = [
     BACKUP_SETTING_MODULE,
     // The categories hidden, the source pinned for a film, the EPG links.
     ...BACKUP_CATALOG_MODULES,
-    // The provider of each account deleted (C347 b): its titles follow it.
-    // A `sealed` kind: read back before every account kind's items anyway.
-    BACKUP_HEARD_LINK_MODULE,
     // The titles the French-sound listening read (3R-ECOUTE-TOUT): last, the
     // biggest branch, after the accounts it needs.
     BACKUP_HEARD_MODULE,

@@ -89,35 +89,6 @@ describe('openAudioRelay', () => {
     });
 
     it.each([
-        [2712.5, { durationSeconds: 2712.5 }],
-        [0, {}],
-        [Number.NaN, {}],
-        [null, {}],
-    ])(
-        'C329 a: gives the length the listing read (%p), the only one of a relay opened before the file loads',
-        async (duration, expected) => {
-            const relay = fakeRelay();
-            relay.inspectDetails.mockResolvedValue({
-                verdict: 'relay',
-                durationSeconds: duration,
-            });
-
-            await expect(
-                openAudioRelay(
-                    { url: 'http://10.0.0.2/series/u/p/7.mkv' },
-                    -1,
-                    asServer(relay)
-                )
-            ).resolves.toEqual({
-                ok: true,
-                token: 'tok',
-                url: 'http://127.0.0.1:5000/audio-relay/tok',
-                ...expected,
-            });
-        }
-    );
-
-    it.each([
         ['a file path', 'file:///C:/Windows/win.ini'],
         ['an ffmpeg protocol', 'concat:/a|/b'],
         ['embedded credentials', 'http://user:pass@192.168.1.20/movie.mkv'],

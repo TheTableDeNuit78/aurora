@@ -11,7 +11,7 @@
  * missing: nothing is registered, nothing starts, nothing throws.
  */
 import { join } from 'node:path';
-import { BrowserWindow, ipcMain, net, safeStorage } from 'electron';
+import { BrowserWindow, ipcMain, safeStorage } from 'electron';
 import { getIptvnatorDataRoot } from '@iptvnator/shared/database/path-utils';
 import {
     HEARD_FRENCH_CHANGED_EVENT,
@@ -31,10 +31,6 @@ import {
     FIREBASE_BACKUP_STATUS_CHANGED,
 } from '@iptvnator/shared/interfaces/ipc-commands';
 import { getDatabase } from '../database/connection';
-import {
-    onAccountsRemoved,
-    onCatalogImported,
-} from '../services/catalog-imported-signal';
 import { databaseWorkerClient } from '../services/database-worker-client';
 import { backupBaseOfDrizzle } from '../services/firebase-backup/backup-base';
 import { BackupConfigStore } from '../services/firebase-backup/backup-config';
@@ -126,14 +122,7 @@ function backupService(): FirebaseBackupService | null {
             ),
         publish: publishStatus,
         log,
-        // 3R-FIREBASE-HORS-LIGNE-ETAT: « Hors ligne » within 5 s of the
-        // network lost; back, what waited leaves at once.
-        isOnline: () => net.isOnline(),
     });
-    // 3R-FIREBASE-RELIRE-COMPTE-NEUF: an account added has its branches read
-    // once its catalog is saved; one deleted is forgotten. Once: one service.
-    onCatalogImported(() => service?.catalogImported());
-    onAccountsRemoved(() => service?.accountsRemoved());
     return service;
 }
 

@@ -1,12 +1,8 @@
 @let position = formatTime(timeline().value());
 @let positionTitle = timeline().segmentTitle();
-<!-- 3R-DIRECT-COMPTEUR-TEMPS: on a live channel the position only counts the
-     time watched since the click; the old player showed none there. -->
-@if (!isLive()) {
-    <span class="player-controls__time player-controls__time--current">{{
-        position
-    }}</span>
-}
+<span class="player-controls__time player-controls__time--current">{{
+    position
+}}</span>
 @if (seekable()) {
     <div
         #bar

@@ -18,17 +18,16 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { filter, take } from 'rxjs';
 import { Store } from '@ngrx/store';
 import { TranslateService } from '@ngx-translate/core';
-import { selectPlaylistsLoadingFlag } from '@iptvnator/m3u-state';
+import {
+    PlaylistActions,
+    selectPlaylistsLoadingFlag,
+} from '@iptvnator/m3u-state';
+import { XtreamStore } from '@iptvnator/portal/xtream/data-access';
 import { RuntimeCapabilitiesService } from '@iptvnator/services';
 import {
     PlaylistBackupImportSummary,
     PlaylistBackupService,
 } from '@iptvnator/services/playlist-backup';
-import {
-    hasNoSource,
-    importBackupText,
-    openRestoredSource,
-} from './backup-file-import';
 import { SettingsSnackbarService } from './settings-snackbar.service';
 
 @Injectable()
@@ -156,20 +155,38 @@ export class SettingsBackupFacade {
             this.importFailed.set(false);
 
             try {
-                // The same restore as a backup dropped on the workspace.
-                const json = await file.text();
-                const freshInstall = await hasNoSource(this.injector);
-                const summary = await importBackupText(this.injector, json);
+                const restoreFavorites = favoritesProfileUsed()
+                    ? (
+                          await loadFavoritesRuntime(this.environment)
+                      ).backupRestorer()
+                    : undefined;
+                const restoreHistory = historyProfileUsed()
+                    ? (
+                          await loadHistoryRuntime(this.environment)
+                      ).backupRestorer()
+                    : undefined;
+                const summary = await this.playlistBackupService.importBackup(
+                    await file.text(),
+                    async (sourceId, entry) => {
+                        await restoreFavorites?.(sourceId, entry);
+                        await restoreHistory?.(sourceId, entry);
+                    }
+                );
+                this.injector
+                    .get(XtreamStore, null)
+                    ?.reconcilePendingRestoreBlock();
+
+                if (
+                    summary.imported > 0 ||
+                    summary.merged > 0 ||
+                    summary.failed > 0
+                ) {
+                    this.store.dispatch(PlaylistActions.removeAllPlaylists());
+                    this.store.dispatch(PlaylistActions.loadPlaylists());
+                }
 
                 onImported();
                 this.importSummary.set(summary);
-                // Every account deleted, then the backup: its Xtream account
-                // opens at once on the PC, so its catalog imports with the
-                // restore; elsewhere this summary stays.
-                if (freshInstall && summary.imported + summary.merged > 0)
-                    void openRestoredSource(this.injector, {
-                        onlyToPrepare: true,
-                    });
             } catch {
                 this.importFailed.set(true);
             } finally {

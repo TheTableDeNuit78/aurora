@@ -1,4 +1,3 @@
-import { providerVodMetadataOf } from '@iptvnator/portal/shared/data-access';
 import {
     resolveXtreamVodPlaybackSource,
     type XtreamPlaylistData,
@@ -49,8 +48,6 @@ export function buildXtreamVodPlayback(
         contentXtreamId: id,
         contentType: 'vod',
     };
-    // C329 a: the sound the provider's scan names.
-    const audioCodec = providerVodMetadataOf(vodItem).audioCodec;
     return {
         streamUrl,
         title: presentation.title,
@@ -60,6 +57,5 @@ export function buildXtreamVodPlayback(
         userAgent: playlist.userAgent,
         referer: playlist.referrer,
         origin: playlist.origin,
-        ...(audioCodec ? { audioCodec } : {}),
     };
 }

@@ -109,7 +109,7 @@ function cutIssue(): PlaybackDiagnostic {
         createPlaybackSourceMetadata({
             url: 'http://provider.example/live/user/pass/1001.ts',
             mimeType: 'video/mp2t',
-            player: 'html5',
+            player: 'videojs',
         })
     );
 }
@@ -117,7 +117,7 @@ function cutIssue(): PlaybackDiagnostic {
 function context(options: ContextOptions = {}): PlaybackRecommendationContext {
     return {
         diagnostic: options.diagnostic ?? cutIssue(),
-        activeTarget: InlinePlaybackPlayer.Html5,
+        activeTarget: InlinePlaybackPlayer.VideoJs,
         attemptedTargets: options.attemptedTargets ?? new Set(),
         targetCapabilities:
             options.targetCapabilities ??

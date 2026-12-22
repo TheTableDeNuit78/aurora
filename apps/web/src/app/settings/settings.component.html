@@ -109,6 +109,10 @@
                                 supportsExternalPlayerPathSettings
                             "
                             [supportsVodMultiSource]="supportsVodMultiSource"
+                            [frameCopyAvailable]="
+                                embeddedMpv.frameCopyAvailable()
+                            "
+                            [frameCopyActive]="embeddedMpv.frameCopyActive()"
                         />
                     }
                     @case ('epg') {

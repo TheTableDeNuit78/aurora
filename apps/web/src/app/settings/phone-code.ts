@@ -12,12 +12,10 @@ export function formatPhoneCode(code: string): string {
 }
 
 /**
- * « 123 456 » or « 123456 » typed: the 6 digits — also « 123-456 »,
- * « 123.456 », or with a stray « / » typed at the end of the address
- * (3R-TEL-ADRESSE-CODE). Any other token (a long one of another server,
- * letters and all) stays as typed.
+ * « 123 456 » or « 123456 » typed: the 6 digits. Any other token (a long
+ * one of another server, letters and all) stays as typed.
  */
 export function normalizeAccessCode(token: string): string {
-    const digits = token.replace(/[\s.\-/]+/g, '');
+    const digits = token.replace(/\s+/g, '');
     return SIX_DIGITS.test(digits) ? digits : token;
 }

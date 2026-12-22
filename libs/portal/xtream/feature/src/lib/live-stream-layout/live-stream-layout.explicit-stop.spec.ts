@@ -67,7 +67,7 @@ describe('Xtream guide Stop during a detached handoff', () => {
         expect(component.showReturnToLive()).toBe(true);
 
         portalPlayer.isEmbeddedPlayer.set(true);
-        player.set(VideoPlayer.Html5Player);
+        player.set(VideoPlayer.VideoJs);
         xtreamStore.selectedItem.set(live);
         component.playLive(live, true);
         fixture.detectChanges();

@@ -1,7 +1,4 @@
-import type {
-    PlayerFilmSubtitlesState,
-    PlayerTrack,
-} from '../player-controls/player-controls.model';
+import type { PlayerTrack } from '../player-controls/player-controls.model';
 import type {
     WebVideoControlsAdapter,
     WebVideoTimeline,
@@ -11,7 +8,6 @@ import { WebVideoSourceStats } from './web-video-source-stats';
 import { WebVideoSubtitleStyle } from './web-video-subtitle-style';
 import {
     type WebVideoControlsSource,
-    type WebVideoFilmSubtitleDelay,
     WebVideoSourceTracks,
 } from './web-video-source-tracks';
 
@@ -24,14 +20,6 @@ export interface WebVideoSourceControlsBridgeConfig {
     showCaptions: () => boolean;
     /** See `WebVideoControlsOptions.timeline` (the audio relay). */
     timeline?: () => WebVideoTimeline | null;
-    /**
-     * The subtitles inside the film, through the audio relay (C301); they
-     * follow the panel's subtitle delay too (C291 b).
-     */
-    filmSubtitles?: WebVideoFilmSubtitleDelay & {
-        readonly state: () => PlayerFilmSubtitlesState | null;
-        readonly load: () => void;
-    };
 }
 
 export class WebVideoSourceControlsBridge {
@@ -48,7 +36,6 @@ export class WebVideoSourceControlsBridge {
             video: config.video,
             showCaptions: config.showCaptions,
             refresh: () => this.config.adapter.refresh(),
-            filmSubtitles: config.filmSubtitles,
         });
     }
 
@@ -66,9 +53,9 @@ export class WebVideoSourceControlsBridge {
             getSubtitleTracks: () => this.getSubtitleTracks(),
             setSubtitleTrack: (id) => this.setSubtitleTrack(id),
             addExternalSubtitleFile: () => this.pickExternalSubtitle(),
-            getSubtitleDelay: () => this.tracks.getSubtitleDelay(),
+            getSubtitleDelay: () => this.tracks.getExternalSubtitleDelay(),
             setSubtitleDelay: (seconds) =>
-                this.tracks.setSubtitleDelay(seconds),
+                this.tracks.setExternalSubtitleDelay(seconds),
             canAdjustSubtitleDelay: () => this.tracks.canAdjustSubtitleDelay(),
             getSubtitleStyle: () => this.subtitleStyle.current(),
             setSubtitleStyle: (style) => this.subtitleStyle.set(style),
@@ -77,8 +64,6 @@ export class WebVideoSourceControlsBridge {
             isAutoQualityEnabled: () => this.tracks.isAutoQualityEnabled(),
             getEngineStats: () => this.sourceStats.read(),
             timeline: () => this.config.timeline?.() ?? null,
-            getFilmSubtitles: () => this.config.filmSubtitles?.state() ?? null,
-            loadFilmSubtitles: () => this.config.filmSubtitles?.load(),
         });
         this.attached = true;
     }

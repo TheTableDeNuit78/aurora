@@ -12,6 +12,7 @@ import {
 } from '@angular/core';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { filter, of, Subject } from 'rxjs';
+import { EmbeddedMpvOverlayVisibilityService } from '@iptvnator/ui/playback';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import {
     NavigationEnd,
@@ -55,8 +56,7 @@ class MockWorkspaceShellServerBannerComponent {}
 /** The single top bar: it carries the header, and nothing else projected. */
 @Component({
     selector: 'app-workspace-shell-rail',
-    template:
-        '<ng-content select="app-workspace-shell-header" /><ng-content />',
+    template: '<ng-content select="app-workspace-shell-header" /><ng-content />',
     changeDetection: ChangeDetectionStrategy.Eager,
     standalone: true,
 })
@@ -282,6 +282,12 @@ async function renderShell(
                     {
                         provide: WorkspaceKeyboardShortcutsService,
                         useClass: MockWorkspaceKeyboardShortcutsService,
+                    },
+                    {
+                        provide: EmbeddedMpvOverlayVisibilityService,
+                        useValue: {
+                            acquireExternalModalSurface: () => () => undefined,
+                        },
                     },
                     // The drawer is root-provided, as in the app: the shell
                     // and `WorkspaceModalCoverService` read the same one.

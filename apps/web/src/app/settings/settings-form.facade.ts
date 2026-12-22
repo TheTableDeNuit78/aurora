@@ -198,6 +198,16 @@ export class SettingsFormFacade {
         this.refreshRestartPending();
     }
 
+    /**
+     * What the running app actually uses for a restart control when that
+     * differs from the stored value (a frame-copy opt-in the engine could
+     * not honour). Re-evaluates the pending notice.
+     */
+    setRunningValue(control: string, value: unknown): void {
+        this.launchValues.set(control, value);
+        this.refreshRestartPending();
+    }
+
     bindDashboardControlsEnabledState(): void {
         this.form
             .get('showDashboard')

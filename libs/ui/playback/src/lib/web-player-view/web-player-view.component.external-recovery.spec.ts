@@ -30,9 +30,17 @@ import { PlaybackDiagnosticPanelComponent } from '../playback-diagnostic-panel/p
 import { ElectronStreamHeadersService } from './electron-stream-headers.service';
 import type { WebPlayerViewComponent as WebPlayerViewComponentInstance } from './web-player-view.component';
 import {
+    StubArtPlayerComponent,
+    StubEmbeddedMpvPlayerComponent,
     StubFullscreenChannelPanelComponent,
     StubHtmlVideoPlayerComponent,
+    StubVjsPlayerComponent,
 } from './web-player-view.spec-stubs';
+
+jest.unstable_mockModule('video.js', () => ({ default: jest.fn() }));
+jest.unstable_mockModule('@yangkghjh/videojs-aspect-ratio-panel', () => ({}));
+jest.unstable_mockModule('videojs-contrib-quality-levels', () => ({}));
+jest.unstable_mockModule('videojs-quality-selector-hls', () => ({}));
 
 describe('WebPlayerViewComponent external recovery integration', () => {
     let WebPlayerViewComponent: typeof import('./web-player-view.component').WebPlayerViewComponent;
@@ -63,9 +71,7 @@ describe('WebPlayerViewComponent external recovery integration', () => {
                 {
                     provide: StorageMap,
                     useValue: {
-                        get: jest.fn(() =>
-                            of({ player: VideoPlayer.Html5Player })
-                        ),
+                        get: jest.fn(() => of({ player: VideoPlayer.VideoJs })),
                     },
                 },
                 {
@@ -105,8 +111,11 @@ describe('WebPlayerViewComponent external recovery integration', () => {
                         MatIconModule,
                         MatTooltipModule,
                         PlaybackDiagnosticPanelComponent,
+                        StubArtPlayerComponent,
+                        StubEmbeddedMpvPlayerComponent,
                         StubFullscreenChannelPanelComponent,
                         StubHtmlVideoPlayerComponent,
+                        StubVjsPlayerComponent,
                         TranslateModule,
                         VodSourceRowComponent,
                     ],
@@ -161,8 +170,8 @@ describe('WebPlayerViewComponent external recovery integration', () => {
             sessionId: 'mpv-session',
             status: 'started',
         });
-        // C318 c: no other inline player to offer; the untried VLC first.
         expect(playerActionIds()).toEqual([
+            'playback-recommendation-html5',
             'playback-fallback-vlc',
             'playback-fallback-mpv',
         ]);
@@ -218,7 +227,7 @@ describe('WebPlayerViewComponent external recovery integration', () => {
         );
 
         click('playback-fallback-vlc');
-        player().playbackIssue.emit(null);
+        vjs().playbackIssue.emit(null);
         fixture.detectChanges();
         releaseClose?.();
         await fixture.whenStable();
@@ -335,7 +344,7 @@ describe('WebPlayerViewComponent external recovery integration', () => {
         await fixture.whenStable();
         fixture.detectChanges();
         const issue = mediaIssue();
-        player().playbackIssue.emit(issue);
+        vjs().playbackIssue.emit(issue);
         fixture.detectChanges();
         return issue;
     }
@@ -349,10 +358,9 @@ describe('WebPlayerViewComponent external recovery integration', () => {
         });
     }
 
-    function player(): StubHtmlVideoPlayerComponent {
-        return fixture.debugElement.query(
-            By.directive(StubHtmlVideoPlayerComponent)
-        ).componentInstance as StubHtmlVideoPlayerComponent;
+    function vjs(): StubVjsPlayerComponent {
+        return fixture.debugElement.query(By.directive(StubVjsPlayerComponent))
+            .componentInstance as StubVjsPlayerComponent;
     }
 
     function click(testId: string): void {
@@ -398,11 +406,11 @@ function externalSession(
 function mediaIssue(): PlaybackDiagnostic {
     return {
         code: PlaybackDiagnosticCode.MediaDecodeError,
-        source: PlaybackDiagnosticSource.Hls,
+        source: PlaybackDiagnosticSource.Vhs,
         sourceUrl: 'https://example.com/live.m3u8',
         container: 'm3u8',
         mimeType: 'application/x-mpegURL',
-        player: 'html5',
+        player: 'videojs',
         audioCodecs: [],
         videoCodecs: [],
     };

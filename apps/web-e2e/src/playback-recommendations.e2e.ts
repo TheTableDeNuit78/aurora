@@ -77,20 +77,10 @@ async function openSettings(page: Page): Promise<void> {
 
 async function selectAndSaveHtml5(page: Page): Promise<void> {
     const playerSelect = page.locator('[data-test-id="select-video-player"]');
-    // C316 b: HTML5 is the default; choosing it again leaves nothing to save.
-    // The saved settings are in the form once the select names a player; the
-    // open list marks the saved one.
-    await expect(playerSelect).toHaveText(/\S/);
     await playerSelect.click();
-    const html5 = page.getByRole('option', {
-        name: 'HTML5 video player',
-        exact: true,
-    });
-    await expect(html5).toBeVisible();
-    const already = (await html5.getAttribute('aria-selected')) === 'true';
-    await html5.click();
-    await expect(playerSelect).toContainText('HTML5 video player');
-    if (already) return;
+    await page
+        .getByRole('option', { name: 'HTML5 video player', exact: true })
+        .click();
 
     const saveButton = page.getByRole('button', { name: 'Save changes' });
     await saveButton.click();
@@ -115,7 +105,7 @@ async function importFatalHlsPlaylist(page: Page): Promise<void> {
     await expectActiveSource(page, { detail: '1 channel' });
 }
 
-test('@web @m3u @playback a fatal HLS error offers no other inline player (C318 c)', async ({
+test('@web @m3u @playback temporarily switches to the recommended player', async ({
     page,
 }) => {
     await servePlaybackFixtures(page);
@@ -134,15 +124,30 @@ test('@web @m3u @playback a fatal HLS error offers no other inline player (C318 
     await page.getByText('1. Fatal HLS', { exact: true }).click();
 
     const banner = page.locator('[data-test-id="playback-diagnostic-banner"]');
+    const videoJsRecommendation = page.locator(
+        '[data-test-id="playback-recommendation-videojs"]'
+    );
     await expect(banner).toBeVisible({ timeout: 15_000 });
     await expect(
         banner.locator('[data-test-id="playback-diagnostic-details"]')
     ).toContainText(
         /HLS\.js[\s\S]*type=mediaError[\s\S]*details=fragParsingError[\s\S]*disposition=fatal/
     );
-    // C318 c (Hugo, 3 Dec 2026 at 14:18: « supprime les autres »): HTML5 is
-    // the one inline player; the web has no other player to offer.
-    await expect(
-        page.locator('[data-test-id^="playback-recommendation-"]')
-    ).toHaveCount(0);
+    await expect(videoJsRecommendation).toBeVisible();
+    await expect(videoJsRecommendation).toHaveClass(
+        /web-player-diagnostic__player-card--primary/
+    );
+
+    await videoJsRecommendation.click();
+    await expect(page.locator('app-vjs-player')).toBeVisible();
+
+    await openSettings(page);
+    await page.reload();
+    await expect(page).toHaveURL(/\/workspace\/settings\/playback$/);
+    const persistedPlayerSelect = page.locator(
+        '[data-test-id="select-video-player"]'
+    );
+    await expect(persistedPlayerSelect).toBeVisible();
+    await expect(persistedPlayerSelect).toBeEnabled();
+    await expect(persistedPlayerSelect).toHaveText('HTML5 video player');
 });

@@ -4,8 +4,7 @@ import { filter, take } from 'rxjs';
 type IdleScheduler = (run: () => void, options: { timeout: number }) => number;
 
 /**
- * The web players (video.js, hls.js, mpegts.js: about 2.8 MB with ArtPlayer,
- * removed since by C318 c) are
+ * The web players (video.js, hls.js, mpegts.js, ArtPlayer: about 2.8 MB) are
  * not on the first route, so the first screen renders without them. Load them
  * once that screen has rendered and the page is idle: the first list or portal
  * then opens as fast as when they came with the boot.

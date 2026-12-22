@@ -4,32 +4,21 @@ import { NavigationEnd, Router } from '@angular/router';
 import { Store } from '@ngrx/store';
 import { TranslateService } from '@ngx-translate/core';
 import { EMPTY, Subject } from 'rxjs';
-import { selectPlaylistsLoadingFlag } from '@iptvnator/m3u-state';
 import { PlaylistContextFacade } from '@iptvnator/playlist/shared/util';
 import { CatalogSheetService } from '@iptvnator/portal/shared/util';
 import { RuntimeCapabilitiesService } from '@iptvnator/services';
 import { WorkspaceStartupPreferencesService } from '@iptvnator/workspace/shell/util';
 import { WorkspaceShellRouteStateService } from './workspace-shell-route-state.service';
 
-function setup(
-    url: string,
-    accounts: { playlists?: unknown[]; loaded?: boolean } = {}
-) {
+function setup(url: string) {
     const events = new Subject<NavigationEnd>();
-    const playlists = accounts.playlists ?? [{ _id: 'pl-1' }];
-    const loaded = accounts.loaded ?? true;
     TestBed.configureTestingModule({
         providers: [
             WorkspaceShellRouteStateService,
             { provide: Router, useValue: { url, events } },
             {
                 provide: Store,
-                useValue: {
-                    selectSignal: (selector: unknown) =>
-                        selector === selectPlaylistsLoadingFlag
-                            ? signal(loaded)
-                            : signal(playlists),
-                },
+                useValue: { selectSignal: () => signal([{ _id: 'pl-1' }]) },
             },
             {
                 provide: PlaylistContextFacade,
@@ -63,23 +52,6 @@ function setup(
 }
 
 describe('WorkspaceShellRouteStateService', () => {
-    // 3B-BIENVENUE-MAQUETTE: « no account » once the accounts are loaded and
-    // there is none; before the load, or with one, the bar stays as it was.
-    it.each([
-        { playlists: [{ _id: 'pl-1' }], loaded: true, none: false },
-        { playlists: [], loaded: false, none: false },
-        { playlists: [], loaded: true, none: true },
-    ])(
-        'knows there is no account only once loaded (%o)',
-        ({ playlists, loaded, none }) => {
-            const { service } = setup('/workspace/dashboard', {
-                playlists,
-                loaded,
-            });
-            expect(service.noAccount()).toBe(none);
-        }
-    );
-
     // The old Aurora's sheet is the whole page: on an Xtream movie or series
     // sheet the categories hide, but their variant stays, so the shell keeps
     // the column mounted (and its scroll) for the way back to the grid.

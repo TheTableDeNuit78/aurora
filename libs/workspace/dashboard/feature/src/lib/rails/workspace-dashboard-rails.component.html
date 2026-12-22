@@ -11,6 +11,7 @@
     @if (data.playlistsLoaded() && !hasPlaylists()) {
         <app-empty-state
             [type]="'welcome-dashboard'"
+            [showElectronOnlyValueProps]="isElectron"
             (addPlaylistClicked)="onAddPlaylist($event)"
         />
     } @else {

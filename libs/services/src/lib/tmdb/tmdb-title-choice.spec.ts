@@ -4,7 +4,6 @@ import {
     onTmdbTitleChoice,
     readTmdbTitleChoice,
     tellTmdbTitleChoice,
-    titlesFollowingChoice,
     tmdbMatchTitleKey,
 } from './tmdb-title-choice';
 
@@ -37,36 +36,6 @@ function fakeApi() {
             name: 'La Série choisie',
             poster_path: '/serie.jpg',
         })),
-    };
-}
-
-/** The provider's poster: TMDB's own file of the namesake 22. */
-const ODYSSEY_B_POSTER =
-    'https://image.tmdb.org/t/p/w600_and_h900_bestv2/odyssey-b.jpg';
-
-/**
- * C204 d: two 2026 films called « The Odyssey », whatever is searched — the
- * title and the year cannot part them, only their posters.
- */
-function namesakesApi() {
-    return {
-        ...fakeApi(),
-        searchMovie: jest.fn(async () => [
-            {
-                id: 11,
-                title: "L'Odyssée (A)",
-                original_title: 'The Odyssey',
-                release_date: '2026-07-17',
-                poster_path: '/odyssey-a.jpg',
-            },
-            {
-                id: 22,
-                title: "L'Odyssée (B)",
-                original_title: 'The Odyssey',
-                release_date: '2026-07-17',
-                poster_path: '/odyssey-b.jpg',
-            },
-        ]),
     };
 }
 
@@ -280,74 +249,6 @@ describe('followTitleChoice', () => {
                 []
             )
         ).rejects.toThrow('429');
-    });
-
-    // 3B-C204D-AUTO-AFFICHE-F1 (Hugo, C260 1: « les homonymes avec leur
-    // affiche, leur année ET leur réalisateur »): « Automatique » parts the
-    // namesakes by the provider's poster, as the pass does.
-    describe('« Automatique » between namesakes only a poster parts', () => {
-        const TITLE = 'The Odyssey (2026)';
-        const automatic = {
-            mediaType: 'movie' as const,
-            title: TITLE,
-            choice: null,
-        };
-
-        it('A. names the namesake whose poster the provider shows', async () => {
-            const verdicts = await followTitleChoice(
-                automatic,
-                namesakesApi(),
-                'key',
-                [],
-                new Map([[TITLE, ODYSSEY_B_POSTER]])
-            );
-            expect(verdicts).toEqual([
-                expect.objectContaining({
-                    title: 'The Odyssey (2026)',
-                    tmdbId: 22,
-                }),
-            ]);
-            expect(verdicts[0].name).toBe("L'Odyssée (B)");
-        });
-
-        it("A'. parts none without the provider's poster", async () => {
-            const verdicts = await followTitleChoice(
-                automatic,
-                namesakesApi(),
-                'key',
-                []
-            );
-            expect(verdicts[0].tmdbId).not.toBe(22);
-            // A miss: the provider's name kept until the pass asks again.
-            expect(verdicts).toEqual([
-                expect.objectContaining({
-                    title: TITLE,
-                    type: 'movie',
-                    tmdbId: null,
-                    name: null,
-                }),
-            ]);
-        });
-
-        it("A''. follows the sheet copy and the copies of its title and year, nothing else", () => {
-            expect(
-                titlesFollowingChoice(
-                    {
-                        mediaType: 'movie',
-                        title: 'FR - The Odyssey (2026)',
-                        choice: null,
-                    },
-                    [
-                        'The Odyssey [MULTI] (2026)',
-                        'The Odyssey (1997)',
-                        'Dune (2021)',
-                    ]
-                ).sort()
-            ).toEqual([
-                'FR - The Odyssey (2026)',
-                'The Odyssey [MULTI] (2026)',
-            ]);
-        });
     });
 });
 

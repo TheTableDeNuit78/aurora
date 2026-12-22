@@ -53,8 +53,8 @@ describe('SettingsPlaybackSectionComponent', () => {
         fixture.componentRef.setInput('form', createForm());
         fixture.componentRef.setInput('players', [
             {
-                id: VideoPlayer.Html5Player,
-                labelKey: 'SETTINGS.PLAYER_HTML5',
+                id: VideoPlayer.VideoJs,
+                labelKey: 'SETTINGS.PLAYER_VIDEOJS',
             },
             {
                 id: VideoPlayer.MPV,
@@ -277,7 +277,7 @@ describe('SettingsPlaybackSectionComponent', () => {
         ).toBe(false);
         expect(
             fixture.componentInstance.externalPlayerUnavailable(
-                VideoPlayer.Html5Player
+                VideoPlayer.VideoJs
             )
         ).toBe(false);
     });
@@ -360,19 +360,20 @@ describe('SettingsPlaybackSectionComponent', () => {
         expect(option?.textContent).toContain('auto');
     });
 
-    it.each([VideoPlayer.Html5Player, VideoPlayer.Html5Player])(
-        'shows shared web controls for %s',
-        (player) => {
-            fixture.componentRef.setInput('form', createForm(player));
-            fixture.detectChanges();
+    it.each([
+        VideoPlayer.VideoJs,
+        VideoPlayer.Html5Player,
+        VideoPlayer.ArtPlayer,
+    ])('shows shared web controls for %s', (player) => {
+        fixture.componentRef.setInput('form', createForm(player));
+        fixture.detectChanges();
 
-            expect(
-                queryByTestId('web-player-shared-controls-setting')
-            ).not.toBeNull();
-        }
-    );
+        expect(
+            queryByTestId('web-player-shared-controls-setting')
+        ).not.toBeNull();
+    });
 
-    it.each([VideoPlayer.MPV, VideoPlayer.VLC])(
+    it.each([VideoPlayer.EmbeddedMpv, VideoPlayer.MPV, VideoPlayer.VLC])(
         'hides shared web controls for %s',
         (player) => {
             fixture.componentRef.setInput('form', createForm(player));
@@ -469,24 +470,25 @@ describe('SettingsPlaybackSectionComponent', () => {
         expect(queryByTestId('mpv-compatible-player-tip')).toBeNull();
     });
 
-    // C318 c (Hugo: the HTML5 player is the only built-in player): the
-    // embedded MPV left the app, so no build offers its engine settings.
-    it.each([VideoPlayer.Html5Player, VideoPlayer.MPV, VideoPlayer.VLC])(
-        'offers no embedded MPV setting with %s, even in desktop builds',
-        (player) => {
-            fixture.componentRef.setInput('form', createForm(player));
-            fixture.componentRef.setInput('isDesktop', true);
+    it.each<[string, boolean, boolean, boolean, boolean]>([
+        ['shows the available desktop engine', true, true, false, true],
+        ['keeps a stale desktop opt-in clearable', true, false, true, true],
+        ['hides a stale opt-in in the PWA', false, false, true, false],
+    ])(
+        '%s',
+        (_description, isDesktop, frameCopyAvailable, stored, expected) => {
+            const form = createForm();
+            form.controls['embeddedMpvFrameCopy'].setValue(stored);
+            fixture.componentRef.setInput('form', form);
+            fixture.componentRef.setInput('isDesktop', isDesktop);
             fixture.componentRef.setInput(
-                'supportsManagedExternalPlayers',
-                true
+                'frameCopyAvailable',
+                frameCopyAvailable
             );
             fixture.detectChanges();
 
-            expect(
-                fixture.nativeElement.querySelector(
-                    '[data-test-id^="embedded-mpv"]'
-                )
-            ).toBeNull();
+            const setting = queryByTestId('embedded-mpv-frame-copy-setting');
+            expect(Boolean(setting)).toBe(expected);
         }
     );
 
@@ -643,7 +645,11 @@ describe('SettingsPlaybackSectionComponent', () => {
         ).toBe(VLC_ARGUMENTS_PLACEHOLDER);
     });
 
-    it.each([VideoPlayer.Html5Player, VideoPlayer.Html5Player])(
+    it.each([
+        VideoPlayer.VideoJs,
+        VideoPlayer.Html5Player,
+        VideoPlayer.ArtPlayer,
+    ])(
         'offers the fullscreen channel panel toggle for web player %s with shared controls',
         (player) => {
             const form = createForm(player);
@@ -657,10 +663,36 @@ describe('SettingsPlaybackSectionComponent', () => {
         }
     );
 
+    it('offers the fullscreen channel panel toggle for Embedded MPV regardless of the web preference', () => {
+        fixture.componentRef.setInput(
+            'form',
+            createForm(VideoPlayer.EmbeddedMpv)
+        );
+        fixture.detectChanges();
+
+        expect(
+            queryByTestId('fullscreen-channel-panel-setting')
+        ).not.toBeNull();
+    });
+
+    it('offers the up next card toggle for Embedded MPV only under the frame-copy engine', () => {
+        // The native-view engine never mounts the shared controls.
+        fixture.componentRef.setInput(
+            'form',
+            createForm(VideoPlayer.EmbeddedMpv)
+        );
+        fixture.detectChanges();
+        expect(queryByTestId('player-up-next-card-setting')).toBeNull();
+
+        fixture.componentRef.setInput('frameCopyActive', true);
+        fixture.detectChanges();
+        expect(queryByTestId('player-up-next-card-setting')).not.toBeNull();
+    });
+
     it('hides the fullscreen channel panel toggle for a web player on the legacy vendor chrome', () => {
         // The vendor chrome fullscreens the engine's own element, outside
         // which the panel cannot render, so the toggle would do nothing.
-        const form = createForm(VideoPlayer.Html5Player);
+        const form = createForm(VideoPlayer.VideoJs);
         form.get('webPlayerSharedControls')?.setValue(false);
         fixture.componentRef.setInput('form', form);
         fixture.detectChanges();
@@ -684,7 +716,7 @@ describe('SettingsPlaybackSectionComponent', () => {
     );
 });
 
-function createForm(player = VideoPlayer.Html5Player): FormGroup {
+function createForm(player = VideoPlayer.VideoJs): FormGroup {
     return new FormGroup({
         player: new FormControl(player),
         webPlayerSharedControls: new FormControl(false),
@@ -698,6 +730,7 @@ function createForm(player = VideoPlayer.Html5Player): FormGroup {
         streamFormat: new FormControl(StreamFormat.AutoStreamFormat),
         openStreamOnDoubleClick: new FormControl(false),
         showExternalPlaybackBar: new FormControl(true),
+        embeddedMpvFrameCopy: new FormControl(false),
         mpvPlayerPath: new FormControl(''),
         mpvPlayerArguments: new FormControl(''),
         mpvReuseInstance: new FormControl(false),

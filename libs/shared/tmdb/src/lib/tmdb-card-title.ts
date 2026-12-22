@@ -3,21 +3,11 @@ import {
     releaseTagYear,
     sameTitleLetters,
     titleReadableBeside,
-    withoutDirectionMarks,
     type TmdbMediaType,
 } from '@iptvnator/shared/interfaces';
 import { isTmdbNotFound, type TmdbApiClient } from './tmdb-api-client';
-import {
-    MAX_NAMESAKES_ASKED,
-    sheetParting,
-    type NamesakeFileApi,
-    type ProviderSheetRead,
-} from './tmdb-card-title-sheet';
 import { loadTmdbMatcher } from './tmdb-matcher-loader';
-import { providerTitlePart } from './tmdb-title-parts';
 import type { TmdbSearchResult } from './tmdb.types';
-
-export type { ProviderSheetRead } from './tmdb-card-title-sheet';
 
 type TmdbMatcher = Awaited<ReturnType<typeof loadTmdbMatcher>>;
 
@@ -36,13 +26,6 @@ export interface CardTitleVerdict {
      * when TMDB has none; absent for a miss.
      */
     readonly poster?: string | null;
-    /**
-     * C320 b: the match's original title (`original_title`, `original_name`),
-     * from the same answer, only when it adds a name to search by — readable
-     * beside the provider's name, neither its letters nor the worn name's;
-     * absent otherwise, and for a miss. Never worn by a card.
-     */
-    readonly original?: string;
 }
 
 /**
@@ -69,37 +52,26 @@ export interface CardTitleVerdict {
  * poster TMDB keeps for each (`partedByEveryPoster`: « Silo », « Verity »),
  * then a variant no French candidate spells is asked in English
  * (`foundInEnglish`: « Battle of Oslo », « La Bataille d'Oslo » in French).
- *
- * C204 c: a film's namesakes tied in the best year tier are first parted by
- * its provider's sheet (`providerSheet`, asked then and once: `sheetParting`),
- * before any poster; the posters part them only when the sheet does not.
  */
 export async function resolveCardTitle(
-    api: Pick<TmdbApiClient, 'searchMovie' | 'searchTv' | 'getPosterFiles'> &
-        NamesakeFileApi,
+    api: Pick<TmdbApiClient, 'searchMovie' | 'searchTv' | 'getPosterFiles'>,
     apiKey: string,
     language: string,
     mediaType: TmdbMediaType,
     providerTitle: string,
-    providerPoster?: string | null,
-    providerSheet?: ProviderSheetRead
+    providerPoster?: string | null
 ): Promise<CardTitleVerdict> {
     const { buildSearchTitleVariants, pickConfidentMatch, tmdbPosterFile } =
         await loadTmdbMatcher();
     const year = releaseTagYear(providerTitle);
     const posterFile = tmdbPosterFile(providerPoster);
-    const bySheet =
-        mediaType === 'movie' && providerSheet
-            ? sheetParting(api, apiKey, providerSheet, providerPoster)
-            : null;
     const missed: Missed[] = [];
     const found = (match: TmdbSearchResult) =>
         matched(
             match.id,
             mediaType === 'movie' ? match.title : match.name,
             match.poster_path,
-            providerTitle,
-            mediaType === 'movie' ? match.original_title : match.original_name
+            providerTitle
         );
     for (const variant of buildSearchTitleVariants(providerTitle)) {
         const results = await searchIn(
@@ -112,7 +84,6 @@ export async function resolveCardTitle(
         const query = { title: variant.normalized, year, posterFile };
         const match =
             pickConfidentMatch(results, query, mediaType) ??
-            (bySheet ? await bySheet(results, query) : null) ??
             (posterFile
                 ? await partedByPosterElsewhere(
                       api,
@@ -208,9 +179,10 @@ function namesakes(
  * but another file TMDB keeps (« Silo », « Verity », « Sugar »). Namesakes
  * still tied are asked for all their posters, each once; the one that keeps
  * the provider's file — and it alone — is the match. A namesake TMDB no
- * longer knows (404) keeps none; a tie wider than 8 (1 of the 268) is left
- * (`MAX_NAMESAKES_ASKED`).
+ * longer knows (404) keeps none; a tie wider than 8 (1 of the 268) is left.
  */
+const MAX_NAMESAKES_ASKED = 8;
+
 async function partedByEveryPoster(
     api: Pick<TmdbApiClient, 'getPosterFiles'>,
     apiKey: string,
@@ -339,63 +311,28 @@ export async function resolveCardTitleById(
                 tmdbId,
                 movie.title,
                 movie.poster_path,
-                providerTitle,
-                movie.original_title
+                providerTitle
             );
         }
         const show = await api.getTvAiring(tmdbId, language, apiKey);
-        return matched(
-            tmdbId,
-            show.name,
-            show.poster_path,
-            providerTitle,
-            show.original_name
-        );
+        return matched(tmdbId, show.name, show.poster_path, providerTitle);
     } catch (error) {
         if (isTmdbNotFound(error)) return { tmdbId: null, title: null };
         throw error;
     }
 }
 
-/**
- * 3B-P1P2-RECHERCHE: a part of a film (« FR - L'Odyssée du loup (2019) p1 »)
- * is judged as the whole film's name — TMDB's name, then its original, against
- * the provider's words without the mark — and the name it wears keeps the
- * mark, in capitals (« L'Odyssée du loup P1 »): the two parts never wear the
- * same name. No name to wear stays none: the card keeps the provider's, mark
- * and all.
- */
 function matched(
     tmdbId: number,
     named: string | undefined,
     poster: string | null | undefined,
-    providerTitle: string,
-    original: string | undefined
+    providerTitle: string
 ): CardTitleVerdict {
-    const { bare, part } = providerTitlePart(providerTitle);
-    const title = shownName(named?.trim(), bare);
-    const searched = searchedOriginal(original, bare, title);
     return {
         tmdbId,
-        title: title && part ? `${title} ${part}` : title,
+        title: shownName(named?.trim(), providerTitle),
         poster: poster?.trim() || null,
-        ...(searched ? { original: searched } : {}),
     };
-}
-
-/**
- * C320 b: TMDB's original title, without its invisible marks, when the search
- * learns a name from it: the provider's name and the worn one are already
- * searched, a script the provider's name does not use is not typed.
- */
-function searchedOriginal(
-    original: string | undefined,
-    providerTitle: string,
-    worn: string | null
-): string | null {
-    const name = withoutDirectionMarks(original ?? '');
-    if (!shownName(name, providerTitle)) return null;
-    return worn && sameTitleLetters(name, worn) ? null : name;
 }
 
 function shownName(

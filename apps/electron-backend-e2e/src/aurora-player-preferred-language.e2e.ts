@@ -159,9 +159,8 @@ test.describe('Aurora: the preferred languages of the settings (idea 36)', () =>
             ).toHaveAttribute('aria-checked', 'false');
 
             // One sound is one line (3R-SON-NOM-HLS): the stream declares no
-            // alternate audio, so the player's own track (Video.js named it
-            // « default ») and the element's « SoundHandler » are the same
-            // sound — no audio menu, in HTML5 too (the default, C316 b).
+            // alternate audio, so Video.js's own « default » and the
+            // element's « SoundHandler » are the same sound — no audio menu.
             await expect(page.getByTestId('player-settings-audio')).toHaveCount(
                 0
             );

@@ -112,21 +112,39 @@ export const SETTINGS_EMBEDDED_PLAYER_OPTIONS: SettingsPlayerOption[] = [
         id: VideoPlayer.Html5Player,
         labelKey: 'SETTINGS.PLAYER_HTML5',
     },
+    {
+        id: VideoPlayer.VideoJs,
+        labelKey: 'SETTINGS.PLAYER_VIDEOJS',
+    },
+    {
+        id: VideoPlayer.ArtPlayer,
+        labelKey: 'SETTINGS.PLAYER_ARTPLAYER',
+    },
 ];
 
 export interface SettingsPlayerAvailability {
+    supportsEmbeddedMpv: boolean;
     supportsManagedExternalPlayers: boolean;
 }
 
 /**
- * The HTML5 player is always offered (C318 c: the only one in the app); the
- * OS-backed ones only show up when the current runtime can launch them.
+ * Built-in web players are always offered; the OS-backed ones only show up
+ * when the current runtime can actually launch them.
  */
 export function buildSettingsPlayerOptions({
+    supportsEmbeddedMpv,
     supportsManagedExternalPlayers,
 }: SettingsPlayerAvailability): SettingsPlayerOption[] {
     return [
         ...SETTINGS_EMBEDDED_PLAYER_OPTIONS,
+        ...(supportsEmbeddedMpv
+            ? [
+                  {
+                      id: VideoPlayer.EmbeddedMpv,
+                      labelKey: 'SETTINGS.PLAYER_EMBEDDED_MPV',
+                  },
+              ]
+            : []),
         ...(supportsManagedExternalPlayers ? SETTINGS_OS_PLAYER_OPTIONS : []),
     ];
 }

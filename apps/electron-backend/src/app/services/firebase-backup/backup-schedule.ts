@@ -121,19 +121,6 @@ export class BackupSchedule {
         });
     }
 
-    /**
-     * 3R-FIREBASE-HORS-LIGNE-ETAT: the network came back — a retry planned
-     * after a failure leaves now, once (failing again, the next step of the
-     * retries is planned, never a tight loop). Nothing else is hastened: no
-     * failure (the 30 s cadence kept), a send under way, a sign-in awaited,
-     * stopped.
-     */
-    retryNow(): void {
-        if (this.stopped || this.signInNeeded || this.running) return;
-        if (this.failures === 0 || !this.planned) return;
-        void this.run();
-    }
-
     /** Signed in again: the retries start over, and the queue goes now. */
     signedIn(): Promise<BackupSendResult | null> {
         this.signInNeeded = false;

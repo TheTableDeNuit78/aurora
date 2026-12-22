@@ -141,7 +141,7 @@ test.describe('Aurora: a film’s sheet speaks as the old one', () => {
             await speakFrench(page);
             await openBlackHarbor(page);
 
-            // « Reprendre », and its bubble: no player set is HTML5 (C316 b),
+            // « Reprendre », and its bubble: no player set is Video.js,
             // embedded — it offers the restart itself after the resume.
             await expectResumeBubble(
                 page,

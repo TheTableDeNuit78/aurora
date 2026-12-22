@@ -1,9 +1,4 @@
 import type { SourceDefinition } from './source-sync.interface';
-import type {
-    AudioRelayOpenPayload,
-    AudioRelayOpenResult,
-    AudioRelaySubtitlesUpdate,
-} from './vod-source.interface';
 
 export const HOSTED_SERVER_CONTROL = 'hosted-server:control';
 export const HOSTED_SERVER_ACCESS_CODE = 'hosted-server:access-code';
@@ -58,35 +53,4 @@ export type HostedServerWorkerMessage =
     | { ready: true; instanceId: string }
     | { error: 'port' | 'startup' }
     /** Something a device wrote on the server (T3: the PC mirror listens). */
-    | { changed: string }
-    /** C329 a: the phone wants the PC's sound relay for a film. */
-    | { audioRelayRequest: HostedAudioRelayRequest };
-
-/** What the PC sends its server: `stop`, or the relay's answers. */
-export type HostedServerParentMessage =
-    | 'stop'
-    | { audioRelayAnswer: HostedAudioRelayAnswer };
-
-/**
- * C329 a (Hugo, 3 Dec 2026 at 19:56): the phone has no ffmpeg; its page asks
- * the server, the server asks the PC, whose relay gives the sound in AAC —
- * the same relay as the PC's own player. `id` pairs a request with its answer.
- */
-export type HostedAudioRelayRequest =
-    | { id: number; kind: 'open'; payload: AudioRelayOpenPayload }
-    | { id: number; kind: 'close'; token: string }
-    | { id: number; kind: 'subtitles'; token: string; after: number };
-
-export type HostedAudioRelayAnswer =
-    | { id: number; kind: 'open'; result: AudioRelayOpenResult }
-    | { id: number; kind: 'close' }
-    | {
-          id: number;
-          kind: 'subtitles';
-          update: AudioRelaySubtitlesUpdate | null;
-      };
-
-/** The phone's relay routes, under the server's API (`/api`). */
-export const HOSTED_AUDIO_RELAY_PATH = '/v1/aurora/audio-relay';
-/** Read by the phone's <video>, without a token header: the relay's own. */
-export const HOSTED_AUDIO_RELAY_STREAM_PATH = '/v1/aurora/audio-relay/stream';
+    | { changed: string };

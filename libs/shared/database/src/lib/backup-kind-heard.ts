@@ -8,7 +8,6 @@ import {
     type BackupKindModule,
     type BackupModuleItem,
 } from './backup-kind';
-import { takeHeardThroughLink } from './heard-french-kept';
 import {
     HEARD_FRENCH_TABLE,
     refreshShownHeardFrench,
@@ -99,10 +98,6 @@ function heardAsked(value: BackupModuleItem['value']): HeardValue | null {
     return { f: shown, v, n, t };
 }
 
-const accountHere = (db: Database.Database, playlistId: string): boolean =>
-    db.prepare('SELECT 1 FROM playlists WHERE id = ?').get(playlistId) !==
-    undefined;
-
 const same = (a: HeardValue, b: HeardValue): boolean =>
     a.f === b.f && a.v === b.v && a.n === b.n && a.t === b.t;
 
@@ -149,14 +144,10 @@ export const BACKUP_HEARD_MODULE: BackupKindModule = {
         }
         const asked = heardAsked(item.value);
         if (asked === null) return 'failed';
-        // C347 b: an account deleted with a provider: its titles follow its
-        // link to an account of that provider; else they wait, as before.
-        if (!accountHere(db, ref.playlistId))
-            return takeHeardThroughLink(db, ref.playlistId, {
-                type: ref.type,
-                xtreamId: ref.xtreamId,
-                ...asked,
-            });
+        const account = db
+            .prepare('SELECT 1 FROM playlists WHERE id = ?')
+            .get(ref.playlistId);
+        if (account === undefined) return 'waiting';
         const here = heardHere(db, ref);
         // A title read later on this PC keeps its verdict: the newest reading
         // of the provider's sheet wins, whichever PC made it.
@@ -179,17 +170,14 @@ export const BACKUP_HEARD_MODULE: BackupKindModule = {
     // The row of each account's titles shown, made again from the table in
     // the read-back's transaction, as after a listening batch: the filter
     // reads it at each start (and the worker at once, DB_RELOAD_HEARD_FRENCH).
-    // A title taken through a link (an account not here) lists its accounts
-    // in `heard_french_taken`: their rows are made after the read-back.
     afterApply(db, keys) {
         const accounts = new Set<string>();
         for (const key of keys) {
             const ref = heardRef(key);
             if (ref !== null) accounts.add(ref.playlistId);
         }
-        accounts.forEach((playlistId) => {
-            if (accountHere(db, playlistId))
-                refreshShownHeardFrench(db, playlistId);
-        });
+        accounts.forEach((playlistId) =>
+            refreshShownHeardFrench(db, playlistId)
+        );
     },
 };

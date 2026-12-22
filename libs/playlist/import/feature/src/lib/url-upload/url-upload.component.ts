@@ -25,7 +25,7 @@ import { RevealDetailsDirective } from '@iptvnator/ui/components/reveal-details'
 import {
     suggestXtreamFromUrl,
     UrlXtreamSuggestion,
-} from '@iptvnator/playlist/shared/ui';
+} from './url-xtream-suggestion';
 
 @Component({
     selector: 'app-url-upload',

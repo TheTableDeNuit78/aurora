@@ -524,7 +524,7 @@ for (const player of ['mpv', 'vlc']) {
     });
 }
 
-for (const configuredPlayer of ['html5', 'mpv']) {
+for (const configuredPlayer of ['videojs', 'mpv', 'artplayer']) {
     test(`@electron @dash ClearKey reopens from recent and favorites collections with ${configuredPlayer}`, async ({
         dataDir,
     }) => {
@@ -532,8 +532,8 @@ for (const configuredPlayer of ['html5', 'mpv']) {
         const app = await launchElectronApp(dataDir);
         const page = app.mainWindow;
         try {
-            // HTML5 is the default (C316 b): each of these is chosen and saved.
-            if (configuredPlayer !== 'html5') {
+            // Video.js is the default; selecting it again leaves no dirty form to save.
+            if (configuredPlayer !== 'videojs') {
                 await mockExternalPlayerAvailability(app, {
                     mpv: true,
                     vlc: true,

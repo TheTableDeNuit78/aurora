@@ -8,7 +8,6 @@ import { XTREAM_HISTORY_RECOVERY_PREFIX } from '@iptvnator/shared/interfaces';
 import type { XtreamCatalogStateCondition } from '@iptvnator/shared/interfaces';
 import { recoverLegacyProfile } from '../../services/legacy-profile-recovery';
 import { databaseWorkerClient } from '../../services/database-worker-client';
-import { signalAccountsRemoved } from '../../services/catalog-imported-signal';
 import { pcAccountsChanged } from '../../services/hosted-mirror-signal';
 import {
     handleWorkerRequest,
@@ -115,7 +114,6 @@ ipcMain.handle(
                 { playlistId, operationId }
             );
             pcAccountsChanged();
-            signalAccountsRemoved();
             return result;
         } catch (error) {
             console.error('Error handling DB_DELETE_PLAYLIST:', error);
@@ -134,7 +132,6 @@ ipcMain.handle(
                 { operationId }
             );
             pcAccountsChanged();
-            signalAccountsRemoved();
             return result;
         } catch (error) {
             console.error('Error handling DB_DELETE_ALL_PLAYLISTS:', error);

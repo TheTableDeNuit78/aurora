@@ -119,7 +119,7 @@ export class VodDetailsHeroPresenter {
     /**
      * Where « Reprendre » plays: the same question the playback service asks
      * (`vod-details-playback.service.ts`), so the hint says what the click
-     * will do — no player set yet means HTML5, an embedded one.
+     * will do — no player set yet means VideoJs, an embedded one.
      */
     private readonly portalPlayer = inject(PORTAL_PLAYER);
     private readonly trailerDialog = inject(TrailerDialogService);

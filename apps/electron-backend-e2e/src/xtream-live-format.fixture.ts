@@ -1,35 +1,8 @@
 import { expect, type Page } from '@playwright/test';
-import {
-    openSettings,
-    openSettingsSection,
-    saveSettings,
-} from './electron-test-fixtures';
 import { openAddPlaylist } from './workspace-bar.helpers';
 
-/**
- * Settings → Playback, the player chosen by its option's test id. Saved only
- * when it was not the saved player already: HTML5 is the default (C316 b),
- * and choosing it on a fresh profile changes nothing to save. The open list
- * marks the saved player (`aria-selected`); the select's text could still be
- * empty right after it shows, and read as « another player » (3 Dec 2026).
- */
-export async function choosePlayer(page: Page, player: string): Promise<void> {
-    await openSettings(page);
-    await openSettingsSection(page, 'playback');
-    const select = page.getByTestId('select-video-player');
-    // The saved settings are in the form once the select names a player.
-    await expect(select).toHaveText(/\S/);
-    await select.click();
-    const option = page.getByRole('listbox').getByTestId(player);
-    await expect(option).toBeVisible();
-    const already = (await option.getAttribute('aria-selected')) === 'true';
-    await option.click();
-    await expect(page.getByRole('listbox')).toBeHidden();
-    if (!already) await saveSettings(page);
-}
-
 export const liveFormatMock = `http://localhost:${process.env['XTREAM_MOCK_PORT'] ?? '3211'}`;
-export type LiveFormatPlayer = 'html5';
+export type LiveFormatPlayer = 'html5' | 'videojs' | 'artplayer';
 
 export async function configureLiveFormat(
     page: Page,
@@ -43,14 +16,15 @@ export async function configureLiveFormat(
         .getByRole('option', {
             name: {
                 html5: 'HTML5 video player',
+                videojs: 'Video.js player',
+                artplayer: 'ArtPlayer',
             }[player],
             exact: true,
         })
         .click();
     await page.locator('[data-test-id="select-stream-format"]').click();
     await page.getByRole('option', { name: format, exact: true }).click();
-    // C316 b: HTML5 and auto are the defaults; choosing them saves nothing.
-    if (player !== 'html5' || format !== 'auto') {
+    if (player !== 'videojs' || format !== 'auto') {
         const save = page.getByRole('button', { name: 'Save changes' });
         await expect(save).toBeVisible();
         await save.click();
@@ -110,7 +84,9 @@ export async function expectLiveFormatPlaying(
     player: LiveFormatPlayer
 ) {
     await expect(
-        page.locator(`app-${player === 'html5' ? 'html-video' : player}-player`)
+        page.locator(
+            `app-${player === 'html5' ? 'html-video' : player === 'videojs' ? 'vjs' : 'art'}-player`
+        )
     ).toBeVisible();
     const video = page.locator('app-web-player-view video').first();
     await expect

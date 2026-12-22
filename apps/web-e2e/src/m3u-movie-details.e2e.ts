@@ -213,7 +213,7 @@ async function seekUsingControls(page: Page): Promise<void> {
             )
         )
         .toBe(true);
-    // Hover the player surface so the shared controls show.
+    // ArtPlayer has an interaction layer above <video>; hover the surface.
     await view.hover();
     const controls = view.locator('app-player-controls');
     await controls.getByRole('button', { name: 'Pause', exact: true }).click();
@@ -257,6 +257,8 @@ async function configureMetadata(
 
 for (const [player, selector] of [
     ['HTML5 video player', 'app-html-video-player'],
+    ['Video.js player', 'app-vjs-player'],
+    ['ArtPlayer', 'app-art-player'],
 ]) {
     for (const metadata of [
         'disabled',
@@ -330,18 +332,23 @@ test('@web @m3u @tmdb recognized movies open the VOD detail view', async ({
     await enableTmdb(page);
     await importPlaylist(page);
 
-    // Record every player element ever attached. A polling assertion cannot
-    // see the defect this guards: a player mounted, then replaced a tick
-    // later, leaves the same final DOM (C318 c: HTML5 is the one engine, so
-    // the distinct elements are counted, not the engine names).
+    // Record every engine that is ever attached. A polling assertion cannot
+    // see the defect this guards: mounting Video.js first and correcting to
+    // the saved engine a tick later leaves the same final DOM.
     await page.evaluate(() => {
-        const seen = new Set<Element>();
-        (window as unknown as { __playersSeen: Set<Element> }).__playersSeen =
+        const seen = new Set<string>();
+        (window as unknown as { __enginesSeen: Set<string> }).__enginesSeen =
             seen;
-        const record = () =>
-            document
-                .querySelectorAll('app-html-video-player')
-                .forEach((element) => seen.add(element));
+        const record = () => {
+            for (const selector of [
+                'app-vjs-player',
+                'app-html-video-player',
+            ]) {
+                if (document.querySelector(selector)) {
+                    seen.add(selector);
+                }
+            }
+        };
         record();
         new MutationObserver(record).observe(document.body, {
             childList: true,
@@ -355,16 +362,15 @@ test('@web @m3u @tmdb recognized movies open the VOD detail view', async ({
     await expect(detail(page)).toBeVisible();
     await expect(inlineVideo(page)).toBeVisible();
     await expect(page.locator('app-epg-timeline')).toHaveCount(0);
-    // The engine is part of the application token, so the player must
+    // The engine is part of the application token, so the saved player must
     // mount FIRST TIME — a late correction swaps the player mid-playback.
     await expect(detail(page).locator('app-html-video-player')).toHaveCount(1);
     expect(
-        await page.evaluate(
-            () =>
-                (window as unknown as { __playersSeen: Set<Element> })
-                    .__playersSeen.size
-        )
-    ).toBe(1);
+        await page.evaluate(() => [
+            ...(window as unknown as { __enginesSeen: Set<string> })
+                .__enginesSeen,
+        ])
+    ).toEqual(['app-html-video-player']);
 
     // Metadata patches the mounted view asynchronously. The shell stamps the
     // host templates into BOTH the hero and the watch-state About block, but

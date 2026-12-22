@@ -143,43 +143,6 @@ export function injectLiveMutedChannels(
             store.liveRootContent() as unknown as readonly LiveVersionRow[]
         )
     );
-    /**
-     * C336 a: the account's raw channels by id, once per list — where a muted
-     * channel « Tout » left out (Direct's switch hid it) is found again. Only
-     * read while one is missing.
-     */
-    const rawById = computed(() => {
-        const rows =
-            store.liveStreams() as unknown as readonly LiveVersionRow[];
-        const byId = new Map<string, LiveVersionRow>();
-        for (const row of rows) {
-            const id = String(row.xtream_id);
-            if (!byId.has(id)) byId.set(id, row);
-        }
-        return byId;
-    });
-    /**
-     * C336 a: the index the ⚠ are read on — « Tout »'s, each muted channel it
-     * left out found again in the account's raw list, so what the switch hid
-     * never changes which ⚠ it hides. A muted row is only looked up (`byId`):
-     * as a version it never works, and a version that works is never muted,
-     * so never hidden from « Tout ». The same index while none is missing
-     * (the switch off).
-     */
-    const mutedVersions = computed(() => {
-        const index = versions();
-        const muted = ids();
-        let byId: Map<string, LiveVersionRow> | null = null;
-        if (muted)
-            for (const id of muted) {
-                if (index.byId.has(id)) continue;
-                const row = rawById().get(id);
-                if (!row) continue;
-                byId ??= new Map(index.byId);
-                byId.set(id, row);
-            }
-        return byId ? { ...index, byId } : index;
-    });
     /** Checked of late with a clear answer, and not muted (C236 a's « works »). */
     const works = (xtreamId: number): boolean => {
         checker.version();
@@ -190,34 +153,21 @@ export function injectLiveMutedChannels(
             checker.checked(playlistId, xtreamId)
         );
     };
-    /**
-     * C236 a (with the 1st window's T2): the ⚠ that stay — a muted channel
-     * with a version of its own country that works shows none.
-     */
-    const shownIds = computed(() =>
-        liveMutedStillShown(ids(), mutedVersions(), (row) =>
-            works(row.xtream_id)
-        )
-    );
-    // C336 a (Hugo, 4 Dec 2026 at 00:15: « (a) Seulement les ⚠ vus »): the
-    // switch hides only the ⚠ shown, the grid's and the guide's alike — handed
-    // to the store for the account shown (`idsOf` reads its list only); the
-    // same ids again write nothing there.
-    effect(() => {
-        const playlistId = store.currentPlaylist()?.id;
-        const shown = shownIds();
-        if (!playlistId) return;
-        const channelIds = new Set<number>();
-        if (shown) for (const id of shown) channelIds.add(Number(id));
-        untracked(() => store.setMutedLiveShown(playlistId, channelIds));
-    });
     return {
         /**
          * The tiles' muted channels, as the grid reads ids; null fades none.
          * Raw: Direct never switches to a muted version (C236 a).
          */
         ids,
-        shownIds,
+        /**
+         * C236 a (with the 1st window's T2): the ⚠ that stay — a muted channel
+         * with a version of its own country that works shows none.
+         */
+        shownIds: computed(() =>
+            liveMutedStillShown(ids(), versions(), (row) =>
+                works(row.xtream_id)
+            )
+        ),
         works,
         /**
          * C232 a′: the account's channels not checked yet (never asked, or
@@ -233,8 +183,7 @@ export function injectLiveMutedChannels(
                     unchecked.add(id);
             return unchecked.size > 0 ? unchecked : null;
         }),
-        /** C336 a: the toolbar's (N) — the ⚠ shown, as its switch hides. */
-        count: computed(() => shownIds()?.size ?? 0),
+        count: computed(() => liveIds().size),
         hidden: computed(() => muted.hiddenOn('live')),
         setHidden: (value: boolean) => muted.setEnabled(value, 'live'),
         /** The address refused while somebody else is on the account (C179). */
@@ -252,6 +201,18 @@ export function injectLiveMutedChannels(
             streamUrl: string
         ): void {
             void ask(account, channelIdOf(channel), streamUrl, true);
+        },
+        /**
+         * Video.js still waits on the channel, 15 s without a byte (VHS never
+         * gives up): ask its provider, unless it was asked these 10 min — a
+         * channel that keeps catching up and stalling is asked once.
+         */
+        stalled(
+            account: MutedChannelAccount,
+            channel: MutedChannel,
+            streamUrl: string
+        ): void {
+            void ask(account, channelIdOf(channel), streamUrl, false);
         },
         /** Its picture came: a muted channel leaves the list, the account message goes. */
         playing(account: MutedChannelAccount, channel: MutedChannel) {

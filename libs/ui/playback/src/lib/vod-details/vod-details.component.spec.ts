@@ -39,9 +39,16 @@ import {
 } from '@iptvnator/shared/interfaces';
 import type { VodDetailsComponent as VodDetailsComponentInstance } from './vod-details.component';
 
+jest.unstable_mockModule('video.js', () => ({
+    default: jest.fn(),
+}));
+jest.unstable_mockModule('@yangkghjh/videojs-aspect-ratio-panel', () => ({}));
+jest.unstable_mockModule('videojs-contrib-quality-levels', () => ({}));
+jest.unstable_mockModule('videojs-quality-selector-hls', () => ({}));
+
 /**
  * Stand-in for the inline player. The real one imports
- * `WebPlayerViewComponent`, which drags the HTML5 player and the
+ * `WebPlayerViewComponent`, which drags ArtPlayer, video.js and the
  * embedded-MPV bridge into this suite and instantiates that whole tree on
  * every `createComponent`. These specs only assert what the host *hands* the
  * player, so mirroring the selector and the template's bindings is enough —

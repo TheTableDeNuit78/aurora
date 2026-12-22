@@ -1,7 +1,6 @@
 import { Injectable, inject } from '@angular/core';
 import {
     normalizeXtreamServerUrl,
-    resolveXtreamPortalExpiration,
     resolveXtreamPortalStatus,
     XtreamConnectionFailure,
     XtreamPortalStatusResponseLike,
@@ -19,43 +18,11 @@ export interface XtreamTestConnection {
     password: string;
 }
 
-/** What the accepted `user_info` says of the subscription, when readable. */
-export interface XtreamAccountDetails {
-    /** The end date, in ms (the panel sends Unix seconds, sometimes as text). */
-    expiresAt?: number;
-    maxConnections?: number;
-}
-
 export interface XtreamConnectionTestResult {
     status: XtreamPortalStatusType;
     serverUrl: string;
     usedHttpFallback: boolean;
     failure?: XtreamConnectionFailure;
-    /** Absent when the panel sends neither an end date nor a connection count. */
-    account?: XtreamAccountDetails;
-}
-
-/** The end date and the connections of a `user_info`, only what is readable. */
-function readXtreamAccountDetails(
-    payload: XtreamPortalStatusResponseLike | undefined
-): XtreamAccountDetails | undefined {
-    const seconds = resolveXtreamPortalExpiration(payload);
-    const rawMax = (
-        payload?.user_info as { max_connections?: unknown } | null | undefined
-    )?.max_connections;
-    const max =
-        typeof rawMax === 'number' ||
-        (typeof rawMax === 'string' && rawMax.trim() !== '')
-            ? Number(rawMax)
-            : Number.NaN;
-    const details: XtreamAccountDetails = {
-        ...(seconds !== null ? { expiresAt: seconds * 1000 } : {}),
-        ...(Number.isInteger(max) && max > 0 ? { maxConnections: max } : {}),
-    };
-    return details.expiresAt === undefined &&
-        details.maxConnections === undefined
-        ? undefined
-        : details;
 }
 
 @Injectable({ providedIn: 'root' })
@@ -144,15 +111,7 @@ export class XtreamConnectionTestService {
                     const status = resolveXtreamPortalStatus(response?.payload);
                     if (status !== 'unavailable') {
                         accountResponse = response?.payload;
-                        const account = readXtreamAccountDetails(
-                            response?.payload
-                        );
-                        return {
-                            ...result,
-                            status,
-                            failure: undefined,
-                            ...(account ? { account } : {}),
-                        };
+                        return { ...result, status, failure: undefined };
                     }
                 } catch {
                     // Legacy IPC exceptions may hide an unsupported account action.

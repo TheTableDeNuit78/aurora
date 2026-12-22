@@ -91,22 +91,6 @@ export function gridCardName(
     return shown.length ? `${head}, ${shown.join(', ')}` : head;
 }
 
-/**
- * A card's tooltip: the provider's full title, as before — but a card TMDB
- * renamed (« FR - Battle of Oslo (2025) » shown « La Bataille d'Oslo
- * (2025) ») says the name it shows first, the provider's after it: the
- * tooltip never names only a film the card does not (3B-INFOBULLE-NOM-MONTRE,
- * 4 Dec 2026).
- */
-export function gridCardTooltip(
-    title: string,
-    labels: GridCardLabels | null
-): string {
-    return labels && cardTitleTranslation(title)
-        ? `${labels.name} · ${title}`
-        : title;
-}
-
 export interface GridCardLabelSource {
     readonly added?: unknown;
     readonly progress?: number;

@@ -22,7 +22,6 @@ import {
     type HostedServerStatus,
     type HostedServerWorkerMessage,
 } from '@iptvnator/shared/interfaces';
-import { hostedAudioRelay } from '../events/audio-relay.events';
 import { databaseWorkerClient } from './database-worker-client';
 import { readHostedAccessCode } from './hosted-access-code';
 import {
@@ -299,8 +298,6 @@ async function start(lanAddress: string): Promise<void> {
             serviceName: 'IPTVnator Hosted Server',
         });
         child = process;
-        // C329 a: the phone's sound relay; closed when the server exits.
-        hostedAudioRelay.attach(process);
         const instanceId = await new Promise<string>((resolve, reject) => {
             const timeout = setTimeout(() => reject(new Error()), 20000);
             // A device's write (`changed`) may come before `ready`: only

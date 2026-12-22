@@ -51,7 +51,7 @@ test('@settings @electron missing players remain selectable with nearby path gui
         await expect(page.getByTestId('mpv')).toBeEnabled();
         await expect(page.getByTestId('mpv')).toContainText('Not found');
         await expect(page.getByTestId('vlc')).toBeEnabled();
-        await expect(page.getByTestId('html5')).toBeEnabled();
+        await expect(page.getByTestId('videojs')).toBeEnabled();
         await page.getByTestId('mpv').click();
         await expect(page.locator('#mpvPlayerPath')).toBeEditable();
         await expect(page.locator('#vlcPlayerPath')).toBeHidden();

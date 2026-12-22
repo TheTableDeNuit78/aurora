@@ -1,6 +1,4 @@
 import type { EnvironmentInjector } from '@angular/core';
-import { CODE_FIELD_URL, onCodeField } from './app/code-field-redirect';
-import { normalizeAccessCode } from './app/settings/phone-code';
 import { loadActivityRuntime } from './app/services/activity-sync.providers';
 import { loadFavoritesRuntime } from './app/services/favorites-sync.providers';
 import { loadHistoryRuntime } from './app/services/history-sync.providers';
@@ -36,32 +34,15 @@ export interface SyncRuntime {
     setEnabled(enabled: boolean): Promise<void>;
 }
 
-/**
- * The code a QR carries, or null when the address has none. Typed by hand
- * (3R-TEL-ADRESSE-CODE — Hugo, 3 Dec. 2026 at 19:10: « quand j'ai du taper
- * l'adresse il m'a dit de mettre le jeton »), a « C », a stray « & » or
- * « / » at the end, and the PC's 6 digits as it shows them (« 746 918 »)
- * are read as the field of Settings → Server reads them.
- */
+/** The code a QR carries, or null when the address has none. */
 export function readQrCode(hash: string): string | null {
-    const match = /^#c=([^&#]+)&?$/i.exec(hash);
+    const match = /^#c=([^&#]+)$/.exec(hash);
     if (!match) return null;
     try {
-        return normalizeAccessCode(decodeURIComponent(match[1]).trim()) || null;
+        return decodeURIComponent(match[1]).trim() || null;
     } catch {
         return null;
     }
-}
-
-/**
- * Where a phone joined on the code field goes: the films, as after the QR
- * (the field's page would still read « Jeton d'accès »). Elsewhere, it stays.
- */
-function pageAfterJoin(pathname: string, search: string): string {
-    const path = pathname.replace(/\/+$/, '');
-    return onCodeField(path)
-        ? `${path.slice(0, path.length - CODE_FIELD_URL.length)}/`
-        : pathname + search;
 }
 
 export interface HashWindow {
@@ -90,9 +71,12 @@ export async function pairFromQr(
 ): Promise<boolean> {
     const code = readQrCode(win.location.hash);
     if (code === null) return false;
-    const { pathname, search } = win.location;
     // The code leaves the address bar and the history at once, joined or not.
-    win.history.replaceState(win.history.state, '', pathname + search);
+    win.history.replaceState(
+        win.history.state,
+        '',
+        win.location.pathname + win.location.search
+    );
     if (win.electron) return false;
     try {
         const apiUrl = new URL(backendUrl, win.location.href)
@@ -103,9 +87,6 @@ export async function pairFromQr(
             (await import('./qr-connect')).connectBrowserSourceServer;
         await join(apiUrl, code, undefined, null);
         win.localStorage.setItem(QR_SYNC_PENDING_KEY, '1');
-        const next = pageAfterJoin(pathname, search);
-        if (next !== pathname + search)
-            win.history.replaceState(win.history.state, '', next);
         return true;
     } catch {
         // The page opens as before: Settings → Server still asks for the code.

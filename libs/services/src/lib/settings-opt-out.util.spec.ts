@@ -14,6 +14,7 @@ describe('default-on settings coercion', () => {
             epgEnabled: true,
             webPlayerSharedControls: false,
             portalConnectivityGuard: true,
+            embeddedMpvAutoReconnect: true,
             seriesAutoplay: true,
             showCoverTitles: true,
             showFrenchContentOnly: true,
@@ -42,7 +43,7 @@ describe('default-on settings coercion', () => {
             coerceProvidedDefaultOnSettings({
                 showCoverTitles: false,
                 seriesAutoplay: false,
-                epgEnabled: undefined,
+                embeddedMpvAutoReconnect: undefined,
                 language: undefined,
             })
         ).toEqual({ showCoverTitles: false, seriesAutoplay: false });

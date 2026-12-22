@@ -13,8 +13,6 @@ export * from './lib/download-speed-verdict';
 export * from './lib/playback-position-runtime-bridge.service';
 export * from './lib/playback-position.service';
 export * from './lib/tv-cast.service';
-// C329 a: the phone's sound, through the PC's relay.
-export * from './lib/hosted-audio-relay-bridge';
 export * from './lib/playlist-delete-cleanup.token';
 export * from './lib/playlist-delete-action.service';
 export * from './lib/playlist-cross-context-lock';
@@ -36,9 +34,6 @@ export * from './lib/xtream-pending-restore.service';
 // `@iptvnator/services/xtream-daily-refresh`, off the startup files; the
 // open Xtream stores join this set from the start, where it finds them.
 export * from './lib/xtream-open-catalogs';
-// The new films and series an update brought, counted and said the same way
-// after the update alone and after « Préparer » (C322 A).
-export * from './lib/xtream-new-titles';
 export * from './lib/stream-probe.service';
 export * from './lib/vod-source-pin.service';
 

@@ -114,12 +114,6 @@ export async function enrichVodSelectionWithTmdb<TItem extends SelectionRecord>(
         title: info.name,
         originalTitle: info.o_name,
         year: extractYear(info.releasedate, info.name),
-        // C204 c: namesakes are parted by the sheet, then the list poster.
-        providerSheet: info,
-        providerPoster:
-            typeof selected['stream_icon'] === 'string'
-                ? selected['stream_icon']
-                : null,
         ...(matchIdentity ? { matchIdentity } : {}),
     });
     if (!details) {

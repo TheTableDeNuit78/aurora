@@ -72,22 +72,14 @@ test('keeps compact navigation and source/category text legible in both themes',
 
         for (const width of [768, 390]) {
             await page.setViewportSize({ width, height: 844 });
-            // Narrow, « Sources » stays in the bar, pinned (3B-COMPTES-VISIBLE;
-            // Hugo, 3 Dec 2026 at 11:47), never under "More"; the M3U
-            // playlists wait under "More", still one click away.
+            // Narrow, the last screens wait under "More", still one click
+            // away.
+            await openBarMore(page);
             await expect(
                 page
-                    .locator('.rail-pinned')
+                    .locator('#rail-more-panel')
                     .getByRole('link', { name: 'Sources', exact: true })
             ).toBeVisible();
-            await openBarMore(page);
-            const panel = page.locator('#rail-more-panel');
-            await expect(
-                panel.getByRole('link', { name: 'M3U playlists', exact: true })
-            ).toBeVisible();
-            await expect(
-                panel.getByRole('link', { name: 'Sources', exact: true })
-            ).toHaveCount(0);
             await page.keyboard.press('Escape');
             await expect
                 .poll(() =>

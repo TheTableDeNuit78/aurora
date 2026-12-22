@@ -81,6 +81,7 @@ function searchService(
                     supportsPortalConnectivityGuard: isElectron,
                     supportsManagedExternalPlayers: isElectron,
                     supportsExternalPlayerPathSettings: isElectron,
+                    supportsEmbeddedMpv: false,
                 },
             },
             {

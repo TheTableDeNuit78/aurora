@@ -9,13 +9,6 @@ import type { Page } from '@playwright/test';
 import { openBarMore } from './workspace-bar.helpers';
 
 /**
- * The narrowest desktop bar: at 640 px it turns mobile
- * (workspace-shell.component.scss). Without an account its five tabs need
- * about 690 px, so here « ⋯ » holds some of them.
- */
-const NARROW_DESKTOP = 641;
-
-/**
  * R3c (C205 b, C215 a; Hugo, 29 Nov 2026 at 20:48: « c'est la bibliothèque
  * qu'on supprime. Je veux le supprimer complètement […] je veux pas qu'on
  * retombe sur l'écran bibliothèque »): the desktop bar has no « Bibliothèque »
@@ -32,20 +25,11 @@ test('@electron @downloads no « Bibliothèque » tab is left, and its old addre
     const panel = page.locator('#rail-more-panel');
     const library = /\bLibrary\b|Bibliothèque/;
     try {
-        // 900 px: the window's minWidth (app.ts). 641 px (emulated, as
-        // workspace-visual-consistency does): the narrowest desktop bar (at
-        // 640 it turns mobile), where tabs overflow for sure — since
-        // « Comptes » stays pinned and « Playlists M3U » lives under « ⋯ »
-        // (3B-COMPTES-VISIBLE), a profile without account fits its five tabs
-        // at 900.
-        for (const width of [1600, 900, NARROW_DESKTOP]) {
-            if (width === NARROW_DESKTOP) {
-                await page.setViewportSize({ width, height: 900 });
-            } else {
-                await app.electronApp.evaluate(({ BrowserWindow }, w) => {
-                    BrowserWindow.getAllWindows()[0].setSize(w, 900);
-                }, width);
-            }
+        // 900 px: the window's minWidth (app.ts), where tabs overflow.
+        for (const width of [1600, 900]) {
+            await app.electronApp.evaluate(({ BrowserWindow }, w) => {
+                BrowserWindow.getAllWindows()[0].setSize(w, 900);
+            }, width);
             await tabs.first().waitFor({ state: 'visible' });
             // The desktop tabs are drawn: « Téléchargements » is there.
             await expect(
@@ -60,7 +44,7 @@ test('@electron @downloads no « Bibliothèque » tab is left, and its old addre
             await expect(tabs.filter({ hasText: library })).toHaveCount(0);
 
             await openBarMore(page);
-            if (width === NARROW_DESKTOP) {
+            if (width === 900) {
                 // Narrow, « ⋯ » does hold the tabs the bar cannot fit.
                 await expect
                     .poll(() => panel.locator('a.rail-more-link').count())
@@ -74,7 +58,6 @@ test('@electron @downloads no « Bibliothèque » tab is left, and its old addre
             await expect(panel).toBeHidden();
         }
 
-        await page.setViewportSize({ width: 1600, height: 900 });
         await app.electronApp.evaluate(({ BrowserWindow }) => {
             BrowserWindow.getAllWindows()[0].setSize(1600, 900);
         });
@@ -120,9 +103,10 @@ test('@electron the keyboard focus is never dropped on the body when « ⋯ » c
     const more = page.locator('[data-test-id="rail-more"]');
     const panel = page.locator('#rail-more-panel');
     try {
-        // The narrowest desktop bar, where « ⋯ » holds screens (at 900 px a
-        // profile without account fits them all since 3B-COMPTES-VISIBLE).
-        await page.setViewportSize({ width: NARROW_DESKTOP, height: 900 });
+        // 900 px: the window's minWidth, where « ⋯ » holds screens.
+        await app.electronApp.evaluate(({ BrowserWindow }) => {
+            BrowserWindow.getAllWindows()[0].setSize(900, 900);
+        });
         await more.waitFor({ state: 'visible' });
 
         // 1. Opened and closed from the keyboard: back on « ⋯ ».

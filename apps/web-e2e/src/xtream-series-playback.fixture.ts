@@ -189,39 +189,21 @@ export async function rewriteSeriesEpisodesToMp4(page: Page): Promise<void> {
     });
 }
 
-/**
- * Persist the web player engine and the shared-controls preference. Saved
- * only when one of them changes: HTML5 with the shared controls is the
- * default (C316 b), and choosing it again leaves nothing to save — as
- * `selectPlayer` in player-settings-panel.fixture.ts.
- */
+/** Persist the web player engine and the shared-controls preference. */
 export async function selectWebPlayer(
     page: Page,
     engine: string,
     sharedControls = true
 ): Promise<void> {
     await page.goto('/workspace/settings/playback');
-    const select = page.locator('[data-test-id="select-video-player"]');
-    // A cold start shows « Preparing your library » first (see selectPlayer).
-    await expect(select).toBeVisible({ timeout: 20_000 });
-    const toggle = page.locator(
-        '[data-test-id="web-player-shared-controls-toggle"] [role="switch"]'
+    await page.locator('[data-test-id="select-video-player"]').click();
+    await page.getByRole('option', { name: engine, exact: true }).click();
+    await setSwitch(
+        page.locator(
+            '[data-test-id="web-player-shared-controls-toggle"] [role="switch"]'
+        ),
+        sharedControls
     );
-    // The saved settings are in the form once the select names a player.
-    await expect(select).toHaveText(/\S/);
-    const previousShared = (await toggle.getAttribute('aria-checked')) === 'true';
-    await select.click();
-    const option = page.getByRole('option', { name: engine, exact: true });
-    await expect(option).toBeVisible();
-    // The open list marks the saved player (not the select's text, which
-    // can still be empty right after it shows).
-    const sameEngine = (await option.getAttribute('aria-selected')) === 'true';
-    await option.click();
-    await expect(select).toContainText(engine);
-    await setSwitch(toggle, sharedControls);
-    if (sameEngine && previousShared === sharedControls) {
-        return;
-    }
     const saveButton = page.getByRole('button', { name: 'Save changes' });
     await saveButton.click();
     await expect(saveButton).toBeHidden();

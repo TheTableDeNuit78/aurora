@@ -85,15 +85,6 @@ describe('PwaService', () => {
         jest.restoreAllMocks();
     });
 
-    // 3B-BIENVENUE-MAQUETTE: the PWA server has no light route for a list
-    // (`/parse` downloads and parses it all): no check while typed, and no
-    // request at all (`http.verify()` above).
-    it('has no list check while the address is typed', async () => {
-        await expect(
-            service.probePlaylistUrl('http://list.example/tv.m3u')
-        ).resolves.toBeNull();
-    });
-
     it.each([undefined, 'Captured agent'])(
         'binds a delayed refresh result to its requested URL and User-Agent (%s)',
         async (userAgent) => {

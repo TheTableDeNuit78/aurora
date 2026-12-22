@@ -17,6 +17,11 @@
                 <div class="setting-item__meta">
                     <h4 id="video-player-label">
                         {{ 'SETTINGS.VIDEO_PLAYER_LABEL' | translate }}
+                        @if (isEmbeddedMpvSelected()) {
+                            <span class="settings-chip">{{
+                                'SETTINGS.CHIP_EXPERIMENTAL' | translate
+                            }}</span>
+                        }
                     </h4>
                     <p>{{ 'SETTINGS.VIDEO_PLAYER_DESCRIPTION' | translate }}</p>
                 </div>
@@ -151,6 +156,28 @@
                 </div>
             }
 
+            <!-- The runtime note belongs to the choice it describes, and
+                 only while that choice is made. -->
+            @if (isDesktop() && isEmbeddedMpvSelected()) {
+                <div class="setting-item__sub">
+                    <div
+                        class="settings-callout settings-callout--info"
+                        data-test-id="embedded-mpv-notice"
+                    >
+                        <mat-icon svgIcon="info" />
+                        <div>
+                            <b>{{
+                                'SETTINGS.EMBEDDED_MPV_NOTICE_TITLE' | translate
+                            }}</b>
+                            {{
+                                'SETTINGS.EMBEDDED_MPV_NOTICE_DESCRIPTION'
+                                    | translate
+                            }}
+                        </div>
+                    </div>
+                </div>
+            }
+
             @if (isWebPlayerSelected()) {
                 <div
                     class="setting-item"
@@ -214,6 +241,161 @@
                         ></mat-slide-toggle>
                     </div>
                 </div>
+            }
+
+            @if (isDesktop()) {
+                @if (
+                    frameCopyAvailable() || form().value.embeddedMpvFrameCopy
+                ) {
+                    <div
+                        class="setting-item"
+                        data-setting-id="embedded-mpv-frame-copy"
+                        data-test-id="embedded-mpv-frame-copy-setting"
+                    >
+                        <div class="setting-item__meta">
+                            <h4 id="embedded-mpv-frame-copy-label">
+                                {{
+                                    'SETTINGS.EMBEDDED_MPV_FRAME_COPY'
+                                        | translate
+                                }}
+                                @if (
+                                    form().value.embeddedMpvFrameCopy !==
+                                    frameCopyActive()
+                                ) {
+                                    <span
+                                        class="settings-chip"
+                                        [matTooltip]="
+                                            'SETTINGS.EMBEDDED_MPV_FRAME_COPY_RESTART'
+                                                | translate
+                                        "
+                                        >{{
+                                            'SETTINGS.CHIP_RESTART' | translate
+                                        }}</span
+                                    >
+                                }
+                            </h4>
+                            <p>
+                                {{
+                                    'SETTINGS.EMBEDDED_MPV_FRAME_COPY_DESCRIPTION'
+                                        | translate
+                                }}
+                            </p>
+                        </div>
+                        <div class="setting-item__control setting-item__toggle">
+                            <mat-slide-toggle
+                                formControlName="embeddedMpvFrameCopy"
+                                aria-labelledby="embedded-mpv-frame-copy-label"
+                                data-test-id="embedded-mpv-frame-copy-toggle"
+                            ></mat-slide-toggle>
+                        </div>
+                    </div>
+                }
+
+                @if (isEmbeddedMpvSelected()) {
+                    <div
+                        class="setting-item setting-item--full-control"
+                        data-setting-id="embedded-mpv-extra-options"
+                        data-test-id="embedded-mpv-extra-options-setting"
+                    >
+                        <div class="setting-item__meta">
+                            <h4>
+                                {{
+                                    'SETTINGS.EMBEDDED_MPV_EXTRA_OPTIONS'
+                                        | translate
+                                }}
+                            </h4>
+                            <p>
+                                {{
+                                    'SETTINGS.EMBEDDED_MPV_EXTRA_OPTIONS_DESCRIPTION'
+                                        | translate
+                                }}
+                            </p>
+                        </div>
+                        <div class="setting-item__control">
+                            <mat-form-field
+                                appearance="outline"
+                                subscriptSizing="dynamic"
+                            >
+                                <mat-label for="embeddedMpvExtraOptions">{{
+                                    'SETTINGS.EMBEDDED_MPV_EXTRA_OPTIONS'
+                                        | translate
+                                }}</mat-label>
+                                <textarea
+                                    matInput
+                                    id="embeddedMpvExtraOptions"
+                                    formControlName="embeddedMpvExtraOptions"
+                                    placeholder="hwdec=auto-safe"
+                                    rows="3"
+                                    spellcheck="false"
+                                    autocomplete="off"
+                                ></textarea>
+                                <mat-hint>{{
+                                    'SETTINGS.EMBEDDED_MPV_EXTRA_OPTIONS_HINT'
+                                        | translate
+                                }}</mat-hint>
+                                @if (
+                                    form().get('embeddedMpvExtraOptions')
+                                        ?.errors;
+                                    as errors
+                                ) {
+                                    <mat-error
+                                        data-test-id="embedded-mpv-extra-options-error"
+                                    >
+                                        @if (errors['forbiddenKeys']) {
+                                            {{
+                                                'SETTINGS.EMBEDDED_MPV_EXTRA_OPTIONS_FORBIDDEN_KEYS'
+                                                    | translate
+                                                        : {
+                                                              keys: errors[
+                                                                  'forbiddenKeys'
+                                                              ].join(', '),
+                                                          }
+                                            }}
+                                        } @else if (errors['invalidLines']) {
+                                            {{
+                                                'SETTINGS.EMBEDDED_MPV_EXTRA_OPTIONS_INVALID_LINES'
+                                                    | translate
+                                                        : {
+                                                              lines: errors[
+                                                                  'invalidLines'
+                                                              ].join(', '),
+                                                          }
+                                            }}
+                                        }
+                                    </mat-error>
+                                }
+                            </mat-form-field>
+                        </div>
+                    </div>
+
+                    <div
+                        class="setting-item"
+                        data-setting-id="embedded-mpv-auto-reconnect"
+                        data-test-id="embedded-mpv-auto-reconnect-setting"
+                    >
+                        <div class="setting-item__meta">
+                            <h4 id="embedded-mpv-auto-reconnect-label">
+                                {{
+                                    'SETTINGS.EMBEDDED_MPV_AUTO_RECONNECT'
+                                        | translate
+                                }}
+                            </h4>
+                            <p>
+                                {{
+                                    'SETTINGS.EMBEDDED_MPV_AUTO_RECONNECT_DESCRIPTION'
+                                        | translate
+                                }}
+                            </p>
+                        </div>
+                        <div class="setting-item__control setting-item__toggle">
+                            <mat-slide-toggle
+                                formControlName="embeddedMpvAutoReconnect"
+                                aria-labelledby="embedded-mpv-auto-reconnect-label"
+                                data-test-id="embedded-mpv-auto-reconnect-toggle"
+                            ></mat-slide-toggle>
+                        </div>
+                    </div>
+                }
             }
 
             @if (
@@ -517,8 +699,8 @@
                 </div>
             }
 
-            <!-- Only the web player raises a playback diagnostic, so under MPV
-                 or VLC nothing would ever trigger a failover. -->
+            <!-- Only the web players raise a playback diagnostic, so under MPV,
+                 VLC or Embedded MPV nothing would ever trigger a failover. -->
             @if (supportsVodMultiSource() && isWebPlayerSelected()) {
                 <div
                     class="setting-item"

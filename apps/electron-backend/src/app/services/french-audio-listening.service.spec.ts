@@ -65,8 +65,6 @@ interface Harness {
     agents: string[];
     sleeps: number[];
     frenchOnly: { value: boolean };
-    /** Whether the account is still in the base (3R-ECOUTE-COMPTE-SUPPRIME). */
-    present: { value: boolean };
 }
 
 function harness(
@@ -80,7 +78,6 @@ function harness(
     const agents: string[] = [];
     const sleeps: number[] = [];
     const frenchOnly = { value: true };
-    const present = { value: true };
     let round = 0;
     const deps: FrenchAudioListeningDeps = {
         candidates: jest.fn(async (now: number) => {
@@ -89,10 +86,7 @@ function harness(
             return rounds[Math.min(round++, rounds.length - 1)];
         }),
         writeHeard: jest.fn(
-            async (
-                playlistId: string,
-                entries: [string, HeardFrenchEntry][]
-            ) => {
+            async (playlistId: string, entries: [string, HeardFrenchEntry][]) => {
                 expect(playlistId).toBe('pl-1');
                 expect(entries.length).toBeGreaterThan(0);
                 log.push('write');
@@ -111,10 +105,6 @@ function harness(
             if (sheet instanceof Error) throw sheet;
             return sheet;
         }),
-        accountExists: jest.fn(async (playlistId: string) => {
-            expect(playlistId).toBe('pl-1');
-            return present.value;
-        }),
         frenchOnly: () => frenchOnly.value,
         notifyChanged: jest.fn(() => log.push('notify')),
         now: () => NOW,
@@ -122,17 +112,7 @@ function harness(
             sleeps.push(ms);
         }),
     };
-    return {
-        deps,
-        log,
-        writes,
-        stored,
-        urls,
-        agents,
-        sleeps,
-        frenchOnly,
-        present,
-    };
+    return { deps, log, writes, stored, urls, agents, sleeps, frenchOnly };
 }
 
 const idOf = (url: string) =>
@@ -209,7 +189,7 @@ describe('FrenchAudioListening (C142 a)', () => {
         ]);
     });
 
-    it("reads each sheet once, each lane 400 ms apart, with the source's own user agent", async () => {
+    it("reads one sheet at a time, 400 ms apart, with the source's own user agent", async () => {
         const h = harness(
             [
                 [
@@ -414,20 +394,13 @@ describe('FrenchAudioListening (C142 a)', () => {
         const notifies = h.log
             .map((step, index) => (step === 'notify' ? index : -1))
             .filter((index) => index >= 0);
-        const batches = h.log
-            .map((step, index) => (step === 'write' ? index : -1))
-            .filter((index) => index >= 0);
         // Four batches of 25, about 26 s apart: told after the third (more
-        // than a minute in), before the fourth, then once at the end —
-        // never after each batch, never only at the end. Two lanes
-        // (3R-ECOUTE-DEUX-FICHES): the other lane's 76th sheet is asked
-        // while the third batch is written, the 77th only after the tell.
+        // than a minute in), before the 76th sheet, then once at the end —
+        // never after each batch, never only at the end.
         expect(h.writes).toHaveLength(4);
         expect(notifies).toHaveLength(2);
         expect(notifies[0]).toBeGreaterThan(sheets[74]);
-        expect(notifies[0]).toBeGreaterThan(batches[2]);
-        expect(notifies[0]).toBeLessThan(batches[3]);
-        expect(notifies[0]).toBeLessThan(sheets[76]);
+        expect(notifies[0]).toBeLessThan(sheets[75]);
         expect(notifies[1]).toBeGreaterThan(sheets[99]);
 
         // Nothing shown changed: never told.
@@ -524,113 +497,5 @@ describe('FrenchAudioListening (C142 a)', () => {
         stopping.stop();
         await stopping.run();
         expect(stopped.log).toEqual([]);
-    });
-
-    // 3R-ECOUTE-COMPTE-SUPPRIME (Hugo, 3 Dec 2026 at 23:19: « actuellement
-    // elle lit en arreire plan nan? »): his account deleted at 23:06, the pass
-    // read its 46 944 sheets on for hours, writing nothing, before his new one.
-    it('a deleted account is read no more, and the next account still is', async () => {
-        const gone = new Set<string>();
-        const thirty = Array.from({ length: 30 }, (_, i) =>
-            movie(i + 1, `T${i + 1}`, 2)
-        );
-        const h = harness(
-            [
-                [
-                    account(thirty),
-                    account([movie(100, 'Kept', 2)], { playlistId: 'pl-2' }),
-                ],
-            ],
-            (url) => {
-                // Deleted while its third sheet is read: the PC's handler signals it.
-                if (idOf(url) === 3) {
-                    gone.add('pl-1');
-                    listening.accountsRemoved();
-                }
-                return SILENT_MOVIE;
-            }
-        );
-        const written: string[] = [];
-        const exists = jest.fn(async (id: string) => !gone.has(id));
-        const listening = new FrenchAudioListening({
-            ...h.deps,
-            accountExists: exists,
-            writeHeard: async (playlistId, entries) => {
-                written.push(`${playlistId}:${entries.length}`);
-                return false;
-            },
-        });
-        await listening.run();
-        expect(h.urls.map(idOf)).toEqual([1, 2, 3, 100]);
-        // Nothing more for the deleted one; the other's verdict is written.
-        expect(written).toEqual(['pl-2:1']);
-
-        // Deleted another way (no signal): its next batch says so, nothing more is read.
-        const quiet = harness(
-            [
-                [
-                    account(
-                        Array.from({ length: 60 }, (_, i) =>
-                            movie(i + 1, `T${i + 1}`, 2)
-                        )
-                    ),
-                ],
-            ],
-            (url) => {
-                if (idOf(url) === 10) quiet.present.value = false;
-                return SILENT_MOVIE;
-            }
-        );
-        await new FrenchAudioListening(quiet.deps).run();
-        // Two lanes (3R-ECOUTE-DEUX-FICHES): the other lane's 26th sheet,
-        // already asked when the batch says the account is gone, finishes;
-        // none after it, and its verdict is not written.
-        expect(quiet.urls.map(idOf)).toEqual(
-            Array.from({ length: 26 }, (_, i) => i + 1)
-        );
-        expect(quiet.writes).toHaveLength(1);
-
-        // A deletion cancelled midway: its account is still there, read on;
-        // asked once for the signal, once after the batch, never per sheet.
-        const kept = harness(
-            [
-                [
-                    account(
-                        Array.from({ length: 5 }, (_, i) =>
-                            movie(i + 1, `T${i + 1}`, 2)
-                        )
-                    ),
-                ],
-            ],
-            (url) => {
-                if (idOf(url) === 2) keptListening.accountsRemoved();
-                return SILENT_MOVIE;
-            }
-        );
-        const keptListening = new FrenchAudioListening(kept.deps);
-        await keptListening.run();
-        expect(kept.urls.map(idOf)).toEqual([1, 2, 3, 4, 5]);
-        expect(kept.writes.map((write) => Object.keys(write).length)).toEqual([
-            5,
-        ]);
-        expect(kept.deps.accountExists).toHaveBeenCalledTimes(2);
-
-        // Deleted while the list is made: not one sheet, not even its French names.
-        const late = harness(
-            [[account([movie(1, 'FR - Named', 1), movie(2, 'T2', 2)])]],
-            () => FRENCH_MOVIE
-        );
-        const lateListening = new FrenchAudioListening({
-            ...late.deps,
-            candidates: async (now) => {
-                lateListening.accountsRemoved();
-                late.present.value = false;
-                return late.deps.candidates(now);
-            },
-        });
-        await lateListening.run();
-        expect(late.urls).toEqual([]);
-        expect(late.writes).toEqual([]);
-        expect(late.log).toEqual(['candidates']);
     });
 });

@@ -35,14 +35,19 @@
                 ],
                 "styles": [
                     "apps/web/src/styles.scss",
-                    "apps/web/src/m3-theme.scss"
+                    "apps/web/src/m3-theme.scss",
+                    "./node_modules/video.js/dist/video-js.css"
                 ],
                 "allowedCommonJsDependencies": [
                     "qrcode",
                     "iptv-playlist-parser",
                     "mpegts.js",
+                    "videojs-contrib-quality-levels",
+                    "videojs-quality-selector-hls",
                     "global/window",
                     "global/document",
+                    "@videojs/xhr",
+                    "videojs-vtt.js",
                     "mux.js/lib/tools/parse-sidx",
                     "mux.js/lib/utils/clock",
                     "keycode",

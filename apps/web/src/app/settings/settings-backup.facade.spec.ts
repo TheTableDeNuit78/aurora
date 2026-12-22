@@ -1,13 +1,5 @@
-import { EnvironmentProviders, Provider } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { MatSnackBar } from '@angular/material/snack-bar';
-import { provideRouter, Router } from '@angular/router';
-import {
-    PlaylistsService,
-    RuntimeCapabilitiesService,
-} from '@iptvnator/services';
-import { PlaylistMeta } from '@iptvnator/shared/interfaces';
-import { of } from 'rxjs';
 import {
     selectAllPlaylistsMeta,
     selectIsEpgAvailable,
@@ -34,10 +26,9 @@ describe('SettingsBackupFacade', () => {
     /** The component normally supplies a paint frame; tests skip the wait */
     const noWait = () => Promise.resolve();
 
-    function configure(extra: (Provider | EnvironmentProviders)[] = []): void {
+    function configure(): void {
         TestBed.configureTestingModule({
             providers: [
-                ...extra,
                 SettingsBackupFacade,
                 SettingsSnackbarService,
                 { provide: MatSnackBar, useClass: MatSnackBarStub },
@@ -259,108 +250,6 @@ describe('SettingsBackupFacade', () => {
         ).toBeLessThan(onImported.mock.invocationCallOrder[0]);
         createElement.mockRestore();
     });
-
-    // Hugo, 3 Dec 2026 at 19:25: « quand j'importe ma save il remet mon
-    // compte mais je n'ai pas les vitrines ect […] alors quil doit se faire
-    // direct quand je met ma save ».
-    describe('after every account was deleted', () => {
-        const xtream = {
-            _id: 'restored-xtream',
-            title: 'Mon compte',
-            serverUrl: 'http://provider.test',
-        } as PlaylistMeta;
-        const m3u = { _id: 'kept-m3u', title: 'Ma liste' } as PlaylistMeta;
-
-        async function importWith(
-            saved: PlaylistMeta[],
-            {
-                pc = true,
-                // The reloaded list: the M3U first, the Xtream account after it.
-                listed = [m3u, xtream],
-            }: { pc?: boolean; listed?: PlaylistMeta[] } = {}
-        ) {
-            configure([
-                provideRouter([]),
-                {
-                    provide: PlaylistsService,
-                    useValue: { getAllData: jest.fn(() => of(saved)) },
-                },
-                {
-                    provide: RuntimeCapabilitiesService,
-                    useValue: { supportsXtreamSqliteDataSource: pc },
-                },
-            ]);
-            const store = TestBed.inject(MockStore);
-            store.overrideSelector(selectAllPlaylistsMeta, listed);
-            store.refreshState();
-            const navigate = jest
-                .spyOn(TestBed.inject(Router), 'navigate')
-                .mockResolvedValue(true);
-            const input = document.createElement('input');
-            const file = {
-                text: jest.fn().mockResolvedValue('{}'),
-            } as unknown as File;
-            Object.defineProperty(input, 'files', { value: [file] });
-            const addEventListener = jest.spyOn(input, 'addEventListener');
-            const createElement = jest
-                .spyOn(document, 'createElement')
-                .mockReturnValue(input);
-            jest.spyOn(input, 'click').mockImplementation();
-            (playlistBackupService.importBackup as jest.Mock).mockResolvedValue(
-                {
-                    imported: 2,
-                    merged: 0,
-                    skipped: 0,
-                    failed: 0,
-                    errors: [],
-                }
-            );
-
-            facade.importData(jest.fn());
-            const changeListener = addEventListener.mock.calls.find(
-                ([type]) => type === 'change'
-            )?.[1] as (event: Event) => Promise<void>;
-            await changeListener({ target: input } as unknown as Event);
-            for (let i = 0; i < 10; i++) await Promise.resolve();
-            createElement.mockRestore();
-            return navigate;
-        }
-
-        it('opens the restored Xtream account at once, so its catalog imports with the restore', async () => {
-            const navigate = await importWith([]);
-
-            expect(facade.importSummary()?.imported).toBe(2);
-            expect(navigate).toHaveBeenCalledTimes(1);
-            expect(navigate).toHaveBeenCalledWith([
-                '/workspace',
-                'xtreams',
-                'restored-xtream',
-                'vod',
-            ]);
-        });
-
-        it('stays in Settings when sources were already saved', async () => {
-            const navigate = await importWith([m3u]);
-
-            expect(facade.importSummary()?.imported).toBe(2);
-            expect(navigate).not.toHaveBeenCalled();
-        });
-
-        it('stays in Settings in the browser, where no catalog is stored to prepare', async () => {
-            const navigate = await importWith([], { pc: false });
-
-            expect(facade.importSummary()?.imported).toBe(2);
-            expect(navigate).not.toHaveBeenCalled();
-        });
-
-        it('stays in Settings when only an M3U list came back', async () => {
-            const navigate = await importWith([], { listed: [m3u] });
-
-            expect(facade.importSummary()?.imported).toBe(2);
-            expect(navigate).not.toHaveBeenCalled();
-        });
-    });
-
     it('keeps import busy through file reading and blocks another import or export', async () => {
         configure();
         const input = document.createElement('input');

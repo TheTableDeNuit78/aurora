@@ -15,19 +15,6 @@ import {
     AURORA_ELSEWHERE_PLAYING_GLOBAL,
     parseAuroraPlayingUrls,
 } from '@iptvnator/shared/interfaces';
-import {
-    readStoppedStreams,
-    writeStoppedStreams,
-    type StoppedStream,
-} from './stopped-streams-storage';
-
-/**
- * How often the streams still playing are written again (C319 b): an app
- * killed or crashed, with no `pagehide`, counts them as stopped at the last
- * write when it opens again — at worst 30 s of the 6 min grace lost, the
- * provider holding a stopped stream about 5 min 10 s.
- */
-const STILL_PLAYING_WRITE_MS = 30_000;
 
 /**
  * The streams this app's players read, and those it stopped a moment ago,
@@ -38,22 +25,15 @@ const STILL_PLAYING_WRITE_MS = 30_000;
  * Every built-in player view notes its stream here (the embedded MPV
  * included), and the external player's session is followed below; the
  * streams the probes opened (the ⚠'s, a film's page) come from
- * `StreamProbeService` (R4-compte-plein-faux, 30 Nov 2026). The players'
- * stops outlive the app (C319 b, `stopped-streams-storage.ts`): an Aurora
- * closed, reloaded or killed and opened again within the provider's minutes
- * still knows them for its own; the probes' stay in memory.
+ * `StreamProbeService` (R4-compte-plein-faux, 30 Nov 2026).
  */
 @Injectable({ providedIn: 'root' })
 export class PlayingStreamsService {
     private readonly probes = inject(StreamProbeService);
     private readonly playing = new Map<number, string>();
     private readonly reading = signal<readonly string[]>([]);
-    /** This app's stops, the last run's included: read once, at the start. */
-    private stopped: StoppedStream[] = readStoppedStreams(Date.now());
+    private stopped: { readonly url: string; readonly at: number }[] = [];
     private nextId = 0;
-    /** Writes the streams still playing again, while one plays (C319 b). */
-    private rewriting: ReturnType<typeof setInterval> | null = null;
-    private destroyed = false;
 
     /**
      * The same addresses as {@link playingUrls}, as a signal: what follows
@@ -63,24 +43,6 @@ export class PlayingStreamsService {
     readonly playingNow: Signal<readonly string[]> = this.reading.asReadonly();
 
     constructor() {
-        // C319 b: what was read goes back at once as it was kept (a time in
-        // the future brought back to now stays so, and ages from now); a
-        // stream still playing when the page goes away (closed, reloaded)
-        // is written as stopped then. Set before the early return below.
-        this.save();
-        const destroyRef = inject(DestroyRef);
-        destroyRef.onDestroy(() => {
-            this.destroyed = true;
-            this.stopRewriting();
-        });
-        if (typeof window !== 'undefined') {
-            const leaving = () => this.save();
-            window.addEventListener('pagehide', leaving);
-            destroyRef.onDestroy(() =>
-                window.removeEventListener('pagehide', leaving)
-            );
-        }
-
         // C228 d: the TV reads through this PC's relay — one more connection
         // of this app on the account, from its first status to its stop; an
         // episode that follows gives the previous one back.
@@ -128,20 +90,16 @@ export class PlayingStreamsService {
     /**
      * A stream starts in a player; the function it returns says the stream
      * stopped (the player changed stream or closed). Calling it again does
-     * nothing. Both write to disk (C319 b).
+     * nothing.
      */
     begin(url: string, now: () => number = Date.now): () => void {
         const id = this.nextId++;
         this.playing.set(id, url);
         this.reading.set([...this.playing.values()]);
-        this.save();
-        this.startRewriting();
         return () => {
             if (!this.playing.delete(id)) return;
             this.reading.set([...this.playing.values()]);
             this.stopped.push({ url, at: now() });
-            if (!this.playing.size) this.stopRewriting();
-            this.save();
         };
     }
 
@@ -162,30 +120,6 @@ export class PlayingStreamsService {
             ...this.stopped.map((stop) => stop.url),
             ...this.probes.openedWithin(withinMs, nowMs),
         ];
-    }
-
-    /**
-     * C319 b: the stops on disk, and each stream still playing as stopped
-     * now — what the next run must take for its own if this one ends here.
-     */
-    private save(): void {
-        const nowMs = Date.now();
-        const playingAsStopped = [...this.playing.values()].map((url) => ({
-            url,
-            at: nowMs,
-        }));
-        writeStoppedStreams([...this.stopped, ...playingAsStopped], nowMs);
-    }
-
-    private startRewriting(): void {
-        if (this.rewriting !== null || this.destroyed) return;
-        this.rewriting = setInterval(() => this.save(), STILL_PLAYING_WRITE_MS);
-    }
-
-    private stopRewriting(): void {
-        if (this.rewriting === null) return;
-        clearInterval(this.rewriting);
-        this.rewriting = null;
     }
 }
 

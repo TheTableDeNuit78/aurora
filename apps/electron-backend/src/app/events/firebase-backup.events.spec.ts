@@ -198,16 +198,11 @@ const PASSWORD = 'Tres-Secret-42';
 let mockBase = new MemoryQueue();
 
 type EventsModule = typeof import('./firebase-backup.events');
-type SignalsModule = typeof import('../services/catalog-imported-signal');
-
-/** The signals the events loaded last listen to (the same modules). */
-let signals: SignalsModule | undefined;
 
 function load(): EventsModule {
     let loaded: EventsModule | undefined;
     jest.isolateModules(() => {
         loaded = jest.requireActual('./firebase-backup.events');
-        signals = jest.requireActual('../services/catalog-imported-signal');
     });
     return loaded as EventsModule;
 }
@@ -336,38 +331,6 @@ describe('firebase-backup.events', () => {
                 status: { theme: 'dark' },
             },
         ]);
-    });
-
-    it('reads the branches of an account added once its catalog is saved; one deleted, nothing (3R-FIREBASE-RELIRE-COMPTE-NEUF)', async () => {
-        let ids = [ACCOUNT_ID];
-        mockBase = Object.assign(new MemoryQueue(), {
-            localAccountIds: (): string[] => ids,
-        });
-        await signIn(true);
-        await waitForState('ready');
-        const reads = (branch: string): number =>
-            fake.requests.filter(
-                (r) => r.method === 'GET' && r.path.endsWith(`/${branch}.json`)
-            ).length;
-        const heard = reads('heard');
-        const accounts = reads('accounts');
-
-        // The same accounts, then one deleted: nothing is asked of Firebase.
-        signals?.signalCatalogImported();
-        ids = [];
-        signals?.signalAccountsRemoved();
-        signals?.signalCatalogImported();
-        await new Promise((resolve) => setTimeout(resolve, 100));
-        expect(reads('heard')).toBe(heard);
-
-        ids = [ACCOUNT_ID, 'acc-2'];
-        signals?.signalCatalogImported();
-        const end = Date.now() + 3000;
-        while (reads('heard') === heard && Date.now() < end)
-            await new Promise((resolve) => setTimeout(resolve, 5));
-
-        expect(reads('heard')).toBe(heard + 1);
-        expect(reads('accounts')).toBe(accounts);
     });
 
     it('has the worker read the titles heard again, then tells every window (3R-ECOUTE-TOUT)', async () => {

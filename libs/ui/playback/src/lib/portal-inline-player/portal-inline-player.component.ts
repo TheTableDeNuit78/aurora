@@ -144,11 +144,10 @@ export class PortalInlinePlayerComponent {
     readonly volume = input(1);
     /**
      * Engine the host already resolved. `WebPlayerViewComponent` otherwise
-     * waits for its own asynchronous settings read and mounts the HTML5
-     * player meanwhile — and the engine is part of the application token, so
-     * a saved embedded MPV swaps the player under a running session. Hosts
-     * that hold the settings synchronously pass them; `null` keeps the old
-     * behaviour.
+     * waits for its own asynchronous settings read and mounts Video.js
+     * meanwhile — and the engine is part of the application token, so that
+     * correction swaps the player under a running session. Hosts that hold
+     * the settings synchronously pass them; `null` keeps the old behaviour.
      */
     readonly playerOverride = input<VideoPlayer | null>(null);
     private readonly settingsStore = inject(SettingsStore);
@@ -168,12 +167,17 @@ export class PortalInlinePlayerComponent {
     );
     readonly streamUrl = computed(() => this.playback()?.streamUrl ?? '');
     readonly startTime = computed(() => this.playback()?.startTime ?? 0);
-    // Web player only — mirrors the settings UI, which offers the Up Next
-    // toggles for the HTML5 player. Embedded MPV composites a
+    // Web players only — mirrors the settings UI, which offers the Up Next
+    // toggles for HTML5, Video.js, and ArtPlayer. Embedded MPV composites a
     // native video layer, so extra DOM stays out of the mix. (The ambient
     // fill it also gated is gone: S2-7, no backdrop behind the player.)
     private readonly isWebPlayerEngine = computed<boolean>(() => {
-        return this.settingsStore.player?.() === VideoPlayer.Html5Player;
+        const player = this.settingsStore.player?.();
+        return (
+            player === VideoPlayer.VideoJs ||
+            player === VideoPlayer.Html5Player ||
+            player === VideoPlayer.ArtPlayer
+        );
     });
     readonly contentInfo = computed<PlayerContentInfo | undefined>(
         () => this.playback()?.contentInfo

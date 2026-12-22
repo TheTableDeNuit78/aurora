@@ -11,6 +11,7 @@ export const DEFAULT_ON_SETTINGS = [
     'epgEnabled',
     'webPlayerSharedControls',
     'portalConnectivityGuard',
+    'embeddedMpvAutoReconnect',
     'seriesAutoplay',
     'showCoverTitles',
     'showFrenchContentOnly',

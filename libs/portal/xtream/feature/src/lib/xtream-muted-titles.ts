@@ -8,7 +8,6 @@ import {
     type MutedTitleList,
 } from '@iptvnator/portal/xtream/data-access';
 import {
-    LiveChannelChecker,
     keepMutedVerdict,
     probeMutedTitle,
     readMutedTitleIds,
@@ -76,8 +75,6 @@ export interface MutedProbeOptions {
 export class XtreamMutedTitlesService implements PortalCatalogMutedTitles {
     private readonly store = inject(XtreamStore);
     private readonly probes = inject(StreamProbeService);
-    /** Notes our asks on an account; holds them off while a start is checked. */
-    private readonly checker = inject(LiveChannelChecker);
     /** `playlist:kind:title` → when its verdict was asked; oldest first. */
     private readonly verdicts = new Map<string, number>();
 
@@ -176,24 +173,12 @@ export class XtreamMutedTitlesService implements PortalCatalogMutedTitles {
         }
 
         const ask = async (): Promise<boolean | null> => {
-            // 3R-SONDE-FILMS-COMPTE-PLEIN (the 5th window, 4 Dec 2026): the
-            // provider may count this ask as ours up to 16 s after it ends,
-            // like the channels' round's: noted where « Compte plein » reads
-            // (`ownHoldUntil`), whatever it answers. None is made while a
-            // start is checked on the account — `null`, as a useless answer.
-            // 3R-SONDE-CHAINE-RATEE: a playback that just failed (`fresh`)
-            // waits for that check to end instead — its ⚠ (C103 A) and the
-            // « somebody is on the account » (C179) hang on this answer.
-            const probe = () =>
-                probeMutedTitle(
-                    this.probes,
-                    streamUrl,
-                    headers,
-                    options.confirmRefusal
-                );
-            const muted = options.fresh
-                ? await this.checker.ownAskAfterHold(playlistId, probe)
-                : await this.checker.ownAsk(playlistId, probe);
+            const muted = await probeMutedTitle(
+                this.probes,
+                streamUrl,
+                headers,
+                options.confirmRefusal
+            );
             if (muted === null || (options.keepIf && !options.keepIf())) {
                 // No verdict: the next opening asks again.
                 this.verdicts.delete(key);

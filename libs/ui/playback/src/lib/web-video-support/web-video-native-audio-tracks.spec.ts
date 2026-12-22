@@ -125,7 +125,7 @@ describe('WebVideoNativeAudioTracks', () => {
 
         expect(tracks.getAudioTracks()).toEqual([
             { id: 0, label: 'Anglais', selected: true, language: 'eng' },
-            { id: 1, label: 'VFF', selected: false, language: 'fre' },
+            { id: 1, label: 'Français', selected: false, language: 'fre' },
             { id: 2, label: 'Allemand', selected: false, language: 'ger' },
         ]);
     });
@@ -134,10 +134,9 @@ describe('WebVideoNativeAudioTracks', () => {
         document.documentElement.lang = 'en';
         const { tracks } = mount(new FakeAudioTrackList(relayTracks()));
 
-        // French is named by its version in every language (C313).
         expect(tracks.getAudioTracks().map(({ label }) => label)).toEqual([
             'English',
-            'VFF',
+            'French',
             'German',
         ]);
     });
@@ -159,14 +158,14 @@ describe('WebVideoNativeAudioTracks', () => {
 
         expect(tracks.getAudioTracks().map(({ label }) => label)).toEqual([
             'Anglais · Commentaires',
-            'VFF · 5.1',
+            'Français 5.1',
             'Allemand',
             'Espagnol',
             'Italien',
             'Audio 6',
             'Audio 7',
-            'VFF',
-            'VFQ',
+            'VF',
+            'Français canadien',
         ]);
     });
 
@@ -176,18 +175,15 @@ describe('WebVideoNativeAudioTracks', () => {
                 audioTrack('fre', { enabled: true }),
                 audioTrack('eng'),
                 audioTrack('fre'),
-                audioTrack('eng'),
                 audioTrack('fra'),
             ])
         );
 
-        // Never « Français 2 » (C313): the French ones by their version.
         expect(tracks.getAudioTracks().map(({ label }) => label)).toEqual([
-            'VFF',
+            'Français',
             'Anglais',
-            'VF (autre)',
-            'Anglais 2',
-            'VF (autre) 2',
+            'Français 2',
+            'Français 3',
         ]);
     });
 
@@ -206,13 +202,15 @@ describe('WebVideoNativeAudioTracks', () => {
                 'fr'
             )
         ).toEqual([
-            'VFF',
+            'Français',
             'Anglais · Commentaires',
-            'VF (autre)',
+            'Français 2',
             'Audio 4',
             'Allemand',
         ]);
-        expect(nameAudioTracks([{ language: 'fre' }], 'en')).toEqual(['VFF']);
+        expect(nameAudioTracks([{ language: 'fre' }], 'en')).toEqual([
+            'French',
+        ]);
         expect(nameAudioTracks([], 'fr')).toEqual([]);
         // A player's own translated fallback, only for a track with neither
         // language nor a real title; namesakes still numbered.
@@ -222,7 +220,7 @@ describe('WebVideoNativeAudioTracks', () => {
                 'fr',
                 (position) => `Piste ${position}`
             )
-        ).toEqual(['VFF', 'Piste 2', 'Piste 3']);
+        ).toEqual(['Français', 'Piste 2', 'Piste 3']);
     });
 
     it('shows only the track the element plays as chosen', () => {

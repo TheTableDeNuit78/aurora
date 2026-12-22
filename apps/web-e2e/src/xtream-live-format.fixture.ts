@@ -3,7 +3,7 @@ import { openAddPlaylist } from './workspace-bar.helpers';
 import { xtreamLiveChannel } from './xtream-live-channel.helpers';
 
 export const liveFormatMock = `http://localhost:${process.env['XTREAM_MOCK_PORT'] ?? '3211'}`;
-export type LiveFormatPlayer = 'html5';
+export type LiveFormatPlayer = 'html5' | 'videojs' | 'artplayer';
 
 export async function configureLiveFormat(
     page: Page,
@@ -17,14 +17,15 @@ export async function configureLiveFormat(
         .getByRole('option', {
             name: {
                 html5: 'HTML5 video player',
+                videojs: 'Video.js player',
+                artplayer: 'ArtPlayer',
             }[player],
             exact: true,
         })
         .click();
     await page.locator('[data-test-id="select-stream-format"]').click();
     await page.getByRole('option', { name: format, exact: true }).click();
-    // C316 b: HTML5 and auto are the defaults; choosing them saves nothing.
-    if (player !== 'html5' || format !== 'auto') {
+    if (player !== 'videojs' || format !== 'auto') {
         const save = page.getByRole('button', { name: 'Save changes' });
         await expect(save).toBeVisible();
         await save.click();
@@ -78,7 +79,9 @@ export async function expectLiveFormatPlaying(
     player: LiveFormatPlayer
 ) {
     await expect(
-        page.locator(`app-${player === 'html5' ? 'html-video' : player}-player`)
+        page.locator(
+            `app-${player === 'html5' ? 'html-video' : player === 'videojs' ? 'vjs' : 'art'}-player`
+        )
     ).toBeVisible();
     const video = page.locator('app-web-player-view video').first();
     await expect

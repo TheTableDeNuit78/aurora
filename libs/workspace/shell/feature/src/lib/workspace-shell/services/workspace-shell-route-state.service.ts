@@ -16,10 +16,7 @@ import {
     CatalogSheetService,
     PortalRailLink,
 } from '@iptvnator/portal/shared/util';
-import {
-    selectAllPlaylistsMeta,
-    selectPlaylistsLoadingFlag,
-} from '@iptvnator/m3u-state';
+import { selectAllPlaylistsMeta } from '@iptvnator/m3u-state';
 import {
     injectTranslationTick,
     RuntimeCapabilitiesService,
@@ -50,16 +47,6 @@ export class WorkspaceShellRouteStateService {
     readonly activePlaylist = this.playlistContext.activePlaylist;
     readonly playlists = this.store.selectSignal(selectAllPlaylistsMeta);
     readonly hasNoPlaylists = computed(() => this.playlists().length === 0);
-    private readonly playlistsLoaded = this.store.selectSignal(
-        selectPlaylistsLoadingFlag
-    );
-    /**
-     * 3B-BIENVENUE-MAQUETTE: the accounts are loaded and there is none (the
-     * first screen is the welcome). Before the load, false: nothing changes.
-     */
-    readonly noAccount = computed(
-        () => this.hasNoPlaylists() && this.playlistsLoaded() === true
-    );
 
     readonly currentUrl = signal(this.router.url);
     readonly currentRoute = computed(() =>

@@ -1,18 +1,177 @@
 @switch (type()) {
     @case ('welcome-dashboard') {
-        <!-- 3B-BIENVENUE-MAQUETTE: with no account, the dashboard and the
-             Sources screen both show « La vérification qui parle ». -->
         <div class="empty-state welcome-dashboard">
-            <app-welcome-account (addPlaylistClicked)="onAddPlaylist($event)">
+            <div class="welcome-dashboard__hero">
+                <div class="welcome-dashboard__illustration-container">
+                    <svg
+                        class="welcome-dashboard__illustration"
+                        viewBox="0 0 512 512"
+                        xmlns="http://www.w3.org/2000/svg"
+                    >
+                        <rect
+                            x="40"
+                            y="40"
+                            width="432"
+                            height="432"
+                            rx="80"
+                            class="icon-background"
+                        />
+                        <rect
+                            x="134"
+                            y="387"
+                            width="244"
+                            height="18"
+                            rx="4"
+                            class="monitor-base"
+                        />
+                        <rect
+                            x="238"
+                            y="347"
+                            width="36"
+                            height="40"
+                            rx="4"
+                            class="monitor-stand"
+                        />
+                        <rect
+                            x="88"
+                            y="102"
+                            width="336"
+                            height="245"
+                            rx="12"
+                            stroke="currentColor"
+                            stroke-width="12"
+                            fill="none"
+                            class="screen-border"
+                        />
+                        <circle cx="256" cy="280" r="16" class="wifi-dot" />
+                        <path
+                            d="M 220 250 Q 256 220, 292 250"
+                            stroke="currentColor"
+                            stroke-width="14"
+                            fill="none"
+                            stroke-linecap="round"
+                            class="wifi-arc arc-1"
+                        />
+                        <path
+                            d="M 200 230 Q 256 185, 312 230"
+                            stroke="currentColor"
+                            stroke-width="14"
+                            fill="none"
+                            stroke-linecap="round"
+                            class="wifi-arc arc-2"
+                        />
+                        <path
+                            d="M 180 210 Q 256 150, 332 210"
+                            stroke="currentColor"
+                            stroke-width="14"
+                            fill="none"
+                            stroke-linecap="round"
+                            class="wifi-arc arc-3"
+                        />
+                    </svg>
+                </div>
+
+                <h2 class="welcome-dashboard__title">
+                    {{ 'HOME.PLAYLISTS.WELCOME_TITLE' | translate }}
+                </h2>
+                <p class="welcome-dashboard__tagline">
+                    {{ 'HOME.PLAYLISTS.DASHBOARD_WELCOME_TAGLINE' | translate }}
+                </p>
+                <p class="welcome-dashboard__description">
+                    {{
+                        'HOME.PLAYLISTS.DASHBOARD_WELCOME_DESCRIPTION'
+                            | translate
+                    }}
+                </p>
+
+                <button
+                    mat-raised-button
+                    type="button"
+                    class="welcome-dashboard__cta"
+                    (click)="onAddPlaylist()"
+                >
+                    <mat-icon svgIcon="add_circle" />
+                    {{ 'HOME.PLAYLISTS.ADD_YOUR_FIRST' | translate }}
+                </button>
+
                 <ng-container [ngTemplateOutlet]="restoreLine" />
-            </app-welcome-account>
+            </div>
+
+            <ul class="welcome-dashboard__cards" role="list">
+                @for (card of featureCards; track card.titleKey) {
+                    @if (isFeatureCardVisible(card)) {
+                        <li class="feature-card">
+                            <div class="feature-card__icon-wrap">
+                                <mat-icon
+                                    class="feature-card__icon"
+                                    [svgIcon]="card.icon"
+                                />
+                            </div>
+                            <h3 class="feature-card__title">
+                                {{ card.titleKey | translate }}
+                            </h3>
+                            <p class="feature-card__desc">
+                                {{ card.descKey | translate }}
+                            </p>
+                        </li>
+                    }
+                }
+            </ul>
         </div>
     }
     @case ('welcome-sources') {
         <div class="empty-state welcome-sources">
-            <app-welcome-account (addPlaylistClicked)="onAddPlaylist($event)">
-                <ng-container [ngTemplateOutlet]="restoreLine" />
-            </app-welcome-account>
+            <header class="welcome-sources__header">
+                <div class="welcome-sources__icon-wrap">
+                    <mat-icon
+                        class="welcome-sources__icon"
+                        svgIcon="playlist_add"
+                    />
+                </div>
+                <h2 class="welcome-sources__title">
+                    {{ 'HOME.PLAYLISTS.SOURCES_WELCOME_TITLE' | translate }}
+                </h2>
+                <p class="welcome-sources__body">
+                    {{ 'HOME.PLAYLISTS.SOURCES_WELCOME_BODY' | translate }}
+                </p>
+            </header>
+
+            <div class="welcome-sources__grid">
+                @for (card of sourceCards; track card.type) {
+                    <article class="source-card">
+                        <div class="source-card__head">
+                            <mat-icon
+                                class="source-card__icon"
+                                [svgIcon]="card.icon"
+                            />
+                            <h3 class="source-card__name">
+                                {{ card.nameKey | translate }}
+                            </h3>
+                        </div>
+                        <p class="source-card__needs">
+                            {{ card.needsKey | translate }}
+                        </p>
+                        <ul class="source-card__chips" role="list">
+                            @for (chip of card.contentKeys; track chip) {
+                                <li class="source-card__chip">
+                                    {{ chip | translate }}
+                                </li>
+                            }
+                        </ul>
+                        <button
+                            mat-raised-button
+                            type="button"
+                            class="source-card__cta"
+                            (click)="onAddPlaylist(card.type)"
+                        >
+                            <mat-icon svgIcon="add" />
+                            {{ card.addLabelKey | translate }}
+                        </button>
+                    </article>
+                }
+            </div>
+
+            <ng-container [ngTemplateOutlet]="restoreLine" />
         </div>
     }
     @case ('no-data') {
@@ -63,9 +222,9 @@
     }
 }
 
-<!-- After a reinstall, on both first screens (under the left card of the
-     welcome): the backup file brings everything back from Settings → Backup
-     and data, where Import lives. -->
+<!-- After a reinstall, on both first screens (the dashboard's welcome, under
+     its button; the Sources welcome, under its grid): the backup file brings
+     everything back from Settings → Backup and data, where Import lives. -->
 <ng-template #restoreLine>
     <p class="welcome-restore">
         <span class="welcome-restore__question">

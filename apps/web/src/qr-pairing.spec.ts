@@ -8,15 +8,15 @@ import {
     type SyncRuntime,
 } from './qr-pairing';
 
-function phone(hash: string, electron?: unknown, pathname = '/', search = '') {
+function phone(hash: string, electron?: unknown) {
     const stored = new Map<string, string>();
     const win: PairingWindow & { url: string } = {
-        url: `http://192.168.1.20:4333${pathname}${search}${hash}`,
+        url: `http://192.168.1.20:4333/${hash}`,
         location: {
             hash,
-            href: `http://192.168.1.20:4333${pathname}${search}${hash}`,
-            pathname,
-            search,
+            href: `http://192.168.1.20:4333/${hash}`,
+            pathname: '/',
+            search: '',
         },
         history: {
             state: { kept: true },
@@ -59,89 +59,6 @@ describe('readQrCode (C237 a)', () => {
         expect(readQrCode('#c=a%2Bb%2Fc')).toBe('a+b/c');
         for (const hash of ['', '#', '#c=', '#x=abc', '#c=abc&d=1', '#c=%E0'])
             expect(readQrCode(hash)).toBeNull();
-    });
-});
-
-// 3R-TEL-ADRESSE-CODE (Hugo, 3 Dec. 2026 at 19:10: « quand j'ai du taper
-// l'adresse il m'a dit de mettre le jeton »): the address typed by hand, the
-// code read off the PC's screen (« 746 918 »), joins as the QR does.
-describe('readQrCode, the address typed by hand (3R-TEL-ADRESSE-CODE)', () => {
-    it('reads the 6 digits typed as the PC shows them, with a capital C or a stray end', () => {
-        for (const hash of [
-            '#c=746%20918',
-            '#c=746 918',
-            '#c=746%C2%A0918',
-            '#C=746918',
-            '#c=746918/',
-            '#c=746918&',
-            '#c=746.918',
-            '#c=746-918',
-            '#c=%20746918%20',
-        ])
-            expect(readQrCode(hash)).toBe('746918');
-    });
-
-    it('keeps any other code as the QR carries it, and still reads nothing else', () => {
-        expect(readQrCode('#C=AbC-123_xyz')).toBe('AbC-123_xyz');
-        expect(readQrCode('#c=qr%20secret%2F%2B')).toBe('qr secret/+');
-        for (const hash of [
-            '#C=',
-            '#c=746918&d=1',
-            '#cc=746918',
-            '#x=746918',
-            '#c=&',
-        ])
-            expect(readQrCode(hash)).toBeNull();
-    });
-});
-
-describe('pairFromQr, from the code field (3R-TEL-ADRESSE-CODE)', () => {
-    const CODE_FIELD = '/workspace/settings/server';
-
-    it('joined on the code field it was sent to, the phone leaves it for its films, as with the QR', async () => {
-        const { win, stored } = phone('#c=746%20918', undefined, CODE_FIELD);
-        const connect = jest.fn(async () => undefined);
-        await expect(pairFromQr(win, '/api', connect)).resolves.toBe(true);
-        expect(connect).toHaveBeenCalledWith(
-            'http://192.168.1.20:4333/api',
-            '746918',
-            undefined,
-            null
-        );
-        expect(win.url).toBe('http://192.168.1.20:4333/');
-        expect(stored.get(QR_SYNC_PENDING_KEY)).toBe('1');
-    });
-
-    it('under a sub-path, it leaves for that sub-path', async () => {
-        const { win } = phone('#c=746918', undefined, `/aurora${CODE_FIELD}/`);
-        await expect(
-            pairFromQr(win, '/api', jest.fn(async () => undefined))
-        ).resolves.toBe(true);
-        expect(win.url).toBe('http://192.168.1.20:4333/aurora/');
-    });
-
-    it('refused there, it stays on the code field, without the code', async () => {
-        const { win } = phone('#c=111111', undefined, CODE_FIELD);
-        const connect = jest.fn(async () => {
-            throw new Error('SOURCE_SYNC.LOCKED');
-        });
-        await expect(pairFromQr(win, '/api', connect)).resolves.toBe(false);
-        expect(win.url).toBe(`http://192.168.1.20:4333${CODE_FIELD}`);
-    });
-
-    it('joined on any other page, it stays on that page', async () => {
-        const { win } = phone(
-            '#c=746918',
-            undefined,
-            '/workspace/movies',
-            '?view=grid'
-        );
-        await expect(
-            pairFromQr(win, '/api', jest.fn(async () => undefined))
-        ).resolves.toBe(true);
-        expect(win.url).toBe(
-            'http://192.168.1.20:4333/workspace/movies?view=grid'
-        );
     });
 });
 
@@ -219,14 +136,6 @@ describe('reloadOnQrCode', () => {
         expect(win.location.reload).not.toHaveBeenCalled();
         change('#c=112cce1dd3e991a94142');
         expect(win.location.reload).toHaveBeenCalledTimes(1);
-    });
-
-    it('also for the code typed by hand as the PC shows it (3R-TEL-ADRESSE-CODE)', () => {
-        const { win, change } = tab();
-        reloadOnQrCode(win);
-        change('#c=746%20918');
-        change('#C=746918/');
-        expect(win.location.reload).toHaveBeenCalledTimes(2);
     });
 
     it('leaves any other change of the address alone', () => {

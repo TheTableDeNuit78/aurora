@@ -2,9 +2,8 @@
 
 This document is the canonical reference for IPTVnator's additive,
 engine-agnostic player-controls contract and shared default controls.
-The embedded MPV player, its native view and its doc left the app (C318 c,
-3 Dec 2026: HTML5 is the only engine); paragraphs below that still describe
-Embedded MPV are history.
+Embedded MPV rendering and native-view bounds behavior remain documented in
+[embedded-mpv-native.md](./embedded-mpv-native.md).
 
 ## Current status
 
@@ -267,8 +266,8 @@ import Video.js, hls.js, ArtPlayer, libmpv, Electron IPC, or native-view types.
 
 - `togglePlay`
 - `seekTo` / `seekBy` — `seekBy` is a relative command; Embedded MPV forwards
-  the delta to mpv itself instead of adding it to the snapshot position (that
-  engine and its doc left the app: C318 c)
+  the delta to mpv itself instead of adding it to the snapshot position (see
+  `embedded-mpv-native.md`, "Resume And Track Handling")
 - `setVolume`
 - `setAudioTrack` / `setSubtitleTrack`
 - `addExternalSubtitleFile` / `setSubtitleDelay` / `setSubtitleStyle`
@@ -697,8 +696,8 @@ Per engine:
   clear their previous values; zero dimensions are unknown. This reaches the
   user under the **frame-copy engine only** — that
   is the one engine that mounts `app-player-controls`; the native-view dock has
-  no info affordance, though its backends plumb the properties for parity.
-  Both engines left the app with their doc (C318 c).
+  no info affordance, though its backends plumb the properties for parity. See
+  [embedded-mpv-native.md](./embedded-mpv-native.md#stream-stats-properties).
 
 ### Scrims
 
@@ -1728,8 +1727,8 @@ not the shipped architecture. The shared-controls integration does not add
 transparency changes, backdrop holes, native fullscreen IPC, native-view
 attachment APIs, or bounds-tick machinery.
 
-The embedded MPV renderer, bounds and platform details left the app with the
-player and its doc (C318 c).
+See [embedded-mpv-native.md](./embedded-mpv-native.md) for the authoritative
+renderer, bounds, and platform details.
 
 ## Follow-up integrations
 

@@ -13,6 +13,7 @@ import {
     Settings,
     StartupBehavior,
     StreamFormat,
+    Theme,
     VideoPlayer,
 } from '@iptvnator/shared/interfaces';
 import {
@@ -22,8 +23,7 @@ import {
 
 /** Defaults and boot-time helpers of `SettingsStore`, split out for size. */
 export const DEFAULT_SETTINGS = {
-    // C316 b: the HTML5 player, the only one the sound relay serves.
-    player: VideoPlayer.Html5Player,
+    player: VideoPlayer.VideoJs,
     webPlayerSharedControls: true,
     playerAmbientMode: false,
     detailTrailerBackdrop: false,
@@ -60,6 +60,9 @@ export const DEFAULT_SETTINGS = {
     epgEnabled: true,
     epgUrl: [],
     downloadFolder: '',
+    embeddedMpvFrameCopy: false,
+    embeddedMpvExtraOptions: '',
+    embeddedMpvAutoReconnect: true,
     portalConnectivityGuard: true,
     showFrenchContentOnly: true,
     showLiveSectionTitles: false,
@@ -77,50 +80,6 @@ export const DEFAULT_SETTINGS = {
     // to be a key here: `snapshotSettings` only saves the keys of this object.
     playerKeyBindings: {},
 } satisfies Settings;
-
-/**
- * C318 c (Hugo, 3 Dec 2026 at 14:18: « supprime les autres »): ArtPlayer,
- * Video.js and the embedded MPV are gone from the app; the names a device
- * saved for them before.
- */
-const REMOVED_PLAYERS: readonly string[] = [
-    'artplayer',
-    'videojs',
-    'embedded-mpv',
-];
-
-/**
- * C318 c: a saved ArtPlayer, Video.js or embedded MPV plays in the HTML5
- * player at every load, the C316 b mark set or not — nothing can choose them
- * any more, so the move never undoes a choice made after it.
- */
-export function isRemovedPlayer(player: unknown): boolean {
-    return typeof player === 'string' && REMOVED_PLAYERS.includes(player);
-}
-
-/**
- * C316 b: the first move happened once per device, on the settings saved
- * before it. Since C318 c every player it moved is removed and moves at each
- * load anyway; the mark stays so a device keeps its history. Without a
- * readable mark, nothing moves back and forth.
- */
-export const HTML5_PLAYER_MOVE_MARK = 'aurora:c316-html5-player';
-
-export function playerMoveSettled(): boolean {
-    try {
-        return localStorage.getItem(HTML5_PLAYER_MOVE_MARK) !== null;
-    } catch {
-        return true;
-    }
-}
-
-export function settlePlayerMove(): void {
-    try {
-        localStorage.setItem(HTML5_PLAYER_MOVE_MARK, '1');
-    } catch {
-        // No mark, no move: `playerMoveSettled` reads true without storage.
-    }
-}
 
 /**
  * Which half of the settings persistence round-trip failed, if any.
@@ -231,6 +190,8 @@ const nullishDefaults = [
     'showExternalPlaybackBar',
     'stripCountryPrefix',
     'downloadFolder',
+    'embeddedMpvFrameCopy',
+    'embeddedMpvExtraOptions',
     'coverSize',
     'epgViewMode',
     'preferUploadedEpgOverXtream',

@@ -37,7 +37,7 @@ describe('VodDetailsRouteComponent — auto-failover', () => {
         snackBarOpen.mockClear();
     });
 
-    it.each([VideoPlayer.MPV, VideoPlayer.VLC])(
+    it.each([VideoPlayer.MPV, VideoPlayer.VLC, VideoPlayer.EmbeddedMpv])(
         'is not offered on %s',
         (player) => {
             // Those players never raise the playback diagnostic that
@@ -50,16 +50,17 @@ describe('VodDetailsRouteComponent — auto-failover', () => {
         }
     );
 
-    it.each([VideoPlayer.Html5Player, VideoPlayer.Html5Player])(
-        'is offered on %s',
-        (player) => {
-            selectedPlayer.set(player);
+    it.each([
+        VideoPlayer.Html5Player,
+        VideoPlayer.VideoJs,
+        VideoPlayer.ArtPlayer,
+    ])('is offered on %s', (player) => {
+        selectedPlayer.set(player);
 
-            expect(fixture.componentInstance.autoFailoverSupported()).toBe(
-                true
-            );
-        }
-    );
+        expect(fixture.componentInstance.autoFailoverSupported()).toBe(
+            true
+        );
+    });
 
     it('tells the user when the preference could not be stored', async () => {
         // updateSettings patches memory and REJECTS on a failed write, so

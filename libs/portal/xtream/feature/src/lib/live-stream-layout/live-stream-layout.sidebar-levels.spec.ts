@@ -105,7 +105,6 @@ class StubGridListComponent {
     /** The channels known to answer without a byte (C103 A). */
     readonly mutedIds = input<ReadonlySet<string> | null>(null);
     readonly uncheckedIds = input<ReadonlySet<string> | null>(null);
-    readonly startingIds = input<ReadonlySet<string> | null>(null);
     readonly tilePrograms = input<ReadonlyMap<
         string,
         { program: { title: string } }
@@ -157,8 +156,6 @@ describe('LiveStreamLayoutComponent sidebar levels', () => {
         setLiveSortMode: jest.fn(),
         // C63 A: the whole account, for the header.
         liveRootContent: jest.fn((): unknown[] => []),
-        // C336 a: the ⚠ Direct shows, for its switch to hide.
-        setMutedLiveShown: jest.fn<void, [string, ReadonlySet<number>]>(),
     };
     // The shell's list search (C70 A): the field's term and its keystrokes.
     const listSearch = { query: signal(''), input: jest.fn() };

@@ -57,7 +57,6 @@
                 badge?.labelKey
                     ? (badge.labelKey | translate)
                     : (badge?.text ?? null);
-            @let starting = inTitleIds(startingIds(), item);
             <mat-card
                 [attr.data-catalog-focus-key]="
                     i.id ??
@@ -73,8 +72,6 @@
                     auroraCards() && i.watchState === 'watched'
                 "
                 [class.grid-card--muted]="isMuted(item)"
-                [class.grid-card--starting]="starting"
-                [attr.aria-busy]="starting ? 'true' : null"
                 role="button"
                 tabindex="0"
                 [attr.aria-label]="
@@ -105,9 +102,7 @@
                             : cardLabel(title, labels, cardBadge, rating)
                 "
                 [attr.title]="
-                    variant() === 'logo' || auroraCards()
-                        ? cardTooltip(title, labels)
-                        : null
+                    variant() === 'logo' || auroraCards() ? title : null
                 "
                 [attr.data-poster-flight]="flightKey(i, !!labels)"
                 appSheetPrefetch
@@ -153,14 +148,6 @@
                                     class="mat-icon notranslate mat-icon-no-color"
                                     [innerHTML]="placeholderIcon()"
                                 ></span>
-                            }
-                            @if (starting) {
-                                <!-- 3R-SONDE-ATTENTE-VISIBLE: as on the
-                                     tile, over the logo, after 300 ms. -->
-                                <mat-spinner
-                                    class="grid-card-starting"
-                                    diameter="28"
-                                />
                             }
                         </span>
                         <!-- A word space after each part (&ngsp;), as on the
@@ -234,7 +221,7 @@
                             >
                                 <mat-icon svgIcon="warning" />
                             </span>
-                        } @else if (inTitleIds(uncheckedIds(), item)) {
+                        } @else if (isUnchecked(item)) {
                             <span
                                 class="channel-row-unchecked"
                                 data-test-id="channel-row-unchecked"
@@ -351,16 +338,6 @@
                                 [attr.data-initials]="tile.initials"
                             ></span>
                         }
-                        @if (starting) {
-                            <!-- 3R-SONDE-ATTENTE-VISIBLE: its start waits on
-                                 « Compte plein »: over the logo, in its cell;
-                                 shown after 300 ms (no flash on a quick
-                                 answer). -->
-                            <mat-spinner
-                                class="grid-card-starting"
-                                diameter="28"
-                            />
-                        }
                     </span>
                     @if (isMuted(item)) {
                         <!-- The old « ⚠ » on the logo of a channel that
@@ -378,7 +355,7 @@
                         >
                             <mat-icon svgIcon="warning" />
                         </span>
-                    } @else if (inTitleIds(uncheckedIds(), item)) {
+                    } @else if (isUnchecked(item)) {
                         <!-- 3R-T1, C232 a′: not asked of late — a grey
                              hourglass in the ⚠'s place, until the checker has
                              asked it. Drawn once for every tile (R1). -->

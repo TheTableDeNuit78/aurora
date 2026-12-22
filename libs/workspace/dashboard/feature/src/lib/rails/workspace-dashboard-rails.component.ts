@@ -42,6 +42,7 @@ import {
 } from './dashboard-home-empty';
 import {
     PlaylistDeleteActionService,
+    RuntimeCapabilitiesService,
     SettingsStore,
     injectTranslationTick,
 } from '@iptvnator/services';
@@ -191,6 +192,7 @@ export class WorkspaceDashboardRailsComponent {
     private readonly translate = inject(TranslateService);
     private readonly languageTick = injectTranslationTick();
     private readonly shellActions = inject(WORKSPACE_SHELL_ACTIONS);
+    private readonly runtime = inject(RuntimeCapabilitiesService);
     private readonly settingsStore = inject(SettingsStore);
     private readonly sourceExpiry = inject(DashboardSourceExpiryService);
     readonly trendingService = inject(DashboardTrendingService);
@@ -204,6 +206,7 @@ export class WorkspaceDashboardRailsComponent {
     readonly hasPlaylists = computed(() => this.data.playlists().length > 0);
     readonly ready = this.data.dashboardReady;
     readonly xtreamPlaylistCount = this.data.xtreamPlaylistCount;
+    readonly isElectron = this.runtime.isElectron;
 
     readonly skeletonRails = SKELETON_RAILS;
     readonly liveRailTitleKeyForSource = liveRailTitleKeyForSource;
@@ -675,12 +678,11 @@ export class WorkspaceDashboardRailsComponent {
      * The old Aurora's « Vider » (`accueil.md` 602-603; Hugo, 24 Nov 2026 at
      * 13:31: « il n'y a pas de bouton « Annuler » comme dans l'ancienne
      * app »): the row empties at once, « Retiré de l'Accueil » says how many
-     * with « Annuler » for 10 s. C346 a (Hugo, 4 Dec 2026 at 02:54:
-     * « Instantané + Annuler »): the titles are hidden at once
-     * (`hideHeldGlobalRecentItems`) — the other device's Home follows within
-     * seconds, no more after the 10 s —, until watched again; « Annuler »
-     * gives them back, there too (`undoHiddenGlobalRecentItems`), and their
-     * seeds. A mark that cannot be saved gives them back, and says so.
+     * with « Annuler » for 10 s, and nothing is written meanwhile
+     * (`holdGlobalRecentItems`). « Annuler » gives each title back, and its
+     * seeds; the toast gone — its 10 s, its cross, or another message in its
+     * place, as « Annuler » is gone with it — hides them from the Home page
+     * for good (`hideHeldGlobalRecentItems`), until watched again.
      */
     private clearRecentRail(
         items: readonly GlobalRecentItem[],
@@ -692,13 +694,6 @@ export class WorkspaceDashboardRailsComponent {
             ? null
             : this.recommendationsService.keepAsSeeds(items);
         this.data.holdGlobalRecentItems(items);
-        const hidden = this.data.hideHeldGlobalRecentItems(items);
-        const failed = () =>
-            this.snackBar.open(
-                this.t('WORKSPACE.DASHBOARD.ACTION_FAILED'),
-                undefined,
-                { duration: 5000 }
-            );
         const count = items.length;
         const detailKey = isLive
             ? 'WORKSPACE.DASHBOARD.CLEARED_CHANNELS'
@@ -722,20 +717,21 @@ export class WorkspaceDashboardRailsComponent {
             })
             .afterDismissed()
             .subscribe(({ dismissedByAction }) => {
-                if (!dismissedByAction) return;
-                giveSeedsBack?.();
-                // Waits for the marks if « Annuler » came first; none
-                // written (they failed): the titles are back already.
-                hidden
-                    .then(
-                        (undo) => this.data.undoHiddenGlobalRecentItems(undo),
-                        () => undefined
-                    )
-                    .catch(failed);
+                if (dismissedByAction) {
+                    this.data.releaseGlobalRecentItems(items);
+                    giveSeedsBack?.();
+                    return;
+                }
+                this.data
+                    .hideHeldGlobalRecentItems(items)
+                    .catch(() =>
+                        this.snackBar.open(
+                            this.t('WORKSPACE.DASHBOARD.ACTION_FAILED'),
+                            undefined,
+                            { duration: 5000 }
+                        )
+                    );
             });
-        // After the toast is open: the failure's message takes its place,
-        // and « Annuler » with it.
-        hidden.catch(failed);
     }
 
     private resumeRecentItem(item: GlobalRecentItem): void {

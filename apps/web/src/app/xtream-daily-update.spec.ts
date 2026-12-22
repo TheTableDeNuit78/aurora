@@ -9,11 +9,6 @@ jest.unstable_mockModule(
     fileURLToPath(new URL('./xtream-daily-update-runtime.ts', import.meta.url)),
     () => ({ startXtreamDailyUpdate: startUpdate, whenNothingPlays: waitQuiet })
 );
-const startFirstImport = jest.fn();
-jest.unstable_mockModule(
-    fileURLToPath(new URL('./xtream-first-import-runtime.ts', import.meta.url)),
-    () => ({ startXtreamFirstImport: startFirstImport })
-);
 const { catalogReloadGate, provideXtreamDailyUpdate } =
     await import('./xtream-daily-update');
 /** Stands for `PWA_CATALOG_RELOAD_GATE`: the app gives it this factory. */
@@ -37,7 +32,6 @@ describe('provideXtreamDailyUpdate (R5, C207 b)', () => {
     afterEach(() => {
         host.electron = original;
         startUpdate.mockReset();
-        startFirstImport.mockReset();
         TestBed.resetTestingModule();
     });
 
@@ -50,11 +44,6 @@ describe('provideXtreamDailyUpdate (R5, C207 b)', () => {
         await pause();
         expect(startUpdate).toHaveBeenCalledTimes(1);
         expect(startUpdate.mock.calls[0][0]).toBe(
-            TestBed.inject(EnvironmentInjector)
-        );
-        // 3B-COMPTE-NEUF-PREPARE: the new accounts' watch, from the same place.
-        expect(startFirstImport).toHaveBeenCalledTimes(1);
-        expect(startFirstImport.mock.calls[0][0]).toBe(
             TestBed.inject(EnvironmentInjector)
         );
         // The launch ratchet counts bridge calls before the first card: the
@@ -93,7 +82,6 @@ describe('provideXtreamDailyUpdate (R5, C207 b)', () => {
         await pause();
         expect(olderMethod).not.toHaveBeenCalled();
         expect(startUpdate).not.toHaveBeenCalled();
-        expect(startFirstImport).not.toHaveBeenCalled();
     });
 
     it("3R-TEL-CATALOGUE: the phone's lists wait until nothing plays, from the update's chunk, loaded only when a catalog changed", async () => {

@@ -129,9 +129,8 @@ export interface ScenarioConfig {
      * HD » and « BE - BOOMERANG HD » —, the first of each answering 200
      * without a byte: Direct plays the version of the same country that
      * plays, and offers another country's (Aurora, C235 b, C236 a).
-     * `french-guide`: Belgium's channels on France's guides (C330 b).
      */
-    liveTwinFixture?: 'twins' | 'versions' | 'french-guide';
+    liveTwinFixture?: 'twins' | 'versions';
     /**
      * `frames` frames the channel names, as providers do (22 Nov 2026, on
      * Hugo's account: 495 « ##### SPORT ##### » section titles filed among

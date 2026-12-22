@@ -37,17 +37,13 @@ export function provideXtreamDailyUpdate(): EnvironmentProviders {
         const injector = inject(EnvironmentInjector);
         // The app starts without waiting for it; a chunk that cannot load
         // leaves the catalogs as they are, until the next launch.
-        setTimeout(() => {
-            void import('./xtream-daily-update-runtime').then(
-                (runtime) => runtime.startXtreamDailyUpdate(injector),
-                () => undefined
-            );
-            // 3B-COMPTE-NEUF-PREPARE: a new account's catalogs, prepared in
-            // the background (a backup's, the phone's).
-            void import('./xtream-first-import-runtime').then(
-                (runtime) => runtime.startXtreamFirstImport(injector),
-                () => undefined
-            );
-        }, delay);
+        setTimeout(
+            () =>
+                void import('./xtream-daily-update-runtime').then(
+                    (runtime) => runtime.startXtreamDailyUpdate(injector),
+                    () => undefined
+                ),
+            delay
+        );
     });
 }

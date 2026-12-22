@@ -23,10 +23,4 @@ export interface ResolvedPortalPlayback {
     referer?: string;
     origin?: string;
     drm?: ChannelDrm;
-    /**
-     * The sound the provider announces for this film or episode (`eac3`,
-     * `ac3`, `aac`…), when it says one: a sound the browser drops goes to
-     * the sound relay before the file loads (C329 a).
-     */
-    audioCodec?: string;
 }

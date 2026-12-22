@@ -20,8 +20,6 @@ export interface ShakaTextTrackLike {
     language: string;
     label: string | null;
     kind: string | null;
-    /** Shaka's `forced` flag of a text track (3R-ST-FORCEE-HLS). */
-    forced?: boolean;
 }
 
 export interface ShakaVariantTrackLike {

@@ -15,6 +15,9 @@ export type SettingsSearchRequirement =
     | 'managed-external-players'
     | 'external-player-paths'
     | 'vod-multi-source'
+    /** Probed lazily; false until `ensureEmbeddedMpvSupportLoaded` resolves. */
+    | 'embedded-mpv'
+    | 'embedded-mpv-frame-copy'
     /** The PWA runs against self-hosted server storage. */
     | 'server-storage';
 

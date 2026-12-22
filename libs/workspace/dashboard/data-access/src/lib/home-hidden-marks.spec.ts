@@ -1,8 +1,6 @@
 import {
     AURORA_HOME_HIDDEN_CAP,
     AURORA_HOME_HIDDEN_EVENT,
-    AURORA_HOME_HIDDEN_VERSION_STEP,
-    auroraHomeHiddenAdd,
     auroraHomeHiddenMark,
     parseAuroraHomeHiddenStore,
 } from '@iptvnator/shared/interfaces';
@@ -13,7 +11,6 @@ import {
     hidesFromHome,
     loadHomeHiddenMarks,
     marksAfterHiding,
-    marksAfterUndo,
     observeHomeHiddenMarks,
     readHomeHiddenMarks,
     saveHomeHiddenMarks,
@@ -154,7 +151,7 @@ describe('C277 b1 — « Retirer de ton accueil », shared by the PC and its pho
             xtream(92, 'series', AT_11),
             m3u,
         ];
-        const { store: next } = marksAfterHiding(
+        const next = marksAfterHiding(
             null,
             [xtream(91, 'movie', AT_10), xtream(92, 'series', AT_10), m3u],
             history
@@ -175,13 +172,12 @@ describe('C277 b1 — « Retirer de ton accueil », shared by the PC and its pho
         const gone = heldRecentKey(xtream(93, 'live', AT_10));
         const past = heldRecentKey(xtream(94, 'live', AT_10));
         const shared = auroraHomeHiddenMark('xtream-1', 'movie:7091', T1);
-        const { store: next, undo } = marksAfterHiding(
+        const next = marksAfterHiding(
             JSON.stringify([gone, past, shared, 'not json', 42]),
             [],
             [xtream(93, 'live', AT_11), xtream(91, 'movie', AT_11)]
         );
         expect(next).toEqual([past, shared]);
-        expect(undo).toEqual({ local: [], shared: [] });
     });
 
     it('keeps the 2000 latest marks', () => {
@@ -189,11 +185,7 @@ describe('C277 b1 — « Retirer de ton accueil », shared by the PC and its pho
             auroraHomeHiddenMark('xtream-1', `movie:${i + 1}`, T1 - 10_000 + i)
         );
         const row = xtream(91, 'movie', AT_10);
-        const { store: next } = marksAfterHiding(
-            JSON.stringify(old),
-            [row],
-            [row]
-        );
+        const next = marksAfterHiding(JSON.stringify(old), [row], [row]);
         expect(next).toHaveLength(AURORA_HOME_HIDDEN_CAP);
         expect(next).not.toContain(old[0]);
         expect(next).toContain(
@@ -250,129 +242,5 @@ describe('C277 b1 — « Retirer de ton accueil », shared by the PC and its pho
             saveHomeHiddenMarks([heldRecentKey(m3u)], full, silent)
         ).toThrow('quota');
         expect(silent.dispatchEvent).not.toHaveBeenCalled();
-    });
-});
-
-// C346 a (Hugo, 4 Dec 2026 at 02:54: « Instantané + Annuler »).
-describe('C346 a — « Retirer » written at once, its « Annuler » taken back on both devices', () => {
-    const STEP = AURORA_HOME_HIDDEN_VERSION_STEP;
-    const film = 'movie:7091';
-    const at10 = xtream(91, 'movie', AT_10);
-    const marksOf = (store: string[]) =>
-        readHomeHiddenMarks(JSON.stringify(store));
-
-    it('« Annuler » takes back exactly what « Retirer » wrote; the other device takes it as newer', () => {
-        const { store, undo } = marksAfterHiding(
-            null,
-            [at10, m3u],
-            [at10, m3u]
-        );
-        expect(undo).toEqual({
-            local: [heldRecentKey(m3u)],
-            shared: [
-                { account: 'xtream-1', title: film, before: 0, wrote: T1 },
-            ],
-        });
-        expect(hidesFromHome(at10, marksOf(store))).toBe(true);
-        expect(hidesFromHome(m3u, marksOf(store))).toBe(true);
-
-        const back = marksAfterUndo(JSON.stringify(store), undo);
-        expect(back).toEqual([auroraHomeHiddenMark('xtream-1', film, STEP)]);
-        expect(hidesFromHome(at10, marksOf(back))).toBe(false);
-        expect(hidesFromHome(m3u, marksOf(back))).toBe(false);
-        // The other device, still at « Retirer », takes the « Annuler »;
-        // its mark never wins back over it.
-        const other = [auroraHomeHiddenMark('xtream-1', film, T1)];
-        expect(
-            auroraHomeHiddenAdd(other, { 'xtream-1': { [film]: STEP } }).added
-        ).toBe(1);
-        expect(
-            auroraHomeHiddenAdd(back, { 'xtream-1': { [film]: T1 } }).added
-        ).toBe(0);
-    });
-
-    it('a title hidden before at an older view: « Annuler » hides that view again, not the newer one', () => {
-        const at9 = xtream(91, 'movie', '2026-04-21T09:00:00.000Z');
-        const raw = JSON.stringify([
-            auroraHomeHiddenMark('xtream-1', film, T1 - 3600),
-        ]);
-        const { store, undo } = marksAfterHiding(raw, [at10], [at10]);
-        expect(undo.shared).toEqual([
-            { account: 'xtream-1', title: film, before: T1 - 3600, wrote: T1 },
-        ]);
-        const back = marksOf(marksAfterUndo(JSON.stringify(store), undo));
-        expect(back.shared['xtream-1'][film]).toBe(STEP + T1 - 3600);
-        expect(hidesFromHome(at9, back)).toBe(true);
-        expect(hidesFromHome(at10, back)).toBe(false);
-    });
-
-    it('« Retirer » again after « Annuler » hides it again; a second « Annuler » shows it again', () => {
-        const first = marksAfterHiding(null, [at10], [at10]);
-        const undone = marksAfterUndo(JSON.stringify(first.store), first.undo);
-        const again = marksAfterHiding(JSON.stringify(undone), [at10], [at10]);
-        expect(again.undo.shared).toEqual([
-            {
-                account: 'xtream-1',
-                title: film,
-                before: STEP,
-                wrote: STEP + T1,
-            },
-        ]);
-        expect(hidesFromHome(at10, marksOf(again.store))).toBe(true);
-
-        const twice = marksAfterUndo(JSON.stringify(again.store), again.undo);
-        expect(twice).toEqual([
-            auroraHomeHiddenMark('xtream-1', film, 2 * STEP),
-        ]);
-        expect(hidesFromHome(at10, marksOf(twice))).toBe(false);
-    });
-
-    it('a « Retirer » of the other device since stays: « Annuler » takes back only its own', () => {
-        const at92 = xtream(92, 'series', AT_10);
-        const { store, undo } = marksAfterHiding(
-            null,
-            [at10, at92],
-            [at10, at92]
-        );
-        // The other device hid a later view of the film; the sync wrote it.
-        const synced = auroraHomeHiddenAdd(store, {
-            'xtream-1': { [film]: T1 + 60 },
-        }).store;
-        const back = marksOf(marksAfterUndo(JSON.stringify(synced), undo));
-        expect(hidesFromHome(at10, back)).toBe(true);
-        expect(hidesFromHome(at92, back)).toBe(false);
-    });
-
-    it('a title already hidden up to this view: « Retirer » writes nothing, « Annuler » takes nothing back', () => {
-        const held = [auroraHomeHiddenMark('xtream-1', film, T1)];
-        const { store, undo } = marksAfterHiding(
-            JSON.stringify(held),
-            [at10],
-            [at10]
-        );
-        expect(undo).toEqual({ local: [], shared: [] });
-        expect(store).toEqual(held);
-        expect(marksAfterUndo(JSON.stringify(store), undo)).toEqual(held);
-    });
-
-    it('a mark of before over an « Annuler » hides its view again, shared', () => {
-        const raw = JSON.stringify([
-            heldRecentKey(at10),
-            auroraHomeHiddenMark('xtream-1', film, STEP),
-        ]);
-        const next = sharedFromOldMarks(raw, [at10]) ?? [];
-        expect(next).toEqual([
-            auroraHomeHiddenMark('xtream-1', film, STEP + T1),
-        ]);
-        expect(hidesFromHome(at10, marksOf(next))).toBe(true);
-    });
-
-    it('a view past 2106 is no second: its value would read as a version', () => {
-        expect(
-            sharedHomeHiddenOf({ ...at10, viewed_at: '2107-01-01T00:00:00Z' })
-        ).toBeNull();
-        expect(
-            sharedHomeHiddenOf({ ...at10, viewed_at: '2106-01-01T00:00:00Z' })
-        ).not.toBeNull();
     });
 });

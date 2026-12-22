@@ -88,12 +88,6 @@ export type AudioRelayOpenResult =
           token: string;
           /** Loopback URL; `?start=<seconds>` starts the relay there. */
           url: string;
-          /**
-           * The film's length as the relay's listing read it, in seconds,
-           * when it read one: a relay opened before the file ever loaded
-           * (C329 a, the sound the provider announces) has no other.
-           */
-          durationSeconds?: number;
       }
     | {
           ok: false;

@@ -1,4 +1,3 @@
-import { readStreamInfo } from '@iptvnator/portal/shared/data-access';
 import type { XtreamPlaylistData } from '@iptvnator/portal/xtream/data-access';
 import type {
     PlayerContentInfo,
@@ -45,14 +44,6 @@ export function buildSerialEpisodePlayback(
         episodeNumber: Number(episode.episode_num),
     };
 
-    // C329 a: the sound the provider's scan names; a panel can send `info`
-    // as an empty list.
-    const info: unknown = episode.info;
-    const audioCodec = readStreamInfo(
-        info && typeof info === 'object' && !Array.isArray(info)
-            ? (info as { audio?: unknown }).audio
-            : undefined
-    )?.codec_name;
     const playback: ResolvedPortalPlayback = {
         streamUrl: request.streamUrl,
         title: episode.title,
@@ -62,7 +53,6 @@ export function buildSerialEpisodePlayback(
         userAgent: request.playlist.userAgent,
         referer: request.playlist.referrer,
         origin: request.playlist.origin,
-        ...(audioCodec ? { audioCodec } : {}),
     };
 
     const episodeState = resolveSeriesPlaybackEpisodeState({

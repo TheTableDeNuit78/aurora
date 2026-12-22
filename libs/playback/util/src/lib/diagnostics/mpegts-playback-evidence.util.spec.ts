@@ -17,7 +17,7 @@ import {
 const METADATA = createPlaybackSourceMetadata({
     url: 'https://example.test/live.ts',
     mimeType: 'video/mp2t',
-    player: InlinePlaybackPlayer.Html5,
+    player: InlinePlaybackPlayer.VideoJs,
 });
 
 describe('mpegts.js playback evidence', () => {

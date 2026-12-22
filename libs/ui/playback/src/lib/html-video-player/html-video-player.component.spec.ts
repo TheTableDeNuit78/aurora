@@ -4,12 +4,6 @@ import { ComponentFixture, TestBed, waitForAsync } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { TranslateModule } from '@ngx-translate/core';
 import { DataService } from '@iptvnator/services';
-import { verifySourceInstance } from '@iptvnator/services/source-sync/authorization';
-import {
-    CONNECTION_KEY,
-    keepSourceToken,
-    prepareSourceConnection,
-} from '@iptvnator/services/source-sync/connection';
 import { Channel } from '@iptvnator/shared/interfaces';
 import {
     ErrorDetails,
@@ -238,119 +232,6 @@ describe('HtmlVideoPlayerComponent', () => {
         expect(loadSpy.mock.invocationCallOrder[1]).toBeLessThan(
             playSpy.mock.invocationCallOrder[1]
         );
-    });
-
-    describe('C329 a: a sound the provider announces as dropped', () => {
-        const EPISODE = 'https://stream.example/series/u/p/s01e01.mkv';
-        const flush = async () => {
-            for (let i = 0; i < 8; i += 1) await Promise.resolve();
-        };
-        const playEpisode = (audioCodec: string | null) => {
-            const video = component.videoPlayer.nativeElement;
-            const load = jest
-                .spyOn(video, 'load')
-                .mockImplementation(() => undefined);
-            jest.spyOn(video, 'play').mockResolvedValue(undefined);
-            fixture.componentRef.setInput('isLive', false);
-            fixture.componentRef.setInput('audioCodec', audioCodec);
-            fixture.detectChanges();
-            component.playChannel({ ...TEST_CHANNEL, url: EPISODE });
-            return { video, load };
-        };
-
-        it("goes to the PC's relay before the file loads", async () => {
-            const openAudioRelay = jest.fn().mockResolvedValue({
-                ok: true,
-                token: 'tok',
-                url: 'http://127.0.0.1:5000/audio-relay/tok',
-            });
-            Object.defineProperty(window, 'electron', {
-                configurable: true,
-                value: {
-                    ...electronApi,
-                    openAudioRelay,
-                    closeAudioRelay: jest.fn().mockResolvedValue(undefined),
-                },
-            });
-
-            const { video } = playEpisode('eac3');
-
-            // The file itself is never given to the element.
-            expect(video.querySelector('source')).toBeNull();
-            expect(openAudioRelay).toHaveBeenCalledWith({
-                url: EPISODE,
-                userAgent: 'localhost',
-                referer: null,
-                origin: null,
-            });
-            await flush();
-            expect(video.querySelector('source')?.getAttribute('src')).toBe(
-                'http://127.0.0.1:5000/audio-relay/tok?start=0'
-            );
-        });
-
-        it('loads the file as before when the provider announces a sound the browser plays', () => {
-            const openAudioRelay = jest.fn();
-            Object.defineProperty(window, 'electron', {
-                configurable: true,
-                value: { ...electronApi, openAudioRelay },
-            });
-
-            const { video, load } = playEpisode('aac');
-
-            expect(video.querySelector('source')?.getAttribute('src')).toBe(
-                EPISODE
-            );
-            expect(load).toHaveBeenCalledTimes(1);
-            expect(openAudioRelay).not.toHaveBeenCalled();
-        });
-
-        it('on the phone, asks the PC through the server that serves its page', async () => {
-            delete (window as unknown as { electron?: unknown }).electron;
-            const connection = {
-                apiUrl: 'http://192.168.1.94:4334/api',
-                instanceId: 'pc',
-            };
-            localStorage.setItem(CONNECTION_KEY, JSON.stringify(connection));
-            keepSourceToken(connection, '746918');
-            await prepareSourceConnection();
-            verifySourceInstance({
-                service: 'iptvnator',
-                apiVersion: 1,
-                storage: 'server',
-                instanceId: 'pc',
-                capabilities: ['sources-v1'],
-            });
-            const originalFetch = globalThis.fetch;
-            const fetchMock = jest.fn().mockResolvedValue({
-                ok: true,
-                status: 200,
-                json: () =>
-                    Promise.resolve({
-                        ok: true,
-                        token: 'AbCdEfGhIjKl',
-                        url: '/v1/aurora/audio-relay/stream/AbCdEfGhIjKl',
-                    }),
-            });
-            globalThis.fetch = fetchMock;
-            try {
-                const { video } = playEpisode('eac3');
-                await flush();
-
-                expect(fetchMock.mock.calls[0][0]).toBe(
-                    'http://192.168.1.94:4334/api/v1/aurora/audio-relay'
-                );
-                expect(
-                    video.querySelector('source')?.getAttribute('src')
-                ).toBe(
-                    'http://192.168.1.94:4334/api/v1/aurora/audio-relay/stream/AbCdEfGhIjKl?start=0'
-                );
-            } finally {
-                globalThis.fetch = originalFetch;
-                localStorage.clear();
-                await prepareSourceConnection();
-            }
-        });
     });
 
     it('emits a playback issue when the native video element reports an unsupported source', () => {

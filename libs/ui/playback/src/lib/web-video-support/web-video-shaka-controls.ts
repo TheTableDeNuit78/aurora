@@ -161,8 +161,6 @@ export class WebVideoShakaControls {
             label: formatTextTrackLabel(track, index),
             selected: track.active,
             language: track.language || undefined,
-            // 3R-ST-FORCEE-HLS: a forced DASH text track, whatever its name.
-            ...(track.forced === true ? { forced: true } : {}),
         }));
     }
 

@@ -41,7 +41,7 @@ export const epgServiceMock = {
     getChannelMetadataForChannels: () => of(new Map()),
 };
 
-export const player = signal<VideoPlayer>(VideoPlayer.Html5Player);
+export const player = signal<VideoPlayer>(VideoPlayer.VideoJs);
 export const showCaptions = signal(false);
 export const stripCountryPrefix = signal(false);
 export const epgViewMode = signal<'timeline' | 'list'>('timeline');

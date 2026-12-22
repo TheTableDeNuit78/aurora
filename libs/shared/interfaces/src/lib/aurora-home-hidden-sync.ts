@@ -1,4 +1,3 @@
-import { AURORA_HOME_HIDDEN_VERSION_STEP } from './aurora-home-hidden-version';
 import { normalizeStalkerDate } from './stalker-item.normalizer';
 
 /**
@@ -15,10 +14,8 @@ import { normalizeStalkerDate } from './stalker-item.normalizer';
  * before, which name a row of this device only (C137 b). A mark hides its
  * title's row while that row is not newer than it. Of two marks of a title
  * the newer view wins, whichever came last: a device behind in its history
- * cannot bring back what the other took off. A mark stops hiding by itself
- * once its title is watched again; « Annuler » writes a greater value that
- * hides less (C346 a, `aurora-home-hidden-version`): every side keeps the
- * greatest value, so nothing here reads it as a date.
+ * cannot bring back what the other took off. Nothing is ever « unhidden »:
+ * a mark stops hiding by itself once its title is watched again.
  */
 export const AURORA_HOME_HIDDEN_STORAGE_KEY =
     'aurora:dashboard-hidden-from-home';
@@ -92,18 +89,14 @@ export function auroraHomeHiddenTitle(
 
 /**
  * The second of a view, whatever its form — ISO, SQLite UTC (the PC), a
- * number of seconds or milliseconds — or null when it cannot be read, or
- * lies past 2106: its value would read as a version (C346 a). Two views are
- * the same once they fall in the same second.
+ * number of seconds or milliseconds — or null when it cannot be read. Two
+ * views are the same once they fall in the same second.
  */
 export function auroraHomeHiddenSecond(viewedAt: unknown): number | null {
     const iso = normalizeStalkerDate(viewedAt);
     const ms = iso ? Date.parse(iso) : NaN;
     const second = Math.floor(ms / 1000);
-    return isAuroraHomeHiddenSecond(second) &&
-        second < AURORA_HOME_HIDDEN_VERSION_STEP
-        ? second
-        : null;
+    return isAuroraHomeHiddenSecond(second) ? second : null;
 }
 
 export function auroraHomeHiddenMark(

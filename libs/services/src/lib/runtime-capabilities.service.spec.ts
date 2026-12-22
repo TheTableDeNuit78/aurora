@@ -62,6 +62,7 @@ describe('RuntimeCapabilitiesService', () => {
         expect(service.supportsPlaylistRefresh).toBe(false);
         expect(service.supportsManagedExternalPlayers).toBe(false);
         expect(service.supportsExternalPlayerPathSettings).toBe(false);
+        expect(service.supportsEmbeddedMpv).toBe(false);
         expect(service.supportsDesktopFileSave).toBe(false);
         expect(service.supportsRemoteControl).toBe(false);
         expect(service.supportsXtreamSectionNavigation).toBe(true);
@@ -152,6 +153,7 @@ describe('RuntimeCapabilitiesService', () => {
             openInVlc: jest.fn(),
             setMpvPlayerPath: jest.fn(),
             setVlcPlayerPath: jest.fn(),
+            prepareEmbeddedMpv: jest.fn(),
             saveFileDialog: jest.fn(),
             writeFile: jest.fn(),
             updateRemoteControlStatus: jest.fn(),
@@ -192,6 +194,7 @@ describe('RuntimeCapabilitiesService', () => {
         expect(service.supportsPlaylistRefresh).toBe(true);
         expect(service.supportsManagedExternalPlayers).toBe(true);
         expect(service.supportsExternalPlayerPathSettings).toBe(true);
+        expect(service.supportsEmbeddedMpv).toBe(true);
         expect(service.supportsDesktopFileSave).toBe(true);
         expect(service.supportsRemoteControl).toBe(true);
         expect(service.supportsXtreamSectionNavigation).toBe(true);
@@ -236,6 +239,7 @@ describe('RuntimeCapabilitiesService', () => {
         expect(service.supportsPlaylistRefresh).toBe(false);
         expect(service.supportsManagedExternalPlayers).toBe(false);
         expect(service.supportsExternalPlayerPathSettings).toBe(false);
+        expect(service.supportsEmbeddedMpv).toBe(false);
         expect(service.supportsDesktopFileSave).toBe(false);
         expect(service.supportsRemoteControl).toBe(false);
         expect(service.supportsXtreamSectionNavigation).toBe(false);

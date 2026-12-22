@@ -1,7 +1,4 @@
-import {
-    BACKUP_KIND_MODULES,
-    heardLinkedAccounts,
-} from '@iptvnator/shared/database';
+import { BACKUP_KIND_MODULES } from '@iptvnator/shared/database';
 import type {
     BackupKind,
     BackupRestoreResult,
@@ -84,14 +81,12 @@ export function needsBackupKey(code: BackupRestoreErrorCode | null): boolean {
 }
 
 /** The branches read: the first four kinds, then each module's (3R-FIREBASE-TOUT-PETIT). */
-const KINDS: readonly string[] = (
-    ['account', 'favorite', 'recent', 'position'] as string[]
-).concat(BACKUP_KIND_MODULES.map((module) => module.kind));
+const KINDS: readonly string[] = (['account', 'favorite', 'recent', 'position'] as string[]).concat(
+    BACKUP_KIND_MODULES.map((module) => module.kind)
+);
 
 /** The kinds kept as favorites are: under an account, then two parts. */
-const CHILD_KINDS: readonly string[] = (
-    ['favorite', 'recent', 'position'] as string[]
-).concat(
+const CHILD_KINDS: readonly string[] = (['favorite', 'recent', 'position'] as string[]).concat(
     BACKUP_KIND_MODULES.filter((module) => module.shape === 'account').map(
         (module) => module.kind
     )
@@ -295,11 +290,7 @@ export async function restoreBackup(
                             localBySegment.set(hashedSegment(key), key);
                     } catch (error) {
                         deps.onLocalError?.(error);
-                        return {
-                            ...emptyOutcome(),
-                            read: outcome.read,
-                            error: 'local',
-                        };
+                        return { ...emptyOutcome(), read: outcome.read, error: 'local' };
                     }
                 }
                 const key = localBySegment.get(segment);
@@ -318,17 +309,9 @@ export async function restoreBackup(
                     continue;
                 }
                 if (error instanceof BackupCryptoError)
-                    return {
-                        ...emptyOutcome(),
-                        read: outcome.read,
-                        error: 'unreadable',
-                    };
+                    return { ...emptyOutcome(), read: outcome.read, error: 'unreadable' };
                 deps.onLocalError?.(error);
-                return {
-                    ...emptyOutcome(),
-                    read: outcome.read,
-                    error: 'local',
-                };
+                return { ...emptyOutcome(), read: outcome.read, error: 'local' };
             }
             if (
                 !isRecord(opened) ||
@@ -344,12 +327,6 @@ export async function restoreBackup(
             items.push({ kind, key: opened['id'], at: place.at, value });
         }
     }
-
-    // C347 b: an account deleted, linked to its provider: its titles (only)
-    // are tied to its old id, and follow the provider (`takeHeardThroughLink`).
-    const linked = new Map<string, string>();
-    for (const id of heardLinkedAccounts(items))
-        linked.set(accountSegment(id), id);
 
     for (const childKind of CHILD_KINDS) {
         const kind = childKind as BackupKind;
@@ -368,14 +345,17 @@ export async function restoreBackup(
                         continue;
                     }
                     places.set(
-                        [branch, segment, typeSegment, idSegment].join('/'),
+                        [
+                            branch,
+                            segment,
+                            typeSegment,
+                            idSegment,
+                        ].join('/'),
                         place.deleted
                             ? { deleted: true }
                             : { deleted: false, v: place.v }
                     );
-                    const accountId =
-                        idBySegment.get(segment) ??
-                        (kind === 'heard' ? linked.get(segment) : undefined);
+                    const accountId = idBySegment.get(segment);
                     if (accountId === undefined) {
                         // No account to tie it to: one deleted after it stays
                         // deleted; otherwise it waits for its account.

@@ -63,8 +63,6 @@ export class StubGridListComponent {
     readonly mutedIds = input<ReadonlySet<string> | null>(null);
     /** The channels not checked yet (3R-T1, C232 a′). */
     readonly uncheckedIds = input<ReadonlySet<string> | null>(null);
-    /** The channel whose start waits on « Compte plein » (3R-SONDE-ATTENTE-VISIBLE). */
-    readonly startingIds = input<ReadonlySet<string> | null>(null);
     /** The programme on air under each tile on screen (C88 A). */
     readonly tilePrograms = input<ReadonlyMap<string, unknown> | null>(null);
     /** Its tiles on screen told even without the guide (R4). */
@@ -93,6 +91,7 @@ export class StubWebPlayerViewComponent {
     readonly externalFallbackRequested = output<PlaybackFallbackRequest>();
     readonly playbackStarted = output<ResolvedPortalPlayback>();
     readonly playbackFailed = output<PlaybackDiagnosticCode>();
+    readonly playbackStalled = output<void>();
     readonly playbackReconnecting = output<void>();
     readonly accountInUse = input(false);
     readonly hasStartedPlayback = signal(false);

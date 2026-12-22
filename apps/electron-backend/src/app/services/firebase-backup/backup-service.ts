@@ -92,11 +92,6 @@ export interface FirebaseBackupServiceDeps {
     /** Each change of the status, for the windows. */
     readonly publish?: (status: FirebaseBackupStatus) => void;
     readonly log?: (message: string, error?: unknown) => void;
-    /**
-     * 3R-FIREBASE-HORS-LIGNE-ETAT: Electron's `net.isOnline()`, read by each
-     * engine while it runs (`backup-network.ts`; stopped with it).
-     */
-    readonly isOnline?: () => boolean;
     /** Given to each engine (tests: short times). */
     readonly runner?: Partial<
         Pick<
@@ -350,19 +345,6 @@ export class FirebaseBackupService {
         return this.runner !== null;
     }
 
-    /**
-     * 3R-FIREBASE-RELIRE-COMPTE-NEUF: a catalog was saved — an account added
-     * since the read-back has its branches read now. No engine: nothing.
-     */
-    catalogImported(): void {
-        this.runner?.catalogImported();
-    }
-
-    /** An account was deleted: one brought back with its id is read again. */
-    accountsRemoved(): void {
-        this.runner?.accountsRemoved();
-    }
-
     /** Final: the engine and the watch stopped; the queue stays on the disk. */
     stop(): void {
         this.stopped = true;
@@ -443,7 +425,6 @@ export class FirebaseBackupService {
             apply: (items) => base.apply(items),
             verify: (places, skipped) => base.verify?.(places, skipped) ?? 0,
             readBackSkip: (now) => base.readBackSkip?.(now) ?? [],
-            isOnline: this.deps.isOnline,
             log: this.deps.log,
             onStatus: () => {
                 if (runner === this.runner) this.publish();

@@ -181,6 +181,17 @@
         }
     }
 
+    // ─── Fix artplayer sizing when nested inside .video-player ───────────────
+    ::ng-deep {
+        .video-player
+            > app-web-player-view
+            > app-art-player
+            > .artplayer-container {
+            height: 100% !important;
+            width: 100% !important;
+        }
+    }
+
     // ─── Phone layout ────────────────────────────────────────────────────────
     // Side by side, the 400px channel list leaves nothing for the player on a
     // phone, so the two stack instead. The width needs `!important` because

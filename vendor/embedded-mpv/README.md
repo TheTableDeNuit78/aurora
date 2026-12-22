@@ -3,9 +3,11 @@
 This directory is the staging location for generated embedded MPV runtime/build
 artifacts.
 
-Generated architecture folders are expected at (the macOS and Windows runtimes
-left with the embedded MPV player; only the Linux one is still staged):
+Generated architecture folders are expected at:
 
+- `vendor/embedded-mpv/darwin-arm64/`
+- `vendor/embedded-mpv/darwin-x64/`
+- `vendor/embedded-mpv/win32-x64/`
 - `vendor/embedded-mpv/linux-x64/`
 
 Each generated folder must contain `include/mpv/client.h` and

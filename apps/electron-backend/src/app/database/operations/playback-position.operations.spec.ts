@@ -42,34 +42,8 @@ describe('playback-position.operations', () => {
     });
 
     describe('savePlaybackPosition', () => {
-        // 3B-SUPPR-COMPTE-BLOQUE: IPTVnator created an « Imported Playlist »
-        // here for a missing source — a deleted account came back with it,
-        // and its catalog imported again under it. Nothing is written now,
-        // whatever type the caller names, and the caller is told.
-        it.each([undefined, 'xtream', 'stalker'] as const)(
-            'drops the position of a source that no longer exists (type %s) and creates nothing',
-            async (playlistType) => {
-                const { db, insert, update } = createDbMock([[], []]);
-
-                const result = await savePlaybackPosition(db, 'gone-1', {
-                    contentXtreamId: 500,
-                    contentType: 'vod',
-                    positionSeconds: 120,
-                    durationSeconds: 3600,
-                    playlistType,
-                });
-
-                expect(result).toEqual({ success: false });
-                expect(insert).not.toHaveBeenCalled();
-                expect(update).not.toHaveBeenCalled();
-            }
-        );
-
-        it('inserts a new position for a source that exists', async () => {
-            const { db, insert, insertValues } = createDbMock([
-                [{ id: 'playlist-1' }],
-                [],
-            ]);
+        it('creates a stalker placeholder playlist before inserting a new position', async () => {
+            const { db, insert, insertValues } = createDbMock([[], []]);
 
             const result = await savePlaybackPosition(db, 'playlist-1', {
                 contentXtreamId: 500,
@@ -79,9 +53,18 @@ describe('playback-position.operations', () => {
             });
 
             expect(result).toEqual({ success: true });
-            expect(insert).toHaveBeenCalledTimes(1);
-            expect(insert).toHaveBeenCalledWith(schema.playbackPositions);
-            expect(insertValues).toHaveBeenCalledWith(
+            expect(insert).toHaveBeenNthCalledWith(1, schema.playlists);
+            expect(insert).toHaveBeenNthCalledWith(
+                2,
+                schema.playbackPositions
+            );
+            expect(insertValues).toHaveBeenNthCalledWith(1, {
+                id: 'playlist-1',
+                name: 'Imported Playlist',
+                type: 'stalker',
+            });
+            expect(insertValues).toHaveBeenNthCalledWith(
+                2,
                 expect.objectContaining({
                     playlistId: 'playlist-1',
                     contentXtreamId: 500,
@@ -90,6 +73,23 @@ describe('playback-position.operations', () => {
                     durationSeconds: 3600,
                 })
             );
+        });
+
+        it('honors the provided playlist type when creating the missing playlist', async () => {
+            const { db, insertValues } = createDbMock([[], []]);
+
+            await savePlaybackPosition(db, 'playlist-xt', {
+                contentXtreamId: 7,
+                contentType: 'vod',
+                positionSeconds: 10,
+                playlistType: 'xtream',
+            });
+
+            expect(insertValues).toHaveBeenNthCalledWith(1, {
+                id: 'playlist-xt',
+                name: 'Imported Playlist',
+                type: 'xtream',
+            });
         });
 
         it('does not recreate a playlist that already exists', async () => {
@@ -138,11 +138,7 @@ describe('playback-position.operations', () => {
         });
 
         it('stamps updatedAt with CURRENT_TIMESTAMP on every save', async () => {
-            // The source exists (a missing one writes nothing, see above).
-            const { db, insertValues } = createDbMock([
-                [{ id: 'playlist-1' }],
-                [],
-            ]);
+            const { db, insertValues } = createDbMock([[], []]);
 
             await savePlaybackPosition(db, 'playlist-1', {
                 contentXtreamId: 500,
@@ -151,8 +147,8 @@ describe('playback-position.operations', () => {
             });
 
             expect(mockDrizzle.sql).toHaveBeenCalledWith(['CURRENT_TIMESTAMP']);
-            expect(insertValues).toHaveBeenCalledTimes(1);
-            expect(insertValues).toHaveBeenCalledWith(
+            expect(insertValues).toHaveBeenNthCalledWith(
+                2,
                 expect.objectContaining({
                     updatedAt: expect.objectContaining({ kind: 'sql' }),
                 })
@@ -270,13 +266,10 @@ describe('playback-position.operations', () => {
             expect(insertRun).toHaveBeenCalledTimes(2);
         });
 
-        // 3B-SUPPR-COMPTE-BLOQUE: IPTVnator created the missing playlist
-        // here, which brought a deleted account back as « Imported
-        // Playlist ». The batch of a source that is gone writes nothing.
-        it('drops the batch of a source that no longer exists and creates nothing', async () => {
-            const { db, insert, transaction } = createBatchUpsertDbMock([[]]);
+        it('creates the missing playlist once, honoring the first item playlist type', async () => {
+            const { db, insert, insertValues } = createBatchUpsertDbMock([[]]);
 
-            const result = await savePlaybackPositionsBatch(db, 'gone-xt', [
+            await savePlaybackPositionsBatch(db, 'playlist-xt', [
                 {
                     contentXtreamId: 1,
                     contentType: 'vod',
@@ -290,9 +283,23 @@ describe('playback-position.operations', () => {
                 },
             ]);
 
-            expect(result).toEqual({ success: false, count: 0 });
-            expect(insert).not.toHaveBeenCalled();
-            expect(transaction).not.toHaveBeenCalled();
+            // One playlist insert despite two items, then one position
+            // upsert per item.
+            expect(insert).toHaveBeenCalledTimes(3);
+            expect(insert).toHaveBeenNthCalledWith(1, schema.playlists);
+            expect(insertValues).toHaveBeenNthCalledWith(1, {
+                id: 'playlist-xt',
+                name: 'Imported Playlist',
+                type: 'xtream',
+            });
+            expect(insert).toHaveBeenNthCalledWith(
+                2,
+                schema.playbackPositions
+            );
+            expect(insert).toHaveBeenNthCalledWith(
+                3,
+                schema.playbackPositions
+            );
         });
     });
 

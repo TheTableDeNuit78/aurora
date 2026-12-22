@@ -145,9 +145,7 @@ export async function installXtreamRendererProbe(
             const isVisible = (element: Element | null): boolean =>
                 element instanceof HTMLElement &&
                 element.getClientRects().length > 0;
-            // « <title> is up to date. », or « <title> is up to date: 3 new
-            // movies… » when the update brought films or series (C322 A).
-            const updatedMessage = `${sourceTitle} is up to date`;
+            const updatedMessage = `${sourceTitle} is up to date.`;
             const updatedMessageVisible = (): boolean =>
                 Array.from(
                     document.querySelectorAll('mat-snack-bar-container')
@@ -202,9 +200,7 @@ export async function installXtreamRendererProbe(
                     document.querySelectorAll(
                         '[data-test-id="account-card"] .card__name'
                     )
-                ).some(
-                    (name) => name.textContent?.trim() === state.sourceTitle
-                );
+                ).some((name) => name.textContent?.trim() === state.sourceTitle);
             const sourceRowIdle = (): boolean => sourceBusy() === false;
             const terminalDomGate = (): boolean => {
                 if (

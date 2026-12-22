@@ -36,7 +36,11 @@ export const BACKUP_OUTBOX_TABLE = 'backup_outbox';
 export type BackupCoreKind = 'account' | 'favorite' | 'recent' | 'position';
 /** The kinds of `backup-kinds.ts`, one module each (3R-FIREBASE-TOUT-PETIT). */
 export type BackupModuleKind =
-    'setting' | 'category' | 'pin' | 'epg-link' | 'heard-link' | 'heard';
+    | 'setting'
+    | 'category'
+    | 'pin'
+    | 'epg-link'
+    | 'heard';
 /** What a mark is about. */
 export type BackupKind = BackupCoreKind | BackupModuleKind;
 
@@ -70,9 +74,7 @@ export interface BackupMark {
     readonly seq: number;
 }
 
-const outboxTableSql = (
-    table: string
-): string => `CREATE TABLE IF NOT EXISTS ${table} (
+const outboxTableSql = (table: string): string => `CREATE TABLE IF NOT EXISTS ${table} (
     seq INTEGER PRIMARY KEY AUTOINCREMENT,
     kind TEXT NOT NULL CHECK (kind IN (${BACKUP_KINDS.map((kind) => `'${kind}'`).join(', ')})),
     item_key TEXT NOT NULL,
@@ -245,19 +247,19 @@ const ITEM_SOURCES: readonly ItemSource[] = ([] as ItemSource[]).concat(
         ],
         ['position', positionKey('NEW'), 'playback_positions NEW'],
     ],
-    BACKUP_KIND_MODULES.map((module): ItemSource => [
-        module.kind as BackupKind,
-        module.source[0],
-        module.source[1],
-    ])
+    BACKUP_KIND_MODULES.map(
+        (module): ItemSource => [
+            module.kind as BackupKind,
+            module.source[0],
+            module.source[1],
+        ]
+    )
 );
 
 /** The kinds the table's CHECK lacks (an older app made it); `null`: no table. */
 function kindsMissing(sqliteDb: Database.Database): string[] | null {
     const row = sqliteDb
-        .prepare(
-            `SELECT sql FROM sqlite_master WHERE type = 'table' AND name = ?`
-        )
+        .prepare(`SELECT sql FROM sqlite_master WHERE type = 'table' AND name = ?`)
         .get(BACKUP_OUTBOX_TABLE) as { sql: unknown } | undefined;
     if (row === undefined) return null;
     const sql = typeof row.sql === 'string' ? row.sql : '';
@@ -283,7 +285,8 @@ function rebuildOutbox(sqliteDb: Database.Database): void {
     }
     const counter = `SELECT seq FROM sqlite_sequence WHERE name = ?`;
     const last = sqliteDb.prepare(counter).get(BACKUP_OUTBOX_TABLE) as
-        { seq: number } | undefined;
+        | { seq: number }
+        | undefined;
     sqliteDb.prepare(`DROP TABLE IF EXISTS ${newTable}`).run();
     sqliteDb.prepare(outboxTableSql(newTable)).run();
     sqliteDb
@@ -297,7 +300,8 @@ function rebuildOutbox(sqliteDb: Database.Database): void {
         .run();
     if (last === undefined) return;
     const now = sqliteDb.prepare(counter).get(BACKUP_OUTBOX_TABLE) as
-        { seq: number } | undefined;
+        | { seq: number }
+        | undefined;
     if (now === undefined) {
         sqliteDb
             .prepare('INSERT INTO sqlite_sequence (name, seq) VALUES (?, ?)')

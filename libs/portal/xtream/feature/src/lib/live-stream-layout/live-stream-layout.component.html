@@ -192,6 +192,7 @@
                     [accountInUse]="accountInUse()"
                     (playbackStarted)="onInlinePlaybackStarted($event)"
                     (playbackFailed)="onInlinePlaybackFailed($event)"
+                    (playbackStalled)="onInlinePlaybackStalled()"
                     (playbackReconnecting)="onInlinePlaybackReconnecting()"
                     (externalFallbackRequested)="
                         handleExternalFallbackRequest($event)
@@ -345,7 +346,6 @@
                     (favoriteToggled)="liveRootFavorites.toggle($event)"
                     [mutedIds]="liveMuted.shownIds()"
                     [uncheckedIds]="liveMuted.uncheckedIds()"
-                    [startingIds]="liveStartingIds()"
                     [tilePrograms]="liveTileEpg.programs()"
                     [reportVisible]="true"
                     (visibleItemsChange)="

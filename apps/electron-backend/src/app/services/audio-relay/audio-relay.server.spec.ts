@@ -251,28 +251,6 @@ describe('AudioRelayServer', () => {
         expect(await fetchStatus(`${other?.url}`, 'HEAD')).toBe(200);
     });
 
-    it("C329 a: close with an owner closes its token only (the phone never closes a PC page's film)", async () => {
-        const { server } = setup();
-        current = server;
-        const page = await server.open(SOURCE, 12);
-        const phone = await server.open(SOURCE, -1);
-
-        server.close(`${page?.token}`, -1);
-        expect(server.openSessions).toBe(2);
-        expect(await fetchStatus(`${page?.url}`, 'HEAD')).toBe(200);
-
-        server.close(`${phone?.token}`, -1);
-        expect(server.openSessions).toBe(1);
-        expect(await fetchStatus(`${phone?.url}`, 'HEAD')).toBe(404);
-        server.close('unknown', -1);
-        expect(server.openSessions).toBe(1);
-
-        // Without an owner, as the PC player closes: as before.
-        server.close(`${page?.token}`);
-        expect(server.openSessions).toBe(0);
-        expect(await fetchStatus(`${page?.url}`, 'HEAD')).toBe(404);
-    });
-
     it('keeps at most maxSessions, closing the oldest', async () => {
         const { server } = setup({ maxSessions: 2 });
         current = server;

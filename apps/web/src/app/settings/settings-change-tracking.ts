@@ -28,6 +28,9 @@ export const SETTINGS_CONTROL_SECTIONS: Readonly<Record<string, string>> = {
     preferredSubtitleLanguage: 'playback',
     openStreamOnDoubleClick: 'playback',
     showExternalPlaybackBar: 'playback',
+    embeddedMpvFrameCopy: 'playback',
+    embeddedMpvExtraOptions: 'playback',
+    embeddedMpvAutoReconnect: 'playback',
     mpvPlayerPath: 'playback',
     mpvPlayerArguments: 'playback',
     mpvReuseInstance: 'playback',
@@ -56,6 +59,7 @@ export const SETTINGS_CONTROL_SECTIONS: Readonly<Record<string, string>> = {
  */
 export const SETTINGS_RESTART_CONTROLS: Readonly<Record<string, string>> = {
     startupWindowMode: 'SETTINGS.STARTUP_WINDOW_MODE',
+    embeddedMpvFrameCopy: 'SETTINGS.EMBEDDED_MPV_FRAME_COPY',
 };
 
 /**

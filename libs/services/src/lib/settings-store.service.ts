@@ -33,12 +33,9 @@ import {
 
 import {
     DEFAULT_SETTINGS,
-    isRemovedPlayer,
     normalizePreferredTrackLanguages,
     normalizeSettingsPatch,
     notifyTmdbKeyChange,
-    playerMoveSettled,
-    settlePlayerMove,
     SettingsStorageState,
     snapshotSettings,
     TMDB_KEY_CHANGE,
@@ -111,22 +108,13 @@ export const SettingsStore = signalStore(
                 }
 
                 epgPreferences.beginLoad();
-                /** C316 b, C318 c: a retired player saved before, moved by this load. */
-                let movedPlayer = false;
                 settingsLoadPromise = (async () => {
                     const stored = await firstValueFrom(
                         storage.get(STORE_KEY.Settings)
                     );
                     patchState(store, { storageFailure: null });
-                    const moveSettled = playerMoveSettled();
                     if (stored) {
                         const storedSettings = stored as Partial<Settings>;
-                        // C318 c: a saved ArtPlayer, Video.js or embedded
-                        // MPV, removed, at every load, the C316 b mark set
-                        // or not.
-                        const movePlayer = isRemovedPlayer(
-                            storedSettings.player
-                        );
                         patchState(store, {
                             ...DEFAULT_SETTINGS,
                             ...storedSettings,
@@ -145,17 +133,18 @@ export const SettingsStore = signalStore(
                             dashboardRails: normalizeDashboardRailsSettings(
                                 storedSettings.dashboardRails
                             ),
-                            ...(movePlayer
-                                ? { player: VideoPlayer.Html5Player }
-                                : {}),
                         });
                         hasOwnSettings = true;
                         keepForBackup(this.getSettings());
-                        movedPlayer = movePlayer;
-                        if (!movePlayer && !moveSettled) settlePlayerMove();
+                        void this.sanitizeEmbeddedMpvSelection().catch(
+                            (error) => {
+                                console.warn(
+                                    'Failed to verify embedded MPV support while loading settings.',
+                                    error
+                                );
+                            }
+                        );
                     } else {
-                        // C316 b: nothing saved before, nothing to move.
-                        if (!moveSettled) settlePlayerMove();
                         // A new PC: the settings a backup read back, if any.
                         void this.readRestoredSettings();
                     }
@@ -181,20 +170,6 @@ export const SettingsStore = signalStore(
                     })
                     .finally(() =>
                         epgPreferences.apply(store.epgEnabled?.() !== false)
-                    );
-                // C316 b: saved once the load is over, so the M3U player's own
-                // read of the storage agrees; marked only once saved (a failed
-                // save moves next time).
-                void settingsLoadPromise
-                    .then(async () => {
-                        if (!movedPlayer) return;
-                        await this.updateSettings({
-                            player: VideoPlayer.Html5Player,
-                        });
-                        settlePlayerMove();
-                    })
-                    .catch((error: unknown) =>
-                        console.warn('Could not save the HTML5 player.', error)
                     );
 
                 return settingsLoadPromise;
@@ -245,6 +220,11 @@ export const SettingsStore = signalStore(
                         epgEnabled: previousEpgEnabled,
                     });
                     throw error;
+                }
+                if (completeSettings.player === VideoPlayer.EmbeddedMpv) {
+                    const { scheduleEmbeddedMpvPrepare } =
+                        await import('./settings-store.embedded-mpv');
+                    scheduleEmbeddedMpvPrepare();
                 }
                 // Failed writes cannot retire an earlier committed preference.
                 const epgSave = ++epgSaveRevision;
@@ -328,10 +308,6 @@ export const SettingsStore = signalStore(
                 const patch: Record<string, unknown> = { ...restored };
                 for (const name of LOCAL_ONLY_SETTINGS) delete patch[name];
                 if (Object.keys(patch).length === 0) return false;
-                // C316 b, C318 c: a backup's Video.js, ArtPlayer or embedded
-                // MPV comes back as HTML5.
-                if (isRemovedPlayer(patch['player']))
-                    patch['player'] = VideoPlayer.Html5Player;
                 await this.updateSettings(patch as Partial<Settings>);
                 await window.electron
                     ?.updateSettings?.(this.getSettings())
@@ -348,7 +324,9 @@ export const SettingsStore = signalStore(
                 } catch {
                     return false;
                 }
-                return this.applyRestoredSettings(restored).catch(() => false);
+                return this.applyRestoredSettings(restored).catch(
+                    () => false
+                );
             },
 
             getDownloadFolder() {
@@ -371,9 +349,28 @@ export const SettingsStore = signalStore(
                 return store.player();
             },
 
-            /** The in-app player: since C318 c, the HTML5 one only. */
             isEmbeddedPlayer() {
-                return store.player() === VideoPlayer.Html5Player;
+                return (
+                    store.player() === VideoPlayer.VideoJs ||
+                    store.player() === VideoPlayer.Html5Player ||
+                    store.player() === VideoPlayer.ArtPlayer ||
+                    store.player() === VideoPlayer.EmbeddedMpv
+                );
+            },
+
+            async sanitizeEmbeddedMpvSelection() {
+                const isSaved = () =>
+                    store.player() === VideoPlayer.EmbeddedMpv;
+                if (isSaved()) {
+                    const { verifySavedEmbeddedMpvPlayer } =
+                        await import('./settings-store.embedded-mpv');
+                    if (!isSaved()) return;
+                    await verifySavedEmbeddedMpvPlayer(isSaved, () =>
+                        this.updateSettings({
+                            player: DEFAULT_SETTINGS.player,
+                        })
+                    );
+                }
             },
         };
     }),

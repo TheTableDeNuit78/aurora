@@ -29,7 +29,8 @@ export function resolvePlaybackSourceKind(
         case PlaybackDiagnosticSource.Shaka:
             return PlaybackSourceKind.Dash;
         case PlaybackDiagnosticSource.Source:
-            return resolveSourceMetadataKind(diagnostic);
+        case PlaybackDiagnosticSource.Vhs:
+            return resolveSourceOrVhsKind(diagnostic);
         case PlaybackDiagnosticSource.Native:
             return PlaybackSourceKind.Native;
         default:
@@ -37,17 +38,21 @@ export function resolvePlaybackSourceKind(
     }
 }
 
-/** The engine the HTML5 player, the one inline target (C318 c), plays with. */
 export function getInlinePlaybackEngineFamily(
-    sourceKind: PlaybackSourceKind
+    sourceKind: PlaybackSourceKind,
+    target: InlinePlaybackPlayer
 ): PlaybackEngineFamily | null {
     switch (sourceKind) {
         case PlaybackSourceKind.Hls:
-            return PlaybackEngineFamily.HlsJs;
+            return target === InlinePlaybackPlayer.VideoJs
+                ? PlaybackEngineFamily.Vhs
+                : PlaybackEngineFamily.HlsJs;
         case PlaybackSourceKind.MpegTs:
             return PlaybackEngineFamily.MpegTsJs;
         case PlaybackSourceKind.Dash:
-            return PlaybackEngineFamily.Shaka;
+            return target === InlinePlaybackPlayer.VideoJs
+                ? null
+                : PlaybackEngineFamily.Shaka;
         case PlaybackSourceKind.Native:
             return PlaybackEngineFamily.NativeMedia;
         case PlaybackSourceKind.Unknown:
@@ -60,9 +65,16 @@ export function createPlaybackTargetCapabilities(options: {
     readonly sourceKind: PlaybackSourceKind;
     readonly managedExternalPlayersAvailable: boolean;
 }): readonly PlaybackTargetCapability[] {
-    const inlineTargets = [InlinePlaybackPlayer.Html5] as const;
+    const inlineTargets = [
+        InlinePlaybackPlayer.VideoJs,
+        InlinePlaybackPlayer.Html5,
+        InlinePlaybackPlayer.ArtPlayer,
+    ] as const;
     const inlineCapabilities = inlineTargets.map((target) => {
-        const engineFamily = getInlinePlaybackEngineFamily(options.sourceKind);
+        const engineFamily = getInlinePlaybackEngineFamily(
+            options.sourceKind,
+            target
+        );
         return {
             kind: 'inline' as const,
             target,
@@ -86,7 +98,7 @@ export function createPlaybackTargetCapabilities(options: {
     ];
 }
 
-function resolveSourceMetadataKind(
+function resolveSourceOrVhsKind(
     diagnostic: PlaybackDiagnostic
 ): PlaybackSourceKind {
     const containerKind = resolveContainerKind(diagnostic.container);

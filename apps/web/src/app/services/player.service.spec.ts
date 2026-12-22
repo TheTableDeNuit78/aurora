@@ -17,7 +17,7 @@ describe('PlayerService', () => {
         sendIpcEvent: jest.fn(),
     };
     const settingsStore = {
-        player: jest.fn(() => VideoPlayer.Html5Player),
+        player: jest.fn(() => VideoPlayer.VideoJs),
     };
 
     beforeEach(() => {
@@ -43,19 +43,14 @@ describe('PlayerService', () => {
         dialog.open.mockReset();
         dataService.sendIpcEvent.mockReset();
         settingsStore.player.mockReset();
-        settingsStore.player.mockReturnValue(VideoPlayer.Html5Player);
+        settingsStore.player.mockReturnValue(VideoPlayer.VideoJs);
     });
 
     it('identifies embedded players', () => {
+        expect(service.isEmbeddedPlayer(VideoPlayer.VideoJs)).toBe(true);
         expect(service.isEmbeddedPlayer(VideoPlayer.Html5Player)).toBe(true);
-        // C318 c: ArtPlayer and the embedded MPV are gone; their old names
-        // are no player any more.
-        expect(
-            service.isEmbeddedPlayer('artplayer' as unknown as VideoPlayer)
-        ).toBe(false);
-        expect(
-            service.isEmbeddedPlayer('embedded-mpv' as unknown as VideoPlayer)
-        ).toBe(false);
+        expect(service.isEmbeddedPlayer(VideoPlayer.ArtPlayer)).toBe(true);
+        expect(service.isEmbeddedPlayer(VideoPlayer.EmbeddedMpv)).toBe(true);
         expect(service.isEmbeddedPlayer(VideoPlayer.MPV)).toBe(false);
         expect(service.isEmbeddedPlayer(VideoPlayer.VLC)).toBe(false);
     });
@@ -164,7 +159,7 @@ describe('PlayerService', () => {
             updatedAt: '2026-03-07T10:00:00.000Z',
             canClose: true,
         };
-        settingsStore.player.mockReturnValue(VideoPlayer.Html5Player);
+        settingsStore.player.mockReturnValue(VideoPlayer.VideoJs);
         dataService.sendIpcEvent.mockResolvedValue(session);
 
         const result = await service.openExternalPlayback(

@@ -48,7 +48,6 @@ import {
     XtreamContentLoadStateByType,
 } from '../../xtream-state';
 import { readChannelNamesAhead } from '../../streaming-platforms.util';
-import { lacksAlsoInFrenchCategory } from './also-in-french-after-import';
 
 const cancelledPlaylistInitializationLockKey = (playlistId: string): string =>
     `xtream-init-cancelled:${playlistId}`;
@@ -498,13 +497,7 @@ export function withContent() {
                 const playlist = storeAny.currentPlaylist?.();
                 const playlistId = storeAny.playlistId?.();
 
-                // An account being deleted fetches and imports nothing more:
-                // its catalog is about to go (3B-SUPPR-COMPTE-BLOQUE).
-                if (
-                    !playlist ||
-                    !playlistId ||
-                    sourceActivity.isLeaving(playlistId)
-                ) {
+                if (!playlist || !playlistId) {
                     return null;
                 }
 
@@ -1465,7 +1458,6 @@ export function withContent() {
                         // below; a failed one loses nothing that is not
                         // already stored, so it is logged, not thrown.
                         const statusRewrites: Promise<void>[] = [];
-                        const freshTypes: ContentType[] = [];
                         for (const type of importTypes) {
                             throwIfImportCancelled(options?.importSessionId);
                             if (!isEnabled(type)) continue;
@@ -1491,7 +1483,6 @@ export function withContent() {
                                 );
                             } else {
                                 await rewrite;
-                                freshTypes.push(type);
                             }
                             options?.completedTypes?.add(type);
                             const phase =
@@ -1543,51 +1534,6 @@ export function withContent() {
                             updateContentTypeLoadState(type, 'ready');
                         }
                         await Promise.all(statusRewrites);
-                        // 3R-COMPTE-RAJOUTE-AFFICHAGE: a fresh import read its
-                        // categories before its titles; a type whose titles
-                        // name « Aussi en français » has them read again.
-                        for (const type of freshTypes) {
-                            const vod = type === 'vod';
-                            if (
-                                reloadAfterInitialization ||
-                                !lacksAlsoInFrenchCategory(
-                                    type,
-                                    vod
-                                        ? store.vodCategories()
-                                        : store.serialCategories(),
-                                    vod
-                                        ? store.vodStreams()
-                                        : store.serialStreams()
-                                )
-                            )
-                                continue;
-                            const categories = await dataSource
-                                .getCategories(
-                                    ctx.playlistId,
-                                    ctx.credentials,
-                                    type
-                                )
-                                .catch((error: unknown) => {
-                                    logger.warn(
-                                        'Could not read the categories again',
-                                        error
-                                    );
-                                    return null;
-                                });
-                            throwIfImportCancelled(options?.importSessionId);
-                            if (
-                                categories &&
-                                !reloadAfterInitialization &&
-                                getPortalStore().playlistId?.() ===
-                                    ctx.playlistId
-                            )
-                                patchState(
-                                    store,
-                                    vod
-                                        ? { vodCategories: categories }
-                                        : { serialCategories: categories }
-                                );
-                        }
                         patchState(store, { isLoadingContent: false });
                     } catch (error) {
                         if (!isDbAbortError(error)) {

@@ -17,38 +17,33 @@ import {
     selectPlaylistsLoadingFlag,
 } from '@iptvnator/m3u-state';
 import { PORTAL_EXTERNAL_PLAYBACK } from '@iptvnator/portal/shared/util/tokens';
-// eslint-disable-next-line @nx/enforce-module-boundaries -- this runtime is only reached through import() (xtream-daily-update.ts), so what it imports stays in its lazy chunk
-import {
-    countXtreamNewTitles,
-    LazySnackBar,
-    XTREAM_NEW_TITLES_KEYS,
-    XTREAM_NEW_TITLES_TOAST_MS,
-    XTREAM_NEW_TITLES_URL,
-    xtreamNewTitlesText,
-    type XtreamNewTitles,
-} from '@iptvnator/services';
-// eslint-disable-next-line @nx/enforce-module-boundaries -- this runtime is only reached through import() (xtream-daily-update.ts), so what it imports stays in its lazy chunk
+import { LazySnackBar } from '@iptvnator/services';
 import {
     XTREAM_DAILY_UPDATE_MS,
     XtreamDailyRefreshService,
 } from '@iptvnator/services/xtream-daily-refresh';
-import type { PlaylistMetaUpdate } from '@iptvnator/shared/interfaces';
+import type {
+    PlaylistMetaUpdate,
+    XtreamCatalogUpdateOutcome,
+} from '@iptvnator/shared/interfaces';
 import { filter, firstValueFrom, type Observable } from 'rxjs';
-
-/**
- * The new titles' count, text, 15 s and « Voir » live in
- * `@iptvnator/services` since « Préparer » announces them too (C322 A); this
- * file still offers them to its readers.
- */
-export {
-    countXtreamNewTitles,
-    XTREAM_NEW_TITLES_URL,
-    xtreamNewTitlesText,
-    type XtreamNewTitles,
-};
 
 /** Long enough to be read: nothing to click, nothing changed. */
 const SHRUNK_TOAST_MS = 10_000;
+
+/** Long enough to be read and clicked: « Voir » opens the dashboard. */
+const NEW_TITLES_TOAST_MS = 15_000;
+
+/** The new titles' texts (3R-NOUVEAUTES-NOTIF). */
+const NEW_TITLES_KEYS = 'HOME.PLAYLISTS.XTREAM_NEW_TITLES';
+
+/**
+ * Where the new titles show: the dashboard's « Nouveautés » and « Nouvelles
+ * séries » rails — the « Nouveautés » page leads there too (C215 a). The
+ * dashboard reads them again by itself once a catalog changed
+ * (`XTREAM_CATALOG_CHANGED_EVENT`), open or not.
+ */
+export const XTREAM_NEW_TITLES_URL = '/workspace/dashboard';
 
 /**
  * 3R-NOUVEAUTES-AUTO (C251 b; Hugo, 1 Dec 2026: « il se fait automatiquement
@@ -71,6 +66,12 @@ export const XTREAM_UPDATE_IDLE_SETTLE_MS = 60_000;
  * update's period (6 h) — never later than an account read in full.
  */
 const RETRY_MAX_PASSES = XTREAM_DAILY_UPDATE_MS / XTREAM_UPDATE_CHECK_MS;
+
+/** The films and series an update brought; its channels never count. */
+export interface XtreamNewTitles {
+    readonly movies: number;
+    readonly series: number;
+}
 
 /**
  * What the passes remember while the app stays open. An account whose list
@@ -152,6 +153,58 @@ export class XtreamPassMemory {
             })
             .catch(() => undefined);
     }
+}
+
+/**
+ * The films and series an update added, from the catalogs it applied only:
+ * one kept by a guard (`applied: false` — a short list, a catalog the worker
+ * never imported) added nothing. A restore never counts: the main process
+ * counts `added` before the service applies it, and it only marks the lists
+ * changed (`XtreamDailyRefreshService.updateAccount`).
+ */
+export function countXtreamNewTitles(
+    outcome: XtreamCatalogUpdateOutcome
+): XtreamNewTitles {
+    let movies = 0;
+    let series = 0;
+    for (const type of outcome.types) {
+        if (!type.downloaded || !type.applied || !(type.added > 0)) continue;
+        if (type.type === 'movie') movies += type.added;
+        else if (type.type === 'series') series += type.added;
+    }
+    return { movies, series };
+}
+
+/**
+ * « 3 nouveaux films, 1 nouvelle série »: only what is not 0, in the singular
+ * or the plural (Hugo, 1 Dec 2026 at 01:25: « avoir une notif en disant
+ * nouveau film et/nouvelles serie »). Empty when nothing is new.
+ */
+export function xtreamNewTitlesText(
+    translate: {
+        instant(key: string, params: Record<string, string | number>): unknown;
+    },
+    { movies, series }: XtreamNewTitles
+): string {
+    const say = (
+        key: string,
+        params: Record<string, string | number>
+    ): string => String(translate.instant(`${NEW_TITLES_KEYS}.${key}`, params));
+    const moviesText =
+        movies > 0
+            ? say(movies === 1 ? 'MOVIES_ONE' : 'MOVIES_MANY', {
+                  count: movies,
+              })
+            : '';
+    const seriesText =
+        series > 0
+            ? say(series === 1 ? 'SERIES_ONE' : 'SERIES_MANY', {
+                  count: series,
+              })
+            : '';
+    if (moviesText && seriesText)
+        return say('BOTH', { movies: moviesText, series: seriesText });
+    return moviesText || seriesText;
 }
 
 /** What the runtime reads of a toast (Material's `MatSnackBarRef`). */
@@ -362,8 +415,8 @@ export async function runXtreamDailyUpdate(
         async (titles) => {
             const toast = await snackBar.open(
                 xtreamNewTitlesText(translate, titles),
-                String(translate.instant(`${XTREAM_NEW_TITLES_KEYS}.VIEW`)),
-                { duration: XTREAM_NEW_TITLES_TOAST_MS }
+                String(translate.instant(`${NEW_TITLES_KEYS}.VIEW`)),
+                { duration: NEW_TITLES_TOAST_MS }
             );
             toast
                 ?.onAction()

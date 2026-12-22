@@ -33,6 +33,18 @@ const subscriptions: Array<{
         forwardsPayload: true,
     },
     {
+        name: 'embedded MPV session',
+        channel: 'EMBEDDED_MPV_SESSION_UPDATE',
+        subscribe: (api, cb) => api.onEmbeddedMpvSessionUpdate!(cb),
+        forwardsPayload: true,
+    },
+    {
+        name: 'media key',
+        channel: 'MEDIA_KEY_PRESSED',
+        subscribe: (api, cb) => api.onMediaKey!(cb),
+        forwardsPayload: true,
+    },
+    {
         name: 'channel change',
         channel: 'CHANNEL_CHANGE',
         subscribe: (api, cb) => api.onChannelChange!(cb),
@@ -206,13 +218,6 @@ describe.each([false, true])(
             if (originalDocument)
                 Object.defineProperty(globalThis, 'document', originalDocument);
             else Reflect.deleteProperty(globalThis, 'document');
-        });
-
-        it('exposes nothing of the embedded MPV nor of its media keys, which left with it (C318 c)', () => {
-            const left = Object.keys(api).filter((name) =>
-                /EmbeddedMpv|MediaKey/i.test(name)
-            );
-            expect(left).toEqual([]);
         });
 
         it("hands the day's update delay as a number read from its own environment: no IPC, nothing to count before the first card (R5)", () => {

@@ -14,9 +14,6 @@ type SettingsUpdatePayload = Omit<
     mpvPlayerArguments?: ExternalPlayerArgumentsSetting;
     startupWindowMode?: string;
     vlcPlayerArguments?: ExternalPlayerArgumentsSetting;
-} & {
-    // Fields an older renderer may still send (the embedded MPV ones, C318 c).
-    [retired: string]: unknown;
 };
 type SettingsUpdateHandler = (
     event: unknown,
@@ -26,6 +23,9 @@ type SettingsUpdateHandler = (
 const SETTINGS_UPDATE = 'SETTINGS_UPDATE';
 const STORE_KEYS = {
     APP_UPDATE_CHANNEL: 'APP_UPDATE_CHANNEL',
+    EMBEDDED_MPV_AUTO_RECONNECT: 'EMBEDDED_MPV_AUTO_RECONNECT',
+    EMBEDDED_MPV_EXTRA_OPTIONS: 'EMBEDDED_MPV_EXTRA_OPTIONS',
+    EMBEDDED_MPV_FRAME_COPY: 'EMBEDDED_MPV_FRAME_COPY',
     FRENCH_CONTENT_ONLY: 'FRENCH_CONTENT_ONLY',
     MPV_PLAYER_ARGUMENTS: 'MPV_PLAYER_ARGUMENTS',
     MPV_REUSE_INSTANCE: 'MPV_REUSE_INSTANCE',
@@ -38,8 +38,6 @@ const STORE_KEYS = {
 const handlers = new Map<string, SettingsUpdateHandler>();
 const mockStoreGet = jest.fn();
 const mockStoreSet = jest.fn();
-const mockStoreHas = jest.fn<boolean, [key: string]>(() => false);
-const mockStoreDelete = jest.fn<void, [key: string]>();
 const mockUpdateSettings = jest.fn();
 const mockIpcHandle = jest.fn(
     (channel: string, handler: SettingsUpdateHandler): void => {
@@ -55,6 +53,9 @@ jest.mock('electron', () => ({
 
 jest.mock('../services/store.service', () => ({
     APP_UPDATE_CHANNEL: STORE_KEYS.APP_UPDATE_CHANNEL,
+    EMBEDDED_MPV_AUTO_RECONNECT: STORE_KEYS.EMBEDDED_MPV_AUTO_RECONNECT,
+    EMBEDDED_MPV_EXTRA_OPTIONS: STORE_KEYS.EMBEDDED_MPV_EXTRA_OPTIONS,
+    EMBEDDED_MPV_FRAME_COPY: STORE_KEYS.EMBEDDED_MPV_FRAME_COPY,
     FRENCH_CONTENT_ONLY: STORE_KEYS.FRENCH_CONTENT_ONLY,
     MPV_PLAYER_ARGUMENTS: STORE_KEYS.MPV_PLAYER_ARGUMENTS,
     MPV_REUSE_INSTANCE: STORE_KEYS.MPV_REUSE_INSTANCE,
@@ -65,8 +66,6 @@ jest.mock('../services/store.service', () => ({
     store: {
         get: mockStoreGet,
         set: mockStoreSet,
-        has: mockStoreHas,
-        delete: mockStoreDelete,
     },
 }));
 
@@ -86,8 +85,6 @@ describe('SETTINGS_UPDATE', () => {
         mockIpcHandle.mockClear();
         mockStoreGet.mockReset();
         mockStoreSet.mockReset();
-        mockStoreHas.mockClear();
-        mockStoreDelete.mockClear();
         mockUpdateSettings.mockReset();
         mockStoreGet.mockImplementation(
             (_key: string, fallbackValue: unknown): unknown => fallbackValue
@@ -220,47 +217,40 @@ describe('SETTINGS_UPDATE', () => {
         expect(mockUpdateSettings).not.toHaveBeenCalled();
     });
 
-    it('stores nothing for the embedded MPV fields an older renderer still sends (C318 c)', () => {
-        settingsUpdateHandler(
-            {},
-            {
-                embeddedMpvFrameCopy: 1,
-                embeddedMpvExtraOptions: 'hwdec=auto',
-                embeddedMpvAutoReconnect: false,
-            }
-        );
+    it('coerces an enabled embedded-MPV frame-copy value to boolean true', () => {
+        settingsUpdateHandler({}, { embeddedMpvFrameCopy: 1 });
 
-        expect(mockStoreSet).not.toHaveBeenCalled();
+        expect(mockStoreSet).toHaveBeenCalledTimes(1);
+        expect(mockStoreSet).toHaveBeenCalledWith(
+            STORE_KEYS.EMBEDDED_MPV_FRAME_COPY,
+            true
+        );
         expect(mockUpdateSettings).not.toHaveBeenCalled();
     });
 
-    it('forgets the embedded MPV keys still in the config file at start, and only them', async () => {
-        const kept = new Set([
-            'EMBEDDED_MPV_FRAME_COPY',
-            'EMBEDDED_MPV_EXTRA_OPTIONS',
-            'EMBEDDED_MPV_AUTO_RECONNECT',
-            STORE_KEYS.MPV_PLAYER_ARGUMENTS,
-        ]);
-        mockStoreHas.mockImplementation((key: string) => kept.has(key));
-        const settingsEvents = (await import('./settings.events')).default;
+    it('mirrors the embedded MPV extra options in canonical form', () => {
+        settingsUpdateHandler(
+            {},
+            { embeddedMpvExtraOptions: ' --hwdec = auto \r\n\nvo=null\n' }
+        );
 
-        settingsEvents.bootstrapSettingsEvents();
-
-        expect(mockStoreDelete.mock.calls.map(([key]) => key).sort()).toEqual([
-            'EMBEDDED_MPV_AUTO_RECONNECT',
-            'EMBEDDED_MPV_EXTRA_OPTIONS',
-            'EMBEDDED_MPV_FRAME_COPY',
+        expect(mockStoreSet.mock.calls).toEqual([
+            [STORE_KEYS.EMBEDDED_MPV_EXTRA_OPTIONS, 'hwdec=auto\nvo=null'],
         ]);
+        expect(mockUpdateSettings).not.toHaveBeenCalled();
     });
 
-    it('rewrites nothing at start when no embedded MPV key is left', async () => {
-        mockStoreHas.mockImplementation(() => false);
-        const settingsEvents = (await import('./settings.events')).default;
+    it('mirrors the embedded MPV auto-reconnect toggle as a boolean', () => {
+        settingsUpdateHandler({}, { embeddedMpvAutoReconnect: false });
+        expect(mockStoreSet.mock.calls).toEqual([
+            [STORE_KEYS.EMBEDDED_MPV_AUTO_RECONNECT, false],
+        ]);
 
-        settingsEvents.bootstrapSettingsEvents();
-
-        expect(mockStoreHas).toHaveBeenCalledWith('EMBEDDED_MPV_FRAME_COPY');
-        expect(mockStoreDelete).not.toHaveBeenCalled();
+        mockStoreSet.mockClear();
+        settingsUpdateHandler({}, { embeddedMpvAutoReconnect: true });
+        expect(mockStoreSet.mock.calls).toEqual([
+            [STORE_KEYS.EMBEDDED_MPV_AUTO_RECONNECT, true],
+        ]);
     });
 
     it('mirrors the startup window mode into the main-process store', () => {
@@ -402,8 +392,10 @@ describe('SETTINGS_UPDATE', () => {
         const output = JSON.stringify(consoleLogSpy.mock.calls);
         expect(output).not.toContain(headerSecret);
         expect(output).toContain('language');
-        // The player left (C318 c): its options are only kept out of the log.
-        expect(mockStoreSet).not.toHaveBeenCalled();
+        expect(mockStoreSet).toHaveBeenCalledWith(
+            STORE_KEYS.EMBEDDED_MPV_EXTRA_OPTIONS,
+            `cache-secs=5\nhttp-header-fields=X-Playback-Key: ${headerSecret}`
+        );
     });
 
     it('does not print credentials embedded in external player arguments', () => {

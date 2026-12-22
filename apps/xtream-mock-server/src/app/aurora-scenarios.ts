@@ -240,20 +240,6 @@ export const AURORA_SCENARIOS: Record<string, ScenarioConfig> = {
         downloadStreamFixture: 'looping-live',
         liveTwinFixture: 'versions',
     },
-    'guide-fr:guide-fr': {
-        name: 'channel-french-guide',
-        description:
-            'One channel category of 6: « BE - FRANCE 2 HD » and « BE - TELETOON+ HD » answer 200 without a byte, on the guides of « FR - FRANCE 2 HD » and « FR - TÉLÉTOON +1 HD », which loop a real MPEG-TS clip with TF1 and M6 — C330 b',
-        seed: 3300,
-        categoryCount: { live: 1, vod: 1, series: 1 },
-        itemsPerCategory: 6,
-        seasonsPerSeries: 1,
-        episodesPerSeason: 1,
-        accountStatus: 'Active',
-        expiryDate: '2099-12-31',
-        downloadStreamFixture: 'looping-live',
-        liveTwinFixture: 'french-guide',
-    },
     'cadres:cadres': {
         name: 'framed-channels',
         description:

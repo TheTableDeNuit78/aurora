@@ -35,6 +35,7 @@ export type PlaybackSourceKind =
     (typeof PlaybackSourceKind)[keyof typeof PlaybackSourceKind];
 
 export const PlaybackEngineFamily = {
+    Vhs: 'vhs',
     HlsJs: 'hls.js',
     MpegTsJs: 'mpegts.js',
     Shaka: 'shaka',

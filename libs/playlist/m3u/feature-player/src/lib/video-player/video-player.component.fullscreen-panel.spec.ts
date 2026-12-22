@@ -33,6 +33,13 @@ import {
 import type { VideoPlayerComponent as VideoPlayerComponentInstance } from './video-player.component';
 import { translateServiceProvider } from './video-player.spec-harness';
 
+jest.unstable_mockModule('video.js', () => ({
+    default: jest.fn(),
+}));
+jest.unstable_mockModule('@yangkghjh/videojs-aspect-ratio-panel', () => ({}));
+jest.unstable_mockModule('videojs-contrib-quality-levels', () => ({}));
+jest.unstable_mockModule('videojs-quality-selector-hls', () => ({}));
+
 /**
  * Fullscreen channel panel host contract and keyboard zapping of the M3U
  * player. Kept apart from `video-player.component.spec.ts`, which sits at the
@@ -65,7 +72,7 @@ describe('VideoPlayerComponent fullscreen channel panel + zapping', () => {
         undefined
     );
     const tmdbEnabled = signal(false);
-    const player = signal(VideoPlayer.Html5Player);
+    const player = signal(VideoPlayer.VideoJs);
     const movieChannel = {
         id: 'movie-1',
         url: 'http://localhost/movies/the-film.mkv',
@@ -130,7 +137,7 @@ describe('VideoPlayerComponent fullscreen channel panel + zapping', () => {
         activePlaybackUrl.set(null);
         fullscreenChannelPanelSetting.set(undefined);
         tmdbEnabled.set(false);
-        player.set(VideoPlayer.Html5Player);
+        player.set(VideoPlayer.VideoJs);
 
         await TestBed.configureTestingModule({
             imports: [VideoPlayerComponent],
@@ -212,9 +219,7 @@ describe('VideoPlayerComponent fullscreen channel panel + zapping', () => {
                 {
                     provide: StorageMap,
                     useValue: {
-                        get: jest.fn(() =>
-                            of({ player: VideoPlayer.Html5Player })
-                        ),
+                        get: jest.fn(() => of({ player: VideoPlayer.VideoJs })),
                     },
                 },
                 {
@@ -450,7 +455,7 @@ describe('VideoPlayerComponent fullscreen channel panel + zapping', () => {
         );
 
         it('treats a legacy player fullscreening its nested surface as the live host owning fullscreen', () => {
-            // Vendor-chrome opt-out: the HTML5 player fullscreens its own
+            // Vendor-chrome opt-out: Video.js/ArtPlayer fullscreen their own
             // element inside app-web-player-view, not the host itself, and
             // leaving fullscreen through an ineligible channel is the same
             // loss there.
@@ -639,7 +644,8 @@ describe('VideoPlayerComponent fullscreen channel panel + zapping', () => {
             // The token is taken from the ones this element provides, by its
             // name: importing `@iptvnator/ui/playback` here would load it
             // lazily, which the module boundaries forbid next to the
-            // component's static import.
+            // component's static import (and statically, before the video.js
+            // mocks).
             const token = fixture.debugElement.providerTokens.find(
                 (candidate) =>
                     String(candidate) === 'InjectionToken PLAYER_CHANNEL_ZAP'

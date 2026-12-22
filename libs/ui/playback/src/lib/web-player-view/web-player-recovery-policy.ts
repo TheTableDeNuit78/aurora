@@ -166,10 +166,7 @@ function rerankExternalRecommendations(
 
 function isExternalRecommendation(
     recommendation: PlaybackRecommendation
-): recommendation is Extract<
-    PlaybackRecommendation,
-    { readonly action: 'player' }
-> & {
+): recommendation is Extract<PlaybackRecommendation, { readonly action: 'player' }> & {
     readonly target: ExternalPlayerName;
 } {
     return (
@@ -186,8 +183,12 @@ export function isPlaybackExternallyTransferable(
 
 export function toVideoPlayer(target: InlinePlaybackPlayer): VideoPlayer {
     switch (target) {
+        case InlinePlaybackPlayer.VideoJs:
+            return VideoPlayer.VideoJs;
         case InlinePlaybackPlayer.Html5:
             return VideoPlayer.Html5Player;
+        case InlinePlaybackPlayer.ArtPlayer:
+            return VideoPlayer.ArtPlayer;
     }
 }
 
@@ -195,8 +196,13 @@ export function toInlinePlaybackPlayer(
     player: VideoPlayer
 ): InlinePlaybackPlayer | null {
     switch (player) {
+        case VideoPlayer.VideoJs:
+            return InlinePlaybackPlayer.VideoJs;
         case VideoPlayer.Html5Player:
             return InlinePlaybackPlayer.Html5;
+        case VideoPlayer.ArtPlayer:
+            return InlinePlaybackPlayer.ArtPlayer;
+        case VideoPlayer.EmbeddedMpv:
         case VideoPlayer.MPV:
         case VideoPlayer.VLC:
             return null;
@@ -207,8 +213,8 @@ export function toInlinePlaybackPlayer(
  * Managed MPV/VLC cannot render inside the web player viewport and the view
  * never launches them itself, so a mid-session saved-player switch to one
  * retains whatever engine is already mounted — the external choice applies
- * when the host starts the next playback. The renderable player (HTML5) is
- * applied directly.
+ * when the host starts the next playback. Every renderable player, including
+ * Embedded MPV, is applied directly.
  */
 export function resolveRenderableWebPlayer(
     configured: VideoPlayer,

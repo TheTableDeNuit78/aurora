@@ -8,7 +8,6 @@ import type {
     RemoteBackupItem,
 } from '@iptvnator/shared/database';
 import type { FirebaseBackupStatus } from '@iptvnator/shared/interfaces';
-import { NOT_UNDER_AN_ACCOUNT } from './backup-account-reread';
 import { BackupConfigStore } from './backup-config';
 import { newKeyParams } from './backup-crypto';
 import type { BackupKeyParams, SecretBox } from './backup-crypto';
@@ -238,60 +237,6 @@ describe('FirebaseBackupService', () => {
         expect(gets('accounts')).toBeGreaterThan(0);
         expect(checked.length).toBeGreaterThan(0);
         for (const skipped of checked) expect(skipped).toEqual(['heard']);
-    });
-
-    it('gives its engine each catalog saved: an account added has its branches read, nothing else (3R-FIREBASE-RELIRE-COMPTE-NEUF)', async () => {
-        let ids = [ACCOUNT_ID];
-        const checked: (readonly string[])[] = [];
-        base = Object.assign(new MemoryBase(), {
-            localAccountIds: () => ids,
-            verify: (_places: unknown, skipped: readonly string[]) => {
-                checked.push(skipped);
-                return 0;
-            },
-        });
-        const gets = (branch: string): number =>
-            fake.requests.filter(
-                (r) => r.method === 'GET' && r.path.endsWith(`/${branch}.json`)
-            ).length;
-
-        // No engine yet: nothing, no request.
-        const idle = make();
-        idle.catalogImported();
-        idle.accountsRemoved();
-        expect(fake.requests).toHaveLength(0);
-
-        const service = make();
-        await signIn(service);
-        await ready(service);
-        await waitFor(() => checked.length > 0);
-        const startChecks = checked.length;
-        const accounts = gets('accounts');
-        const heard = gets('heard');
-
-        // Same accounts, or one deleted: nothing is read.
-        service.catalogImported();
-        ids = [];
-        service.accountsRemoved();
-        service.catalogImported();
-        await new Promise((resolve) => setTimeout(resolve, 100));
-        expect(gets('heard')).toBe(heard);
-
-        ids = [ACCOUNT_ID, 'acc-2'];
-        service.catalogImported();
-        await waitFor(() => checked.length === startChecks + 1, 3000);
-
-        expect(checked[startChecks]).toEqual(NOT_UNDER_AN_ACCOUNT);
-        expect(gets('heard')).toBe(heard + 1);
-        expect(gets('accounts')).toBe(accounts);
-        expect(service.status().state).toBe('ready');
-
-        // Stopped: nothing more.
-        service.stop();
-        ids = [ACCOUNT_ID, 'acc-2', 'acc-3'];
-        service.catalogImported();
-        await new Promise((resolve) => setTimeout(resolve, 100));
-        expect(gets('heard')).toBe(heard + 1);
     });
 
     it('with a backup: one engine, started once, even when the start is asked twice', async () => {

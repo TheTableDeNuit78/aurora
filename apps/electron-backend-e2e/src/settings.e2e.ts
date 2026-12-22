@@ -347,18 +347,17 @@ test.describe('Electron Settings', () => {
         try {
             await openSettings(app.mainWindow);
             await openSettingsSection(app.mainWindow, 'playback');
-            // C316 b (Hugo, 3 Dec 2026): a fresh profile plays in HTML5 with
-            // the shared controls on — both defaults, nothing to save.
-            await expect(
-                app.mainWindow.getByTestId('select-video-player')
-            ).toContainText(/HTML5/i);
+            await selectSettingsOption(
+                app.mainWindow,
+                'select-video-player',
+                'html5'
+            );
             const sharedControlsCheckbox = app.mainWindow
                 .getByTestId('web-player-shared-controls-setting')
                 .locator('[role="switch"]');
-            await expect(sharedControlsCheckbox).toBeChecked();
-            await expect(
-                app.mainWindow.getByTestId('save-settings')
-            ).toBeHidden();
+            await expect(sharedControlsCheckbox).toBeVisible();
+            await setSwitch(sharedControlsCheckbox, true);
+            await saveSettings(app.mainWindow);
 
             await goToDashboard(app.mainWindow);
             await importM3uPlaylistFromNativeDialog(app, m3uFixturePath);
@@ -585,9 +584,8 @@ test.describe('Electron Settings', () => {
 
             const stay = page.getByTestId('unsaved-dialog-stay');
             for (const choice of ['stay', 'save']) {
-                // « Aurora », the way home: without an account the bar's Home
-                // tab is greyed and leads nowhere (3B-BIENVENUE-MAQUETTE).
-                await page.getByTestId('bar-brand').click();
+                // The bar's Home tab (the brand links there too).
+                await page.getByTestId('bar-tab-home').click();
                 await expect(stay).toHaveCount(1);
                 await page.evaluate(() => {
                     delete document.documentElement.dataset['closeRequested'];

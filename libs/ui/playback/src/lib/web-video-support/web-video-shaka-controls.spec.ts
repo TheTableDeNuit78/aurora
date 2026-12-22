@@ -114,41 +114,6 @@ describe('WebVideoShakaControls', () => {
         expect(environment.instances[0].textTracks[0].active).toBe(true);
     });
 
-    // 3R-ST-FORCEE-HLS: a forced DASH text track reaches the controls as
-    // forced, even when its label is a bare language.
-    it('carries the forced flag of a text track to the controls', async () => {
-        const { environment, session, controls } = createHarness();
-        controls.bind(session);
-        session.start(video, 'http://example.com/subs.mpd');
-        await flush();
-
-        environment.instances[0].textTracks = [
-            {
-                id: 3,
-                active: false,
-                language: 'fr',
-                label: 'Français',
-                kind: 'subtitles',
-                forced: true,
-            },
-            {
-                id: 4,
-                active: false,
-                language: 'fr',
-                label: 'Français',
-                kind: 'subtitles',
-            },
-        ];
-        expect(
-            controls
-                .getSubtitleTracks()
-                .map(({ id, forced }) => [id, forced === true])
-        ).toEqual([
-            [0, true],
-            [1, false],
-        ]);
-    });
-
     it('names audio by the rule of every audio menu (3R-SON-NOM-HLS)', async () => {
         document.documentElement.lang = 'fr';
         try {
@@ -168,9 +133,8 @@ describe('WebVideoShakaControls', () => {
             ];
 
             expect(controls.getAudioTracks()).toEqual([
-                // French by its version (C313), never « Français 2 ».
-                { id: 0, label: 'VFF', selected: true, language: 'fre' },
-                { id: 1, label: 'VF (autre)', selected: false, language: 'fr' },
+                { id: 0, label: 'Français', selected: true, language: 'fre' },
+                { id: 1, label: 'Français 2', selected: false, language: 'fr' },
                 { id: 2, label: 'Audio 3', selected: false },
             ]);
         } finally {

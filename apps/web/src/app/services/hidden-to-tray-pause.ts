@@ -1,8 +1,8 @@
 import { DestroyRef, inject } from '@angular/core';
 
 /**
- * Pauses every playing `<video>` and `<audio>` of the page — the HTML5
- * player and the radio both play through one. A pause, not a
+ * Pauses every playing `<video>` and `<audio>` of the page — HTML5/hls.js,
+ * Video.js, ArtPlayer and the radio all play through one. A pause, not a
  * stop: the element keeps its source and position, so play resumes there.
  * Returns how many were playing.
  */

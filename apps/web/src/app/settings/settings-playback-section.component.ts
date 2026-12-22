@@ -16,6 +16,7 @@ import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
 import { MatSelectModule } from '@angular/material/select';
 import { MatSlideToggleModule } from '@angular/material/slide-toggle';
+import { MatTooltipModule } from '@angular/material/tooltip';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { injectTranslationTick } from '@iptvnator/services';
 import {
@@ -42,6 +43,7 @@ import { SettingChangedDirective } from './setting-changed.directive';
         MatInputModule,
         MatSelectModule,
         MatSlideToggleModule,
+        MatTooltipModule,
         ReactiveFormsModule,
         TranslateModule,
     ],
@@ -67,6 +69,10 @@ export class SettingsPlaybackSectionComponent {
     readonly players = input.required<SettingsPlayerOption[]>();
     readonly streamFormatEnum = input.required<typeof StreamFormat>();
     readonly isDesktop = input(false);
+    /** Frame-copy embedded MPV engine is possible on this machine */
+    readonly frameCopyAvailable = input(false);
+    /** Frame-copy engine is what the current app run actually uses */
+    readonly frameCopyActive = input(false);
     readonly supportsManagedExternalPlayers = input(false);
     readonly supportsExternalPlayerPathSettings = input(false);
     /**
@@ -183,14 +189,29 @@ export class SettingsPlaybackSectionComponent {
      * shared controls own (the player view host). The legacy vendor chrome
      * fullscreens the engine's own element and external MPV/VLC own their
      * own window, so in both cases the toggle would control nothing.
+     * Embedded MPV always renders the shared controls.
      */
     supportsFullscreenChannelPanel(): boolean {
-        return this.usesSharedControls();
+        const value = this.form().value;
+        return (
+            (this.isWebPlayerSelected() &&
+                value.webPlayerSharedControls !== false) ||
+            value.player === VideoPlayer.EmbeddedMpv
+        );
     }
 
-    /** The Up next card is part of the shared controls. */
+    /**
+     * The Up next card is part of the shared controls. Embedded MPV mounts
+     * them only under the frame-copy engine; the native-view engine keeps
+     * its own dock, where the toggle would control nothing.
+     */
     supportsUpNextCard(): boolean {
-        return this.usesSharedControls();
+        const value = this.form().value;
+        return (
+            (this.isWebPlayerSelected() &&
+                value.webPlayerSharedControls !== false) ||
+            (value.player === VideoPlayer.EmbeddedMpv && this.frameCopyActive())
+        );
     }
 
     isExternalPlayerSelected(): boolean {
@@ -198,10 +219,7 @@ export class SettingsPlaybackSectionComponent {
         return player === VideoPlayer.MPV || player === VideoPlayer.VLC;
     }
 
-    private usesSharedControls(): boolean {
-        return (
-            this.isWebPlayerSelected() &&
-            this.form().value.webPlayerSharedControls !== false
-        );
+    isEmbeddedMpvSelected(): boolean {
+        return this.form().value.player === VideoPlayer.EmbeddedMpv;
     }
 }

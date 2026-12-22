@@ -524,9 +524,7 @@ test.describe('Settings', () => {
         await expect(settingsBack(firstEntryPage)).toHaveCount(0);
     });
 
-    test('@settings @web The HTML5 player is the one offered in the web', async ({
-        page,
-    }) => {
+    test('@settings @web Change video player', async ({ page }) => {
         await openSettings(page);
         await openSettingsSection(page, 'playback');
 
@@ -534,16 +532,16 @@ test.describe('Settings', () => {
             '[data-test-id="select-video-player"]'
         );
 
-        // C316 b, C318 c (Hugo, 3 Dec 2026): HTML5 is the default and, in the
-        // web, the only player — ArtPlayer and Video.js are gone.
-        await expect(playerSelect).toContainText(/HTML5/i);
+        await expect(playerSelect).toContainText(/Video\.js/i);
         await playerSelect.click();
-        await expect(page.locator('mat-option')).toHaveCount(1);
-        await expect(
-            page.locator('mat-option[data-test-id="html5"]')
-        ).toBeVisible();
-        await page.keyboard.press('Escape');
-        await expect(page.locator('mat-option')).toHaveCount(0);
+        await page.locator('mat-option[data-test-id="html5"]').click();
+
+        await saveSettings(page);
+        await page.reload();
+        await openSettings(page);
+        await openSettingsSection(page, 'playback');
+
+        await expect(playerSelect).toContainText(/HTML5/i);
     });
 
     test('@settings @web Opt out of shared web player controls', async ({
@@ -801,12 +799,10 @@ test.describe('Settings', () => {
         // The cover size, since Aurora is the only theme (C99 A).
         await page.locator('[data-test-id="cover-size-large"]').click();
 
-        // Trying to leave the settings area surfaces the dialog. Left by the
-        // « Aurora » link: with no account the tabs are greyed, not links
-        // (3B-BIENVENUE-MAQUETTE).
+        // Trying to leave the settings area surfaces the dialog.
         await page
             .locator('app-workspace-shell-rail')
-            .getByRole('link', { name: 'Aurora', exact: true })
+            .getByRole('link', { name: 'Dashboard', exact: true })
             .click();
         const dialog = page.getByRole('dialog');
         await expect(dialog).toBeVisible();
@@ -823,7 +819,7 @@ test.describe('Settings', () => {
         // Leave without saving: the staged edit is discarded.
         await page
             .locator('app-workspace-shell-rail')
-            .getByRole('link', { name: 'Aurora', exact: true })
+            .getByRole('link', { name: 'Dashboard', exact: true })
             .click();
         await page
             .getByRole('dialog')
@@ -850,7 +846,7 @@ test.describe('Settings', () => {
 
         await page
             .locator('app-workspace-shell-rail')
-            .getByRole('link', { name: 'Aurora', exact: true })
+            .getByRole('link', { name: 'Dashboard', exact: true })
             .click();
         await page
             .getByRole('dialog')

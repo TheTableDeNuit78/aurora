@@ -36,34 +36,10 @@ function tableEmpty(db: Database.Database, from: string): boolean {
     return db.prepare(`SELECT 1 FROM ${from} LIMIT 1`).get() === undefined;
 }
 
-/** `date_created` in seconds, UTC (SQLite's own `datetime('now')`); NULL when unreadable. */
-const CREATED_S = `CAST(strftime('%s', date_created) AS INTEGER)`;
-const ACCOUNT_SINCE_SQL =
-    `SELECT 1 FROM playlists WHERE strftime('%s', date_created) IS NULL ` +
-    `OR ((${CREATED_S} + 1) * 1000 > ? AND ${CREATED_S} * 1000 <= ?) LIMIT 1`;
-
-/**
- * 3R-FIREBASE-RELIRE-COMPTE-NEUF: an account of this PC created after the
- * last read-back (`at`), whose branches Firebase may hold, or whose creation
- * date cannot be read. The date is kept to the second: one created in the
- * second of the read-back counts as after it. One created after `now` (the
- * clock turned back) does not count: the read-back would note an older date
- * than its own, and read again at each start.
- */
-function accountCreatedSince(
-    db: Database.Database,
-    at: number,
-    now: number
-): boolean {
-    return db.prepare(ACCOUNT_SINCE_SQL).get(at, now) !== undefined;
-}
-
 /**
  * The kinds not to read back now: those read now and then, with rows on this
  * PC and a read-back less than `readBackEveryMs` old. A date ahead of `now`
- * (the clock turned back) counts as old: the branch is read. A branch kept
- * under an account is read too once an account came after its read-back
- * (3R-FIREBASE-RELIRE-COMPTE-NEUF: one added before Firebase could read it).
+ * (the clock turned back) counts as old: the branch is read.
  */
 export function backupKindsNotDue(
     db: Database.Database,
@@ -76,8 +52,6 @@ export function backupKindsNotDue(
         const at = lastReadBack(db, module.kind);
         if (at === null || at > now || now - at >= every) continue;
         if (tableEmpty(db, module.source[1])) continue;
-        if (module.shape === 'account' && accountCreatedSince(db, at, now))
-            continue;
         out.push(module.kind);
     }
     return out;

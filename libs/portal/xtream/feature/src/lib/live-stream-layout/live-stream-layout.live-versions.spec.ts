@@ -38,14 +38,8 @@ function answered(...ids: number[]) {
 // channel whose version in its own country plays starts it in its place;
 // another country is only offered.
 describe('Direct plays a ⚠ channel’s version that plays', () => {
-    const {
-        emptyList,
-        hideMutedLive,
-        mutedLive,
-        mutedTitles,
-        restoreElectron,
-        xtreamStore,
-    } = setupLiveStreamLayoutNativeFixture();
+    const { emptyList, mutedLive, mutedTitles, restoreElectron, xtreamStore } =
+        setupLiveStreamLayoutNativeFixture();
 
     afterEach(() => {
         restoreElectron();
@@ -106,54 +100,6 @@ describe('Direct plays a ⚠ channel’s version that plays', () => {
         expect(bar(fixture)).toEqual([]);
     });
 
-    it('starts France’s version on its guide for a ⚠ Belgian channel, under the channel’s tile, and takes its ⚠ off (C330 b)', () => {
-        mutedLive.set(new Set([belgian.xtream_id]));
-        answered(france2Hd.xtream_id);
-        const { fixture, component } = open([belgian, france2, france2Hd]);
-
-        const lists = fixture.debugElement
-            .queryAll(By.css('app-grid-list, app-portal-channels-list'))
-            .map(
-                (list) =>
-                    (
-                        list.componentInstance as {
-                            mutedIds: () => ReadonlySet<string> | null;
-                        }
-                    ).mutedIds() ?? new Set<string>()
-            );
-        expect(lists.length).toBeGreaterThan(0);
-        for (const shown of lists)
-            expect(shown.has(String(belgian.xtream_id))).toBe(false);
-
-        component.playLive(belgian, true);
-        fixture.detectChanges();
-
-        expect(component.activePlayback()).toEqual(
-            expect.objectContaining({
-                streamUrl: urlOf(france2Hd.xtream_id),
-                title: 'BE - FRANCE 2 HD',
-                isLive: true,
-            })
-        );
-        expect(component['activeGuideItem']()).toBe(belgian);
-        expect(bar(fixture)).toEqual([]);
-    });
-
-    it('hands a refused Belgian channel to France’s on its guide, under its tile (C330 b)', async () => {
-        const { fixture, component } = open([belgian, france2Hd]);
-        component.playLive(belgian, true);
-        fixture.detectChanges();
-
-        component.onInlinePlaybackFailed('network-error');
-        await settle();
-
-        expect(component.activePlayback()?.streamUrl).toBe(
-            urlOf(france2Hd.xtream_id)
-        );
-        expect(component['activeGuideItem']()).toBe(belgian);
-        expect(mutedTitles.probeTitle).not.toHaveBeenCalled();
-    });
-
     it('takes the ⚠ off a channel whose version in its own country plays, in every list', () => {
         // C236 a: France 2 FHD has a French version that answered — no ⚠;
         // « AF - FRANCE 2 » has none in its country — its ⚠ stays.
@@ -189,9 +135,7 @@ describe('Direct plays a ⚠ channel’s version that plays', () => {
         if (!playback) throw new Error('Nothing plays.');
 
         component.onInlinePlaybackStarted(playback);
-        // C318 c: hls.js gives up where Video.js waited for ever — the
-        // stream stopping for good is when its provider is asked.
-        component.onInlinePlaybackFailed('network-error');
+        component.onInlinePlaybackStalled();
 
         // The ⚠ of France 2 FHD stays: its own stream never played.
         expect(mutedTitles.recordVerdict).not.toHaveBeenCalled();
@@ -201,7 +145,7 @@ describe('Direct plays a ⚠ channel’s version that plays', () => {
             france2Hd.xtream_id,
             urlOf(france2Hd.xtream_id),
             expect.anything(),
-            expect.objectContaining({ fresh: true })
+            expect.objectContaining({ fresh: false })
         );
     });
 
@@ -344,37 +288,6 @@ describe('Direct plays a ⚠ channel’s version that plays', () => {
         // Belgium is never played in its place.
         expect(component.activePlayback()?.streamUrl).toBe(
             urlOf(france2Hd.xtream_id)
-        );
-    });
-
-    // C336 a (Hugo, 4 Dec 2026 at 00:15: « (a) Seulement les ⚠ vus »): the
-    // switch « Masquer celles qui ne répondent pas (N) » counts and hides only
-    // the ⚠ shown — « BE - FRANCE 2 HD » plays by France's on its guide.
-    it('counts only the ⚠ shown, and gives the store only them to hide (C336 a)', () => {
-        mutedLive.set(new Set([belgian.xtream_id, african.xtream_id]));
-        answered(france2Hd.xtream_id);
-        const { fixture, component } = open([belgian, france2Hd, african, tf1]);
-        fixture.detectChanges();
-        expect(component.liveMuted.count()).toBe(1);
-        expect(xtreamStore.setMutedLiveShown).toHaveBeenLastCalledWith(
-            playlist.id,
-            new Set([african.xtream_id])
-        );
-    });
-
-    it('gives back a ⚠ channel that plays by its version even when « Tout » left it out (C336 a)', () => {
-        mutedLive.set(new Set([belgian.xtream_id, african.xtream_id]));
-        answered(france2Hd.xtream_id);
-        hideMutedLive.set(true);
-        emptyList.set([belgian, france2Hd, african, tf1]); // the account's raw channels
-        // « Tout » as the store gave it while every ⚠ was hidden: both left out
-        xtreamStore.liveRootContent.mockReturnValue([france2Hd, tf1]);
-        const fixture = TestBed.createComponent(LiveStreamLayoutComponent);
-        fixture.detectChanges();
-        expect(fixture.componentInstance.liveMuted.count()).toBe(1);
-        expect(xtreamStore.setMutedLiveShown).toHaveBeenLastCalledWith(
-            playlist.id,
-            new Set([african.xtream_id])
         );
     });
 });

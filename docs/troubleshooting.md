@@ -71,4 +71,4 @@ Snap package already includes this X11 override by default. For AppImage,
 direct binaries, and other Linux package formats, pass the flag manually when
 needed.
 
-For server connection and playback problems, see the [server reference](server.md).
+For Docker connection and playback problems, see the [self-hosting reference](../docker/README.md).

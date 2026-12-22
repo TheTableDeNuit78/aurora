@@ -145,14 +145,10 @@ async function guards(db: AppDatabase) {
     await setAppState(db, 'xtream-import-status:p:movie', 'importing');
     assert.equal((await sync(categories, films)).skipped, 'not-imported');
     await setAppState(db, 'xtream-import-status:p:movie', 'completed');
-    // A never imported one is imported whole (3B-COMPTE-NEUF-PREPARE,
-    // xtream-catalog-first-import.sqlite.spec.ts); an import that completed
-    // with no row is not.
-    await setAppState(db, 'xtream-import-status:p:series', 'completed');
     assert.equal(
         (await syncXtreamCatalog(db, 'p', 'series', categories, films)).skipped,
         'not-imported',
-        'an empty completed catalog is only ever filled by an import'
+        'an empty catalog is only ever filled by an import'
     );
 }
 

@@ -14,10 +14,20 @@ import {
     PLAYER_TITLE_SOURCE,
 } from '../player-controls';
 import {
+    StubArtPlayerComponent,
+    StubEmbeddedMpvPlayerComponent,
     StubFullscreenChannelPanelComponent,
     StubHtmlVideoPlayerComponent,
+    StubVjsPlayerComponent,
 } from './web-player-view.spec-stubs';
 import { PlaybackDiagnosticPanelComponent } from '../playback-diagnostic-panel/playback-diagnostic-panel.component';
+
+jest.unstable_mockModule('video.js', () => ({
+    default: jest.fn(),
+}));
+jest.unstable_mockModule('@yangkghjh/videojs-aspect-ratio-panel', () => ({}));
+jest.unstable_mockModule('videojs-contrib-quality-levels', () => ({}));
+jest.unstable_mockModule('videojs-quality-selector-hls', () => ({}));
 
 async function createView(settings: Record<string, unknown>) {
     const { WebPlayerViewComponent } =
@@ -29,7 +39,7 @@ async function createView(settings: Record<string, unknown>) {
             {
                 provide: StorageMap,
                 useValue: {
-                    get: jest.fn(() => of({ player: VideoPlayer.Html5Player })),
+                    get: jest.fn(() => of({ player: VideoPlayer.VideoJs })),
                 },
             },
             {
@@ -49,8 +59,11 @@ async function createView(settings: Record<string, unknown>) {
         .overrideComponent(WebPlayerViewComponent, {
             set: {
                 imports: [
+                    StubArtPlayerComponent,
+                    StubEmbeddedMpvPlayerComponent,
                     StubFullscreenChannelPanelComponent,
                     StubHtmlVideoPlayerComponent,
+                    StubVjsPlayerComponent,
                     PlaybackDiagnosticPanelComponent,
                     ClipboardModule,
                     MatButtonModule,

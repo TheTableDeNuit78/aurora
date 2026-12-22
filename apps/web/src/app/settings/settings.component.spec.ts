@@ -10,7 +10,12 @@ import {
     selectAllPlaylistsMeta,
     selectPlaylistsLoadingFlag,
 } from '@iptvnator/m3u-state';
-import { PlaylistMeta, Theme, VideoPlayer } from '@iptvnator/shared/interfaces';
+import {
+    EmbeddedMpvSupport,
+    PlaylistMeta,
+    Theme,
+    VideoPlayer,
+} from '@iptvnator/shared/interfaces';
 import { MockStore } from '@ngrx/store/testing';
 import { SettingsContextService } from '@iptvnator/workspace/shell/util/settings-context';
 import { SettingsComponent } from './settings.component';
@@ -20,6 +25,7 @@ import {
     createElectronStub,
     createEpgBridgeStub,
     createPlaylistMeta,
+    DEFAULT_SETTINGS,
     MockRouter,
     MockSettingsStore,
     setSettingsSearchQuery,
@@ -111,6 +117,10 @@ describe('SettingsComponent', () => {
             lifecycleComponent.form,
             'loadSettings'
         );
+        const embeddedMpvLoad = jest.spyOn(
+            lifecycleComponent.embeddedMpv,
+            'load'
+        );
         const contextReset = jest.spyOn(
             TestBed.inject(SettingsContextService),
             'reset'
@@ -131,6 +141,7 @@ describe('SettingsComponent', () => {
         await loadSettings.mock.results[0].value;
         await lifecycleFixture.whenStable();
 
+        expect(embeddedMpvLoad).toHaveBeenCalled();
         expect(
             lifecycleComponent.remoteControl.fetchLocalIpAddresses
         ).toHaveBeenCalled();
@@ -539,25 +550,86 @@ describe('SettingsComponent', () => {
     });
 
     describe('Runtime capabilities', () => {
-        // C318 c (Hugo: the HTML5 player is the only built-in player): the
-        // embedded MPV left the app; even a desktop bridge that still answers
-        // its old probe never brings it back among the players.
-        it('never offers the embedded MPV among the players', async () => {
-            const probe = jest
-                .fn()
-                .mockResolvedValue({ supported: true, platform: 'win32' });
+        it('hides the embedded mpv option when the desktop support probe reports unsupported', async () => {
             window.electron = {
                 ...window.electron,
-                getEmbeddedMpvSupport: probe,
+                getEmbeddedMpvSupport: jest.fn().mockResolvedValue({
+                    supported: false,
+                    platform: 'darwin',
+                    reason: 'hidden harness',
+                }),
             } as unknown as typeof window.electron;
 
             await component.ngOnInit();
             await fixture.whenStable();
 
-            const ids = component.players().map((player) => player.id);
-            expect(ids).toContain(VideoPlayer.Html5Player);
-            expect(ids).not.toContain('embedded-mpv');
-            expect(probe).not.toHaveBeenCalled();
+            expect(
+                component
+                    .players()
+                    .some((player) => player.id === VideoPlayer.EmbeddedMpv)
+            ).toBe(false);
+        });
+
+        it.each(['darwin', 'win32', 'linux'] as const)(
+            'shows the embedded mpv option when the %s desktop support probe reports supported',
+            async (platform) => {
+                window.electron = {
+                    ...window.electron,
+                    getEmbeddedMpvSupport: jest.fn().mockResolvedValue({
+                        supported: true,
+                        platform,
+                    }),
+                } as unknown as typeof window.electron;
+
+                await component.ngOnInit();
+                await fixture.whenStable();
+
+                expect(
+                    component
+                        .players()
+                        .some((player) => player.id === VideoPlayer.EmbeddedMpv)
+                ).toBe(true);
+            }
+        );
+
+        it('does not block settings initialization while embedded mpv support is pending', async () => {
+            let resolveSupport:
+                ((value: EmbeddedMpvSupport) => void) | undefined;
+            window.electron = {
+                ...window.electron,
+                getEmbeddedMpvSupport: jest.fn(
+                    () =>
+                        new Promise((resolve) => {
+                            resolveSupport = resolve;
+                        })
+                ),
+            } as unknown as typeof window.electron;
+
+            await expect(component.ngOnInit()).resolves.toBeUndefined();
+
+            expect(component.settingsForm.value).toEqual(DEFAULT_SETTINGS);
+            expect(window.electron.getEmbeddedMpvSupport).toHaveBeenCalled();
+            expect(
+                component
+                    .players()
+                    .some((player) => player.id === VideoPlayer.EmbeddedMpv)
+            ).toBe(false);
+
+            if (!resolveSupport) {
+                throw new Error('Expected embedded MPV support probe to start');
+            }
+
+            resolveSupport({
+                supported: true,
+                platform: 'darwin',
+            });
+            await fixture.whenStable();
+
+            expect(
+                component
+                    .players()
+                    .some((player) => player.id === VideoPlayer.EmbeddedMpv)
+            ).toBe(true);
         });
 
         it('hides external player path settings when the Electron bridge is incomplete', () => {

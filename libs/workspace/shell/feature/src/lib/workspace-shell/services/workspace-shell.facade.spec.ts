@@ -129,9 +129,9 @@ describe('WorkspaceShellFacade', () => {
         prune: jest.Mock;
     };
     let contextDrawer: { isOpen: jest.Mock };
-    // C318 c: the palette no longer waits for an embedded MPV probe; the
-    // player commands only need to exist.
-    let playerCommands: Record<string, never>;
+    let playerCommands: {
+        ensureEmbeddedMpvSupportLoaded: jest.Mock;
+    };
     // Mirrors Navigation.trigger: 'imperative' is the app navigating,
     // 'popstate' is the user moving through browser history. Mutable so a
     // test can exercise the history-authoritative branch of the search sync.
@@ -257,7 +257,9 @@ describe('WorkspaceShellFacade', () => {
             record: jest.fn(),
             prune: jest.fn(),
         };
-        playerCommands = {};
+        playerCommands = {
+            ensureEmbeddedMpvSupportLoaded: jest.fn(),
+        };
         contextDrawer = { isOpen: jest.fn(() => false) };
 
         const selectSignal = jest.fn().mockReturnValue(playlistsSignal);
@@ -1328,12 +1330,23 @@ describe('WorkspaceShellFacade', () => {
         expect(closeSession).toHaveBeenCalledTimes(1);
     });
 
-    it('opens the palette at once, with no embedded MPV probe to wait for', () => {
+    it('waits for embedded MPV support preload before opening the palette', async () => {
         const dialog = TestBed.inject(MatDialog) as unknown as {
             open: jest.Mock;
         };
+        let resolveSupport!: () => void;
+        playerCommands.ensureEmbeddedMpvSupportLoaded.mockReturnValueOnce(
+            new Promise<void>((resolve) => {
+                resolveSupport = resolve;
+            })
+        );
 
         facade.openCommandPalette();
+
+        expect(dialog.open).not.toHaveBeenCalled();
+
+        resolveSupport();
+        await new Promise((resolve) => setTimeout(resolve));
 
         expect(dialog.open).toHaveBeenCalledTimes(1);
     });

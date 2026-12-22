@@ -3,7 +3,6 @@ import { and, eq } from 'drizzle-orm';
 import { playlists } from '@iptvnator/shared/database/schema';
 import {
     AURORA_HOME_HIDDEN_CAP,
-    auroraHomeHiddenSecondOf,
     isAuroraHomeHiddenSecond,
     isAuroraHomeHiddenTitle,
     type AuroraHomeHiddenEntry,
@@ -173,9 +172,8 @@ export function createAuroraHomeHiddenRouter(storage: ServerStorage): Router {
 }
 
 /**
- * Past the cap, drops the oldest views (then the oldest revisions) — by the
- * second each hides, whatever its version (C346 a: an « Annuler » hides
- * none, and leaves first) —; answers the highest revision dropped (0: none).
+ * Past the cap, drops the oldest views (then the oldest revisions); answers
+ * the highest revision dropped (0: none).
  */
 export function pruneHomeHidden(
     entries: Entries,
@@ -184,10 +182,8 @@ export function pruneHomeHidden(
     const titles = Object.keys(entries);
     if (titles.length <= max) return 0;
     let pruned = 0;
-    const second = (title: string) =>
-        auroraHomeHiddenSecondOf(entries[title][0]);
     const oldest = titles.sort(
-        (a, b) => second(a) - second(b) || entries[a][1] - entries[b][1]
+        (a, b) => entries[a][0] - entries[b][0] || entries[a][1] - entries[b][1]
     );
     for (const title of oldest.slice(0, titles.length - max)) {
         pruned = Math.max(pruned, entries[title][1]);

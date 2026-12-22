@@ -201,20 +201,16 @@ async function afterPackHook(params) {
     await linuxAfterPack(params, {
         targetNames: linuxPackagingContext?.targetNames,
     });
-    if (!linuxPackagingContext) {
-        // C318 c (3b3b1): the embedded MPV player left the app. Windows and
-        // macOS packages carry no native addon, runtime, nor marker, even
-        // when an older local build left dist/apps/electron-backend/native.
-        return;
-    }
-    const graphicsMountPath = ensureSnapGraphicsContentMount(
-        params.appOutDir,
-        linuxPackagingContext.targetNames
-    );
-    if (graphicsMountPath) {
-        log(
-            `prepared empty Snap graphics content mount at ${graphicsMountPath}`
+    if (linuxPackagingContext) {
+        const graphicsMountPath = ensureSnapGraphicsContentMount(
+            params.appOutDir,
+            linuxPackagingContext.targetNames
         );
+        if (graphicsMountPath) {
+            log(
+                `prepared empty Snap graphics content mount at ${graphicsMountPath}`
+            );
+        }
     }
 
     log(

@@ -70,7 +70,7 @@ class StartupStatusStub {
 }
 
 const DEFAULT_SETTINGS: Settings = {
-    player: VideoPlayer.Html5Player,
+    player: VideoPlayer.VideoJs,
     epgUrl: [],
     streamFormat: StreamFormat.AutoStreamFormat,
     openStreamOnDoubleClick: false,

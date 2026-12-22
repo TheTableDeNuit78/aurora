@@ -27,7 +27,6 @@ import {
     LiveMutedSweep,
     type LiveSweepCandidates,
 } from './live-muted-sweep';
-import { LiveOwnHolds } from './live-own-hold';
 import {
     ourStreamsOnAccount,
     probeMutedTitle,
@@ -77,7 +76,6 @@ export class LiveChannelChecker {
     private readonly changes = signal(0);
     private lastStopAt = Number.NEGATIVE_INFINITY;
     private wasPlaying = false;
-    private readonly own = new LiveOwnHolds();
 
     /** Bumped after each ask and each verdict: the screens read again. */
     readonly version = this.changes.asReadonly();
@@ -212,56 +210,6 @@ export class LiveChannelChecker {
         );
     }
 
-    /**
-     * 3R-SONDE-COMPTE-PLEIN-FAUX (the 5th window, 4 Dec 2026): a start is
-     * checked on the account (« Compte plein »). The ask under way on it — a
-     * round's or the minute recheck's — is cut at once, and nothing more is
-     * asked on it until the function returned is called (a 2nd call does
-     * nothing); with several holds, until the last one goes. Then the round
-     * comes back, as after a playback. An account the checker does not know
-     * yet is held all the same, should it learn it meanwhile.
-     */
-    holdOff(playlistId: string): () => void {
-        const release = this.own.hold(playlistId, () =>
-            this.states.get(playlistId)?.sweep.poke()
-        );
-        const state = this.states.get(playlistId);
-        state?.sweep.interrupt();
-        state?.recheckAsk?.abort();
-        return release;
-    }
-
-    /**
-     * Until when the provider may still count an ask of ours on the account
-     * (`LIVE_SWEEP_OWN_HOLD_MS` after it ends; from now while one runs);
-     * minus infinity when none was ever made.
-     */
-    ownHoldUntil(playlistId: string): number {
-        return this.own.until(playlistId);
-    }
-
-    /**
-     * 3R-SONDE-FILMS-COMPTE-PLEIN (the 5th window, 4 Dec 2026): an ask of
-     * this app to the provider outside the round — a film's or a series'
-     * page, a channel that failed to play. While a start is checked on the
-     * account (`holdOff`) it is not made: `null` at once, `ask` never called.
-     * Otherwise its start and end are noted like the round's, whatever it
-     * answers, and if it rejects (passed on): « Compte plein » waits it out
-     * (`ownHoldUntil`). A later `holdOff` does not cut it.
-     */
-    ownAsk<T>(playlistId: string, ask: () => Promise<T>): Promise<T | null> {
-        return this.own.unlessHeld(playlistId, ask);
-    }
-
-    /**
-     * 3R-SONDE-CHAINE-RATEE: as {@link ownAsk}, for an ask that must be made
-     * (a channel that just failed to play): while a start is checked on the
-     * account it waits for the check to end instead of being dropped.
-     */
-    ownAskAfterHold<T>(playlistId: string, ask: () => Promise<T>): Promise<T> {
-        return this.own.afterHolds(playlistId, ask);
-    }
-
     private playingChanged(playing: boolean): void {
         if (playing && !this.wasPlaying)
             for (const state of this.states.values()) {
@@ -344,7 +292,6 @@ export class LiveChannelChecker {
         const playback = this.playback?.();
         return (
             !!playback &&
-            !this.own.held(state.account.id) &&
             this.injector.get(StreamProbeService).isAvailable &&
             (typeof document === 'undefined' ||
                 document.visibilityState !== 'hidden') &&
@@ -387,49 +334,43 @@ export class LiveChannelChecker {
                 );
             if (!streamUrl) return;
             const playback = this.playback?.();
-            // 3R-SONDE-COMPTE-PLEIN-FAUX: its start and end noted, cut or
-            // not, whatever it answers (`ownHoldUntil`).
-            const verdict = await this.own.during(playlistId, () =>
-                probeMutedTitle(
-                    this.injector.get(StreamProbeService),
-                    streamUrl,
-                    {
-                        userAgent: account.userAgent,
-                        referer: account.referrer,
-                        origin: account.origin,
-                    },
-                    // C255 b: the channel's own refusal makes ⚠ the 2nd time
-                    // in a row only (the minute recheck asks it again
-                    // meanwhile).
-                    () =>
-                        this.injector.get(LiveRefusalStreaks).confirm(
-                            playlistId,
-                            channelId,
-                            this.mutedOf(playlistId).has(channelId),
-                            async () =>
-                                (await readRefusalVerdict(
-                                    this.injector.get(XtreamApiService),
-                                    liveCheckCredentials(account),
-                                    ourStreamsOnAccount(
-                                        {
-                                            playingUrls:
-                                                playback?.playingUrls() ?? [],
-                                            stoppedRecently:
-                                                playback?.stoppedWithin(
-                                                    RELEASED_STREAM_GRACE_MS,
-                                                    Date.now()
-                                                ) ?? [],
-                                            pulling:
-                                                this.pullingFrom(playlistId),
-                                        },
-                                        account,
-                                        streamUrl
-                                    )
-                                )) === 'channel'
-                        ),
-                    // A playback that starts cuts it in the main process too.
-                    signal
-                )
+            const verdict = await probeMutedTitle(
+                this.injector.get(StreamProbeService),
+                streamUrl,
+                {
+                    userAgent: account.userAgent,
+                    referer: account.referrer,
+                    origin: account.origin,
+                },
+                // C255 b: the channel's own refusal makes ⚠ the 2nd time in
+                // a row only (the minute recheck asks it again meanwhile).
+                () =>
+                    this.injector.get(LiveRefusalStreaks).confirm(
+                        playlistId,
+                        channelId,
+                        this.mutedOf(playlistId).has(channelId),
+                        async () =>
+                            (await readRefusalVerdict(
+                                this.injector.get(XtreamApiService),
+                                liveCheckCredentials(account),
+                                ourStreamsOnAccount(
+                                    {
+                                        playingUrls:
+                                            playback?.playingUrls() ?? [],
+                                        stoppedRecently:
+                                            playback?.stoppedWithin(
+                                                RELEASED_STREAM_GRACE_MS,
+                                                Date.now()
+                                            ) ?? [],
+                                        pulling: this.pullingFrom(playlistId),
+                                    },
+                                    account,
+                                    streamUrl
+                                )
+                            )) === 'channel'
+                    ),
+                // A playback that starts cuts it in the main process too.
+                signal
             );
             // A playback that started meanwhile may have cut it: dropped.
             if (signal.aborted || !this.idle(state)) return;

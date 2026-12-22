@@ -13,9 +13,7 @@ import {
     selectPlaylistsLoadingFlag,
 } from '@iptvnator/m3u-state';
 import { PORTAL_EXTERNAL_PLAYBACK } from '@iptvnator/portal/shared/util/tokens';
-// eslint-disable-next-line @nx/enforce-module-boundaries -- a spec is never bundled: there is no lazy chunk here for this import to pull in
 import { LazySnackBar } from '@iptvnator/services';
-// eslint-disable-next-line @nx/enforce-module-boundaries -- a spec is never bundled: there is no lazy chunk here for this import to pull in
 import {
     XTREAM_DAILY_UPDATE_MS,
     XtreamDailyRefreshService,

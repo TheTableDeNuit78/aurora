@@ -21,10 +21,7 @@ import {
     PortalProvider,
     PortalRailSection,
 } from '@iptvnator/portal/shared/util';
-import {
-    RuntimeCapabilitiesService,
-    SourceActivityService,
-} from '@iptvnator/services';
+import { RuntimeCapabilitiesService } from '@iptvnator/services';
 import { PlaylistRecentHistoryService } from './playlist-recent-history.service';
 
 export interface PlaylistRouteContext {
@@ -77,7 +74,6 @@ export class PlaylistContextFacade {
     private readonly router = inject(Router);
     private readonly store = inject(Store);
     private readonly recentHistory = inject(PlaylistRecentHistoryService);
-    private readonly activity = inject(SourceActivityService);
 
     readonly playlists = this.store.selectSignal(selectAllPlaylistsMeta);
     readonly allPlaylistsLoaded = this.store.selectSignal(
@@ -93,13 +89,13 @@ export class PlaylistContextFacade {
     readonly routePlaylistId = computed(() => this.routeContext().playlistId);
     readonly routeSection = computed(() => this.routeContext().section);
     readonly resolvedPlaylistId = computed(() => {
-        const playlistId =
-            this.routePlaylistId() || this.activePlaylistId() || null;
-        // 3B-SUPPR-COMPTE-BLOQUE: a source being deleted is never the active
-        // one — the bar drops its Films, Series and Live at « Supprimer ».
-        return playlistId && !this.activity.isLeaving(playlistId)
-            ? playlistId
-            : null;
+        const routePlaylistId = this.routePlaylistId();
+        if (routePlaylistId) {
+            return routePlaylistId;
+        }
+
+        const activePlaylistId = this.activePlaylistId();
+        return activePlaylistId || null;
     });
     readonly activePlaylist = computed(() => {
         const playlistId = this.resolvedPlaylistId();
@@ -126,14 +122,7 @@ export class PlaylistContextFacade {
             const playlistIds = this.playlists().map(
                 (playlist) => playlist._id
             );
-            // A source being deleted is never made active, but keeps its
-            // memories until it really is gone: Undo, Stop, a failed delete
-            // or quitting within the Undo window bring it back as it was.
-            const leaving = this.activity.leavingIds();
-            const existingIdSet = new Set(playlistIds);
-            const playlistIdSet = new Set(
-                playlistIds.filter((id) => !leaving.has(id))
-            );
+            const playlistIdSet = new Set(playlistIds);
             const selectedId = this.activePlaylistId() || null;
             const routeId = this.routePlaylistId();
             const storedId = this.readPersistedActivePlaylistId();
@@ -173,7 +162,7 @@ export class PlaylistContextFacade {
                 return;
             }
 
-            if (storedId && !existingIdSet.has(storedId)) {
+            if (storedId && !playlistIdSet.has(storedId)) {
                 this.clearPersistedActivePlaylistId();
             }
         });
@@ -205,11 +194,7 @@ export class PlaylistContextFacade {
     }
 
     activatePlaylist(playlistId: string): void {
-        if (
-            !playlistId ||
-            this.activity.isLeaving(playlistId) ||
-            this.activePlaylistId() === playlistId
-        ) {
+        if (!playlistId || this.activePlaylistId() === playlistId) {
             return;
         }
 
@@ -428,10 +413,7 @@ export class PlaylistContextFacade {
             const parsedProviders = (parsed as Record<string, unknown>)[
                 'providers'
             ];
-            if (
-                typeof parsedProviders === 'object' &&
-                parsedProviders !== null
-            ) {
+            if (typeof parsedProviders === 'object' && parsedProviders !== null) {
                 const candidate = parsedProviders as Record<string, unknown>;
                 if (typeof candidate['playlists'] === 'string') {
                     providers.playlists = candidate['playlists'];

@@ -47,7 +47,9 @@ const NOT_IN_TEMPLATE = new Set([
     // _portal-layout.scss:102-103, the restore button's Material parts.
     'mat-mdc-button-persistent-ripple',
     'mat-mdc-button-touch-target',
-    // _portal-sidebar.scss:45 and _portal-layout.scss:59, :214.
+    // _portal-layout.scss:189, Artplayer's own box, under ::ng-deep.
+    'artplayer-container',
+    // _portal-sidebar.scss:45 and _portal-layout.scss:59, :225.
     'manage-categories-btn',
     'resize-handle',
 ]);

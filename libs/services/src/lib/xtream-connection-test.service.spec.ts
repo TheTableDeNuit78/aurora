@@ -313,50 +313,6 @@ describe('explicit Xtream connection test', () => {
         expect(probe).toHaveBeenCalledTimes(1);
     });
 
-    // 3B-BIENVENUE-MAQUETTE (essai 15): the welcome's third line shows the
-    // end date and the connections of the accepted `user_info`.
-    it('reads the end date and the connections of the accepted account', async () => {
-        probe.mockResolvedValue({
-            payload: {
-                user_info: {
-                    auth: 1,
-                    status: 'Active',
-                    exp_date: '1804982400',
-                    max_connections: '2',
-                },
-            },
-        });
-        const result = await service.test(connection);
-        expect(result.status).toBe('active');
-        expect(result.account).toEqual({
-            expiresAt: 1804982400 * 1000,
-            maxConnections: 2,
-        });
-    });
-
-    it('gives no account details when the server sends none', async () => {
-        probe.mockResolvedValue(active);
-        const result = await service.test(connection);
-        expect(result.status).toBe('active');
-        expect(result.account).toBeUndefined();
-    });
-
-    it('keeps the end date of an expired account, and only what is readable', async () => {
-        probe.mockResolvedValue({
-            payload: {
-                user_info: {
-                    auth: 1,
-                    status: 'Expired',
-                    exp_date: 1600000000,
-                    max_connections: 'illisible',
-                },
-            },
-        });
-        const result = await service.test(connection);
-        expect(result.status).toBe('expired');
-        expect(result.account).toEqual({ expiresAt: 1600000000 * 1000 });
-    });
-
     it('resets each candidate and returns an authenticated HTTP base for saving', async () => {
         probe.mockResolvedValueOnce(refused).mockResolvedValueOnce(active);
         expect(await service.test(connection, () => true, true)).toMatchObject({

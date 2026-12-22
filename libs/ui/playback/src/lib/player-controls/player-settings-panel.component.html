@@ -114,69 +114,6 @@
                     }
                 </div>
             }
-            @switch (state().filmSubtitles) {
-                @case ('none') {
-                    <p
-                        class="player-settings__note"
-                        data-test-id="player-controls-film-subtitles-none"
-                    >
-                        {{
-                            'EMBEDDED_MPV.PLAYER.FILM_SUBTITLES_NONE'
-                                | translate
-                        }}
-                    </p>
-                }
-                @case ('loading') {
-                    <button
-                        type="button"
-                        class="player-settings__option player-settings__option--action"
-                        data-test-id="player-controls-film-subtitles"
-                        disabled
-                    >
-                        <span>{{
-                            'EMBEDDED_MPV.PLAYER.FILM_SUBTITLES_LOADING'
-                                | translate
-                        }}</span>
-                        <mat-icon svgIcon="subtitles" />
-                    </button>
-                }
-                @case ('offer') {
-                    <!-- C301 step 2: the film moves to the relay, which reads them. -->
-                    <button
-                        type="button"
-                        class="player-settings__option player-settings__option--action"
-                        data-test-id="player-controls-film-subtitles"
-                        (click)="loadFilmSubtitles()"
-                    >
-                        <span>{{
-                            'EMBEDDED_MPV.PLAYER.FILM_SUBTITLES' | translate
-                        }}</span>
-                        <mat-icon svgIcon="subtitles" />
-                    </button>
-                }
-                @case ('failed') {
-                    <button
-                        type="button"
-                        class="player-settings__option player-settings__option--action"
-                        data-test-id="player-controls-film-subtitles"
-                        (click)="loadFilmSubtitles()"
-                    >
-                        <span>{{
-                            'EMBEDDED_MPV.PLAYER.FILM_SUBTITLES' | translate
-                        }}</span>
-                        <mat-icon svgIcon="subtitles" />
-                    </button>
-                    <p
-                        class="player-settings__note"
-                        data-test-id="player-controls-film-subtitles-failed"
-                    >
-                        {{
-                            'EMBEDDED_MPV.PLAYER.FILM_SUBTITLES_FAILED'
-                                | translate
-                        }}
-                    </p>
-                }
-            }
             @if (capabilities().externalSubtitles) {
                 <!-- An action, not a choice: kept out of the radio group. -->
                 <button

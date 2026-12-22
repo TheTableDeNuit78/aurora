@@ -4,13 +4,8 @@ import { By } from '@angular/platform-browser';
 import { TranslatePipe } from '@ngx-translate/core';
 import { MockPipe } from 'ng-mocks';
 import type { PortalSeriesBadge } from '@iptvnator/portal/shared/util';
-import { setCardTitleTranslator } from '@iptvnator/shared/interfaces';
 import { drawnIcon, iconDrawing } from '@iptvnator/ui/icons/testing';
-import {
-    gridCardLabels,
-    gridCardQualityClass,
-    gridCardTooltip,
-} from './grid-card-labels';
+import { gridCardLabels, gridCardQualityClass } from './grid-card-labels';
 import { GridListComponent } from './grid-list.component';
 import { posterHue } from './grid-poster-initials';
 
@@ -246,37 +241,6 @@ describe('GridListComponent — the old Films cards (auroraCards)', () => {
         // Each of its words, as the card shows them (« names each card… »).
         expect(dune.nativeElement.getAttribute('aria-label')).toBe(
             'FR Dune (2021) 4K HDR, WORKSPACE.DASHBOARD.NEW_TITLE_BADGE, 4K, HDR, 7.8'
-        );
-    });
-
-    // 3B-INFOBULLE-NOM-MONTRE (4 Dec 2026): in his exe, 148 cards of 150 in
-    // « ACTION » said « FR - Battle of Oslo (2025) » on hover, under the card
-    // « La Bataille d'Oslo (2025) ». A renamed card says its shown name first.
-    it('names the shown title first in the tooltip of a card TMDB renamed', () => {
-        const names = new Map([['FR - Dune (2021) 4K HDR', 'Dune : Partie 1']]);
-        setCardTitleTranslator((raw) => names.get(raw));
-        try {
-            const [dune, hope] = render(true);
-            expect(text(dune, '.title')).toBe('Dune : Partie 1 (2021) 4K HDR');
-            expect(dune.nativeElement.getAttribute('title')).toBe(
-                'Dune : Partie 1 (2021) 4K HDR · FR - Dune (2021) 4K HDR'
-            );
-            // Not renamed: the provider's full title, as before.
-            expect(hope.nativeElement.getAttribute('title')).toBe(
-                'EN - Hope Floats (1998)'
-            );
-        } finally {
-            setCardTitleTranslator(null);
-        }
-    });
-
-    it('keeps the full title in the tooltip without labels or a French name', () => {
-        const labels = gridCardLabels({}, 'FR - Dune (2021)', NOW);
-        expect(gridCardTooltip('FR - Dune (2021)', null)).toBe(
-            'FR - Dune (2021)'
-        );
-        expect(gridCardTooltip('FR - Dune (2021)', labels)).toBe(
-            'FR - Dune (2021)'
         );
     });
 

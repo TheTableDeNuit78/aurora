@@ -75,11 +75,8 @@ describe('backupBaseOf', () => {
     it('checks every kind but the branches not read back this time (C298 b)', () => {
         const { sqlite, prepared } = stubConnection({});
         const base = backupBaseOf(sqlite);
-        // The table's whole name: `heard_french_link` (C347 b) is another one.
         const reads = (table: string): boolean =>
-            prepared.some((query) =>
-                new RegExp(`\\b${table}\\b`).test(query.sql)
-            );
+            prepared.some((query) => query.sql.includes(table));
 
         expect(base.verify?.(new Map(), ['heard'])).toBe(0);
         expect(reads('heard_french')).toBe(false);

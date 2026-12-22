@@ -282,14 +282,13 @@ describe('the backup outbox (3R-FIREBASE)', () => {
         `);
         // 12 for the first four kinds, 3 for the settings, 8 for the hidden
         // categories, the pinned sources and the EPG links (3R-FIREBASE-TOUT-PETIT),
-        // 3 for the titles the listening read (3R-ECOUTE-TOUT), 3 for the link
-        // of each account deleted to its provider (C347 b).
+        // 3 for the titles the listening read (3R-ECOUTE-TOUT).
         expect(out).toEqual({
             table: true,
-            triggers: 29,
+            triggers: 26,
             old: null,
             fresh: ['favorite', 'p1|movie|102', 'put'],
-            again: 29,
+            again: 26,
             left: ['favorite p1|movie|102'],
         });
     });

@@ -2,9 +2,6 @@ import {
     InlinePlaybackPlayer,
     PlaybackDiagnosticCode,
     PlaybackDiagnosticSource,
-    classifyMpegTsPlaybackIssue,
-    createMpegTsPlaybackEvidence,
-    createPlaybackSourceMetadata,
     type PlaybackDiagnostic,
     type PlaybackRecommendationTarget,
 } from '@iptvnator/playback/util';
@@ -17,7 +14,7 @@ const DIAGNOSTIC: PlaybackDiagnostic = {
     sourceUrl: 'https://example.com/movie.mkv',
     container: 'matroska',
     mimeType: 'video/matroska',
-    player: InlinePlaybackPlayer.Html5,
+    player: InlinePlaybackPlayer.VideoJs,
     audioCodecs: [],
     videoCodecs: [],
 };
@@ -39,7 +36,7 @@ function recommendations(options: {
 }) {
     return createWebPlayerRecommendations({
         diagnostic: options.diagnostic ?? DIAGNOSTIC,
-        binding: { generation: 1, target: InlinePlaybackPlayer.Html5 },
+        binding: { generation: 1, target: InlinePlaybackPlayer.VideoJs },
         attemptedTargets: options.attemptedTargets ?? new Set(),
         externalStates: options.externalStates ?? externalStates(),
         managedExternalPlayersAvailable: true,
@@ -54,21 +51,6 @@ function targets(
 ): readonly string[] {
     return result.map((item) =>
         item.action === 'player' ? item.target : item.action
-    );
-}
-
-// C318 c: a stream cut mid-way is the one case still offering four choices
-// (retry, another source, MPV, VLC), so the cap of three leaves VLC out.
-function cutIssue(): PlaybackDiagnostic {
-    return classifyMpegTsPlaybackIssue(
-        createMpegTsPlaybackEvidence('NetworkError', 'UnrecoverableEarlyEof', {
-            msg: 'Fetch stream meet Early-EOF',
-        }),
-        createPlaybackSourceMetadata({
-            url: 'http://provider.example/live/user/pass/1001.ts',
-            mimeType: 'video/mp2t',
-            player: 'html5',
-        })
     );
 }
 
@@ -93,7 +75,7 @@ describe('createWebPlayerRecommendations external outcomes', () => {
         ]);
     });
 
-    it('offers no inline player for a decode error while reranking only external siblings (C318 c)', () => {
+    it('retains inline family exclusion while reranking only external siblings', () => {
         const result = recommendations({
             diagnostic: {
                 ...DIAGNOSTIC,
@@ -114,32 +96,6 @@ describe('createWebPlayerRecommendations external outcomes', () => {
 
     it('keeps a failed external target and reveals its capped sibling', () => {
         const result = recommendations({
-            diagnostic: cutIssue(),
-            attemptedTargets: new Set(['mpv']),
-            externalStates: externalStates({
-                mpv: { attempts: 1, sessionId: null, status: 'error' },
-            }),
-        });
-
-        expect(targets(result)).toEqual(['retry', 'vlc', 'mpv']);
-        expect(result).toHaveLength(3);
-    });
-
-    it('retains a previously attempted target that the initial cap omitted', () => {
-        const result = recommendations({
-            diagnostic: cutIssue(),
-            attemptedTargets: new Set(['vlc']),
-            externalStates: externalStates({
-                vlc: { attempts: 1, sessionId: null, status: 'error' },
-            }),
-        });
-
-        expect(targets(result)).toEqual(['retry', 'mpv', 'vlc']);
-        expect(result).toHaveLength(3);
-    });
-
-    it('offers another source first for a DRM error, then the untried external (C318 c)', () => {
-        const result = recommendations({
             diagnostic: {
                 ...DIAGNOSTIC,
                 code: PlaybackDiagnosticCode.DrmOrEncryption,
@@ -153,8 +109,35 @@ describe('createWebPlayerRecommendations external outcomes', () => {
             }),
         });
 
-        expect(targets(result)).toEqual(['alternative-source', 'vlc', 'mpv']);
-        expect(targets(result)).not.toContain(InlinePlaybackPlayer.Html5);
+        expect(targets(result)).toEqual([
+            InlinePlaybackPlayer.Html5,
+            'vlc',
+            'mpv',
+        ]);
+        expect(result).toHaveLength(3);
+    });
+
+    it('retains a previously attempted target that the initial cap omitted', () => {
+        const result = recommendations({
+            diagnostic: {
+                ...DIAGNOSTIC,
+                code: PlaybackDiagnosticCode.DrmOrEncryption,
+                source: PlaybackDiagnosticSource.Hls,
+                container: 'm3u8',
+                mimeType: 'application/vnd.apple.mpegurl',
+            },
+            attemptedTargets: new Set(['vlc']),
+            externalStates: externalStates({
+                vlc: { attempts: 1, sessionId: null, status: 'error' },
+            }),
+        });
+
+        expect(targets(result)).toEqual([
+            InlinePlaybackPlayer.Html5,
+            'mpv',
+            'vlc',
+        ]);
+        expect(result).toHaveLength(3);
     });
 
     it('preserves policy order for equal attempt counts and stays capped at three', () => {

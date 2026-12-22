@@ -20,7 +20,10 @@ import {
     expect,
     goToDashboard,
     launchElectronApp,
+    openSettings,
+    openSettingsSection,
     resetMockServers,
+    saveSettings,
     test,
     waitForXtreamWorkspaceReady,
     xtreamMockServer,
@@ -29,7 +32,6 @@ import {
     expectRendererReloadedOnRoute,
     reloadFromMainProcess,
 } from './renderer-reload.support';
-import { choosePlayer } from './xtream-live-format.fixture';
 
 const playbackHeaders = {
     userAgent: 'SyntheticRelayAgent/1.0',
@@ -217,7 +219,11 @@ for (const action of ['movie Play', 'movie Resume'] as const) {
                 args: ['--autoplay-policy=no-user-gesture-required'],
             });
             const page = app.mainWindow;
-            await choosePlayer(page, 'html5');
+            await openSettings(page);
+            await openSettingsSection(page, 'playback');
+            await page.getByTestId('select-video-player').click();
+            await page.getByTestId('html5').click();
+            await saveSettings(page);
             await goToDashboard(page);
             await addXtreamPortal(page, {
                 name: 'AC-3 portal',

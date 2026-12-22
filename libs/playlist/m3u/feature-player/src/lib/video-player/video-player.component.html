@@ -105,7 +105,7 @@
                         [playback]="embeddedPlayback()"
                         [playerOverride]="
                             activeChannelIsDash()
-                                ? dashPlayer
+                                ? dashPlayerOverride()
                                 : (playerSettings().player ?? null)
                         "
                         [volume]="volume()"

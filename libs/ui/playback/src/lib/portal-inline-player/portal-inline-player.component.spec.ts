@@ -7,6 +7,14 @@ import { ResolvedPortalPlayback } from '@iptvnator/shared/interfaces';
 import { PlaybackFallbackRequest } from '@iptvnator/playback/util';
 import type { PortalInlinePlayerComponent as PortalInlinePlayerComponentInstance } from './portal-inline-player.component';
 
+jest.unstable_mockModule('video.js', () => ({
+    default: jest.fn(),
+}));
+
+jest.unstable_mockModule('@yangkghjh/videojs-aspect-ratio-panel', () => ({}));
+jest.unstable_mockModule('videojs-contrib-quality-levels', () => ({}));
+jest.unstable_mockModule('videojs-quality-selector-hls', () => ({}));
+
 @Component({
     selector: 'app-web-player-view',
     standalone: true,
@@ -224,7 +232,7 @@ describe('PortalInlinePlayerComponent', () => {
             playback,
             diagnostic: {
                 code: 'network-error',
-                player: 'html5',
+                player: 'videojs',
                 source: 'hls',
                 sourceUrl: playback.streamUrl,
                 container: '',
@@ -416,7 +424,7 @@ describe('PortalInlinePlayerComponent', () => {
     describe('no backdrop behind the player (S2-7)', () => {
         async function setup(
             ambientEnabled: boolean,
-            player = 'html5'
+            player = 'videojs'
         ): Promise<void> {
             TestBed.resetTestingModule();
             await TestBed.configureTestingModule({
@@ -457,8 +465,10 @@ describe('PortalInlinePlayerComponent', () => {
             );
 
         it.each([
-            ['on', true, 'html5'],
-            ['off', false, 'html5'],
+            ['on', true, 'videojs'],
+            ['off', false, 'videojs'],
+            ['on, HTML5', true, 'html5'],
+            ['on, ArtPlayer', true, 'artplayer'],
         ])(
             'draws no blurred poster behind a film, « Ambient mode » %s',
             async (_, ambient, player) => {

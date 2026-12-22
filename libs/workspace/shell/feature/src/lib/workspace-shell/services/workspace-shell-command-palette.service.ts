@@ -27,8 +27,6 @@ export class WorkspaceShellCommandPaletteService {
     private readonly header = inject(WorkspaceShellHeaderService);
     private readonly recentCommands = inject(RecentCommandsService);
     private readonly destroyRef = inject(DestroyRef);
-    // Never read: injecting it is what registers the « switch player »
-    // commands (the contributor registers them in its constructor).
     private readonly playerCommands = inject(
         WorkspacePlayerCommandsContributor
     );
@@ -38,6 +36,7 @@ export class WorkspaceShellCommandPaletteService {
         WorkspaceCommandPaletteComponent,
         WorkspaceCommandSelection | undefined
     > | null = null;
+    private commandPaletteOpening = false;
 
     buildPaletteCommands(
         ctx: CommandBuilderContext
@@ -51,6 +50,28 @@ export class WorkspaceShellCommandPaletteService {
     openCommandPalette(ctx: CommandBuilderContext, initialQuery: string): void {
         if (this.commandPaletteRef) {
             this.commandPaletteRef.close();
+            return;
+        }
+
+        if (this.commandPaletteOpening) {
+            return;
+        }
+
+        const embeddedMpvSupportLoads = [
+            this.playerCommands.ensureEmbeddedMpvSupportLoaded(),
+            this.settingsSearch.ensureEmbeddedMpvSupportLoaded(),
+        ].filter((load): load is Promise<void> => load !== undefined);
+        if (embeddedMpvSupportLoads.length > 0) {
+            this.commandPaletteOpening = true;
+            // A failed probe only hides its commands; it must not block opening.
+            void Promise.all(
+                embeddedMpvSupportLoads.map((load) =>
+                    load.catch(() => undefined)
+                )
+            ).finally(() => {
+                this.commandPaletteOpening = false;
+                this.openResolvedCommandPalette(ctx, initialQuery);
+            });
             return;
         }
 

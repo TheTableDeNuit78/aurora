@@ -93,12 +93,15 @@ replacing an already committed session.
 
 ## Embedded MPV Harness
 
-The embedded MPV harness left the app (C318 c, Hugo, 3 Dec 2026: HTML5 alone
-and by default): its setting id `embedded-mpv` is sanitized to HTML5, and its
-native addon, IPC bridge, renderer host and native architecture doc are gone.
-The lists below are its former contract and limitations, kept as history.
+The repository now contains a first-pass native embedded MPV harness for Electron:
 
-Former contract:
+- shared setting id: `embedded-mpv`
+- native addon owner: `/Users/4gray/Code/iptvnator/apps/electron-backend/src/app/services/embedded-mpv-native.service.ts`
+- IPC bridge: `/Users/4gray/Code/iptvnator/apps/electron-backend/src/app/events/embedded-mpv.events.ts`
+- renderer host: `/Users/4gray/Code/iptvnator/libs/ui/playback/src/lib/embedded-mpv-player/embedded-mpv-player.component.ts`
+- native architecture and release-readiness details: `/Users/4gray/Code/iptvnator/docs/architecture/embedded-mpv-native.md`
+
+Current contract:
 
 - desktop only: macOS, Windows x64, and Linux x64 under X11/Xwayland
 - experimental opt-in
@@ -121,7 +124,7 @@ Former contract:
 - applies the initial volume during session creation and uses async libmpv control calls after startup where the in-process libmpv backend is active
 - VLC remains external-only
 
-Former limitation:
+Current limitation:
 
 - the current feasibility harness is still experimental and platform-specific
 - the original macOS `wid` embedding path produced audio with a black video surface inside Electron, so the harness now avoids foreign-window embedding on macOS

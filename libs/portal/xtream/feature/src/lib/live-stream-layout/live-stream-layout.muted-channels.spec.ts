@@ -24,6 +24,7 @@ describe('Direct keeps the channels that answer without a byte', () => {
         mutedLive,
         hideMutedLive,
         restoreElectron,
+        streamFailover,
         xtreamStore,
     } = setupLiveStreamLayoutNativeFixture();
 
@@ -218,6 +219,40 @@ describe('Direct keeps the channels that answer without a byte', () => {
         } as EpgProgram);
 
         component.onInlinePlaybackFailed('network-error');
+
+        expect(mutedTitles.probeTitle).not.toHaveBeenCalled();
+    });
+
+    // Video.js never fails a live HLS stream (VHS retries without end): its
+    // wait notice is when the provider is asked (the 5, 22 Nov 2026 at 00:04).
+    it('asks the provider when the player waits on the channel, keeping the 10 min verdict, and tries no backup', async () => {
+        const { fixture } = playing();
+        const player = fixture.debugElement.query(
+            By.directive(StubWebPlayerViewComponent)
+        ).componentInstance as StubWebPlayerViewComponent;
+
+        player.playbackStalled.emit();
+        for (let i = 0; i < 3; i++) await Promise.resolve();
+
+        expect(mutedTitles.probeTitle).toHaveBeenCalledTimes(1);
+        expect(mutedTitles.probeTitle).toHaveBeenCalledWith(
+            'live',
+            playlist.id,
+            sampleChannel.xtream_id,
+            'https://example.com/live.ts',
+            { userAgent: undefined, referer: undefined, origin: undefined },
+            { fresh: false, confirmRefusal: expect.any(Function) }
+        );
+        expect(streamFailover.moveOn).not.toHaveBeenCalled();
+    });
+
+    it('asks nothing when the player waits on a catch-up programme', () => {
+        const { component } = playing();
+        component['panelCatchupProgram'].set({
+            title: 'Journal',
+        } as EpgProgram);
+
+        component.onInlinePlaybackStalled();
 
         expect(mutedTitles.probeTitle).not.toHaveBeenCalled();
     });

@@ -51,7 +51,7 @@ describe('playback diagnostic view formatters', () => {
         sourceUrl: 'https://example.com/movie.mkv',
         container: 'matroska',
         mimeType: 'video/matroska',
-        player: 'html5',
+        player: 'videojs',
         audioCodecs: ['ac-3'],
         videoCodecs: ['hvc1.1.6.L93.B0'],
     };
@@ -66,7 +66,7 @@ describe('playback diagnostic view formatters', () => {
             expect.arrayContaining([
                 {
                     labelKey: 'PLAYBACK_DIAGNOSTICS.DETAIL_PLAYER',
-                    value: 'HTML5',
+                    value: 'Video.js',
                 },
                 {
                     labelKey: 'PLAYBACK_DIAGNOSTICS.DETAIL_SOURCE',

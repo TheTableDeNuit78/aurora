@@ -271,8 +271,7 @@ export default [
     },
     {
         // The lazy /workspace route is entered at every start: these barrels would
-        // put the web players (hls.js, mpegts.js; ~2.7 MB measured while Video.js
-        // was still one of them, before C318 c removed it) on it.
+        // put the web players (video.js, hls.js, mpegts.js, ArtPlayer, ~2.7 MB) on it.
         files: ['libs/workspace/shell/feature/src/**/*.ts'],
         ignores: ['**/*.spec.ts'],
         rules: {

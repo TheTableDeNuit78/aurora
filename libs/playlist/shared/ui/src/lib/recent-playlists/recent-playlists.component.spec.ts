@@ -17,9 +17,7 @@ import {
     SourcesViewStateService,
 } from '@iptvnator/playlist/shared/util';
 import {
-    DataService,
     RuntimeCapabilitiesService,
-    SettingsStore,
     SortBy,
     SortOptions,
     SortOrder,
@@ -154,23 +152,6 @@ describe('RecentPlaylistsComponent', () => {
                     },
                 },
                 { provide: MatDialog, useValue: { open: jest.fn() } },
-                // The first screen's welcome (3B-BIENVENUE-MAQUETTE).
-                {
-                    provide: DataService,
-                    useValue: {
-                        sendIpcEvent: jest.fn(),
-                        probePlaylistUrl: jest.fn(),
-                        fetchPlaylistDefinition: jest.fn(),
-                    },
-                },
-                {
-                    provide: SettingsStore,
-                    useValue: {
-                        showFrenchContentOnly: signal(true),
-                        updateSettings: jest.fn(),
-                        getSettings: () => ({}),
-                    },
-                },
                 // A real router: the first screen's backup link is a
                 // RouterLink, which needs one (ActivatedRoute, url tree).
                 provideRouter([]),
@@ -440,9 +421,7 @@ describe('RecentPlaylistsComponent', () => {
         const looks = () =>
             fixture.debugElement
                 .queryAll(By.directive(SourceRowComponent))
-                .map((row) =>
-                    (row.componentInstance as SourceRowComponent).look()
-                );
+                .map((row) => (row.componentInstance as SourceRowComponent).look());
 
         it('lays the M3U playlists out as cards, Sources keeps its rows', () => {
             expect(element().querySelector('.sources-list--cards')).toBeNull();
@@ -451,9 +430,7 @@ describe('RecentPlaylistsComponent', () => {
             viewState.setType('m3u');
             fixture.detectChanges();
             expect(ids()).toEqual(['m3u', 'file']);
-            expect(
-                element().querySelector('.sources-list--cards')
-            ).not.toBeNull();
+            expect(element().querySelector('.sources-list--cards')).not.toBeNull();
             expect(looks()).toEqual(['card', 'card']);
             expect(element().querySelector('app-m3u-empty')).toBeNull();
         });
@@ -469,14 +446,10 @@ describe('RecentPlaylistsComponent', () => {
             const added: unknown[] = [];
             component.addPlaylistClicked.subscribe((type) => added.push(type));
             element()
-                .querySelector<HTMLButtonElement>(
-                    '[data-test-id="m3u-empty-paste"]'
-                )
+                .querySelector<HTMLButtonElement>('[data-test-id="m3u-empty-paste"]')
                 ?.click();
             element()
-                .querySelector<HTMLButtonElement>(
-                    '[data-test-id="m3u-empty-file"]'
-                )
+                .querySelector<HTMLButtonElement>('[data-test-id="m3u-empty-file"]')
                 ?.click();
             expect(added).toEqual(['url', 'file']);
         });
@@ -491,10 +464,7 @@ describe('RecentPlaylistsComponent', () => {
             store.overrideSelector(selectAllPlaylistsMeta, [M3U, XTREAM]);
             store.refreshState();
             viewState.setType('m3u');
-            fixture.componentRef.setInput(
-                'searchQueryInput',
-                'nothing-like-it'
-            );
+            fixture.componentRef.setInput('searchQueryInput', 'nothing-like-it');
             fixture.detectChanges();
             expect(element().querySelector('.no-results-state')).not.toBeNull();
             expect(element().querySelector('app-m3u-empty')).toBeNull();

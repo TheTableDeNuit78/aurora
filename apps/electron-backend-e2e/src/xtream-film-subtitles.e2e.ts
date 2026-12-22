@@ -11,29 +11,172 @@
  * « SDH ». The menu must offer both; French picked, the line shown must be the
  * one of the film's second — after a jump too.
  */
-import type { CDPSession, Locator, Page } from '@playwright/test';
 import { execFileSync } from 'node:child_process';
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { createServer } from 'node:http';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import type { CDPSession, Locator, Page } from '@playwright/test';
 import {
     addXtreamPortal,
     closeElectronApp,
     expect,
     goToDashboard,
     launchElectronApp,
+    openSettings,
+    openSettingsSection,
     resetMockServers,
     saveSettings,
-    setSwitch,
     test,
     waitForXtreamWorkspaceReady,
+    xtreamMockServer,
 } from './electron-test-fixtures';
-import {
-    createFilmPortal,
-    makeTestFilm,
-    type TestFilm,
-} from './xtream-film-subtitles.fixture';
-import { choosePlayer } from './xtream-live-format.fixture';
+
+const FILM_SECONDS = 40;
+
+/** One line every 2 s: « <word> N » from second N to N + 1.5. */
+function srt(word: string): string {
+    const time = (seconds: number) => {
+        const whole = Math.floor(seconds);
+        const ms = Math.round((seconds - whole) * 1000);
+        return `00:00:${String(whole).padStart(2, '0')},${String(ms).padStart(3, '0')}`;
+    };
+    const lines: string[] = [];
+    for (let n = 1, i = 1; n < FILM_SECONDS - 1; n += 2, i++) {
+        lines.push(
+            String(i),
+            `${time(n)} --> ${time(n + 1.5)}`,
+            `${word} ${n}`,
+            ''
+        );
+    }
+    return lines.join('\n');
+}
+
+/** 40 s of H.264 with AC-3 sound, a French and an English (SDH) subtitle. */
+function makeSubtitledFilm(): Buffer {
+    const ffmpeg = require('ffmpeg-static') as string;
+    const dir = mkdtempSync(join(tmpdir(), 'aurora-subs-'));
+    const file = join(dir, 'film.mkv');
+    try {
+        writeFileSync(join(dir, 'fr.srt'), srt('Bonjour'));
+        writeFileSync(join(dir, 'en.srt'), srt('Hello'));
+        execFileSync(
+            ffmpeg,
+            [
+                '-hide_banner',
+                '-loglevel',
+                'error',
+                '-f',
+                'lavfi',
+                '-i',
+                `testsrc=size=320x240:rate=25:duration=${FILM_SECONDS}`,
+                '-f',
+                'lavfi',
+                '-i',
+                `sine=frequency=440:sample_rate=48000:duration=${FILM_SECONDS}`,
+                '-i',
+                join(dir, 'fr.srt'),
+                '-i',
+                join(dir, 'en.srt'),
+                '-map',
+                '0:v',
+                '-map',
+                '1:a',
+                '-map',
+                '2:s',
+                '-map',
+                '3:s',
+                '-c:v',
+                'libx264',
+                '-preset',
+                'ultrafast',
+                '-pix_fmt',
+                'yuv420p',
+                '-g',
+                '25',
+                '-c:a',
+                'ac3',
+                '-b:a',
+                '128k',
+                '-c:s',
+                'srt',
+                '-metadata:s:s:0',
+                'language=fre',
+                '-metadata:s:s:1',
+                'language=eng',
+                '-metadata:s:s:1',
+                'title=SDH',
+                file,
+            ],
+            { windowsHide: true, stdio: 'ignore' }
+        );
+        return readFileSync(file);
+    } finally {
+        rmSync(dir, { recursive: true, force: true });
+    }
+}
+
+/** The mock portal, whose films are all this one (byte ranges served). */
+async function createFilmPortal(film: Buffer) {
+    const server = createServer(async (request, response) => {
+        const incoming = new URL(request.url ?? '/', xtreamMockServer);
+        if (/^\/(movie|series)\//.test(incoming.pathname)) {
+            const range = /^bytes=(\d+)-(\d*)$/.exec(
+                request.headers.range ?? ''
+            );
+            const start = range ? Number(range[1]) : 0;
+            const end = range?.[2]
+                ? Math.min(Number(range[2]), film.length - 1)
+                : film.length - 1;
+            response
+                .writeHead(range ? 206 : 200, {
+                    'content-type': 'video/x-matroska',
+                    'cache-control': 'no-store',
+                    'accept-ranges': 'bytes',
+                    'content-length': end - start + 1,
+                    ...(range
+                        ? {
+                              'content-range': `bytes ${start}-${end}/${film.length}`,
+                          }
+                        : {}),
+                })
+                .end(film.subarray(start, end + 1));
+            return;
+        }
+        try {
+            const upstream = new URL(xtreamMockServer);
+            upstream.pathname = incoming.pathname;
+            upstream.search = incoming.search;
+            const result = await fetch(upstream, {
+                signal: AbortSignal.timeout(10_000),
+            });
+            response
+                .writeHead(result.status, {
+                    'content-type': 'application/json',
+                })
+                .end(await result.text());
+        } catch {
+            response.writeHead(502).end();
+        }
+    });
+    await new Promise<void>((resolve, reject) => {
+        server.once('error', reject);
+        server.listen(0, '127.0.0.1', resolve);
+    });
+    const address = server.address();
+    if (!address || typeof address === 'string') {
+        throw new Error('Missing port');
+    }
+    return {
+        origin: `http://127.0.0.1:${address.port}`,
+        close: () =>
+            new Promise<void>((resolve, reject) => {
+                server.close((error) => (error ? reject(error) : resolve()));
+                server.closeAllConnections();
+            }),
+    };
+}
 
 interface ShownLine {
     /** The film's second: the relay's start plus the element's time. */
@@ -147,10 +290,10 @@ async function shownLineBox(
 
 const RELAY_SRC = /^http:\/\/127\.0\.0\.1:\d+\/audio-relay\/[\w-]+\?start=/;
 
-let film: TestFilm;
+let film: Buffer;
 
 test.beforeAll(() => {
-    film = makeTestFilm('matroska-ac3', true);
+    film = makeSubtitledFilm();
 });
 
 test('@electron @xtream a relayed film offers its own subtitles, on the film clock', async ({
@@ -166,7 +309,11 @@ test('@electron @xtream a relayed film offers its own subtitles, on the film clo
             args: ['--autoplay-policy=no-user-gesture-required'],
         });
         const page = app.mainWindow;
-        await choosePlayer(page, 'html5');
+        await openSettings(page);
+        await openSettingsSection(page, 'playback');
+        await page.getByTestId('select-video-player').click();
+        await page.getByTestId('html5').click();
+        await saveSettings(page);
         await goToDashboard(page);
         await addXtreamPortal(page, {
             name: 'Subtitled portal',
@@ -276,16 +423,12 @@ test('@electron @xtream a relayed film offers its own subtitles, on the film clo
             .toBeLessThan(biggerHeight);
         const cdp = await app.electronApp.context().newCDPSession(page);
         const LINE = /^Bonjour \d+$/;
-        // 3R-ST-VOILE: the dock's backdrop, which covered 55% of the player
-        // (the lifted line under it kept half its light).
-        const scrim = page.locator('.player-controls__bottom-scrim').first();
         const look = async () => ({
             line: await shownLineBox(cdp, LINE),
             dockShows: /player-controls__bar--visible/.test(
                 (await dock.getAttribute('class')) ?? ''
             ),
             dockTop: Math.round((await dock.boundingBox())?.y ?? Number.NaN),
-            scrimTop: Math.round((await scrim.boundingBox())?.y ?? Number.NaN),
             ...(await video.evaluate((v: HTMLVideoElement) => {
                 const shell = v.closest('.html-video-player-shell');
                 return {
@@ -365,9 +508,8 @@ test('@electron @xtream a relayed film offers its own subtitles, on the film clo
             s.line === null ? Number.NaN : s.videoBottom - s.line.bottom;
         const restAbove = above(resting);
         // While the dock shows, the line goes up above it — it used to stay
-        // where it was, under the dock. The backdrop backs the dock only: its
-        // top sits 40px (its fade) above the dock, not over the lifted line.
-        const lifted = await waitFor(
+        // where it was, under the dock.
+        await waitFor(
             'lifted',
             (s) =>
                 s.line !== null &&
@@ -376,9 +518,6 @@ test('@electron @xtream a relayed film offers its own subtitles, on the film clo
                 above(s) > restAbove + 5,
             true
         );
-        expect(
-            Math.abs(lifted.dockTop - lifted.scrimTop - 40)
-        ).toBeLessThanOrEqual(1);
         // Left alone again, the dock hides and the line comes back down.
         await expect(dock).not.toHaveClass(/player-controls__bar--visible/, {
             timeout: 15_000,
@@ -410,243 +549,6 @@ test('@electron @xtream a relayed film offers its own subtitles, on the film clo
                 timeout: 20_000,
             })
             .toBe(true);
-    } finally {
-        try {
-            if (app) await closeElectronApp(app);
-        } finally {
-            await portal.close();
-        }
-    }
-});
-
-/**
- * The portal's film in the HTML5 player, until the relay plays it.
- * `beforeFilm` runs in the settings, the player chosen.
- */
-async function playRelayedFilm(
-    page: Page,
-    origin: string,
-    beforeFilm: (page: Page) => Promise<void> = async () => undefined
-): Promise<Locator> {
-    await choosePlayer(page, 'html5');
-    await beforeFilm(page);
-    await goToDashboard(page);
-    await addXtreamPortal(page, {
-        name: 'Subtitled portal',
-        serverUrl: origin,
-        username: 'minimal',
-        password: 'minimal',
-    });
-    await waitForXtreamWorkspaceReady(page);
-    await page.getByRole('link', { name: 'Movies', exact: true }).click();
-    await page.locator('app-grid-list mat-card').first().click();
-    await page.waitForURL(/\/vod\/[^/]+\/[^/]+$/);
-    const play = page.locator('[data-testid="vod-primary-action"]');
-    await expect(play).toBeEnabled();
-    await play.click();
-    const video = page.locator('app-portal-inline-player video').first();
-    await expect
-        .poll(() => video.evaluate((v: HTMLVideoElement) => v.currentSrc), {
-            timeout: 20_000,
-        })
-        .toMatch(RELAY_SRC);
-    return video;
-}
-
-/** The first line placed on « French » that starts at `from` s or later. */
-function frenchLineFrom(
-    element: HTMLVideoElement,
-    from: number
-): { text: string; start: number } | null {
-    const french = Array.from(element.textTracks).find(
-        (track) => track.language === 'fr' && track.kind === 'subtitles'
-    );
-    const cue = Array.from(french?.cues ?? []).find(
-        (placed) => placed.startTime >= from
-    );
-    return cue ? { text: (cue as VTTCue).text, start: cue.startTime } : null;
-}
-
-/** Where the line `text` of « French » starts on the element now. */
-function frenchStartOf(element: HTMLVideoElement, text: string): number | null {
-    const french = Array.from(element.textTracks).find(
-        (track) => track.language === 'fr' && track.kind === 'subtitles'
-    );
-    const cue = Array.from(french?.cues ?? []).find(
-        (placed) => (placed as VTTCue).text === text
-    );
-    return cue ? cue.startTime : null;
-}
-
-test("@electron @xtream the subtitle delay moves the film's own lines, exactly (C291 b)", async ({
-    dataDir,
-    request,
-}) => {
-    test.setTimeout(180_000);
-    await resetMockServers(request, ['xtream']);
-    const portal = await createFilmPortal(film);
-    let app: Awaited<ReturnType<typeof launchElectronApp>> | undefined;
-    try {
-        app = await launchElectronApp(dataDir, {
-            args: ['--autoplay-policy=no-user-gesture-required'],
-        });
-        const page = app.mainWindow;
-        const video = await playRelayedFilm(page, portal.origin);
-        await page.setViewportSize({ width: 1264, height: 681 });
-
-        const choices = await subtitleChoices(page, video);
-        await choices.filter({ hasText: 'French' }).first().click();
-        await expect
-            .poll(() => video.evaluate(readFrench).then(lineFitsTheFilm), {
-                timeout: 20_000,
-            })
-            .toBe(true);
-
-        // A film track shows: the panel offers its delay.
-        const delay = page.getByTestId('player-controls-subtitle-delay');
-        await expect(delay).toBeVisible();
-        // A line already placed, 2 s or more into the relay (never at 0).
-        await expect
-            .poll(() => video.evaluate(frenchLineFrom, 2), { timeout: 20_000 })
-            .not.toBeNull();
-        // Placed lines stay placed: the same line read once more.
-        const line = await video.evaluate(frenchLineFrom, 2);
-        if (!line) throw new Error('No line placed on « French »');
-        const { text, start } = line;
-        const startOf = () => video.evaluate(frenchStartOf, text);
-
-        // « + » once: the same line half a second later, exactly.
-        await delay
-            .getByRole('button', { name: 'Show subtitles later' })
-            .click();
-        await expect.poll(startOf, { timeout: 10_000 }).toBe(start + 0.5);
-
-        // Back to 0: exactly where it was.
-        await delay
-            .getByRole('button', { name: 'Reset subtitle delay' })
-            .click();
-        await expect.poll(startOf, { timeout: 10_000 }).toBe(start);
-
-        // No subtitle shown: no delay offered.
-        await choices.filter({ hasText: 'Off' }).first().click();
-        await expect(delay).toHaveCount(0);
-    } finally {
-        try {
-            if (app) await closeElectronApp(app);
-        } finally {
-            await portal.close();
-        }
-    }
-});
-
-/** The film with its sound said to be in `language` (ISO 639-2). */
-function withSoundLanguage(base: TestFilm, language: string): TestFilm {
-    const ffmpeg = require('ffmpeg-static') as string;
-    const dir = mkdtempSync(join(tmpdir(), 'aurora-subs-sound-'));
-    try {
-        const input = join(dir, `in.${base.extension}`);
-        const output = join(dir, `out.${base.extension}`);
-        writeFileSync(input, base.bytes);
-        execFileSync(ffmpeg, [
-            '-hide_banner',
-            '-loglevel',
-            'error',
-            '-i',
-            input,
-            '-map',
-            '0',
-            '-c',
-            'copy',
-            '-metadata:s:a:0',
-            `language=${language}`,
-            output,
-        ]);
-        return { ...base, bytes: readFileSync(output) };
-    } finally {
-        rmSync(dir, { recursive: true, force: true });
-    }
-}
-
-test("@electron @xtream « show subtitles » on shows the film's track of the interface language by itself (3R-ST-FILM-PREFERENCE)", async ({
-    dataDir,
-    request,
-}) => {
-    test.setTimeout(180_000);
-    await resetMockServers(request, ['xtream']);
-    // The test film, its sound in French; the e2e app speaks English: the
-    // rule shows the first English track not forced, « English · SDH ».
-    const portal = await createFilmPortal(withSoundLanguage(film, 'fre'));
-    let app: Awaited<ReturnType<typeof launchElectronApp>> | undefined;
-    try {
-        app = await launchElectronApp(dataDir, {
-            args: ['--autoplay-policy=no-user-gesture-required'],
-        });
-        const page = app.mainWindow;
-        const video = await playRelayedFilm(page, portal.origin, async () => {
-            const showCaptions = page.locator(
-                'mat-slide-toggle[formcontrolname="showCaptions"] [role="switch"]'
-            );
-            await showCaptions.scrollIntoViewIfNeeded();
-            await setSwitch(showCaptions, true);
-            await saveSettings(page);
-        });
-
-        // The relay's sound, as the element lists it: French, playing.
-        await expect
-            .poll(
-                () =>
-                    video.evaluate((v: HTMLVideoElement) =>
-                        Array.from(
-                            (
-                                v as unknown as {
-                                    audioTracks?: ArrayLike<{
-                                        enabled: boolean;
-                                        language: string;
-                                    }>;
-                                }
-                            ).audioTracks ?? []
-                        )
-                            .filter((sound) => sound.enabled)
-                            .map((sound) => sound.language)
-                    ),
-                { timeout: 20_000 }
-            )
-            .toEqual([expect.stringMatching(/^(?:fr|fre|fra)$/)]);
-
-        // No click: « English · SDH » shows by itself, « French » not.
-        const modes = () =>
-            video.evaluate((v: HTMLVideoElement) =>
-                Array.from(v.textTracks)
-                    .filter((track) => track.kind === 'subtitles')
-                    .map((track) => `${track.label}|${track.mode}`)
-            );
-        await expect
-            .poll(modes, { timeout: 20_000 })
-            .toEqual(['French|hidden', 'English · SDH|showing']);
-        // Its line on screen: the film's « Hello N ».
-        await expect
-            .poll(
-                () =>
-                    video.evaluate((v: HTMLVideoElement) => {
-                        const english = Array.from(v.textTracks).find(
-                            (track) => track.language === 'en'
-                        );
-                        return Array.from(english?.activeCues ?? []).map(
-                            (cue) => (cue as VTTCue).text
-                        );
-                    }),
-                { timeout: 20_000 }
-            )
-            .toEqual([expect.stringMatching(/^Hello \d+$/)]);
-
-        // The menu shows it chosen.
-        const choices = await subtitleChoices(page, video);
-        await expect(
-            choices.filter({ hasText: 'English · SDH' })
-        ).toHaveAttribute('aria-checked', 'true');
-        await expect(
-            choices.filter({ hasText: 'French' }).first()
-        ).toHaveAttribute('aria-checked', 'false');
     } finally {
         try {
             if (app) await closeElectronApp(app);

@@ -30,13 +30,6 @@ export interface MutedTitlesState {
     mutedVod: MutedTitleList | null;
     mutedSeries: MutedTitleList | null;
     mutedLive: MutedTitleList | null;
-    /**
-     * C336 a (Hugo, 4 Dec 2026 at 00:15: « (a) Seulement les ⚠ vus »): the
-     * muted channels Direct shows a ⚠ on — not those that play by a version
-     * of their own (C236 a, C330 b). What Direct's switch hides; null until
-     * Direct read them, its whole muted list hidden meanwhile, as before.
-     */
-    mutedLiveShown: MutedTitleList | null;
     /** The toolbar switches; each off until the user turns it on. */
     hideMutedVod: boolean;
     hideMutedSeries: boolean;
@@ -47,7 +40,6 @@ const initialMutedTitlesState: MutedTitlesState = {
     mutedVod: null,
     mutedSeries: null,
     mutedLive: null,
-    mutedLiveShown: null,
     hideMutedVod: false,
     hideMutedSeries: false,
     hideMutedLive: false,
@@ -86,12 +78,6 @@ export function mutedTitleIdOf(
 export const mutedFilmIdOf = (item: XtreamSelectionItem): number =>
     mutedTitleIdOf('vod', item);
 
-function sameIds(a: ReadonlySet<number>, b: ReadonlySet<number>): boolean {
-    if (a.size !== b.size) return false;
-    for (const id of a) if (!b.has(id)) return false;
-    return true;
-}
-
 export function withMutedTitles() {
     return signalStoreFeature(
         withState<MutedTitlesState>(initialMutedTitlesState),
@@ -127,25 +113,6 @@ export function withMutedTitles() {
                 setHideMutedVod(value: boolean): void {
                     setHideMutedTitles('vod', value);
                 },
-                /**
-                 * C336 a: the ⚠ Direct shows for an account, written at each
-                 * change only — the same ids again write nothing, so Direct
-                 * can hand them at each pass without a loop.
-                 */
-                setMutedLiveShown(
-                    playlistId: string,
-                    ids: ReadonlySet<number>
-                ): void {
-                    const shown = store.mutedLiveShown();
-                    if (
-                        shown?.playlistId === playlistId &&
-                        sameIds(shown.ids, ids)
-                    )
-                        return;
-                    patchState(store, {
-                        mutedLiveShown: { playlistId, ids },
-                    });
-                },
             };
         })
     );
@@ -159,44 +126,18 @@ export type ShownListStore = {
     readonly [K in keyof MutedTitlesState]?: Signal<MutedTitlesState[K]>;
 };
 
-/**
- * C336 a: the ⚠ Direct shows that are still muted — a channel that has just
- * answered left the muted list, and is never hidden before Direct shows its
- * ⚠ again. The same set while each of them is, null for none.
- */
-function stillMuted(
-    shown: ReadonlySet<number>,
-    muted: ReadonlySet<number>
-): ReadonlySet<number> | null {
-    let kept: Set<number> | null = null;
-    for (const id of shown) {
-        if (muted.has(id)) continue;
-        kept ??= new Set(shown);
-        kept.delete(id);
-    }
-    const hidden = kept ?? shown;
-    return hidden.size > 0 ? hidden : null;
-}
-
-/**
- * The muted titles to hide from the list shown, or null for none. Direct
- * hides only the ⚠ it shows for the account shown (C336 a); before it read
- * them, its whole muted list.
- */
+/** The muted titles to hide from the list shown, or null for none. */
 export function hiddenMutedIds(
     store: ShownListStore
 ): ReadonlySet<number> | null {
     const kind = store.selectedContentType();
     if (store[HIDE_MUTED_OF[kind]]?.() !== true) return null;
-    const playlistId = store.currentPlaylist?.()?.id;
     const list = store[MUTED_LIST_OF[kind]]?.();
-    if (!list || list.playlistId !== playlistId || list.ids.size === 0)
-        return null;
-    if (kind !== 'live') return list.ids;
-    const shown = store.mutedLiveShown?.();
-    return shown && shown.playlistId === playlistId
-        ? stillMuted(shown.ids, list.ids)
-        : list.ids;
+    return list &&
+        list.playlistId === store.currentPlaylist?.()?.id &&
+        list.ids.size > 0
+        ? list.ids
+        : null;
 }
 
 /**

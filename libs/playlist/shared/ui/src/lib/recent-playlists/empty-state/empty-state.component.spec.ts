@@ -1,7 +1,5 @@
-import { Component, signal } from '@angular/core';
+import { Component } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { Store } from '@ngrx/store';
-import { DataService, SettingsStore } from '@iptvnator/services';
 import {
     NavigationEnd,
     provideRouter,
@@ -18,27 +16,7 @@ describe('EmptyStateComponent', () => {
     const render = (type: EmptyStateType, routes: Routes = []) => {
         TestBed.configureTestingModule({
             imports: [EmptyStateComponent, TranslateModule.forRoot()],
-            providers: [
-                provideRouter(routes),
-                // The welcome (3B-BIENVENUE-MAQUETTE) checks and adds.
-                {
-                    provide: DataService,
-                    useValue: {
-                        sendIpcEvent: jest.fn(),
-                        probePlaylistUrl: jest.fn(),
-                        fetchPlaylistDefinition: jest.fn(),
-                    },
-                },
-                { provide: Store, useValue: { dispatch: jest.fn() } },
-                {
-                    provide: SettingsStore,
-                    useValue: {
-                        showFrenchContentOnly: signal(true),
-                        updateSettings: jest.fn(),
-                        getSettings: () => ({}),
-                    },
-                },
-            ],
+            providers: [provideRouter(routes)],
         });
         const fixture = TestBed.createComponent(EmptyStateComponent);
         fixture.componentRef.setInput('type', type);
@@ -118,39 +96,27 @@ describe('EmptyStateComponent', () => {
         }
     );
 
-    // 3B-BIENVENUE-MAQUETTE (13): both first screens are the welcome of the
-    // maquette; IPTVnator's hero and cards are gone. The backup line (14)
-    // moved from under the hero's button / the grid of sources to under the
-    // left card, never inside it.
-    it.each(['welcome-dashboard', 'welcome-sources'] as const)(
-        '%s shows the welcome of the maquette, the backup line under its card',
-        (type) => {
-            const el = render(type).nativeElement as HTMLElement;
-            const welcome = el.querySelector(
-                '[data-test-id="welcome-account"]'
-            );
-            expect(welcome).not.toBeNull();
-            expect(el.querySelector('.welcome-dashboard__hero')).toBeNull();
-            expect(el.querySelector(`.empty-state.${type}`)).not.toBeNull();
-            const card = el.querySelector('.welcome-card');
-            const line = el.querySelector('.welcome-restore');
-            expect(welcome?.contains(line)).toBe(true);
-            expect(follows(card, line)).toBe(true);
-            expect(card?.contains(line)).toBe(false);
-        }
-    );
+    it('sits under the dashboard button, before the feature cards', () => {
+        const el = render('welcome-dashboard').nativeElement as HTMLElement;
+        const hero = el.querySelector('.welcome-dashboard__hero');
+        const button = el.querySelector('.welcome-dashboard__cta');
+        const line = el.querySelector('.welcome-restore');
+        const cards = el.querySelector('.welcome-dashboard__cards');
+        expect(hero?.contains(line)).toBe(true);
+        expect(follows(button, line)).toBe(true);
+        expect(button?.contains(line)).toBe(false);
+        expect(follows(line, cards)).toBe(true);
+        expect(cards?.contains(line)).toBe(false);
+    });
 
-    it('relays the add dialog asked by the welcome', () => {
-        const fixture = render('welcome-sources');
-        const asked: unknown[] = [];
-        fixture.componentInstance.addPlaylistClicked.subscribe((type) =>
-            asked.push(type)
-        );
-        const el = fixture.nativeElement as HTMLElement;
-        (
-            el.querySelector('[data-test-id="welcome-stalker"]') as HTMLElement
-        ).click();
-        expect(asked).toEqual(['stalker']);
+    it('sits under the grid of sources, never inside a card', () => {
+        const el = render('welcome-sources').nativeElement as HTMLElement;
+        const grid = el.querySelector('.welcome-sources__grid');
+        const line = el.querySelector('.welcome-restore');
+        expect(grid).not.toBeNull();
+        expect(line).not.toBeNull();
+        expect(follows(grid, line)).toBe(true);
+        expect(grid?.contains(line)).toBe(false);
     });
 
     it('offers no backup link on the no-data screen', () => {

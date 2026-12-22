@@ -8,6 +8,7 @@ import {
     openGlobalFavorites,
     openSettings,
     openSettingsSection,
+    saveSettings,
     switchUnifiedCollectionContent,
     test,
     waitForM3uCatalog,
@@ -16,7 +17,6 @@ import {
 } from './electron-test-fixtures';
 import { startAccessibilityFixture } from './accessibility-followup.fixture';
 import { applyTheme, expectTextContrast } from './theme-contrast';
-import { choosePlayer } from './xtream-live-format.fixture';
 
 let fixture: Awaited<ReturnType<typeof startAccessibilityFixture>>;
 test.beforeAll(async () => {
@@ -73,8 +73,13 @@ test('@electron @a11y compact player settings remain reachable at genuine 200% z
     const page = app.mainWindow;
     try {
         await waitForM3uCatalog(page);
-        // HTML5 is the default (C316 b): saved only if it was not already.
-        await choosePlayer(page, 'html5');
+        await openSettings(page);
+        await openSettingsSection(page, 'playback');
+        await page.getByTestId('select-video-player').click();
+        await page
+            .getByRole('option', { name: 'HTML5 video player', exact: true })
+            .click();
+        await saveSettings(page);
         // Escape on a settings page is Back to their summary, then out.
         await page.keyboard.press('Escape');
         await page.waitForURL(/\/workspace\/settings\/overview$/);

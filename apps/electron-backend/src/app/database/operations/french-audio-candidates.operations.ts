@@ -1,10 +1,6 @@
 import type Database from 'better-sqlite3';
 import { and, eq, inArray } from 'drizzle-orm';
-import {
-    readHeardFrench,
-    refreshTakenBackHeardFrench,
-    writeHeardFrench,
-} from '@iptvnator/shared/database';
+import { readHeardFrench, writeHeardFrench } from '@iptvnator/shared/database';
 import * as schema from '@iptvnator/shared/database/schema';
 import {
     HEARD_FRENCH_PREFIX,
@@ -174,32 +170,6 @@ export function writeFrenchAudioVerdicts(
     if (shown === null) return false;
     noteHeardFrenchWrite(`${HEARD_FRENCH_PREFIX}${playlistId}`, shown);
     return true;
-}
-
-/**
- * C335 c, after each account write: an account of a deleted account's
- * provider took its titles back (the `heard_french_take_*` triggers); their
- * row of the titles shown made again, and the worker's filter told at once.
- * The number of accounts told; nothing taken back costs one read.
- */
-export function noteHeardFrenchTakenBack(db: AppDatabase): number {
-    const changed = refreshTakenBackHeardFrench(sqliteOf(db));
-    for (const [key, value] of changed) noteHeardFrenchWrite(key, value);
-    return changed.length;
-}
-
-/** An account write, then the titles it took back shown; that step never fails the write. */
-export async function withHeardFrenchTakenBack<T>(
-    db: AppDatabase,
-    write: Promise<T> | T
-): Promise<T> {
-    const result = await write;
-    try {
-        noteHeardFrenchTakenBack(db);
-    } catch (error) {
-        console.warn('[DB] heard_french take-back failed:', error);
-    }
-    return result;
 }
 
 /** Exported for its spec: the choice, without the database. */

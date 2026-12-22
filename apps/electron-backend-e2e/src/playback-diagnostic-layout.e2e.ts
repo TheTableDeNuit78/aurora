@@ -93,10 +93,7 @@ function localeTexts(): LocaleTexts[] {
             return {
                 locale: file.replace(/\.json$/, ''),
                 labels: CARD_LABEL_KEYS.map((key) =>
-                    (strings.get(key) ?? '').replace(
-                        '{{player}}',
-                        'Embedded MPV'
-                    )
+                    (strings.get(key) ?? '').replace('{{player}}', 'ArtPlayer')
                 ),
                 status: strings.get('EXTERNAL_STARTED') ?? '',
                 translations: [...english].map(([key, value]) => [
@@ -310,7 +307,7 @@ test('@electron @m3u @playback diagnostic cards keep every locale label and stat
     }
 });
 
-for (const engine of ['html5']) {
+for (const engine of ['html5', 'videojs', 'artplayer']) {
     test(`@electron @playback ${engine} diagnostics keep utilities readable in both themes`, async ({
         dataDir,
     }, testInfo) => {
@@ -365,12 +362,9 @@ for (const engine of ['html5']) {
             ];
             for (const theme of ['light', 'dark'] as const) {
                 await applyTheme(page, theme);
-                await expect(
-                    page.getByRole('button', {
-                        name: 'Open EPG settings',
-                        exact: true,
-                    })
-                ).toHaveCSS('border-top-left-radius', '10px');
+                await expect(page.getByRole('button', {
+                    name: 'Open EPG settings', exact: true,
+                })).toHaveCSS('border-top-left-radius', '10px');
                 for (const utility of utilities) {
                     await utility.scrollIntoViewIfNeeded();
                     // Conservative upper bound for the 96% black diagnostic

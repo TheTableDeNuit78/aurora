@@ -29,7 +29,6 @@ import {
     getXtreamTitle,
 } from './portal-mock-fixtures';
 import { applyTheme } from './theme-contrast';
-import { choosePlayer } from './xtream-live-format.fixture';
 
 // Fictional metadata and local artwork keep the attached focus report synthetic.
 const SYNTHETIC_ACCOUNT = { username: 'marketing', password: 'marketing' };
@@ -498,8 +497,16 @@ test.describe('Keyboard focus ring', () => {
         const page = app.mainWindow;
         try {
             await routePlayableStreams(page);
-            // HTML5 is the default (C316 b): saved only if it was not already.
-            await choosePlayer(page, 'html5');
+            await openSettings(page);
+            await openSettingsSection(page, 'playback');
+            await page.getByTestId('select-video-player').click();
+            await page
+                .getByRole('option', {
+                    name: 'HTML5 video player',
+                    exact: true,
+                })
+                .click();
+            await saveSettings(page);
             // Escape on a settings page is Back to their summary, then out.
             await page.keyboard.press('Escape');
             await page.waitForURL(/\/workspace\/settings\/overview$/);

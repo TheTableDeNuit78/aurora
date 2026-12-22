@@ -24,7 +24,6 @@ import {
     HOSTED_SERVER_PORT,
     type HostedServerWorkerMessage,
 } from '@iptvnator/shared/interfaces';
-import { audioRelay } from '../events/audio-relay.events';
 import { databaseWorkerClient } from './database-worker-client';
 import { pcAccountsChanged } from './hosted-mirror-signal';
 import {
@@ -324,35 +323,6 @@ describe('desktop hosted server lifecycle', () => {
         stopHostedServerOnQuit();
         await exited;
         expect(getHostedServerAccessCode()).toBe('');
-    });
-
-    it("C329 a: answers the server's sound relay requests, and closes the phone's relays when it exits", async () => {
-        const closeOwner = jest
-            .spyOn(audioRelay, 'closeOwner')
-            .mockImplementation(() => undefined);
-        try {
-            addAssets(
-                join(directory, 'hosted-backend/main.cjs'),
-                join(directory, 'hosted-pwa')
-            );
-            const worker = nextWorker(ready);
-            await control({ start: true, lanAddress });
-            const exited = new Promise<void>((resolve) =>
-                worker.once('exit', resolve)
-            );
-
-            worker.emit('message', {
-                audioRelayRequest: { id: 9, kind: 'close', token: 'gone' },
-            });
-            await exited;
-
-            expect(worker.postMessage).toHaveBeenCalledWith({
-                audioRelayAnswer: { id: 9, kind: 'close' },
-            });
-            expect(closeOwner).toHaveBeenCalledWith(-1);
-        } finally {
-            closeOwner.mockRestore();
-        }
     });
 
     // C233 a: the box gave the PC another address — the phone's QR keeps

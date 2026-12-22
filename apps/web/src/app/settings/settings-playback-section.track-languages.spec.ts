@@ -13,7 +13,7 @@ import { SettingsPlaybackSectionComponent } from './settings-playback-section.co
  * picked; the players read them (`libs/ui/playback`, the fenêtre 4).
  */
 describe('SettingsPlaybackSectionComponent — preferred track languages', () => {
-    async function render(player = VideoPlayer.Html5Player) {
+    async function render(player = VideoPlayer.VideoJs) {
         await TestBed.configureTestingModule({
             imports: [
                 SettingsPlaybackSectionComponent,
@@ -113,7 +113,7 @@ describe('SettingsPlaybackSectionComponent — preferred track languages', () =>
         expect(form.value.preferredSubtitleLanguage).toBe('fr');
     });
 
-    it.each([VideoPlayer.MPV, VideoPlayer.VLC])(
+    it.each([VideoPlayer.MPV, VideoPlayer.VLC, VideoPlayer.EmbeddedMpv])(
         'stays offered with %s',
         async (player) => {
             const { fixture } = await render(player);
@@ -141,6 +141,9 @@ function createForm(player: VideoPlayer): FormGroup {
         streamFormat: new FormControl(StreamFormat.AutoStreamFormat),
         openStreamOnDoubleClick: new FormControl(false),
         showExternalPlaybackBar: new FormControl(true),
+        embeddedMpvFrameCopy: new FormControl(false),
+        embeddedMpvExtraOptions: new FormControl(''),
+        embeddedMpvAutoReconnect: new FormControl(true),
         mpvPlayerPath: new FormControl(''),
         mpvPlayerArguments: new FormControl(''),
         mpvReuseInstance: new FormControl(false),

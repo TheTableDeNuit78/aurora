@@ -7,7 +7,10 @@ import {
     expect,
     goToDashboard,
     launchElectronApp,
+    openSettings,
+    openSettingsSection,
     resetMockServers,
+    saveSettings,
     test,
     waitForXtreamWorkspaceReady,
     xtreamMockServer,
@@ -16,7 +19,6 @@ import {
     expectRendererReloadedOnRoute,
     reloadFromMainProcess,
 } from './renderer-reload.support';
-import { choosePlayer } from './xtream-live-format.fixture';
 
 const playbackHeaders = {
     userAgent: 'SyntheticPlaybackAgent/1.0',
@@ -163,7 +165,11 @@ for (const { player, originOnly } of [
                 });
                 const page = app.mainWindow;
                 const electronApp = app.electronApp;
-                await choosePlayer(page, player);
+                await openSettings(page);
+                await openSettingsSection(page, 'playback');
+                await page.getByTestId('select-video-player').click();
+                await page.getByTestId(player).click();
+                await saveSettings(page);
                 await goToDashboard(page);
                 await addXtreamPortal(page, {
                     name: 'Synthetic header portal',

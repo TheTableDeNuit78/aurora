@@ -7,7 +7,6 @@ import { DialogService } from '@iptvnator/ui/components/confirm-dialog';
 import {
     DataService,
     type PlaylistImportRecovery,
-    type PlaylistUrlProbe,
     SettingsStore,
     SourceActivityService,
 } from '@iptvnator/services';
@@ -165,21 +164,6 @@ export class ElectronService extends DataService {
             ...this.settingsStore.getTrustOptions(),
             userAgent,
         });
-    }
-
-    /** The welcome's list check: the import's trust options and User-Agent. */
-    override async probePlaylistUrl(
-        url: string,
-        userAgent?: string
-    ): Promise<PlaylistUrlProbe | null> {
-        const result = await window.electron.probePlaylistUrl(url, {
-            ...this.settingsStore.getTrustOptions(),
-            userAgent,
-        });
-        if (!result.reachable) {
-            throw new Error('The list address does not answer');
-        }
-        return { ms: result.ms, status: result.status, isM3u: result.isM3u };
     }
 
     override playlistImportRecovery(

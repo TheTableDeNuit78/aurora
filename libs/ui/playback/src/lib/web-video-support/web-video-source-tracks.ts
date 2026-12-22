@@ -30,16 +30,6 @@ export interface WebVideoSourceTracksConfig {
      * playback is running. Shared controls own the caption UI and omit it.
      */
     vendorCaptionControls?: boolean;
-    /** C291 b: the relayed film's subtitles follow the panel's delay. */
-    filmSubtitles?: WebVideoFilmSubtitleDelay;
-}
-
-/** What the subtitle delay needs of the relayed film's subtitles. */
-export interface WebVideoFilmSubtitleDelay {
-    /** Each value the panel's delay takes, 0 again at each new source. */
-    readonly setDelay?: (seconds: number) => void;
-    /** A track of the relayed film is the subtitle shown. */
-    readonly isShowing?: () => boolean;
 }
 
 /**
@@ -251,38 +241,21 @@ export class WebVideoSourceTracks {
         return this.externalSubtitles.addFromFile(file);
     }
 
-    /**
-     * C291 b: the panel's one subtitle delay, for the subtitle shown, a
-     * loaded file's or the relayed film's. The files keep the value (one
-     * loaded later takes it; 0 again with them at each new source) and the
-     * film's lines follow each value it takes.
-     */
-    getSubtitleDelay(): number {
+    getExternalSubtitleDelay(): number {
         return this.externalSubtitles.getDelay();
     }
 
-    setSubtitleDelay(seconds: number): void {
+    setExternalSubtitleDelay(seconds: number): void {
         this.externalSubtitles.setDelay(seconds);
-        this.passDelayToFilm();
     }
 
     /**
-     * Delay re-times owned cues only — a loaded file's, or the relayed
-     * film's lines — so the UI is offered exactly while one of those is the
-     * track rendering: with a stream's own track selected the row would be
-     * enabled yet visually inert.
+     * Delay re-times owned external cues only, so the UI is offered exactly
+     * while an external track is the one rendering — with an engine track
+     * selected the row would be enabled yet visually inert.
      */
     canAdjustSubtitleDelay(): boolean {
-        return (
-            this.externalSubtitles.hasSelectedTrack() ||
-            this.config.filmSubtitles?.isShowing?.() === true
-        );
-    }
-
-    private passDelayToFilm(): void {
-        this.config.filmSubtitles?.setDelay?.(
-            this.externalSubtitles.getDelay()
-        );
+        return this.externalSubtitles.hasSelectedTrack();
     }
 
     private getEngineSubtitleTracks(): PlayerTrack[] {
@@ -308,8 +281,6 @@ export class WebVideoSourceTracks {
     private clearActiveSource(): void {
         // External files correct one specific stream; drop them with it.
         this.externalSubtitles.clear();
-        // Their delay went back to 0: the film's lines with it.
-        this.passDelayToFilm();
         if (this.source?.kind === 'hls') {
             this.hlsControls.clear();
         } else if (this.source?.kind === 'shaka') {

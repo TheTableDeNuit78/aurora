@@ -89,15 +89,6 @@ const TABS: WorkspaceBarTab[] = [
     },
 ];
 
-/** « Playlists M3U », which « More » always lists (3B-COMPTES-VISIBLE). */
-const M3U_ENTRY: WorkspaceBarTab = {
-    key: 'm3u',
-    label: 'Playlists M3U',
-    icon: 'playlist_play',
-    path: ['/workspace/sources'],
-    moreOnly: true,
-};
-
 const MORE_LINKS: PortalRailLink[] = [
     {
         icon: 'live_tv',
@@ -312,105 +303,5 @@ describe('WorkspaceShellRailComponent — the focus after « More »', () => {
             expect(document.activeElement).toBe(more);
             expect(tabSelected).toHaveBeenCalledTimes(round);
         }
-    });
-
-    // 3B-COMPTES-VISIBLE: « Playlists M3U » lives under « ⋯ » (Hugo, 3 Dec
-    // 2026 at 11:47) and closes it as every screen there does.
-    it('« Playlists M3U » chosen from « More » gives the focus back to « More », and opens once', () => {
-        fixture.componentRef.setInput('tabs', [...TABS, M3U_ENTRY]);
-        fixture.detectChanges();
-        const more = moreButton();
-        const m3u = (): HTMLAnchorElement =>
-            panel().querySelector(
-                'a.rail-more-link[data-test-id="rail-more-tab-m3u"]'
-            ) as HTMLAnchorElement;
-
-        for (let round = 1; round <= 3; round++) {
-            m3u().focus();
-            expect(document.activeElement).toBe(m3u());
-            click(m3u());
-            expect(document.activeElement).toBe(more);
-            expect(tabSelected).toHaveBeenCalledTimes(round);
-            expect(tabSelected).toHaveBeenLastCalledWith('m3u');
-            expect(fixture.componentInstance.moreOpen()).toBe(false);
-        }
-    });
-
-    // 3R-E2E-BARRE-ECHAP-CHARGE (4 Dec 2026): under load, Escape came before
-    // the panel's `toggle` turned the button's tooltip off, and the tooltip,
-    // still shown, ate it on the body (the CDK overlay's keydown) — « ⋯ »
-    // stayed open. The bar now closes it from the window, before anyone.
-    describe('Escape on an open « ⋯ »', () => {
-        /** Opens the panel as the browser reports it; its hide is watched. */
-        const open = (): jest.Mock => {
-            const hide = jest.fn();
-            (panel() as HTMLElement & { hidePopover: () => void }).hidePopover =
-                hide;
-            const toggle = new Event('toggle');
-            Object.defineProperty(toggle, 'newState', { value: 'open' });
-            panel().dispatchEvent(toggle);
-            return hide;
-        };
-        const press = (key: string, init: KeyboardEventInit = {}): void => {
-            document.body.dispatchEvent(
-                new KeyboardEvent('keydown', {
-                    key,
-                    bubbles: true,
-                    cancelable: true,
-                    ...init,
-                })
-            );
-        };
-        /** What the shown tooltip does with Escape (preventDefault + stop). */
-        const eatKey = (event: Event): void => {
-            event.preventDefault();
-            event.stopPropagation();
-        };
-
-        it('closes it even when the body eats the key, and the focus goes back to « More »', () => {
-            const hide = open();
-            (document.activeElement as HTMLElement | null)?.blur();
-            document.body.addEventListener('keydown', eatKey);
-            try {
-                press('Escape');
-            } finally {
-                document.body.removeEventListener('keydown', eatKey);
-            }
-
-            expect(hide).toHaveBeenCalledTimes(1);
-            expect(fixture.componentInstance.moreOpen()).toBe(false);
-            expect(document.activeElement).toBe(moreButton());
-        });
-
-        it('leaves a closed « ⋯ », another key and a modified Escape alone', () => {
-            const hide = jest.fn();
-            (panel() as HTMLElement & { hidePopover: () => void }).hidePopover =
-                hide;
-            press('Escape');
-            expect(hide).not.toHaveBeenCalled();
-
-            open();
-            press('Enter');
-            press('Escape', { shiftKey: true });
-            press('Escape', { ctrlKey: true });
-            expect(hide).not.toHaveBeenCalled();
-            expect(fixture.componentInstance.moreOpen()).toBe(true);
-        });
-
-        it('gives the same result three times in a row', () => {
-            for (let round = 1; round <= 3; round++) {
-                const hide = open();
-                press('Escape');
-                expect(hide).toHaveBeenCalledTimes(1);
-                expect(fixture.componentInstance.moreOpen()).toBe(false);
-            }
-        });
-
-        it('stops listening once the bar is gone', () => {
-            const hide = open();
-            fixture.destroy();
-            press('Escape');
-            expect(hide).not.toHaveBeenCalled();
-        });
     });
 });

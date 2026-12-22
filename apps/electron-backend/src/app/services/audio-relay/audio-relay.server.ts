@@ -304,10 +304,9 @@ export class AudioRelayServer {
         return this.deps.host ?? '127.0.0.1';
     }
 
-    /** With `owner`, only a session it opened (the phone's, C329 a). */
-    close(token: string, owner?: number): void {
+    close(token: string): void {
         const session = this.sessions.get(token);
-        if (!session || (owner ?? session.owner) !== session.owner) return;
+        if (!session) return;
         this.sessions.delete(token);
         session.process?.kill();
         session.process = null;

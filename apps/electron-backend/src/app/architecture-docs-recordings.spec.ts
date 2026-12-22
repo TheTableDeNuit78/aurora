@@ -1,15 +1,14 @@
 /**
  * C125 (Hugo, 24 Nov 2026: « l'option enregistrement, en vrai, je m'en fous.
  * Donc si on peut totalement la supprimer »): the recordings left the main
- * process. The architecture doc that described its engine — the download
- * manager — must never describe it again: none of the removed files, classes,
- * functions or IPC channels, and it says why. The embedded MPV doc, the other
- * one, left with the player (C318 c).
+ * process. The two architecture docs that described its engine — the download
+ * manager and the embedded MPV — must never describe it again: none of the
+ * removed files, classes, functions or IPC channels, and they say why.
  */
-import { existsSync, readFileSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 
-const DOCS = ['download-manager.md'];
+const DOCS = ['download-manager.md', 'embedded-mpv-native.md'];
 
 // Each one left the app with C125: the main process's engine (no match in
 // apps/electron-backend/src), then the renderer's recordings service, the two
@@ -45,32 +44,28 @@ describe('the architecture docs describe no recording engine (C125)', () => {
         expect(text).toMatch(/Aurora records no broadcast \(C125/);
     });
 
-    // C318 c (Hugo, 3 Dec 2026: « supprimer … MPV intégré »): the addon, its
-    // recording code included, left the app (3b1 to 3b3a), so its doc left
-    // too; the docs that linked to it say it left.
-    it('the embedded MPV doc left with the player (C318 c)', () => {
-        const architecture = resolve(
-            __dirname,
-            '../../../../docs/architecture'
+    // S3-C222-cpp took the recording C++ out of the Windows/Linux addon and the
+    // frame-copy helper, and S3-communs took `recording` out of the engine's
+    // capabilities: the MPV doc no longer says the addon keeps those methods,
+    // nor that it reports a recording capability or reconciles a recording
+    // reply — only the macOS addon, which nothing calls, still has that code.
+    it('embedded-mpv-native.md says the Windows/Linux C++ records nothing', () => {
+        const text = readFileSync(
+            resolve(
+                __dirname,
+                '../../../../docs/architecture/embedded-mpv-native.md'
+            ),
+            'utf8'
         );
-        expect(
-            existsSync(resolve(architecture, 'embedded-mpv-native.md'))
-        ).toBe(false);
-        for (const doc of [
-            'download-manager.md',
-            'nx-workspace-boundaries.md',
-            'player-controls-contract.md',
-            'embedded-inline-playback.md',
-        ]) {
-            const text = readFileSync(resolve(architecture, doc), 'utf8');
-            expect({
-                doc,
-                links: text.includes('embedded-mpv-native.md'),
-            }).toEqual({ doc, links: false });
-            expect({ doc, saysWhy: /C318 c/.test(text) }).toEqual({
-                doc,
-                saysWhy: true,
-            });
-        }
+        expect(text).not.toMatch(/The addon keeps those methods/);
+        expect(text).not.toMatch(/recording: false/);
+        expect(text).not.toMatch(/\(or a recording start\/stop reply\)/);
+        expect(text).not.toMatch(/aspect,\s+recording\)/);
+        expect(text).toMatch(
+            /The Windows and Linux addon and the frame-copy helper record nothing/
+        );
+        expect(text).toMatch(
+            /`embedded_mpv\.mm`[^)]*\)\s+keeps its recording code/
+        );
     });
 });

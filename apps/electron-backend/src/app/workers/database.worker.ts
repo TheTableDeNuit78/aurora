@@ -100,7 +100,6 @@ import {
 import { setPlaylistServerTimezone } from '../database/operations/playlist-server-timezone.operations';
 import {
     getFrenchAudioCandidates,
-    withHeardFrenchTakenBack,
     writeFrenchAudioVerdicts,
 } from '../database/operations/french-audio-candidates.operations';
 import {
@@ -141,12 +140,6 @@ import {
     readFrenchNamesOnce,
     setTmdbCardTitles,
 } from '../database/operations/tmdb-card-titles.operations';
-import {
-    getTmdbCardProviderPosters,
-    getTmdbCardTitlesUnnamed,
-} from '../database/operations/tmdb-card-title-copies.operations';
-import { getTmdbCardSheetSource } from '../database/operations/tmdb-card-sheet-source.operations';
-import { createPlaceholderPlaylistCleanup } from '../database/operations/placeholder-playlists';
 import type {
     TmdbCardTitleCandidate,
     TmdbCardTitleVerdict,
@@ -248,7 +241,6 @@ type OperationController = {
 
 const activeOperations = new Map<string, ActiveOperationState>();
 const activePerformanceCaptures = new Set<WorkerPerformanceCapture>();
-const placeholderPlaylists = createPlaceholderPlaylistCleanup();
 
 if (!parentPort) {
     throw new Error('Database worker must be started with a parent port');
@@ -479,9 +471,6 @@ async function executeRequest(
     const db = await getWorkerDatabase();
     // C144 a: the searches' French names, read once before any search needs them.
     readFrenchNamesOnce(db);
-    // 3B-SUPPR-COMPTE-BLOQUE: the « Imported Playlist » rows IPTVnator's
-    // position save made, hidden before any list is read, then deleted.
-    placeholderPlaylists.scanOnce(db, getWorkerSqlite);
 
     switch (message.operation) {
         case 'DB_HISTORY_LOCAL':
@@ -789,24 +778,19 @@ async function executeRequest(
             );
         }
 
-        // C335 c: each account write below may take back the titles a
-        // deleted account of the same provider left (SQLite triggers).
         case 'DB_CREATE_PLAYLIST': {
-            return withHeardFrenchTakenBack(
+            return createPlaylist(
                 db,
-                createPlaylist(
-                    db,
-                    message.payload as {
-                        id: string;
-                        name: string;
-                        serverUrl?: string;
-                        username?: string;
-                        password?: string;
-                        macAddress?: string;
-                        url?: string;
-                        type: string;
-                    }
-                )
+                message.payload as {
+                    id: string;
+                    name: string;
+                    serverUrl?: string;
+                    username?: string;
+                    password?: string;
+                    macAddress?: string;
+                    url?: string;
+                    type: string;
+                }
             );
         }
 
@@ -830,13 +814,10 @@ async function executeRequest(
                               ),
                       }
                     : undefined;
-            return withHeardFrenchTakenBack(
+            return upsertAppPlaylist(
                 db,
-                upsertAppPlaylist(
-                    db,
-                    message.payload as Record<string, unknown>,
-                    capturePhase
-                )
+                message.payload as Record<string, unknown>,
+                capturePhase
             );
         }
 
@@ -845,30 +826,24 @@ async function executeRequest(
                 playlists: Record<string, unknown>[];
                 key?: string;
             };
-            return withHeardFrenchTakenBack(
-                db,
-                migrateAppPlaylists(db, payload.playlists, payload.key)
-            );
+            return migrateAppPlaylists(db, payload.playlists, payload.key);
         }
 
         case 'DB_UPSERT_APP_PLAYLISTS': {
-            return withHeardFrenchTakenBack(
+            return upsertAppPlaylists(
                 db,
-                upsertAppPlaylists(
-                    db,
-                    message.payload as Record<string, unknown>[]
-                )
+                message.payload as Record<string, unknown>[]
             );
         }
 
         case 'DB_GET_APP_PLAYLISTS':
-            return placeholderPlaylists.visible(await getAppPlaylists(db));
+            return getAppPlaylists(db);
 
         case 'DB_GET_STANDALONE_SOURCES':
             return readStandaloneSources(Database);
 
         case 'DB_GET_APP_PLAYLIST_METAS':
-            return placeholderPlaylists.visible(await getAppPlaylistMetas(db));
+            return getAppPlaylistMetas(db);
 
         case 'DB_GET_APP_PLAYLIST': {
             const payload = message.payload as { playlistId: string };
@@ -933,10 +908,7 @@ async function executeRequest(
                     lastUpdated?: string;
                 };
             };
-            return withHeardFrenchTakenBack(
-                db,
-                updatePlaylist(db, payload.playlistId, payload.updates)
-            );
+            return updatePlaylist(db, payload.playlistId, payload.updates);
         }
 
         case 'DB_DELETE_PLAYLIST': {
@@ -1119,32 +1091,6 @@ async function executeRequest(
                 titles: TmdbCardTitleCandidate[];
             };
             return getTmdbCardPosters(db, payload.language, payload.titles);
-        }
-
-        // C204 d: the shown copies TMDB left without a name, for a choice saved.
-        case 'DB_GET_TMDB_CARD_TITLES_UNNAMED': {
-            const payload = message.payload as {
-                language: string;
-                type: TmdbCardTitleCandidate['type'];
-            };
-            return getTmdbCardTitlesUnnamed(db, payload.language, payload.type);
-        }
-
-        // C204 d: the provider's TMDB posters of the titles « Automatique »
-        // follows, so namesakes are parted as the pass parts them.
-        case 'DB_GET_TMDB_CARD_PROVIDER_POSTERS': {
-            const payload = message.payload as {
-                type: TmdbCardTitleCandidate['type'];
-                titles: string[];
-            };
-            return getTmdbCardProviderPosters(db, payload.type, payload.titles);
-        }
-
-        // C204 c: where the provider's sheet of a shown film is read (its
-        // account, its number), for the main process, which reads the sheet.
-        case 'DB_GET_TMDB_CARD_PROVIDER_SHEET': {
-            const payload = message.payload as { title: string };
-            return getTmdbCardSheetSource(db, payload.title);
         }
 
         case 'DB_MATCH_TITLES': {

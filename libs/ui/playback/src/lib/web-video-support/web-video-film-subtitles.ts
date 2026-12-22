@@ -3,12 +3,6 @@ import type {
     AudioRelaySubtitleTrack,
     AudioRelaySubtitlesUpdate,
 } from '@iptvnator/shared/interfaces';
-import { clampSubtitleDelay } from '../player-controls/subtitle-style';
-import {
-    anyTextTrackShows,
-    playingSoundLanguage,
-    preferredFilmSubtitle,
-} from './web-video-film-subtitles.auto';
 import { languageName, languageTag } from './web-video-native-audio-tracks';
 
 /**
@@ -22,11 +16,6 @@ import { languageName, languageTag } from './web-video-native-audio-tracks';
  * each language a track of its own on the element — the native subtitle menu
  * then lists it like any other — and puts each line at « film second − the
  * relay's start », again at each jump.
- *
- * C291 b (Hugo, 3 Dec 2026 at 01:23): the player panel's subtitle delay —
- * one value for the subtitle shown, a loaded file's or the film's — moves
- * every line too, those already placed and those read later, and each jump
- * keeps it: a line goes at « film second − the relay's start + the delay ».
  *
  * A track `addTextTrack` made never leaves the element: when the relay stops,
  * its tracks lose their lines, go `disabled` and leave the menu through
@@ -43,13 +32,6 @@ export type FilmSubtitlesRead = (
 export interface WebVideoFilmSubtitlesConfig {
     readonly video: HTMLVideoElement;
     readonly warn?: (...args: unknown[]) => void;
-    /** The relay listed the film's subtitles, maybe none (C301 step 2). */
-    readonly onListed?: () => void;
-    /**
-     * 3R-ST-FILM-PREFERENCE: the « show subtitles » setting. On at a film's
-     * first list, a track in the interface's language shows by itself.
-     */
-    readonly showCaptions?: () => boolean;
 }
 
 /** Wait between the answer of a read and the next read. */
@@ -101,22 +83,10 @@ interface FilmSession {
     readonly lines: Map<number, AudioRelaySubtitleCue[]>;
     /** The lines already received, so one sent twice is shown once. */
     readonly seen: Set<string>;
-    /** The setting's choice waits for the sound playing to be known. */
-    choosing: boolean;
 }
 
 export class WebVideoFilmSubtitles {
     private session: FilmSession | null = null;
-    /**
-     * The panel's delay: not the session's, it outlives a film. Whoever
-     * holds the panel's value sets it again at each change, 0 at each new
-     * source (`WebVideoSourceTracks`).
-     */
-    private delaySeconds = 0;
-    /** 3R-ST-FILM-PREFERENCE: the setting chose (or passed) for this film. */
-    private filmChosen = false;
-    /** This film's tracks that showed when its last relay stopped. */
-    private shownAtStop = new Set<TextTrack>();
 
     constructor(private readonly config: WebVideoFilmSubtitlesConfig) {}
 
@@ -143,18 +113,9 @@ export class WebVideoFilmSubtitles {
             tracks: new Map(),
             lines: new Map(),
             seen: new Set(),
-            choosing: false,
         };
         this.session = session;
         this.readNext(session);
-    }
-
-    /**
-     * How many subtitles the relayed film has; null while the relay has not
-     * listed them yet, or when no film is relayed.
-     */
-    listedCount(): number | null {
-        return this.session?.listed?.size ?? null;
     }
 
     /** The relay restarted at another film second: every line moves. */
@@ -162,58 +123,27 @@ export class WebVideoFilmSubtitles {
         const session = this.session;
         if (!session || !Number.isFinite(offsetSeconds)) return;
         session.offsetSeconds = offsetSeconds;
-        this.placeAll(session);
+        session.tracks.forEach((entry, index) => {
+            this.unplace(entry);
+            for (const line of session.lines.get(index) ?? []) {
+                this.place(session, entry, line);
+            }
+        });
     }
 
-    /**
-     * C291 b: the panel's subtitle delay changed: every line moves at once,
-     * again from its film seconds — never from where it was, so steps that
-     * add up to 0 put each line back exactly where it was.
-     */
-    setDelay(seconds: number): void {
-        const delay = clampSubtitleDelay(seconds);
-        if (delay === this.delaySeconds) return;
-        this.delaySeconds = delay;
-        const session = this.session;
-        if (session) this.placeAll(session);
-    }
-
-    /** True while a track of the relayed film is the subtitle shown. */
-    hasShowingTrack(): boolean {
-        const session = this.session;
-        if (!session) return false;
-        for (const entry of session.tracks.values()) {
-            if (entry.track.mode === 'showing') return true;
-        }
-        return false;
-    }
-
-    /**
-     * The relay stopped: no more reads, and its tracks leave the menu.
-     * `filmEnds`: another film comes, or none (the relay's `reset()`) — the
-     * next relay is not this film's again: its choice and what showed are
-     * forgotten. Without it (an error, a relay asked again) they are kept.
-     */
-    stop(filmEnds = false): void {
+    /** The relay stopped: no more reads, and its tracks leave the menu. */
+    stop(): void {
         const session = this.session;
         this.session = null;
-        if (filmEnds) {
-            this.filmChosen = false;
-            this.shownAtStop = new Set();
-        }
         if (!session) return;
         if (session.timer !== null) clearTimeout(session.timer);
         session.timer = null;
-        const shown = new Set<TextTrack>();
         session.tracks.forEach((entry) => {
-            if (entry.track.mode === 'showing') shown.add(entry.track);
             this.unplace(entry);
             // Retired first: the menu re-reads on the mode's `change`.
             retiredTracks.add(entry.track);
             entry.track.mode = 'disabled';
         });
-        // Stopped before its list, it says nothing of what showed.
-        if (session.listed && !filmEnds) this.shownAtStop = shown;
     }
 
     private readNext(session: FilmSession): void {
@@ -259,8 +189,6 @@ export class WebVideoFilmSubtitles {
         session: FilmSession,
         update: AudioRelaySubtitlesUpdate
     ): void {
-        // A choice that waits for the sound: each read looks again.
-        this.choose(session);
         if (Number.isFinite(update.next)) session.after = update.next;
         if (Array.isArray(update.tracks)) {
             this.addTracks(session, update.tracks);
@@ -292,7 +220,6 @@ export class WebVideoFilmSubtitles {
         session: FilmSession,
         tracks: readonly AudioRelaySubtitleTrack[]
     ): void {
-        const firstListing = session.listed === null;
         const listed = session.listed ?? new Set<number>();
         session.listed = listed;
         const locale = this.readLocale();
@@ -320,59 +247,6 @@ export class WebVideoFilmSubtitles {
         session.lines.forEach((_lines, index) => {
             if (!listed.has(index)) session.lines.delete(index);
         });
-        if (!firstListing) return;
-        this.showAgain(session);
-        // Once per film, by the setting as it is at the film's first list.
-        if (!this.filmChosen) {
-            session.choosing = this.config.showCaptions?.() === true;
-            this.filmChosen = !session.choosing;
-        }
-        // Before the menu re-reads: it shows what the setting chose.
-        this.choose(session);
-        // An empty list adds no track: no `addtrack` tells the menu.
-        this.config.onListed?.();
-    }
-
-    /** The same film's relay again: what showed at its stop shows again. */
-    private showAgain(session: FilmSession): void {
-        if (this.shownAtStop.size === 0) return;
-        // Never two subtitles: a file loaded meanwhile stays the one shown.
-        if (anyTextTrackShows(this.config.video)) return;
-        session.tracks.forEach(({ track }) => {
-            if (this.shownAtStop.has(track)) this.show(track);
-        });
-    }
-
-    /**
-     * 3R-ST-FILM-PREFERENCE: « show subtitles » on at the film's first list,
-     * once the sound playing is known, the film's track in the interface's
-     * language that {@link preferredFilmSubtitle} picks shows. Never over a
-     * track that shows already; the title's memory comes after and wins.
-     */
-    private choose(session: FilmSession): void {
-        if (!session.choosing) return;
-        const sound = playingSoundLanguage(this.config.video);
-        if (sound === null) return;
-        session.choosing = false;
-        this.filmChosen = true;
-        if (this.config.showCaptions?.() !== true) return;
-        if (this.hasShowingTrack() || anyTextTrackShows(this.config.video)) {
-            return;
-        }
-        const tracks = Array.from(
-            session.tracks.values(),
-            ({ track }) => track
-        );
-        const track = preferredFilmSubtitle(tracks, this.readLocale(), sound);
-        if (track) this.show(track);
-    }
-
-    private show(track: TextTrack): void {
-        try {
-            track.mode = 'showing';
-        } catch (error) {
-            this.config.warn?.('A film subtitle could not be shown', error);
-        }
     }
 
     /** A retired track of the same name and language, or a new one. */
@@ -404,31 +278,15 @@ export class WebVideoFilmSubtitles {
         }
     }
 
-    /** Every line received, again from its film seconds. */
-    private placeAll(session: FilmSession): void {
-        session.tracks.forEach((entry, index) => {
-            this.unplace(entry);
-            for (const line of session.lines.get(index) ?? []) {
-                this.place(session, entry, line);
-            }
-        });
-    }
-
     private place(
         session: FilmSession,
         entry: FilmTrackLines,
         line: AudioRelaySubtitleCue
     ): void {
-        const end = line.endSeconds - session.offsetSeconds + this.delaySeconds;
-        // Over before the relay's start (or moved there by the delay): it
-        // can never show. One that runs over 0 shows from 0 — the files'
-        // negative times (`web-video-external-subtitles.ts`) show the same:
-        // nothing stacks at 0.
+        const end = line.endSeconds - session.offsetSeconds;
+        // Over before the relay's start: it can never show.
         if (end <= 0) return;
-        const start = Math.max(
-            0,
-            line.startSeconds - session.offsetSeconds + this.delaySeconds
-        );
+        const start = Math.max(0, line.startSeconds - session.offsetSeconds);
         try {
             const cue = new session.Cue(start, end, line.text);
             entry.track.addCue(cue);

@@ -158,8 +158,6 @@ import { LiveListSearchComponent } from './live-list-search.component';
 const LIVE_CHANNEL_SORT_STORAGE_KEY = 'xtream-live-channel-sort-mode';
 /** C236 a: the versions the bar under a ⚠ channel offers, at most. */
 const LIVE_VERSION_CHOICES = 6;
-/** 3R-SONDE-ATTENTE-VISIBLE: no tile starts (one set: set again, no change). */
-const NO_LIVE_STARTING: ReadonlySet<string> = new Set<string>();
 
 @Component({
     selector: 'app-live-stream-layout',
@@ -1039,36 +1037,12 @@ export class LiveStreamLayoutComponent
     }
 
     /**
-     * 3R-SONDE-ATTENTE-VISIBLE: the channel whose start waits on « Compte
-     * plein », as the grid reads ids (`String(xtream_id)`, as `liveMuted`):
-     * its tile shows a spinner on its logo. Never kept on disk.
-     */
-    protected readonly liveStartingIds =
-        signal<ReadonlySet<string>>(NO_LIVE_STARTING);
-    /** The request whose start the mark shows (a newer click takes it). */
-    private liveStartingFor: unknown = null;
-
-    /**
-     * The mark goes: any (a click that asks nothing, the stop), or only
-     * `request`'s — an older click's late answer leaves the newer one's.
-     * Not `isCurrent`: every `invalidate()` (an account switched, a catch-up
-     * begun…) drops a waiting start, and its mark would stay up for good.
-     * Written, never read: `playLive` may run inside an effect.
-     */
-    private dropLiveStarting(request?: unknown): void {
-        if (request !== undefined && request !== this.liveStartingFor) return;
-        this.liveStartingFor = null;
-        this.liveStartingIds.set(NO_LIVE_STARTING);
-    }
-
-    /**
      * S2-3a: the channel in Direct's own player stops and the grid comes
      * back; a start still waiting (« Compte plein », a twin) is dropped, and
      * the player's session key (`activeLiveItemId`) goes with the channel.
      */
     private stopInlinePlayback(): void {
         this.tuneRequests.invalidate();
-        this.dropLiveStarting();
         this.liveTwinTries = null;
         this.liveStandIn.set(null);
         this.archivePreview = undefined;
@@ -1091,30 +1065,16 @@ export class LiveStreamLayoutComponent
             // « Compte plein »: the first start on this account asks the
             // provider first; a zap while this app reads from it never waits.
             // A newer click while it answers wins (the replay's pattern).
-            // Meanwhile the clicked tile shows it starts (3R-SONDE-ATTENTE-
-            // VISIBLE): the wait lasts up to 32 s when our own probe holds
-            // the place, and nothing moved, so he clicked again.
-            this.liveStartingFor = request;
-            this.liveStartingIds.set(new Set([String(item.xtream_id)]));
-            void this.accountFull.confirmStart(account).then(
-                (go) => {
-                    this.dropLiveStarting(request);
-                    if (go && this.tuneRequests.isCurrent(request))
-                        this.tuneLive(request.owner, item, displayedChannels, {
-                            startPlayback,
-                            remote,
-                            onConfirmed,
-                        });
-                },
-                (error: unknown) => {
-                    // Nothing starts, as before; the error is still told.
-                    this.dropLiveStarting(request);
-                    console.warn('[Direct] « Compte plein » failed', error);
-                }
-            );
+            void this.accountFull.confirmStart(account).then((go) => {
+                if (go && this.tuneRequests.isCurrent(request))
+                    this.tuneLive(request.owner, item, displayedChannels, {
+                        startPlayback,
+                        remote,
+                        onConfirmed,
+                    });
+            });
             return;
         }
-        this.dropLiveStarting();
         this.tuneLive(request.owner, item, displayedChannels, {
             startPlayback,
             remote,
@@ -1329,9 +1289,7 @@ export class LiveStreamLayoutComponent
      * then the other countries' (those on its guide first), the ones known
      * to play first in each, never a ⚠ one. Another country may be another
      * channel (« LUX - RTL », « DE - RTL »): offered, never played in its
-     * place — but France's on the guide of a French-speaking country's
-     * channel are that channel (C330 b): offered after its own country's.
-     * Each under its own name.
+     * place. Each under its own name.
      */
     readonly liveVersionChoices = computed(() => {
         const item = this.activeGuideItem();
@@ -1345,7 +1303,7 @@ export class LiveStreamLayoutComponent
             return [];
         const played = this.liveStandIn() ?? item;
         if (!muted.has(String(played.xtream_id))) return [];
-        const { sameCountry, frenchOnGuide, otherCountries } = liveVersionsOf(
+        const { sameCountry, otherCountries } = liveVersionsOf(
             item,
             this.liveVersions()
         );
@@ -1361,11 +1319,7 @@ export class LiveStreamLayoutComponent
                 ...open.filter((row) => !works(row)),
             ];
         };
-        return [
-            ...offered(sameCountry),
-            ...offered(frenchOnGuide),
-            ...offered(otherCountries),
-        ]
+        return [...offered(sameCountry), ...offered(otherCountries)]
             .slice(0, LIVE_VERSION_CHOICES)
             .map((row) => ({
                 row,
@@ -1455,8 +1409,7 @@ export class LiveStreamLayoutComponent
     /**
      * The channel's next twin to try: not tried yet, not known muted — its
      * twins under the very same name first (idea 3), then its versions in
-     * its own country (C235 b, C236 a) and, for a French-speaking country's
-     * channel, France's on its guide (C330 b), those known to play first. For a
+     * its own country (C235 b, C236 a), those known to play first. For a
      * codec the player cannot decode (`otherCodec`), the versions under
      * another name only — a twin under the very same name is the same stream
      * again —, an HEVC one last.
@@ -1492,8 +1445,7 @@ export class LiveStreamLayoutComponent
             const twin = liveTwinsOf(item, this.getAllLiveStreams()).find(open);
             if (twin) return twin;
         }
-        const { sameCountry, frenchOnGuide } = liveVersionsOf(item, index);
-        const versions = [...sameCountry, ...frenchOnGuide].filter(open);
+        const versions = liveVersionsOf(item, index).sameCountry.filter(open);
         if (versions.length === 0) return undefined;
         const works = this.liveVersionWorks();
         const rank = (row: XtreamLiveChannelItem) =>
@@ -1538,6 +1490,27 @@ export class LiveStreamLayoutComponent
     }
 
     /**
+     * C103 A, with Video.js: VHS retries a live HLS stream without end, so no
+     * failure ever comes for a channel whose provider sends nothing (seen by
+     * the 5, 22 Nov 2026 at 00:04: 3 min on the wait notice, no list). The
+     * notice — 15 s without a byte — is when its provider is asked. The
+     * player goes on and no backup server is tried: a wait is no failure.
+     */
+    onInlinePlaybackStalled(): void {
+        const playback = this.activePlayback();
+        const item = this.playingLiveRow();
+        const account = this.xtreamStore.currentPlaylist();
+        if (
+            !playback?.streamUrl ||
+            !item ||
+            !account ||
+            this.panelCatchupProgram()
+        )
+            return;
+        this.liveMuted.stalled(account, item, playback.streamUrl);
+    }
+
+    /**
      * C96-2 B, again since H26-5-1b (ef43e7134): a .ts or HLS channel whose
      * provider cuts it starts again on the same address, by the player's own
      * recovery (`mpegts-live-recovery.ts`, `hls-fatal-recovery.ts`), so no
@@ -1547,8 +1520,8 @@ export class LiveStreamLayoutComponent
      * again at the next try if the address still answered (it may go down
      * later), nothing for an account without backups. Moved: the channel
      * starts on the address that answers. Not moved: the recovery goes on.
-     * No stream is opened here (one connection: a muted-channel probe would
-     * open a second).
+     * No stream is opened here (one connection: not `liveMuted.stalled`,
+     * whose probe would open a second).
      */
     onInlinePlaybackReconnecting(): void {
         const playback = this.activePlayback();

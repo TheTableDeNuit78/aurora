@@ -10,10 +10,8 @@ import type Database from 'better-sqlite3';
 const mockApply = jest.fn();
 const mockReadSettings = jest.fn();
 const mockReadKeys = jest.fn();
-const mockTakenBack = jest.fn();
 
 jest.mock('@iptvnator/shared/database', () => ({
-    refreshTakenBackHeardFrench: (...args: unknown[]) => mockTakenBack(...args),
     addBackupMarks: jest.fn(),
     applyBackupItems: (...args: unknown[]) => mockApply(...args),
     clearBackupMark: jest.fn(),
@@ -56,8 +54,6 @@ describe('backupBaseOf: the settings read back, told to the windows', () => {
         mockApply.mockReset();
         mockReadSettings.mockReset();
         mockReadKeys.mockReset();
-        mockTakenBack.mockReset();
-        mockTakenBack.mockReturnValue([]);
     });
 
     it('tells them all the kept settings once a setting was written', () => {
@@ -125,23 +121,6 @@ describe('backupBaseOf: the settings read back, told to the windows', () => {
         expect(heard).toHaveBeenCalledTimes(1);
         expect(settings).toHaveBeenCalledWith({ theme: 'dark' });
         expect(backupBaseOf(sqlite).apply([])).toBe(RESULT);
-    });
-
-    it('tells of the titles an account read back took again from its provider on this PC (C335 c)', () => {
-        const told = jest.fn();
-        wrote(['account']);
-        mockTakenBack.mockReturnValue([['aurora:heard-french:n', '{}']]);
-        expect(backupBaseOf(sqlite, undefined, told).apply([])).toBe(RESULT);
-        expect(mockTakenBack).toHaveBeenCalledWith(sqlite);
-        expect(told).toHaveBeenCalledTimes(1);
-        // Nothing taken back: nothing to tell; a failure throws nothing.
-        mockTakenBack.mockReturnValue([]);
-        backupBaseOf(sqlite, undefined, told).apply([]);
-        mockTakenBack.mockImplementation(() => {
-            throw new Error('SQLITE_BUSY');
-        });
-        expect(backupBaseOf(sqlite, undefined, told).apply([])).toBe(RESULT);
-        expect(told).toHaveBeenCalledTimes(1);
     });
 
     it("gives a kind's keys on this PC, that kind only", () => {

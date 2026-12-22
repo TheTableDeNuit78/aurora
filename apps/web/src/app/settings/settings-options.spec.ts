@@ -1,43 +1,10 @@
 import { readFileSync } from 'fs';
 import { resolve } from 'path';
 
-import { VideoPlayer } from '@iptvnator/shared/interfaces';
-
 import {
-    buildSettingsPlayerOptions,
     buildSettingsSectionNavItems,
     SETTINGS_COVER_SIZE_OPTIONS,
-    SETTINGS_EMBEDDED_PLAYER_OPTIONS,
 } from './settings-options';
-
-// C318 c (Hugo, 3 Dec 2026 at 14:18: « supprime les autres »): the player
-// drawn in the app is HTML5 alone; ArtPlayer, Video.js and the embedded MPV
-// are gone.
-describe('SETTINGS_EMBEDDED_PLAYER_OPTIONS', () => {
-    it('offers HTML5 alone, never ArtPlayer nor Video.js', () => {
-        expect(
-            SETTINGS_EMBEDDED_PLAYER_OPTIONS.map(({ id, labelKey }) => [
-                id,
-                labelKey,
-            ])
-        ).toEqual([[VideoPlayer.Html5Player, 'SETTINGS.PLAYER_HTML5']]);
-    });
-});
-
-describe('buildSettingsPlayerOptions', () => {
-    it('never offers the embedded MPV, external players or not', () => {
-        const ids = (supportsManagedExternalPlayers: boolean) =>
-            buildSettingsPlayerOptions({ supportsManagedExternalPlayers }).map(
-                ({ id }) => String(id)
-            );
-
-        expect(ids(false)).toEqual(['html5']);
-        expect(ids(true)).toEqual(['html5', 'mpv', 'vlc']);
-        for (const external of [false, true]) {
-            expect(ids(external)).not.toContain('embedded-mpv');
-        }
-    });
-});
 
 // C61 2 B: the Films and Series toolbar sets « très petites » too; Settings
 // shows the same four sizes, smallest first, so the two never disagree.

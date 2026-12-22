@@ -18,15 +18,6 @@ describe('the phone code', () => {
         expect(normalizeAccessCode('123\u00a0456')).toBe('123456');
     });
 
-    // 3R-TEL-ADRESSE-CODE: also typed in the address, by hand.
-    it('takes \u00ab 123-456 \u00bb, \u00ab 123.456 \u00bb and a stray \u00ab / \u00bb as the same 6 digits', () => {
-        expect(normalizeAccessCode('123-456')).toBe('123456');
-        expect(normalizeAccessCode('123.456')).toBe('123456');
-        expect(normalizeAccessCode('123456/')).toBe('123456');
-        expect(normalizeAccessCode('12-34-5')).toBe('12-34-5');
-        expect(normalizeAccessCode('a/b.c-d')).toBe('a/b.c-d');
-    });
-
     it('keeps a token of another server as typed, letters and all', () => {
         const token = 'Long-Token with spaces 42';
         expect(normalizeAccessCode(token)).toBe(token);

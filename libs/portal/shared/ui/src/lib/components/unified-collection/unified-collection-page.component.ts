@@ -131,7 +131,9 @@ export class UnifiedCollectionPageComponent implements AfterContentInit {
     private readonly data = inject(UnifiedCollectionDataService);
     private readonly snackBar = inject(MatSnackBar);
     private readonly translate = inject(TranslateService);
-    private readonly liveSidebar = inject(LiveLayoutSidebarStateService);
+    private readonly liveSidebarStateService = inject(
+        LiveLayoutSidebarStateService
+    );
     readonly detailTemplate = contentChild(UnifiedCollectionDetailDirective);
     readonly workspaceSearchTerm = queryParamSignal(this.route, 'q', (value) =>
         (value ?? '').trim()
@@ -250,7 +252,8 @@ export class UnifiedCollectionPageComponent implements AfterContentInit {
     readonly favoritesSort = createFavoritesSortState();
     readonly favSortLabelKey = this.favoritesSort.labelKey;
     readonly showFavSortButton = this.favorites.showSortButton;
-    readonly isSidebarCollapsed = this.liveSidebar.isCollapsedFor('collection');
+    readonly isSidebarCollapsed =
+        this.liveSidebarStateService.isCollapsedFor('collection');
     readonly showSidebarToggle = this.favorites.liveTabShown;
 
     private readonly loadEffect = setupCollectionLoad({
@@ -348,7 +351,7 @@ export class UnifiedCollectionPageComponent implements AfterContentInit {
     }
 
     toggleSidebar(): void {
-        this.liveSidebar.toggle('collection');
+        this.liveSidebarStateService.toggle('collection');
     }
 
     /**
