@@ -11,6 +11,7 @@ import {
     MatDialogRef,
 } from '@angular/material/dialog';
 import { TranslatePipe } from '@ngx-translate/core';
+import { DIALOG_CLOSES_AT_ONCE } from '@iptvnator/ui/components/dialog-size';
 
 /** The dialog panel and its veil, styled by this component's sheet. */
 export const CATALOG_CHOICE_PANEL = 'catalog-choice-panel';
@@ -67,6 +68,7 @@ export function catalogChoiceSheetConfig<T>(
     sheet: CatalogChoiceSheet<T>
 ): MatDialogConfig<CatalogChoiceSheet<T>> {
     return {
+        ...DIALOG_CLOSES_AT_ONCE,
         data: sheet,
         panelClass: CATALOG_CHOICE_PANEL,
         backdropClass: CATALOG_CHOICE_BACKDROP,

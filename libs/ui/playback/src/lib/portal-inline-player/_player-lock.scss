@@ -192,7 +192,7 @@
             right: 0;
             display: flex;
             align-items: center;
-            transition: opacity 200ms ease-out;
+            transition: opacity 200ms ease-out -16ms;
         }
 
         .player-shell__fullscreen-top .player-shell__phone-corner {

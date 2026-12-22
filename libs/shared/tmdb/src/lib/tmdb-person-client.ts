@@ -1,5 +1,9 @@
 import { TmdbApiClient } from './tmdb-api-client';
-import { TmdbClientCache, TmdbClientRuntime } from './tmdb-client-contracts';
+import {
+    keepTmdbRow,
+    TmdbClientCache,
+    TmdbClientRuntime,
+} from './tmdb-client-contracts';
 import { TMDB_DETAILS_CACHE_TTL_MS } from './tmdb-config';
 import { TmdbPersonWithBiography } from './tmdb-person';
 import { TmdbPersonDetails } from './tmdb.types';
@@ -78,7 +82,7 @@ export class TmdbPersonClient {
         try {
             const lookupKey = `person:${personId}`;
             const remember = (person: TmdbPersonWithBiography) =>
-                this.cache.set({
+                keepTmdbRow(this.cache, {
                     mediaType: 'person',
                     lookupKey,
                     language,
@@ -99,12 +103,9 @@ export class TmdbPersonClient {
                     /* Refetch corrupt cache rows. */
                 }
                 if (kept) {
-                    // A row kept before the fallback existed is filled once;
-                    // keeping it may fail, the person read is shown anyway.
+                    // A row kept before the fallback existed is filled once.
                     const filled = await this.fillBiography(kept, language);
-                    if (filled !== kept) {
-                        await remember(filled).catch(() => undefined);
-                    }
+                    if (filled !== kept) remember(filled);
                     return filled;
                 }
             }
@@ -116,7 +117,7 @@ export class TmdbPersonClient {
                 ),
                 language
             );
-            await remember(person);
+            remember(person);
             return person;
         } catch {
             this.report('TMDB person enrichment failed.');

@@ -1,0 +1,26 @@
+{
+ "source": "adaad540d2a147e71897c38567dd53ab842aab8e",
+ "lots": [
+  "f7",
+  "styles.dialog-shell.spec.ts"
+ ],
+ "base": "503363c90c30e3c533ea16dfe5888c9493d5eb16",
+ "copie": "f7",
+ "verts": [],
+ "fausses": [],
+ "petits": {
+  "verts": [
+   "apps/web/src/styles.dialog-shell.spec.ts"
+  ],
+  "fausses": [],
+  "formes": [
+   "apps/electron-backend-e2e/src/aurora-catalog-card-menu.e2e.ts",
+   "apps/electron-backend-e2e/src/material-motion.e2e.ts",
+   "apps/web/src/app/entrance-first-frame.spec.ts",
+   "apps/web/src/m3-theme.scss",
+   "apps/web/src/styles.dialog-shell.spec.ts",
+   "apps/web/src/styles.scss",
+   "libs/portal/catalog/feature/src/lib/category-content-view/catalog-card-menu/catalog-card-menu.component.ts"
+  ]
+ }
+}
