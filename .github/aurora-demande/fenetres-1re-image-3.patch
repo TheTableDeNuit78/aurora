@@ -1,0 +1,13 @@
+diff --git a/apps/web/src/styles.scss b/apps/web/src/styles.scss
+index 96c394ba..1d0086e4 100644
+--- a/apps/web/src/styles.scss
++++ b/apps/web/src/styles.scss
+@@ -311,7 +311,7 @@ body.dark-theme {
+ .cdk-overlay-dark-backdrop.app-dialog-veil-holds:not(
+         .cdk-overlay-backdrop-showing
+     ) {
+-    transition: opacity 1s step-end;
++    transition: none;
+ }
+ 
+ // The second's is there from its first image: even a 1ms fade would paint its

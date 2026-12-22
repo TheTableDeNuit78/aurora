@@ -6,7 +6,6 @@ import {
     tmdbPosterUrl,
 } from './tmdb-config';
 import { extractYear } from '@iptvnator/shared/interfaces';
-import { keepTmdbRow } from '@iptvnator/shared/tmdb';
 import { TmdbRuntimeService } from './tmdb-runtime.service';
 import { TmdbSearchResult, TmdbTrendingEntry } from './tmdb.types';
 
@@ -68,7 +67,7 @@ export class TmdbTrendingService {
                 this.runtime.apiKey()
             );
 
-            keepTmdbRow(this.cache, {
+            await this.cache.set({
                 mediaType,
                 lookupKey,
                 language,

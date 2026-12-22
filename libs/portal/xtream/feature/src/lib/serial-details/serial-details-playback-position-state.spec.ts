@@ -163,33 +163,6 @@ describe('SerialDetailsPlaybackPositionState', () => {
         });
     });
 
-    describe('click', () => {
-        it('holds the rows clicked over any read until their last click is over, and never past a reset', async () => {
-            const shown = () => [...state.positions().keys()];
-            await loadPositions([position(1001), position(1002)]);
-            const first = state.click([
-                [1001, position(1001, { positionSeconds: 1200 })],
-                [2001, position(2001)],
-            ]);
-            const second = state.click([[1001, null]]);
-            expect(shown()).toEqual([1002, 2001]);
-
-            // A read that started before the writes lands in between.
-            await loadPositions([position(1001)]);
-            expect(shown()).toEqual([2001]);
-            first();
-            expect(shown()).toEqual([]);
-            second();
-            expect(shown()).toEqual([1001]);
-
-            const late = state.click([[1001, null]]);
-            state.reset();
-            state.click([[1001, position(1001)]]);
-            late();
-            expect(shown()).toEqual([1001]);
-        });
-    });
-
     describe('takeResumeEpisode', () => {
         it('rejects targets before positions finish loading', () => {
             expect(

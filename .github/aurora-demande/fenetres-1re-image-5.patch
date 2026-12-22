@@ -1,0 +1,12 @@
+diff --git a/apps/web/src/app/services/workspace-shell-actions.service.ts b/apps/web/src/app/services/workspace-shell-actions.service.ts
+index 6f6dde8a..3dde4dae 100644
+--- a/apps/web/src/app/services/workspace-shell-actions.service.ts
++++ b/apps/web/src/app/services/workspace-shell-actions.service.ts
+@@ -62,7 +62,6 @@ export class AppWorkspaceShellActionsService implements WorkspaceShellActions {
+                         // columns, the form and its checks.
+                         {
+                             ...dialogSize('lg'),
+-                            ...VEIL_HOLDS,
+                             width: '1040px',
+                         }
+                     )

@@ -772,7 +772,6 @@
             "FILM_SUBTITLES": "Film subtitles",
             "FILM_SUBTITLES_LOADING": "Looking for the film's subtitles…",
             "FILM_SUBTITLES_NONE": "This film has no subtitles",
-            "FILM_SUBTITLES_PICTURES": "This film only has picture subtitles: Aurora cannot show them yet",
             "FILM_SUBTITLES_FAILED": "The film's subtitles could not be read",
             "SETTINGS": "Settings",
             "UP_NEXT": "Up next",

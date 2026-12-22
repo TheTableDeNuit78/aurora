@@ -1,10 +1,6 @@
 import { loadTmdbMatcher } from './tmdb-matcher-loader';
 import { TmdbApiClient } from './tmdb-api-client';
-import {
-    keepTmdbRow,
-    TmdbClientCache,
-    TmdbClientRuntime,
-} from './tmdb-client-contracts';
+import { TmdbClientCache, TmdbClientRuntime } from './tmdb-client-contracts';
 import { TMDB_DETAILS_CACHE_TTL_MS } from './tmdb-config';
 import {
     fillSeasonFromFallback,
@@ -23,11 +19,6 @@ function aheadKey(tmdbId: number, seasonNumber: number, language: string) {
 export class TmdbSeasonClient {
     /** The seasons asked ahead, each taken once by `getSeason`. */
     private readonly ahead = new Map<
-        string,
-        Promise<TmdbSeasonDetails | null>
-    >();
-    /** The seasons being read or asked now, shared by whoever asks. */
-    private readonly going = new Map<
         string,
         Promise<TmdbSeasonDetails | null>
     >();
@@ -100,26 +91,7 @@ export class TmdbSeasonClient {
         }
     }
 
-    /**
-     * 5-FICHES-SAISON-CHOISIE-AVANT-LE-CLIC-F4: a season chosen while its
-     * hover still asks for it takes that answer, never a second request.
-     */
-    private fetchSeason(
-        tmdbId: number,
-        seasonNumber: number,
-        language: string
-    ): Promise<TmdbSeasonDetails | null> {
-        const key = aheadKey(tmdbId, seasonNumber, language);
-        const going = this.going.get(key);
-        if (going) return going;
-        const asked = this.readSeason(tmdbId, seasonNumber, language).finally(
-            () => this.going.delete(key)
-        );
-        this.going.set(key, asked);
-        return asked;
-    }
-
-    private async readSeason(
+    private async fetchSeason(
         tmdbId: number,
         seasonNumber: number,
         language: string
@@ -143,7 +115,7 @@ export class TmdbSeasonClient {
                 language,
                 this.runtime.apiKey()
             );
-            keepTmdbRow(this.cache, {
+            await this.cache.set({
                 mediaType: 'tv',
                 lookupKey,
                 language,

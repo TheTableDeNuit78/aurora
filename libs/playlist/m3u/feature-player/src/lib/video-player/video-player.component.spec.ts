@@ -298,6 +298,18 @@ describe('VideoPlayerComponent', () => {
         fixture.detectChanges();
         expect(component.guideOpen()).toBe(true);
 
+        // Kept down, the key toggles once (3R-TOUCHE-TENUE-DIRECT-F7).
+        const keptDown = () =>
+            document.dispatchEvent(
+                new KeyboardEvent('keydown', {
+                    key: 'g',
+                    bubbles: true,
+                    repeat: true,
+                })
+            );
+        keptDown();
+        expect(component.guideOpen()).toBe(true);
+
         storeMock.dispatch.mockClear();
         const pageDown = new KeyboardEvent('keydown', {
             key: 'PageDown',
@@ -315,6 +327,8 @@ describe('VideoPlayerComponent', () => {
         document.dispatchEvent(
             new KeyboardEvent('keydown', { key: 'G', bubbles: true })
         );
+        expect(component.guideOpen()).toBe(false);
+        keptDown();
         expect(component.guideOpen()).toBe(false);
 
         const input = document.createElement('input');

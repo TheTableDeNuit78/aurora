@@ -1,257 +1,72 @@
 {
- "source": "5884f6971d42e9e6ecd3355a5ce54f92688c9fdc",
+ "source": "33330686f37813f0788580b9a451ddea991415f9",
  "lots": [
-  "f4",
-  "petits.json"
+  "f7",
+  "fenetres-1re-image.cjs"
  ],
- "base": "8413b7b66aef25de0a10690740c800296b7eb30b",
- "copie": "f4",
+ "base": "af4dc94bd644f71d61fdabb29a3cc971391ec7da",
+ "copie": "f7",
  "verts": [],
  "fausses": [],
  "petits": {
   "verts": [
-   "apps/web/src/app/settings/settings-tmdb-section.component.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/stores/xtream-sheet-prefetch.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/stores/xtream-sheets-ahead.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/stores/xtream-tmdb-enrichment.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/stores/xtream-tmdb-kept-merges.disk.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/stores/xtream-tmdb-kept-seasons.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/stores/xtream-tmdb-title-choice.spec.ts",
-   "libs/portal/xtream/feature/src/lib/serial-details/serial-details-category-name.spec.ts",
-   "libs/portal/xtream/feature/src/lib/serial-details/serial-details-creator.service.spec.ts",
-   "libs/portal/xtream/feature/src/lib/serial-details/serial-details-hero.presenter.spec.ts",
-   "libs/portal/xtream/feature/src/lib/serial-details/serial-details-menu.service.spec.ts",
-   "libs/portal/xtream/feature/src/lib/serial-details/serial-details-playback-position-state.spec.ts",
-   "libs/portal/xtream/feature/src/lib/serial-details/serial-details-playback.service.spec.ts",
-   "libs/portal/xtream/feature/src/lib/serial-details/serial-details-preview.spec.ts",
-   "libs/portal/xtream/feature/src/lib/serial-details/serial-details-resume-target.token.spec.ts",
-   "libs/portal/xtream/feature/src/lib/serial-details/serial-details-season-watch.service.spec.ts",
-   "libs/portal/xtream/feature/src/lib/serial-details/serial-details-seasons.service.spec.ts",
-   "libs/portal/xtream/feature/src/lib/serial-details/serial-details-similar.service.spec.ts",
-   "libs/portal/xtream/feature/src/lib/serial-details/serial-details-watch-toggles.spec.ts",
-   "libs/portal/xtream/feature/src/lib/serial-details/serial-details.component.spec.ts",
-   "libs/portal/xtream/feature/src/lib/serial-details/serial-details.player-title.spec.ts",
-   "libs/portal/xtream/feature/src/lib/serial-details/serial-details.preview.spec.ts",
-   "libs/portal/xtream/feature/src/lib/serial-details/serial-details.row-extras.spec.ts",
-   "libs/portal/xtream/feature/src/lib/serial-details/serial-details.season-watch.spec.ts",
-   "libs/portal/xtream/feature/src/lib/tmdb-similar.util.spec.ts",
-   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-build-playback.spec.ts",
-   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-category-name.spec.ts",
-   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-download-on-arrival.spec.ts",
-   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-download-queue.spec.ts",
-   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-downloads.service.spec.ts",
-   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-external-session.spec.ts",
-   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-fallback.util.spec.ts",
-   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-hero.presenter.spec.ts",
-   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-hero.subtitles.spec.ts",
-   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-menu.service.spec.ts",
-   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-playback-start.spec.ts",
-   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-playback.service.spec.ts",
-   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-position-state.spec.ts",
-   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-preview.spec.ts",
-   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-retry.spec.ts",
-   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-route-auto-failover.spec.ts",
-   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-route-caption.spec.ts",
-   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-route-playback.spec.ts",
-   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-route.actions.spec.ts",
-   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-route.component.spec.ts",
-   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-route.fallback-name.spec.ts",
-   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-route.preview.spec.ts",
-   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-route.row-extras.spec.ts",
-   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-route.subtitles-note.spec.ts",
-   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-route.waiting-name.spec.ts",
-   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-saga.service.spec.ts",
-   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-selection.service.spec.ts",
-   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-similar.service.spec.ts",
-   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-watched.service.spec.ts",
-   "libs/portal/xtream/feature/src/lib/xtream-sheet-countries.spec.ts",
-   "libs/services/src/lib/tmdb/tmdb-airing.service.spec.ts",
-   "libs/services/src/lib/tmdb/tmdb-cache-payload.spec.ts",
-   "libs/services/src/lib/tmdb/tmdb-cache.service.spec.ts",
-   "libs/services/src/lib/tmdb/tmdb-card-poster-lookup.spec.ts",
-   "libs/services/src/lib/tmdb/tmdb-card-posters.service.spec.ts",
-   "libs/services/src/lib/tmdb/tmdb-card-titles.auto-poster.spec.ts",
-   "libs/services/src/lib/tmdb/tmdb-card-titles.auto-sheet.spec.ts",
-   "libs/services/src/lib/tmdb/tmdb-card-titles.original.spec.ts",
-   "libs/services/src/lib/tmdb/tmdb-card-titles.service.spec.ts",
-   "libs/services/src/lib/tmdb/tmdb-card-titles.sheet-name.spec.ts",
-   "libs/services/src/lib/tmdb/tmdb-card-titles.sheet.spec.ts",
-   "libs/services/src/lib/tmdb/tmdb-card-titles.sort-tick.spec.ts",
-   "libs/services/src/lib/tmdb/tmdb-certification-merge.spec.ts",
-   "libs/services/src/lib/tmdb/tmdb-collection.service.spec.ts",
-   "libs/services/src/lib/tmdb/tmdb-enrichment.service.spec.ts",
-   "libs/services/src/lib/tmdb/tmdb-episode-merge.spec.ts",
-   "libs/services/src/lib/tmdb/tmdb-id-resolver.service.spec.ts",
-   "libs/services/src/lib/tmdb/tmdb-manual-selection.spec.ts",
-   "libs/services/src/lib/tmdb/tmdb-match.service.spec.ts",
-   "libs/services/src/lib/tmdb/tmdb-merge-series-cast.spec.ts",
-   "libs/services/src/lib/tmdb/tmdb-merge-stalker.spec.ts",
-   "libs/services/src/lib/tmdb/tmdb-merge.spec.ts",
-   "libs/services/src/lib/tmdb/tmdb-pc-relay.service.spec.ts",
-   "libs/services/src/lib/tmdb/tmdb-person.spec.ts",
-   "libs/services/src/lib/tmdb/tmdb-sheet-names.spec.ts",
-   "libs/services/src/lib/tmdb/tmdb-title-choice.spec.ts",
-   "libs/services/src/lib/tmdb/tmdb-trending.service.spec.ts",
-   "libs/shared/database/src/lib/tmdb-search-cache-cleanup.spec.ts",
-   "libs/shared/interfaces/src/lib/vod-details-adapters.spec.ts",
-   "libs/shared/tmdb/src/lib/tmdb-aggregate-role.spec.ts",
-   "libs/shared/tmdb/src/lib/tmdb-airing-client.spec.ts",
-   "libs/shared/tmdb/src/lib/tmdb-airing.spec.ts",
-   "libs/shared/tmdb/src/lib/tmdb-api-client.relay.spec.ts",
-   "libs/shared/tmdb/src/lib/tmdb-api-client.summary.spec.ts",
-   "libs/shared/tmdb/src/lib/tmdb-cache-payload-loading.spec.ts",
-   "libs/shared/tmdb/src/lib/tmdb-card-title.abroad.spec.ts",
-   "libs/shared/tmdb/src/lib/tmdb-card-title.head.spec.ts",
-   "libs/shared/tmdb/src/lib/tmdb-card-title.namesakes.spec.ts",
-   "libs/shared/tmdb/src/lib/tmdb-card-title.original.spec.ts",
-   "libs/shared/tmdb/src/lib/tmdb-card-title.parts.spec.ts",
-   "libs/shared/tmdb/src/lib/tmdb-card-title.spec.ts",
-   "libs/shared/tmdb/src/lib/tmdb-certification-cache.spec.ts",
-   "libs/shared/tmdb/src/lib/tmdb-certifications.spec.ts",
-   "libs/shared/tmdb/src/lib/tmdb-client.spec.ts",
-   "libs/shared/tmdb/src/lib/tmdb-collection-client.spec.ts",
-   "libs/shared/tmdb/src/lib/tmdb-collection.spec.ts",
-   "libs/shared/tmdb/src/lib/tmdb-config.spec.ts",
-   "libs/shared/tmdb/src/lib/tmdb-credits.spec.ts",
-   "libs/shared/tmdb/src/lib/tmdb-id-resolver.abroad.spec.ts",
-   "libs/shared/tmdb/src/lib/tmdb-language-fallback.spec.ts",
-   "libs/shared/tmdb/src/lib/tmdb-manual-match.spec.ts",
-   "libs/shared/tmdb/src/lib/tmdb-matcher.namesakes.spec.ts",
-   "libs/shared/tmdb/src/lib/tmdb-matcher.spec.ts",
-   "libs/shared/tmdb/src/lib/tmdb-namesakes.fiche.spec.ts",
-   "libs/shared/tmdb/src/lib/tmdb-namesakes.spec.ts",
-   "libs/shared/tmdb/src/lib/tmdb-person-client.spec.ts",
-   "libs/shared/tmdb/src/lib/tmdb-provider-id.spec.ts",
-   "libs/shared/tmdb/src/lib/tmdb-search-ambiguity.spec.ts",
-   "libs/shared/tmdb/src/lib/tmdb-season-client.spec.ts",
-   "libs/shared/tmdb/src/lib/tmdb-textless-backdrop.spec.ts",
-   "libs/ui/components/src/lib/tmdb-match-dialog/tmdb-match-dialog-look.spec.ts",
-   "libs/ui/components/src/lib/tmdb-match-dialog/tmdb-match-dialog.component.spec.ts",
-   "libs/ui/playback/src/lib/vod-details/vod-details-hero.state.spec.ts",
-   "libs/ui/playback/src/lib/vod-details/vod-details-presentation.spec.ts",
-   "libs/ui/playback/src/lib/vod-details/vod-details.component.spec.ts"
+   "apps/web/src/app/services/workspace-shell-actions.service.spec.ts",
+   "apps/web/src/m3-theme.spec.ts",
+   "apps/web/src/styles.dialog-shell.spec.ts",
+   "libs/ui/components/src/lib/dialog-shell/dialog-size.spec.ts"
   ],
   "fausses": [
    {
-    "id": "tmdb-sans-base-00",
+    "id": "fenetres-1re-image-1",
     "specs": [
-     "libs/shared/tmdb/src/lib/tmdb-client.spec.ts"
+     "apps/web/src/styles.dialog-shell.spec.ts"
     ],
-    "tombe": "shows every answer of TMDB while the base is still writing its row",
-    "dit": ""
+    "tombe": "hides a closed dialog and its veil from the next image on",
+    "dit": "le voile fermé peint encore une image"
    },
    {
-    "id": "tmdb-sans-base-01",
+    "id": "fenetres-1re-image-2",
     "specs": [
-     "libs/shared/tmdb/src/lib/tmdb-client.spec.ts"
+     "apps/web/src/styles.dialog-shell.spec.ts"
     ],
-    "tombe": "shows every answer of TMDB while the base is still writing its row",
-    "dit": ""
+    "tombe": "hides a closed dialog and its veil from the next image on",
+    "dit": "la boîte fermée garde les 75 ms de Material"
    },
    {
-    "id": "tmdb-sans-base-02",
+    "id": "fenetres-1re-image-3",
     "specs": [
-     "libs/shared/tmdb/src/lib/tmdb-client.spec.ts"
+     "apps/web/src/styles.dialog-shell.spec.ts"
     ],
-    "tombe": "shows every answer of TMDB while the base is still writing its row",
-    "dit": ""
+    "tombe": "keeps one veil to the eye under a dialog that follows another",
+    "dit": "le 1er voile lâche avant la 2e fenêtre"
    },
    {
-    "id": "tmdb-sans-base-03",
+    "id": "fenetres-1re-image-4",
     "specs": [
-     "libs/shared/tmdb/src/lib/tmdb-namesakes.fiche.spec.ts"
+     "apps/web/src/styles.dialog-shell.spec.ts"
     ],
-    "tombe": "takes the namesake whose director and length the provider sheet states, and keeps the verdict",
-    "dit": ""
+    "tombe": "keeps one veil to the eye under a dialog that follows another",
+    "dit": "le 2e voile peint son départ : la page nue"
    },
    {
-    "id": "tmdb-sans-base-04",
+    "id": "fenetres-1re-image-5",
     "specs": [
-     "libs/shared/tmdb/src/lib/tmdb-client.spec.ts"
+     "apps/web/src/app/services/workspace-shell-actions.service.spec.ts"
     ],
-    "tombe": "shows every answer of TMDB while the base is still writing its row",
-    "dit": ""
-   },
-   {
-    "id": "tmdb-sans-base-05",
-    "specs": [
-     "libs/shared/tmdb/src/lib/tmdb-client.spec.ts"
-    ],
-    "tombe": "shows every answer of TMDB while the base is still writing its row",
-    "dit": ""
-   },
-   {
-    "id": "tmdb-sans-base-06",
-    "specs": [
-     "libs/shared/tmdb/src/lib/tmdb-client.spec.ts"
-    ],
-    "tombe": "shows every answer of TMDB while the base is still writing its row",
-    "dit": ""
-   },
-   {
-    "id": "tmdb-sans-base-07",
-    "specs": [
-     "libs/shared/tmdb/src/lib/tmdb-client.spec.ts"
-    ],
-    "tombe": "shows every answer of TMDB while the base is still writing its row",
-    "dit": ""
-   },
-   {
-    "id": "tmdb-sans-base-08",
-    "specs": [
-     "libs/shared/tmdb/src/lib/tmdb-client.spec.ts"
-    ],
-    "tombe": "shows every answer of TMDB while the base is still writing its row",
-    "dit": ""
-   },
-   {
-    "id": "tmdb-sans-base-09",
-    "specs": [
-     "libs/services/src/lib/tmdb/tmdb-trending.service.spec.ts"
-    ],
-    "tombe": "adds no original title when it is the same, or missing",
-    "dit": ""
-   },
-   {
-    "id": "tmdb-sans-base-10",
-    "specs": [
-     "libs/services/src/lib/tmdb/tmdb-cache.service.spec.ts"
-    ],
-    "tombe": "gives back a row still on its way to SQLite, then asks SQLite again",
-    "dit": ""
-   },
-   {
-    "id": "tmdb-sans-base-11",
-    "specs": [
-     "libs/services/src/lib/tmdb/tmdb-cache.service.spec.ts"
-    ],
-    "tombe": "gives back a row still on its way to SQLite, then asks SQLite again",
-    "dit": ""
+    "tombe": "as ours closes",
+    "dit": "la 1re fenêtre sans son voile tenu"
    }
   ],
   "formes": [
-   "libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.spec.ts",
-   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-download-queue.spec.ts",
-   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-downloads.service.ts",
-   "libs/services/src/lib/downloads.service.spec.ts",
-   "libs/services/src/lib/downloads.service.ts",
-   "libs/services/src/lib/tmdb/tmdb-cache.service.spec.ts",
-   "libs/services/src/lib/tmdb/tmdb-cache.service.ts",
-   "libs/services/src/lib/tmdb/tmdb-trending.service.spec.ts",
-   "libs/services/src/lib/tmdb/tmdb-trending.service.ts",
-   "libs/shared/tmdb/src/lib/tmdb-airing-client.ts",
-   "libs/shared/tmdb/src/lib/tmdb-client-contracts.ts",
-   "libs/shared/tmdb/src/lib/tmdb-client.spec.ts",
-   "libs/shared/tmdb/src/lib/tmdb-collection-client.ts",
-   "libs/shared/tmdb/src/lib/tmdb-id-resolver.ts",
-   "libs/shared/tmdb/src/lib/tmdb-metadata-client.ts",
-   "libs/shared/tmdb/src/lib/tmdb-namesakes.fiche.spec.ts",
-   "libs/shared/tmdb/src/lib/tmdb-person-client.ts",
-   "libs/shared/tmdb/src/lib/tmdb-season-client.ts",
-   "libs/ui/components/src/lib/season-container/season-container.component.spec.ts",
-   "libs/ui/components/src/lib/season-container/season-download-presenter.ts",
-   "libs/workspace/shell/feature/src/lib/workspace-shell/components/aurora-loading-screen/aurora-loading-screen.component.html",
-   "libs/workspace/shell/feature/src/lib/workspace-shell/components/aurora-loading-screen/aurora-loading-screen.component.spec.ts"
+   "apps/electron-backend-e2e/src/aurora-add-account.e2e.ts",
+   "apps/electron-backend-e2e/src/material-motion.e2e.ts",
+   "apps/web/src/app/services/workspace-shell-actions.service.spec.ts",
+   "apps/web/src/app/services/workspace-shell-actions.service.ts",
+   "apps/web/src/m3-theme.scss",
+   "apps/web/src/styles.dialog-shell.spec.ts",
+   "apps/web/src/styles.scss",
+   "libs/ui/components/src/lib/dialog-shell/dialog-size.spec.ts",
+   "libs/ui/components/src/lib/dialog-shell/dialog-size.ts"
   ]
  }
 }

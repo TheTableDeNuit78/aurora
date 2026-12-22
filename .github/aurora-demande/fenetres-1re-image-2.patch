@@ -1,0 +1,14 @@
+diff --git a/apps/web/src/m3-theme.scss b/apps/web/src/m3-theme.scss
+index 4f68642f..f3cf17a5 100644
+--- a/apps/web/src/m3-theme.scss
++++ b/apps/web/src/m3-theme.scss
+@@ -323,9 +323,6 @@ html {
+     // Closed, the box is out of the very next image, its veil too
+     // (styles.scss): Material's sheet fades it for 75ms, even when the dialog
+     // asks for none (dialog-size.ts).
+-    .mdc-dialog--closing .mat-mdc-dialog-inner-container {
+-        transition: none;
+-    }
+ 
+     // ─── Destructive actions ───────────────────────────────────────────────
+     // Material only emits `.mat-warn` button colors for M2 themes, so the

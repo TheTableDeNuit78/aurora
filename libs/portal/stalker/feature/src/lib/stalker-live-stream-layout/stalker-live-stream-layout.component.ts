@@ -1191,7 +1191,7 @@ export class StalkerLiveStreamLayoutComponent
             !this.hostElement.nativeElement.closest('[inert]')
         ) {
             event.preventDefault();
-            this.livePanels.toggleSidebar();
+            if (!event.repeat) this.livePanels.toggleSidebar();
         }
     }
 
