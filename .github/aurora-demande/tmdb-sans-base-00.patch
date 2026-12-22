@@ -1,0 +1,12 @@
+diff --git a/libs/shared/tmdb/src/lib/tmdb-metadata-client.ts b/libs/shared/tmdb/src/lib/tmdb-metadata-client.ts
+--- a/libs/shared/tmdb/src/lib/tmdb-metadata-client.ts
++++ b/libs/shared/tmdb/src/lib/tmdb-metadata-client.ts
+@@ -411,7 +411,7 @@ export class TmdbMetadataClient {
+             throw error;
+         }
+ 
+-        keepTmdbRow(this.cache, {
++        await this.cache.set({
+             mediaType,
+             lookupKey,
+             language,

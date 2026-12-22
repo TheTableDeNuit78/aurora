@@ -150,6 +150,7 @@
                 (previousEpisodeRequested)="playPreviousEpisode()"
                 (nextEpisodeRequested)="playNextEpisode()"
                 (upNextEpisodeSelected)="playUpNextEpisode($event)"
+                (episodePanelSeasonPrefetch)="prefetchSeason($event)"
                 (episodePanelSeasonSelected)="onSeasonSelected($event)"
             />
         }
@@ -191,6 +192,7 @@
                     (seriesPlaybackToggleRequested)="
                         handleSeriesPlaybackToggleRequested($event)
                     "
+                    (seasonPrefetch)="prefetchSeason($event)"
                     (seasonSelected)="onSeasonSelected($event)"
                 >
                     <!-- The old `.serieActions` under the seasons: « ▶ Lire S01E01 »
@@ -349,6 +351,7 @@
             <app-cast-crew-row
                 [cast]="hero.castMembers()"
                 [directors]="hero.directorMembers()"
+                (personPrefetch)="prefetchActor($event)"
                 (personSelected)="openActor($event)"
             />
             <!-- 3B-SAGA-SERIES: TMDB has no saga for a show; the link is the

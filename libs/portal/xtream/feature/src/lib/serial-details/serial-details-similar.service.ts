@@ -6,7 +6,6 @@ import {
     trackCrossPortalSimilar,
 } from '@iptvnator/services';
 import { normalizeTitleKeys } from '@iptvnator/shared/interfaces';
-import { injectShownRecommendations } from '../shown-recommendations.util';
 import {
     SimilarCatalogItem,
     matchRecommendationsToCatalog,
@@ -48,16 +47,10 @@ export class SerialDetailsSimilarService {
         if (bindings.leaveOut) this.leaveOut = bindings.leaveOut;
     }
 
-    /** Without the shows hidden by hand (3R-SIMILAIRES-TITRE-MASQUE-F3). */
-    private readonly recommendations = injectShownRecommendations(
-        'series',
-        () => this.selectedItem()?.info?.tmdb_recommendations
-    );
-
     readonly similarItems = computed<SimilarCatalogItem[]>(() => {
         const item = this.selectedItem();
-        const recommendations = this.recommendations();
-        if (!recommendations.length) {
+        const recommendations = item?.info?.tmdb_recommendations;
+        if (!recommendations?.length) {
             return [];
         }
         return matchRecommendationsToCatalog(
@@ -74,7 +67,7 @@ export class SerialDetailsSimilarService {
     private readonly crossPortalItems = trackCrossPortalSimilar(
         this.crossPortalSimilar,
         () => ({
-            recommendations: this.recommendations(),
+            recommendations: this.selectedItem()?.info?.tmdb_recommendations,
             type: 'series',
             excludePlaylistId: this.xtreamStore.currentPlaylist()?.id,
         })

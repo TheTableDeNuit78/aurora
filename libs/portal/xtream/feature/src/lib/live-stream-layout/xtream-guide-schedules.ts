@@ -20,18 +20,6 @@ type ScheduleRevision = {
 };
 const EMPTY: XtreamGuideSchedule = { items: [], programs: [] };
 
-/** `rows`, the channels this PC answers for ahead of those the provider is asked for. */
-function thisPcFirst<T>(
-    rows: readonly T[],
-    itemOf: (row: T) => XtreamLiveChannelItem | undefined,
-    here: ReadonlySet<string> | null
-): readonly T[] {
-    if (!here?.size) return rows;
-    const isHere = (row: T) =>
-        here.has(itemOf(row)?.epg_channel_id?.trim() ?? '');
-    return [...rows.filter(isHere), ...rows.filter((row) => !isHere(row))];
-}
-
 export function scheduleKey(item: XtreamLiveChannelItem): string {
     return `${item.xtream_id}:${item.epg_channel_id ?? ''}`;
 }
@@ -84,11 +72,8 @@ export function injectXtreamGuideSchedules(
     const injector = inject(Injector);
     let api: XtreamApiService | undefined;
     let cachedRevision: ScheduleRevision | undefined;
-    // A channel left empty weighs nothing: it stays known beyond the schedules
-    // kept, and is asked again when the guide opens next.
     const cache = new XtreamGuideScheduleCache<XtreamGuideSchedule>(
-        (sessionId) => void api?.cancelSession(sessionId),
-        ({ programs }) => programs.length > 0
+        (sessionId) => void api?.cancelSession(sessionId)
     );
 
     function reader(signal?: AbortSignal) {
@@ -131,30 +116,7 @@ export function injectXtreamGuideSchedules(
             publish(key, current, schedule);
             return schedule;
         };
-        /**
-         * The order a whole list is read in: what this PC knows is there at
-         * once, the provider answers for one channel at a time.
-         */
-        const inReadingOrder = async <T>(
-            rows: readonly T[],
-            itemOf: (row: T) => XtreamLiveChannelItem | undefined,
-            asked: Promise<ReadonlySet<string>>
-        ) => {
-            const here = await asked;
-            checkCurrent();
-            return thisPcFirst(rows, itemOf, here);
-        };
         return {
-            /** `null`: the rows are read as they come, the provider first. */
-            order<T>(
-                rows: readonly T[],
-                itemOf: (row: T) => XtreamLiveChannelItem | undefined
-            ): Promise<readonly T[]> | null {
-                const asked = fullEpg.answeredHere(
-                    rows.map((row) => itemOf(row)?.epg_channel_id)
-                );
-                return asked && inReadingOrder(rows, itemOf, asked);
-            },
             readSchedule,
             read: async (item: XtreamLiveChannelItem | undefined) =>
                 (await readSchedule(item)).programs,
@@ -194,11 +156,10 @@ export function injectXtreamGuideSchedules(
                 programs: EpgProgram[] | null
             ) => void
         ): Promise<Set<string>> {
-            const { order, read, checkCurrent } = reader(window.signal);
+            const { read, checkCurrent } = reader(window.signal);
             const rows = scopedRows();
             const covered = new Set<string>();
-            const ordered = order(window.channels, ({ id }) => rows.get(id));
-            for (const { id } of ordered ? await ordered : window.channels) {
+            for (const { id } of window.channels) {
                 const programs = await read(rows.get(id)).catch(() => {
                     checkCurrent();
                     return null;
@@ -212,7 +173,6 @@ export function injectXtreamGuideSchedules(
             return covered;
         },
         clear: () => cache.clear(),
-        stop: () => cache.stop(),
         expiresAt,
         rowExpiresAt: (id: string) => expiresAt(scopedRows().get(id)),
         async forPlayback(

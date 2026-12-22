@@ -26,25 +26,6 @@ const css = compile(resolve(ROOT, 'apps/web/src/styles.scss'), {
 const PHONE =
     '@media (hover: none) and (pointer: coarse) and (max-width: 699px) {';
 
-/** The declarations of every `selector` rule outside any at-rule. */
-function topLevelRules(selector: string): string {
-    let depth = 0;
-    let start = 0;
-    let head = '';
-    let body = '';
-    for (let i = 0; i < css.length; i++) {
-        if (css[i] === '{' && depth++ === 0) {
-            head = css.slice(start, i).trim();
-            start = i + 1;
-        }
-        if (css[i] === '}' && --depth === 0) {
-            if (head === selector) body += css.slice(start, i);
-            start = i + 1;
-        }
-    }
-    return body;
-}
-
 /** The body of every `@media` block opened by `head`. */
 function mediaBlocks(head: string): string[] {
     const blocks: string[] = [];
@@ -87,19 +68,5 @@ describe('styles.scss — no scrollbar on a phone', () => {
             /\.dark-theme ::-webkit-scrollbar\s*\{[^}]*width:\s*6px/
         );
         expect(outside).toMatch(/\.app-scrollbar\.app-scrollbar\s*\{/);
-    });
-});
-
-// Chrome on Android flashes a blue rectangle over whatever a finger touches;
-// the phone's mock-ups cut it for the whole page.
-describe('styles.scss — no blue rectangle under the finger', () => {
-    it('cuts the touch highlight on the root, whatever the screen', () => {
-        expect(topLevelRules('html')).toMatch(
-            /-webkit-tap-highlight-color:\s*transparent/
-        );
-    });
-
-    it('never gives it back: no other rule of the sheet sets it', () => {
-        expect(css.match(/-webkit-tap-highlight-color/g)).toHaveLength(1);
     });
 });

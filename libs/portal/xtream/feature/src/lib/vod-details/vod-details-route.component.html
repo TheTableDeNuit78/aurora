@@ -538,6 +538,7 @@
             <app-cast-crew-row
                 [cast]="hero.castMembers()"
                 [directors]="hero.directorMembers()"
+                (personPrefetch)="prefetchActor($event)"
                 (personSelected)="openActor($event)"
             />
         </div>

@@ -33,7 +33,11 @@ describe('TmdbTrendingService', () => {
                 { provide: TmdbCacheService, useValue: cache },
             ],
         });
-        return { service: TestBed.inject(TmdbTrendingService), getTrending };
+        return {
+            service: TestBed.inject(TmdbTrendingService),
+            getTrending,
+            cache,
+        };
     };
 
     it('keeps the original title of a film and of a series when it differs', async () => {
@@ -81,7 +85,7 @@ describe('TmdbTrendingService', () => {
     });
 
     it('adds no original title when it is the same, or missing', async () => {
-        const { service } = setUp(
+        const { service, cache } = setUp(
             [
                 {
                     id: 3,
@@ -92,6 +96,10 @@ describe('TmdbTrendingService', () => {
                 { id: 4, title: 'Street Fighter', popularity: 60 },
             ],
             [{ id: 5, name: 'Bleach', original_name: '', popularity: 50 }]
+        );
+        // Shown while the base is still writing them.
+        jest.spyOn(cache, 'set').mockReturnValue(
+            new Promise<void>(() => undefined)
         );
 
         const entries = await service.getTrendingWeek();

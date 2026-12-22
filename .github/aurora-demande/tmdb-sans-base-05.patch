@@ -1,0 +1,18 @@
+diff --git a/libs/shared/tmdb/src/lib/tmdb-person-client.ts b/libs/shared/tmdb/src/lib/tmdb-person-client.ts
+--- a/libs/shared/tmdb/src/lib/tmdb-person-client.ts
++++ b/libs/shared/tmdb/src/lib/tmdb-person-client.ts
+@@ -117,7 +117,13 @@ export class TmdbPersonClient {
+                 ),
+                 language
+             );
+-            remember(person);
++            await this.cache.set({
++                mediaType: 'person',
++                lookupKey,
++                language,
++                tmdbId: personId,
++                payload: JSON.stringify(person),
++            });
+             return person;
+         } catch {
+             this.report('TMDB person enrichment failed.');

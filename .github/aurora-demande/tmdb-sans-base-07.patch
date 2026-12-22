@@ -1,0 +1,12 @@
+diff --git a/libs/shared/tmdb/src/lib/tmdb-collection-client.ts b/libs/shared/tmdb/src/lib/tmdb-collection-client.ts
+--- a/libs/shared/tmdb/src/lib/tmdb-collection-client.ts
++++ b/libs/shared/tmdb/src/lib/tmdb-collection-client.ts
+@@ -58,7 +58,7 @@ export class TmdbCollectionClient {
+                 ),
+                 ref?.name
+             );
+-            keepTmdbRow(this.cache, {
++            await this.cache.set({
+                 mediaType: 'movie',
+                 lookupKey,
+                 language,

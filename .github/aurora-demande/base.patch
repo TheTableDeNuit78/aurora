@@ -1,0 +1,885 @@
+diff --git a/libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.spec.ts b/libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.spec.ts
+index e77225db..196847fd 100644
+--- a/libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.spec.ts
++++ b/libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.spec.ts
+@@ -977,10 +977,7 @@ describe('withContent import state', () => {
+         const initialization = store.initializeContent();
+         await waitForCondition(() => Boolean(store.activeImportSessionId()));
+ 
+-        // Said at the click, before the provider's requests are stopped.
+-        const cancelled = store.cancelImport();
+-        expect(store.isCancellingImport()).toBe(true);
+-        await cancelled;
++        await store.cancelImport();
+ 
+         expect(store.isCancellingImport()).toBe(true);
+         expect(store.contentInitBlockReason()).toBe('cancelled');
+diff --git a/libs/portal/xtream/feature/src/lib/vod-details/vod-details-download-queue.spec.ts b/libs/portal/xtream/feature/src/lib/vod-details/vod-details-download-queue.spec.ts
+index 5547a096..220d4b4d 100644
+--- a/libs/portal/xtream/feature/src/lib/vod-details/vod-details-download-queue.spec.ts
++++ b/libs/portal/xtream/feature/src/lib/vod-details/vod-details-download-queue.spec.ts
+@@ -64,10 +64,6 @@ describe('VodDetailsDownloadsService — « Télécharger »', () => {
+                         isPaused: () => false,
+                         getDownloadByContent: () => rows()[0],
+                         startDownload,
+-                        resumeDownloadByContent: jest
+-                            .fn()
+-                            .mockResolvedValueOnce({ success: true })
+-                            .mockResolvedValue({ success: false }),
+                     },
+                 },
+                 {
+@@ -97,7 +93,6 @@ describe('VodDetailsDownloadsService — « Télécharger »', () => {
+                 MOVIE_ALREADY_QUEUED: 'Déjà dans la file',
+                 MOVIE_QUEUE_FAILED:
+                     'Le film n’a pas pu être ajouté aux téléchargements.',
+-                ACTION_FAILED: 'Échec de l’action',
+             },
+         });
+         translate.use('fr');
+@@ -143,16 +138,11 @@ describe('VodDetailsDownloadsService — « Télécharger »', () => {
+         await service.start(film);
+         await service.start(film);
+         await service.start(film);
+-        // « Reprendre »: one taken says nothing, the next is refused.
+-        await service.resumePaused();
+-        expect(open).toHaveBeenCalledTimes(3);
+-        await service.resumePaused();
+ 
+         expect(open.mock.calls.map(([text]) => text)).toEqual([
+             'Le film n’a pas pu être ajouté aux téléchargements.',
+             'Déjà dans la file',
+             'Le film n’a pas pu être ajouté aux téléchargements.',
+-            'Échec de l’action',
+         ]);
+         expect(service.isAdding()).toBe(false);
+     });
+@@ -163,9 +153,6 @@ describe('VodDetailsDownloadsService — « Télécharger »', () => {
+         ]);
+         const { service } = setup(jest.fn(), rows);
+         expect(service.isQueued()).toBe(true);
+-        // « Reprendre » pressed: still paused for the engine, no longer here.
+-        rows.set([{ status: 'paused' }]);
+-        expect(service.isQueued()).toBe(true);
+         rows.set([{ status: 'downloading' }]);
+         expect(service.isQueued()).toBe(false);
+         rows.set([]);
+diff --git a/libs/portal/xtream/feature/src/lib/vod-details/vod-details-downloads.service.ts b/libs/portal/xtream/feature/src/lib/vod-details/vod-details-downloads.service.ts
+index 8ec1421d..530d4ddb 100644
+--- a/libs/portal/xtream/feature/src/lib/vod-details/vod-details-downloads.service.ts
++++ b/libs/portal/xtream/feature/src/lib/vod-details/vod-details-downloads.service.ts
+@@ -153,16 +153,11 @@ export class VodDetailsDownloadsService {
+ 
+     /**
+      * Waiting its turn, not yet downloading: the old « Dans la file »
+-     * (MovieDetailPage.tsx:535), where the ring's label said « En cours »;
+-     * from the click on « Reprendre » too, before the engine has answered.
++     * (MovieDetailPage.tsx:535), where the ring's label said « En cours ».
+      */
+-    readonly isQueued = computed(() => {
+-        const status = this.activeDownload()?.status;
+-        return (
+-            status === 'queued' ||
+-            (status === 'paused' && !this.isPausedDownload())
+-        );
+-    });
++    readonly isQueued = computed(
++        () => this.activeDownload()?.status === 'queued'
++    );
+ 
+     /**
+      * Real progress percent, or `null` while the total size is unknown — the
+@@ -242,18 +237,11 @@ export class VodDetailsDownloadsService {
+             return;
+         }
+ 
+-        const { success } = await this.downloadsService.resumeDownloadByContent(
++        await this.downloadsService.resumeDownloadByContent(
+             this.routeContentId(),
+             playlistId,
+             'vod'
+         );
+-        // Refused (no network…): « Reprendre » is back, and it is said.
+-        if (!success)
+-            this.snackBar.open(
+-                this.translateService.instant('DOWNLOADS.ACTION_FAILED'),
+-                undefined,
+-                { duration: 5000 }
+-            );
+     }
+ 
+     async start(vodItem: XtreamVodDetails | null): Promise<void> {
+diff --git a/libs/services/src/lib/downloads.service.spec.ts b/libs/services/src/lib/downloads.service.spec.ts
+index 151988d3..86240b67 100644
+--- a/libs/services/src/lib/downloads.service.spec.ts
++++ b/libs/services/src/lib/downloads.service.spec.ts
+@@ -19,7 +19,6 @@ import { RuntimeCapabilitiesService } from './runtime-capabilities.service';
+ 
+ type TestDownloadsService = {
+     downloads: WritableSignal<DownloadItem[]>;
+-    isPaused: DownloadsService['isPaused'];
+     downloadFolder: WritableSignal<string>;
+     isAvailable: () => boolean;
+     isLoadingDownloads: Signal<boolean>;
+@@ -131,7 +130,6 @@ describe('DownloadsService', () => {
+         Object.assign(service, {
+             downloads,
+             downloadFolder,
+-            resumingIds: signal<readonly number[]>([]),
+             isAvailable: () => true,
+             downloadListLoadState,
+             isLoadingDownloads: downloadListLoadState.isLoading,
+@@ -476,50 +474,24 @@ describe('DownloadsService', () => {
+         expect(electron.downloadsPause).toHaveBeenCalledWith(42);
+     });
+ 
+-    it('shows a download resumed from the click, paused again when refused, its true status kept', async () => {
+-        const paused: DownloadItem = {
+-            ...createDownload(42),
+-            status: 'paused',
+-        };
+-        let rows = [paused];
+-        let answer = createDeferred<{ success: boolean }>();
++    it('resolves the authorized folder before resuming a paused download', async () => {
+         const electron = {
+             downloadsGetDefaultFolder: jest.fn(async () => '/downloads'),
+-            downloadsGetList: jest.fn(async () => rows),
+-            downloadsResume: jest.fn<
+-                Promise<{ success: boolean }>,
+-                [number, string]
+-            >(() => answer.promise),
++            downloadsGetList: jest.fn(async () => []),
++            downloadsResume: jest.fn(
++                async (downloadId: number, downloadFolder: string) => ({
++                    success:
++                        downloadId === 42 && downloadFolder === '/downloads',
++                })
++            ),
+         };
+         testWindow.electron = electron;
+-        const service = createService(rows);
+-        const isPaused = () => service.isPaused(42, 'playlist-1', 'vod');
+-
+-        const refused = service.resumeDownload(42);
+-        expect(isPaused()).toBe(false);
+-        answer.resolve({ success: false });
+-        await expect(refused).resolves.toEqual({ success: false });
+-        expect(isPaused()).toBe(true);
+-
+-        answer = createDeferred<{ success: boolean }>();
+-        const resuming = service.resumeDownload(42);
+-        // Another download's progress reads the list meanwhile.
+-        await service.loadDownloads();
+-        expect(isPaused()).toBe(false);
+-        // What the guard of an account's places reads: it runs nowhere yet.
+-        expect(service.downloads()[0].status).toBe('paused');
+-        answer.resolve({ success: true });
+-        await expect(resuming).resolves.toEqual({ success: true });
+-        expect(electron.downloadsResume).toHaveBeenCalledWith(42, '/downloads');
+-        // Nor is it paused again before the list is read.
+-        expect(isPaused()).toBe(false);
++        const service = createService();
+ 
+-        rows = [{ ...paused, status: 'downloading' }];
+-        await service.loadDownloads();
+-        rows = [paused];
+-        await service.loadDownloads();
+-        // Paused by hand since: « Reprendre » is there again.
+-        expect(isPaused()).toBe(true);
++        await expect(service.resumeDownload(42)).resolves.toEqual({
++            success: true,
++        });
++        expect(electron.downloadsResume).toHaveBeenCalledWith(42, '/downloads');
+     });
+ 
+     it('re-downloads a missing completed file by managed id', async () => {
+diff --git a/libs/services/src/lib/downloads.service.ts b/libs/services/src/lib/downloads.service.ts
+index 8d93a4c8..c723b818 100644
+--- a/libs/services/src/lib/downloads.service.ts
++++ b/libs/services/src/lib/downloads.service.ts
+@@ -33,13 +33,6 @@ export class DownloadsService implements OnDestroy {
+     readonly hasAuthoritativeDownloadList =
+         this.downloadListLoadState.hasAuthoritativeList;
+ 
+-    /**
+-     * The rows « Reprendre » was pressed on, until the list read after the
+-     * answer: the engine looks the provider's name up first, seconds without
+-     * a network (5-REPRENDRE-TELECHARGEMENT-AU-CLIC-F4).
+-     */
+-    private readonly resumingIds = signal<readonly number[]>([]);
+-
+     /** Whether the download feature is available (Electron only) */
+     readonly isAvailable = computed(() => this.runtime.supportsDownloads);
+ 
+@@ -220,29 +213,6 @@ export class DownloadsService implements OnDestroy {
+             return { success: false, error: 'Downloads not available' };
+         }
+ 
+-        this.resumingIds.update((ids) => [...ids, downloadId]);
+-        const result = await this.askResume(downloadId);
+-        const answered = () =>
+-            this.resumingIds.update((ids) =>
+-                ids.filter((id) => id !== downloadId)
+-            );
+-        if (result.success) void this.loadDownloads().then(answered);
+-        else answered();
+-        return result;
+-    }
+-
+-    /**
+-     * « Reprendre » pressed, its answer on the way: shown as waiting its
+-     * turn. The row keeps its true status in `downloads`: the guard of an
+-     * account's places pauses every queued row while a film plays.
+-     */
+-    isResuming(downloadId: number): boolean {
+-        return this.resumingIds().includes(downloadId);
+-    }
+-
+-    private async askResume(
+-        downloadId: number
+-    ): Promise<{ success: boolean; error?: string }> {
+         const folder = await this.loadDownloadFolder();
+         if (!folder) {
+             return { success: false, error: 'No download folder configured' };
+@@ -488,7 +458,7 @@ export class DownloadsService implements OnDestroy {
+     }
+ 
+     /**
+-     * Check if content has a paused download, not being resumed
++     * Check if content has a paused download
+      */
+     isPaused(
+         xtreamId: number,
+@@ -500,7 +470,7 @@ export class DownloadsService implements OnDestroy {
+             playlistId,
+             contentType
+         );
+-        return download?.status === 'paused' && !this.isResuming(download.id);
++        return download?.status === 'paused';
+     }
+ 
+     /**
+diff --git a/libs/services/src/lib/tmdb/tmdb-cache.service.spec.ts b/libs/services/src/lib/tmdb/tmdb-cache.service.spec.ts
+index 348bec3d..18203db5 100644
+--- a/libs/services/src/lib/tmdb/tmdb-cache.service.spec.ts
++++ b/libs/services/src/lib/tmdb/tmdb-cache.service.spec.ts
+@@ -146,22 +146,6 @@ describe('TmdbCacheService (Electron bridge)', () => {
+         expect(electron.dbClearTmdbMetadata).toHaveBeenCalledTimes(1);
+     });
+ 
+-    // 5-FICHES-TMDB-SANS-ATTENDRE-LA-BASE-F4: no client waits for the write.
+-    it('gives back a row still on its way to SQLite, then asks SQLite again', async () => {
+-        const service = new TmdbCacheService();
+-        const pending = service.set(entry('id:landing'));
+-
+-        const read = await service.get('movie', 'id:landing', 'en-US');
+-        expect(read?.payload).toBe('{}');
+-        expect(service.isFresh(read, 60_000)).toBe(true);
+-        expect(electron.dbGetTmdbMetadata).not.toHaveBeenCalled();
+-
+-        releaseWrite();
+-        await pending;
+-        await service.get('movie', 'id:landing', 'en-US');
+-        expect(electron.dbGetTmdbMetadata).toHaveBeenCalledTimes(1);
+-    });
+-
+     it('keeps rows written after the clear', async () => {
+         const service = new TmdbCacheService();
+         await service.clear();
+diff --git a/libs/services/src/lib/tmdb/tmdb-cache.service.ts b/libs/services/src/lib/tmdb/tmdb-cache.service.ts
+index 5249af29..110083be 100644
+--- a/libs/services/src/lib/tmdb/tmdb-cache.service.ts
++++ b/libs/services/src/lib/tmdb/tmdb-cache.service.ts
+@@ -30,13 +30,6 @@ export class TmdbCacheService {
+      */
+     private readonly pendingWrites = new Set<Promise<unknown>>();
+ 
+-    /**
+-     * The rows on their way to SQLite. A client shows TMDB's answer without
+-     * waiting for its row (`keepTmdbRow`), and whoever reads that row right
+-     * after — a season its show's original language — finds it here.
+-     */
+-    private readonly landing = new Map<string, TmdbCacheEntry>();
+-
+     /** Set for the duration of {@link clear}; writes queue behind it */
+     private clearInFlight: Promise<unknown> | null = null;
+ 
+@@ -62,10 +55,7 @@ export class TmdbCacheService {
+         language: string
+     ): Promise<TmdbCacheEntry | null> {
+         const bridge = this.bridge;
+-        const key = this.memoryKey(mediaType, lookupKey, language);
+         if (bridge) {
+-            const landing = this.landing.get(key);
+-            if (landing) return landing;
+             try {
+                 return await bridge.dbGetTmdbMetadata(
+                     mediaType,
+@@ -78,6 +68,7 @@ export class TmdbCacheService {
+             }
+         }
+ 
++        const key = this.memoryKey(mediaType, lookupKey, language);
+         const entry = this.memoryCache.get(key);
+         if (entry) {
+             // LRU touch: Map preserves insertion order, so re-inserting
+@@ -90,14 +81,7 @@ export class TmdbCacheService {
+ 
+     async set(entry: TmdbCacheEntry): Promise<void> {
+         const bridge = this.bridge;
+-        const key = this.memoryKey(
+-            entry.mediaType,
+-            entry.lookupKey,
+-            entry.language
+-        );
+         if (bridge) {
+-            const landing = this.stamp(entry);
+-            this.landing.set(key, landing);
+             // A clear owns the table until it finishes. Dispatching now
+             // would race the delete and lose a row the user never asked to
+             // lose, so this write waits it out and lands after it.
+@@ -119,12 +103,15 @@ export class TmdbCacheService {
+                 await write;
+             } finally {
+                 this.pendingWrites.delete(write);
+-                // A newer row of the same key may be on its way behind it.
+-                if (this.landing.get(key) === landing) this.landing.delete(key);
+             }
+             return;
+         }
+ 
++        const key = this.memoryKey(
++            entry.mediaType,
++            entry.lookupKey,
++            entry.language
++        );
+         this.memoryCache.delete(key);
+         this.memoryCache.set(key, this.stamp(entry));
+         // delete-then-reinsert above means at most one entry over the cap
+diff --git a/libs/services/src/lib/tmdb/tmdb-trending.service.spec.ts b/libs/services/src/lib/tmdb/tmdb-trending.service.spec.ts
+index c3646855..a062264a 100644
+--- a/libs/services/src/lib/tmdb/tmdb-trending.service.spec.ts
++++ b/libs/services/src/lib/tmdb/tmdb-trending.service.spec.ts
+@@ -33,11 +33,7 @@ describe('TmdbTrendingService', () => {
+                 { provide: TmdbCacheService, useValue: cache },
+             ],
+         });
+-        return {
+-            service: TestBed.inject(TmdbTrendingService),
+-            getTrending,
+-            cache,
+-        };
++        return { service: TestBed.inject(TmdbTrendingService), getTrending };
+     };
+ 
+     it('keeps the original title of a film and of a series when it differs', async () => {
+@@ -85,7 +81,7 @@ describe('TmdbTrendingService', () => {
+     });
+ 
+     it('adds no original title when it is the same, or missing', async () => {
+-        const { service, cache } = setUp(
++        const { service } = setUp(
+             [
+                 {
+                     id: 3,
+@@ -97,10 +93,6 @@ describe('TmdbTrendingService', () => {
+             ],
+             [{ id: 5, name: 'Bleach', original_name: '', popularity: 50 }]
+         );
+-        // Shown while the base is still writing them.
+-        jest.spyOn(cache, 'set').mockReturnValue(
+-            new Promise<void>(() => undefined)
+-        );
+ 
+         const entries = await service.getTrendingWeek();
+ 
+diff --git a/libs/services/src/lib/tmdb/tmdb-trending.service.ts b/libs/services/src/lib/tmdb/tmdb-trending.service.ts
+index 96a7cb2a..0e11528a 100644
+--- a/libs/services/src/lib/tmdb/tmdb-trending.service.ts
++++ b/libs/services/src/lib/tmdb/tmdb-trending.service.ts
+@@ -6,7 +6,6 @@ import {
+     tmdbPosterUrl,
+ } from './tmdb-config';
+ import { extractYear } from '@iptvnator/shared/interfaces';
+-import { keepTmdbRow } from '@iptvnator/shared/tmdb';
+ import { TmdbRuntimeService } from './tmdb-runtime.service';
+ import { TmdbSearchResult, TmdbTrendingEntry } from './tmdb.types';
+ 
+@@ -68,7 +67,7 @@ export class TmdbTrendingService {
+                 this.runtime.apiKey()
+             );
+ 
+-            keepTmdbRow(this.cache, {
++            await this.cache.set({
+                 mediaType,
+                 lookupKey,
+                 language,
+diff --git a/libs/shared/tmdb/src/lib/tmdb-airing-client.ts b/libs/shared/tmdb/src/lib/tmdb-airing-client.ts
+index 3fec13f1..f68caadd 100644
+--- a/libs/shared/tmdb/src/lib/tmdb-airing-client.ts
++++ b/libs/shared/tmdb/src/lib/tmdb-airing-client.ts
+@@ -1,10 +1,6 @@
+ import { TmdbApiClient } from './tmdb-api-client';
+ import { readTmdbAiring, TmdbAiring } from './tmdb-airing';
+-import {
+-    keepTmdbRow,
+-    TmdbClientCache,
+-    TmdbClientRuntime,
+-} from './tmdb-client-contracts';
++import { TmdbClientCache, TmdbClientRuntime } from './tmdb-client-contracts';
+ 
+ /**
+  * How long a show's next episode is kept. The full details stay cached
+@@ -128,13 +124,15 @@ export class TmdbAiringClient {
+                     this.runtime.apiKey()
+                 )
+             );
+-            keepTmdbRow(this.cache, {
+-                mediaType: 'tv',
+-                lookupKey,
+-                language,
+-                tmdbId,
+-                payload: JSON.stringify(airing),
+-            });
++            await this.cache
++                .set({
++                    mediaType: 'tv',
++                    lookupKey,
++                    language,
++                    tmdbId,
++                    payload: JSON.stringify(airing),
++                })
++                .catch(() => undefined);
+             return {
+                 airing,
+                 until: Date.now() + TMDB_AIRING_CACHE_TTL_MS,
+diff --git a/libs/shared/tmdb/src/lib/tmdb-client-contracts.ts b/libs/shared/tmdb/src/lib/tmdb-client-contracts.ts
+index ed4794e3..b8d747c7 100644
+--- a/libs/shared/tmdb/src/lib/tmdb-client-contracts.ts
++++ b/libs/shared/tmdb/src/lib/tmdb-client-contracts.ts
+@@ -19,16 +19,3 @@ export interface TmdbClientCache {
+     set(entry: TmdbCacheEntry): Promise<void>;
+     isFresh(entry: TmdbCacheEntry | null, ttl: number): boolean;
+ }
+-
+-/**
+- * 5-FICHES-TMDB-SANS-ATTENDRE-LA-BASE-F4: TMDB's answer is shown as soon as it
+- * is here, its row written behind it. A base busy with an import or a search
+- * held the answer back as long, and a write it refused lost the answer. The
+- * host's `get` gives back a row it is still writing.
+- */
+-export function keepTmdbRow(
+-    cache: TmdbClientCache,
+-    entry: TmdbCacheEntry
+-): void {
+-    void Promise.resolve(cache.set(entry)).catch(() => undefined);
+-}
+diff --git a/libs/shared/tmdb/src/lib/tmdb-client.spec.ts b/libs/shared/tmdb/src/lib/tmdb-client.spec.ts
+index b2a88be6..87f33b05 100644
+--- a/libs/shared/tmdb/src/lib/tmdb-client.spec.ts
++++ b/libs/shared/tmdb/src/lib/tmdb-client.spec.ts
+@@ -1,12 +1,7 @@
+-import type { TmdbCacheEntry } from '@iptvnator/shared/interfaces';
+-import { TmdbAiringClient } from './tmdb-airing-client';
+ import { TmdbApiClient } from './tmdb-api-client';
+-import { TmdbCollectionClient } from './tmdb-collection-client';
+ import { TmdbIdResolver } from './tmdb-id-resolver';
+ import { TmdbMemoryCache } from './tmdb-memory-cache';
+ import { TmdbMetadataClient } from './tmdb-metadata-client';
+-import { TmdbPersonClient } from './tmdb-person-client';
+-import { TmdbSeasonClient } from './tmdb-season-client';
+ 
+ const movie = {
+     id: 603,
+@@ -166,68 +161,6 @@ it('passes caller cancellation to fetch and does not launch follow-up searches a
+     ).toBeNull();
+     expect(fetch).toHaveBeenCalledTimes(1);
+ });
+-// 5-FICHES-TMDB-SANS-ATTENDRE-LA-BASE-F4 (Hugo, 20 Dec 2026 at 14:08: « tres
+-// bien reduire tout le temps en ms de chaque truc de l'app »): a base busy with
+-// an import writes late, and no answer waits for its row.
+-it('shows every answer of TMDB while the base is still writing its row', async () => {
+-    const answers: Record<string, unknown> = {
+-        '/3/search/movie': { results: [movie] },
+-        '/3/movie/603': movie,
+-        '/3/tv/7/season/1': {
+-            episodes: [{ episode_number: 1, name: 'Pilot', overview: 'Plot' }],
+-        },
+-        '/3/tv/7': {
+-            next_episode_to_air: { season_number: 3, episode_number: 7 },
+-            origin_country: ['US'],
+-        },
+-        '/3/person/10': { id: 10, name: 'New' },
+-        '/3/person/11': { id: 11, biography: 'English life' },
+-        '/3/collection/10': { id: 10, name: 'Saga', parts: [] },
+-    };
+-    jest.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+-        const answer = answers[new URL(String(input)).pathname];
+-        return answer
+-            ? Response.json(answer)
+-            : new Response('', { status: 404 });
+-    });
+-    const french = { ...runtime, language: () => 'fr-FR' };
+-    const api = new TmdbApiClient();
+-    const cache = new TmdbMemoryCache();
+-    await cache.set({
+-        mediaType: 'person',
+-        lookupKey: 'person:11',
+-        language: 'fr-FR',
+-        tmdbId: 11,
+-        payload: JSON.stringify({ id: 11, name: 'Kept', biography: '' }),
+-    });
+-    const written: string[] = [];
+-    jest.spyOn(cache, 'set').mockImplementation((entry: TmdbCacheEntry) => {
+-        written.push(entry.lookupKey);
+-        return new Promise<void>(() => undefined);
+-    });
+-
+-    // A dead provider number, then the title search, then the film's page.
+-    const found = await new TmdbMetadataClient(
+-        runtime,
+-        api,
+-        cache,
+-        new TmdbIdResolver(runtime, api, cache)
+-    ).enrichMovie({ tmdbId: 404404, title: 'The Matrix', year: 1999 });
+-    expect(found?.id).toBe(603);
+-    expect(written).toHaveLength(3);
+-    const seasons = new TmdbSeasonClient(runtime, api, cache);
+-    const season = await seasons.getSeason(7, 1);
+-    expect(season?.episodes?.[0].name).toBe('Pilot');
+-    const people = new TmdbPersonClient(french, api, cache);
+-    expect((await people.getPersonDetails(10))?.name).toBe('New');
+-    const filled = await people.getPersonDetails(11);
+-    expect(filled?.biography).toBe('English life');
+-    const sagas = new TmdbCollectionClient(runtime, api, cache);
+-    expect((await sagas.getCollection({ id: 10 }))?.name).toBe('Saga');
+-    const dates = new TmdbAiringClient(runtime, api, cache);
+-    expect((await dates.getAiring(7))?.country).toBe('US');
+-    expect(written).toHaveLength(8);
+-});
+ it('keeps a bounded LRU cache with language/type separation and expiry', async () => {
+     const cache = new TmdbMemoryCache(2);
+     const entry = {
+diff --git a/libs/shared/tmdb/src/lib/tmdb-collection-client.ts b/libs/shared/tmdb/src/lib/tmdb-collection-client.ts
+index 2982f6fd..0b257884 100644
+--- a/libs/shared/tmdb/src/lib/tmdb-collection-client.ts
++++ b/libs/shared/tmdb/src/lib/tmdb-collection-client.ts
+@@ -1,9 +1,5 @@
+ import { TmdbApiClient } from './tmdb-api-client';
+-import {
+-    keepTmdbRow,
+-    TmdbClientCache,
+-    TmdbClientRuntime,
+-} from './tmdb-client-contracts';
++import { TmdbClientCache, TmdbClientRuntime } from './tmdb-client-contracts';
+ import { readTmdbCollection, TmdbCollection } from './tmdb-collection';
+ import type { TmdbCollectionRef } from './tmdb.types';
+ 
+@@ -58,13 +54,15 @@ export class TmdbCollectionClient {
+                 ),
+                 ref?.name
+             );
+-            keepTmdbRow(this.cache, {
+-                mediaType: 'movie',
+-                lookupKey,
+-                language,
+-                tmdbId: id,
+-                payload: JSON.stringify(collection),
+-            });
++            await this.cache
++                .set({
++                    mediaType: 'movie',
++                    lookupKey,
++                    language,
++                    tmdbId: id,
++                    payload: JSON.stringify(collection),
++                })
++                .catch(() => undefined);
+             return collection;
+         } catch {
+             this.report('TMDB collection lookup failed.');
+diff --git a/libs/shared/tmdb/src/lib/tmdb-id-resolver.ts b/libs/shared/tmdb/src/lib/tmdb-id-resolver.ts
+index 2498f8a8..d4bdab18 100644
+--- a/libs/shared/tmdb/src/lib/tmdb-id-resolver.ts
++++ b/libs/shared/tmdb/src/lib/tmdb-id-resolver.ts
+@@ -6,11 +6,7 @@ import {
+     TmdbMediaType,
+ } from '@iptvnator/shared/interfaces';
+ import { TmdbApiClient } from './tmdb-api-client';
+-import {
+-    keepTmdbRow,
+-    TmdbClientCache,
+-    TmdbClientRuntime,
+-} from './tmdb-client-contracts';
++import { TmdbClientCache, TmdbClientRuntime } from './tmdb-client-contracts';
+ import {
+     TMDB_MATCH_CACHE_TTL_MS,
+     TMDB_NEGATIVE_MATCH_CACHE_TTL_MS,
+@@ -289,7 +285,7 @@ export class TmdbIdResolver {
+         const wanted = { title: variant.normalized, year };
+         const match = pickConfidentMatch(results, wanted, mediaType);
+ 
+-        keepTmdbRow(this.cache, {
++        await this.cache.set({
+             mediaType,
+             lookupKey,
+             language,
+@@ -306,7 +302,7 @@ export class TmdbIdResolver {
+             mediaType
+         );
+         if (settled) {
+-            keepTmdbRow(this.cache, {
++            await this.cache.set({
+                 mediaType,
+                 lookupKey: sheetKey,
+                 language,
+@@ -356,7 +352,7 @@ export class TmdbIdResolver {
+         tmdbId: number
+     ): Promise<void> {
+         const { buildBadProviderIdLookupKey } = await loadTmdbMatcher();
+-        keepTmdbRow(this.cache, {
++        await this.cache.set({
+             mediaType,
+             lookupKey: buildBadProviderIdLookupKey(tmdbId),
+             language: BAD_ID_CACHE_LANGUAGE,
+diff --git a/libs/shared/tmdb/src/lib/tmdb-metadata-client.ts b/libs/shared/tmdb/src/lib/tmdb-metadata-client.ts
+index a89fb80d..f7ed9d09 100644
+--- a/libs/shared/tmdb/src/lib/tmdb-metadata-client.ts
++++ b/libs/shared/tmdb/src/lib/tmdb-metadata-client.ts
+@@ -4,11 +4,7 @@ import {
+     TmdbMediaType,
+ } from '@iptvnator/shared/interfaces';
+ import { TmdbApiClient, isTmdbNotFound } from './tmdb-api-client';
+-import {
+-    keepTmdbRow,
+-    TmdbClientCache,
+-    TmdbClientRuntime,
+-} from './tmdb-client-contracts';
++import { TmdbClientCache, TmdbClientRuntime } from './tmdb-client-contracts';
+ import { trimDetailsForCache } from './tmdb-cache-payload';
+ import { TMDB_DETAILS_CACHE_TTL_MS } from './tmdb-config';
+ 
+@@ -411,7 +407,7 @@ export class TmdbMetadataClient {
+             throw error;
+         }
+ 
+-        keepTmdbRow(this.cache, {
++        await this.cache.set({
+             mediaType,
+             lookupKey,
+             language,
+diff --git a/libs/shared/tmdb/src/lib/tmdb-namesakes.fiche.spec.ts b/libs/shared/tmdb/src/lib/tmdb-namesakes.fiche.spec.ts
+index b7e13505..ed0c9b51 100644
+--- a/libs/shared/tmdb/src/lib/tmdb-namesakes.fiche.spec.ts
++++ b/libs/shared/tmdb/src/lib/tmdb-namesakes.fiche.spec.ts
+@@ -116,13 +116,7 @@ function sheetClient(
+ }
+ 
+ it('takes the namesake whose director and length the provider sheet states, and keeps the verdict', async () => {
+-    const { metadata, paths, filesAsked, cache } = sheetClient();
+-    // The rows are kept, and none is waited for: the base never says so.
+-    const keep = cache.set.bind(cache);
+-    jest.spyOn(cache, 'set').mockImplementation((entry) => {
+-        void keep(entry);
+-        return new Promise<void>(() => undefined);
+-    });
++    const { metadata, paths, filesAsked } = sheetClient();
+     const sheet = {
+         ...QUERY,
+         providerSheet: { director: 'Christopher Nolan', duration: '02:52:00' },
+diff --git a/libs/shared/tmdb/src/lib/tmdb-person-client.ts b/libs/shared/tmdb/src/lib/tmdb-person-client.ts
+index 86a14909..0c925291 100644
+--- a/libs/shared/tmdb/src/lib/tmdb-person-client.ts
++++ b/libs/shared/tmdb/src/lib/tmdb-person-client.ts
+@@ -1,9 +1,5 @@
+ import { TmdbApiClient } from './tmdb-api-client';
+-import {
+-    keepTmdbRow,
+-    TmdbClientCache,
+-    TmdbClientRuntime,
+-} from './tmdb-client-contracts';
++import { TmdbClientCache, TmdbClientRuntime } from './tmdb-client-contracts';
+ import { TMDB_DETAILS_CACHE_TTL_MS } from './tmdb-config';
+ import { TmdbPersonWithBiography } from './tmdb-person';
+ import { TmdbPersonDetails } from './tmdb.types';
+@@ -82,7 +78,7 @@ export class TmdbPersonClient {
+         try {
+             const lookupKey = `person:${personId}`;
+             const remember = (person: TmdbPersonWithBiography) =>
+-                keepTmdbRow(this.cache, {
++                this.cache.set({
+                     mediaType: 'person',
+                     lookupKey,
+                     language,
+@@ -103,9 +99,12 @@ export class TmdbPersonClient {
+                     /* Refetch corrupt cache rows. */
+                 }
+                 if (kept) {
+-                    // A row kept before the fallback existed is filled once.
++                    // A row kept before the fallback existed is filled once;
++                    // keeping it may fail, the person read is shown anyway.
+                     const filled = await this.fillBiography(kept, language);
+-                    if (filled !== kept) remember(filled);
++                    if (filled !== kept) {
++                        await remember(filled).catch(() => undefined);
++                    }
+                     return filled;
+                 }
+             }
+@@ -117,7 +116,7 @@ export class TmdbPersonClient {
+                 ),
+                 language
+             );
+-            remember(person);
++            await remember(person);
+             return person;
+         } catch {
+             this.report('TMDB person enrichment failed.');
+diff --git a/libs/shared/tmdb/src/lib/tmdb-season-client.ts b/libs/shared/tmdb/src/lib/tmdb-season-client.ts
+index 35ba46de..0bbe9037 100644
+--- a/libs/shared/tmdb/src/lib/tmdb-season-client.ts
++++ b/libs/shared/tmdb/src/lib/tmdb-season-client.ts
+@@ -1,10 +1,6 @@
+ import { loadTmdbMatcher } from './tmdb-matcher-loader';
+ import { TmdbApiClient } from './tmdb-api-client';
+-import {
+-    keepTmdbRow,
+-    TmdbClientCache,
+-    TmdbClientRuntime,
+-} from './tmdb-client-contracts';
++import { TmdbClientCache, TmdbClientRuntime } from './tmdb-client-contracts';
+ import { TMDB_DETAILS_CACHE_TTL_MS } from './tmdb-config';
+ import {
+     fillSeasonFromFallback,
+@@ -143,7 +139,7 @@ export class TmdbSeasonClient {
+                 language,
+                 this.runtime.apiKey()
+             );
+-            keepTmdbRow(this.cache, {
++            await this.cache.set({
+                 mediaType: 'tv',
+                 lookupKey,
+                 language,
+diff --git a/libs/ui/components/src/lib/season-container/season-container.component.spec.ts b/libs/ui/components/src/lib/season-container/season-container.component.spec.ts
+index b936f346..63bc36df 100644
+--- a/libs/ui/components/src/lib/season-container/season-container.component.spec.ts
++++ b/libs/ui/components/src/lib/season-container/season-container.component.spec.ts
+@@ -39,7 +39,6 @@ interface DownloadsServiceStub {
+     readonly loadDownloads: jest.MockedFunction<
+         DownloadsService['loadDownloads']
+     >;
+-    readonly isResuming: jest.MockedFunction<DownloadsService['isResuming']>;
+     readonly resumeDownload: jest.MockedFunction<
+         DownloadsService['resumeDownload']
+     >;
+@@ -204,7 +203,6 @@ describe('SeasonContainerComponent', () => {
+             downloads: signal<DownloadItem[]>([]),
+             startDownload: jest.fn().mockResolvedValue({ success: true }),
+             loadDownloads: jest.fn().mockResolvedValue(undefined),
+-            isResuming: jest.fn().mockReturnValue(false),
+             resumeDownload: jest.fn().mockResolvedValue({ success: true }),
+             playDownload: jest.fn().mockResolvedValue({ success: true }),
+         };
+@@ -994,29 +992,10 @@ describe('SeasonContainerComponent', () => {
+         episodeAction(102).click();
+         await fixture.whenStable();
+ 
+-        // Pressed, the engine not heard yet: on its way, pressed once only.
+-        downloadsServiceStub.isResuming.mockImplementation((id) => id === 71);
+-        downloadsServiceStub.downloads.update((rows) => [...rows]);
+-        fixture.detectChanges();
+-        expect(episodeAction(101).disabled).toBe(true);
+         expect(downloadsServiceStub.resumeDownload).toHaveBeenCalledWith(71);
+         expect(downloadsServiceStub.playDownload).toHaveBeenCalledWith(
+             '/authorized/downloads/local.mp4'
+         );
+-
+-        // Refused: « Reprendre » is there again, and it is said.
+-        expect(snackBarOpen).not.toHaveBeenCalled();
+-        downloadsServiceStub.isResuming.mockImplementation(() => false);
+-        downloadsServiceStub.resumeDownload.mockResolvedValue({
+-            success: false,
+-        });
+-        downloadsServiceStub.downloads.update((rows) => [...rows]);
+-        fixture.detectChanges();
+-        episodeAction(101).click();
+-        await fixture.whenStable();
+-        expect(snackBarOpen).toHaveBeenCalledWith('Action failed', undefined, {
+-            duration: 5000,
+-        });
+     });
+ 
+     it('dispatches one submission for rapid duplicate episode clicks without success feedback', async () => {
+diff --git a/libs/ui/components/src/lib/season-container/season-download-presenter.ts b/libs/ui/components/src/lib/season-container/season-download-presenter.ts
+index 80a9cf71..6dbc5c31 100644
+--- a/libs/ui/components/src/lib/season-container/season-download-presenter.ts
++++ b/libs/ui/components/src/lib/season-container/season-download-presenter.ts
+@@ -334,10 +334,7 @@ export class SeasonDownloadPresenter {
+             Number.isSafeInteger(download.id) &&
+             download.id > 0
+         ) {
+-            const { success } = await this.downloadsService.resumeDownload(
+-                download.id
+-            );
+-            if (!success) this.notify('DOWNLOADS.ACTION_FAILED');
++            await this.downloadsService.resumeDownload(download.id);
+         }
+     }
+ 
+@@ -376,10 +373,7 @@ export class SeasonDownloadPresenter {
+             return EPISODE_DOWNLOAD_STATES.pending;
+         }
+         if (download?.status === 'paused') {
+-            // Pressed: on its way, before the engine has answered.
+-            return this.downloadsService.isResuming(download.id)
+-                ? EPISODE_DOWNLOAD_STATES.pending
+-                : EPISODE_DOWNLOAD_STATES.resume;
++            return EPISODE_DOWNLOAD_STATES.resume;
+         }
+         if (download?.status === 'completed') {
+             if (
+diff --git a/libs/workspace/shell/feature/src/lib/workspace-shell/components/aurora-loading-screen/aurora-loading-screen.component.html b/libs/workspace/shell/feature/src/lib/workspace-shell/components/aurora-loading-screen/aurora-loading-screen.component.html
+index 1092a32d..bec4cc3b 100644
+--- a/libs/workspace/shell/feature/src/lib/workspace-shell/components/aurora-loading-screen/aurora-loading-screen.component.html
++++ b/libs/workspace/shell/feature/src/lib/workspace-shell/components/aurora-loading-screen/aurora-loading-screen.component.html
+@@ -131,7 +131,7 @@
+                             | translate
+                     }}
+                 </p>
+-                @if (canCancel() || cancelling()) {
++                @if (canCancel()) {
+                     <button
+                         class="aurora-loading__cancel"
+                         type="button"
+diff --git a/libs/workspace/shell/feature/src/lib/workspace-shell/components/aurora-loading-screen/aurora-loading-screen.component.spec.ts b/libs/workspace/shell/feature/src/lib/workspace-shell/components/aurora-loading-screen/aurora-loading-screen.component.spec.ts
+index ea2d2834..4c9c365d 100644
+--- a/libs/workspace/shell/feature/src/lib/workspace-shell/components/aurora-loading-screen/aurora-loading-screen.component.spec.ts
++++ b/libs/workspace/shell/feature/src/lib/workspace-shell/components/aurora-loading-screen/aurora-loading-screen.component.spec.ts
+@@ -326,7 +326,7 @@ describe('AuroraLoadingScreenComponent', () => {
+         );
+     });
+ 
+-    it('offers to stop the sync only while it can be stopped, then says it is stopping', () => {
++    it('offers to stop the sync only while it can be stopped', () => {
+         render();
+         expect(el('.aurora-loading__cancel')).toBeNull();
+ 
+@@ -337,18 +337,6 @@ describe('AuroraLoadingScreenComponent', () => {
+         cancel.click();
+         expect(service.cancelXtreamImport).toHaveBeenCalledTimes(1);
+ 
+-        // The service's two answers to that click: no session to stop any
+-        // more, and one stopping (5-LANCEMENT-ARRET-DIT-AU-CLIC-F4: the row
+-        // went away without a word).
+-        service.canCancelXtreamImport.set(false);
+-        service.isCancellingXtreamImport.set(true);
+-        fixture.detectChanges();
+-        const stopping = el('.aurora-loading__cancel') as HTMLButtonElement;
+-        expect(stopping?.textContent?.trim()).toBe(
+-            'Arrêt de la synchronisation…'
+-        );
+-        expect(stopping?.disabled).toBe(true);
+-
+         service.isAuroraLoadingReady.set(true);
+         fixture.detectChanges();
+         expect(el('.aurora-loading__cancel')).toBeNull();
