@@ -1,0 +1,13 @@
+diff --git a/libs/ui/epg/src/lib/epg-timeline/epg-timeline-track.component.scss b/libs/ui/epg/src/lib/epg-timeline/epg-timeline-track.component.scss
+index 633b6aad0..562e6fb6f 100644
+--- a/libs/ui/epg/src/lib/epg-timeline/epg-timeline-track.component.scss
++++ b/libs/ui/epg/src/lib/epg-timeline/epg-timeline-track.component.scss
+@@ -214,7 +214,7 @@ $group-gap: 2px;
+     // One line, whole: an end that does not fit wraps under it, out of sight
+     // (22 Dec 2026: « 13:00 – 13:4 »); the tooltip has both hours. No width to
+     // count with: DM Sans has no tabular digits, they take 50 to 80px.
+-    height: $clock-line;
++    white-space: nowrap;
+     overflow: hidden;
+     line-height: $clock-line;
+ }

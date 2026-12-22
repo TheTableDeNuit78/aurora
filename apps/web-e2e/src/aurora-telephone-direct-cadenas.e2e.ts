@@ -235,12 +235,18 @@ test.describe('@telephone le cadenas du lecteur du Direct au téléphone', () =>
                         ),
                     testId
                 );
-            expect(await dansLePleinEcran('live-player-lock')).toBe(true);
+            // L'app y pose le cadenas à « fullscreenchange », qui part après
+            // que `fullscreenElement` a changé : on l'attend.
+            await expect
+                .poll(() => dansLePleinEcran('live-player-lock'))
+                .toBe(true);
             await expect(cadenas(page)).toHaveCount(1);
 
             await toucherEnHaut(page, cadenas(page));
             await expect(lecteur(page)).toHaveClass(/player-shell--locked/);
-            expect(await dansLePleinEcran('live-player-lock-layer')).toBe(true);
+            await expect
+                .poll(() => dansLePleinEcran('live-player-lock-layer'))
+                .toBe(true);
             await expect(couche(page)).toHaveCount(1);
             await expect(
                 lecteur(page).locator('button').filter({ visible: true })

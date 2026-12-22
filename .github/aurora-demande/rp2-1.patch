@@ -1,0 +1,13 @@
+diff --git a/libs/ui/playback/src/lib/portal-inline-player/inline-player-fullscreen.ts b/libs/ui/playback/src/lib/portal-inline-player/inline-player-fullscreen.ts
+index c8bdf5f39..ff71e79c8 100644
+--- a/libs/ui/playback/src/lib/portal-inline-player/inline-player-fullscreen.ts
++++ b/libs/ui/playback/src/lib/portal-inline-player/inline-player-fullscreen.ts
+@@ -66,7 +66,7 @@ export class InlinePlayerFullscreen {
+ 
+     constructor(private readonly parts: InlinePlayerFullscreenParts) {
+         this.read();
+-        this.document.addEventListener('fullscreenchange', this.read);
++        this.document.addEventListener('fullscreenchange', () => (this.document.fullscreenElement ? void setTimeout(this.read, 300) : this.read()));
+         effect((onCleanup) => {
+             const host = this.host();
+             const template = this.parts.template();

@@ -1,0 +1,13 @@
+diff --git a/libs/ui/playback/src/lib/live-player-phone/live-player-phone-chrome.component.html b/libs/ui/playback/src/lib/live-player-phone/live-player-phone-chrome.component.html
+index 8093cc732..216b476a9 100644
+--- a/libs/ui/playback/src/lib/live-player-phone/live-player-phone-chrome.component.html
++++ b/libs/ui/playback/src/lib/live-player-phone/live-player-phone-chrome.component.html
+@@ -142,7 +142,7 @@
+         [class.player-shell__fullscreen-lock--locked]="player.lock.locked()"
+     >
+         @if (player.lock.locked()) {
+-            <ng-container [ngTemplateOutlet]="lockLayer" />
++            <!-- rien -->
+         } @else if (player.lock.available()) {
+             <div
+                 class="player-shell__fullscreen-top"

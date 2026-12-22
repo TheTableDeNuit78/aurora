@@ -1,0 +1,88 @@
+{
+ "source": "a614171dabb1f7d1560701d9f68a78bf836c102c",
+ "lots": [],
+ "verts": [
+  {
+   "e2e": "apps/web-e2e/src/aurora-telephone-direct-cadenas.e2e.ts",
+   "sorte": "web",
+   "telephone": false
+  },
+  {
+   "e2e": "apps/web-e2e/src/xtream-provider-epg.e2e.ts",
+   "sorte": "web",
+   "telephone": false
+  }
+ ],
+ "fausses": [
+  {
+   "id": "rp1-0",
+   "e2e": "apps/web-e2e/src/xtream-provider-epg.e2e.ts",
+   "sorte": "web",
+   "telephone": false,
+   "nom": "frise : l'heure de fin rognée à droite dans une case trop étroite",
+   "lieu": {
+    "fichier": "apps/web-e2e/src/xtream-provider-epg.e2e.ts",
+    "de": 560,
+    "a": 577
+   }
+  },
+  {
+   "id": "rp2-0",
+   "e2e": "apps/web-e2e/src/aurora-telephone-direct-cadenas.e2e.ts",
+   "sorte": "web",
+   "telephone": false,
+   "nom": "cadenas-cause : le plein écran su 300 ms plus tard, l’essai lit une seule fois",
+   "lieu": {
+    "fichier": "apps/web-e2e/src/aurora-telephone-direct-cadenas.e2e.ts",
+    "de": 230,
+    "a": 243
+   }
+  },
+  {
+   "id": "rp2-1",
+   "e2e": "apps/web-e2e/src/aurora-telephone-direct-cadenas.e2e.ts",
+   "sorte": "web",
+   "telephone": false,
+   "nom": "cadenas-témoin (doit PASSER) : le même retard, l’essai attend",
+   "lieu": {
+    "fichier": "apps/web-e2e/src/aurora-telephone-direct-cadenas.e2e.ts",
+    "de": 230,
+    "a": 243
+   }
+  },
+  {
+   "id": "rp2-2",
+   "e2e": "apps/web-e2e/src/aurora-telephone-direct-cadenas.e2e.ts",
+   "sorte": "web",
+   "telephone": false,
+   "nom": "cadenas-fausse : jamais posé dans le plein écran",
+   "lieu": {
+    "fichier": "apps/web-e2e/src/aurora-telephone-direct-cadenas.e2e.ts",
+    "de": 230,
+    "a": 243
+   }
+  },
+  {
+   "id": "rp2-3",
+   "e2e": "apps/web-e2e/src/aurora-telephone-direct-cadenas.e2e.ts",
+   "sorte": "web",
+   "telephone": false,
+   "nom": "couche-fausse : verrouillé en plein écran, sans la couche",
+   "lieu": {
+    "fichier": "apps/web-e2e/src/aurora-telephone-direct-cadenas.e2e.ts",
+    "de": 230,
+    "a": 250
+   }
+  }
+ ],
+ "tours": [
+  {
+   "e2e": "apps/web-e2e/src/aurora-telephone-direct-cadenas.e2e.ts",
+   "sorte": "web",
+   "telephone": false,
+   "ligne": 142,
+   "fois": 20,
+   "workers": 2
+  }
+ ]
+}
