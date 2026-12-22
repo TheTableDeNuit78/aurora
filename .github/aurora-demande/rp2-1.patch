@@ -1,0 +1,13 @@
+diff --git a/apps/web/src/startup-failure.ts b/apps/web/src/startup-failure.ts
+index e56dcba83..318965855 100644
+--- a/apps/web/src/startup-failure.ts
++++ b/apps/web/src/startup-failure.ts
+@@ -207,7 +207,7 @@ export function showStartupFailure(
+     const cause = element(doc, 'p', {
+         id: `${STARTUP_FAILURE_ID}-cause`,
+         className: 'cause',
+-        textContent: startupFailureCause(error),
++        textContent: '',
+     });
+     cause.dataset['testId'] = `${STARTUP_FAILURE_ID}-cause`;
+     const hint = element(doc, 'p', {

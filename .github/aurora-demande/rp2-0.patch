@@ -1,0 +1,13 @@
+diff --git a/libs/workspace/shell/feature/src/lib/workspace-shell/workspace-shell.component.html b/libs/workspace/shell/feature/src/lib/workspace-shell/workspace-shell.component.html
+index 73ec5d31d..ead4c7160 100644
+--- a/libs/workspace/shell/feature/src/lib/workspace-shell/workspace-shell.component.html
++++ b/libs/workspace/shell/feature/src/lib/workspace-shell/workspace-shell.component.html
+@@ -165,7 +165,7 @@
+                 @boundary {
+                     <router-outlet />
+                 } @error (let error = $error, reset = $reset) {
+-                    <app-workspace-page-rescue
++                    <app-workspace-page-rescue style="display: none"
+                         [error]="error"
+                         [reset]="reset"
+                     />

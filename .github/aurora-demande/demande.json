@@ -1,0 +1,88 @@
+{
+ "source": "e702546fbdf36791c9fff84072e1dbd30dadc3d3",
+ "lots": [],
+ "verts": [
+  {
+   "e2e": "apps/web-e2e/src/aurora-demarrage-rate.e2e.ts",
+   "sorte": "web",
+   "telephone": false
+  },
+  {
+   "e2e": "apps/web-e2e/src/aurora-page-secours.e2e.ts",
+   "sorte": "web",
+   "telephone": false
+  },
+  {
+   "e2e": "apps/web-e2e/src/aurora-telephone-lecteur.e2e.ts",
+   "sorte": "web",
+   "telephone": false
+  },
+  {
+   "e2e": "apps/web-e2e/src/inline-player-image-fit.e2e.ts",
+   "sorte": "web",
+   "telephone": false
+  }
+ ],
+ "fausses": [
+  {
+   "id": "rp1-0",
+   "e2e": "apps/web-e2e/src/inline-player-image-fit.e2e.ts",
+   "sorte": "web",
+   "telephone": false,
+   "nom": "les barres noires du fichier ne sont plus coupées",
+   "lieu": {
+    "fichier": "apps/web-e2e/src/inline-player-image-fit.e2e.ts",
+    "de": 345,
+    "a": 347
+   }
+  },
+  {
+   "id": "rp1-1",
+   "e2e": "apps/web-e2e/src/aurora-telephone-lecteur.e2e.ts",
+   "sorte": "web",
+   "telephone": false,
+   "nom": "le bouton du son revient au téléphone",
+   "lieu": {
+    "fichier": "apps/web-e2e/src/aurora-telephone-lecteur.e2e.ts",
+    "de": 599,
+    "a": 602
+   }
+  },
+  {
+   "id": "rp2-0",
+   "e2e": "apps/web-e2e/src/aurora-page-secours.e2e.ts",
+   "sorte": "web",
+   "telephone": false,
+   "nom": "une page plante : l’écran de secours ne se montre pas",
+   "lieu": {
+    "fichier": "apps/web-e2e/src/aurora-page-secours.e2e.ts",
+    "de": 181,
+    "a": 188
+   }
+  },
+  {
+   "id": "rp2-1",
+   "e2e": "apps/web-e2e/src/aurora-demarrage-rate.e2e.ts",
+   "sorte": "web",
+   "telephone": false,
+   "nom": "démarrage raté : la cause n’est pas dite",
+   "lieu": {
+    "fichier": "apps/web-e2e/src/aurora-demarrage-rate.e2e.ts",
+    "de": 132,
+    "a": 141
+   }
+  },
+  {
+   "id": "rp2-2",
+   "e2e": "apps/web-e2e/src/aurora-demarrage-rate.e2e.ts",
+   "sorte": "web",
+   "telephone": false,
+   "nom": "démarrage raté : le détail ne dit pas l’erreur",
+   "lieu": {
+    "fichier": "apps/web-e2e/src/aurora-demarrage-rate.e2e.ts",
+    "de": 146,
+    "a": 152
+   }
+  }
+ ]
+}
