@@ -1,0 +1,12 @@
+diff --git a/libs/services/src/lib/downloads.service.ts b/libs/services/src/lib/downloads.service.ts
+index c723b81..a767b95 100644
+--- a/libs/services/src/lib/downloads.service.ts
++++ b/libs/services/src/lib/downloads.service.ts
+@@ -362,6 +362,7 @@ export class DownloadsService implements OnDestroy {
+         }
+ 
+         try {
++            await Promise.resolve();
+             const folder =
+                 await window.electron.downloadsSelectFolder(defaultPath);
+             if (folder) {

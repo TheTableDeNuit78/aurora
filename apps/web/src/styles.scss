@@ -147,14 +147,8 @@
 // Native UI (scrollbars, form controls, popups) must follow the app theme,
 // not the OS preference. Chromium colors unstyled/native scrollbars from the
 // element's color-scheme, so declare it explicitly for both themes.
-// `-webkit-tap-highlight-color`: Chrome on Android flashes a blue rectangle,
-// square corners and all, over whatever a finger touches; the phone's mock-ups
-// cut it for the whole page (`maquettes/appareils.css`). It inherits and
-// Chromium's own sheet never sets it back: once here, never in a component.
-// Guarded by `styles.phone-scrollbar.spec.ts`.
 html {
     color-scheme: light;
-    -webkit-tap-highlight-color: transparent;
 }
 
 // The root scroller (html) sits outside body.dark-theme, so flip it via

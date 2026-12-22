@@ -4,6 +4,7 @@ import {
     removePartialFile,
 } from './download-file-finalize';
 import { cleanupStoredCatchupPartial } from './download-catchup-removal';
+import { DiskWriteError } from './download-disk-write';
 import { promoteCatchupDownload } from './download-catchup-completion';
 import { recoverCatchupCompletion } from './download-catchup-finalize';
 import { writeSubtitlesAfterFilm } from './download-subtitles-store';
@@ -25,8 +26,10 @@ import type {
 import {
     describeError,
     InterruptedTransferError,
+    RefusedTransferError,
     TruncatedTransferError,
 } from './download-transfer';
+import { describeFailure } from './download-transfer-errors';
 
 /**
  * Persistence for a failed startDownload() attempt, after its cancel/pause
@@ -40,20 +43,23 @@ export async function handleDownloadFailure(
     reservation: ReservedPartialDownloadFile | undefined,
     error: unknown
 ): Promise<void> {
-    if (
-        (error instanceof TruncatedTransferError ||
-            error instanceof InterruptedTransferError) &&
-        reservation
-    ) {
+    const retained =
+        error instanceof TruncatedTransferError ||
+        error instanceof InterruptedTransferError ||
+        error instanceof RefusedTransferError ||
+        error instanceof DiskWriteError
+            ? error.progress
+            : null;
+    if (retained && reservation) {
         // The recoverable partial is retained so a retry can continue the
         // transfer via Range instead of starting over.
         await persistCompletedPartialFailure(
             db,
             task,
             {
-                bytesDownloaded: error.progress.bytesDownloaded,
+                bytesDownloaded: retained.bytesDownloaded,
                 filePath: reservation.path,
-                totalBytes: error.progress.totalBytes,
+                totalBytes: retained.totalBytes,
             },
             error
         );
@@ -105,7 +111,7 @@ export async function handleDownloadFailure(
     await db
         .update(schema.downloads)
         .set({
-            errorMessage: describeError(error),
+            errorMessage: describeFailure(error),
             filePath:
                 task.catchup &&
                 !removed &&

@@ -254,7 +254,8 @@ describe('Comptes on a phone held upright: the buttons', () => {
         const fixture = TestBed.createComponent(AccountPosterComponent);
         const all: Record<string, unknown> = {
             account: account('salon', 'Salon'),
-            canPrepare: true,
+            // As on a phone: only the PC's app re-imports a catalogue.
+            canPrepare: false,
             cleanCount: 2,
             ...inputs,
         };
@@ -277,7 +278,7 @@ describe('Comptes on a phone held upright: the buttons', () => {
         'account-clean',
     ];
 
-    it('through the PC: the four buttons give way to the note; Préparer stays', () => {
+    it('through the PC: the four buttons give way to the note, and no Préparer', () => {
         holdPhone(true);
         const query = queryIn(render());
         expect(query('[data-test-id="account-edit"]')).toBeNull();
@@ -288,7 +289,7 @@ describe('Comptes on a phone held upright: the buttons', () => {
         expect(
             query('[data-test-id="account-pc-note"]')?.textContent
         ).toContain('WORKSPACE.SOURCES.ACCOUNT.PC_NOTE');
-        expect(query('[data-test-id="account-prepare"]')).not.toBeNull();
+        expect(query('[data-test-id="account-prepare"]')).toBeNull();
         // « Les comptes de ton PC. » under the bar's title, first.
         const summary = query('[data-test-id="account-pc-summary"]');
         expect(summary?.textContent).toContain(
@@ -397,9 +398,35 @@ describe('Comptes on a phone held upright: the buttons', () => {
         holdPhone(true);
         const query = queryIn(render({ others: [account('over', 'Chalet')] }));
         expect(query('[data-test-id="account-cards"]')).not.toBeNull();
-        expect(query('.add-row__hint')).not.toBeNull();
+        // The finger's words: a phone has no click.
+        expect(query('.add-row__hint')?.textContent?.trim()).toBe(
+            'WORKSPACE.SOURCES.ACCOUNT.CARDS_HINT_PHONE'
+        );
         expect(query('[data-test-id="account-add"]')).toBeNull();
         expect(query('[data-test-id="account-clean"]')).toBeNull();
+    });
+
+    it('an empty catalogue names Préparer only where the button is, upright or turned', () => {
+        holdPhone(true);
+        const fixture = render({
+            catalogue: { movies: 0, series: 0, live: 0 },
+        });
+        const query = queryIn(fixture);
+        const box = () =>
+            query('[data-test-id="account-catalogue"]')?.textContent?.trim();
+        const button = () => query('[data-test-id="account-prepare"]');
+        const onThePc = /WORKSPACE\.SOURCES\.ACCOUNT\.CATALOGUE_EMPTY_PC$/;
+        expect(button()).toBeNull();
+        expect(box()).toMatch(onThePc);
+        turn(false);
+        fixture.detectChanges();
+        expect(button()).toBeNull();
+        expect(box()).toMatch(onThePc);
+        // The PC's app: the button, and the words that name it.
+        fixture.componentRef.setInput('canPrepare', true);
+        fixture.detectChanges();
+        expect(button()).not.toBeNull();
+        expect(box()).toMatch(/WORKSPACE\.SOURCES\.ACCOUNT\.CATALOGUE_EMPTY$/);
     });
 
     it('an account that is over keeps its card and its boxes, no bar', () => {

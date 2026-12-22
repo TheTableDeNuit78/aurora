@@ -1,74 +1,157 @@
 {
- "source": "494a84332e403536d3af8f2641a2e284b2343feb",
+ "source": "c371d15eea10fdce3f640a5447dd966bb4b150a9",
  "lots": [
-  "f3",
-  "recherche.json"
+  "f8",
+  "copier.json",
+  "telechargements.json",
+  "reessayer.json"
  ],
- "base": "e6640758efd536f17bfb628a9380efb23d287b47",
- "copie": "f3",
+ "base": "571bff7c27781e12e235769372863c5731eb4bba",
+ "copie": "f8",
  "verts": [],
  "fausses": [],
  "petits": {
   "verts": [
-   "apps/electron-backend/src/app/database/content-search-accents.sqlite.spec.ts",
-   "apps/electron-backend/src/app/database/heard-french-left-out.sqlite.spec.ts",
-   "apps/electron-backend/src/app/database/operations/content-search-performance.spec.ts"
+   "apps/web/src/app/settings/settings.component.spec.ts",
+   "libs/portal/downloads/feature/src/lib/downloads.component.spec.ts",
+   "libs/services/src/lib/downloads.service.spec.ts",
+   "libs/ui/playback/src/lib/playback-diagnostic-panel/playback-diagnostic-panel.component.spec.ts",
+   "libs/ui/playback/src/lib/portal-inline-player/portal-inline-player-phone.spec.ts"
   ],
   "fausses": [
    {
-    "id": "recherche-sans-index",
+    "id": "copier-1",
     "specs": [
-     "apps/electron-backend/src/app/database/content-search-accents.sqlite.spec.ts"
+     "libs/ui/playback/src/lib/portal-inline-player/portal-inline-player-phone.spec.ts"
     ],
-    "tombe": "keeps the titles written as typed",
-    "dit": ""
+    "tombe": "its link is copied, and said so, within the click",
+    "dit": "le lecteur n’annonce la copie qu’après une attente"
    },
    {
-    "id": "recherche-mot-compose",
+    "id": "copier-2",
     "specs": [
-     "apps/electron-backend/src/app/database/content-search-accents.sqlite.spec.ts"
+     "libs/ui/playback/src/lib/portal-inline-player/portal-inline-player-phone.spec.ts"
     ],
-    "tombe": "keeps the titles written as typed",
-    "dit": ""
+    "tombe": "its link is copied, and said so, within the click",
+    "dit": "le lecteur copie autre chose que l’adresse jouée"
    },
    {
-    "id": "recherche-sans-borne",
+    "id": "copier-3",
     "specs": [
-     "apps/electron-backend/src/app/database/content-search-accents.sqlite.spec.ts"
+     "libs/ui/playback/src/lib/playback-diagnostic-panel/playback-diagnostic-panel.component.spec.ts"
     ],
-    "tombe": "keeps the titles written as typed",
-    "dit": ""
+    "tombe": "always renders Copy URL, whose click is answered too",
+    "dit": "la carte ne dit rien de l’adresse copiée"
    },
    {
-    "id": "recherche-un-mot-perdu",
+    "id": "copier-4",
     "specs": [
-     "apps/electron-backend/src/app/database/content-search-accents.sqlite.spec.ts"
+     "libs/ui/playback/src/lib/playback-diagnostic-panel/playback-diagnostic-panel.component.spec.ts"
     ],
-    "tombe": "keeps the titles written as typed",
-    "dit": ""
+    "tombe": "always renders Copy URL, whose click is answered too",
+    "dit": "la carte dit « diagnostic copié » pour l’adresse"
    },
    {
-    "id": "recherche-ordre",
+    "id": "telechargements-1",
     "specs": [
-     "apps/electron-backend/src/app/database/content-search-accents.sqlite.spec.ts"
+     "libs/portal/downloads/feature/src/lib/downloads.component.spec.ts"
     ],
-    "tombe": "keeps the titles written as typed",
-    "dit": ""
+    "tombe": "waits for the first read of the accounts, not for a later one",
+    "dit": "la page attend de nouveau la fin de chaque relecture des comptes"
    },
    {
-    "id": "recherche-index-pas-entier",
+    "id": "telechargements-2",
     "specs": [
-     "apps/electron-backend/src/app/database/content-search-accents.sqlite.spec.ts"
+     "libs/portal/downloads/feature/src/lib/downloads.component.spec.ts"
     ],
-    "tombe": "keeps the titles written as typed",
-    "dit": ""
+    "tombe": "waits for the first read of the accounts, not for a later one",
+    "dit": "des comptes pas encore lus passent pour lus"
+   },
+   {
+    "id": "telechargements-3",
+    "specs": [
+     "libs/portal/downloads/feature/src/lib/downloads.component.spec.ts"
+    ],
+    "tombe": "opens after a failed read of the accounts",
+    "dit": "une lecture ratée laisse la page en attente"
+   },
+   {
+    "id": "telechargements-4",
+    "specs": [
+     "libs/portal/downloads/feature/src/lib/downloads.component.spec.ts"
+    ],
+    "tombe": "opens after a failed read of the accounts",
+    "dit": "une lecture ratée se dit « aucun compte »"
+   },
+   {
+    "id": "telechargements-5",
+    "specs": [
+     "libs/portal/downloads/feature/src/lib/downloads.component.spec.ts"
+    ],
+    "tombe": "keeps saying the list is empty while it reads it again",
+    "dit": "une liste vide clignote de nouveau"
+   },
+   {
+    "id": "telechargements-6",
+    "specs": [
+     "libs/portal/downloads/feature/src/lib/downloads.component.spec.ts"
+    ],
+    "tombe": "keeps saying the list is empty while it reads it again",
+    "dit": "une liste ratée se dit vide"
+   },
+   {
+    "id": "telechargements-7",
+    "specs": [
+     "libs/portal/downloads/feature/src/lib/downloads.component.spec.ts"
+    ],
+    "tombe": "shows its rows at once with the accounts the app holds",
+    "dit": "la page redemande les comptes à la base"
+   },
+   {
+    "id": "telechargements-8",
+    "specs": [
+     "libs/portal/downloads/feature/src/lib/downloads.component.spec.ts"
+    ],
+    "tombe": "and changes it within the click",
+    "dit": "la page attend avant de demander le dossier"
+   },
+   {
+    "id": "telechargements-9",
+    "specs": [
+     "libs/services/src/lib/downloads.service.spec.ts"
+    ],
+    "tombe": "stores a selected download folder returned by the main process",
+    "dit": "le service attend avant d’ouvrir la fenêtre du dossier"
+   },
+   {
+    "id": "reessayer-1",
+    "specs": [
+     "apps/web/src/app/settings/settings.component.spec.ts"
+    ],
+    "tombe": "asked again within the click",
+    "dit": "« Réessayer » attend avant de redemander les comptes"
+   },
+   {
+    "id": "reessayer-2",
+    "specs": [
+     "apps/web/src/app/settings/settings.component.spec.ts"
+    ],
+    "tombe": "asked again within the click",
+    "dit": "« Réessayer » ne redemande rien"
    }
   ],
   "formes": [
-   "apps/electron-backend/src/app/database/content-search-accents.sqlite.spec.ts",
-   "apps/electron-backend/src/app/database/heard-french-left-out.sqlite.spec.ts",
-   "apps/electron-backend/src/app/database/operations/content-search-performance.spec.ts",
-   "apps/electron-backend/src/app/database/operations/content.operations.ts"
+   "apps/electron-backend/src/app/database/operations/tmdb.operations.spec.ts",
+   "apps/electron-backend/src/app/database/operations/tmdb.operations.ts",
+   "apps/web/src/app/settings/settings.component.spec.ts",
+   "libs/portal/downloads/feature/src/lib/downloads.component.spec.ts",
+   "libs/portal/downloads/feature/src/lib/downloads.component.ts",
+   "libs/portal/downloads/feature/src/lib/testing/downloads-opening.cases.ts",
+   "libs/services/src/lib/downloads.service.spec.ts",
+   "libs/ui/playback/src/lib/playback-diagnostic-panel/playback-diagnostic-panel.component.html",
+   "libs/ui/playback/src/lib/playback-diagnostic-panel/playback-diagnostic-panel.component.spec.ts",
+   "libs/ui/playback/src/lib/playback-diagnostic-panel/playback-diagnostic-panel.component.ts",
+   "libs/ui/playback/src/lib/portal-inline-player/portal-inline-player-phone.spec.ts"
   ]
  }
 }

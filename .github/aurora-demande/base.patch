@@ -1,292 +1,632 @@
-diff --git a/apps/electron-backend/src/app/database/content-search-accents.sqlite.spec.ts b/apps/electron-backend/src/app/database/content-search-accents.sqlite.spec.ts
-index 16e74427..b6460fce 100644
---- a/apps/electron-backend/src/app/database/content-search-accents.sqlite.spec.ts
-+++ b/apps/electron-backend/src/app/database/content-search-accents.sqlite.spec.ts
-@@ -147,14 +147,7 @@ it('keeps the titles written as typed ahead of those found without their accents
-         }
-         hooks.upgradeContentTitleFtsTokenizer(sqlite);
-         filter.registerContentLanguageFunctions(sqlite);
--        // Every query the search sends to the titles is counted.
--        let reads = 0;
--        let ordered = 0;
--        const logQuery = (query) => {
--            if (query.includes('from "content"')) reads += 1;
--            if (query.includes('order by')) ordered += 1;
--        };
--        const db = drizzle(sqlite, { schema, logger: { logQuery } });
-+        const db = drizzle(sqlite, { schema });
-         db.insert(schema.playlists).values([{ id: 'synthetic-x', name: 'Synthetic Source', type: 'xtream' }]).run();
-         db.insert(schema.categories).values([
-             { id: 1, playlistId: 'synthetic-x', xtreamId: 101, name: 'VOD | Films', type: 'movies' },
-@@ -167,8 +160,6 @@ it('keeps the titles written as typed ahead of those found without their accents
-             { id: 1000, categoryId: 1, xtreamId: 1000, title: 'The Noel Diary', type: 'movie', added: '1700001000' },
-             { id: 1001, categoryId: 1, xtreamId: 1001, title: 'Joyeux Noel', type: 'movie', added: '1700001001' },
-             { id: 1002, categoryId: 1, xtreamId: 1002, title: 'Noelle', type: 'movie', added: '1700001002' },
--            { id: 90, categoryId: 1, xtreamId: 90, title: 'Mon Diàry', type: 'movie', added: '1700000090' },
--            { id: 1003, categoryId: 1, xtreamId: 1003, title: 'Best of A&E Stories', type: 'movie', added: '1700001003' },
-         ]).run();
-         const search = async (term) =>
-             (await content.searchContent(db, 'synthetic-x', term, ['movie'])).map((row) => row.title ?? row.name);
-@@ -176,43 +167,27 @@ it('keeps the titles written as typed ahead of those found without their accents
-         filter.setFrenchContentOnlyFilter(true);
-         const on = await search('noel');
-         filter.setFrenchContentOnlyFilter(false);
--        const counted = async (term) => {
--            reads = ordered = 0;
--            const titles = await search(term);
--            return { titles, reads, ordered };
--        };
--        const precise = await counted('diary');
--        const many = await counted('noel');
--        const joined = await search('a&e stories');
--        // A word of more titles than the index pass reads (2 500).
--        sqlite.exec("WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 2501) INSERT INTO content (id, category_id, xtream_id, title, type, added) SELECT 5000 + i, 1, 5000 + i, 'Crowded ' || i, 'movie', '1700005000' FROM n");
--        const crowded = await counted('crowded');
--        const nothing = await counted('crowded diary');
--        // The index as an open that could not rebuild it leaves it: the plain table, empty.
--        sqlite.exec("DROP TABLE content_title_fts; CREATE VIRTUAL TABLE content_title_fts USING fts5(title, content='content', content_rowid='id', tokenize='trigram')");
--        const unbuilt = await search('diary');
--        console.log(JSON.stringify({ off, on, precise, many, joined, crowded, nothing, unbuilt }));
-+        console.log(JSON.stringify({ off, on }));
-         sqlite.close();
-     `;
--    const { off, on, precise, many, joined, crowded, nothing, unbuilt } =
--        JSON.parse(
--            execFileSync(
--                createRequire(__filename)('electron'),
--                ['--import', 'tsx', '--eval', script],
--                {
--                    cwd: process.cwd(),
--                    encoding: 'utf8',
--                    env: {
--                        ...process.env,
--                        ELECTRON_RUN_AS_NODE: '1',
--                        TSX_TSCONFIG_PATH: resolve(
--                            process.cwd(),
--                            'tsconfig.base.json'
--                        ),
--                    },
--                }
--            )
--        );
-+    const { off, on } = JSON.parse(
-+        execFileSync(
-+            createRequire(__filename)('electron'),
-+            ['--import', 'tsx', '--eval', script],
-+            {
-+                cwd: process.cwd(),
-+                encoding: 'utf8',
-+                env: {
-+                    ...process.env,
-+                    ELECTRON_RUN_AS_NODE: '1',
-+                    TSX_TSCONFIG_PATH: resolve(
-+                        process.cwd(),
-+                        'tsconfig.base.json'
-+                    ),
-+                },
-+            }
-+        )
-+    );
-     const asTyped = ['Joyeux Noel', 'Noelle', 'The Noel Diary'];
-     const accentedOnly = (titles: string[]) =>
-         titles.every((title) => /^Joyeux Noël \d+$/.test(title));
-@@ -230,26 +205,6 @@ it('keeps the titles written as typed ahead of those found without their accents
-     // Typed with its accent, its LIKE reaches both spellings, as before.
-     expect(off.accented).toHaveLength(50);
-     expect(new Set(off.accented).size).toBe(50);
--    // 5-RECHERCHE-FILTRES-F3 (22 Dec 2026): one query, through the index,
--    // instead of a read of every title and then the index — with the title
--    // written as typed still first, though it is stored last.
--    expect(precise).toEqual({
--        titles: ['The Noel Diary', 'Mon Diàry'],
--        reads: 1,
--        ordered: 1,
--    });
--    // Even when the index gives more titles than one answer holds.
--    expect(many).toEqual({ titles: off.noel, reads: 1, ordered: 1 });
--    // A joined word (« a&e »): the index does not hold all the typed pass
--    // finds, so that pass still runs.
--    expect(joined).toEqual(['Best of A&E Stories']);
--    // Too many titles to read them all: the typed pass, which stops at its
--    // places. No title in the index: none is read.
--    expect(crowded).toMatchObject({ reads: 1, ordered: 0 });
--    expect(crowded.titles).toHaveLength(50);
--    expect(nothing).toEqual({ titles: [], reads: 0, ordered: 0 });
--    // An index that is not whole is not trusted: every title is read.
--    expect(unbuilt).toEqual(['The Noel Diary']);
+diff --git a/apps/electron-backend/src/app/database/operations/tmdb.operations.spec.ts b/apps/electron-backend/src/app/database/operations/tmdb.operations.spec.ts
+index ad647329..94ded9e3 100644
+--- a/apps/electron-backend/src/app/database/operations/tmdb.operations.spec.ts
++++ b/apps/electron-backend/src/app/database/operations/tmdb.operations.spec.ts
+@@ -1,6 +1,4 @@
+ import type { TmdbCacheEntry } from '@iptvnator/shared/interfaces';
+-import type { SQL } from 'drizzle-orm';
+-import { SQLiteSyncDialect } from 'drizzle-orm/sqlite-core';
+ import type { AppDatabase } from '../database.types';
+ import {
+     clearTmdbMetadata,
+@@ -116,23 +114,17 @@ describe('tmdb.operations', () => {
+ describe('tmdb cache maintenance', () => {
+     function createStatsDb(rows: unknown[]) {
+         const all = jest.fn().mockResolvedValue(rows);
+-        const run = jest.fn().mockResolvedValue({ changes: rows.length });
++        const run = jest.fn().mockResolvedValue(undefined);
+         return { db: { all, run } as unknown as AppDatabase, all, run };
+     }
+ 
+     it('reports entry count and payload bytes', async () => {
+-        const { db, all } = createStatsDb([{ entries: 42, bytes: 123456 }]);
++        const { db } = createStatsDb([{ entries: 42, bytes: 123456 }]);
+ 
+         await expect(getTmdbCacheStats(db)).resolves.toEqual({
+             entries: 42,
+             bytes: 123456,
+         });
+-        // 5-GESTES-F1: sized without loading 155,000 payloads. A cast, or
+-        // LENGTH() on a blob, would hold the worker again.
+-        const [query] = all.mock.calls[0] as [SQL];
+-        const text = new SQLiteSyncDialect().sqlToQuery(query).sql;
+-        expect(text).toContain('SUM(OCTET_LENGTH(payload))');
+-        expect(text).not.toMatch(/CAST/i);
+     });
+ 
+     it('reports zeroes for an empty table', async () => {
+@@ -154,15 +146,13 @@ describe('tmdb cache maintenance', () => {
+         });
+     });
+ 
+-    it('deletes every row and reports how many there were, sizing none first', async () => {
+-        const { db, run, all } = createStatsDb([]);
+-        run.mockResolvedValueOnce({ changes: 7 });
++    it('deletes every row and reports how many there were', async () => {
++        const { db, run } = createStatsDb([{ entries: 7, bytes: 900 }]);
+ 
+         await expect(clearTmdbMetadata(db)).resolves.toEqual({
+             success: true,
+             deleted: 7,
+         });
+         expect(run).toHaveBeenCalledTimes(1);
+-        expect(all).not.toHaveBeenCalled();
+     });
  });
- 
- // 3R-RECHERCHE-PC-OE-I-SANS-POINT-F5 (window 5, 12 Dec 2026; Hugo, 9 Dec:
-diff --git a/apps/electron-backend/src/app/database/heard-french-left-out.sqlite.spec.ts b/apps/electron-backend/src/app/database/heard-french-left-out.sqlite.spec.ts
-index 325abe8a..bbc90b4e 100644
---- a/apps/electron-backend/src/app/database/heard-french-left-out.sqlite.spec.ts
-+++ b/apps/electron-backend/src/app/database/heard-french-left-out.sqlite.spec.ts
-@@ -136,7 +136,7 @@ it('lists a title heard in French only while its French copy is not there', () =
-         out.off = (await content.getContent(db, 'synthetic-x', 'movie')).map((r) => r.title).sort();
-         const plans = (mark) => [...asked].filter((text) => text.includes(mark)).map((text) =>
-             prepare('EXPLAIN QUERY PLAN ' + text).all(...Array(text.split('?').length - 1).fill(null)).map((row) => row.detail).find((detail) => /^(SEARCH|SCAN) (c|content) /.test(detail)));
--        out.copiesPlans = plans('c.xtream_id IN (SELECT value FROM json_each(?))');
-+        out.copiesPlans = plans('json_each(?)');
-         out.categoryPlans = plans('CROSS JOIN "categories"');
-         console.log(JSON.stringify(out));
-         sqlite.close();
-diff --git a/apps/electron-backend/src/app/database/operations/content-search-performance.spec.ts b/apps/electron-backend/src/app/database/operations/content-search-performance.spec.ts
-index 76de1354..e6f20599 100644
---- a/apps/electron-backend/src/app/database/operations/content-search-performance.spec.ts
-+++ b/apps/electron-backend/src/app/database/operations/content-search-performance.spec.ts
-@@ -5,15 +5,12 @@ import { createRecordingOperationPhaseCapture } from './performance-phase-captur
- 
- function createSearchDb(query: Promise<unknown[]>) {
-     const limit = jest.fn(() => query);
--    const orderBy = jest.fn(() => ({ limit }));
--    const where = jest.fn(() => ({ limit, orderBy }));
-+    const where = jest.fn(() => ({ limit }));
-     const innerJoin = jest.fn(() => ({ where }));
-     const from = jest.fn(() => ({ innerJoin }));
-     const select = jest.fn(() => ({ from }));
--    // The index is whole, and gives two titles.
--    const all = jest.fn(async () => [{ id: 1, whole: 1 }, { id: 2 }]);
-     return {
--        db: { select, all } as unknown as AppDatabase,
-+        db: { select } as unknown as AppDatabase,
-         select,
-     };
+diff --git a/apps/electron-backend/src/app/database/operations/tmdb.operations.ts b/apps/electron-backend/src/app/database/operations/tmdb.operations.ts
+index 512707e0..ae0a37c4 100644
+--- a/apps/electron-backend/src/app/database/operations/tmdb.operations.ts
++++ b/apps/electron-backend/src/app/database/operations/tmdb.operations.ts
+@@ -73,10 +73,8 @@ export async function setTmdbMetadata(
  }
-diff --git a/apps/electron-backend/src/app/database/operations/content.operations.ts b/apps/electron-backend/src/app/database/operations/content.operations.ts
-index f0b8f253..5428408a 100644
---- a/apps/electron-backend/src/app/database/operations/content.operations.ts
-+++ b/apps/electron-backend/src/app/database/operations/content.operations.ts
-@@ -56,12 +56,6 @@ export { scoreSearchTextMatch } from './content-search.util';
- 
- /** The rows one account search reads before its ranking keeps 50. */
- const SEARCH_CANDIDATE_LIMIT = 200;
--/**
-- * The titles a search reads through the index alone (`selectThroughIndex`).
-- * On a 153 344-title account, 92 three-letter strings of 10 495 have more
-- * than 2 000 (22 Dec 2026): years, « the », « ing »…
-- */
--const INDEX_SEARCH_LIMIT = 2_500;
  
  /**
-  * Per-word title conditions, AND-ed by the caller. A word's condition is the
-@@ -92,12 +86,6 @@ const INDEX_SEARCH_LIMIT = 2_500;
-  * (« l'homme » → « l’homme »), and for a short first word typed without its
-  * accent at the start of a name (« a l'homme » → « À l'homme »): a term
-  * with any of them sets `foldsAccents` too.
-- *
-- * `withinFolded`: whatever the typed pass finds, the folded one finds too. A
-- * joined word's intact spelling (« a&e ») is the typed pass's alone.
-- * `wordsMatchQuery`: the folded pass's plain words, asked of the index all
-- * together (« the lion » never reads every « the »); `otherConditions`: the
-- * rest of its conditions, once those titles are known.
+- * Row count and payload size for the settings panel. `OCTET_LENGTH()` gives
+- * bytes (`LENGTH()` on TEXT counts characters) without loading the payload:
+- * a cast to BLOB read each of them in full, and the worker, which serves one
+- * request at a time, was held meanwhile (5-GESTES-F1).
++ * Row count and payload size for the settings panel. `LENGTH()` on TEXT
++ * counts CHARACTERS, so the cast to BLOB is what makes this bytes.
+  * Negative-match rows have a NULL payload; SUM skips them.
   */
- function buildContentTitleSearchConditions(
-     searchTerm: string,
-@@ -112,9 +100,7 @@ function buildContentTitleSearchConditions(
-         buildLabelledTitleFtsMatchQuery(searchTerm, 'folded') !==
-             buildLabelledTitleFtsMatchQuery(searchTerm, 'typed');
+ export async function getTmdbCacheStats(
+@@ -85,7 +83,7 @@ export async function getTmdbCacheStats(
+     const rows = (await db.all(sql`
+         SELECT
+             COUNT(*) AS entries,
+-            COALESCE(SUM(OCTET_LENGTH(payload)), 0) AS bytes
++            COALESCE(SUM(LENGTH(CAST(payload AS BLOB))), 0) AS bytes
+         FROM tmdb_metadata
+     `)) as { entries: number; bytes: number }[];
  
--    const plans = getSearchWordPlans(searchTerm);
--    const indexedWords: string[] = [];
--    const otherConditions = plans
-+    const conditions = getSearchWordPlans(searchTerm)
-         .map((plan) => {
-             const tokenConditions = plan.tokenGroups
-                 .map((tokens) => {
-@@ -131,10 +117,6 @@ function buildContentTitleSearchConditions(
-                               : buildContentTitleFtsTokenMatchQuery(tokens);
-                     if (wordMatchQuery) {
-                         foldsAccents = true;
--                        if (pass === 'folded' && plan.compound === null) {
--                            indexedWords.push(wordMatchQuery);
--                            return undefined;
--                        }
-                         if (pass === 'folded') {
-                             return sql`${schema.content.id} IN (SELECT rowid FROM content_title_fts WHERE content_title_fts MATCH ${wordMatchQuery})`;
-                         }
-@@ -199,19 +181,7 @@ function buildContentTitleSearchConditions(
-                 : or(tokenArm, ...compoundConditions);
-         })
-         .filter((condition) => condition !== undefined);
--    const wordsMatchQuery = indexedWords.join(' AND ');
--    return {
--        conditions: wordsMatchQuery
--            ? [
--                  sql`${schema.content.id} IN (SELECT rowid FROM content_title_fts WHERE content_title_fts MATCH ${wordsMatchQuery})`,
--                  ...otherConditions,
--              ]
--            : otherConditions,
--        otherConditions,
--        wordsMatchQuery,
--        foldsAccents,
--        withinFolded: plans.every((plan) => plan.compound === null),
--    };
-+    return { conditions, foldsAccents };
+@@ -103,6 +101,7 @@ export async function getTmdbCacheStats(
+ export async function clearTmdbMetadata(
+     db: AppDatabase
+ ): Promise<{ success: boolean; deleted: number }> {
+-    const { changes } = await db.run(sql`DELETE FROM tmdb_metadata`);
+-    return { success: true, deleted: changes };
++    const { entries } = await getTmdbCacheStats(db);
++    await db.run(sql`DELETE FROM tmdb_metadata`);
++    return { success: true, deleted: entries };
+ }
+diff --git a/apps/web/src/app/settings/settings.component.spec.ts b/apps/web/src/app/settings/settings.component.spec.ts
+index 7a6f2fc0..0ae67450 100644
+--- a/apps/web/src/app/settings/settings.component.spec.ts
++++ b/apps/web/src/app/settings/settings.component.spec.ts
+@@ -7,7 +7,6 @@ import { WorkspaceBackNavigationService } from '@iptvnator/portal/shared/data-ac
+ import { DEFAULT_SETTINGS as APP_DEFAULT_SETTINGS } from '@iptvnator/services';
+ import { SettingsStore } from '../services/settings-store.service';
+ import {
+-    PlaylistActions,
+     selectAllPlaylistsMeta,
+     selectPlaylistsLoadingFlag,
+ } from '@iptvnator/m3u-state';
+@@ -73,21 +72,15 @@ describe('SettingsComponent', () => {
+         fixture.detectChanges();
+     }
+ 
+-    it('keeps settings visible but disables backup actions without sources, asked again within the click', async () => {
++    it('keeps settings visible but disables backup actions without sources', async () => {
+         mockStore.overrideSelector(selectPlaylistsLoadingFlag, false);
+         mockStore.refreshState();
+         fixture.detectChanges();
+-        const retry: HTMLButtonElement | null =
++        expect(
+             fixture.nativeElement.querySelector(
+-                '[data-test-id="settings-library-unavailable"] button'
+-            );
+-        expect(retry).not.toBeNull();
+-        // 5-GESTES-F1: « Réessayer » asks at once, whatever else is running.
+-        const dispatch = jest.spyOn(mockStore, 'dispatch');
+-        retry?.click();
+-        expect(dispatch.mock.calls).toEqual([
+-            [PlaylistActions.loadPlaylists()],
+-        ]);
++                '[data-test-id="settings-library-unavailable"]'
++            )
++        ).not.toBeNull();
+         setSettingsSection('backup');
+         fixture.detectChanges();
+         await fixture.whenStable();
+diff --git a/libs/portal/downloads/feature/src/lib/downloads.component.spec.ts b/libs/portal/downloads/feature/src/lib/downloads.component.spec.ts
+index 8364c495..bb0a3aa2 100644
+--- a/libs/portal/downloads/feature/src/lib/downloads.component.spec.ts
++++ b/libs/portal/downloads/feature/src/lib/downloads.component.spec.ts
+@@ -11,13 +11,7 @@ import {
+     type ParamMap,
+     Router,
+ } from '@angular/router';
+-import { MockStore, provideMockStore } from '@ngrx/store/testing';
+ import { TranslateModule, TranslateService } from '@ngx-translate/core';
+-import {
+-    selectAllPlaylistsMeta,
+-    selectPlaylistsLoadFailed,
+-    selectPlaylistsLoadingFlag,
+-} from '@iptvnator/m3u-state';
+ import {
+     type DownloadItem,
+     DownloadsService,
+@@ -27,12 +21,9 @@ import {
+     PORTAL_SHELL_ACTIONS,
+     PortalCollectionContextService,
+ } from '@iptvnator/portal/shared/util';
+-import type {
+-    PlaylistMeta,
+-    XtreamCategory,
+-} from '@iptvnator/shared/interfaces';
++import type { Playlist, XtreamCategory } from '@iptvnator/shared/interfaces';
+ import { DialogService } from '@iptvnator/ui/components';
+-import { BehaviorSubject, NEVER, type Observable, Subject } from 'rxjs';
++import { BehaviorSubject, type Observable, Subject } from 'rxjs';
+ import { DownloadLibraryNavigationService } from './download-library-navigation.service';
+ import type { DownloadActionResult } from './download-actions';
+ import { DownloadManagerActionsService } from './download-manager-actions.service';
+@@ -72,8 +63,8 @@ interface ExpectedDownloadsComponent {
+     setFilter(filter: string): void;
  }
  
- export type GlobalRecentlyAddedKind = 'all' | 'vod' | 'series';
-@@ -755,64 +725,7 @@ export async function searchContent(
-     // then those found only without their accents, in the places left. One
-     // unordered query for both let SQLite fill all 50 places of « noel » with
-     // « Noël » and drop its 26 « Noel ».
--    // 5-RECHERCHE-FILTRES-F3 (22 Dec 2026): the typed pass reads every title
--    // of the account, the folded one only those the index gives. When the
--    // index holds all the typed pass can find, those titles are the whole
--    // answer: the ones written as typed first, then the others, each in the
--    // order both passes read them (type, then row). A word of too many titles
--    // (« the », 23 459) keeps both passes: the first finds its places at
--    // once, where all of them would be read and sorted here.
--    const selectThroughIndex = async () => {
--        if (!typed.withinFolded) return null;
--        const folded = buildContentTitleSearchConditions(
--            searchTerm,
--            'fts',
--            'folded'
--        );
--        if (!folded.wordsMatchQuery) return null;
--        try {
--            // An index that could not be rebuilt at open (a full disk) is
--            // empty, or holds « Noël » under its accent only. The table that
--            // folds is created and filled in one transaction (connection.ts,
--            // `upgradeContentTitleFtsTokenizer`): it alone holds every title.
--            const [index] = (await db.all(
--                sql`SELECT sql LIKE '%remove_diacritics%' AS whole FROM sqlite_master WHERE type = 'table' AND name = 'content_title_fts'`
--            )) as { whole: number }[];
--            if (!index?.whole) return null;
--            const found = (await db.all(
--                sql`SELECT rowid AS id FROM content_title_fts WHERE content_title_fts MATCH ${folded.wordsMatchQuery} LIMIT ${INDEX_SEARCH_LIMIT + 1}`
--            )) as { id: number }[];
--            if (found.length > INDEX_SEARCH_LIMIT) return null;
--            if (found.length === 0) return [];
--            const ids = JSON.stringify(found.map(({ id }) => id));
--            return await db
--                .select(selectContentFields())
--                .from(schema.content)
--                .innerJoin(
--                    schema.categories,
--                    eq(schema.content.categoryId, schema.categories.id)
--                )
--                .where(
--                    and(
--                        ...sourceConditions,
--                        sql`${schema.content.id} IN (SELECT value FROM json_each(${ids}))`,
--                        ...folded.otherConditions,
--                        ...filterConditions
--                    )
--                )
--                .orderBy(
--                    desc(sql<number>`(${and(...typed.conditions)})`),
--                    asc(schema.content.type),
--                    asc(schema.content.id)
--                )
--                .limit(SEARCH_CANDIDATE_LIMIT);
--        } catch {
--            return null;
+-function playlist(id: string, title: string): PlaylistMeta {
+-    return { _id: id, title } as PlaylistMeta;
++function playlist(id: string, title: string): Playlist {
++    return { _id: id, title } as Playlist;
+ }
+ 
+ describe('DownloadsComponent', () => {
+@@ -92,6 +83,7 @@ describe('DownloadsComponent', () => {
+         };
+     };
+     let router: { url: string; navigate: jest.Mock };
++    let playlistItems: BehaviorSubject<Playlist[]>;
+     let collectionContext: PortalCollectionContextService;
+     let dialogConfigs: ConfirmConfig[];
+     let dialogActionListener:
+@@ -162,6 +154,10 @@ describe('DownloadsComponent', () => {
+             url: '/workspace/downloads?q=signal',
+             navigate: jest.fn(async () => true),
+         };
++        playlistItems = new BehaviorSubject([
++            playlist('playlist-a', 'Alpha source'),
++            playlist('playlist-b', 'Beta source'),
++        ]);
+         dialogConfigs = [];
+         dialogClosed = new Subject<void>();
+         dialogActionUnsubscribe = jest.fn();
+@@ -246,25 +242,12 @@ describe('DownloadsComponent', () => {
+                     provide: DownloadsService,
+                     useValue: downloadsService,
+                 },
+-                // The accounts come from the app's store: asked, the database
+-                // would never answer here.
+                 {
+                     provide: PlaylistsService,
+-                    useValue: { getAllPlaylists: jest.fn(() => NEVER) },
++                    useValue: {
++                        getAllPlaylists: () => playlistItems.asObservable(),
++                    },
+                 },
+-                provideMockStore({
+-                    selectors: [
+-                        {
+-                            selector: selectAllPlaylistsMeta,
+-                            value: [
+-                                playlist('playlist-a', 'Alpha source'),
+-                                playlist('playlist-b', 'Beta source'),
+-                            ],
+-                        },
+-                        { selector: selectPlaylistsLoadingFlag, value: true },
+-                        { selector: selectPlaylistsLoadFailed, value: false },
+-                    ],
+-                }),
+                 {
+                     provide: DialogService,
+                     useValue: {
+@@ -435,7 +418,7 @@ describe('DownloadsComponent', () => {
+         );
+     });
+ 
+-    it('keeps the folder tail visible while exposing the complete path, and changes it within the click', () => {
++    it('keeps the folder tail visible while exposing the complete path', () => {
+         const folder = '/Users/viewer/Media/Very Long Folder/Downloads';
+         downloadsService.downloadFolder.set(folder);
+         fixture.detectChanges();
+@@ -455,11 +438,6 @@ describe('DownloadsComponent', () => {
+                 .querySelector('[data-test-id="downloads-folder"]')
+                 ?.getAttribute('title')
+         ).toBe(folder);
+-
+-        fixture.nativeElement
+-            .querySelector('[data-test-id="downloads-change-folder"]')
+-            .click();
+-        expect(downloadsService.selectFolder).toHaveBeenCalledTimes(1);
+     });
+ 
+     it('shapes the loading state as both queue rows and poster cards', () => {
+@@ -544,9 +522,7 @@ describe('DownloadsComponent', () => {
+     });
+ 
+     it('keeps retained offline downloads visible after the last source is removed', async () => {
+-        const store = TestBed.inject(MockStore);
+-        store.overrideSelector(selectAllPlaylistsMeta, []);
+-        store.refreshState();
++        playlistItems.next([]);
+         downloads.set([
+             download(4, {
+                 playlistId: 'removed-playlist',
+diff --git a/libs/portal/downloads/feature/src/lib/downloads.component.ts b/libs/portal/downloads/feature/src/lib/downloads.component.ts
+index eb1dc424..377a2818 100644
+--- a/libs/portal/downloads/feature/src/lib/downloads.component.ts
++++ b/libs/portal/downloads/feature/src/lib/downloads.component.ts
+@@ -13,17 +13,12 @@ import { MatDialog, MatDialogModule } from '@angular/material/dialog';
+ import { MatIcon } from '@angular/material/icon';
+ import { MatTooltip } from '@angular/material/tooltip';
+ import { ActivatedRoute, Router } from '@angular/router';
+-import { Store } from '@ngrx/store';
+ import { TranslatePipe, TranslateService } from '@ngx-translate/core';
+-import {
+-    selectAllPlaylistsMeta,
+-    selectPlaylistsLoadFailed,
+-    selectPlaylistsLoadingFlag,
+-} from '@iptvnator/m3u-state';
+ import {
+     type DownloadItem,
+     DownloadQueueOrderService,
+     DownloadsService,
++    PlaylistsService,
+     injectTranslationTick,
+ } from '@iptvnator/services';
+ import { EmptyStateComponent } from '@iptvnator/playlist/shared/ui';
+@@ -35,8 +30,8 @@ import {
+     createPortalCollectionContext,
+     queryParamSignal,
+ } from '@iptvnator/portal/shared/util';
+-import type { XtreamCategory } from '@iptvnator/shared/interfaces';
+-import { map, take } from 'rxjs';
++import type { Playlist, XtreamCategory } from '@iptvnator/shared/interfaces';
++import { map, startWith, take } from 'rxjs';
+ import type {
+     DownloadActionResult,
+     DownloadItemAction,
+@@ -96,7 +91,7 @@ const FILTER_KEYS = {
+ export class DownloadsComponent {
+     private readonly route = inject(ActivatedRoute);
+     private readonly router = inject(Router);
+-    private readonly store = inject(Store);
++    private readonly playlistsService = inject(PlaylistsService);
+     private readonly collectionCtx = inject(PortalCollectionContextService);
+     private readonly dialog = inject(MatDialog);
+     private readonly navigation = inject(DownloadLibraryNavigationService);
+@@ -167,27 +162,15 @@ export class DownloadsComponent {
+     readonly libraryLoaded = computed(
+         () => this.playlistsLoaded() && !this.showDownloadSkeleton()
+     );
+-    /**
+-     * The accounts the app already holds: asked of the database again, they
+-     * kept the page on its skeleton at each visit (5-AUTRES-ECRANS-F1).
+-     */
+-    readonly playlistItems = this.store.selectSignal(selectAllPlaylistsMeta);
+-    private readonly playlistsRead = this.store.selectSignal(
+-        selectPlaylistsLoadingFlag
+-    );
+-    private readonly playlistsFailed = this.store.selectSignal(
+-        selectPlaylistsLoadFailed
++    readonly playlists = toSignal(
++        this.playlistsService.getAllPlaylists().pipe(startWith(null)),
++        { initialValue: null as Playlist[] | null }
+     );
+     readonly languageChange = injectTranslationTick();
+-    /** Kept during a reload; after a failed one, the files still show. */
+-    readonly playlistsLoaded = computed(
+-        () =>
+-            this.playlistsRead() ||
+-            this.playlistsFailed() ||
+-            this.playlistItems().length > 0
+-    );
++    readonly playlistItems = computed(() => this.playlists() ?? []);
++    readonly playlistsLoaded = computed(() => this.playlists() !== null);
+     readonly hasNoPlaylists = computed(
+-        () => this.playlistsRead() && this.playlistItems().length === 0
++        () => this.playlistsLoaded() && this.playlistItems().length === 0
+     );
+     readonly availablePlaylistIds = computed(
+         () => new Set(this.playlistItems().map(({ _id }) => _id))
+@@ -216,13 +199,10 @@ export class DownloadsComponent {
+         const model = this.model();
+         return model.active.length + model.attention.length > 0;
+     });
+-    /** A list read as empty stays so while it is read again, no flash. */
+     readonly showDownloadSkeleton = computed(
+         () =>
+             !this.hasScopedDownloads() &&
+-            (!this.hasLoadedDownloads() ||
+-                (this.isLoadingDownloads() &&
+-                    !this.downloadsService.hasAuthoritativeDownloadList()))
++            (!this.hasLoadedDownloads() || this.isLoadingDownloads())
+     );
+     readonly skeletonItems = Array.from({ length: 6 }, (_, index) => index);
+     readonly skeletonCards = Array.from({ length: 5 }, (_, index) => index);
+diff --git a/libs/portal/downloads/feature/src/lib/testing/downloads-opening.cases.ts b/libs/portal/downloads/feature/src/lib/testing/downloads-opening.cases.ts
+index 6144e41c..07ad7c80 100644
+--- a/libs/portal/downloads/feature/src/lib/testing/downloads-opening.cases.ts
++++ b/libs/portal/downloads/feature/src/lib/testing/downloads-opening.cases.ts
+@@ -1,16 +1,9 @@
+ import type { WritableSignal } from '@angular/core';
+-import { TestBed, type ComponentFixture } from '@angular/core/testing';
++import type { ComponentFixture } from '@angular/core/testing';
+ import { convertToParamMap, type ParamMap } from '@angular/router';
+-import { MockStore } from '@ngrx/store/testing';
+-import {
+-    selectAllPlaylistsMeta,
+-    selectPlaylistsLoadFailed,
+-    selectPlaylistsLoadingFlag,
+-} from '@iptvnator/m3u-state';
+-import { type DownloadItem, PlaylistsService } from '@iptvnator/services';
+-import type { PlaylistMeta } from '@iptvnator/shared/interfaces';
++import type { DownloadItem } from '@iptvnator/services';
+ import type { BehaviorSubject } from 'rxjs';
+-import { DownloadsComponent } from '../downloads.component';
++import type { DownloadsComponent } from '../downloads.component';
+ import { LIBRARY_VIEW_STORAGE_KEY } from '../library/download-disk-tab.component';
+ import { deferred, download } from './download-item.fixture';
+ 
+@@ -27,8 +20,6 @@ export interface DownloadsOpeningState {
+     };
+     readonly downloads: WritableSignal<DownloadItem[]>;
+     readonly downloadsService: {
+-        readonly isLoadingDownloads: WritableSignal<boolean>;
+-        readonly hasAuthoritativeDownloadList: WritableSignal<boolean>;
+         readonly pauseDownload: jest.Mock;
+         readonly playDownload: jest.Mock;
+     };
+@@ -50,110 +41,6 @@ export interface DownloadsOpeningState {
+  * stays under the file-length budget (eslint max-lines, 1200 for tests).
+  */
+ export function registerOpeningCases(state: () => DownloadsOpeningState) {
+-    // 5-AUTRES-ECRANS-F1: each visit drew its skeleton until the database had
+-    // said again the accounts the app already holds.
+-    describe('the page opened again', () => {
+-        const account = (id: string, title: string) =>
+-            ({ _id: id, title }) as PlaylistMeta;
+-
+-        /** A new page, on what the app's store says of the accounts. */
+-        function open(
+-            accounts: PlaylistMeta[],
+-            read: 'read' | 'reading' | 'failed',
+-            items: DownloadItem[]
+-        ) {
+-            state().fixture.destroy();
+-            const store = TestBed.inject(MockStore);
+-            const hold = (held: PlaylistMeta[]) => {
+-                store.overrideSelector(selectAllPlaylistsMeta, held);
+-                store.refreshState();
+-            };
+-            store.overrideSelector(selectPlaylistsLoadingFlag, read === 'read');
+-            store.overrideSelector(
+-                selectPlaylistsLoadFailed,
+-                read === 'failed'
+-            );
+-            hold(accounts);
+-            state().downloads.set(items);
+-            const page = TestBed.createComponent(DownloadsComponent);
+-            page.detectChanges();
+-            const shows = (selector: string) =>
+-                page.nativeElement.querySelector(selector) !== null;
+-            const row = (id: number) =>
+-                page.nativeElement.querySelector(
+-                    `[data-test-id="download-queue-item-${id}"]`
+-                ) as HTMLElement | null;
+-            const sources = () =>
+-                page.componentInstance
+-                    .model()
+-                    .active.map(({ sourceName }) => sourceName);
+-            return { hold, page, row, shows, sources };
 -        }
--    };
-     const selectOwnNames = async () => {
--        const indexed = await selectThroughIndex();
--        if (indexed) return indexed;
-         let asTyped;
-         try {
-             asTyped = await selectCandidates(
+-        const running = () => [download(26, { status: 'downloading' })];
+-
+-        it('shows its rows at once with the accounts the app holds, and follows them', () => {
+-            const { hold, page, row, shows, sources } = open(
+-                [account('playlist-a', 'Alpha source')],
+-                'read',
+-                running()
+-            );
+-            expect(shows('.downloads__skeleton')).toBe(false);
+-            expect(row(26)).not.toBeNull();
+-            expect(sources()).toEqual(['Alpha source']);
+-            expect(
+-                TestBed.inject(PlaylistsService).getAllPlaylists
+-            ).not.toHaveBeenCalled();
+-
+-            hold([account('playlist-a', 'Renamed source')]);
+-            expect(sources()).toEqual(['Renamed source']);
+-            page.destroy();
+-        });
+-
+-        it('waits for the first read of the accounts, not for a later one', () => {
+-            const first = open([], 'reading', running());
+-            expect(first.shows('.downloads__skeleton')).toBe(true);
+-            first.page.destroy();
+-
+-            const later = open(
+-                [account('playlist-a', 'Alpha source')],
+-                'reading',
+-                running()
+-            );
+-            expect(later.shows('.downloads__skeleton')).toBe(false);
+-            expect(later.row(26)).not.toBeNull();
+-            later.page.destroy();
+-        });
+-
+-        it('opens after a failed read of the accounts, without saying there are none', () => {
+-            const { page, row, shows } = open([], 'failed', running());
+-            expect(row(26)).not.toBeNull();
+-
+-            state().downloads.set([]);
+-            page.detectChanges();
+-            expect(shows('app-empty-state')).toBe(false);
+-            expect(shows('[data-test-id="downloads-empty"]')).toBe(true);
+-            page.destroy();
+-        });
+-
+-        it('keeps saying the list is empty while it reads it again', () => {
+-            const { downloadsService } = state();
+-            downloadsService.isLoadingDownloads.set(true);
+-            const { page, shows } = open(
+-                [account('playlist-a', 'Alpha source')],
+-                'read',
+-                []
+-            );
+-            expect(shows('.downloads__skeleton')).toBe(false);
+-            expect(shows('[data-test-id="downloads-empty"]')).toBe(true);
+-
+-            // The read before it failed: nothing is known yet.
+-            downloadsService.hasAuthoritativeDownloadList.set(false);
+-            page.detectChanges();
+-            expect(shows('.downloads__skeleton')).toBe(true);
+-            page.destroy();
+-        });
+-    });
+-
+     it('uses the isolated navigation seam and reports a rejected route', async () => {
+         const { component, navigation, snackBar } = state();
+         const item = download(12);
+diff --git a/libs/services/src/lib/downloads.service.spec.ts b/libs/services/src/lib/downloads.service.spec.ts
+index 184b8137..86240b67 100644
+--- a/libs/services/src/lib/downloads.service.spec.ts
++++ b/libs/services/src/lib/downloads.service.spec.ts
+@@ -323,10 +323,7 @@ describe('DownloadsService', () => {
+         testWindow.electron = electron;
+         const service = createService();
+ 
+-        const selected = service.selectFolder();
+-        // 5-AUTRES-ECRANS-F1: nothing is waited for before the dialog opens.
+-        expect(electron.downloadsSelectFolder).toHaveBeenCalledTimes(1);
+-        await expect(selected).resolves.toBe('/selected');
++        await expect(service.selectFolder()).resolves.toBe('/selected');
+         expect(service.downloadFolder()).toBe('/selected');
+         expect(electron.downloadsSelectFolder).toHaveBeenCalledTimes(1);
+     });
+diff --git a/libs/ui/playback/src/lib/playback-diagnostic-panel/playback-diagnostic-panel.component.html b/libs/ui/playback/src/lib/playback-diagnostic-panel/playback-diagnostic-panel.component.html
+index b15b871d..3d32c8f9 100644
+--- a/libs/ui/playback/src/lib/playback-diagnostic-panel/playback-diagnostic-panel.component.html
++++ b/libs/ui/playback/src/lib/playback-diagnostic-panel/playback-diagnostic-panel.component.html
+@@ -159,9 +159,7 @@
+                 class="web-player-diagnostic__utility-button"
+                 type="button"
+                 [cdkCopyToClipboard]="diagnosticReport()"
+-                (cdkCopyToClipboardCopied)="
+-                    onCopied($event, 'PLAYBACK_DIAGNOSTICS.REPORT_COPIED')
+-                "
++                (cdkCopyToClipboardCopied)="onReportCopied($event)"
+                 [matTooltip]="'PLAYBACK_DIAGNOSTICS.REPORT_PRIVACY' | translate"
+                 data-test-id="playback-copy-diagnostic"
+             >
+@@ -172,9 +170,6 @@
+                 class="web-player-diagnostic__utility-button"
+                 type="button"
+                 [cdkCopyToClipboard]="playback().streamUrl"
+-                (cdkCopyToClipboardCopied)="
+-                    onCopied($event, 'PORTALS.STREAM_URL_COPIED')
+-                "
+                 [matTooltip]="playback().streamUrl"
+                 data-test-id="playback-copy-url"
+             >
+diff --git a/libs/ui/playback/src/lib/playback-diagnostic-panel/playback-diagnostic-panel.component.spec.ts b/libs/ui/playback/src/lib/playback-diagnostic-panel/playback-diagnostic-panel.component.spec.ts
+index 55a9df5a..dfe37739 100644
+--- a/libs/ui/playback/src/lib/playback-diagnostic-panel/playback-diagnostic-panel.component.spec.ts
++++ b/libs/ui/playback/src/lib/playback-diagnostic-panel/playback-diagnostic-panel.component.spec.ts
+@@ -978,7 +978,7 @@ describe('PlaybackDiagnosticPanelComponent', () => {
+         expect(JSON.parse(copy.text).code).toBe('network-error');
+     });
+ 
+-    it('always renders Copy URL, whose click is answered too, and Technical details', () => {
++    it('always renders Copy URL and Technical details utilities', () => {
+         fixture.detectChanges();
+ 
+         const copy = fixture.nativeElement.querySelector(
+@@ -993,14 +993,6 @@ describe('PlaybackDiagnosticPanelComponent', () => {
+         expect(copy.textContent).toContain(
+             'PLAYBACK_DIAGNOSTICS.ACTION_COPY_URL'
+         );
+-        fixture.debugElement
+-            .query(By.css('[data-test-id="playback-copy-url"]'))
+-            .injector.get(CdkCopyToClipboard)
+-            .copied.emit(true);
+-        fixture.detectChanges();
+-        expect(fixture.nativeElement.textContent).toContain(
+-            'PORTALS.STREAM_URL_COPIED'
+-        );
+         expect(details).not.toBeNull();
+         expect(details.textContent).toContain(
+             'PLAYBACK_DIAGNOSTICS.DETAILS_SUMMARY'
+diff --git a/libs/ui/playback/src/lib/playback-diagnostic-panel/playback-diagnostic-panel.component.ts b/libs/ui/playback/src/lib/playback-diagnostic-panel/playback-diagnostic-panel.component.ts
+index 94a5a949..76536b31 100644
+--- a/libs/ui/playback/src/lib/playback-diagnostic-panel/playback-diagnostic-panel.component.ts
++++ b/libs/ui/playback/src/lib/playback-diagnostic-panel/playback-diagnostic-panel.component.ts
+@@ -223,8 +223,7 @@ export class PlaybackDiagnosticPanelComponent {
+     private readonly document = inject(DOCUMENT);
+     private readonly copyResult = signal<{
+         issue: PlaybackDiagnostic;
+-        /** What was copied, in its own words; null when it was not. */
+-        copied: string | null;
++        success: boolean;
+     } | null>(null);
+     /**
+      * 3R-DIAG-SANS-CAUSE-F5 (Hugo, 10 Dec 2026 at 02:07: his copied
+@@ -281,14 +280,13 @@ export class PlaybackDiagnosticPanelComponent {
+     readonly copyStatusKey = computed(() => {
+         const result = this.copyResult();
+         if (!result || result.issue !== this.diagnostic()) return '';
+-        return result.copied ?? 'PLAYBACK_DIAGNOSTICS.COPY_FAILED';
++        return result.success
++            ? 'PLAYBACK_DIAGNOSTICS.REPORT_COPIED'
++            : 'PLAYBACK_DIAGNOSTICS.COPY_FAILED';
+     });
+ 
+-    onCopied(success: boolean, copied: string): void {
+-        this.copyResult.set({
+-            issue: this.diagnostic(),
+-            copied: success ? copied : null,
+-        });
++    onReportCopied(success: boolean): void {
++        this.copyResult.set({ issue: this.diagnostic(), success });
+     }
+ 
+     readonly visibleAlternatives = computed(() =>
+diff --git a/libs/ui/playback/src/lib/portal-inline-player/portal-inline-player-phone.spec.ts b/libs/ui/playback/src/lib/portal-inline-player/portal-inline-player-phone.spec.ts
+index 960479a5..f8cc2d48 100644
+--- a/libs/ui/playback/src/lib/portal-inline-player/portal-inline-player-phone.spec.ts
++++ b/libs/ui/playback/src/lib/portal-inline-player/portal-inline-player-phone.spec.ts
+@@ -1,4 +1,3 @@
+-import { Clipboard } from '@angular/cdk/clipboard';
+ import { Component, input, output } from '@angular/core';
+ import { ComponentFixture, TestBed } from '@angular/core/testing';
+ import { TranslateModule } from '@ngx-translate/core';
+@@ -713,23 +712,17 @@ describe('the fiches’ player on a phone: ‹', () => {
+         expect(closed).not.toHaveBeenCalled();
+     });
+ 
+-    it('has no ‹ on the PC: no phone query, or none that matches; its link is copied, and said so, within the click', async () => {
++    it('has no ‹ on the PC: no phone query, or none that matches', async () => {
+         let host = await mount(undefined);
+         expect(
+             host.querySelector('[data-testid="inline-player-phone-back"]')
+         ).toBeNull();
+         expect(host.querySelector('.player-shell--phone')).toBeNull();
+-        // 5-GESTES-F1: neither the base nor the provider is asked for it.
+-        const copy = jest
+-            .spyOn(TestBed.inject(Clipboard), 'copy')
+-            .mockReturnValue(true);
+-        const said = jest.fn();
+-        fixture.componentInstance.streamUrlCopied.subscribe(said);
+-        host.querySelector<HTMLButtonElement>(
+-            '.player-shell__actions [aria-label="PORTALS.COPY_STREAM_URL"]'
+-        )?.click();
+-        expect(copy.mock.calls).toEqual([[PLAYBACK.streamUrl]]);
+-        expect(said).toHaveBeenCalledTimes(1);
++        expect(
++            host.querySelector(
++                '.player-shell__actions [aria-label="PORTALS.COPY_STREAM_URL"]'
++            )
++        ).not.toBeNull();
+         fixture.destroy();
+         TestBed.resetTestingModule();
+ 

@@ -445,6 +445,7 @@ describe('AudioRelayServer.inspect', () => {
         expect(details.audioTracks).toEqual([
             { index: 0, language: 'fre', title: '' },
         ]);
+        expect(details.audioCodecs).toEqual(['eac3']);
 
         const live = server.inspectDetails(SOURCE);
         await waitFor(() => processes.length === 2);
@@ -462,6 +463,7 @@ describe('AudioRelayServer.inspect', () => {
             bitRateKbps: null,
             video: 'h264',
             audioTracks: [{ index: 0, language: 'fra', title: '' }],
+            audioCodecs: ['aac'],
         });
     });
 
@@ -1205,6 +1207,7 @@ describe("AudioRelayServer — the film's subtitles (C291 b)", () => {
             bitRateKbps: null,
             video: 'h264',
             audioTracks: [{ index: 0, language: '', title: '' }],
+            audioCodecs: ['ac3'],
         });
     });
 
@@ -1223,6 +1226,7 @@ describe("AudioRelayServer — the film's subtitles (C291 b)", () => {
             video: 'h264',
             subtitles: [FRE, SDH],
             audioTracks: [{ index: 0, language: '', title: '' }],
+            audioCodecs: ['ac3'],
         });
 
         const refused = relay.inspectDetails(SOURCE);
@@ -1235,5 +1239,29 @@ describe("AudioRelayServer — the film's subtitles (C291 b)", () => {
         expect(unread).not.toHaveProperty('subtitles');
         // C416 A: nothing read, nothing to name — the phone asks again.
         expect(unread).not.toHaveProperty('audioTracks');
+        expect(unread).not.toHaveProperty('audioCodecs');
+
+        // 3R-MENU-SOUS-TITRES-EN-IMAGE-DIT-AUCUN-F4: a Blu-ray film with its
+        // PGS track alone — told by the listing, then to the player.
+        const bluRay = relay.inspectDetails(SOURCE);
+        await waitFor(() => processes.length === 3);
+        processes[2].stderr.write(
+            SUBTITLED_PROBE.replace(/subrip/g, 'hdmv_pgs_subtitle')
+        );
+        await tick();
+        processes[2].emit('close', 1);
+        const { subtitles, pictureSubtitlesOnly } = await bluRay;
+        expect(subtitles).toEqual([]);
+        expect(pictureSubtitlesOnly).toBe(true);
+        const opened = await relay.open(SOURCE, OWNER, {
+            subtitleTracks: subtitles,
+            pictureSubtitlesOnly,
+        });
+        expect(relay.readSubtitles(opened?.token ?? '', OWNER, 0)).toEqual({
+            tracks: [],
+            cues: [],
+            next: 0,
+            pictureSubtitlesOnly: true,
+        });
     });
 });

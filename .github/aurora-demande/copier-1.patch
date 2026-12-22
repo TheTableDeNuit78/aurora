@@ -1,0 +1,13 @@
+diff --git a/libs/ui/playback/src/lib/portal-inline-player/portal-inline-player.component.ts b/libs/ui/playback/src/lib/portal-inline-player/portal-inline-player.component.ts
+index 98fa3ec..eca5319 100644
+--- a/libs/ui/playback/src/lib/portal-inline-player/portal-inline-player.component.ts
++++ b/libs/ui/playback/src/lib/portal-inline-player/portal-inline-player.component.ts
+@@ -472,7 +472,7 @@ export class PortalInlinePlayerComponent {
+     }
+ 
+     onCopied(): void {
+-        this.streamUrlCopied.emit();
++        setTimeout(() => this.streamUrlCopied.emit());
+     }
+ 
+     onPlaybackEnded(): void {

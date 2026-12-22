@@ -1,0 +1,14 @@
+diff --git a/libs/portal/downloads/feature/src/lib/downloads.component.ts b/libs/portal/downloads/feature/src/lib/downloads.component.ts
+index eb1dc42..5777950 100644
+--- a/libs/portal/downloads/feature/src/lib/downloads.component.ts
++++ b/libs/portal/downloads/feature/src/lib/downloads.component.ts
+@@ -221,8 +221,7 @@ export class DownloadsComponent {
+         () =>
+             !this.hasScopedDownloads() &&
+             (!this.hasLoadedDownloads() ||
+-                (this.isLoadingDownloads() &&
+-                    !this.downloadsService.hasAuthoritativeDownloadList()))
++                this.isLoadingDownloads())
+     );
+     readonly skeletonItems = Array.from({ length: 6 }, (_, index) => index);
+     readonly skeletonCards = Array.from({ length: 5 }, (_, index) => index);

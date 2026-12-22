@@ -23,6 +23,7 @@ import { MatTooltipModule } from '@angular/material/tooltip';
 import { ActivatedRoute, Router } from '@angular/router';
 import { Store } from '@ngrx/store';
 import { TranslatePipe } from '@ngx-translate/core';
+import { OnTouchPipe } from '@iptvnator/pipes';
 import { ResizableDirective } from '@iptvnator/ui/components';
 import {
     applyChannelNameStrip,
@@ -197,6 +198,7 @@ function isInsideScrollableRegion(
         PortalEmptyStateComponent,
         ResizableDirective,
         SidebarComponent,
+        OnTouchPipe,
         TranslatePipe,
         WebPlayerViewComponent,
     ],

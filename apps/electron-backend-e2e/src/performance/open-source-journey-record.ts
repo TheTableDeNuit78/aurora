@@ -7,6 +7,7 @@ import {
     countJourneyMockRoutes,
     type JourneyMockRequest,
 } from './journey-mock-request-ledger';
+import type { JourneyRendererClock } from './journey-renderer-clock';
 import type { JourneyRendererProbeState } from './journey-renderer-probe';
 import type { JourneyIterationRecord } from './journey-summary';
 
@@ -54,6 +55,8 @@ export interface OpenSourceJourneyMeasurement {
         readonly afterSettled: readonly JourneyMockRequest[];
         /** Mock requests from the spawn (J1 and settling) until the click. */
         readonly beforeClick: readonly JourneyMockRequest[];
+        /** What every arrival here was moved by. */
+        readonly rendererClock: JourneyRendererClock;
         /** Mock requests from the click until the mock was quiet again. */
         readonly requests: readonly JourneyMockRequest[];
     };
@@ -125,8 +128,7 @@ export function toOpenSourceIterationRecord(
             `open-source-journey-record-cd-ticks-${renderer.capabilities.changeDetectionTicks}`
         );
     }
-    // The ledger's clock is the test process's, the terminal's the
-    // renderer's; the split is evidence only.
+    // The split is evidence only: the terminal closes no J2 counter.
     const requestsToFirstPage = http.requests.filter(
         (entry) => entry.epochMs <= terminal.epochMs
     ).length;
@@ -170,6 +172,7 @@ export function toOpenSourceIterationRecord(
                 pathname: terminal.pathname,
                 section: section ?? null,
             }),
+            rendererClock: http.rendererClock,
             httpRequestsBeforeClickByRoute: countJourneyMockRoutes(
                 http.beforeClick
             ),

@@ -142,17 +142,24 @@ export class UnifiedCollectionDataService {
     }
 
     async toggleFavorite(item: UnifiedCollectionItem): Promise<void> {
-        const nextFavoriteUids = new Set(this.favoriteUidSet());
-
-        if (nextFavoriteUids.has(item.uid)) {
-            await this.favoritesData.removeFavorite(item);
-            nextFavoriteUids.delete(item.uid);
-        } else {
+        const starred = !this.favoriteUidSet().has(item.uid);
+        if (starred) {
             await this.favoritesData.addFavorite(item);
-            nextFavoriteUids.add(item.uid);
+        } else {
+            await this.favoritesData.removeFavorite(item);
         }
 
-        this.favoriteUidSet.set(nextFavoriteUids);
+        // On the hearts of the moment, not those of the click: another one
+        // clicked before this write ended stays as it was clicked.
+        this.favoriteUidSet.update((favoriteUids) => {
+            const nextFavoriteUids = new Set(favoriteUids);
+            if (starred) {
+                nextFavoriteUids.add(item.uid);
+            } else {
+                nextFavoriteUids.delete(item.uid);
+            }
+            return nextFavoriteUids;
+        });
     }
 
     /**
