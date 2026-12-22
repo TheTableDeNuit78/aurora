@@ -39,24 +39,6 @@ const matchLiveRoute: UrlMatcher = (segments) => {
     };
 };
 
-/**
- * Films' and Series' list: « Tout » (`vod`) and a category
- * (`vod/:categoryId`) on one route, as Direct's. On two, the page was built
- * again between them, its showcase with it: the wide image left for 80 ms,
- * then came in again on another title (22 Dec 2026,
- * 5-FILMS-VITRINE-RENAIT-CATEGORIE-F6).
- */
-const matchCatalogListRoute: UrlMatcher = (segments) => {
-    if (segments.length > 1) {
-        return null;
-    }
-
-    return {
-        consumed: segments,
-        ...(segments[0] ? { posParams: { categoryId: segments[0] } } : {}),
-    };
-};
-
 const loadCategoryContentViewComponent: ComponentLoader = () =>
     import('@iptvnator/portal/catalog/feature').then(
         (c) => c.CategoryContentViewComponent
@@ -192,7 +174,12 @@ export function createXtreamRoutes(): Route[] {
                             providers: provideXtreamCatalogFacade(),
                             children: [
                                 {
-                                    matcher: matchCatalogListRoute,
+                                    path: '',
+                                    loadComponent:
+                                        loadCategoryContentViewComponent,
+                                },
+                                {
+                                    path: ':categoryId',
                                     loadComponent:
                                         loadCategoryContentViewComponent,
                                 },
@@ -207,7 +194,12 @@ export function createXtreamRoutes(): Route[] {
                             providers: provideXtreamCatalogFacade(),
                             children: [
                                 {
-                                    matcher: matchCatalogListRoute,
+                                    path: '',
+                                    loadComponent:
+                                        loadCategoryContentViewComponent,
+                                },
+                                {
+                                    path: ':categoryId',
                                     loadComponent:
                                         loadCategoryContentViewComponent,
                                 },

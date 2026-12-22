@@ -1146,13 +1146,17 @@ describe('SettingsStore storage failure reporting', () => {
         const store = injector.get(SettingsStore);
         await store.loadSettings();
         expect(store.language()).toBe(Language.ENGLISH);
+        // 5-GESTES-F1: a setting applies before its write, never after it.
+        let duringWrite: Language | undefined;
         storage.set.mockImplementationOnce(() => {
+            duringWrite = store.language();
             throw new Error('quota exceeded');
         });
         await expect(
             store.updateSettings({ language: Language.FRENCH })
         ).rejects.toThrow('quota exceeded');
 
+        expect(duringWrite).toBe(Language.FRENCH);
         expect(store.storageFailure()).toBe('save');
         // Nothing reached disk and the screen kept English: so does the store.
         expect(store.language()).toBe(Language.ENGLISH);

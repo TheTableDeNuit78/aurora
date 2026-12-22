@@ -1,3 +1,4 @@
+import { Clipboard } from '@angular/cdk/clipboard';
 import { Component, input, output } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { TranslateModule } from '@ngx-translate/core';
@@ -712,17 +713,23 @@ describe('the fiches’ player on a phone: ‹', () => {
         expect(closed).not.toHaveBeenCalled();
     });
 
-    it('has no ‹ on the PC: no phone query, or none that matches', async () => {
+    it('has no ‹ on the PC: no phone query, or none that matches; its link is copied, and said so, within the click', async () => {
         let host = await mount(undefined);
         expect(
             host.querySelector('[data-testid="inline-player-phone-back"]')
         ).toBeNull();
         expect(host.querySelector('.player-shell--phone')).toBeNull();
-        expect(
-            host.querySelector(
-                '.player-shell__actions [aria-label="PORTALS.COPY_STREAM_URL"]'
-            )
-        ).not.toBeNull();
+        // 5-GESTES-F1: neither the base nor the provider is asked for it.
+        const copy = jest
+            .spyOn(TestBed.inject(Clipboard), 'copy')
+            .mockReturnValue(true);
+        const said = jest.fn();
+        fixture.componentInstance.streamUrlCopied.subscribe(said);
+        host.querySelector<HTMLButtonElement>(
+            '.player-shell__actions [aria-label="PORTALS.COPY_STREAM_URL"]'
+        )?.click();
+        expect(copy.mock.calls).toEqual([[PLAYBACK.streamUrl]]);
+        expect(said).toHaveBeenCalledTimes(1);
         fixture.destroy();
         TestBed.resetTestingModule();
 

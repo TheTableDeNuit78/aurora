@@ -218,6 +218,16 @@ describe('AllChannelsViewComponent', () => {
         expect(
             component.filteredChannels().map((channel) => channel.name)
         ).toEqual(['Zulu Vision', 'Middle News', 'Alpha Signal']);
+
+        // 5-M3U-CHAQUE-LETTRE-F8: the list follows each letter, so a letter
+        // filters the sorted channels and never sorts them again.
+        fixture.componentRef.setInput('searchTerm', 'si');
+        const sort = jest.spyOn(Array.prototype, 'sort');
+        const found = component.filteredChannels();
+        const sorts = sort.mock.calls.length;
+        sort.mockRestore();
+        expect(found).toEqual([zuluVision, alphaSignal]);
+        expect(sorts).toBe(0);
     });
 
     it('drops the title/sort/collapse header but keeps the persisted sort without it', () => {

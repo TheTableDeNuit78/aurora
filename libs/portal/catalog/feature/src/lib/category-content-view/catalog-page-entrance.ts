@@ -16,11 +16,10 @@ export function catalogPageOf(url: string): string | null {
  * Whether the page arrives from elsewhere: the old Films and Series came in
  * as the old `.page` (`fadeUp`, 220ms; films.md:84-85, series.md:172-173,
  * communs.md:220-224) once a visit — a category, « Tout » or a closed sheet
- * stayed on the same page. Here a sheet (`vod/:categoryId/:id`) is a route
- * of its own — on Stalker, « Tout » (`vod`) and a category
- * (`vod/:categoryId`) are two as well —, so the page is built again after
- * it: it comes in only when the address it leaves is not this page's. The
- * app's first page comes in.
+ * stayed on the same page. Here « Tout » (`vod`), a category
+ * (`vod/:categoryId`) and a sheet (`vod/:categoryId/:id`) are routes of
+ * their own, so the page is built again between them: it comes in only when
+ * the address it leaves is not this page's. The app's first page comes in.
  */
 export function arrivesFromElsewhere(from: string | null, to: string): boolean {
     if (from === null) return true;

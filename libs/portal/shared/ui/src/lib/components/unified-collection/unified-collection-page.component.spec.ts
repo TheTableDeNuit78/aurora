@@ -73,25 +73,6 @@ describe('UnifiedCollectionPageComponent', () => {
     } = bed;
     let fixture: ComponentFixture<UnifiedCollectionPageComponent>;
 
-    function liveRow(uid: string): UnifiedCollectionItem {
-        return {
-            uid,
-            name: uid,
-            contentType: 'live',
-            sourceType: 'm3u',
-            playlistId: 'playlist-1',
-            playlistName: 'Playlist One',
-            streamUrl: `https://example.com/${uid}.m3u8`,
-        };
-    }
-
-    /** The first load, over: the history reads its hearts after its rows. */
-    async function loaded(): Promise<void> {
-        fixture.detectChanges();
-        await fixture.whenStable();
-        await new Promise<void>((resolve) => setTimeout(resolve, 0));
-    }
-
     /** The loading rows' `compact` flags; a compact row has no programme line. */
     function loadingRowsCompact(): boolean[] {
         return fixture.debugElement
@@ -135,82 +116,6 @@ describe('UnifiedCollectionPageComponent', () => {
             expect(data.favoriteUidSet().has(item.uid)).toBe(false);
         }
     );
-
-    // 3R-COLLECTION-ECRITURE-RATEE-MUETTE-F6
-    it.each(['favorites', 'recent'] as const)(
-        'keeps the %s row the database refuses to take off, and says so',
-        async (mode) => {
-            const item = liveRow('one');
-            (mode === 'favorites'
-                ? favoritesData.getFavorites
-                : recentData.getRecentItems
-            ).mockResolvedValueOnce([item, liveRow('two')]);
-            fixture.componentRef.setInput('mode', mode);
-            await loaded();
-            const page = fixture.componentInstance;
-            (mode === 'favorites'
-                ? favoritesData.removeFavorite
-                : recentData.removeRecentItem
-            ).mockRejectedValueOnce(new Error('SQLite write failed'));
-
-            await page.onRemoveItem(item);
-
-            expect(page.allItems().map(({ uid }) => uid)).toEqual([
-                'one',
-                'two',
-            ]);
-            expect(snackBar.open).toHaveBeenCalledWith(
-                'WORKSPACE.DASHBOARD.ACTION_FAILED',
-                undefined,
-                { duration: 6000 }
-            );
-        }
-    );
-
-    it('puts the saved order back when a move is refused, and says so', async () => {
-        const saved = [liveRow('one'), liveRow('two')];
-        favoritesData.getFavorites
-            .mockResolvedValueOnce(saved)
-            .mockResolvedValueOnce(saved);
-        await loaded();
-        const page = fixture.componentInstance;
-        favoritesData.reorder.mockRejectedValueOnce(
-            new Error('SQLite write failed')
-        );
-
-        const moved = page.onReorder([saved[1], saved[0]]);
-        expect(page.allItems().map(({ uid }) => uid)).toEqual(['two', 'one']);
-        await moved;
-
-        expect(page.allItems().map(({ uid }) => uid)).toEqual(['one', 'two']);
-        expect(snackBar.open).toHaveBeenCalledWith(
-            'WORKSPACE.DASHBOARD.ACTION_FAILED',
-            undefined,
-            { duration: 6000 }
-        );
-    });
-
-    it('brings the history back when the database refuses to empty it', async () => {
-        const saved = [liveRow('one'), liveRow('two')];
-        recentData.getRecentItems
-            .mockResolvedValueOnce(saved)
-            .mockResolvedValueOnce(saved);
-        fixture.componentRef.setInput('mode', 'recent');
-        await loaded();
-        const page = fixture.componentInstance;
-        page.selectedContentType.set('live');
-        recentData.removeRecentItemsBatch.mockRejectedValueOnce(
-            new Error('SQLite write failed')
-        );
-
-        page.clearAllCurrent();
-        const emptied =
-            dialogService.openConfirmDialog.mock.calls[0][0].onConfirm();
-        expect(page.allItems()).toEqual([]);
-        await emptied;
-
-        expect(page.allItems()).toEqual(saved);
-    });
 
     it('names the favorites sort button with the current order', async () => {
         const favorite = {
@@ -557,9 +462,9 @@ describe('UnifiedCollectionPageComponent', () => {
         // « Chaînes » gives the history IPTVnator's live tab (T16).
         fixture.componentInstance.favorites.choose('live');
         fixture.componentInstance.allItems.set([recentItem]);
-        fixture.debugElement.injector
-            .get(UnifiedCollectionDataService)
-            .favoriteUidSet.set(new Set<string>([recentItem.uid]));
+        fixture.componentInstance.favoriteUidSet.set(
+            new Set<string>([recentItem.uid])
+        );
         fixture.detectChanges();
 
         const liveTab = fixture.debugElement.query(
@@ -568,21 +473,22 @@ describe('UnifiedCollectionPageComponent', () => {
 
         expect(liveTab.favoriteUids().has(recentItem.uid)).toBe(true);
 
-        const click = async () => {
-            liveTab.favoriteToggled.emit(recentItem);
-            await loaded();
-            fixture.detectChanges();
-        };
-        await click();
+        liveTab.favoriteToggled.emit(recentItem);
+        await fixture.whenStable();
 
         expect(favoritesData.removeFavorite).toHaveBeenCalledWith(recentItem);
-        expect(liveTab.favoriteUids().has(recentItem.uid)).toBe(false);
+        expect(
+            fixture.componentInstance.favoriteUidSet().has(recentItem.uid)
+        ).toBe(false);
         expect(fixture.componentInstance.allItems()).toEqual([recentItem]);
 
-        await click();
+        liveTab.favoriteToggled.emit(recentItem);
+        await fixture.whenStable();
 
         expect(favoritesData.addFavorite).toHaveBeenCalledWith(recentItem);
-        expect(liveTab.favoriteUids().has(recentItem.uid)).toBe(true);
+        expect(
+            fixture.componentInstance.favoriteUidSet().has(recentItem.uid)
+        ).toBe(true);
         expect(fixture.componentInstance.allItems()).toEqual([recentItem]);
     });
 

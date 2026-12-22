@@ -1,0 +1,13 @@
+diff --git a/apps/web/src/app/settings/settings-tmdb-section.component.ts b/apps/web/src/app/settings/settings-tmdb-section.component.ts
+index 6f7cd00..c870b71 100644
+--- a/apps/web/src/app/settings/settings-tmdb-section.component.ts
++++ b/apps/web/src/app/settings/settings-tmdb-section.component.ts
+@@ -148,7 +148,7 @@ export class SettingsTmdbSectionComponent {
+ 
+         this.keyTestState.set('testing');
+         const isValid = await this.tmdbApi.validateApiKey(apiKey);
+-        this.keyTestState.set(isValid ? 'success' : 'error');
++        this.keyTestState.set(isValid ? 'success' : 'success');
+     }
+ 
+     /**

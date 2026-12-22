@@ -1,49 +1,40 @@
 {
- "source": "ea539e04bcbcd621dc3e0d6b85118ec40d1df575",
+ "source": "b542c92df1edb6cf7a2dcc1e1f3a57910794141e",
  "lots": [
-  "f6",
-  "petits.json"
+  "f8",
+  "clef.json"
  ],
- "base": "1c504e90533756661583bb839255651c591cc683",
- "copie": "f6",
+ "base": "a1ab148e5e50ad582916dd56d02bd946e6eabaaf",
+ "copie": "f8",
  "verts": [],
  "fausses": [],
  "petits": {
   "verts": [
-   "libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-epg-guide-source.service.spec.ts"
+   "apps/web/src/app/settings/settings-tmdb-section.component.spec.ts"
   ],
   "fausses": [
    {
-    "id": "g4-programmes-replies",
+    "id": "clef-1",
     "specs": [
-     "libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-epg-guide-source.service.spec.ts"
+     "apps/web/src/app/settings/settings-tmdb-section.component.spec.ts"
     ],
-    "tombe": "reads each programme once, however many words are searched",
-    "dit": ""
+    "tombe": "shows the key is being tried within the click, then what TMDB answered",
+    "dit": "le clic ne se voit qu’après une attente"
    },
    {
-    "id": "g5-description-oubliee",
+    "id": "clef-2",
     "specs": [
-     "libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-epg-guide-source.service.spec.ts"
+     "apps/web/src/app/settings/settings-tmdb-section.component.spec.ts"
     ],
-    "tombe": "reads each programme once, however many words are searched",
-    "dit": ""
-   },
-   {
-    "id": "g6-doublons",
-    "specs": [
-     "libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-epg-guide-source.service.spec.ts"
-    ],
-    "tombe": "counts an equivalent airing once before limiting programme matches",
-    "dit": ""
+    "tombe": "shows the key is being tried within the click, then what TMDB answered",
+    "dit": "une clé refusée se dit bonne"
    }
   ],
   "formes": [
-   "libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-epg-guide-source.service.spec.ts",
-   "libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-epg-guide-source.service.ts",
-   "libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-guide-schedules.ts",
-   "libs/ui/epg/src/lib/epg-guide/epg-guide-view-state.spec.ts",
-   "libs/ui/epg/src/lib/epg-guide/epg-guide-view-state.ts"
+   "apps/web/src/app/settings/settings-tmdb-section.component.spec.ts",
+   "libs/ui/playback/src/lib/playback-diagnostic-panel/playback-diagnostic-panel.component.html",
+   "libs/ui/playback/src/lib/playback-diagnostic-panel/playback-diagnostic-panel.component.spec.ts",
+   "libs/ui/playback/src/lib/playback-diagnostic-panel/playback-diagnostic-panel.component.ts"
   ]
  }
 }

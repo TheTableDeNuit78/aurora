@@ -76,7 +76,8 @@ Browser import preserves the metadata but does not apply desktop catalog filteri
     - favorites by `{ contentType, xtreamId, addedAt?, position? }`
     - recently viewed by `{ contentType, xtreamId, viewedAt, backdropUrl? }`
       (`backdropUrl` is written and read by the browser build only)
-    - playback positions as `PlaybackPositionData[]`
+    - playback positions as `PlaybackPositionData[]` (`audioCodec`, the sound the
+      relay read in a film whose provider announces none, when its row has one)
     - optional VOD source pins by `{ matchKey, contentId, updatedAt? }`
     - optional title snapshots `collectionItems` (browser build only; see
       [Browser runtime](#browser-runtime))

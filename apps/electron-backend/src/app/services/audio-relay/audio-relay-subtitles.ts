@@ -34,6 +34,17 @@ const TEXT_SUBTITLE_CODECS = new Set([
     'text',
 ]);
 
+/**
+ * The codecs whose subtitles are pictures (Blu-ray, DVD, TV, DivX): named one
+ * by one, so a codec this does not know is never called a picture.
+ */
+const PICTURE_SUBTITLE_CODECS = new Set([
+    'hdmv_pgs_subtitle',
+    'dvd_subtitle',
+    'dvb_subtitle',
+    'xsub',
+]);
+
 /** The most text tracks one relay writes out (16 extra pipes measured). */
 export const AUDIO_RELAY_MAX_SUBTITLE_TRACKS = 16;
 
@@ -68,11 +79,22 @@ export function parseAudioRelaySubtitleTracks(
     return tracks;
 }
 
-/** What a listing that read the film adds (`AudioRelayInspection`). */
+/**
+ * What a listing that read the film adds (`AudioRelayInspection`).
+ * 3R-MENU-SOUS-TITRES-EN-IMAGE: without a text track, whether it has picture
+ * ones — the menu said « no subtitles » of a film that has some.
+ */
 export function listedSubtitles(stderr: string): {
     readonly subtitles: AudioRelaySubtitleTrack[];
+    readonly pictureSubtitlesOnly?: true;
 } {
-    return { subtitles: parseAudioRelaySubtitleTracks(stderr) ?? [] };
+    const subtitles = parseAudioRelaySubtitleTracks(stderr) ?? [];
+    const pictures =
+        subtitles.length === 0 &&
+        listedTracks(stderr, 'Subtitle')?.some(({ codec }) =>
+            PICTURE_SUBTITLE_CODECS.has(codec)
+        );
+    return pictures ? { subtitles, pictureSubtitlesOnly: true } : { subtitles };
 }
 
 /** One line read off a WebVTT pipe, its times on the film's clock. */
@@ -224,12 +246,16 @@ export function readSubtitlePipe(
  */
 export class AudioRelaySubtitleStore {
     private listed: AudioRelaySubtitleTrack[] | null = null;
+    private picturesOnly = false;
     private readonly cues: AudioRelaySubtitleCue[] = [];
     private readonly seen = new Set<string>();
     private readonly perTrack = new Map<number, number>();
 
-    constructor(tracks: readonly AudioRelaySubtitleTrack[] | null = null) {
-        if (tracks) this.setTracks(tracks);
+    constructor(
+        tracks: readonly AudioRelaySubtitleTrack[] | null = null,
+        picturesOnly = false
+    ) {
+        if (tracks) this.setTracks(tracks, picturesOnly);
     }
 
     /** Null while they are not known. */
@@ -237,7 +263,12 @@ export class AudioRelaySubtitleStore {
         return this.listed;
     }
 
-    setTracks(tracks: readonly AudioRelaySubtitleTrack[]): void {
+    /** `picturesOnly`: no text track, but picture ones (`listedSubtitles`). */
+    setTracks(
+        tracks: readonly AudioRelaySubtitleTrack[],
+        picturesOnly = false
+    ): void {
+        this.picturesOnly = picturesOnly;
         this.listed = tracks
             .slice(0, AUDIO_RELAY_MAX_SUBTITLE_TRACKS)
             .map(({ index, language, title }) => ({ index, language, title }));
@@ -264,19 +295,22 @@ export class AudioRelaySubtitleStore {
     read(after: number): AudioRelaySubtitlesUpdate {
         const asked = Number.isNaN(after) ? 0 : Math.floor(after);
         const from = Math.min(Math.max(asked, 0), this.cues.length);
-        return {
+        const update: AudioRelaySubtitlesUpdate = {
             tracks: this.listed
                 ? this.listed.map((track) => ({ ...track }))
                 : null,
             cues: this.cues.slice(from).map((cue) => ({ ...cue })),
             next: this.cues.length,
         };
+        if (this.picturesOnly) update.pictureSubtitlesOnly = true;
+        return update;
     }
 }
 
 /** What the listing gives that this needs (`AudioRelayInspection`). */
 interface ListedTracks {
     readonly subtitles?: readonly AudioRelaySubtitleTrack[];
+    readonly pictureSubtitlesOnly?: true;
 }
 
 /**
@@ -289,8 +323,11 @@ export class AudioRelaySessionSubtitles {
     private listing: Promise<void> | null = null;
     private turns = 0;
 
-    constructor(tracks: readonly AudioRelaySubtitleTrack[] | null | undefined) {
-        this.store = new AudioRelaySubtitleStore(tracks ?? null);
+    constructor(
+        tracks: readonly AudioRelaySubtitleTrack[] | null | undefined,
+        picturesOnly = false
+    ) {
+        this.store = new AudioRelaySubtitleStore(tracks ?? null, picturesOnly);
     }
 
     get tracks(): readonly AudioRelaySubtitleTrack[] | null {
@@ -300,7 +337,11 @@ export class AudioRelaySessionSubtitles {
     /** Lists the tracks ONCE for the session; none when it fails again. */
     listOnce(list: () => Promise<ListedTracks>): Promise<void> {
         this.listing ??= list().then(
-            (listed) => this.store.setTracks(listed.subtitles ?? []),
+            (listed) =>
+                this.store.setTracks(
+                    listed.subtitles ?? [],
+                    listed.pictureSubtitlesOnly
+                ),
             () => this.store.setTracks([])
         );
         return this.listing;

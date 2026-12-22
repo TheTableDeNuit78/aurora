@@ -74,8 +74,6 @@
                         [attr.title]="card.item.name"
                         (click)="resume(card)"
                         (keydown.enter)="onResumeKey($event, card)"
-                        appSheetPrefetch
-                        (sheetPrefetch)="prefetch(card.item, $event.urgent)"
                     >
                         <span
                             class="hist-poster hist-resume__poster"
@@ -184,11 +182,6 @@
                                 class="hist-main"
                                 [disabled]="unavailable"
                                 (click)="open(item)"
-                                appSheetPrefetch
-                                [sheetPrefetchOff]="
-                                    unavailable || item.contentType === 'live'
-                                "
-                                (sheetPrefetch)="prefetch(item, $event.urgent)"
                             >
                                 <span
                                     class="hist-poster"
