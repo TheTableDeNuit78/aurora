@@ -23,12 +23,19 @@ import {
     canRenderCollectionDetailOnRoute,
 } from './unified-collection-detail-navigation';
 import { UnifiedCollectionDetailContext } from './unified-collection-detail.directive';
+import { pushOpenCollectionDetailState } from './unified-collection-history';
+import {
+    CollectionSheet,
+    createCollectionSheets,
+} from './unified-collection-sheet-aside';
 
 export interface CollectionDetailState {
     readonly item: WritableSignal<UnifiedCollectionItem | null>;
     readonly seriesResume: WritableSignal<SeriesResumeTarget | null>;
     /** Template context for the host's projected detail template. */
     readonly context: Signal<UnifiedCollectionDetailContext | null>;
+    /** The sheets to draw: the open one, and one aside behind its player. */
+    readonly sheets: Signal<readonly CollectionSheet[]>;
     /** A navigation handoff is waiting for collection validation. */
     readonly isPending: Signal<boolean>;
     /** Whether this route and host can render the item's detail in place. */
@@ -38,6 +45,11 @@ export interface CollectionDetailState {
         seriesResume?: SeriesResumeTarget | null
     ): void;
     clear(): void;
+    /**
+     * Keep the open item when the rows are read again, though the entry says
+     * nothing of it: the mini-player brought the page back by its address.
+     */
+    hold(): void;
     /** Open, keep, or close the inline detail per the history entry. */
     syncFromHistory(): void;
 }
@@ -62,6 +74,12 @@ export function createCollectionDetailState(options: {
     onOpen: (contentType: CollectionContentType) => void;
     /** The detail closed: fall back to a tab that still has rows. */
     onClear: () => void;
+    /**
+     * The collection's page. Out of the document while the mini-player keeps
+     * it aside, alive: the history entry is then another page's, and says
+     * nothing of this detail, whose player goes on.
+     */
+    page?: Element;
 }): CollectionDetailState {
     const router = inject(Router);
     const item = signal<UnifiedCollectionItem | null>(null);
@@ -87,17 +105,26 @@ export function createCollectionDetailState(options: {
             candidate.sourceType === 'stalker') &&
         canRenderOnCurrentRoute(candidate);
 
-    const open = (
+    const show = (
         next: UnifiedCollectionItem,
         nextSeriesResume?: SeriesResumeTarget | null
     ): void => {
-        if (isCatalogUnavailable(next)) return;
         options.onOpen(next.contentType);
         item.set(next);
         seriesResume.set(nextSeriesResume ?? null);
     };
 
+    const open = (
+        next: UnifiedCollectionItem,
+        nextSeriesResume?: SeriesResumeTarget | null
+    ): void => {
+        if (isCatalogUnavailable(next)) return;
+        sheets.opening(next);
+        show(next, nextSeriesResume);
+    };
+
     const clear = (): void => {
+        sheets.closing();
         pendingItem.set(null);
         item.set(null);
         seriesResume.set(null);
@@ -113,6 +140,29 @@ export function createCollectionDetailState(options: {
 
         clear();
     };
+
+    const context = computed<UnifiedCollectionDetailContext | null>(() => {
+        const current = item();
+        if (!current) {
+            return null;
+        }
+
+        return {
+            $implicit: current,
+            item: current,
+            seriesResume: seriesResume(),
+            close: requestClose,
+        };
+    });
+    const sheets = createCollectionSheets({
+        context,
+        page: options.page,
+        show: (left) => {
+            // « Agrandir » over the list: one step back is the list again.
+            pushOpenCollectionDetailState(left.item);
+            show(left.item, left.seriesResume);
+        },
+    });
 
     // A detail this route cannot render (a Stalker item inside an Xtream
     // portal's own tabs, say) belongs to the matching global collection.
@@ -139,7 +189,10 @@ export function createCollectionDetailState(options: {
         });
     });
 
+    let held = false;
     const syncFromHistory = (): void => {
+        if (options.page?.isConnected === false) return;
+        held = false;
         const detailState = getOpenCollectionDetailItemState(
             window.history.state
         );
@@ -170,7 +223,14 @@ export function createCollectionDetailState(options: {
 
     effect(() => {
         options.items();
-        if (!options.isLoading()) untracked(syncFromHistory);
+        if (options.isLoading()) return;
+        untracked(() => {
+            const holds =
+                held &&
+                item() &&
+                !getOpenCollectionDetailItemState(window.history.state);
+            if (!holds) syncFromHistory();
+        });
     });
 
     return {
@@ -180,22 +240,15 @@ export function createCollectionDetailState(options: {
             const pending = pendingItem();
             return !!pending && canOpen(pending);
         }),
-        context: computed<UnifiedCollectionDetailContext | null>(() => {
-            const current = item();
-            if (!current) {
-                return null;
-            }
-
-            return {
-                $implicit: current,
-                item: current,
-                seriesResume: seriesResume(),
-                close: requestClose,
-            };
-        }),
+        context,
+        sheets: sheets.all,
         canOpen,
         open,
         clear,
+        hold: () => {
+            held = true;
+            sheets.pageBack();
+        },
         syncFromHistory,
     };
 }

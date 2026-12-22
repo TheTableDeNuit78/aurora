@@ -192,7 +192,17 @@ recordings (C125).
   detail live in `window.history.state` (`collectionViewState` /
   `openCollectionDetailItem`); packaged renderer reload recovery carries only
   the validated tab/scope into the new document (see
-  [Workspace Shell](./workspace-shell.md)).
+  [Workspace Shell](./workspace-shell.md)). A click on the collection's own tab
+  while that detail is open gives the list back
+  (`unified-collection-tab-return.ts`): one step back when the entry says the
+  list is right behind it (`collectionDetailOverList`), in place otherwise. A
+  page the mini-player keeps aside answers neither the router nor `popstate`:
+  the entry is another page's, and closing its detail would stop the picture.
+  Closing that detail while its player plays (or waits in pause) leaves no
+  route, so the page itself keeps the sheet aside, alive and out of the
+  document, behind the mini-player (`unified-collection-sheet-aside.ts`,
+  `MiniPlayerService.leaveInPlace`): "Enlarge" or the same title shows it
+  again, the ✕ or another player destroys it.
   Re-navigating starts a stateless entry, which
   reopened the collection on its default `live` tab and left the portal page
   one browser Back away. The marker carries the handed-off item's identity
