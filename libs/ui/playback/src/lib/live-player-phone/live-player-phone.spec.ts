@@ -121,7 +121,7 @@ describe('Direct’s player on a phone: its sheet', () => {
             'inset: 0',
             'z-index: 100',
             'background: #000',
-            'animation: live-player-phone-in 250ms ease both',
+            'animation: live-player-phone-in 220ms cubic-bezier(0.2, 0.7, 0.3, 1) -16ms both',
         ]) {
             expect(big).toContain(line);
         }

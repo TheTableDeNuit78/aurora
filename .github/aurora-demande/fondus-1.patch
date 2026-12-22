@@ -1,0 +1,13 @@
+diff --git a/libs/ui/components/src/lib/content-hero/content-hero.component.scss b/libs/ui/components/src/lib/content-hero/content-hero.component.scss
+index 3035107..b2eec8b 100644
+--- a/libs/ui/components/src/lib/content-hero/content-hero.component.scss
++++ b/libs/ui/components/src/lib/content-hero/content-hero.component.scss
+@@ -653,7 +653,7 @@ $title-leading: 1.1;
+ // 16 ms in, as every entrance (entrance-first-frame.spec.ts): the first frame
+ // after the click already shows the head.
+ .hero__content {
+-    animation: fadeInUp 220ms cubic-bezier(0.2, 0.7, 0.3, 1) -16ms backwards;
++    animation: fadeInUp 220ms cubic-bezier(0.2, 0.7, 0.3, 1) backwards;
+ }
+ 
+ // D604 without its flight (C150 c): opened by a film card, the sheet enters

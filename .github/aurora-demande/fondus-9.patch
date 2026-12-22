@@ -1,0 +1,12 @@
+diff --git a/libs/ui/components/src/lib/content-hero/head-glide.ts b/libs/ui/components/src/lib/content-hero/head-glide.ts
+index 49bf1b5..a23624e 100644
+--- a/libs/ui/components/src/lib/content-hero/head-glide.ts
++++ b/libs/ui/components/src/lib/content-hero/head-glide.ts
+@@ -77,7 +77,6 @@ export class HeadGlide {
+                 part.animate([{ opacity: 0 }, { opacity: 1 }], {
+                     duration: HEAD_GLIDE_MS,
+                     // 16 ms in: its first frame is never an empty one.
+-                    delay: -16,
+                     easing: HEAD_GLIDE_EASING,
+                     id: HEAD_GLIDE_ID,
+                 });

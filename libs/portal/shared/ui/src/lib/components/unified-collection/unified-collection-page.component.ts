@@ -18,9 +18,10 @@ import { MatIconButton } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 import { MatMenuModule } from '@angular/material/menu';
 import { MatProgressBar } from '@angular/material/progress-bar';
+import { MatSnackBar } from '@angular/material/snack-bar';
 import { MatTooltip } from '@angular/material/tooltip';
 import { ActivatedRoute, Router } from '@angular/router';
-import { TranslatePipe } from '@ngx-translate/core';
+import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import {
     ChannelListSkeletonComponent,
     ListSearchFieldComponent,
@@ -66,10 +67,12 @@ import {
     pushOpenCollectionDetailState,
     setupCollectionViewStateSync,
 } from './unified-collection-history';
-import { createCollectionModeLabels } from './unified-collection-labels';
+import {
+    createCollectionModeLabels,
+    favoriteToggleErrorKey,
+} from './unified-collection-labels';
 import { setupCollectionLoad } from './unified-collection-load';
 import { setupHistoryClearPhoneAction } from './unified-collection-phone-bar';
-import { createCollectionRowActions } from './unified-collection-row-actions';
 import { createCollectionScopeState } from './unified-collection-scope';
 import { isCollectionSidebarShortcut } from './unified-collection-shortcuts';
 import { createCollectionSkeletonShowsEpg } from './unified-collection-skeleton';
@@ -131,6 +134,8 @@ export class UnifiedCollectionPageComponent implements AfterContentInit {
     private readonly destroyRef = inject(DestroyRef);
     private readonly hostElement = inject(ElementRef<HTMLElement>);
     private readonly data = inject(UnifiedCollectionDataService);
+    private readonly snackBar = inject(MatSnackBar);
+    private readonly translate = inject(TranslateService);
     private readonly liveSidebar = inject(LiveLayoutSidebarStateService);
     readonly detailTemplate = contentChild(UnifiedCollectionDetailDirective);
     readonly workspaceSearchTerm = queryParamSignal(this.route, 'q', (value) =>
@@ -275,13 +280,13 @@ export class UnifiedCollectionPageComponent implements AfterContentInit {
         isPlaylistScope: () => this.mutationRequest().scope === 'playlist',
         data: this.data,
         dropCurrentType: () => this.dropCurrentContentType(),
-        reload: () => this.reload(),
-    });
-    private readonly rowActions = createCollectionRowActions({
-        mode: this.mode,
-        data: this.data,
-        request: this.mutationRequest,
-        reload: () => this.reload(),
+        reload: () =>
+            this.loadData({
+                mode: this.mode(),
+                portalType: this.portalType(),
+                playlistId: this.playlistId(),
+                scope: this.effectiveScope(),
+            }),
     });
     private readonly detailState = createCollectionDetailState({
         items: this.allItems,
@@ -326,7 +331,12 @@ export class UnifiedCollectionPageComponent implements AfterContentInit {
     @HostListener('window:iptvnator-history-changed')
     @HostListener('window:iptvnator-favorites-changed')
     onFavoritesChanged(): void {
-        void this.reload();
+        void this.loadData({
+            mode: this.mode(),
+            portalType: this.portalType(),
+            playlistId: this.playlistId(),
+            scope: this.effectiveScope(),
+        });
     }
 
     onScopeChange(value: CollectionScope): void {
@@ -356,7 +366,7 @@ export class UnifiedCollectionPageComponent implements AfterContentInit {
             isCollectionSidebarShortcut(event, this.hostElement.nativeElement)
         ) {
             event.preventDefault();
-            if (!event.repeat) this.toggleSidebar();
+            this.toggleSidebar();
         }
     }
 
@@ -380,20 +390,32 @@ export class UnifiedCollectionPageComponent implements AfterContentInit {
         });
     }
 
-    onRemoveItem(item: UnifiedCollectionItem): Promise<void> {
-        return this.rowActions.remove(item);
+    async onRemoveItem(item: UnifiedCollectionItem): Promise<void> {
+        await this.data.removeItem(this.mode(), item);
     }
 
-    onFavoriteToggled(item: UnifiedCollectionItem): Promise<void> {
-        return this.rowActions.toggleFavorite(item);
+    async onFavoriteToggled(item: UnifiedCollectionItem): Promise<void> {
+        if (this.mode() !== 'recent') {
+            return;
+        }
+
+        try {
+            await this.data.toggleFavorite(item);
+        } catch (error) {
+            this.snackBar.open(
+                this.translate.instant(favoriteToggleErrorKey(error)),
+                undefined,
+                { duration: 6000 }
+            );
+        }
     }
 
     clearAllCurrent(): void {
         this.clearAction.run();
     }
 
-    onReorder(items: UnifiedCollectionItem[]): Promise<void> {
-        return this.rowActions.reorder(items);
+    async onReorder(items: UnifiedCollectionItem[]): Promise<void> {
+        await this.data.reorder(items, this.mutationRequest());
     }
 
     onItemPlayed(item: UnifiedCollectionItem): void {
@@ -414,16 +436,6 @@ export class UnifiedCollectionPageComponent implements AfterContentInit {
             new Set(this.currentTypeItems().map((item) => item.uid))
         );
         this.contentType.autoSelect();
-    }
-
-    /** The collection again, as storage has it. */
-    private reload(): Promise<void> {
-        return this.loadData({
-            mode: this.mode(),
-            portalType: this.portalType(),
-            playlistId: this.playlistId(),
-            scope: this.effectiveScope(),
-        });
     }
 
     private async loadData(

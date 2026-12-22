@@ -1,0 +1,13 @@
+diff --git a/libs/ui/components/src/lib/portal-detail-shell/portal-detail-shell.component.scss b/libs/ui/components/src/lib/portal-detail-shell/portal-detail-shell.component.scss
+index 50d90f2..86d86c8 100644
+--- a/libs/ui/components/src/lib/portal-detail-shell/portal-detail-shell.component.scss
++++ b/libs/ui/components/src/lib/portal-detail-shell/portal-detail-shell.component.scss
+@@ -160,7 +160,7 @@
+     &--active {
+         // The hero folded away, the player starts under the bar (C263 a).
+         padding: calc(16px + var(--detail-under-bar)) var(--detail-gutter) 0;
+-        animation: shell-fade-in 220ms cubic-bezier(0.2, 0.7, 0.3, 1) -16ms both;
++        animation: shell-fade-in 300ms ease 50ms both;
+     }
+ }
+ 

@@ -1,0 +1,12 @@
+diff --git a/libs/ui/components/src/lib/season-container/season-fade.state.ts b/libs/ui/components/src/lib/season-container/season-fade.state.ts
+index bd94087..86fe5f8 100644
+--- a/libs/ui/components/src/lib/season-container/season-fade.state.ts
++++ b/libs/ui/components/src/lib/season-container/season-fade.state.ts
+@@ -20,7 +20,6 @@ const SEASON_FADE_KEYFRAMES: Keyframe[] = [
+ const SEASON_FADE_TIMING: KeyframeAnimationOptions = {
+     duration: 260,
+     // 16 ms in: the new season shows in the first frame after the click.
+-    delay: -16,
+     easing: 'cubic-bezier(0.2, 0.7, 0.3, 1)',
+ };
+ const REDUCED_MOTION_QUERY = '(prefers-reduced-motion: reduce)';

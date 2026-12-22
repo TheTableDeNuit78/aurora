@@ -1,0 +1,13 @@
+diff --git a/libs/ui/playback/src/lib/player-controls/player-pause-screen.component.scss b/libs/ui/playback/src/lib/player-controls/player-pause-screen.component.scss
+index 2b3f332..1f15e3a 100644
+--- a/libs/ui/playback/src/lib/player-controls/player-pause-screen.component.scss
++++ b/libs/ui/playback/src/lib/player-controls/player-pause-screen.component.scss
+@@ -57,7 +57,7 @@ $small-steps:
+         rgba(0, 0, 0, 0.5) 55%,
+         rgba(0, 0, 0, 0.35) 100%
+     );
+-    animation: player-pause-screen-in 600ms ease both;
++    animation: player-pause-screen-rise 600ms ease both;
+ }
+ 
+ // The dock is taller than the title: this keeps the text in the middle of the
