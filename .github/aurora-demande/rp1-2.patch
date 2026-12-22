@@ -1,0 +1,13 @@
+diff --git a/libs/workspace/shell/feature/src/lib/workspace-shell/services/workspace-shell-xtream-import.service.ts b/libs/workspace/shell/feature/src/lib/workspace-shell/services/workspace-shell-xtream-import.service.ts
+index 18205cb73..49deac166 100644
+--- a/libs/workspace/shell/feature/src/lib/workspace-shell/services/workspace-shell-xtream-import.service.ts
++++ b/libs/workspace/shell/feature/src/lib/workspace-shell/services/workspace-shell-xtream-import.service.ts
+@@ -291,7 +291,7 @@ export class WorkspaceShellXtreamImportService {
+             if (this.auroraScreenState() !== 'ready') return;
+             const shownFor = Date.now() - untracked(this.auroraLoadingShownAt);
+             const timer = setTimeout(
+-                () => this.finishAuroraLoadingScreen(),
++                () => this.auroraScreenState.set('ready'),
+                 Math.max(
+                     AURORA_LOADING_SCREEN_READY_PAUSE_MS,
+                     AURORA_LOADING_SCREEN_MIN_VISIBLE_MS - shownFor

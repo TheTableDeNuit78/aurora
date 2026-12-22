@@ -1,0 +1,13 @@
+diff --git a/apps/electron-backend/src/app/app.ts b/apps/electron-backend/src/app/app.ts
+index 3e5dbeda3..14bdf9633 100644
+--- a/apps/electron-backend/src/app/app.ts
++++ b/apps/electron-backend/src/app/app.ts
+@@ -461,7 +461,7 @@ export default class App {
+             // maximize() on a hidden window shows it (Electron docs), so it
+             // waits for the document like show() does — any earlier and a
+             // blank window flashes before the splash is there.
+-            if (startupWindowMode === 'maximized') {
++            if (startupWindowMode === 'maximized' && mainWindow.isMaximized()) {
+                 mainWindow.maximize();
+             }
+             mainWindow.show();
