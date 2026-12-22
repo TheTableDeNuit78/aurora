@@ -1,10 +1,13 @@
 import { inject, Injectable } from '@angular/core';
 import { TmdbAiringService, TmdbEnrichmentService } from '@iptvnator/services';
 import { createLogger } from '@iptvnator/portal/shared/util/logger';
-import type {
-    XtreamSerieDetails,
-    XtreamVodDetails,
+import {
+    getXtreamVodInfo,
+    type TmdbEnrichedCastMember,
+    type XtreamSerieDetails,
+    type XtreamVodDetails,
 } from '@iptvnator/shared/interfaces';
+import { pickCreators } from '@iptvnator/shared/tmdb';
 import { XTREAM_DATA_SOURCE } from '../data-sources/xtream-data-source.interface';
 import { XtreamApiService } from '../services/xtream-api.service';
 import { stripXtreamSerieInfoPlaceholders } from './xtream-detail-metadata';
@@ -15,6 +18,7 @@ import {
     XtreamKeptSheets,
 } from './xtream-kept-sheets';
 import { XtreamPositionsAhead } from './xtream-positions-ahead';
+import { createSheetAheadStores } from './xtream-sheet-ahead-stores';
 import { createSheetPrefetchQueue } from './xtream-sheet-prefetch-queue';
 import { vodInfoForEnrichment } from './xtream-tmdb-kept-merges';
 import { XtreamStore } from './xtream.store';
@@ -67,26 +71,15 @@ export function sheetAheadCredentials(playlist: {
     };
 }
 
-/**
- * A selection store of its own for one sheet asked ahead: the sheet on
- * screen is never touched. Reused — TmdbMatchService keeps each owner it
- * was given registered for good (`tmdb-match.service.ts:44,85`); with no
- * item, the refresh it registered does nothing.
- */
-interface AheadStore {
-    item: Item | null;
-    source: SheetAheadSource | null;
-    readonly selectedItem: () => Item | null;
-    readonly setSelectedItem: (item: Item | null) => void;
-    readonly currentPlaylist: () => { id: string } | null;
-}
+/** What TMDB is still to be asked for a sheet; null: nothing. */
+type TmdbPass = (() => Promise<void>) | null;
 
 /**
  * C145 d2 (Hugo, 25 Nov 2026 at 21:00: « C145 fait le meilleur possible
  * ect » — « au survol (0,15 s), le détail ET TMDB, pris sur le disque s'ils y
  * sont, sinon demandés, 2 à la fois au plus, et tout de suite à l'appui du
  * bouton »): a film's or a series' sheet asked before its card is clicked —
- * the provider's answer, then its TMDB merge (a series' first season too),
+ * the provider's answer, then its TMDB merge (a series' opening season too),
  * kept apart until it opens. An opening meanwhile waits for it instead of
  * asking again (`XtreamKeptSheets.askingAhead`).
  */
@@ -102,7 +95,10 @@ export class XtreamSheetPrefetch {
     private readonly categoriesAhead = inject(XtreamCategoryRowsAhead);
     private readonly logger = createLogger('XtreamSheetPrefetch');
     private readonly queue = createSheetPrefetchQueue();
-    private readonly spare: AheadStore[] = [];
+    private readonly withStore = createSheetAheadStores(
+        (playlistId, seriesId) =>
+            this.store.seriesRowsAhead(playlistId, seriesId)
+    );
     /**
      * `<sheet>|<season>`: a season TMDB answered without, asked once ahead
      * — not again at every hover (its opening still asks it, as before).
@@ -212,7 +208,7 @@ export class XtreamSheetPrefetch {
         key: string,
         source: SheetAheadSource,
         request: () => Promise<T>,
-        merge: (answer: T) => (() => Promise<void>) | null
+        merge: (answer: T) => TmdbPass | Promise<TmdbPass>
     ): Promise<void> {
         await this.kept.restored(key);
         const { isCurrent } = source;
@@ -223,7 +219,7 @@ export class XtreamSheetPrefetch {
                 : null;
         const known = this.kept.answersAhead.peek(key);
         if (known !== undefined) {
-            const pass = plan(JSON.parse(known) as T);
+            const pass = await plan(JSON.parse(known) as T);
             if (!pass) return;
             const whole = pass();
             this.kept.askingAhead(key, Promise.resolve(), whole);
@@ -240,7 +236,7 @@ export class XtreamSheetPrefetch {
                 this.kept.keepAnswerAhead(key, text);
             return answer;
         });
-        const whole = answered.then((answer) => plan(answer)?.());
+        const whole = answered.then(plan).then((pass) => pass?.());
         this.kept.askingAhead(key, answered, whole);
         await whole;
     }
@@ -318,7 +314,11 @@ export class XtreamSheetPrefetch {
             id,
             vodInfoForEnrichment(selection)
         );
-        if (sheet.draw(selection) !== selection) return null;
+        const drawn = sheet.draw(selection);
+        if (drawn !== selection) {
+            this.askSaga(source, drawn);
+            return null;
+        }
         return async () => {
             const { enrichVodSelectionWithTmdb } =
                 await import('./xtream-tmdb-enrichment');
@@ -331,9 +331,21 @@ export class XtreamSheetPrefetch {
                     sheet.memory
                 )
             );
-            if (sheet.draw(selection) === selection)
-                this.keepNothing(key, source);
+            const merged = sheet.draw(selection);
+            if (merged === selection) this.keepNothing(key, source);
+            else this.askSaga(source, merged);
         };
+    }
+
+    /**
+     * 5-FICHES-SAGA-AVANT-LE-CLIC-F4: a merged film's saga, asked before its
+     * sheet opens instead of once it is drawn. The opening never waits for it.
+     */
+    private askSaga(source: SheetAheadSource, drawn: unknown): void {
+        if (!source.isCurrent()) return;
+        this.tmdb.askSagaAhead(
+            getXtreamVodInfo(drawn as XtreamVodDetails)?.tmdb_collection
+        );
     }
 
     private async series(
@@ -394,7 +406,12 @@ export class XtreamSheetPrefetch {
             JSON.parse(known) as XtreamSerieDetails
         );
         const info = sheet.drawSeries(item).item['info'] as
-            { tmdb_id?: unknown } | null | undefined;
+            | {
+                  tmdb_id?: unknown;
+                  tmdb_directors?: TmdbEnrichedCastMember[];
+              }
+            | null
+            | undefined;
         const tmdbId = info?.tmdb_id;
         if (typeof tmdbId !== 'number') return;
         void this.airing
@@ -402,28 +419,34 @@ export class XtreamSheetPrefetch {
             .catch((error) =>
                 this.logger.debug('Next episode not asked ahead', error)
             );
+        // « Du même créateur » (5-FICHES-SAGA-AVANT-LE-CLIC-F4): its people,
+        // the ones `SerialDetailsCreatorService` reads once the sheet opens.
+        for (const creator of pickCreators(info?.tmdb_directors))
+            this.tmdb.askPersonAhead(creator.id);
     }
 
     /**
-     * The series' TMDB pass — the show, then the season its sheet shows
-     * first — or null when both are kept already, that season is one TMDB
-     * has not got, or the show one TMDB found nothing for a moment ago
-     * (H26 4-2).
+     * The series' TMDB pass — the show, then the season its sheet opens
+     * on — or null when both are kept already, that season is one TMDB has
+     * not got, or the show one TMDB found nothing for a moment ago (H26 4-2).
      */
-    private seriesPass(
+    private async seriesPass(
         key: string,
         source: SheetAheadSource,
         id: string,
         answer: XtreamSerieDetails,
         askLine: () => void
-    ): (() => Promise<void>) | null {
+    ): Promise<TmdbPass> {
+        // Both local, and once the provider answered: it never waits for them.
+        const [helpers, positions] = await Promise.all([
+            import('./xtream-tmdb-enrichment'),
+            this.store.seriesRowsAhead(source.playlistId, Number(id)),
+        ]);
         const { item, sheet } = this.seriesSheet(source.playlistId, id, answer);
         const drawn = sheet.drawSeries(item);
         if (drawn.seasons === null && this.foundNothingLately(key)) return null;
-        // The season the sheet shows first (`serial-details-seasons.service.ts`).
-        const first = Object.keys(answer?.episodes ?? {}).sort(
-            (a, b) => Number(a) - Number(b)
-        )[0];
+        // The season container's own choice (5-FICHES-SAISON-OUVERTE-AVANT-F4).
+        const first = helpers.openingSeasonKey(answer?.episodes, positions);
         const missing = `${key}|${first}`;
         if (
             drawn.seasons &&
@@ -433,7 +456,6 @@ export class XtreamSheetPrefetch {
         )
             return null;
         return async () => {
-            const helpers = await import('./xtream-tmdb-enrichment');
             await this.withStore(source, item, async (store) => {
                 const { isCurrent } = source;
                 await helpers.enrichSerialSelectionWithTmdb(
@@ -489,40 +511,5 @@ export class XtreamSheetPrefetch {
         if (this.seasonsMissing.size <= SEASONS_MISSING_KEPT) return;
         const oldest = this.seasonsMissing.values().next().value;
         if (oldest !== undefined) this.seasonsMissing.delete(oldest);
-    }
-
-    private async withStore(
-        source: SheetAheadSource,
-        item: Item,
-        run: (store: AheadStore) => Promise<void>
-    ): Promise<void> {
-        const store = this.spare.pop() ?? this.newStore();
-        store.item = item;
-        store.source = source;
-        try {
-            await run(store);
-        } finally {
-            store.item = null;
-            store.source = null;
-            this.spare.push(store);
-        }
-    }
-
-    /**
-     * Its playlist is the source's while it still belongs (the TMDB passes
-     * check it before writing, `xtream-tmdb-enrichment.ts:54-73`).
-     */
-    private newStore(): AheadStore {
-        const own: AheadStore = {
-            item: null,
-            source: null,
-            selectedItem: () => own.item,
-            setSelectedItem: (next) => {
-                if (own.item) own.item = next;
-            },
-            currentPlaylist: () =>
-                own.source?.isCurrent() ? { id: own.source.playlistId } : null,
-        };
-        return own;
     }
 }

@@ -1,175 +1,75 @@
 {
- "source": "5cfc702cb8b7857b9485236b9e45760c78bb56cb",
+ "source": "08c2de819c601a004cf5a2787013975f2a7f6229",
  "lots": [
-  "f5",
-  "tel-recherche.json"
+  "f3",
+  "lot-lot.json"
  ],
- "base": "fd9dda46e0b8f83c291cc5d13ffa643b01c73914",
- "copie": "f5",
+ "base": "f47ab42e3bef52cf4e76652f7c3ce09e990c039f",
+ "copie": "f3",
  "verts": [],
  "fausses": [],
  "petits": {
   "verts": [
-   "libs/portal/xtream/data-access/src/lib/data-sources/pwa-catalog-follow.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/data-sources/pwa-title-search.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/data-sources/pwa-xtream-catalog-cache.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/data-sources/pwa-xtream-cold-vod-favorite.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/data-sources/pwa-xtream-collection-identity.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/data-sources/pwa-xtream-data-source.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/data-sources/pwa-xtream-favorite-actions.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/data-sources/pwa-xtream-pc-categories.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/data-sources/pwa-xtream-saved-catalog.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/stores/features/with-search.feature.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/stores/features/with-selection-elsewhere.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/stores/features/with-selection-french-only.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/stores/features/with-selection-french-only.store.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/stores/features/with-selection-hidden.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/stores/features/with-selection-live-platforms.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/stores/features/with-selection-live-root.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/stores/features/with-selection-live-sections.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/stores/features/with-selection-live-sort.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/stores/features/with-selection-live-twins.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/stores/features/with-selection-merge-duplicates.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/stores/features/with-selection-name-sort.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/stores/features/with-selection-rating.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/stores/features/with-selection-scroll.util.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/stores/features/with-selection-search-filter.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/stores/features/with-selection-search-folds-once.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/stores/features/with-selection-streams.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/stores/features/with-selection-watch-filter.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/stores/features/with-selection.feature.spec.ts",
-   "libs/portal/xtream/feature/src/lib/search-results/search-extra-groups.spec.ts",
-   "libs/portal/xtream/feature/src/lib/search-results/search-results-phone.spec.ts",
-   "libs/portal/xtream/feature/src/lib/search-results/search-results-slots.spec.ts",
-   "libs/portal/xtream/feature/src/lib/search-results/search-results.component.spec.ts",
-   "libs/portal/xtream/feature/src/lib/search-results/search-results.groups.spec.ts",
-   "libs/portal/xtream/feature/src/lib/search-results/search-wait.component.spec.ts",
-   "libs/shared/interfaces/src/lib/folded-text-filter.util.spec.ts",
-   "libs/shared/interfaces/src/lib/search-text-fold.util.spec.ts"
+   "apps/electron-backend/src/app/database/heard-french-kept.sqlite.spec.ts",
+   "apps/electron-backend/src/app/database/heard-french-left-out.sqlite.spec.ts",
+   "apps/electron-backend/src/app/database/heard-french-table.sqlite.spec.ts",
+   "apps/electron-backend/src/app/database/sound-tracks.sqlite.spec.ts",
+   "apps/electron-backend/src/app/workers/database-worker-french-content-only.spec.ts",
+   "libs/shared/database/src/lib/backup-kind-heard-link.spec.ts",
+   "libs/shared/database/src/lib/backup-kind-heard.spec.ts",
+   "libs/shared/database/src/lib/backup-read-back.spec.ts",
+   "libs/shared/database/src/lib/heard-french-kept.spec.ts",
+   "libs/shared/database/src/lib/heard-french-store.spec.ts"
   ],
   "fausses": [
    {
-    "id": "tel-recherche-1",
+    "id": "lot-relit-toujours",
     "specs": [
-     "libs/portal/xtream/data-access/src/lib/data-sources/pwa-xtream-data-source.spec.ts"
+     "libs/shared/database/src/lib/heard-french-store.spec.ts"
     ],
-    "tombe": "a second search reads no title again",
-    "dit": "chaque titre replié à chaque recherche, comme avant"
+    "tombe": "reads the whole account again only when a title shown is in the batch",
+    "dit": ""
    },
    {
-    "id": "tel-recherche-2",
+    "id": "lot-regle-d-hier-gardee",
     "specs": [
-     "libs/portal/xtream/data-access/src/lib/data-sources/pwa-xtream-data-source.spec.ts"
+     "libs/shared/database/src/lib/heard-french-store.spec.ts"
     ],
-    "tombe": "nor does a search after a sheet told more about a title",
-    "dit": "une fiche ouverte jette les titres pliés"
+    "tombe": "reads the whole account again only when a title shown is in the batch",
+    "dit": ""
    },
    {
-    "id": "tel-recherche-3",
+    "id": "lot-titre-montre-oublie",
     "specs": [
-     "libs/portal/xtream/data-access/src/lib/data-sources/pwa-xtream-data-source.spec.ts"
+     "libs/shared/database/src/lib/heard-french-store.spec.ts"
     ],
-    "tombe": "nor does a search after a sheet told more about a title",
-    "dit": "la même fiche refait la liste"
+    "tombe": "reads the whole account again only when a title shown is in the batch",
+    "dit": ""
    },
    {
-    "id": "tel-recherche-4",
+    "id": "lot-titre-plus-montre-oublie",
     "specs": [
-     "libs/portal/xtream/data-access/src/lib/data-sources/pwa-xtream-data-source.spec.ts"
+     "libs/shared/database/src/lib/heard-french-store.spec.ts"
     ],
-    "tombe": "nor does a search after a sheet told more about a title",
-    "dit": "la liste du magasin changée sur place"
+    "tombe": "reads the whole account again only when a title shown is in the batch",
+    "dit": ""
    },
    {
-    "id": "tel-recherche-5",
+    "id": "lot-compte-parti-tenu-pour-relu",
     "specs": [
-     "libs/portal/xtream/data-access/src/lib/data-sources/pwa-title-search.spec.ts"
+     "libs/shared/database/src/lib/heard-french-store.spec.ts"
     ],
-    "tombe": "finds the titles of the rule itself, in the same order",
-    "dit": "le terme à deux formes pas revérifié"
-   },
-   {
-    "id": "tel-recherche-6",
-    "specs": [
-     "libs/portal/xtream/data-access/src/lib/data-sources/pwa-title-search.spec.ts"
-    ],
-    "tombe": "finds the titles of the rule itself, in the same order",
-    "dit": "le terme plié deux fois"
-   },
-   {
-    "id": "tel-recherche-7",
-    "specs": [
-     "libs/portal/xtream/data-access/src/lib/data-sources/pwa-title-search.spec.ts"
-    ],
-    "tombe": "finds the titles of the rule itself, in the same order",
-    "dit": "une seule forme du titre"
-   },
-   {
-    "id": "tel-recherche-8",
-    "specs": [
-     "libs/portal/xtream/data-access/src/lib/data-sources/pwa-xtream-data-source.spec.ts"
-    ],
-    "tombe": "the three lists are folded ahead, the page idle, before a search",
-    "dit": "une des trois listes jamais pliée en avance"
-   },
-   {
-    "id": "tel-recherche-9",
-    "specs": [
-     "libs/portal/xtream/feature/src/lib/search-results/search-results.component.spec.ts"
-    ],
-    "tombe": "searches once when the catalog is already loaded",
-    "dit": "la page ne prépare jamais la recherche"
-   },
-   {
-    "id": "tel-recherche-10",
-    "specs": [
-     "libs/portal/xtream/feature/src/lib/search-results/search-results.component.spec.ts"
-    ],
-    "tombe": "runs a prefilled search again once the catalog has loaded",
-    "dit": "la page prépare avant que les listes soient lues"
-   },
-   {
-    "id": "tel-recherche-11",
-    "specs": [
-     "libs/portal/xtream/data-access/src/lib/stores/features/with-search.feature.spec.ts"
-    ],
-    "tombe": "readies the search of its account where the source can",
-    "dit": "le magasin prépare un autre compte"
-   },
-   {
-    "id": "tel-recherche-12",
-    "specs": [
-     "libs/shared/interfaces/src/lib/folded-text-filter.util.spec.ts"
-    ],
-    "tombe": "follow gives a list what was folded of the one it replaces",
-    "dit": "une liste pliée à moitié recommence"
-   },
-   {
-    "id": "tel-recherche-13",
-    "specs": [
-     "libs/shared/interfaces/src/lib/folded-text-filter.util.spec.ts"
-    ],
-    "tombe": "follow gives a list what was folded of the one it replaces",
-    "dit": "une liste qui attendait est oubliée"
+    "tombe": "reads the whole account again only when a title shown is in the batch",
+    "dit": ""
    }
   ],
   "formes": [
-   "libs/portal/xtream/data-access/src/lib/data-sources/pwa-content-metadata.ts",
-   "libs/portal/xtream/data-access/src/lib/data-sources/pwa-title-search.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/data-sources/pwa-title-search.ts",
-   "libs/portal/xtream/data-access/src/lib/data-sources/pwa-xtream-data-source.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/data-sources/pwa-xtream-data-source.ts",
-   "libs/portal/xtream/data-access/src/lib/data-sources/xtream-data-source.interface.ts",
-   "libs/portal/xtream/data-access/src/lib/stores/features/with-search.feature.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/stores/features/with-search.feature.ts",
-   "libs/portal/xtream/feature/src/lib/search-results/search-results-phone.spec.ts",
-   "libs/portal/xtream/feature/src/lib/search-results/search-results-slots.spec.ts",
-   "libs/portal/xtream/feature/src/lib/search-results/search-results.component.spec.ts",
-   "libs/portal/xtream/feature/src/lib/search-results/search-results.component.ts",
-   "libs/portal/xtream/feature/src/lib/search-results/search-results.groups.spec.ts",
-   "libs/shared/interfaces/src/lib/folded-text-filter.util.spec.ts",
-   "libs/shared/interfaces/src/lib/folded-text-filter.util.ts",
-   "libs/shared/interfaces/src/lib/search-text-fold.util.ts"
+   "apps/electron-backend/src/app/database/content-search-accents.sqlite.spec.ts",
+   "apps/electron-backend/src/app/database/heard-french-left-out.sqlite.spec.ts",
+   "apps/electron-backend/src/app/database/operations/content-search-performance.spec.ts",
+   "apps/electron-backend/src/app/database/operations/content.operations.ts",
+   "libs/shared/database/src/lib/heard-french-store.spec.ts",
+   "libs/shared/database/src/lib/heard-french-store.ts"
   ]
  }
 }

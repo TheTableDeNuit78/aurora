@@ -25,15 +25,10 @@ import {
     WorkspaceBarTabsInput,
 } from './helpers/workspace-bar-tabs';
 import { touchPhone } from './helpers/touch-phone';
+import { GUIDE_ACTION_IDS } from './helpers/workspace-shell-constants';
 import { BOTTOM_TAB_KEYS } from '../components/workspace-shell-bottom-bar/workspace-shell-bottom-bar.component';
 import { WorkspaceShellHeaderService } from './workspace-shell-header.service';
 import { WorkspaceShellRouteStateService } from './workspace-shell-route-state.service';
-
-/** The live guides that dock on a live page (Xtream's, the M3U player's). */
-const GUIDE_ACTION_IDS: ReadonlySet<string> = new Set([
-    'xtream-epg-guide',
-    'm3u-epg-guide',
-]);
 
 /** The screens Comptes leads back to Réglages from (`comptes.html`). */
 const SETTINGS_CHILD_TABS: ReadonlySet<WorkspaceBarTabKey> = new Set([

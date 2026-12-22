@@ -11,6 +11,7 @@ import {
     type AuroraCatalogType,
     type AuroraRecentLists,
     type CatalogTitleMatch,
+    createSearchTitleMatcher,
     ContentMetadataPatch,
     Playlist,
     PlaybackPositionData,
@@ -674,30 +675,26 @@ export class PwaXtreamDataSource implements IXtreamDataSource {
         excludeHidden?: boolean
     ): Promise<XtreamContentItem[]> {
         void excludeHidden;
-        const { searchTitles } = await import('./pwa-title-search');
-        const found = types.map((type) =>
-            searchTitles(
-                this.contentCache.get(`${playlistId}-${type}-content`) ?? [],
-                searchTerm
-            )
-        );
-        return new Array<XtreamCachedContentItem>().concat(
-            ...found
-        ) as XtreamContentItem[];
-    }
+        const results: XtreamCachedContentItem[] = [];
+        // 3R-RECHERCHE-SANS-ACCENTS-F5: without its accents, its apostrophe
+        // or its hyphen, a title is found as on the PC (the fold it used,
+        // now `foldSearchCase`, kept them: « amelie » never met « Amélie »).
+        const matches = createSearchTitleMatcher(searchTerm);
 
-    /** Folds the titles of the lists read so far, page idle (`pwa-title-search`). */
-    prepareSearch(playlistId: string): void {
-        void import('./pwa-title-search').then(
-            ({ prepareTitles }) =>
-                XTREAM_CONTENT_TYPES.forEach((type) =>
-                    prepareTitles(
-                        this.contentCache.get(`${playlistId}-${type}-content`)
-                    )
-                ),
-            // The search asks for the module again, and tells its failure.
-            () => undefined
-        );
+        for (const type of types) {
+            const cacheKey = `${playlistId}-${type}-content`;
+            const content = this.contentCache.get(cacheKey) || [];
+
+            const filtered = content.filter((item) => {
+                const title =
+                    item.name || item.title || item.stream_display_name || '';
+                return matches(title);
+            });
+
+            results.push(...filtered);
+        }
+
+        return results as XtreamContentItem[];
     }
 
     // =========================================================================

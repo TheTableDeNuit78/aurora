@@ -33,11 +33,8 @@ describe('CatalogShowcaseLayoutService: the categories lent as pills', () => {
         layout = TestBed.inject(CatalogShowcaseLayoutService);
     });
 
-    it('lends nothing until a lender lends', () => {
+    it('lends nothing until a lender lends its categories, and its function takes them back', () => {
         expect(layout.categories()).toBeNull();
-    });
-
-    it('lends the categories, and its function takes them back', () => {
         const lent = categories();
         const giveBack = layout.lendCategories(lent);
         expect(layout.categories()).toBe(lent);

@@ -64,6 +64,8 @@ export interface BackupBase {
      * read this time left out, then the date of the others: marks added.
      */
     verify?(places: BackupRemotePlaces, skipped: readonly string[]): number;
+    /** The titles heard, read back away from this process; absent: as the rest. */
+    readBackHeard?: BackupRunnerDeps['readBackHeard'];
     /** The branches not due this time (C298 b, `backupKindsNotDue`). */
     readBackSkip?(now: number): readonly string[];
 }
@@ -80,7 +82,7 @@ export type BackupServiceClient = Pick<
     FirebaseRestClient,
     'signIn' | 'signUp' | 'read' | 'update'
 > &
-    Partial<Pick<FirebaseRestClient, 'changePassword'>>;
+    Partial<Pick<FirebaseRestClient, 'changePassword' | 'readBytes'>>;
 
 export interface FirebaseBackupServiceDeps {
     readonly store: BackupConfigPort;
@@ -196,6 +198,7 @@ export class FirebaseBackupService {
                 known.settings !== null && known.signedIn && known.hasKey,
             state: runner?.state ?? this.idleState(),
             lastSuccessAt: runner?.lastSuccessAt ?? this.lastSuccessAt,
+            lastReadBackAt: runner?.lastReadBackAt,
             lastError: runner === null ? this.lastError : runner.lastError,
             apiKey: shown?.apiKey ?? null,
             databaseUrl: shown?.databaseUrl ?? null,
@@ -494,6 +497,7 @@ export class FirebaseBackupService {
             localKeys: (kind) => base.localKeys?.(kind) ?? [],
             apply: (items, offsetMs) => base.apply(items, offsetMs),
             verify: (places, skipped) => base.verify?.(places, skipped) ?? 0,
+            readBackHeard: base.readBackHeard,
             readBackSkip: (now) => base.readBackSkip?.(now) ?? [],
             isOnline: this.deps.isOnline,
             clockFromFirebase: this.deps.clockFromFirebase ?? true,

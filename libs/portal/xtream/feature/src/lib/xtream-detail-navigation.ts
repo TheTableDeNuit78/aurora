@@ -10,6 +10,7 @@ import {
     CrossPortalSimilarItem,
     CrossPortalSimilarService,
     RuntimeCapabilitiesService,
+    TmdbEnrichmentService,
 } from '@iptvnator/services';
 import type { TmdbEnrichedCastMember } from '@iptvnator/shared/interfaces';
 import {
@@ -27,6 +28,11 @@ export interface XtreamDetailNavigation {
      * id, the page says where the viewer came from (A5).
      */
     openActor(member: TmdbEnrichedCastMember, tmdbId?: unknown): void;
+    /**
+     * 5-FICHES-ACTEUR-AVANT-LE-CLIC-F4: the member rested on, or pressed —
+     * their TMDB answer and their page's code, asked before the click.
+     */
+    prefetchActor(member: TmdbEnrichedCastMember): void;
     /** A Similar-rail title of this playlist: the same route, another id. */
     openSimilar(item: SimilarCatalogItem): void;
     /** A Similar-rail title found in another of the user's portals. */
@@ -129,6 +135,17 @@ export function injectXtreamDetailNavigation(
                       queryParams: { [ACTOR_ORIGIN_PARAM]: from },
                   })
                 : router.navigate(commands));
+        },
+        prefetchActor({ tmdbPersonId }) {
+            if (!xtreamStore.currentPlaylist()?.id || !tmdbPersonId) {
+                return;
+            }
+            // Asked for only here: a sheet opens without it.
+            injector.get(TmdbEnrichmentService).askPersonAhead(tmdbPersonId);
+            // The very chunk its route loads; a failure is left to the click.
+            void import('./actor/xtream-actor-route.component').catch(
+                () => undefined
+            );
         },
         openSimilar(item) {
             void router.navigate(['../..', item.categoryId, item.id], {

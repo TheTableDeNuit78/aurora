@@ -13,7 +13,10 @@ import {
     Playlist,
     PlaylistMeta,
 } from '@iptvnator/shared/interfaces';
-import { UnifiedCollectionItem } from '@iptvnator/portal/shared/util';
+import {
+    collectionWriteStamp,
+    UnifiedCollectionItem,
+} from '@iptvnator/portal/shared/util';
 import { XTREAM_DATA_SOURCE } from '@iptvnator/portal/xtream/data-access';
 import { UnifiedRecentDataService } from './unified-recent-data.service';
 
@@ -350,9 +353,12 @@ describe('UnifiedRecentDataService', () => {
             playlistName: 'Xtream One',
             xtreamId: 290,
         } satisfies UnifiedCollectionItem;
+        const kept = collectionWriteStamp('recent');
 
         const recorded = await service.recordLivePlayback(item);
 
+        // The rows the history kept from its last visit miss this one.
+        expect(collectionWriteStamp('recent')).not.toBe(kept);
         expect(dbService.getContentByXtreamId).toHaveBeenCalledWith(
             290,
             'xtream-1',
@@ -824,6 +830,31 @@ describe('UnifiedRecentDataService', () => {
         expect(
             playlistsService.removeFromPlaylistRecentlyViewedBatch
         ).toHaveBeenCalledWith('m3u-1', ['https://example.com/1.m3u8']);
+    });
+
+    // 3R-COLLECTION-ECRITURE-RATEE-MUETTE-F6: the database's `false` was
+    // read by nobody, and the row left the screen, still stored.
+    it('fails when the database refuses to take a title off, alone or with others', async () => {
+        const item: UnifiedCollectionItem = {
+            uid: 'xtream::xtream-1::movie:290',
+            name: 'Kept Movie',
+            contentType: 'movie',
+            sourceType: 'xtream',
+            playlistId: 'xtream-1',
+            playlistName: 'Xtream One',
+            xtreamId: 290,
+            contentId: 444,
+        };
+        await expect(service.removeRecentItem(item)).resolves.toBeUndefined();
+        await expect(
+            service.removeRecentItemsBatch([item])
+        ).resolves.toBeUndefined();
+
+        dbService.removeRecentItem.mockResolvedValue(false);
+        dbService.removeRecentItemsBatch.mockResolvedValue(false);
+
+        await expect(service.removeRecentItem(item)).rejects.toThrow();
+        await expect(service.removeRecentItemsBatch([item])).rejects.toThrow();
     });
 
     it('normalizes SQLite-style Xtream recent timestamps to ISO before exposing them', async () => {

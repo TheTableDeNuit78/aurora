@@ -28,7 +28,7 @@ interface ScreenTrace {
 
 /**
  * Notes every label the screen's main button shows and its highest
- * percentage: "Open Aurora" stays up 0.9 s, shorter than a poll can promise.
+ * percentage: "Open Aurora" stays up 0.3 s, shorter than a poll can promise.
  */
 async function traceScreen(page: Page): Promise<void> {
     await page.evaluate((selector) => {

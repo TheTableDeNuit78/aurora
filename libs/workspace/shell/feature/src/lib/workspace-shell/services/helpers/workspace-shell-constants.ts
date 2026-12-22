@@ -30,6 +30,12 @@ export const SEARCH_SETTINGS_PLACEHOLDER =
 export const SEARCH_LOADED_ONLY_STATUS =
     'WORKSPACE.SHELL.SEARCH_STATUS_LOADED_ONLY';
 
+/** The live guides that dock on a live page (Xtream's, the M3U player's). */
+export const GUIDE_ACTION_IDS: ReadonlySet<string> = new Set([
+    'xtream-epg-guide',
+    'm3u-epg-guide',
+]);
+
 export const RAIL_TOOLTIP_KEYS: Readonly<
     Partial<Record<PortalRailSection, string>>
 > = {

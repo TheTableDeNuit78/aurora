@@ -27,6 +27,7 @@ function measurement(
             longTasks: 2,
             recentInputLayoutShiftScore: 0,
         },
+        domMutationSlices: { '200': { 'app-root childList': 480 } },
         final: true,
         firstCardPaintEpochMs: 2_650,
         idle: {
@@ -55,8 +56,23 @@ function measurement(
         preStart: { domMutations: 0, lastMutationEpochMs: null },
         schemaVersion: 1,
         sentinel: { epochMs: 2_601, status: 'sent' },
-        shiftCount: 0,
-        shifts: [],
+        shiftCount: 21,
+        shifts: [
+            {
+                hadRecentInput: false,
+                sinceStartMs: 240.04,
+                sources: [
+                    {
+                        deltaHeight: 0,
+                        deltaWidth: 0,
+                        deltaX: 0,
+                        deltaY: 12,
+                        node: 'div.dashboard-hero',
+                    },
+                ],
+                value: 0.12345678,
+            },
+        ],
         settle: {
             domMutations: 37,
             epochMs: 3_180.06,
@@ -184,6 +200,27 @@ test('maps the probe, IPC capture and main counters to exact counters and spawn-
         '+getSettings',
         '-dbGetAppPlaylists',
     ]);
+    assert.deepEqual(record.evidence['domMutationSlices'], {
+        '200': { 'app-root childList': 480 },
+    });
+    assert.deepEqual(record.evidence['layoutShift'], {
+        shiftCount: 21,
+        shifts: [
+            {
+                sinceStartMs: 240,
+                sources: [
+                    {
+                        deltaHeight: 0,
+                        deltaWidth: 0,
+                        deltaX: 0,
+                        deltaY: 12,
+                        node: 'div.dashboard-hero',
+                    },
+                ],
+                value: 0.1235,
+            },
+        ],
+    });
     assert.deepEqual(record.evidence['longTaskDurationsMs'], [71.3, 120]);
     assert.equal(record.evidence['ipcCallsAfterFirstCard'], 3);
     assert.deepEqual(record.evidence['mainCountersAtRead'], {
