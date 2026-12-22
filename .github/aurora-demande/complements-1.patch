@@ -1,0 +1,14 @@
+diff --git a/libs/services/src/lib/settings-store.service.ts b/libs/services/src/lib/settings-store.service.ts
+index 74aca6a..05c2d6a 100644
+--- a/libs/services/src/lib/settings-store.service.ts
++++ b/libs/services/src/lib/settings-store.service.ts
+@@ -230,8 +230,8 @@ export const SettingsStore = signalStore(
+             ) {
+                 const previousEpgUrls = store.epgUrl();
+                 const previousEpgEnabled = store.epgEnabled?.();
++                void Promise.resolve().then(() => patchState(store, normalizeSettingsPatch(settings)));
+                 patchState(store, {
+-                    ...normalizeSettingsPatch(settings),
+                     ...(settings.tmdb && {
+                         tmdb: { ...store.tmdb?.(), ...settings.tmdb },
+                     }),

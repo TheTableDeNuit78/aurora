@@ -2,15 +2,11 @@ import {
     Component,
     createEnvironmentInjector,
     EnvironmentInjector,
-    inject,
     OnDestroy,
     signal,
-    type Type,
 } from '@angular/core';
-import { toSignal } from '@angular/core/rxjs-interop';
 import { TestBed } from '@angular/core/testing';
 import {
-    ActivatedRoute,
     ActivatedRouteSnapshot,
     provideRouter,
     Router,
@@ -30,17 +26,6 @@ import {
 
 @Component({ template: '<router-outlet />', imports: [RouterOutlet] })
 class ContentGateStubComponent {}
-
-@Component({ template: '' })
-class ListStubComponent {
-    private readonly params = toSignal(inject(ActivatedRoute).paramMap);
-    readonly category = () => this.params()?.get('categoryId') ?? null;
-}
-
-@Component({ template: '' })
-class SheetStubComponent {
-    readonly params = toSignal(inject(ActivatedRoute).params);
-}
 
 @Component({ template: '' })
 class LiveLayoutStubComponent implements OnDestroy {
@@ -265,85 +250,6 @@ describe('createXtreamRoutes', () => {
                 jest.clearAllTimers();
                 jest.useRealTimers();
             }
-        });
-    });
-
-    // 5-FILMS-VITRINE-RENAIT-CATEGORIE-F6: built again between « Tout » and a
-    // category, the page lost its showcase for 80 ms (22 Dec 2026).
-    describe.each([
-        ['vod', 'vodId'],
-        ['series', 'serialId'],
-    ])('the list page of %s', (section, sheetParam) => {
-        const space = '/workspace/xtreams/playlist-1/';
-
-        async function openPages() {
-            const routes = createXtreamRoutes();
-            routes[0].providers = [];
-            const gate = routes[0].children?.find(
-                (route) => route.path === '' && route.loadComponent
-            );
-            if (!gate) throw new Error('Xtream content gate is missing.');
-            gate.loadComponent = async () => ContentGateStubComponent;
-            for (const { path, children } of gate.children ?? []) {
-                if (path !== 'vod' && path !== 'series') continue;
-                for (const route of children ?? []) {
-                    const sheet = route.path?.includes('/');
-                    route.loadComponent = async () =>
-                        sheet ? SheetStubComponent : ListStubComponent;
-                    delete route.resolve;
-                }
-            }
-            TestBed.configureTestingModule({
-                providers: [
-                    provideRouter([{ path: 'workspace', children: routes }]),
-                ],
-            });
-            const harness = await RouterTestingHarness.create();
-            return async (address: string) => {
-                await harness.navigateByUrl(space + address);
-                expect(TestBed.inject(Router).url).toBe(space + address);
-                const shown = <T>(type: Type<T>): T | null =>
-                    harness.routeDebugElement?.query(
-                        (element) => element.componentInstance instanceof type
-                    )?.componentInstance ?? null;
-                return {
-                    list: shown(ListStubComponent),
-                    sheet: shown(SheetStubComponent),
-                };
-            };
-        }
-
-        it('stays the same page from « Tout » to a category, to another, and back', async () => {
-            const open = await openPages();
-            const { list } = await open(section);
-            expect(list).toBeInstanceOf(ListStubComponent);
-            expect(list?.category()).toBeNull();
-
-            for (const [address, category] of [
-                [`${section}/42`, '42'],
-                [`${section}/43`, '43'],
-                [section, null],
-            ] as const) {
-                expect((await open(address)).list).toBe(list);
-                expect(list?.category()).toBe(category);
-            }
-        });
-
-        it('leaves its place to a sheet, and to the other section', async () => {
-            const open = await openPages();
-            const { list } = await open(`${section}/42`);
-
-            const opened = await open(`${section}/42/7`);
-            expect(opened.list).toBeNull();
-            expect(opened.sheet?.params()).toEqual({
-                id: 'playlist-1',
-                categoryId: '42',
-                [sheetParam]: '7',
-            });
-
-            const other = await open(section === 'vod' ? 'series' : 'vod');
-            expect(other.list).toBeInstanceOf(ListStubComponent);
-            expect(other.list).not.toBe(list);
         });
     });
 

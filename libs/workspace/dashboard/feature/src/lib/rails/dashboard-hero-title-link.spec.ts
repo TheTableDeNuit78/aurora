@@ -4,7 +4,6 @@ import { provideRouter, Router } from '@angular/router';
 import { TranslateModule } from '@ngx-translate/core';
 import { DashboardHeroComponent } from './dashboard-hero.component';
 import { DASHBOARD_HERO_IMAGE_DECODER } from './dashboard-hero-image-decoder';
-import { HERO_THUMBNAILS_ALL_SHOWN } from './dashboard-hero-places';
 import { DASHBOARD_HERO_CLOCK } from './dashboard-hero-rotation-clock';
 import { DashboardHeroSlidesPresenter } from './dashboard-hero-slides.presenter';
 import type { DashboardHeroSlide } from './dashboard-hero.utils';
@@ -51,7 +50,6 @@ describe('DashboardHeroComponent title link (C120 1)', () => {
                             markImageFailed: jest.fn(),
                             toggleFavorite: jest.fn().mockResolvedValue(true),
                             secondImages: signal(new Map<string, string>()),
-                            thumbnails: signal(HERO_THUMBNAILS_ALL_SHOWN),
                         },
                     },
                 ],

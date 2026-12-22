@@ -1,280 +1,80 @@
 {
- "source": "217f3b1242de141924f607bcec38771e44419d8d",
+ "source": "196de5fe0a5e93d47d9ce07f2116f9367562c8df",
  "lots": [
-  "f6",
-  "petits.json"
+  "commit",
+  "lot.json"
  ],
- "base": "e215d01aeee60cbaeba24cf6c6c51c7c5983e7bb",
- "copie": "f6",
+ "base": "c0f7ed0358f9d9e81985ed17652438c0b10c14ad",
+ "copie": null,
  "verts": [],
  "fausses": [],
  "petits": {
   "verts": [
-   "libs/portal/catalog/feature/src/lib/category-content-view/catalog-card-menu/catalog-card-menu.component.spec.ts",
-   "libs/portal/catalog/feature/src/lib/category-content-view/catalog-card-menu/catalog-hidden-toast.component.spec.ts",
-   "libs/portal/catalog/feature/src/lib/category-content-view/catalog-choice-sheet/catalog-choice-sheet.component.spec.ts",
-   "libs/portal/catalog/feature/src/lib/category-content-view/catalog-cover-sizes.spec.ts",
-   "libs/portal/catalog/feature/src/lib/category-content-view/catalog-empty-list/catalog-empty-list.component.spec.ts",
-   "libs/portal/catalog/feature/src/lib/category-content-view/catalog-empty-list/catalog-search-elsewhere.spec.ts",
-   "libs/portal/catalog/feature/src/lib/category-content-view/catalog-featured/catalog-featured.component.spec.ts",
-   "libs/portal/catalog/feature/src/lib/category-content-view/catalog-featured/catalog-featured.spec.ts",
-   "libs/portal/catalog/feature/src/lib/category-content-view/catalog-header-line.spec.ts",
-   "libs/portal/catalog/feature/src/lib/category-content-view/catalog-list-place.spec.ts",
-   "libs/portal/catalog/feature/src/lib/category-content-view/catalog-new-list-scroll.spec.ts",
-   "libs/portal/catalog/feature/src/lib/category-content-view/catalog-page-entrance.spec.ts",
-   "libs/portal/catalog/feature/src/lib/category-content-view/catalog-phone-sheets.spec.ts",
-   "libs/portal/catalog/feature/src/lib/category-content-view/catalog-return-focus.spec.ts",
-   "libs/portal/catalog/feature/src/lib/category-content-view/catalog-showcase-toolbar.spec.ts",
-   "libs/portal/catalog/feature/src/lib/category-content-view/catalog-top-title-memory.spec.ts",
-   "libs/portal/catalog/feature/src/lib/category-content-view/catalog-view-options.spec.ts",
-   "libs/portal/catalog/feature/src/lib/category-content-view/catalog-watch-select-lit.spec.ts",
-   "libs/portal/catalog/feature/src/lib/category-content-view/category-content-view.component.spec.ts",
-   "libs/portal/catalog/feature/src/lib/category-content-view/category-showcase-phone.spec.ts",
-   "libs/portal/catalog/feature/src/lib/category-content-view/stalker-catalog-return.spec.ts",
-   "libs/portal/shared/ui/src/lib/components/unified-collection/unified-collection-clear-action.spec.ts",
-   "libs/portal/shared/ui/src/lib/components/unified-collection/unified-collection-detail-loading.spec.ts",
-   "libs/portal/shared/ui/src/lib/components/unified-collection/unified-collection-detail-state.spec.ts",
-   "libs/portal/shared/ui/src/lib/components/unified-collection/unified-collection-favorites-empty-phone.spec.ts",
-   "libs/portal/shared/ui/src/lib/components/unified-collection/unified-collection-favorites-empty.spec.ts",
-   "libs/portal/shared/ui/src/lib/components/unified-collection/unified-collection-favorites-screen.spec.ts",
-   "libs/portal/shared/ui/src/lib/components/unified-collection/unified-collection-french-only.spec.ts",
-   "libs/portal/shared/ui/src/lib/components/unified-collection/unified-collection-history.spec.ts",
-   "libs/portal/shared/ui/src/lib/components/unified-collection/unified-collection-page-phone-column.spec.ts",
-   "libs/portal/shared/ui/src/lib/components/unified-collection/unified-collection-page-phone.spec.ts",
-   "libs/portal/shared/ui/src/lib/components/unified-collection/unified-collection-page.component.spec.ts",
-   "libs/portal/shared/ui/src/lib/components/unified-collection/unified-collection-page.favorites-all.spec.ts",
-   "libs/portal/shared/ui/src/lib/components/unified-collection/unified-collection-page.page-search.spec.ts",
-   "libs/portal/shared/ui/src/lib/components/unified-collection/unified-collection-page.reload-feedback.spec.ts",
-   "libs/portal/shared/ui/src/lib/components/unified-collection/unified-collection-prefetch.spec.ts",
-   "libs/portal/shared/ui/src/lib/components/unified-collection/unified-collection-skeleton.spec.ts",
-   "libs/portal/shared/ui/src/lib/components/unified-collection/unified-favorites-families-phone.spec.ts",
-   "libs/portal/shared/ui/src/lib/components/unified-collection/unified-favorites-families.component.spec.ts",
-   "libs/portal/shared/ui/src/lib/components/unified-collection/unified-favorites-suggestions-prefetch.spec.ts",
-   "libs/portal/shared/ui/src/lib/components/unified-collection/unified-favorites-suggestions.component.spec.ts",
-   "libs/portal/shared/ui/src/lib/components/unified-collection/unified-grid-tab.component.spec.ts",
-   "libs/portal/shared/ui/src/lib/components/unified-collection/unified-history-actions.spec.ts",
-   "libs/portal/shared/ui/src/lib/components/unified-collection/unified-history-days-phone.spec.ts",
-   "libs/portal/shared/ui/src/lib/components/unified-collection/unified-history-days.component.spec.ts",
-   "libs/portal/shared/ui/src/lib/components/unified-collection/unified-history-days.spec.ts",
-   "libs/portal/shared/ui/src/lib/components/unified-collection/unified-history-resume.spec.ts",
-   "libs/portal/shared/ui/src/lib/components/unified-collection/unified-live-catchup-timeline.spec.ts",
-   "libs/portal/shared/ui/src/lib/components/unified-collection/unified-live-epg-summary.util.spec.ts",
-   "libs/portal/shared/ui/src/lib/components/unified-collection/unified-live-playback-session-key.spec.ts",
-   "libs/portal/shared/ui/src/lib/components/unified-collection/unified-live-selection.epg.spec.ts",
-   "libs/portal/shared/ui/src/lib/components/unified-collection/unified-live-tab-sheet.spec.ts",
-   "libs/portal/shared/ui/src/lib/components/unified-collection/unified-live-tab.channels-for-list.spec.ts",
-   "libs/portal/shared/ui/src/lib/components/unified-collection/unified-live-tab.component.spec.ts",
-   "libs/portal/shared/ui/src/lib/components/unified-collection/unified-live-tab.fullscreen-panel.spec.ts",
-   "libs/portal/shared/ui/src/lib/components/unified-collection/unified-live-tab.open-in-playlist.spec.ts",
-   "libs/portal/shared/ui/src/lib/live-page/live-catalog-showcase.spec.ts",
-   "libs/portal/shared/ui/src/lib/live-page/live-list-search.component.spec.ts",
-   "libs/portal/shared/ui/src/lib/live-page/live-page-header.component.spec.ts",
-   "libs/portal/shared/ui/src/lib/live-page/live-showcase-toolbar.component.spec.ts",
-   "libs/portal/shared/ui/src/lib/live-page/live-tiles-page.component.spec.ts",
-   "libs/portal/shared/ui/src/lib/live-page/live-tiles-view.spec.ts",
-   "libs/portal/shared/util/src/lib/navigation/collection-detail-portal-navigation.spec.ts",
-   "libs/portal/shared/util/src/lib/navigation/collection-view-state.spec.ts",
-   "libs/portal/shared/util/src/lib/navigation/download-on-arrival.spec.ts",
-   "libs/portal/shared/util/src/lib/navigation/live-collection-playlist-navigation.spec.ts",
-   "libs/portal/shared/util/src/lib/navigation/portal-rail-links.spec.ts",
-   "libs/portal/shared/util/src/lib/navigation/portal-route.utils.spec.ts",
-   "libs/portal/shared/util/src/lib/navigation/provider-detail-mode.spec.ts",
-   "libs/portal/shared/util/src/lib/navigation/workspace-portal-navigation.spec.ts",
-   "libs/workspace/shell/feature/src/lib/playlist-drop-overlay/playlist-drop-overlay.component.spec.ts",
-   "libs/workspace/shell/feature/src/lib/playlist-drop-overlay/playlist-drop-zone.directive.spec.ts",
-   "libs/workspace/shell/feature/src/lib/workspace-back-gestures/workspace-back-gestures.service.spec.ts",
-   "libs/workspace/shell/feature/src/lib/workspace-context-panel/components/category-prefix-groups.spec.ts",
-   "libs/workspace/shell/feature/src/lib/workspace-context-panel/components/context-foreign-hidden-chip.component.spec.ts",
-   "libs/workspace/shell/feature/src/lib/workspace-context-panel/components/context-french-hidden-notice.component.spec.ts",
-   "libs/workspace/shell/feature/src/lib/workspace-context-panel/components/foreign-hidden-categories.spec.ts",
-   "libs/workspace/shell/feature/src/lib/workspace-context-panel/components/french-hidden-categories.spec.ts",
-   "libs/workspace/shell/feature/src/lib/workspace-context-panel/components/workspace-context-category-view.language-switch.spec.ts",
-   "libs/workspace/shell/feature/src/lib/workspace-context-panel/components/workspace-context-category-view.prefix-groups.spec.ts",
-   "libs/workspace/shell/feature/src/lib/workspace-context-panel/components/workspace-context-error-view.component.spec.ts",
-   "libs/workspace/shell/feature/src/lib/workspace-context-panel/workspace-context-panel-route.utils.spec.ts",
-   "libs/workspace/shell/feature/src/lib/workspace-context-panel/workspace-context-panel.category-page.spec.ts",
-   "libs/workspace/shell/feature/src/lib/workspace-context-panel/workspace-context-panel.component.spec.ts",
-   "libs/workspace/shell/feature/src/lib/workspace-context-panel/workspace-context-panel.phone-sheets.spec.ts",
-   "libs/workspace/shell/feature/src/lib/workspace-context-panel/workspace-context-panel.pills.spec.ts",
-   "libs/workspace/shell/feature/src/lib/workspace-context-panel/workspace-context-panel.showcase-style.spec.ts",
-   "libs/workspace/shell/feature/src/lib/workspace-context-panel/workspace-context-panel.showcase.spec.ts",
-   "libs/workspace/shell/feature/src/lib/workspace-context-panel/workspace-context-panel.shown-count.spec.ts",
-   "libs/workspace/shell/feature/src/lib/workspace-keyboard-shortcuts/workspace-keyboard-shortcuts.service.spec.ts",
-   "libs/workspace/shell/feature/src/lib/workspace-live-categories-popover/workspace-live-categories-popover.service.spec.ts",
-   "libs/workspace/shell/feature/src/lib/workspace-shell/aurora-one-surface.spec.ts",
-   "libs/workspace/shell/feature/src/lib/workspace-shell/components/aurora-loading-screen/aurora-loading-screen.component.spec.ts",
-   "libs/workspace/shell/feature/src/lib/workspace-shell/components/workspace-page-rescue/page-rescue-detail.spec.ts",
-   "libs/workspace/shell/feature/src/lib/workspace-shell/components/workspace-page-rescue/workspace-page-rescue.component.spec.ts",
-   "libs/workspace/shell/feature/src/lib/workspace-shell/components/workspace-shell-bottom-bar/workspace-shell-bottom-bar.component.spec.ts",
-   "libs/workspace/shell/feature/src/lib/workspace-shell/components/workspace-shell-context-sidebar/drawer-layout.spec.ts",
-   "libs/workspace/shell/feature/src/lib/workspace-shell/components/workspace-shell-context-sidebar/workspace-shell-context-sidebar.component.spec.ts",
-   "libs/workspace/shell/feature/src/lib/workspace-shell/components/workspace-shell-header/workspace-shell-header.component.spec.ts",
-   "libs/workspace/shell/feature/src/lib/workspace-shell/components/workspace-shell-header/workspace-shell-header.phone.spec.ts",
-   "libs/workspace/shell/feature/src/lib/workspace-shell/components/workspace-shell-import-overlay/workspace-shell-import-overlay.component.spec.ts",
-   "libs/workspace/shell/feature/src/lib/workspace-shell/components/workspace-shell-offline-banner/workspace-shell-offline-banner.component.spec.ts",
-   "libs/workspace/shell/feature/src/lib/workspace-shell/components/workspace-shell-rail/rail-more-keys.spec.ts",
-   "libs/workspace/shell/feature/src/lib/workspace-shell/components/workspace-shell-rail/workspace-shell-rail.back-band.spec.ts",
-   "libs/workspace/shell/feature/src/lib/workspace-shell/components/workspace-shell-rail/workspace-shell-rail.component.spec.ts",
-   "libs/workspace/shell/feature/src/lib/workspace-shell/components/workspace-shell-rail/workspace-shell-rail.focus.spec.ts",
-   "libs/workspace/shell/feature/src/lib/workspace-shell/components/workspace-shell-rail/workspace-shell-rail.sheet-image.phone.spec.ts",
-   "libs/workspace/shell/feature/src/lib/workspace-shell/components/workspace-shell-rail/workspace-shell-rail.top-bar.spec.ts",
-   "libs/workspace/shell/feature/src/lib/workspace-shell/layout-slide.directive.spec.ts",
-   "libs/workspace/shell/feature/src/lib/workspace-shell/pages-scrollbar.spec.ts",
-   "libs/workspace/shell/feature/src/lib/workspace-shell/services/helpers/aurora-loading-screen.spec.ts",
-   "libs/workspace/shell/feature/src/lib/workspace-shell/services/helpers/phone-page-scroll.spec.ts",
-   "libs/workspace/shell/feature/src/lib/workspace-shell/services/helpers/touch-phone.spec.ts",
-   "libs/workspace/shell/feature/src/lib/workspace-shell/services/helpers/workspace-bar-tabs.spec.ts",
-   "libs/workspace/shell/feature/src/lib/workspace-shell/services/helpers/workspace-shell-route-utils.spec.ts",
-   "libs/workspace/shell/feature/src/lib/workspace-shell/services/workspace-bar.service.phone-title.spec.ts",
-   "libs/workspace/shell/feature/src/lib/workspace-shell/services/workspace-bar.service.spec.ts",
-   "libs/workspace/shell/feature/src/lib/workspace-shell/services/workspace-shell-route-state.service.spec.ts",
-   "libs/workspace/shell/feature/src/lib/workspace-shell/services/workspace-shell-search-sync.service.spec.ts",
-   "libs/workspace/shell/feature/src/lib/workspace-shell/services/workspace-shell-search.settings.spec.ts",
-   "libs/workspace/shell/feature/src/lib/workspace-shell/services/workspace-shell-search.stalker-enter.spec.ts",
-   "libs/workspace/shell/feature/src/lib/workspace-shell/services/workspace-shell-search.stalker-status.spec.ts",
-   "libs/workspace/shell/feature/src/lib/workspace-shell/services/workspace-shell-search.touch.spec.ts",
-   "libs/workspace/shell/feature/src/lib/workspace-shell/services/workspace-shell-search.whole-account.spec.ts",
-   "libs/workspace/shell/feature/src/lib/workspace-shell/services/workspace-shell-xtream-import.service.spec.ts",
-   "libs/workspace/shell/feature/src/lib/workspace-shell/services/workspace-shell.facade.cover.spec.ts",
-   "libs/workspace/shell/feature/src/lib/workspace-shell/services/workspace-shell.facade.spec.ts",
-   "libs/workspace/shell/feature/src/lib/workspace-shell/warm-player-chunk.spec.ts",
-   "libs/workspace/shell/feature/src/lib/workspace-shell/warm-symbol-font.spec.ts",
-   "libs/workspace/shell/feature/src/lib/workspace-shell/workspace-content-frame.spec.ts",
-   "libs/workspace/shell/feature/src/lib/workspace-shell/workspace-shell-page-scrollbar.spec.ts",
-   "libs/workspace/shell/feature/src/lib/workspace-shell/workspace-shell.component.spec.ts",
-   "libs/workspace/shell/feature/src/lib/workspace-sources/account-facts.service.spec.ts",
-   "libs/workspace/shell/feature/src/lib/workspace-sources/account-poster-phone.spec.ts",
-   "libs/workspace/shell/feature/src/lib/workspace-sources/account-poster.component.spec.ts",
-   "libs/workspace/shell/feature/src/lib/workspace-sources/account-poster.spec.ts",
-   "libs/workspace/shell/feature/src/lib/workspace-sources/pc-catalogue-counts.spec.ts",
-   "libs/workspace/shell/feature/src/lib/workspace-sources/server-health.component.spec.ts",
-   "libs/workspace/shell/feature/src/lib/workspace-sources/server-health.service.spec.ts",
-   "libs/workspace/shell/feature/src/lib/workspace-sources/server-health.spec.ts",
-   "libs/workspace/shell/feature/src/lib/workspace-sources/server-speed.service.spec.ts",
-   "libs/workspace/shell/feature/src/lib/workspace-sources/workspace-sources.component.spec.ts"
+   "apps/web/src/app/settings/settings-favorites-section.component.spec.ts",
+   "apps/web/src/app/settings/settings-hosted-server.component.spec.ts",
+   "apps/web/src/app/settings/settings.component.form.spec.ts",
+   "libs/portal/xtream/data-access/src/lib/stores/features/with-selection-merge-duplicates.spec.ts",
+   "libs/services/src/lib/settings-store.service.spec.ts"
   ],
   "fausses": [
    {
-    "id": "l1-lit-l-adresse",
+    "id": "complements-1",
     "specs": [
-     "libs/portal/shared/ui/src/lib/components/unified-collection/unified-collection-page.page-search.spec.ts"
+     "libs/services/src/lib/settings-store.service.spec.ts"
     ],
-    "tombe": "filters the rows at each letter, before the address has it",
+    "tombe": "flags a failed save, rethrows, and puts back the saved language",
+    "dit": "le réglage n’est pris qu’après une attente"
+   },
+   {
+    "id": "complements-2",
+    "specs": [
+     "apps/web/src/app/settings/settings-favorites-section.component.spec.ts",
+     "apps/web/src/app/settings/settings-hosted-server.component.spec.ts"
+    ],
+    "tombe": "shows preview counts without importing",
+    "dit": "les favoris ne passent « occupés » qu’après la réponse"
+   },
+   {
+    "id": "complements-3",
+    "specs": [
+     "apps/web/src/app/settings/settings-favorites-section.component.spec.ts",
+     "apps/web/src/app/settings/settings-hosted-server.component.spec.ts"
+    ],
+    "tombe": "starts without exposing the server",
+    "dit": "le serveur ne dit rien avant la réponse"
+   },
+   {
+    "id": "complements-4",
+    "specs": [
+     "apps/web/src/app/settings/settings-favorites-section.component.spec.ts",
+     "apps/web/src/app/settings/settings-hosted-server.component.spec.ts"
+    ],
+    "tombe": "starts without exposing the server",
+    "dit": "l’arrêt se dit « démarre »"
+   },
+   {
+    "id": "doublons-relus",
+    "specs": [
+     "libs/portal/xtream/data-access/src/lib/stores/features/with-selection-merge-duplicates.spec.ts"
+    ],
+    "tombe": "reads the name of a row once, whatever list",
     "dit": ""
    },
    {
-    "id": "l2-lettre-navigue",
+    "id": "reglage-apres-l-enregistrement",
     "specs": [
-     "libs/portal/shared/ui/src/lib/components/unified-collection/unified-history-actions.spec.ts"
+     "libs/services/src/lib/settings-store.service.spec.ts"
     ],
-    "tombe": "hands each letter to the shell’s search",
-    "dit": ""
-   },
-   {
-    "id": "l3-garde-trop-tard",
-    "specs": [
-     "libs/portal/shared/ui/src/lib/components/unified-collection/unified-collection-detail-state.spec.ts"
-    ],
-    "tombe": "given what was typed before a title covers it",
-    "dit": ""
-   },
-   {
-    "id": "l4-page-ouverte-oubliee",
-    "specs": [
-     "libs/workspace/shell/feature/src/lib/workspace-shell/services/workspace-shell-search-sync.service.spec.ts"
-    ],
-    "tombe": "leaves what was typed in the entry of",
-    "dit": ""
-   },
-   {
-    "id": "l5-retour-ecrit",
-    "specs": [
-     "libs/workspace/shell/feature/src/lib/workspace-shell/services/workspace-shell-search-sync.service.spec.ts"
-    ],
-    "tombe": "writes nothing for a way back",
-    "dit": ""
-   },
-   {
-    "id": "l6-page-remplacee-ecrit",
-    "specs": [
-     "libs/workspace/shell/feature/src/lib/workspace-shell/services/workspace-shell-search-sync.service.spec.ts"
-    ],
-    "tombe": "writes nothing for a way back",
-    "dit": ""
-   },
-   {
-    "id": "l7-meme-page-ecrit",
-    "specs": [
-     "libs/workspace/shell/feature/src/lib/workspace-shell/services/workspace-shell-search-sync.service.spec.ts"
-    ],
-    "tombe": "writes nothing for a way back",
-    "dit": ""
-   },
-   {
-    "id": "l8-reglages-ecrit",
-    "specs": [
-     "libs/workspace/shell/feature/src/lib/workspace-shell/services/workspace-shell-search-sync.service.spec.ts"
-    ],
-    "tombe": "writes nothing for a way back",
-    "dit": ""
-   },
-   {
-    "id": "l9-fiche-perdue",
-    "specs": [
-     "libs/workspace/shell/feature/src/lib/workspace-shell/services/workspace-shell-search-sync.service.spec.ts"
-    ],
-    "tombe": "keeps a title open over the list when the pause comes",
-    "dit": ""
-   },
-   {
-    "id": "l10-entree-coupee",
-    "specs": [
-     "libs/workspace/shell/feature/src/lib/workspace-shell/services/helpers/workspace-shell-route-utils.spec.ts"
-    ],
-    "tombe": "keeps the entry whole, a title open over the list included",
-    "dit": ""
-   },
-   {
-    "id": "l11-pas-branche",
-    "specs": [
-     "libs/workspace/shell/feature/src/lib/workspace-shell/services/workspace-shell-search-sync.service.spec.ts"
-    ],
-    "tombe": "keeps a title open over the list when the pause comes",
-    "dit": ""
-   },
-   {
-    "id": "l12-espace-mange",
-    "specs": [
-     "libs/portal/shared/ui/src/lib/components/unified-collection/unified-collection-page.page-search.spec.ts"
-    ],
-    "tombe": "showing what is typed, its last space too",
-    "dit": ""
-   },
-   {
-    "id": "l13-tri-perdu",
-    "specs": [
-     "libs/portal/shared/ui/src/lib/components/unified-collection/unified-collection-page.favorites-all.spec.ts"
-    ],
-    "tombe": "every family, no Clear nor rail button, the order kept",
+    "tombe": "shows a change at the click",
     "dit": ""
    }
   ],
   "formes": [
-   "apps/web-e2e/src/navigation-context.e2e.ts",
-   "libs/portal/shared/ui/src/lib/components/unified-collection/unified-collection-detail-state.spec.ts",
-   "libs/portal/shared/ui/src/lib/components/unified-collection/unified-collection-detail-state.ts",
-   "libs/portal/shared/ui/src/lib/components/unified-collection/unified-collection-page.component.html",
-   "libs/portal/shared/ui/src/lib/components/unified-collection/unified-collection-page.component.ts",
-   "libs/portal/shared/ui/src/lib/components/unified-collection/unified-collection-page.favorites-all.spec.ts",
-   "libs/portal/shared/ui/src/lib/components/unified-collection/unified-collection-page.page-search.spec.ts",
-   "libs/portal/shared/ui/src/lib/components/unified-collection/unified-history-actions.spec.ts",
-   "libs/portal/shared/ui/src/lib/components/unified-collection/unified-history-actions.ts",
-   "libs/portal/shared/util/src/lib/catalog-list-search.token.ts",
-   "libs/workspace/shell/feature/src/lib/workspace-shell/services/helpers/workspace-shell-route-utils.spec.ts",
-   "libs/workspace/shell/feature/src/lib/workspace-shell/services/helpers/workspace-shell-route-utils.ts",
-   "libs/workspace/shell/feature/src/lib/workspace-shell/services/workspace-shell-search-sync.service.spec.ts",
-   "libs/workspace/shell/feature/src/lib/workspace-shell/services/workspace-shell-search-sync.service.ts",
-   "libs/workspace/shell/feature/src/lib/workspace-shell/services/workspace-shell-search.service.ts"
+   "apps/web/src/app/settings/settings.component.form.spec.ts",
+   "apps/web/src/app/settings/settings-favorites-section.component.spec.ts",
+   "apps/web/src/app/settings/settings-hosted-server.component.spec.ts",
+   "libs/portal/xtream/data-access/src/lib/stores/features/with-selection-merge-duplicates.spec.ts",
+   "libs/services/src/lib/settings-store.service.spec.ts"
   ]
  }
 }
