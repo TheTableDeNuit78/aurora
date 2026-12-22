@@ -35,6 +35,13 @@
     container-type: inline-size;
 }
 
+// Between alone and beside the list, its width changes at once: sliding (the
+// resizable's own transition), it resized the list at each frame, under the
+// 220px where the header changes layout. The page's column does the sliding.
+.groups-nav-panel:not(.is-resizing) {
+    transition: none;
+}
+
 // Fullscreen channel panel: the rail is pinned (min = max, see the
 // component's `compact` input), so the directive's handle would only show a
 // grip that cannot move. It is appended by the directive, outside this

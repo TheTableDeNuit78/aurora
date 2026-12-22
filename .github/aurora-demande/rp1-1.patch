@@ -1,0 +1,15 @@
+diff --git a/libs/ui/components/src/lib/channel-list-container/groups-view/groups-view.component.scss b/libs/ui/components/src/lib/channel-list-container/groups-view/groups-view.component.scss
+index c14248b88..1d658fb7c 100644
+--- a/libs/ui/components/src/lib/channel-list-container/groups-view/groups-view.component.scss
++++ b/libs/ui/components/src/lib/channel-list-container/groups-view/groups-view.component.scss
+@@ -38,9 +38,7 @@
+ // Between alone and beside the list, its width changes at once: sliding (the
+ // resizable's own transition), it resized the list at each frame, under the
+ // 220px where the header changes layout. The page's column does the sliding.
+-.groups-nav-panel:not(.is-resizing) {
+-    transition: none;
+-}
++
+ 
+ // Fullscreen channel panel: the rail is pinned (min = max, see the
+ // component's `compact` input), so the directive's handle would only show a

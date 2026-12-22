@@ -24,7 +24,8 @@ import { isServerBusyHttpStatus } from '../playback-diagnostic-panel/playback-di
  * that source itself stops after a few tries instead of 30.
  *
  * What does not change: before the first segment plays, a failure still goes
- * straight to the panel — the provider has said why (a refused channel, a
+ * straight to the panel (a refused segment too, see {@link
+ * REFUSED_SEGMENT_PATIENCE_MS}) — the provider has said why (a refused channel, a
  * saturated account, a dead stream), the live format fallback (`.m3u8` →
  * `.ts`) and the « ne répondent pas » marks read it, and its retry button is
  * there.
@@ -51,6 +52,21 @@ export const MEDIA_RECOVERY_WINDOW_MS = 30_000;
  * was attached again and again, with no message. A choice, not a measure.
  */
 export const MEDIA_RECOVERED_AFTER_PLAYED_S = 5;
+
+/**
+ * 3R-HLS-MORCEAU-REFUSE-ATTENTE-31S-F4: how long segments may be refused
+ * before anything has played. hls.js asks the last one again for 31 s (1 + 2 +
+ * 4 + 8 + 8 + 8) on a black picture, and a live playlist that moves on starts
+ * that wait anew each time; a refused playlist, it gives up after about 3 s.
+ * The third try of a segment comes 3 s after the first: the same patience.
+ */
+export const REFUSED_SEGMENT_PATIENCE_MS = 2_500;
+/** A live segment announced a little early answers 404 until it is written:
+ * it is given about the length of one. */
+export const MISSING_SEGMENT_PATIENCE_MS = 10_000;
+/** Request Timeout, Too Early, Too Many Requests: these ask to come back, and
+ * hls.js does. */
+const COME_BACK_HTTP_STATUSES: ReadonlySet<number> = new Set([408, 425, 429]);
 
 const RETRY_STEP_MS = 1_000;
 const RETRY_MAX_MS = 8_000;
@@ -101,6 +117,24 @@ export function hlsReloadDelayMs(attempt: number, busy: boolean): number {
     return busy
         ? Math.min(BUSY_MAX_MS, BUSY_STEP_MS * n)
         : Math.min(RETRY_MAX_MS, RETRY_STEP_MS * (n - 1));
+}
+
+/** How long a segment refused with this status is worth asking for before
+ * anything has played; none when hls.js alone decides. */
+export function segmentRefusalPatienceMs(
+    httpStatus: number | undefined
+): number | undefined {
+    if (
+        httpStatus === undefined ||
+        httpStatus < 400 ||
+        httpStatus > 499 ||
+        COME_BACK_HTTP_STATUSES.has(httpStatus)
+    ) {
+        return undefined;
+    }
+    return httpStatus === 404
+        ? MISSING_SEGMENT_PATIENCE_MS
+        : REFUSED_SEGMENT_PATIENCE_MS;
 }
 
 export function decideHlsFatalRecovery(
@@ -154,6 +188,7 @@ export type HlsRecoveryEngine = Pick<
     | 'off'
     | 'loadSource'
     | 'startLoad'
+    | 'stopLoad'
     | 'recoverMediaError'
     | 'swapAudioCodec'
 > & { readonly media: HTMLMediaElement | null };
@@ -187,6 +222,8 @@ export class HlsFatalRecovery {
     private timer: unknown = null;
     /** The media failed too while a reload waits: see {@link reload}. */
     private mediaFailedWhileWaiting = false;
+    /** When the first segment was refused, nothing having played. */
+    private firstRefusalAt: number | null = null;
     private disposed = false;
 
     private readonly onFragBuffered = (): void => {
@@ -203,9 +240,20 @@ export class HlsFatalRecovery {
 
     /** True when the error is taken in charge: no failure to show. */
     handle(
-        data: Pick<ErrorData, 'type' | 'details' | 'fatal' | 'response'>
+        data: Pick<
+            ErrorData,
+            'type' | 'details' | 'fatal' | 'response' | 'errorAction'
+        >
     ): boolean {
-        if (this.disposed || data.fatal !== true) {
+        if (this.disposed) {
+            return false;
+        }
+        if (data.fatal !== true && this.refusedTooLong(data)) {
+            // What hls.js does itself once its own tries are spent.
+            data.fatal = true;
+            this.hls.stopLoad();
+        }
+        if (data.fatal !== true) {
             return false;
         }
         if (this.timer !== null) {
@@ -262,6 +310,29 @@ export class HlsFatalRecovery {
             this.timer = null;
         }
         this.hls.off(Hls.Events.FRAG_BUFFERED, this.onFragBuffered);
+    }
+
+    /** Nothing has played, and the provider keeps refusing the segments. */
+    private refusedTooLong(
+        data: Pick<ErrorData, 'details' | 'response' | 'errorAction'>
+    ): boolean {
+        if (
+            this.played ||
+            data.details !== ErrorDetails.FRAG_LOAD_ERROR ||
+            // Another quality of the stream is asked next.
+            data.errorAction?.nextAutoLevel !== undefined
+        ) {
+            return false;
+        }
+        const patienceMs = segmentRefusalPatienceMs(
+            readHttpStatus(data.response?.code)
+        );
+        if (patienceMs === undefined) {
+            return false;
+        }
+        const now = this.now();
+        this.firstRefusalAt ??= now;
+        return now - this.firstRefusalAt >= patienceMs;
     }
 
     private reload(): void {

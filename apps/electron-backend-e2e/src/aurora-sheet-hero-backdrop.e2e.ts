@@ -3,6 +3,7 @@ import type { Locator, Page } from '@playwright/test';
 import { goBackFromDetail } from './dashboard-e2e-flows';
 import {
     addXtreamPortal,
+    clickCategoryById,
     closeElectronApp,
     expect,
     launchElectronApp,
@@ -49,7 +50,8 @@ type Look =
  * TMDB, which `page.route()` serves.
  */
 const TMDB_FILE = '4eovOD3B1W4EpPGFdLezjYesVfz.jpg';
-const TMDB_TWIN = `https://image.tmdb.org/t/p/w500/${TMDB_FILE}`;
+/** The series' own: the film's, already drawn, would not be asked again. */
+const TMDB_SERIES_FILE = '7Kq2vRw9XbT4mZcY1sLdHf8NpJg.jpg';
 
 const SENTENCES = 14;
 const LONG_PLOT = Array.from(
@@ -183,7 +185,7 @@ async function createLookPortal() {
                         : posterLook === 'poster-broken'
                           ? `${origin}/missing-poster.svg`
                           : posterLook === 'poster-tmdb-dead'
-                            ? `${origin}/images/movies//${TMDB_FILE}`
+                            ? `${origin}/images/movies//${action === 'get_vod_info' ? TMDB_FILE : TMDB_SERIES_FILE}`
                             : '';
                 if (action === 'get_vod_info') {
                     info.movie_image = address;
@@ -267,29 +269,32 @@ function css(locator: Locator, property: string): Promise<string> {
     );
 }
 
+/** « Action & Mystery » and « Urban Drama », their number and their cards. */
+const FIRST_CATEGORY = {
+    movies: ['5201', 14],
+    series: ['5301', 2],
+} as const;
+
 async function openFirstCategory(page: Page, tab: 'movies' | 'series') {
     await page.getByTestId(`bar-tab-${tab}`).click();
     await expect(page).toHaveURL(tab === 'movies' ? /\/vod/ : /\/series/);
-    await page
-        .locator('app-workspace-context-panel .category-item:visible')
-        .first()
-        .click();
-    // Each card's sheet is asked with the look set just before it opens: no
-    // card may be hovered, and asked ahead, under the pointer left here (the
-    // grid of the category comes in under it).
-    await restPointerOffTheCards(page);
+    const [category, cards] = FIRST_CATEGORY[tab];
+    await openCategory(page, category, cards);
 }
 
-/** Opens the n-th category of the open tab and waits for its own grid. */
-async function openCategory(page: Page, index: number, cards: number) {
-    await page
-        .locator('app-workspace-context-panel .category-item:visible')
-        .nth(index)
-        .click();
+/**
+ * Opens a category of the open tab and waits for its own grid: by its number
+ * and its count of cards, the other tab's may still be there.
+ */
+async function openCategory(page: Page, category: string, cards: number) {
+    await clickCategoryById(page, category);
     await expect(page.locator('.category-content-layout mat-card')).toHaveCount(
         cards,
         { timeout: 20_000 }
     );
+    // Each card's sheet is asked with the look set just before it opens: no
+    // card may be hovered, and asked ahead, under the pointer left here (the
+    // grid of the category comes in under it).
     await restPointerOffTheCards(page);
 }
 
@@ -455,247 +460,15 @@ async function expectWholeSummary(page: Page) {
     ).toHaveCount(0);
 }
 
-test('@electron @aurora movies: the backdrop shown once decoded, sharp even when it is the poster, the veil alone without one, and the summary whole', async ({
+test('@electron @aurora the head of a film’s sheet, then of a series’: the avatar under the poster, each picture shown once decoded, the veil alone without a backdrop, and the summary whole', async ({
     dataDir,
     request,
 }) => {
-    test.setTimeout(180_000);
-    await resetMockServers(request, ['xtream']);
-    const portal = await createLookPortal();
-    const app = await launchElectronApp(dataDir);
-    const page = app.mainWindow;
-    try {
-        await page.setViewportSize({ width: 1600, height: 900 });
-        await addXtreamPortal(page, {
-            name: 'Sheet backdrops',
-            serverUrl: portal.origin,
-            username: 'marketing',
-            password: 'marketing',
-        });
-        // The grid comes in under the pointer left on the dialog's « Add »:
-        // a card resting there would be asked ahead before its look is set.
-        await restPointerOffTheCards(page);
-        await waitForXtreamWorkspaceReady(page);
-        await openFirstCategory(page, 'movies');
-
-        // c: a real backdrop, held by the portal while the test looks.
-        portal.state.look = 'held';
-        await openCard(page, 0);
-        await expect
-            .poll(() => portal.state.heldRequests)
-            .toBeGreaterThanOrEqual(1);
-        const image = page.locator('app-content-hero .hero__backdrop-image');
-        await expect(image).toHaveCount(1);
-        await expect(image).toHaveAttribute('decoding', 'async');
-        expect(await css(image, 'visibility')).toBe('hidden');
-        await expect(image).not.toHaveClass(/hero__backdrop-image--shown/);
-
-        portal.releaseAll();
-        await expect(image).toHaveClass(/hero__backdrop-image--shown/);
-        expect(
-            await image.evaluate(
-                (img: HTMLImageElement) => img.complete && img.naturalWidth > 0
-            )
-        ).toBe(true);
-        expect(await css(image, 'visibility')).toBe('visible');
-        // At once: no fade, no transition of any kind.
-        expect(await css(image, 'opacity')).toBe('1');
-        expect(await css(image, 'transition-duration')).toBe('0s');
-        // At 1600 px the sheet is under the bar (90 px) and the Back pill's
-        // band (38 px); its band runs up to the window's top.
-        const cover = await barCover(page);
-        expect(cover).toBeCloseTo(90 + 38, 0);
-        const artwork = await box(
-            page.locator('app-content-hero .hero__backdrop')
-        );
-        expect(artwork.y).toBeCloseTo(0, 0);
-        expect(artwork.height - cover).toBeCloseTo(420, 0);
-        await expectWholeSummary(page);
-
-        // 3R-FICHE-DEFILE (Allen's sheet scrolled by 330px, 1 Dec 2026 at
-        // 04:50: the summary ran under the still transparent bar). The bar
-        // stays clear only while the top of the text is below it: at rest,
-        // over the image; scrolled by 60px, the text would reach it, so the
-        // bar takes its background back; back at the top, clear again.
-        const rail = page.locator('app-workspace-shell-rail .app-rail');
-        const sheet = page.locator('app-portal-detail-shell');
-        await expect(rail).toHaveClass(/is-over-showcase/);
-        // The mock film's sheet fits the window: a spacer at its end lets it
-        // scroll as a real one (cast, similar rows) does.
-        expect(
-            await sheet.evaluate((el) => {
-                const spacer = el.ownerDocument.createElement('div');
-                spacer.style.height = '2000px';
-                el.appendChild(spacer);
-                el.scrollTo({ top: 60, behavior: 'instant' });
-                return el.scrollTop;
-            })
-        ).toBe(60);
-        await expect(rail).not.toHaveClass(/is-over-showcase/);
-        await expect(rail).toHaveClass(/is-over-content/);
-        await expect
-            .poll(() => css(rail, 'background-color'))
-            .not.toBe('rgba(0, 0, 0, 0)');
-        await sheet.evaluate((el) =>
-            el.scrollTo({ top: 0, behavior: 'instant' })
-        );
-        await expect(rail).toHaveClass(/is-over-showcase/);
-
-        // b: no backdrop at all.
-        await goBackFromDetail(page);
-        portal.state.look = 'none';
-        await openCard(page, 1);
-        await expectVeilAlone(page);
-        await expectWholeSummary(page);
-
-        // b: the poster sent as the backdrop is the band, sharp — the old
-        // film sheet showed `m.backdrop[0]` as sent (MovieDetailPage.tsx:274;
-        // xtream/client.ts:1190); IPTVnator blurred it (SUIVI-f4.md, 4.2 b).
-        await goBackFromDetail(page);
-        portal.state.look = 'poster-twice';
-        await openCard(page, 2);
-        const sent = portal.state.rewritten.at(-1);
-        expect(sent?.backdrop).toEqual([sent?.poster]);
-        const band = page.locator('app-content-hero .hero__backdrop-image');
-        await expect(band).toHaveClass(/hero__backdrop-image--shown/);
-        // Nothing sent: no src can be this.
-        const sentPoster = sent?.poster ?? 'nothing sent';
-        await expect(band).toHaveAttribute('src', sentPoster);
-        expect(await css(band, 'filter')).toBe('none');
-        expect(await css(band, 'transform')).toBe('none');
-        await expect(
-            page.locator('app-content-hero .hero__backdrop--blurred')
-        ).toHaveCount(0);
-        await expect(
-            page.locator('app-content-hero .poster .poster__image')
-        ).toHaveAttribute('src', sentPoster);
-    } finally {
-        await closeElectronApp(app);
-        await portal.close();
-    }
-});
-
-test('@electron @aurora movies: the title’s avatar under the poster — its letters at once without one, after 300 ms while one comes, the card’s poster over it, then the sheet’s faded in', async ({
-    dataDir,
-    request,
-}) => {
-    test.setTimeout(180_000);
+    test.setTimeout(300_000);
     await resetMockServers(request, ['xtream']);
     const portal = await createLookPortal();
     // e′: « FR - Black Harbor » on the card, « Black Harbor » on the sheet —
-    // the avatar keeps the card's colour.
-    portal.state.tagged = true;
-    const app = await launchElectronApp(dataDir);
-    const page = app.mainWindow;
-    try {
-        await page.setViewportSize({ width: 1600, height: 900 });
-        await addXtreamPortal(page, {
-            name: 'Sheet posters',
-            serverUrl: portal.origin,
-            username: 'marketing',
-            password: 'marketing',
-        });
-        // The grid comes in under the pointer left on the dialog's « Add »:
-        // a card resting there would be asked ahead before its look is set.
-        await restPointerOffTheCards(page);
-        await waitForXtreamWorkspaceReady(page);
-        await openFirstCategory(page, 'movies');
-
-        // A poster on its way, held by the portal; the card's flies in.
-        portal.state.look = 'poster-held';
-        const expected = await cardLetters(page, 0);
-        const handedSrc = await cardPoster(page, 0);
-        await openCard(page, 0);
-        await expect
-            .poll(() => portal.state.heldPosters)
-            .toBeGreaterThanOrEqual(1);
-        const frame = page.locator('app-content-hero .poster');
-        await expectPosterNeverAwaiting(frame);
-        const avatar = await expectAvatar(page, expected);
-        await expect(avatar).toHaveClass(/poster__initials--waiting/);
-        // Angular scopes the keyframes' name to the component.
-        expect(await letters(avatar, 'animation-name')).toMatch(
-            /(^|_)poster-letters$/
-        );
-        expect(await letters(avatar, 'animation-delay')).toBe('0.3s');
-        await expect.poll(() => letters(avatar, 'opacity')).toBe('1');
-
-        const own = frame.locator('.poster__image');
-        const handed = frame.locator('.poster__handed');
-        await expect(own).toHaveAttribute(
-            'src',
-            `${portal.origin}/held-poster.svg`
-        );
-        await expect(own).toHaveAttribute('decoding', 'async');
-        await expect(own).not.toHaveClass(/poster__image--shown/);
-        expect(await css(own, 'opacity')).toBe('0');
-        // D1229: the card's poster stays over the avatar meanwhile, under
-        // the sheet's own (first in the frame: the flight back reads it).
-        await expect(handed).toHaveAttribute('src', handedSrc);
-        expect(await css(handed, 'visibility')).toBe('visible');
-        expect(
-            await frame
-                .locator('img')
-                .evaluateAll((images) => images.map((image) => image.className))
-        ).toEqual(['poster__image', 'poster__handed']);
-
-        portal.releaseAll();
-        await expect(own).toHaveClass(/poster__image--shown/);
-        expect(
-            await own.evaluate(
-                (img: HTMLImageElement) => img.complete && img.naturalWidth > 0
-            )
-        ).toBe(true);
-        expect(await css(own, 'transition-duration')).toBe('0.13s');
-        await expect.poll(() => css(own, 'opacity')).toBe('1');
-        await expect.poll(() => css(avatar, 'visibility')).toBe('hidden');
-        await expect.poll(() => css(handed, 'visibility')).toBe('hidden');
-
-        // No poster at all: the letters at once, nothing over them.
-        await goBackFromDetail(page);
-        portal.state.look = 'poster-none';
-        const none = await cardLetters(page, 1);
-        await openCard(page, 1);
-        expect(portal.state.rewritten.at(-1)?.poster).toBe('');
-        await expectLettersAtOnce(page, none);
-
-        // A broken poster (piste 3, Hugo, 27 Nov 2026 at 12:52: « Piste 3,
-        // oui »): the card's own poster takes its place, not the letters —
-        // they are left for a title sent without one (« poster-none », above).
-        await goBackFromDetail(page);
-        portal.state.look = 'poster-broken';
-        const cardSrc = await cardPoster(page, 2);
-        await openCard(page, 2);
-        const stand = page.locator('app-content-hero .poster .poster__image');
-        await expect(stand).toHaveClass(/poster__image--shown/);
-        await expect(stand).toHaveAttribute('src', cardSrc);
-        expect(
-            await stand.evaluate(
-                (img: HTMLImageElement) => img.complete && img.naturalWidth > 0
-            )
-        ).toBe(true);
-
-        // C160 b: a poster of a dead site under a TMDB file name comes back
-        // from TMDB, the same file, before the card's.
-        await goBackFromDetail(page);
-        const tmdb = await serveTmdbTwin(page);
-        portal.state.look = 'poster-tmdb-dead';
-        await openCard(page, 3);
-        await expectTmdbTwinShown(page, tmdb);
-    } finally {
-        await closeElectronApp(app);
-        await portal.close();
-    }
-});
-
-test('@electron @aurora series: no backdrop leaves the veil alone, and the summary whole', async ({
-    dataDir,
-    request,
-}) => {
-    test.setTimeout(150_000);
-    await resetMockServers(request, ['xtream']);
-    const portal = await createLookPortal();
-    // e′: the series' avatar keeps its card's colour too.
+    // the avatar keeps the card's colour. The series' too.
     portal.state.tagged = true;
     const app = await launchElectronApp(dataDir);
     const page = app.mainWindow;
@@ -711,42 +484,240 @@ test('@electron @aurora series: no backdrop leaves the veil alone, and the summa
         // a card resting there would be asked ahead before its look is set.
         await restPointerOffTheCards(page);
         await waitForXtreamWorkspaceReady(page);
-        await openFirstCategory(page, 'series');
+        await openFirstCategory(page, 'movies');
 
-        portal.state.look = 'none';
-        await openCard(page, 0);
-        expect(portal.state.rewritten.at(-1)?.action).toBe('get_series_info');
-        await expectVeilAlone(page);
-        await expectWholeSummary(page);
+        // Every sheet below is a card never opened before: a sheet opened
+        // twice draws the answer kept from its first look.
+        await test.step('a film: the title’s avatar under the poster — its letters at once without one, after 300 ms while one comes, the card’s poster over it, then the sheet’s faded in', async () => {
+            // A poster on its way, held by the portal; the card's flies in.
+            portal.state.look = 'poster-held';
+            const expected = await cardLetters(page, 0);
+            const handedSrc = await cardPoster(page, 0);
+            await openCard(page, 0);
+            await expect
+                .poll(() => portal.state.heldPosters)
+                .toBeGreaterThanOrEqual(1);
+            const frame = page.locator('app-content-hero .poster');
+            await expectPosterNeverAwaiting(frame);
+            const avatar = await expectAvatar(page, expected);
+            await expect(avatar).toHaveClass(/poster__initials--waiting/);
+            // Angular scopes the keyframes' name to the component.
+            expect(await letters(avatar, 'animation-name')).toMatch(
+                /(^|_)poster-letters$/
+            );
+            expect(await letters(avatar, 'animation-delay')).toBe('0.3s');
+            await expect.poll(() => letters(avatar, 'opacity')).toBe('1');
 
-        // e: a series without a poster draws the title's avatar too.
-        await goBackFromDetail(page);
-        portal.state.look = 'poster-none';
-        const none = await cardLetters(page, 1);
-        await openCard(page, 1);
-        expect(portal.state.rewritten.at(-1)?.poster).toBe('');
-        await expectLettersAtOnce(page, none);
+            const own = frame.locator('.poster__image');
+            const handed = frame.locator('.poster__handed');
+            await expect(own).toHaveAttribute(
+                'src',
+                `${portal.origin}/held-poster.svg`
+            );
+            await expect(own).toHaveAttribute('decoding', 'async');
+            await expect(own).not.toHaveClass(/poster__image--shown/);
+            expect(await css(own, 'opacity')).toBe('0');
+            // D1229: the card's poster stays over the avatar meanwhile, under
+            // the sheet's own (first in the frame: the flight back reads it).
+            await expect(handed).toHaveAttribute('src', handedSrc);
+            expect(await css(handed, 'visibility')).toBe('visible');
+            expect(
+                await frame
+                    .locator('img')
+                    .evaluateAll((images) =>
+                        images.map((image) => image.className)
+                    )
+            ).toEqual(['poster__image', 'poster__handed']);
 
-        // The first category holds two series, both opened: the next two
-        // come from the second one (Speculative Series, four).
-        await goBackFromDetail(page);
-        await openCategory(page, 1, 4);
+            portal.releaseAll();
+            await expect(own).toHaveClass(/poster__image--shown/);
+            expect(
+                await own.evaluate(
+                    (img: HTMLImageElement) =>
+                        img.complete && img.naturalWidth > 0
+                )
+            ).toBe(true);
+            expect(await css(own, 'transition-duration')).toBe('0.13s');
+            await expect.poll(() => css(own, 'opacity')).toBe('1');
+            await expect.poll(() => css(avatar, 'visibility')).toBe('hidden');
+            await expect.poll(() => css(handed, 'visibility')).toBe('hidden');
 
-        // Hugo, 16:58 (« B »): a series whose poster breaks shows its card's,
-        // as a film does (piste 3), not its letters.
-        portal.state.look = 'poster-broken';
-        const cardSrc = await cardPoster(page, 0);
-        await openCard(page, 0);
-        const stand = page.locator('app-content-hero .poster .poster__image');
-        await expect(stand).toHaveClass(/poster__image--shown/);
-        await expect(stand).toHaveAttribute('src', cardSrc);
+            // No poster at all: the letters at once, nothing over them.
+            await goBackFromDetail(page);
+            portal.state.look = 'poster-none';
+            const none = await cardLetters(page, 1);
+            await openCard(page, 1);
+            expect(portal.state.rewritten.at(-1)?.poster).toBe('');
+            await expectLettersAtOnce(page, none);
 
-        // C160 b: a series' poster of a dead site comes back from TMDB.
-        await goBackFromDetail(page);
-        const tmdb = await serveTmdbTwin(page);
-        portal.state.look = 'poster-tmdb-dead';
-        await openCard(page, 1);
-        await expectTmdbTwinShown(page, tmdb);
+            // A broken poster (piste 3, Hugo, 27 Nov 2026 at 12:52: « Piste 3,
+            // oui »): the card's own poster takes its place, not the letters —
+            // they are left for a title sent without one (« poster-none », above).
+            await goBackFromDetail(page);
+            portal.state.look = 'poster-broken';
+            const cardSrc = await cardPoster(page, 2);
+            await openCard(page, 2);
+            const stand = page.locator(
+                'app-content-hero .poster .poster__image'
+            );
+            await expect(stand).toHaveClass(/poster__image--shown/);
+            await expect(stand).toHaveAttribute('src', cardSrc);
+            expect(
+                await stand.evaluate(
+                    (img: HTMLImageElement) =>
+                        img.complete && img.naturalWidth > 0
+                )
+            ).toBe(true);
+
+            // C160 b: a poster of a dead site under a TMDB file name comes back
+            // from TMDB, the same file, before the card's.
+            await goBackFromDetail(page);
+            const tmdb = await serveTmdbTwin(page);
+            portal.state.look = 'poster-tmdb-dead';
+            await openCard(page, 3);
+            await expectTmdbTwinShown(page, tmdb, TMDB_FILE);
+        });
+
+        await test.step('a film: the backdrop shown once decoded, sharp even when it is the poster, the veil alone without one, and the summary whole', async () => {
+            // c: a real backdrop, held by the portal while the test looks.
+            await goBackFromDetail(page);
+            portal.state.look = 'held';
+            await openCard(page, 4);
+            await expect
+                .poll(() => portal.state.heldRequests)
+                .toBeGreaterThanOrEqual(1);
+            const image = page.locator(
+                'app-content-hero .hero__backdrop-image'
+            );
+            await expect(image).toHaveCount(1);
+            await expect(image).toHaveAttribute('decoding', 'async');
+            expect(await css(image, 'visibility')).toBe('hidden');
+            await expect(image).not.toHaveClass(/hero__backdrop-image--shown/);
+
+            portal.releaseAll();
+            await expect(image).toHaveClass(/hero__backdrop-image--shown/);
+            expect(
+                await image.evaluate(
+                    (img: HTMLImageElement) =>
+                        img.complete && img.naturalWidth > 0
+                )
+            ).toBe(true);
+            expect(await css(image, 'visibility')).toBe('visible');
+            // At once: no fade, no transition of any kind.
+            expect(await css(image, 'opacity')).toBe('1');
+            expect(await css(image, 'transition-duration')).toBe('0s');
+            // At 1600 px the sheet is under the bar (90 px) and the Back pill's
+            // band (38 px); its band runs up to the window's top.
+            const cover = await barCover(page);
+            expect(cover).toBeCloseTo(90 + 38, 0);
+            const artwork = await box(
+                page.locator('app-content-hero .hero__backdrop')
+            );
+            expect(artwork.y).toBeCloseTo(0, 0);
+            expect(artwork.height - cover).toBeCloseTo(420, 0);
+            await expectWholeSummary(page);
+
+            // 3R-FICHE-DEFILE (Allen's sheet scrolled by 330px, 1 Dec 2026 at
+            // 04:50: the summary ran under the still transparent bar). The bar
+            // stays clear only while the top of the text is below it: at rest,
+            // over the image; scrolled by 60px, the text would reach it, so the
+            // bar takes its background back; back at the top, clear again.
+            const rail = page.locator('app-workspace-shell-rail .app-rail');
+            const sheet = page.locator('app-portal-detail-shell');
+            await expect(rail).toHaveClass(/is-over-showcase/);
+            // The mock film's sheet fits the window: a spacer at its end lets it
+            // scroll as a real one (cast, similar rows) does.
+            expect(
+                await sheet.evaluate((el) => {
+                    const spacer = el.ownerDocument.createElement('div');
+                    spacer.style.height = '2000px';
+                    el.appendChild(spacer);
+                    el.scrollTo({ top: 60, behavior: 'instant' });
+                    return el.scrollTop;
+                })
+            ).toBe(60);
+            await expect(rail).not.toHaveClass(/is-over-showcase/);
+            await expect(rail).toHaveClass(/is-over-content/);
+            await expect
+                .poll(() => css(rail, 'background-color'))
+                .not.toBe('rgba(0, 0, 0, 0)');
+            await sheet.evaluate((el) =>
+                el.scrollTo({ top: 0, behavior: 'instant' })
+            );
+            await expect(rail).toHaveClass(/is-over-showcase/);
+
+            // b: no backdrop at all.
+            await goBackFromDetail(page);
+            portal.state.look = 'none';
+            await openCard(page, 5);
+            await expectVeilAlone(page);
+            await expectWholeSummary(page);
+
+            // b: the poster sent as the backdrop is the band, sharp — the old
+            // film sheet showed `m.backdrop[0]` as sent (MovieDetailPage.tsx:274;
+            // xtream/client.ts:1190); IPTVnator blurred it (SUIVI-f4.md, 4.2 b).
+            await goBackFromDetail(page);
+            portal.state.look = 'poster-twice';
+            await openCard(page, 6);
+            const sent = portal.state.rewritten.at(-1);
+            expect(sent?.backdrop).toEqual([sent?.poster]);
+            const band = page.locator('app-content-hero .hero__backdrop-image');
+            await expect(band).toHaveClass(/hero__backdrop-image--shown/);
+            // Nothing sent: no src can be this.
+            const sentPoster = sent?.poster ?? 'nothing sent';
+            await expect(band).toHaveAttribute('src', sentPoster);
+            expect(await css(band, 'filter')).toBe('none');
+            expect(await css(band, 'transform')).toBe('none');
+            await expect(
+                page.locator('app-content-hero .hero__backdrop--blurred')
+            ).toHaveCount(0);
+            await expect(
+                page.locator('app-content-hero .poster .poster__image')
+            ).toHaveAttribute('src', sentPoster);
+        });
+
+        await test.step('a series: no backdrop leaves the veil alone, the summary whole, and its poster as a film’s', async () => {
+            await goBackFromDetail(page);
+            await openFirstCategory(page, 'series');
+            portal.state.look = 'none';
+            await openCard(page, 0);
+            expect(portal.state.rewritten.at(-1)?.action).toBe(
+                'get_series_info'
+            );
+            await expectVeilAlone(page);
+            await expectWholeSummary(page);
+
+            // e: a series without a poster draws the title's avatar too.
+            await goBackFromDetail(page);
+            portal.state.look = 'poster-none';
+            const none = await cardLetters(page, 1);
+            await openCard(page, 1);
+            expect(portal.state.rewritten.at(-1)?.poster).toBe('');
+            await expectLettersAtOnce(page, none);
+
+            // The first category holds two series, both opened: the next two
+            // come from the second one (Speculative Series, four).
+            await goBackFromDetail(page);
+            await openCategory(page, '5302', 4);
+
+            // Hugo, 16:58 (« B »): a series whose poster breaks shows its card's,
+            // as a film does (piste 3), not its letters.
+            portal.state.look = 'poster-broken';
+            const cardSrc = await cardPoster(page, 0);
+            await openCard(page, 0);
+            const stand = page.locator(
+                'app-content-hero .poster .poster__image'
+            );
+            await expect(stand).toHaveClass(/poster__image--shown/);
+            await expect(stand).toHaveAttribute('src', cardSrc);
+
+            // C160 b: a series' poster of a dead site comes back from TMDB.
+            await goBackFromDetail(page);
+            const tmdb = await serveTmdbTwin(page);
+            portal.state.look = 'poster-tmdb-dead';
+            await openCard(page, 1);
+            await expectTmdbTwinShown(page, tmdb, TMDB_SERIES_FILE);
+        });
     } finally {
         await closeElectronApp(app);
         await portal.close();
@@ -768,14 +739,15 @@ async function serveTmdbTwin(page: Page): Promise<string[]> {
 }
 
 /** C160 b: the sheet shows TMDB's copy of the dead poster, arrived. */
-async function expectTmdbTwinShown(page: Page, asked: string[]) {
+async function expectTmdbTwinShown(page: Page, asked: string[], file: string) {
+    const twin = `https://image.tmdb.org/t/p/w500/${file}`;
     const stand = page.locator('app-content-hero .poster .poster__image');
-    await expect(stand).toHaveAttribute('src', TMDB_TWIN);
+    await expect(stand).toHaveAttribute('src', twin);
     await expect(stand).toHaveClass(/poster__image--shown/);
     expect(
         await stand.evaluate(
             (img: HTMLImageElement) => img.complete && img.naturalWidth > 0
         )
     ).toBe(true);
-    expect(asked).toContain(TMDB_TWIN);
+    expect(asked).toContain(twin);
 }
