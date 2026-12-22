@@ -6,12 +6,12 @@ import { newListScrollTop, scrollForNewList } from './catalog-new-list-scroll';
 const KEPT = 8;
 
 /**
- * 3R-FILMS-CATEGORIE-OUVERTE-AU-MILIEU-F5: « Tout » and a category are routes
- * of their own, the page built again between them (`catalog-page-entrance.ts`).
- * Their code once loaded, the old page goes before the frame that places the
- * new list: its own offset is saved in the new list's name, and the category
- * opened as far down as « Tout » had gone. The lists a page left so are kept
- * here, for the page that shows them to place them.
+ * 3R-FILMS-CATEGORIE-OUVERTE-AU-MILIEU-F5: a page left right after a pick (on
+ * Stalker, « Tout » and a category are two routes, the page built again
+ * between them) goes before the frame that places the new list: its own
+ * offset is saved in the new list's name, and the category opened as far down
+ * as « Tout » had gone. The lists a page left so are kept here, for the page
+ * that shows them to place them.
  */
 @Injectable({ providedIn: 'root' })
 export class CatalogUnplacedLists {

@@ -112,6 +112,41 @@ describe('EpgGuideViewState', () => {
         ]);
     });
 
+    // The lock of the cause (5-GUIDE-CHERCHER-REPLIE-TOUT-F6): each letter
+    // typed read and folded the name of every channel again.
+    it('reads each name once, ahead of the first letter, however many are typed', () => {
+        state = create();
+        let reads = 0;
+        const rows = ['Arte', 'Téva', 'TF1'].map((name) =>
+            Object.defineProperty(channel(name), 'name', {
+                get: () => {
+                    reads += 1;
+                    return name;
+                },
+            })
+        );
+        const type = (letters: string) => {
+            state.filter.set(letters);
+            return state.filterRows(rows, () => true).map((row) => row.id);
+        };
+        const page = globalThis as { requestIdleCallback?: unknown };
+        const before = page.requestIdleCallback;
+        page.requestIdleCallback = (
+            run: (deadline: { timeRemaining(): number }) => void
+        ) => run({ timeRemaining: () => 50 });
+        try {
+            expect(type('')).toEqual(['Arte', 'Téva', 'TF1']);
+            expect(reads).toBe(3);
+
+            expect(type('t')).toEqual(['Arte', 'Téva', 'TF1']);
+            expect(type('te')).toEqual(['Arte', 'Téva']);
+            expect(type('tev')).toEqual(['Téva']);
+            expect(reads).toBe(3);
+        } finally {
+            page.requestIdleCallback = before;
+        }
+    });
+
     it('steps the day and returns to today', () => {
         state = create();
         const today = state.dayKey();

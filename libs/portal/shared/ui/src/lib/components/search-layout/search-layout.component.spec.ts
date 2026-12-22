@@ -242,20 +242,6 @@ describe('SearchLayoutComponent', () => {
         expect(backNavigation.target()).toBeNull();
     });
 
-    it('emits nearEnd when the results container is scrolled near the bottom', async () => {
-        holdFillChecks();
-        const nearEndSpy = jest.fn();
-        fixture.componentInstance.nearEnd.subscribe(nearEndSpy);
-        const resultsContainer = renderResultsContainer();
-
-        setScrollMetrics(resultsContainer, 700);
-
-        resultsContainer.dispatchEvent(new Event('scroll'));
-        await nextTask();
-
-        expect(nearEndSpy).toHaveBeenCalledTimes(1);
-    });
-
     it('emits nearEnd only when crossing into the bottom threshold', async () => {
         holdFillChecks();
         const nearEndSpy = jest.fn();
@@ -303,7 +289,7 @@ describe('SearchLayoutComponent', () => {
         expect(nearEndSpy).toHaveBeenCalledTimes(1);
     });
 
-    it('resets the near-end latch when the reset identity changes without a new term', async () => {
+    it('emits nearEnd near the bottom, and again once the reset identity changes without a new term', async () => {
         holdFillChecks();
         // Regression: a filter-only search transition replaces the result set
         // while the term stays the same; the latch must not survive it.

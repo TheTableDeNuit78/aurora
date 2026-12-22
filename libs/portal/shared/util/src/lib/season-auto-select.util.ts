@@ -1,11 +1,12 @@
-import {
-    isExtrasSeason,
-    isPortalPlaybackInProgress,
-} from '@iptvnator/portal/shared/util';
-import {
+import type {
     PlaybackPositionData,
     XtreamSerieEpisode,
 } from '@iptvnator/shared/interfaces';
+import {
+    isPortalPlaybackInProgress,
+    isPortalPlaybackWatched,
+} from './portal-playback-positions';
+import { isExtrasSeason } from './series-next-up';
 
 export interface AutoSeasonContext {
     /** Season keys in display order. */
@@ -63,6 +64,41 @@ export function resolveAutoSelectedSeason(
         findMostRecentInProgressSeason(context, steering) ??
         resolveDefaultSeason(context, steering, unloaded)
     );
+}
+
+/**
+ * The season a series' sheet opens on, from its provider's episodes and its
+ * stored positions: `resolveAutoSelectedSeason` as the season container feeds
+ * it while nothing plays. What is asked ahead of a sheet is asked for this
+ * season (5-FICHES-SAISON-OUVERTE-AVANT-F4).
+ */
+export function openingSeasonKey(
+    seasons: Readonly<Record<string, XtreamSerieEpisode[]>> | null | undefined,
+    positions: readonly PlaybackPositionData[]
+): string | undefined {
+    const rows = new Map(positions.map((row) => [row.contentXtreamId, row]));
+    const positionOf = (episode: XtreamSerieEpisode) =>
+        rows.get(Number(episode.id));
+    const listed: Record<string, XtreamSerieEpisode[]> = {};
+    const episodeCounts: Record<string, number> = {};
+    const watchedCounts: Record<string, number> = {};
+    for (const [key, answered] of Object.entries(seasons ?? {})) {
+        const episodes = Array.isArray(answered) ? answered : [];
+        listed[key] = episodes;
+        episodeCounts[key] = episodes.length;
+        watchedCounts[key] = episodes.filter((episode) =>
+            isPortalPlaybackWatched(positionOf(episode))
+        ).length;
+    }
+    return resolveAutoSelectedSeason({
+        keys: Object.keys(listed).sort((a, b) => Number(a) - Number(b)),
+        playingSeasonKey: null,
+        seasons: listed,
+        positionOf,
+        hasUnloadedSeasons: false,
+        episodeCounts,
+        watchedCounts,
+    });
 }
 
 /**

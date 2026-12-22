@@ -41,6 +41,15 @@ import {
 } from './xtream-data-source.interface';
 
 /**
+ * The database answers a refused removal with `false`. The callers take a
+ * refusal as an error, as the phone's source gives it: the star stays full,
+ * and the page says so.
+ */
+function savedOrThrow(saved: boolean): void {
+    if (!saved) throw new Error('The removal could not be saved');
+}
+
+/**
  * Electron implementation of the Xtream data source.
  * Uses DB-first strategy: check DB, fetch API if needed, cache to DB.
  */
@@ -486,9 +495,11 @@ export class ElectronXtreamDataSource implements IXtreamDataSource {
         contentId: XtreamCollectionRef,
         playlistId: string
     ): Promise<void> {
-        await this.dbService.removeFromFavorites(
-            xtreamCollectionId(contentId),
-            playlistId
+        savedOrThrow(
+            await this.dbService.removeFromFavorites(
+                xtreamCollectionId(contentId),
+                playlistId
+            )
         );
     }
 
@@ -526,9 +537,11 @@ export class ElectronXtreamDataSource implements IXtreamDataSource {
         contentId: XtreamCollectionRef,
         playlistId: string
     ): Promise<void> {
-        await this.dbService.removeRecentItem(
-            xtreamCollectionId(contentId),
-            playlistId
+        savedOrThrow(
+            await this.dbService.removeRecentItem(
+                xtreamCollectionId(contentId),
+                playlistId
+            )
         );
     }
 

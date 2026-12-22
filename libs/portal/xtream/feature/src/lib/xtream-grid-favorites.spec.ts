@@ -148,6 +148,22 @@ describe('injectXtreamGridFavorites', () => {
         window.removeEventListener('iptvnator-favorites-changed', changed);
     });
 
+    it('lights the star at the click, and takes it back when nothing was written', async () => {
+        let answer: (isFavorite: boolean) => void = () => undefined;
+        toggleFavorite.mockReturnValue(
+            new Promise<boolean>((resolve) => (answer = resolve))
+        );
+        const grid = create();
+        await settle();
+
+        grid.toggle({ xtream_id: 13 });
+        expect([...(grid.ids() ?? [])]).toEqual(['11', '12', '13']);
+
+        answer(false);
+        await settle();
+        expect([...(grid.ids() ?? [])]).toEqual(['11', '12']);
+    });
+
     it('tells nobody when the write did not change anything', async () => {
         toggleFavorite.mockResolvedValue(true);
         const grid = create();

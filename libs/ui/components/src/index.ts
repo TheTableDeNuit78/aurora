@@ -73,6 +73,8 @@ export * from './lib/detail-ui/vod-more-menu.model';
 export * from './lib/detail-ui/vod-disk-actions.service';
 export * from './lib/detail-ui/series-hero.state';
 export * from './lib/detail-ui/hero-trailer-backdrop.component';
+export * from './lib/check-list/after-the-image';
+export * from './lib/check-list/check-list-first-rows';
 export * from './lib/dialog-shell/dialog-shell.component';
 export * from './lib/dialog-shell/dialog-shell.directives';
 export * from './lib/dialog-shell/dialog-size';

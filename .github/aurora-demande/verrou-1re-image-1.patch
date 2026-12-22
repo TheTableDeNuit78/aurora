@@ -1,0 +1,13 @@
+diff --git a/apps/web/src/app/entrance-first-frame.spec.ts b/apps/web/src/app/entrance-first-frame.spec.ts
+index facb4466..f302f10b 100644
+--- a/apps/web/src/app/entrance-first-frame.spec.ts
++++ b/apps/web/src/app/entrance-first-frame.spec.ts
+@@ -55,8 +55,6 @@ const LATER: Record<string, string> = {
+     'workspace-dashboard-rails.component.scss 184ms':
+         'the same, from the sixth row on',
+     'styles.scss 0s': 'a closed menu or list leaves, at once',
+-    'styles.scss opacity 1s step-end':
+-        'a closed dialog’s veil holds until the next one’s is there',
+ };
+ /** The opening film plays by itself: no click before it. */
+ const NOT_AN_ANSWER = 'apps/web/src/app/intro/startup-intro.ts';

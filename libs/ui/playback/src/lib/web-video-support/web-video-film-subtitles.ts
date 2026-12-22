@@ -120,6 +120,8 @@ interface FilmSession {
     failing: boolean;
     /** The film's track indexes, once the relay listed them. */
     listed: Set<number> | null;
+    /** No text track, but the relay saw picture ones. */
+    picturesOnly: boolean;
     /** By the film's track index. */
     readonly tracks: Map<number, FilmTrackLines>;
     /** Every line received, by track index, in the order it came. */
@@ -175,6 +177,7 @@ export class WebVideoFilmSubtitles {
             timer: null,
             failing: false,
             listed: null,
+            picturesOnly: false,
             tracks: new Map(),
             lines: new Map(),
             seen: new Set(),
@@ -190,6 +193,11 @@ export class WebVideoFilmSubtitles {
      */
     listedCount(): number | null {
         return this.session?.listed?.size ?? null;
+    }
+
+    /** 3R-MENU-SOUS-TITRES-EN-IMAGE: what the menu says once it listed none. */
+    noSubtitleState(): 'none' | 'pictures' {
+        return this.session?.picturesOnly ? 'pictures' : 'none';
     }
 
     /** The relay restarted at another film second: every line moves. */
@@ -305,6 +313,8 @@ export class WebVideoFilmSubtitles {
         this.choose(session);
         if (Number.isFinite(update.next)) session.after = update.next;
         if (Array.isArray(update.tracks)) {
+            // Before `onListed`: the menu reads both at once.
+            session.picturesOnly = update.pictureSubtitlesOnly === true;
             this.addTracks(session, update.tracks);
         }
         const lines = Array.isArray(update.cues) ? update.cues : [];

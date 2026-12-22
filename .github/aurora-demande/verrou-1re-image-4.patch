@@ -1,0 +1,13 @@
+diff --git a/apps/web/src/styles.scss b/apps/web/src/styles.scss
+index 874b8289..9815c418 100644
+--- a/apps/web/src/styles.scss
++++ b/apps/web/src/styles.scss
+@@ -365,7 +365,7 @@ body.dark-theme {
+ .cdk-overlay-pane .mat-select-panel-animations-enabled,
+ .cdk-overlay-pane
+     .mat-snack-bar-container-animations-enabled.mat-snack-bar-container-enter {
+-    animation-delay: -16ms;
++    animation-delay: -40ms;
+ }
+ 
+ // A closed menu or list leaves at once, as a closed dialog (above) and the old

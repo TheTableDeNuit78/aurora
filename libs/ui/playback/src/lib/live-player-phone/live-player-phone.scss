@@ -68,7 +68,8 @@ $mini: '.live-player-phone.player-shell--phone.live-player-phone--mini';
         overflow: hidden;
         background: #000;
         color: #eeeef2;
-        animation: live-player-phone-in 250ms ease both;
+        animation: live-player-phone-in 220ms
+            cubic-bezier(0.2, 0.7, 0.3, 1) -16ms both;
     }
 
     #{$big} > app-web-player-view {
@@ -110,7 +111,7 @@ $mini: '.live-player-phone.player-shell--phone.live-player-phone--mini';
         // The lines' 8 px are margins (below): an empty extra line adds none.
         column-gap: 12px;
         pointer-events: none;
-        transition: opacity 200ms ease-out;
+        transition: opacity 200ms ease-out -16ms;
     }
 
     // Hidden with the controls (lecteur.html:90).

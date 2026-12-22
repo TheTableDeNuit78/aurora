@@ -22,7 +22,7 @@ import {
     EpgService,
 } from '@iptvnator/epg/data-access';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
-import { catchError, debounceTime, defer, of, Subject, switchMap } from 'rxjs';
+import { catchError, defer, of, Subject, switchMap } from 'rxjs';
 import { provideFormFieldDefaults } from '../../form-field-defaults/form-field-defaults';
 import { DialogShellComponent } from '../../dialog-shell/dialog-shell.component';
 import {
@@ -100,9 +100,10 @@ export class EpgMappingDialogComponent {
         // Fetch the current mapping (if any) on open — callers don't know it.
         this.loadCurrentMapping();
 
+        // At each letter: the database answers in 3 ms at most, and the
+        // answer of a letter typed over is dropped.
         this.search$
             .pipe(
-                debounceTime(300),
                 switchMap((term) => {
                     this.searchFailed.set(false);
                     if (term.trim().length < SEARCH_MIN_CHARS) {
@@ -135,9 +136,6 @@ export class EpgMappingDialogComponent {
     onSearchInput(value: string): void {
         this.selectedId.set(null);
         this.searchTerm.set(value);
-        // From the first letter, not after the pause: « no channel » must not
-        // show before anything was asked.
-        this.loading.set(this.hasSearchTerm());
         this.search$.next(value);
     }
 

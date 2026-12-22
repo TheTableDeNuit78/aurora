@@ -19,6 +19,10 @@ import {
 } from '../performance/journey-main-ipc-capture';
 import type { JourneyMockRequestLedger } from '../performance/journey-mock-request-ledger';
 import {
+    onJourneyRendererClock,
+    readJourneyRendererClock,
+} from '../performance/journey-renderer-clock';
+import {
     armJourneyRendererProbe,
     createPlaybackJourneyProbeOptions,
     waitForJourneyRendererProbe,
@@ -141,6 +145,10 @@ export async function measurePlaybackJourney(
         probeOptions.stateKey,
         timeoutMs
     );
+    // Every counter is final at the terminal: reading the clock moves none.
+    const rendererClock = await readJourneyRendererClock(() =>
+        mainWindow.evaluate(() => performance.timeOrigin + performance.now())
+    );
     const ipc = await readJourneyMainIpcCapture(
         electronApp,
         PLAYBACK_JOURNEY_MAIN_IPC_STATE_KEY,
@@ -156,7 +164,8 @@ export async function measurePlaybackJourney(
     const afterPlayingUntilEpochMs =
         playingEpochMs + PLAYBACK_JOURNEY_AFTER_PLAYING_WINDOW_MS;
     const remainingMs =
-        afterPlayingUntilEpochMs - (performance.timeOrigin + performance.now());
+        afterPlayingUntilEpochMs -
+        (performance.timeOrigin + performance.now() + rendererClock.aheadMs);
     if (remainingMs > 0) {
         await new Promise((resolve) => setTimeout(resolve, remainingMs));
     }
@@ -187,10 +196,13 @@ export async function measurePlaybackJourney(
         throw new Error(ribbonWidthError);
     }
     // The ledger stamps arrivals with this process's clock, the probe with
-    // the renderer's; both read the same host clock (as in J2). The record
-    // keeps the distance of the nearest request to each boundary, so a
-    // count that a small clock difference could flip is visible.
-    const sinceSpawn = ledger.since(spawnLedgerMark);
+    // the renderer's: the arrivals are told on the renderer's (as in J2). The
+    // record keeps the distance of the nearest request to each boundary, so
+    // a count that what is left of the difference could flip is visible.
+    const sinceSpawn = onJourneyRendererClock(
+        ledger.since(spawnLedgerMark),
+        rendererClock
+    );
     const beforeClick = sinceSpawn.filter(
         (entry) => entry.epochMs < clickEpochMs
     );
@@ -212,6 +224,7 @@ export async function measurePlaybackJourney(
                     entry.epochMs >= clickEpochMs &&
                     entry.epochMs < playingEpochMs
             ),
+            rendererClock,
         },
         ipc,
         pid: session.launch.pid,

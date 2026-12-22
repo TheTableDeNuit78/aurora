@@ -27,6 +27,8 @@ interface MotionEvent {
     name: string;
     /** The class attribute of the element the event fired on. */
     target: string;
+    /** How long the animation or transition has run. */
+    seconds: number;
 }
 
 type MotionWindow = Window & { __motionEvents?: MotionEvent[] };
@@ -55,6 +57,8 @@ async function recordMotion(page: Page): Promise<void> {
                             target instanceof Element
                                 ? (target.getAttribute('class') ?? '')
                                 : '',
+                        // A transition's event has it too.
+                        seconds: (event as AnimationEvent).elapsedTime,
                     });
                 },
                 true
@@ -92,6 +96,18 @@ async function expectMotion(
             `${type} ${name}${targetClass ? ` on .${targetClass}` : ''}`
         )
         .toBe(true);
+}
+
+/**
+ * The closed panel left at once (styles.scss): Material took it away at the
+ * end of that exit animation, 0s long, not on its own timer of 200ms.
+ */
+async function expectLeftAtOnce(page: Page, exit: string): Promise<void> {
+    const ends = (await motionEvents(page)).filter(
+        ({ type, name }) => type === 'animationend' && name === exit
+    );
+    expect(ends).toHaveLength(1);
+    expect(ends[0].seconds).toBe(0);
 }
 
 async function recordedCount(page: Page): Promise<number> {
@@ -156,6 +172,7 @@ test.describe('Material motion without the animations module', () => {
             await page.keyboard.press('Escape');
             await expectMotion(page, 'animationstart', '_mat-menu-exit');
             await expect(menu).toHaveCount(0);
+            await expectLeftAtOnce(page, '_mat-menu-exit');
 
             // Select: the language list, opened and dismissed unchanged.
             await openSettings(page);
@@ -171,10 +188,11 @@ test.describe('Material motion without the animations module', () => {
             await page.keyboard.press('Escape');
             await expectMotion(page, 'animationstart', '_mat-select-exit');
             await expect(panel).toHaveCount(0);
+            await expectLeftAtOnce(page, '_mat-select-exit');
 
             // Dialog: Material drives it with transitions whose duration it
             // writes on the container; the surface scales in. Confirming
-            // closes it after the exit transition and shows a snack-bar.
+            // closes it at once and shows a snack-bar.
             const beforeDialog = await recordedCount(page);
             const dialog = await openClearEpgDialog(page);
             await expect(dialog).not.toHaveClass(/_mat-animation-noopable/);
@@ -193,14 +211,23 @@ test.describe('Material motion without the animations module', () => {
             });
             const beforeClose = await recordedCount(page);
             await dialog.getByTestId('confirm-dialog-confirm').click();
-            // Closing fades the inner container out. Material detaches the
-            // container on a timer of the same length, so the fade's end
-            // may never be observed; its start is, in the first frame.
-            await expectMotion(page, 'transitionrun', 'opacity', {
-                targetClass: 'mat-mdc-dialog-inner-container',
-                since: beforeClose,
-            });
             await expect(dialog).toHaveCount(0);
+            // Closed, the box and its veil go together, with no fade
+            // (dialog-size.ts, styles.scss): not a try more for the veil.
+            expect(
+                await page.locator('.cdk-overlay-dark-backdrop').count()
+            ).toBe(0);
+            expect(
+                (await motionEvents(page))
+                    .slice(beforeClose)
+                    .filter(
+                        ({ type, target }) =>
+                            type === 'transitionrun' &&
+                            /mat-mdc-dialog-inner-container|cdk-overlay-dark-backdrop/.test(
+                                target
+                            )
+                    )
+            ).toEqual([]);
 
             const snackBar = page.locator('.mat-mdc-snack-bar-container');
             await expect(snackBar).toBeVisible();

@@ -5,7 +5,7 @@ import {
     type XtreamCredentials,
 } from '@iptvnator/portal/xtream/data-access';
 import {
-    foldSearchText,
+    createFoldedTextFilter,
     type EpgItem,
     type EpgProgram,
 } from '@iptvnator/shared/interfaces';
@@ -36,25 +36,31 @@ export function scheduleKey(item: XtreamLiveChannelItem): string {
     return `${item.xtream_id}:${item.epg_channel_id ?? ''}`;
 }
 
+/**
+ * 5-GUIDE-CHERCHER-REPLIE-TOUT-F6 — the programmes whose title or description
+ * holds the term, through `foldSearchText` on both sides, each schedule folded
+ * once: every pause in the typing searches again from the first channel, and
+ * the schedules read so far come back from the cache in one go, the page held
+ * meanwhile. A schedule's index goes with it (the array the cache keeps).
+ */
+export const searchGuideProgrammes = createFoldedTextFilter<EpgProgram>(
+    ({ title, desc }) => `${title} ${desc ?? ''}`
+);
+
+/** Whether a programme found is not already among the hits, from a copy. */
 export function isNewGuideSearchMatch(
     channelId: string,
     program: EpgProgram,
-    term: string,
     hits: readonly EpgGuideSearchHit[]
 ): boolean {
-    return (
-        foldSearchText(`${program.title} ${program.desc ?? ''}`).includes(
-            term
-        ) &&
-        !hits.some(
-            ({ channelId: id, program: previous }) =>
-                id === channelId &&
-                previous.title === program.title &&
-                (previous.startTimestamp ?? previous.start) ===
-                    (program.startTimestamp ?? program.start) &&
-                (previous.stopTimestamp ?? previous.stop) ===
-                    (program.stopTimestamp ?? program.stop)
-        )
+    return !hits.some(
+        ({ channelId: id, program: previous }) =>
+            id === channelId &&
+            previous.title === program.title &&
+            (previous.startTimestamp ?? previous.start) ===
+                (program.startTimestamp ?? program.start) &&
+            (previous.stopTimestamp ?? previous.stop) ===
+                (program.stopTimestamp ?? program.stop)
     );
 }
 
