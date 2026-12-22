@@ -120,19 +120,6 @@ export const DB_CHECK_OPERATIONS = [
 
 export type DbCheckOperation = (typeof DB_CHECK_OPERATIONS)[number];
 
-/**
- * The long reads asked of a database worker of their own, gone once it
- * answers (`database-worker-of-its-own.ts`): in the app's worker, the clicks
- * waited for their end.
- */
-export const DB_LONG_READ_OPERATIONS = [
-    'DB_FRENCH_AUDIO_CANDIDATES',
-    'DB_SOUND_TRACKS_TO_READ',
-] as const satisfies readonly DbMainProcessWorkerOperation[];
-
-export type DbOwnWorkerOperation =
-    DbCheckOperation | (typeof DB_LONG_READ_OPERATIONS)[number];
-
 export type DbMainProcessWorkerOperation =
     (typeof DB_MAIN_PROCESS_WORKER_OPERATIONS)[number];
 

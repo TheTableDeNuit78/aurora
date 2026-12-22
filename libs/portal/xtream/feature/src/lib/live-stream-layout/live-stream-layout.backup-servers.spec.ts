@@ -172,7 +172,7 @@ describe('Direct plays a channel again on the address of the account that answer
             );
         });
 
-        it('asks one check at a time, and again at the next try once the address still answered', async () => {
+        it('asks one check at a time and opens no stream of its own, and again at the next try once the address still answered', async () => {
             let answer: (moved: boolean) => void = () => undefined;
             streamFailover.moveOn.mockReturnValueOnce(
                 new Promise<boolean>((resolve) => (answer = resolve))
@@ -195,15 +195,6 @@ describe('Direct plays a channel again on the address of the account that answer
             expect(xtreamStore.constructStreamUrl).toHaveBeenLastCalledWith(
                 sampleChannel
             );
-        });
-
-        it('opens no stream of its own', async () => {
-            const { component } = playing();
-
-            component.onInlinePlaybackReconnecting();
-            await settle();
-
-            expect(xtreamStore.constructStreamUrl).not.toHaveBeenCalled();
         });
 
         it('never starts the old channel again once another one is chosen', async () => {

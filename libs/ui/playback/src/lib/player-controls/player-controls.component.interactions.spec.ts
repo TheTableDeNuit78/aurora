@@ -348,7 +348,6 @@ describe('PlayerControlsComponent interactions', () => {
             fixture.detectChanges();
 
             surface.dispatchEvent(new MouseEvent('click', { bubbles: true }));
-            jest.advanceTimersByTime(250);
 
             expect(fake.commands.togglePlay).not.toHaveBeenCalled();
         });

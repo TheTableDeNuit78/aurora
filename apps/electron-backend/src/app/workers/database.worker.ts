@@ -34,7 +34,6 @@ import type {
     DbWorkerRequestMessage,
 } from './database-worker.types';
 import {
-    DB_LONG_READ_OPERATIONS,
     DB_OPERATION_NAMES,
     DB_OPERATION_PHASES,
 } from './database-worker.types';
@@ -488,19 +487,11 @@ async function executeRequest(
     performanceCapture: WorkerPerformanceCapture | null = null
 ) {
     const db = await getWorkerDatabase();
-    // A worker of its own goes once it answered: neither a search nor a list
-    // is asked of it, and a deletion it began would be cut short.
-    if (
-        !(DB_LONG_READ_OPERATIONS as readonly string[]).includes(
-            message.operation
-        )
-    ) {
-        // C144 a: the searches' French names, read once before any search needs them.
-        readFrenchNamesOnce(db);
-        // 3B-SUPPR-COMPTE-BLOQUE: the « Imported Playlist » rows IPTVnator's
-        // position save made, hidden before any list is read, then deleted.
-        placeholderPlaylists.scanOnce(db, getWorkerSqlite);
-    }
+    // C144 a: the searches' French names, read once before any search needs them.
+    readFrenchNamesOnce(db);
+    // 3B-SUPPR-COMPTE-BLOQUE: the « Imported Playlist » rows IPTVnator's
+    // position save made, hidden before any list is read, then deleted.
+    placeholderPlaylists.scanOnce(db, getWorkerSqlite);
 
     switch (message.operation) {
         case 'DB_HAS_CATEGORIES': {

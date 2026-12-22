@@ -2,9 +2,6 @@ import {
     hiddenTitleKey,
     type HiddenTitleKeys,
 } from '@iptvnator/portal/xtream/data-access';
-import { groupTitleMatchesByKey, pickTitleMatch } from '@iptvnator/services';
-import type { CatalogTitleLookup } from '@iptvnator/services';
-import type { CatalogTitleMatch } from '@iptvnator/shared/interfaces';
 
 /** What a Home row's item is matched on: its type and its name. */
 export interface DashboardHiddenTitleCandidate {
@@ -44,28 +41,4 @@ export function withoutHiddenDashboardTitles<
     if (!keys.vod.size && !keys.series.size) return items;
     const kept = items.filter((item) => !isHiddenDashboardTitle(item, keys));
     return kept.length === items.length ? items : kept;
-}
-
-/**
- * The same for the two TMDB rails, « Recommandations pour toi » and
- * « Tendances de la semaine », which C77 A had left out: whether a TMDB title
- * is, in the library, one hidden by hand. Judged on the provider's own name,
- * the one it was hidden by, not on TMDB's; and on every version found, so a
- * film hidden as « FR - Dune (2021) » does not come back as « EN - Dune
- * (2021) ». The year keeps its namesakes apart, as in `pickTitleMatch`.
- */
-export function hiddenTitleLookup(
-    matches: readonly CatalogTitleMatch[],
-    keys: HiddenTitleKeys
-): (lookup: CatalogTitleLookup) => boolean {
-    const hidden = groupTitleMatchesByKey(
-        matches.filter((match) =>
-            isHiddenDashboardTitle(
-                { type: match.type, title: match.catalogTitle },
-                keys
-            )
-        )
-    );
-    return (lookup) =>
-        hidden.size > 0 && pickTitleMatch(lookup, hidden) !== null;
 }

@@ -324,6 +324,33 @@ describe('EpgGuideViewportController', () => {
         expect(edges).toHaveLength(100);
     });
 
+    it('asks for the rows on screen before those drawn or buffered around them', () => {
+        const test = harness(100);
+        test.controller.watch(test.viewport, test.destroyRef);
+        // 60 px rows in 400 px, 3000 px down: rows 50 to 56 are on screen.
+        jest.mocked(test.viewport.measureScrollOffset).mockReturnValue(3000);
+
+        test.renderedRange$.next({ start: 44, end: 63 });
+        const asked: string[] = test.ensureLoaded.mock.calls
+            .at(-1)?.[0]
+            .map((row: { id: string }) => row.id);
+
+        expect(asked.slice(0, 8)).toEqual([
+            'c50',
+            'c51',
+            'c52',
+            'c53',
+            'c54',
+            'c55',
+            'c56',
+            'c57',
+        ]);
+        // The hidden rows above come last, and none is lost.
+        expect(asked.at(-1)).toBe('c49');
+        expect(new Set(asked).size).toBe(19 + 2 * EPG_GUIDE_ROW_BUFFER);
+        expect(asked).toHaveLength(19 + 2 * EPG_GUIDE_ROW_BUFFER);
+    });
+
     it('mirrors the viewport scroll offset to the host', () => {
         const test = harness();
         test.controller.watch(test.viewport, test.destroyRef);

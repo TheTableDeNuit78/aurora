@@ -1,114 +1,92 @@
 {
- "source": "0a8a1f0d030b5e1028e786dc69b693fbf804feb4",
+ "source": "57a0cc1cdd81dcd090d5505a0902ac764124bd05",
  "lots": [
-  "f3",
-  "lot-apart.json"
+  "f6",
+  "petits.json"
  ],
- "base": "fe889986ffd3d43cb03714ad2d428abf4c16f6e3",
- "copie": "f3",
+ "base": "1c504e90533756661583bb839255651c591cc683",
+ "copie": "f6",
  "verts": [],
  "fausses": [],
  "petits": {
   "verts": [
-   "apps/electron-backend/src/app/services/database-damage-check.spec.ts",
-   "apps/electron-backend/src/app/services/database-worker-client.spec.ts",
-   "apps/electron-backend/src/app/services/french-audio-listening.instance.spec.ts",
-   "apps/electron-backend/src/app/services/french-audio-listening.service.spec.ts",
-   "apps/electron-backend/src/app/services/french-audio-listening.two-lanes.spec.ts",
-   "apps/electron-backend/src/app/services/sound-tracks-reading.instance.spec.ts",
-   "apps/electron-backend/src/app/services/sound-tracks-reading.service.spec.ts",
-   "apps/electron-backend/src/app/startup/deferred-events.spec.ts",
-   "apps/electron-backend/src/app/workers/database-worker-french-content-only.spec.ts",
-   "apps/electron-backend/src/app/workers/database-worker-packaged.spec.ts"
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-epg-guide-source.service.spec.ts",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-guide-schedule-cache.spec.ts",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-live-guide.service.spec.ts",
+   "libs/ui/epg/src/lib/epg-guide/epg-guide-count.pipe.spec.ts",
+   "libs/ui/epg/src/lib/epg-guide/epg-guide-dialog.controller.spec.ts",
+   "libs/ui/epg/src/lib/epg-guide/epg-guide-dialog.controller.start-over.spec.ts",
+   "libs/ui/epg/src/lib/epg-guide/epg-guide-keyboard.controller.spec.ts",
+   "libs/ui/epg/src/lib/epg-guide/epg-guide-layout.util.spec.ts",
+   "libs/ui/epg/src/lib/epg-guide/epg-guide-now-playing.component.spec.ts",
+   "libs/ui/epg/src/lib/epg-guide/epg-guide-now-playing.start-over.spec.ts",
+   "libs/ui/epg/src/lib/epg-guide/epg-guide-preferences.spec.ts",
+   "libs/ui/epg/src/lib/epg-guide/epg-guide-programs.service.spec.ts",
+   "libs/ui/epg/src/lib/epg-guide/epg-guide-row.component.spec.ts",
+   "libs/ui/epg/src/lib/epg-guide/epg-guide-scroll.util.spec.ts",
+   "libs/ui/epg/src/lib/epg-guide/epg-guide-search.controller.spec.ts",
+   "libs/ui/epg/src/lib/epg-guide/epg-guide-sheet.service.spec.ts",
+   "libs/ui/epg/src/lib/epg-guide/epg-guide-toolbar.component.spec.ts",
+   "libs/ui/epg/src/lib/epg-guide/epg-guide-view-state.spec.ts",
+   "libs/ui/epg/src/lib/epg-guide/epg-guide-viewport.controller.spec.ts",
+   "libs/ui/epg/src/lib/epg-guide/epg-guide.component.spec.ts"
   ],
   "fausses": [
    {
-    "id": "apart-choix-chez-l-app",
+    "id": "g1-noms-replies",
     "specs": [
-     "apps/electron-backend/src/app/services/french-audio-listening.instance.spec.ts"
+     "libs/ui/epg/src/lib/epg-guide/epg-guide-view-state.spec.ts"
     ],
-    "tombe": "the choice reads the whole catalog in a worker of its own",
+    "tombe": "reads each name once, ahead of the first letter, however many are typed",
     "dit": ""
    },
    {
-    "id": "apart-copies-pas-relues",
+    "id": "g2-pas-d-avance",
     "specs": [
-     "apps/electron-backend/src/app/services/french-audio-listening.instance.spec.ts"
+     "libs/ui/epg/src/lib/epg-guide/epg-guide-view-state.spec.ts"
     ],
-    "tombe": "reads them again, then the window is told",
+    "tombe": "reads each name once, ahead of the first letter, however many are typed",
     "dit": ""
    },
    {
-    "id": "apart-copies-toujours-relues",
+    "id": "g3-couverture-oubliee",
     "specs": [
-     "apps/electron-backend/src/app/services/french-audio-listening.instance.spec.ts"
+     "libs/ui/epg/src/lib/epg-guide/epg-guide-view-state.spec.ts"
     ],
-    "tombe": "the choice reads the whole catalog in a worker of its own",
+    "tombe": "filters rows by name and by EPG coverage",
     "dit": ""
    },
    {
-    "id": "apart-relire-apres-l-ecran",
+    "id": "g4-programmes-replies",
     "specs": [
-     "apps/electron-backend/src/app/services/french-audio-listening.instance.spec.ts"
+     "libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-epg-guide-source.service.spec.ts"
     ],
-    "tombe": "reads them again, then the window is told",
+    "tombe": "reads each programme once, however many words are searched",
     "dit": ""
    },
    {
-    "id": "apart-jamais-ferme",
+    "id": "g5-description-oubliee",
     "specs": [
-     "apps/electron-backend/src/app/services/french-audio-listening.instance.spec.ts"
+     "libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-epg-guide-source.service.spec.ts"
     ],
-    "tombe": "the choice reads the whole catalog in a worker of its own",
+    "tombe": "reads each programme once, however many words are searched",
     "dit": ""
    },
    {
-    "id": "apart-pistes-chez-l-app",
+    "id": "g6-doublons",
     "specs": [
-     "apps/electron-backend/src/app/services/sound-tracks-reading.instance.spec.ts"
+     "libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-epg-guide-source.service.spec.ts"
     ],
-    "tombe": "reads what the base says is left",
-    "dit": ""
-   },
-   {
-    "id": "apart-pistes-jamais-ferme",
-    "specs": [
-     "apps/electron-backend/src/app/services/sound-tracks-reading.instance.spec.ts"
-    ],
-    "tombe": "reads what the base says is left",
-    "dit": ""
-   },
-   {
-    "id": "apart-prepare-quand-meme",
-    "specs": [
-     "apps/electron-backend/src/app/workers/database-worker-french-content-only.spec.ts"
-    ],
-    "tombe": "prepares no search and deletes no source",
-    "dit": ""
-   },
-   {
-    "id": "apart-app-ne-prepare-plus",
-    "specs": [
-     "apps/electron-backend/src/app/workers/database-worker-french-content-only.spec.ts"
-    ],
-    "tombe": "prepares no search and deletes no source",
+    "tombe": "counts an equivalent airing once before limiting programme matches",
     "dit": ""
    }
   ],
   "formes": [
-   "apps/electron-backend/src/app/database/content-search-accents.sqlite.spec.ts",
-   "apps/electron-backend/src/app/database/heard-french-left-out.sqlite.spec.ts",
-   "apps/electron-backend/src/app/database/operations/content-search-performance.spec.ts",
-   "apps/electron-backend/src/app/database/operations/content.operations.ts",
-   "apps/electron-backend/src/app/services/database-damage-check.ts",
-   "apps/electron-backend/src/app/services/database-worker-of-its-own.ts",
-   "apps/electron-backend/src/app/services/french-audio-listening.instance.spec.ts",
-   "apps/electron-backend/src/app/services/french-audio-listening.instance.ts",
-   "apps/electron-backend/src/app/services/sound-tracks-reading.instance.spec.ts",
-   "apps/electron-backend/src/app/services/sound-tracks-reading.instance.ts",
-   "apps/electron-backend/src/app/workers/database-worker-french-content-only.spec.ts",
-   "apps/electron-backend/src/app/workers/database-worker.types.ts",
-   "apps/electron-backend/src/app/workers/database.worker.ts"
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-epg-guide-source.service.spec.ts",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-epg-guide-source.service.ts",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-guide-schedules.ts",
+   "libs/ui/epg/src/lib/epg-guide/epg-guide-view-state.spec.ts",
+   "libs/ui/epg/src/lib/epg-guide/epg-guide-view-state.ts"
   ]
  }
 }

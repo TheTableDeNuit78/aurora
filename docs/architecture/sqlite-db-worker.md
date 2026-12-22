@@ -146,15 +146,6 @@ Worker operations use the shared table contract in
 - It mirrors the existing EPG worker approach without multiplying writable
   SQLite owners.
 
-That worker answers one read at a time, so a long one keeps every click that
-needs the base waiting. The long reads no click asked for run in a second
-worker of the same bundle, gone once it answers
-(`services/database-worker-of-its-own.ts`): the two checks of the base
-(`DB_CHECK_OPERATIONS`), and the choices of the titles to listen to and of the
-files to read (`DB_LONG_READ_OPERATIONS`). It prepares no search and starts no
-deletion, and what it writes that the long-lived worker keeps in memory is read
-again there (`DB_RELOAD_HEARD_FRENCH`).
-
 ### Packaged worker bootstrap
 
 Packaged Electron builds do not load worker scripts and native modules from the

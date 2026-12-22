@@ -77,7 +77,8 @@ export class ChannelListItemComponent {
     readonly showAuxActionButton = input(false);
     readonly showProgramInfoButton = input(true);
     readonly showDetailsContextMenu = input(false);
-    readonly isFavorite = input(false);
+    /** `null`: not read yet, the star's place is kept without it. */
+    readonly isFavorite = input<boolean | null>(false);
     readonly selected = input(false);
     readonly showEpg = input(true);
     /** Shows the provider catch-up (archive) badge next to the channel name */

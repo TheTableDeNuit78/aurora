@@ -295,6 +295,11 @@
             @include focus-ring.focus-ring-declarations($offset: 2px);
         }
     }
+
+    // Its title is on its way: a bar in its place, nothing to touch.
+    &--waiting {
+        pointer-events: none;
+    }
 }
 
 .hero-phone__bar {

@@ -1,0 +1,13 @@
+diff --git a/libs/ui/epg/src/lib/epg-guide/epg-guide-view-state.ts b/libs/ui/epg/src/lib/epg-guide/epg-guide-view-state.ts
+index b799c9f..f0c64c2 100644
+--- a/libs/ui/epg/src/lib/epg-guide/epg-guide-view-state.ts
++++ b/libs/ui/epg/src/lib/epg-guide/epg-guide-view-state.ts
+@@ -184,7 +184,7 @@ export class EpgGuideViewState {
+         }
+         const named = guideRowsByName(channels, filterText);
+         const visible = this.onlyWithEpg()
+-            ? named.filter((channel) => isCovered(channel.id))
++            ? named.filter((channel) => isCovered(channel.id) || !!channel)
+             : [...named];
+         return numberByDisplayedOrder
+             ? visible.map((row, index) =>
