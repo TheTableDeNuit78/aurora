@@ -1,15 +1,12 @@
-diff --git a/libs/services/src/lib/source-sync/source-connection.ts b/libs/services/src/lib/source-sync/source-connection.ts
-index bbcc8737c..d12e82ba1 100644
---- a/libs/services/src/lib/source-sync/source-connection.ts
-+++ b/libs/services/src/lib/source-sync/source-connection.ts
-@@ -130,8 +130,8 @@ export async function prepareSourceConnection(
-             return;
-         }
-         if (!runtimeBackendUrl || localStorage.getItem(DISABLED_KEY)) return;
--    } catch {
--        readFailed = true;
-+    } catch (error) {
-+        readFailed = !(error instanceof DOMException);
-         return;
-     }
-     // Runtime BACKEND_URL is already an API base (including a bare backend
+diff --git a/libs/ui/playback/src/lib/player-controls/controls-settings.ts b/libs/ui/playback/src/lib/player-controls/controls-settings.ts
+index 2822c9de8..313513599 100644
+--- a/libs/ui/playback/src/lib/player-controls/controls-settings.ts
++++ b/libs/ui/playback/src/lib/player-controls/controls-settings.ts
+@@ -99,7 +99,6 @@ export class ControlsSettings {
+         () =>
+             this.subtitlesOn() ||
+             this.audioModified() ||
+-            this.speedModified() ||
+             this.aspectModified() ||
+             this.qualityModified()
+     );

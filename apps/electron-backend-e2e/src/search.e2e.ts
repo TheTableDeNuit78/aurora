@@ -197,10 +197,38 @@ test.describe('Electron Workspace Search', () => {
         }
     });
 
-    // « Favorites » of a playlist opens the global favorites
-    // (openWorkspaceSection), so the playlist-favorites test of this file was
-    // this one's journey: its group-title search is the second half below
-    // (the test hunt, 22 Dec 2026).
+    test('@search @m3u filters playlist favorites from the workspace header', async ({
+        dataDir,
+    }) => {
+        const sample = loadM3uSearchFixture();
+        const app = await launchElectronApp(dataDir);
+
+        try {
+            await importM3uPlaylistFromNativeDialog(app, m3uFixturePath);
+            await waitForM3uCatalog(app.mainWindow);
+            await toggleFavoriteForChannel(app.mainWindow, sample.targetTitle);
+            await toggleFavoriteForChannel(app.mainWindow, sample.controlTitle);
+            await openWorkspaceSection(app.mainWindow, 'Favorites');
+
+            await fillWorkspaceSearch(app.mainWindow, sample.groupTitle);
+
+            await expectPathname(
+                app.mainWindow,
+                /\/workspace\/global-favorites$/
+            );
+            await expectQueryParam(app.mainWindow, 'q', sample.groupTitle);
+            await expectNoWorkspaceSearchScope(app.mainWindow);
+            await expect(
+                channelItemByTitle(app.mainWindow, sample.targetTitle).first()
+            ).toBeVisible();
+            await expect(
+                channelItemByTitle(app.mainWindow, sample.controlTitle)
+            ).toHaveCount(0);
+        } finally {
+            await closeElectronApp(app);
+        }
+    });
+
     test('@search @m3u filters global favorites from the workspace rail without leaving the persisted query model', async ({
         dataDir,
     }) => {
@@ -228,22 +256,6 @@ test.describe('Electron Workspace Search', () => {
             await expect(
                 channelItemByTitle(app.mainWindow, sample.controlTitle)
             ).toHaveCount(0);
-
-            // A group's title finds its favorite channels, not the others'.
-            await fillWorkspaceSearch(app.mainWindow, sample.groupTitle);
-
-            await expectPathname(
-                app.mainWindow,
-                /\/workspace\/global-favorites$/
-            );
-            await expectQueryParam(app.mainWindow, 'q', sample.groupTitle);
-            await expectNoWorkspaceSearchScope(app.mainWindow);
-            await expect(
-                channelItemByTitle(app.mainWindow, sample.targetTitle).first()
-            ).toBeVisible();
-            await expect(
-                channelItemByTitle(app.mainWindow, sample.controlTitle)
-            ).toHaveCount(0);
         } finally {
             await closeElectronApp(app);
         }
@@ -257,6 +269,10 @@ test.describe('Electron Workspace Search', () => {
     }) => {
         await resetMockServers(request, ['xtream']);
         const sample = await fetchXtreamVodFixture(request);
+        const xtreamQueries = buildXtreamSearchQueries(
+            sample.targetTitle,
+            sample.controlTitle
+        );
 
         const app = await launchElectronApp(dataDir);
 
@@ -761,7 +777,10 @@ test.describe('Electron Workspace Search', () => {
             });
             await waitForXtreamWorkspaceReady(app.mainWindow);
             await goToDashboard(app.mainWindow);
-            await performXtreamPlaylistSearch(app.mainWindow, xtreamQueries);
+            const xtreamQuery = await performXtreamPlaylistSearch(
+                app.mainWindow,
+                xtreamQueries
+            );
             await expectNoWorkspaceSearchScope(app.mainWindow);
             await expect(
                 xtreamSearchResultCards(app.mainWindow).first()
@@ -1005,61 +1024,6 @@ test.describe('Electron Workspace Search', () => {
                 app.mainWindow,
                 /\/workspace\/stalker\/[^/]+\/vod$/
             );
-
-            // C217 a (Hugo, 29 Nov 2026 at 23:20: « Choix 217A »): « Recherche
-            // avancée » left « ⋯ » with R3 (20:15); the bar is the door, as on
-            // an Xtream account — Enter opens the portal's whole search. (Its
-            // own test until the test hunt of 22 Dec 2026: the same portal and
-            // sample, one launch instead of two.)
-            await openWorkspaceSection(app.mainWindow, 'Movies');
-            await expectPathname(
-                app.mainWindow,
-                /\/workspace\/stalker\/[^/]+\/vod(\/|$)/
-            );
-            await expectNoWorkspaceSearchScope(app.mainWindow);
-            // The category search above asked the portal for the same term:
-            // from here on, only what the whole-portal search asks counts.
-            await app.mainWindow.evaluate(() => {
-                window.__portalDebugEvents = [];
-            });
-
-            await fillWorkspaceSearch(app.mainWindow, sample.targetTitle, {
-                submit: true,
-            });
-
-            await expectPathname(
-                app.mainWindow,
-                /\/workspace\/stalker\/[^/]+\/search$/
-            );
-            await expectQueryParam(app.mainWindow, 'kind', 'vod');
-            await expectQueryParam(app.mainWindow, 'q', sample.targetTitle);
-            await waitForPortalDebugEvent(app.mainWindow, {
-                provider: 'stalker',
-                operation: 'get_ordered_list',
-                predicate: (event) => {
-                    const requestPayload = event.request as {
-                        params?: Record<string, string | number>;
-                    };
-
-                    return (
-                        requestPayload.params?.['type'] === 'vod' &&
-                        requestPayload.params?.['search'] === sample.targetTitle
-                    );
-                },
-            });
-            await expect(
-                contentCardByTitle(app.mainWindow, sample.targetTitle).first()
-            ).toBeVisible({ timeout: 20000 });
-            await contentCardByTitle(app.mainWindow, sample.targetTitle)
-                .first()
-                .click();
-            await expect(
-                app.mainWindow.locator('app-content-hero')
-            ).toContainText(flexibleTextPattern(sample.targetTitle), {
-                timeout: 20000,
-            });
-            await playCurrentDetail(app.mainWindow);
-            await expectInlinePlayerWithoutDialog(app.mainWindow);
         } finally {
             await closeElectronApp(app);
         }
@@ -1125,18 +1089,76 @@ test.describe('Electron Workspace Search', () => {
         }
     });
 
-    // The ITV list search and the favorites search start from the same
-    // portal, sample and category: one launch (the test hunt, 22 Dec 2026).
-    test('@search @stalker searches the complete channel list on ITV routes, then playlist favorites from the workspace header', async ({
+    test('@search @stalker Enter in the bar opens the portal search with the term, from Films (C217 a)', async ({
+        dataDir,
+        request,
+    }) => {
+        await resetMockServers(request, ['stalker']);
+        const sample = await fetchStalkerCategoryFixture(request, 'vod');
+
+        const app = await launchElectronApp(dataDir);
+
+        try {
+            await addStalkerPortal(app.mainWindow);
+            await waitForStalkerCatalog(app.mainWindow);
+            // C217 a (Hugo, 29 Nov 2026 at 23:20: « Choix 217A »): « Recherche
+            // avancée » left « ⋯ » with R3 (20:15); the bar is the door, as on
+            // an Xtream account — Enter opens the portal's whole search.
+            await openWorkspaceSection(app.mainWindow, 'Movies');
+            await expectPathname(
+                app.mainWindow,
+                /\/workspace\/stalker\/[^/]+\/vod(\/|$)/
+            );
+            await expectNoWorkspaceSearchScope(app.mainWindow);
+
+            await fillWorkspaceSearch(app.mainWindow, sample.targetTitle, {
+                submit: true,
+            });
+
+            await expectPathname(
+                app.mainWindow,
+                /\/workspace\/stalker\/[^/]+\/search$/
+            );
+            await expectQueryParam(app.mainWindow, 'kind', 'vod');
+            await expectQueryParam(app.mainWindow, 'q', sample.targetTitle);
+            await waitForPortalDebugEvent(app.mainWindow, {
+                provider: 'stalker',
+                operation: 'get_ordered_list',
+                predicate: (event) => {
+                    const requestPayload = event.request as {
+                        params?: Record<string, string | number>;
+                    };
+
+                    return (
+                        requestPayload.params?.['type'] === 'vod' &&
+                        requestPayload.params?.['search'] === sample.targetTitle
+                    );
+                },
+            });
+            await expect(
+                contentCardByTitle(app.mainWindow, sample.targetTitle).first()
+            ).toBeVisible({ timeout: 20000 });
+            await contentCardByTitle(app.mainWindow, sample.targetTitle)
+                .first()
+                .click();
+            await expect(
+                app.mainWindow.locator('app-content-hero')
+            ).toContainText(flexibleTextPattern(sample.targetTitle), {
+                timeout: 20000,
+            });
+            await playCurrentDetail(app.mainWindow);
+            await expectInlinePlayerWithoutDialog(app.mainWindow);
+        } finally {
+            await closeElectronApp(app);
+        }
+    });
+
+    test('@search @stalker filters playlist favorites from the workspace header', async ({
         dataDir,
         request,
     }) => {
         await resetMockServers(request, ['stalker']);
         const sample = await fetchStalkerCategoryFixture(request, 'itv');
-        const itvQuery = createUniquePrefix(
-            sample.targetTitle,
-            sample.controlTitle
-        );
 
         const app = await launchElectronApp(dataDir);
 
@@ -1159,6 +1181,65 @@ test.describe('Electron Workspace Search', () => {
             ).toBeVisible({ timeout: 20000 });
             await toggleFavoriteForChannel(app.mainWindow, sample.targetTitle);
             await toggleFavoriteForChannel(app.mainWindow, sample.controlTitle);
+
+            await openWorkspaceSection(app.mainWindow, 'Favorites');
+            await expectPathname(
+                app.mainWindow,
+                /\/workspace\/global-favorites$/
+            );
+            await expect(
+                channelItemByTitle(app.mainWindow, sample.targetTitle).first()
+            ).toBeVisible({ timeout: 20000 });
+            await expect(
+                channelItemByTitle(app.mainWindow, sample.controlTitle).first()
+            ).toBeVisible({ timeout: 20000 });
+
+            await fillWorkspaceSearch(app.mainWindow, sample.targetTitle);
+
+            await expectQueryParam(app.mainWindow, 'q', sample.targetTitle);
+            await expectNoWorkspaceSearchScope(app.mainWindow);
+            await expect(
+                channelItemByTitle(app.mainWindow, sample.targetTitle).first()
+            ).toBeVisible();
+            await expect(
+                channelItemByTitle(app.mainWindow, sample.controlTitle)
+            ).toHaveCount(0);
+        } finally {
+            await closeElectronApp(app);
+        }
+    });
+
+    test('@search @stalker searches the complete channel list on ITV routes', async ({
+        dataDir,
+        request,
+    }) => {
+        await resetMockServers(request, ['stalker']);
+        const sample = await fetchStalkerCategoryFixture(request, 'itv');
+        const itvQuery = createUniquePrefix(
+            sample.targetTitle,
+            sample.controlTitle
+        );
+
+        const app = await launchElectronApp(dataDir);
+
+        try {
+            await addStalkerPortal(app.mainWindow);
+            await waitForStalkerCatalog(app.mainWindow);
+            await app.mainWindow
+                .getByRole('link', { name: 'Live TV', exact: true })
+                .click();
+            await expectPathname(
+                app.mainWindow,
+                /\/workspace\/stalker\/[^/]+\/itv$/
+            );
+
+            await clickCategoryById(app.mainWindow, sample.categoryId);
+            await expect(
+                channelItemByTitle(app.mainWindow, sample.targetTitle).first()
+            ).toBeVisible();
+            await expect(
+                channelItemByTitle(app.mainWindow, sample.controlTitle).first()
+            ).toBeVisible();
 
             await fillWorkspaceSearch(app.mainWindow, itvQuery);
 
@@ -1184,36 +1265,6 @@ test.describe('Electron Workspace Search', () => {
                 },
             });
             await expectNoWorkspaceSearchStatus(app.mainWindow);
-            await expect(
-                channelItemByTitle(app.mainWindow, sample.targetTitle).first()
-            ).toBeVisible();
-            await expect(
-                channelItemByTitle(app.mainWindow, sample.controlTitle)
-            ).toHaveCount(0);
-            // Emptied, the field stays unfolded over the bar while it holds the
-            // focus, and « Global favorites » stays under "More": left, it
-            // folds and the tab comes back.
-            await fillWorkspaceSearch(app.mainWindow, '');
-            await app.mainWindow
-                .locator('#workspace-shell-search-input')
-                .blur();
-
-            await openWorkspaceSection(app.mainWindow, 'Favorites');
-            await expectPathname(
-                app.mainWindow,
-                /\/workspace\/global-favorites$/
-            );
-            await expect(
-                channelItemByTitle(app.mainWindow, sample.targetTitle).first()
-            ).toBeVisible({ timeout: 20000 });
-            await expect(
-                channelItemByTitle(app.mainWindow, sample.controlTitle).first()
-            ).toBeVisible({ timeout: 20000 });
-
-            await fillWorkspaceSearch(app.mainWindow, sample.targetTitle);
-
-            await expectQueryParam(app.mainWindow, 'q', sample.targetTitle);
-            await expectNoWorkspaceSearchScope(app.mainWindow);
             await expect(
                 channelItemByTitle(app.mainWindow, sample.targetTitle).first()
             ).toBeVisible();

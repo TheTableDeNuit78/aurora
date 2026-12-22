@@ -1,15 +1,12 @@
-diff --git a/libs/services/src/lib/source-sync/source-connection.ts b/libs/services/src/lib/source-sync/source-connection.ts
-index bbcc8737c..86b6d2b16 100644
---- a/libs/services/src/lib/source-sync/source-connection.ts
-+++ b/libs/services/src/lib/source-sync/source-connection.ts
-@@ -130,8 +130,8 @@ export async function prepareSourceConnection(
-             return;
-         }
-         if (!runtimeBackendUrl || localStorage.getItem(DISABLED_KEY)) return;
--    } catch {
--        readFailed = true;
-+    } catch (error) {
-+        readFailed = error instanceof DOMException;
-         return;
-     }
-     // Runtime BACKEND_URL is already an API base (including a bare backend
+diff --git a/libs/ui/playback/src/lib/player-controls/settings-radio-group.directive.ts b/libs/ui/playback/src/lib/player-controls/settings-radio-group.directive.ts
+index 150010958..802e36c06 100644
+--- a/libs/ui/playback/src/lib/player-controls/settings-radio-group.directive.ts
++++ b/libs/ui/playback/src/lib/player-controls/settings-radio-group.directive.ts
+@@ -86,7 +86,6 @@ export class SettingsRadioGroupDirective {
+         this.options,
+         inject(Injector)
+     )
+-        .withWrap()
+         .withVerticalOrientation()
+         .withHomeAndEnd();
+ 

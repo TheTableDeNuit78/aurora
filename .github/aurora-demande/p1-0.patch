@@ -1,13 +1,13 @@
-diff --git a/apps/web/src/index.html b/apps/web/src/index.html
-index 818f7527e..d19682d95 100644
---- a/apps/web/src/index.html
-+++ b/apps/web/src/index.html
-@@ -13,7 +13,7 @@
-         <link rel="manifest" href="manifest.webmanifest" />
-         <link rel="apple-touch-icon" href="assets/icons/apple-touch-icon.png" />
-         <link rel="icon" type="image/x-icon" href="assets/icons/favicon.ico" />
--        <script src="assets/app-config.js" defer></script>
-+        <script src="assets/app-config-absente.js" defer></script>
-         <style>
-             /* Asset-free splash while bundles load; main.ts removes it after bootstrap. */
-             #initial-splash {
+diff --git a/libs/ui/playback/src/lib/player-controls/controls-settings.ts b/libs/ui/playback/src/lib/player-controls/controls-settings.ts
+index 2822c9de8..390aaf1a2 100644
+--- a/libs/ui/playback/src/lib/player-controls/controls-settings.ts
++++ b/libs/ui/playback/src/lib/player-controls/controls-settings.ts
+@@ -77,7 +77,7 @@ export class ControlsSettings {
+     );
+ 
+     readonly speedModified = computed(
+-        () => this.groups().speed && this.deps.state().playbackSpeed !== 1
++        () => this.groups().speed && this.deps.state().playbackSpeed > 2
+     );
+ 
+     readonly speedLabel = computed(() =>

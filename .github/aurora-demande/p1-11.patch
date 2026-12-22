@@ -1,13 +1,13 @@
-diff --git a/libs/services/src/lib/source-sync/pending-source-discovery.ts b/libs/services/src/lib/source-sync/pending-source-discovery.ts
-index 3e73fb16a..62e447d2e 100644
---- a/libs/services/src/lib/source-sync/pending-source-discovery.ts
-+++ b/libs/services/src/lib/source-sync/pending-source-discovery.ts
-@@ -14,7 +14,7 @@ export function recoverPendingStatelessBackend(
-     const instance = value as Partial<ServerInstanceInfo> | null;
-     if (
-         !connection.instanceId.startsWith('pending:') ||
--        (status !== 404 &&
-+        (status !== 404 ||
-             (instance?.service !== 'iptvnator' ||
-                 instance.apiVersion !== 1 ||
-                 instance.storage !== 'none'))
+diff --git a/libs/portal/stalker/feature/src/lib/stalker-search/stalker-search.component.ts b/libs/portal/stalker/feature/src/lib/stalker-search/stalker-search.component.ts
+index ce0a5a787..d7ad046c0 100644
+--- a/libs/portal/stalker/feature/src/lib/stalker-search/stalker-search.component.ts
++++ b/libs/portal/stalker/feature/src/lib/stalker-search/stalker-search.component.ts
+@@ -274,7 +274,7 @@ export class StalkerSearchComponent {
+                 }
+                 const item = origin.item as StalkerVodSource;
+                 this.selectItem(item);
+-                this.savedResultsScrollTop = origin.search.scrollTop;
++                this.savedResultsScrollTop = 0;
+             });
+         });
+ 

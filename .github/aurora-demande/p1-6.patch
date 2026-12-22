@@ -1,12 +1,14 @@
-diff --git a/apps/web/src/app/services/pwa.service.ts b/apps/web/src/app/services/pwa.service.ts
-index 4e11e9c25..60eb74671 100644
---- a/apps/web/src/app/services/pwa.service.ts
-+++ b/apps/web/src/app/services/pwa.service.ts
-@@ -459,6 +459,7 @@ export class PwaService extends DataService {
-                     // query it forwards to the portal.
-                     const requestParams = {
-                         targetId,
-+                        url: payload.url,
-                         ...payload.params,
-                         macAddress: payload.macAddress,
-                         ...(token ? { token } : {}),
+diff --git a/libs/shared/m3u-utils/src/lib/m3u-vod-detection.util.ts b/libs/shared/m3u-utils/src/lib/m3u-vod-detection.util.ts
+index 103b38cf6..2f9c010c5 100644
+--- a/libs/shared/m3u-utils/src/lib/m3u-vod-detection.util.ts
++++ b/libs/shared/m3u-utils/src/lib/m3u-vod-detection.util.ts
+@@ -129,8 +129,6 @@ export function isLikelyM3uMovie(
+ ): boolean {
+     return (
+         !!channel &&
+-        isLikelyM3uVod(channel) &&
+-        !hasEpisodeMarker(channel.name) &&
+-        !pathSegmentsOf(channel.url).includes(SERIES_PATH_SEGMENT)
++        isLikelyM3uVod(channel)
+     );
+ }

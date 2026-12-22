@@ -1,32 +1,58 @@
 {
- "source": "6aa1fab3874baa60452199a801a681df12bd0451",
+ "source": "4a787a7b44929f70cfdc2b908f57b81db9eb7eaf",
  "lots": [
-  "17be95ba93..6aa1fab387"
+  "058ba9955e..4a787a7b44"
  ],
  "verts": [
   {
-   "e2e": "apps/web-e2e/src/self-hosted.e2e.ts",
+   "e2e": "apps/web-e2e/src/m3u-epg-import.e2e.ts",
    "sorte": "web",
    "telephone": false
   },
   {
-   "e2e": "apps/web-e2e/src/server-storage.e2e.ts",
+   "e2e": "apps/web-e2e/src/m3u-movie-details.e2e.ts",
+   "sorte": "web",
+   "telephone": false
+  },
+  {
+   "e2e": "apps/web-e2e/src/player-controls-keyboard.e2e.ts",
+   "sorte": "web",
+   "telephone": false
+  },
+  {
+   "e2e": "apps/web-e2e/src/stalker-similar.e2e.ts",
    "sorte": "web",
    "telephone": false
   }
  ],
  "fausses": [
   {
-   "id": "v1-self-hosted",
-   "e2e": "apps/web-e2e/src/self-hosted.e2e.ts",
+   "id": "v1-m3u-epg-import",
+   "e2e": "apps/web-e2e/src/m3u-epg-import.e2e.ts",
    "sorte": "web",
    "telephone": false,
    "nom": "",
    "lieu": null
   },
   {
-   "id": "v1-server-storage",
-   "e2e": "apps/web-e2e/src/server-storage.e2e.ts",
+   "id": "v1-m3u-movie-details",
+   "e2e": "apps/web-e2e/src/m3u-movie-details.e2e.ts",
+   "sorte": "web",
+   "telephone": false,
+   "nom": "",
+   "lieu": null
+  },
+  {
+   "id": "v1-player-controls-keyboard",
+   "e2e": "apps/web-e2e/src/player-controls-keyboard.e2e.ts",
+   "sorte": "web",
+   "telephone": false,
+   "nom": "",
+   "lieu": null
+  },
+  {
+   "id": "v1-stalker-similar",
+   "e2e": "apps/web-e2e/src/stalker-similar.e2e.ts",
    "sorte": "web",
    "telephone": false,
    "nom": "",
@@ -34,554 +60,146 @@
   },
   {
    "id": "p1-0",
-   "e2e": "apps/web-e2e/src/self-hosted.e2e.ts",
+   "e2e": "apps/web-e2e/src/player-controls-keyboard.e2e.ts",
    "sorte": "web",
    "telephone": false,
-   "nom": "config : le fichier de réglage plus chargé",
+   "nom": "player-controls-keyboard, la puce : une vitesse changée ne se voit plus",
    "lieu": {
-    "fichier": "apps/web-e2e/src/self-hosted.e2e.ts",
-    "de": 262,
-    "a": 274
+    "fichier": "apps/web-e2e/src/player-controls-keyboard.e2e.ts",
+    "de": 181,
+    "a": 226
    }
   },
   {
    "id": "p1-1",
-   "e2e": "apps/web-e2e/src/self-hosted.e2e.ts",
+   "e2e": "apps/web-e2e/src/player-controls-keyboard.e2e.ts",
    "sorte": "web",
    "telephone": false,
-   "nom": "reprise : un réglage illisible (JSON) passe sans rien dire",
+   "nom": "player-controls-keyboard, le clavier : les flèches butent au bout des vitesses",
    "lieu": {
-    "fichier": "apps/web-e2e/src/self-hosted.e2e.ts",
-    "de": 274,
-    "a": 317
+    "fichier": "apps/web-e2e/src/player-controls-keyboard.e2e.ts",
+    "de": 226,
+    "a": 380
    }
   },
   {
    "id": "p1-2",
-   "e2e": "apps/web-e2e/src/self-hosted.e2e.ts",
+   "e2e": "apps/web-e2e/src/player-controls-keyboard.e2e.ts",
    "sorte": "web",
    "telephone": false,
-   "nom": "reprise : un stockage refusé passe sans rien dire",
+   "nom": "player-controls-keyboard, la feuille : le point violet oublie la vitesse",
    "lieu": {
-    "fichier": "apps/web-e2e/src/self-hosted.e2e.ts",
-    "de": 274,
-    "a": 317
-   }
-  },
-  {
-   "id": "p1-3",
-   "e2e": "apps/web-e2e/src/self-hosted.e2e.ts",
-   "sorte": "web",
-   "telephone": false,
-   "nom": "Xtream : le catalogue trop gros dit « erreur inconnue »",
-   "lieu": {
-    "fichier": "apps/web-e2e/src/self-hosted.e2e.ts",
-    "de": 329,
-    "a": 365
+    "fichier": "apps/web-e2e/src/player-controls-keyboard.e2e.ts",
+    "de": 380,
+    "a": 430
    }
   },
   {
    "id": "p1-4",
-   "e2e": "apps/web-e2e/src/self-hosted.e2e.ts",
+   "e2e": "apps/web-e2e/src/m3u-movie-details.e2e.ts",
    "sorte": "web",
    "telephone": false,
-   "nom": "Xtream : l’adresse du compte part dans la demande de la fiche",
+   "nom": "m3u-movie-details, TMDB jamais allumé : la fiche s’ouvre quand même",
    "lieu": {
-    "fichier": "apps/web-e2e/src/self-hosted.e2e.ts",
-    "de": 369,
-    "a": 414
+    "fichier": "apps/web-e2e/src/m3u-movie-details.e2e.ts",
+    "de": 287,
+    "a": 294
    }
   },
   {
    "id": "p1-5",
-   "e2e": "apps/web-e2e/src/self-hosted.e2e.ts",
+   "e2e": "apps/web-e2e/src/m3u-movie-details.e2e.ts",
    "sorte": "web",
    "telephone": false,
-   "nom": "Xtream : la cible oubliée reste en mémoire",
+   "nom": "m3u-movie-details, la fiche : le réalisateur manque",
    "lieu": {
-    "fichier": "apps/web-e2e/src/self-hosted.e2e.ts",
-    "de": 414,
-    "a": 419
+    "fichier": "apps/web-e2e/src/m3u-movie-details.e2e.ts",
+    "de": 294,
+    "a": 356
    }
   },
   {
    "id": "p1-6",
-   "e2e": "apps/web-e2e/src/self-hosted.e2e.ts",
+   "e2e": "apps/web-e2e/src/m3u-movie-details.e2e.ts",
    "sorte": "web",
    "telephone": false,
-   "nom": "Stalker : l’adresse du portail part dans la demande",
+   "nom": "m3u-movie-details, TMDB allumé : un épisode prend la fiche d’un film",
    "lieu": {
-    "fichier": "apps/web-e2e/src/self-hosted.e2e.ts",
-    "de": 419,
-    "a": 434
+    "fichier": "apps/web-e2e/src/m3u-movie-details.e2e.ts",
+    "de": 356,
+    "a": 360
    }
   },
   {
    "id": "p1-7",
-   "e2e": "apps/web-e2e/src/self-hosted.e2e.ts",
+   "e2e": "apps/web-e2e/src/m3u-movie-details.e2e.ts",
    "sorte": "web",
    "telephone": false,
-   "nom": "Stalker : la cible oubliée n’est pas reconnue",
+   "nom": "m3u-movie-details, le volume : « Lire » reprend celui d’avant",
    "lieu": {
-    "fichier": "apps/web-e2e/src/self-hosted.e2e.ts",
-    "de": 434,
-    "a": 438
+    "fichier": "apps/web-e2e/src/m3u-movie-details.e2e.ts",
+    "de": 360,
+    "a": 433
    }
   },
   {
    "id": "p1-8",
-   "e2e": "apps/web-e2e/src/self-hosted.e2e.ts",
+   "e2e": "apps/web-e2e/src/m3u-movie-details.e2e.ts",
    "sorte": "web",
    "telephone": false,
-   "nom": "M3U : l’adresse de la liste part dans la demande",
+   "nom": "m3u-movie-details, Retour pendant la lecture : la liste se quitte, le lecteur avec",
    "lieu": {
-    "fichier": "apps/web-e2e/src/self-hosted.e2e.ts",
-    "de": 438,
-    "a": 457
-   }
-  },
-  {
-   "id": "p1-9",
-   "e2e": "apps/web-e2e/src/self-hosted.e2e.ts",
-   "sorte": "web",
-   "telephone": false,
-   "nom": "M3U : la cible oubliée n’est pas reconnue",
-   "lieu": {
-    "fichier": "apps/web-e2e/src/self-hosted.e2e.ts",
-    "de": 457,
-    "a": 462
+    "fichier": "apps/web-e2e/src/m3u-movie-details.e2e.ts",
+    "de": 433,
+    "a": 473
    }
   },
   {
    "id": "p1-10",
-   "e2e": "apps/web-e2e/src/self-hosted.e2e.ts",
+   "e2e": "apps/web-e2e/src/stalker-similar.e2e.ts",
    "sorte": "web",
    "telephone": false,
-   "nom": "vieux proxy : une découverte absente (404) passe pour une panne",
+   "nom": "stalker-similar, depuis une série : ses semblables ne se trouvent plus parmi les films",
    "lieu": {
-    "fichier": "apps/web-e2e/src/self-hosted.e2e.ts",
-    "de": 462,
-    "a": 483
+    "fichier": "apps/web-e2e/src/stalker-similar.e2e.ts",
+    "de": 258,
+    "a": 341
    }
   },
   {
    "id": "p1-11",
-   "e2e": "apps/web-e2e/src/self-hosted.e2e.ts",
+   "e2e": "apps/web-e2e/src/stalker-similar.e2e.ts",
    "sorte": "web",
    "telephone": false,
-   "nom": "attente : le serveur sans stockage revenu n’est pas reconnu",
+   "nom": "stalker-similar, depuis la recherche : la liste revient en haut",
    "lieu": {
-    "fichier": "apps/web-e2e/src/self-hosted.e2e.ts",
-    "de": 483,
-    "a": 535
-   }
-  },
-  {
-   "id": "p1-12",
-   "e2e": "apps/web-e2e/src/self-hosted.e2e.ts",
-   "sorte": "web",
-   "telephone": false,
-   "nom": "attente : le vieux proxy revenu (404) n’est pas reconnu",
-   "lieu": {
-    "fichier": "apps/web-e2e/src/self-hosted.e2e.ts",
-    "de": 483,
-    "a": 535
+    "fichier": "apps/web-e2e/src/stalker-similar.e2e.ts",
+    "de": 258,
+    "a": 341
    }
   },
   {
    "id": "p1-13",
-   "e2e": "apps/web-e2e/src/self-hosted.e2e.ts",
+   "e2e": "apps/web-e2e/src/m3u-epg-import.e2e.ts",
    "sorte": "web",
    "telephone": false,
-   "nom": "guide : celui de l’en-tête perdu à l’ajout",
+   "nom": "m3u-epg-import, par adresse : le guide refusé est gardé allumé",
    "lieu": {
-    "fichier": "apps/web-e2e/src/self-hosted.e2e.ts",
-    "de": 539,
-    "a": 607
+    "fichier": "apps/web-e2e/src/m3u-epg-import.e2e.ts",
+    "de": 100,
+    "a": 166
    }
   },
   {
-   "id": "p1-15",
-   "e2e": "apps/web-e2e/src/server-storage.e2e.ts",
+   "id": "p1-14",
+   "e2e": "apps/web-e2e/src/m3u-epg-import.e2e.ts",
    "sorte": "web",
    "telephone": false,
-   "nom": "la bibliothèque en cache attend le serveur",
+   "nom": "m3u-epg-import, par texte : le guide refusé est gardé allumé",
    "lieu": {
-    "fichier": "apps/web-e2e/src/server-storage.e2e.ts",
-    "de": 57,
-    "a": 61
-   }
-  },
-  {
-   "id": "p1-16",
-   "e2e": "apps/web-e2e/src/server-storage.e2e.ts",
-   "sorte": "web",
-   "telephone": false,
-   "nom": "le guide refusé revient sous l’ID du voisin",
-   "lieu": {
-    "fichier": "apps/web-e2e/src/server-storage.e2e.ts",
-    "de": 61,
-    "a": 66
-   }
-  },
-  {
-   "id": "p1-17",
-   "e2e": "apps/web-e2e/src/server-storage.e2e.ts",
-   "sorte": "web",
-   "telephone": false,
-   "nom": "les en-têtes changés gardent les anciennes chaînes",
-   "lieu": {
-    "fichier": "apps/web-e2e/src/server-storage.e2e.ts",
-    "de": 66,
-    "a": 70
-   }
-  },
-  {
-   "id": "p1-18",
-   "e2e": "apps/web-e2e/src/server-storage.e2e.ts",
-   "sorte": "web",
-   "telephone": false,
-   "nom": "un rafraîchissement en retard écrase la nouvelle adresse",
-   "lieu": {
-    "fichier": "apps/web-e2e/src/server-storage.e2e.ts",
-    "de": 70,
-    "a": 74
-   }
-  },
-  {
-   "id": "p1-19",
-   "e2e": "apps/web-e2e/src/server-storage.e2e.ts",
-   "sorte": "web",
-   "telephone": false,
-   "nom": "l’identité Stalker partagée perd un appareil",
-   "lieu": {
-    "fichier": "apps/web-e2e/src/server-storage.e2e.ts",
-    "de": 74,
-    "a": 83
-   }
-  },
-  {
-   "id": "p1-20",
-   "e2e": "apps/web-e2e/src/server-storage.e2e.ts",
-   "sorte": "web",
-   "telephone": false,
-   "nom": "nettoyage : le 2e onglet entre avant la fin du 1er",
-   "lieu": {
-    "fichier": "apps/web-e2e/src/server-storage.e2e.ts",
-    "de": 83,
-    "a": 89
-   }
-  },
-  {
-   "id": "p1-21",
-   "e2e": "apps/web-e2e/src/server-storage.e2e.ts",
-   "sorte": "web",
-   "telephone": false,
-   "nom": "nettoyage : un échec du 1er onglet se tait",
-   "lieu": {
-    "fichier": "apps/web-e2e/src/server-storage.e2e.ts",
-    "de": 83,
-    "a": 89
-   }
-  },
-  {
-   "id": "p1-22",
-   "e2e": "apps/web-e2e/src/server-storage.e2e.ts",
-   "sorte": "web",
-   "telephone": false,
-   "nom": "nettoyage : un onglet fermé garde la main pour toujours",
-   "lieu": {
-    "fichier": "apps/web-e2e/src/server-storage.e2e.ts",
-    "de": 83,
-    "a": 89
-   }
-  },
-  {
-   "id": "p1-23",
-   "e2e": "apps/web-e2e/src/server-storage.e2e.ts",
-   "sorte": "web",
-   "telephone": false,
-   "nom": "l’autre appareil ne regarde plus tout seul",
-   "lieu": {
-    "fichier": "apps/web-e2e/src/server-storage.e2e.ts",
-    "de": 97,
-    "a": 122
-   }
-  },
-  {
-   "id": "p1-24",
-   "e2e": "apps/web-e2e/src/server-storage.e2e.ts",
-   "sorte": "web",
-   "telephone": false,
-   "nom": "l’onglet voisin ne voit pas le nouveau nom",
-   "lieu": {
-    "fichier": "apps/web-e2e/src/server-storage.e2e.ts",
-    "de": 122,
-    "a": 201
-   }
-  },
-  {
-   "id": "p1-25",
-   "e2e": "apps/web-e2e/src/server-storage.e2e.ts",
-   "sorte": "web",
-   "telephone": false,
-   "nom": "l’inventaire en retard efface la source du voisin",
-   "lieu": {
-    "fichier": "apps/web-e2e/src/server-storage.e2e.ts",
-    "de": 208,
-    "a": 212
-   }
-  },
-  {
-   "id": "p1-26",
-   "e2e": "apps/web-e2e/src/server-storage.e2e.ts",
-   "sorte": "web",
-   "telephone": false,
-   "nom": "l’inventaire en retard écrase l’édition du voisin",
-   "lieu": {
-    "fichier": "apps/web-e2e/src/server-storage.e2e.ts",
-    "de": 212,
-    "a": 226
-   }
-  },
-  {
-   "id": "p1-27",
-   "e2e": "apps/web-e2e/src/server-storage.e2e.ts",
-   "sorte": "web",
-   "telephone": false,
-   "nom": "l’inventaire en retard fait revenir la source effacée",
-   "lieu": {
-    "fichier": "apps/web-e2e/src/server-storage.e2e.ts",
-    "de": 212,
-    "a": 226
-   }
-  },
-  {
-   "id": "p1-28",
-   "e2e": "apps/web-e2e/src/server-storage.e2e.ts",
-   "sorte": "web",
-   "telephone": false,
-   "nom": "tout effacer emporte la source ajoutée après",
-   "lieu": {
-    "fichier": "apps/web-e2e/src/server-storage.e2e.ts",
-    "de": 233,
-    "a": 244
-   }
-  },
-  {
-   "id": "p1-29",
-   "e2e": "apps/web-e2e/src/server-storage.e2e.ts",
-   "sorte": "web",
-   "telephone": false,
-   "nom": "tout effacer emporte la source revenue sous le même ID",
-   "lieu": {
-    "fichier": "apps/web-e2e/src/server-storage.e2e.ts",
-    "de": 233,
-    "a": 244
-   }
-  },
-  {
-   "id": "p1-30",
-   "e2e": "apps/web-e2e/src/server-storage.e2e.ts",
-   "sorte": "web",
-   "telephone": false,
-   "nom": "effacer une source emporte sa remplaçante",
-   "lieu": {
-    "fichier": "apps/web-e2e/src/server-storage.e2e.ts",
-    "de": 244,
-    "a": 257
-   }
-  },
-  {
-   "id": "p1-31",
-   "e2e": "apps/web-e2e/src/server-storage.e2e.ts",
-   "sorte": "web",
-   "telephone": false,
-   "nom": "la déconnexion de l’autre onglet est écrasée",
-   "lieu": {
-    "fichier": "apps/web-e2e/src/server-storage.e2e.ts",
-    "de": 264,
-    "a": 268
-   }
-  },
-  {
-   "id": "p1-32",
-   "e2e": "apps/web-e2e/src/server-storage.e2e.ts",
-   "sorte": "web",
-   "telephone": false,
-   "nom": "le code de l’ancien serveur part au nouveau",
-   "lieu": {
-    "fichier": "apps/web-e2e/src/server-storage.e2e.ts",
-    "de": 268,
-    "a": 276
-   }
-  },
-  {
-   "id": "p1-33",
-   "e2e": "apps/web-e2e/src/server-storage.e2e.ts",
-   "sorte": "web",
-   "telephone": false,
-   "nom": "édition refusée (409) : le compte part quand même",
-   "lieu": {
-    "fichier": "apps/web-e2e/src/server-storage.e2e.ts",
-    "de": 348,
-    "a": 396
-   }
-  },
-  {
-   "id": "p1-34",
-   "e2e": "apps/web-e2e/src/server-storage.e2e.ts",
-   "sorte": "web",
-   "telephone": false,
-   "nom": "édition coupée (réseau) : le compte part quand même",
-   "lieu": {
-    "fichier": "apps/web-e2e/src/server-storage.e2e.ts",
-    "de": 348,
-    "a": 396
-   }
-  },
-  {
-   "id": "p1-35",
-   "e2e": "apps/web-e2e/src/server-storage.e2e.ts",
-   "sorte": "web",
-   "telephone": false,
-   "nom": "édition en panne (502) : le compte part quand même",
-   "lieu": {
-    "fichier": "apps/web-e2e/src/server-storage.e2e.ts",
-    "de": 348,
-    "a": 396
-   }
-  },
-  {
-   "id": "p1-36",
-   "e2e": "apps/web-e2e/src/server-storage.e2e.ts",
-   "sorte": "web",
-   "telephone": false,
-   "nom": "le code enregistré part avec la question « qui es-tu »",
-   "lieu": {
-    "fichier": "apps/web-e2e/src/server-storage.e2e.ts",
-    "de": 396,
-    "a": 493
-   }
-  },
-  {
-   "id": "p1-37",
-   "e2e": "apps/web-e2e/src/server-storage.e2e.ts",
-   "sorte": "web",
-   "telephone": false,
-   "nom": "panne à l’enregistrement (provider-targets) : la suite part",
-   "lieu": {
-    "fichier": "apps/web-e2e/src/server-storage.e2e.ts",
-    "de": 500,
-    "a": 623
-   }
-  },
-  {
-   "id": "p1-38",
-   "e2e": "apps/web-e2e/src/server-storage.e2e.ts",
-   "sorte": "web",
-   "telephone": false,
-   "nom": "panne du portail (stalker) : la suite part",
-   "lieu": {
-    "fichier": "apps/web-e2e/src/server-storage.e2e.ts",
-    "de": 500,
-    "a": 623
-   }
-  },
-  {
-   "id": "p1-39",
-   "e2e": "apps/web-e2e/src/server-storage.e2e.ts",
-   "sorte": "web",
-   "telephone": false,
-   "nom": "l’ancien cache n’est plus repris",
-   "lieu": {
-    "fichier": "apps/web-e2e/src/server-storage.e2e.ts",
-    "de": 822,
-    "a": 833
-   }
-  },
-  {
-   "id": "p1-40",
-   "e2e": "apps/web-e2e/src/server-storage.e2e.ts",
-   "sorte": "web",
-   "telephone": false,
-   "nom": "l’ancien cache manque à la sauvegarde",
-   "lieu": {
-    "fichier": "apps/web-e2e/src/server-storage.e2e.ts",
-    "de": 833,
-    "a": 844
-   }
-  },
-  {
-   "id": "p1-41",
-   "e2e": "apps/web-e2e/src/server-storage.e2e.ts",
-   "sorte": "web",
-   "telephone": false,
-   "nom": "les favoris M3U et Stalker ne sont plus repris",
-   "lieu": {
-    "fichier": "apps/web-e2e/src/server-storage.e2e.ts",
-    "de": 844,
-    "a": 904
-   }
-  },
-  {
-   "id": "p1-42",
-   "e2e": "apps/web-e2e/src/server-storage.e2e.ts",
-   "sorte": "web",
-   "telephone": false,
-   "nom": "la restauration en attente est perdue",
-   "lieu": {
-    "fichier": "apps/web-e2e/src/server-storage.e2e.ts",
-    "de": 904,
-    "a": 908
-   }
-  },
-  {
-   "id": "p1-43",
-   "e2e": "apps/web-e2e/src/server-storage.e2e.ts",
-   "sorte": "web",
-   "telephone": false,
-   "nom": "la reprise se refait à chaque ouverture",
-   "lieu": {
-    "fichier": "apps/web-e2e/src/server-storage.e2e.ts",
-    "de": 908,
-    "a": 934
-   }
-  },
-  {
-   "id": "p1-44",
-   "e2e": "apps/web-e2e/src/server-storage.e2e.ts",
-   "sorte": "web",
-   "telephone": false,
-   "nom": "le même ID pour chaque chaîne",
-   "lieu": {
-    "fichier": "apps/web-e2e/src/server-storage.e2e.ts",
-    "de": 934,
-    "a": 945
-   }
-  },
-  {
-   "id": "p1-45",
-   "e2e": "apps/web-e2e/src/server-storage.e2e.ts",
-   "sorte": "web",
-   "telephone": false,
-   "nom": "l’import du vieux navigateur ne trouve rien",
-   "lieu": {
-    "fichier": "apps/web-e2e/src/server-storage.e2e.ts",
-    "de": 945,
-    "a": 998
-   }
-  },
-  {
-   "id": "p1-46",
-   "e2e": "apps/web-e2e/src/server-storage.e2e.ts",
-   "sorte": "web",
-   "telephone": false,
-   "nom": "la sauvegarde d’un compte neuf ne rend pas ses favoris",
-   "lieu": {
-    "fichier": "apps/web-e2e/src/server-storage.e2e.ts",
-    "de": 1012,
-    "a": 1189
+    "fichier": "apps/web-e2e/src/m3u-epg-import.e2e.ts",
+    "de": 167,
+    "a": 197
    }
   }
  ]

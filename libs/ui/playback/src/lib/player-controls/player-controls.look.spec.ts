@@ -118,10 +118,13 @@ describe('the player’s controls, the old player’s look', () => {
         expect(SHEETS.controls).toContain('--pc-accent: #957bff;');
     });
 
-    it('gives the open settings wheel the mock-up’s active round (mini.html:34)', () => {
+    // The mock-up's active round (mini.html:34) in the app's violet alone: its
+    // old end, #9d5cff, gave the white wheel only 3.88:1 (Hugo, 18 Dec 2026,
+    // 3R-AURORA-VIOLET-SEUL-CONTRASTE-F4; `aurora-violet-words.spec.ts`).
+    it('gives the open settings wheel the mock-up’s active round, in the violet alone', () => {
         expect(
             rule(SHEETS.controls, ':host :is(.player-controls__tune--active)')
-        ).toContain('background: linear-gradient(120deg, #6a5cff, #9d5cff);');
+        ).toContain('background: linear-gradient(120deg, #6a5cff, #914ff1);');
     });
 
     it('writes the times in the app’s own face, digits of one width', () => {

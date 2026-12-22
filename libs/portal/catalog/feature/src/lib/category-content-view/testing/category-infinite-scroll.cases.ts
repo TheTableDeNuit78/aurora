@@ -333,5 +333,74 @@ export function registerInfiniteScrollCases({
             ]);
             expect(scrollTo).not.toHaveBeenCalled();
         });
+
+        // 3R-E2E-A11Y-RETOUR-FICHE-HAUTEUR-226-F2: the title at the top is
+        // kept, not the focused card — that one came back cut under the
+        // sticky header; the grid is asked to show it whole, after the scroll,
+        // when its focus ring shows (back by the keyboard). jsdom reads
+        // `:focus-visible` as `:focus`: the way back by the mouse says no.
+        function backFromADetail(savedKey: string, ring = true) {
+            catalog.consumeSavedScrollPosition.mockReturnValue(500);
+            const back = createInfiniteFixture();
+            back.detectChanges();
+            const grid = back.debugElement.query(
+                By.directive(MockGridListComponent)
+            );
+            const mock = grid.componentInstance as MockGridListComponent;
+            const card = document.createElement('button');
+            card.dataset['catalogFocusKey'] = '42';
+            grid.nativeElement.append(card);
+            if (!ring) {
+                const matches = card.matches.bind(card);
+                jest.spyOn(card, 'matches').mockImplementation(
+                    (selector: string) =>
+                        selector !== ':focus-visible' && matches(selector)
+                );
+            }
+            const order: string[] = [];
+            Object.defineProperty(grid.nativeElement, 'scrollTo', {
+                configurable: true,
+                value: () => order.push('scroll'),
+            });
+            jest.spyOn(mock, 'revealCard').mockImplementation((shown) => {
+                order.push('reveal');
+                mock.revealedCards.push(shown);
+            });
+            window.history.replaceState(
+                {
+                    ...window.history.state,
+                    catalogReturnFocus: {
+                        url: window.location.href,
+                        key: savedKey,
+                    },
+                },
+                ''
+            );
+            flushAnimationFrames();
+            return { back, mock, card, order };
+        }
+
+        it('hands the card the focus came back to to the grid, once scrolled back', () => {
+            const { mock, card, order } = backFromADetail('42');
+
+            expect(document.activeElement).toBe(card);
+            expect(mock.revealedCards).toEqual([card]);
+            expect(order).toEqual(['scroll', 'reveal']);
+        });
+
+        it('asks nothing of the grid when the card is gone from the list', () => {
+            const { mock, order } = backFromADetail('41');
+
+            expect(mock.revealedCards).toEqual([]);
+            expect(order).toEqual(['scroll']);
+        });
+
+        it('leaves the title at its place when the card has its focus but no ring (back by the mouse)', () => {
+            const { mock, card, order } = backFromADetail('42', false);
+
+            expect(document.activeElement).toBe(card);
+            expect(mock.revealedCards).toEqual([]);
+            expect(order).toEqual(['scroll']);
+        });
     });
 }

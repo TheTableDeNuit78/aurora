@@ -1,13 +1,13 @@
-diff --git a/apps/web/src/app/services/pwa.service.ts b/apps/web/src/app/services/pwa.service.ts
-index 4e11e9c25..fd98b7ed6 100644
---- a/apps/web/src/app/services/pwa.service.ts
-+++ b/apps/web/src/app/services/pwa.service.ts
-@@ -313,6 +313,8 @@ export class PwaService extends DataService {
-                 const playlist = title
-                     ? {
-                           ...response,
-+                          detectedEpgUrls: [],
-+                          epgUrls: [],
-                           filename: title,
-                           title,
-                       }
+diff --git a/libs/playlist/shared/ui/src/lib/url-import/url-playlist-import.ts b/libs/playlist/shared/ui/src/lib/url-import/url-playlist-import.ts
+index 9d2aa0d87..c407ce2a2 100644
+--- a/libs/playlist/shared/ui/src/lib/url-import/url-playlist-import.ts
++++ b/libs/playlist/shared/ui/src/lib/url-import/url-playlist-import.ts
+@@ -56,7 +56,7 @@ export function createUrlPlaylistImport(
+             if (!current()) return;
+             const playlist = applyPlaylistEpgImportPreference(
+                 fetched,
+-                draft.autoImportEpg
++                true
+             );
+             const title = draft.playlistName?.trim();
+             measureRendererPerformancePhase(

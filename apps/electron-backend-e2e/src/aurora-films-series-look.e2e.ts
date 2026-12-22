@@ -63,7 +63,48 @@ async function expectEntering(page: Page) {
 }
 
 test.describe('Films and Series, the old look (S2-13)', () => {
-    test('comes in once a visit, keeps the room for the first row by the cards’ size, and « VU » names its right click', async ({
+    test('keeps the room for the first row by the cards’ size', async ({
+        dataDir,
+        request,
+    }) => {
+        test.setTimeout(180_000);
+        await resetMockServers(request, ['xtream']);
+        const app = await launchElectronApp(dataDir);
+        const page = app.mainWindow;
+        try {
+            // Tall enough that no size meets the showcase's 360px floor.
+            await page.setViewportSize({ width: 1600, height: 1100 });
+            await addXtreamPortal(page);
+            await waitForXtreamWorkspaceReady(page);
+            await page.getByTestId('bar-tab-movies').click();
+            await expect(page).toHaveURL(/\/vod/);
+            const catalogHero = page
+                .getByTestId('catalog-showcase-lead')
+                .getByTestId('catalog-hero');
+            const hero = catalogHero.getByTestId('dashboard-hero');
+            await expect(hero).toBeVisible({ timeout: 30_000 });
+
+            const heights: Record<string, number> = {};
+            for (const size of ['xsmall', 'small', 'medium', 'large']) {
+                await page.getByTestId(`catalog-size-${size}`).click();
+                await expect(catalogHero).toHaveAttribute(
+                    'data-cover-size',
+                    size
+                );
+                await frames(page);
+                heights[size] = await heightOf(hero);
+            }
+            // The old `--sousLaVitrine` (films.md:187-189): 418, 445, 511
+            // and 622px under it; the showcase gives the difference back.
+            expect(heights['xsmall'] - heights['medium']).toBe(511 - 418);
+            expect(heights['small'] - heights['medium']).toBe(511 - 445);
+            expect(heights['medium'] - heights['large']).toBe(622 - 511);
+        } finally {
+            await closeElectronApp(app);
+        }
+    });
+
+    test('comes in once a visit, and « VU » names its right click', async ({
         dataDir,
         request,
     }) => {
@@ -80,40 +121,6 @@ test.describe('Films and Series, the old look (S2-13)', () => {
             await page.getByTestId('bar-tab-movies').click();
             await expect(page).toHaveURL(/\/vod/);
             await expectEntering(page);
-
-            await test.step('the room for the first row follows the cards’ size', async () => {
-                // Tall enough that no size meets the showcase's 360px floor.
-                await page.setViewportSize({ width: 1600, height: 1100 });
-                const catalogHero = page
-                    .getByTestId('catalog-showcase-lead')
-                    .getByTestId('catalog-hero');
-                const hero = catalogHero.getByTestId('dashboard-hero');
-                await expect(hero).toBeVisible({ timeout: 30_000 });
-
-                const heights: Record<string, number> = {};
-                for (const size of ['xsmall', 'small', 'medium', 'large']) {
-                    await page.getByTestId(`catalog-size-${size}`).click();
-                    await expect(catalogHero).toHaveAttribute(
-                        'data-cover-size',
-                        size
-                    );
-                    await frames(page);
-                    heights[size] = await heightOf(hero);
-                }
-                // The old `--sousLaVitrine` (films.md:187-189): 418, 445, 511
-                // and 622px under it; the showcase gives the difference back.
-                expect(heights['xsmall'] - heights['medium']).toBe(511 - 418);
-                expect(heights['small'] - heights['medium']).toBe(511 - 445);
-                expect(heights['medium'] - heights['large']).toBe(622 - 511);
-
-                // Back to the first size and window, for what follows.
-                await page.getByTestId('catalog-size-medium').click();
-                await expect(catalogHero).toHaveAttribute(
-                    'data-cover-size',
-                    'medium'
-                );
-                await page.setViewportSize({ width: 1600, height: 900 });
-            });
 
             // A category of the same page: still.
             await markPage(page);
